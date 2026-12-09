@@ -279,8 +279,9 @@ struct TerminalCommand {
 /// one quoted argument as written, which works unless the text has quotes of its own or ends in `\`
 /// (doubled by that quoting). Those reach it through the environment, expanded once.
 fn terminal_command(program: &str, flag: &str, text: &str) -> TerminalCommand {
-    let name = Path::new(program).file_name().map(|n| n.to_string_lossy().to_lowercase());
-    let is_cmd = matches!(name.as_deref(), Some("cmd.exe" | "cmd"));
+    // The last part of a Windows path, whichever separator it uses, on any system.
+    let name = program.rsplit(['\\', '/']).next().unwrap_or(program).to_lowercase();
+    let is_cmd = matches!(name.as_str(), "cmd.exe" | "cmd");
     let args = |list: &[&str]| list.iter().map(|s| (*s).to_string()).collect();
     match () {
         () if !is_cmd => TerminalCommand { args: args(&[flag, text]), env: Vec::new() },
