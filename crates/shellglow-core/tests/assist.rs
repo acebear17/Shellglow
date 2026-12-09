@@ -100,7 +100,9 @@ async fn world() -> World {
 async fn until(f: impl Fn() -> bool) {
     let began = Instant::now();
     while !f() {
-        assert!(began.elapsed() < Duration::from_secs(5), "waited too long");
+        // Only a limit for a test that fails: a busy shared runner can take several seconds where a desktop
+        // takes one.
+        assert!(began.elapsed() < Duration::from_secs(30), "waited too long");
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
 }
