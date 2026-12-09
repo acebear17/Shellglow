@@ -91,10 +91,13 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        # The action runs in its own container: it must install the Rust that rust-toolchain.toml pins.
+        with: { rust-version: "1.99.1" }
   i18n:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
       - run: cargo install --locked slint-tr-extractor --version 1.19.1
       - run: cargo test --locked -p shellglow-ui --test i18n
       - run: |

@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Writes the winget manifests (version, installer, default locale) for both installers into <Out>, with the
-# real SHA-256 of each MSI in <Dist>. The release workflow runs it and checks the result with `winget validate`;
-# sending them to winget-pkgs stays the maintainer's step (ADR 0004 M5).
+# Writes the winget manifests (version, installer, default locale) for the four installers (x64 and arm64, for
+# everyone and for one person) into <Out>, with the real SHA-256 of each MSI in <Dist>. The release workflow
+# runs it and checks the result with `winget validate`; sending them to winget-pkgs stays the maintainer's step
+# (ADR 0004 M5).
 param(
     [Parameter(Mandatory)] [string] $Version,
     [string] $Dist = (Join-Path $PSScriptRoot '..\..\dist'),
@@ -12,16 +13,16 @@ if ($Version -notmatch '^\d+\.\d+\.\d+(-[0-9A-Za-z.]+)?$') { throw "unexpected v
 $id = 'Shellglow.Shellglow'
 $manifest = '1.9.0'
 $base = "https://github.com/acebear17/Shellglow/releases/download/v$Version"
-$installers = @(
-    @{ Scope = 'machine'; File = "Shellglow-$Version-x64.msi" },
-    @{ Scope = 'user'; File = "Shellglow-$Version-x64-user.msi" }
-)
+$installers = foreach ($arch in @('x64', 'arm64')) {
+    @{ Arch = $arch; Scope = 'machine'; File = "Shellglow-$Version-$arch.msi" }
+    @{ Arch = $arch; Scope = 'user'; File = "Shellglow-$Version-$arch-user.msi" }
+}
 $lines = @()
 foreach ($i in $installers) {
     $path = Join-Path $Dist $i.File
     if (-not (Test-Path -LiteralPath $path)) { throw "missing $($i.File)" }
     $sha = (Get-FileHash -Algorithm SHA256 -LiteralPath $path).Hash.ToUpperInvariant()
-    $lines += "- Architecture: x64"
+    $lines += "- Architecture: $($i.Arch)"
     $lines += "  Scope: $($i.Scope)"
     $lines += "  InstallerUrl: $base/$($i.File)"
     $lines += "  InstallerSha256: $sha"

@@ -121,6 +121,10 @@ Then:
 
 Releases are tagged `v` plus a [SemVer](https://semver.org/) version, such as `v0.1.0`. Only the maintainer creates release tags: annotated, from `main`, after the merge. Tags matching `v*` are protected and can't be moved or deleted. Pushing a tag starts the release workflow, which builds and publishes the installers. It refuses to build unless the tag is annotated, points at a commit on `main`, names the same version as `Cargo.toml` and `packaging/arch/PKGBUILD`, and is newer by SemVer precedence than every release already published (`scripts/check-release-version.sh`), so a version is never released twice and never goes backwards. A pre-release such as `v0.2.0-rc.1` is published as a pre-release, and the app's updater never offers it.
 
+Each release has, for Windows on x64 and ARM64, an installer for everyone, an installer for one person and a portable zip; for Linux on x86_64 and ARM64, a `.deb`, an `.rpm` and an AppImage, plus the Arch recipe; the Group Policy templates, the winget manifests, a software bill of materials per platform, and `SHA256SUMS` with its signature.
+
+Because a release tag can't be moved or deleted, a release that fails spends its version number. Before tagging, start the release workflow by hand on `main` (Actions, **release**, **Run workflow**): it builds and checks every file the same way and publishes nothing, and the files can be downloaded from the run.
+
 ## Commit messages
 
 Only [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) are accepted:

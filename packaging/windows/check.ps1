@@ -1,8 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
-# Release CI check of both installers: silent install, start, uninstall for each scope; the
+# Release CI check of both installers for one architecture: silent install, start, uninstall for each scope; the
 # per-user package asks for no administrator; the per-machine properties land as recommended policy values.
 # Runs on a throwaway CI machine: it installs and removes Shellglow.
-param([Parameter(Mandatory)] [string] $Version, [string] $Dist = (Join-Path $PSScriptRoot '..\..\dist'))
+param(
+    [Parameter(Mandatory)] [string] $Version,
+    [ValidateSet('x64', 'arm64')] [string] $Arch = 'x64',
+    [string] $Dist = (Join-Path $PSScriptRoot '..\..\dist')
+)
 $ErrorActionPreference = 'Stop'
 
 function Invoke-Msi([string[]] $Arguments) {
@@ -22,7 +26,7 @@ function Test-Starts([string] $Exe) {
 }
 
 # The per-user package: the "no elevation" flag (bit 8 of the Word Count summary property) is set.
-$user = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-x64-user.msi")).Path
+$user = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch-user.msi")).Path
 $installer = New-Object -ComObject WindowsInstaller.Installer
 $summary = $installer.GetType().InvokeMember('SummaryInformation', 'GetProperty', $null, $installer, @($user, 0))
 $words = $summary.GetType().InvokeMember('Property', 'GetProperty', $null, $summary, @(15))
@@ -33,7 +37,7 @@ Invoke-Msi @('/x', "`"$user`"", '/qn')
 if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow')) { throw 'the per-user folder stayed after uninstall' }
 
 # The per-machine package, with the three properties.
-$machine = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-x64.msi")).Path
+$machine = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch.msi")).Path
 Invoke-Msi @('/i', "`"$machine`"", '/qn', 'SHELLGLOW_UPDATES_CHECK=0', 'SHELLGLOW_AI_ACCESS=1', 'SHELLGLOW_LANGUAGE=pt-PT',
     '/l*v', "`"$env:RUNNER_TEMP\machine.log`"")
 Test-Starts (Join-Path $env:ProgramFiles 'Shellglow\shellglow.exe')
@@ -47,4 +51,8 @@ if (Test-Path (Join-Path $env:ProgramFiles 'Shellglow\shellglow.exe')) { throw '
 if ((Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).'updates.check' -ne $null) {
     throw 'the recommended values stayed after uninstall'
 }
-Write-Output 'both installers install, start and uninstall'
+# The portable copy starts from wherever it is unpacked.
+$portable = Join-Path $env:RUNNER_TEMP "portable-$Arch"
+Expand-Archive -LiteralPath (Join-Path $Dist "Shellglow-$Version-windows-$Arch.zip") -DestinationPath $portable -Force
+Test-Starts (Join-Path $portable 'Shellglow\shellglow.exe')
+Write-Output "both $Arch installers install, start and uninstall; the portable copy starts"
