@@ -12,6 +12,12 @@ concurrency:
 # Nothing here writes to the repository.
 permissions:
   contents: read
+# A fresh machine gains nothing from incremental builds, and line numbers are all a failing test needs:
+# both make the builds smaller and faster.
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
 jobs:
   # The newest successful run on main, whose budget results a pull request is compared with (ADR 0004 #1).
   baseline:
@@ -43,6 +49,11 @@ jobs:
     env: { SHELLGLOW_BUDGET_NAME: "${{ matrix.name }}" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      # Defender scans every file the compiler writes, which makes Windows builds far slower; the runner is
+      # a throwaway machine that only builds this repository.
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
       - if: matrix.setup
         run: ${{ matrix.setup }}
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
