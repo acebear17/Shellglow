@@ -133,5 +133,28 @@ fn owner_only(path: &Path) -> io::Result<()> {
         .arg(format!("*{sid}:F"))
         .stdout(Stdio::null())
         .status()?;
-    if done.success() { Ok(()) } else { Err(failed()) }
+    if !done.success() {
+        return Err(failed());
+    }
+    // A program running as an administrator gives what it creates entries for SYSTEM and the Administrators
+    // group as well, which aren't inherited, so the step above leaves them: take them away too, unless one is
+    // the owner itself.
+    for other in [SYSTEM, ADMINISTRATORS].into_iter().filter(|other| *other != sid) {
+        let done = program("icacls.exe")
+            .arg(path)
+            .args(["/remove:g"])
+            .arg(format!("*{other}"))
+            .stdout(Stdio::null())
+            .status()?;
+        if !done.success() {
+            return Err(failed());
+        }
+    }
+    Ok(())
 }
+
+/// The local system account and the local Administrators group.
+#[cfg(windows)]
+const SYSTEM: &str = "S-1-5-18";
+#[cfg(windows)]
+const ADMINISTRATORS: &str = "S-1-5-32-544";
