@@ -144,20 +144,15 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "linux-${{ matrix.os }}", path: dist/* }
-  # One list of every file's SHA-256, signed with the release key when the project has one, and the release
-  # the app's updater reads (ADR 0019). Only for a release tag: a trial run stops before this.
-  # The signing key is a secret of the "release" environment, so only a run a maintainer approves there (and,
-  # with tag protection, only a tag a maintainer may push) can read it.
-  publish:
-    if: github.event_name == 'push'
+  # One list of every file's SHA-256, signed with the release key (ADR 0019). This runs in a trial run too, so a
+  # signing key that is missing, damaged or not the one the app trusts is found before any tag is pushed.
+  # The signing key is a secret of the "release" environment, so only a run a maintainer approves there can
+  # read it.
+  sign:
     needs: [windows, winget, linux]
     runs-on: ubuntu-24.04
     environment: release
-    permissions:
-      contents: write
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-        with: { sparse-checkout: scripts }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { path: dist, merge-multiple: true }
       # The Group Policy templates travel as one file, so the release is a flat list of files.
@@ -169,21 +164,46 @@ jobs:
         run: |
           if [ -z "$KEY" ]; then
             [ -z "$SHELLGLOW_RELEASE_KEY" ] || { echo "the app expects signed releases, but the signing key isn't set"; exit 1; }
+            echo "::warning::no release key: this release is not signed"
             exit 0
           fi
           umask 077
           trap 'shred -u "$RUNNER_TEMP/release.pem" "$RUNNER_TEMP/sig.bin" 2>/dev/null || true' EXIT
           printf '%s\n' "$KEY" > "$RUNNER_TEMP/release.pem"
+          openssl pkey -in "$RUNNER_TEMP/release.pem" -noout || { echo "the signing key can't be read: paste the whole file, BEGIN and END lines included"; exit 1; }
           # The key must be the one the app was built to trust, or every installed copy would refuse the update.
           public=$(openssl pkey -in "$RUNNER_TEMP/release.pem" -pubout -outform DER | tail -c 32 | base64 -w0)
           if [ "$public" != "$SHELLGLOW_RELEASE_KEY" ]; then
-            shred -u "$RUNNER_TEMP/release.pem" 2>/dev/null
             echo "the signing key doesn't match SHELLGLOW_RELEASE_KEY"
             exit 1
           fi
           openssl pkeyutl -sign -inkey "$RUNNER_TEMP/release.pem" -rawin -in dist/SHA256SUMS -out "$RUNNER_TEMP/sig.bin"
           base64 -w0 "$RUNNER_TEMP/sig.bin" > dist/SHA256SUMS.sig
-          rm -f "$RUNNER_TEMP/release.pem" "$RUNNER_TEMP/sig.bin"
+      # Checked the way the app checks it: the signature against the public key built into the app, from the
+      # repository variable alone.
+      - name: The app would accept the signature
+        if: vars.SHELLGLOW_RELEASE_KEY != ''
+        run: |
+          [ -f dist/SHA256SUMS.sig ] || { echo "no signature was made"; exit 1; }
+          { printf '\x30\x2a\x30\x05\x06\x03\x2b\x65\x70\x03\x21\x00'; printf '%s' "$SHELLGLOW_RELEASE_KEY" | base64 -d; } > "$RUNNER_TEMP/public.der"
+          [ "$(wc -c < "$RUNNER_TEMP/public.der")" -eq 44 ] || { echo "SHELLGLOW_RELEASE_KEY isn't the base64 of 32 bytes"; exit 1; }
+          base64 -d dist/SHA256SUMS.sig > "$RUNNER_TEMP/sig.bin"
+          openssl pkeyutl -verify -pubin -keyform DER -inkey "$RUNNER_TEMP/public.der" -rawin -in dist/SHA256SUMS -sigfile "$RUNNER_TEMP/sig.bin"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: release, path: dist/* }
+  # The release the app's updater reads. Only for a release tag: a trial run stops after signing.
+  publish:
+    if: github.event_name == 'push'
+    needs: sign
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { sparse-checkout: scripts }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: release, path: dist }
       # Checked again just before publishing: another release may have been published while this one built.
       - name: The version is still newer than every published release
         env: { GH_TOKEN: "${{ github.token }}" }

@@ -123,7 +123,7 @@ Releases are tagged `v` plus a [SemVer](https://semver.org/) version, such as `v
 
 Each release has, for Windows on x64 and ARM64, an installer for everyone, an installer for one person and a portable zip; for Linux on x86_64 and ARM64, a `.deb`, an `.rpm` and an AppImage, plus the Arch recipe; the Group Policy templates, the winget manifests, a software bill of materials per platform, and `SHA256SUMS` with its signature.
 
-Because a release tag can't be moved or deleted, a release that fails spends its version number. Before tagging, start the release workflow by hand on `main` (Actions, **release**, **Run workflow**): it builds and checks every file the same way and publishes nothing, and the files can be downloaded from the run.
+Because a release tag can't be moved or deleted, a release that fails spends its version number. Before tagging, start the release workflow by hand on `main` (Actions, **release**, **Run workflow**): it builds and checks every file the same way, signs the list with the release key and checks the signature as the app would, and publishes nothing. The files can be downloaded from the run.
 
 ## Commit messages
 
