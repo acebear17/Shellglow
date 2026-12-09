@@ -1,0 +1,221 @@
+# Terminals {#terminal}
+
+Die Seite **Terminals** zeigt das Terminal des Tabs, in dem Sie sich befinden. Ist nichts geöffnet, zeigt sie **Kein Terminal geöffnet** und bietet **Hosts** und **Lokales Terminal** an.
+
+Die Symbolleiste über dem Terminal enthält von links nach rechts: **Rechts teilen**, **Unten teilen**, **Vier Bereiche**, **Auf einen Bereich fokussieren**, **In alle Bereiche eingeben**, **Ausgabe aufzeichnen**, **Makro aufzeichnen** und **Suchen**, und rechts **Arbeitsbereich speichern** und **Dateien auf diesem Host**.
+
+#### Tasten für jeden Tag
+
+- **Strg+Umschalt+C** kopiert den markierten Text, und **Strg+Umschalt+V** oder **Umschalt+Einfg** fügt ein.
+- Markieren Sie Text mit der Maus; ein Doppelklick markiert ein Wort. Ein Klick mit der mittleren Maustaste fügt ein.
+- Ein Rechtsklick öffnet ein Menü: **Kopieren**, **Einfügen**, **Alles auswählen**, **Suchen**, **Rechts teilen**, **Unten teilen**, **Dateien auf diesem Host**, **Schreibgeschützt**, **Verlauf löschen**, **Terminal zurücksetzen** und **Text in Datei speichern**.
+- **Umschalt+Bild auf** und **Umschalt+Bild ab** blättern durch frühere Ausgaben zurück. Wenn Sie nach oben geblättert haben, erscheint **Zum Ende** in der Symbolleiste und bringt Sie nach unten; Tippen tut das ebenfalls.
+- **Strg+=** und **Strg+-** machen den Text größer oder kleiner.
+- **Strg+Leertaste** schlägt Befehle vor, die Sie früher eingegeben haben.
+
+Wenn das Terminal schmaler oder breiter wird, zum Beispiel wenn Sie den Dateibereich daneben öffnen, wird bereits angezeigter Text an die neue Breite umbrochen, wie in anderen Terminals: Das Ende einer langen Zeile rutscht in die nächste Zeile und beginnt an deren linkem Rand. Etwas, das der Server für die alte Breite gezeichnet hat, etwa ein Anmeldebanner, kann zerstückelt aussehen, bis es erneut ausgegeben wird. Der Server erfährt die neue Größe, sobald Sie mit dem Ändern der Größe aufhören.
+
+Links in der Ausgabe lassen sich anklicken. Verbirgt der Text eines Links, wohin er wirklich führt, fragt Shellglow zuerst **Diesen Link öffnen?**. **Schreibgeschützt** verhindert, dass Ihre Eingaben die Sitzung erreichen; das ist nützlich, wenn Sie nur zusehen möchten.
+
+Schriftart, Farben, Cursor und Verlauf können Sie in den [Einstellungen](#settings) ändern. Alle Tastenkürzel stehen unter [Tastenkürzel](#shortcuts).
+
+@index: Terminal; kopieren; einfügen; Verlauf; Strg+Umschalt+C; Strg+Umschalt+V; Zoom; Schriftgröße; Schreibgeschützt; Kontextmenü; Rechtsklickmenü; Zeilenumbruch; Größe ändern; Zum Ende
+
+## Tabs {#terminal-tabs}
+
+Jede Sitzung öffnet sich in einem Tab in der Titelleiste. Ein Punkt auf dem Tab zeigt seinen Zustand: grün, wenn verbunden, gelb, während die Verbindung aufgebaut oder erneut versucht wird, rot, wenn sie beendet ist. Ein Tab mit neuer Ausgabe, die Sie noch nicht gesehen haben, erscheint fett, mit einem kleinen Punkt.
+
+#### Öffnen und schließen
+
+- **Strg+T** oder die Schaltfläche **+** (**Neuer Tab**) öffnet einen neuen Tab mit Ihren Hosts, in dem Sie einen auswählen oder eine Adresse eingeben können.
+- **Strg+Umschalt+T** öffnet ein Terminal auf diesem Computer.
+- Schließen Sie einen Tab mit seinem **×** (**Tab schließen**), einem Klick mit der mittleren Maustaste oder **Schließen** in seinem Menü. Ist noch etwas verbunden, fragt Shellglow zuerst **Diesen Tab schließen?**.
+- **Strg+Umschalt+W** schließt den Bereich, in dem Sie sich befinden.
+
+#### Zwischen Tabs wechseln
+
+**Strg+Tab** wechselt zum nächsten Tab und **Strg+Umschalt+Tab** zum vorherigen. **Alt+1** bis **Alt+9** springen direkt zu einem Tab.
+
+#### Neu anordnen
+
+- Ziehen Sie einen Tab entlang der Leiste, um seine Position zu ändern.
+- Ziehen Sie einen Tab aus dem Fenster heraus, um ihm ein eigenes Fenster zu geben. Tabs in diesem Fenster funktionieren genauso.
+- Um ihn zurückzuholen, klicken Sie mit der rechten Maustaste darauf und wählen Sie **Zurück zum Hauptfenster**. **In eigenem Fenster öffnen** im selben Menü bewirkt das Gegenteil.
+- Ziehen Sie einen Tab nach unten über das Terminal, und wenn **Loslassen, um es daneben anzuzeigen** erscheint, lassen Sie los: Er wird zu einem Bereich neben den anderen.
+- Halten Sie einen gezogenen Tab einen Moment über einen anderen Tab, um diesen in den Vordergrund zu holen.
+
+Doppelklicken Sie auf einen Tab oder wählen Sie **Umbenennen** in seinem Menü, um ihm einen anderen Namen zu geben. **Tab-Farbe** im Host-Editor färbt die Tabs eines Hosts.
+
+@index: Tabs; neuer Tab; Tab schließen; Strg+T; Strg+Tab; Tab ziehen; eigenes Fenster; Tab umbenennen
+
+## Geteilte Bereiche {#terminal-split}
+
+Ein Tab kann bis zu 16 Terminals nebeneinander zeigen, Bereiche genannt.
+
+- **Rechts teilen** (**Strg+Umschalt+D**) fügt neben dem aktuellen Bereich einen Bereich hinzu.
+- **Unten teilen** (**Strg+Umschalt+E**) fügt darunter einen Bereich hinzu.
+- **Vier Bereiche** füllt den Tab mit einem Raster aus vier.
+
+Ein neuer Bereich öffnet eine weitere Sitzung zum selben Host oder eine weitere Shell auf diesem Computer.
+
+Ziehen Sie die Lücke zwischen zwei Bereichen, um ihre Größe zu ändern. Klicken Sie auf einen Bereich, oder verwenden Sie **Alt+Umschalt** mit einer Pfeiltaste, um zwischen Bereichen zu wechseln. Der aktuelle Bereich hat einen farbigen Rand.
+
+#### Einen Bereich verschieben
+
+Jeder Bereich hat eine Titelleiste. Ziehen Sie sie:
+
+- auf einen anderen Bereich, um die beiden zu tauschen (**Plätze tauschen**);
+- auf die Tabs, um daraus einen eigenen Tab zu machen (**Eigener Tab**);
+- aus dem Fenster heraus, um ihm ein eigenes Fenster zu geben (**Eigenes Fenster**).
+
+Schließen Sie einen Bereich mit dem **×** in seiner Titelleiste. Enthält ein Tab nur einen Bereich, ist die Titelleiste ausgeblendet.
+
+@index: geteilte Bereiche; Bereiche teilen; Rechts teilen; Unten teilen; vier Bereiche; Raster; Strg+Umschalt+D; Strg+Umschalt+E; Bereich verschieben; Split
+
+## Fokusmodus {#terminal-focus}
+
+Hat ein Tab mehrere Bereiche, zeigt **Auf einen Bereich fokussieren** (die Schaltfläche in der Symbolleiste) nur den aktuellen Bereich, über den ganzen Tab. Die anderen Bereiche laufen unsichtbar weiter.
+
+Klicken Sie erneut auf die Schaltfläche, um wieder alle Bereiche zu sehen. Auch das Teilen des Tabs holt sie alle zurück.
+
+Der Fokusmodus gehört zum Tab: Andere Tabs behalten ihre eigene Anordnung.
+
+@index: Fokusmodus; ein Bereich; volle Größe; Bereich vergrößern
+
+## In mehrere Bereiche eingeben {#terminal-broadcast}
+
+Manchmal möchten Sie dasselbe auf mehreren Servern gleichzeitig eingeben, zum Beispiel um auf jedem eine Einstellung zu prüfen.
+
+1. Öffnen Sie die Server als Bereiche eines Tabs (siehe [Geteilte Bereiche](#terminal-split)).
+2. Klicken Sie in der Symbolleiste auf **In alle Bereiche eingeben**.
+3. Die Titelleiste jedes Bereichs hat nun eine Schaltfläche **Auch hier eingeben**. Schalten Sie sie für jeden Bereich ein, der Ihre Eingaben erhalten soll.
+
+Was Sie im aktuellen Bereich eingeben, wird dann auch an jeden gewählten Bereich gesendet. Klicken Sie erneut auf **In alle Bereiche eingeben**, um aufzuhören.
+
+Vorsicht: Ein so eingegebener Befehl läuft auf allen gewählten Servern gleichzeitig. Um einen gespeicherten Befehl an viele Hosts zu senden, ist ein Snippet oft übersichtlicher (siehe [Snippets](#snippets)).
+
+@index: Broadcast; in alle Bereiche eingeben; Auch hier eingeben; mehrere Server; an alle senden
+
+## Ausgabe und Makros aufzeichnen {#terminal-record}
+
+#### Ausgabe aufzeichnen
+
+Klicken Sie in der Symbolleiste auf **Ausgabe aufzeichnen**, um alles, was das Terminal zeigt, in einer Protokolldatei zu speichern. Shellglow meldet **Diese Sitzung wird aufgezeichnet**, und im Bereich erscheint ein roter Punkt. Klicken Sie erneut, um aufzuhören (**Aufzeichnung gestoppt**).
+
+Um einen Host jedes Mal aufzuzeichnen, schalten Sie **Ausgabe aufzeichnen** im Abschnitt **Terminal** des Host-Editors ein. Ihre Protokolle finden Sie auf der Seite [Protokolle](#logs).
+
+#### Ein Makro aufzeichnen
+
+Ein Makro merkt sich, was Sie eingeben, sodass Sie es später abspielen können.
+
+1. Klicken Sie auf **Makro aufzeichnen**.
+2. Tippen Sie wie gewohnt.
+3. Klicken Sie erneut auf die Schaltfläche, um aufzuhören. Shellglow meldet **Makro gespeichert als**, gefolgt von seinem Namen.
+
+Ihre Makros werden bei Ihren Snippets aufbewahrt, wo Sie sie umbenennen, bearbeiten und abspielen können (siehe [Makros](#snippets-macros)).
+
+Ihre Organisation kann Makros ausschalten.
+
+@index: Ausgabe aufzeichnen; Sitzungsprotokoll; Aufzeichnung; Makro; Makro aufzeichnen; abspielen
+
+## Text suchen {#terminal-find}
+
+So suchen Sie Text in einem Terminal, auch in dem, was oben hinausgerollt ist:
+
+1. Drücken Sie **Strg+Umschalt+F**, klicken Sie in der Symbolleiste auf **Suchen**, oder wählen Sie **Suchen** im Kontextmenü.
+2. Tippen Sie in das Feld **In diesem Terminal suchen**. Treffer werden beim Tippen markiert, und das Feld zeigt, wie viele es gibt.
+3. Drücken Sie die **Eingabetaste** oder klicken Sie auf **Vorheriges**, um zum Treffer darüber zu gelangen, und auf **Nächstes** für den darunter.
+4. Drücken Sie **Esc** oder klicken Sie auf **Schließen**, wenn Sie fertig sind.
+
+Wie weit zurück Sie suchen können, hängt davon ab, wie viele Zeilen das Terminal behält; das können Sie in den [Einstellungen](#settings) ändern.
+
+@index: suchen; im Terminal suchen; Strg+Umschalt+F; im Verlauf suchen
+
+## Sicher kopieren und einfügen {#terminal-paste}
+
+Einfügen in ein Terminal führt Befehle aus, daher prüft Shellglow zuerst, was Sie einfügen. Hat es mehrere Zeilen oder sieht es gefährlich aus, zeigt Shellglow es in einem Fenster **Das einfügen?**, statt es sofort einzufügen.
+
+Das Fenster sagt, was es gefunden hat, zum Beispiel, dass der Text:
+
+- mehrere Zeilen hat, von denen jede sofort laufen kann;
+- etwas herunterlädt und sofort ausführt;
+- eine Startdatei Ihrer Shell ändert;
+- Dateien über das ganze System entpackt oder viel löschen oder überschreiben kann;
+- unsichtbare Zeichen, Steuerzeichen oder Buchstaben enthält, die nur normal aussehen;
+- mit einem Zeilenende aufhört und daher sofort läuft.
+
+Riskante Wörter sind im Text markiert: rot für **Evtl. nicht umkehrbar**, gelb für **Ändert das System**. **Sie können den Text vorher ändern.** Wählen Sie dann **Einfügen** (oder **Strg+Eingabe**) oder **Abbrechen** (oder **Esc**).
+
+Shellglow markiert eingefügten Text außerdem so, dass Programme, die das unterstützen, ihn nicht so ausführen, als hätten Sie ihn getippt. Sie können diese Prüfungen ausschalten und für langsame serielle Geräte eine Pause nach jeder Zeile einfügen, in den [Einstellungen](#settings).
+
+@index: Einfügeschutz; Das einfügen?; gefährliches Einfügen; mehrzeiliges Einfügen; Bracketed Paste; Zwischenablage
+
+## Lokale Shells {#terminal-local}
+
+Shellglow öffnet auch Terminals auf dem Computer vor Ihnen.
+
+Die gefundenen Shells stehen unter **Dieser Computer** auf der Seite **Hosts**. Unter Windows können das PowerShell 7, PowerShell, die Eingabeaufforderung, Git Bash und jede installierte WSL-Distribution sein. Unter Linux sind es Ihre eigene Shell und die anderen installierten, etwa bash und zsh. Klicken Sie auf eine, um sie zu öffnen.
+
+**Strg+Umschalt+T**, die Schaltfläche **Lokales Terminal** und **Neues Terminal** im Menü des Infobereichs öffnen die erste Shell der Liste.
+
+Um eine bestimmte Shell mit eigenen Einstellungen zu behalten, fügen Sie einen Host hinzu und wählen Sie den Typ lokale Shell (mit einem **Programm**) oder **WSL** (mit einer **Distribution**). Siehe [Arten von Verbindungen](#hosts-protocols).
+
+Wenn Sie eine Datei von Ihrem Computer auf ein lokales Terminal ziehen, wird ihr Name eingetippt, bereit für einen Befehl.
+
+Ihre Organisation kann lokale Shells ausschalten.
+
+@index: lokale Shell; PowerShell; Eingabeaufforderung; Command Prompt; cmd; Git Bash; WSL; bash; lokales Terminal; Strg+Umschalt+T
+
+## Dateien neben einem Terminal {#terminal-files}
+
+Während Sie in einem SSH-Terminal arbeiten, können Sie die Dateien des Servers daneben sehen. Klicken Sie in der Symbolleiste auf **Dateien auf diesem Host**, oder wählen Sie es im Kontextmenü. Rechts öffnet sich ein Dateibereich; ziehen Sie seinen linken Rand, um ihn breiter oder schmaler zu machen, und klicken Sie auf **Dateien ausblenden**, um ihn zu schließen.
+
+Ist **Dem Terminalordner folgen** eingeschaltet, wechselt der Dateibereich jedes Mal in den Ordner, in dem sich das Terminal befindet, wenn Sie den Ordner wechseln.
+
+Im Dateibereich können Sie:
+
+- Ordner öffnen und Dateien bearbeiten, wie auf der Seite [Dateien](#files);
+- Dateien auswählen und auf **Herunterladen** klicken, um sie in Ihren Download-Ordner zu kopieren;
+- Dateien von Ihrem Computer darauf ziehen (**Zum Kopieren hier ablegen**), um sie in den angezeigten Ordner zu kopieren.
+
+Übertragungen erscheinen unten im Bereich. Ist der Tab keine SSH-Verbindung, zeigt der Bereich **Keine Dateien anzuzeigen**.
+
+@index: Dateibereich; Dateien neben dem Terminal; Dem Terminalordner folgen; herunterladen; hochladen; Drag and Drop; ziehen und ablegen
+
+## Erneut verbinden {#terminal-reconnect}
+
+Wenn eine Verbindung nicht einfach funktioniert, sagt ein Hinweis unten im Bereich, was gerade geschieht, etwa **Verbinde…**, oder warum die Sitzung endete.
+
+#### Wenn die Leitung abbricht
+
+Geht eine Verbindung verloren, versucht Shellglow es von selbst erneut und meldet **Verbindung verloren. Neuer Versuch in** so und so vielen Sekunden. Die Wartezeit wächst nach jedem Versuch, bis zu einer Grenze (60 Sekunden, sofern in den [Einstellungen](#settings) nicht geändert).
+
+Sie können das für einen Host mit **Bei Verbindungsabbruch neu verbinden** im Host-Editor ausschalten, oder für alle Hosts in den Einstellungen.
+
+#### Wenn die Sitzung beendet ist
+
+Endet die Sitzung, zum Beispiel weil Sie sich abgemeldet haben oder der Server die Verbindung geschlossen hat, sagt der Hinweis, warum. Wählen Sie **Erneut verbinden**, oder drücken Sie die **Eingabetaste** im Bereich, um sie neu zu starten. **Schließen** schließt den Bereich.
+
+Wenn eine Verbindung immer wieder fehlschlägt, siehe [Verbindungsfehler](#trouble-connect) und [Wenn eine Sitzung endet](#trouble-ended).
+
+@index: erneut verbinden; neu verbinden; Verbindung verloren; Erneut verbinden; abgebrochene Verbindung; Sitzung beendet
+
+## Serverschlüssel {#terminal-server-keys}
+
+Jeder SSH-Server hat einen Schlüssel, der beweist, dass er der Server ist, den Sie meinen. Shellglow merkt sich den Schlüssel jedes Servers und prüft ihn bei jeder Verbindung.
+
+#### Ein neuer Server
+
+Wenn Sie sich zum ersten Mal mit einem Server verbinden, fragt Shellglow, ob Sie ihm vertrauen, und zeigt seinen Fingerabdruck. **Sie haben sich noch nie mit diesem Server verbunden. Prüfen Sie, ob sein Fingerabdruck der erwartete ist.** Wählen Sie:
+
+- **Vertrauen**, um zu verbinden und sich den Schlüssel zu merken;
+- **Nur dieses Mal**, um zu verbinden, ohne ihn sich zu merken;
+- **Abbrechen**, um aufzuhören.
+
+#### Ein geänderter Schlüssel
+
+Unterscheidet sich der Schlüssel eines Servers von dem, den Shellglow sich gemerkt hat, warnt es Sie, dass sich der Schlüssel des Servers geändert hat (**Der Schlüssel von**, gefolgt vom Namen des Servers, **hat sich geändert**), und zeigt beide Schlüssel (**Vorher:** und **Jetzt:**). **Jemand gibt sich vielleicht als dieser Server aus, oder er wurde neu installiert. Fahren Sie nur fort, wenn Sie den Grund kennen.** Wenn Sie unsicher sind, wählen Sie **Abbrechen** und fragen Sie die Person, die den Server betreut.
+
+Ihre Organisation kann festlegen, neue Server ohne Nachfrage zu akzeptieren oder jeden Server abzulehnen, der nicht schon bekannt ist. Ein geänderter Schlüssel wird nie stillschweigend akzeptiert.
+
+@index: Serverschlüssel; Host-Schlüssel; Fingerabdruck; Vertrauen; Nur dieses Mal; geänderter Schlüssel; bekannte Hosts; known_hosts

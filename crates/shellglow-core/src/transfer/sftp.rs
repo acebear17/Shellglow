@@ -1,0 +1,457 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Files on an SSH server.
+
+use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem};
+use crate::session::ssh::Ssh;
+use crate::transfer::local::{partial_path as partial, unfinished_name};
+use crate::transfer::tree::{Tree, remove_tree};
+use crate::{Error, Result};
+use russh_sftp::client::SftpSession;
+use russh_sftp::client::error::Error as SftpError;
+use russh_sftp::client::fs::{File, Metadata};
+use russh_sftp::protocol::{OpenFlags, StatusCode};
+use std::collections::HashMap;
+use std::pin::Pin;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::task::{Context, Poll};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt, ReadBuf};
+use tokio::sync::{Mutex, Notify};
+
+pub struct Sftp {
+    label: String,
+    session: SftpSession,
+    /// Files kept open between chunks, for speed.
+    reading: Mutex<HashMap<String, (File, u64)>>,
+    writing: Mutex<HashMap<String, Writing>>,
+    /// Bytes that came in, and those of them that were parts of files.
+    received: Arc<Arrivals>,
+    given: AtomicU64,
+}
+
+/// The most bytes a folder may take to list.
+const MAX_LISTING: u64 = 64 << 20;
+
+/// A folder being removed, one name at a time.
+struct Emptying<'a>(&'a Sftp);
+
+impl Tree for Emptying<'_> {
+    async fn children(&mut self, folder: &str) -> Result<Vec<(String, bool)>> {
+        let found = self.0.read_folder(folder).await?;
+        Ok(found.into_iter().map(|(name, m)| (name, m.is_dir())).collect())
+    }
+    async fn remove_file(&mut self, path: &str) -> Result<()> {
+        self.0.session.remove_file(path).await.map_err(oops)
+    }
+    async fn remove_folder(&mut self, path: &str) -> Result<()> {
+        self.0.session.remove_dir(path).await.map_err(oops)
+    }
+}
+
+/// How much came in, and a bell that rings when more does while a folder is being listed.
+#[derive(Default)]
+struct Arrivals {
+    bytes: AtomicU64,
+    listing: AtomicUsize,
+    more: Notify,
+}
+
+impl Arrivals {
+    /// Waits until at least `most` more bytes than `counted` says came in.
+    async fn beyond(&self, counted: impl Fn() -> u64, most: u64) {
+        self.listing.fetch_add(1, Ordering::SeqCst);
+        let _done = Done(&self.listing);
+        let before = counted();
+        loop {
+            let more = self.more.notified();
+            tokio::pin!(more);
+            more.as_mut().enable();
+            if counted().saturating_sub(before) >= most {
+                return;
+            }
+            more.await;
+        }
+    }
+}
+
+/// Takes one away when dropped.
+struct Done<'a>(&'a AtomicUsize);
+impl Drop for Done<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_sub(1, Ordering::SeqCst);
+    }
+}
+
+/// Counts what comes in.
+struct Counted {
+    stream: crate::session::net::AnyStream,
+    read: Arc<Arrivals>,
+}
+impl AsyncRead for Counted {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let before = buf.filled().len();
+        let done = Pin::new(&mut self.stream).poll_read(cx, buf);
+        let n = buf.filled().len().saturating_sub(before) as u64;
+        if n > 0 {
+            self.read.bytes.fetch_add(n, Ordering::Relaxed);
+            if self.read.listing.load(Ordering::SeqCst) > 0 {
+                self.read.more.notify_waiters();
+            }
+        }
+        done
+    }
+}
+impl AsyncWrite for Counted {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        Pin::new(&mut self.stream).poll_write(cx, buf)
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.stream).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.stream).poll_shutdown(cx)
+    }
+}
+
+/// A file being written: the open file, how far it is, and the name it has until it is whole.
+struct Writing {
+    file: File,
+    at: u64,
+    place: String,
+}
+
+fn oops(e: SftpError) -> Error {
+    match e {
+        SftpError::Status(s) => match s.status_code {
+            StatusCode::NoSuchFile => Error::NotFound("there is no such file or folder".into()),
+            StatusCode::PermissionDenied => Error::Denied("the server doesn't let you do that".into()),
+            _ => Error::Protocol(s.error_message),
+        },
+        e => Error::Protocol(e.to_string()),
+    }
+}
+
+fn entry(name: String, m: &Metadata) -> Entry {
+    Entry {
+        name,
+        kind: if m.is_dir() {
+            EntryKind::Folder
+        } else if m.is_symlink() {
+            EntryKind::Link
+        } else {
+            EntryKind::File
+        },
+        size: m.size.unwrap_or(0),
+        modified: m.mtime.map(i64::from),
+        mode: m.permissions.map(|p| p & 0o7777),
+        owner: m.user.clone().or_else(|| m.uid.map(|u| u.to_string())),
+    }
+}
+
+impl Sftp {
+    /// Open the file to write. One that replaces another is written beside it first, so a lost connection
+    /// never leaves half a file where a whole one was.
+    async fn open_to_write(&self, path: &str, offset: u64) -> Result<Writing> {
+        let beside = partial(path);
+        // A new file is made private; it gets its own permissions once it is whole.
+        let private = || Metadata { permissions: Some(0o600), ..Metadata::empty() };
+        let plain = |m: &Metadata| !m.is_dir() && !m.is_symlink();
+        let replaces = self.session.symlink_metadata(path).await.is_ok_and(|m| plain(&m));
+        if offset > 0 {
+            // Only a plain file waiting beside it is continued: a link someone else put there never is.
+            let waiting = self.session.symlink_metadata(beside.as_str()).await.ok().filter(plain);
+            let place = if waiting.and_then(|m| m.size) == Some(offset) { beside } else { path.to_string() };
+            let flags = OpenFlags::CREATE | OpenFlags::WRITE;
+            let mut file = self
+                .session
+                .open_with_flags_and_attributes(place.as_str(), flags, private())
+                .await
+                .map_err(oops)?;
+            file.seek(std::io::SeekFrom::Start(offset)).await?;
+            return Ok(Writing { file, at: offset, place });
+        }
+        if replaces {
+            // Always a new file beside it: one someone else put there, or a link, is never written through.
+            let _ = self.session.remove_file(beside.as_str()).await;
+            let flags = OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE;
+            if let Ok(file) =
+                self.session.open_with_flags_and_attributes(beside.as_str(), flags, private()).await
+            {
+                return Ok(Writing { file, at: 0, place: beside });
+            }
+            // Where no new file may be made, the old one is written over.
+        }
+        let flags = OpenFlags::CREATE | OpenFlags::WRITE | OpenFlags::TRUNCATE;
+        let file = self.session.open_with_flags_and_attributes(path, flags, private()).await.map_err(oops)?;
+        Ok(Writing { file, at: 0, place: path.into() })
+    }
+    /// Put a finished file in the place of the one it replaces.
+    async fn put_in_place(&self, place: &str, path: &str) -> Result<()> {
+        let Ok(old) = self.session.metadata(path).await else {
+            return self.session.rename(place, path).await.map_err(oops);
+        };
+        // It keeps the old one's permissions.
+        let m = Metadata { permissions: old.permissions.map(|p| p & 0o7777), ..Metadata::empty() };
+        let _ = self.session.set_metadata(place, m).await;
+        if self.session.posix_rename(place, path).await.is_ok_and(|done| done) {
+            return Ok(());
+        }
+        // Servers that can't swap: the old one steps aside, and comes back when something goes wrong.
+        let aside = format!("{place}-old");
+        let _ = self.session.remove_file(aside.as_str()).await;
+        self.session.rename(path, aside.as_str()).await.map_err(oops)?;
+        if let Err(e) = self.session.rename(place, path).await {
+            let _ = self.session.rename(aside.as_str(), path).await;
+            return Err(oops(e));
+        }
+        let _ = self.session.remove_file(aside).await;
+        Ok(())
+    }
+    /// What is in a folder. A server that never stops sending is cut off.
+    async fn read_folder(&self, path: &str) -> Result<Vec<(String, Metadata)>> {
+        let other =
+            || self.received.bytes.load(Ordering::Relaxed).saturating_sub(self.given.load(Ordering::Relaxed));
+        let too_much = self.received.beyond(other, MAX_LISTING);
+        tokio::select! {
+            found = self.session.read_dir(path) => {
+                let found = found.map_err(oops)?;
+                Ok(found.map(|e| (e.file_name().to_string(), e.metadata())).collect())
+            }
+            () = too_much => Err(Error::Protocol("the folder is too large to list".into())),
+        }
+    }
+    /// Remove a folder and everything in it; links are removed as links.
+    async fn remove_folder(&self, path: &str) -> Result<()> {
+        remove_tree(&mut Emptying(self), path).await
+    }
+    pub async fn open(ssh: &Ssh, label: &str) -> Result<Self> {
+        Self::over(ssh.subsystem("sftp").await?, label).await
+    }
+    /// SFTP over any stream.
+    pub async fn over(stream: crate::session::net::AnyStream, label: &str) -> Result<Self> {
+        let received = Arc::new(Arrivals::default());
+        let stream = Counted { stream, read: received.clone() };
+        let session = SftpSession::new(stream).await.map_err(oops)?;
+        session.set_timeout(30);
+        Ok(Self {
+            label: label.into(),
+            session,
+            reading: Mutex::default(),
+            writing: Mutex::default(),
+            received,
+            given: AtomicU64::new(0),
+        })
+    }
+}
+
+impl FileSystem for Sftp {
+    fn label(&self) -> String {
+        self.label.clone()
+    }
+    fn home(&self) -> BoxFuture<'_, Result<String>> {
+        Box::pin(async { Ok(self.session.canonicalize(".").await.map_err(oops)?.to_string()) })
+    }
+    fn real_path<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            let found = self.session.canonicalize(path).await.map_err(oops)?.to_string();
+            // Some servers only tidy the text. Then a link is still in there, and it leads who knows where.
+            let mut at = String::new();
+            let parts: Vec<&str> = found.split('/').filter(|p| !p.is_empty()).collect();
+            for (i, part) in parts.iter().enumerate() {
+                at = format!("{at}/{part}");
+                match self.session.symlink_metadata(at.as_str()).await {
+                    Ok(m) if m.is_symlink() => {
+                        return Err(Error::Denied("it isn't certain where that path leads".into()));
+                    }
+                    Ok(_) => {}
+                    Err(e) if i + 1 == parts.len() => {
+                        // Not there yet: fine for a new file.
+                        if !matches!(oops(e), Error::NotFound(_)) {
+                            return Err(Error::Denied("it isn't certain where that path leads".into()));
+                        }
+                    }
+                    // Drives of Windows can't always be looked at.
+                    Err(_) if i == 0 && part.ends_with(':') => {}
+                    Err(e) => return Err(oops(e)),
+                }
+            }
+            Ok(found)
+        })
+    }
+    fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
+        Box::pin(async move {
+            // Links stay links: followed blindly, one that points up would go round for ever.
+            let found = self.read_folder(path).await?;
+            // Files still being written are not there yet.
+            Ok(found
+                .into_iter()
+                .filter(|(name, _)| unfinished_name(name).is_none())
+                .map(|(name, m)| entry(name, &m))
+                .collect())
+        })
+    }
+    fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        Box::pin(async move {
+            let m = self.session.metadata(path).await.map_err(oops)?;
+            let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or("").to_string();
+            Ok(entry(name, &m))
+        })
+    }
+    fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
+        Box::pin(async move {
+            let kept = self.reading.lock().await.remove(path);
+            let mut f = match kept {
+                Some((f, at)) if at == offset => f,
+                _ => {
+                    let mut f = self.session.open(path).await.map_err(oops)?;
+                    if offset > 0 {
+                        f.seek(std::io::SeekFrom::Start(offset)).await?;
+                    }
+                    f
+                }
+            };
+            let mut buf = vec![0u8; len];
+            let mut n = 0;
+            while n < len {
+                let Some(space) = buf.get_mut(n..) else { break };
+                match f.read(space).await? {
+                    0 => break,
+                    k => n += k,
+                }
+            }
+            buf.truncate(n);
+            self.given.fetch_add(n as u64, Ordering::Relaxed);
+            if n == len {
+                self.reading.lock().await.insert(path.to_string(), (f, offset + n as u64));
+            } else {
+                let _ = f.close().await;
+            }
+            Ok(buf)
+        })
+    }
+    fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let kept = self.writing.lock().await.remove(path);
+            let mut w = match kept {
+                Some(w) if w.at == offset && offset > 0 => w,
+                _ => self.open_to_write(path, offset).await?,
+            };
+            w.file.write_all(data).await?;
+            w.at += data.len() as u64;
+            self.writing.lock().await.insert(path.to_string(), w);
+            Ok(())
+        })
+    }
+    fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let kept = self.writing.lock().await.remove(path);
+            let place = match kept {
+                Some(mut w) => {
+                    w.file.flush().await?;
+                    w.file.close().await?;
+                    w.place
+                }
+                // Written by an earlier connection: what waits beside it still has to be put in place.
+                None => {
+                    let beside = partial(path);
+                    let waits = self
+                        .session
+                        .symlink_metadata(beside.as_str())
+                        .await
+                        .is_ok_and(|m| !m.is_dir() && !m.is_symlink());
+                    if waits { beside } else { path.to_string() }
+                }
+            };
+            if place != path {
+                return self.put_in_place(&place, path).await;
+            }
+            self.session.symlink_metadata(path).await.map(|_| ()).map_err(oops)
+        })
+    }
+    fn finish_new<'a>(&'a self, path: &'a str, mode: Option<u32>) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.finish(path).await?;
+            // It was made private; servers usually give new files 644.
+            let _ = self.chmod(path, mode.unwrap_or(0o644)).await;
+            Ok(())
+        })
+    }
+    fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { self.session.create_dir(path).await.map_err(oops) })
+    }
+    fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { self.session.rename(from, to).await.map_err(oops) })
+    }
+    fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            // Nothing is left open on what goes away, nor on what was being written beside it.
+            let name = path.rsplit('/').next().unwrap_or_default();
+            let real = unfinished_name(name).map(|n| crate::fs::join(&crate::fs::parent(path), n));
+            for p in std::iter::once(path).chain(real.as_deref()) {
+                let (r, w) = (self.reading.lock().await.remove(p), self.writing.lock().await.remove(p));
+                drop((r, w));
+            }
+            if !is_folder {
+                return self.session.remove_file(path).await.map_err(oops);
+            }
+            // A link to a folder is removed as a link: what it points to stays.
+            if self.session.symlink_metadata(path).await.is_ok_and(|m| m.is_symlink()) {
+                return self.session.remove_file(path).await.map_err(oops);
+            }
+            self.remove_folder(path).await
+        })
+    }
+    fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let m = Metadata { permissions: Some(mode & 0o7777), ..Metadata::empty() };
+            self.session.set_metadata(path, m).await.map_err(oops)
+        })
+    }
+    fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let t = u32::try_from(seconds).map_err(|_| Error::Invalid("that date is out of range".into()))?;
+            let m = Metadata { atime: Some(t), mtime: Some(t), ..Metadata::empty() };
+            self.session.set_metadata(path, m).await.map_err(oops)
+        })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_listing_is_cut_off_as_soon_as_too_much_has_come_in() {
+        let (near, mut far) = tokio::io::duplex(64);
+        let arrivals = Arc::new(Arrivals::default());
+        let mut counted = Counted { stream: Box::new(near), read: arrivals.clone() };
+        let reading = tokio::spawn(async move {
+            let mut sink = [0u8; 16];
+            while counted.read(&mut sink).await.is_ok_and(|n| n > 0) {}
+        });
+        let waiting = {
+            let arrivals = arrivals.clone();
+            tokio::spawn(async move {
+                let counted = || arrivals.bytes.load(Ordering::Relaxed);
+                arrivals.beyond(counted, 40).await;
+            })
+        };
+        tokio::task::yield_now().await;
+        far.write_all(&[1; 20]).await.unwrap();
+        tokio::task::yield_now().await;
+        assert!(!waiting.is_finished(), "not enough yet");
+        far.write_all(&[2; 20]).await.unwrap();
+        tokio::time::timeout(std::time::Duration::from_secs(5), waiting).await.unwrap().unwrap();
+        assert_eq!(arrivals.listing.load(Ordering::SeqCst), 0, "nobody waits any more");
+        drop(far);
+        reading.await.unwrap();
+    }
+}

@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# SHA-256 of the Skia prebuilt binaries the renderer evaluation may build with (ADR 0021 R4, G10), one per line:
+# <sha256>  <file name>
+# The files must match skia-bindings in Cargo.lock. Empty until the maintainer records the first download.

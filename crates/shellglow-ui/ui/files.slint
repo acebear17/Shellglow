@@ -1,0 +1,175 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Theme } from "theme.slint";
+import { Api, SideData } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Field, Choice, Empty, Label, Icon } from "widgets.slint";
+
+component Head inherits Rectangle {
+    in property <string> text;
+    in property <int> mark;
+    callback clicked();
+    accessible-role: button;
+    accessible-label: text;
+    accessible-action-default => { root.clicked(); }
+    background: t.has-hover ? Theme.hover : transparent;
+    t := TouchArea { clicked => { root.clicked(); } }
+    Label { x: 8px; width: parent.width - 10px; text: root.text + (root.mark == 1 ? " ↑" : root.mark == 2 ? " ↓" : ""); font-size: Theme.t-small; color: Theme.soft; }
+}
+
+export component Side inherits Rectangle {
+    in-out property <SideData> data;
+    in property <int> which;
+    property <bool> dock: which == 2;
+    property <bool> picker: which == 3;
+    background: Theme.panel;
+    border-radius: dock ? 0px : Theme.r2;
+    border-width: dock ? 0px : 1px;
+    border-color: Theme.line;
+    clip: true;
+    // Columns drop out as the side narrows, measured in the same scaled units as the columns themselves.
+    property <length> w-date: root.width > 520px * Theme.scale ? 132px * Theme.scale : 0px;
+    property <length> w-size: 78px * Theme.scale;
+    property <length> w-mode: root.width > 640px * Theme.scale ? 92px * Theme.scale : 0px;
+    property <length> w-name: max(root.width - w-date - w-size - w-mode - 12px, 60px * Theme.scale);
+    property <length> tall: 30px * Theme.scale;
+    VerticalLayout {
+        HorizontalLayout {
+            padding: Theme.s2;
+            spacing: 4px;
+            height: 50px * Theme.scale;
+            if root.dock || root.picker : Label { text: @tr("Files"); font-weight: 600; horizontal-stretch: 1; }
+            if !root.dock && !root.picker : Choice { horizontal-stretch: 1; options: Api.places; index <=> root.data.place; picked(i) => { Api.file-place(root.which, i); } }
+            IconButton { size: 34px * Theme.scale; icon: Icons.up; tip: @tr("Up"); clicked => { Api.file-up(root.which); } }
+            IconButton { size: 34px * Theme.scale; icon: Icons.refresh; tip: @tr("Refresh"); clicked => { Api.file-refresh(root.which); } }
+            IconButton { size: 34px * Theme.scale; icon: Icons.eye; tip: @tr("Show hidden files"); on: root.data.hidden; clicked => { Api.file-hidden(root.which); } }
+            if root.dock : IconButton { size: 34px * Theme.scale; icon: Icons.right; tip: @tr("Hide files"); clicked => { Api.toggle-dock(); } }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s2;
+            padding-right: Theme.s2;
+            padding-bottom: Theme.s2;
+            spacing: 4px;
+            height: 42px * Theme.scale;
+            Field { horizontal-stretch: 2; mono: true; placeholder: @tr("Folder"); text: root.data.path; property <string> now: root.data.path; changed now => { self.text = self.now; } accepted(t) => { Api.file-go(root.which, t); } }
+            Field { width: (root.dock ? 90px : 120px) * Theme.scale; placeholder: @tr("Filter"); text: root.data.filter; edited(t) => { Api.file-filter(root.which, t); } }
+        }
+        Rectangle {
+            height: 28px * Theme.scale;
+            Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                x: 0;
+                width: 100%;
+                Head { width: root.w-name; text: @tr("Name"); mark: root.data.sort == 0 ? (root.data.down ? 2 : 1) : 0; clicked => { Api.file-sort(root.which, 0); } }
+                if root.w-date > 0 : Head { width: root.w-date; text: @tr("Changed"); mark: root.data.sort == 1 ? (root.data.down ? 2 : 1) : 0; clicked => { Api.file-sort(root.which, 1); } }
+                Head { width: root.w-size; text: @tr("Size"); mark: root.data.sort == 2 ? (root.data.down ? 2 : 1) : 0; clicked => { Api.file-sort(root.which, 2); } }
+                if root.w-mode > 0 : Head { width: root.w-mode; text: @tr("Permissions"); }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            clip: true;
+            if root.data.problem != "" : Empty { icon: Icons.warn; title: @tr("Couldn't open this folder"); note: root.data.problem; Button { text: @tr("Try again"); clicked => { Api.file-refresh(root.which); } } }
+            if root.data.busy && root.data.problem == "" : Label { x: 16px; y: 12px; text: @tr("Loading…"); color: Theme.soft; }
+            if !root.data.busy && root.data.problem == "" && root.data.files.length == 0 : Label { x: 16px; y: 12px; text: @tr("Nothing here"); color: Theme.soft; }
+            flick := Flickable {
+                content-height: root.data.files.length * root.tall + 8px;
+                property <int> first: max(0, floor(-self.content-y / root.tall) - 2);
+                for f[i] in root.data.files : Rectangle {
+                    property <bool> near: i >= flick.first && i <= flick.first + ceil(flick.height / root.tall) + 4;
+                    y: i * root.tall;
+                    height: root.tall;
+                    width: 100%;
+                    background: f.chosen ? Theme.tint : t.has-hover ? Theme.hover : transparent;
+                    accessible-role: list-item;
+                    accessible-label: f.name;
+                    t := TouchArea {
+                        pointer-event(e) => {
+                            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { Api.file-pick(root.which, i, e.modifiers.control, e.modifiers.shift); }
+                            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { if (!root.picker) { if (!f.chosen) { Api.file-pick(root.which, i, false, false); } Api.menu-pick("files-" + root.which); } }
+                        }
+                        double-clicked => { Api.file-open(root.which, i); }
+                    }
+                    if near : Icon { x: 10px * Theme.scale; source: f.kind == 0 ? Icons.folder : f.kind == 2 ? Icons.link : Icons.file; tone: f.kind == 0 ? Theme.accent : Theme.soft; size: 15px * Theme.scale; opacity: f.hidden ? 0.55 : 1; }
+                    if near : Label { x: 34px * Theme.scale; width: root.w-name - 38px * Theme.scale; text: f.name; opacity: f.hidden ? 0.6 : 1; }
+                    if near && root.w-date > 0 : Label { x: root.w-name + 8px; width: root.w-date - 10px; text: f.date; color: Theme.soft; font-size: Theme.t-small; }
+                    if near : Label { x: root.w-name + root.w-date + 8px; width: root.w-size - 10px; text: f.size; color: Theme.soft; font-size: Theme.t-small; }
+                    if near && root.w-mode > 0 : Label { x: root.w-name + root.w-date + root.w-size + 8px; width: root.w-mode - 10px; text: f.mode; color: Theme.faint; font-size: Theme.t-small; font-family: Theme.mono; }
+                }
+            }
+        }
+        Rectangle {
+            height: 46px * Theme.scale;
+            Rectangle { y: 0; height: 1px; background: Theme.line; }
+            HorizontalLayout {
+                padding: 6px;
+                spacing: 4px;
+                Label { text: root.data.chosen == 0 ? @tr("{} items", root.data.files.length) : @tr("{} chosen", root.data.chosen); color: Theme.soft; font-size: Theme.t-small; horizontal-stretch: 1; }
+                if !root.picker : IconButton { icon: Icons.folder; tip: @tr("New folder"); clicked => { Api.menu-pick("folder-" + root.which); } }
+                if !root.picker : IconButton { icon: Icons.edit; tip: @tr("Edit"); enabled: root.data.chosen == 1; clicked => { Api.file-edit(root.which); } }
+                if !root.picker : IconButton { icon: Icons.trash; tip: @tr("Delete"); enabled: root.data.chosen > 0; clicked => { Api.file-remove(root.which); } }
+                if !root.picker : Button { height: 32px * Theme.scale; primary: root.data.chosen > 0; enabled: root.data.chosen > 0; text: root.dock ? @tr("Download") : root.which == 0 ? @tr("Copy →") : @tr("← Copy"); clicked => { Api.file-copy(root.which); } }
+                if root.picker : Button { height: 32px * Theme.scale; text: @tr("Cancel"); clicked => { Api.picker-open = false; } }
+                if root.picker : Button { height: 32px * Theme.scale; primary: true; enabled: Api.compare-folders || root.data.chosen > 0; text: @tr("Choose"); clicked => { Api.compare-choose(); } }
+            }
+        }
+    }
+}
+
+export component FilesPage inherits Rectangle {
+    VerticalLayout {
+        padding: Theme.s3;
+        spacing: Theme.s3;
+        HorizontalLayout {
+            spacing: Theme.s3;
+            vertical-stretch: 1;
+            Side { data <=> Api.left; which: 0; horizontal-stretch: 1; preferred-width: 100px; }
+            Side { data <=> Api.right; which: 1; horizontal-stretch: 1; preferred-width: 100px; }
+        }
+        if Api.jobs.length > 0 : Rectangle {
+            height: min(4, Api.jobs.length) * 44px * Theme.scale + 12px;
+            background: Theme.panel;
+            border-radius: Theme.r2;
+            border-width: 1px;
+            border-color: Theme.line;
+            clip: true;
+            Flickable {
+                y: 6px;
+                height: parent.height - 12px;
+                content-height: Api.jobs.length * 44px * Theme.scale;
+                VerticalLayout {
+                    for j in Api.jobs : Rectangle {
+                        height: 44px * Theme.scale;
+                        Label { x: 14px * Theme.scale; y: 4px * Theme.scale; height: 18px * Theme.scale; width: max(0px, acts.x - self.x - 8px * Theme.scale); text: j.title; }
+                        Label { x: 14px * Theme.scale; y: 22px * Theme.scale; height: 16px * Theme.scale; width: max(0px, min(parent.width * 0.6 - 8px * Theme.scale, acts.x) - self.x - 8px * Theme.scale); text: j.detail; font-size: Theme.t-small; color: j.state == 2 ? Theme.bad : Theme.soft; }
+                        Rectangle {
+                            x: parent.width * 0.6;
+                            y: 26px * Theme.scale;
+                            // The bar gives way to the buttons, however many there are.
+                            width: max(0px, acts.x - self.x - 12px * Theme.scale);
+                            height: 6px * Theme.scale;
+                            border-radius: self.height / 2;
+                            background: Theme.press;
+                            Rectangle { x: 0; height: 100%; border-radius: parent.border-radius; width: parent.width * clamp(j.part, 0, 1); background: j.state == 1 ? Theme.good : j.state == 2 ? Theme.bad : Theme.accent; animate width { duration: Theme.m-press; } }
+                        }
+                        acts := HorizontalLayout {
+                            x: parent.width - self.preferred-width - 8px * Theme.scale;
+                            width: self.preferred-width;
+                            height: parent.height;
+                            alignment: end;
+                            spacing: 4px * Theme.scale;
+                            padding-top: (parent.height - 28px * Theme.scale) / 2;
+                            padding-bottom: self.padding-top;
+                            if j.state == 0 : IconButton { icon: Icons.pause; tip: @tr("Pause"); clicked => { Api.job(j.id, "pause"); } }
+                            if j.state == 3 : IconButton { icon: Icons.play; tip: @tr("Go on"); clicked => { Api.job(j.id, "resume"); } }
+                            if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
+                            if j.state == 4 : Button { height: 28px * Theme.scale; text: @tr("Replace"); clicked => { Api.job(j.id, "overwrite"); } }
+                            if j.state == 4 : Button { height: 28px * Theme.scale; quiet: true; text: @tr("Skip"); clicked => { Api.job(j.id, "skip"); } }
+                            if j.state == 4 : Button { height: 28px * Theme.scale; quiet: true; text: @tr("Replace all"); clicked => { Api.job(j.id, "overwrite-all"); } }
+                            if j.state != 4 : IconButton { icon: Icons.close; tip: @tr("Stop or clear"); clicked => { Api.job(j.id, "cancel"); } }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

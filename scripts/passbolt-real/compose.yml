@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# A throw-away Passbolt CE on loopback for crates/shellglow-core/tests/passbolt_real.rs (ADR 0023).
+#   docker compose -p sgpassbolt -f scripts/passbolt-real/compose.yml up -d
+#   node scripts/passbolt-real/setup.js target/passbolt/account.json
+#   SHELLGLOW_PASSBOLT_REAL=target/passbolt/account.json cargo test -p shellglow-core --test passbolt_real -- --ignored
+#   docker compose -p sgpassbolt -f scripts/passbolt-real/compose.yml down -v
+services:
+  db:
+    image: mariadb:11.4
+    environment:
+      MYSQL_RANDOM_ROOT_PASSWORD: "true"
+      MYSQL_DATABASE: passbolt
+      MYSQL_USER: passbolt
+      MYSQL_PASSWORD: sgtest-db
+  passbolt:
+    image: passbolt/passbolt:latest-ce
+    depends_on: [db]
+    environment:
+      APP_FULL_BASE_URL: http://127.0.0.1:18080
+      DATASOURCES_DEFAULT_HOST: db
+      DATASOURCES_DEFAULT_USERNAME: passbolt
+      DATASOURCES_DEFAULT_PASSWORD: sgtest-db
+      DATASOURCES_DEFAULT_DATABASE: passbolt
+      PASSBOLT_SSL_FORCE: "false"
+      EMAIL_TRANSPORT_DEFAULT_HOST: localhost
+    command: ["/usr/bin/wait-for.sh", "-t", "0", "db:3306", "--", "/docker-entrypoint.sh"]
+    ports:
+      - "127.0.0.1:18080:80"
+      - "127.0.0.1:18443:443"

@@ -1,0 +1,19 @@
+name: Idea
+description: Something Shellglow could do.
+labels: [enhancement]
+body:
+  - type: markdown
+    attributes:
+      value: Please check [ROADMAP.md](https://github.com/acebear17/Shellglow/blob/main/ROADMAP.md) first. It lists what is planned, and what isn't and why.
+  - type: textarea
+    id: need
+    attributes:
+      label: What you want to do
+      description: The task you're trying to get done, and what gets in the way today.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How Shellglow could help
+      description: What you picture it doing. Other ways you've thought of are welcome too.

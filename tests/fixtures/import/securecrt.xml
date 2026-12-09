@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<VanDyke version="3.0">
+  <key name="Sessions">
+    <key name="Default">
+      <string name="Hostname"></string>
+      <string name="Protocol Name">SSH2</string>
+    </key>
+    <key name="Prod &amp; Test">
+      <key name="EU">
+        <key name="web">
+          <string name="Hostname">web.example.com</string>
+          <string name="Username">deploy&#45;co</string>
+          <string name="Protocol Name">SSH2</string>
+          <string name="Password V2">02:abcdef</string>
+          <dword name="[SSH2] Port">2222</dword>
+          <dword name="Port">23</dword>
+          <string name="Identity Filename V2">C:\keys\web</string>
+          <string name="Firewall Name">Session:Prod &amp; Test\jump</string>
+        </key>
+      </key>
+      <key name="jump">
+        <string name="Hostname">jump.example.com</string>
+        <string name="Protocol Name">SSH2</string>
+        <dword name="[SSH2] Port">22</dword>
+      </key>
+    </key>
+    <key name="switch">
+      <string name="Hostname">switch.example.com</string>
+      <string name="Protocol Name">Telnet</string>
+      <dword name="Port">2323</dword>
+      <string name="Firewall Name">Office proxy</string>
+    </key>
+    <key name="console">
+      <string name="Protocol Name">Serial</string>
+      <string name="Com Port">COM2</string>
+      <dword name="Baud Rate">19200</dword>
+    </key>
+  </key>
+</VanDyke>

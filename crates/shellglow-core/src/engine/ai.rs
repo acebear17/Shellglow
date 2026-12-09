@@ -1,0 +1,677 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! AI access: the one door, and what is behind it.
+
+use super::Core;
+use crate::access::programs::WEB;
+use crate::access::{
+    AccessPolicy, Audit, CommandOutput, Event, FileInfo, FileSink, ForwardInfo, Gate, GateOptions, GateParts,
+    Grant, HostInfo, Mode, NewEntry, PermissionSet, Program, SessionInfo, SnippetInfo, Standing, Tool,
+    Workspace,
+};
+use crate::fs::BoxFuture;
+use crate::model::{Forward, Snippet};
+use crate::{Error, Result, hosts, tunnel};
+use std::collections::BTreeSet;
+use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::time::Duration;
+
+/// When the person last turned AI access on.
+const TURNED_ON: &str = "ai.turned_on";
+/// Commands allowed for good.
+const STANDING: &str = "ai.standing";
+/// The AI programs a person connected.
+const PROGRAMS: &str = "ai.programs";
+/// How long a burst of changes the AI access page is told of may last before it is told.
+const AI_SETTLE: Duration = Duration::from_millis(250);
+
+impl Core {
+    /// Whether a program Shellglow set up came in with its key since Shellglow started: it really loaded
+    /// Shellglow, not only has it in its settings. Nothing came in before the door was built.
+    pub fn program_seen(&self, id: &str) -> bool {
+        self.gate.get().is_some_and(|g| g.has_seen(id))
+    }
+    /// Call `told` (on one of the runtime's threads) whenever something the AI access page shows may have changed:
+    /// a program set up or coming in for the first time with its key, the rules, the kill switch, a call on
+    /// record. A burst is told once, a moment later, so a busy program doesn't keep the page reading. Stops when
+    /// the door is gone.
+    pub fn watch_ai(&self, told: impl Fn() + Send + 'static) -> Result<()> {
+        let mut heard = self.gate()?.status();
+        heard.mark_unchanged();
+        self.runtime.spawn(async move {
+            while heard.changed().await.is_ok() {
+                tokio::time::sleep(AI_SETTLE).await;
+                heard.mark_unchanged();
+                told();
+            }
+        });
+        Ok(())
+    }
+    /// The one door for AI programs. Built on first use.
+    pub fn gate(&self) -> Result<Arc<Gate>> {
+        if let Some(g) = self.gate.get() {
+            return Ok(g.clone());
+        }
+        // One at a time: two gates would write two records into the same file, each with its own chain.
+        let _building = BUILDING.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(g) = self.gate.get() {
+            return Ok(g.clone());
+        }
+        crate::store::make_private(self.profile())?;
+        let sink = Arc::new(FileSink::open(self.profile().join("audit.jsonl"))?);
+        let audit = Audit::open(sink, self.clock.clone())?.with_scrub(self.secrets.clone());
+        let grants = self.store.setting("ai.grants")?.unwrap_or_default();
+        let (permissions, problems) = self.permissions(grants);
+        let g = Gate::new(GateParts {
+            workspace: Arc::new(AiWorkspace(self.me.clone())),
+            permissions,
+            audit,
+            approver: self.approvals.clone(),
+            clock: self.clock.clone(),
+            scrub: self.secrets.clone(),
+            options: GateOptions::default(),
+        });
+        note_problems(&g, problems);
+        // The web door's key is never kept across a restart: a person turns it on each time.
+        let mut programs = self.programs();
+        if programs.iter().any(|p| p.id == WEB) {
+            programs.retain(|p| p.id != WEB);
+            self.store.set_setting(PROGRAMS, &programs)?;
+        }
+        g.set_programs(programs);
+        Ok(self.gate.get_or_init(|| g).clone())
+    }
+    /// Grants, under the policy as it is now, and the rules of it that couldn't be used.
+    fn permissions(&self, grants: Vec<Grant>) -> (PermissionSet, Vec<String>) {
+        let mut p = PermissionSet::with_grants(grants);
+        p.standing = self.standing();
+        p.local_folders = self
+            .settings
+            .list("ai_access.local_folders")
+            .into_iter()
+            .filter(|f| !f.trim().is_empty())
+            .map(std::path::PathBuf::from)
+            .collect();
+        if self.settings.bool("ai_access.enabled") {
+            // From when the person turned it on: closing and opening the app doesn't start the time again.
+            let since = self.store.setting(TURNED_ON).ok().flatten().unwrap_or_else(|| self.now());
+            p.enable(since);
+        }
+        // Rules that can't be used are made stricter, never left out, so there is nothing to ask the person.
+        let problems = p.tighten(&self.ai_policy());
+        (p, problems)
+    }
+    fn ai_policy(&self) -> AccessPolicy {
+        let s = &self.settings;
+        let list = |k: &str| {
+            let v = s.list(k);
+            (!v.iter().any(|x| x == "*")).then(|| v.into_iter().collect::<BTreeSet<_>>())
+        };
+        AccessPolicy {
+            enabled: Some(s.bool("ai_access.enabled")),
+            max_mode: Some(match s.text("ai_access.max_mode").as_str() {
+                "allow" => Mode::Allow,
+                "ask_once" => Mode::AskOnce,
+                "ask" => Mode::Ask,
+                "read" => Mode::Read,
+                _ => Mode::Off,
+            }),
+            allowed_tools: list("ai_access.allowed_tools")
+                .map(|v| v.iter().filter_map(|t| Tool::from_id(t)).collect()),
+            allowed_tiers: list("ai_access.allowed_tiers")
+                .map(|v| v.iter().filter_map(|t| crate::access::Tier::from_id(t)).collect()),
+            allowed_hosts: list("ai_access.allowed_hosts"),
+            denied_commands: s.list("ai_access.denied_commands"),
+            max_session_minutes: u32::try_from(s.int("ai_access.max_session_minutes")).ok(),
+            web_allowed: Some(s.bool("ai_access.web_allowed")),
+        }
+    }
+    pub fn grants(&self) -> Vec<Grant> {
+        self.store.setting("ai.grants").ok().flatten().unwrap_or_default()
+    }
+    /// Turn AI access on or off. Policy still decides how far it goes.
+    pub fn set_ai(&self, on: bool) -> Result<()> {
+        self.settings.set("ai_access.enabled", shellglow_policy::Value::Bool(on))?;
+        self.store.set_setting(TURNED_ON, &self.now())?;
+        let (fresh, problems) = self.permissions(self.grants());
+        let gate = self.gate()?;
+        note_problems(&gate, problems);
+        gate.update(|p| {
+            let stopped = p.kill_switch;
+            *p = fresh;
+            p.kill_switch = stopped;
+        });
+        if on {
+            // Turning it on is how a person takes the kill switch back.
+            gate.release();
+            // Assist may act again, if its own switch is on.
+            self.assist_refresh();
+        }
+        Ok(())
+    }
+    /// Change a setting, and let what depends on it know at once.
+    pub fn change_setting(&self, key: &str, value: shellglow_policy::Value) -> Result<()> {
+        // Logs are deleted after a time, but never before the time they must be kept.
+        let n = value.as_int().unwrap_or(0);
+        let (delete, keep) =
+            (self.settings.int("logs.retention_days"), self.settings.int("logs.min_keep_days"));
+        if key == "logs.retention_days" && n > 0 && n < keep {
+            return Err(Error::Invalid(format!(
+                "logs are kept at least {keep} days, so they can't be deleted sooner"
+            )));
+        }
+        if key == "logs.min_keep_days" && delete > 0 && n > delete {
+            return Err(Error::Invalid(format!(
+                "logs are deleted after {delete} days, so they can't be kept longer"
+            )));
+        }
+        self.settings.set(key, value)?;
+        if key.starts_with("ai_access.") {
+            let gate = self.gate()?;
+            let now = gate.permissions();
+            let (mut fresh, problems) = self.permissions(now.grants.clone());
+            note_problems(&gate, problems);
+            fresh.kill_switch = now.kill_switch;
+            fresh.enabled_at = now.enabled_at.or(fresh.enabled_at);
+            gate.update(|p| {
+                // Yeses for this session stay; the new rules still decide whether they count.
+                fresh.once = std::mem::take(&mut p.once);
+                *p = fresh;
+            });
+            if key == "ai_access.web_allowed" && !self.settings.bool(key) {
+                // Its key goes too, so nothing is left that could open it when it is allowed again.
+                self.forget_program(WEB)?;
+            }
+        }
+        if key == "vault.auto_lock_minutes" {
+            self.secrets.set_auto_lock(super::vault::never_or(&self.settings, key, 15, 1440));
+        }
+        if key.starts_with("vault.") {
+            self.secrets.vault().set_rules(super::vault::vault_rules(&self.settings));
+        }
+        if key == super::PASSBOLT_ADDRESS {
+            // Another server means Passbolt has to be connected again before its key goes anywhere.
+            self.passbolt.set_address(&self.settings.text(key));
+        }
+        if key == "vault.provider_cache_seconds" {
+            self.secrets.set_provider_cache(super::provider_cache(&self.settings));
+        }
+        if key.starts_with("ai_assist.") {
+            self.assist_setting_changed(key);
+        }
+        Ok(())
+    }
+    /// Lock the app: secrets are wiped, and assistants stop.
+    pub fn lock(&self) {
+        self.secrets.lock();
+        self.locked_now();
+    }
+    pub(super) fn locked_now(&self) {
+        if let Some(g) = self.gate.get() {
+            g.recheck();
+        }
+    }
+    /// Stop every call, and leave AI access off until a person turns it on again.
+    pub fn stop_ai(&self) -> Result<()> {
+        self.gate()?.kill();
+        // The kill switch stops Assist too, and it stays off (ADR 0032 §1).
+        self.assist_kill();
+        self.set_ai(false)
+    }
+    /// Whether the record of what assistants did is still whole.
+    pub fn audit_problem(&self) -> Option<String> {
+        self.gate().and_then(|g| g.audit().verify()).err().map(|e| e.to_string())
+    }
+    /// Commands allowed for good, from questions.
+    pub fn standing(&self) -> Vec<Standing> {
+        self.store.setting(STANDING).ok().flatten().unwrap_or_default()
+    }
+    /// "Always allow" on a waiting question. The question itself still has to be answered.
+    pub fn allow_always(&self, question: u64) -> Result<()> {
+        let gate = self.gate()?;
+        gate.allow_always(question)?;
+        self.store.set_setting(STANDING, &gate.permissions().standing)
+    }
+    pub fn remove_standing(&self, id: &str) -> Result<()> {
+        let mut all = self.standing();
+        all.retain(|s| s.id != id);
+        self.store.set_setting(STANDING, &all)?;
+        self.gate()?.update(|p| p.standing = all);
+        Ok(())
+    }
+    /// The AI programs a person connected, each known by its own key.
+    pub fn programs(&self) -> Vec<Program> {
+        self.store.setting(PROGRAMS).ok().flatten().unwrap_or_default()
+    }
+    /// A program gets a new key, which replaces any it had. Give the key to that program and nobody else.
+    pub fn connect_program(&self, id: &str, name: &str) -> Result<zeroize::Zeroizing<String>> {
+        // The gate first, so the old programs are read the way it reads them.
+        self.gate()?;
+        if id == WEB && !self.settings.bool("ai_access.web_allowed") {
+            return Err(Error::Denied("assistants on the web aren't allowed".into()));
+        }
+        let (program, key) = Program::connect(id, name, self.now())?;
+        let mut all = self.programs();
+        all.retain(|p| p.id != id);
+        all.push(program);
+        self.save_programs(all)?;
+        Ok(key)
+    }
+    /// A program gets a new key, handed to `write` (which puts it in that program's settings). If that fails,
+    /// the program is put back as it was: the key it had still opens, and one it never got opens nothing.
+    pub fn connect_program_with(
+        &self,
+        id: &str,
+        name: &str,
+        write: impl FnOnce(&str) -> Result<()>,
+    ) -> Result<()> {
+        let before = self.programs().into_iter().find(|p| p.id == id);
+        let key = self.connect_program(id, name)?;
+        let Err(e) = write(&key) else { return Ok(()) };
+        let mut all = self.programs();
+        all.retain(|p| p.id != id);
+        all.extend(before);
+        // What went wrong first is what is said; putting back can only fail where saving would have.
+        let _ = self.save_programs(all);
+        Err(e)
+    }
+    /// Its key stops opening anything.
+    pub fn forget_program(&self, id: &str) -> Result<()> {
+        self.gate()?;
+        let mut all = self.programs();
+        all.retain(|p| p.id != id);
+        self.save_programs(all)
+    }
+    fn save_programs(&self, all: Vec<Program>) -> Result<()> {
+        self.store.set_setting(PROGRAMS, &all)?;
+        self.gate()?.set_programs(all);
+        Ok(())
+    }
+    pub fn set_grants(&self, grants: Vec<Grant>) -> Result<()> {
+        for g in &grants {
+            g.validate()?;
+        }
+        self.store.set_setting("ai.grants", &grants)?;
+        self.gate()?.update(|p| p.grants = grants);
+        Ok(())
+    }
+}
+
+/// What the AI server may reach. Every call has passed the gate already.
+struct AiWorkspace(Weak<Core>);
+impl AiWorkspace {
+    fn core(&self) -> Result<Arc<Core>> {
+        self.0.upgrade().ok_or(Error::Cancelled)
+    }
+}
+
+impl Workspace for AiWorkspace {
+    fn list_hosts(&self) -> BoxFuture<'_, Result<Vec<HostInfo>>> {
+        Box::pin(async move {
+            let c = self.core()?;
+            let groups = c.groups();
+            let info = |h: crate::model::Host| HostInfo {
+                groups: hosts::ancestors(h.group.as_deref(), &groups).iter().map(|g| g.id.clone()).collect(),
+                id: h.id,
+                label: h.label,
+                address: h.address,
+                protocol: h.protocol.id().into(),
+                os: h.os,
+                tags: h.tags,
+            };
+            Ok(c.hosts().into_iter().map(info).collect())
+        })
+    }
+    fn list_sessions(&self) -> BoxFuture<'_, Result<Vec<SessionInfo>>> {
+        Box::pin(async move {
+            let sessions = self.core()?.sessions();
+            let info = |s: &Arc<crate::live::Live>| SessionInfo {
+                id: s.id.clone(),
+                title: s.title(),
+                host: s.host.clone(),
+                protocol: s.protocol.id().into(),
+            };
+            Ok(sessions.iter().map(info).collect())
+        })
+    }
+    fn read_terminal<'a>(&'a self, session: &'a str, lines: usize) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            let s = self.core()?.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+            Ok(s.with(|t| t.tail_text(lines)))
+        })
+    }
+    fn run_command<'a>(
+        &'a self,
+        host: &'a str,
+        command: &'a str,
+        timeout: Duration,
+    ) -> BoxFuture<'a, Result<CommandOutput>> {
+        Box::pin(async move {
+            let core = self.core()?;
+            core.allowed(crate::model::Protocol::Ssh)?;
+            let o = core.ssh(host).await?.exec(command, None, 1 << 20, timeout).await?;
+            // What a server printed may hold a secret: the raw bytes are wiped once read.
+            let (raw_out, raw_err) = (zeroize::Zeroizing::new(o.stdout), zeroize::Zeroizing::new(o.stderr));
+            Ok(CommandOutput {
+                stdout: crate::wiped::lossy(&raw_out),
+                stderr: crate::wiped::lossy(&raw_err),
+                exit_code: o.code.map(|c| c as i32),
+                cut: o.truncated,
+            })
+        })
+    }
+    fn send_input<'a>(&'a self, session: &'a str, text: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let s = self.core()?.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+            if s.send(text.as_bytes().to_vec()) {
+                return Ok(());
+            }
+            Err(Error::Connect("the session is not connected".into()))
+        })
+    }
+    fn stopped(&self) {
+        if let Some(c) = self.0.upgrade() {
+            // Stays off until a person turns it on, also after the app was closed.
+            let _ = c.settings.set("ai_access.enabled", shellglow_policy::Value::Bool(false));
+        }
+    }
+    fn locked(&self) -> bool {
+        self.0.upgrade().is_none_or(|c| c.secrets.is_locked())
+    }
+    fn asks_secret(&self, session: &str) -> bool {
+        // When in doubt, what is typed isn't kept.
+        self.0.upgrade().and_then(|c| c.session(session)).is_none_or(|s| s.asks_secret())
+    }
+    fn resolve_path<'a>(&'a self, host: &'a str, path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            // Asked of the file server. A shell would read the path in its own way, and could run parts of it.
+            let fs = self.core()?.files(host).await?;
+            let path = match (path, path.strip_prefix("~/")) {
+                ("~", _) => fs.home().await?,
+                (_, Some(rest)) => crate::fs::join(&fs.home().await?, rest),
+                _ if path.starts_with('~') => {
+                    return Err(Error::Denied("that home folder isn't known".into()));
+                }
+                _ => path.to_string(),
+            };
+            let found = fs.real_path(&path).await?;
+            if found.starts_with('/') { Ok(found) } else { Err(Error::NotFound("that path".into())) }
+        })
+    }
+    fn list_files<'a>(&'a self, host: &'a str, path: &'a str) -> BoxFuture<'a, Result<Vec<FileInfo>>> {
+        Box::pin(async move {
+            let fs = self.core()?.files(host).await?;
+            let info = |e: crate::fs::Entry| FileInfo {
+                name: e.name,
+                kind: format!("{:?}", e.kind).to_lowercase(),
+                size: e.size,
+                modified: e.modified,
+            };
+            Ok(fs.list(path).await?.into_iter().map(info).collect())
+        })
+    }
+    fn read_file<'a>(&'a self, host: &'a str, path: &'a str, max: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
+        Box::pin(async move { self.core()?.files(host).await?.read(path, 0, max).await })
+    }
+    fn write_file<'a>(&'a self, host: &'a str, path: &'a str, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let fs = self.core()?.files(host).await?;
+            fs.write(path, 0, data).await?;
+            fs.finish(path).await
+        })
+    }
+    fn list_forwards(&self) -> BoxFuture<'_, Result<Vec<ForwardInfo>>> {
+        Box::pin(async move {
+            let c = self.core()?;
+            let running = c.running_forwards().await;
+            let info = |f: Forward| ForwardInfo {
+                running: running.iter().any(|(id, _, _)| *id == f.id),
+                summary: tunnel::describe(&f, &c.host(&f.host).map(|h| h.label).unwrap_or_default()),
+                kind: format!("{:?}", f.kind).to_lowercase(),
+                id: f.id,
+                label: f.label,
+                host: f.host,
+            };
+            Ok(c.store.all::<Forward>()?.into_iter().map(info).collect())
+        })
+    }
+    fn start_forward<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { self.core()?.start_forward(id).await.map(|_| ()) })
+    }
+    fn stop_forward<'a>(&'a self, id: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.core()?.stop_forward(id).await;
+            Ok(())
+        })
+    }
+    fn list_snippets(&self) -> BoxFuture<'_, Result<Vec<SnippetInfo>>> {
+        Box::pin(async move {
+            let c = self.core()?;
+            // Running one looks it up here first, so this keeps both listing and running them off.
+            if !c.settings.bool("snippets.enabled") {
+                return Err(Error::Denied("your organisation turned snippets off".into()));
+            }
+            let all = c.store.all::<Snippet>()?;
+            let info =
+                |s: Snippet| SnippetInfo { id: s.id, label: s.label, script: s.script, targets: s.targets };
+            Ok(all.into_iter().map(info).collect())
+        })
+    }
+    fn open_session<'a>(&'a self, host: &'a str) -> BoxFuture<'a, Result<crate::model::Id>> {
+        Box::pin(async move {
+            let c = self.core()?;
+            let s = c.open_host(host, (80, 24))?;
+            c.tell(super::Event::Opened(s.id.clone()));
+            Ok(s.id.clone())
+        })
+    }
+    fn close_session<'a>(&'a self, session: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let c = self.core()?;
+            if c.session(session).is_none() {
+                return Err(Error::NotFound("that session".into()));
+            }
+            c.close_session(session);
+            c.tell(super::Event::Closed(session.into()));
+            Ok(())
+        })
+    }
+    fn upload_file<'a>(
+        &'a self,
+        host: &'a str,
+        local: &'a std::path::Path,
+        remote: &'a str,
+    ) -> BoxFuture<'a, Result<u64>> {
+        Box::pin(async move {
+            use tokio::io::AsyncReadExt;
+            let fs = self.core()?.files(host).await?;
+            let mut file = tokio::fs::File::open(local).await?;
+            if file.metadata().await?.len() > MAX_TRANSFER {
+                return Err(Error::Invalid("the file is too big to send this way".into()));
+            }
+            let mut chunk = vec![0u8; CHUNK];
+            let mut sent = 0u64;
+            loop {
+                let n = file.read(&mut chunk).await?;
+                let Some(part) = chunk.get(..n).filter(|p| !p.is_empty()) else { break };
+                fs.write(remote, sent, part).await?;
+                sent += n as u64;
+                if sent > MAX_TRANSFER {
+                    return Err(Error::Invalid("the file is too big to send this way".into()));
+                }
+            }
+            if sent == 0 {
+                fs.write(remote, 0, &[]).await?;
+            }
+            fs.finish(remote).await?;
+            Ok(sent)
+        })
+    }
+    fn download_file<'a>(
+        &'a self,
+        host: &'a str,
+        remote: &'a str,
+        local: &'a std::path::Path,
+    ) -> BoxFuture<'a, Result<u64>> {
+        Box::pin(async move {
+            use tokio::io::AsyncWriteExt;
+            let fs = self.core()?.files(host).await?;
+            let entry = fs.stat(remote).await?;
+            if entry.kind != crate::fs::EntryKind::File {
+                return Err(Error::Invalid("only a file can be fetched".into()));
+            }
+            if entry.size > MAX_TRANSFER {
+                return Err(Error::Invalid("the file is too big to fetch this way".into()));
+            }
+            // New, never replacing or following anything already there.
+            let mut file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(local).await?;
+            let copied = async {
+                let mut got = 0u64;
+                loop {
+                    let part = fs.read(remote, got, CHUNK).await?;
+                    if part.is_empty() {
+                        break;
+                    }
+                    file.write_all(&part).await?;
+                    got += part.len() as u64;
+                    if got > MAX_TRANSFER {
+                        return Err(Error::Invalid("the file is too big to fetch this way".into()));
+                    }
+                }
+                file.flush().await?;
+                Ok(got)
+            }
+            .await;
+            if copied.is_err() {
+                drop(file);
+                let _ = tokio::fs::remove_file(local).await;
+            }
+            copied
+        })
+    }
+    fn delete_file<'a>(&'a self, host: &'a str, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let fs = self.core()?.files(host).await?;
+            if fs.stat(path).await?.kind == crate::fs::EntryKind::Folder {
+                return Err(Error::Invalid("only a file can be removed".into()));
+            }
+            fs.remove(path, false).await
+        })
+    }
+    fn used_by(&self, session: &str, program: &str) {
+        if let Some(s) = self.0.upgrade().and_then(|c| c.session(session)) {
+            s.used_by_ai(program);
+        }
+    }
+}
+
+/// The largest file an AI program may send or fetch at once.
+const MAX_TRANSFER: u64 = 256 << 20;
+/// How much is moved at a time.
+const CHUNK: usize = 256 << 10;
+
+/// One at a time builds a gate.
+static BUILDING: Mutex<()> = Mutex::new(());
+
+/// Rules of the policy that couldn't be used were made stricter; that goes on record, so someone can mend them.
+fn note_problems(gate: &Gate, problems: Vec<String>) {
+    for p in problems {
+        let _ = gate.audit().record(NewEntry {
+            reason: Some(format!("a rule of the policy couldn't be used, so it was made stricter: {p}")),
+            ..NewEntry::new(0, Event::Control, "policy", "ai_access")
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::access::SystemClock;
+    use crate::engine::Parts;
+    use crate::secrets::MemoryKeychain;
+    use crate::store::Store;
+
+    fn core(profile: &std::path::Path) -> Arc<Core> {
+        Core::new(Parts {
+            store: Store::memory().unwrap(),
+            policy: Default::default(),
+            keychain: Arc::new(MemoryKeychain::new()),
+            vault: crate::secrets::VaultPlace::pretend(
+                std::env::temp_dir().join("shellglow-vault-test").join(crate::model::new_id()),
+            ),
+            runner: Arc::new(crate::secrets::NoRunner),
+            dialer: Arc::new(crate::session::net::Tcp::default()),
+            clock: Arc::new(SystemClock::new()),
+            profile: profile.to_path_buf(),
+            tell: Arc::new(|_| {}),
+            runtime: tokio::runtime::Handle::current(),
+            web: None,
+            passbolt: None,
+            keepassxc: None,
+            knock: None,
+        })
+        .unwrap()
+    }
+
+    fn profile() -> std::path::PathBuf {
+        let p = std::env::temp_dir().join(format!("sy-ai-{}", crate::model::new_id()));
+        std::fs::create_dir_all(&p).unwrap();
+        p
+    }
+
+    #[tokio::test]
+    async fn the_web_door_key_does_not_outlive_the_app() {
+        let dir = profile();
+        let c = core(&dir);
+        // As a key kept from an earlier run would be.
+        let (web, _key) = Program::connect(WEB, "Web", 0).unwrap();
+        let (cli, _key) = Program::connect("cli", "Cli", 0).unwrap();
+        c.store.set_setting(PROGRAMS, &vec![web, cli]).unwrap();
+        let gate = c.gate().unwrap();
+        assert!(gate.program(WEB).is_none());
+        assert!(gate.program("cli").is_some());
+        assert!(c.programs().iter().all(|p| p.id != WEB));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn a_fresh_profile_keeps_the_web_door_shut_until_it_is_allowed() {
+        // ADR 0021 R1: assistants on the web are off until the person allows them.
+        let dir = profile();
+        let c = core(&dir);
+        assert!(!c.settings.bool("ai_access.web_allowed"));
+        assert!(matches!(c.connect_program(WEB, "Web"), Err(Error::Denied(_))));
+        c.change_setting("ai_access.web_allowed", shellglow_policy::Value::Bool(true)).unwrap();
+        assert!(c.connect_program(WEB, "Web").is_ok());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn snippets_turned_off_are_neither_listed_nor_run_for_an_assistant() {
+        let dir = profile();
+        let c = core(&dir);
+        let w = AiWorkspace(Arc::downgrade(&c));
+        assert!(w.list_snippets().await.is_ok());
+        c.change_setting("snippets.enabled", shellglow_policy::Value::Bool(false)).unwrap();
+        // run_snippet finds the snippet through the same list, so it is refused as well.
+        assert!(matches!(w.list_snippets().await, Err(Error::Denied(_))));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn policy_against_the_web_is_kept_by_the_core_itself() {
+        let dir = profile();
+        let c = core(&dir);
+        c.change_setting("ai_access.web_allowed", shellglow_policy::Value::Bool(true)).unwrap();
+        let _key = c.connect_program(WEB, "Web").unwrap();
+        assert!(c.gate().unwrap().program(WEB).is_some());
+        c.change_setting("ai_access.web_allowed", shellglow_policy::Value::Bool(false)).unwrap();
+        let gate = c.gate().unwrap();
+        // Its key is gone, a new one can't be made, and the gate refuses it whatever it is given.
+        assert!(gate.program(WEB).is_none());
+        assert!(matches!(c.connect_program(WEB, "Web"), Err(Error::Denied(_))));
+        assert!(gate.closed_for(Some(WEB)).is_some());
+        let r = gate.call_from("web", Some(WEB), "list_hosts", serde_json::json!({})).await;
+        assert!(matches!(r, Err(Error::Denied(_))));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

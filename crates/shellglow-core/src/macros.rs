@@ -1,0 +1,715 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Macros: record what someone types, play it back, and share it.
+
+use crate::fs::BoxFuture;
+use crate::model::{Id, Macro, MacroStep, new_id};
+use crate::tools::Cancel;
+use crate::{Error, Result};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, HashSet};
+use std::time::Duration;
+use tokio::sync::mpsc::Receiver;
+use zeroize::Zeroizing;
+
+const VARIABLES: [&str; 3] = ["${HOST}", "${USER}", "${DATE}"];
+
+// ---- Recording ----
+
+#[derive(Clone, Copy, Debug)]
+pub struct RecorderOptions {
+    /// Shorter pauses are left out.
+    pub shortest_wait_ms: u64,
+    /// Longer pauses are cut to this.
+    pub longest_wait_ms: u64,
+    /// Leave out letters that were typed and then deleted.
+    pub apply_backspace: bool,
+}
+
+impl Default for RecorderOptions {
+    fn default() -> Self {
+        Self { shortest_wait_ms: 1000, longest_wait_ms: 30_000, apply_backspace: true }
+    }
+}
+
+/// Turns typing into steps: text up to each Enter is one step, and long pauses are kept as waits.
+#[derive(Clone, Debug)]
+pub struct Recorder {
+    options: RecorderOptions,
+    steps: Vec<MacroStep>,
+    /// When the last input came.
+    last: Option<u64>,
+    hidden: bool,
+}
+
+impl Recorder {
+    pub fn new(options: RecorderOptions) -> Self {
+        Self { options, steps: Vec::new(), last: None, hidden: false }
+    }
+
+    /// While the terminal hides what is typed (a password), nothing is recorded.
+    pub fn set_hidden(&mut self, hidden: bool) {
+        self.hidden = hidden;
+    }
+
+    /// What was typed since the last Enter doesn't show on the line it was typed on: it was a password,
+    /// whatever the question said, so it is forgotten. Returns whether that was so.
+    pub fn drop_unseen(&mut self, line: &str) -> bool {
+        let typed = self.typed_since_enter();
+        // Plain letters up to the first key that does something else. The last ones may not be drawn yet.
+        let start: String = typed.chars().take_while(|c| !c.is_control()).take(4).collect();
+        if start.trim().is_empty() || line.contains(start.trim_end()) {
+            return false;
+        }
+        self.forget_since_enter();
+        true
+    }
+
+    /// Add typed or pasted text. `line` is the terminal line the cursor was on when it was sent, and `hidden`
+    /// whether the terminal hides what is typed there. Each line the text ends is checked on its own: what
+    /// was typed before must show on the line, and text sent together with its Enter never showed at all,
+    /// so it is kept only at a shell prompt. Further lines in the same chunk answer something nobody saw
+    /// yet, so they and everything after them are left out.
+    pub fn type_chunk(&mut self, chunk: &str, at_ms: u64, line: &str, hidden: bool) {
+        self.set_hidden(hidden);
+        for (n, piece) in lines(chunk).enumerate() {
+            let text = piece.trim_end_matches(['\r', '\n']);
+            let keep = if text.len() == piece.len() {
+                // No Enter yet: it is checked when it comes.
+                true
+            } else if n == 0 {
+                let typed = self.typed_since_enter();
+                !self.drop_unseen(line) && (text.is_empty() || at_shell_prompt(line, &typed))
+            } else {
+                text.is_empty()
+            };
+            if !keep {
+                self.forget_since_enter();
+                return;
+            }
+            self.push(piece, at_ms);
+        }
+    }
+
+    /// Where the steps since the last Enter start.
+    fn since_enter(&self) -> usize {
+        let last = self
+            .steps
+            .iter()
+            .rposition(|s| matches!(s, MacroStep::Type { text } if text.ends_with(['\r', '\n'])));
+        last.map_or(0, |i| i + 1)
+    }
+
+    /// What was typed since the last Enter.
+    fn typed_since_enter(&self) -> Zeroizing<String> {
+        let steps = self.steps.iter().skip(self.since_enter());
+        let typed = steps.filter_map(|s| match s {
+            MacroStep::Type { text } => Some(text.as_str()),
+            _ => None,
+        });
+        Zeroizing::new(typed.collect())
+    }
+
+    fn forget_since_enter(&mut self) {
+        let from = self.since_enter();
+        for s in self.steps.drain(from..) {
+            if let MacroStep::Type { mut text } = s {
+                zeroize::Zeroize::zeroize(&mut text);
+            }
+        }
+    }
+
+    /// Add typed text. `at_ms` is a steadily growing clock.
+    pub fn push(&mut self, chunk: &str, at_ms: u64) {
+        if self.hidden || chunk.is_empty() {
+            return;
+        }
+        let pause = self.last.map_or(0, |last| at_ms.saturating_sub(last));
+        self.last = Some(at_ms);
+        if pause >= self.options.shortest_wait_ms.max(1) {
+            // To the nearest tenth of a second: nobody needs more.
+            let ms = (pause.min(self.options.longest_wait_ms) + 50) / 100 * 100;
+            self.steps.push(MacroStep::Wait { ms });
+        }
+        for c in chunk.chars() {
+            self.add(c);
+        }
+    }
+
+    fn add(&mut self, c: char) {
+        if let Some(MacroStep::Type { text }) = self.steps.last_mut()
+            && !text.ends_with(['\r', '\n'])
+        {
+            let erasable = text.chars().next_back().is_some_and(|last| !last.is_control());
+            if self.options.apply_backspace && matches!(c, '\u{7f}' | '\u{8}') && erasable {
+                text.pop();
+                if text.is_empty() {
+                    self.steps.pop();
+                }
+            } else {
+                text.push(c);
+            }
+            return;
+        }
+        self.steps.push(MacroStep::Type { text: c.to_string() });
+    }
+
+    /// The steps so far. Text that happens to look like one of our variables is kept as typed.
+    pub fn steps(&self) -> Vec<MacroStep> {
+        let literal =
+            |text: &str| VARIABLES.iter().fold(text.to_string(), |t, v| t.replace(v, &format!("${v}")));
+        let steps = self.steps.iter().map(|step| match step {
+            MacroStep::Type { text } => MacroStep::Type { text: literal(text) },
+            step => step.clone(),
+        });
+        steps.collect()
+    }
+
+    /// A finished macro, named after its first command.
+    pub fn finish(self) -> Macro {
+        let steps = self.steps();
+        Macro { id: new_id(), label: suggested_title(&steps), steps, ..Macro::default() }
+    }
+}
+
+/// The text split after each line end, a CR LF pair counting as one.
+fn lines(chunk: &str) -> impl Iterator<Item = &str> {
+    let mut rest = chunk;
+    std::iter::from_fn(move || {
+        if rest.is_empty() {
+            return None;
+        }
+        let end = match rest.find(['\r', '\n']) {
+            Some(i) if rest.get(i..).is_some_and(|r| r.starts_with("\r\n")) => i + 2,
+            Some(i) => i + 1,
+            None => rest.len(),
+        };
+        let (piece, after) = rest.split_at_checked(end).unwrap_or((rest, ""));
+        rest = after;
+        Some(piece)
+    })
+}
+
+/// Whether `line`, before what was `typed` on it, ends like a shell's prompt rather than a question.
+fn at_shell_prompt(line: &str, typed: &str) -> bool {
+    let line = line.trim_end();
+    let typed = typed.trim_end();
+    let before = if typed.is_empty() { line } else { line.strip_suffix(typed).unwrap_or(line) };
+    before.trim_end().ends_with(['$', '#', '>', '%', '❯', '➜', '»'])
+}
+
+/// The first command typed, shortened to 40 letters.
+pub fn suggested_title(steps: &[MacroStep]) -> String {
+    let first = steps.iter().find_map(|step| match step {
+        MacroStep::Type { text } => {
+            let line = text.split(['\r', '\n']).next().unwrap_or_default();
+            let line: String = line.chars().filter(|c| !c.is_control()).collect();
+            Some(line.trim().to_string()).filter(|l| !l.is_empty())
+        }
+        _ => None,
+    });
+    let Some(title) = first else { return "New macro".into() };
+    if title.chars().count() <= 40 {
+        return title;
+    }
+    let short: String = title.chars().take(39).collect();
+    format!("{}\u{2026}", short.trim_end())
+}
+
+// ---- Playing ----
+
+/// Where a macro types.
+pub trait Sink: Send {
+    fn send<'a>(&'a mut self, text: &'a str) -> BoxFuture<'a, Result<()>>;
+}
+
+/// Watches what the session prints.
+pub trait OutputWatcher: Send {
+    /// Wait for `text`; false means it did not come in time.
+    fn wait_for<'a>(&'a mut self, text: &'a str, timeout: Duration) -> BoxFuture<'a, Result<bool>>;
+}
+
+/// Watches output arriving in pieces over a channel. Colours and other control codes are ignored, and each
+/// piece of output counts for one wait only.
+pub struct ChannelWatcher {
+    pieces: Receiver<String>,
+    seen: String,
+    code: Code,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Code {
+    None,
+    /// After ESC.
+    Start,
+    /// Inside `ESC [`.
+    Control,
+    /// Inside `ESC ]` and the like, which last until BEL or `ESC \`.
+    Text,
+    TextEnd,
+    /// One more letter belongs to the code.
+    One,
+}
+
+impl ChannelWatcher {
+    /// The most output that is remembered.
+    const MEMORY: usize = 64 * 1024;
+
+    pub fn new(pieces: Receiver<String>) -> Self {
+        Self { pieces, seen: String::new(), code: Code::None }
+    }
+
+    fn add(&mut self, piece: &str) {
+        for c in piece.chars() {
+            self.code = match (self.code, c) {
+                (Code::None, '\u{1b}') => Code::Start,
+                (Code::None, c) => {
+                    if !c.is_control() || matches!(c, '\n' | '\t') {
+                        self.seen.push(c);
+                    }
+                    Code::None
+                }
+                (Code::Start, '[') => Code::Control,
+                (Code::Start, ']' | 'P' | 'X' | '^' | '_') => Code::Text,
+                (Code::Start, '(' | ')' | '*' | '+' | '#' | '%' | ' ') => Code::One,
+                (Code::Start | Code::One, _) => Code::None,
+                (Code::Control, '@'..='~') => Code::None,
+                (Code::Control, _) => Code::Control,
+                (Code::Text, '\u{7}') => Code::None,
+                (Code::Text, '\u{1b}') => Code::TextEnd,
+                (Code::Text, _) => Code::Text,
+                (Code::TextEnd, '\\') => Code::None,
+                (Code::TextEnd, _) => Code::Text,
+            };
+        }
+        if self.seen.len() > Self::MEMORY {
+            let cut = self.seen.len() - Self::MEMORY / 2;
+            let cut = (cut..=self.seen.len()).find(|n| self.seen.is_char_boundary(*n)).unwrap_or_default();
+            self.seen.drain(..cut);
+        }
+    }
+
+    fn take(&mut self, text: &str) -> bool {
+        match self.seen.find(text) {
+            Some(at) => {
+                self.seen.drain(..at + text.len());
+                true
+            }
+            None => false,
+        }
+    }
+}
+
+impl OutputWatcher for ChannelWatcher {
+    fn wait_for<'a>(&'a mut self, text: &'a str, timeout: Duration) -> BoxFuture<'a, Result<bool>> {
+        Box::pin(async move {
+            let search = async {
+                loop {
+                    if self.take(text) {
+                        return Ok(true);
+                    }
+                    match self.pieces.recv().await {
+                        Some(piece) => self.add(&piece),
+                        None => return Err(Error::Connect("the session ended".into())),
+                    }
+                }
+            };
+            tokio::time::timeout(timeout, search).await.unwrap_or(Ok(false))
+        })
+    }
+}
+
+/// What the variables in a macro stand for.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Variables {
+    pub host: String,
+    pub user: String,
+    /// Already written the way it should appear, such as `2026-01-31`.
+    pub date: String,
+}
+
+impl Variables {
+    /// Replace `${HOST}`, `${USER}` and `${DATE}`. Others belong to the shell and stay; `$${HOST}` gives
+    /// `${HOST}` itself.
+    pub fn fill(&self, text: &str) -> String {
+        let values = [&self.host, &self.user, &self.date];
+        let mut out = String::new();
+        let mut rest = text;
+        while let Some(at) = rest.find('$') {
+            let (before, here) = rest.split_at_checked(at).unwrap_or((rest, ""));
+            out.push_str(before);
+            let known = |text: &str| VARIABLES.iter().zip(values).find(|(name, _)| text.starts_with(**name));
+            let after_dollar = here.get(1..).unwrap_or_default();
+            let used = if let Some((name, _)) = known(after_dollar) {
+                out.push_str(name);
+                1 + name.len()
+            } else if let Some((name, value)) = known(here) {
+                out.push_str(value);
+                name.len()
+            } else {
+                out.push('$');
+                1
+            };
+            rest = here.get(used..).unwrap_or_default();
+        }
+        out + rest
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Ending {
+    Finished,
+    /// The expected text did not come, so the rest was not played.
+    Missing(String),
+}
+
+/// How deep macros may run other macros.
+pub const DEEPEST: usize = 8;
+/// The most steps one run may take.
+pub const MOST_STEPS: usize = 10_000;
+
+/// Play `start`. Macros it runs are looked up in `library`.
+pub async fn play(
+    start: &Macro,
+    library: &HashMap<Id, Macro>,
+    variables: &Variables,
+    sink: &mut dyn Sink,
+    watcher: &mut dyn OutputWatcher,
+    cancel: &Cancel,
+) -> Result<Ending> {
+    // Where we are in each macro being played, innermost last.
+    let mut stack = vec![(start, 0usize)];
+    let mut played = 0;
+    while let Some((current, at)) = stack.last_mut() {
+        cancel.check()?;
+        let current: &Macro = current;
+        let Some(step) = current.steps.get(*at) else {
+            stack.pop();
+            continue;
+        };
+        *at += 1;
+        played += 1;
+        if played > MOST_STEPS {
+            return Err(Error::Invalid(format!("the macro \"{}\" takes too many steps", start.label)));
+        }
+        if played > 1 && current.delay_ms > 0 {
+            cancel.guard(tokio::time::sleep(Duration::from_millis(current.delay_ms))).await?;
+        }
+        match step {
+            MacroStep::Type { text } => cancel.guard(sink.send(&variables.fill(text))).await??,
+            MacroStep::Wait { ms } => cancel.guard(tokio::time::sleep(Duration::from_millis(*ms))).await?,
+            MacroStep::Expect { text, timeout_ms } => {
+                let text = variables.fill(text);
+                let timeout = Duration::from_millis(*timeout_ms);
+                if !cancel.guard(watcher.wait_for(&text, timeout)).await?? {
+                    return Ok(Ending::Missing(text));
+                }
+            }
+            MacroStep::Run { macro_id } => {
+                let next = library.get(macro_id);
+                let next = next.ok_or_else(|| Error::NotFound("a macro this one runs is gone".into()))?;
+                if stack.len() >= DEEPEST {
+                    let label = &next.label;
+                    return Err(Error::Invalid(format!("macros run each other too deeply, at \"{label}\"")));
+                }
+                stack.push((next, 0));
+            }
+        }
+    }
+    Ok(Ending::Finished)
+}
+
+// ---- Sharing ----
+
+#[derive(Serialize, Deserialize)]
+struct Shared {
+    format: String,
+    version: u32,
+    macros: Vec<Macro>,
+}
+
+const FORMAT: &str = "shellglow-macros";
+
+pub fn export_json(macros: &[Macro]) -> Result<String> {
+    let shared = Shared { format: FORMAT.into(), version: 1, macros: macros.to_vec() };
+    Ok(serde_json::to_string_pretty(&shared)?)
+}
+
+/// Read exported macros. Ids that are missing or in `taken` get new ones, and macros that run each other still
+/// find each other. Shortcuts are dropped, so an import never takes over a key.
+pub fn import_json(text: &str, taken: &HashSet<Id>) -> Result<Vec<Macro>> {
+    let shared: Shared = serde_json::from_str(text)
+        // Where, not what: serde's message quotes the file, and that could be anything.
+        .map_err(|e| {
+            Error::Invalid(format!(
+                "that is not an exported macro file (line {}, column {})",
+                e.line(),
+                e.column()
+            ))
+        })?;
+    if shared.format != FORMAT || shared.version != 1 {
+        return Err(Error::Unsupported(
+            "that macro file comes from another program or a newer version".into(),
+        ));
+    }
+    let mut macros = shared.macros;
+    let mut renamed = HashMap::new();
+    let mut used = taken.clone();
+    for m in &mut macros {
+        if m.id.is_empty() || !used.insert(m.id.clone()) {
+            let fresh = new_id();
+            renamed.entry(std::mem::replace(&mut m.id, fresh.clone())).or_insert(fresh.clone());
+            used.insert(fresh);
+        }
+        m.shortcut.clear();
+        if m.label.trim().is_empty() {
+            m.label = suggested_title(&m.steps);
+        }
+    }
+    for step in macros.iter_mut().flat_map(|m| &mut m.steps) {
+        if let MacroStep::Run { macro_id } = step
+            && let Some(fresh) = renamed.get(macro_id)
+        {
+            macro_id.clone_from(fresh);
+        }
+    }
+    Ok(macros)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn what_never_showed_on_screen_is_forgotten() {
+        let mut r = Recorder::new(RecorderOptions::default());
+        r.push("ls", 0);
+        assert!(!r.drop_unseen("ana@web:~$ ls"));
+        r.push("\r", 10);
+        for (i, c) in "hunter2".chars().enumerate() {
+            r.push(&c.to_string(), 2000 * (i as u64 + 1));
+        }
+        assert!(r.drop_unseen("[sudo] senha para ana:"));
+        assert_eq!(r.steps(), [MacroStep::Type { text: "ls\r".into() }]);
+        // Keys that type nothing are left alone.
+        r.push("\u{1b}[A", 99_000);
+        assert!(!r.drop_unseen(""));
+    }
+    use std::sync::{Arc, Mutex};
+    use tokio::sync::mpsc::channel;
+
+    fn typed(text: &str) -> MacroStep {
+        MacroStep::Type { text: text.into() }
+    }
+    fn record(chunks: &[(&str, u64)]) -> Vec<MacroStep> {
+        let mut r = Recorder::new(RecorderOptions::default());
+        for (chunk, at) in chunks {
+            r.push(chunk, *at);
+        }
+        r.steps()
+    }
+
+    #[test]
+    fn typing_becomes_one_step_per_command() {
+        let steps = record(&[("l", 0), ("s", 90), ("\r", 200), ("df -h\r", 400), ("x", 500)]);
+        assert_eq!(steps, [typed("ls\r"), typed("df -h\r"), typed("x")]);
+        assert_eq!(record(&[("a\rb\r", 0)]), [typed("a\r"), typed("b\r")]);
+    }
+
+    #[test]
+    fn long_pauses_become_waits() {
+        let steps = record(&[("a\r", 0), ("b\r", 2034), ("c\r", 500_000)]);
+        assert_eq!(
+            steps,
+            [
+                typed("a\r"),
+                MacroStep::Wait { ms: 2000 },
+                typed("b\r"),
+                MacroStep::Wait { ms: 30_000 },
+                typed("c\r")
+            ]
+        );
+    }
+
+    #[test]
+    fn deleted_letters_are_left_out() {
+        assert_eq!(record(&[("lss", 0), ("\u{7f}", 1), ("\r", 2)]), [typed("ls\r")]);
+        assert_eq!(record(&[("x\u{7f}", 0)]), []);
+        // A backspace that deletes something else stays.
+        assert_eq!(record(&[("\t\u{7f}", 0)]), [typed("\t\u{7f}")]);
+        assert_eq!(record(&[("\u{7f}", 0)]), [typed("\u{7f}")]);
+    }
+
+    #[test]
+    fn passwords_are_never_recorded() {
+        let mut r = Recorder::new(RecorderOptions::default());
+        r.push("sudo ls\r", 0);
+        r.set_hidden(true);
+        r.push("hunter2\r", 10);
+        r.set_hidden(false);
+        r.push("id\r", 20);
+        let m = r.finish();
+        assert_eq!(m.steps, [typed("sudo ls\r"), typed("id\r")]);
+        assert_eq!(m.label, "sudo ls");
+        assert!(!m.id.is_empty());
+    }
+
+    #[test]
+    fn a_password_sent_with_its_enter_is_never_recorded() {
+        let mut r = Recorder::new(RecorderOptions::default());
+        r.type_chunk("sudo ls\r", 0, "ana@web:~$ ", false);
+        // Pasted together with its Enter: it never showed, and this is no shell prompt.
+        r.type_chunk("hunter2\r", 10, "[sudo] senha para ana: ", false);
+        r.type_chunk("x\r\r", 20, "Enter code: ", false);
+        // Pasted lines after the first never showed anywhere.
+        r.type_chunk("id\rhunter2\r", 30, "ana@web:~$ ", false);
+        r.type_chunk("u", 40, "ana@web:~$ ", false);
+        r.type_chunk("ptime\r\n", 50, "ana@web:~$ u", false);
+        r.type_chunk("\r", 60, "ana@web:~$ ", false);
+        r.type_chunk("hunter2\r", 70, "", true);
+        let steps = [typed("sudo ls\r"), typed("id\r"), typed("uptime\r"), typed("\n"), typed("\r")];
+        assert_eq!(r.steps(), steps);
+    }
+
+    #[test]
+    fn a_broken_macro_file_is_told_without_repeating_what_it_holds() {
+        let Err(Error::Invalid(said)) = import_json(r#"{"version": "hunter2"}"#, &HashSet::new()) else {
+            unreachable!("a broken file was read");
+        };
+        assert!(!said.contains("hunter2"), "{said}");
+        assert!(said.contains("line 1"), "{said}");
+    }
+
+    #[test]
+    fn titles_come_from_the_first_command() {
+        assert_eq!(suggested_title(&[MacroStep::Wait { ms: 1 }, typed("\r"), typed(" df -h \r")]), "df -h");
+        assert_eq!(suggested_title(&[]), "New macro");
+        let long = suggested_title(&[typed(&"word ".repeat(20))]);
+        assert!(long.chars().count() <= 40 && long.ends_with('\u{2026}'), "{long}");
+    }
+
+    #[test]
+    fn variables_fill_and_the_shells_own_stay() {
+        let v = Variables { host: "web1".into(), user: "ana".into(), date: "2026-01-31".into() };
+        assert_eq!(v.fill("${USER}@${HOST} ${DATE} ${PATH} $HOME $"), "ana@web1 2026-01-31 ${PATH} $HOME $");
+        assert_eq!(v.fill("$${HOST} é$$${USER}"), "${HOST} é$${USER}");
+        for text in ["echo ${HOST}", "$${USER}", "$$${DATE}${HOST}"] {
+            let steps = record(&[(text, 0)]);
+            let MacroStep::Type { text: kept } = &steps[0] else { panic!() };
+            assert_eq!(v.fill(kept), text, "typed text plays back as typed");
+        }
+    }
+
+    #[derive(Clone, Default)]
+    struct Typed(Arc<Mutex<Vec<String>>>);
+    impl Sink for Typed {
+        fn send<'a>(&'a mut self, text: &'a str) -> BoxFuture<'a, Result<()>> {
+            self.0.lock().unwrap().push(text.into());
+            Box::pin(std::future::ready(Ok(())))
+        }
+    }
+    fn make(id: &str, steps: Vec<MacroStep>) -> Macro {
+        Macro { id: id.into(), label: id.into(), steps, ..Macro::default() }
+    }
+    fn library(macros: &[Macro]) -> HashMap<Id, Macro> {
+        macros.iter().map(|m| (m.id.clone(), m.clone())).collect()
+    }
+    async fn run(macros: &[Macro], output: &[&str]) -> (Result<Ending>, Vec<String>) {
+        let (tx, rx) = channel(256);
+        for piece in output {
+            tx.try_send(piece.to_string()).unwrap();
+        }
+        let mut sink = Typed::default();
+        let v = Variables { host: "web1".into(), ..Variables::default() };
+        let mut watcher = ChannelWatcher::new(rx);
+        let result = play(&macros[0], &library(macros), &v, &mut sink, &mut watcher, &Cancel::new()).await;
+        drop(tx);
+        let typed = sink.0.lock().unwrap().clone();
+        (result, typed)
+    }
+    fn expect(text: &str, timeout_ms: u64) -> MacroStep {
+        MacroStep::Expect { text: text.into(), timeout_ms }
+    }
+    fn run_step(id: &str) -> MacroStep {
+        MacroStep::Run { macro_id: id.into() }
+    }
+
+    #[tokio::test]
+    async fn plays_steps_waits_and_other_macros() {
+        let a = make(
+            "a",
+            vec![
+                typed("ssh ${HOST}\r"),
+                expect("word:", 5000),
+                run_step("b"),
+                expect("$ ", 5000),
+                typed("end"),
+            ],
+        );
+        let b = make("b", vec![typed("in b"), MacroStep::Wait { ms: 1 }]);
+        // The text is split over pieces, with colours in between.
+        let output = ["\u{1b}]0;title word:\u{7}Pass\u{1b}[1;3", "1mwor\u{1b}[0md: ", "web1$ "];
+        let (result, typed) = run(&[a, b], &output).await;
+        assert_eq!(result.unwrap(), Ending::Finished);
+        assert_eq!(typed, ["ssh web1\r", "in b", "end"]);
+    }
+
+    #[tokio::test]
+    async fn stops_when_the_expected_text_does_not_come() {
+        let a = make("a", vec![expect("one", 5000), expect("one", 30), typed("never")]);
+        let (result, typed) = run(&[a], &["one two"]).await;
+        assert_eq!(result.unwrap(), Ending::Missing("one".into()), "output counts for one wait only");
+        assert!(typed.is_empty());
+    }
+
+    #[tokio::test]
+    async fn endless_and_broken_macros_are_errors() {
+        let loops = make("a", vec![run_step("a")]);
+        assert!(matches!(run(&[loops], &[]).await.0, Err(Error::Invalid(_))));
+        let gone = make("a", vec![run_step("zzz")]);
+        assert!(matches!(run(&[gone], &[]).await.0, Err(Error::NotFound(_))));
+        // Each level runs the next ten times: too many steps long before too deep.
+        let mut tree: Vec<Macro> =
+            (0..6).map(|n| make(&n.to_string(), vec![run_step(&(n + 1).to_string()); 10])).collect();
+        tree.push(make("6", vec![typed("x")]));
+        assert!(matches!(run(&tree, &[]).await.0, Err(Error::Invalid(_))));
+    }
+
+    #[tokio::test]
+    async fn the_session_ending_and_cancelling_stop_it() {
+        let wait = make("a", vec![expect("x", 60_000)]);
+        let (tx, rx) = channel::<String>(256);
+        drop(tx);
+        let (mut sink, v) = (Typed::default(), Variables::default());
+        let mut watcher = ChannelWatcher::new(rx);
+        let none = HashMap::new();
+        let ended = play(&wait, &none, &v, &mut sink, &mut watcher, &Cancel::new()).await;
+        assert!(matches!(ended, Err(Error::Connect(_))));
+        let (_tx, rx) = channel::<String>(256);
+        let mut watcher = ChannelWatcher::new(rx);
+        let cancel = Cancel::new();
+        let stop = cancel.clone();
+        tokio::spawn(async move {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            stop.cancel();
+        });
+        let stopped = play(&wait, &none, &v, &mut sink, &mut watcher, &cancel).await;
+        assert!(matches!(stopped, Err(Error::Cancelled)));
+    }
+
+    #[test]
+    fn shared_macros_keep_working() {
+        let mut a = make("a", vec![run_step("b"), typed("x")]);
+        a.shortcut = "Ctrl+1".into();
+        let b = make("b", vec![MacroStep::Wait { ms: 5 }]);
+        let text = export_json(&[a, b]).unwrap();
+        let same = import_json(&text, &HashSet::new()).unwrap();
+        assert_eq!((same[0].id.as_str(), same[0].steps[0].clone()), ("a", run_step("b")));
+        assert_eq!(same[0].shortcut, "");
+        let fresh = import_json(&text, &HashSet::from(["b".to_string()])).unwrap();
+        assert_ne!(fresh[1].id, "b");
+        assert_eq!(fresh[0].steps[0], run_step(&fresh[1].id));
+        assert!(matches!(import_json("{}", &HashSet::new()), Err(Error::Invalid(_))));
+        let newer = text.replace("\"version\": 1", "\"version\": 2");
+        assert!(matches!(import_json(&newer, &HashSet::new()), Err(Error::Unsupported(_))));
+    }
+}

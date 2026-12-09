@@ -1,0 +1,381 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Programs on this computer: shells, WSL, and helpers such as a Mosh client.
+
+use super::{FromRemote, Link, ToRemote, link};
+use crate::{Error, Result};
+use portable_pty::{CommandBuilder, PtySize, native_pty_system};
+use std::io::{Read, Write};
+
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Program {
+    pub label: String,
+    pub path: String,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+    pub folder: Option<String>,
+}
+
+/// The shells this computer has, best first. `exists` says whether a program can be found.
+pub fn shells(exists: &dyn Fn(&str) -> bool) -> Vec<Program> {
+    let p = |label: &str, path: &str, args: &[&str]| Program {
+        label: label.into(),
+        path: path.into(),
+        args: args.iter().map(|s| (*s).to_string()).collect(),
+        ..Default::default()
+    };
+    let all = if cfg!(windows) {
+        // Windows' own programs by their full path in System32, never a file of the same name elsewhere.
+        vec![
+            p("PowerShell 7", "pwsh.exe", &["-NoLogo"]),
+            p("PowerShell", &windows_powershell(), &["-NoLogo"]),
+            p("Command Prompt", &system32_text("cmd.exe"), &[]),
+            p("Git Bash", "C:/Program Files/Git/bin/bash.exe", &["--login", "-i"]),
+            p("WSL", &system32_text("wsl.exe"), &["~"]),
+        ]
+    } else {
+        let all = vec![
+            p("Bash", "bash", &["-l"]),
+            p("Zsh", "zsh", &["-l"]),
+            p("Fish", "fish", &["-l"]),
+            p("PowerShell", "pwsh", &["-NoLogo"]),
+            p("sh", "sh", &[]),
+        ];
+        own_first(all, std::env::var("SHELL").ok().as_deref())
+    };
+    all.into_iter().filter(|s| exists(&s.path)).collect()
+}
+
+/// The shell the person chose for themselves (`$SHELL`) first, as they set it.
+fn own_first(mut all: Vec<Program>, own: Option<&str>) -> Vec<Program> {
+    let Some(own) = own.map(str::trim).filter(|s| !s.is_empty()) else { return all };
+    let name = std::path::Path::new(own).file_name().map(|n| n.to_string_lossy().into_owned());
+    let Some(name) = name else { return all };
+    let mine = match all.iter().position(|p| p.path == name) {
+        Some(i) => {
+            let mut p = all.remove(i);
+            p.path = own.to_string();
+            p
+        }
+        None => Program { label: name, path: own.to_string(), args: vec!["-l".into()], ..Program::default() },
+    };
+    all.insert(0, mine);
+    all
+}
+
+/// A program in Windows' own System32 folder by its full path, so a file of the same name in the current
+/// folder or on the PATH is never started instead.
+pub(crate) fn system32(name: &str) -> std::path::PathBuf {
+    let root = std::env::var_os("SystemRoot")
+        .map(std::path::PathBuf::from)
+        .filter(|p| p.is_absolute())
+        .unwrap_or_else(|| r"C:\Windows".into());
+    root.join("System32").join(name)
+}
+
+/// [`system32`] as text, for a [`Program`]'s path.
+fn system32_text(name: &str) -> String {
+    system32(name).to_string_lossy().into_owned()
+}
+
+/// Windows PowerShell by its full path in System32.
+fn windows_powershell() -> String {
+    system32_text(r"WindowsPowerShell\v1.0\powershell.exe")
+}
+
+impl Program {
+    /// Whether a saved local shell's address names this program: by its label, its path, or (on Windows, where
+    /// Windows' own programs are named in full) the file name of its path in any capitals.
+    pub fn answers_to(&self, address: &str) -> bool {
+        if self.label == address || self.path == address {
+            return true;
+        }
+        cfg!(windows)
+            && !address.is_empty()
+            && std::path::Path::new(&self.path.replace('\\', "/"))
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().eq_ignore_ascii_case(address))
+    }
+}
+
+/// Whether a program a local host names would be found as it is started ([`open`]): a full path that exists, a
+/// name with its ending on the PATH, or a bare name found the way Shellglow finds the programs it runs
+/// ([`crate::secrets::runner::find_program`]: the PATH, then where a person's own installs go).
+pub fn program_found(name: &str) -> bool {
+    if name.contains(['/', '\\', '.']) {
+        return on_path(name);
+    }
+    crate::secrets::runner::find_program(name).is_some()
+}
+
+/// Where a program [`open`] starts is: a bare name as [`program_found`] finds it, anything else as given.
+fn resolved(path: &str) -> std::ffi::OsString {
+    if path.contains(['/', '\\', '.']) {
+        return path.into();
+    }
+    crate::secrets::runner::find_program(path).map_or_else(|| path.into(), std::path::PathBuf::into_os_string)
+}
+
+/// Whether a program is on the PATH (or is a full path that exists).
+pub fn on_path(name: &str) -> bool {
+    if name.contains('/') || name.contains('\\') {
+        return std::path::Path::new(name).exists();
+    }
+    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
+}
+
+/// The names of the installed WSL systems, from the list Windows keeps. Asking `wsl.exe` would start its
+/// service and can take long; reading the list is instant.
+pub fn wsl_names() -> Vec<String> {
+    #[cfg(windows)]
+    {
+        let key = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER)
+            .open_subkey("Software\\Microsoft\\Windows\\CurrentVersion\\Lxss");
+        let Ok(key) = key else { return Vec::new() };
+        let mut v: Vec<String> = key
+            .enum_keys()
+            .filter_map(|k| key.open_subkey(k.ok()?).ok()?.get_value("DistributionName").ok())
+            .collect();
+        v.sort();
+        v
+    }
+    #[cfg(not(windows))]
+    Vec::new()
+}
+
+/// The saved PuTTY sessions of this person, as the text a registry export would have.
+pub fn putty_sessions() -> Option<zeroize::Zeroizing<String>> {
+    #[cfg(windows)]
+    {
+        const PATH: &str = "Software\\SimonTatham\\PuTTY\\Sessions";
+        let key = winreg::RegKey::predef(winreg::enums::HKEY_CURRENT_USER).open_subkey(PATH).ok()?;
+        let mut out = zeroize::Zeroizing::new(String::from("Windows Registry Editor Version 5.00\n"));
+        let mut any = false;
+        for name in key.enum_keys().flatten() {
+            let Ok(session) = key.open_subkey(&name) else { continue };
+            any = true;
+            out.push_str(&format!("\n[HKEY_CURRENT_USER\\{PATH}\\{name}]\n"));
+            for (k, v) in session.enum_values().flatten() {
+                use winreg::types::FromRegValue;
+                if let Ok(n) = u32::from_reg_value(&v) {
+                    out.push_str(&format!("\"{k}\"=dword:{n:08x}\n"));
+                } else if let Ok(t) = String::from_reg_value(&v) {
+                    let t = zeroize::Zeroizing::new(t.replace('\\', "\\\\").replace('"', "\\\""));
+                    out.push_str(&format!("\"{k}\"=\"{}\"\n", t.as_str()));
+                }
+            }
+        }
+        any.then_some(out)
+    }
+    #[cfg(not(windows))]
+    None
+}
+
+/// How to open a WSL distribution; an empty name is the default one.
+pub fn wsl(distro: &str, user: &str) -> Program {
+    let mut args = Vec::new();
+    if !distro.is_empty() {
+        // Written as Windows has it: a list from another program may use other capitals.
+        let known = wsl_names().into_iter().find(|n| n.eq_ignore_ascii_case(distro));
+        args.extend(["-d".to_string(), known.unwrap_or_else(|| distro.to_string())]);
+    }
+    if !user.is_empty() {
+        args.extend(["-u".to_string(), user.to_string()]);
+    }
+    args.extend(["--cd".to_string(), "~".to_string()]);
+    Program { label: "WSL".into(), path: system32_text("wsl.exe"), args, ..Default::default() }
+}
+
+/// How to start the Mosh client, which must be installed.
+pub fn mosh(user: &str, host: &str, port: u16) -> Result<Program> {
+    // On Windows this goes through WSL, so nothing a shell would understand may get in.
+    if !crate::hosts::is_host_name(host) || !crate::hosts::is_user_name(user) || user.contains([' ', '$']) {
+        return Err(Error::Invalid("that isn't a host name".into()));
+    }
+    let target = if user.is_empty() { host.to_string() } else { format!("{user}@{host}") };
+    let args = vec![format!("--ssh=ssh -p {port}"), "--".into(), target];
+    Ok(if cfg!(windows) {
+        // Started directly, with no shell in between.
+        let mut a = vec!["--exec".to_string(), "mosh".to_string()];
+        a.extend(args);
+        Program { label: "Mosh".into(), path: system32_text("wsl.exe"), args: a, ..Default::default() }
+    } else {
+        Program { label: "Mosh".into(), path: "mosh".into(), args, ..Default::default() }
+    })
+}
+
+/// How to run a script file. It is given to the program that understands it as one argument, never typed.
+pub fn script(file: &std::path::Path) -> Result<Program> {
+    if !file.is_file() {
+        return Err(Error::NotFound(file.display().to_string()));
+    }
+    let full = std::path::absolute(file)?.to_string_lossy().into_owned();
+    let ending = file.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let (path, args): (String, Vec<String>) = match ending.as_str() {
+        "ps1" if cfg!(windows) => (windows_powershell(), vec!["-NoLogo".into(), "-File".into(), full]),
+        "sh" | "" => ("bash".into(), vec![full]),
+        _ => return Err(Error::Unsupported("only .sh and .ps1 scripts can be run".into())),
+    };
+    let label = file.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    Ok(Program { label, path, args, ..Program::default() })
+}
+
+/// Start a program in a new terminal.
+pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
+    let fail = |e: String| Error::Connect(format!("{} didn't start: {e}", p.label));
+    let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
+    let pair = native_pty_system().openpty(size).map_err(|e| fail(e.to_string()))?;
+    let mut cmd = CommandBuilder::new(resolved(&p.path));
+    cmd.args(&p.args);
+    cmd.env("TERM", "xterm-256color");
+    cmd.env("COLORTERM", "truecolor");
+    cmd.env("TERM_PROGRAM", "Shellglow");
+    for (k, v) in &p.env {
+        cmd.env(k, v);
+    }
+    match &p.folder {
+        Some(f) => cmd.cwd(f),
+        None => {
+            if let Some(h) = dirs::home_dir() {
+                cmd.cwd(h);
+            }
+        }
+    }
+    let mut child = pair.slave.spawn_command(cmd).map_err(|e| fail(e.to_string()))?;
+    drop(pair.slave);
+    let mut reader = pair.master.try_clone_reader().map_err(|e| fail(e.to_string()))?;
+    let mut writer = pair.master.take_writer().map_err(|e| fail(e.to_string()))?;
+    let mut killer = child.clone_killer();
+    let master = pair.master;
+    let (l, mut end) = link();
+    let tx = end.tx.clone();
+    // Says the last output has been passed on.
+    let (read_all, all_read) = std::sync::mpsc::channel::<()>();
+    std::thread::spawn(move || {
+        let _done = read_all;
+        let mut buf = vec![0u8; 65_536];
+        while let Ok(n @ 1..) = reader.read(&mut buf) {
+            if tx.blocking_send(FromRemote::Data(buf.get(..n).unwrap_or_default().to_vec())).is_err() {
+                return;
+            }
+        }
+    });
+    std::thread::spawn(move || {
+        while let Some(m) = end.rx.blocking_recv() {
+            match m {
+                ToRemote::Data(b) => {
+                    if writer.write_all(&b).and_then(|()| writer.flush()).is_err() {
+                        return;
+                    }
+                }
+                ToRemote::Resize { cols, rows } => {
+                    let _ = master.resize(PtySize { rows, cols, pixel_width: 0, pixel_height: 0 });
+                }
+                ToRemote::Close => break,
+            }
+        }
+        let _ = killer.kill();
+    });
+    let tx = end.tx;
+    std::thread::spawn(move || {
+        let code = child.wait().ok().map(|s| s.exit_code() as i32);
+        // Let the last output through first. Windows keeps the terminal open after the program ends, so
+        // there the reader may never finish; don't wait long for it.
+        let _ = all_read.recv_timeout(std::time::Duration::from_millis(150));
+        let _ = tx.blocking_send(FromRemote::Closed { code, reason: "the program ended".into() });
+    });
+    Ok(l)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[tokio::test]
+    async fn runs_a_program_and_reports_its_end() {
+        let (path, args) =
+            if cfg!(windows) { ("cmd.exe", ["/C", "echo hello"]) } else { ("sh", ["-c", "echo hello"]) };
+        let p = Program {
+            label: "t".into(),
+            path: path.into(),
+            args: args.map(String::from).to_vec(),
+            ..Default::default()
+        };
+        let mut l = open(&p, 80, 24).unwrap();
+        let mut text = Vec::new();
+        let code = loop {
+            match tokio::time::timeout(std::time::Duration::from_secs(20), l.rx.recv()).await.unwrap() {
+                Some(FromRemote::Data(b)) => {
+                    // ConPTY asks where the cursor is before it goes on.
+                    if b.windows(4).any(|w| w == b"\x1b[6n") {
+                        l.tx.send(ToRemote::Data(b"\x1b[1;1R".to_vec())).await.unwrap();
+                    }
+                    text.extend(b);
+                }
+                Some(FromRemote::Closed { code, .. }) => break code,
+                None => panic!("no end"),
+            }
+        };
+        assert_eq!(code, Some(0));
+        assert!(String::from_utf8_lossy(&text).contains("hello"));
+    }
+    #[test]
+    fn helpers_refuse_tricks() {
+        assert!(mosh("u", "-oProxyCommand=x", 22).is_err());
+        assert!(mosh("u", "web", 22).is_ok());
+        for bad in ["web;calc.exe", "web`id`", "$(id)", "a b", "web|x", "web&x"] {
+            assert!(mosh("u", bad, 22).is_err() && mosh(bad, "web", 22).is_err(), "{bad}");
+        }
+        assert_eq!(wsl("Debian", "ana").args, ["-d", "Debian", "-u", "ana", "--cd", "~"]);
+        assert!(shells(&|_| false).is_empty());
+        assert!(!shells(&|_| true).is_empty());
+    }
+
+    #[test]
+    fn the_persons_own_shell_comes_first() {
+        let p = |path: &str| Program { label: path.into(), path: path.into(), ..Default::default() };
+        let all = || vec![p("bash"), p("zsh"), p("sh")];
+        let paths = |v: Vec<Program>| v.into_iter().map(|p| p.path).collect::<Vec<_>>();
+        assert_eq!(paths(own_first(all(), Some("/usr/bin/zsh"))), ["/usr/bin/zsh", "bash", "sh"]);
+        assert_eq!(paths(own_first(all(), Some("/opt/bin/nu"))), ["/opt/bin/nu", "bash", "zsh", "sh"]);
+        assert_eq!(paths(own_first(all(), None)), ["bash", "zsh", "sh"]);
+        assert_eq!(paths(own_first(all(), Some(" "))), ["bash", "zsh", "sh"]);
+    }
+
+    #[test]
+    fn system_programs_are_named_in_full() {
+        let cmd = system32("cmd.exe");
+        assert!(cmd.ends_with("System32/cmd.exe") || cmd.to_string_lossy().ends_with(r"System32\cmd.exe"));
+        #[cfg(windows)]
+        assert!(cmd.is_absolute() && cmd.is_file(), "{}", cmd.display());
+        // Windows' own shells and WSL are started by their full path, never a file of that name elsewhere.
+        if cfg!(windows) {
+            let all = shells(&|_| true);
+            for label in ["PowerShell", "Command Prompt", "WSL"] {
+                let s = all.iter().find(|s| s.label == label).unwrap();
+                assert!(std::path::Path::new(&s.path).is_absolute(), "{}", s.path);
+                assert!(s.path.to_lowercase().contains(r"\system32\"), "{}", s.path);
+            }
+            assert!(std::path::Path::new(&wsl("", "").path).is_absolute());
+            assert!(std::path::Path::new(&mosh("u", "web", 22).unwrap().path).is_absolute());
+            // A host saved with the bare name still names it.
+            let ps = all.iter().find(|s| s.label == "PowerShell").unwrap();
+            assert!(
+                ps.answers_to("powershell.exe")
+                    && ps.answers_to("PowerShell.EXE")
+                    && ps.answers_to("PowerShell")
+            );
+            assert!(!ps.answers_to("cmd.exe") && !ps.answers_to(""));
+        }
+    }
+
+    #[test]
+    fn a_bare_name_is_found_the_way_it_is_started() {
+        let name = if cfg!(windows) { "cmd" } else { "sh" };
+        assert!(program_found(name));
+        assert_eq!(
+            resolved(name),
+            std::ffi::OsString::from(crate::secrets::runner::find_program(name).unwrap())
+        );
+        assert!(!program_found("shellglow-no-such-program-anywhere"));
+        assert_eq!(resolved("shellglow-no-such-program-anywhere"), "shellglow-no-such-program-anywhere");
+    }
+}

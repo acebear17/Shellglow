@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<mrng:Connections xmlns:mrng="http://mremoteng.org" Name="Connections" Export="false" EncryptionEngine="AES" FullFileEncryption="false" ConfVersion="2.6">
+  <Node Name="Office" Type="Container" Username="boss" Port="2200" Protocol="SSH2" Password="" InheritUsername="false">
+    <Node Name="Floor 1" Type="Container" Username="" Port="22" InheritUsername="true">
+      <Node Name="web" Type="Connection" Descr="front &amp; centre" Hostname="web.example.com" Username="" InheritUsername="true" Port="2222" Protocol="SSH2" Password="c2VjcmV0" />
+      <Node Name="desk" Type="Connection" Hostname="desk.example.com" Username="joe" Domain="CORP" Port="3389" Protocol="RDP" Password="" SSHTunnelConnectionName="web" />
+    </Node>
+  </Node>
+  <Node Name="site" Type="Connection" Hostname="www.example.com" Port="443" Protocol="HTTPS" />
+  <Node Name="screen" Type="Connection" Hostname="vnc.example.com" Port="5901" Protocol="VNC" />
+  <Node Name="ica" Type="Connection" Hostname="ica.example.com" Port="1" Protocol="ICA" />
+</mrng:Connections>

@@ -1,0 +1,221 @@
+# Terminais {#terminal}
+
+A página **Terminais** mostra o terminal do separador em que está. Quando não há nada aberto, diz **Nenhum terminal aberto** e oferece **Servidores** e **Terminal local**.
+
+A barra de ferramentas por cima do terminal tem, da esquerda para a direita: **Dividir para a direita**, **Dividir para baixo**, **Quatro painéis**, **Focar um painel**, **Escrever em todos os painéis**, **Gravar a saída**, **Gravar uma macro** e **Procurar**, e à direita **Guardar área de trabalho** e **Ficheiros neste servidor**.
+
+#### Teclas do dia a dia
+
+- **Ctrl+Shift+C** copia o texto selecionado, e **Ctrl+Shift+V** ou **Shift+Insert** cola.
+- Selecione texto com o rato; o duplo clique seleciona uma palavra. O clique com o botão do meio cola.
+- Clique com o botão direito para ver um menu: **Copiar**, **Colar**, **Selecionar tudo**, **Procurar**, **Dividir para a direita**, **Dividir para baixo**, **Ficheiros neste servidor**, **Só leitura**, **Limpar histórico do ecrã**, **Repor terminal** e **Guardar texto num ficheiro**.
+- **Shift+Page Up** e **Shift+Page Down** percorrem a saída anterior. Depois de subir, **Voltar ao fim** aparece na barra de ferramentas e leva-o de novo ao fundo; escrever também o faz.
+- **Ctrl+=** e **Ctrl+-** aumentam ou diminuem o texto.
+- **Ctrl+Espaço** sugere comandos que escreveu antes.
+
+Quando o terminal fica mais estreito ou mais largo, por exemplo ao abrir o painel de ficheiros ao lado, o texto que já está no ecrã volta a ser repartido pela nova largura, como noutros terminais: o fim de uma linha comprida passa para a linha seguinte, a começar na margem esquerda. O que o servidor desenhou para a largura antiga, como uma mensagem de boas-vindas, pode parecer desarrumado até voltar a ser mostrado. O servidor fica a saber o novo tamanho assim que para de redimensionar.
+
+As ligações na saída podem ser clicadas. Se o texto de uma ligação esconder para onde ela vai realmente, o Shellglow pergunta primeiro **Abrir esta ligação?**. **Só leitura** impede que o que escreve chegue à sessão, o que é útil quando só quer observar.
+
+Pode alterar o tipo de letra, as cores, o cursor e o histórico do ecrã nas [Definições](#settings). Todos os atalhos de teclado estão em [Atalhos de teclado](#shortcuts).
+
+@index: terminal; copiar; colar; histórico do ecrã; Ctrl+Shift+C; Ctrl+Shift+V; zoom; Só leitura; menu do botão direito; repartir linhas; redimensionar; Voltar ao fim
+
+## Separadores {#terminal-tabs}
+
+Cada sessão abre num separador na barra de título. Um ponto no separador mostra o estado: verde quando está ligado, âmbar enquanto liga ou tenta de novo, vermelho quando terminou. Um separador com saída nova que ainda não viu aparece a negrito, com um pequeno ponto.
+
+#### Abrir e fechar
+
+- **Ctrl+T** ou o botão **+** (**Novo separador**) abre um novo separador com os seus servidores, pronto para escolher um ou escrever um endereço.
+- **Ctrl+Shift+T** abre um terminal neste computador.
+- Feche um separador com o seu **×** (**Fechar separador**), com o clique do botão do meio, ou com **Fechar** no seu menu. Se ainda houver algo ligado, o Shellglow pergunta primeiro **Fechar este separador?**.
+- **Ctrl+Shift+W** fecha o painel em que está.
+
+#### Passar de um separador para outro
+
+**Ctrl+Tab** vai para o separador seguinte e **Ctrl+Shift+Tab** para o anterior. **Alt+1** a **Alt+9** saltam diretamente para um separador.
+
+#### Reorganizar
+
+- Arraste um separador ao longo da barra para mudar o seu lugar.
+- Arraste um separador para fora da janela para lhe dar uma janela própria. Os separadores nessa janela funcionam da mesma forma.
+- Para o trazer de volta, clique com o botão direito e escolha **Voltar à janela principal**. **Abrir numa janela própria**, no mesmo menu, faz o contrário.
+- Arraste um separador para baixo, por cima do terminal, e quando aparecer **Largue para o mostrar ao lado destes**, largue-o: passa a ser um painel ao lado dos outros.
+- Mantenha um separador arrastado por cima de outro durante um momento para trazer esse separador para a frente.
+
+Faça duplo clique num separador, ou escolha **Mudar o nome** no seu menu, para lhe dar outro nome. **Cor do separador**, no editor do servidor, dá cor aos separadores de um servidor.
+
+@index: separadores; novo separador; fechar separador; Ctrl+T; Ctrl+Tab; arrastar separador; janela própria; mudar o nome do separador
+
+## Painéis divididos {#terminal-split}
+
+Um separador pode mostrar até 16 terminais lado a lado, chamados painéis.
+
+- **Dividir para a direita** (**Ctrl+Shift+D**) acrescenta um painel ao lado daquele em que está.
+- **Dividir para baixo** (**Ctrl+Shift+E**) acrescenta um painel por baixo.
+- **Quatro painéis** enche o separador com uma grelha de quatro.
+
+Um painel novo abre outra sessão no mesmo servidor, ou outra linha de comandos neste computador.
+
+Arraste o espaço entre dois painéis para mudar o tamanho deles. Clique num painel, ou use **Alt+Shift** com uma seta, para passar de um painel para outro. O painel em que está tem uma margem colorida.
+
+#### Mover um painel
+
+Cada painel tem uma barra de título. Arraste-a:
+
+- para cima de outro painel, para trocá-los (**Trocar de lugar**);
+- para os separadores, para fazer dele um separador próprio (**Separador próprio**);
+- para fora da janela, para lhe dar uma janela própria (**Janela própria**).
+
+Feche um painel com o **×** da sua barra de título. Quando um separador só tem um painel, a barra de título fica escondida.
+
+@index: painéis divididos; dividir para a direita; dividir para baixo; quatro painéis; grelha; Ctrl+Shift+D; Ctrl+Shift+E; mover painel
+
+## Modo de foco {#terminal-focus}
+
+Quando um separador tem vários painéis, **Focar um painel** (o botão na barra de ferramentas) mostra só o painel em que está, a ocupar o separador todo. Os outros painéis continuam a funcionar sem estarem à vista.
+
+Clique de novo no botão para voltar a ver todos os painéis. Dividir o separador também os traz todos de volta.
+
+O modo de foco pertence ao separador: os outros separadores mantêm a sua própria disposição.
+
+@index: modo de foco; um painel; tamanho completo; ampliar painel
+
+## Escrever em vários painéis {#terminal-broadcast}
+
+Às vezes quer escrever o mesmo em vários servidores de uma vez, por exemplo para verificar uma definição em cada um.
+
+1. Abra os servidores como painéis de um mesmo separador (consulte [Painéis divididos](#terminal-split)).
+2. Clique em **Escrever em todos os painéis** na barra de ferramentas.
+3. A barra de título de cada painel passa a ter um botão **Escrever também aqui**. Ligue-o em cada painel que deve receber o que escreve.
+
+O que escrever no painel em que está é então enviado também para todos os painéis escolhidos. Clique de novo em **Escrever em todos os painéis** para parar.
+
+Tenha cuidado: um comando escrito assim é executado em todos os servidores escolhidos ao mesmo tempo. Para enviar um comando guardado a muitos servidores, um excerto costuma ser mais claro (consulte [Excertos](#snippets)).
+
+@index: difusão; escrever em todos os painéis; Escrever também aqui; vários servidores; enviar para todos
+
+## Gravar a saída e macros {#terminal-record}
+
+#### Gravar a saída
+
+Clique em **Gravar a saída** na barra de ferramentas para guardar num ficheiro de registo tudo o que o terminal mostra. O Shellglow diz **A gravar esta sessão** e aparece um ponto vermelho no painel. Clique de novo para parar (**Gravação parada**).
+
+Para gravar um servidor sempre, ligue **Gravar a saída** na secção **Terminal** do editor do servidor. Os seus registos estão na página [Registos](#logs).
+
+#### Gravar uma macro
+
+Uma macro lembra-se do que escreve, para a poder reproduzir mais tarde.
+
+1. Clique em **Gravar uma macro**.
+2. Escreva normalmente.
+3. Clique de novo no botão para parar. O Shellglow diz **Macro guardada como**, seguido do nome.
+
+As suas macros ficam junto dos seus excertos, onde as pode renomear, editar e reproduzir (consulte [Macros](#snippets-macros)).
+
+A sua organização pode desligar as macros.
+
+@index: gravar a saída; registo da sessão; gravação; macro; gravar uma macro; reproduzir
+
+## Procurar texto {#terminal-find}
+
+Para procurar texto num terminal, incluindo o que já saiu do ecrã por cima:
+
+1. Prima **Ctrl+Shift+F**, clique em **Procurar** na barra de ferramentas ou escolha **Procurar** no menu do botão direito.
+2. Escreva na caixa **Procurar neste terminal**. As correspondências ficam marcadas enquanto escreve, e a caixa mostra quantas há.
+3. Prima **Enter** ou clique em **Anterior** para ir para a correspondência acima, e em **Seguinte** para a de baixo.
+4. Prima **Escape** ou clique em **Fechar** quando terminar.
+
+Até onde pode procurar depende de quantas linhas o terminal guarda, o que pode alterar nas [Definições](#settings).
+
+@index: procurar; pesquisar no terminal; Ctrl+Shift+F; pesquisa no histórico do ecrã
+
+## Copiar e colar em segurança {#terminal-paste}
+
+Colar num terminal executa comandos, por isso o Shellglow olha primeiro para o que cola. Se tiver várias linhas, ou parecer perigoso, o Shellglow mostra-o numa janela **Colar isto?** em vez de colar logo.
+
+A janela diz o que encontrou, por exemplo que o texto:
+
+- tem várias linhas, e cada uma pode ser executada de imediato;
+- transfere algo e executa-o de imediato;
+- altera um ficheiro de arranque da sua linha de comandos;
+- extrai ficheiros por cima de todo o sistema, ou pode eliminar ou substituir muita coisa;
+- tem carateres que não se veem, carateres de controlo, ou letras que só parecem normais;
+- termina com uma mudança de linha, por isso corre logo.
+
+As palavras arriscadas ficam marcadas no texto: a vermelho para **Pode não ter volta**, a âmbar para **Altera o sistema**. **Pode alterar o texto antes.** Depois escolha **Colar** (ou **Ctrl+Enter**), ou **Cancelar** (ou **Escape**).
+
+O Shellglow também marca o texto colado, para que os programas que o suportam não o executem como se o tivesse escrito. Pode desligar estas verificações, e acrescentar uma pausa depois de cada linha para dispositivos série lentos, nas [Definições](#settings).
+
+@index: proteção ao colar; Colar isto?; colagem perigosa; colar várias linhas; colagem delimitada; área de transferência
+
+## Linhas de comandos locais {#terminal-local}
+
+O Shellglow também abre terminais no computador à sua frente.
+
+As linhas de comandos que encontra aparecem em **Este computador**, na página **Servidores**. No Windows podem ser o PowerShell 7, o PowerShell, a Linha de Comandos, o Git Bash e cada distribuição WSL instalada. No Linux são a sua própria linha de comandos e as outras instaladas, como bash e zsh. Clique numa para a abrir.
+
+**Ctrl+Shift+T**, o botão **Terminal local** e **Novo terminal** no menu da área de notificação abrem a primeira linha de comandos da lista.
+
+Para guardar uma linha de comandos em particular, com as suas próprias definições, acrescente um servidor e escolha o tipo de linha de comandos local (com um **Programa**) ou **WSL** (com uma **Distribuição**). Consulte [Tipos de ligação](#hosts-protocols).
+
+Largar um ficheiro do seu computador num terminal local escreve o nome dele, pronto para um comando.
+
+A sua organização pode desligar as linhas de comandos locais.
+
+@index: linha de comandos local; PowerShell; Linha de Comandos; Git Bash; WSL; bash; terminal local; Ctrl+Shift+T
+
+## Ficheiros ao lado de um terminal {#terminal-files}
+
+Enquanto trabalha num terminal SSH, pode ver os ficheiros do servidor ao lado. Clique em **Ficheiros neste servidor** na barra de ferramentas, ou escolha essa opção no menu do botão direito. Abre-se um painel de ficheiros à direita; arraste a margem esquerda para o alargar ou estreitar, e clique em **Esconder ficheiros** para o fechar.
+
+Com **Seguir a pasta do terminal** ligado, o painel de ficheiros vai para a pasta em que o terminal está, sempre que muda de pasta.
+
+No painel de ficheiros pode:
+
+- abrir pastas e editar ficheiros, como na página [Ficheiros](#files);
+- escolher ficheiros e clicar em **Transferir** para os copiar para a sua pasta de Transferências;
+- largar ficheiros do seu computador no painel (**Largue para copiar para aqui**) para os copiar para a pasta mostrada.
+
+As transferências aparecem no fundo do painel. Se o separador não for uma ligação SSH, o painel diz **Sem ficheiros para mostrar**.
+
+@index: painel de ficheiros; ficheiros ao lado do terminal; Seguir a pasta do terminal; transferir; enviar; arrastar e largar
+
+## Ligar de novo {#terminal-reconnect}
+
+Quando uma ligação não está simplesmente a funcionar, uma nota no fundo do painel diz o que se passa, como **A ligar…** ou porque terminou a sessão.
+
+#### Quando a ligação cai
+
+Se uma ligação se perder, o Shellglow tenta de novo sozinho e diz **Ligação perdida. Nova tentativa em** tantos segundos. A espera aumenta depois de cada tentativa, até um limite (60 segundos, a não ser que o altere nas [Definições](#settings)).
+
+Pode desligar isto para um servidor com **Ligar de novo quando a ligação cair** no editor do servidor, ou para todos nas Definições.
+
+#### Quando a sessão terminou
+
+Quando a sessão termina, por exemplo porque saiu ou porque o servidor fechou a ligação, a nota diz porquê. Escolha **Ligar de novo**, ou prima **Enter** no painel, para a recomeçar. **Fechar** fecha o painel.
+
+Se uma ligação continuar a falhar, consulte [Quando uma ligação falha](#trouble-connect) e [Quando uma sessão termina](#trouble-ended).
+
+@index: ligar de novo; ligação perdida; Ligar de novo; ligação interrompida; sessão terminada
+
+## Chaves dos servidores {#terminal-server-keys}
+
+Cada servidor SSH tem uma chave que prova que é o servidor que pretendia. O Shellglow lembra-se da chave de cada servidor e verifica-a sempre que se liga.
+
+#### Um servidor novo
+
+Da primeira vez que se liga a um servidor, o Shellglow pergunta se confia nele e mostra a sua impressão digital. **Nunca se ligou a este servidor. Confirme que a impressão digital é a que espera.** Escolha:
+
+- **Confiar** para ligar e lembrar a chave;
+- **Só desta vez** para ligar sem a lembrar;
+- **Cancelar** para parar.
+
+#### Uma chave que mudou
+
+Se a chave de um servidor for diferente da que o Shellglow conhece, ele avisa que a chave do servidor mudou (**A chave de**, seguido do nome do servidor, **mudou**) e mostra as duas chaves (**Era:** e **Agora:**). **Alguém pode estar a fazer-se passar por este servidor, ou foi reinstalado. Continue só se souber porquê.** Se não tiver a certeza, escolha **Cancelar** e pergunte a quem gere o servidor.
+
+A sua organização pode escolher aceitar servidores novos sem perguntar, ou recusar qualquer servidor ainda desconhecido. Uma chave que mudou nunca é aceite em silêncio.
+
+@index: chave do servidor; chave do anfitrião; impressão digital; Confiar; Só desta vez; chave alterada; servidores conhecidos

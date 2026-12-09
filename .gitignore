@@ -1,0 +1,39 @@
+# Build output
+/target
+/target-*
+/dist
+*.profraw
+*.profdata
+
+# Local working folders
+/probe
+/shots
+/.work
+/mechanics.json
+
+# Packaging run by hand (makepkg, WiX)
+/packaging/arch/src/
+/packaging/arch/pkg/
+/packaging/arch/*.tar.*
+/packaging/windows/obj/
+*.wixpdb
+
+# Keys, certificates and secrets: never commit these
+*.pem
+*.key
+*.der
+*.p12
+*.pfx
+*.asc
+.env
+.env.*
+
+# Editors, tools and operating systems
+.vscode/
+.idea/
+*.swp
+*~
+.claude/settings.local.json
+.DS_Store
+Thumbs.db
+desktop.ini

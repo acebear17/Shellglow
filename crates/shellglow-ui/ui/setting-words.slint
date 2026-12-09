@@ -1,0 +1,243 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Generated from policy/schema.toml by shellglow-policy-gen. Do not edit.
+// The settings screen's words in the person's language; anything else comes back as it is.
+
+export global SettingWords {
+    pure public function say(text: string) -> string {
+        if (text == "Interface") { return @tr("Interface"); }
+        if (text == "Display language") { return @tr("Display language"); }
+        if (text == "Language of the window. Auto follows the system.") { return @tr("Language of the window. Auto follows the system."); }
+        if (text == "Auto") { return @tr("Auto"); }
+        if (text == "English (UK)") { return @tr("English (UK)"); }
+        if (text == "European Portuguese") { return @tr("European Portuguese"); }
+        if (text == "German") { return @tr("German"); }
+        if (text == "French") { return @tr("French"); }
+        if (text == "Colour theme") { return @tr("Colour theme"); }
+        if (text == "Colours of the window. Auto follows the system.") { return @tr("Colours of the window. Auto follows the system."); }
+        if (text == "Dark") { return @tr("Dark"); }
+        if (text == "Light") { return @tr("Light"); }
+        if (text == "High contrast") { return @tr("High contrast"); }
+        if (text == "Reduce motion") { return @tr("Reduce motion"); }
+        if (text == "Turns off interface animations. The operating system setting is always honoured as well.") { return @tr("Turns off interface animations. The operating system setting is always honoured as well."); }
+        if (text == "When the window is closed") { return @tr("When the window is closed"); }
+        if (text == "Shellglow can keep running in the system tray, so connections, forwarding and servers stay on.") { return @tr("Shellglow can keep running in the system tray, so connections, forwarding and servers stay on."); }
+        if (text == "Ask") { return @tr("Ask"); }
+        if (text == "Keep running in the tray") { return @tr("Keep running in the tray"); }
+        if (text == "Quit") { return @tr("Quit"); }
+        if (text == "Text size") { return @tr("Text size"); }
+        if (text == "Size of interface text. An organisation may set any size from 80 to 200 percent.") { return @tr("Size of interface text. An organisation may set any size from 80 to 200 percent."); }
+        if (text == "Default") { return @tr("Default"); }
+        if (text == "Large") { return @tr("Large"); }
+        if (text == "Extra large") { return @tr("Extra large"); }
+        if (text == "Terminal") { return @tr("Terminal"); }
+        if (text == "Terminal font") { return @tr("Terminal font"); }
+        if (text == "Font used in terminals.") { return @tr("Font used in terminals."); }
+        if (text == "Terminal font size") { return @tr("Terminal font size"); }
+        if (text == "Size of terminal text, in points.") { return @tr("Size of terminal text, in points."); }
+        if (text == "Scrollback lines") { return @tr("Scrollback lines"); }
+        if (text == "How many lines each terminal keeps after they scroll off the top.") { return @tr("How many lines each terminal keeps after they scroll off the top."); }
+        if (text == "Cursor shape") { return @tr("Cursor shape"); }
+        if (text == "Shape of the terminal cursor.") { return @tr("Shape of the terminal cursor."); }
+        if (text == "Block") { return @tr("Block"); }
+        if (text == "Bar") { return @tr("Bar"); }
+        if (text == "Underline") { return @tr("Underline"); }
+        if (text == "Blinking cursor") { return @tr("Blinking cursor"); }
+        if (text == "Makes the terminal cursor blink.") { return @tr("Makes the terminal cursor blink."); }
+        if (text == "Terminal colour scheme") { return @tr("Terminal colour scheme"); }
+        if (text == "Colours used in terminals. Auto matches the interface theme.") { return @tr("Colours used in terminals. Auto matches the interface theme."); }
+        if (text == "Copy on select") { return @tr("Copy on select"); }
+        if (text == "Copies text to the clipboard as soon as it is selected.") { return @tr("Copies text to the clipboard as soon as it is selected."); }
+        if (text == "Paste with right click") { return @tr("Paste with right click"); }
+        if (text == "Pastes the clipboard when the right mouse button is pressed, instead of opening a menu.") { return @tr("Pastes the clipboard when the right mouse button is pressed, instead of opening a menu."); }
+        if (text == "Warn before pasting several lines") { return @tr("Warn before pasting several lines"); }
+        if (text == "Asks for confirmation before pasting text that has more than one line.") { return @tr("Asks for confirmation before pasting text that has more than one line."); }
+        if (text == "Warn about dangerous pastes") { return @tr("Warn about dangerous pastes"); }
+        if (text == "Asks for confirmation before pasting text that looks like a destructive command or hides control characters.") { return @tr("Asks for confirmation before pasting text that looks like a destructive command or hides control characters."); }
+        if (text == "Delay between pasted lines (ms)") { return @tr("Delay between pasted lines (ms)"); }
+        if (text == "Wait after each pasted line, in milliseconds. Helps slow serial devices keep up.") { return @tr("Wait after each pasted line, in milliseconds. Helps slow serial devices keep up."); }
+        if (text == "Bracketed paste") { return @tr("Bracketed paste"); }
+        if (text == "Marks pasted text so that programs supporting it do not run it as typed input.") { return @tr("Marks pasted text so that programs supporting it do not run it as typed input."); }
+        if (text == "Word delimiters") { return @tr("Word delimiters"); }
+        if (text == "Characters that end a word when double-clicking to select.") { return @tr("Characters that end a word when double-clicking to select."); }
+        if (text == "Show bold text in bright colours") { return @tr("Show bold text in bright colours"); }
+        if (text == "Uses the bright variant of a colour for bold text.") { return @tr("Uses the bright variant of a colour for bold text."); }
+        if (text == "Highlight keywords") { return @tr("Highlight keywords"); }
+        if (text == "Colours words such as \"error\" and \"warning\", and addresses, in terminal output.") { return @tr("Colours words such as \"error\" and \"warning\", and addresses, in terminal output."); }
+        if (text == "Clipboard access by remote programs") { return @tr("Clipboard access by remote programs"); }
+        if (text == "Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.") { return @tr("Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard."); }
+        if (text == "Off") { return @tr("Off"); }
+        if (text == "Copy only") { return @tr("Copy only"); }
+        if (text == "Copy and paste") { return @tr("Copy and paste"); }
+        if (text == "Clickable links") { return @tr("Clickable links"); }
+        if (text == "Makes links in terminal output clickable.") { return @tr("Makes links in terminal output clickable."); }
+        if (text == "Mark tabs with new output") { return @tr("Mark tabs with new output"); }
+        if (text == "Shows a marker on background tabs that have new output.") { return @tr("Shows a marker on background tabs that have new output."); }
+        if (text == "Confirm before closing a running session") { return @tr("Confirm before closing a running session"); }
+        if (text == "Asks before closing a tab whose session is still running.") { return @tr("Asks before closing a tab whose session is still running."); }
+        if (text == "Logs") { return @tr("Logs"); }
+        if (text == "Log terminal output") { return @tr("Log terminal output"); }
+        if (text == "Saves the output of every terminal to a file.") { return @tr("Saves the output of every terminal to a file."); }
+        if (text == "Terminal log folder") { return @tr("Terminal log folder"); }
+        if (text == "Folder for terminal logs. Empty uses the Shellglow data folder.") { return @tr("Folder for terminal logs. Empty uses the Shellglow data folder."); }
+        if (text == "Timestamps in terminal logs") { return @tr("Timestamps in terminal logs"); }
+        if (text == "Adds the time to each logged line.") { return @tr("Adds the time to each logged line."); }
+        if (text == "SSH") { return @tr("SSH"); }
+        if (text == "Keep-alive interval (seconds)") { return @tr("Keep-alive interval (seconds)"); }
+        if (text == "How often to send a keep-alive message. 0 turns it off.") { return @tr("How often to send a keep-alive message. 0 turns it off."); }
+        if (text == "Reconnect automatically") { return @tr("Reconnect automatically"); }
+        if (text == "Reconnects when a connection drops.") { return @tr("Reconnects when a connection drops."); }
+        if (text == "Longest wait between reconnects (seconds)") { return @tr("Longest wait between reconnects (seconds)"); }
+        if (text == "Waits get longer after each failed attempt, up to this limit.") { return @tr("Waits get longer after each failed attempt, up to this limit."); }
+        if (text == "Post-quantum key exchange") { return @tr("Post-quantum key exchange"); }
+        if (text == "Prefers key exchange methods that resist future quantum computers.") { return @tr("Prefers key exchange methods that resist future quantum computers."); }
+        if (text == "Allow legacy algorithms") { return @tr("Allow legacy algorithms"); }
+        if (text == "Lets users turn on old, weaker algorithms for hosts that need them.") { return @tr("Lets users turn on old, weaker algorithms for hosts that need them."); }
+        if (text == "Unknown host keys") { return @tr("Unknown host keys"); }
+        if (text == "What to do with a host key not seen before. A changed key is never accepted silently.") { return @tr("What to do with a host key not seen before. A changed key is never accepted silently."); }
+        if (text == "Ask each time") { return @tr("Ask each time"); }
+        if (text == "Trust new servers") { return @tr("Trust new servers"); }
+        if (text == "Known servers only") { return @tr("Known servers only"); }
+        if (text == "SSH agent") { return @tr("SSH agent"); }
+        if (text == "Which SSH agent supplies keys.") { return @tr("Which SSH agent supplies keys."); }
+        if (text == "System agent") { return @tr("System agent"); }
+        if (text == "Forward the SSH agent") { return @tr("Forward the SSH agent"); }
+        if (text == "Lets remote hosts use keys from the local agent.") { return @tr("Lets remote hosts use keys from the local agent."); }
+        if (text == "X11 forwarding") { return @tr("X11 forwarding"); }
+        if (text == "Shows remote graphical programs on an X server installed on this computer.") { return @tr("Shows remote graphical programs on an X server installed on this computer."); }
+        if (text == "Compression") { return @tr("Compression"); }
+        if (text == "Compresses SSH traffic. Useful on slow links.") { return @tr("Compresses SSH traffic. Useful on slow links."); }
+        if (text == "Remote monitoring") { return @tr("Remote monitoring"); }
+        if (text == "Shows processor, memory, disk and network use of the connected host.") { return @tr("Shows processor, memory, disk and network use of the connected host."); }
+        if (text == "Monitoring interval (seconds)") { return @tr("Monitoring interval (seconds)"); }
+        if (text == "How often remote monitoring figures are refreshed. Left alone, a little over once a second.") { return @tr("How often remote monitoring figures are refreshed. Left alone, a little over once a second."); }
+        if (text == "File transfer") { return @tr("File transfer"); }
+        if (text == "Parallel transfers") { return @tr("Parallel transfers"); }
+        if (text == "How many files are transferred at the same time.") { return @tr("How many files are transferred at the same time."); }
+        if (text == "Keep file dates") { return @tr("Keep file dates"); }
+        if (text == "Keeps modification dates when transferring files.") { return @tr("Keeps modification dates when transferring files."); }
+        if (text == "Confirm before overwriting") { return @tr("Confirm before overwriting"); }
+        if (text == "Asks before replacing a file that already exists.") { return @tr("Asks before replacing a file that already exists."); }
+        if (text == "Show hidden files") { return @tr("Show hidden files"); }
+        if (text == "Shows hidden files in the file browser.") { return @tr("Shows hidden files in the file browser."); }
+        if (text == "Follow the terminal folder") { return @tr("Follow the terminal folder"); }
+        if (text == "Moves the file browser to the folder the terminal is in.") { return @tr("Moves the file browser to the folder the terminal is in."); }
+        if (text == "Port forwarding") { return @tr("Port forwarding"); }
+        if (text == "Allow forwards reachable from the network") { return @tr("Allow forwards reachable from the network"); }
+        if (text == "Allows forwarded ports to listen on addresses other computers can reach.") { return @tr("Allows forwarded ports to listen on addresses other computers can reach."); }
+        if (text == "Start saved forwards automatically") { return @tr("Start saved forwards automatically"); }
+        if (text == "Starts saved port forwards that are marked to start with the application.") { return @tr("Starts saved port forwards that are marked to start with the application."); }
+        if (text == "History") { return @tr("History"); }
+        if (text == "Keep connection and command history") { return @tr("Keep connection and command history"); }
+        if (text == "Keeps a local history of connections and commands.") { return @tr("Keeps a local history of connections and commands."); }
+        if (text == "Keep session logs") { return @tr("Keep session logs"); }
+        if (text == "Keeps a local list of the sessions that were opened, for History.") { return @tr("Keeps a local list of the sessions that were opened, for History."); }
+        if (text == "Delete logs after (days)") { return @tr("Delete logs after (days)"); }
+        if (text == "Logs older than this are removed. 0 keeps them forever.") { return @tr("Logs older than this are removed. 0 keeps them forever."); }
+        if (text == "Keep logs at least (days)") { return @tr("Keep logs at least (days)"); }
+        if (text == "Logs younger than this can't be deleted, by hand, by age or to make room. 0 lets them be deleted at any time.") { return @tr("Logs younger than this can't be deleted, by hand, by age or to make room. 0 lets them be deleted at any time."); }
+        if (text == "Space for all logs (MB)") { return @tr("Space for all logs (MB)"); }
+        if (text == "How much all session logs together may take. 0 means no limit.") { return @tr("How much all session logs together may take. 0 means no limit."); }
+        if (text == "When the space is full") { return @tr("When the space is full"); }
+        if (text == "Logs younger than the days to keep, and bookmarked ones, are never deleted to make room.") { return @tr("Logs younger than the days to keep, and bookmarked ones, are never deleted to make room."); }
+        if (text == "Delete the oldest logs") { return @tr("Delete the oldest logs"); }
+        if (text == "Stop recording") { return @tr("Stop recording"); }
+        if (text == "Network tools") { return @tr("Network tools"); }
+        if (text == "Allow the port scanner") { return @tr("Allow the port scanner"); }
+        if (text == "Allows scanning a host for open ports.") { return @tr("Allows scanning a host for open ports."); }
+        if (text == "Allow the network scanner") { return @tr("Allow the network scanner"); }
+        if (text == "Allows scanning a network for hosts.") { return @tr("Allows scanning a network for hosts."); }
+        if (text == "Allow Wake-on-LAN") { return @tr("Allow Wake-on-LAN"); }
+        if (text == "Allows sending Wake-on-LAN packets.") { return @tr("Allows sending Wake-on-LAN packets."); }
+        if (text == "Local servers") { return @tr("Local servers"); }
+        if (text == "Enable local servers") { return @tr("Enable local servers"); }
+        if (text == "Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.") { return @tr("Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there."); }
+        if (text == "Let other computers connect") { return @tr("Let other computers connect"); }
+        if (text == "When off, only programs on this computer can reach your servers.") { return @tr("When off, only programs on this computer can reach your servers."); }
+        if (text == "Enable the HTTP server") { return @tr("Enable the HTTP server"); }
+        if (text == "Lets you start it from Local Servers. It shares a folder as a web page.") { return @tr("Lets you start it from Local Servers. It shares a folder as a web page."); }
+        if (text == "Enable the TFTP server") { return @tr("Enable the TFTP server"); }
+        if (text == "Lets you start it from Local Servers. It sends files to network devices.") { return @tr("Lets you start it from Local Servers. It sends files to network devices."); }
+        if (text == "Enable the FTP server") { return @tr("Enable the FTP server"); }
+        if (text == "Lets you start it from Local Servers. It shares a folder over FTP.") { return @tr("Lets you start it from Local Servers. It shares a folder over FTP."); }
+        if (text == "Enable the SSH server") { return @tr("Enable the SSH server"); }
+        if (text == "Lets you start it from Local Servers. It shares a folder over SFTP.") { return @tr("Lets you start it from Local Servers. It shares a folder over SFTP."); }
+        if (text == "Enable the Telnet server") { return @tr("Enable the Telnet server"); }
+        if (text == "Lets you start it from Local Servers. It opens a terminal on this computer, unencrypted.") { return @tr("Lets you start it from Local Servers. It opens a terminal on this computer, unencrypted."); }
+        if (text == "Enable the scheduler") { return @tr("Enable the scheduler"); }
+        if (text == "Lets you start it from Local Servers. It runs commands at set times.") { return @tr("Lets you start it from Local Servers. It runs commands at set times."); }
+        if (text == "Enable the DHCP server") { return @tr("Enable the DHCP server"); }
+        if (text == "Lets you start it from Local Servers. It hands addresses to devices on your network.") { return @tr("Lets you start it from Local Servers. It hands addresses to devices on your network."); }
+        if (text == "Enable the DNS server") { return @tr("Enable the DNS server"); }
+        if (text == "Lets you start it from Local Servers. It answers names from a list.") { return @tr("Lets you start it from Local Servers. It answers names from a list."); }
+        if (text == "Enable the speed test server") { return @tr("Enable the speed test server"); }
+        if (text == "Lets you start it from Local Servers. Another Shellglow can measure the network with it.") { return @tr("Lets you start it from Local Servers. Another Shellglow can measure the network with it."); }
+        if (text == "Enable the NTP server") { return @tr("Enable the NTP server"); }
+        if (text == "Lets you start it from Local Servers. It tells devices this computer's time.") { return @tr("Lets you start it from Local Servers. It tells devices this computer's time."); }
+        if (text == "Enable the syslog server") { return @tr("Enable the syslog server"); }
+        if (text == "Lets you start it from Local Servers. Devices send it their log lines, which are kept in a file.") { return @tr("Lets you start it from Local Servers. Devices send it their log lines, which are kept in a file."); }
+        if (text == "Vault") { return @tr("Vault"); }
+        if (text == "Lock the vault after (minutes)") { return @tr("Lock the vault after (minutes)"); }
+        if (text == "Locks the vault after this long without use, or never.") { return @tr("Locks the vault after this long without use, or never."); }
+        if (text == "Ask for the master password the first time Shellglow opens") { return @tr("Ask for the master password the first time Shellglow opens"); }
+        if (text == "Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts.") { return @tr("Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts."); }
+        if (text == "Ask for the master password again after (hours)") { return @tr("Ask for the master password again after (hours)"); }
+        if (text == "After this many hours since the master password was typed, the PIN stops working until the master password is typed again.") { return @tr("After this many hours since the master password was typed, the PIN stops working until the master password is typed again."); }
+        if (text == "Never expire") { return @tr("Never expire"); }
+        if (text == "The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too.") { return @tr("The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too."); }
+        if (text == "Hosts") { return @tr("Hosts"); }
+        if (text == "Show which hosts are offline") { return @tr("Show which hosts are offline"); }
+        if (text == "Now and then, Shellglow opens one connection to each saved host's port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer's shells are never checked.") { return @tr("Now and then, Shellglow opens one connection to each saved host's port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer's shells are never checked."); }
+        if (text == "Keep passwords from password managers") { return @tr("Keep passwords from password managers"); }
+        if (text == "Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere.") { return @tr("Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere."); }
+        if (text == "Save passwords") { return @tr("Save passwords"); }
+        if (text == "Whether passwords typed when connecting are saved in the vault.") { return @tr("Whether passwords typed when connecting are saved in the vault."); }
+        if (text == "Always") { return @tr("Always"); }
+        if (text == "Never") { return @tr("Never"); }
+        if (text == "AI access") { return @tr("AI access"); }
+        if (text == "Allow AI access") { return @tr("Allow AI access"); }
+        if (text == "Lets AI tools use Shellglow through MCP.") { return @tr("Lets AI tools use Shellglow through MCP."); }
+        if (text == "Highest AI permission") { return @tr("Highest AI permission"); }
+        if (text == "The most an AI tool may ever be given.") { return @tr("The most an AI tool may ever be given."); }
+        if (text == "Look only") { return @tr("Look only"); }
+        if (text == "Ask once per session") { return @tr("Ask once per session"); }
+        if (text == "Allow") { return @tr("Allow"); }
+        if (text == "AI tools allowed") { return @tr("AI tools allowed"); }
+        if (text == "What AI tools may use. * means everything. Empty means nothing.") { return @tr("What AI tools may use. * means everything. Empty means nothing."); }
+        if (text == "Kinds of AI tools allowed") { return @tr("Kinds of AI tools allowed"); }
+        if (text == "read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files.") { return @tr("read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files."); }
+        if (text == "Read") { return @tr("Read"); }
+        if (text == "Act") { return @tr("Act"); }
+        if (text == "Transfer") { return @tr("Transfer"); }
+        if (text == "Folders on this computer AI may send from and fetch to") { return @tr("Folders on this computer AI may send from and fetch to"); }
+        if (text == "Uploads must come from, and downloads go into, one of these folders. Empty means none.") { return @tr("Uploads must come from, and downloads go into, one of these folders. Empty means none."); }
+        if (text == "Hosts AI may reach") { return @tr("Hosts AI may reach"); }
+        if (text == "Hosts AI tools may reach. * means every host. Empty means none.") { return @tr("Hosts AI tools may reach. * means every host. Empty means none."); }
+        if (text == "Commands AI may never run") { return @tr("Commands AI may never run"); }
+        if (text == "Commands AI tools may never run. * matches any text.") { return @tr("Commands AI tools may never run. * matches any text."); }
+        if (text == "Turn AI access off after (minutes)") { return @tr("Turn AI access off after (minutes)"); }
+        if (text == "AI access stays on until you turn it off. A smaller number turns it off by itself after that long; 525600 is a year.") { return @tr("AI access stays on until you turn it off. A smaller number turns it off by itself after that long; 525600 is a year."); }
+        if (text == "Tell me when an AI program is waiting") { return @tr("Tell me when an AI program is waiting"); }
+        if (text == "Shows a notification of the system when an AI program asks for something and Shellglow isn't in front. The question is answered in Shellglow.") { return @tr("Shows a notification of the system when an AI program asks for something and Shellglow isn't in front. The question is answered in Shellglow."); }
+        if (text == "Allow assistants on the web") { return @tr("Allow assistants on the web"); }
+        if (text == "Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers.") { return @tr("Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers."); }
+        if (text == "Port for assistants on the web") { return @tr("Port for assistants on the web"); }
+        if (text == "Where Shellglow listens on this computer for your tunnel. Nothing outside this computer can reach it without one.") { return @tr("Where Shellglow listens on this computer for your tunnel. Nothing outside this computer can reach it without one."); }
+        if (text == "Assist") { return @tr("Assist"); }
+        if (text == "AI Assist in the terminal") { return @tr("AI Assist in the terminal"); }
+        if (text == "Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter.") { return @tr("Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter."); }
+        if (text == "Suggestions as you type") { return @tr("Suggestions as you type"); }
+        if (text == "Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it.") { return @tr("Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it."); }
+        if (text == "Remarks under the line") { return @tr("Remarks under the line"); }
+        if (text == "Shows a short note under the line when a command looks wrong or failed.") { return @tr("Shows a short note under the line when a command looks wrong or failed."); }
+        if (text == "Lines of output sent with a request") { return @tr("Lines of output sent with a request"); }
+        if (text == "How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type.") { return @tr("How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type."); }
+        if (text == "Only on hosts I choose") { return @tr("Only on hosts I choose"); }
+        if (text == "AI Assist works only on the hosts you pick below. The robot button in a terminal's toolbar adds or removes that terminal's host. The local terminal counts as one.") { return @tr("AI Assist works only on the hosts you pick below. The robot button in a terminal's toolbar adds or removes that terminal's host. The local terminal counts as one."); }
+        if (text == "Keep what was sent in the AI record") { return @tr("Keep what was sent in the AI record"); }
+        if (text == "Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes.") { return @tr("Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes."); }
+        if (text == "Updates") { return @tr("Updates"); }
+        if (text == "Check for updates") { return @tr("Check for updates"); }
+        if (text == "Looks for a new version on the project's GitHub page once a day, and offers it in the title bar.") { return @tr("Looks for a new version on the project's GitHub page once a day, and offers it in the title bar."); }
+        text
+    }
+}

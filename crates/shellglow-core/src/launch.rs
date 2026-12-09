@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! What may be done with a file when someone opens it: show it, edit it, or neither.
+
+use crate::{Error, Result};
+use std::path::Path;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum How {
+    /// With the system's own program for it.
+    Show,
+    /// In a plain editor: opened any other way it would run.
+    Edit,
+}
+
+/// Plain text that runs when it is opened.
+const SCRIPTS: &[&str] = &[
+    "bat", "cmd", "ps1", "psm1", "psd1", "ps1xml", "vbs", "vbe", "js", "jse", "mjs", "ws", "wsf", "wsh",
+    "reg", "inf", "sct", "wsc", "py", "pyw", "pl", "rb", "sh", "csh", "ksh", "zsh", "bash", "fish", "php",
+    "hta", "desktop", "command", "lua", "tcl", "r", "ahk", "au3", "rdp", "theme",
+    // Web pages run their scripts in a browser, outside its protections for sites.
+    "html", "htm", "xhtml", "xht", "shtml", "svg", "mht", "mhtml",
+];
+/// Things that do something other than show themselves.
+const PROGRAMS: &[&str] = &[
+    "exe",
+    "com",
+    "scr",
+    "pif",
+    "cpl",
+    "msi",
+    "msp",
+    "mst",
+    "msc",
+    "msu",
+    "msix",
+    "msixbundle",
+    "appx",
+    "appxbundle",
+    "appinstaller",
+    "application",
+    "appref-ms",
+    "gadget",
+    "jar",
+    "jnlp",
+    "class",
+    "pyz",
+    "pyzw",
+    "pyc",
+    "pyo",
+    "lnk",
+    "url",
+    "scf",
+    "library-ms",
+    "search-ms",
+    "searchconnector-ms",
+    "settingcontent-ms",
+    "diagcab",
+    "cab",
+    "chm",
+    "hlp",
+    "iso",
+    "img",
+    "vhd",
+    "vhdx",
+    "wsb",
+    "xll",
+    "xlam",
+    "xla",
+    "wll",
+    "dll",
+    "ocx",
+    "sys",
+    "drv",
+    "appimage",
+    "run",
+    "flatpakref",
+    "flatpak",
+    "snap",
+    "deb",
+    "rpm",
+    "workflow",
+    "app",
+    "pkg",
+    "dmg",
+    "osx",
+    "action",
+    // Office files that carry macros, and Access, OneNote and query files that run or fetch on opening.
+    "docm",
+    "dotm",
+    "xlsm",
+    "xltm",
+    "xlsb",
+    "xlm",
+    "pptm",
+    "potm",
+    "ppsm",
+    "sldm",
+    "ppam",
+    "accde",
+    "accdb",
+    "accdr",
+    "accdt",
+    "mdb",
+    "mde",
+    "mda",
+    "ade",
+    "adp",
+    "one",
+    "onepkg",
+    "iqy",
+    "rqy",
+    "dqy",
+    "oqy",
+    "slk",
+    "website",
+    "xbap",
+    "vsto",
+];
+
+/// How a file may be opened. A program isn't opened at all.
+pub fn how(path: &Path) -> Result<How> {
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    // Windows ignores dots and spaces at the end.
+    let plain = name.trim_end_matches(['.', ' ']).to_lowercase();
+    let ending = plain.rsplit_once('.').map_or("", |(_, e)| e);
+    if PROGRAMS.contains(&ending) || plain.contains(':') || is_runnable(&plain) {
+        return Err(Error::Unsupported(name));
+    }
+    if SCRIPTS.contains(&ending) {
+        return Ok(How::Edit);
+    }
+    // A name says little on Linux: what is inside, and whether it may run, says more.
+    match inside(path) {
+        Inside::Program => Err(Error::Unsupported(name)),
+        Inside::Script => Ok(How::Edit),
+        Inside::Other => Ok(How::Show),
+    }
+}
+
+enum Inside {
+    Program,
+    Script,
+    Other,
+}
+
+/// What the start of a file and its permissions say it is. A file that can't be read is left to its name.
+fn inside(path: &Path) -> Inside {
+    use std::io::Read;
+    let mut head = [0u8; 4];
+    let read = std::fs::File::open(path).and_then(|mut f| f.read(&mut head)).unwrap_or(0);
+    let head = head.get(..read).unwrap_or_default();
+    if head.starts_with(b"\x7fELF") || head.starts_with(b"MZ") {
+        return Inside::Program;
+    }
+    if head.starts_with(b"#!") || may_run(path) {
+        return Inside::Script;
+    }
+    Inside::Other
+}
+
+/// Whether the system would run it as a program (Unix's permission to run).
+#[cfg(unix)]
+fn may_run(path: &Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
+#[cfg(not(unix))]
+fn may_run(_: &Path) -> bool {
+    false
+}
+
+/// What this Windows itself runs by its ending, beyond the usual.
+fn is_runnable(name: &str) -> bool {
+    let Some(list) = std::env::var_os("PATHEXT").filter(|_| cfg!(windows)) else { return false };
+    let list = list.to_string_lossy().to_lowercase();
+    list.split(';')
+        .filter(|e| e.len() > 1 && name.ends_with(*e))
+        .any(|e| !SCRIPTS.contains(&e.trim_start_matches('.')))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn nothing_runs_by_being_opened() {
+        for p in ["a.exe", "a.EXE", "a.exe. ", "x.pyz", "y.lnk", "a.txt:evil.exe", "b.appinstaller"] {
+            assert!(how(Path::new(p)).is_err(), "{p}");
+        }
+        for p in ["a.js", "run.BAT", "x.desktop", "a.ps1"] {
+            assert_eq!(how(Path::new(p)).unwrap(), How::Edit, "{p}");
+        }
+        for p in ["notes.txt", "picture.png", "nginx.conf", "Makefile", ".bashrc", "report.docx", "data.xlsx"]
+        {
+            assert_eq!(how(Path::new(p)).unwrap(), How::Show, "{p}");
+        }
+    }
+
+    #[test]
+    fn documents_with_macros_and_shortcuts_are_not_opened() {
+        for p in [
+            "a.docm",
+            "a.xlsm",
+            "a.pptm",
+            "a.dotm",
+            "a.xltm",
+            "a.ppam",
+            "a.accde",
+            "a.mdb",
+            "a.one",
+            "a.iqy",
+            "a.slk",
+            "a.website",
+            "a.XLSM",
+            "a.potm",
+            "a.ppsm",
+            "a.sldm",
+            "a.xlsb",
+            "a.accdb",
+            "a.rqy",
+        ] {
+            assert!(how(Path::new(p)).is_err(), "{p}");
+        }
+    }
+
+    #[test]
+    fn web_pages_open_as_text() {
+        for p in ["index.html", "a.HTM", "logo.svg", "saved.mht", "saved.mhtml", "a.xhtml"] {
+            assert_eq!(how(Path::new(p)).unwrap(), How::Edit, "{p}");
+        }
+    }
+
+    #[test]
+    fn what_is_inside_counts_more_than_the_name() {
+        let dir = std::env::temp_dir().join(format!("shellglow-launch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = |name: &str, body: &[u8]| {
+            let p = dir.join(name);
+            std::fs::write(&p, body).unwrap();
+            p
+        };
+        assert!(how(&file("tool", b"\x7fELF\x02\x01")).is_err());
+        assert!(how(&file("setup.txt", b"MZ\x90\x00")).is_err());
+        assert_eq!(how(&file("deploy", b"#!/bin/sh\necho")).unwrap(), How::Edit);
+        assert_eq!(how(&file("notes", b"hello")).unwrap(), How::Show);
+        assert_eq!(how(&file("empty", b"")).unwrap(), How::Show);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let p = file("runs", b"echo hi");
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+            assert_eq!(how(&p).unwrap(), How::Edit);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}

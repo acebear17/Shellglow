@@ -1,0 +1,18 @@
+Shellglow help: the markup of the files in help/en and its translations (help/pt_PT, help/de, help/fr) (read by crates/shellglow-ui/src/help.rs).
+
+One file per chapter, UTF-8, named <chapter-id>.md. The same file names and the same ids in every language.
+
+  # Chapter title {#chapter-id}        a chapter: a page of its own, a book in the Contents tree
+  ## Section title {#section-id}       a section of that chapter: a page in the tree
+  ### Subsection title {#sub-id}       a subsection of that section: a page in the tree
+  #### A heading                       a heading inside a page (no id, not in the tree)
+
+  Lines next to each other make one paragraph; a blank line ends it.
+  - an item of a bullet list            (one line each; a next line starting with two spaces continues it)
+  1. an item of a numbered list
+  **bold words**
+  [words to click](#section-id)        a link to another page of the help, by its id (only # links)
+  @index: term; another term          index terms for the page it is in (not shown); several lines allowed
+
+Ids: lower case letters, digits and '-'. Every id is unique across all files. Numbers (1, 2.3, 2.3.1) are added
+by the program, never written. The text is plain: no other markup, no HTML, no '*' or '[' used in any other way.

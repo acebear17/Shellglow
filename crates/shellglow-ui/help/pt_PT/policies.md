@@ -1,0 +1,101 @@
+# Políticas da organização {#policies}
+
+Uma organização pode preparar o Shellglow para as pessoas que o usam: escolher definições por elas, bloquear algumas, limitar o que os programas de IA podem fazer, dar uma lista de servidores e acrescentar o seu próprio nome e logótipo. Estas escolhas chamam-se políticas. São definidas por um administrador, nunca a partir do Shellglow.
+
+Há dois tipos:
+
+- As políticas **geridas** decidem uma definição. Esta mostra **Definido pela sua organização** ou **Gerido pela sua organização** e não pode ser alterada no Shellglow.
+- As políticas **recomendadas** só escolhem o valor inicial. Pode alterá-lo na mesma em **Definições**.
+
+As políticas podem ser definidas para o computador inteiro ou para uma pessoa. Quase todas as definições do Shellglow podem ser definidas por política, e algumas, como as regras do cofre e a lista de gestores de palavras-passe permitidos, só por política.
+
+Um valor que o Shellglow não consegue usar (fora dos limites, mal escrito, um logótipo demasiado grande) é ignorado e indicado como tal. Nunca impede o Shellglow de arrancar.
+
+Só uma política que desliga as atualizações impede o Shellglow de se atualizar sozinho; as outras políticas deixam as atualizações como estão. Consulte [Atualizações geridas pela sua organização](#updates-managed).
+
+@index: políticas; organização; gerida; recomendada; administrador; Definido pela sua organização; Política de Grupo
+
+## Que valor se aplica {#policies-order}
+
+O Shellglow usa o primeiro destes que estiver definido:
+
+1. Política gerida para o computador.
+2. Política gerida para a pessoa.
+3. Política recomendada para o computador.
+4. Política recomendada para a pessoa.
+5. A sua própria definição.
+6. O valor predefinido do Shellglow.
+
+#### O acesso de IA é diferente
+
+No acesso de IA, todas as políticas definidas se aplicam ao mesmo tempo, e cada uma só pode tornar as coisas mais rigorosas do que a sua própria definição: uma **Permissão máxima de IA** mais baixa, menos servidores, ferramentas ou pastas, mais comandos que a IA nunca pode executar, ou menos tempo até o acesso de IA se desligar sozinho. Uma política pode desligar o acesso de IA, mas nunca ligá-lo: só o utilizador o pode ligar. Uma regra que não possa ser lida desliga o acesso de IA. Consulte [Regras](#ai-rules).
+
+Algumas listas de segurança funcionam da mesma forma, como os algoritmos SSH que o Shellglow pode propor: uma política só pode retirar elementos delas.
+
+@index: precedência; que valor se aplica; política do computador; política do utilizador; política de acesso de IA; só torna mais rigoroso
+
+## No Windows {#policies-windows}
+
+No Windows, as políticas ficam no registo:
+
+- Geridas, para o computador: **HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Shellglow**.
+- Geridas, para a pessoa: **HKEY_CURRENT_USER\SOFTWARE\Policies\Shellglow**.
+- Recomendadas: a chave **Recommended** dentro de cada uma destas.
+
+Cada valor tem o nome da chave da definição (por exemplo **updates.check**). Ligado e desligado, e os números, são valores DWORD (1 é ligado, 0 é desligado); o texto é REG_SZ; uma lista é REG_MULTI_SZ.
+
+O Shellglow traz um modelo administrativo, **shellglow.admx** com o respetivo **.adml** em inglês, para que as políticas possam ser definidas com a Política de Grupo ou o Microsoft Intune sem editar o registo.
+
+#### Valores iniciais a partir do instalador
+
+O instalador para todos os utilizadores do computador aceita três propriedades, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS e SHELLGLOW_LANGUAGE, e escreve-as como política recomendada para o computador. O instalador para uma só pessoa ignora-as, porque uma conta normal não pode escrever políticas: defina-as antes pela Política de Grupo.
+
+@index: registo do Windows; ADMX; ADML; Política de Grupo; Intune; HKEY_LOCAL_MACHINE; propriedades do MSI
+
+## No Linux {#policies-linux}
+
+No Linux, as políticas são ficheiros JSON:
+
+- Geridas: **/etc/shellglow/policies/managed/**, qualquer ficheiro terminado em **.json**.
+- Recomendadas: **/etc/shellglow/policies/recommended/**, qualquer ficheiro terminado em **.json**.
+
+Cada ficheiro contém um objeto JSON cujos nomes são as chaves das definições, como **"updates.check": false**. Os ficheiros são lidos por ordem do nome, e um ficheiro posterior ganha a um anterior. O Shellglow traz um esquema JSON para estes ficheiros, para os verificar antes de serem distribuídos.
+
+Estas pastas só devem poder ser alteradas por administradores, para que as pessoas não possam mudar as suas próprias políticas geridas.
+
+@index: políticas no Linux; JSON; /etc/shellglow/policies; pasta managed; pasta recommended
+
+## Ver as políticas em vigor {#policies-see}
+
+Para ver o que a sua organização decidiu:
+
+1. Abra **Definições** e depois **Acerca**.
+2. Prima **Políticas**. O botão só aparece quando há pelo menos uma política definida.
+
+**Políticas** lista todos os valores definidos por uma política: a chave e o valor, de onde vem (**Gerida para este computador**, **Gerida para si**, **Recomendada para este computador** ou **Recomendada para si**) e o que lhe aconteceu:
+
+- **Em vigor**: o Shellglow usa-a.
+- **Sem efeito: uma política mais forte decide**, com a origem que ganha.
+- **Ignorada**, com o motivo, quando o valor não pode ser usado.
+
+Prima **Voltar** para regressar a **Acerca**. As definições decididas por uma política também o indicam nas próprias páginas das **Definições**.
+
+@index: Políticas; Acerca; políticas em vigor; Em vigor; Ignorada; Gerida para este computador
+
+## O nome e o logótipo da sua organização {#policies-branding}
+
+Uma organização pode tornar o Shellglow seu. Cada um destes elementos só aparece quando está definido:
+
+- O seu **nome**, no título da janela (**Shellglow para** a sua organização) e no topo da barra da esquerda.
+- Uma **cor de destaque**. Uma cor demasiado ténue para se ler é ajustada.
+- Um **logótipo** na barra da esquerda, um logótipo mostrado por um momento enquanto o Shellglow abre, e outro na página **Acerca**.
+- Algo acrescentado ao título da janela.
+- Um **aviso** mostrado sempre que o Shellglow arranca, com o título **Um aviso da sua organização**. Quando tem de ser aceite, recusá-lo fecha o Shellglow.
+- Uma mensagem de boas-vindas, mostrada uma vez em cada arranque e na página **Acerca**.
+- Os contactos do apoio técnico na página **Acerca**: um nome, um endereço de email, um número de telefone e um **Site de apoio**, e ainda ligações úteis.
+
+A página **Acerca** mantém sempre as linhas próprias do Shellglow, com **Com tecnologia Shellglow**.
+
+Uma organização também pode dar a todos uma lista de servidores, mostrada em **Gerido pela sua organização** na lista de servidores: consulte [Servidores](#hosts).
+
+@index: personalização; nome da empresa; logótipo; cor de destaque; apoio técnico; aviso; mensagem de boas-vindas; Com tecnologia Shellglow

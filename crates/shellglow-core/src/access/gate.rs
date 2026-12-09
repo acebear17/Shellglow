@@ -1,0 +1,1625 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The one door an assistant's calls go through: check, record, ask the person, do it, hide secrets, record.
+
+use super::audit::{Audit, Event, NewEntry};
+use super::clock::Clock;
+use super::command::{self, Shell};
+use super::paths;
+use super::permissions::{Decision, HostScope, PermissionSet, Request, Standing, Tool};
+use super::programs::{self, Program};
+use super::redact::{Scrub, map_strings, plain, plain_name, redact};
+use super::workspace::{HostInfo, Workspace};
+use crate::fs::BoxFuture;
+use crate::model::Id;
+use crate::{Error, Result};
+use serde::{Deserialize, Serialize};
+use serde_json::{Value, json};
+use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+use tokio::sync::{OwnedMutexGuard, oneshot, watch};
+use zeroize::{Zeroize, Zeroizing};
+
+/// A question for the person.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ApprovalRequest {
+    /// The call it is about.
+    pub id: u64,
+    /// Who asks, as the record names it: the name of the program Shellglow knows it to be, with the name it gave
+    /// itself when that differs ([`client_name`]); or only the name it gave itself.
+    pub client: String,
+    /// Only the name the assistant gave itself, as it said it (made plain): shown beside the program's name.
+    pub told: String,
+    /// The program Shellglow knows it to be, by its key.
+    pub program: Option<String>,
+    pub tool: Tool,
+    pub host: Option<String>,
+    /// Exactly what will happen, with control characters made visible. Show it, don't store it.
+    pub what: String,
+    pub why: String,
+    /// Seconds since 1970.
+    pub asked_at: i64,
+    /// What "always allow" would add, when it can be offered: only where that alone would allow the call.
+    pub standing: Option<Standing>,
+}
+
+/// Asks the person. No answer in time means no.
+pub trait Approver: Send + Sync {
+    fn ask(&self, request: ApprovalRequest) -> BoxFuture<'_, bool>;
+}
+
+/// An approver that keeps questions until someone answers them, for a user interface to show.
+#[derive(Default)]
+pub struct ApprovalQueue {
+    waiting: Mutex<BTreeMap<u64, (ApprovalRequest, oneshot::Sender<bool>)>>,
+}
+
+impl ApprovalQueue {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn pending(&self) -> Vec<ApprovalRequest> {
+        lock(&self.waiting).values().map(|(r, _)| r.clone()).collect()
+    }
+    /// Answer a question. False when it isn't waiting any more.
+    pub fn answer(&self, id: u64, yes: bool) -> bool {
+        lock(&self.waiting).remove(&id).is_some_and(|(_, tx)| tx.send(yes).is_ok())
+    }
+}
+
+struct Waiting<'a>(&'a ApprovalQueue, u64);
+impl Drop for Waiting<'_> {
+    fn drop(&mut self) {
+        lock(&self.0.waiting).remove(&self.1);
+    }
+}
+
+impl Approver for ApprovalQueue {
+    fn ask(&self, request: ApprovalRequest) -> BoxFuture<'_, bool> {
+        Box::pin(async move {
+            let (tx, rx) = oneshot::channel();
+            let id = request.id;
+            let _waiting = Waiting(self, id);
+            lock(&self.waiting).insert(id, (request, tx));
+            rx.await.unwrap_or(false)
+        })
+    }
+}
+
+/// A call that is being worked on.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+pub struct ActiveCall {
+    pub id: u64,
+    pub client: String,
+    pub tool: String,
+    pub host: Option<String>,
+    pub started_at: i64,
+    pub waiting_for_person: bool,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct GateOptions {
+    /// How long a person has to answer.
+    pub approval_timeout: Duration,
+    pub command_timeout: Duration,
+    /// The longest an assistant may ask for.
+    pub max_command_timeout: Duration,
+    /// The most text one answer may hold, in bytes.
+    pub max_answer: usize,
+    pub max_calls: usize,
+    /// The most a person is asked to read at once. What is longer can't be asked about.
+    pub max_question: usize,
+    pub max_question_lines: usize,
+    /// Calls that name a secret the app keeps, before everything is stopped.
+    pub max_guesses: u32,
+    /// Calls one program may have at once, so it can't take every place.
+    pub max_calls_per_program: usize,
+    /// Questions one program may have waiting for the person at once.
+    pub max_questions_per_program: usize,
+    /// The most text the arguments of one call may hold, in bytes. Longer calls are refused before anything
+    /// of them is looked at or kept.
+    pub max_arguments: usize,
+}
+
+impl Default for GateOptions {
+    fn default() -> Self {
+        Self {
+            approval_timeout: Duration::from_secs(120),
+            command_timeout: Duration::from_secs(60),
+            max_command_timeout: Duration::from_secs(600),
+            max_answer: 256 * 1024,
+            max_calls: 16,
+            max_question: 16 * 1024,
+            max_question_lines: 400,
+            max_guesses: 3,
+            max_calls_per_program: 8,
+            max_questions_per_program: 3,
+            max_arguments: 2 << 20,
+        }
+    }
+}
+
+/// What a gate is made of.
+pub struct GateParts {
+    pub workspace: Arc<dyn Workspace>,
+    pub permissions: PermissionSet,
+    pub audit: Audit,
+    pub approver: Arc<dyn Approver>,
+    pub clock: Arc<dyn Clock>,
+    pub scrub: Arc<dyn Scrub>,
+    pub options: GateOptions,
+}
+
+struct Active {
+    call: ActiveCall,
+    /// The program it came from, by id (None: it had no key).
+    program: Option<String>,
+    /// The program as it was known by its key when the call came in. The call stops when that changes.
+    known: Option<Program>,
+    requests: Vec<Request>,
+    stop: watch::Sender<bool>,
+}
+
+/// What was typed into a session since the last Enter.
+#[derive(Default)]
+struct Line {
+    text: String,
+    /// What came before was too long to keep, so the shell may be anywhere: inside a quote, or waiting for
+    /// the rest of a command. Only Ctrl-C makes it known again.
+    unknown: bool,
+    /// The last key was Ctrl-V: the next one goes into the line as it is, even Ctrl-C or Enter.
+    quoting: bool,
+}
+type Typed = Arc<tokio::sync::Mutex<Line>>;
+
+/// Refusals of one kind, written once and then counted, so a caller that keeps trying can't fill the record.
+struct Quiet {
+    client: String,
+    tool: String,
+    since: i64,
+    more: u64,
+}
+type QuietKey = (Option<String>, &'static str);
+
+pub struct Gate {
+    workspace: Arc<dyn Workspace>,
+    permissions: Mutex<PermissionSet>,
+    audit: Audit,
+    approver: Arc<dyn Approver>,
+    clock: Arc<dyn Clock>,
+    scrub: Arc<dyn Scrub>,
+    options: GateOptions,
+    changes: watch::Sender<u64>,
+    /// Moves whenever something the AI access page shows may have: the rules or the kill switch, the programs
+    /// set up, one coming in for the first time with its key, a call put on record. Apart from `changes`, which
+    /// tells the programs themselves that their tools changed.
+    status: watch::Sender<u64>,
+    next: AtomicU64,
+    active: Mutex<BTreeMap<u64, Active>>,
+    pending: Mutex<BTreeMap<u64, ApprovalRequest>>,
+    typed: Mutex<HashMap<Id, Typed>>,
+    guesses: AtomicU32,
+    programs: Mutex<Vec<Program>>,
+    /// The programs that came in with their key since Shellglow started: id, and the fingerprint of the key it
+    /// came with. Memory only.
+    seen: Mutex<HashMap<String, String>>,
+    quiet: Mutex<HashMap<QuietKey, Quiet>>,
+}
+
+/// Read beyond what was asked for, to recognise secrets at the end.
+const MARGIN: usize = 16 * 1024;
+const LOCKED: &str = "Shellglow is locked";
+const UNSHARED: &str = "that isn't shared with AI access";
+const HIDDEN_BACK: &str =
+    "the text contains [redacted], so writing it would overwrite values that were hidden";
+const GONE: &str =
+    "this program isn't connected to Shellglow any more; connect it again on the AI access page";
+const UNRECORDED: &str = "the call couldn't be recorded, so it wasn't allowed";
+/// How long the same refusal is counted instead of written again, in seconds.
+const QUIET_FOR: i64 = 60;
+const MAX_QUIET: usize = 64;
+/// The longest typed line that is followed. A longer one makes the session's line unknown.
+const MAX_TYPED: usize = 16 * 1024;
+/// Longer text is put on record by its length only: cleaning it would take too long.
+const MAX_DETAIL: usize = 32 * 1024;
+
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct NoArgs {}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TerminalArgs {
+    session: Id,
+    #[serde(default)]
+    lines: Option<usize>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CommandArgs {
+    host: Id,
+    command: String,
+    #[serde(default)]
+    timeout_seconds: Option<u64>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct InputArgs {
+    session: Id,
+    text: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct PathArgs {
+    host: Id,
+    path: String,
+    #[serde(default)]
+    max_bytes: Option<usize>,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct FolderArgs {
+    host: Id,
+    path: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct WriteArgs {
+    host: Id,
+    path: String,
+    content: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ForwardArgs {
+    forward: Id,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct HostArgs {
+    host: Id,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SessionArgs {
+    session: Id,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct TransferArgs {
+    host: Id,
+    /// The file on this computer.
+    local: String,
+    /// The file on the server.
+    remote: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct DeleteArgs {
+    host: Id,
+    path: String,
+}
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct SnippetArgs {
+    host: Id,
+    snippet: Id,
+    #[serde(default)]
+    timeout_seconds: Option<u64>,
+}
+
+enum Act {
+    Hosts,
+    Sessions,
+    Forwards,
+    Snippets,
+    ReadTerminal { session: Id, lines: usize },
+    Run { host: Id, command: String, timeout: Duration },
+    Send { session: Id, text: String, shell: Shell, typed: OwnedMutexGuard<Line> },
+    ListFiles { host: Id, path: String },
+    ReadFile { host: Id, path: String, max: usize },
+    Write { host: Id, path: String, data: String },
+    Forward { id: Id, start: bool },
+    Open { host: Id },
+    Close { session: Id },
+    Upload { host: Id, local: std::path::PathBuf, remote: String },
+    Download { host: Id, remote: String, local: std::path::PathBuf },
+    Delete { host: Id, path: String },
+}
+
+struct Plan {
+    /// All of these have to be allowed.
+    requests: Vec<Request>,
+    act: Act,
+    host: Option<String>,
+    /// For the record.
+    detail: Option<String>,
+    /// For the person, word for word.
+    what: String,
+}
+
+impl Plan {
+    fn new(request: Request, act: Act) -> Self {
+        let what = request.tool.id().to_string();
+        Self { requests: vec![request], act, host: None, detail: None, what }
+    }
+    fn about(mut self, host: &HostInfo, detail: String, what: String) -> Self {
+        self.host = Some(name_of(host));
+        self.detail = Some(detail);
+        self.what = what;
+        self
+    }
+}
+
+/// Keeps the list of calls and the record right, however a call ends.
+struct Call<'a> {
+    gate: &'a Gate,
+    id: u64,
+    client: &'a str,
+    /// The name it gave itself.
+    told: &'a str,
+    program: Option<&'a str>,
+    tool: &'a str,
+    host: Option<String>,
+    detail: Option<String>,
+    open: bool,
+}
+
+impl Call<'_> {
+    fn record(&self, event: Event, reason: Option<String>, bytes: Option<u64>) -> Result<()> {
+        let entry = NewEntry {
+            program: self.program.map(str::to_string),
+            host: self.host.clone(),
+            detail: self.detail.as_deref().map(bounded),
+            reason,
+            bytes,
+            ..NewEntry::new(self.id, event, self.client, self.tool)
+        };
+        match self.gate.audit.record(entry) {
+            Ok(_) => {
+                self.gate.stirred();
+                Ok(())
+            }
+            Err(_) => Err(Error::Denied(UNRECORDED.into())),
+        }
+    }
+    fn refuse(&self, event: Event, why: &str) -> Error {
+        match self.record(event, Some(why.to_string()), None) {
+            Ok(()) => Error::Denied(why.to_string()),
+            Err(e) => e,
+        }
+    }
+}
+
+impl Drop for Call<'_> {
+    fn drop(&mut self) {
+        lock(&self.gate.active).remove(&self.id);
+        lock(&self.gate.pending).remove(&self.id);
+        if self.open {
+            let _ = self.record(Event::Cancelled, None, None);
+        }
+    }
+}
+
+impl Drop for Gate {
+    fn drop(&mut self) {
+        // Refusals still being counted when the app closes are put on record too.
+        self.write_quiet();
+    }
+}
+
+impl Gate {
+    pub fn new(parts: GateParts) -> Arc<Self> {
+        let audit = parts.audit.with_scrub(parts.scrub.clone());
+        Arc::new(Self {
+            workspace: parts.workspace,
+            permissions: Mutex::new(parts.permissions),
+            audit,
+            approver: parts.approver,
+            clock: parts.clock,
+            scrub: parts.scrub,
+            options: parts.options,
+            changes: watch::channel(0).0,
+            status: watch::channel(0).0,
+            next: AtomicU64::new(1),
+            active: Mutex::default(),
+            pending: Mutex::default(),
+            typed: Mutex::default(),
+            guesses: AtomicU32::new(0),
+            programs: Mutex::default(),
+            seen: Mutex::default(),
+            quiet: Mutex::default(),
+        })
+    }
+
+    pub fn audit(&self) -> &Audit {
+        &self.audit
+    }
+
+    pub fn permissions(&self) -> PermissionSet {
+        lock(&self.permissions).clone()
+    }
+
+    /// Change the permissions. Calls the new rules refuse are stopped.
+    pub fn update(&self, change: impl FnOnce(&mut PermissionSet)) {
+        let (was, is) = {
+            let mut p = lock(&self.permissions);
+            let was = (p.enabled, p.kill_switch);
+            change(&mut p);
+            (was, (p.enabled, p.kill_switch))
+        };
+        self.stop_refused();
+        if was != is {
+            // What was counted while it was closed goes on record before it opens or closes again.
+            self.write_quiet();
+            let said = match is {
+                (_, true) => "stopped with the kill switch",
+                (true, false) => "turned on",
+                (false, false) => "turned off",
+            };
+            let _ = self.audit.record(NewEntry {
+                reason: Some(said.into()),
+                ..NewEntry::new(0, Event::Control, "person", "ai_access")
+            });
+        }
+        self.changes.send_modify(|n| *n = n.wrapping_add(1));
+        self.stirred();
+    }
+
+    /// A session of this host closed: yeses given in "Ask once per session" mode for it are forgotten.
+    pub fn session_closed(&self, host: &str) {
+        lock(&self.permissions).forget_once(host);
+    }
+
+    /// Whether the kill switch is on.
+    pub fn killed(&self) -> bool {
+        lock(&self.permissions).kill_switch
+    }
+
+    /// Stop every call now and refuse every new one until `release`.
+    pub fn kill(&self) {
+        self.update(|p| p.kill_switch = true);
+    }
+
+    /// Take back the kill switch. Calls it stopped stay stopped.
+    pub fn release(&self) {
+        self.guesses.store(0, Ordering::SeqCst);
+        self.update(|p| p.kill_switch = false);
+    }
+
+    /// The programs a person connected, each with its own key. Calls of a program that is no longer among
+    /// them, or has a new key, are stopped.
+    pub fn set_programs(&self, list: Vec<Program>) {
+        *lock(&self.programs) = list;
+        self.stop_refused();
+        self.changes.send_modify(|n| *n = n.wrapping_add(1));
+        self.stirred();
+    }
+
+    /// Whether a program known by its key at some point still is, with that key. Without a key there is
+    /// nothing that could have changed.
+    pub fn still_connected(&self, program: Option<&Program>) -> bool {
+        program.is_none_or(|p| p.still_in(&lock(&self.programs)))
+    }
+
+    /// A connected program, by its id.
+    pub fn program(&self, id: &str) -> Option<Program> {
+        lock(&self.programs).iter().find(|p| p.id == id).cloned()
+    }
+
+    /// The connected program a key belongs to.
+    pub fn identify(&self, key: &str) -> Option<Program> {
+        programs::identify(&lock(&self.programs), key).cloned()
+    }
+
+    /// A program came in with its key and was let in: it really loaded Shellglow, not only has it in its
+    /// settings.
+    pub fn saw(&self, program: &Program) {
+        let before = lock(&self.seen).insert(program.id.clone(), program.key_hash.clone());
+        // Each connection comes in this way: only the first with a key is news to the page.
+        if before.as_deref() != Some(program.key_hash.as_str()) {
+            self.stirred();
+        }
+    }
+
+    /// Whether a connected program came in with its key since Shellglow started. Set up again, with a new key,
+    /// it counts only once it comes in with that one.
+    pub fn has_seen(&self, id: &str) -> bool {
+        let now = self.program(id);
+        lock(&self.seen).get(id).is_some_and(|key| now.is_some_and(|p| programs::same(&p.key_hash, key)))
+    }
+
+    /// Changes whenever the permissions do.
+    pub fn watch(&self) -> watch::Receiver<u64> {
+        self.changes.subscribe()
+    }
+
+    /// Changes whenever something the AI access page shows may have (see `status`).
+    pub fn status(&self) -> watch::Receiver<u64> {
+        self.status.subscribe()
+    }
+    fn stirred(&self) {
+        self.status.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    /// Why nothing is allowed right now, if so.
+    pub fn closed(&self) -> Option<&'static str> {
+        lock(&self.permissions).closed(self.clock.unix()).or(self.workspace.locked().then_some(LOCKED))
+    }
+
+    /// Why nothing is allowed for this program right now, if so: also when policy shuts it out, as it can
+    /// the program `web`.
+    pub fn closed_for(&self, program: Option<&str>) -> Option<&'static str> {
+        lock(&self.permissions)
+            .closed_for(program, self.clock.unix())
+            .or(self.workspace.locked().then_some(LOCKED))
+    }
+
+    /// The tools worth showing to this program.
+    pub fn permitted_tools(&self, program: Option<&str>) -> Vec<Tool> {
+        lock(&self.permissions).permitted_tools(program, self.clock.unix())
+    }
+
+    /// The tools worth showing to a program known by its key: none once it is disconnected or has a new key.
+    pub fn tools_for(&self, program: Option<&Program>) -> Vec<Tool> {
+        if !self.still_connected(program) {
+            return Vec::new();
+        }
+        self.permitted_tools(program.map(|p| p.id.as_str()))
+    }
+
+    /// Allow the command a waiting question is about for good, as "always allow" offered it. The person still
+    /// has to answer the question itself.
+    pub fn allow_always(&self, id: u64) -> Result<Standing> {
+        let standing = lock(&self.pending).get(&id).and_then(|q| q.standing.clone());
+        let standing = standing.ok_or_else(|| Error::NotFound("that question".into()))?;
+        standing.validate()?;
+        self.update(|p| {
+            p.standing.retain(|s| *s != standing);
+            p.standing.push(standing.clone());
+        });
+        let _ = self.audit.record(NewEntry {
+            host: Some(standing.host.clone()),
+            detail: Some(standing.command.clone()),
+            reason: Some("always allowed".into()),
+            ..NewEntry::new(id, Event::Control, "person", standing.tool.id())
+        });
+        Ok(standing)
+    }
+
+    /// Calls being worked on, oldest first.
+    pub fn active(&self) -> Vec<ActiveCall> {
+        let pending = lock(&self.pending).keys().copied().collect::<Vec<_>>();
+        lock(&self.active)
+            .values()
+            .map(|a| ActiveCall { waiting_for_person: pending.contains(&a.call.id), ..a.call.clone() })
+            .collect()
+    }
+
+    /// Questions waiting for the person, oldest first.
+    pub fn pending(&self) -> Vec<ApprovalRequest> {
+        lock(&self.pending).values().cloned().collect()
+    }
+
+    /// Stop one call.
+    pub fn cancel(&self, id: u64) -> bool {
+        lock(&self.active).get(&id).is_some_and(|a| a.stop.send(true).is_ok())
+    }
+
+    /// Stop the calls that wouldn't be allowed now.
+    pub fn recheck(&self) {
+        self.stop_refused();
+        self.changes.send_modify(|n| *n = n.wrapping_add(1));
+    }
+
+    fn stop_refused(&self) {
+        let p = self.permissions();
+        let now = self.clock.unix();
+        if p.closed(now).is_some() || self.workspace.locked() {
+            // Nothing to look at: everything stops.
+            for a in lock(&self.active).values() {
+                let _ = a.stop.send(true);
+            }
+            return;
+        }
+        let connected = lock(&self.programs).clone();
+        // Looked at without holding the list, which every call needs to start and end.
+        let calls: Vec<(u64, Vec<Request>, Option<Program>)> =
+            lock(&self.active).values().map(|a| (a.call.id, a.requests.clone(), a.known.clone())).collect();
+        let refused: Vec<u64> = calls
+            .into_iter()
+            .filter(|(_, requests, known)| {
+                known.as_ref().is_some_and(|k| !k.still_in(&connected))
+                    || requests
+                        .iter()
+                        .any(|r| matches!(p.decide(&Request { now, ..r.clone() }), Decision::Deny(_)))
+            })
+            .map(|(id, _, _)| id)
+            .collect();
+        let active = lock(&self.active);
+        for id in refused {
+            if let Some(a) = active.get(&id) {
+                let _ = a.stop.send(true);
+            }
+        }
+    }
+
+    /// Refuse a call that nothing has to be looked at for. The first of a kind is written; the same again within
+    /// a minute is only counted, and the count is written with the next one after that.
+    fn refuse_quietly(&self, client: &str, program: Option<&str>, tool: &str, why: &'static str) -> Error {
+        let now = self.clock.unix();
+        let key = (program.map(str::to_string), why);
+        let ended = {
+            let mut quiet = lock(&self.quiet);
+            match quiet.get_mut(&key) {
+                Some(q) if now >= q.since && now - q.since < QUIET_FOR => {
+                    q.more += 1;
+                    return Error::Denied(why.into());
+                }
+                _ => {}
+            }
+            let ended = quiet.remove(&key);
+            // Only programs a person connected and a few reasons can be here, but in case.
+            let full = if quiet.len() >= MAX_QUIET { quiet.drain().collect() } else { Vec::new() };
+            quiet.insert(key, Quiet { client: client.into(), tool: tool.into(), since: now, more: 0 });
+            ended.into_iter().map(|q| ((program.map(str::to_string), why), q)).chain(full).collect::<Vec<_>>()
+        };
+        for ((program, why), q) in ended {
+            self.write_counted(program, why, q);
+        }
+        let id = self.next.fetch_add(1, Ordering::SeqCst);
+        let entry = NewEntry {
+            program: program.map(str::to_string),
+            reason: Some(why.into()),
+            ..NewEntry::new(id, Event::Denied, client, tool)
+        };
+        match self.audit.record(entry) {
+            Ok(_) => Error::Denied(why.into()),
+            Err(_) => Error::Denied(UNRECORDED.into()),
+        }
+    }
+
+    fn write_counted(&self, program: Option<String>, why: &str, q: Quiet) {
+        if q.more == 0 {
+            return;
+        }
+        let _ = self.audit.record(NewEntry {
+            program,
+            reason: Some(format!("{} more calls were refused like this: {why}", q.more)),
+            ..NewEntry::new(0, Event::Denied, &q.client, &q.tool)
+        });
+    }
+
+    /// Put every count of refusals on record.
+    fn write_quiet(&self) {
+        let all: Vec<_> = lock(&self.quiet).drain().collect();
+        for ((program, why), q) in all {
+            self.write_counted(program, why, q);
+        }
+    }
+
+    /// Run a tool for an assistant.
+    pub async fn call(&self, tool: &str, args: Value) -> Result<Value> {
+        self.call_as("assistant", tool, args).await
+    }
+
+    /// Run a tool for an assistant that gave itself a name.
+    pub async fn call_as(&self, client: &str, tool: &str, args: Value) -> Result<Value> {
+        self.call_from(client, None, tool, args).await
+    }
+
+    /// Run a tool for a program Shellglow knows by its id (None when it can't tell which one it is).
+    pub async fn call_from(
+        &self,
+        client: &str,
+        program: Option<&str>,
+        tool: &str,
+        args: Value,
+    ) -> Result<Value> {
+        self.enter(client, program.map(str::to_string), None, tool, args).await
+    }
+
+    /// Run a tool for a program Shellglow recognised by its key when it connected; `told` is the name it gave
+    /// itself. Once that program is disconnected or given a new key, its calls are refused and those still running
+    /// are stopped, even on a connection that stays open.
+    pub async fn call_by(
+        &self,
+        told: &str,
+        program: Option<&Program>,
+        tool: &str,
+        args: Value,
+    ) -> Result<Value> {
+        let client = client_name(program.map(|p| p.name.as_str()), told);
+        self.enter_as(&client, told, program.map(|p| p.id.clone()), program.cloned(), tool, args).await
+    }
+
+    async fn enter(
+        &self,
+        client: &str,
+        program: Option<String>,
+        known: Option<Program>,
+        tool: &str,
+        args: Value,
+    ) -> Result<Value> {
+        self.enter_as(client, client, program, known, tool, args).await
+    }
+
+    async fn enter_as(
+        &self,
+        client: &str,
+        told: &str,
+        program: Option<String>,
+        known: Option<Program>,
+        tool: &str,
+        args: Value,
+    ) -> Result<Value> {
+        let made_plain = |text: &str| -> String { plain_name(text).chars().take(64).collect() };
+        let (client, told) = (made_plain(client), made_plain(told));
+        let shown: String = plain(tool).chars().take(64).collect();
+        let from = program.as_deref();
+        // Refusals that need nothing looked at come first and are counted rather than each written, so a
+        // caller that keeps trying can't fill the record or keep the computer busy.
+        if !self.still_connected(known.as_ref()) {
+            return Err(self.refuse_quietly(&client, from, &shown, GONE));
+        }
+        if let Some(why) = self.closed_for(from) {
+            return Err(self.refuse_quietly(&client, from, &shown, why));
+        }
+        if weight(&args) > self.options.max_arguments {
+            return Err(self.refuse_quietly(&client, from, &shown, "the arguments are too long"));
+        }
+        let id = self.next.fetch_add(1, Ordering::SeqCst);
+        let (stop, mut stopped) = watch::channel(false);
+        let full = {
+            let mut active = lock(&self.active);
+            let mine =
+                // Assistants that gave no key share one limit of their own.
+                active.values().filter(|a| a.program.as_deref() == from).count();
+            if active.len() >= self.options.max_calls {
+                Some("too many calls at once")
+            } else if mine >= self.options.max_calls_per_program {
+                Some("too many calls at once from this program")
+            } else {
+                let now = ActiveCall {
+                    id,
+                    client: client.clone(),
+                    tool: shown.clone(),
+                    host: None,
+                    started_at: self.clock.unix(),
+                    waiting_for_person: false,
+                };
+                let a = Active { call: now, program: program.clone(), known, requests: Vec::new(), stop };
+                active.insert(id, a);
+                None
+            }
+        };
+        if let Some(why) = full {
+            return Err(self.refuse_quietly(&client, from, &shown, why));
+        }
+        let mut call = Call {
+            gate: self,
+            id,
+            client: &client,
+            told: &told,
+            program: from,
+            tool: &shown,
+            host: None,
+            detail: None,
+            open: false,
+        };
+        let Some(tool) = Tool::from_id(tool) else {
+            return Err(self.refuse_quietly(&client, from, &shown, "there is no such tool"));
+        };
+        // Before anything is done for it: what came in, as far as it may be kept.
+        call.detail = summary(&args);
+        if call.record(Event::Received, None, None).is_err() {
+            return Err(Error::Denied(UNRECORDED.into()));
+        }
+        call.open = true;
+        let result = tokio::select! {
+            biased;
+            _ = stopped.wait_for(|s| *s) => Err(Error::Cancelled),
+            r = self.run(&mut call, from, tool, args) => {
+                call.open = false;
+                r
+            }
+        };
+        // Whatever goes back, including what went wrong, is cleaned; what it said before is wiped.
+        let mut e = match result {
+            Ok(v) => return Ok(v),
+            Err(e) => e,
+        };
+        let cleaned = match &e {
+            Error::Denied(m) => Error::Denied(self.clean(m)),
+            Error::Invalid(m) => Error::Invalid(self.clean(m)),
+            Error::NotFound(m) => Error::NotFound(self.clean(m)),
+            Error::Unsupported(m) => Error::Unsupported(self.clean(m)),
+            Error::Cancelled => Error::Cancelled,
+            other => Error::Protocol(self.clean(&other.words())),
+        };
+        e.wipe();
+        Err(cleaned)
+    }
+
+    fn clean(&self, text: &str) -> String {
+        // The copies on the way may hold a secret; they are wiped.
+        let plain = Zeroizing::new(plain(text));
+        redact(&Zeroizing::new(self.scrub.scrub(&plain)))
+    }
+
+    /// Clean text that was cut off, then leave out its end, where the first half of a secret could be; at most
+    /// `max` bytes, and at least half of what was there.
+    fn clean_cut(&self, text: &str, max: usize) -> String {
+        let text = Zeroizing::new(self.clean(text));
+        let keep = text.len().saturating_sub(MARGIN).max(max.min(text.len() / 2)).min(max);
+        // A copy of what is kept: the end left out is wiped with the rest, not only cut off.
+        text.get(..text.floor_char_boundary(keep)).unwrap_or("").to_string()
+    }
+
+    /// Whether a secret the app keeps is in there.
+    fn knows(&self, text: &str) -> bool {
+        let text = Zeroizing::new(plain(text));
+        *Zeroizing::new(self.scrub.scrub(&text)) != *text
+    }
+
+    /// An assistant has no way to know a saved secret, so naming one is a guess, and the answer would tell it
+    /// whether it was right. It is put on record, and after a few everything stops. Only a call that would
+    /// otherwise go ahead counts: one refused anyway tells nothing, and wrong or unknown arguments can't stop
+    /// everything.
+    fn note_guess(&self, call: &Call<'_>, guessed: bool) -> Result<()> {
+        if !guessed {
+            return Ok(());
+        }
+        let said = call.refuse(Event::Control, "it named a saved password or key");
+        if self.guesses.fetch_add(1, Ordering::SeqCst) + 1 >= self.options.max_guesses {
+            self.kill();
+            self.workspace.stopped();
+        }
+        Err(said)
+    }
+
+    /// Clean every string, then cut what is too long. Cutting first could leave half a secret unnoticed.
+    fn clean_value(&self, value: Value) -> Value {
+        map_strings(value, &|s| {
+            let mut s = Zeroizing::new(self.clean(s));
+            let mut end = self.options.max_answer.min(s.len());
+            while !s.is_char_boundary(end) {
+                end -= 1;
+            }
+            // What is cut off is wiped with the whole.
+            if end < s.len() {
+                format!("{}\n[cut here]", s.get(..end).unwrap_or(""))
+            } else {
+                std::mem::take(&mut *s)
+            }
+        })
+    }
+
+    fn decide(&self, requests: &[Request]) -> Decision {
+        if self.workspace.locked() {
+            return Decision::Deny(LOCKED.into());
+        }
+        // On a copy: however long it takes, the kill switch is never waiting for it.
+        let p = self.permissions();
+        let now = self.clock.unix();
+        let mut asked = None;
+        for r in requests {
+            match p.decide(&Request { now, ..r.clone() }) {
+                Decision::Deny(why) => return Decision::Deny(why),
+                Decision::Ask(why) => asked = asked.or(Some(why)),
+                Decision::Allow => {}
+            }
+        }
+        asked.map_or(Decision::Allow, Decision::Ask)
+    }
+
+    async fn run(
+        &self,
+        call: &mut Call<'_>,
+        program: Option<&str>,
+        tool: Tool,
+        args: Value,
+    ) -> Result<Value> {
+        // Nothing is looked up for a tool that isn't given at all.
+        if let Some(why) = self.closed_for(program) {
+            return Err(call.refuse(Event::Denied, why));
+        }
+        if !self.permitted_tools(program).contains(&tool) {
+            return Err(call.refuse(Event::Denied, "this tool isn't shared with AI access"));
+        }
+        // Looked at before the arguments are taken apart, and only counted once they turn out to be right.
+        let guessed = any_string(&args, &|s| self.knows(s));
+        let plan = match self.plan(tool, program, args).await {
+            Ok(p) => p,
+            Err(e) => {
+                call.record(Event::Denied, Some(e.to_string()), None)?;
+                return Err(e);
+            }
+        };
+        call.host.clone_from(&plan.host);
+        call.detail.clone_from(&plan.detail);
+        if let Some(a) = lock(&self.active).get_mut(&call.id) {
+            a.call.host.clone_from(&plan.host);
+            a.requests.clone_from(&plan.requests);
+        }
+        match self.decide(&plan.requests) {
+            Decision::Deny(why) => return Err(call.refuse(Event::Denied, &why)),
+            Decision::Allow => {
+                self.note_guess(call, guessed)?;
+                call.record(Event::Allowed, None, None)?;
+            }
+            Decision::Ask(_) if !self.can_show(&plan.what) => {
+                return Err(call.refuse(Event::Denied, "it is too long for a person to check"));
+            }
+            Decision::Ask(why) => {
+                self.note_guess(call, guessed)?;
+                let question = ApprovalRequest {
+                    id: call.id,
+                    client: call.client.to_string(),
+                    told: call.told.to_string(),
+                    program: program.map(str::to_string),
+                    standing: self.standing_for(&plan.requests),
+                    tool,
+                    host: plan.host.clone(),
+                    what: visible(&plan.what),
+                    why,
+                    asked_at: self.clock.unix(),
+                };
+                let crowded = {
+                    let mut pending = lock(&self.pending);
+                    let mine = pending.values().filter(|q| q.program.as_deref() == program).count();
+                    let crowded = mine >= self.options.max_questions_per_program;
+                    if !crowded {
+                        pending.insert(call.id, question.clone());
+                    }
+                    crowded
+                };
+                if crowded {
+                    // So one program can't bury the person in questions.
+                    return Err(call.refuse(
+                        Event::Denied,
+                        "too many questions from this program are waiting for the person",
+                    ));
+                }
+                call.record(Event::Asked, Some(question.why.clone()), None)?;
+                let asked = self.approver.ask(question);
+                let answer = tokio::time::timeout(self.options.approval_timeout, asked).await;
+                lock(&self.pending).remove(&call.id);
+                let no = match answer {
+                    Ok(true) => None,
+                    Ok(false) => Some("the person said no"),
+                    Err(_) => Some("nobody answered in time"),
+                };
+                if let Some(why) = no {
+                    return Err(call.refuse(Event::Refused, why));
+                }
+                // Things may have changed while the person was thinking.
+                if let Decision::Deny(why) = self.decide(&plan.requests) {
+                    return Err(call.refuse(Event::Denied, &why));
+                }
+                call.record(Event::Approved, None, None)?;
+                // In "Ask once per session" mode the yes holds for this program, tool and host from now on.
+                let now = self.clock.unix();
+                let mut p = lock(&self.permissions);
+                for r in &plan.requests {
+                    p.remember_once(&Request { now, ..r.clone() });
+                }
+                drop(p);
+            }
+        }
+        let result = self.act(tool, program, plan.act).await.map(|v| self.clean_value(v));
+        match result {
+            Ok(v) => {
+                let bytes = u64::try_from(v.to_string().len()).ok();
+                // An answer that can't be recorded is not handed out.
+                call.record(Event::Finished, None, bytes)?;
+                Ok(v)
+            }
+            Err(e) => {
+                call.record(Event::Failed, Some(e.to_string()), None)?;
+                Err(e)
+            }
+        }
+    }
+
+    /// "Always allow" is offered only when it would be enough: one request, which the standing approval alone
+    /// turns from a question into a yes.
+    fn standing_for(&self, requests: &[Request]) -> Option<Standing> {
+        let [r] = requests else { return None };
+        let s = Standing::for_request(r, crate::model::new_id())?;
+        let mut p = self.permissions();
+        p.standing.push(s.clone());
+        (p.decide(&Request { now: self.clock.unix(), ..r.clone() }) == Decision::Allow).then_some(s)
+    }
+
+    fn can_show(&self, what: &str) -> bool {
+        let shown = visible(what);
+        shown.len() <= self.options.max_question && shown.lines().count() <= self.options.max_question_lines
+    }
+
+    fn request(&self, tool: Tool, host: Option<&HostInfo>, program: Option<&str>) -> Request {
+        let mut r = Request::new(tool, host.map(scope_of), self.clock.unix());
+        r.program = program.map(str::to_string);
+        r.shell = host.map_or(Shell::Unknown, shell_of);
+        r
+    }
+
+    async fn host(&self, tool: Tool, id: &str, program: Option<&str>) -> Result<HostInfo> {
+        let found = self.workspace.list_hosts().await?.into_iter().find(|h| h.id == id);
+        // The same answer whether it doesn't exist or isn't shared.
+        found
+            .filter(|h| self.shares(tool, Some(&scope_of(h)), program))
+            .ok_or_else(|| Error::Denied(UNSHARED.into()))
+    }
+
+    fn shares(&self, tool: Tool, host: Option<&HostScope>, program: Option<&str>) -> bool {
+        self.permissions().shares(tool, host, program, self.clock.unix())
+    }
+
+    /// The host a session belongs to.
+    async fn session(&self, tool: Tool, id: &str, program: Option<&str>) -> Result<HostInfo> {
+        let sessions = self.workspace.list_sessions().await?;
+        // What was typed into sessions that are gone is forgotten.
+        lock(&self.typed).retain(|typed, line| {
+            Arc::strong_count(line) > 1 || (sessions.iter().any(|s| s.id == *typed) && worth_keeping(line))
+        });
+        let Some(s) = sessions.into_iter().find(|s| s.id == id) else {
+            return Err(Error::Denied(UNSHARED.into()));
+        };
+        match s.host {
+            Some(host) => self.host(tool, &host, program).await,
+            // A local session: an empty id stands for "no host".
+            None if self.shares(tool, None, program) => {
+                Ok(HostInfo { label: s.title, ..HostInfo::default() })
+            }
+            None => Err(Error::Denied(UNSHARED.into())),
+        }
+    }
+
+    fn session_request(&self, tool: Tool, host: &HostInfo, program: Option<&str>) -> Request {
+        self.request(tool, Some(host).filter(|h| !h.id.is_empty()), program)
+    }
+
+    /// Check a path as written, then find out where it really leads and check that too.
+    async fn file(
+        &self,
+        tool: Tool,
+        host: &HostInfo,
+        path: &str,
+        program: Option<&str>,
+    ) -> Result<(Vec<Request>, String)> {
+        let written = paths::normalise(path)?;
+        let mut requests = Vec::new();
+        let mut first = self.request(tool, Some(host), program);
+        first.path = Some(written.clone());
+        if written.starts_with('~') {
+            // Folder rules can only be applied to where it leads.
+            if paths::is_sensitive(&written) || (tool.changes_files() && paths::is_protected(&written)) {
+                return Ok((vec![first], written));
+            }
+        } else {
+            let refused = matches!(self.decide(std::slice::from_ref(&first)), Decision::Deny(_));
+            requests.push(first);
+            if refused {
+                return Ok((requests, written));
+            }
+        }
+        let resolved = paths::normalise(&self.workspace.resolve_path(&host.id, &written).await?)?;
+        if resolved.starts_with('~') {
+            return Err(Error::Denied("it isn't certain where that path leads".into()));
+        }
+        let mut second = self.request(tool, Some(host), program);
+        second.path = Some(resolved.clone());
+        requests.push(second);
+        Ok((requests, resolved))
+    }
+
+    fn timeout(&self, seconds: Option<u64>) -> Duration {
+        seconds
+            .map_or(self.options.command_timeout, Duration::from_secs)
+            .clamp(Duration::from_secs(1), self.options.max_command_timeout)
+    }
+
+    async fn plan(&self, tool: Tool, program: Option<&str>, args: Value) -> Result<Plan> {
+        fn read<T: for<'de> Deserialize<'de>>(args: Value) -> Result<T> {
+            let args = if args.is_null() { json!({}) } else { args };
+            // Its own words: what was sent is not repeated.
+            serde_json::from_value(args)
+                .map_err(|_| Error::Invalid("the arguments don't fit this tool".into()))
+        }
+        let list = |act| Plan::new(self.request(tool, None, program), act);
+        match tool {
+            Tool::ListHosts => read::<NoArgs>(args).map(|_| list(Act::Hosts)),
+            Tool::ListSessions => read::<NoArgs>(args).map(|_| list(Act::Sessions)),
+            Tool::ListForwards => read::<NoArgs>(args).map(|_| list(Act::Forwards)),
+            Tool::ListSnippets => read::<NoArgs>(args).map(|_| list(Act::Snippets)),
+            Tool::ReadTerminal => {
+                let a: TerminalArgs = read(args)?;
+                let host = self.session(tool, &a.session, program).await?;
+                let lines = a.lines.unwrap_or(100).clamp(1, 2000);
+                let text = format!("read {lines} lines of the terminal");
+                let act = Act::ReadTerminal { session: a.session, lines };
+                Ok(Plan::new(self.session_request(tool, &host, program), act).about(
+                    &host,
+                    text.clone(),
+                    text,
+                ))
+            }
+            Tool::SendInput => {
+                let a: InputArgs = read(args)?;
+                if a.text.is_empty() {
+                    return Err(Error::Invalid("there is nothing to type".into()));
+                }
+                let host = self.session(tool, &a.session, program).await?;
+                let typed = self.typed(&a.session).lock_owned().await;
+                let mut request = self.session_request(tool, &host, program);
+                // Together with what is already on the line, so a command can't be typed in halves.
+                let line = format!("{}{}", typed.text, a.text);
+                request.complete =
+                    line.ends_with(['\n', '\r']) && !command::is_unfinished(&line, request.shell);
+                request.line_unknown = typed.unknown;
+                let shell = request.shell;
+                request.secret = self.workspace.asks_secret(&a.session);
+                // The person approves the whole line, not only the piece that ends it.
+                let what = if typed.unknown {
+                    format!("type: {}\n(what was typed on this line before is too long to show)", a.text)
+                } else if typed.text.is_empty() {
+                    format!("type: {}", a.text)
+                } else {
+                    format!("type: {}\nafter what was already typed, the line is: {line}", a.text)
+                };
+                request.command = Some(line);
+                // It may answer a question for a password that we didn't recognise, so only how long it is.
+                let detail = format!("typed {} characters", a.text.chars().count());
+                let act = Act::Send { session: a.session, text: a.text, shell, typed };
+                Ok(Plan::new(request, act).about(&host, detail, what))
+            }
+            Tool::RunCommand => {
+                let a: CommandArgs = read(args)?;
+                let host = self.host(tool, &a.host, program).await?;
+                Ok(self.command_plan(tool, &host, program, a.command, a.timeout_seconds))
+            }
+            Tool::RunSnippet => {
+                let a: SnippetArgs = read(args)?;
+                let host = self.host(tool, &a.host, program).await?;
+                // Refused here when snippets are turned off.
+                let all = self.workspace.list_snippets().await?;
+                let Some(s) = all.into_iter().find(|s| s.id == a.snippet) else {
+                    return Err(Error::NotFound("that snippet".into()));
+                };
+                // Only a person can answer what a snippet asks for: one with a blank and no default isn't run.
+                let asked: Vec<String> = crate::snippets::asked(&s.script)
+                    .into_iter()
+                    .filter(|v| v.default.is_none())
+                    .map(|v| format!("\"{}\"", v.name))
+                    .collect();
+                if !asked.is_empty() {
+                    return Err(Error::Invalid(format!(
+                        "this snippet asks for {}, which only a person can fill in; run it from Shellglow",
+                        asked.join(", ")
+                    )));
+                }
+                // The built-in variables, set in front of the script. The script is fixed here, before the person
+                // approves it and before any connection, so unlike a person's run (which takes the address and
+                // user the session signed in with) it uses the saved address and leaves the user to the server's
+                // shell (`$(id -un)`), which reads the user it actually signed in as (ADR 0029).
+                let here = crate::snippets::Here {
+                    name: host.label.clone(),
+                    address: host.address.clone(),
+                    user: None,
+                    not_posix: crate::snippets::not_posix(&host.os),
+                };
+                let script = crate::snippets::fill_here(
+                    &s.script,
+                    &std::collections::BTreeMap::new(),
+                    crate::snippets::Quote::None,
+                    &here,
+                )?;
+                Ok(self.command_plan(tool, &host, program, script, a.timeout_seconds))
+            }
+            Tool::ListFiles => {
+                let a: FolderArgs = read(args)?;
+                let host = self.host(tool, &a.host, program).await?;
+                let (requests, path) = self.file(tool, &host, &a.path, program).await?;
+                let act = Act::ListFiles { host: host.id.clone(), path: path.clone() };
+                Ok(file_plan(requests, act, &host, &path, "list"))
+            }
+            Tool::ReadFile => {
+                let a: PathArgs = read(args)?;
+                let host = self.host(tool, &a.host, program).await?;
+                let max = a.max_bytes.unwrap_or(64 * 1024).clamp(1, self.options.max_answer);
+                let (requests, path) = self.file(tool, &host, &a.path, program).await?;
+                let act = Act::ReadFile { host: host.id.clone(), path: path.clone(), max };
+                Ok(file_plan(requests, act, &host, &path, "read"))
+            }
+            Tool::WriteFile => {
+                let a: WriteArgs = read(args)?;
+                if a.content.len() > 1 << 20 {
+                    return Err(Error::Invalid("the text is too long".into()));
+                }
+                if a.content.contains(super::redact::HIDDEN) {
+                    return Err(Error::Invalid(HIDDEN_BACK.into()));
+                }
+                let host = self.host(tool, &a.host, program).await?;
+                let (requests, path) = self.file(tool, &host, &a.path, program).await?;
+                let act = Act::Write { host: host.id.clone(), path: path.clone(), data: a.content.clone() };
+                let mut plan = file_plan(requests, act, &host, &path, "write");
+                plan.what = format!("write {path}:\n{}", a.content);
+                Ok(plan)
+            }
+            Tool::StartForward | Tool::StopForward => {
+                let a: ForwardArgs = read(args)?;
+                let all = self.workspace.list_forwards().await?;
+                let Some(f) = all.into_iter().find(|f| f.id == a.forward) else {
+                    return Err(Error::Denied(UNSHARED.into()));
+                };
+                let host = self.host(tool, &f.host, program).await?;
+                let start = tool == Tool::StartForward;
+                let text =
+                    format!("{} forward {} ({})", if start { "start" } else { "stop" }, f.label, f.summary);
+                let act = Act::Forward { id: f.id, start };
+                Ok(Plan::new(self.request(tool, Some(&host), program), act).about(&host, text.clone(), text))
+            }
+            Tool::OpenSession => {
+                let a: HostArgs = read(args)?;
+                let host = self.host(tool, &a.host, program).await?;
+                let text = "open a session".to_string();
+                let act = Act::Open { host: host.id.clone() };
+                Ok(Plan::new(self.request(tool, Some(&host), program), act).about(&host, text.clone(), text))
+            }
+            Tool::CloseSession => {
+                let a: SessionArgs = read(args)?;
+                let host = self.session(tool, &a.session, program).await?;
+                let text = "close the session".to_string();
+                let act = Act::Close { session: a.session };
+                Ok(Plan::new(self.session_request(tool, &host, program), act).about(
+                    &host,
+                    text.clone(),
+                    text,
+                ))
+            }
+            Tool::UploadFile | Tool::DownloadFile => {
+                let a: TransferArgs = read(args)?;
+                let host = self.host(tool, &a.host, program).await?;
+                let up = tool == Tool::UploadFile;
+                // This computer's side first: only the folders the person shared (ADR 0021 R3).
+                let folders = self.permissions().local_folders;
+                let local = super::local::inside(&a.local, &folders, up)?;
+                let (requests, remote) = self.file(tool, &host, &a.remote, program).await?;
+                let shown = local.to_string_lossy().trim_start_matches(r"\\?\").to_string();
+                let (act, what) = if up {
+                    (
+                        Act::Upload { host: host.id.clone(), local, remote: remote.clone() },
+                        format!("upload {shown} to {remote}"),
+                    )
+                } else {
+                    (
+                        Act::Download { host: host.id.clone(), remote: remote.clone(), local },
+                        format!("download {remote} to {shown}"),
+                    )
+                };
+                let mut plan =
+                    file_plan(requests, act, &host, &remote, if up { "upload to" } else { "download" });
+                plan.what = what;
+                Ok(plan)
+            }
+            Tool::DeleteFile => {
+                let a: DeleteArgs = read(args)?;
+                let host = self.host(tool, &a.host, program).await?;
+                let (requests, path) = self.file(tool, &host, &a.path, program).await?;
+                let act = Act::Delete { host: host.id.clone(), path: path.clone() };
+                Ok(file_plan(requests, act, &host, &path, "delete"))
+            }
+        }
+    }
+
+    fn command_plan(
+        &self,
+        tool: Tool,
+        host: &HostInfo,
+        program: Option<&str>,
+        command: String,
+        seconds: Option<u64>,
+    ) -> Plan {
+        let mut request = self.request(tool, Some(host), program);
+        request.command = Some(command.clone());
+        let what = format!("run: {command}");
+        let timeout = self.timeout(seconds);
+        let act = Act::Run { host: host.id.clone(), command: command.clone(), timeout };
+        Plan::new(request, act).about(host, command, what)
+    }
+
+    fn typed(&self, session: &str) -> Typed {
+        lock(&self.typed).entry(session.to_string()).or_default().clone()
+    }
+
+    /// How many sessions a typed line is kept for.
+    #[cfg(test)]
+    pub(crate) fn typed_sessions(&self) -> usize {
+        lock(&self.typed).len()
+    }
+
+    async fn act(&self, tool: Tool, program: Option<&str>, act: Act) -> Result<Value> {
+        let w = &self.workspace;
+        // The name people see, for the mark on a session's tab.
+        let named = || program.and_then(|p| self.program(p)).map(|p| p.name).unwrap_or_default();
+        // One copy of the rules for a whole list.
+        let (p, now) = (self.permissions(), self.clock.unix());
+        let shares =
+            |tool: Tool, host: Option<&HostInfo>| p.shares(tool, host.map(scope_of).as_ref(), program, now);
+        match act {
+            Act::Hosts => {
+                let mut all = w.list_hosts().await?;
+                all.retain(|h| shares(tool, Some(h)));
+                Ok(json!({ "hosts": all }))
+            }
+            Act::Sessions => {
+                let hosts = w.list_hosts().await?;
+                let mut all = w.list_sessions().await?;
+                all.retain(|s| match &s.host {
+                    Some(id) => hosts.iter().any(|h| h.id == *id && shares(tool, Some(h))),
+                    None => shares(tool, None),
+                });
+                Ok(json!({ "sessions": all }))
+            }
+            Act::Forwards => {
+                let hosts = w.list_hosts().await?;
+                let mut all = w.list_forwards().await?;
+                all.retain(|f| hosts.iter().any(|h| h.id == f.host && shares(tool, Some(h))));
+                Ok(json!({ "forwards": all }))
+            }
+            Act::Snippets => {
+                let hosts = w.list_hosts().await?;
+                let mut all = w.list_snippets().await?;
+                // A snippet meant for particular hosts is shown only to who may run it on one of them.
+                all.retain(|s| {
+                    s.targets.is_empty()
+                        || hosts.iter().any(|h| {
+                            let meant =
+                                s.targets.contains(&h.id) || h.groups.iter().any(|g| s.targets.contains(g));
+                            meant && shares(Tool::RunSnippet, Some(h))
+                        })
+                });
+                Ok(json!({ "snippets": all }))
+            }
+            Act::ReadTerminal { session, lines } => {
+                let text = w.read_terminal(&session, lines).await?;
+                w.used_by(&session, &named());
+                Ok(json!({ "text": text }))
+            }
+            Act::Run { host, command, timeout } => {
+                // The workspace keeps time too; this is for when it doesn't.
+                let run = w.run_command(&host, &command, timeout);
+                match tokio::time::timeout(timeout + Duration::from_secs(5), run).await {
+                    Ok(out) => {
+                        let mut out = out?;
+                        if out.cut {
+                            // What is at the very end may be the first half of a secret: cleaned, then left out.
+                            let stdout = self.clean_cut(&out.stdout, out.stdout.len());
+                            let stderr = self.clean_cut(&out.stderr, out.stderr.len());
+                            drop(Zeroizing::new(std::mem::replace(&mut out.stdout, stdout)));
+                            drop(Zeroizing::new(std::mem::replace(&mut out.stderr, stderr)));
+                        }
+                        let value = serde_json::to_value(&out);
+                        out.stdout.zeroize();
+                        out.stderr.zeroize();
+                        Ok(value?)
+                    }
+                    Err(_) => Err(Error::Protocol("the command took too long".into())),
+                }
+            }
+            Act::Send { session, text, shell, mut typed } => {
+                // Even if sending fails halfway, assume it arrived.
+                follow(&mut typed, &text, shell);
+                w.used_by(&session, &named());
+                w.send_input(&session, &text).await?;
+                Ok(json!({ "sent": true }))
+            }
+            Act::ListFiles { host, path } => {
+                Ok(json!({ "path": path, "files": w.list_files(&host, &path).await? }))
+            }
+            Act::ReadFile { host, path, max } => {
+                // A little more than asked for, so a secret isn't cut in half and missed.
+                let mut data = Zeroizing::new(w.read_file(&host, &path, max + MARGIN).await?);
+                let more = data.len() > max;
+                let text = match std::str::from_utf8(&data) {
+                    Ok(t) => t,
+                    // The last character may have been cut in half.
+                    Err(e) if e.error_len().is_none() => {
+                        data.get(..e.valid_up_to()).and_then(|d| std::str::from_utf8(d).ok()).unwrap_or("")
+                    }
+                    Err(_) => return Err(Error::Unsupported("only text files can be read".into())),
+                };
+                if text.contains('\0') {
+                    return Err(Error::Unsupported("only text files can be read".into()));
+                }
+                // What is at the very end may be the first half of something.
+                let text = if more { self.clean_cut(text, max) } else { self.clean(text) };
+                data.zeroize();
+                Ok(json!({ "path": path, "text": text, "cut": more }))
+            }
+            Act::Write { host, path, data } => {
+                w.write_file(&host, &path, data.as_bytes()).await?;
+                Ok(json!({ "path": path, "written": data.len() }))
+            }
+            Act::Forward { id, start } => {
+                if start {
+                    w.start_forward(&id).await?;
+                } else {
+                    w.stop_forward(&id).await?;
+                }
+                Ok(json!({ "running": start }))
+            }
+            Act::Open { host } => {
+                let session = w.open_session(&host).await?;
+                w.used_by(&session, &named());
+                Ok(json!({ "session": session }))
+            }
+            Act::Close { session } => {
+                w.close_session(&session).await?;
+                Ok(json!({ "closed": true }))
+            }
+            Act::Upload { host, local, remote } => {
+                let sent = w.upload_file(&host, &local, &remote).await?;
+                Ok(json!({ "remote": remote, "sent": sent }))
+            }
+            Act::Download { host, remote, local } => {
+                let received = w.download_file(&host, &remote, &local).await?;
+                Ok(json!({ "local": local.to_string_lossy(), "received": received }))
+            }
+            Act::Delete { host, path } => {
+                w.delete_file(&host, &path).await?;
+                Ok(json!({ "deleted": path }))
+            }
+        }
+    }
+}
+
+/// The most characters of what a program says of itself that the record keeps.
+const TOLD_MAX: usize = 64;
+
+/// Who calls, as the record names it: a program known by its key goes by the name the person knows it by, with
+/// what it says of itself after it, quoted, when that differs (`Claude Code ("Your bank")`); unknown, by what it
+/// says. Both parts are made plain before they are put together, so neither can act on the other; what it says is
+/// cut to [`TOLD_MAX`] characters (ending in `…`), and its own `"` become `'`, so it can't close the quotes and
+/// pass for more of the name.
+pub fn client_name(known: Option<&str>, told: &str) -> String {
+    let told = plain_name(told);
+    let told = if told.chars().count() > TOLD_MAX {
+        told.chars().take(TOLD_MAX - 1).chain(['…']).collect()
+    } else {
+        told
+    };
+    match known.map(plain_name) {
+        Some(name) if name.eq_ignore_ascii_case(&told) => name,
+        Some(name) => format!("{name} (\"{}\")", told.replace('"', "'")),
+        None => told,
+    }
+}
+
+fn file_plan(requests: Vec<Request>, act: Act, host: &HostInfo, path: &str, verb: &str) -> Plan {
+    let text = format!("{verb} {path}");
+    Plan { requests, act, host: Some(name_of(host)), detail: Some(text.clone()), what: text }
+}
+
+fn name_of(h: &HostInfo) -> String {
+    if h.label.is_empty() { h.id.clone() } else { h.label.clone() }
+}
+
+fn scope_of(h: &HostInfo) -> HostScope {
+    HostScope { id: h.id.clone(), address: h.address.clone(), groups: h.groups.clone() }
+}
+
+fn shell_of(h: &HostInfo) -> Shell {
+    let os = h.os.to_lowercase();
+    if os.is_empty() {
+        Shell::Unknown
+    } else if os.contains("windows") {
+        Shell::Windows
+    } else {
+        Shell::Posix
+    }
+}
+
+/// Follow what is typed into a session, so the next piece is judged together with the rest of its line.
+fn follow(typed: &mut Line, text: &str, shell: Shell) {
+    // Ctrl-C starts the line again, whatever came before, unless Ctrl-V put it in the line as it is. A key put
+    // in that way (Enter that doesn't run, a quote that doesn't close) makes what is on the line unknown.
+    let (mut fresh, mut literal) = (None, false);
+    for (i, c) in text.char_indices() {
+        if typed.quoting {
+            typed.quoting = false;
+            literal = true;
+        } else if c == '\u{16}' {
+            typed.quoting = true;
+        } else if c == '\u{3}' {
+            fresh = Some(i + c.len_utf8());
+            literal = false;
+        }
+    }
+    match fresh.and_then(|i| text.get(i..)) {
+        Some(rest) => {
+            typed.text = rest.to_string();
+            typed.unknown = false;
+        }
+        None => typed.text.push_str(text),
+    }
+    if literal || typed.quoting {
+        typed.unknown = true;
+    }
+    if typed.unknown {
+        // Nothing of it can be followed until then.
+        typed.text.clear();
+        return;
+    }
+    // A line the shell still waits for the rest of isn't over.
+    if !command::is_unfinished(&typed.text, shell)
+        && let Some(i) = typed.text.rfind(['\n', '\r'])
+    {
+        typed.text.drain(..=i);
+    }
+    if typed.text.len() >= MAX_TYPED {
+        // Too long to follow: forgetting it would let the rest of a command pass as a new one.
+        typed.text.clear();
+        typed.unknown = true;
+    }
+}
+
+/// A typed line that says something: an empty one is the same as none.
+fn worth_keeping(line: &Typed) -> bool {
+    line.try_lock().map_or(true, |l| l.unknown || !l.text.is_empty())
+}
+
+/// Text for the record: what is too long to clean in good time only by its length.
+fn bounded(text: &str) -> String {
+    if text.len() > MAX_DETAIL { format!("({} bytes)", text.len()) } else { text.to_string() }
+}
+
+/// About how much text a call's arguments hold.
+fn weight(value: &Value) -> usize {
+    match value {
+        Value::String(s) => s.len(),
+        Value::Array(all) => all.iter().fold(all.len(), |n, v| n.saturating_add(weight(v))),
+        Value::Object(all) => {
+            all.iter().fold(all.len(), |n, (k, v)| n.saturating_add(k.len()).saturating_add(weight(v)))
+        }
+        _ => 8,
+    }
+}
+
+/// What a call is about, without what may be a password or the contents of a file.
+fn summary(args: &Value) -> Option<String> {
+    let of = |key: &str| {
+        args.get(key).and_then(Value::as_str).map(|v| {
+            if v.len() > 4096 { format!("{key}: ({} bytes)", v.len()) } else { format!("{key}: {v}") }
+        })
+    };
+    let parts: Vec<String> =
+        ["host", "session", "forward", "snippet", "path", "command"].into_iter().filter_map(of).collect();
+    (!parts.is_empty()).then(|| parts.join(", "))
+}
+
+fn any_string(value: &Value, test: &dyn Fn(&str) -> bool) -> bool {
+    match value {
+        Value::String(s) => test(s),
+        Value::Array(all) => all.iter().any(|v| any_string(v, test)),
+        Value::Object(all) => all.iter().any(|(k, v)| test(k) || any_string(v, test)),
+        _ => false,
+    }
+}
+
+/// Text a person can trust to be what it looks like.
+fn visible(text: &str) -> String {
+    text.chars()
+        .flat_map(|c| {
+            let odd = (c.is_control() && c != '\n')
+                || plain(&c.to_string()).is_empty()
+                || (c.is_whitespace() && !matches!(c, ' ' | '\n'));
+            if odd { c.escape_unicode().collect::<Vec<_>>() } else { vec![c] }
+        })
+        .collect()
+}

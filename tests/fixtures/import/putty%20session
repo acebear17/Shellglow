@@ -1,0 +1,9 @@
+HostName=linux.example.com
+Protocol=ssh
+PortNumber=22
+UserName=ana
+TerminalType=xterm
+PingIntervalSecs=0
+PublicKeyFile=/home/ana/.ssh/id_ed25519
+ProxyMethod=5
+ProxyTelnetCommand=connect %host %port

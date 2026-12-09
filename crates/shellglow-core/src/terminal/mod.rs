@@ -1,0 +1,1349 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The terminal: escape sequences in, a grid of cells and painted rows out.
+
+pub mod fonts;
+pub mod highlight;
+pub mod input;
+pub mod paste;
+pub mod render;
+pub mod theme;
+
+use alacritty_terminal::event::{Event as AEvent, EventListener, WindowSize};
+use alacritty_terminal::grid::{Dimensions, Scroll};
+use alacritty_terminal::index::{Column, Line, Point, Side};
+use alacritty_terminal::selection::{Selection, SelectionType};
+use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::term::search::RegexSearch;
+use alacritty_terminal::term::{Config, Osc52, Term, TermDamage, TermMode};
+use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
+use std::sync::{Arc, Mutex};
+
+/// Something the program in the terminal asked for.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TermEvent {
+    Title(String),
+    ResetTitle,
+    Bell,
+    /// The program wants this text on the clipboard (OSC 52).
+    Copy(String),
+    /// Bytes the terminal must send back (answers to queries).
+    Reply(Vec<u8>),
+    /// The folder the shell is in (OSC 7).
+    Folder(String),
+    /// A command finished, with its exit code when known (OSC 133;D).
+    CommandDone(Option<i32>),
+    /// A progress or status report (OSC 9;4): state and percent.
+    Progress(u8, u8),
+    /// The program tried to put more than [`MAX_CLIPBOARD`] on the clipboard; nothing was copied.
+    CopyRefused,
+}
+
+#[derive(Clone)]
+struct Proxy(Arc<Mutex<Vec<AEvent>>>);
+impl EventListener for Proxy {
+    fn send_event(&self, event: AEvent) {
+        if let Ok(mut q) = self.0.lock() {
+            q.push(event);
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Size {
+    pub cols: usize,
+    pub rows: usize,
+}
+impl Dimensions for Size {
+    fn total_lines(&self) -> usize {
+        self.rows
+    }
+    fn screen_lines(&self) -> usize {
+        self.rows
+    }
+    fn columns(&self) -> usize {
+        self.cols
+    }
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct TermOptions {
+    pub scrollback: usize,
+    pub word_delimiters: String,
+    pub allow_clipboard: bool,
+    pub cursor: Cursor,
+    pub cursor_blink: bool,
+    pub answerback: String,
+    pub lock_title: bool,
+}
+impl Default for TermOptions {
+    fn default() -> Self {
+        Self {
+            scrollback: 100_000,
+            word_delimiters: ",│`|:\"' ()[]{}<>\t".into(),
+            allow_clipboard: true,
+            cursor: Cursor::Block,
+            cursor_blink: false,
+            answerback: String::new(),
+            lock_title: false,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Cursor {
+    Block,
+    Underline,
+    Bar,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SelectKind {
+    Character,
+    Word,
+    Line,
+    Block,
+}
+
+/// A link under the pointer.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Link {
+    pub target: String,
+    /// True when the shown text differs from the target, so a click must be confirmed.
+    pub disguised: bool,
+}
+
+/// The most a window title may hold, in bytes.
+const MAX_TITLE: usize = 1024;
+/// The most a program may put on the clipboard at once (OSC 52), in bytes of base64. More is refused whole.
+pub const MAX_CLIPBOARD: usize = 1 << 20;
+/// The most any other OSC may hold, in bytes.
+const MAX_OSC: usize = 8192;
+/// The most titles a program may keep to come back to (CSI 22 t); each one is a copy of a title.
+const MAX_TITLES: usize = 32;
+/// The most numbers vte keeps in a CSI (its MAX_PARAMS). Each `;` or `:` starts one more; with this many
+/// separators the list is full and the parser drops the whole sequence.
+const MAX_PARAMS: u8 = 32;
+/// How much of an OSC is kept here, for the ones this reads itself.
+const KEPT: usize = 4096;
+
+/// Where the parser is, as far as this needs to know. Any state not named here waits for an ESC, as vte's do.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Stage {
+    #[default]
+    Ground,
+    Escape,
+    EscapeIntermediate,
+    /// A CSI: its first number, whether that number is complete, whether it has only numbers so far (no
+    /// private marker or intermediate, and few enough for the parser to keep), whether anything came after
+    /// the `[`, and how many `;` and `:` came.
+    Csi {
+        first: u16,
+        done: bool,
+        plain: bool,
+        started: bool,
+        separators: u8,
+    },
+    Osc,
+}
+
+/// What happens to one byte on its way to the parser.
+enum Pass {
+    Keep,
+    Drop,
+    /// Send this byte instead.
+    Swap(u8),
+    /// Send this byte before it.
+    Before(u8),
+}
+
+/// Watches the byte stream ahead of the parser, in step with it (vte's state machine): reads the sequences
+/// the grid does not report (OSC 7, 133, 9;4), and keeps a program from filling the memory with endless OSCs
+/// or saved titles.
+#[derive(Default)]
+struct Osc {
+    stage: Stage,
+    buf: Vec<u8>,
+    /// Bytes of this OSC the parser was given.
+    len: usize,
+    /// Its number, once its first `;` came.
+    kind: Option<u16>,
+    /// The last byte went through, so a letter cut at the limit may still be finished.
+    kept_last: bool,
+    over: bool,
+    titles: usize,
+    /// A shell mark (OSC 133 A, B, C or D) the OSC just finished carried.
+    new_mark: Option<u8>,
+    /// Shell marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
+    marks: Vec<(usize, u8)>,
+}
+
+/// Where the shell says it is, by its OSC 133 marks: what Assist needs to know (ADR 0032 §4).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum ShellMark {
+    /// The shell sent no mark yet.
+    #[default]
+    None,
+    /// A prompt is being drawn (133;A).
+    Prompt,
+    /// What is typed starts here (133;B), after this prompt text on its line. Kept as text, not as a row, so
+    /// it still holds when the screen scrolls under a long command.
+    Input { prompt: String },
+    /// A command runs (133;C).
+    Running,
+    /// A command finished (133;D).
+    Done,
+}
+
+/// The line being typed at, as Assist reads it (ADR 0032 §4).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct InputArea {
+    /// The cursor's row on the screen and its column.
+    pub row: usize,
+    pub col: usize,
+    /// The text from where the cursor's line starts (wrapped rows joined) up to the cursor.
+    pub before: String,
+    /// Where in `before` the shell said what is typed starts (133;B), in characters.
+    pub input_at: Option<usize>,
+    /// Nothing is shown after the cursor on its line, nor on rows it wraps into.
+    pub after_blank: bool,
+    /// Nothing is shown on the screen's rows under the cursor's line.
+    pub below_blank: bool,
+}
+
+impl Osc {
+    /// The bytes to give the parser: these, or a copy with what goes too far taken out.
+    fn feed<'b>(&mut self, bytes: &'b [u8], out: &mut Vec<TermEvent>) -> std::borrow::Cow<'b, [u8]> {
+        use std::borrow::Cow;
+        let mut changed: Option<Vec<u8>> = None;
+        let mut i = 0;
+        while i < bytes.len() {
+            if self.stage == Stage::Ground {
+                // Most output has no escape at all: skip to the next one.
+                let Some(next) = bytes.get(i..).and_then(|rest| rest.iter().position(|b| *b == 0x1b)) else {
+                    if let (Some(c), Some(rest)) = (&mut changed, bytes.get(i..)) {
+                        c.extend_from_slice(rest);
+                    }
+                    break;
+                };
+                if let (Some(c), Some(plain)) = (&mut changed, bytes.get(i..i + next)) {
+                    c.extend_from_slice(plain);
+                }
+                i += next;
+            }
+            let Some(&b) = bytes.get(i) else { break };
+            let pass = self.step(b, out);
+            if !matches!(pass, Pass::Keep) && changed.is_none() {
+                changed = Some(bytes.get(..i).unwrap_or_default().to_vec());
+            }
+            if let Some(c) = &mut changed {
+                match pass {
+                    Pass::Keep => c.push(b),
+                    Pass::Drop => {}
+                    Pass::Swap(x) => c.push(x),
+                    Pass::Before(x) => c.extend_from_slice(&[x, b]),
+                }
+            }
+            if let Some(m) = self.new_mark.take() {
+                // Where the parser will have read up to, the mark's last byte included.
+                let at = changed.as_ref().map_or(i + 1, Vec::len);
+                self.marks.push((at, m));
+            }
+            i += 1;
+        }
+        changed.map_or(Cow::Borrowed(bytes), Cow::Owned)
+    }
+
+    fn step(&mut self, b: u8, out: &mut Vec<TermEvent>) -> Pass {
+        match self.stage {
+            Stage::Ground => {
+                if b == 0x1b {
+                    self.stage = Stage::Escape;
+                }
+            }
+            Stage::Escape => match b {
+                b'[' => {
+                    self.stage =
+                        Stage::Csi { first: 0, done: false, plain: true, started: false, separators: 0 };
+                }
+                b']' => self.start(),
+                b'c' => {
+                    // A full reset forgets the saved titles too.
+                    self.titles = 0;
+                    self.stage = Stage::Ground;
+                }
+                0x20..=0x2f => self.stage = Stage::EscapeIntermediate,
+                0x30..=0x7e | 0x18 | 0x1a => self.stage = Stage::Ground,
+                _ => {}
+            },
+            Stage::EscapeIntermediate => match b {
+                0x30..=0x7e | 0x18 | 0x1a => self.stage = Stage::Ground,
+                0x1b => self.stage = Stage::Escape,
+                _ => {}
+            },
+            Stage::Csi { .. } => return self.csi(b),
+            Stage::Osc => return self.osc(b, out),
+        }
+        Pass::Keep
+    }
+
+    fn start(&mut self) {
+        self.stage = Stage::Osc;
+        self.buf.clear();
+        (self.len, self.kind, self.kept_last, self.over) = (0, None, false, false);
+    }
+
+    fn csi(&mut self, b: u8) -> Pass {
+        let Stage::Csi { first, done, plain, started, separators } = self.stage else { return Pass::Keep };
+        let mut next = self.stage;
+        match b {
+            0x18 | 0x1a => next = Stage::Ground,
+            0x1b => next = Stage::Escape,
+            b'0'..=b'9' if !done => {
+                let digit = u16::from(b - b'0');
+                next = Stage::Csi {
+                    first: first.saturating_mul(10).saturating_add(digit),
+                    done,
+                    plain,
+                    started: true,
+                    separators,
+                };
+            }
+            b':' | b';' => {
+                let separators = separators.saturating_add(1);
+                // As many as the parser keeps: from here on it ignores the sequence.
+                let plain = plain && separators < MAX_PARAMS;
+                next = Stage::Csi { first, done: true, plain, started: true, separators };
+            }
+            // A private marker comes first; anywhere else it makes vte drop the whole sequence.
+            0x3c..=0x3f if !started => {
+                next = Stage::Csi { first, done, plain: false, started: true, separators };
+            }
+            0x3c..=0x3f => next = Stage::Ground,
+            0x20..=0x2f => next = Stage::Csi { first, done: true, plain: false, started: true, separators },
+            0x40..=0x7e => {
+                self.stage = Stage::Ground;
+                if b == b't' && plain && first == 22 {
+                    if self.titles >= MAX_TITLES {
+                        // Enough saved titles: a marker before the end makes the parser drop this one.
+                        return Pass::Before(b'?');
+                    }
+                    self.titles += 1;
+                } else if b == b't' && plain && first == 23 {
+                    self.titles = self.titles.saturating_sub(1);
+                }
+                return Pass::Keep;
+            }
+            _ => {}
+        }
+        self.stage = next;
+        Pass::Keep
+    }
+
+    fn osc(&mut self, b: u8, out: &mut Vec<TermEvent>) -> Pass {
+        match b {
+            // The parser ends an OSC at BEL, CAN and SUB, and at any ESC (which then starts what follows).
+            0x07 | 0x18 | 0x1a => {
+                self.finish(out);
+                self.stage = Stage::Ground;
+                Pass::Keep
+            }
+            0x1b => {
+                self.finish(out);
+                self.stage = Stage::Escape;
+                Pass::Keep
+            }
+            // The parser ignores these inside an OSC.
+            0x00..=0x06 | 0x08..=0x17 | 0x19 | 0x1c..=0x1f => Pass::Keep,
+            _ => {
+                if self.kind.is_none() && b == b';' {
+                    let number = std::str::from_utf8(&self.buf).ok().and_then(|n| n.parse().ok());
+                    self.kind = Some(number.unwrap_or(u16::MAX));
+                }
+                let limit = match self.kind {
+                    Some(0..=2) => MAX_TITLE,
+                    Some(52) => MAX_CLIPBOARD.saturating_add(16),
+                    _ => MAX_OSC,
+                };
+                // A letter cut at the limit is finished, so the text stays readable.
+                let finishing = self.kept_last && b & 0xc0 == 0x80 && self.len < limit.saturating_add(3);
+                if !self.over && (self.len < limit || finishing) {
+                    self.len += 1;
+                    self.kept_last = true;
+                    if self.buf.len() < KEPT {
+                        self.buf.push(b);
+                    }
+                    return Pass::Keep;
+                }
+                self.kept_last = false;
+                if self.over {
+                    return Pass::Drop;
+                }
+                self.over = true;
+                // Cut short, a clipboard text would be wrong: a letter base64 does not have makes the parser
+                // drop it whole.
+                if self.kind == Some(52) { Pass::Swap(b'!') } else { Pass::Drop }
+            }
+        }
+    }
+
+    fn finish(&mut self, out: &mut Vec<TermEvent>) {
+        if self.over && self.kind == Some(52) {
+            out.push(TermEvent::CopyRefused);
+        }
+        if self.over || self.len > KEPT {
+            return;
+        }
+        let s = String::from_utf8_lossy(&self.buf).into_owned();
+        if let Some(url) = s.strip_prefix("7;") {
+            let path = url
+                .strip_prefix("file://")
+                .map_or(url, |r| r.find('/').and_then(|i| r.get(i..)).unwrap_or("/"));
+            out.push(TermEvent::Folder(percent_decode(path)));
+        } else if let Some(p) = s.strip_prefix("9;9;") {
+            out.push(TermEvent::Folder(p.trim_matches('"').replace('\\', "/")));
+        } else if let Some(r) = s.strip_prefix("133;D") {
+            self.new_mark = Some(b'D');
+            out.push(TermEvent::CommandDone(
+                r.strip_prefix(';').and_then(|c| c.split(';').next()?.parse().ok()),
+            ));
+        } else if let Some(r) = s.strip_prefix("133;") {
+            // A prompt starts, what is typed starts, a command runs (ADR 0032 §4).
+            let kind = r.bytes().next().filter(|k| matches!(k, b'A' | b'B' | b'C'));
+            if kind.is_some() && r.get(1..).is_none_or(|rest| rest.is_empty() || rest.starts_with(';')) {
+                self.new_mark = kind;
+            }
+        } else if let Some(r) = s.strip_prefix("9;4;") {
+            let mut it = r.split(';');
+            let state = it.next().and_then(|x| x.parse().ok()).unwrap_or(0);
+            let percent = it.next().and_then(|x| x.parse::<u8>().ok()).unwrap_or(0).min(100);
+            out.push(TermEvent::Progress(state, percent));
+        }
+    }
+}
+
+pub(crate) fn percent_decode(s: &str) -> String {
+    let mut out = Vec::with_capacity(s.len());
+    let b = s.as_bytes();
+    let mut i = 0;
+    while let Some(&c) = b.get(i) {
+        let hex = s.get(i + 1..i + 3).and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (c, hex) {
+            (b'%', Some(v)) => {
+                out.push(v);
+                i += 3;
+            }
+            _ => {
+                out.push(c);
+                i += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// The most rows a resize walks to keep the same text at the top of the view.
+const ANCHOR_WALK: usize = 10_000;
+
+/// What stays at the top of the view through a resize.
+#[derive(Clone, Copy, Debug)]
+enum Anchor {
+    /// This many lines above the cursor's line, this many characters into its line.
+    Lines(usize, usize),
+    /// Too far back to walk to: this share of the history stays below the view.
+    Share(f64),
+}
+
+/// One terminal screen with its scrollback.
+pub struct Terminal {
+    term: Term<Proxy>,
+    parser: Processor,
+    queue: Arc<Mutex<Vec<AEvent>>>,
+    osc: Osc,
+    size: Size,
+    cell_px: (u16, u16),
+    options: TermOptions,
+    /// The match the search is on.
+    focus: Option<(Point, Point)>,
+    matches: Vec<(Point, Point)>,
+    force_full: bool,
+    extra: Vec<TermEvent>,
+    /// The colours on the screen, for programs that ask.
+    theme: theme::TermTheme,
+    /// Output arrived since the last paint, for the activity marker.
+    pub unseen: bool,
+    /// Where the shell last said it is (OSC 133).
+    mark: ShellMark,
+}
+
+impl Terminal {
+    pub fn new(cols: usize, rows: usize, options: TermOptions) -> Self {
+        let size = Size { cols: cols.max(2), rows: rows.max(1) };
+        let queue = Arc::new(Mutex::new(Vec::new()));
+        let term = Term::new(Self::config(&options), &size, Proxy(queue.clone()));
+        Self {
+            term,
+            parser: Processor::new(),
+            queue,
+            osc: Osc::default(),
+            size,
+            cell_px: (8, 16),
+            options,
+            focus: None,
+            matches: Vec::new(),
+            force_full: true,
+            extra: Vec::new(),
+            theme: theme::default_theme(),
+            unseen: false,
+            mark: ShellMark::None,
+        }
+    }
+
+    fn config(o: &TermOptions) -> Config {
+        Config {
+            scrolling_history: o.scrollback,
+            default_cursor_style: CursorStyle {
+                shape: match o.cursor {
+                    Cursor::Block => CursorShape::Block,
+                    Cursor::Underline => CursorShape::Underline,
+                    Cursor::Bar => CursorShape::Beam,
+                },
+                blinking: o.cursor_blink,
+            },
+            vi_mode_cursor_style: None,
+            semantic_escape_chars: o.word_delimiters.clone(),
+            kitty_keyboard: true,
+            osc52: if o.allow_clipboard { Osc52::OnlyCopy } else { Osc52::Disabled },
+        }
+    }
+
+    /// The colours on the screen; a program that asks for one is told these.
+    pub fn set_theme(&mut self, theme: theme::TermTheme) {
+        if self.theme != theme {
+            self.theme = theme;
+            self.force_full = true;
+        }
+    }
+    pub fn theme(&self) -> &theme::TermTheme {
+        &self.theme
+    }
+
+    pub fn set_options(&mut self, options: TermOptions) {
+        self.term.set_options(Self::config(&options));
+        self.options = options;
+        self.force_full = true;
+    }
+
+    /// Show bytes that came from the program.
+    pub fn feed(&mut self, bytes: &[u8]) {
+        self.end_held_update();
+        let bytes = self.osc.feed(bytes, &mut self.extra);
+        if !self.options.answerback.is_empty() && bytes.contains(&0x05) {
+            self.extra.push(TermEvent::Reply(self.options.answerback.clone().into_bytes()));
+        }
+        let marks = std::mem::take(&mut self.osc.marks);
+        let mut from = 0;
+        for (at, m) in marks {
+            // Shown up to the mark, so the cursor is where the shell put it when it sent the mark.
+            let at = at.clamp(from, bytes.len());
+            self.parser.advance(&mut self.term, bytes.get(from..at).unwrap_or_default());
+            from = at;
+            self.mark = match m {
+                b'A' => ShellMark::Prompt,
+                b'B' => ShellMark::Input { prompt: self.text_before_cursor() },
+                b'C' => ShellMark::Running,
+                _ => ShellMark::Done,
+            };
+        }
+        self.parser.advance(&mut self.term, bytes.get(from..).unwrap_or_default());
+        self.unseen = true;
+    }
+
+    /// Where the shell last said it is, by its OSC 133 marks.
+    pub fn shell_mark(&self) -> &ShellMark {
+        &self.mark
+    }
+
+    /// The text of the cursor's line, wrapped rows joined, from its start up to the cursor (blanks kept).
+    fn text_before_cursor(&self) -> String {
+        let cursor = self.term.grid().cursor.point;
+        let cursor_line = cursor.line.min(Line(self.size.rows as i32 - 1));
+        let mut l = self.line_start(cursor_line);
+        let mut s = String::new();
+        while l <= cursor_line {
+            let end = if l == cursor_line { cursor.column.0.min(self.size.cols) } else { self.size.cols };
+            let r = &self.term.grid()[l];
+            for c in 0..end {
+                let cell = &r[Column(c)];
+                if !cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
+                    s.push(cell.c);
+                }
+            }
+            l += 1;
+        }
+        s
+    }
+
+    /// The line being typed at, for Assist: what is before the cursor, where the shell said typing starts, and
+    /// whether anything is shown after the cursor or under its line. None on the alternate screen.
+    pub fn input_area(&self) -> Option<InputArea> {
+        if self.alt_screen() {
+            return None;
+        }
+        let cursor = self.term.grid().cursor.point;
+        let row = cursor.line.0.clamp(0, self.size.rows as i32 - 1);
+        let line = Line(row);
+        let before = self.text_before_cursor();
+        let input_at = match &self.mark {
+            ShellMark::Input { prompt } if before.starts_with(prompt.as_str()) => {
+                Some(prompt.chars().count())
+            }
+            _ => None,
+        };
+        // After the cursor on its row, and on the rows its line wraps into.
+        let mut after_blank = true;
+        let mut l = line;
+        let mut first_col = cursor.column.0;
+        loop {
+            let r = &self.term.grid()[l];
+            if (first_col..self.size.cols).any(|c| r[Column(c)].c != ' ' && r[Column(c)].c != '\0') {
+                after_blank = false;
+                break;
+            }
+            if !self.wraps(l) || l.0 >= self.size.rows as i32 - 1 {
+                break;
+            }
+            l += 1;
+            first_col = 0;
+        }
+        let mut below_blank = true;
+        let mut b: Line = l + 1;
+        while b.0 < self.size.rows as i32 {
+            if !self.line_text(b).is_empty() {
+                below_blank = false;
+                break;
+            }
+            b += 1;
+        }
+        Some(InputArea {
+            row: row as usize,
+            col: cursor.column.0,
+            before,
+            input_at,
+            after_blank,
+            below_blank,
+        })
+    }
+
+    /// Up to `n` lines of text above the cursor's line (wrapped rows joined, trailing blanks cut), oldest first.
+    pub fn lines_above(&self, n: usize) -> Vec<String> {
+        let cursor_line = self.term.grid().cursor.point.line.min(Line(self.size.rows as i32 - 1));
+        let oldest = Line(-(self.history() as i32));
+        let mut out = Vec::new();
+        let mut l = self.line_start(cursor_line);
+        while out.len() < n && l > oldest {
+            let start = self.line_start(l - 1);
+            let mut s = String::new();
+            let mut r = start;
+            while r < l {
+                s.push_str(&self.line_text(r));
+                r += 1;
+            }
+            out.push(s);
+            l = start;
+        }
+        out.reverse();
+        out
+    }
+
+    /// The cursor's row in the view, when the view shows it.
+    pub fn cursor_view_row(&self) -> Option<usize> {
+        let r = self.term.grid().cursor.point.line.0 + self.offset() as i32;
+        (0..self.size.rows as i32).contains(&r).then_some(r as usize)
+    }
+
+    /// A program may hold the screen still while it draws, but not for ever. True when something was shown.
+    pub fn end_held_update(&mut self) -> bool {
+        let over = self.parser.sync_timeout().sync_timeout().is_some_and(|t| t <= std::time::Instant::now());
+        if over {
+            self.parser.stop_sync(&mut self.term);
+            self.force_full = true;
+        }
+        over
+    }
+
+    /// What the program asked for since the last call.
+    pub fn take_events(&mut self) -> Vec<TermEvent> {
+        let mut out = std::mem::take(&mut self.extra);
+        if !self.options.allow_clipboard {
+            out.retain(|e| *e != TermEvent::CopyRefused);
+        }
+        let queued = self.queue.lock().map(|mut q| std::mem::take(&mut *q)).unwrap_or_default();
+        for e in queued {
+            match e {
+                AEvent::Title(t) if !self.options.lock_title => out.push(TermEvent::Title(t)),
+                AEvent::ResetTitle if !self.options.lock_title => out.push(TermEvent::ResetTitle),
+                AEvent::Bell => out.push(TermEvent::Bell),
+                AEvent::ClipboardStore(_, t) => out.push(TermEvent::Copy(t)),
+                AEvent::PtyWrite(t) => out.push(TermEvent::Reply(t.into_bytes())),
+                AEvent::TextAreaSizeRequest(f) => {
+                    let s = f(WindowSize {
+                        num_lines: self.size.rows as u16,
+                        num_cols: self.size.cols as u16,
+                        cell_width: self.cell_px.0,
+                        cell_height: self.cell_px.1,
+                    });
+                    out.push(TermEvent::Reply(s.into_bytes()));
+                }
+                AEvent::ColorRequest(i, f) => {
+                    // What the program set, or else what is on the screen.
+                    let set =
+                        (i < alacritty_terminal::term::color::COUNT).then(|| self.term.colors()[i]).flatten();
+                    let c = set.map_or_else(|| self.theme.color(i), |c| (c.r, c.g, c.b));
+                    let s = f(alacritty_terminal::vte::ansi::Rgb { r: c.0, g: c.1, b: c.2 });
+                    out.push(TermEvent::Reply(s.into_bytes()));
+                }
+                _ => {}
+            }
+        }
+        out
+    }
+
+    pub fn size(&self) -> Size {
+        self.size
+    }
+    pub fn resize(&mut self, cols: usize, rows: usize) {
+        let s = Size { cols: cols.max(2), rows: rows.max(1) };
+        if s != self.size {
+            let anchor = self.top_anchor();
+            self.size = s;
+            self.term.resize(s);
+            match anchor {
+                Some(a) => self.restore_top(a),
+                // At the bottom, it stays at the bottom: a resize is not a reason to look back.
+                None => self.scroll_to_bottom(),
+            }
+            self.search_clear();
+        }
+    }
+
+    /// Whether the row's text goes on in the row below it.
+    fn wraps(&self, line: Line) -> bool {
+        let last = Column(self.term.columns().saturating_sub(1));
+        self.term.grid()[line][last].flags.contains(Flags::WRAPLINE)
+    }
+    /// Where the line through `line` begins (stops at the oldest kept row, or [`ANCHOR_WALK`] rows up).
+    fn line_start(&self, mut line: Line) -> Line {
+        let oldest = Line(-(self.history() as i32));
+        let mut walked = 0;
+        while line > oldest && walked < ANCHOR_WALK && self.wraps(line - 1) {
+            line -= 1;
+            walked += 1;
+        }
+        line
+    }
+    /// Which text is at the top of the view while scrolled back: how many lines above the cursor's line it is,
+    /// and how far into its line, in characters. Far back, only how far back in proportion, so a resize never
+    /// walks the whole history. None at the bottom, or on the alternate screen.
+    fn top_anchor(&self) -> Option<Anchor> {
+        if self.offset() == 0 || self.alt_screen() {
+            return None;
+        }
+        if self.offset() + self.size.rows > ANCHOR_WALK {
+            return Some(Anchor::Share(self.offset() as f64 / self.history().max(1) as f64));
+        }
+        let top = Line(-(self.offset() as i32));
+        let start = self.line_start(top);
+        let into = (top.0 - start.0) as usize * self.term.columns();
+        let cursor = self.term.grid().cursor.point.line.min(Line(self.size.rows as i32 - 1));
+        let mut lines = 0;
+        let mut l = start;
+        while l < cursor {
+            if !self.wraps(l) {
+                lines += 1;
+            }
+            l += 1;
+        }
+        Some(Anchor::Lines(lines, into))
+    }
+    /// After a reflow, put the same text back at the top of the view, as other terminals do.
+    fn restore_top(&mut self, anchor: Anchor) {
+        let (lines, into) = match anchor {
+            Anchor::Lines(lines, into) => (lines, into),
+            Anchor::Share(share) => {
+                let offset = (share * self.history() as f64).round().max(0.0) as usize;
+                self.scroll_to_offset(offset.min(self.history()));
+                return;
+            }
+        };
+        let oldest = Line(-(self.history() as i32));
+        let cursor = self.term.grid().cursor.point.line.min(Line(self.size.rows as i32 - 1));
+        let mut start = self.line_start(cursor);
+        for _ in 0..lines {
+            if start <= oldest {
+                break;
+            }
+            start = self.line_start(start - 1);
+        }
+        // The row that now holds the character that was first on the top row, within that line.
+        let mut top = start;
+        for _ in 0..into / self.term.columns().max(1) {
+            if !self.wraps(top) || top >= cursor {
+                break;
+            }
+            top += 1;
+        }
+        self.scroll_to_offset((-top.0).max(0) as usize);
+    }
+    pub fn set_cell_px(&mut self, w: u16, h: u16) {
+        self.cell_px = (w, h);
+    }
+
+    /// Scroll the view; positive is back in time.
+    pub fn scroll(&mut self, lines: i32) {
+        self.term.scroll_display(Scroll::Delta(lines));
+    }
+    pub fn scroll_to_bottom(&mut self) {
+        self.term.scroll_display(Scroll::Bottom);
+    }
+    pub fn scroll_to_top(&mut self) {
+        self.term.scroll_display(Scroll::Top);
+    }
+    /// Put the view so `offset` lines of history are hidden below it.
+    pub fn scroll_to_offset(&mut self, offset: usize) {
+        let d = offset as i64 - self.offset() as i64;
+        self.scroll(d.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32);
+    }
+    pub fn offset(&self) -> usize {
+        self.term.grid().display_offset()
+    }
+    pub fn history(&self) -> usize {
+        self.term.grid().history_size()
+    }
+    pub fn clear_scrollback(&mut self) {
+        self.term.grid_mut().clear_history();
+        self.force_full = true;
+    }
+    /// Forget everything, as if just opened.
+    pub fn reset(&mut self) {
+        self.parser = Processor::new();
+        self.osc = Osc::default();
+        self.mark = ShellMark::None;
+        self.term = Term::new(Self::config(&self.options), &self.size, Proxy(self.queue.clone()));
+        self.search_clear();
+    }
+
+    pub fn mode(&self) -> TermMode {
+        *self.term.mode()
+    }
+    pub fn alt_screen(&self) -> bool {
+        self.mode().contains(TermMode::ALT_SCREEN)
+    }
+    pub fn bracketed_paste(&self) -> bool {
+        self.mode().contains(TermMode::BRACKETED_PASTE)
+    }
+    pub fn wants_mouse(&self) -> bool {
+        self.mode().intersects(TermMode::MOUSE_MODE)
+    }
+
+    fn at(&self, col: usize, row: usize) -> Point {
+        let line = row.min(self.size.rows - 1) as i32 - self.offset() as i32;
+        Point::new(Line(line), Column(col.min(self.size.cols - 1)))
+    }
+
+    pub fn select_start(&mut self, col: usize, row: usize, right_half: bool, kind: SelectKind) {
+        let ty = match kind {
+            SelectKind::Character => SelectionType::Simple,
+            SelectKind::Word => SelectionType::Semantic,
+            SelectKind::Line => SelectionType::Lines,
+            SelectKind::Block => SelectionType::Block,
+        };
+        let side = if right_half { Side::Right } else { Side::Left };
+        self.term.selection = Some(Selection::new(ty, self.at(col, row), side));
+        self.force_full = true;
+    }
+    pub fn select_update(&mut self, col: usize, row: usize, right_half: bool) {
+        let p = self.at(col, row);
+        if let Some(s) = &mut self.term.selection {
+            s.update(p, if right_half { Side::Right } else { Side::Left });
+            self.force_full = true;
+        }
+    }
+    pub fn select_all(&mut self) {
+        let top = Point::new(Line(-(self.history() as i32)), Column(0));
+        let mut s = Selection::new(SelectionType::Simple, top, Side::Left);
+        s.update(self.bottom_right(), Side::Right);
+        self.term.selection = Some(s);
+        self.force_full = true;
+    }
+    pub fn select_clear(&mut self) {
+        if self.term.selection.take().is_some() {
+            self.force_full = true;
+        }
+    }
+    pub fn selected_text(&self) -> Option<String> {
+        self.term.selection_to_string().filter(|s| !s.is_empty())
+    }
+
+    fn bottom_right(&self) -> Point {
+        Point::new(Line(self.size.rows as i32 - 1), Column(self.size.cols - 1))
+    }
+
+    /// The last `lines` lines of text, scrollback included, without trailing blanks.
+    pub fn tail_text(&self, lines: usize) -> String {
+        let oldest = -(self.history() as i32);
+        let mut top = (self.size.rows as i64 - lines as i64).max(i64::from(oldest)) as i32;
+        // From where the first line really begins: a row that only continues one would show a secret's end
+        // without the name before it, which is what tells it is one.
+        let last = Column(self.size.cols.saturating_sub(1));
+        let mut back = 0;
+        while top > oldest
+            && back < 64
+            && self.term.grid()[Line(top - 1)][last].flags.contains(Flags::WRAPLINE)
+        {
+            top -= 1;
+            back += 1;
+        }
+        let mut s = self.term.bounds_to_string(Point::new(Line(top), Column(0)), self.bottom_right());
+        // Cut where it is, rather than copied: what a server printed may hold a secret.
+        s.truncate(s.trim_end().len());
+        s
+    }
+    pub fn all_text(&self) -> String {
+        self.tail_text(self.history() + self.size.rows)
+    }
+    /// The text of one visible row.
+    pub fn row_text(&self, row: usize) -> String {
+        self.line_text(Line(row.min(self.size.rows - 1) as i32 - self.offset() as i32))
+    }
+    /// The text of the line the cursor is on, wherever the view is scrolled to.
+    pub fn cursor_text(&self) -> String {
+        self.line_text(self.term.grid().cursor.point.line)
+    }
+    fn line_text(&self, line: Line) -> String {
+        let r = &self.term.grid()[line];
+        let mut s = String::with_capacity(self.size.cols);
+        for c in 0..self.size.cols {
+            let cell = &r[Column(c)];
+            if !cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
+                s.push(cell.c);
+            }
+        }
+        s.truncate(s.trim_end().len());
+        s
+    }
+    /// Cursor column and row on the screen.
+    pub fn cursor(&self) -> (usize, usize) {
+        let p = self.term.grid().cursor.point;
+        (p.column.0, p.line.0.max(0) as usize)
+    }
+
+    /// Look for text (a plain phrase, or a pattern when `regex`). Returns how many matches there are.
+    pub fn search(&mut self, text: &str, regex: bool, case_sensitive: bool) -> crate::Result<usize> {
+        self.search_clear();
+        if text.is_empty() {
+            return Ok(0);
+        }
+        let mut p = if regex { text.to_string() } else { regex::escape(text) };
+        if !case_sensitive {
+            p = format!("(?i){p}");
+        }
+        let mut rx = RegexSearch::new(&p).map_err(|e| crate::Error::Invalid(e.to_string()))?;
+        let mut from = Point::new(Line(-(self.history() as i32)), Column(0));
+        let end = self.bottom_right();
+        while self.matches.len() < 10_000 {
+            let Some(m) = self.term.regex_search_right(&mut rx, from, end) else { break };
+            let (s, e) = (*m.start(), *m.end());
+            self.matches.push((s, e));
+            let next = if e.column.0 + 1 < self.size.cols {
+                Point::new(e.line, Column(e.column.0 + 1))
+            } else {
+                Point::new(e.line + 1, Column(0))
+            };
+            if next > end || next <= from {
+                break;
+            }
+            from = next;
+        }
+        Ok(self.matches.len())
+    }
+    /// Move to the next match (older when `back`). Returns its number, counted from 1.
+    pub fn search_step(&mut self, back: bool) -> Option<usize> {
+        if self.matches.is_empty() {
+            return None;
+        }
+        let n = self.matches.len();
+        let cur = self.focus.and_then(|f| self.matches.iter().position(|m| *m == f));
+        let i = match (cur, back) {
+            (None, _) => n - 1,
+            (Some(i), true) => (i + n - 1) % n,
+            (Some(i), false) => (i + 1) % n,
+        };
+        let m = *self.matches.get(i)?;
+        self.focus = Some(m);
+        self.term.scroll_to_point(m.0);
+        self.force_full = true;
+        Some(i + 1)
+    }
+    pub fn search_clear(&mut self) {
+        self.matches.clear();
+        self.focus = None;
+        self.force_full = true;
+    }
+
+    /// The link at a cell: one the program marked (OSC 8), or an address in the text.
+    pub fn link_at(&self, col: usize, row: usize) -> Option<Link> {
+        let p = self.at(col, row);
+        let cell = &self.term.grid()[p.line][p.column];
+        if let Some(h) = cell.hyperlink() {
+            let uri = h.uri().to_string();
+            // Only what can be seen of this link counts: the address could be hidden beside it.
+            let line = &self.term.grid()[p.line];
+            let shown: String = line
+                .into_iter()
+                .filter(|c| c.hyperlink().is_some_and(|x| x.uri() == uri))
+                .filter(|c| !c.flags.contains(Flags::HIDDEN) && c.fg != c.bg)
+                .map(|c| c.c)
+                .collect();
+            // Letters of one look only: some of them could be as good as invisible.
+            let mut looks = line
+                .into_iter()
+                .filter(|c| c.hyperlink().is_some_and(|x| x.uri() == uri) && c.c != ' ')
+                .map(|c| (c.fg, c.bg, c.flags.contains(Flags::DIM)));
+            let first = looks.next();
+            let even = looks.all(|l| Some(l) == first);
+            return Some(Link { disguised: !even || shown.trim() != uri, target: uri });
+        }
+        find_links(&self.row_text(row))
+            .into_iter()
+            .find(|(r, _)| r.contains(&col))
+            .map(|(_, t)| Link { target: t, disguised: false })
+    }
+
+    /// Rows that changed since the last call; `None` means all of them.
+    fn take_damage(&mut self) -> Option<Vec<usize>> {
+        let full = std::mem::take(&mut self.force_full);
+        let rows = match self.term.damage() {
+            TermDamage::Full => None,
+            TermDamage::Partial(it) => Some(it.filter(|d| d.is_damaged()).map(|d| d.line).collect()),
+        };
+        self.term.reset_damage();
+        if full { None } else { rows }
+    }
+    pub fn mark_all_changed(&mut self) {
+        self.force_full = true;
+    }
+}
+
+/// Addresses in a line of text, with the columns they cover.
+pub fn find_links(line: &str) -> Vec<(std::ops::Range<usize>, String)> {
+    let mut out: Vec<(std::ops::Range<usize>, String)> = Vec::new();
+    // Only what the system may be asked to open.
+    for scheme in ["https://", "http://", "ftp://", "mailto:"] {
+        let mut from = 0;
+        while let Some(i) = line.get(from..).and_then(|s| s.find(scheme)) {
+            let start = from + i;
+            let rest = line.get(start..).unwrap_or("");
+            let mut len =
+                rest.find(|c: char| c.is_whitespace() || "<>\"'`{}|^".contains(c)).unwrap_or(rest.len());
+            // Closing punctuation belongs to the sentence, not the address.
+            while let Some(c) = rest.get(..len).and_then(|s| s.chars().last()) {
+                let body = rest.get(..len).unwrap_or("");
+                let unbalanced = (c == ')' && body.matches('(').count() < body.matches(')').count())
+                    || (c == ']' && body.matches('[').count() < body.matches(']').count());
+                if !(".,;:!?".contains(c) || unbalanced) {
+                    break;
+                }
+                len -= c.len_utf8();
+            }
+            if len > scheme.len() {
+                let url = rest.get(..len).unwrap_or("").to_string();
+                let col = line.get(..start).map_or(0, |s| s.chars().count());
+                out.push((col..col + url.chars().count(), url));
+            }
+            from = start + len.max(scheme.len());
+        }
+    }
+    out.sort_by_key(|(r, _)| r.start);
+    out.dedup_by(|b, a| a.0.contains(&b.0.start));
+    out
+}
+
+#[cfg(test)]
+mod fixtures_tests;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    fn t(s: &str) -> Terminal {
+        let mut t = Terminal::new(40, 5, TermOptions::default());
+        t.feed(s.as_bytes());
+        t
+    }
+    #[test]
+    fn shell_marks_say_where_typing_starts() {
+        // The prompt and the B mark come in one batch: the mark is read where the cursor was when it came.
+        let mut x = t("out\r\n\x1b]133;A\x07me@h:~$ \x1b]133;B\x07git st");
+        assert_eq!(x.shell_mark(), &ShellMark::Input { prompt: "me@h:~$ ".into() });
+        let a = x.input_area().unwrap_or_default();
+        assert_eq!(a.before, "me@h:~$ git st");
+        assert_eq!(a.input_at, Some(8));
+        assert!(a.after_blank && a.below_blank);
+        assert_eq!((a.row, a.col), (1, 14));
+        assert_eq!(x.lines_above(5), vec!["out".to_string()]);
+        // Something right of the cursor (a shell's own suggestion), and under it (a completion menu).
+        x.feed(b"atus\x1b[s more\x1b[u");
+        assert!(!x.input_area().unwrap_or_default().after_blank);
+        x.feed(b"\x1b[K\r\n\r\nmenu\x1b[2A\x1b[19G");
+        let a = x.input_area().unwrap_or_default();
+        assert!(a.after_blank && !a.below_blank);
+        // A command runs, then ends: no longer typing.
+        x.feed(b"\x1b]133;C\x07");
+        assert_eq!(x.shell_mark(), &ShellMark::Running);
+        x.feed(b"\x1b]133;D;0\x07");
+        assert_eq!(x.shell_mark(), &ShellMark::Done);
+        // A line that no longer starts with the prompt has no typing start.
+        x.feed(b"\x1b]133;B\x07\r\nother");
+        assert_eq!(x.input_area().unwrap_or_default().input_at, None);
+        // Nothing is read on the alternate screen; a reset forgets the mark.
+        x.feed(b"\x1b[?1049h");
+        assert!(x.input_area().is_none());
+        x.reset();
+        assert_eq!(x.shell_mark(), &ShellMark::None);
+    }
+
+    #[test]
+    fn shows_text_colours_and_moves() {
+        let x = t("hi \x1b[31mred\x1b[0m\r\nnext\x1b[1;1HH");
+        assert_eq!(x.row_text(0), "Hi red");
+        assert_eq!(x.row_text(1), "next");
+    }
+    #[test]
+    fn scrollback_scrolls_searches_and_clears() {
+        let mut x = t("");
+        for i in 0..200 {
+            x.feed(format!("line {i}\r\n").as_bytes());
+        }
+        assert!(x.history() >= 190);
+        assert_eq!(x.search("LINE 1", false, false).unwrap(), 111);
+        assert_eq!(x.search_step(true), Some(111));
+        for _ in 0..20 {
+            x.search_step(true);
+        }
+        assert!(x.offset() > 0);
+        x.scroll_to_bottom();
+        assert_eq!(x.offset(), 0);
+        assert!(x.tail_text(3).contains("line 199"));
+        x.clear_scrollback();
+        assert_eq!(x.history(), 0);
+    }
+    /// Sixty lines of 33 characters, each starting with its number.
+    fn numbered(cols: usize) -> Terminal {
+        let mut x = Terminal::new(cols, 5, TermOptions::default());
+        for i in 0..60 {
+            x.feed(format!("L{i:02} {}\r\n", "x".repeat(29)).as_bytes());
+        }
+        x
+    }
+    /// Scroll until the top row shows the start of line `n`.
+    fn top_at(x: &mut Terminal, n: usize) {
+        x.scroll_to_top();
+        while !x.row_text(0).starts_with(&format!("L{n:02} ")) {
+            assert!(x.offset() > 0, "line {n} never reached the top");
+            x.scroll(-1);
+        }
+    }
+    #[test]
+    fn at_the_bottom_a_resize_stays_at_the_bottom() {
+        for (from, to) in [(40, 20), (20, 40), (40, 25)] {
+            let mut x = numbered(from);
+            x.resize(to, 7);
+            assert_eq!(x.offset(), 0, "{from} to {to}");
+            x.resize(from, 4);
+            assert_eq!(x.offset(), 0, "{to} back to {from}");
+        }
+    }
+    #[test]
+    fn scrolled_up_a_resize_keeps_the_same_text_at_the_top() {
+        for (from, to, rows) in [(40, 20, 5), (20, 40, 5), (40, 25, 8), (20, 33, 3)] {
+            let mut x = numbered(from);
+            top_at(&mut x, 10);
+            x.resize(to, rows);
+            assert!(x.row_text(0).starts_with("L10 "), "{from} to {to}: {:?}", x.row_text(0));
+            assert!(x.offset() > 0);
+        }
+        // From the middle of a wrapped line, the view stays on that line.
+        let mut x = numbered(20);
+        top_at(&mut x, 10);
+        x.scroll(-1);
+        x.resize(15, 5);
+        assert_eq!(x.row_text(0), "x".repeat(15));
+        assert!(x.row_text(2).starts_with("L11 "), "{:?}", x.row_text(2));
+    }
+    #[test]
+    fn far_back_a_resize_keeps_the_view_in_proportion_without_walking_the_whole_history() {
+        let mut x = Terminal::new(40, 5, TermOptions::default());
+        for i in 0..30_000 {
+            x.feed(format!("line {i}\r\n").as_bytes());
+        }
+        // Near the bottom: the text at the top is found by walking.
+        x.scroll(100);
+        assert!(matches!(x.top_anchor(), Some(Anchor::Lines(..))));
+        // Far back: no walk through tens of thousands of rows; the view keeps its place in proportion.
+        x.scroll_to_offset(x.history() / 2);
+        assert!(matches!(x.top_anchor(), Some(Anchor::Share(_))));
+        let before = x.offset() as f64 / x.history() as f64;
+        x.resize(20, 7);
+        let after = x.offset() as f64 / x.history() as f64;
+        assert!((before - after).abs() < 0.01, "{before} then {after}");
+    }
+    #[test]
+    fn the_last_lines_start_where_a_wrapped_line_begins() {
+        let mut x = t("");
+        let long = format!("DB_PASSWORD={}", "s".repeat(x.size.cols * 2));
+        x.feed(format!("{long}\r\n").as_bytes());
+        let rows = x.size.rows;
+        // The last row of the long line, and the blank one under it, are asked for.
+        let text = x.tail_text(rows - x.cursor().1 + 1);
+        assert!(text.starts_with("DB_PASSWORD="), "{text}");
+    }
+    #[test]
+    fn reports_title_folder_exit_clipboard_and_replies() {
+        let mut x = t(
+            "\x1b]2;build\x07\x1b]7;file://h/tmp/a%20b\x1b\\\x1b]133;D;2\x07\x1b]52;c;aGV5\x07\x1b[c\x1b]9;4;1;40\x07",
+        );
+        let e = x.take_events();
+        for want in [
+            TermEvent::Title("build".into()),
+            TermEvent::Folder("/tmp/a b".into()),
+            TermEvent::CommandDone(Some(2)),
+            TermEvent::Copy("hey".into()),
+            TermEvent::Progress(1, 40),
+        ] {
+            assert!(e.contains(&want), "{want:?} in {e:?}");
+        }
+        assert!(e.iter().any(|x| matches!(x, TermEvent::Reply(_))));
+    }
+    #[test]
+    fn clipboard_can_be_turned_off_and_title_locked() {
+        let o = TermOptions { allow_clipboard: false, lock_title: true, ..TermOptions::default() };
+        let mut x = Terminal::new(20, 3, o);
+        x.feed(b"\x1b]52;c;aGV5\x07\x1b]2;evil\x07");
+        assert!(x.take_events().is_empty());
+    }
+    #[test]
+    fn a_title_is_kept_short_and_whole() {
+        let mut x = t("");
+        x.feed(format!("\x1b]2;{}\x07", "é".repeat(3000)).as_bytes());
+        let titles: Vec<String> = x
+            .take_events()
+            .into_iter()
+            .filter_map(|e| if let TermEvent::Title(s) = e { Some(s) } else { None })
+            .collect();
+        let last = titles.last().unwrap();
+        assert!(last.len() <= MAX_TITLE + 3 && last.len() >= MAX_TITLE - 3, "{}", last.len());
+        assert!(!last.contains('\u{fffd}'));
+        x.feed(b"ok");
+        assert_eq!(x.row_text(0), "ok");
+    }
+    #[test]
+    fn saved_titles_are_few() {
+        let mut x = t("\x1b]2;t0\x07");
+        for i in 1..=40 {
+            x.feed(format!("\x1b[22t\x1b]2;t{i}\x07").as_bytes());
+        }
+        x.take_events();
+        x.feed(b"\x1b[23t");
+        assert_eq!(x.take_events().last(), Some(&TermEvent::Title("t31".into())));
+        // A full reset forgets them, and saving works again.
+        x.feed(b"\x1bc\x1b]2;a\x07\x1b[22t\x1b]2;b\x07\x1b[23t");
+        assert_eq!(x.take_events().last(), Some(&TermEvent::Title("a".into())));
+    }
+    #[test]
+    fn a_restore_the_parser_ignores_frees_no_room() {
+        let mut x = t("\x1b]2;t0\x07");
+        for i in 1..=32 {
+            x.feed(format!("\x1b[22t\x1b]2;t{i}\x07").as_bytes());
+        }
+        // Too many numbers: the parser drops these, so nothing is restored and no room is made.
+        for _ in 0..3 {
+            x.feed(format!("\x1b[23{}t", ";".repeat(32)).as_bytes());
+            x.feed(format!("\x1b[23{}t", ":".repeat(40)).as_bytes());
+        }
+        x.feed(b"\x1b[22t\x1b]2;extra\x07");
+        x.take_events();
+        // One number fewer is still a restore.
+        x.feed(format!("\x1b[23{}t", ";".repeat(31)).as_bytes());
+        assert_eq!(x.take_events().last(), Some(&TermEvent::Title("t31".into())));
+        x.feed(b"\x1b[22t\x1b]2;again\x07\x1b[23t");
+        assert_eq!(x.take_events().last(), Some(&TermEvent::Title("t31".into())));
+    }
+    #[test]
+    fn too_much_for_the_clipboard_is_refused_whole() {
+        let mut x = t("");
+        x.feed(format!("\x1b]52;c;{}\x07after", "QUFB".repeat(MAX_CLIPBOARD / 4 + 100)).as_bytes());
+        let e = x.take_events();
+        assert!(!e.iter().any(|e| matches!(e, TermEvent::Copy(_))), "{}", e.len());
+        assert!(e.contains(&TermEvent::CopyRefused));
+        assert_eq!(x.row_text(0), "after");
+        x.feed(b"\x1b]52;c;aGV5\x07");
+        assert_eq!(x.take_events(), [TermEvent::Copy("hey".into())]);
+        let o = TermOptions { allow_clipboard: false, ..TermOptions::default() };
+        let mut y = Terminal::new(20, 3, o);
+        y.feed(format!("\x1b]52;c;{}\x07", "QUFB".repeat(MAX_CLIPBOARD / 4 + 100)).as_bytes());
+        assert!(y.take_events().is_empty());
+    }
+    #[test]
+    fn sequences_end_where_the_parser_ends_them() {
+        // ESC ends one and starts the next; CAN and SUB end one; ignored controls are left out.
+        let mut x =
+            t("\x1b]7;file://h/tmp/a\x1b]133;D;3\x07\x1b]133;D;4\x18\x1b]133;D;5\x1a\x1b]133;D;\x016\x07");
+        let e = x.take_events();
+        assert_eq!(
+            e,
+            [
+                TermEvent::Folder("/tmp/a".into()),
+                TermEvent::CommandDone(Some(3)),
+                TermEvent::CommandDone(Some(4)),
+                TermEvent::CommandDone(Some(5)),
+                TermEvent::CommandDone(Some(6)),
+            ]
+        );
+        // A long OSC of another kind is not read, and what follows still shows.
+        x.feed(format!("\x1b]133;D;7{}\x07shown", " ".repeat(MAX_OSC)).as_bytes());
+        assert!(x.take_events().is_empty());
+        assert_eq!(x.row_text(0), "shown");
+    }
+    #[test]
+    fn colour_questions_are_answered_from_the_screen() {
+        let mut x = t("");
+        let mut theme = theme::default_theme();
+        theme.background = (1, 2, 3);
+        x.set_theme(theme);
+        x.feed(b"\x1b]11;?\x07");
+        let reply = |x: &mut Terminal| match x.take_events().pop() {
+            Some(TermEvent::Reply(r)) => String::from_utf8(r).unwrap(),
+            other => panic!("{other:?}"),
+        };
+        assert!(reply(&mut x).contains("rgb:0101/0202/0303"));
+        x.feed(b"\x1b]4;1;rgb:aa/bb/cc\x07\x1b]4;1;?\x07");
+        assert!(reply(&mut x).contains("rgb:aaaa/bbbb/cccc"));
+    }
+    #[test]
+    fn selects_words_lines_blocks() {
+        let mut x = t("alpha beta\r\ngamma delta");
+        x.select_start(7, 0, false, SelectKind::Word);
+        assert_eq!(x.selected_text().unwrap(), "beta");
+        x.select_start(0, 0, false, SelectKind::Block);
+        x.select_update(2, 1, true);
+        assert_eq!(x.selected_text().unwrap(), "alp\ngam");
+        x.select_clear();
+        assert!(x.selected_text().is_none());
+    }
+    #[test]
+    fn finds_links_and_flags_disguised_ones() {
+        assert_eq!(find_links("see (https://a.io/x_(1)), ok").first().unwrap().1, "https://a.io/x_(1)");
+        let x = t("\x1b]8;;https://evil.example\x1b\\https://bank\x1b]8;;\x1b\\");
+        assert!(x.link_at(2, 0).unwrap().disguised);
+        assert!(find_links("ssh://a file:///etc/passwd").is_empty());
+    }
+}

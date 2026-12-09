@@ -1,0 +1,135 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Keyboard shortcuts' words in the person's language (ADR 0033): the actions' names and what they do, the
+// areas they are grouped by, the keys' names, and why some keys can't be used. They are the words of
+// shellglow-core's shortcuts.rs, which a test keeps in step. Anything else comes back as it is.
+
+export global KeyWords {
+    pure public function say(text: string) -> string {
+        if (text == "Command palette") { return @tr("Command palette"); }
+        if (text == "Opens or closes the palette that finds hosts, pages and actions.") { return @tr("Opens or closes the palette that finds hosts, pages and actions."); }
+        if (text == "Help") { return @tr("Help"); }
+        if (text == "Opens the help at the page about where you are.") { return @tr("Opens the help at the page about where you are."); }
+        if (text == "Settings") { return @tr("Settings"); }
+        if (text == "Opens Settings.") { return @tr("Opens Settings."); }
+        if (text == "Go to Hosts") { return @tr("Go to Hosts"); }
+        if (text == "Opens the Hosts page.") { return @tr("Opens the Hosts page."); }
+        if (text == "Lock Shellglow") { return @tr("Lock Shellglow"); }
+        if (text == "Locks the vault and covers the windows.") { return @tr("Locks the vault and covers the windows."); }
+        if (text == "New host") { return @tr("New host"); }
+        if (text == "Opens the editor for a new host.") { return @tr("Opens the editor for a new host."); }
+        if (text == "Import hosts") { return @tr("Import hosts"); }
+        if (text == "Imports hosts from another program or a file.") { return @tr("Imports hosts from another program or a file."); }
+        if (text == "New tab") { return @tr("New tab"); }
+        if (text == "Opens a new tab that shows the hosts to connect to.") { return @tr("Opens a new tab that shows the hosts to connect to."); }
+        if (text == "New local terminal") { return @tr("New local terminal"); }
+        if (text == "Opens a terminal on this computer with your usual shell.") { return @tr("Opens a terminal on this computer with your usual shell."); }
+        if (text == "Next tab") { return @tr("Next tab"); }
+        if (text == "Goes to the tab on the right.") { return @tr("Goes to the tab on the right."); }
+        if (text == "Previous tab") { return @tr("Previous tab"); }
+        if (text == "Goes to the tab on the left.") { return @tr("Goes to the tab on the left."); }
+        if (text == "Go to tab 1") { return @tr("Go to tab 1"); }
+        if (text == "Goes to the first tab.") { return @tr("Goes to the first tab."); }
+        if (text == "Go to tab 2") { return @tr("Go to tab 2"); }
+        if (text == "Goes to the second tab.") { return @tr("Goes to the second tab."); }
+        if (text == "Go to tab 3") { return @tr("Go to tab 3"); }
+        if (text == "Goes to the third tab.") { return @tr("Goes to the third tab."); }
+        if (text == "Go to tab 4") { return @tr("Go to tab 4"); }
+        if (text == "Goes to the fourth tab.") { return @tr("Goes to the fourth tab."); }
+        if (text == "Go to tab 5") { return @tr("Go to tab 5"); }
+        if (text == "Goes to the fifth tab.") { return @tr("Goes to the fifth tab."); }
+        if (text == "Go to tab 6") { return @tr("Go to tab 6"); }
+        if (text == "Goes to the sixth tab.") { return @tr("Goes to the sixth tab."); }
+        if (text == "Go to tab 7") { return @tr("Go to tab 7"); }
+        if (text == "Goes to the seventh tab.") { return @tr("Goes to the seventh tab."); }
+        if (text == "Go to tab 8") { return @tr("Go to tab 8"); }
+        if (text == "Goes to the eighth tab.") { return @tr("Goes to the eighth tab."); }
+        if (text == "Go to tab 9") { return @tr("Go to tab 9"); }
+        if (text == "Goes to the ninth tab.") { return @tr("Goes to the ninth tab."); }
+        if (text == "Save workspace") { return @tr("Save workspace"); }
+        if (text == "Saves the open tabs and panes as a workspace.") { return @tr("Saves the open tabs and panes as a workspace."); }
+        if (text == "Close pane") { return @tr("Close pane"); }
+        if (text == "Closes the pane you are in.") { return @tr("Closes the pane you are in."); }
+        if (text == "Split right") { return @tr("Split right"); }
+        if (text == "Splits the pane, with the new one on the right.") { return @tr("Splits the pane, with the new one on the right."); }
+        if (text == "Split down") { return @tr("Split down"); }
+        if (text == "Splits the pane, with the new one below.") { return @tr("Splits the pane, with the new one below."); }
+        if (text == "Pane on the left") { return @tr("Pane on the left"); }
+        if (text == "Moves to the pane on the left.") { return @tr("Moves to the pane on the left."); }
+        if (text == "Pane on the right") { return @tr("Pane on the right"); }
+        if (text == "Moves to the pane on the right.") { return @tr("Moves to the pane on the right."); }
+        if (text == "Pane above") { return @tr("Pane above"); }
+        if (text == "Moves to the pane above.") { return @tr("Moves to the pane above."); }
+        if (text == "Pane below") { return @tr("Pane below"); }
+        if (text == "Moves to the pane below.") { return @tr("Moves to the pane below."); }
+        if (text == "Copy") { return @tr("Copy"); }
+        if (text == "Copies the text selected in the terminal.") { return @tr("Copies the text selected in the terminal."); }
+        if (text == "Paste") { return @tr("Paste"); }
+        if (text == "Pastes into the terminal.") { return @tr("Pastes into the terminal."); }
+        if (text == "Paste (second shortcut)") { return @tr("Paste (second shortcut)"); }
+        if (text == "Pastes into the terminal too, for those used to it.") { return @tr("Pastes into the terminal too, for those used to it."); }
+        if (text == "Find") { return @tr("Find"); }
+        if (text == "Finds text in this terminal.") { return @tr("Finds text in this terminal."); }
+        if (text == "Suggest earlier commands") { return @tr("Suggest earlier commands"); }
+        if (text == "Lists commands you used before on this host.") { return @tr("Lists commands you used before on this host."); }
+        if (text == "Scroll back") { return @tr("Scroll back"); }
+        if (text == "Scrolls back by a screen.") { return @tr("Scrolls back by a screen."); }
+        if (text == "Scroll forward") { return @tr("Scroll forward"); }
+        if (text == "Scrolls forward by a screen.") { return @tr("Scrolls forward by a screen."); }
+        if (text == "Bigger text") { return @tr("Bigger text"); }
+        if (text == "Makes terminal text bigger.") { return @tr("Makes terminal text bigger."); }
+        if (text == "Smaller text") { return @tr("Smaller text"); }
+        if (text == "Makes terminal text smaller.") { return @tr("Makes terminal text smaller."); }
+        if (text == "Files on this host") { return @tr("Files on this host"); }
+        if (text == "Opens the files of the host of the terminal you are in.") { return @tr("Opens the files of the host of the terminal you are in."); }
+        if (text == "Turn AI Assist on or off") { return @tr("Turn AI Assist on or off"); }
+        if (text == "The same as the robot button in the terminal's toolbar.") { return @tr("The same as the robot button in the terminal's toolbar."); }
+        if (text == "Take a suggestion") { return @tr("Take a suggestion"); }
+        if (text == "Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual.") { return @tr("Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual."); }
+        if (text == "Take one word") { return @tr("Take one word"); }
+        if (text == "Takes the next word of a suggestion while one shows.") { return @tr("Takes the next word of a suggestion while one shows."); }
+        if (text == "Close a remark") { return @tr("Close a remark"); }
+        if (text == "Closes a remark while one shows. A click, or changing the line, closes it too.") { return @tr("Closes a remark while one shows. A click, or changing the line, closes it too."); }
+        if (text == "Back") { return @tr("Back"); }
+        if (text == "Goes back to the help page you saw before.") { return @tr("Goes back to the help page you saw before."); }
+        if (text == "Forward") { return @tr("Forward"); }
+        if (text == "Goes forward again through the help pages.") { return @tr("Goes forward again through the help pages."); }
+        if (text == "Ctrl") { return @tr("Ctrl"); }
+        if (text == "Alt") { return @tr("Alt"); }
+        if (text == "Shift") { return @tr("Shift"); }
+        if (text == "Win") { return @tr("Win"); }
+        if (text == "Super") { return @tr("Super"); }
+        if (text == "Enter") { return @tr("Enter"); }
+        if (text == "Tab") { return @tr("Tab"); }
+        if (text == "Space") { return @tr("Space"); }
+        if (text == "Backspace") { return @tr("Backspace"); }
+        if (text == "Esc") { return @tr("Esc"); }
+        if (text == "Insert") { return @tr("Insert"); }
+        if (text == "Delete") { return @tr("Delete"); }
+        if (text == "Home") { return @tr("Home"); }
+        if (text == "End") { return @tr("End"); }
+        if (text == "Page Up") { return @tr("Page Up"); }
+        if (text == "Page Down") { return @tr("Page Down"); }
+        if (text == "Up Arrow") { return @tr("Up Arrow"); }
+        if (text == "Down Arrow") { return @tr("Down Arrow"); }
+        if (text == "Left Arrow") { return @tr("Left Arrow"); }
+        if (text == "Right Arrow") { return @tr("Right Arrow"); }
+        if (text == "Print Screen") { return @tr("Print Screen"); }
+        if (text == "Plus") { return @tr("Plus"); }
+        if (text == "App") { return @tr("App"); }
+        if (text == "Hosts") { return @tr("Hosts"); }
+        if (text == "Tabs") { return @tr("Tabs"); }
+        if (text == "Panes") { return @tr("Panes"); }
+        if (text == "Terminal") { return @tr("Terminal"); }
+        if (text == "Files") { return @tr("Files"); }
+        if (text == "AI Assist") { return @tr("AI Assist"); }
+        if (text == "Help window") { return @tr("Help window"); }
+        if (text == "The system keeps combinations with the Windows or Super key for itself.") { return @tr("The system keeps combinations with the Windows or Super key for itself."); }
+        if (text == "Ctrl+Alt+Delete always goes to the system.") { return @tr("Ctrl+Alt+Delete always goes to the system."); }
+        if (text == "Print Screen belongs to the system's screenshots.") { return @tr("Print Screen belongs to the system's screenshots."); }
+        if (text == "The system uses these keys to switch, close or open windows.") { return @tr("The system uses these keys to switch, close or open windows."); }
+        if (text == "On Linux these keys switch to a text console.") { return @tr("On Linux these keys switch to a text console."); }
+        if (text == "Linux desktops use these keys themselves.") { return @tr("Linux desktops use these keys themselves."); }
+        if (text == "A key that types needs Ctrl or Alt with it.") { return @tr("A key that types needs Ctrl or Alt with it."); }
+        return text;
+    }
+}

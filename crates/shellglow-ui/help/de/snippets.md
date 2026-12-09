@@ -1,0 +1,136 @@
+# Snippets und Makros {#snippets}
+
+Ein Snippet ist ein Skript, das Sie oft verwenden, einmal gespeichert, damit Sie es nie wieder tippen müssen. Ein Makro ist eine Aufzeichnung dessen, was Sie in einem Terminal getippt haben, und Shellglow kann es für Sie erneut tippen. Beide befinden sich auf der Seite **Snippets**, die Sie in der Leiste links öffnen.
+
+Die Liste zeigt Ihre Snippets, sortiert nach Paket und dann nach Name, mit der ersten Zeile jedes Skripts darunter. Makros erscheinen darunter, unter **Makros**. Tippen Sie oben in **Suchen**, um die Liste einzugrenzen: Gesucht wird in Namen, Paketen und im Text der Skripte.
+
+Jedes Snippet hat rechts drei Schaltflächen:
+
+- **In diesem Terminal ausführen** tippt es in das Terminal, das Sie gerade verwenden.
+- **Auf gewählten Hosts ausführen** führt es auf den Hosts aus, die unter **Ausführen auf** angehakt sind.
+- **Entfernen** löscht es. Eine Meldung bietet für einige Augenblicke an, dies rückgängig zu machen.
+
+Ihre Organisation kann Snippets oder Makros ausschalten. Hat sie das getan, wird das Ausführen mit einer entsprechenden Meldung abgelehnt. Siehe [Regeln Ihrer Organisation](#policies).
+
+@index: Snippets; Skripte; gespeicherte Befehle; Makros; Seite Snippets; Snippets suchen; Textbausteine
+
+## Ein Snippet schreiben {#snippets-write}
+
+Klicken Sie oben auf der Seite **Snippets** auf **Neues Snippet**. Es öffnet sich ein Fenster mit drei Feldern:
+
+- **Name**: wie das Snippet in der Liste heißt. Lassen Sie es leer, verwendet Shellglow den Anfang der ersten Zeile des Skripts.
+- **Paket**: eine optionale Gruppe, etwa Webserver oder Sicherungen. Snippets im selben Paket stehen zusammen, und die Liste zeigt sie als Paket / Name.
+- **Skript**: die Befehle selbst, einer pro Zeile, genau so, wie Sie sie tippen würden.
+
+Klicken Sie auf **Speichern** (oder drücken Sie im Namensfeld die Eingabetaste), um es zu behalten. Ein Snippet mit leerem Skript wird nicht gespeichert.
+
+Um ein Snippet später zu ändern, klicken Sie in der Liste auf seinen Namen. Dasselbe Fenster öffnet sich, nun mit dem Titel **Snippet bearbeiten**.
+
+Ein Skript kann Variablen enthalten, die Sie bei jeder Ausführung ausfüllen, etwa den Namen eines Dienstes oder eines Ordners, und einige, die Shellglow selbst ausfüllt, etwa die Adresse des Servers. Siehe [Variablen](#snippets-blanks).
+
+@index: neues Snippet; Snippet bearbeiten; Paket; Skript; Name des Snippets
+
+## Variablen {#snippets-blanks}
+
+Eine Variable ist ein Wort zwischen doppelten geschweiften Klammern, etwa {{service}}. Bei jeder Ausführung des Snippets fragt Shellglow in einem kleinen Fenster danach, eine Variable nach der anderen, und setzt Ihre Antwort an ihre Stelle.
+
+Zum Beispiel fragt das Skript
+
+sudo systemctl restart {{service}}
+
+nach **service**; tippen Sie nginx, und der ausgeführte Befehl lautet sudo systemctl restart nginx.
+
+Was Variablen noch können:
+
+- **Eine vorgeschlagene Antwort.** Schreiben Sie {{folder:/tmp}}, und das Fenster beginnt mit bereits ausgefülltem /tmp. Sie können es behalten oder etwas anderes tippen.
+- **Dieselbe Variable zweimal.** Kommt {{file}} an mehreren Stellen vor, werden Sie einmal gefragt, und jede Stelle erhält dieselbe Antwort.
+- **Text, der nur wie eine Variable aussieht.** Geschweifte Klammern, die keinen einfachen Namen enthalten, etwa {{.Names}}, wie es manche Programme verwenden, bleiben genau so, wie sie sind. Um ein echtes {{ im Skript zu behalten, schreiben Sie einen umgekehrten Schrägstrich davor.
+
+Was Sie tippen, wird genau so eingesetzt, wie Sie es getippt haben; eine Antwort kann also mehrere Optionen oder ein Pfad mit Platzhalter sein. Setzen Sie im Skript Anführungszeichen um eine Variable, deren Antwort ein einziges Wort bleiben soll. Ein KI-Programm füllt diese nie aus.
+
+Schließen Sie das Fenster, ohne zu antworten, wird das Snippet nicht ausgeführt.
+
+@index: Lücken; Variablen; Platzhalter; geschweifte Klammern; Standardwert; Vorgabewert
+
+### Variablen, die Shellglow ausfüllt {#snippets-built-in}
+
+Nach diesen fünf wird nie gefragt. Shellglow füllt sie aus dem Server aus, auf dem das Snippet läuft:
+
+- {{host}}: der Name des Hosts, wie er in Shellglow gespeichert ist.
+- {{address}}: die Adresse des Servers, wie Shellglow sich mit ihm verbunden hat.
+- {{user}}: der angemeldete Benutzername.
+- {{hostname}}: der eigene Hostname des Servers, der vom gespeicherten Namen abweichen kann.
+- {{uptime}}: wie lange der Server schon läuft, etwa up 3 days, 4 hours.
+
+Zum Beispiel läuft echo {{user}} on {{host}}, up for {{uptime}} auf jedem Server mit dessen eigenen Werten.
+
+Shellglow fügt die Werte nicht in Ihr Skript ein. Es beginnt die Zeile mit denen, die das Skript verwendet, etwa SG_HOST=web-1;, und setzt die Variable dort ein, wo Sie {{host}} geschrieben haben (ebenso SG_ADDRESS, SG_USER, SG_HOSTNAME und SG_UPTIME), passend zu den umgebenden Anführungszeichen geschrieben: "$SG_HOST" außerhalb von Anführungszeichen, ${SG_HOST} innerhalb doppelter Anführungszeichen oder eines Here-Documents, und '"$SG_HOST"' innerhalb einfacher Anführungszeichen, was diese schließt, die Variable liest und sie wieder öffnet. So wird der Wert unverändert übergeben und läuft in Ihrem Skript nie als Befehl. Die ersten drei kennt Shellglow bereits. Die letzten beiden kennt nur der Server: Shellglow fragt die Shell des Servers danach, mit einem kleinen Befehl wie $(hostname), wenn das Snippet läuft. Kennt Shellglow den Benutzer nicht, wird die Shell des Servers auf dieselbe Weise danach gefragt. Kennt es die Adresse nicht, liefert die Shell des Servers die Adresse, über die er andere Netze erreicht (ip route, unter Linux), sonst seine erste Adresse (hostname -I, ebenfalls nur unter Linux), oder seinen Hostnamen, wenn es keine gibt.
+
+Shellglow setzt nur einen gespeicherten Namen, eine Adresse oder einen Benutzer ein, der aus Buchstaben und Ziffern ohne Akzente und den Zeichen . _ : @ - besteht (nicht mit - beginnend), und % nur in einer IPv6-Adresse wie fe80::1%eth0. Alles andere wird abgelehnt, wo immer die Variable im Skript steht, denn ein Programm, an das das Skript sie weitergibt (eval, ssh, sh -c, awk, sudo bash <<EOF und viele mehr), könnte sie erneut als Code lesen. Die Meldung sagt das: Benennen Sie den Host um, oder tippen Sie den Wert stattdessen in das Snippet. Zum Beispiel wird bei einem als web 1 gespeicherten Host echo {{host}} abgelehnt, bei web-1 läuft es. Was der Server selbst liest ({{hostname}}, {{uptime}} sowie eine Adresse oder ein Benutzer, den Shellglow nicht kennt), ist überall erlaubt. Ein Here-Document, dessen Endwort in Anführungszeichen steht (<<'EOF'), füllt nichts aus, daher wird eine Variable dort ebenfalls abgelehnt, ebenso eine nach einem case innerhalb von $(…) oder einer Subshell, oder nach Anführungszeichen oder einem Befehl innerhalb von $((…)), wo Shellglow die Anführungszeichen nicht auseinanderhalten kann.
+
+Diese Variablen brauchen auf dem Server eine POSIX-Shell: sh, bash oder zsh, wie auf fast jedem Linux- oder Unix-Server. fish, csh und PowerShell verstehen sie nicht, und auf einem Server, von dem Shellglow weiß, dass er Windows ausführt, wird das Snippet mit einer Meldung abgelehnt. Shellglow erfährt das System eines Servers bei der ersten Verbindung und erkennt Windows an der Art, wie seine Eingabeaufforderung oder PowerShell antwortet. Es sind einfache Shell-Variablen, nicht exportiert, sodass eine Shell, die Ihr Skript startet (sudo sh -c, bash script.sh), sie nicht sieht; Text, den Sie ihr in der Befehlszeile übergeben, etwa sudo sh -c 'echo {{host}}', erhält den Wert jedoch.
+
+Wenn ein KI-Programm ein Snippet ausführt, werden diese fünf auf dieselbe Weise ausgefüllt, mit einem Unterschied: Die Zeile wird geschrieben, bevor Sie gefragt werden und vor jeder Verbindung, daher ist {{address}} die gespeicherte Adresse, und {{user}} wird auf dem Server gelesen, als der Benutzer, mit dem Shellglow sich anmeldet. Da die Zeile dann Variablen setzt, fragt Shellglow Sie vor der Ausführung, sofern Sie es nicht anders erlaubt haben. Ein Snippet, das nach anderen Variablen fragt, können nur Sie ausführen: Ein KI-Programm, das es versucht, erhält einen entsprechenden Hinweis, und nichts wird ausgeführt.
+
+Im Snippet-Editor sind unter **Skript** alle fünf mit ihrem Inhalt aufgeführt: Klicken Sie auf eine, um sie am Ende des Skripts einzufügen.
+
+@index: eingebaute Variablen; host; address; user; hostname; uptime; Servername; Serveradresse
+
+## Ein Snippet in einem Terminal ausführen {#snippets-here}
+
+So verwenden Sie ein Snippet im Terminal vor Ihnen:
+
+1. Klicken Sie in den Terminal-Tab, den Sie verwenden möchten, damit er der aktive ist.
+2. Öffnen Sie die Seite **Snippets**.
+3. Klicken Sie neben dem Snippet auf **In diesem Terminal ausführen**.
+4. Beantworten Sie alle Variablen, nach denen es fragt.
+
+Shellglow wechselt zurück zum Terminal und tippt das Skript dort ein, gefolgt von der Eingabetaste, genau als hätten Sie es selbst getippt. Ein Skript mit mehreren Zeilen wird Zeile für Zeile getippt.
+
+Ist kein Terminal geöffnet, sehen Sie **Wählen Sie zuerst etwas aus**. Öffnen Sie zuerst eine Sitzung: siehe [Terminal](#terminal).
+
+Da das Skript in die Sitzung getippt wird, läuft es mit dem, was das Terminal in diesem Moment gerade tut. Achten Sie darauf, dass das Terminal an einer Eingabeaufforderung steht und nicht mitten in einem anderen Programm.
+
+@index: in diesem Terminal ausführen; Snippet einfügen; Snippet tippen; aktives Terminal
+
+## Ein Snippet auf mehreren Hosts ausführen {#snippets-hosts}
+
+Sie können ein Snippet auf vielen Servern gleichzeitig ausführen und sehen, was jeder geantwortet hat.
+
+1. Sehen Sie sich auf der Seite **Snippets** rechts den Bereich **Ausführen auf** an. Er listet Ihre gespeicherten SSH-Hosts auf.
+2. Schalten Sie jeden gewünschten Host ein.
+3. Klicken Sie neben dem Snippet auf **Auf gewählten Hosts ausführen** und beantworten Sie alle Variablen, nach denen es fragt.
+
+Shellglow verbindet sich im Hintergrund mit jedem Host und führt das Skript dort aus. Unter der Liste der Hosts zeigt jeder seinen Namen mit einem Zeichen:
+
+- … solange es noch läuft;
+- ✓ wenn das Skript erfolgreich beendet wurde;
+- ✕ wenn es mit einem Fehler endete oder keine Verbindung herstellen konnte.
+
+Was jeder Host ausgegeben hat, erscheint unter seinem Namen. Das Skript läuft für sich allein, ohne Terminalfenster, und kann daher keine Fragen beantworten, etwa eine Passwortabfrage von sudo. Ein Lauf, der länger als zwei Minuten dauert, wird gestoppt.
+
+Ist kein Host eingeschaltet, sehen Sie **Wählen Sie zuerst etwas aus**. Hosts, die ein Passwort brauchen, fragen danach wie beim Verbinden. Siehe [Hosts](#hosts).
+
+@index: auf gewählten Hosts ausführen; mehrere Server; viele Hosts; Ausführen auf; Ergebnisse pro Host
+
+## Makros aufzeichnen und abspielen {#snippets-macros}
+
+Ein Makro merkt sich, was Sie in einem Terminal getippt haben, damit Shellglow es später erneut tippen kann.
+
+#### Aufzeichnen
+
+1. Klicken Sie in einem Terminal in der Leiste über dem Terminal auf die Schaltfläche **Makro aufzeichnen**. Sie bleibt hervorgehoben, solange aufgezeichnet wird.
+2. Tippen Sie Ihre Befehle wie gewohnt.
+3. Klicken Sie erneut auf **Makro aufzeichnen**, um aufzuhören. Eine Meldung zeigt **Makro gespeichert als**, gefolgt von seinem Namen.
+
+Der Name ist der erste Befehl, den Sie getippt haben (gekürzt, wenn er lang ist). Jede Zeile bis zur Eingabetaste wird zu einem Schritt, und Pausen von mehr als einer Sekunde werden als Wartezeiten behalten (höchstens 30 Sekunden je Pause). Mit der Rücktaste gelöschte Zeichen werden weggelassen.
+
+Passwörter werden nie aufgezeichnet: Alles, was getippt wird, während das Terminal Ihre Eingabe verbirgt, oder was nicht auf dem Bildschirm erschienen ist, wird verworfen.
+
+#### Abspielen
+
+Makros stehen auf der Seite **Snippets** unter **Makros**. Öffnen Sie das Terminal, das Sie verwenden möchten, und klicken Sie dann auf das Makro oder auf **Abspielen**. Shellglow wechselt zum Terminal und tippt die Schritte dort ein. Das Schließen des Tabs stoppt es.
+
+Klicken Sie auf **Entfernen**, um ein Makro zu löschen; eine Meldung bietet an, es rückgängig zu machen.
+
+@index: Makros; Makro aufzeichnen; Makro abspielen; Tastenanschläge aufzeichnen; Eingaben wiederholen

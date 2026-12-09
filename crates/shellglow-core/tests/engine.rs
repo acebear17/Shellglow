@@ -1,0 +1,577 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The whole engine against a real SSH server on this computer.
+// Test helpers may panic: a failure here is a failed test.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+
+use shellglow_core::access::{Grant, Mode, Scope, SystemClock, Tool};
+use shellglow_core::engine::{Core, Event, Parts};
+use shellglow_core::fs::EntryKind;
+use shellglow_core::live::{Live, State};
+use shellglow_core::model::{Forward, ForwardKind, Host, KnownHost, Macro, MacroStep, Options, Protocol};
+use shellglow_core::secret::Secret;
+use shellglow_core::secrets::MemoryKeychain;
+use shellglow_core::servers::{self, EchoShell, ServerConfig, ServerGuard, ServerHandle, ServerKind};
+use shellglow_core::session::{Answer, Question, net::Tcp};
+use shellglow_core::store::Store;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+struct World {
+    core: Arc<Core>,
+    events: Arc<Mutex<Vec<Event>>>,
+    server: ServerHandle,
+    root: PathBuf,
+    host: String,
+}
+
+const PASSWORD: &str = "correct horse";
+
+async fn world() -> World {
+    let root = std::env::temp_dir().join(format!("sy-engine-{}", shellglow_core::model::new_id()));
+    std::fs::create_dir_all(root.join("srv")).unwrap();
+    std::fs::write(root.join("srv/hello.txt"), "hello there").unwrap();
+    let mut cfg = ServerConfig::new(ServerKind::Ssh, root.join("srv"));
+    cfg.user = Some("ana".into());
+    cfg.password = Some(Secret::new(PASSWORD));
+    cfg.read_only = false;
+    cfg.shell = Some(Arc::new(EchoShell));
+    let server = servers::start(cfg, ServerGuard::loopback_only()).await.unwrap();
+    let events: Arc<Mutex<Vec<Event>>> = Arc::default();
+    let e2 = events.clone();
+    let core = Core::new(Parts {
+        store: Store::memory().unwrap(),
+        policy: Default::default(),
+        keychain: Arc::new(MemoryKeychain::new()),
+        vault: shellglow_core::secrets::VaultPlace::pretend(root.join("vault")),
+        runner: Arc::new(shellglow_core::secrets::NoRunner),
+        dialer: Arc::new(Tcp::default()),
+        clock: Arc::new(SystemClock::new()),
+        profile: root.join("profile"),
+        tell: Arc::new(move |e| e2.lock().unwrap().push(e)),
+        runtime: tokio::runtime::Handle::current(),
+        web: None,
+        passbolt: None,
+        keepassxc: None,
+        knock: None,
+    })
+    .unwrap();
+    core.create_vault(&Secret::new("correct horse battery")).unwrap();
+    let password = core.keep_secret("ana", Secret::new(PASSWORD)).await.unwrap();
+    let host = core
+        .save_host(Host {
+            label: "test".into(),
+            address: "127.0.0.1".into(),
+            options: Options {
+                port: Some(server.addr().port()),
+                username: Some("ana".into()),
+                password: Some(password),
+                agent_auth: Some(false),
+                ..Options::default()
+            },
+            ..Host::default()
+        })
+        .unwrap();
+    World { core, events, server, root, host }
+}
+
+/// The sign-in question; the one about the server's key is answered by `trusting`.
+async fn sign_in_question(core: &Arc<Core>) -> shellglow_core::engine::Pending {
+    let find = || core.questions().into_iter().find(|q| matches!(q.question, Question::SignIn { .. }));
+    until("the sign-in question", || find().is_some()).await;
+    find().unwrap()
+}
+
+/// Wait until something is true, or fail.
+async fn until(what: &str, mut f: impl FnMut() -> bool) {
+    for _ in 0..400 {
+        if f() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("never happened: {what}");
+}
+
+/// Answer host-key questions with trust, like a person would on first use.
+fn trusting(core: &Arc<Core>) {
+    let c = core.clone();
+    tokio::spawn(async move {
+        loop {
+            for q in c.questions() {
+                if matches!(q.question, Question::HostKey { .. }) {
+                    c.answer(q.id, Answer::Trust);
+                }
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    });
+}
+
+async fn open(w: &World) -> Arc<Live> {
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    until("ready", || s.state() == State::Ready).await;
+    s
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_connects_echoes_and_remembers_the_server() {
+    let w = world().await;
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    until("the question", || !w.core.questions().is_empty()).await;
+    let q = w.core.questions().remove(0);
+    let Question::HostKey { previous, fingerprint, .. } = &q.question else { panic!("{q:?}") };
+    assert!(previous.is_none() && fingerprint.starts_with("SHA256:"));
+    w.core.answer(q.id, Answer::Trust);
+    until("ready", || s.state() == State::Ready).await;
+    assert!(s.send(b"ping pong".to_vec()));
+    until("echo", || s.with(|t| t.all_text()).contains("ping pong")).await;
+    assert_eq!(w.core.store.all::<KnownHost>().unwrap().len(), 1);
+    // A second session asks nothing.
+    let s2 = open(&w).await;
+    assert!(w.core.questions().is_empty());
+    s2.resize(100, 30);
+    assert_eq!(w.core.broadcast(&[s.id.clone(), s2.id.clone()], b"all"), 2);
+    until("both", || [&s, &s2].iter().all(|x| x.with(|t| t.all_text()).contains("all"))).await;
+    w.core.close_session(&s.id);
+    until("ended", || matches!(s.state(), State::Ended(_))).await;
+    w.core.shut_down().await;
+    w.server.stop().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_server_key_is_a_warning_and_no_means_no() {
+    let w = world().await;
+    let port = w.server.addr().port();
+    let other = "AAAAC3NzaC1lZDI1NTE5AAAAIJdD7y3aLq454yWBdwLWbieU1ebz9/cu7/QEXn9OIeZJ";
+    w.core
+        .store
+        .put(&KnownHost {
+            host: format!("[127.0.0.1]:{port}"),
+            algorithm: "ssh-ed25519".into(),
+            key: other.into(),
+            ..KnownHost::default()
+        })
+        .unwrap();
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    until("the question", || !w.core.questions().is_empty()).await;
+    let q = w.core.questions().remove(0);
+    assert!(matches!(&q.question, Question::HostKey { previous: Some(p), .. } if p.starts_with("SHA256:")));
+    w.core.answer(q.id, Answer::Cancel);
+    until("refused", || matches!(s.state(), State::Ended(_))).await;
+    assert!(matches!(s.state(), State::Ended(m) if m.contains("changed")));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_wrong_password_asks_the_person_again() {
+    let w = world().await;
+    trusting(&w.core);
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.password = None;
+    w.core.save_host(h).unwrap();
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    let ask = |retry: bool| {
+        let w = &w;
+        async move {
+            let mut id = 0;
+            until("password question", || {
+                let q = w.core.questions();
+                let found =
+                    q.iter().find(|q| matches!(q.question, Question::SignIn { retry: r, .. } if r == retry));
+                found.inspect(|q| id = q.id).is_some()
+            })
+            .await;
+            id
+        }
+    };
+    let id = ask(false).await;
+    w.core.answer(id, Answer::Text(vec![Secret::new("ana"), Secret::new("wrong")]));
+    let id = ask(true).await;
+    w.core.answer(id, Answer::Text(vec![Secret::new("ana"), Secret::new(PASSWORD)]));
+    until("ready", || s.state() == State::Ready).await;
+    // Nothing secret reached the events.
+    assert!(!format!("{:?}", w.events.lock().unwrap()).contains(PASSWORD));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_name_can_be_changed_where_the_password_is_asked() {
+    let w = world().await;
+    trusting(&w.core);
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.password = None;
+    h.options.username = Some("somebody".into());
+    w.core.save_host(h).unwrap();
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    let q = sign_in_question(&w.core).await;
+    assert!(
+        matches!(&q.question, Question::SignIn { user, retry: false, .. } if user == "somebody"),
+        "{:?}",
+        q.question
+    );
+    // Another name needs another connection, which happens by itself.
+    w.core.answer(q.id, Answer::Text(vec![Secret::new("ana"), Secret::new(PASSWORD)]));
+    until("ready", || s.state() == State::Ready).await;
+    assert!(w.core.questions().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_name_asks_for_both_at_once() {
+    let w = world().await;
+    trusting(&w.core);
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.password = None;
+    h.options.username = None;
+    w.core.save_host(h).unwrap();
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    let q = sign_in_question(&w.core).await;
+    assert!(matches!(&q.question, Question::SignIn { user, .. } if user.is_empty()));
+    w.core.answer(q.id, Answer::Text(vec![Secret::new("ana"), Secret::new(PASSWORD)]));
+    until("ready", || s.state() == State::Ready).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_session_can_be_kept_under_its_name() {
+    let w = world().await;
+    trusting(&w.core);
+    let port = w.server.addr().port();
+    let q = shellglow_core::cli::parse_quick_connect(&format!("ssh 127.0.0.1 -p {port}")).unwrap();
+    let id = w.core.loose_host(q);
+    let s = w.core.open_host(&id, (80, 24)).unwrap();
+    let q = sign_in_question(&w.core).await;
+    w.core.answer(q.id, Answer::Text(vec![Secret::new("ana"), Secret::new(PASSWORD)]));
+    until("ready", || s.state() == State::Ready).await;
+    // It is in the history, once, with the name typed and no password.
+    until("history", || !w.core.visits().is_empty()).await;
+    let v = w.core.visits();
+    assert_eq!(v.len(), 1);
+    let seen = v[0].host.as_ref().unwrap();
+    assert_eq!(seen.options.username.as_deref(), Some("ana"));
+    assert!(!format!("{v:?}").contains(PASSWORD));
+    assert_eq!(w.core.visit_host(&v[0].id), Some(id.clone()));
+    let before = w.core.hosts().len();
+    let kept = w.core.keep_session(&s.id, "My server").unwrap();
+    let h = w.core.store.get::<Host>(&kept).unwrap().unwrap();
+    assert_eq!((h.label.as_str(), h.options.username.as_deref()), ("My server", Some("ana")));
+    assert!(h.options.password.is_none());
+    // Again, with another name: the same host, renamed.
+    w.core.keep_session(&s.id, "Better name").unwrap();
+    assert_eq!(w.core.hosts().len(), before + 1);
+    w.core.forget_visits(None).unwrap();
+    assert!(w.core.visits().is_empty());
+    assert_eq!(w.core.store.get::<Host>(&kept).unwrap().unwrap().label, "Better name");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_shows_its_servers_files_without_asking_again() {
+    let w = world().await;
+    trusting(&w.core);
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    until("ready", || s.state() == State::Ready).await;
+    let fs = w.core.session_files(&s.id).await.unwrap();
+    let home = fs.home().await.unwrap();
+    assert!(fs.list(&home).await.unwrap().iter().any(|e| e.name == "hello.txt"));
+    assert!(w.core.questions().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_here_is_compared_with_one_on_a_server() {
+    use shellglow_core::tools::{Cancel, run};
+    let w = world().await;
+    trusting(&w.core);
+    let there = w.core.files(&w.host).await.unwrap();
+    let here = w.core.local_files();
+    let home = there.home().await.unwrap();
+    let far = shellglow_core::fs::join(&home, "hello.txt");
+    let local = w.root.join("mine.txt");
+    std::fs::write(&local, "hello there").unwrap();
+    let near = local.to_string_lossy().replace('\\', "/");
+    assert_eq!(run::compare_files((&*here, &near), (&*there, &far)).await.unwrap(), "=\n");
+    std::fs::write(&local, "hello you").unwrap();
+    let text = run::compare_files((&*here, &near), (&*there, &far)).await.unwrap();
+    assert!(text.contains("-hello you") && text.contains("+hello there"), "{text}");
+    let folder = w.root.join("srv").to_string_lossy().replace('\\', "/");
+    let cancel = Cancel::new();
+    let same = run::compare_folders((&*here, &folder), (&*there, &home), &cancel).await.unwrap();
+    assert_eq!(same, "=\n");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_typed_sign_in_is_kept_when_asked_and_reused_on_reconnect() {
+    let w = world().await;
+    trusting(&w.core);
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.password = None;
+    w.core.save_host(h).unwrap();
+    let s = w.core.open_host(&w.host, (80, 24)).unwrap();
+    let q = sign_in_question(&w.core).await;
+    w.core.answer(q.id, Answer::Text(vec![Secret::new("ana"), Secret::new(PASSWORD)]));
+    until("ready", || s.state() == State::Ready).await;
+    // Not asked to keep it: nothing is kept, but this tab can connect again by itself.
+    assert!(w.core.host(&w.host).unwrap().options.password.is_none());
+    let c = s.ssh.lock().unwrap().clone().unwrap();
+    c.close().await;
+    until("lost", || s.state() != State::Ready).await;
+    let _ = w.core.reconnect(&s.id);
+    until("ready again", || s.state() == State::Ready).await;
+    assert!(w.core.questions().is_empty());
+    // Kept on request, in the vault only.
+    w.core.keep_sign_in(&s.id, "ana".into(), Secret::new(PASSWORD)).await.unwrap();
+    let kept = w.core.host(&w.host).unwrap().options;
+    assert!(matches!(kept.password, Some(shellglow_core::secret::SecretRef::Vault(_))));
+    assert!(!serde_json::to_string(&kept).unwrap().contains(PASSWORD));
+    // Locking forgets what was typed.
+    w.core.forget_typed();
+    assert!(s.typed.lock().unwrap().is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn files_are_listed_read_written_and_removed() {
+    let w = world().await;
+    trusting(&w.core);
+    let fs = w.core.files(&w.host).await.unwrap();
+    let home = fs.home().await.unwrap();
+    let names = |v: Vec<shellglow_core::fs::Entry>| v.into_iter().map(|e| e.name).collect::<Vec<_>>();
+    assert!(names(fs.list(&home).await.unwrap()).contains(&"hello.txt".to_string()));
+    let at = |n: &str| shellglow_core::fs::join(&home, n);
+    assert_eq!(fs.read(&at("hello.txt"), 6, 100).await.unwrap(), b"there");
+    let big: Vec<u8> = (0..700_000u32).map(|i| i as u8).collect();
+    for (i, part) in big.chunks(256 * 1024).enumerate() {
+        fs.write(&at("big.bin"), (i * 256 * 1024) as u64, part).await.unwrap();
+    }
+    fs.finish(&at("big.bin")).await.unwrap();
+    assert_eq!(fs.stat(&at("big.bin")).await.unwrap().size, 700_000);
+    let mut back = Vec::new();
+    loop {
+        let part = fs.read(&at("big.bin"), back.len() as u64, 256 * 1024).await.unwrap();
+        if part.is_empty() {
+            break;
+        }
+        back.extend(part);
+    }
+    assert_eq!(back, big);
+    fs.mkdir(&at("d")).await.unwrap();
+    fs.rename(&at("big.bin"), &at("d/x.bin")).await.unwrap();
+    assert_eq!(fs.stat(&at("d")).await.unwrap().kind, EntryKind::Folder);
+    fs.remove(&at("d"), true).await.unwrap();
+    assert!(fs.stat(&at("d")).await.is_err());
+    assert_eq!(std::fs::read(w.root.join("srv/hello.txt")).unwrap(), b"hello there");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn policy_stops_forwards_and_bad_rules_are_named() {
+    let w = world().await;
+    trusting(&w.core);
+    let rule = Forward {
+        label: "db".into(),
+        kind: ForwardKind::Dynamic,
+        host: w.host.clone(),
+        bind_address: "0.0.0.0".into(),
+        bind_port: 45_871,
+        ..Forward::default()
+    };
+    let id = w.core.store.put(&rule).unwrap();
+    let e = w.core.start_forward(&id).await.unwrap_err();
+    assert!(e.to_string().contains("only allows"), "{e}");
+    assert!(w.core.running_forwards().await.is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_forward_starts_listens_and_stops() {
+    let w = world().await;
+    trusting(&w.core);
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+    let rule = Forward {
+        kind: ForwardKind::Local,
+        host: w.host.clone(),
+        bind_port: free,
+        target_host: "127.0.0.1".into(),
+        target_port: 9,
+        ..Forward::default()
+    };
+    let id = w.core.store.put(&rule).unwrap();
+    assert_eq!(w.core.start_forward(&id).await.unwrap(), free);
+    // Our test server refuses forwarding: the local end must close, not hang.
+    let mut c = tokio::net::TcpStream::connect(("127.0.0.1", free)).await.unwrap();
+    let _ = c.write_all(b"x").await;
+    let mut b = [0u8; 1];
+    let r = tokio::time::timeout(Duration::from_secs(5), c.read(&mut b)).await.unwrap();
+    assert!(matches!(r, Ok(0) | Err(_)));
+    w.core.stop_forward(&id).await;
+    assert!(w.core.running_forwards().await.is_empty());
+    tokio::time::sleep(Duration::from_millis(100)).await;
+    assert!(tokio::net::TcpStream::connect(("127.0.0.1", free)).await.is_err());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn macros_record_and_play_and_logs_keep_output() {
+    let w = world().await;
+    trusting(&w.core);
+    let s = open(&w).await;
+    w.core.record(&s.id, true).unwrap();
+    w.core.record_macro(&s.id, true).unwrap();
+    // Typed, so it shows before its Enter. This shell has no prompt, so a whole line sent at once could be an
+    // answer to anything, and is left out.
+    s.send(b"uptime".to_vec());
+    until("echo", || s.with(|t| t.all_text()).contains("uptime")).await;
+    s.send(b"\r".to_vec());
+    s.send(b"hunter2\r".to_vec());
+    let m = w.core.record_macro(&s.id, false).unwrap().unwrap();
+    assert!(m.steps.iter().any(|x| matches!(x, MacroStep::Type { text } if text.contains("uptime"))));
+    assert!(!m.steps.iter().any(|x| matches!(x, MacroStep::Type { text } if text.contains("hunter2"))));
+    let steps = vec![
+        MacroStep::Type { text: "marco".into() },
+        MacroStep::Expect { text: "marco".into(), timeout_ms: 5000 },
+        MacroStep::Type { text: "polo".into() },
+    ];
+    let id = w.core.store.put(&Macro { label: "m".into(), steps, ..Macro::default() }).unwrap();
+    w.core.play_macro(&id, &s.id).await.unwrap();
+    until("played", || s.with(|t| t.all_text()).contains("polo")).await;
+    w.core.record(&s.id, false).unwrap();
+    let log = w.core.store.logs().unwrap().remove(0);
+    assert!(shellglow_core::logs::plain(&std::fs::read(&log.path).unwrap()).contains("polo"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_program_whose_settings_could_not_be_written_keeps_the_key_it_had() {
+    let w = world().await;
+    let hash = |id: &str| w.core.programs().into_iter().find(|p| p.id == id).map(|p| p.key_hash);
+    let mut given = String::new();
+    w.core
+        .connect_program_with("codex", "Codex", |k| {
+            given = k.to_string();
+            Ok(())
+        })
+        .unwrap();
+    let before = hash("codex");
+    assert!(before.is_some() && !given.is_empty());
+    let failed = || Err(shellglow_core::Error::Invalid("the settings could not be written".into()));
+    assert!(w.core.connect_program_with("codex", "Codex", |_| failed()).is_err());
+    assert_eq!(hash("codex"), before, "the key it has still opens");
+    assert!(w.core.connect_program_with("cursor", "Cursor", |_| failed()).is_err());
+    assert_eq!(hash("cursor"), None, "a key it never got opens nothing");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_ai_access_page_is_told_when_a_program_connects_while_it_is_open() {
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    let w = world().await;
+    let told = Arc::new(AtomicUsize::new(0));
+    let count = told.clone();
+    w.core
+        .watch_ai(move || {
+            count.fetch_add(1, Ordering::SeqCst);
+        })
+        .unwrap();
+    w.core.connect_program_with("codex", "Codex", |_| Ok(())).unwrap();
+    until("told it was set up", || told.load(Ordering::SeqCst) > 0).await;
+    assert!(!w.core.program_seen("codex"));
+    let before = told.load(Ordering::SeqCst);
+    // As the MCP side does when it comes in with its key.
+    let gate = w.core.gate().unwrap();
+    gate.saw(&gate.program("codex").unwrap());
+    until("told it came in", || told.load(Ordering::SeqCst) > before).await;
+    assert!(w.core.program_seen("codex"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn ai_access_is_off_then_asks_then_stops() {
+    let w = world().await;
+    trusting(&w.core);
+    let gate = w.core.gate().unwrap();
+    assert!(gate.call("list_hosts", serde_json::json!({})).await.is_err());
+    w.core.settings.set("ai_access.max_mode", shellglow_policy::Value::Str("ask".into())).unwrap();
+    w.core
+        .set_grants(vec![Grant {
+            scope: Scope::All,
+            tools: [Tool::ListHosts, Tool::ListFiles, Tool::RunCommand].into(),
+            mode: Mode::Ask,
+            ..Grant::default()
+        }])
+        .unwrap();
+    w.core.set_ai(true).unwrap();
+    let hosts = gate.call("list_hosts", serde_json::json!({})).await.unwrap().to_string();
+    assert!(hosts.contains("127.0.0.1"), "{hosts}");
+    assert!(!hosts.contains(PASSWORD) && !hosts.contains("vault:"), "{hosts}");
+    // A command waits for the person, and "no" stops it.
+    let (g, h) = (gate.clone(), w.host.clone());
+    let job =
+        tokio::spawn(
+            async move { g.call("run_command", serde_json::json!({"host": h, "command": "id"})).await },
+        );
+    until("asked", || !w.core.approvals.pending().is_empty()).await;
+    let p = w.core.approvals.pending().remove(0);
+    assert!(w.core.approvals.answer(p.id, false));
+    assert!(job.await.unwrap().is_err());
+    // Other rules leave the kill switch, and since when it has been on, as they are.
+    let since = gate.permissions().enabled_at;
+    gate.kill();
+    let same = w.core.grants();
+    w.core.set_grants(same).unwrap();
+    assert!(gate.permissions().kill_switch);
+    assert_eq!(gate.permissions().enabled_at, since);
+    w.core.set_ai(true).unwrap();
+    assert!(gate.call("list_hosts", serde_json::json!({})).await.is_ok());
+    // A locked app shares nothing.
+    w.core.secrets.lock();
+    assert!(!w.core.secrets.is_locked() || gate.call("list_hosts", serde_json::json!({})).await.is_err());
+    w.core.stop_ai().unwrap();
+    assert!(gate.call("list_hosts", serde_json::json!({})).await.is_err());
+    assert!(gate.audit().verify().unwrap() > 0);
+    // Read through the record: the file is locked to its one writer.
+    let audit = format!("{:?}", gate.audit().query(&Default::default()).unwrap());
+    assert!(!audit.contains(PASSWORD));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn saved_things_hold_no_secret_and_removal_can_be_undone() {
+    let w = world().await;
+    let text = shellglow_core::export::to_json(&w.core.bundle().unwrap()).unwrap();
+    assert!(!text.contains(PASSWORD));
+    w.core.remove_hosts(std::slice::from_ref(&w.host)).unwrap();
+    assert!(w.core.hosts().is_empty());
+    w.core.undo(w.core.store.newest_change().unwrap()).unwrap();
+    assert_eq!(w.core.hosts().len(), 1);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_jump_host_that_loops_is_refused() {
+    let w = world().await;
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.jump = Some(vec![w.host.clone()]);
+    w.core.save_host(h.clone()).unwrap();
+    let e = w.core.target(&h, 0).await.unwrap_err();
+    assert!(e.to_string().contains("circle"));
+    assert_eq!(h.protocol, Protocol::Ssh);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn logs_are_kept_before_they_are_deleted_and_deleted_before_they_stop() {
+    let w = world().await;
+    use shellglow_policy::Value;
+    w.core.change_setting("logs.retention_days", Value::Int(30)).unwrap();
+    assert!(w.core.change_setting("logs.min_keep_days", Value::Int(31)).is_err());
+    w.core.change_setting("logs.min_keep_days", Value::Int(7)).unwrap();
+    assert!(w.core.change_setting("logs.retention_days", Value::Int(6)).is_err());
+    // Two logs over the space: the old one goes, the young one stays.
+    let folder = w.root.join("logs-space");
+    std::fs::create_dir_all(&folder).unwrap();
+    let now = w.core.now();
+    for (id, age) in [("old", 20), ("young", 1)] {
+        let path = folder.join(format!("{id}.log"));
+        std::fs::write(&path, vec![b'x'; 700 * 1024]).unwrap();
+        w.core
+            .store
+            .put_log(&shellglow_core::logs::LogEntry {
+                id: id.into(),
+                started: now - age * 86_400,
+                path: path.to_string_lossy().into_owned(),
+                ..Default::default()
+            })
+            .unwrap();
+    }
+    w.core.change_setting("logs.space_mb", Value::Int(1)).unwrap();
+    assert!(w.core.make_room_for_logs());
+    let left: Vec<String> = w.core.store.logs().unwrap().into_iter().map(|l| l.id).collect();
+    assert_eq!(left, ["young"]);
+}

@@ -1,0 +1,475 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Theme } from "theme.slint";
+import { Api, PaneRow, DividerRow } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Field, Toggle, Empty, Label, Icon } from "widgets.slint";
+import { Side } from "files.slint";
+
+component Pane inherits Rectangle {
+    in property <PaneRow> data;
+    in property <bool> alone;
+    background: data.ground;
+    border-radius: alone ? 0px : Theme.r2;
+    border-width: alone ? 0px : 1px;
+    border-color: data.active ? Theme.accent : Theme.line;
+    clip: true;
+    property <length> head: alone ? 0px : 28px * Theme.scale;
+    // Another pane of this tab is carried over this one.
+    property <bool> under: Api.drag-pane != "" && Api.drag-pane != root.data.id
+        && Api.drag-x >= root.absolute-position.x && Api.drag-x < root.absolute-position.x + root.width
+        && Api.drag-y >= root.absolute-position.y && Api.drag-y < root.absolute-position.y + root.height;
+    changed under => {
+        if (self.under) { Api.drop-pane = root.data.id; } else if (Api.drop-pane == root.data.id) { Api.drop-pane = ""; }
+    }
+    property <length> pad: 8px;
+
+    if !alone : Rectangle {
+        y: 0;
+        height: root.head;
+        background: root.data.active ? Theme.raised : Theme.panel;
+        // Its title carries it: to the tabs above, or out of the window.
+        TouchArea {
+            property <bool> going;
+            mouse-cursor: self.going ? MouseCursor.grabbing : MouseCursor.grab;
+            clicked => { if (!self.going) { Api.pick-pane(root.data.id); screen.focus(); } }
+            moved => {
+                if (self.pressed) {
+                    if (!self.going && (abs((self.mouse-x - self.pressed-x) / 1px) > 8 || abs((self.mouse-y - self.pressed-y) / 1px) > 8)) {
+                        self.going = true;
+                    }
+                    if (self.going) { Api.pane-drag(root.data.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, 0); }
+                }
+            }
+            pointer-event(e) => {
+                if (self.going && e.button == PointerEventButton.left && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel)) {
+                    self.going = false;
+                    Api.pane-drag(root.data.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, e.kind == PointerEventKind.up ? 1 : 2);
+                }
+            }
+        }
+        Rectangle { x: 10px * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state == 1 ? Theme.good : root.data.state == 3 ? Theme.bad : Theme.warn; }
+        Label { x: 26px * Theme.scale; width: max(0px, parent.width - (Api.broadcast ? 96px : 68px) * Theme.scale); text: root.data.title; font-size: Theme.t-small; color: root.data.active ? Theme.text : Theme.soft; }
+        if Api.broadcast : IconButton { x: parent.width - 58px * Theme.scale; size: 24px * Theme.scale; icon: Icons.broadcast; on: root.data.chosen; tip: @tr("Type here too"); clicked => { Api.toggle-pane(root.data.id); } }
+        IconButton { x: parent.width - 30px * Theme.scale; size: 24px * Theme.scale; icon: Icons.close; tip: @tr("Close"); clicked => { Api.close-pane(root.data.id); } }
+    }
+
+    view := Rectangle {
+        x: root.pad;
+        y: root.head + 6px;
+        width: root.width - 2 * root.pad - 8px;
+        height: root.height - self.y - 6px;
+        changed width => { Api.pane-resized(root.data.id, self.width, self.height); }
+        changed height => { Api.pane-resized(root.data.id, self.width, self.height); }
+        init => { Api.pane-resized(root.data.id, self.width, self.height); }
+        // A remark under the last row moves the view up one row while it shows; the terminal keeps its size.
+        property <length> lift: root.data.lift ? root.data.cell-h * 1phx : 0px;
+        for r[i] in root.data.rows : Image {
+            x: 0;
+            y: i * root.data.cell-h * 1phx - view.lift;
+            width: r.width * 1phx;
+            height: r.height * 1phx;
+            source: r;
+            image-rendering: pixelated;
+            image-fit: fill;
+        }
+        // Assist draws over the rows, never into them: what it shows is not in the terminal's text.
+        if root.data.ghost-on : Image {
+            x: root.data.ghost-col * root.data.cell-w * 1phx;
+            y: root.data.ghost-row * root.data.cell-h * 1phx - view.lift;
+            width: root.data.ghost.width * 1phx;
+            height: root.data.ghost.height * 1phx;
+            source: root.data.ghost;
+            colorize: Theme.assist-ghost;
+            image-rendering: pixelated;
+            image-fit: fill;
+        }
+        if root.data.remark-on : Rectangle {
+            x: 0;
+            y: root.data.remark-row * root.data.cell-h * 1phx - view.lift;
+            width: min(view.width, root.data.remark.width * 1phx);
+            height: root.data.cell-h * 1phx;
+            background: root.data.ground;
+            Image {
+                x: 0;
+                width: root.data.remark.width * 1phx;
+                height: root.data.remark.height * 1phx;
+                source: root.data.remark;
+                colorize: root.data.remark-level == 2 ? Theme.assist-remark-error : root.data.remark-level == 1 ? Theme.assist-remark-warning : Theme.assist-remark-info;
+                image-rendering: pixelated;
+                image-fit: fill;
+            }
+        }
+    }
+    screen := FocusScope {
+        x: view.x;
+        y: view.y;
+        width: view.width;
+        height: view.height;
+        accessible-role: text-input;
+        accessible-label: @tr("Terminal {}", root.data.title);
+        accessible-description: root.data.assist-text;
+        key-pressed(e) => {
+            if (Api.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift)) { return accept; }
+            reject
+        }
+        focus-changed-event => { Api.focus-changed(root.data.id, self.has-focus); }
+        touch := TouchArea {
+            mouse-cursor: MouseCursor.text;
+            pointer-event(e) => {
+                if (e.kind == PointerEventKind.down) { screen.focus(); Api.pick-pane(root.data.id); }
+                Api.mouse(root.data.id,
+                    e.kind == PointerEventKind.down ? 0 : e.kind == PointerEventKind.up ? 1 : 2,
+                    e.button == PointerEventButton.left ? 0 : e.button == PointerEventButton.middle ? 1 : e.button == PointerEventButton.right ? 2 : 3,
+                    self.mouse-x, self.mouse-y, e.modifiers.control, e.modifiers.alt, e.modifiers.shift);
+            }
+            scroll-event(e) => {
+                Api.wheel(root.data.id, e.delta-y, self.mouse-x, self.mouse-y, e.modifiers.control, e.modifiers.shift);
+                return accept;
+            }
+        }
+    }
+    // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
+    // something else is open, and never from a field the person is typing in.
+    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.find-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open && Api.suggestions.length == 0;
+    property <bool> due: true;
+    changed wanted => { self.due = true; }
+    Timer { interval: 60ms; running: root.due && root.wanted; triggered => { root.due = false; screen.focus(); } }
+
+    // Scrollback: a thin bar, only when there is something above.
+    if data.history > 0 : bar := Rectangle {
+        x: root.width - 10px;
+        y: view.y;
+        width: 8px;
+        height: view.height;
+        property <length> thumb-h: max(24px, self.height * root.data.lines / (root.data.lines + root.data.history));
+        Rectangle {
+            x: 1px;
+            width: grip.has-hover || grip.pressed ? 7px : 4px;
+            y: (bar.height - bar.thumb-h) * (1 - root.data.offset / max(1, root.data.history));
+            height: bar.thumb-h;
+            border-radius: self.width / 2;
+            background: grip.pressed ? Theme.accent : Theme.faint.with-alpha(0.5);
+        }
+        grip := TouchArea {
+            moved => { if (self.pressed) { Api.scroll-to(root.data.id, 1 - (self.mouse-y - bar.thumb-h / 2) / max(1px, bar.height - bar.thumb-h)); } }
+            pointer-event(e) => { if (e.kind == PointerEventKind.down) { Api.scroll-to(root.data.id, 1 - (self.mouse-y - bar.thumb-h / 2) / max(1px, bar.height - bar.thumb-h)); } }
+        }
+    }
+    // "Back to now" lives in the bar above, so it never hides a line of output. Once back at the newest
+    // output, the keyboard comes back here from that button.
+    property <bool> back: data.offset > 0;
+    changed back => { if (!self.back && root.wanted) { screen.focus(); } }
+    // What the connection is doing, when it isn't simply working.
+    if data.state != 1 : Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 22px;
+        width: min(root.width - 40px, max(340px, note.preferred-width));
+        height: max(46px * Theme.scale, words.preferred-height + 18px);
+        border-radius: Theme.r2;
+        background: Theme.raised;
+        border-width: 1px;
+        border-color: root.data.state == 3 ? Theme.bad.with-alpha(0.6) : Theme.line;
+        note := HorizontalLayout {
+            padding-left: Theme.s3;
+            padding-right: 6px;
+            spacing: Theme.s3;
+            VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: root.data.state == 3 ? Theme.bad : Theme.warn; } }
+            words := Label { text: root.data.state-text; max-width: 520px; wrap: word-wrap; overflow: clip; }
+            if root.data.can-retry : VerticalLayout { alignment: center; Button { text: @tr("Connect again"); primary: true; clicked => { Api.reconnect(root.data.id); } } }
+            VerticalLayout { alignment: center; Button { quiet: true; text: @tr("Close"); clicked => { Api.close-pane(root.data.id); } } }
+        }
+    }
+    if root.under : Rectangle {
+        border-radius: root.border-radius;
+        border-width: 2px;
+        border-color: Theme.accent;
+        background: Theme.tint;
+    }
+    if data.recording : Icon { x: root.width - 34px; y: root.head + 8px; source: Icons.record; tone: Theme.bad; size: 14px; }
+}
+
+export component TerminalPage inherits Rectangle {
+    // Tools for the tab you are in.
+    bar := Rectangle {
+        y: 0;
+        height: 42px * Theme.scale;
+        background: Theme.panel;
+        HorizontalLayout {
+            padding-left: Theme.s2;
+            padding-right: Theme.s2;
+            padding-top: 5px;
+            spacing: 2px;
+            IconButton { size: 32px * Theme.scale; icon: Icons.splitv; tip: @tr("Split right"); clicked => { Api.split(true); } }
+            IconButton { size: 32px * Theme.scale; icon: Icons.splith; tip: @tr("Split down"); clicked => { Api.split(false); } }
+            IconButton { size: 32px * Theme.scale; icon: Icons.grid; tip: @tr("Four panes"); clicked => { Api.split-grid(); } }
+            IconButton { size: 32px * Theme.scale; icon: Icons.focus; tip: @tr("Focus on one pane"); on: Api.focus-mode; clicked => { Api.toggle-focus-mode(); } }
+            IconButton { size: 32px * Theme.scale; icon: Icons.broadcast; tip: @tr("Type into all panes"); on: Api.broadcast; clicked => { Api.toggle-broadcast(); } }
+            Rectangle { width: 10px * Theme.scale; }
+            IconButton { size: 32px * Theme.scale; icon: Icons.record; tip: @tr("Record output"); clicked => { Api.toggle-record(); } }
+            IconButton { size: 32px * Theme.scale; icon: Icons.macro; tip: @tr("Record a macro"); on: Api.macro-on; clicked => { Api.toggle-macro(); } }
+            IconButton { size: 32px * Theme.scale; icon: Icons.search; tip: @tr("Find"); on: Api.find-open; clicked => { Api.term-action("find"); } }
+            // Shown while the terminal with the keyboard is scrolled back. Up here it covers no output.
+            if Api.back-pane != "" : Rectangle {
+                width: jump.min-width + 10px * Theme.scale;
+                jump := Button { x: 10px * Theme.scale; width: self.min-width; height: 32px * Theme.scale; text: @tr("Back to now"); icon: Icons.down; clicked => { Api.scroll-to(Api.back-pane, 0); } }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            if Api.find-open : Rectangle {
+                // It gives way before the buttons beside it do.
+                horizontal-stretch: 100;
+                min-width: 200px * Theme.scale;
+                max-width: 300px * Theme.scale;
+                height: 28px * Theme.scale;
+                HorizontalLayout {
+                    spacing: 4px;
+                    find := Field {
+                        height: 28px * Theme.scale;
+                        icon: Icons.search;
+                        placeholder: @tr("Find in this terminal");
+                        text <=> Api.find-text;
+                        edited(t) => { Api.find(t); }
+                        accepted => { Api.find-step(true); }
+                        key(e) => { if (e.text == Key.Escape) { Api.find-close(); return true; } false }
+                        init => { self.grab(); }
+                    }
+                    Label { text: Api.find-count; color: Theme.soft; font-size: Theme.t-small; }
+                    IconButton { size: 32px * Theme.scale; icon: Icons.up; tip: @tr("Earlier"); clicked => { Api.find-step(true); } }
+                    IconButton { size: 32px * Theme.scale; icon: Icons.down; tip: @tr("Later"); clicked => { Api.find-step(false); } }
+                    IconButton { size: 32px * Theme.scale; icon: Icons.close; tip: @tr("Close"); clicked => { Api.find-close(); } }
+                }
+            }
+            IconButton { size: 32px * Theme.scale; icon: Icons.save; tip: @tr("Save workspace"); clicked => { Api.term-action("workspace"); } }
+            // AI Assist: suggestions and remarks from the AI app chosen in Settings › AI Assist. Off by default; a
+            // press turns it on or off for this tab's host, and the page's list of hosts follows.
+            robot := IconButton {
+                size: 32px * Theme.scale;
+                icon: Icons.robot;
+                on: Api.assist-state == 1;
+                // Unavailable still answers the pointer and the keyboard, so its reason can be read.
+                tone: Api.assist-state == 2 ? Theme.faint.with-alpha(0.6) : self.on ? Theme.accent : Theme.soft;
+                checkable: true;
+                checked: self.on;
+                name: @tr("AI Assist");
+                description: Api.assist-state == 2 ? Api.assist-why : self.on ? @tr("On") : @tr("Off");
+                tip: Api.assist-state == 2 ? Api.assist-why : self.on ? @tr("AI Assist is on: suggestions and remarks") : @tr("AI Assist: suggestions and remarks");
+                clicked => { Api.toggle-assist(); }
+            }
+            IconButton { size: 32px * Theme.scale; icon: Icons.files; tip: @tr("Files on this host"); on: Api.dock-open; clicked => { Api.toggle-dock(); } }
+        }
+    }
+    area := Rectangle {
+        x: 0;
+        y: bar.height;
+        width: root.width - dock.width;
+        height: root.height - bar.height - meters.height;
+        property <length> gap: Api.panes.length > 1 ? 6px : 0px;
+        property <length> iw: self.width - 2 * gap;
+        property <length> ih: self.height - 2 * gap;
+        for p in Api.panes : Pane {
+            x: area.gap + p.x * area.iw + (p.x > 0 ? area.gap / 2 : 0px);
+            y: area.gap + p.y * area.ih + (p.y > 0 ? area.gap / 2 : 0px);
+            width: p.w * area.iw - (p.x > 0 ? area.gap / 2 : 0px) - (p.x + p.w < 0.999 ? area.gap / 2 : 0px);
+            height: p.h * area.ih - (p.y > 0 ? area.gap / 2 : 0px) - (p.y + p.h < 0.999 ? area.gap / 2 : 0px);
+            data: p;
+            alone: Api.panes.length == 1;
+        }
+        for d in Api.dividers : TouchArea {
+            x: d.columns ? area.gap + d.at * area.iw - 4px : area.gap + d.x * area.iw;
+            y: d.columns ? area.gap + d.y * area.ih : area.gap + d.at * area.ih - 4px;
+            width: d.columns ? 8px : d.w * area.iw;
+            height: d.columns ? d.h * area.ih : 8px;
+            mouse-cursor: d.columns ? MouseCursor.col-resize : MouseCursor.row-resize;
+            moved => {
+                if (self.pressed) {
+                    Api.drag-divider(d.path, d.columns
+                        ? ((self.x + self.mouse-x - area.gap) / area.iw - d.x) / d.w
+                        : ((self.y + self.mouse-y - area.gap) / area.ih - d.y) / d.h);
+                }
+            }
+        }
+        // A tab held over the terminals goes beside them when let go.
+        if Api.drop-panes : Rectangle {
+            x: area.gap;
+            y: area.gap;
+            width: area.iw;
+            height: area.ih;
+            border-radius: Theme.r2;
+            border-width: 2px;
+            border-color: Theme.accent;
+            background: Theme.tint;
+            Label { text: @tr("Let go to show it beside these"); font-weight: 600; horizontal-alignment: center; }
+        }
+        if Api.panes.length == 0 : Empty {
+            icon: Icons.terminal;
+            title: @tr("No terminal is open");
+            note: @tr("Connect to a host, or open a shell on this computer.");
+            Button { primary: true; text: @tr("Hosts"); clicked => { Api.new-tab(); } }
+            Button { text: @tr("Local terminal"); clicked => { Api.local-shell(); } }
+        }
+        if Api.suggestions.length > 0 : Rectangle {
+            x: 24px;
+            y: parent.height - self.height - 24px;
+            width: min(560px, parent.width - 48px);
+            height: Api.suggestions.length * 30px * Theme.scale + 10px;
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            border-width: 1px;
+            border-color: Theme.line;
+            VerticalLayout {
+                padding: 5px;
+                for s[i] in Api.suggestions : Rectangle {
+                    height: 30px * Theme.scale;
+                    border-radius: Theme.r1;
+                    background: i == Api.suggestion ? Theme.tint : t.has-hover ? Theme.hover : transparent;
+                    t := TouchArea { clicked => { Api.take-suggestion(s); } }
+                    Label { x: 10px; width: parent.width - 20px; text: s; font-family: Theme.mono; color: i == Api.suggestion ? Theme.accent : Theme.text; }
+                }
+            }
+        }
+    }
+    dock := Rectangle {
+        x: root.width - self.width;
+        y: bar.height;
+        width: Api.dock-open ? clamp(Api.dock-width * Theme.scale, 240px, max(240px, root.width - 320px)) : 0px;
+        height: root.height - bar.height - meters.height;
+        background: Theme.panel;
+        clip: true;
+        if Api.dock-open : VerticalLayout {
+            if Api.dock-ready : Side { data <=> Api.dock; which: 2; vertical-stretch: 1; }
+            if !Api.dock-ready : Rectangle {
+                vertical-stretch: 1;
+                Empty {
+                    width: 100%;
+                    height: 100%;
+                    icon: Icons.files;
+                    title: @tr("No files to show");
+                    note: @tr("Connect over SSH and the server's files appear here.");
+                }
+            }
+            if Api.jobs.length > 0 : Rectangle {
+                height: min(3, Api.jobs.length) * 44px * Theme.scale + 8px;
+                clip: true;
+                Rectangle { y: 0; height: 1px; background: Theme.line; }
+                Flickable {
+                    y: 4px;
+                    height: parent.height - 8px;
+                    content-height: Api.jobs.length * 44px * Theme.scale;
+                    for j[i] in Api.jobs : Rectangle {
+                        y: i * 44px * Theme.scale;
+                        height: 44px * Theme.scale;
+                        Label { x: 12px * Theme.scale; y: 4px * Theme.scale; height: 18px * Theme.scale; width: max(0px, acts.x - self.x - 8px * Theme.scale); text: j.title; font-size: Theme.t-small; }
+                        Rectangle {
+                            x: 12px * Theme.scale;
+                            y: 28px * Theme.scale;
+                            width: max(0px, acts.x - self.x - 8px * Theme.scale);
+                            height: 6px * Theme.scale;
+                            border-radius: self.height / 2;
+                            background: Theme.press;
+                            Rectangle { x: 0; height: 100%; border-radius: parent.border-radius; width: parent.width * clamp(j.part, 0, 1); background: j.state == 1 ? Theme.good : j.state == 2 ? Theme.bad : Theme.accent; }
+                        }
+                        acts := HorizontalLayout {
+                            x: parent.width - self.preferred-width - 6px * Theme.scale;
+                            width: self.preferred-width;
+                            height: parent.height;
+                            alignment: end;
+                            padding-top: (parent.height - 28px * Theme.scale) / 2;
+                            padding-bottom: self.padding-top;
+                            if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
+                            if j.state == 4 : IconButton { icon: Icons.down; tip: @tr("Replace"); clicked => { Api.job(j.id, "overwrite"); } }
+                            if j.state == 4 : IconButton { icon: Icons.right; tip: @tr("Skip"); clicked => { Api.job(j.id, "skip"); } }
+                            if j.state == 4 : IconButton { icon: Icons.grid; tip: @tr("Replace all"); clicked => { Api.job(j.id, "overwrite-all"); } }
+                            if j.state != 4 : IconButton { icon: Icons.close; tip: @tr("Stop or clear"); clicked => { Api.job(j.id, "cancel"); } }
+                        }
+                    }
+                }
+            }
+            Rectangle {
+                height: 44px * Theme.scale;
+                Rectangle { y: 0; height: 1px; background: Theme.line; }
+                HorizontalLayout {
+                    padding-left: 10px;
+                    padding-right: 10px;
+                    Toggle { text: @tr("Follow terminal folder"); value: Api.follow; changed(v) => { Api.set-follow(v); } }
+                }
+            }
+        }
+        Rectangle { x: 0; width: 1px; background: Theme.line; }
+        if Api.dock-open : TouchArea {
+            x: 0;
+            width: 6px;
+            mouse-cursor: MouseCursor.col-resize;
+            moved => { if (self.pressed) { Api.dock-width = clamp((dock.width - self.mouse-x + self.pressed-x) / Theme.scale, 240px, 900px); } }
+        }
+    }
+    if Api.dropping && Api.page == "terminal" : Rectangle {
+        x: Api.dock-open ? dock.x : 8px;
+        y: dock.y + (Api.dock-open ? 0px : 8px);
+        width: Api.dock-open ? dock.width : root.width - 16px;
+        height: dock.height - (Api.dock-open ? 0px : 16px);
+        border-width: 2px;
+        border-color: Theme.accent;
+        border-radius: Theme.r2;
+        background: Theme.ground.with-alpha(0.8);
+        VerticalLayout {
+            alignment: center;
+            spacing: Theme.s2;
+            HorizontalLayout { alignment: center; Icon { source: Icons.files; tone: Theme.accent; size: 30px; } }
+            Label { text: @tr("Drop to copy here"); horizontal-alignment: center; font-weight: 600; }
+            if Api.dock-ready && Api.dock.path != "" : Label { text: Api.dock.path; horizontal-alignment: center; color: Theme.soft; font-family: Theme.mono; font-size: Theme.t-small; }
+        }
+    }
+    meters := Rectangle {
+        y: root.height - self.height;
+        property <length> text-size: Theme.t-small * 1.15;
+        height: Api.meters-shown ? 32px * Theme.scale : 0px;
+        background: Theme.panel;
+        clip: true;
+        if Api.meters-shown && Api.meter-note != "" : Label { x: Theme.s3; height: 100%; text: Api.meter-note; color: Theme.soft; font-size: meters.text-size; }
+        // How wide the words alone are, measured on a copy that is never drawn. What the window has beyond
+        // that goes to the little bars: they shrink as it narrows and go away before any word is cut off.
+        property <length> spare: self.width - words.min-width;
+        property <length> bar: clamp(self.spare / max(1, Api.meters.length) - 7px, 0px, 51px * Theme.scale);
+        property <bool> bars: self.bar >= 14px * Theme.scale;
+        words := HorizontalLayout {
+            visible: false;
+            height: 100%;
+            padding-left: Theme.s3;
+            padding-right: Theme.s3;
+            spacing: Theme.s4;
+            for m in Api.meters : HorizontalLayout {
+                spacing: 7px;
+                if m.system != "" : Rectangle { width: 18px * Theme.scale; }
+                Label { accessible-role: none; min-width: ceil(self.preferred-width / 10px) * 10px; text: m.text; font-size: meters.text-size; overflow: clip; }
+            }
+        }
+        // Equal gaps that grow with the window; one too narrow even for the words can be scrolled.
+        if Api.meters-shown : Flickable {
+            content-width: max(self.width, line.min-width);
+            content-height: self.height;
+            line := HorizontalLayout {
+                width: parent.content-width;
+                height: 100%;
+                padding-left: Theme.s3;
+                padding-right: Theme.s3;
+                spacing: Theme.s4;
+                alignment: space-between;
+                for m in Api.meters : HorizontalLayout {
+                    spacing: 7px;
+                    if m.system != "" : VerticalLayout { alignment: center; Icon { source: Icons.system(m.system); tone: Theme.accent; size: 18px * Theme.scale; } }
+                    if m.value >= 0 && meters.bars : VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: meters.bar;
+                            height: 7px * Theme.scale;
+                            border-radius: self.height / 2;
+                            background: Theme.press;
+                            Rectangle { x: 0; width: parent.width * clamp(m.value, 0, 1); height: 100%; border-radius: self.height / 2; background: m.level == 2 ? Theme.bad : m.level == 1 ? Theme.warn : Theme.good; }
+                        }
+                    }
+                    // Widths go in steps, so a changing digit doesn't shake the whole bar.
+                    Label { min-width: ceil(self.preferred-width / 10px) * 10px; text: m.text; font-size: meters.text-size; color: m.level == 2 ? Theme.bad : m.level == 1 ? Theme.warn : Theme.soft; overflow: clip; }
+                }
+            }
+        }
+    }
+}

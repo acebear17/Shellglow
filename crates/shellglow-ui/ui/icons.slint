@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Shellglow's own icons, by name.
+export global Icons {
+    out property <image> hosts: @image-url("icons/hosts.svg");
+    out property <image> files: @image-url("icons/files.svg");
+    out property <image> forward: @image-url("icons/forward.svg");
+    out property <image> snippets: @image-url("icons/snippets.svg");
+    out property <image> key: @image-url("icons/key.svg");
+    out property <image> logs: @image-url("icons/logs.svg");
+    out property <image> tools: @image-url("icons/tools.svg");
+    out property <image> ai: @image-url("icons/ai.svg");
+    out property <image> settings: @image-url("icons/settings.svg");
+    out property <image> terminal: @image-url("icons/terminal.svg");
+    out property <image> plus: @image-url("icons/plus.svg");
+    out property <image> close: @image-url("icons/close.svg");
+    out property <image> search: @image-url("icons/search.svg");
+    out property <image> splitv: @image-url("icons/splitv.svg");
+    out property <image> splith: @image-url("icons/splith.svg");
+    out property <image> grid: @image-url("icons/grid.svg");
+    out property <image> broadcast: @image-url("icons/broadcast.svg");
+    out property <image> edit: @image-url("icons/edit.svg");
+    out property <image> trash: @image-url("icons/trash.svg");
+    out property <image> play: @image-url("icons/play.svg");
+    out property <image> stop: @image-url("icons/stop.svg");
+    out property <image> pause: @image-url("icons/pause.svg");
+    out property <image> star: @image-url("icons/star.svg");
+    out property <image> folder: @image-url("icons/folder.svg");
+    out property <image> file: @image-url("icons/file.svg");
+    out property <image> up: @image-url("icons/up.svg");
+    out property <image> down: @image-url("icons/down.svg");
+    out property <image> left: @image-url("icons/left.svg");
+    out property <image> right: @image-url("icons/right.svg");
+    out property <image> refresh: @image-url("icons/refresh.svg");
+    out property <image> copy: @image-url("icons/copy.svg");
+    out property <image> lock: @image-url("icons/lock.svg");
+    out property <image> record: @image-url("icons/record.svg");
+    out property <image> server: @image-url("icons/server.svg");
+    out property <image> screen: @image-url("icons/screen.svg");
+    out property <image> serial: @image-url("icons/serial.svg");
+    out property <image> cloud: @image-url("icons/cloud.svg");
+    out property <image> globe: @image-url("icons/globe.svg");
+    out property <image> more: @image-url("icons/more.svg");
+    out property <image> focus: @image-url("icons/focus.svg");
+    out property <image> save: @image-url("icons/save.svg");
+    out property <image> robot: @image-url("icons/robot.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> warn: @image-url("icons/warn.svg");
+    out property <image> macro: @image-url("icons/macro.svg");
+    out property <image> panel: @image-url("icons/panel.svg");
+    out property <image> link: @image-url("icons/link.svg");
+    out property <image> help: @image-url("icons/help.svg");
+    out property <image> chevron: @image-url("icons/chevron.svg");
+    out property <image> caret: @image-url("icons/caret.svg");
+    out property <image> win-min: @image-url("icons/win-min.svg");
+    out property <image> win-max: @image-url("icons/win-max.svg");
+    out property <image> win-back: @image-url("icons/win-back.svg");
+    out property <image> eye: @image-url("icons/eye.svg");
+    out property <image> logo: @image-url("icons/logo.svg");
+    out property <image> os-debian: @image-url("icons/os-debian.svg");
+    out property <image> os-ubuntu: @image-url("icons/os-ubuntu.svg");
+    out property <image> os-redhat: @image-url("icons/os-redhat.svg");
+    out property <image> os-fedora: @image-url("icons/os-fedora.svg");
+    out property <image> os-arch: @image-url("icons/os-arch.svg");
+    out property <image> os-alpine: @image-url("icons/os-alpine.svg");
+    out property <image> os-suse: @image-url("icons/os-suse.svg");
+    out property <image> os-alma: @image-url("icons/os-alma.svg");
+    out property <image> os-rocky: @image-url("icons/os-rocky.svg");
+    out property <image> os-linux: @image-url("icons/os-linux.svg");
+    out property <image> os-bsd: @image-url("icons/os-bsd.svg");
+    out property <image> os-windows: @image-url("icons/os-windows.svg");
+    // Our own drawings, by the short name a system gives itself.
+    pure public function system(n: string) -> image {
+        (n == "debian" || n == "raspbian" || n == "kali" || n == "devuan" || n == "proxmox") ? os-debian
+        : (n == "ubuntu" || n == "linuxmint" || n == "pop" || n == "elementary") ? os-ubuntu
+        : (n == "rhel" || n == "centos" || n == "ol" || n == "scientific" || n == "redhat") ? os-redhat
+        : (n == "fedora") ? os-fedora
+        : (n == "arch" || n == "manjaro" || n == "endeavouros" || n == "cachyos" || n == "archarm") ? os-arch
+        : (n == "alpine") ? os-alpine
+        : (n == "opensuse" || n == "opensuse-leap" || n == "opensuse-tumbleweed" || n == "sles" || n == "suse") ? os-suse
+        : (n == "almalinux") ? os-alma
+        : (n == "rocky") ? os-rocky
+        : (n == "freebsd" || n == "openbsd" || n == "netbsd") ? os-bsd
+        : (n == "windows") ? os-windows
+        : os-linux
+    }
+    pure public function named(n: string) -> image {
+        n == "files" ? files : n == "screen" ? screen : n == "serial" ? serial : n == "cloud" ? cloud : n == "globe" ? globe
+        : n == "terminal" ? terminal : n == "forward" ? forward : n == "snippets" ? snippets : n == "key" ? key : n == "settings" ? settings
+        : n == "plus" ? plus : n == "grid" ? grid : n == "macro" ? macro : n == "ai" ? ai : n == "logs" ? logs : n == "tools" ? tools
+        : n == "lock" ? lock : n == "save" ? save : n == "robot" ? robot : n == "splitv" ? splitv : n == "splith" ? splith : n == "star" ? star : n == "copy" ? copy
+        : n == "edit" ? edit : n == "trash" ? trash : n == "search" ? search : n == "refresh" ? refresh : n == "folder" ? folder
+        : n == "file" ? file : n == "link" ? link : n == "check" ? check : n == "close" ? close : n == "left" ? left : n == "down" ? down : hosts
+    }
+}

@@ -1,0 +1,1251 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Theme } from "theme.slint";
+import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper } from "widgets.slint";
+
+component Panel inherits Rectangle {
+    in property <string> title;
+    background: Theme.panel;
+    border-radius: Theme.r2;
+    border-width: 1px;
+    border-color: Theme.line;
+    clip: true;
+    VerticalLayout {
+        if root.title != "" : Label { height: 36px * Theme.scale; text: "   " + root.title; font-weight: 600; font-size: Theme.t-small; color: Theme.soft; }
+        Rectangle { vertical-stretch: 1; @children }
+    }
+}
+
+component Rows inherits Flickable {
+    in property <int> count;
+    in property <length> tall: 56px * Theme.scale;
+    content-height: count * tall + 12px;
+}
+
+export component ForwardsPage inherits Rectangle {
+    VerticalLayout {
+        PageHead {
+            title: @tr("Forwarding");
+            note: @tr("Reach a service on the far side as if it were here.");
+            Button { text: @tr("New rule"); icon: Icons.plus; primary: true; clicked => { Api.forward-edit(""); } }
+        }
+        if Api.forwards.length == 0 : Empty { icon: Icons.forward; title: @tr("No rules yet"); note: @tr("A rule keeps a tunnel ready to start with one click."); Button { primary: true; text: @tr("New rule"); clicked => { Api.forward-edit(""); } } }
+        if Api.forwards.length > 0 : Rows {
+            count: Api.forwards.length;
+            VerticalLayout {
+                alignment: start;
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                spacing: 4px;
+                for f in Api.forwards : Line {
+                    icon: Icons.forward;
+                    dot: f.running ? Theme.good : transparent;
+                    title: f.title;
+                    detail: f.note != "" ? f.detail + "  ·  " + f.note : f.detail;
+                    room: 200px * Theme.scale;
+                    clicked => { Api.forward-edit(f.id); }
+                    HorizontalLayout {
+                        x: parent.width - 200px * Theme.scale;
+                        width: 190px * Theme.scale;
+                        alignment: end;
+                        spacing: 4px;
+                        padding-top: (parent.height - Theme.control) / 2;
+                        padding-bottom: self.padding-top;
+                        IconButton { size: Theme.control; icon: Icons.copy; tip: @tr("Duplicate"); clicked => { Api.forward-copy(f.id); } }
+                        IconButton { size: Theme.control; icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.forward-remove(f.id); } }
+                        Button { width: 92px * Theme.scale; text: f.running ? @tr("Stop") : @tr("Start"); primary: !f.running; clicked => { Api.forward-toggle(f.id); } }
+                    }
+                }
+            }
+        }
+    }
+    if Api.forward-open : Dialog {
+        title: Api.forward-form.id == "" ? @tr("New rule") : @tr("Edit rule");
+        keep: true;
+        dismissed => { Api.forward-open = false; }
+        Choice { options: [@tr("Local: open a far service here"), @tr("Remote: open a service here to the far side"), @tr("Dynamic: a SOCKS proxy")]; index <=> Api.forward-form.kind; }
+        Field { label: @tr("Name"); text <=> Api.forward-form.label; init => { self.grab(); } accepted => { Api.forward-save(); } }
+        Choice { label: @tr("Through"); options: Api.host-names; index <=> Api.forward-form.host; }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            Field { horizontal-stretch: 1; label: Api.forward-form.kind == 1 ? @tr("Address on the server") : @tr("Address on this computer"); placeholder: "127.0.0.1"; text <=> Api.forward-form.bind-address; accepted => { Api.forward-save(); } }
+            Field { width: 100px * Theme.scale; label: @tr("Port"); text <=> Api.forward-form.bind-port; accepted => { Api.forward-save(); } }
+        }
+        if Api.forward-form.kind != 2 : HorizontalLayout {
+            spacing: Theme.s2;
+            Field { horizontal-stretch: 1; label: @tr("Goes to"); placeholder: "db.internal"; text <=> Api.forward-form.target-host; accepted => { Api.forward-save(); } }
+            Field { width: 100px * Theme.scale; label: @tr("Port"); text <=> Api.forward-form.target-port; accepted => { Api.forward-save(); } }
+        }
+        Toggle { text: @tr("Start with Shellglow"); value: Api.forward-form.auto-start; changed(v) => { Api.forward-form.auto-start = v; } }
+        if Api.forward-problem != "" : Label { text: Api.forward-problem; color: Theme.bad; wrap: word-wrap; }
+        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { Api.forward-open = false; } } Button { text: @tr("Save"); primary: true; clicked => { Api.forward-save(); } } }
+    }
+}
+
+export component SnippetsPage inherits Rectangle {
+    VerticalLayout {
+        PageHead {
+            title: @tr("Snippets");
+            note: @tr("Scripts and macros you run often.");
+            Field { width: 220px * Theme.scale; icon: Icons.search; placeholder: @tr("Search"); text <=> Api.snippet-search; edited(t) => { Api.snippet-search-changed(t); } }
+            Button { text: @tr("New snippet"); icon: Icons.plus; primary: true; clicked => { Api.snippet-edit(""); } }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s4;
+            spacing: Theme.s3;
+            vertical-stretch: 1;
+            Panel {
+                horizontal-stretch: 2;
+                preferred-width: 200px;
+                if Api.snippets.length == 0 : Empty { icon: Icons.snippets; title: @tr("No snippets"); note: @tr("Write variables as {{{{name}}}} and Shellglow asks for them. It fills in {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} and {{{{uptime}}}} by itself."); Button { text: @tr("New snippet"); primary: true; clicked => { Api.snippet-edit(""); } } }
+                Rows {
+                    count: Api.snippets.length;
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 6px;
+                        spacing: 4px;
+                        for s in Api.snippets : Line {
+                            icon: Icons.snippets;
+                            title: s.package != "" ? s.package + " / " + s.title : s.title;
+                            detail: s.detail;
+                            room: 150px * Theme.scale;
+                            clicked => { Api.snippet-edit(s.id); }
+                            HorizontalLayout {
+                                x: parent.width - 152px * Theme.scale;
+                                width: 144px * Theme.scale;
+                                alignment: end;
+                                spacing: 2px;
+                                padding-top: (parent.height - 28px * Theme.scale) / 2;
+                                IconButton { icon: Icons.terminal; tip: @tr("Run in this terminal"); clicked => { Api.snippet-here(s.id); } }
+                                IconButton { icon: Icons.play; tip: @tr("Run on chosen hosts"); clicked => { Api.snippet-run(s.id); } }
+                                IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.snippet-remove(s.id); } }
+                            }
+                        }
+                        if Api.macros.length > 0 : Label { height: 34px; text: @tr("Macros"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
+                        for m in Api.macros : Line {
+                            icon: Icons.macro;
+                            title: m.title;
+                            detail: m.detail;
+                            room: 80px * Theme.scale;
+                            clicked => { Api.macro-play(m.id); }
+                            HorizontalLayout {
+                                x: parent.width - 78px * Theme.scale;
+                                width: 70px * Theme.scale;
+                                alignment: end;
+                                padding-top: (parent.height - 28px * Theme.scale) / 2;
+                                IconButton { icon: Icons.play; tip: @tr("Play"); clicked => { Api.macro-play(m.id); } }
+                                IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.macro-remove(m.id); } }
+                            }
+                        }
+                    }
+                }
+            }
+            Panel {
+                title: @tr("Run on");
+                horizontal-stretch: 1;
+                preferred-width: 120px;
+                VerticalLayout {
+                    Flickable {
+                        vertical-stretch: 1;
+                        content-height: Api.targets.length * 36px * Theme.scale + 8px;
+                        VerticalLayout {
+                            alignment: start;
+                            padding-left: 10px;
+                            padding-right: 10px;
+                            for t in Api.targets : Toggle { text: t.title; value: t.on; changed => { Api.target-toggle(t.id); } }
+                        }
+                    }
+                    if Api.results.length > 0 : Rectangle {
+                        vertical-stretch: 2;
+                        Rectangle { y: 0; height: 1px; background: Theme.line; }
+                        Flickable {
+                            y: 6px;
+                            height: parent.height - 6px;
+                            content-height: res.preferred-height + 10px;
+                            res := VerticalLayout {
+                                alignment: start;
+                                padding: 10px;
+                                spacing: 8px;
+                                for r in Api.results : VerticalLayout {
+                                    Label { text: r.host + (r.running ? "  …" : r.ok ? "  ✓" : "  ✕"); font-weight: 600; color: r.running ? Theme.soft : r.ok ? Theme.good : Theme.bad; }
+                                    Label { text: r.text; font-family: Theme.mono; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; overflow: clip; }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    if Api.snippet-open : Dialog {
+        card-width: 620px * Theme.scale;
+        title: Api.snippet-form.id == "" ? @tr("New snippet") : @tr("Edit snippet");
+        keep: true;
+        dismissed => { Api.snippet-open = false; }
+        HorizontalLayout { spacing: Theme.s2; Field { horizontal-stretch: 2; label: @tr("Name"); text <=> Api.snippet-form.label; init => { self.grab(); } accepted => { Api.snippet-save(); } } Field { horizontal-stretch: 1; label: @tr("Package"); text <=> Api.snippet-form.package; accepted => { Api.snippet-save(); } } }
+        Area { label: @tr("Script"); height: 240px * Theme.scale; placeholder: "sudo systemctl restart {{service}}"; text <=> Api.snippet-form.script; }
+        Label { text: @tr("Shellglow fills these in by itself from the server and never asks for them. Press one to add it to the end of the script."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+        VerticalLayout {
+            spacing: 4px;
+            for b in [
+                { name: "host", note: @tr("The host's name, as saved in Shellglow") },
+                { name: "address", note: @tr("The server's address, as connected") },
+                { name: "user", note: @tr("The user signed in") },
+                { name: "hostname", note: @tr("The server's own host name, read on the server") },
+                { name: "uptime", note: @tr("How long the server has been up, read on the server") },
+            ] : HorizontalLayout {
+                spacing: Theme.s2;
+                Chip { text: "{{" + b.name + "}}"; checkable: false; description: b.note; width: 96px * Theme.scale; clicked => { Api.snippet-form.script += "{{" + b.name + "}}"; } }
+                Label { text: b.note; font-size: Theme.t-small; color: Theme.soft; vertical-alignment: center; }
+            }
+        }
+        Label { text: @tr("These need sh, bash or zsh on the server. They aren't exported, so a shell the script starts, such as sudo sh -c, doesn't see them; text you hand it on its command line does."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { Api.snippet-open = false; } } Button { text: @tr("Save"); primary: true; clicked => { Api.snippet-save(); } } }
+    }
+}
+
+export component KeysPage inherits Rectangle {
+    property <bool> making;
+    property <bool> adding;
+    VerticalLayout {
+        PageHead {
+            title: @tr("Keys and sign-ins");
+            note: @tr("Secrets stay in Shellglow's encrypted vault or your password manager.");
+            Button { text: @tr("New sign-in"); clicked => { root.adding = true; } }
+            Button { text: @tr("Import key"); clicked => { Api.key-import(); } }
+            Button { text: @tr("New key"); icon: Icons.plus; primary: true; clicked => { root.making = true; } }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s4;
+            spacing: Theme.s3;
+            vertical-stretch: 1;
+            Panel {
+                title: @tr("Keys");
+                horizontal-stretch: 3;
+                preferred-width: 200px;
+                if Api.keys.length == 0 : Empty { icon: Icons.key; title: @tr("No keys"); note: @tr("A key signs you in without a password."); Button { primary: true; text: @tr("New key"); clicked => { root.making = true; } } }
+                Rows {
+                    count: Api.keys.length;
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 6px;
+                        spacing: 4px;
+                        for k in Api.keys : Line {
+                            icon: Icons.key;
+                            title: k.title;
+                            detail: k.detail;
+                            room: 150px * Theme.scale;
+                            clicked => { Api.key-copy(k.id); }
+                            HorizontalLayout {
+                                x: parent.width - 148px * Theme.scale;
+                                width: 140px * Theme.scale;
+                                alignment: end;
+                                spacing: 2px;
+                                padding-top: (parent.height - 28px * Theme.scale) / 2;
+                                IconButton { icon: Icons.copy; tip: @tr("Copy public key"); clicked => { Api.key-copy(k.id); } }
+                                IconButton { icon: Icons.up; tip: @tr("Put on a host"); clicked => { Api.key-send(k.id, -1); } }
+                                IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.key-remove(k.id); } }
+                            }
+                        }
+                    }
+                }
+            }
+            VerticalLayout {
+                horizontal-stretch: 2;
+                spacing: Theme.s3;
+                Panel {
+                    title: @tr("Sign-ins");
+                    vertical-stretch: 1;
+                    preferred-height: 100px;
+                    Rows { count: Api.identities.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for i in Api.identities : Line { icon: Icons.lock; title: i.title; detail: i.detail; room: 40px * Theme.scale; IconButton { x: parent.width - 36px * Theme.scale; icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.identity-remove(i.id); } } } } }
+                }
+                Panel {
+                    title: @tr("Known servers");
+                    vertical-stretch: 1;
+                    preferred-height: 100px;
+                    Rows { count: Api.known.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for i in Api.known : Line { icon: Icons.check; icon-tone: Theme.good; title: i.title; detail: i.detail; room: 40px * Theme.scale; IconButton { x: parent.width - 36px * Theme.scale; icon: Icons.trash; tip: @tr("Forget"); clicked => { Api.known-remove(i.id); } } } } }
+                }
+                Panel {
+                    title: @tr("Password managers");
+                    height: 36px * Theme.scale + max(1, Api.providers.length) * 54px * Theme.scale + 46px * Theme.scale;
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 6px;
+                        spacing: 4px;
+                        if Api.providers.length == 0 : Label { height: 44px * Theme.scale; text: "  " + @tr("None is set up."); color: Theme.soft; }
+                        for p in Api.providers : Line { icon: p.on ? Icons.check : Icons.warn; icon-tone: p.on ? Theme.good : Theme.warn; title: p.title; detail: p.detail; }
+                        HorizontalLayout { alignment: start; padding-left: 4px; Button { text: Api.providers.length == 0 ? @tr("Set one up in Settings") : @tr("Change in Settings"); clicked => { Api.open-settings("managers"); } } }
+                    }
+                }
+            }
+        }
+    }
+    if root.making : Dialog {
+        title: @tr("New key");
+        keep: true;
+        dismissed => { root.making = false; }
+        kname := Field { label: @tr("Name"); init => { self.grab(); } accepted(_) => { if (kname.text != "") { Api.key-make(kname.text, kkind.index, kpass.text); root.making = false; } } }
+        kkind := Choice { label: @tr("Kind"); options: Api.key-kinds; }
+        kpass := Field { label: @tr("Passphrase (optional)"); secret: true; accepted(_) => { if (kname.text != "") { Api.key-make(kname.text, kkind.index, kpass.text); root.making = false; } } }
+        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { root.making = false; } } Button { text: @tr("Make key"); primary: true; enabled: kname.text != ""; clicked => { Api.key-make(kname.text, kkind.index, kpass.text); root.making = false; } } }
+    }
+    if root.adding : Dialog {
+        title: @tr("New sign-in");
+        keep: true;
+        dismissed => { root.adding = false; }
+        iname := Field { label: @tr("Name"); init => { self.grab(); } accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); root.adding = false; } } }
+        iuser := Field { label: @tr("Username"); accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); root.adding = false; } } }
+        ipass := Field { label: @tr("Password, or a reference such as op://vault/item/password"); secret: true; accepted(_) => { if (iuser.text != "") { Api.identity-save(iname.text, iuser.text, ipass.text); root.adding = false; } } }
+        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { root.adding = false; } } Button { text: @tr("Save"); primary: true; enabled: iuser.text != ""; clicked => { Api.identity-save(iname.text, iuser.text, ipass.text); root.adding = false; } } }
+    }
+}
+
+export component LogsPage inherits Rectangle {
+    VerticalLayout {
+        PageHead {
+            title: @tr("Session logs");
+            note: @tr("What appeared on screen. What you type is never recorded.");
+            Field { width: 260px * Theme.scale; icon: Icons.search; placeholder: @tr("Search in all logs"); text <=> Api.log-search; accepted(t) => { Api.log-find(t); } edited(t) => { Api.log-find(t); } }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s4;
+            spacing: Theme.s3;
+            vertical-stretch: 1;
+            Panel {
+                horizontal-stretch: 1;
+                preferred-width: 100px;
+                if Api.logs.length == 0 : Empty { icon: Icons.logs; title: @tr("No logs"); note: @tr("Press the record button in a terminal, or turn on recording in Settings."); }
+                Rows { count: Api.logs.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for l in Api.logs : Line {
+                    icon: l.on ? Icons.star : Icons.logs;
+                    title: l.title;
+                    detail: l.detail;
+                    room: 70px * Theme.scale;
+                    clicked => { Api.log-open(l.id); }
+                    HorizontalLayout { x: parent.width - 68px * Theme.scale; width: 60px * Theme.scale; padding-top: (parent.height - 28px * Theme.scale) / 2; IconButton { icon: Icons.star; tip: @tr("Keep for good"); on: l.on; clicked => { Api.log-mark(l.id); } } IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.log-remove(l.id); } } }
+                } } }
+            }
+            Panel {
+                horizontal-stretch: 2;
+                preferred-width: 200px;
+                Area { x: 10px; y: 10px; width: parent.width - 20px; height: parent.height - 20px; read-only: true; text: Api.log-text; }
+            }
+        }
+    }
+}
+
+export component ToolsPage inherits Rectangle {
+    property <[{id: string, name: string, a: string, b: string}]> list: [
+        { id: "ports", name: @tr("Port scan"), a: @tr("Host"), b: "1-65535" },
+        { id: "network", name: @tr("Network scan"), a: "192.168.1.0/24", b: "" },
+        { id: "ping", name: @tr("Reach test"), a: @tr("Host"), b: "443" },
+        { id: "dns", name: @tr("Name lookup"), a: @tr("Name or address"), b: "" },
+        { id: "http", name: @tr("Web timing"), a: "http://example.org", b: "" },
+        { id: "whois", name: "Whois", a: @tr("Domain"), b: "" },
+        { id: "wake", name: @tr("Wake a computer"), a: "AA:BB:CC:DD:EE:FF", b: "255.255.255.255" },
+        { id: "subnet", name: @tr("Subnet calculator"), a: "10.0.0.0/22", b: "" },
+        { id: "listen", name: @tr("Open ports here"), a: "", b: "" },
+        { id: "processes", name: @tr("Programs running"), a: @tr("Filter"), b: "" },
+        { id: "system", name: @tr("This computer"), a: "", b: "" },
+        { id: "diff", name: @tr("Compare files"), a: @tr("First file"), b: @tr("Second file") },
+        { id: "folders", name: @tr("Compare folders"), a: @tr("First folder"), b: @tr("Second folder") },
+        { id: "duplicates", name: @tr("Duplicated files"), a: @tr("Folder"), b: "" },
+        { id: "search", name: @tr("Find in files"), a: @tr("Folder"), b: @tr("Text") },
+        { id: "convert", name: @tr("Convert text"), a: @tr("Text"), b: "" },
+    ];
+    property <int> at <=> Api.tool-at;
+    // The tools that look through a folder on this computer offer the system's window to pick it.
+    property <bool> folder: root.list[root.at].id == "duplicates" || root.list[root.at].id == "search";
+    VerticalLayout {
+        PageHead { title: @tr("Tools"); note: @tr("Network checks and file tools."); }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s4;
+            spacing: Theme.s3;
+            vertical-stretch: 1;
+            Panel {
+                horizontal-stretch: 1;
+                min-width: 120px * Theme.scale;
+                max-width: 200px * Theme.scale;
+                Flickable {
+                    content-height: root.list.length * 36px * Theme.scale + 12px;
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 6px;
+                        for t[i] in root.list : Button { height: 36px * Theme.scale; leading: true; quiet: i != root.at; text: t.name; clicked => { root.at = i; } }
+                    }
+                }
+            }
+            Panel {
+                horizontal-stretch: 3;
+                VerticalLayout {
+                    padding: Theme.s3;
+                    spacing: Theme.s3;
+                    if root.list[root.at].id == "diff" || root.list[root.at].id == "folders" : HorizontalLayout {
+                        spacing: Theme.s3;
+                        for n in 2 : VerticalLayout {
+                            horizontal-stretch: 1;
+                            preferred-width: 100px;
+                            min-width: 100px;
+                            spacing: 6px;
+                            place := Choice { options: Api.places; index: 0; picked(i) => { Api.compare-place(n, i); } }
+                            Rectangle {
+                                height: Theme.control;
+                                path := Field {
+                                    width: parent.width;
+                                    placeholder: n == 0 ? root.list[root.at].a : root.list[root.at].b;
+                                    text: n == 0 ? Api.compare-a : Api.compare-b;
+                                    edited(t) => { if (n == 0) { Api.compare-a = t; } else { Api.compare-b = t; } }
+                                    accepted => { Api.tool-run(root.list[root.at].id, Api.compare-a, Api.compare-b); }
+                                    property <string> now: n == 0 ? Api.compare-a : Api.compare-b;
+                                    changed now => { if (self.text != self.now) { self.text = self.now; } }
+                                }
+                                IconButton { x: parent.width - self.width - 3px; y: (parent.height - self.height) / 2; size: 28px * Theme.scale; icon: Icons.folder; tip: @tr("Browse"); clicked => { Api.compare-pick(n, root.list[root.at].id == "folders"); } }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: end;
+                            Button { primary: !Api.tool-busy; text: Api.tool-busy ? @tr("Stop") : @tr("Compare"); clicked => { if (Api.tool-busy) { Api.tool-stop(); } else { Api.tool-run(root.list[root.at].id, Api.compare-a, Api.compare-b); } } }
+                        }
+                    }
+                    if root.list[root.at].id == "subnet" : HorizontalLayout {
+                        spacing: Theme.s2;
+                        net := Field {
+                            horizontal-stretch: 1;
+                            preferred-width: 100px;
+                            label: @tr("IP address or CIDR");
+                            placeholder: "10.0.0.0/22";
+                            accepted => { Api.tool-run("subnet", net.text, mask.typed); }
+                        }
+                        mask := Rectangle {
+                            horizontal-stretch: 1;
+                            preferred-width: 100px;
+                            property <string> typed;
+                            property <bool> given: Api.mask-of(net.text) != "";
+                            height: net.height;
+                            if mask.given : Field { width: 100%; opacity: 0.55; enabled: false; label: @tr("Subnet mask"); text: Api.mask-of(net.text); }
+                            if !mask.given : Field { width: 100%; label: @tr("Subnet mask"); placeholder: "255.255.252.0"; text <=> mask.typed; accepted => { Api.tool-run("subnet", net.text, mask.typed); } }
+                        }
+                        VerticalLayout { alignment: end; Button { primary: true; text: @tr("Calculate"); clicked => { Api.tool-run("subnet", net.text, mask.typed); } } }
+                    }
+                    if root.list[root.at].id != "diff" && root.list[root.at].id != "folders" && root.list[root.at].id != "subnet" : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Rectangle {
+                            horizontal-stretch: 2;
+                            visible: root.list[root.at].a != "";
+                            height: Theme.control;
+                            a := Field {
+                                width: parent.width;
+                                placeholder: root.list[root.at].a;
+                                accepted => { Api.tool-run(root.list[root.at].id, a.text, b.text); }
+                                property <string> now: Api.tool-folder;
+                                changed now => { if (self.text != self.now) { self.text = self.now; } }
+                            }
+                            if root.folder : IconButton { x: parent.width - self.width - 3px; y: (parent.height - self.height) / 2; size: 28px * Theme.scale; icon: Icons.folder; tip: @tr("Browse"); clicked => { Api.tool-folder-pick(); } }
+                        }
+                        // The kind of network scan, in the order of the engine's `Profile::ALL`.
+                        if root.list[root.at].id == "network" : Choice {
+                            width: 170px * Theme.scale;
+                            hint: @tr("Scan type");
+                            options: [@tr("Ping scan"), @tr("Fast scan"), @tr("Regular scan"), @tr("Intense scan")];
+                            index <=> Api.scan-profile;
+                        }
+                        b := Field { horizontal-stretch: 1; visible: root.list[root.at].b != ""; placeholder: root.list[root.at].b; accepted => { Api.tool-run(root.list[root.at].id, a.text, b.text); } }
+                        Button { primary: !Api.tool-busy; text: Api.tool-busy ? @tr("Stop") : @tr("Start"); clicked => { if (Api.tool-busy) { Api.tool-stop(); } else { Api.tool-run(root.list[root.at].id, a.text, b.text); } } }
+                    }
+                    // The intense scan tries every port: say before it starts that it is slow.
+                    if root.list[root.at].id == "network" && Api.scan-profile == 3 : HorizontalLayout {
+                        spacing: 7px;
+                        VerticalLayout { alignment: center; Icon { source: Icons.warn; tone: Theme.warn; size: 14px * Theme.scale; } }
+                        Label { horizontal-stretch: 1; text: @tr("This scan checks every TCP port and common UDP ports, and can take a long time."); wrap: word-wrap; font-size: Theme.t-small; color: Theme.warn; }
+                    }
+                    Area { vertical-stretch: 1; read-only: true; text: Api.tool-out; placeholder: @tr("Results appear here."); }
+                }
+            }
+        }
+    }
+}
+
+// Small servers this computer can run for others.
+export component ServersPage inherits Rectangle {
+    // Which server is chosen.
+    property <int> server <=> Api.server-at;
+    // What was typed for one server is not for another.
+    changed server => { Api.peers = []; Api.server-form.password = ""; Api.server-form.port = ""; Api.server-form.writes = false; Api.server-form.list = ""; }
+    property <ServerRow> chosen: server >= 0 && server < Api.servers.length ? Api.servers[server] : { };
+    init => { if (root.server < 0) { root.server = 0; } }
+    VerticalLayout {
+        PageHead { title: @tr("Local servers"); note: @tr("Small servers this computer can run for others."); }
+        // For every server at once.
+        HorizontalLayout {
+          padding-left: Theme.s4;
+          padding-right: Theme.s4;
+          Panel {
+            height: share.preferred-height;
+            share := VerticalLayout {
+                padding-left: Theme.s4;
+                padding-right: Theme.s4;
+                padding-top: Theme.s2;
+                padding-bottom: Theme.s2;
+                spacing: Theme.s2;
+                Toggle { text: @tr("Let other computers connect"); note: @tr("When off, only programs on this computer can reach your servers."); value: Api.server-network; changed(v) => { Api.server-share(v); } }
+                if Api.server-network && Api.server-firewall != "" : HorizontalLayout {
+                    spacing: Theme.s2;
+                    VerticalLayout { alignment: center; Icon { source: Icons.lock; tone: Api.server-firewall-fix ? Theme.warn : Theme.soft; size: 16px * Theme.scale; } }
+                    Label { horizontal-stretch: 1; text: Api.server-firewall; font-size: Theme.t-small; color: Api.server-firewall-fix ? Theme.warn : Theme.soft; wrap: word-wrap; vertical-alignment: center; }
+                }
+                // An older rule lets other computers reach every port of Shellglow, even when no server runs.
+                if Api.server-network && Api.server-firewall-wide : HorizontalLayout {
+                    spacing: Theme.s2;
+                    VerticalLayout { alignment: center; Icon { source: Icons.lock; tone: Theme.warn; size: 16px * Theme.scale; } }
+                    Label { horizontal-stretch: 1; text: @tr("An older rule lets other computers reach every port Shellglow listens on, even when no server runs."); font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; vertical-alignment: center; }
+                    VerticalLayout {
+                        alignment: center;
+                        // Windows asks for an administrator's yes before it changes anything.
+                        Button { busy: Api.server-firewall-busy; enabled: !Api.server-firewall-busy; icon: Icons.lock; text: @tr("Remove it"); clicked => { Api.server-firewall-tidy(); } }
+                    }
+                }
+            }
+          }
+        }
+        HorizontalLayout {
+            padding-top: Theme.s3;
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s4;
+            spacing: Theme.s3;
+            vertical-stretch: 1;
+            Panel {
+                horizontal-stretch: 1;
+                min-width: 120px * Theme.scale;
+                max-width: 200px * Theme.scale;
+                Flickable {
+                    content-height: Api.servers.length * 36px * Theme.scale + 12px;
+                    VerticalLayout {
+                        alignment: start;
+                        padding: 6px;
+                        for s[i] in Api.servers : Button {
+                            height: 36px * Theme.scale;
+                            leading: true;
+                            quiet: i != root.server;
+                            text: s.title;
+                            clicked => { root.server = i; }
+                            if s.enabled : Rectangle { x: parent.width - 22px * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: s.running ? Theme.good : Theme.faint; }
+                        }
+                    }
+                }
+            }
+            Panel {
+                horizontal-stretch: 3;
+                // A server with many settings and clients scrolls rather than losing its log.
+                detail := Flickable {
+                content-height: inner.height;
+                inner := VerticalLayout {
+                    width: detail.width;
+                    height: max(detail.height, self.preferred-height);
+                    padding: Theme.s5;
+                    spacing: Theme.s4;
+                    HorizontalLayout {
+                        spacing: Theme.s3;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 4px;
+                            Label { text: root.chosen.title; font-size: Theme.t-title; font-weight: 650; }
+                            Label { text: root.chosen.note; color: Theme.soft; wrap: word-wrap; }
+                        }
+                        VerticalLayout {
+                            alignment: start;
+                            Button {
+                                primary: !root.chosen.running;
+                                danger: root.chosen.running;
+                                enabled: root.chosen.enabled;
+                                text: root.chosen.running ? @tr("Stop") : @tr("Start");
+                                clicked => { Api.server-toggle(root.chosen.id); }
+                            }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+                    Toggle { text: @tr("Turn this server on"); note: root.chosen.locked ? @tr("Set by your organisation") : root.chosen.enabled ? @tr("It only runs once you press Start.") : @tr("Turn this on first, then press Start."); enabled: !root.chosen.locked && root.chosen.id != ""; value: root.chosen.enabled; changed(v) => { Api.server-enable(root.chosen.id, v); } }
+                    if root.chosen.folder : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Field { horizontal-stretch: 1; label: @tr("Folder"); text <=> Api.server-form.folder; placeholder: @tr("Choose a folder first"); }
+                        VerticalLayout { alignment: end; Button { text: @tr("Choose"); icon: Icons.folder; clicked => { Api.server-folder(); } } }
+                    }
+                    if !root.chosen.dhcp : HorizontalLayout {
+                        spacing: Theme.s3;
+                        if root.chosen.password : Field { horizontal-stretch: 1; label: @tr("Password (username: shellglow)"); secret: true; text <=> Api.server-form.password; }
+                        Field { width: 130px * Theme.scale; label: @tr("Port"); placeholder: root.chosen.port; text <=> Api.server-form.port; }
+                        // How far from a reference clock it says it is: devices prefer the lowest they can reach.
+                        if root.chosen.id == "NTP" : Field { width: 150px * Theme.scale; label: @tr("Stratum (1 to 15)"); placeholder: Api.ntp-stratum; text <=> Api.server-form.stratum; }
+                        if !root.chosen.password : Rectangle { horizontal-stretch: 1; }
+                    }
+                    if root.chosen.list : Area { height: 130px * Theme.scale; label: root.chosen.port == "53" ? @tr("One name on each line: an address, then its names") : @tr("One job on each line: minute, hour, day, month, weekday, then the command"); text <=> Api.server-form.list; }
+                    if root.chosen.writes : Toggle { text: @tr("Let others change files"); value: Api.server-form.writes; changed(v) => { Api.server-form.writes = v; } }
+                    if root.chosen.dhcp : HorizontalLayout {
+                        spacing: Theme.s3;
+                        Field { horizontal-stretch: 1; label: @tr("First address"); mono: true; text <=> Api.server-form.first; }
+                        Field { horizontal-stretch: 1; label: @tr("Last address"); mono: true; text <=> Api.server-form.last; }
+                    }
+                    if root.chosen.dhcp : HorizontalLayout {
+                        spacing: Theme.s3;
+                        Field { horizontal-stretch: 1; label: @tr("Network mask"); mono: true; text <=> Api.server-form.mask; }
+                        Field { horizontal-stretch: 1; label: @tr("Lease (minutes)"); text <=> Api.server-form.minutes; }
+                    }
+                    if root.chosen.id == "Speed test" : HorizontalLayout {
+                        spacing: Theme.s2;
+                        target := Field { horizontal-stretch: 1; label: @tr("Measure to another Shellglow"); placeholder: @tr("Its address, such as 192.168.1.20"); accepted(t) => { Api.speed-test(t); } }
+                        VerticalLayout { alignment: end; Button { primary: true; enabled: !Api.speed-busy; text: Api.speed-busy ? @tr("Measuring…") : @tr("Measure"); clicked => { Api.speed-test(target.text); } } }
+                    }
+                    if root.chosen.dhcp : HorizontalLayout {
+                        alignment: start;
+                        Button { icon: Icons.key; text: @tr("DHCP reservations") + (Api.reservations.length > 0 ? "  (" + Api.reservations.length + ")" : ""); clicked => { Api.reservations-open = true; } }
+                    }
+                    if root.chosen.dhcp : HorizontalLayout {
+                        spacing: Theme.s3;
+                        Field { horizontal-stretch: 1; label: @tr("This computer's address"); mono: true; text <=> Api.server-form.server; }
+                        Field { horizontal-stretch: 1; label: @tr("Router"); mono: true; placeholder: @tr("None"); text <=> Api.server-form.router; }
+                    }
+                    if root.chosen.dhcp : Field { label: @tr("DNS servers"); mono: true; placeholder: @tr("None"); text <=> Api.server-form.dns; }
+                    if root.chosen.running : HorizontalLayout { spacing: 8px; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.good; } } Label { text: @tr("Running at {}", root.chosen.address); font-family: Theme.mono; horizontal-stretch: 1; } }
+                    // Whether other computers can reach it, and that its port is open only while it runs.
+                    if root.chosen.running && root.chosen.reach != "" : Label { text: root.chosen.reach; font-size: Theme.t-small; color: root.chosen.reach-warn ? Theme.warn : Theme.soft; wrap: word-wrap; }
+                    // Who has used it: connected clients, or for servers without connections, who asked and
+                    // whether they were answered.
+                    if root.chosen.running || Api.peers.length > 0 : VerticalLayout {
+                        spacing: 6px;
+                        HorizontalLayout {
+                            Label { text: root.chosen.dhcp ? @tr("Devices") : @tr("Clients"); font-weight: 600; horizontal-stretch: 1; vertical-alignment: center; }
+                            Label { text: Api.peers.length; color: Theme.soft; font-size: Theme.t-small; vertical-alignment: center; }
+                        }
+                        Rectangle {
+                            height: clamp(Api.peers.length * 34px * Theme.scale + 8px, 44px * Theme.scale, 200px * Theme.scale);
+                            border-radius: Theme.r1;
+                            background: Theme.ground;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            clip: true;
+                            if Api.peers.length == 0 : Label { x: 12px; text: @tr("No one has used it yet."); color: Theme.soft; font-size: Theme.t-small; }
+                            Flickable {
+                                content-height: Api.peers.length * 34px * Theme.scale + 8px;
+                                VerticalLayout {
+                                    alignment: start;
+                                    padding: 4px;
+                                    for p[i] in Api.peers : Rectangle {
+                                        height: 34px * Theme.scale;
+                                        border-radius: Theme.r1;
+                                        background: pt.has-hover ? Theme.hover : transparent;
+                                        pt := TouchArea { }
+                                        HorizontalLayout {
+                                            padding-left: 10px;
+                                            padding-right: 10px;
+                                            spacing: Theme.s3;
+                                            VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: p.state == 1 || p.state == 2 ? Theme.good : p.state == 3 ? Theme.warn : p.state == 4 ? Theme.accent : Theme.faint; } }
+                                            Label { width: 190px * Theme.scale; text: p.address; font-family: Theme.mono; font-size: Theme.t-small; }
+                                            Label {
+                                                width: 110px * Theme.scale;
+                                                text: root.chosen.dhcp ? (p.state == 1 ? p.ip : @tr("offered")) : p.state == 1 ? @tr("connected") : p.state == 2 ? @tr("answered") : p.state == 3 ? @tr("not answered") : p.state == 4 ? @tr("received") : @tr("left");
+                                                font-size: Theme.t-small;
+                                                color: p.state == 3 ? Theme.warn : Theme.soft;
+                                            }
+                                            Label { horizontal-stretch: 1; text: p.last; font-size: Theme.t-small; color: Theme.soft; }
+                                            Label { text: p.times > 1 ? p.when + "  ×" + p.times : p.when; font-size: Theme.t-small; color: Theme.faint; horizontal-alignment: right; }
+                                            if p.can-reserve : VerticalLayout { alignment: center; Button { height: 26px * Theme.scale; quiet: true; text: @tr("Reserve"); clicked => { Api.reserve(p.address, p.ip); } } }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    Area { vertical-stretch: 1; min-height: 120px * Theme.scale; read-only: true; text: Api.server-log; placeholder: @tr("What happens appears here."); }
+                }
+                }
+            }
+        }
+    }
+}
+
+// What an AI program asks for, shown over whatever page is open, so it isn't missed while one is elsewhere.
+// The same question, with the same answers, as on the AI page.
+export component AskBanner inherits Rectangle {
+    // The first one that waits; the others follow as each is answered.
+    property <ApprovalRow> ask: Api.approvals[0];
+    height: body.preferred-height;
+    border-radius: Theme.r2;
+    background: Theme.raised;
+    border-width: 1px;
+    border-color: Theme.accent;
+    drop-shadow-blur: Theme.solid ? 0px : 18px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: Theme.shade;
+    accessible-role: groupbox;
+    accessible-label: @tr("Waiting for you");
+    // Nothing behind it takes a press meant for it.
+    TouchArea { }
+    body := VerticalLayout {
+        padding: Theme.s3;
+        spacing: Theme.s1;
+        HorizontalLayout {
+            spacing: Theme.s2;
+            VerticalLayout { alignment: center; Icon { source: Icons.ai; tone: Theme.accent; size: 16px * Theme.scale; } }
+            Label { horizontal-stretch: 1; text: root.ask.host == "" ? @tr("{} wants to do this", Words.asker(root.ask.program, root.ask.who)) : @tr("{} wants to do this on {}", Words.asker(root.ask.program, root.ask.who), root.ask.host); font-weight: 600; wrap: word-wrap; }
+            if Api.approvals.length > 1 : Label { text: @tr("and {} more", Api.approvals.length - 1); color: Theme.soft; font-size: Theme.t-small; }
+        }
+        Label { text: root.ask.why; font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; }
+        // All of it, however long: what can't be read can't be allowed.
+        Rectangle {
+            height: min(96px * Theme.scale, whole.preferred-height + 12px);
+            background: Theme.ground;
+            border-radius: Theme.r1;
+            clip: true;
+            Flickable {
+                x: 8px; y: 6px;
+                width: parent.width - 16px;
+                height: parent.height - 12px;
+                content-height: whole.preferred-height;
+                whole := Label { width: parent.width; height: self.preferred-height; text: root.ask.what; font-family: Theme.mono; font-size: Theme.t-small; wrap: char-wrap; overflow: clip; }
+            }
+        }
+        if root.ask.stand : Label { text: @tr("Always allow: this exact command, on this host, from this program, from now on."); font-size: Theme.t-small; color: Theme.faint; wrap: word-wrap; }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            padding-top: Theme.s1;
+            Button { quiet: true; text: @tr("Open AI access"); clicked => { Api.go("ai"); } }
+            Rectangle { horizontal-stretch: 1; }
+            if root.ask.stand : Button { quiet: true; text: @tr("Always allow"); enabled: Api.approvals-calm; clicked => { Api.approve-always(root.ask.id); } }
+            Rectangle { width: Theme.s2; }
+            Button { text: @tr("No"); clicked => { Api.approve(root.ask.id, false); } }
+            Button { primary: true; text: @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(root.ask.id, true); } }
+        }
+    }
+}
+
+// What AI programs asked for, and what they were told: the AI audit log, narrowed to the kinds of entry chosen.
+// Which kinds are shown is read off the window's thread, with the log, so a long log never slows the page.
+component AuditPanel inherits Panel {
+    VerticalLayout {
+        HorizontalLayout {
+            height: max(36px * Theme.scale, Theme.control + Theme.s2);
+            padding-left: Theme.s3;
+            padding-right: 6px;
+            spacing: Theme.s2;
+            Label { horizontal-stretch: 1; vertical-alignment: center; text: @tr("AI Audit Log"); font-weight: 600; font-size: Theme.t-small; color: Theme.soft; }
+            VerticalLayout {
+                alignment: center;
+                MultiSelect {
+                    width: 180px * Theme.scale;
+                    hint: @tr("Kinds of entry to show");
+                    options: Api.audit-kinds;
+                    picked: Api.audit-shown;
+                    summary: Api.audit-summary;
+                    toggled(i, on) => { Api.audit-show(i, on); }
+                }
+            }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            if Api.audit.length == 0 : Label { x: Theme.s3; y: Theme.s2; text: Api.audit-narrowed ? @tr("Nothing of the kinds chosen.") : @tr("Nothing yet."); color: Theme.soft; font-size: Theme.t-small; }
+            Rows { count: Api.audit.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for a in Api.audit : Line { plain: true; icon: a.on ? Icons.check : Icons.close; icon-tone: a.on ? Theme.good : Theme.bad; title: a.title; detail: a.detail; } } }
+        }
+    }
+}
+
+export component AiPage inherits Rectangle {
+    // Too narrow for two columns: what was asked goes below the rest.
+    property <bool> narrow: root.width < 760px * Theme.scale;
+    property <int> scope: 0;
+    property <int> mode: 1;
+    property <int> program: 0;
+    property <int> shown-programs: Api.assistants.length + (Api.web-on ? 1 : 0);
+    // A list that got shorter can't leave a choice pointing at nothing.
+    property <int> scopes: Api.scope-names.length;
+    property <int> programs: Api.program-names.length;
+    changed scopes => { if (root.scope >= root.scopes) { root.scope = 0; } }
+    changed programs => { if (root.program >= root.programs) { root.program = 0; } }
+    VerticalLayout {
+        PageHead {
+            title: @tr("AI access");
+            note: Api.ai-state;
+            if Api.ai-on : Button { danger: true; text: @tr("Stop everything now"); icon: Icons.stop; clicked => { Api.ai-kill(); } }
+            Button { primary: !Api.ai-on; text: Api.ai-on ? @tr("Turn off") : @tr("Turn on"); clicked => { Api.ai-toggle(!Api.ai-on); } }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s4;
+            spacing: Theme.s3;
+            vertical-stretch: 1;
+            // On a small window the column scrolls instead of squeezing the rules away.
+            left := Flickable {
+                horizontal-stretch: 2;
+                min-width: 260px * Theme.scale;
+                content-height: column.height;
+                column := VerticalLayout {
+                width: left.width;
+                height: max(left.height, self.preferred-height);
+                spacing: Theme.s3;
+                if Api.approvals.length > 0 : Panel {
+                    title: @tr("Waiting for you");
+                    height: min(max(root.height * 0.45, 230px * Theme.scale), 36px * Theme.scale + asks.preferred-height);
+                    Flickable {
+                        content-height: asks.preferred-height;
+                        asks := VerticalLayout {
+                        width: parent.width;
+                        height: self.preferred-height;
+                        padding: 10px;
+                        spacing: 8px;
+                        for p in Api.approvals : Rectangle {
+                            border-radius: Theme.r1;
+                            background: Theme.tint;
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 4px;
+                                Label { text: p.host == "" ? @tr("{} wants to do this", Words.asker(p.program, p.who)) : @tr("{} wants to do this on {}", Words.asker(p.program, p.who), p.host); font-weight: 600; wrap: word-wrap; }
+                                Label { text: p.why; font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; }
+                                // All of it, however long: what can't be read can't be allowed.
+                                Rectangle {
+                                    height: min(180px * Theme.scale, whole.preferred-height + 12px);
+                                    background: Theme.ground;
+                                    border-radius: Theme.r1;
+                                    clip: true;
+                                    Flickable {
+                                        x: 8px; y: 6px;
+                                        width: parent.width - 16px;
+                                        height: parent.height - 12px;
+                                        content-height: whole.preferred-height;
+                                        whole := Label { width: parent.width; height: self.preferred-height; text: p.what; font-family: Theme.mono; font-size: Theme.t-small; wrap: char-wrap; overflow: clip; }
+                                    }
+                                }
+                                // Only this command, word for word, on this host, from this program.
+                                if p.stand : Label { text: @tr("Always allow: this exact command, on this host, from this program, from now on."); font-size: Theme.t-small; color: Theme.faint; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    if p.stand : Button { quiet: true; text: @tr("Always allow"); enabled: Api.approvals-calm; clicked => { Api.approve-always(p.id); } }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    Button { text: @tr("No"); clicked => { Api.approve(p.id, false); } }
+                                    Button { primary: true; text: @tr("Allow once"); enabled: Api.approvals-calm; clicked => { Api.approve(p.id, true); } }
+                                }
+                            }
+                        }
+                        }
+                    }
+                }
+                Panel {
+                    title: @tr("AI programs");
+                    height: 36px * Theme.scale + programs-list.preferred-height;
+                    programs-list := VerticalLayout {
+                        padding: 8px;
+                        spacing: 4px;
+                        alignment: start;
+                        if root.shown-programs == 0 : HorizontalLayout { padding-left: Theme.s2; Label { height: 36px * Theme.scale; text: @tr("None is connected yet."); color: Theme.soft; } }
+                        for p in Api.assistants : Line {
+                            plain: true;
+                            icon: Icons.ai;
+                            icon-tone: p.on ? Theme.good : Theme.soft;
+                            title: p.title;
+                            detail: p.detail;
+                            room: 130px * Theme.scale;
+                            Button {
+                                x: parent.width - self.width - 8px;
+                                y: (parent.height - self.height) / 2;
+                                width: 116px * Theme.scale;
+                                primary: !p.on && !p.busy;
+                                // While it works, pressing it again takes that back.
+                                busy: p.busy;
+                                text: p.busy ? @tr("Cancel") : p.on ? @tr("Disconnect") : @tr("Connect");
+                                clicked => { Api.ai-connect(p.id, !p.on); }
+                            }
+                        }
+                        // Assistants on the web: what to do with the address needs room to be read.
+                        if Api.web-on : Rectangle {
+                            border-radius: Theme.r2;
+                            height: web.preferred-height;
+                            web := HorizontalLayout {
+                                padding: 10px;
+                                spacing: Theme.s3;
+                                Rectangle {
+                                    width: 32px * Theme.scale;
+                                    height: 32px * Theme.scale;
+                                    border-radius: Theme.r1;
+                                    background: Theme.raised;
+                                    Icon { source: Icons.globe; tone: Api.web-tunnel-up ? Theme.good : Theme.soft; size: 17px * Theme.scale; }
+                                }
+                                VerticalLayout {
+                                    horizontal-stretch: 1;
+                                    spacing: 4px;
+                                    Label { text: @tr("Assistants on the web"); font-weight: 500; }
+                                    Label { text: Api.web-state; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                                    HorizontalLayout {
+                                        spacing: Theme.s1;
+                                        alignment: start;
+                                        padding-top: 4px;
+                                        if Api.web-can-tunnel && !Api.web-tunnel-up : Button { busy: Api.web-busy; enabled: !Api.web-busy; text: @tr("Open a tunnel"); clicked => { Api.web-tunnel(); } }
+                                        Button { icon: Icons.copy; text: @tr("Copy address"); clicked => { Api.web-copy(); } }
+                                        Button { text: @tr("Turn off"); clicked => { Api.web-toggle(false); } }
+                                    }
+                                }
+                            }
+                        }
+                        HorizontalLayout {
+                            alignment: end;
+                            padding-right: 8px;
+                            Button { primary: Api.ai-on && root.shown-programs == 0; icon: Icons.plus; text: @tr("Add an AI program"); clicked => { Api.ai-add-open = true; } }
+                        }
+                    }
+                }
+                Panel {
+                    title: @tr("What AI programs may do");
+                    vertical-stretch: 1;
+                    min-height: 240px * Theme.scale;
+                    VerticalLayout {
+                        padding: 10px;
+                        spacing: 6px;
+                        HorizontalLayout {
+                            spacing: Theme.s2;
+                            Choice { horizontal-stretch: 2; min-width: 110px * Theme.scale; hint: @tr("Where"); options: Api.scope-names; index <=> root.scope; }
+                            Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; max-width: 180px * Theme.scale; hint: @tr("How much"); options: [@tr("Look only"), @tr("Ask me each time"), @tr("Ask once per session"), @tr("Allow")]; index <=> root.mode; }
+                            Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; max-width: 180px * Theme.scale; hint: @tr("For"); options: Api.program-names; index <=> root.program; }
+                            Button { text: @tr("Add"); icon: Icons.plus; clicked => { Api.grant-add(root.scope, root.mode, root.program); } }
+                        }
+                        if Api.grants.length == 0 : Label { text: @tr("Nothing is shared yet. Choose where, how much and for which program, then press Add."); color: Theme.soft; font-size: Theme.t-small; wrap: word-wrap; }
+                        Flickable {
+                            vertical-stretch: 1;
+                            min-height: 80px * Theme.scale;
+                            content-height: rules.preferred-height;
+                            rules := VerticalLayout {
+                                width: parent.width;
+                                height: self.preferred-height;
+                                alignment: start;
+                                spacing: 4px;
+                                for g in Api.grants : Line { plain: true; icon: Icons.ai; title: g.title; detail: g.detail; room: 44px * Theme.scale; IconButton { x: parent.width - self.width - 8px; y: (parent.height - self.height) / 2; icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.grant-remove(g.id); } } }
+                                if Api.standing.length > 0 : HorizontalLayout { padding-left: Theme.s2; Label { height: 30px * Theme.scale; vertical-alignment: bottom; text: @tr("Always allowed"); font-weight: 600; font-size: Theme.t-small; color: Theme.soft; } }
+                                // The command whole, in the terminal's font: what was allowed for good must be readable.
+                                for s in Api.standing : Rectangle {
+                                    border-radius: Theme.r2;
+                                    height: stood.preferred-height;
+                                    accessible-role: list-item;
+                                    accessible-label: s.title;
+                                    stood := HorizontalLayout {
+                                        padding: 10px;
+                                        spacing: Theme.s3;
+                                        VerticalLayout { alignment: center; Icon { source: Icons.check; tone: Theme.good; size: 16px * Theme.scale; } }
+                                        VerticalLayout {
+                                            horizontal-stretch: 1;
+                                            spacing: 2px;
+                                            Label { text: s.title; font-family: Theme.mono; font-size: Theme.t-small; wrap: char-wrap; overflow: clip; }
+                                            Label { text: s.detail; font-size: Theme.t-small; color: Theme.soft; }
+                                        }
+                                        VerticalLayout { alignment: center; Button { quiet: true; icon: Icons.trash; text: @tr("Take back"); clicked => { Api.standing-remove(s.id); } } }
+                                    }
+                                }
+                            }
+                        }
+                        Label { text: @tr("Private keys, password stores and system secrets are always refused."); color: Theme.soft; font-size: Theme.t-small; wrap: word-wrap; }
+                    }
+                }
+                if root.narrow : AuditPanel { height: 240px * Theme.scale; }
+                }
+            }
+            if !root.narrow : AuditPanel {
+                horizontal-stretch: 1;
+                min-width: 160px * Theme.scale;
+            }
+        }
+    }
+}
+
+// What this program is, with its logo glowing slowly.
+component About inherits Rectangle {
+    // From 0 to 1 and back, for as long as the page is open; still when motion is reduced.
+    property <float> breath: 0;
+    init => { if (!Theme.still) { self.breath = 1; } }
+    animate breath { duration: Theme.m-breath; easing: ease-in-out; iteration-count: -1; direction: alternate; }
+    // Centred when it fits; on a short window it scrolls instead of losing its foot.
+    Flickable {
+    content-height: about.height;
+    about := VerticalLayout {
+        width: parent.width;
+        height: max(root.height, self.preferred-height);
+        alignment: center;
+        spacing: Theme.s3;
+        padding-left: Theme.s5;
+        padding-right: Theme.s5;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 168px * Theme.scale;
+                height: 168px * Theme.scale;
+                // The glow: a shadow of the logo's own shape, in its orange, growing and fading.
+                Rectangle {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 128px * Theme.scale;
+                    height: 128px * Theme.scale;
+                    border-radius: 30px * Theme.scale;
+                    background: Theme.logo-ground;
+                    drop-shadow-color: Theme.logo-glow.with-alpha(0.18 + 0.32 * root.breath);
+                    drop-shadow-blur: (18px + 26px * root.breath) * Theme.scale;
+                }
+                Image {
+                    x: (parent.width - self.width) / 2;
+                    y: (parent.height - self.height) / 2;
+                    width: 128px * Theme.scale;
+                    height: 128px * Theme.scale;
+                    // The organisation's own About logo, when policy sets one; "Powered by Shellglow" stays below.
+                    source: Api.about-logo.width > 0 ? Api.about-logo : Icons.logo;
+                    image-fit: contain;
+                }
+            }
+        }
+        Rectangle { height: Theme.s3; }
+        Label { text: "Shellglow"; font-size: Theme.t-title * 1.6; font-weight: 700; horizontal-alignment: center; }
+        Label { text: Api.about-version; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: center; }
+        // The spacers keep the column as wide as the page: a narrow line alone would narrow all of it.
+        HorizontalLayout {
+            Rectangle { horizontal-stretch: 1; }
+            Label {
+                text: @tr("An SSH and terminal workspace: your hosts, terminals, files, forwarding and small servers in one place.");
+                color: Theme.soft;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+                horizontal-stretch: 0;
+                max-width: 520px * Theme.scale;
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        Label { text: @tr("Free software under the GNU General Public License, version 3."); color: Theme.soft; font-size: Theme.t-small; horizontal-alignment: center; wrap: word-wrap; }
+        // Always there, whatever branding policy says (ADR 0005 B1).
+        Label { text: @tr("Powered by Shellglow"); color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: center; }
+        Rectangle { height: Theme.s2; }
+        HorizontalLayout {
+            alignment: center;
+            spacing: Theme.s2;
+            Button { icon: Icons.globe; text: @tr("GitHub"); clicked => { Api.open-web(Api.about-link); } }
+            if Api.policies.length > 0 : Button { icon: Icons.lock; text: @tr("Policies"); clicked => { Api.policies-open = true; } }
+            if Api.update-managed : Label { text: @tr("Updates are managed by your organisation"); color: Theme.soft; font-size: Theme.t-small; }
+            if Api.update-allowed && Api.update-version == "" : Button { icon: Icons.refresh; text: @tr("Check for updates"); busy: Api.update-step == 1; enabled: Api.update-step != 1; clicked => { Api.update-check(); } }
+            if Api.update-version != "" && Api.update-step != 9 : Button { primary: true; icon: Icons.down; text: @tr("Update to {}", Api.update-version); clicked => { Api.update-show(); } }
+        }
+        if Api.update-step == 9 : Label { text: @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", Api.update-version); color: Theme.good; font-size: Theme.t-small; horizontal-alignment: center; wrap: word-wrap; }
+        if Api.update-step == 2 && Api.update-version == "" : Label { text: @tr("This is the newest version."); color: Theme.soft; font-size: Theme.t-small; horizontal-alignment: center; }
+        // What the organisation adds (ADR 0005 B1), each only when its policy is set.
+        if Api.welcome != "" : HorizontalLayout {
+            Rectangle { horizontal-stretch: 1; }
+            Label { text: Api.welcome; color: Theme.soft; wrap: word-wrap; horizontal-alignment: center; horizontal-stretch: 0; max-width: 520px * Theme.scale; }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        if Api.helpdesk-name != "" || Api.helpdesk-email != "" || Api.helpdesk-phone != "" || Api.helpdesk-url != "" : VerticalLayout {
+            spacing: Theme.s1;
+            Label { text: Api.helpdesk-name != "" ? @tr("Help: {}", Api.helpdesk-name) : @tr("Help"); font-weight: 600; horizontal-alignment: center; }
+            if Api.helpdesk-phone != "" : Label { text: Api.helpdesk-phone; color: Theme.soft; font-size: Theme.t-small; horizontal-alignment: center; }
+            HorizontalLayout {
+                alignment: center;
+                spacing: Theme.s2;
+                if Api.helpdesk-email != "" : Button { icon: Icons.link; text: Api.helpdesk-email; clicked => { Api.open-web("mailto:" + Api.helpdesk-email); } }
+                if Api.helpdesk-url != "" : Button { icon: Icons.globe; text: @tr("Helpdesk website"); clicked => { Api.open-web(Api.helpdesk-url); } }
+            }
+        }
+        for d in Api.docs : HorizontalLayout { alignment: center; Button { icon: Icons.link; text: d.title; clicked => { Api.open-web(d.id); } } }
+    }
+    }
+}
+
+// About → Policies (ADR 0004 M8): every value a policy source set, where it came from and whether it applies.
+component PoliciesView inherits Rectangle {
+    VerticalLayout {
+        PageHead {
+            title: @tr("Policies");
+            note: @tr("What your organisation decided for this copy, and where each value comes from.");
+            Button { icon: Icons.left; text: @tr("Back"); clicked => { Api.policies-open = false; } }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s4;
+            padding-right: Theme.s4;
+            padding-bottom: Theme.s4;
+            vertical-stretch: 1;
+            Panel {
+                horizontal-stretch: 1;
+                Rows { count: Api.policies.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for p in Api.policies : Line {
+                    plain: true;
+                    icon: p.ok ? Icons.check : Icons.warn;
+                    icon-tone: p.ok ? Theme.good : Theme.warn;
+                    title: p.value == "" ? p.key : p.key + "  =  " + p.value;
+                    detail: p.source + "  ·  " + p.status;
+                } } }
+            }
+        }
+    }
+}
+
+// Settings → Keyboard shortcuts (ADR 0033): every action by area, its keys, and changing them.
+component ShortcutsPage inherits VerticalLayout {
+    HorizontalLayout {
+        padding-left: Theme.s5;
+        padding-right: Theme.s5;
+        padding-bottom: Theme.s3;
+        spacing: Theme.s2;
+        Field { horizontal-stretch: 1; icon: Icons.search; placeholder: @tr("Find an action or keys"); accessible-label: @tr("Find an action or keys"); text <=> Api.shortcut-filter; edited(t) => { Api.shortcut-search(t); } }
+        Button { text: @tr("Reset all"); enabled: Api.shortcuts-changed && !Api.shortcuts-locked; clicked => { Api.shortcut-reset-all(); } }
+    }
+    if Api.shortcuts-locked : HorizontalLayout { padding-left: Theme.s5; padding-right: Theme.s5; padding-bottom: Theme.s3; Label { text: @tr("Your organisation manages keyboard shortcuts: they can't be changed here."); color: Theme.warn; font-size: Theme.t-small; wrap: word-wrap; } }
+    if Api.shortcut-rows.length == 0 : HorizontalLayout { padding: Theme.s5; Label { text: @tr("No action has those words or keys."); color: Theme.soft; wrap: word-wrap; } }
+    Flickable {
+        vertical-stretch: 1;
+        content-height: rows.preferred-height + 30px;
+        rows := VerticalLayout {
+            alignment: start;
+            padding-left: Theme.s5;
+            padding-right: Theme.s5;
+            spacing: 6px;
+            for r in Api.shortcut-rows : VerticalLayout {
+                // An area's heading: only words.
+                if r.heading : HorizontalLayout { padding-top: Theme.s3; Label { text: r.title; font-size: Theme.t-small; font-weight: 600; color: Theme.faint; accessible-role: text; accessible-label: r.title; } }
+                if !r.heading : Rectangle {
+                    height: max(62px * Theme.scale, words.preferred-height + 18px, buttons.preferred-height + 18px);
+                    border-radius: Theme.r2;
+                    background: Theme.panel;
+                    border-width: 1px;
+                    border-color: Theme.line;
+                    // Recording done or cancelled: the keyboard comes back to this row.
+                    property <int> turn: Api.shortcut-focus-turn;
+                    changed turn => { if (Api.shortcut-focus == r.id) { change.take-focus(); } }
+                    HorizontalLayout {
+                        padding-left: Theme.s4;
+                        padding-right: Theme.s4;
+                        spacing: Theme.s4;
+                        words := VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            Label { text: r.title; font-weight: 500; wrap: word-wrap; }
+                            Label { text: r.state != "" ? r.detail + " · " + r.state : r.detail; font-size: Theme.t-small; color: r.managed ? Theme.warn : Theme.soft; wrap: word-wrap; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                min-width: 110px * Theme.scale;
+                                height: Theme.control;
+                                border-radius: Theme.r1;
+                                background: Theme.ground;
+                                border-width: 1px;
+                                border-color: Theme.line;
+                                Label { x: Theme.s2; width: parent.width - 2 * Theme.s2; text: r.keys != "" ? r.keys : @tr("None"); color: r.keys != "" ? Theme.text : Theme.faint; font-family: Theme.mono; font-size: Theme.t-small; horizontal-alignment: center; }
+                            }
+                        }
+                        buttons := VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: Theme.s2;
+                                change := Button { text: @tr("Change"); name: r.title + ": " + @tr("Change"); description: r.keys != "" ? r.keys : @tr("None"); enabled: !r.managed; clicked => { Api.shortcut-record(r.id); } }
+                                Button { text: @tr("Remove"); name: r.title + ": " + @tr("Remove"); enabled: !r.managed && r.keys != ""; clicked => { Api.shortcut-unbind(r.id); } }
+                                Button { text: @tr("Reset"); name: r.title + ": " + @tr("Reset"); enabled: !r.managed && r.changed; clicked => { Api.shortcut-reset(r.id); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SettingsPage inherits Rectangle {
+    // The controls' column got less room than it was made for.
+    property <bool> tight: root.width * 0.3 < 230px * Theme.scale;
+    HorizontalLayout {
+        // On a narrow window the groups give up room first, and scroll when they don't fit in height.
+        Flickable {
+            width: min(190px * Theme.scale, root.width * 0.28);
+            content-height: groups.preferred-height;
+            groups := VerticalLayout {
+                padding: Theme.s3;
+                padding-top: Theme.s4;
+                alignment: start;
+                spacing: 2px;
+                // Groups under headings that are only words: Tab and a screen reader's buttons go from page to page
+                // (ADR 0033 §1).
+                for n in Api.setting-nav : VerticalLayout {
+                    if n.heading : HorizontalLayout { padding-left: Theme.s3; padding-top: Theme.s2; Label {
+                        height: 22px * Theme.scale;
+                        vertical-alignment: bottom;
+                        text: n.label;
+                        font-size: Theme.t-small;
+                        font-weight: 600;
+                        color: Theme.faint;
+                        accessible-role: text;
+                        accessible-label: n.label;
+                    } }
+                    if !n.heading : Button { leading: true; quiet: n.page != Api.setting-group; checkable: true; checked: n.page == Api.setting-group; text: n.label; clicked => { Api.pick-setting-group(n.page); } }
+                }
+            }
+        }
+        Rectangle { width: 1px; background: Theme.line; }
+        VerticalLayout {
+            if !Api.about-shown : PageHead { title: Api.setting-group < Api.setting-groups.length ? Api.setting-groups[Api.setting-group] : @tr("Settings"); note: Api.about; }
+            if Api.about-shown && !Api.policies-open : About { vertical-stretch: 1; horizontal-stretch: 1; }
+            if Api.about-shown && Api.policies-open : PoliciesView { vertical-stretch: 1; horizontal-stretch: 1; }
+            if Api.shortcuts-shown : ShortcutsPage { vertical-stretch: 1; horizontal-stretch: 1; }
+            if !Api.about-shown && !Api.shortcuts-shown : Flickable {
+                vertical-stretch: 1;
+                content-height: list.preferred-height + 30px;
+                list := VerticalLayout {
+                    alignment: start;
+                    padding-left: Theme.s5;
+                    padding-right: Theme.s5;
+                    spacing: 6px;
+                    for s in Api.settings : Rectangle {
+                        height: max(62px * Theme.scale, words.preferred-height + 18px);
+                        border-radius: Theme.r2;
+                        background: Theme.panel;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        HorizontalLayout {
+                            padding-left: Theme.s4;
+                            padding-right: Theme.s4;
+                            spacing: Theme.s4;
+                            words := VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                Label { text: s.title; font-weight: 500; wrap: word-wrap; }
+                                Label { text: !s.locked ? s.note : s.free-action ? s.from + " · " + s.note : s.from; font-size: Theme.t-small; color: s.locked ? Theme.warn : Theme.soft; wrap: word-wrap; }
+                                // No room beside the switch (large text, a small window): the button goes under the words.
+                                if root.tight && (s.kind == 0 || s.kind == 5) && s.action != "" : HorizontalLayout { alignment: start; padding-top: 4px; Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked || s.free-action; clicked => { Api.setting-action(s.key); } } }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                // A switch whose button went under the words needs only room for itself.
+                                width: root.tight && s.kind == 0 ? 60px * Theme.scale : root.tight && s.kind == 5 ? 0px : min(230px * Theme.scale, root.width * 0.3);
+                                if s.kind == 0 : HorizontalLayout {
+                                    spacing: Theme.s2;
+                                    if !root.tight && s.action != "" : Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked || s.free-action; clicked => { Api.setting-action(s.key); } }
+                                    Toggle { horizontal-stretch: 1; value: s.on; enabled: !s.locked; name: s.title; changed(v) => { Api.set-setting(s.key, v ? "true" : "false"); } }
+                                }
+                                // An action only, such as changing the master password.
+                                if !root.tight && s.kind == 5 && s.action != "" : HorizontalLayout { alignment: end; Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked; clicked => { Api.setting-action(s.key); } } }
+                                if s.kind == 1 : HorizontalLayout { alignment: end; Stepper { width: min(120px * Theme.scale, 230px * Theme.scale, root.width * 0.3); label: s.title; text: s.text; enabled: !s.locked && !s.idle; accepted(t) => { Api.set-setting(s.key, t); } step(by) => { Api.step-setting(s.key, by); } } }
+                                if s.kind == 2 || s.kind == 4 : Field {
+                                    accessible-label: s.title;
+                                    text: s.text;
+                                    // Typing ends the tie to `s.text`: a value set afterwards shows still.
+                                    property <string> told: s.text;
+                                    changed told => { self.text = self.told; }
+                                    enabled: !s.locked;
+                                    accepted(t) => { Api.set-setting(s.key, t); }
+                                    changed has-focus => { if (!self.has-focus && self.text != s.text) { Api.set-setting(s.key, self.text); } }
+                                }
+                                if s.kind == 3 : Choice { hint: s.title; options: s.options; index <=> s.index; enabled: !s.locked; picked(i) => { Api.pick-setting(s.key, i); } }
+                                if s.kind == 6 : MultiSelect { hint: s.title; options: s.options; picked: s.picked; summary: s.text; enabled: !s.locked; toggled(i, on) => { Api.tick-setting(s.key, i, on); } }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

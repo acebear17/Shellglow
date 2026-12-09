@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[workspace]
+resolver = "2"
+members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind"]
+exclude = ["probe"]
+default-members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "GPL-3.0-only"
+repository = "https://github.com/acebear17/Shellglow"
+
+[workspace.dependencies]
+# rPGP logs a secret key's raw bytes at debug level. Shellglow logs nothing through `log` and sets no logger,
+# so every level is compiled out: nothing a library logs can ever be shown, even if a logger is added.
+log = { version = "=0.4.35", default-features = false, features = ["max_level_off", "release_max_level_off"] }
+shellglow-core = { path = "crates/shellglow-core" }
+shellglow-policy = { path = "crates/shellglow-policy" }
+shellglow-mcp = { path = "crates/shellglow-mcp" }
+shellglow-osbind = { path = "crates/shellglow-osbind" }
+slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
+slint-build = "=1.19.1"
+i-slint-backend-testing = "=1.19.1"
+tray-icon = { version = "0.28.0", default-features = false }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros", "process", "fs"] }
+russh = { version = "=0.65.4", default-features = false, features = ["ring", "flate2", "rsa"] }
+russh-sftp = "=4.0.0"
+alacritty_terminal = "=0.26.0"
+rmcp = { version = "=3.12.1", features = ["transport-io", "server"] }
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+notify-rust = "4.19"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+toml = "0.9"
+thiserror = "2"
+zeroize = { version = "1", features = ["derive"] }
+rusqlite = { version = "0.43", features = ["bundled"] }
+portable-pty = "0.9"
+swash = "0.2"
+serialport = { version = "4", default-features = false }
+keyring = { version = "3.6", features = ["windows-native", "async-secret-service", "tokio", "crypto-rust"] }
+regex = "1"
+time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset"] }
+sha2 = "0.10"
+hmac = "0.12"
+base64 = "0.22"
+getrandom = "0.3"
+flate2 = "1"
+des = "0.8"
+tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
+rustls-platform-verifier = "0.6"
+# Checks the signature of an update (ADR 0019); already in the build through rustls.
+ring = "0.17"
+quick-xml = "0.41"
+dirs = "6"
+winreg = "0.55"
+png = "0.18"
+arboard = { version = "3", default-features = false, features = ["wayland-data-control"] }
+webbrowser = "1"
+sys-locale = "0.3"
+# The vault file (ADR 0020 D3). libcrux is pre-1.0: every update is reviewed by hand.
+libcrux-chacha20poly1305 = "=0.0.11"
+libcrux-hkdf = "=0.0.10"
+libcrux-hmac = "=0.0.10"
+argon2 = { version = "=0.5.3", default-features = false, features = ["alloc", "zeroize"] }
+# The built-in Passbolt client (ADR 0023): OpenPGP in pure Rust, no C. Pre-1.0: every update is reviewed by hand.
+pgp = { version = "=0.21.1", default-features = false }
+# KeePassXC's browser protocol (ADR 0031): NaCl's crypto_box (X25519 + XSalsa20-Poly1305), pure Rust.
+# Pre-1.0: every update is reviewed by hand.
+crypto_box = { version = "=0.9.1", default-features = false, features = ["alloc", "salsa20"] }
+rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
+
+[workspace.lints.clippy]
+unwrap_used = "deny"
+expect_used = "deny"
+indexing_slicing = "deny"
+panic = "deny"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4
+strip = true
+
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev]
+debug = "line-tables-only"
+

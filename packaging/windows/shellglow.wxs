@@ -1,0 +1,97 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  One source, two packages (ADR 0004 M5), picked with -d Scope=perMachine or -d Scope=perUser:
+  - perMachine: Program Files, for everyone; needs an administrator. MSI properties set recommended policy.
+  - perUser: %LOCALAPPDATA%\Programs\Shellglow, HKCU only, no administrator prompt. A user can't write
+    HKCU\Software\Policies, so the properties aren't taken there (ADR 0004 M5).
+  Files under the user profile follow ICE38/ICE64: each component's key path is an HKCU value, and every
+  folder made there is removed on uninstall.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+<?if $(var.Scope) = perUser ?>
+  <Package Name="Shellglow" Manufacturer="Shellglow contributors" Version="$(var.Version)" UpgradeCode="3f1e9b52-8c47-4f0a-b2d6-6a9e0c1d4b85" Scope="perUser" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer Shellglow is installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="Shellglow">
+          <Directory Id="FontsDir" Name="fonts" />
+          <Directory Id="PolicyFolder" Name="policy">
+            <Directory Id="PolicyLangFolder" Name="en-US" />
+          </Directory>
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <ComponentGroup Id="Files" Directory="INSTALLFOLDER">
+      <Component Id="App" Guid="b5814501-aac1-412f-806d-f37f04e3c985">
+        <File Id="App" Source="../../target/release/shellglow.exe" />
+        <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Shellglow" Target="[#App]" WorkingDirectory="INSTALLFOLDER" />
+        <RemoveFolder Id="RemoveInstall" On="uninstall" />
+        <RemoveFolder Id="RemovePrograms" Directory="ProgramsFolder" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="App" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Mcp" Guid="f2d62a53-1c25-4771-98b2-09180f03769a">
+        <File Source="../../target/release/shellglow-mcp.exe" />
+        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Mcp" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Licence" Guid="7e3fbc3f-c8da-4b95-b14c-39be545f115b">
+        <File Source="../../LICENSE" />
+        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Licence" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Fonts" Guid="904a0a70-f841-4ea8-875f-eb3ed1a6e39d" Directory="FontsDir">
+        <File Source="../../assets/fonts/OFL.txt" />
+        <RemoveFolder Id="RemoveFonts" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Fonts" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Admx" Guid="e43e0043-7da8-4816-bbf2-f09dcc910aed" Directory="PolicyFolder">
+        <File Source="../../policy/shellglow.admx" />
+        <RemoveFolder Id="RemovePolicy" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Admx" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Adml" Guid="d08d0466-0402-4f56-9b3b-17339a973b40" Directory="PolicyLangFolder">
+        <File Source="../../policy/en-US/shellglow.adml" />
+        <RemoveFolder Id="RemovePolicyLang" On="uninstall" />
+        <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="Adml" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+    <Feature Id="Main"><ComponentGroupRef Id="Files" /></Feature>
+  </Package>
+<?else?>
+  <Package Name="Shellglow" Manufacturer="Shellglow contributors" Version="$(var.Version)" UpgradeCode="7d0c5f0e-6a5b-4d5e-9a0c-5e1d6c8b7a31" Scope="perMachine" Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="A newer Shellglow is installed." />
+    <MediaTemplate EmbedCab="yes" />
+    <!-- Policy defaults an administrator may give at install (msiexec /i ... SHELLGLOW_UPDATES_CHECK=0), written as
+         recommended values: the person may still change them (ADR 0004 M5). Bools are 0 or 1. -->
+    <Property Id="SHELLGLOW_UPDATES_CHECK" Secure="yes" />
+    <Property Id="SHELLGLOW_AI_ACCESS" Secure="yes" />
+    <Property Id="SHELLGLOW_LANGUAGE" Secure="yes" />
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="Shellglow" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+    <ComponentGroup Id="Files" Directory="INSTALLFOLDER">
+      <Component>
+        <File Id="App" Source="../../target/release/shellglow.exe" KeyPath="yes">
+          <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Shellglow" Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
+        </File>
+      </Component>
+      <Component><File Source="../../target/release/shellglow-mcp.exe" /></Component>
+      <Component><File Source="../../LICENSE" /></Component>
+      <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL.txt" /></Component>
+      <Component Subdirectory="policy"><File Source="../../policy/shellglow.admx" /></Component>
+      <Component Subdirectory="policyen-US"><File Source="../../policy/en-US/shellglow.adml" /></Component>
+      <Component Id="RecommendUpdates" Condition="SHELLGLOW_UPDATES_CHECK">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="updates.check" Type="integer" Value="[SHELLGLOW_UPDATES_CHECK]" KeyPath="yes" />
+      </Component>
+      <Component Id="RecommendAiAccess" Condition="SHELLGLOW_AI_ACCESS">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="ai_access.enabled" Type="integer" Value="[SHELLGLOW_AI_ACCESS]" KeyPath="yes" />
+      </Component>
+      <Component Id="RecommendLanguage" Condition="SHELLGLOW_LANGUAGE">
+        <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="ui.language" Type="string" Value="[SHELLGLOW_LANGUAGE]" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+    <Feature Id="Main"><ComponentGroupRef Id="Files" /></Feature>
+  </Package>
+<?endif?>
+</Wix>

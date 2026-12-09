@@ -1,0 +1,647 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Draws the grid: one picture per row, and only the rows that changed.
+
+use super::Terminal;
+use super::highlight::Highlighter;
+use super::theme::{Rgb, TermTheme};
+use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::term::TermMode;
+use alacritty_terminal::term::cell::{Cell, Flags};
+use alacritty_terminal::vte::ansi::{Color, CursorShape, NamedColor};
+use std::collections::HashMap;
+use std::sync::OnceLock;
+use swash::scale::{Render, ScaleContext, Source};
+use swash::zeno::{Angle, Format, Transform};
+use swash::{CacheKey, FontRef};
+
+static REGULAR: &[u8] = include_bytes!("../../../../assets/fonts/JetBrainsMono-Regular.ttf");
+static BOLD: &[u8] = include_bytes!("../../../../assets/fonts/JetBrainsMono-Bold.ttf");
+
+/// How much two colours differ, as WCAG measures it (1 to 21).
+pub fn contrast(a: Rgb, b: Rgb) -> f32 {
+    let l = |c: Rgb| {
+        let f = |v: u8| {
+            let v = f32::from(v) / 255.0;
+            if v <= 0.03928 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) }
+        };
+        0.2126 * f(c.0) + 0.7152 * f(c.1) + 0.0722 * f(c.2)
+    };
+    let (x, y) = (l(a), l(b));
+    (x.max(y) + 0.05) / (x.min(y) + 0.05)
+}
+
+/// One font file in memory.
+#[derive(Clone)]
+struct Face {
+    data: std::sync::Arc<std::borrow::Cow<'static, [u8]>>,
+    offset: u32,
+    key: CacheKey,
+}
+impl Face {
+    fn new(data: std::borrow::Cow<'static, [u8]>) -> Option<Self> {
+        let f = FontRef::from_index(&data, 0)?;
+        let (offset, key) = (f.offset, f.key);
+        Some(Self { data: std::sync::Arc::new(data), offset, key })
+    }
+    fn font(&self) -> FontRef<'_> {
+        FontRef { data: &self.data, offset: self.offset, key: self.key }
+    }
+}
+
+/// Fonts to try, in order, for characters the main font does not have. Read on first need.
+fn fallback_faces() -> &'static [Face] {
+    static FACES: OnceLock<Vec<Face>> = OnceLock::new();
+    FACES.get_or_init(|| {
+        let paths: Vec<String> = if cfg!(windows) {
+            let root = std::env::var("WINDIR").unwrap_or_else(|_| "C:/Windows".into());
+            ["seguisym.ttf", "segoeui.ttf", "YuGothM.ttc", "msyh.ttc", "malgun.ttf", "consola.ttf"]
+                .iter()
+                .map(|f| format!("{root}/Fonts/{f}"))
+                .collect()
+        } else {
+            [
+                "truetype/dejavu/DejaVuSansMono.ttf",
+                "TTF/DejaVuSansMono.ttf",
+                "dejavu-sans-mono-fonts/DejaVuSansMono.ttf",
+                "opentype/noto/NotoSansCJK-Regular.ttc",
+                "noto-cjk/NotoSansCJK-Regular.ttc",
+                "google-noto-sans-cjk-fonts/NotoSansCJK-Regular.ttc",
+                "truetype/noto/NotoSansSymbols2-Regular.ttf",
+                "noto/NotoSansSymbols2-Regular.ttf",
+            ]
+            .iter()
+            .map(|f| format!("/usr/share/fonts/{f}"))
+            .collect()
+        };
+        paths.iter().filter_map(|p| Face::new(std::fs::read(p).ok()?.into())).collect()
+    })
+}
+
+struct Glyph {
+    left: i32,
+    top: i32,
+    w: usize,
+    alpha: Vec<u8>,
+}
+
+/// A row's pixels, 3 bytes each (red, green, blue).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct RowImage {
+    pub row: usize,
+    pub width: u32,
+    pub height: u32,
+    pub rgb: Vec<u8>,
+}
+
+/// What to draw on top of the text.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Overlay {
+    /// The terminal has the keyboard.
+    pub focused: bool,
+    /// The blinking cursor is in its visible half.
+    pub cursor_on: bool,
+    pub bold_is_bright: bool,
+}
+
+/// Draws terminals. Keeps glyphs between frames; make one per pane.
+pub struct Renderer {
+    regular: Face,
+    bold: Face,
+    size: f32,
+    cell_w: usize,
+    cell_h: usize,
+    ascent: i32,
+    glyphs: HashMap<(char, u8), Option<Glyph>>,
+    /// The glyphs from before the cache last filled up: the ones still in use move back.
+    older: HashMap<(char, u8), Option<Glyph>>,
+    scale: ScaleContext,
+    theme: TermTheme,
+    highlighter: Option<Highlighter>,
+    last_cursor: Option<usize>,
+    last_overlay: Overlay,
+    last_offset: usize,
+    last_history: usize,
+}
+
+impl Renderer {
+    /// `font` is a font file to use instead of the bundled one.
+    pub fn new(size_px: f32, spacing: f32, theme: TermTheme, font: Option<&std::path::Path>) -> Option<Self> {
+        // The other fonts take a while to read: start now, away from the screen.
+        static WARM: std::sync::Once = std::sync::Once::new();
+        WARM.call_once(|| {
+            let _ = std::thread::Builder::new().name("fonts".into()).spawn(|| {
+                fallback_faces();
+            });
+        });
+        let custom = font.and_then(|p| Face::new(std::fs::read(p).ok()?.into()));
+        let spacing = if spacing.is_finite() { spacing.clamp(0.5, 4.0) } else { 1.0 };
+        let (regular, bold) = match custom {
+            Some(f) => (f.clone(), f),
+            None => (Face::new(REGULAR.into())?, Face::new(BOLD.into())?),
+        };
+        let size = size_px.clamp(6.0, 96.0);
+        let (cell_w, cell_h, ascent) = {
+            let f = regular.font();
+            let m = f.metrics(&[]).scale(size);
+            let adv = f.glyph_metrics(&[]).scale(size).advance_width(f.charmap().map('M'));
+            let natural = m.ascent + m.descent;
+            let cell_h = (natural * spacing).round().max(6.0);
+            let pad = (cell_h - natural) / 2.0;
+            (adv.round().max(3.0) as usize, cell_h as usize, (m.ascent + pad).round() as i32)
+        };
+        Some(Self {
+            regular,
+            bold,
+            size,
+            cell_w,
+            cell_h,
+            ascent,
+            glyphs: HashMap::new(),
+            older: HashMap::new(),
+            scale: ScaleContext::new(),
+            theme,
+            highlighter: None,
+            last_cursor: None,
+            last_overlay: Overlay::default(),
+            last_offset: 0,
+            last_history: 0,
+        })
+    }
+    /// A cell's width and height in pixels.
+    pub fn cell(&self) -> (usize, usize) {
+        (self.cell_w, self.cell_h)
+    }
+    pub fn theme(&self) -> &TermTheme {
+        &self.theme
+    }
+    pub fn set_theme(&mut self, theme: TermTheme, term: &mut Terminal) {
+        term.set_theme(theme.clone());
+        self.theme = theme;
+        term.mark_all_changed();
+    }
+    pub fn set_highlighter(&mut self, h: Option<Highlighter>) {
+        self.highlighter = h.filter(|h| !h.is_empty());
+    }
+    /// How many columns and rows fit in a space.
+    pub fn fit(&self, width_px: f32, height_px: f32) -> (usize, usize) {
+        (
+            (width_px / self.cell_w as f32).max(2.0) as usize,
+            (height_px / self.cell_h as f32).max(1.0) as usize,
+        )
+    }
+
+    fn glyph(&mut self, c: char, style: u8) -> Option<&Glyph> {
+        if !self.glyphs.contains_key(&(c, style)) {
+            if self.glyphs.len() >= 4096 {
+                self.older = std::mem::take(&mut self.glyphs);
+            }
+            let g = match self.older.remove(&(c, style)) {
+                Some(g) => g,
+                None => self.rasterise(c, style),
+            };
+            self.glyphs.insert((c, style), g);
+        }
+        self.glyphs.get(&(c, style)).and_then(|g| g.as_ref())
+    }
+
+    fn rasterise(&mut self, c: char, style: u8) -> Option<Glyph> {
+        let mut face = if style & 1 != 0 { self.bold.clone() } else { self.regular.clone() };
+        let mut id = face.font().charmap().map(c);
+        if id == 0 {
+            for f in fallback_faces() {
+                let g = f.font().charmap().map(c);
+                if g != 0 {
+                    face = f.clone();
+                    id = g;
+                    break;
+                }
+            }
+        }
+        let mut scaler = self.scale.builder(face.font()).size(self.size).hint(true).build();
+        let mut r = Render::new(&[Source::Outline]);
+        r.format(Format::Alpha);
+        if style & 2 != 0 {
+            r.transform(Some(Transform::skew(Angle::from_degrees(12.0), Angle::ZERO)));
+        }
+        let img = r.render(&mut scaler, id)?;
+        let p = img.placement;
+        (p.width > 0).then_some(Glyph { left: p.left, top: p.top, w: p.width as usize, alpha: img.data })
+    }
+
+    fn rgb(&self, c: Color, t: &Terminal) -> Rgb {
+        let idx = match c {
+            Color::Spec(r) => return (r.r, r.g, r.b),
+            Color::Indexed(i) => usize::from(i),
+            Color::Named(NamedColor::Background) => 257,
+            Color::Named(NamedColor::Cursor) => 258,
+            Color::Named(n) if (n as usize) < 16 => n as usize,
+            Color::Named(n)
+                if (NamedColor::DimBlack as usize..=NamedColor::DimWhite as usize)
+                    .contains(&(n as usize)) =>
+            {
+                n as usize - NamedColor::DimBlack as usize
+            }
+            Color::Named(_) => 256,
+        };
+        // A program may have changed the palette.
+        if idx < 256
+            && let Some(r) = t.term.colors()[idx]
+        {
+            return (r.r, r.g, r.b);
+        }
+        self.theme.color(idx)
+    }
+
+    fn cell_colors(&self, cell: &Cell, t: &Terminal, bright: bool) -> (Rgb, Rgb) {
+        let mut fgc = cell.fg;
+        if bright
+            && cell.flags.contains(Flags::BOLD)
+            && let Color::Named(n) = fgc
+            && (n as usize) < 8
+        {
+            fgc = Color::Named(n.to_bright());
+        }
+        let mut fg = self.rgb(fgc, t);
+        let mut bg = self.rgb(cell.bg, t);
+        if cell.flags.contains(Flags::INVERSE) {
+            std::mem::swap(&mut fg, &mut bg);
+        }
+        if cell.flags.contains(Flags::DIM) {
+            fg = mix(fg, bg, 110);
+        }
+        if cell.flags.contains(Flags::HIDDEN) {
+            fg = bg;
+        }
+        (fg, bg)
+    }
+
+    /// Draw what changed. Each result replaces that row's picture.
+    pub fn paint(&mut self, t: &mut Terminal, overlay: Overlay) -> Vec<RowImage> {
+        if t.theme() != &self.theme {
+            t.set_theme(self.theme.clone());
+        }
+        let rows = t.size().rows;
+        let damage = t.take_damage();
+        let offset = t.offset();
+        let history = t.history();
+        let (_, cy) = t.cursor();
+        let cursor_row = (cy + offset < rows).then_some(cy + offset);
+        // While scrolled back, new output moves every line.
+        let moved = offset != self.last_offset || (offset > 0 && history != self.last_history);
+        let mut list: Vec<usize> = match damage {
+            None => (0..rows).collect(),
+            Some(_) if moved || overlay.bold_is_bright != self.last_overlay.bold_is_bright => {
+                (0..rows).collect()
+            }
+            Some(d) => d.into_iter().map(|r| r + offset).filter(|r| *r < rows).collect(),
+        };
+        if overlay != self.last_overlay || cursor_row != self.last_cursor {
+            list.extend(self.last_cursor.filter(|r| *r < rows));
+            list.extend(cursor_row);
+        }
+        list.sort_unstable();
+        list.dedup();
+        self.last_cursor = cursor_row;
+        self.last_overlay = overlay;
+        self.last_offset = offset;
+        self.last_history = history;
+        let out = list.into_iter().map(|r| self.paint_row(t, r, overlay)).collect();
+        t.unseen = false;
+        out
+    }
+
+    fn paint_row(&mut self, t: &Terminal, row: usize, overlay: Overlay) -> RowImage {
+        let cols = t.size().cols;
+        let (cw, ch) = (self.cell_w, self.cell_h);
+        let width = cols * cw;
+        let bg = self.theme.background;
+        let mut px = [bg.0, bg.1, bg.2].repeat(width * ch);
+        let line = Line(row as i32 - t.offset() as i32);
+        let content = t.term.renderable_content();
+        let selection = content.selection;
+        let cur = content.cursor;
+        let shown = cur.shape != CursorShape::Hidden && t.term.mode().contains(TermMode::SHOW_CURSOR);
+        let cursor_col = (cur.point.line == line && shown).then_some(cur.point.column.0);
+        let spans = match &self.highlighter {
+            Some(h) if !t.alt_screen() => h.spans(&t.row_text(row)),
+            _ => Vec::new(),
+        };
+        let data = &t.term.grid()[line];
+        let mut text_col = 0usize;
+        for col in 0..cols {
+            let cell = &data[Column(col)];
+            if cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
+                continue;
+            }
+            let w = if cell.flags.contains(Flags::WIDE_CHAR) { 2 * cw } else { cw };
+            let pt = Point::new(line, Column(col));
+            let (mut fg, mut cbg) = self.cell_colors(cell, t, overlay.bold_is_bright);
+            if matches!(cell.fg, Color::Named(NamedColor::Foreground))
+                && !cell.flags.contains(Flags::INVERSE)
+                && let Some((_, c)) = spans.iter().find(|(r, _)| r.contains(&text_col))
+            {
+                fg = self.theme.color(usize::from(*c));
+            }
+            text_col += 1;
+            if selection.is_some_and(|s| s.contains(pt)) {
+                cbg = self.theme.selection;
+                if contrast(fg, cbg) < 2.5 {
+                    fg = self.theme.foreground;
+                }
+            } else if let Some(m) =
+                t.matches.get(t.matches.partition_point(|m| m.1 < pt)).filter(|m| m.0 <= pt)
+            {
+                let on = t.focus == Some(*m);
+                cbg = if on { self.theme.cursor } else { mix(self.theme.cursor, bg, 150) };
+                if contrast(fg, cbg) < 3.0 {
+                    fg = if contrast((0, 0, 0), cbg) > 4.5 { (0, 0, 0) } else { (255, 255, 255) };
+                }
+            }
+            let x0 = col * cw;
+            let block = cursor_col == Some(col)
+                && overlay.cursor_on
+                && overlay.focused
+                && cur.shape == CursorShape::Block;
+            if block {
+                cbg = self.theme.cursor;
+                fg = if contrast(bg, cbg) >= 3.0 { bg } else { self.theme.foreground };
+            }
+            if cbg != bg {
+                fill(&mut px, width, (x0, 0, w, ch), cbg);
+            }
+            if cell.c != ' ' && cell.c != '\t' && !draw_block(&mut px, width, x0, cw, ch, cell.c, fg) {
+                let style = u8::from(cell.flags.contains(Flags::BOLD))
+                    | (u8::from(cell.flags.contains(Flags::ITALIC)) << 1);
+                let ascent = self.ascent;
+                for c in
+                    std::iter::once(cell.c).chain(cell.zerowidth().unwrap_or(&[]).iter().copied().take(8))
+                {
+                    if let Some(g) = self.glyph(c, style) {
+                        blit(&mut px, width, x0 as i32 + g.left, ascent - g.top, g, fg);
+                    }
+                }
+            }
+            let thin = (ch / 16).max(1);
+            if cell.flags.intersects(Flags::ALL_UNDERLINES) || cell.hyperlink().is_some() {
+                let uc = cell.underline_color().map_or(fg, |c| self.rgb(c, t));
+                let y = (self.ascent as usize + 2).min(ch - 1);
+                fill(&mut px, width, (x0, y, w, thin), uc);
+                if cell.flags.contains(Flags::DOUBLE_UNDERLINE) {
+                    fill(&mut px, width, (x0, (y + 2 * thin).min(ch - 1), w, thin), uc);
+                }
+            }
+            if cell.flags.contains(Flags::STRIKEOUT) {
+                fill(&mut px, width, (x0, ch / 2, w, thin), fg);
+            }
+        }
+        if let Some(col) = cursor_col {
+            let x0 = col * cw;
+            let c = self.theme.cursor;
+            if !overlay.focused {
+                // A hollow box says "not listening to the keyboard".
+                for r in [(x0, 0, cw, 1), (x0, ch - 1, cw, 1), (x0, 0, 1, ch), (x0 + cw - 1, 0, 1, ch)] {
+                    fill(&mut px, width, r, c);
+                }
+            } else if overlay.cursor_on {
+                match cur.shape {
+                    CursorShape::Underline => fill(&mut px, width, (x0, ch.saturating_sub(2), cw, 2), c),
+                    CursorShape::Beam => fill(&mut px, width, (x0, 0, 2, ch), c),
+                    _ => {}
+                }
+            }
+        }
+        RowImage { row, width: width as u32, height: ch as u32, rgb: px }
+    }
+
+    /// Text drawn over the terminal and never into it (a suggestion, a remark): one cell per character, as
+    /// coverage only, so the screen colours it from the theme. `None` for nothing to draw.
+    pub fn paint_strip(&mut self, text: &str, italic: bool) -> Option<Strip> {
+        let (cw, ch) = (self.cell_w, self.cell_h);
+        let cells: usize = text.chars().map(|c| if wide(c) { 2 } else { 1 }).sum();
+        if cells == 0 {
+            return None;
+        }
+        let width = cells * cw;
+        let mut alpha = vec![0u8; width * ch];
+        let ascent = self.ascent;
+        let style = u8::from(italic) << 1;
+        let mut x = 0usize;
+        for c in text.chars() {
+            if c != ' '
+                && let Some(g) = self.glyph(c, style)
+            {
+                cover(&mut alpha, width, x as i32 + g.left, ascent - g.top, g);
+            }
+            x += if wide(c) { 2 * cw } else { cw };
+        }
+        Some(Strip { width: width as u32, height: ch as u32, alpha })
+    }
+}
+
+/// Coverage of text drawn over the terminal, one byte a pixel.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Strip {
+    pub width: u32,
+    pub height: u32,
+    pub alpha: Vec<u8>,
+}
+
+fn wide(c: char) -> bool {
+    crate::assist::cells(c) == 2
+}
+
+fn cover(px: &mut [u8], width: usize, x: i32, y: i32, g: &Glyph) {
+    let (top, left) = (y.max(0) as usize, x.max(0) as usize);
+    let (skip_rows, skip_cols) = ((-y).max(0) as usize, (-x).max(0) as usize);
+    if left >= width {
+        return;
+    }
+    let rows = g.alpha.chunks_exact(g.w).skip(skip_rows);
+    for (line, src) in px.chunks_exact_mut(width).skip(top).zip(rows) {
+        let Some(dst) = line.get_mut(left..) else { continue };
+        for (d, a) in dst.iter_mut().zip(src.iter().skip(skip_cols)) {
+            *d = (*d).max(*a);
+        }
+    }
+}
+
+fn mix(a: Rgb, b: Rgb, t: u16) -> Rgb {
+    let m = |x: u8, y: u8| ((u16::from(x) * (255 - t) + u16::from(y) * t) / 255) as u8;
+    (m(a.0, b.0), m(a.1, b.1), m(a.2, b.2))
+}
+
+/// Fill x, y, width, height.
+fn fill(px: &mut [u8], width: usize, (x, y, w, h): (usize, usize, usize, usize), c: Rgb) {
+    let end = (x + w).min(width);
+    if x >= end {
+        return;
+    }
+    for line in px.chunks_exact_mut(width * 3).skip(y).take(h) {
+        if let Some(seg) = line.get_mut(x * 3..end * 3) {
+            seg.as_chunks_mut::<3>().0.fill([c.0, c.1, c.2]);
+        }
+    }
+}
+
+fn blit(px: &mut [u8], width: usize, x: i32, y: i32, g: &Glyph, c: Rgb) {
+    let (top, left) = (y.max(0) as usize, x.max(0) as usize);
+    let (skip_rows, skip_cols) = ((-y).max(0) as usize, (-x).max(0) as usize);
+    if left >= width {
+        return;
+    }
+    let rows = g.alpha.chunks_exact(g.w).skip(skip_rows);
+    for (line, src) in px.chunks_exact_mut(width * 3).skip(top).zip(rows) {
+        let Some(dst) = line.get_mut(left * 3..) else { continue };
+        for ([r, gg, b], a) in dst.as_chunks_mut::<3>().0.iter_mut().zip(src.iter().skip(skip_cols)) {
+            if *a == 0 {
+                continue;
+            }
+            let a = u16::from(*a);
+            let m = |d: u8, s: u8| ((u16::from(d) * (255 - a) + u16::from(s) * a) / 255) as u8;
+            *r = m(*r, c.0);
+            *gg = m(*gg, c.1);
+            *b = m(*b, c.2);
+        }
+    }
+}
+
+/// Solid blocks and straight lines are drawn exactly, so they join up at any size.
+fn draw_block(px: &mut [u8], width: usize, x: usize, cw: usize, ch: usize, c: char, fg: Rgb) -> bool {
+    let n = c as usize;
+    let thick = |heavy: bool| if heavy { (ch / 8).max(2) } else { (ch / 16).max(1) };
+    let area = match n {
+        0x2580 => (x, 0, cw, ch / 2),
+        0x2581..=0x2588 => {
+            let h = ch * (n - 0x2580) / 8;
+            (x, ch - h, cw, h)
+        }
+        0x2589..=0x258f => (x, 0, (cw * (0x2590 - n)).div_ceil(8), ch),
+        0x2590 => (x + cw / 2, 0, cw - cw / 2, ch),
+        0x2594 => (x, 0, cw, (ch / 8).max(1)),
+        0x2500 | 0x2501 => {
+            let t = thick(n == 0x2501).min(ch);
+            (x, (ch - t) / 2, cw, t)
+        }
+        0x2502 | 0x2503 => {
+            let t = thick(n == 0x2503).min(cw);
+            (x + (cw - t) / 2, 0, t, ch)
+        }
+        _ => return false,
+    };
+    fill(px, width, area, fg);
+    true
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::TermOptions;
+    use super::*;
+    fn setup(cols: usize, rows: usize) -> (Terminal, Renderer) {
+        let t = Terminal::new(cols, rows, TermOptions::default());
+        (t, Renderer::new(15.0, 1.0, super::super::theme::default_theme(), None).unwrap())
+    }
+    const ON: Overlay = Overlay { focused: true, cursor_on: true, bold_is_bright: true };
+    #[test]
+    fn only_changed_rows_are_drawn() {
+        let (mut t, mut r) = setup(80, 24);
+        assert_eq!(r.paint(&mut t, ON).len(), 24);
+        assert!(r.paint(&mut t, ON).len() <= 1);
+        t.feed(b"x");
+        let d = r.paint(&mut t, ON);
+        assert_eq!(d.iter().map(|x| x.row).collect::<Vec<_>>(), [0]);
+        let row = d.first().unwrap();
+        assert_eq!(row.rgb.len(), row.width as usize * row.height as usize * 3);
+        assert!(row.rgb.chunks(3).any(|p| p != [0x15, 0x17, 0x1c]));
+    }
+    #[test]
+    fn scrolling_redraws_everything_and_wide_text_fits() {
+        let (mut t, mut r) = setup(20, 4);
+        for _ in 0..30 {
+            t.feed("漢字 ok █▄─│\r\n".as_bytes());
+        }
+        r.paint(&mut t, ON);
+        t.scroll(3);
+        assert_eq!(r.paint(&mut t, ON).len(), 4);
+        t.feed(b"more\r\n");
+        assert!(!r.paint(&mut t, ON).is_empty());
+    }
+    #[test]
+    fn text_over_the_terminal_is_coverage_one_cell_a_character_and_leaves_the_rows_alone() {
+        let (mut t, mut r) = setup(20, 2);
+        r.paint(&mut t, ON);
+        let (w, h) = r.cell();
+        let s = r.paint_strip("tus 漢", false).unwrap();
+        assert_eq!((s.width as usize, s.height as usize), (6 * w, h));
+        assert_eq!(s.alpha.len(), 6 * w * h);
+        // Something drawn in each letter's cell, nothing in the space's.
+        let cell_has = |c: usize| {
+            (0..h).any(|y| s.alpha[y * 6 * w + c * w..y * 6 * w + (c + 1) * w].iter().any(|a| *a > 0))
+        };
+        assert!(cell_has(0) && cell_has(1) && cell_has(2) && !cell_has(3) && cell_has(4));
+        assert!(r.paint_strip("", true).is_none());
+        // The terminal has nothing new to draw (at most its cursor's row, as after any frame).
+        assert!(r.paint(&mut t, ON).len() <= 1);
+        assert_eq!(t.row_text(0), "");
+    }
+    #[test]
+    fn a_space_tells_how_many_cells_fit() {
+        let (_, r) = setup(2, 1);
+        let (w, h) = r.cell();
+        assert_eq!(r.fit(w as f32 * 80.4, h as f32 * 24.9), (80, 24));
+    }
+    #[test]
+    fn line_spacing_is_kept_sensible() {
+        for (spacing, most) in [(f32::NAN, 40), (f32::INFINITY, 120), (1e9, 120), (0.0, 40)] {
+            let r = Renderer::new(15.0, spacing, super::super::theme::default_theme(), None).unwrap();
+            assert!(r.cell().1 <= most, "{spacing}: {}", r.cell().1);
+        }
+    }
+    #[test]
+    fn heavy_lines_fit_narrow_cells() {
+        let (w, ch) = (3, 96);
+        let mut px = vec![0u8; w * ch * 3];
+        for c in ['│', '┃', '─', '━', '█', '▐'] {
+            assert!(draw_block(&mut px, w, 0, w, ch, c, (9, 9, 9)));
+        }
+        assert!(px.chunks(3).any(|p| p == [9, 9, 9]));
+    }
+    #[test]
+    fn found_text_is_marked_on_a_full_repaint() {
+        let (mut t, mut r) = setup(20, 4);
+        t.feed(b"aaa xx b xx\r\nxx");
+        assert_eq!(t.search("xx", false, false).unwrap(), 3);
+        let rows = r.paint(&mut t, ON);
+        let row = rows.iter().find(|x| x.row == 0).unwrap();
+        let (cw, _) = r.cell();
+        let at = |col: usize| row.rgb.get(col * cw * 3..col * cw * 3 + 3).unwrap().to_vec();
+        let plain = at(0);
+        assert_ne!(at(4), plain);
+        assert_ne!(at(9), plain);
+        assert_eq!(at(7), at(6));
+        // A glyph cache that fills up keeps working.
+        for c in (0x4e00u32..0x4e00 + 5000).filter_map(char::from_u32) {
+            r.glyph(c, 0);
+        }
+        assert!(r.glyphs.len() <= 4096 && r.glyph('a', 0).is_some());
+    }
+    #[test]
+    fn a_new_theme_answers_colour_questions() {
+        let (mut t, mut r) = setup(20, 4);
+        let mut theme = super::super::theme::default_theme();
+        theme.background = (7, 8, 9);
+        r.set_theme(theme, &mut t);
+        t.feed(b"\x1b]11;?\x07");
+        let e = t.take_events();
+        assert!(
+            e.iter().any(
+                |e| matches!(e, super::super::TermEvent::Reply(r) if r.windows(4).any(|w| w == b"0707"))
+            )
+        );
+    }
+    #[test]
+    fn focus_changes_the_cursor_only() {
+        let (mut t, mut r) = setup(20, 4);
+        r.paint(&mut t, ON);
+        assert_eq!(r.paint(&mut t, Overlay { focused: false, ..ON }).len(), 1);
+    }
+}

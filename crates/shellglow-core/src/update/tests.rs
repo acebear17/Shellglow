@@ -1,0 +1,466 @@
+// SPDX-License-Identifier: GPL-3.0-only
+use super::*;
+use std::collections::HashMap;
+use std::sync::Mutex;
+
+/// Answers from a list; anything not on it is a 404. Remembers what was asked.
+#[derive(Default)]
+struct Fake {
+    answers: HashMap<String, (u16, Option<String>, Vec<u8>)>,
+    asked: Mutex<Vec<String>>,
+}
+
+impl Fake {
+    fn answer(mut self, url: &str, status: u16, body: &[u8]) -> Self {
+        self.answers.insert(url.to_string(), (status, None, body.to_vec()));
+        self
+    }
+    fn redirect(mut self, url: &str, to: &str) -> Self {
+        self.answers.insert(url.to_string(), (302, Some(to.to_string()), Vec::new()));
+        self
+    }
+}
+
+struct Pieces(Vec<Vec<u8>>);
+
+impl Chunks for Pieces {
+    fn next(&mut self) -> crate::fs::BoxFuture<'_, Result<Vec<u8>>> {
+        let next = if self.0.is_empty() { Vec::new() } else { self.0.remove(0) };
+        Box::pin(async move { Ok(next) })
+    }
+}
+
+impl Web for Fake {
+    fn get<'a>(
+        &'a self,
+        host: &'a str,
+        target: &'a str,
+        _accept: &'a str,
+    ) -> crate::fs::BoxFuture<'a, Result<Fetched>> {
+        let url = format!("https://{host}{target}");
+        self.asked.lock().unwrap().push(url.clone());
+        let (status, location, body) = self.answers.get(&url).cloned().unwrap_or((404, None, Vec::new()));
+        let length = Some(body.len() as u64);
+        // In small pieces, as from a network.
+        let pieces = body.chunks(7).map(<[u8]>::to_vec).collect();
+        Box::pin(async move { Ok(Fetched { status, location, length, body: Box::new(Pieces(pieces)) }) })
+    }
+}
+
+const LATEST: &str = "https://api.github.com/repos/someone/shellglow/releases/latest";
+const FILES: &str = "https://github.com/someone/shellglow/releases/download/v0.2.0/";
+
+fn release(tag: &str, extra: &str) -> Vec<u8> {
+    format!(
+        r###"{{"tag_name":"{tag}","body":"## New\n\n- Faster **tabs**, see [the notes](https://example.test)\n","draft":false,"prerelease":false,"assets":[
+            {{"name":"Shellglow-0.2.0-x64.msi","size":11,"browser_download_url":"{FILES}Shellglow-0.2.0-x64.msi"{extra}}},
+            {{"name":"shellglow_0.2.0-1_arm64.deb","size":9,"browser_download_url":"{FILES}shellglow_0.2.0-1_arm64.deb"}},
+            {{"name":"../evil.msi","size":1,"browser_download_url":"{FILES}evil"}},
+            {{"name":"SHA256SUMS","size":10,"browser_download_url":"{FILES}SHA256SUMS"}},
+            {{"name":"SHA256SUMS.sig","size":10,"browser_download_url":"{FILES}SHA256SUMS.sig"}}]}}"###
+    )
+    .into_bytes()
+}
+
+const MSI: &[u8] = b"an msi file";
+
+fn sums(content: &[u8]) -> Vec<u8> {
+    format!("{}  Shellglow-0.2.0-x64.msi\n{}  other.deb\n", hex(&Sha256::digest(content)), "0".repeat(64))
+        .into_bytes()
+}
+
+fn updater(web: Fake, install: Install, arch: &str, key: Option<[u8; 32]>) -> (Updater, Arc<Fake>) {
+    let web = Arc::new(web);
+    let u = Updater::new(web.clone(), "https://github.com/someone/shellglow", "0.1.0", install)
+        .unwrap()
+        .with(arch, key);
+    (u, web)
+}
+
+fn folder(name: &str) -> PathBuf {
+    let f = std::env::temp_dir().join(format!("shellglow-update-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&f);
+    f
+}
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap()
+}
+
+#[test]
+fn the_release_key_this_build_was_made_with_is_one() {
+    // Set but unreadable would turn updates off without a word: the build's own tests catch it.
+    if let Some(key) = RELEASE_KEY.filter(|k| !k.trim().is_empty()) {
+        assert!(release_key(key).is_ok(), "SHELLGLOW_RELEASE_KEY isn't the base64 of 32 bytes");
+    }
+    assert!(release_key("AAAA").is_err());
+    assert!(release_key(&base64::engine::general_purpose::STANDARD.encode([1u8; 32])).is_ok());
+}
+
+#[test]
+fn a_file_named_for_another_version_is_not_offered() {
+    let body = String::from_utf8(release("v0.2.0", ""))
+        .unwrap()
+        .replace("Shellglow-0.2.0-x64.msi", "Shellglow-0.1.9-x64.msi");
+    let (u, _) = updater(Fake::default().answer(LATEST, 200, body.as_bytes()), Install::Msi, "x86_64", None);
+    assert_eq!(runtime().block_on(u.check()).unwrap().unwrap().file, None);
+}
+
+#[test]
+fn versions_are_read_and_ordered() {
+    assert_eq!(Version::parse("v1.2.3"), Some(Version(1, 2, 3)));
+    assert_eq!(Version::parse("0.10.0"), Some(Version(0, 10, 0)));
+    assert!(Version(0, 10, 0) > Version(0, 9, 9));
+    for bad in ["1.2", "1.2.3.4", "1.2.3-beta", "v", "1..3", "a.b.c", "1.2.+3", "1.2.9999999999"] {
+        assert_eq!(Version::parse(bad), None, "{bad}");
+    }
+    assert_eq!(Version(1, 2, 3).to_string(), "1.2.3");
+}
+
+#[test]
+fn only_github_over_https_is_reached() {
+    assert!(place("https://api.github.com/repos/a/b/releases/latest").is_ok());
+    assert!(place("https://objects.githubusercontent.com/x?y=1").is_ok());
+    for bad in [
+        "http://api.github.com/x",
+        "https://example.test/x",
+        "https://api.github.com.example.test/x",
+        "https://api.github.com:8443/x",
+        "https://user@api.github.com/x",
+        "https://api.github.com/x\r\nHost: other",
+        "file:///etc/passwd",
+    ] {
+        assert!(place(bad).is_err(), "{bad}");
+    }
+}
+
+#[test]
+fn the_project_is_read_from_its_address() {
+    let web: Arc<dyn Web> = Arc::new(Fake::default());
+    assert!(Updater::new(web.clone(), "https://github.com/a/b.git", "0.1.0", Install::Other).is_ok());
+    assert!(Updater::new(web.clone(), "a/b", "0.1.0", Install::Other).is_ok());
+    for bad in ["https://github.com/a", "a/b/c", "a/../b", "https://example.test/a/b", ""] {
+        assert!(Updater::new(web.clone(), bad, "0.1.0", Install::Other).is_err(), "{bad}");
+    }
+    assert!(Updater::new(web, "a/b", "dev", Install::Other).is_err());
+}
+
+#[test]
+fn a_newer_release_is_offered_with_the_file_for_this_computer() {
+    let (u, _) =
+        updater(Fake::default().answer(LATEST, 200, &release("v0.2.0", "")), Install::Msi, "x86_64", None);
+    let offer = runtime().block_on(u.check()).unwrap().unwrap();
+    assert_eq!(offer.version, Version(0, 2, 0));
+    assert_eq!(offer.file.as_ref().map(|f| f.name.as_str()), Some("Shellglow-0.2.0-x64.msi"));
+    assert_eq!(
+        offer.notes.to_vec(),
+        vec![
+            Line { kind: LineKind::Heading, text: "New".into() },
+            Line { kind: LineKind::Gap, text: String::new() },
+            Line { kind: LineKind::Point, text: "Faster tabs, see the notes".into() },
+        ]
+    );
+    let (u, _) =
+        updater(Fake::default().answer(LATEST, 200, &release("v0.2.0", "")), Install::Deb, "aarch64", None);
+    let offer = runtime().block_on(u.check()).unwrap().unwrap();
+    assert_eq!(offer.file.map(|f| f.name), Some("shellglow_0.2.0-1_arm64.deb".into()));
+    // Nothing for an rpm system in this release, and nothing to install for a copy set up another way.
+    for install in [Install::Rpm, Install::Other] {
+        let (u, _) =
+            updater(Fake::default().answer(LATEST, 200, &release("v0.2.0", "")), install, "x86_64", None);
+        assert_eq!(runtime().block_on(u.check()).unwrap().unwrap().file, None);
+    }
+}
+
+#[test]
+fn the_same_an_older_a_test_or_no_release_is_not_offered() {
+    for body in [
+        release("v0.1.0", ""),
+        release("v0.0.9", ""),
+        release("v0.2.0-rc1", ""),
+        String::from_utf8(release("v0.2.0", ""))
+            .unwrap()
+            .replace(r#""prerelease":false"#, r#""prerelease":true"#)
+            .into_bytes(),
+    ] {
+        let (u, _) = updater(Fake::default().answer(LATEST, 200, &body), Install::Msi, "x86_64", None);
+        assert_eq!(runtime().block_on(u.check()).unwrap(), None);
+    }
+    let (u, _) = updater(Fake::default(), Install::Msi, "x86_64", None);
+    assert_eq!(runtime().block_on(u.check()).unwrap(), None);
+    let (u, _) = updater(Fake::default().answer(LATEST, 500, b""), Install::Msi, "x86_64", None);
+    assert!(runtime().block_on(u.check()).is_err());
+    let (u, _) = updater(Fake::default().answer(LATEST, 200, b"not json"), Install::Msi, "x86_64", None);
+    assert!(runtime().block_on(u.check()).is_err());
+}
+
+fn ready(extra: &str, msi: &[u8], list: &[u8]) -> Fake {
+    Fake::default()
+        .answer(LATEST, 200, &release("v0.2.0", extra))
+        .redirect(
+            &format!("{FILES}Shellglow-0.2.0-x64.msi"),
+            "https://objects.githubusercontent.com/msi?sig=1",
+        )
+        .answer("https://objects.githubusercontent.com/msi?sig=1", 200, msi)
+        .answer(&format!("{FILES}SHA256SUMS"), 200, list)
+}
+
+#[test]
+fn a_file_is_kept_only_when_it_is_the_one_the_release_lists() {
+    let rt = runtime();
+    let to = folder("good");
+    let (u, web) = updater(ready("", MSI, &sums(MSI)), Install::Msi, "x86_64", None);
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    let seen = Mutex::new(Vec::new());
+    let path = rt
+        .block_on(u.download(&offer, &to, &|a, b| seen.lock().unwrap().push((a, b)), &Cancel::new()))
+        .unwrap();
+    assert_eq!(std::fs::read(&path).unwrap(), MSI);
+    assert_eq!(path.file_name().unwrap(), "Shellglow-0.2.0-x64.msi");
+    assert_eq!(seen.lock().unwrap().last(), Some(&(11, 11)));
+    assert!(!to.join("Shellglow-0.2.0-x64.msi.part").exists());
+    assert!(
+        web.asked.lock().unwrap().iter().any(|u| u.starts_with("https://objects.githubusercontent.com/"))
+    );
+    // Asked again, the file already there is used.
+    let asked = web.asked.lock().unwrap().len();
+    rt.block_on(u.download(&offer, &to, &|_, _| {}, &Cancel::new())).unwrap();
+    assert!(!web.asked.lock().unwrap().iter().skip(asked).any(|u| u.contains("objects.githubusercontent")));
+
+    // Another file than the listed one is removed.
+    let to = folder("bad");
+    let (u, _) = updater(ready("", b"evil bytes!", &sums(MSI)), Install::Msi, "x86_64", None);
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    assert!(matches!(
+        rt.block_on(u.download(&offer, &to, &|_, _| {}, &Cancel::new())),
+        Err(Error::Denied(_))
+    ));
+    assert_eq!(std::fs::read_dir(&to).unwrap().count(), 0, "nothing is left behind");
+
+    // GitHub's own digest has to agree with the list.
+    let (u, _) = updater(ready(r#","digest":"sha256:00ff""#, MSI, &sums(MSI)), Install::Msi, "x86_64", None);
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    assert!(matches!(
+        rt.block_on(u.download(&offer, &folder("digest"), &|_, _| {}, &Cancel::new())),
+        Err(Error::Denied(_))
+    ));
+    let digest = format!(r#","digest":"sha256:{}""#, hex(&Sha256::digest(MSI)));
+    let (u, _) = updater(ready(&digest, MSI, &sums(MSI)), Install::Msi, "x86_64", None);
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    assert!(rt.block_on(u.download(&offer, &folder("digest-ok"), &|_, _| {}, &Cancel::new())).is_ok());
+
+    // No list, or a list without the file: nothing is downloaded.
+    let (u, _) = updater(ready("", MSI, b"nothing here\n"), Install::Msi, "x86_64", None);
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    assert!(matches!(
+        rt.block_on(u.download(&offer, &folder("unlisted"), &|_, _| {}, &Cancel::new())),
+        Err(Error::Denied(_))
+    ));
+    for f in ["good", "bad", "digest", "digest-ok", "unlisted"] {
+        let _ = std::fs::remove_dir_all(folder(f));
+    }
+}
+
+#[test]
+fn a_file_longer_than_the_release_says_or_one_sent_elsewhere_is_refused() {
+    let rt = runtime();
+    let (u, _) = updater(ready("", b"an msi file and more", &sums(MSI)), Install::Msi, "x86_64", None);
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    let to = folder("long");
+    assert!(rt.block_on(u.download(&offer, &to, &|_, _| {}, &Cancel::new())).is_err());
+    assert!(!to.join("Shellglow-0.2.0-x64.msi.part").exists());
+    let web = Fake::default()
+        .answer(LATEST, 200, &release("v0.2.0", ""))
+        .redirect(&format!("{FILES}Shellglow-0.2.0-x64.msi"), "https://example.test/msi")
+        .answer("https://example.test/msi", 200, MSI)
+        .answer(&format!("{FILES}SHA256SUMS"), 200, &sums(MSI));
+    let (u, web) = updater(web, Install::Msi, "x86_64", None);
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    assert!(matches!(
+        rt.block_on(u.download(&offer, &folder("elsewhere"), &|_, _| {}, &Cancel::new())),
+        Err(Error::Denied(_))
+    ));
+    assert!(!web.asked.lock().unwrap().iter().any(|u| u.contains("example.test")));
+    let _ = std::fs::remove_dir_all(to);
+    let _ = std::fs::remove_dir_all(folder("elsewhere"));
+}
+
+#[test]
+fn with_a_release_key_the_list_has_to_be_signed_by_it() {
+    use base64::engine::general_purpose::STANDARD;
+    use ring::signature::KeyPair as _;
+    let rt = runtime();
+    let pair = ring::signature::Ed25519KeyPair::from_seed_unchecked(&[7; 32]).unwrap();
+    let key: [u8; 32] = pair.public_key().as_ref().try_into().unwrap();
+    let list = sums(MSI);
+    let signed = STANDARD.encode(pair.sign(&list).as_ref());
+    let web = ready("", MSI, &list).answer(&format!("{FILES}SHA256SUMS.sig"), 200, signed.as_bytes());
+    let (u, _) = updater(web, Install::Msi, "x86_64", Some(key));
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    assert!(rt.block_on(u.download(&offer, &folder("signed"), &|_, _| {}, &Cancel::new())).is_ok());
+
+    let other = ring::signature::Ed25519KeyPair::from_seed_unchecked(&[8; 32]).unwrap();
+    for signature in [STANDARD.encode(other.sign(&list).as_ref()), "not base64!".into(), String::new()] {
+        let web = ready("", MSI, &list).answer(&format!("{FILES}SHA256SUMS.sig"), 200, signature.as_bytes());
+        let (u, _) = updater(web, Install::Msi, "x86_64", Some(key));
+        let offer = rt.block_on(u.check()).unwrap().unwrap();
+        let to = folder("forged");
+        assert!(matches!(
+            rt.block_on(u.download(&offer, &to, &|_, _| {}, &Cancel::new())),
+            Err(Error::Denied(_))
+        ));
+        assert!(!to.exists(), "nothing is fetched before the list checks out");
+    }
+    // Without the signature file at all.
+    let (u, _) = updater(ready("", MSI, &list), Install::Msi, "x86_64", Some(key));
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    assert!(rt.block_on(u.download(&offer, &folder("unsigned"), &|_, _| {}, &Cancel::new())).is_err());
+    let _ = std::fs::remove_dir_all(folder("signed"));
+}
+
+#[test]
+fn a_cancelled_download_leaves_nothing() {
+    let rt = runtime();
+    let (u, _) = updater(ready("", MSI, &sums(MSI)), Install::Msi, "x86_64", None);
+    let offer = rt.block_on(u.check()).unwrap().unwrap();
+    let cancel = Cancel::new();
+    cancel.cancel();
+    let to = folder("cancel");
+    assert!(matches!(rt.block_on(u.download(&offer, &to, &|_, _| {}, &cancel)), Err(Error::Cancelled)));
+    assert!(!to.join("Shellglow-0.2.0-x64.msi").exists());
+    let _ = std::fs::remove_dir_all(to);
+}
+
+#[test]
+fn release_notes_become_plain_lines() {
+    let lines = notes(
+        "\n\n# Shellglow 0.2\n\nIntro with `code` and ![shot](x.png) and <b>bold</b>.\n\n\n* One\n+ Two [link](https://a.test) <https://b.test>\n```\nlet x = 1;\n```\n\n",
+    );
+    let kinds: Vec<_> = lines.iter().map(|l| l.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            LineKind::Heading,
+            LineKind::Gap,
+            LineKind::Text,
+            LineKind::Gap,
+            LineKind::Point,
+            LineKind::Point,
+            LineKind::Text
+        ]
+    );
+    assert_eq!(lines[2].text, "Intro with code and  and bold.");
+    assert_eq!(lines[5].text, "Two link https://b.test");
+    assert_eq!(lines[6].text, "let x = 1;");
+    assert!(notes(&"- a\n".repeat(1000)).len() <= MAX_NOTES);
+    assert!(notes(&"x".repeat(5000))[0].text.chars().count() <= MAX_NOTE);
+    assert_eq!(notes("a\u{1b}[31mb"), vec![Line { kind: LineKind::Text, text: "a[31mb".into() }]);
+}
+
+#[test]
+fn how_this_copy_was_installed_decides_the_installer() {
+    let none = |_: &Path| false;
+    let all = |_: &Path| true;
+    let no_var = |_: &str| None;
+    if cfg!(windows) {
+        let pf = |name: &str| (name == "ProgramFiles").then(|| r"C:\Program Files".into());
+        assert_eq!(
+            Install::find(Path::new(r"C:\Program Files\Shellglow\shellglow.exe"), &none, &pf),
+            Install::Msi
+        );
+        assert_eq!(Install::find(Path::new(r"C:\Users\a\shellglow.exe"), &none, &pf), Install::Other);
+        // The per-user installer's folder (ADR 0004 M5).
+        let both = |name: &str| match name {
+            "ProgramFiles" => Some(r"C:\Program Files".into()),
+            "LOCALAPPDATA" => Some(r"C:\Users\a\AppData\Local".into()),
+            _ => None,
+        };
+        assert_eq!(
+            Install::find(
+                Path::new(r"C:\Users\a\AppData\Local\Programs\Shellglow\shellglow.exe"),
+                &none,
+                &both
+            ),
+            Install::MsiUser
+        );
+        assert_eq!(
+            Install::find(Path::new(r"C:\Users\a\AppData\Local\Programs\Other\shellglow.exe"), &none, &both),
+            Install::Other
+        );
+        assert_eq!(
+            Install::find(Path::new(r"C:\Program Files\Shellglow\shellglow.exe"), &none, &both),
+            Install::Msi
+        );
+        // Started through a path written in other letters, it is still the installed copy.
+        assert_eq!(
+            Install::find(Path::new(r"c:\PROGRAM FILES\Shellglow\shellglow.exe"), &none, &pf),
+            Install::Msi
+        );
+        assert_eq!(
+            Install::find(Path::new(r"C:\Program Files (x86)\Shellglow\shellglow.exe"), &none, &pf),
+            Install::Other
+        );
+        assert_eq!(
+            Install::find(Path::new(r"C:\Program Files\Shellglow\shellglow.exe"), &none, &no_var),
+            Install::Other
+        );
+    } else {
+        let dpkg = |p: &Path| p == Path::new("/var/lib/dpkg/info/shellglow.list");
+        let dnf = |p: &Path| p == Path::new("/usr/bin/dnf") || p == Path::new("/var/lib/rpm");
+        let dnf_alone = |p: &Path| p == Path::new("/usr/bin/dnf");
+        let atomic = |p: &Path| dnf(p) || p == Path::new("/run/ostree-booted");
+        assert_eq!(Install::find(Path::new("/usr/bin/shellglow"), &dpkg, &no_var), Install::Deb);
+        assert_eq!(Install::find(Path::new("/usr/bin/shellglow"), &dnf, &no_var), Install::Rpm);
+        assert_eq!(
+            Install::find(Path::new("/usr/bin/shellglow"), &dnf_alone, &no_var),
+            Install::Other,
+            "dnf without rpm's database"
+        );
+        assert_eq!(Install::find(Path::new("/usr/bin/shellglow"), &atomic, &no_var), Install::Other);
+        assert_eq!(Install::find(Path::new("/usr/bin/shellglow"), &none, &no_var), Install::Other);
+        assert_eq!(Install::find(Path::new("/home/a/shellglow"), &all, &no_var), Install::Other);
+    }
+    let file = Path::new("/tmp/x.deb");
+    let (program, args) = installer(Install::Deb, file, &all).unwrap();
+    assert_eq!(program, PathBuf::from("/usr/bin/pkexec"));
+    assert_eq!(args.last().map(|a| a.to_string_lossy().into_owned()), Some("/tmp/x.deb".into()));
+    let only_zypper = |p: &Path| p != Path::new("/usr/bin/dnf");
+    let (_, args) = installer(Install::Rpm, file, &only_zypper).unwrap();
+    assert!(args.iter().any(|a| a == "/usr/bin/zypper"));
+    assert_eq!(installer(Install::Deb, file, &none), None, "without pkexec it can't be installed from here");
+    assert_eq!(installer(Install::Other, file, &all), None);
+    let (program, args) = installer(Install::Msi, Path::new(r"C:\x.msi"), &none).unwrap();
+    assert!(program.ends_with("msiexec.exe"));
+    assert_eq!(args.first().map(|a| a.to_string_lossy().into_owned()), Some("/i".into()));
+}
+
+#[test]
+fn what_the_windows_installer_answered_is_told() {
+    assert_eq!(installer_said(0), None);
+    assert_eq!(installer_said(1602), None, "the person said no");
+    assert_eq!(installer_said(3010), Some(InstallerSaid::Restart));
+    assert_eq!(installer_said(1641), Some(InstallerSaid::Restart));
+    assert_eq!(installer_said(1618), Some(InstallerSaid::Busy));
+    assert_eq!(installer_said(1603), Some(InstallerSaid::Failed(1603)));
+}
+
+#[test]
+fn finishing_runs_only_a_windows_installer() {
+    assert!(finish_update(Path::new("/tmp/x.deb"), Path::new("/usr/bin/true"), &[]).is_err());
+}
+
+#[test]
+fn the_list_is_read_in_both_of_its_forms() {
+    let hash = "a".repeat(64);
+    assert_eq!(expected(format!("{hash} *f.msi\r\n").as_bytes(), "f.msi").unwrap(), hash);
+    assert_eq!(
+        expected(format!("\u{feff}{}  f.msi\n", hash.to_uppercase()).as_bytes(), "f.msi").unwrap(),
+        hash
+    );
+    assert!(expected(format!("{hash}  g.msi\n").as_bytes(), "f.msi").is_err());
+    assert!(expected(b"abc  f.msi\n", "f.msi").is_err());
+    assert!(safe_name("shellglow_0.2.0-1~a+b_amd64.deb"));
+    for bad in ["../x", ".hidden", "a b", "a/b", "a\\b", ""] {
+        assert!(!safe_name(bad), "{bad}");
+    }
+}

@@ -1,0 +1,436 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The host and group editor.
+
+use crate::HostForm;
+use crate::ui::{Ui, strings};
+use shellglow_core::model::{Group, Host, Id, Identity, Key, Options, Protocol, Proxy, Serial, Snippet};
+use shellglow_core::secret::{Secret, SecretRef};
+use shellglow_core::{Error, hosts};
+use std::rc::Rc;
+
+const TONES: [&str; 5] = ["", "amber", "teal", "red", "grey"];
+const RULES: [&str; 7] = ["", "none", "standard", "shell", "network", "log", "sql"];
+const PARITY: [&str; 3] = ["none", "odd", "even"];
+const FLOW: [&str; 3] = ["none", "software", "hardware"];
+
+fn pick<T: Clone>(v: &[Option<T>], i: i32) -> Option<T> {
+    v.get(i.max(0) as usize).cloned().flatten()
+}
+fn find<T: PartialEq>(v: &[Option<T>], x: &Option<T>) -> i32 {
+    v.iter().position(|y| y == x).unwrap_or(0) as i32
+}
+fn word(list: &[&str], i: i32) -> String {
+    list.get(i.max(0) as usize).copied().unwrap_or("").to_string()
+}
+fn opt(s: &str) -> Option<String> {
+    let s = s.trim();
+    (!s.is_empty()).then(|| s.to_string())
+}
+
+impl Ui {
+    /// Fill the pickers the editor uses.
+    pub fn prepare_form(&self, own: &str) {
+        let none = self.say("none", "", "");
+        let a = self.api();
+        let groups = self.core.groups();
+        let mut gi: Vec<Option<Id>> = vec![None];
+        let mut gn = vec![none.clone()];
+        let mut sorted: Vec<&Group> = groups.iter().collect();
+        sorted.sort_by_key(|g| hosts::path(Some(&g.id), &groups).to_lowercase());
+        // Nothing of the person's goes inside the organisation's groups.
+        for g in sorted.into_iter().filter(|g| g.id != own && !shellglow_core::managed::is_managed(&g.id)) {
+            gi.push(Some(g.id.clone()));
+            gn.push(hosts::path(Some(&g.id), &groups));
+        }
+        a.set_group_names(strings(gn));
+        let mut ii: Vec<Option<Id>> = vec![None];
+        let mut names = vec![none.clone()];
+        for i in self.core.store.all::<Identity>().unwrap_or_default() {
+            ii.push(Some(i.id));
+            names.push(i.label);
+        }
+        a.set_identity_names(strings(names));
+        let mut ki: Vec<Option<Id>> = vec![None];
+        let mut kn = vec![none.clone()];
+        for k in self.core.store.all::<Key>().unwrap_or_default() {
+            ki.push(Some(k.id));
+            kn.push(k.label);
+        }
+        a.set_key_names(strings(kn));
+        let mut ji: Vec<Option<Id>> = vec![None];
+        let mut jn = vec![none.clone()];
+        for h in self.core.hosts().into_iter().filter(|h| h.protocol == Protocol::Ssh && h.id != own) {
+            ji.push(Some(h.id));
+            jn.push(h.label);
+        }
+        a.set_jump_names(strings(jn));
+        let mut si: Vec<Option<Id>> = vec![None];
+        let mut sn = vec![none];
+        for s in self.core.store.all::<Snippet>().unwrap_or_default() {
+            si.push(Some(s.id));
+            sn.push(s.label);
+        }
+        a.set_snippet_names(strings(sn));
+        let mut themes = vec![self.say("default", "", "")];
+        themes.extend(shellglow_core::terminal::theme::built_in().into_iter().map(|t| t.name));
+        a.set_theme_names(strings(themes));
+        a.set_protocols(strings(Protocol::ALL.iter().map(|p| crate::ui::protocol_name(self, *p))));
+        let mut port_names = vec![String::new()];
+        let mut ports = vec![self.say("port-later", "", "")];
+        for p in shellglow_core::session::serial::ports() {
+            ports.push(p.label());
+            port_names.push(p.name);
+        }
+        a.set_serial_ports(strings(ports));
+        let mut wsl = vec![self.say("default", "", "")];
+        let mut wsl_ids = vec![String::new()];
+        for h in self.core.wsl_hosts() {
+            wsl.push(h.label);
+            wsl_ids.push(h.address);
+        }
+        a.set_wsl_names(strings(wsl));
+        a.set_form_problem("".into());
+        let mut st = self.state.borrow_mut();
+        st.form_groups = gi;
+        st.form_identities = ii;
+        st.form_keys = ki;
+        st.form_jumps = ji;
+        st.form_snippets = si;
+        st.form_ports = port_names;
+        st.form_wsl = wsl_ids;
+    }
+
+    pub fn new_host(&self, protocol: i32) {
+        let group = self.state.borrow().group.clone();
+        let p = Protocol::ALL.get(protocol.max(0) as usize).copied().unwrap_or_default();
+        // What was typed in the search box is probably the address.
+        let typed: String = self.api().get_host_search().into();
+        let address =
+            if self.api().get_page() == "hosts" && !typed.contains(' ') { typed } else { String::new() };
+        self.show_form(Host { protocol: p, group, address, ..Host::default() }, false);
+    }
+    pub fn edit_host(&self, id: &str) {
+        if shellglow_core::managed::is_managed(id) {
+            return self.toast(&self.say("managed-locked", "", ""), 0);
+        }
+        if let Some(h) = self.core.host(id) {
+            self.show_form(h, false);
+        }
+    }
+    pub fn new_group(&self) {
+        let parent = self.state.borrow().group.clone();
+        self.show_form(Host { group: parent, ..Host::default() }, true);
+    }
+    pub fn edit_group(&self, id: &str) {
+        if shellglow_core::managed::is_managed(id) {
+            return self.toast(&self.say("managed-locked", "", ""), 0);
+        }
+        if let Ok(Some(g)) = self.core.store.get::<Group>(id) {
+            let h = Host { id: g.id, label: g.name, group: g.parent, options: g.options, ..Host::default() };
+            self.show_form(h, true);
+        }
+    }
+
+    fn show_form(&self, h: Host, is_group: bool) {
+        // The sheet is in the main window, whichever window asked for it.
+        if self.win.get() != 0 {
+            return self.in_main(|| self.show_form(h, is_group));
+        }
+        self.prepare_form(&h.id);
+        let set = &self.core.settings;
+        let o = &h.options;
+        let flag = |v: Option<bool>, key: &str| v.unwrap_or_else(|| set.bool(key));
+        let (proxy_kind, proxy_host, proxy_port) = match &o.proxy {
+            None => (0, String::new(), String::new()),
+            Some(Proxy::Socks5 { host, port, .. }) => (1, host.clone(), port.to_string()),
+            Some(Proxy::Http { host, port, .. }) => (2, host.clone(), port.to_string()),
+            Some(Proxy::Command { command }) => (3, command.clone(), String::new()),
+        };
+        let theme = match &o.theme {
+            None => 0,
+            Some(t) => {
+                let all = shellglow_core::terminal::theme::built_in();
+                all.iter().position(|x| x.name == *t).map_or(0, |i| i as i32 + 1)
+            }
+        };
+        let se = h.serial.clone().unwrap_or_default();
+        let baud = if se.baud == 0 { 9600 } else { se.baud };
+        let mut speeds: Vec<u32> = shellglow_core::session::serial::SPEEDS.to_vec();
+        if !speeds.contains(&baud) {
+            speeds.push(baud);
+            speeds.sort_unstable();
+        }
+        let a = self.api();
+        a.set_speeds(strings(speeds.iter().map(ToString::to_string)));
+        // Only the sources the organisation allows are offered (ADR 0006 P7).
+        a.set_form_can_keep(self.core.vault_open());
+        a.set_form_can_refer(self.core.can_refer_secrets());
+        let (port, distro) = {
+            let mut st = self.state.borrow_mut();
+            if !st.form_ports.contains(&se.port) {
+                st.form_ports.push(se.port.clone());
+                let shown: Vec<slint::SharedString> =
+                    slint::Model::iter(&a.get_serial_ports()).chain([se.port.as_str().into()]).collect();
+                a.set_serial_ports(strings(shown));
+            }
+            let is_wsl = h.protocol == Protocol::Wsl;
+            if is_wsl && !st.form_wsl.contains(&h.address) {
+                st.form_wsl.push(h.address.clone());
+                let shown: Vec<slint::SharedString> =
+                    slint::Model::iter(&a.get_wsl_names()).chain([h.address.as_str().into()]).collect();
+                a.set_wsl_names(strings(shown));
+            }
+            let find = |v: &[String], x: &str| v.iter().position(|y| y == x).unwrap_or(0) as i32;
+            let d = if is_wsl { find(&st.form_wsl, &h.address) } else { 0 };
+            let p = find(&st.form_ports, &se.port);
+            st.form_speeds.clone_from(&speeds);
+            (p, d)
+        };
+        let speed = speeds.iter().position(|s| *s == baud).unwrap_or(0) as i32;
+        let ext = |k: &str| h.extra.get(k).cloned().unwrap_or_default();
+        let (ea, eb) = match h.protocol {
+            Protocol::Ftp => (ext("security"), String::new()),
+            Protocol::S3 => (ext("region"), ext("bucket")),
+            _ => Default::default(),
+        };
+        let reference = match &o.password {
+            Some(SecretRef::Vault(_) | SecretRef::Ask) | None => String::new(),
+            Some(r) => r.to_string(),
+        };
+        let pos = |list: &[&str], v: &str| list.iter().position(|x| *x == v).unwrap_or(0) as i32;
+        let env: Vec<String> = o.env.iter().flatten().map(|(k, v)| format!("{k}={v}")).collect();
+        let f = {
+            let st = self.state.borrow();
+            HostForm {
+                id: h.id.as_str().into(),
+                label: h.label.as_str().into(),
+                address: h.address.as_str().into(),
+                port: o.port.map(|p| p.to_string()).unwrap_or_default().into(),
+                username: o.username.clone().unwrap_or_default().into(),
+                protocol: Protocol::ALL.iter().position(|p| *p == h.protocol).unwrap_or(0) as i32,
+                group: find(&st.form_groups, &h.group),
+                identity: find(&st.form_identities, &o.identity),
+                key: find(&st.form_keys, &o.key),
+                jump: find(&st.form_jumps, &o.jump.as_ref().and_then(|j| j.first().cloned())),
+                tags: h.tags.join(", ").into(),
+                notes: h.notes.as_str().into(),
+                tone: pos(&TONES, &h.color),
+                has_password: matches!(o.password, Some(SecretRef::Vault(_))),
+                password: "".into(),
+                secret_ref: reference.into(),
+                proxy_kind,
+                proxy_host: proxy_host.into(),
+                proxy_port: proxy_port.into(),
+                env: env.join("\n").into(),
+                command: o.command.clone().unwrap_or_default().into(),
+                snippet: find(&st.form_snippets, &o.startup_snippet),
+                theme,
+                highlight: o.highlight.as_deref().map_or(0, |v| pos(&RULES, v)),
+                agent: flag(o.agent_auth, "ssh.agent")
+                    || (o.agent_auth.is_none() && set.text("ssh.agent") != "off"),
+                agent_forward: flag(o.agent_forwarding, "ssh.agent_forwarding"),
+                x11: flag(o.x11_forwarding, "ssh.x11_forwarding"),
+                compression: flag(o.compression, "ssh.compression"),
+                legacy: flag(o.legacy_algorithms, "ssh.allow_legacy_algorithms"),
+                monitor: flag(o.monitoring, "ssh.monitoring"),
+                log: flag(o.log_output, "terminal.log_output"),
+                reconnect: flag(o.reconnect, "ssh.auto_reconnect"),
+                read_only: o.read_only.unwrap_or(false),
+                serial_port: port,
+                baud: speed,
+                distro,
+                data_bits: 8 - i32::from(if se.data_bits == 0 { 8 } else { se.data_bits }),
+                parity: pos(&PARITY, &se.parity),
+                stop_bits: i32::from(se.stop_bits.max(1)) - 1,
+                flow: pos(&FLOW, &se.flow),
+                charset: o.charset.clone().unwrap_or_default().into(),
+                term: o.term.clone().unwrap_or_default().into(),
+                keepalive: o.keepalive_secs.map(|k| k.to_string()).unwrap_or_default().into(),
+                extra_a: ea.into(),
+                extra_b: eb.into(),
+                is_group,
+            }
+        };
+        let turn = {
+            let mut st = self.state.borrow_mut();
+            st.form_host = h;
+            st.form_turn = st.form_turn.wrapping_add(1);
+            st.form_turn
+        };
+        a.set_form(f);
+        self.forget_form_logins();
+        a.set_sheet_open(true);
+        // The sheet takes the keyboard each time a form is put in it.
+        a.set_sheet_turn(turn);
+    }
+
+    pub fn save_form(self: &Rc<Self>) {
+        let a = self.api();
+        let f = a.get_form();
+        let mut h = self.state.borrow().form_host.clone();
+        let set = &self.core.settings;
+        h.label = f.label.trim().into();
+        let port = f.port.trim();
+        let number = if port.is_empty() { Ok(None) } else { port.parse::<u16>().map(Some) };
+        let Ok(port) = number else {
+            return a.set_form_problem(self.say("out_of_range", "", "").into());
+        };
+        {
+            let st = self.state.borrow();
+            h.group = pick(&st.form_groups, f.group);
+            let o = &mut h.options;
+            o.identity = pick(&st.form_identities, f.identity);
+            o.key = pick(&st.form_keys, f.key);
+            let first = pick(&st.form_jumps, f.jump);
+            // The form shows the first of several; the rest stays while that one does.
+            if o.jump.as_ref().and_then(|j| j.first()) != first.as_ref() {
+                o.jump = first.map(|j| vec![j]);
+            }
+            o.startup_snippet = pick(&st.form_snippets, f.snippet);
+        }
+        h.protocol = Protocol::ALL.get(f.protocol.max(0) as usize).copied().unwrap_or_default();
+        h.address = f.address.trim().into();
+        h.tags = f.tags.split(',').map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect();
+        h.notes = f.notes.as_str().into();
+        h.color = word(&TONES, f.tone);
+        let o: &mut Options = &mut h.options;
+        o.port = port;
+        o.username = opt(&f.username);
+        // Only what differs from the default is kept, so a group or a setting can still decide.
+        let keep = |v: bool, old: Option<bool>, key: &str| {
+            if old.is_some() || v != set.bool(key) { Some(v) } else { None }
+        };
+        let agent_on = set.text("ssh.agent") != "off";
+        o.agent_auth = if o.agent_auth.is_some() || f.agent != agent_on { Some(f.agent) } else { None };
+        o.agent_forwarding = keep(f.agent_forward, o.agent_forwarding, "ssh.agent_forwarding");
+        o.x11_forwarding = keep(f.x11, o.x11_forwarding, "ssh.x11_forwarding");
+        o.compression = keep(f.compression, o.compression, "ssh.compression");
+        o.legacy_algorithms = keep(f.legacy, o.legacy_algorithms, "ssh.allow_legacy_algorithms");
+        o.monitoring = keep(f.monitor, o.monitoring, "ssh.monitoring");
+        o.log_output = keep(f.log, o.log_output, "terminal.log_output");
+        o.reconnect = keep(f.reconnect, o.reconnect, "ssh.auto_reconnect");
+        o.read_only = (f.read_only || o.read_only.is_some()).then_some(f.read_only);
+        o.command = opt(&f.command);
+        o.term = opt(&f.term);
+        o.keepalive_secs = f.keepalive.trim().parse().ok();
+        o.highlight = (f.highlight > 0).then(|| word(&RULES, f.highlight));
+        o.theme = (f.theme > 0)
+            .then(|| {
+                shellglow_core::terminal::theme::built_in().get(f.theme as usize - 1).map(|t| t.name.clone())
+            })
+            .flatten();
+        let env: std::collections::BTreeMap<String, String> = f
+            .env
+            .lines()
+            .filter_map(|l| l.split_once('='))
+            .map(|(k, v)| (k.trim().to_string(), v.trim().to_string()))
+            .filter(|(k, _)| !k.is_empty())
+            .collect();
+        o.env = (!env.is_empty()).then_some(env);
+        let ph = f.proxy_host.trim().to_string();
+        let pp = f.proxy_port.trim().parse().unwrap_or(if f.proxy_kind == 2 { 3128 } else { 1080 });
+        // How to sign in to the proxy isn't in the form: it stays as long as the proxy does.
+        let (user, password) = match &o.proxy {
+            Some(Proxy::Socks5 { host, port, user, password })
+            | Some(Proxy::Http { host, port, user, password })
+                if *host == ph && *port == pp =>
+            {
+                (user.clone(), password.clone())
+            }
+            _ => (None, None),
+        };
+        o.proxy = match f.proxy_kind {
+            1 => Some(Proxy::Socks5 { host: ph, port: pp, user, password }),
+            2 => Some(Proxy::Http { host: ph, port: pp, user, password }),
+            3 => Some(Proxy::Command { command: ph }),
+            _ => None,
+        };
+        let reference = f.secret_ref.trim();
+        if !reference.is_empty() {
+            match reference.parse::<SecretRef>() {
+                Ok(r) => o.password = Some(r),
+                Err(e) => return a.set_form_problem(e.into()),
+            }
+        }
+        h.serial = (h.protocol == Protocol::Serial).then(|| Serial {
+            port: self
+                .state
+                .borrow()
+                .form_ports
+                .get(f.serial_port.max(0) as usize)
+                .cloned()
+                .unwrap_or_default(),
+            baud: self.state.borrow().form_speeds.get(f.baud.max(0) as usize).copied().unwrap_or(9600),
+            data_bits: (8 - f.data_bits.clamp(0, 3)) as u8,
+            parity: word(&PARITY, f.parity),
+            stop_bits: (f.stop_bits + 1) as u8,
+            flow: word(&FLOW, f.flow),
+        });
+        match h.protocol {
+            Protocol::Wsl => {
+                let d = self.state.borrow().form_wsl.get(f.distro.max(0) as usize).cloned();
+                h.address = d.unwrap_or_default();
+            }
+            Protocol::Ftp => {
+                h.extra.insert("security".into(), f.extra_a.as_str().into());
+            }
+            Protocol::S3 => {
+                h.extra.insert("region".into(), f.extra_a.as_str().into());
+                h.extra.insert("bucket".into(), f.extra_b.as_str().into());
+            }
+            _ => {}
+        }
+        if !f.is_group
+            && let Some((_, why)) = hosts::validate(&h).first()
+        {
+            return a.set_form_problem(self.say(why, "", "").into());
+        }
+        // Pressed twice: once is enough.
+        if std::mem::replace(&mut self.state.borrow_mut().saving, true) {
+            return;
+        }
+        // The password goes to the vault first; the host only keeps where it is.
+        let password = Secret::new(f.password.as_str());
+        let mut cleared = f.clone();
+        cleared.password = "".into();
+        a.set_form(cleared);
+        let core = self.core.clone();
+        let is_group = f.is_group;
+        let name = if h.label.is_empty() { h.address.clone() } else { h.label.clone() };
+        let turn = self.state.borrow().form_turn;
+        self.spawn(
+            async move {
+                if !password.is_empty() {
+                    let kept = core.keep_secret(&h.label, password).await.map_err(|e| (e, None))?;
+                    h.options.password = Some(kept);
+                }
+                let kept = h.options.password.clone();
+                let saved = if is_group {
+                    core.save_group(Group { id: h.id, name: h.label, parent: h.group, options: h.options })
+                } else {
+                    core.save_host(h)
+                };
+                saved.map(|_| ()).map_err(|e| (e, kept))
+            },
+            move |ui: &Rc<Ui>, done: Result<(), (Error, Option<SecretRef>)>| {
+                ui.state.borrow_mut().saving = false;
+                if let Err((e, kept)) = done {
+                    // The password is already in the vault: the form keeps where, so pressing Save again
+                    // doesn't lose it.
+                    let a = slint::ComponentHandle::global::<crate::Api>(&ui.app);
+                    let mut f = a.get_form();
+                    let same = ui.state.borrow().form_turn == turn;
+                    if let Some(r @ SecretRef::Vault(_)) = kept.filter(|_| same) {
+                        ui.state.borrow_mut().form_host.options.password = Some(r);
+                        f.has_password = true;
+                        a.set_form(f);
+                    }
+                    return ui.toast_error(&e);
+                }
+                ui.form_saved(turn);
+                ui.toast_undo(&ui.say("saved", &name, ""));
+                ui.refresh_hosts();
+            },
+        );
+    }
+}

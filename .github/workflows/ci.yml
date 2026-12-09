@@ -1,0 +1,171 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: ci
+on: [push, pull_request]
+# Nothing here writes to the repository.
+permissions:
+  contents: read
+jobs:
+  # The newest successful run on main, whose budget results a pull request is compared with (ADR 0004 #1).
+  baseline:
+    runs-on: ubuntu-latest
+    permissions: { actions: read, contents: read }
+    outputs: { run-id: "${{ steps.find.outputs.id }}" }
+    steps:
+      - id: find
+        if: github.event_name == 'pull_request'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+  check:
+    needs: baseline
+    permissions: { actions: read, contents: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest, image: "" }
+          - { name: arch, os: ubuntu-latest, image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel git rustup fontconfig libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb && rustup default stable" }
+          - { name: debian, os: ubuntu-latest, image: "debian:stable", setup: "apt-get update && apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
+          - { name: fedora, os: ubuntu-latest, image: "fedora:latest", setup: "dnf install -y gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    container: ${{ matrix.image }}
+    defaults: { run: { shell: bash } }
+    env: { SHELLGLOW_BUDGET_NAME: "${{ matrix.name }}" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - if: matrix.setup
+        run: ${{ matrix.setup }}
+      - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: rustup component add rustfmt clippy
+      - run: cargo fmt --check
+      # Unsafe code lives only in shellglow-osbind (ADR 0021 R9).
+      - run: sh scripts/unsafe-only-in-osbind.sh
+      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - run: cargo test --locked --workspace
+      # Budgets (ADR 0004 #1): three runs, their median compared with main's; more than 5 % worse fails.
+      - name: budgets, three runs
+        run: |
+          screen=""
+          if [ "$SHELLGLOW_BUDGET_NAME" != windows ]; then screen="xvfb-run -a"; fi
+          for i in 1 2 3; do
+            export SHELLGLOW_BUDGET_DIR="target/budgets/run-$i"
+            cargo test --locked --release -p shellglow-core --test budgets -- --nocapture
+            $screen cargo test --locked --release -p shellglow-ui --test startup --test idle -- --nocapture
+          done
+      - if: github.event_name == 'pull_request' && needs.baseline.outputs.run-id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: budgets-main-${{ matrix.name }}
+          path: target/budgets/base
+          run-id: ${{ needs.baseline.outputs.run-id }}
+          github-token: ${{ github.token }}
+      - name: budget gate
+        run: >-
+          cargo run --locked --release -p shellglow-core --example budget_gate --
+          --write "target/budgets/$SHELLGLOW_BUDGET_NAME.json" --base "target/budgets/base/$SHELLGLOW_BUDGET_NAME.json"
+          target/budgets/run-1/$SHELLGLOW_BUDGET_NAME.json target/budgets/run-2/$SHELLGLOW_BUDGET_NAME.json
+          target/budgets/run-3/$SHELLGLOW_BUDGET_NAME.json
+      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: budgets-main-${{ matrix.name }}
+          path: target/budgets/${{ matrix.name }}.json
+      - run: cargo run --locked -p shellglow-policy --bin shellglow-policy-gen -- --check
+      # Renderer evaluation (ADR 0021 R4): measures only, with the software renderer; never changes it.
+      - name: renderer harness
+        run: |
+          screen=""
+          if [ "$SHELLGLOW_BUDGET_NAME" != windows ]; then screen="xvfb-run -a"; fi
+          export SHELLGLOW_RENDERER_RESULTS="target/renderer/$SHELLGLOW_BUDGET_NAME.md"
+          $screen cargo test --locked --release -p shellglow-ui --test renderer -- --nocapture
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: renderer-${{ matrix.name }}
+          path: target/renderer/
+          if-no-files-found: ignore
+  deny:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+  i18n:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: cargo install --locked slint-tr-extractor --version 1.19.1
+      - run: cargo test --locked -p shellglow-ui --test i18n
+      - run: |
+          cd crates/shellglow-ui
+          slint-tr-extractor -o /tmp/new.pot -d shellglow-ui --package-name Shellglow ui/*.slint
+          diff <(grep ^msgid /tmp/new.pot | sort -u) <(grep ^msgid ../../i18n/shellglow-ui.pot | tr -d '\r' | sort -u)
+  integration:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      - run: cargo test --locked -p shellglow-core --test engine
+  openssh:
+    # Every recorded scenario runs against a real OpenSSH server in a debian:stable
+    # container, is recorded, and must replay through core as it ran. The server is started with
+    # `docker run` rather than as a service so the image can install openssh-server first.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      - name: start the OpenSSH server
+        run: |
+          mkdir -p "$RUNNER_TEMP/job"
+          ssh-keygen -q -t ed25519 -N '' -C shellglow-ci -f "$RUNNER_TEMP/job/id"
+          cp tests/openssh/sshd_config tests/openssh/start.sh "$RUNNER_TEMP/job/"
+          password="$(head -c 24 /dev/urandom | base64 | tr -d '/+=')"
+          echo "::add-mask::$password"
+          echo "SHELLGLOW_TEST_SSH_PASSWORD=$password" >> "$GITHUB_ENV"
+          docker run -d --name sshd -p 127.0.0.1:2222:22 -e SHELLGLOW_TEST_SSH_PASSWORD="$password" \
+            -v "$RUNNER_TEMP/job:/job:ro" debian:stable sh /job/start.sh
+          for i in $(seq 1 90); do
+            if ssh-keyscan -p 2222 127.0.0.1 2>/dev/null | grep -q ssh-ed25519; then exit 0; fi
+            sleep 2
+          done
+          docker logs sshd
+          exit 1
+      - name: recorded scenarios against OpenSSH
+        env:
+          SHELLGLOW_TEST_SSH_HOST: 127.0.0.1
+          SHELLGLOW_TEST_SSH_PORT: "2222"
+          SHELLGLOW_TEST_SSH_USER: shellglow
+          SHELLGLOW_TEST_SSH_KEY: ${{ runner.temp }}/job/id
+          SHELLGLOW_TEST_SSH_REQUIRED: "1"
+          SHELLGLOW_RECORD_FIXTURES: ${{ runner.temp }}/fixtures
+        run: cargo test --locked -p shellglow-core --test recorded against_a_real_openssh_server
+      - name: the server's log
+        if: failure()
+        run: docker logs sshd
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: openssh-recordings
+          path: ${{ runner.temp }}/fixtures
+          if-no-files-found: error
+  # Every commit is signed off (DCO) and its subject, like the pull request's title, is a Conventional Commit
+  # (ADR 0007 R2, CONTRIBUTING.md).
+  commits:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0 }
+      - env:
+          BASE: "${{ github.base_ref }}"
+          TITLE: "${{ github.event.pull_request.title }}"
+        run: |
+          kind='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: [^ ].*$'
+          bad=0
+          printf '%s\n' "$TITLE" | grep -Eq "$kind" || { echo "The pull request title is not a Conventional Commit: $TITLE"; bad=1; }
+          for c in $(git rev-list --no-merges "origin/$BASE..HEAD"); do
+            git show -s --format=%B "$c" | grep -q '^Signed-off-by: ' || { echo "$c is not signed off"; bad=1; }
+            subject=$(git show -s --format=%s "$c")
+            printf '%s\n' "$subject" | grep -Eq "$kind" || { echo "$c is not a Conventional Commit: $subject"; bad=1; }
+          done
+          exit "$bad"

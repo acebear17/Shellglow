@@ -1,0 +1,652 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! This computer's files. On Windows `/` lists the drives and paths look like `C:/Users`.
+
+use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem};
+use crate::{Error, Result};
+use std::collections::{HashMap, HashSet};
+use std::fs;
+use std::io::{ErrorKind, Read, Seek, SeekFrom, Write};
+use std::path::{Component, Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+const PARTIAL_END: &str = ".shellglow-part";
+
+/// The hidden name a file has while it is being written; `finish` gives it its real name.
+/// Removing this name drops an unfinished file, in every place that supports it.
+pub fn partial_name(name: &str) -> String {
+    format!(".{name}{PARTIAL_END}")
+}
+
+/// The whole path a file has while it is being written, beside where it goes.
+pub fn partial_path(path: &str) -> String {
+    let name = path.rsplit('/').next().unwrap_or_default();
+    crate::fs::join(&crate::fs::parent(path), &partial_name(name))
+}
+
+/// The real name behind a name made by [`partial_name`].
+pub fn unfinished_name(name: &str) -> Option<&str> {
+    name.strip_prefix('.')?.strip_suffix(PARTIAL_END).filter(|n| !n.is_empty())
+}
+
+/// Whether a name is hidden by the Unix convention.
+pub fn is_hidden(name: &str) -> bool {
+    name.starts_with('.')
+}
+
+/// The most files kept open between pieces.
+const MAX_OPEN: usize = 64;
+
+/// Files kept open between the pieces of a copy, with the place the next piece starts.
+#[derive(Debug, Default)]
+struct Open {
+    reading: HashMap<PathBuf, (fs::File, u64)>,
+    writing: HashMap<PathBuf, (fs::File, u64)>,
+}
+
+impl Open {
+    /// Lets go of everything at or below a path, before it is moved or removed.
+    fn forget(&mut self, path: &Path) {
+        self.reading.retain(|p, _| !p.starts_with(path));
+        self.writing.retain(|p, _| !p.starts_with(path));
+    }
+}
+
+/// The files of this computer.
+#[derive(Clone, Debug, Default)]
+pub struct LocalFs {
+    open: Arc<Mutex<Open>>,
+}
+
+impl LocalFs {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    fn open(&self) -> MutexGuard<'_, Open> {
+        self.open.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    /// Lets go of what is kept open at or below these paths.
+    fn forget(&self, paths: &[&Path]) {
+        let mut open = self.open();
+        for p in paths {
+            open.forget(p);
+        }
+    }
+    /// The names in a folder that are hidden, including Windows' hidden attribute.
+    pub async fn hidden_names(&self, path: &str) -> Result<HashSet<String>> {
+        let Some(dir) = native(path)? else { return Ok(HashSet::new()) };
+        blocking(move || {
+            let mut hidden = HashSet::new();
+            for item in fs::read_dir(&dir).map_err(|e| explain(e, &dir))? {
+                let item = item?;
+                let name = item.file_name().to_string_lossy().into_owned();
+                if is_hidden(&name) || item.metadata().is_ok_and(|m| has_hidden_attribute(&m)) {
+                    hidden.insert(name);
+                }
+            }
+            Ok(hidden)
+        })
+        .await
+    }
+}
+
+/// Turns a Shellglow path into one for this computer; `None` is Windows' list of drives.
+pub fn native(path: &str) -> Result<Option<PathBuf>> {
+    let bad = |why: &str| Err(Error::Invalid(format!("{path}: {why}")));
+    if path.contains('\0') {
+        return bad("the name has a character that is not allowed");
+    }
+    if path.split('/').any(|part| part == "..") {
+        return bad("`..` is not allowed in a path");
+    }
+    if !cfg!(windows) {
+        return if path.starts_with('/') { Ok(Some(path.into())) } else { bad("the path must start with /") };
+    }
+    let share = path.starts_with("//");
+    let trimmed = path.trim_start_matches('/');
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    let mut parts = trimmed.split('/').filter(|p| !p.is_empty() && *p != ".");
+    let mut out = String::new();
+    if share {
+        out.push_str("//");
+    } else {
+        let drive = parts.next().unwrap_or_default();
+        let mut letters = drive.chars();
+        match (letters.next(), letters.next(), letters.next()) {
+            (Some(letter), Some(':'), None) if letter.is_ascii_alphabetic() => {
+                out.push(letter.to_ascii_uppercase());
+                out.push_str(":/");
+            }
+            _ => return bad("the path must start with a drive, like C:/"),
+        }
+    }
+    let mut first = true;
+    for part in parts {
+        if part.chars().any(|c| matches!(c, '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c < ' ') {
+            return bad("Windows does not allow that character in a name");
+        }
+        if part.ends_with(['.', ' ']) || crate::servers::is_device_name(part) {
+            return bad("Windows does not allow that name");
+        }
+        if !first {
+            out.push('/');
+        }
+        first = false;
+        out.push_str(part);
+    }
+    Ok(Some(out.into()))
+}
+
+fn file_path(path: &str) -> Result<PathBuf> {
+    native(path)?.ok_or_else(|| Error::Invalid("the list of drives cannot be changed".into()))
+}
+
+/// A path that may be changed or removed: never a whole drive or the root.
+fn changeable(path: &str) -> Result<PathBuf> {
+    let p = file_path(path)?;
+    if p.components().any(|c| matches!(c, Component::Normal(_))) {
+        Ok(p)
+    } else {
+        Err(Error::Denied("a whole drive cannot be changed".into()))
+    }
+}
+
+fn partial_of(path: &Path) -> PathBuf {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    path.with_file_name(partial_name(&name))
+}
+
+async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
+    tokio::task::spawn_blocking(f).await.map_err(|_| Error::Cancelled)?
+}
+
+fn explain(e: std::io::Error, path: &Path) -> Error {
+    match e.kind() {
+        ErrorKind::NotFound => Error::NotFound(path.display().to_string()),
+        ErrorKind::PermissionDenied => Error::Denied(path.display().to_string()),
+        _ => Error::Io(e),
+    }
+}
+
+fn seconds(t: SystemTime) -> Option<i64> {
+    match t.duration_since(UNIX_EPOCH) {
+        Ok(d) => i64::try_from(d.as_secs()).ok(),
+        Err(e) => i64::try_from(e.duration().as_secs()).ok().map(|s| -s),
+    }
+}
+
+#[cfg(unix)]
+fn unix_facts(m: &fs::Metadata) -> (Option<u32>, Option<String>) {
+    use std::os::unix::fs::MetadataExt;
+    (Some(m.mode() & 0o7777), Some(m.uid().to_string()))
+}
+#[cfg(not(unix))]
+fn unix_facts(_: &fs::Metadata) -> (Option<u32>, Option<String>) {
+    (None, None)
+}
+
+#[cfg(windows)]
+fn has_hidden_attribute(m: &fs::Metadata) -> bool {
+    use std::os::windows::fs::MetadataExt;
+    m.file_attributes() & 0x2 != 0
+}
+#[cfg(not(windows))]
+fn has_hidden_attribute(_: &fs::Metadata) -> bool {
+    false
+}
+
+fn entry(name: String, m: &fs::Metadata) -> Entry {
+    let kind = if m.file_type().is_symlink() {
+        EntryKind::Link
+    } else if m.is_dir() {
+        EntryKind::Folder
+    } else {
+        EntryKind::File
+    };
+    let (mode, owner) = unix_facts(m);
+    let size = if kind == EntryKind::Folder { 0 } else { m.len() };
+    Entry { name, kind, size, modified: m.modified().ok().and_then(seconds), mode, owner }
+}
+
+fn drives() -> Vec<Entry> {
+    (b'A'..=b'Z')
+        .map(char::from)
+        .filter(|letter| Path::new(&format!("{letter}:\\")).exists())
+        .map(|letter| Entry {
+            name: format!("{letter}:"),
+            kind: EntryKind::Folder,
+            size: 0,
+            modified: None,
+            mode: None,
+            owner: None,
+        })
+        .collect()
+}
+
+/// The file a link points to, so that writing keeps the link.
+fn real_target(path: &Path) -> PathBuf {
+    if path.is_symlink() { fs::canonicalize(path).unwrap_or_else(|_| path.into()) } else { path.into() }
+}
+
+/// Writes the first piece of a file, or one after a pause; the file stays open for the next.
+fn write_at(path: &Path, offset: u64, data: &[u8]) -> Result<fs::File> {
+    let path = real_target(path);
+    if path.is_dir() {
+        return Err(Error::Invalid(format!("{} is a folder", path.display())));
+    }
+    let partial = partial_of(&path);
+    let mut options = fs::OpenOptions::new();
+    options.write(true);
+    #[cfg(unix)]
+    {
+        // Nobody else can read it while it is written; it gets its own permissions once whole.
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    let waiting = fs::symlink_metadata(&partial).ok();
+    let mut file = if offset == 0 {
+        // Always a new file: one someone else put there, or a link, is never written through.
+        if waiting.is_some() {
+            fs::remove_file(&partial).map_err(|e| explain(e, &partial))?;
+        }
+        options.create_new(true).open(&partial).map_err(|e| explain(e, &partial))?
+    } else if let Some(m) = waiting {
+        if !m.is_file() {
+            return Err(Error::Denied(format!("{} is not a plain file", partial.display())));
+        }
+        options.open(&partial).map_err(|e| explain(e, &partial))?
+    } else {
+        // Nothing half-written: continue the file itself, only exactly where it stopped.
+        let file = options.open(&path).map_err(|e| explain(e, &path))?;
+        if file.metadata()?.len() != offset {
+            return Err(Error::Invalid("the file has changed meanwhile".into()));
+        }
+        file
+    };
+    if offset > 0 {
+        if file.metadata()?.len() < offset {
+            return Err(Error::Invalid("the file ends before the place to continue from".into()));
+        }
+        file.seek(SeekFrom::Start(offset))?;
+    }
+    file.write_all(data)?;
+    Ok(file)
+}
+
+/// Tells Windows a file came from another computer (its Mark of the Web), so that Office opens it in
+/// Protected View and SmartScreen looks at it before it runs. Only for files that came from elsewhere.
+/// A place that can't keep the mark (FAT, some shares) just goes without it.
+pub async fn mark_from_elsewhere(path: PathBuf) {
+    #[cfg(windows)]
+    {
+        let mut stream = path.into_os_string();
+        stream.push(":Zone.Identifier");
+        let _ =
+            tokio::task::spawn_blocking(move || fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n")).await;
+    }
+    #[cfg(not(windows))]
+    drop(path);
+}
+
+/// Put a whole file in place. It keeps the permissions of the one it replaces; a new one gets `mode`, or the
+/// usual ones for a new file here.
+fn finish(path: &Path, mode: Option<u32>) -> Result<()> {
+    let path = real_target(path);
+    let partial = partial_of(&path);
+    if !partial.exists() {
+        return if path.exists() { Ok(()) } else { Err(Error::NotFound(path.display().to_string())) };
+    }
+    if let Ok(old) = fs::metadata(&path) {
+        let _ = fs::set_permissions(&partial, old.permissions());
+    } else {
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = mode.unwrap_or_else(crate::fs::usual_mode) & 0o7777;
+            fs::set_permissions(&partial, fs::Permissions::from_mode(mode))
+                .map_err(|e| explain(e, &partial))?;
+        }
+        #[cfg(not(unix))]
+        let _ = mode;
+    }
+    fs::rename(&partial, &path).map_err(|e| explain(e, &path))
+}
+
+impl FileSystem for LocalFs {
+    fn label(&self) -> String {
+        "This computer".into()
+    }
+    fn ignores_case(&self) -> bool {
+        cfg!(windows)
+    }
+    fn is_this_computer(&self) -> bool {
+        true
+    }
+    fn home(&self) -> BoxFuture<'_, Result<String>> {
+        Box::pin(async {
+            Ok(dirs::home_dir().map_or_else(|| "/".into(), |p| p.to_string_lossy().replace('\\', "/")))
+        })
+    }
+    fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
+        Box::pin(async move {
+            let Some(dir) = native(path)? else { return blocking(|| Ok(drives())).await };
+            blocking(move || {
+                let mut out = Vec::new();
+                for item in fs::read_dir(&dir).map_err(|e| explain(e, &dir))? {
+                    let item = item?;
+                    let name = item.file_name().to_string_lossy().into_owned();
+                    if unfinished_name(&name).is_some() {
+                        continue;
+                    }
+                    // A file can disappear between being listed and being looked at.
+                    if let Ok(m) = fs::symlink_metadata(item.path()) {
+                        out.push(entry(name, &m));
+                    }
+                }
+                Ok(out)
+            })
+            .await
+        })
+    }
+    fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        Box::pin(async move {
+            let Some(p) = native(path)? else {
+                return Ok(Entry {
+                    name: "/".into(),
+                    kind: EntryKind::Folder,
+                    size: 0,
+                    modified: None,
+                    mode: None,
+                    owner: None,
+                });
+            };
+            let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string();
+            blocking(move || Ok(entry(name, &fs::metadata(&p).map_err(|e| explain(e, &p))?))).await
+        })
+    }
+    fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
+        Box::pin(async move {
+            let p = file_path(path)?;
+            let me = self.clone();
+            blocking(move || {
+                let kept = me.open().reading.remove(&p).filter(|(_, at)| *at == offset);
+                let mut file = match kept {
+                    Some((file, _)) => file,
+                    None => {
+                        // Pipes and devices could keep this waiting for ever.
+                        if !fs::metadata(&p).map_err(|e| explain(e, &p))?.is_file() {
+                            return Err(Error::Invalid(format!("{} is not a plain file", p.display())));
+                        }
+                        let mut file = fs::File::open(&p).map_err(|e| explain(e, &p))?;
+                        file.seek(SeekFrom::Start(offset))?;
+                        file
+                    }
+                };
+                let mut out = Vec::with_capacity(len.min(1 << 20));
+                (&mut file).take(len as u64).read_to_end(&mut out)?;
+                // Not at the end yet: the next piece goes on from here.
+                if out.len() == len && len > 0 {
+                    let mut open = me.open();
+                    if open.reading.len() < MAX_OPEN {
+                        open.reading.insert(p, (file, offset.saturating_add(len as u64)));
+                    }
+                }
+                Ok(out)
+            })
+            .await
+        })
+    }
+    fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let p = changeable(path)?;
+            let data = data.to_vec();
+            let me = self.clone();
+            blocking(move || {
+                let kept = me.open().writing.remove(&p).filter(|(_, at)| *at == offset && offset > 0);
+                let file = match kept {
+                    Some((mut file, _)) => {
+                        file.write_all(&data)?;
+                        file
+                    }
+                    None => write_at(&p, offset, &data)?,
+                };
+                let mut open = me.open();
+                if open.writing.len() < MAX_OPEN {
+                    open.writing.insert(p, (file, offset.saturating_add(data.len() as u64)));
+                }
+                Ok(())
+            })
+            .await
+        })
+    }
+    fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let p = changeable(path)?;
+            self.forget(&[&p]);
+            blocking(move || finish(&p, None)).await
+        })
+    }
+    fn finish_new<'a>(&'a self, path: &'a str, mode: Option<u32>) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let p = changeable(path)?;
+            self.forget(&[&p]);
+            blocking(move || finish(&p, mode)).await
+        })
+    }
+    fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let p = changeable(path)?;
+            blocking(move || fs::create_dir(&p).map_err(|e| explain(e, &p))).await
+        })
+    }
+    fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let (a, b) = (changeable(from)?, changeable(to)?);
+            self.forget(&[&a, &b]);
+            blocking(move || {
+                let only_case = a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase();
+                if !only_case && fs::symlink_metadata(&b).is_ok() {
+                    return Err(Error::Invalid(format!("{} already exists", b.display())));
+                }
+                fs::rename(&a, &b).map_err(|e| explain(e, &a))
+            })
+            .await
+        })
+    }
+    fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let p = changeable(path)?;
+            // What was being written beside it goes too, and so does the file a half-written one was for.
+            let name = p.file_name().map(|n| n.to_string_lossy().into_owned());
+            let real = name.as_deref().and_then(unfinished_name).map(|r| p.with_file_name(r));
+            let beside = partial_of(&p);
+            let mut paths = vec![p.as_path(), beside.as_path()];
+            paths.extend(real.as_deref());
+            self.forget(&paths);
+            blocking(move || {
+                let m = fs::symlink_metadata(&p).map_err(|e| explain(e, &p))?;
+                if m.file_type().is_symlink() {
+                    // Remove the link itself, never what it points to.
+                    return fs::remove_file(&p).or_else(|_| fs::remove_dir(&p)).map_err(|e| explain(e, &p));
+                }
+                match (m.is_dir(), is_folder) {
+                    (true, true) => fs::remove_dir_all(&p),
+                    (false, _) => fs::remove_file(&p),
+                    (true, false) => {
+                        return Err(Error::Invalid(format!("{} is a folder", p.display())));
+                    }
+                }
+                .map_err(|e| explain(e, &p))
+            })
+            .await
+        })
+    }
+    fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { set_mode(changeable(path)?, mode).await })
+    }
+    fn set_modified<'a>(&'a self, path: &'a str, secs: i64) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let p = changeable(path)?;
+            blocking(move || {
+                let span = Duration::from_secs(secs.unsigned_abs());
+                let time = if secs < 0 { UNIX_EPOCH.checked_sub(span) } else { UNIX_EPOCH.checked_add(span) }
+                    .ok_or_else(|| Error::Invalid("that date is out of range".into()))?;
+                let file = fs::OpenOptions::new().write(true).open(&p).map_err(|e| explain(e, &p))?;
+                file.set_modified(time).map_err(|e| explain(e, &p))
+            })
+            .await
+        })
+    }
+}
+
+#[cfg(unix)]
+async fn set_mode(p: PathBuf, mode: u32) -> Result<()> {
+    use std::os::unix::fs::PermissionsExt;
+    blocking(move || {
+        fs::set_permissions(&p, fs::Permissions::from_mode(mode & 0o7777)).map_err(|e| explain(e, &p))
+    })
+    .await
+}
+#[cfg(not(unix))]
+async fn set_mode(_: PathBuf, _: u32) -> Result<()> {
+    Err(Error::Unsupported("Windows has no Unix permissions".into()))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fs::join;
+    use crate::transfer::testing::TempDir;
+
+    #[tokio::test]
+    async fn a_file_appears_only_when_it_is_finished() {
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        let path = join(&dir.path(), "a.txt");
+        fs.write(&path, 0, b"hel").await.unwrap();
+        fs.write(&path, 3, b"lo").await.unwrap();
+        assert!(matches!(fs.stat(&path).await, Err(Error::NotFound(_))));
+        assert!(fs.list(&dir.path()).await.unwrap().is_empty());
+        fs.finish(&path).await.unwrap();
+        assert_eq!(fs.stat(&path).await.unwrap().size, 5);
+        assert_eq!(fs.read(&path, 1, 3).await.unwrap(), b"ell");
+        assert!(fs.read(&path, 5, 10).await.unwrap().is_empty());
+        // Overwriting keeps the old contents until the new ones are complete.
+        fs.write(&path, 0, b"new").await.unwrap();
+        assert_eq!(fs.read(&path, 0, 10).await.unwrap(), b"hello");
+        fs.finish(&path).await.unwrap();
+        assert_eq!(fs.read(&path, 0, 10).await.unwrap(), b"new");
+        // Continuing a finished file appends to it.
+        fs.write(&path, 3, b"er").await.unwrap();
+        fs.finish(&path).await.unwrap();
+        assert_eq!(fs.read(&path, 0, 10).await.unwrap(), b"newer");
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_file_being_written_is_private_and_a_new_one_ends_with_its_own_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        let mode = |p: &Path| std::fs::metadata(p).unwrap().permissions().mode() & 0o777;
+        let path = join(&dir.path(), "key");
+        fs.write(&path, 0, b"secret").await.unwrap();
+        assert_eq!(mode(&partial_of(Path::new(&path))), 0o600);
+        fs.finish_new(&path, Some(0o640)).await.unwrap();
+        assert_eq!(mode(Path::new(&path)), 0o640);
+        // One that replaces another keeps the old one's permissions.
+        fs.write(&path, 0, b"again").await.unwrap();
+        fs.finish(&path).await.unwrap();
+        assert_eq!(mode(Path::new(&path)), 0o640);
+        let other = join(&dir.path(), "plain");
+        fs.write(&other, 0, b"x").await.unwrap();
+        fs.finish_new(&other, None).await.unwrap();
+        assert_eq!(mode(Path::new(&other)), crate::fs::usual_mode());
+    }
+
+    #[tokio::test]
+    async fn files_read_and_written_in_pieces_can_still_be_removed() {
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        let sub = join(&dir.path(), "sub");
+        fs.mkdir(&sub).await.unwrap();
+        let (a, b) = (join(&sub, "a"), join(&sub, "b"));
+        let data: Vec<u8> = (0..10_000u32).map(|i| i as u8).collect();
+        fs.write(&a, 0, &data[..4000]).await.unwrap();
+        fs.write(&a, 4000, &data[4000..]).await.unwrap();
+        fs.finish(&a).await.unwrap();
+        let mut back = Vec::new();
+        for at in [0, 3000, 6000] {
+            back.extend(fs.read(&a, at, 3000).await.unwrap());
+        }
+        // Read again from elsewhere: not from where the open one stands.
+        assert_eq!(fs.read(&a, 1, 2).await.unwrap(), &data[1..3]);
+        assert_eq!(back, &data[..9000]);
+        // Given up half-way, and started again from the beginning.
+        fs.write(&b, 0, b"half").await.unwrap();
+        fs.remove(&join(&sub, ".b.shellglow-part"), false).await.unwrap();
+        fs.write(&b, 0, b"whole").await.unwrap();
+        fs.write(&b, 5, b"!").await.unwrap();
+        fs.finish(&b).await.unwrap();
+        assert_eq!(fs.read(&b, 0, 100).await.unwrap(), b"whole!");
+        // Nothing kept open stands in the way.
+        fs.remove(&sub, true).await.unwrap();
+        assert!(matches!(fs.stat(&sub).await, Err(Error::NotFound(_))));
+    }
+
+    #[tokio::test]
+    async fn folders_dates_and_names() {
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        let sub = join(&dir.path(), "sub");
+        fs.mkdir(&sub).await.unwrap();
+        let path = join(&sub, ".hidden");
+        fs.write(&path, 0, b"").await.unwrap();
+        fs.finish(&path).await.unwrap();
+        fs.set_modified(&path, 1_000_000_000).await.unwrap();
+        assert_eq!(fs.stat(&path).await.unwrap().modified, Some(1_000_000_000));
+        assert!(fs.hidden_names(&sub).await.unwrap().contains(".hidden"));
+        let moved = join(&sub, "seen");
+        fs.rename(&path, &moved).await.unwrap();
+        assert!(fs.rename(&moved, &sub).await.is_err(), "renaming never replaces");
+        assert!(fs.remove(&sub, false).await.is_err(), "a folder needs to be removed as one");
+        fs.remove(&sub, true).await.unwrap();
+        assert!(matches!(fs.stat(&sub).await, Err(Error::NotFound(_))));
+        assert!(fs.remove("/", true).await.is_err());
+    }
+
+    #[test]
+    fn unsafe_paths_are_refused() {
+        assert!(native("/a/../b").is_err());
+        assert!(native("/a\0b").is_err());
+        assert!(native("relative").is_err());
+        if cfg!(windows) {
+            for bad in [
+                "C:/a:stream",
+                "C:/NUL",
+                "C:/com1.txt",
+                "C:/a\\b",
+                "C:/trail.",
+                "C:/a*",
+                "C:/CONIN$",
+                "C:/x/COM¹.log",
+            ] {
+                assert!(native(bad).is_err(), "{bad}");
+            }
+            assert!(changeable("C:/").is_err());
+        }
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn windows_drives_are_at_the_root() {
+        let fs = LocalFs::new();
+        let drives = fs.list("/").await.unwrap();
+        assert!(drives.iter().any(|d| d.name == "C:" && d.kind == EntryKind::Folder));
+        assert!(!fs.list(&join("/", "C:")).await.unwrap().is_empty());
+        assert_eq!(native("/c:/Users").unwrap(), Some(PathBuf::from("C:/Users")));
+        assert!(fs.home().await.unwrap().contains(":/"));
+    }
+}

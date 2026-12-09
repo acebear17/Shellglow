@@ -1,0 +1,331 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! An in-memory file system for tests.
+
+use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem, parent};
+use crate::{Error, Result};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::Duration;
+
+#[derive(Clone)]
+struct Node {
+    folder: bool,
+    data: Vec<u8>,
+    modified: i64,
+    mode: u32,
+}
+
+#[derive(Default)]
+struct State {
+    nodes: BTreeMap<String, Node>,
+    finished: Vec<String>,
+    write_budget: Option<usize>,
+    delay: Duration,
+    active: usize,
+    most_active: usize,
+    listed_size: Option<u64>,
+    endless: bool,
+}
+
+/// Files and folders that live in memory. Failures and slowness can be switched on.
+pub struct MemFs {
+    label: String,
+    state: Arc<Mutex<State>>,
+}
+
+fn clean(path: &str) -> String {
+    let p = path.trim_end_matches('/');
+    if p.is_empty() { "/".into() } else { p.into() }
+}
+
+impl MemFs {
+    pub fn new(label: &str) -> Self {
+        Self { label: label.into(), state: Arc::default() }
+    }
+    /// The same files under another name, as when one server is reached twice.
+    pub fn same_files_as(&self, label: &str) -> Self {
+        Self { label: label.into(), state: self.state.clone() }
+    }
+    fn state(&self) -> MutexGuard<'_, State> {
+        self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    fn add_parents(state: &mut State, path: &str) {
+        let up = parent(path);
+        if up != "/" && !state.nodes.contains_key(&up) {
+            Self::add_parents(state, &up);
+            state.nodes.insert(up, Node { folder: true, data: Vec::new(), modified: 0, mode: 0o755 });
+        }
+    }
+    /// Adds a file (and the folders above it).
+    pub fn put(&self, path: &str, data: &[u8], modified: i64) {
+        let mut s = self.state();
+        Self::add_parents(&mut s, path);
+        s.nodes.insert(clean(path), Node { folder: false, data: data.to_vec(), modified, mode: 0o644 });
+    }
+    /// The contents of a file.
+    pub fn get(&self, path: &str) -> Option<Vec<u8>> {
+        self.state().nodes.get(&clean(path)).filter(|n| !n.folder).map(|n| n.data.clone())
+    }
+    pub fn modified(&self, path: &str) -> Option<i64> {
+        self.state().nodes.get(&clean(path)).map(|n| n.modified)
+    }
+    pub fn paths(&self) -> Vec<String> {
+        self.state().nodes.keys().cloned().collect()
+    }
+    /// The files `finish` was called for, in order.
+    pub fn finished(&self) -> Vec<String> {
+        self.state().finished.clone()
+    }
+    /// After this many more bytes, writes fail. `None` heals it.
+    pub fn fail_writes_after(&self, bytes: Option<usize>) {
+        self.state().write_budget = bytes;
+    }
+    /// Makes every read take this long.
+    pub fn set_delay(&self, delay: Duration) {
+        self.state().delay = delay;
+    }
+    /// Makes every file say it has this many bytes, whatever it holds.
+    pub fn set_listed_size(&self, size: Option<u64>) {
+        self.state().listed_size = size;
+    }
+    /// Makes every read give all it was asked for, past the end for ever, as a hostile server could.
+    pub fn set_endless(&self, endless: bool) {
+        self.state().endless = endless;
+    }
+    /// The most reads that were running at the same time.
+    pub fn most_active_reads(&self) -> usize {
+        self.state().most_active
+    }
+    fn entry(path: &str, node: &Node, listed_size: Option<u64>) -> Entry {
+        let size = node.data.len() as u64;
+        Entry {
+            name: path.rsplit('/').next().unwrap_or_default().into(),
+            kind: if node.folder { EntryKind::Folder } else { EntryKind::File },
+            size: if node.folder { size } else { listed_size.unwrap_or(size) },
+            modified: Some(node.modified),
+            mode: Some(node.mode),
+            owner: None,
+        }
+    }
+    fn missing(path: &str) -> Error {
+        Error::NotFound(path.into())
+    }
+}
+
+impl FileSystem for MemFs {
+    fn label(&self) -> String {
+        self.label.clone()
+    }
+    fn home(&self) -> BoxFuture<'_, Result<String>> {
+        Box::pin(async { Ok("/".into()) })
+    }
+    fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
+        Box::pin(async move {
+            let path = clean(path);
+            let s = self.state();
+            if path != "/" && !s.nodes.get(&path).is_some_and(|n| n.folder) {
+                return Err(Self::missing(&path));
+            }
+            let listed = s.listed_size;
+            Ok(s.nodes
+                .iter()
+                .filter(|(p, _)| parent(p) == path)
+                .map(|(p, n)| Self::entry(p, n, listed))
+                .collect())
+        })
+    }
+    fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        Box::pin(async move {
+            let path = clean(path);
+            if path == "/" {
+                let root = Node { folder: true, data: Vec::new(), modified: 0, mode: 0o755 };
+                return Ok(Self::entry("/", &root, None));
+            }
+            let s = self.state();
+            s.nodes
+                .get(&path)
+                .map(|n| Self::entry(&path, n, s.listed_size))
+                .ok_or_else(|| Self::missing(&path))
+        })
+    }
+    fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
+        Box::pin(async move {
+            let delay = {
+                let mut s = self.state();
+                s.active += 1;
+                s.most_active = s.most_active.max(s.active);
+                s.delay
+            };
+            if !delay.is_zero() {
+                tokio::time::sleep(delay).await;
+            }
+            let mut s = self.state();
+            s.active -= 1;
+            let node = s.nodes.get(&clean(path)).ok_or_else(|| Self::missing(path))?;
+            if s.endless {
+                return Ok(vec![b'x'; len]);
+            }
+            let from = usize::try_from(offset).unwrap_or(usize::MAX).min(node.data.len());
+            let to = from.saturating_add(len).min(node.data.len());
+            Ok(node.data.get(from..to).unwrap_or_default().to_vec())
+        })
+    }
+    fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let path = clean(path);
+            let mut s = self.state();
+            if let Some(budget) = s.write_budget {
+                if data.len() > budget {
+                    return Err(Error::Io(std::io::Error::other("the disk is full")));
+                }
+                s.write_budget = Some(budget - data.len());
+            }
+            let up = parent(&path);
+            if up != "/" && !s.nodes.get(&up).is_some_and(|n| n.folder) {
+                return Err(Self::missing(&up));
+            }
+            let node = s.nodes.entry(path).or_insert(Node {
+                folder: false,
+                data: Vec::new(),
+                modified: 0,
+                mode: 0o644,
+            });
+            if offset != node.data.len() as u64 && offset != 0 {
+                return Err(Error::Invalid("the write is not where the last one ended".into()));
+            }
+            if offset == 0 {
+                node.data.clear();
+            }
+            node.data.extend_from_slice(data);
+            Ok(())
+        })
+    }
+    fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.state().finished.push(clean(path));
+            Ok(())
+        })
+    }
+    fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let path = clean(path);
+            let mut s = self.state();
+            if s.nodes.contains_key(&path) {
+                return Err(Error::Invalid(format!("{path} already exists")));
+            }
+            s.nodes.insert(path, Node { folder: true, data: Vec::new(), modified: 0, mode: 0o755 });
+            Ok(())
+        })
+    }
+    fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let (from, to) = (clean(from), clean(to));
+            let mut s = self.state();
+            if !s.nodes.contains_key(&from) {
+                return Err(Self::missing(&from));
+            }
+            let below = format!("{from}/");
+            let moved: Vec<String> =
+                s.nodes.keys().filter(|p| **p == from || p.starts_with(&below)).cloned().collect();
+            for path in moved {
+                if let Some(node) = s.nodes.remove(&path) {
+                    let rest = path.strip_prefix(&from).unwrap_or_default();
+                    s.nodes.insert(format!("{to}{rest}"), node);
+                }
+            }
+            Ok(())
+        })
+    }
+    fn remove<'a>(&'a self, path: &'a str, _is_folder: bool) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let path = clean(path);
+            let below = format!("{path}/");
+            let mut s = self.state();
+            if s.nodes.remove(&path).is_none() {
+                return Err(Self::missing(&path));
+            }
+            s.nodes.retain(|p, _| !p.starts_with(&below));
+            Ok(())
+        })
+    }
+    fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let mut s = self.state();
+            s.nodes.get_mut(&clean(path)).ok_or_else(|| Self::missing(path))?.mode = mode;
+            Ok(())
+        })
+    }
+    fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let mut s = self.state();
+            s.nodes.get_mut(&clean(path)).ok_or_else(|| Self::missing(path))?.modified = seconds;
+            Ok(())
+        })
+    }
+}
+
+/// A throwaway TLS identity for "localhost", used only by in-process test servers.
+#[cfg(test)]
+pub(crate) fn test_tls_acceptor() -> tokio_rustls::TlsAcceptor {
+    use base64::Engine;
+    use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer, PrivatePkcs8KeyDer};
+    use tokio_rustls::rustls::{ServerConfig, crypto::ring};
+    const KEY: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgHh49eyn4aD1SD6kX\
+        7i6hGNIyHnmawZYzIw2YCU9g+lOhRANCAATfjdNtqZFWZvS7N3OReT9aXdCcVf5x\
+        URVpxzDZbyeoJMeUVHGIcC0raaSdVe5lFLKrfwQ0JIK1JHz0eZJnbLAp";
+    const CERT: &str = "MIIBkjCCATigAwIBAgIUBSyt+y5JBzZ3wFwW9xg5jJUCzLswCgYIKoZIzj0EAwIw\
+        FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIwMzAwMzgxOFoYDzIxMjYxMTA5\
+        MDAzODE4WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO\
+        PQMBBwNCAATfjdNtqZFWZvS7N3OReT9aXdCcVf5xURVpxzDZbyeoJMeUVHGIcC0r\
+        aaSdVe5lFLKrfwQ0JIK1JHz0eZJnbLApo2YwZDAdBgNVHQ4EFgQUE7yPPfeaK1Qf\
+        ZkQGt5WUWvarvOEwHwYDVR0jBBgwFoAUE7yPPfeaK1QfZkQGt5WUWvarvOEwFAYD\
+        VR0RBA0wC4IJbG9jYWxob3N0MAwGA1UdEwEB/wQCMAAwCgYIKoZIzj0EAwIDSAAw\
+        RQIgJPkBHZ4AulO+5XrWcHWZIzbhBAAqcxzQpNE07gW19icCIQDJfWWUkd6uAB/Q\
+        ZtMIR/A04l0/UCiH/3zS0+bjaR32Sg==";
+    let decode = |s: &str| base64::engine::general_purpose::STANDARD.decode(s).unwrap();
+    let config = ServerConfig::builder_with_provider(std::sync::Arc::new(ring::default_provider()))
+        .with_safe_default_protocol_versions()
+        .unwrap()
+        .with_no_client_auth()
+        .with_single_cert(
+            vec![CertificateDer::from(decode(CERT))],
+            PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(decode(KEY))),
+        )
+        .unwrap();
+    std::sync::Arc::new(config).into()
+}
+
+/// TLS that rejects everything except the test server's own certificate, when `trust` says so.
+#[cfg(test)]
+pub(crate) fn test_tls(trust: bool) -> super::net::Tls {
+    super::net::Tls::new(Some(std::sync::Arc::new(move |c| {
+        assert_eq!(c.host, "localhost");
+        assert_eq!(c.fingerprint.len(), 64);
+        trust
+    })))
+    .unwrap()
+}
+
+/// A private folder for one test, removed when dropped.
+#[cfg(test)]
+pub(crate) struct TempDir(pub std::path::PathBuf);
+
+#[cfg(test)]
+impl TempDir {
+    pub fn new() -> Self {
+        let dir = std::env::temp_dir().join(format!("shellglow-test-{}", crate::model::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        Self(dir)
+    }
+    /// The folder as a Shellglow path.
+    pub fn path(&self) -> String {
+        self.0.to_string_lossy().replace('\\', "/")
+    }
+}
+
+#[cfg(test)]
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}

@@ -1,0 +1,1545 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! SSH: connecting (through proxies and other hosts), proving who we are, and opening channels.
+
+use super::net::{self, AnyStream, Dialer};
+use super::{Answer, FromRemote, Known, KnownHosts, Link, Prompter, Question, ToRemote, link, x11};
+use crate::secret::Secret;
+use crate::{Error, Result};
+use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
+use russh::keys::agent::AgentIdentity;
+use russh::keys::agent::client::AgentClient;
+use russh::keys::ssh_key::Algorithm;
+use russh::keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKeyBase64};
+use russh::{Channel, ChannelMsg, ChannelOpenFailure, ChannelReadHalf, ChannelWriteHalf, cipher, kex, mac};
+use std::borrow::Cow;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+
+/// The most keys of the agent to offer one server.
+const MAX_AGENT_KEYS: usize = 4;
+
+/// A private key to try.
+#[derive(Clone, Debug)]
+pub struct KeyMaterial {
+    pub label: String,
+    /// The key's text (any format the engine reads), from the vault or a file.
+    pub private: Secret,
+    pub passphrase: Option<Secret>,
+    /// An OpenSSH certificate to present with it.
+    pub certificate: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Agent {
+    #[default]
+    Off,
+    /// The system's agent (OpenSSH, or Pageant on Windows).
+    System,
+}
+
+/// Everything needed to reach and sign in to one server.
+#[derive(Clone, Debug, Default)]
+pub struct Target {
+    pub label: String,
+    pub host: String,
+    pub port: u16,
+    pub user: String,
+    pub password: Option<Secret>,
+    pub keys: Vec<KeyMaterial>,
+    pub agent: Agent,
+    pub proxy: Option<net::Proxy>,
+    /// Servers to go through first, in order.
+    pub jump: Vec<Target>,
+    pub keepalive_secs: u32,
+    pub compression: bool,
+    pub legacy: bool,
+    pub post_quantum: bool,
+    pub agent_forwarding: bool,
+    pub x11: bool,
+    /// How unknown keys are treated: ask, accept new ones, or refuse.
+    pub host_keys: HostKeyPolicy,
+    /// The algorithms the organisation allows (ADR 0004 M3); none means every one Shellglow offers.
+    pub allowed: Allowed,
+}
+
+/// The algorithms that may be offered, by their SSH names. A list that is `None` doesn't narrow anything.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Allowed {
+    pub kex: Option<Vec<String>>,
+    pub ciphers: Option<Vec<String>>,
+    pub host_keys: Option<Vec<String>>,
+    pub macs: Option<Vec<String>>,
+}
+
+/// Names in a key exchange list that only say what the client supports; they aren't methods to allow.
+fn marker(name: &str) -> bool {
+    name.starts_with("ext-info-") || name.starts_with("kex-strict-")
+}
+
+/// Leaves out what isn't allowed; `None` allows all.
+fn only<T: Clone>(list: &[T], allowed: Option<&Vec<String>>, name: impl Fn(&T) -> String) -> Vec<T> {
+    list.iter().filter(|x| allowed.is_none_or(|a| a.iter().any(|n| *n == name(x)))).cloned().collect()
+}
+
+/// The setting each kind of algorithm is limited by, and what it is called in a sentence.
+fn kind_words(kind: &russh::AlgorithmKind) -> (&'static str, &'static str) {
+    match kind {
+        russh::AlgorithmKind::Kex => ("key exchange method", "ssh.kex"),
+        russh::AlgorithmKind::Key => ("host key type", "ssh.host_key_algorithms"),
+        russh::AlgorithmKind::Cipher => ("cipher", "ssh.ciphers"),
+        russh::AlgorithmKind::Mac => ("message check (MAC)", "ssh.macs"),
+        russh::AlgorithmKind::Compression => ("compression method", "ssh.compression"),
+    }
+}
+
+/// Algorithm names as a short list; the server's names are its own text, so only plain names are shown.
+fn names(list: &[String]) -> String {
+    let shown: Vec<&str> = list
+        .iter()
+        .map(String::as_str)
+        .filter(|n| !marker(n) && n.len() <= 64 && n.bytes().all(|b| b.is_ascii_graphic()))
+        .take(24)
+        .collect();
+    if shown.is_empty() { "none".into() } else { shown.join(", ") }
+}
+
+/// No algorithm of one kind in common: which list it was, what was allowed here and what the server offered.
+fn no_common(kind: &russh::AlgorithmKind, ours: &[String], theirs: &[String]) -> String {
+    let (what, key) = kind_words(kind);
+    format!(
+        "this computer and the server have no {what} in common (limited by the setting {key}). Allowed here: {}. The server offers: {}.",
+        names(ours),
+        names(theirs)
+    )
+}
+
+/// Refuses before connecting when a limit left nothing of one kind to offer.
+fn check_offer(p: &russh::Preferred) -> Result<()> {
+    let empty = |kind: russh::AlgorithmKind| {
+        let (what, key) = kind_words(&kind);
+        Err(Error::Denied(format!(
+            "no {what} is allowed: the setting {key} leaves none that Shellglow can use"
+        )))
+    };
+    if p.kex.iter().all(|k| marker(k.as_ref())) {
+        return empty(russh::AlgorithmKind::Kex);
+    }
+    if p.key.is_empty() {
+        return empty(russh::AlgorithmKind::Key);
+    }
+    if p.cipher.is_empty() {
+        return empty(russh::AlgorithmKind::Cipher);
+    }
+    if p.mac.is_empty() {
+        return empty(russh::AlgorithmKind::Mac);
+    }
+    Ok(())
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum HostKeyPolicy {
+    #[default]
+    Ask,
+    AcceptNew,
+    Strict,
+}
+
+/// The outside world, injected.
+#[derive(Clone)]
+pub struct Env {
+    pub dialer: Arc<dyn Dialer>,
+    pub known: Arc<dyn KnownHosts>,
+    pub prompter: Arc<dyn Prompter>,
+}
+
+/// The SHA-256 fingerprint of a base64 key body.
+pub fn fingerprint_of(base64_key: &str) -> String {
+    russh::keys::parse_public_key_base64(base64_key)
+        .map_or_else(|_| "unknown".into(), |k| k.fingerprint(HashAlg::Sha256).to_string())
+}
+
+type Route = (String, u16);
+
+/// The most channels a server may have open towards us at once (forwarded ports, the agent, X11
+/// programs), so a server can't make us hold any number of connections and tasks.
+const MAX_SERVER_CHANNELS: usize = 256;
+/// How long an X11 program on the server has to show its cookie.
+const X11_HELLO_TIME: Duration = Duration::from_secs(10);
+
+/// Places for channels the server opens; each is given back when its channel ends.
+struct Slots(Arc<tokio::sync::Semaphore>);
+
+impl Default for Slots {
+    fn default() -> Self {
+        Self(Arc::new(tokio::sync::Semaphore::new(MAX_SERVER_CHANNELS)))
+    }
+}
+
+impl Slots {
+    fn take(&self) -> Option<tokio::sync::OwnedSemaphorePermit> {
+        self.0.clone().try_acquire_owned().ok()
+    }
+}
+
+/// Why a server that offers a host certificate is refused: certificates aren't checked, and taking one as a plain
+/// key would skip what makes it a certificate.
+const HOST_CERTIFICATE_REFUSED: &str = "the server offered a host certificate, which isn't supported";
+
+#[derive(Default)]
+struct Shared {
+    /// Channels the server has open towards us.
+    slots: Slots,
+    /// Ports forwarded from the server, and where each goes.
+    routes: Mutex<HashMap<u32, Route>>,
+    x11_cookie: Mutex<Option<String>>,
+    agent_ok: std::sync::atomic::AtomicBool,
+    refused: Mutex<Option<String>>,
+    /// The person was asked about the server's identity, which can take longer than a server waits.
+    asked: std::sync::atomic::AtomicBool,
+    /// Told when the connection ends: its other end lives as long as the connection does.
+    ended: Mutex<Option<tokio::sync::watch::Receiver<()>>>,
+    /// Why the connection ended, once it has (see [`super::ended`]).
+    gone: Mutex<Option<String>>,
+}
+
+struct Client {
+    host: String,
+    port: u16,
+    policy: HostKeyPolicy,
+    env: Env,
+    shared: Arc<Shared>,
+    /// A key the person accepted for this time, so connecting again doesn't ask twice.
+    agreed: Arc<Mutex<Option<String>>>,
+    /// Dropped with the connection, which tells [`Ssh::closed`].
+    _alive: tokio::sync::watch::Sender<()>,
+}
+
+/// Errors from inside the protocol driver.
+#[derive(Debug)]
+pub struct Driver(String);
+impl From<russh::Error> for Driver {
+    fn from(e: russh::Error) -> Self {
+        Driver(match &e {
+            _ if crate::error::hung_up(&e) => crate::error::HUNG_UP.into(),
+            russh::Error::KeepaliveTimeout | russh::Error::InactivityTimeout => {
+                super::ended::TIMED_OUT.into()
+            }
+            russh::Error::NoCommonAlgo { kind, ours, theirs } => no_common(kind, ours, theirs),
+            _ => e.to_string(),
+        })
+    }
+}
+
+impl client::Handler for Client {
+    type Error = Driver;
+
+    async fn disconnected(
+        &mut self,
+        reason: client::DisconnectReason<Driver>,
+    ) -> std::result::Result<(), Driver> {
+        let (why, result) = match reason {
+            client::DisconnectReason::ReceivedDisconnect(info) => (server_said(&info.message), Ok(())),
+            client::DisconnectReason::Error(e) => (gone_because(&e.0), Err(e)),
+        };
+        if let Ok(mut gone) = self.shared.gone.lock() {
+            gone.get_or_insert(why);
+        }
+        result
+    }
+
+    async fn auth_banner(
+        &mut self,
+        banner: &str,
+        _: &mut client::Session,
+    ) -> std::result::Result<(), Driver> {
+        // A banner is untrusted text: no control characters reach the screen, and nothing that turns
+        // text around or hides it.
+        let clean: String = super::shown(banner, true).chars().take(8192).collect();
+        self.env.prompter.log(clean);
+        Ok(())
+    }
+
+    async fn check_server_key(
+        &mut self,
+        key: &russh::keys::PublicKeyOrCertificate,
+    ) -> std::result::Result<bool, Driver> {
+        let russh::keys::PublicKeyOrCertificate::PublicKey { key, .. } = key else {
+            // Said plainly, not left as a bare failure to connect.
+            if let Ok(mut r) = self.shared.refused.lock() {
+                *r = Some(HOST_CERTIFICATE_REFUSED.into());
+            }
+            return Ok(false);
+        };
+        let algorithm = key.algorithm().to_string();
+        let body = key.public_key_base64();
+        let fingerprint = key.fingerprint(HashAlg::Sha256).to_string();
+        let known = self.env.known.check(&self.host, self.port, &algorithm, &body);
+        let previous = match known {
+            Known::Yes => return Ok(true),
+            Known::New => None,
+            Known::Changed(old) => Some(old),
+            // Not knowing is not the same as new.
+            Known::Unreadable => {
+                if let Ok(mut r) = self.shared.refused.lock() {
+                    *r = Some("the list of known servers can't be read".into());
+                }
+                return Ok(false);
+            }
+        };
+        if self.agreed.lock().is_ok_and(|a| a.as_deref() == Some(fingerprint.as_str())) {
+            return Ok(true);
+        }
+        let refuse = |why: &str| {
+            if let Ok(mut r) = self.shared.refused.lock() {
+                *r = Some(format!("{why} ({fingerprint})"));
+            }
+        };
+        let answer = match (self.policy, &previous) {
+            (HostKeyPolicy::Strict, _) => Answer::Cancel,
+            (HostKeyPolicy::AcceptNew, None) => Answer::Trust,
+            _ => {
+                let q = Question::HostKey {
+                    host: super::host_name(&self.host, self.port),
+                    algorithm: algorithm.clone(),
+                    fingerprint: fingerprint.clone(),
+                    previous: previous.clone(),
+                };
+                self.shared.asked.store(true, std::sync::atomic::Ordering::Relaxed);
+                self.env.prompter.ask(q).await
+            }
+        };
+        match answer {
+            Answer::Trust => {
+                if let Err(e) = self.env.known.remember(&self.host, self.port, &algorithm, &body) {
+                    self.env.prompter.log(format!("the key could not be remembered: {e}"));
+                }
+                Ok(true)
+            }
+            Answer::Once => {
+                if let Ok(mut a) = self.agreed.lock() {
+                    *a = Some(fingerprint);
+                }
+                Ok(true)
+            }
+            _ => {
+                refuse(if previous.is_some() { "its key has changed" } else { "its key is not known" });
+                Ok(false)
+            }
+        }
+    }
+
+    async fn server_channel_open_forwarded_tcpip(
+        &mut self,
+        channel: Channel<client::Msg>,
+        _address: &str,
+        port: u32,
+        _from: &str,
+        _from_port: u32,
+        reply: client::ChannelOpenHandle,
+        _: &mut client::Session,
+    ) -> std::result::Result<(), Driver> {
+        let route = self.shared.routes.lock().ok().and_then(|r| r.get(&port).cloned());
+        let Some((host, to)) = route else {
+            reply.reject(ChannelOpenFailure::AdministrativelyProhibited).await;
+            return Ok(());
+        };
+        let Some(slot) = self.shared.slots.take() else {
+            reply.reject(ChannelOpenFailure::ResourceShortage).await;
+            return Ok(());
+        };
+        let dialer = self.env.dialer.clone();
+        tokio::spawn(async move {
+            let _slot = slot;
+            match dialer.dial(&host, to).await {
+                Ok(mut s) => {
+                    reply.accept().await;
+                    let mut c = channel.into_stream();
+                    let _ = tokio::io::copy_bidirectional(&mut c, &mut s).await;
+                }
+                Err(_) => reply.reject(ChannelOpenFailure::ConnectFailed).await,
+            }
+        });
+        Ok(())
+    }
+
+    async fn server_channel_open_agent_forward(
+        &mut self,
+        channel: Channel<client::Msg>,
+        reply: client::ChannelOpenHandle,
+        _: &mut client::Session,
+    ) -> std::result::Result<(), Driver> {
+        if !self.shared.agent_ok.load(std::sync::atomic::Ordering::Relaxed) {
+            reply.reject(ChannelOpenFailure::AdministrativelyProhibited).await;
+            return Ok(());
+        }
+        let Some(slot) = self.shared.slots.take() else {
+            reply.reject(ChannelOpenFailure::ResourceShortage).await;
+            return Ok(());
+        };
+        tokio::spawn(async move {
+            let _slot = slot;
+            match agent_stream().await {
+                Ok(mut s) => {
+                    reply.accept().await;
+                    let mut c = channel.into_stream();
+                    let _ = tokio::io::copy_bidirectional(&mut c, &mut s).await;
+                }
+                Err(_) => reply.reject(ChannelOpenFailure::ConnectFailed).await,
+            }
+        });
+        Ok(())
+    }
+
+    async fn server_channel_open_x11(
+        &mut self,
+        channel: Channel<client::Msg>,
+        _: &str,
+        _: u32,
+        reply: client::ChannelOpenHandle,
+        _: &mut client::Session,
+    ) -> std::result::Result<(), Driver> {
+        let cookie = self.shared.x11_cookie.lock().ok().and_then(|c| c.clone());
+        let Some(cookie) = cookie else {
+            reply.reject(ChannelOpenFailure::AdministrativelyProhibited).await;
+            return Ok(());
+        };
+        let Some(slot) = self.shared.slots.take() else {
+            reply.reject(ChannelOpenFailure::ResourceShortage).await;
+            return Ok(());
+        };
+        tokio::spawn(async move {
+            let _slot = slot;
+            reply.accept().await;
+            let mut c = channel.into_stream();
+            // The program must show our cookie, and soon, before this computer's X server is touched.
+            let Ok(Some(first)) = tokio::time::timeout(X11_HELLO_TIME, x11_hello(&mut c, &cookie)).await
+            else {
+                return;
+            };
+            let display = x11::from_env();
+            // Reading a file: not on a thread that runs other tasks.
+            let shown = display.clone();
+            let real = tokio::task::spawn_blocking(move || x11::real_cookie(&shown)).await.ok().flatten();
+            let Ok(Some(msg)) = x11::swap_cookie(&first, &cookie, real.as_ref().map(|r| r.as_slice())) else {
+                return;
+            };
+            let Ok(mut s) = x11::connect(&display).await else { return };
+            if s.write_all(&msg).await.is_ok() {
+                let _ = tokio::io::copy_bidirectional(&mut c, &mut s).await;
+            }
+        });
+        Ok(())
+    }
+}
+
+/// Read an X11 program's first message, as far as its cookie. `None` when the cookie is wrong, the message
+/// is not X11, it is too long, or the channel ends first.
+async fn x11_hello(c: &mut (impl tokio::io::AsyncRead + Unpin), cookie: &str) -> Option<Vec<u8>> {
+    let mut first = Vec::new();
+    let mut buf = [0u8; 1024];
+    while first.len() < 8192 {
+        match c.read(&mut buf).await {
+            Ok(n @ 1..) => first.extend_from_slice(buf.get(..n).unwrap_or_default()),
+            _ => return None,
+        }
+        // Checked against no real cookie: only whether ours was shown.
+        match x11::swap_cookie(&first, cookie, None) {
+            Ok(None) => {}
+            Ok(Some(_)) => return Some(first),
+            Err(_) => return None,
+        }
+    }
+    None
+}
+
+#[cfg(unix)]
+async fn agent_stream() -> Result<AnyStream> {
+    let path =
+        std::env::var("SSH_AUTH_SOCK").map_err(|_| Error::NotFound("no SSH agent is running".into()))?;
+    Ok(Box::new(tokio::net::UnixStream::connect(path).await?))
+}
+#[cfg(windows)]
+async fn agent_stream() -> Result<AnyStream> {
+    let pipe = tokio::net::windows::named_pipe::ClientOptions::new()
+        .open(r"\\.\pipe\openssh-ssh-agent")
+        .map_err(|_| Error::NotFound("no SSH agent is running".into()))?;
+    Ok(Box::new(pipe))
+}
+
+type AnyAgent = AgentClient<Box<dyn russh::keys::agent::client::AgentStream + Send + Unpin>>;
+
+async fn agent_client() -> Result<AnyAgent> {
+    #[cfg(unix)]
+    let a = AgentClient::connect_env().await.map(|a| a.dynamic());
+    #[cfg(windows)]
+    let a = match AgentClient::connect_named_pipe(r"\\.\pipe\openssh-ssh-agent").await {
+        Ok(a) => Ok(a.dynamic()),
+        Err(_) => AgentClient::connect_pageant().await.map(|a| a.dynamic()),
+    };
+    a.map_err(|_| Error::NotFound("no SSH agent is running".into()))
+}
+
+/// The algorithms to offer, within what the organisation allows.
+pub fn offered(t: &Target, known: &[String]) -> russh::Preferred {
+    let p = preferred(t.legacy, t.post_quantum, t.compression, known);
+    let a = &t.allowed;
+    russh::Preferred {
+        kex: Cow::Owned(
+            p.kex
+                .iter()
+                .copied()
+                .filter(|k| {
+                    marker(k.as_ref()) || a.kex.as_ref().is_none_or(|l| l.iter().any(|n| n == k.as_ref()))
+                })
+                .collect(),
+        ),
+        key: Cow::Owned(only(&p.key, a.host_keys.as_ref(), ToString::to_string)),
+        cipher: Cow::Owned(only(&p.cipher, a.ciphers.as_ref(), |c| c.as_ref().to_string())),
+        mac: Cow::Owned(only(&p.mac, a.macs.as_ref(), |m| m.as_ref().to_string())),
+        ..p
+    }
+}
+
+/// The algorithms to offer. Old, weak ones only when asked for.
+pub fn preferred(legacy: bool, post_quantum: bool, compression: bool, known: &[String]) -> russh::Preferred {
+    let base = russh::Preferred::DEFAULT;
+    let mut kex_list: Vec<_> =
+        base.kex.iter().copied().filter(|k| post_quantum || *k != kex::MLKEM768X25519_SHA256).collect();
+    let mut ciphers: Vec<_> = base.cipher.to_vec();
+    let mut macs: Vec<_> = base.mac.to_vec();
+    let mut keys: Vec<Algorithm> =
+        base.key.iter().filter(|k| legacy || !matches!(k, Algorithm::Rsa { hash: None })).cloned().collect();
+    if legacy {
+        // Before the markers at the end of the list, so they are still real choices.
+        for k in [kex::DH_GEX_SHA1, kex::DH_G14_SHA1, kex::DH_G1_SHA1] {
+            if !kex_list.contains(&k) {
+                let at =
+                    kex_list.iter().position(|x| x.as_ref().contains("ext-info")).unwrap_or(kex_list.len());
+                kex_list.insert(at, k);
+            }
+        }
+        for c in [cipher::AES_256_CBC, cipher::AES_128_CBC] {
+            if !ciphers.contains(&c) {
+                ciphers.push(c);
+            }
+        }
+        if !macs.contains(&mac::HMAC_SHA1) {
+            macs.push(mac::HMAC_SHA1);
+        }
+    }
+    // Ask first for a kind of key we already know, so a server with several doesn't look new.
+    let family = |a: &Algorithm| match a {
+        Algorithm::Rsa { .. } => "ssh-rsa".to_string(),
+        other => other.to_string(),
+    };
+    keys.sort_by_key(|k| {
+        !known.iter().any(|n| *n == family(k) || (n.contains("rsa") && family(k) == "ssh-rsa"))
+    });
+    // Only the kind that starts after signing in (zlib@openssh.com): before that, whoever answers could
+    // feed the decompressor anything. Off means off.
+    let comp = if compression {
+        vec![russh::compression::ZLIB_LEGACY, russh::compression::NONE]
+    } else {
+        vec![russh::compression::NONE]
+    };
+    russh::Preferred {
+        kex: Cow::Owned(kex_list),
+        key: Cow::Owned(keys),
+        cipher: Cow::Owned(ciphers),
+        mac: Cow::Owned(macs),
+        compression: Cow::Owned(comp),
+        ..base
+    }
+}
+
+/// A signed-in connection. Cheap to clone; channels share it.
+#[derive(Clone)]
+pub struct Ssh {
+    handle: Arc<Handle<Client>>,
+    shared: Arc<Shared>,
+    env: Env,
+    target: Arc<Target>,
+    /// The name and password a person typed, and whether to keep them.
+    typed: Option<(String, Secret, bool)>,
+    /// Keeps the servers we go through connected.
+    _via: Option<Arc<Ssh>>,
+}
+
+/// The result of running one command.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Output {
+    pub code: Option<u32>,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    pub truncated: bool,
+}
+
+/// What to open on the server.
+#[derive(Clone, Debug)]
+pub struct ShellRequest {
+    pub term: String,
+    pub cols: u16,
+    pub rows: u16,
+    pub env: Vec<(String, String)>,
+    pub command: Option<String>,
+}
+
+/// Connect and sign in.
+pub async fn connect(target: &Target, env: &Env) -> Result<Ssh> {
+    let mut via: Option<Arc<Ssh>> = None;
+    for hop in &target.jump {
+        let s = connect_one(hop, env, via.take()).await?;
+        via = Some(Arc::new(s));
+    }
+    connect_one(target, env, via).await
+}
+
+/// How often the person may be asked who they are before giving up.
+const MAX_ASKS: u32 = 6;
+/// How many sets of questions a server may ask in all.
+const MAX_ROUNDS: u32 = 12;
+
+/// Who to sign in as, kept while connecting again.
+struct Who {
+    user: String,
+    password: Option<Secret>,
+    /// A password was tried already.
+    tried: bool,
+    asks: u32,
+    /// The password that worked, when it was typed.
+    used: Option<Secret>,
+    /// The person wants it kept.
+    save: bool,
+}
+
+impl Who {
+    /// Ask for the name and password. False means: connect again, because the name changed (a server
+    /// takes one name for each connection) or the server hung up meanwhile.
+    async fn ask(&mut self, h: &Handle<Client>, t: &Target, env: &Env) -> Result<bool> {
+        self.asks += 1;
+        if self.asks > MAX_ASKS {
+            return Err(Error::Auth(format!("{} on {} (tried password)", self.user, t.host)));
+        }
+        let before = self.user.clone();
+        let q = Question::SignIn {
+            host: t.host.clone(),
+            port: if t.port == 0 { 22 } else { t.port },
+            user: before.clone(),
+            retry: self.tried,
+        };
+        let Answer::Text(v) = env.prompter.ask(q).await else { return Err(Error::Cancelled) };
+        let mut v = v.into_iter();
+        self.user = v.next().map(|s| s.expose().trim().to_string()).unwrap_or_default();
+        self.password = v.next().filter(|p| !p.expose().is_empty());
+        self.save = v.next().is_some_and(|s| s.expose() == "save");
+        if self.user.is_empty() {
+            return Err(Error::Cancelled);
+        }
+        let same = before.is_empty() || before == self.user;
+        Ok(same && !h.is_closed())
+    }
+}
+
+/// A target without anything secret.
+fn bare(t: &Target) -> Target {
+    Target {
+        password: None,
+        keys: Vec::new(),
+        proxy: None,
+        jump: t.jump.iter().map(bare).collect(),
+        ..t.clone()
+    }
+}
+
+async fn connect_one(t: &Target, env: &Env, via: Option<Arc<Ssh>>) -> Result<Ssh> {
+    let mut who = Who {
+        user: t.user.clone(),
+        password: t.password.clone(),
+        tried: false,
+        asks: 0,
+        used: None,
+        save: false,
+    };
+    let agreed = Arc::new(Mutex::new(None));
+    let mut slow = false;
+    loop {
+        let (mut handle, shared) = match reach(t, env, via.as_deref(), &agreed, &mut slow).await {
+            Ok(x) => x,
+            // Reading the question about the server took longer than it waits.
+            Err(Error::Connect(e)) if slow && e == crate::error::HUNG_UP => {
+                slow = false;
+                continue;
+            }
+            Err(e) => return Err(e),
+        };
+        if sign_in(&mut handle, t, env, &mut who).await? {
+            env.prompter.log("Signed in".into());
+            let typed = who.used.filter(|_| who.asks > 0).map(|p| (who.user.clone(), p, who.save));
+            // Signed in: what it took isn't needed any more.
+            let target = Target {
+                user: who.user,
+                password: None,
+                keys: Vec::new(),
+                jump: t.jump.iter().map(bare).collect(),
+                ..t.clone()
+            };
+            let target = Arc::new(target);
+            return Ok(Ssh { handle: Arc::new(handle), shared, env: env.clone(), target, typed, _via: via });
+        }
+    }
+}
+
+async fn reach(
+    t: &Target,
+    env: &Env,
+    via: Option<&Ssh>,
+    agreed: &Arc<Mutex<Option<String>>>,
+    slow: &mut bool,
+) -> Result<(Handle<Client>, Arc<Shared>)> {
+    let port = if t.port == 0 { 22 } else { t.port };
+    let host = t.host.trim();
+    if host.is_empty() {
+        return Err(Error::Invalid("the host has no address".into()));
+    }
+    env.prompter.log(format!("Connecting to {host} port {port}"));
+    let stream: AnyStream = match via {
+        Some(v) => Box::new(v.direct(host, port).await?.into_stream()),
+        None => net::open(&*env.dialer, t.proxy.as_ref(), host, port, &t.user).await?,
+    };
+    let secs = u64::from(t.keepalive_secs);
+    let preferred = offered(t, &env.known.algorithms(host, port));
+    check_offer(&preferred)?;
+    let config = client::Config {
+        preferred,
+        keepalive_interval: (secs > 0).then(|| Duration::from_secs(secs)),
+        keepalive_max: 3,
+        inactivity_timeout: None,
+        window_size: 4 << 20,
+        nodelay: true,
+        ..Default::default()
+    };
+    let shared = Arc::new(Shared::default());
+    shared.agent_ok.store(t.agent_forwarding, std::sync::atomic::Ordering::Relaxed);
+    let (alive, ended) = tokio::sync::watch::channel(());
+    if let Ok(mut e) = shared.ended.lock() {
+        *e = Some(ended);
+    }
+    let handler = Client {
+        host: host.into(),
+        port,
+        policy: t.host_keys,
+        env: env.clone(),
+        shared: shared.clone(),
+        agreed: agreed.clone(),
+        _alive: alive,
+    };
+    let handle = client::connect_stream(Arc::new(config), stream, handler).await.map_err(|e| {
+        *slow = shared.asked.load(std::sync::atomic::Ordering::Relaxed);
+        match shared.refused.lock().ok().and_then(|mut r| r.take()) {
+            Some(why) => Error::HostKey(why),
+            None => Error::Connect(e.0),
+        }
+    })?;
+    env.prompter.log("The server's identity is confirmed".into());
+    Ok((handle, shared))
+}
+
+/// Sign in. False means: connect again with what the person typed.
+async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -> Result<bool> {
+    if who.user.is_empty() && !who.ask(h, t, env).await? {
+        return Ok(false);
+    }
+    let user = who.user.clone();
+    who.used = None;
+    let mut tried: Vec<&str> = Vec::new();
+    // Asking with nothing tells us what the server accepts (and shows its banner).
+    let mut methods = match h.authenticate_none(&user).await? {
+        AuthResult::Success => return Ok(true),
+        AuthResult::Failure { remaining_methods, .. } => remaining_methods,
+    };
+    let allows = |m: &russh::MethodSet, k: russh::MethodKind| m.is_empty() || m.contains(&k);
+    let rsa = h.best_supported_rsa_hash().await.ok().flatten().flatten().or(Some(HashAlg::Sha512));
+
+    // The host's own key first: it is the one the person chose.
+    for k in &t.keys {
+        if !allows(&methods, russh::MethodKind::PublicKey) {
+            break;
+        }
+        tried.push("key");
+        env.prompter.log(format!("Trying the key {}", k.label));
+        let Some(key) = unlock_key(k, env).await? else { continue };
+        let key = Arc::new(key);
+        let r = match &k.certificate {
+            Some(c) => match russh::keys::Certificate::from_openssh(c) {
+                Ok(c) => h.authenticate_openssh_cert(&user, key, c).await?,
+                Err(e) => return Err(Error::Invalid(format!("the certificate of {}: {e}", k.label))),
+            },
+            None => h.authenticate_publickey(&user, PrivateKeyWithHashAlg::new(key, rsa)).await?,
+        };
+        match r {
+            AuthResult::Success => return Ok(true),
+            AuthResult::Failure { remaining_methods, .. } => methods = remaining_methods,
+        }
+    }
+    if t.agent != Agent::Off && allows(&methods, russh::MethodKind::PublicKey) {
+        match agent_client().await {
+            Ok(mut agent) => {
+                tried.push("agent");
+                // Servers hang up after about six tries, so leave room for the password.
+                for id in
+                    agent.request_identities().await.unwrap_or_default().into_iter().take(MAX_AGENT_KEYS)
+                {
+                    let r = match id {
+                        AgentIdentity::PublicKey { key, comment } => {
+                            env.prompter.log(format!("Trying the agent's key {comment}"));
+                            let hash = if key.algorithm().is_rsa() { rsa } else { None };
+                            h.authenticate_publickey_with(&user, key, hash, &mut agent).await
+                        }
+                        AgentIdentity::Certificate { certificate, comment } => {
+                            env.prompter.log(format!("Trying the agent's certificate {comment}"));
+                            h.authenticate_certificate_with(&user, certificate, rsa, &mut agent).await
+                        }
+                    };
+                    match r {
+                        Ok(AuthResult::Success) => return Ok(true),
+                        Ok(AuthResult::Failure { remaining_methods, partial_success }) => {
+                            methods = remaining_methods;
+                            if partial_success {
+                                break;
+                            }
+                        }
+                        Err(e) => env.prompter.log(format!("The agent could not sign: {e}")),
+                    }
+                }
+            }
+            Err(e) => env.prompter.log(e.to_string()),
+        }
+    }
+    if allows(&methods, russh::MethodKind::Password) {
+        for _ in 0..3 {
+            let p = match who.password.take() {
+                Some(p) => p,
+                None => {
+                    if !who.ask(h, t, env).await? {
+                        return Ok(false);
+                    }
+                    who.password.take().unwrap_or_else(|| Secret::new(""))
+                }
+            };
+            who.tried = true;
+            if tried.last() != Some(&"password") {
+                tried.push("password");
+            }
+            match h.authenticate_password(&user, p.expose()).await? {
+                AuthResult::Success => {
+                    who.used = Some(p);
+                    return Ok(true);
+                }
+                AuthResult::Failure { remaining_methods, partial_success } => {
+                    methods = remaining_methods;
+                    if partial_success || !allows(&methods, russh::MethodKind::Password) {
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if allows(&methods, russh::MethodKind::KeyboardInteractive) {
+        tried.push("questions");
+        let mut rounds = 0;
+        for _ in 0..3 {
+            let mut r = h.authenticate_keyboard_interactive_start(&user, None::<String>).await?;
+            loop {
+                match r {
+                    KeyboardInteractiveAuthResponse::Success => return Ok(true),
+                    KeyboardInteractiveAuthResponse::Failure { .. } => {
+                        who.used = None;
+                        break;
+                    }
+                    KeyboardInteractiveAuthResponse::InfoRequest { name, instructions, prompts } => {
+                        // A server could go on asking for ever.
+                        rounds += 1;
+                        if rounds > MAX_ROUNDS {
+                            return Err(Error::Auth(format!("{} keeps asking", t.host)));
+                        }
+                        let found = answer_prompts(h, t, env, who, (name, instructions), prompts).await?;
+                        let Some(answers) = found else { return Ok(false) };
+                        // The SSH library takes answers only as plain strings, and doesn't wipe them
+                        // after use; ours are wiped as soon as this round is over.
+                        let plain = answers.iter().map(|s| s.expose().to_string()).collect();
+                        r = h.authenticate_keyboard_interactive_respond(plain).await?;
+                    }
+                }
+            }
+        }
+    }
+    tried.dedup();
+    let how = if tried.is_empty() {
+        "nothing to sign in with".into()
+    } else {
+        format!("tried {}", tried.join(", "))
+    };
+    Err(Error::Auth(format!("{user} on {} ({how})", t.host)))
+}
+
+/// Answers to the server's questions; none means: connect again.
+async fn answer_prompts(
+    h: &Handle<Client>,
+    t: &Target,
+    env: &Env,
+    who: &mut Who,
+    (title, text): (String, String),
+    prompts: Vec<client::Prompt>,
+) -> Result<Option<Vec<Secret>>> {
+    if prompts.is_empty() {
+        return Ok(Some(Vec::new()));
+    }
+    // The server's words, shown as they are: nothing that turns text around or hides part of it.
+    let prompts: Vec<(String, bool)> =
+        prompts.into_iter().map(|p| (super::shown(&p.prompt, false), p.echo)).collect();
+    let (title, text) = (super::shown(&title, false), super::shown(&text, true));
+    // A single hidden "password" question is the same as being asked for the password.
+    if let [(prompt, false)] = prompts.as_slice()
+        && prompt.to_lowercase().contains("password")
+        && !prompt.to_lowercase().contains("one")
+    {
+        if who.password.is_none() && !who.ask(h, t, env).await? {
+            return Ok(None);
+        }
+        who.tried = true;
+        let p = who.password.take().unwrap_or_else(|| Secret::new(""));
+        // If this one is wrong, the next one takes its place.
+        who.used = Some(p.clone());
+        return Ok(Some(vec![p]));
+    }
+    let n = prompts.len();
+    let q = Question::Interactive { title, text, prompts };
+    match env.prompter.ask(q).await {
+        Answer::Text(v) if v.len() == n => Ok(Some(v)),
+        Answer::Text(_) => Err(Error::Invalid("an answer is missing".into())),
+        _ => Err(Error::Cancelled),
+    }
+}
+
+async fn unlock_key(k: &KeyMaterial, env: &Env) -> Result<Option<PrivateKey>> {
+    let mut pass = k.passphrase.clone();
+    for retry in 0..3 {
+        match russh::keys::decode_secret_key(k.private.expose(), pass.as_ref().map(Secret::expose)) {
+            Ok(key) => return Ok(Some(key)),
+            Err(russh::keys::Error::KeyIsEncrypted) => {}
+            Err(e) if pass.is_none() => {
+                return Err(Error::Invalid(format!("the key {} can't be read: {e}", k.label)));
+            }
+            Err(_) => {}
+        }
+        match env.prompter.ask(Question::Passphrase { key: k.label.clone(), retry: retry > 0 }).await {
+            Answer::Text(v) => pass = v.into_iter().next(),
+            _ => return Ok(None),
+        }
+    }
+    Ok(None)
+}
+
+impl Ssh {
+    pub fn typed(&self) -> Option<(String, Secret, bool)> {
+        self.typed.clone()
+    }
+    pub fn target(&self) -> &Target {
+        &self.target
+    }
+    pub fn is_closed(&self) -> bool {
+        self.handle.is_closed()
+    }
+
+    /// Done once the connection has ended, however it ended.
+    pub async fn closed(&self) {
+        let ended = self.shared.ended.lock().ok().and_then(|e| e.clone());
+        let Some(mut ended) = ended else { return };
+        // Only ever an error: when the connection, which holds the other end, is gone.
+        while ended.changed().await.is_ok() {}
+    }
+
+    /// Open a connection from the server to somewhere it can reach.
+    pub async fn direct(&self, host: &str, port: u16) -> Result<Channel<client::Msg>> {
+        self.handle
+            .channel_open_direct_tcpip(host, u32::from(port), "127.0.0.1", 0)
+            .await
+            .map_err(|e| Error::Connect(format!("{host} port {port} through {}: {e}", self.target.host)))
+    }
+
+    /// The same, as a stream that keeps this connection open.
+    pub async fn direct_stream(&self, host: &str, port: u16) -> Result<AnyStream> {
+        let io = self.direct(host, port).await?.into_stream();
+        Ok(Box::new(Holding { io, _keep: self.clone() }))
+    }
+
+    /// Open a terminal (a login shell, or one command).
+    pub async fn shell(&self, req: &ShellRequest) -> Result<Link> {
+        let ch = self.handle.channel_open_session().await?;
+        let (mut r, w): (ChannelReadHalf, ChannelWriteHalf<client::Msg>) = ch.split();
+        let guard = CloseOnDrop(Some(w), self.clone());
+        self.set_up(guard.writer()?, req).await?;
+        let Some(w) = guard.keep() else { return Err(Error::Cancelled) };
+        let (l, mut end) = link();
+        let keep = self.clone();
+        let shared = self.shared.clone();
+        tokio::spawn(async move {
+            while let Some(m) = end.rx.recv().await {
+                let sent = match m {
+                    ToRemote::Data(b) => w.data_bytes(b).await,
+                    ToRemote::Resize { cols, rows } => {
+                        w.window_change(u32::from(cols), u32::from(rows), 0, 0).await
+                    }
+                    ToRemote::Close => break,
+                };
+                if sent.is_err() {
+                    break;
+                }
+            }
+            let _ = w.eof().await;
+            // Some servers only end a command when told to.
+            let _ = w.signal(russh::Sig::KILL).await;
+            let _ = w.close().await;
+            drop(keep);
+        });
+        tokio::spawn(async move {
+            let (mut code, mut signal, mut closed) = (None, None, false);
+            while let Some(m) = r.wait().await {
+                match m {
+                    ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
+                        if end.tx.send(FromRemote::Data(data.to_vec())).await.is_err() {
+                            return;
+                        }
+                    }
+                    ChannelMsg::ExitStatus { exit_status } => code = Some(exit_status as i32),
+                    ChannelMsg::ExitSignal { signal_name, .. } => signal = Some(signal_text(&signal_name)),
+                    ChannelMsg::Close => {
+                        closed = true;
+                        break;
+                    }
+                    _ => {}
+                }
+            }
+            let reason = match (code, signal) {
+                (Some(0), _) => super::ended::SIGNED_OUT.to_string(),
+                (Some(n), _) => format!("{}{n}", super::ended::WITH_CODE),
+                (None, Some(s)) => format!("{}{s}", super::ended::STOPPED),
+                (None, None) => why_gone(&shared, closed).await,
+            };
+            let _ = end.tx.send(FromRemote::Closed { code, reason }).await;
+        });
+        Ok(l)
+    }
+
+    /// Everything a terminal needs before it starts.
+    async fn set_up(&self, ch: &ChannelWriteHalf<client::Msg>, req: &ShellRequest) -> Result<()> {
+        for (k, v) in &req.env {
+            let _ = ch.set_env(false, k.as_str(), v.as_str()).await;
+        }
+        if self.target.agent_forwarding {
+            let _ = ch.agent_forward(false).await;
+        }
+        if self.target.x11 {
+            let display = x11::from_env();
+            if x11::available(&display).await {
+                let cookie = x11::new_cookie()?;
+                let _ = ch.request_x11(false, false, x11::COOKIE, cookie.as_str(), u32::from(0u8)).await;
+                if let Ok(mut c) = self.shared.x11_cookie.lock() {
+                    *c = Some(cookie);
+                }
+            } else {
+                self.env
+                    .prompter
+                    .log("X11 forwarding is off: no X server is running on this computer".into());
+            }
+        }
+        ch.request_pty(false, &req.term, u32::from(req.cols), u32::from(req.rows), 0, 0, &[]).await?;
+        match &req.command {
+            Some(c) => ch.exec(false, c.as_bytes()).await?,
+            None => ch.request_shell(false).await?,
+        }
+        Ok(())
+    }
+
+    /// Run one command and collect what it prints, up to `limit` bytes.
+    pub async fn exec(
+        &self,
+        command: &str,
+        stdin: Option<&[u8]>,
+        limit: usize,
+        timeout: Duration,
+    ) -> Result<Output> {
+        let work = async {
+            let (mut r, w) = self.handle.channel_open_session().await?.split();
+            // However this ends, the command is told to end too.
+            let guard = CloseOnDrop(Some(w), self.clone());
+            guard.writer()?.exec(true, command).await?;
+            if let Some(b) = stdin {
+                guard.writer()?.data_bytes(b.to_vec()).await?;
+            }
+            guard.writer()?.eof().await?;
+            let mut out = Output::default();
+            while let Some(m) = r.wait().await {
+                match m {
+                    ChannelMsg::Data { data } => keep(&mut out.stdout, &data, limit, &mut out.truncated),
+                    ChannelMsg::ExtendedData { data, .. } => {
+                        keep(&mut out.stderr, &data, limit, &mut out.truncated);
+                    }
+                    ChannelMsg::ExitStatus { exit_status } => out.code = Some(exit_status),
+                    ChannelMsg::Failure => {
+                        return Err(Error::Denied("the server refused to run the command".into()));
+                    }
+                    ChannelMsg::Close => break,
+                    _ => {}
+                }
+            }
+            Ok(out)
+        };
+        tokio::time::timeout(timeout, work)
+            .await
+            .map_err(|_| Error::Connect("the command took too long".into()))?
+    }
+
+    /// Open a subsystem as a plain stream (SFTP uses this).
+    pub async fn subsystem(&self, name: &str) -> Result<AnyStream> {
+        let mut ch = self.handle.channel_open_session().await?;
+        ch.request_subsystem(true, name).await?;
+        loop {
+            match ch.wait().await {
+                Some(ChannelMsg::Success) => break,
+                Some(ChannelMsg::Failure | ChannelMsg::Close) | None => {
+                    let _ = ch.close().await;
+                    return Err(Error::Unsupported(format!("the server has no {name}")));
+                }
+                _ => {}
+            }
+        }
+        Ok(Box::new(Holding { io: ch.into_stream(), _keep: self.clone() }))
+    }
+
+    /// Ask the server to listen. Returns the port it chose.
+    pub async fn listen(&self, bind: &str, port: u16, to: Route) -> Result<u16> {
+        let got = self
+            .handle
+            .tcpip_forward(bind, u32::from(port))
+            .await
+            .map_err(|_| Error::Denied(format!("the server won't listen on port {port}")))?;
+        let actual = if port == 0 { got } else { u32::from(port) };
+        // The server chose it, so it isn't believed blindly: it must be a port, and not another forward's.
+        let chosen = u16::try_from(actual).ok().filter(|p| *p != 0);
+        let chosen = chosen.ok_or_else(|| Error::Protocol("the server answered with no real port".into()))?;
+        let mut routes = self.shared.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if routes.contains_key(&actual) {
+            return Err(Error::Denied(format!("port {chosen} is already forwarded")));
+        }
+        routes.insert(actual, to);
+        Ok(chosen)
+    }
+    pub async fn unlisten(&self, bind: &str, port: u16) -> Result<()> {
+        if let Ok(mut r) = self.shared.routes.lock() {
+            r.remove(&u32::from(port));
+        }
+        Ok(self.handle.cancel_tcpip_forward(bind, u32::from(port)).await?)
+    }
+    pub async fn close(&self) {
+        let _ = self.handle.disconnect(russh::Disconnect::ByApplication, "", "").await;
+    }
+}
+
+/// Why a session closed without saying how its shell ended: the connection's reason once it is known (it can
+/// come a moment after the session's own end), else the server closed only this session, or it was lost.
+async fn why_gone(shared: &Shared, closed: bool) -> String {
+    for _ in 0..10 {
+        if let Some(why) = shared.gone.lock().ok().and_then(|g| g.clone()) {
+            return why;
+        }
+        if closed {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    if closed { super::ended::SESSION_CLOSED } else { super::ended::LOST }.to_string()
+}
+
+/// What the server said as it ended the connection, made safe to show and kept short.
+fn server_said(message: &str) -> String {
+    let said: String = super::shown(message, false).chars().take(200).collect();
+    let said = said.trim();
+    if said.is_empty() {
+        super::ended::SERVER_CLOSED.into()
+    } else {
+        format!("{}{said}", super::ended::SERVER_SAID)
+    }
+}
+
+/// Why the connection went away, from the error that ended it.
+fn gone_because(error: &str) -> String {
+    if error == super::ended::TIMED_OUT { super::ended::TIMED_OUT } else { super::ended::LOST }.to_string()
+}
+
+/// A signal's name as servers send it (TERM, KILL, HUP...).
+fn signal_text(signal: &russh::Sig) -> String {
+    let name = match signal {
+        russh::Sig::ABRT => "ABRT",
+        russh::Sig::ALRM => "ALRM",
+        russh::Sig::FPE => "FPE",
+        russh::Sig::HUP => "HUP",
+        russh::Sig::ILL => "ILL",
+        russh::Sig::INT => "INT",
+        russh::Sig::KILL => "KILL",
+        russh::Sig::PIPE => "PIPE",
+        russh::Sig::QUIT => "QUIT",
+        russh::Sig::SEGV => "SEGV",
+        russh::Sig::TERM => "TERM",
+        russh::Sig::USR1 => "USR1",
+        russh::Sig::Custom(c) => return super::shown(c, false).chars().take(32).collect(),
+    };
+    name.into()
+}
+
+fn keep(to: &mut Vec<u8>, data: &[u8], limit: usize, truncated: &mut bool) {
+    let room = limit.saturating_sub(to.len());
+    // What a server printed may hold a secret: no copy is left behind as it grows.
+    crate::wiped::extend(to, data.get(..room.min(data.len())).unwrap_or_default());
+    *truncated |= data.len() > room;
+}
+
+/// Closes a channel that is given up half way, so nothing is left running on the server.
+struct CloseOnDrop(Option<ChannelWriteHalf<client::Msg>>, Ssh);
+impl CloseOnDrop {
+    fn writer(&self) -> Result<&ChannelWriteHalf<client::Msg>> {
+        self.0.as_ref().ok_or(Error::Cancelled)
+    }
+    /// It goes on after all.
+    fn keep(mut self) -> Option<ChannelWriteHalf<client::Msg>> {
+        self.0.take()
+    }
+}
+impl Drop for CloseOnDrop {
+    fn drop(&mut self) {
+        let (Some(w), Ok(rt)) = (self.0.take(), tokio::runtime::Handle::try_current()) else { return };
+        let keep = self.1.clone();
+        rt.spawn(async move {
+            let _ = w.close().await;
+            drop(keep);
+        });
+    }
+}
+
+/// A stream that keeps its connection open.
+struct Holding {
+    io: russh::ChannelStream<client::Msg>,
+    _keep: Ssh,
+}
+impl tokio::io::AsyncRead for Holding {
+    fn poll_read(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.io).poll_read(cx, buf)
+    }
+}
+impl tokio::io::AsyncWrite for Holding {
+    fn poll_write(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+        b: &[u8],
+    ) -> std::task::Poll<std::io::Result<usize>> {
+        std::pin::Pin::new(&mut self.io).poll_write(cx, b)
+    }
+    fn poll_flush(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.io).poll_flush(cx)
+    }
+    fn poll_shutdown(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> std::task::Poll<std::io::Result<()>> {
+        std::pin::Pin::new(&mut self.io).poll_shutdown(cx)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn weak_algorithms_only_when_asked_for() {
+        let names =
+            |l, p| preferred(l, p, false, &[]).kex.iter().map(|k| k.as_ref().to_string()).collect::<Vec<_>>();
+        assert!(names(false, true).contains(&"mlkem768x25519-sha256".to_string()));
+        assert!(!names(false, false).contains(&"mlkem768x25519-sha256".to_string()));
+        assert!(!names(false, true).iter().any(|k| k.ends_with("sha1")));
+        assert!(names(true, true).iter().any(|k| k == "diffie-hellman-group1-sha1"));
+    }
+    #[test]
+    fn the_organisation_can_only_remove_algorithms() {
+        let all = Target { legacy: true, ..Target::default() };
+        let full = offered(&all, &[]);
+        let limited = Target {
+            allowed: Allowed {
+                kex: Some(vec!["curve25519-sha256".into(), "made-up".into()]),
+                ciphers: Some(vec!["aes256-ctr".into(), "aes128-cbc".into()]),
+                host_keys: Some(vec!["ssh-ed25519".into()]),
+                macs: Some(vec!["hmac-sha2-256".into()]),
+            },
+            legacy: false,
+            ..Target::default()
+        };
+        let p = offered(&limited, &[]);
+        let kex: Vec<String> = p.kex.iter().map(|k| k.as_ref().to_string()).collect();
+        // The method, and the markers that only say what the client supports.
+        assert_eq!(kex.iter().filter(|k| !marker(k)).collect::<Vec<_>>(), ["curve25519-sha256"]);
+        assert!(kex.iter().any(|k| marker(k)));
+        // CBC is still only for a host that allows older algorithms.
+        assert_eq!(p.cipher.iter().map(|c| c.as_ref()).collect::<Vec<_>>(), ["aes256-ctr"]);
+        assert_eq!(p.key.iter().map(ToString::to_string).collect::<Vec<_>>(), ["ssh-ed25519"]);
+        assert_eq!(p.mac.iter().map(|m| m.as_ref()).collect::<Vec<_>>(), ["hmac-sha2-256"]);
+        assert!(check_offer(&p).is_ok());
+        // Everything Shellglow offers today is in the settings' defaults.
+        let schema = shellglow_policy::Schema::embedded();
+        let default = |key: &str| schema.setting(key).unwrap().default.as_list().unwrap().to_vec();
+        for k in full.kex.iter().filter(|k| !marker(k.as_ref())) {
+            assert!(default("ssh.kex").contains(&k.as_ref().to_string()), "{}", k.as_ref());
+        }
+        for c in full.cipher.iter() {
+            assert!(default("ssh.ciphers").contains(&c.as_ref().to_string()), "{}", c.as_ref());
+        }
+        for k in full.key.iter() {
+            assert!(default("ssh.host_key_algorithms").contains(&k.to_string()), "{k}");
+        }
+        for m in full.mac.iter() {
+            assert!(default("ssh.macs").contains(&m.as_ref().to_string()), "{}", m.as_ref());
+        }
+        // A limit that leaves none is refused before connecting, naming the setting.
+        let none = Target {
+            allowed: Allowed { macs: Some(vec!["hmac-md5".into()]), ..Allowed::default() },
+            ..Target::default()
+        };
+        let e = check_offer(&offered(&none, &[])).unwrap_err().to_string();
+        assert!(e.contains("ssh.macs"), "{e}");
+    }
+
+    #[test]
+    fn no_algorithm_in_common_names_the_setting_and_shows_only_plain_names() {
+        let e = Driver::from(russh::Error::NoCommonAlgo {
+            kind: russh::AlgorithmKind::Cipher,
+            ours: vec!["aes256-ctr".into()],
+            theirs: vec!["aes128-ctr".into(), "evil[31m".into()],
+        });
+        assert!(
+            e.0.contains("ssh.ciphers") && e.0.contains("aes256-ctr") && e.0.contains("aes128-ctr"),
+            "{}",
+            e.0
+        );
+        assert!(!e.0.contains(''));
+    }
+
+    /// A server that offers one cipher only and takes any password.
+    struct OneCipher;
+    impl russh::server::Handler for OneCipher {
+        type Error = russh::Error;
+        async fn auth_password(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<russh::server::Auth, Self::Error> {
+            Ok(russh::server::Auth::Accept)
+        }
+    }
+
+    async fn one_cipher_server() -> u16 {
+        use russh::keys::ssh_key::private::Ed25519Keypair;
+        let config = Arc::new(russh::server::Config {
+            methods: russh::MethodSet::from([russh::MethodKind::Password].as_slice()),
+            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))],
+            preferred: russh::Preferred {
+                cipher: Cow::Borrowed(&[cipher::AES_128_CTR]),
+                ..russh::Preferred::DEFAULT
+            },
+            ..Default::default()
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((s, _)) = listener.accept().await {
+                let config = config.clone();
+                tokio::spawn(async move {
+                    if let Ok(session) = russh::server::run_stream(config, s, OneCipher).await {
+                        let _ = session.await;
+                    }
+                });
+            }
+        });
+        port
+    }
+
+    #[tokio::test]
+    async fn a_server_whose_only_cipher_is_not_allowed_is_refused_with_the_list_named() {
+        let port = one_cipher_server().await;
+        let env = Env {
+            dialer: Arc::new(net::Tcp::default()),
+            known: Arc::new(super::super::MemoryKnownHosts::default()),
+            prompter: Arc::new(Quiet),
+        };
+        let target = |ciphers: &[&str]| Target {
+            host: "127.0.0.1".into(),
+            port,
+            user: "jo".into(),
+            password: Some(Secret::new("pw")),
+            host_keys: HostKeyPolicy::AcceptNew,
+            allowed: Allowed {
+                ciphers: Some(ciphers.iter().map(ToString::to_string).collect()),
+                ..Allowed::default()
+            },
+            ..Target::default()
+        };
+        // Allowed: it connects.
+        assert!(connect(&target(&["aes128-ctr", "aes256-ctr"]), &env).await.is_ok());
+        // Removed by policy: no cipher in common, and the message says which list.
+        let e = match connect(&target(&["aes256-ctr", "chacha20-poly1305@openssh.com"]), &env).await {
+            Ok(_) => panic!("connected without a common cipher"),
+            Err(e) => e.to_string(),
+        };
+        assert!(e.contains("ssh.ciphers") && e.contains("aes128-ctr"), "{e}");
+    }
+
+    #[test]
+    fn a_known_kind_of_key_is_asked_for_first() {
+        let p = preferred(false, true, false, &["ecdsa-sha2-nistp384".into()]);
+        assert_eq!(p.key.first().unwrap().to_string(), "ecdsa-sha2-nistp384");
+        let p = preferred(false, true, false, &["ssh-rsa".into()]);
+        assert!(p.key.first().unwrap().clone().is_rsa());
+    }
+    #[test]
+    fn compression_starts_only_after_signing_in_and_off_means_off() {
+        let names = |on| {
+            preferred(false, true, on, &[])
+                .compression
+                .iter()
+                .map(|c| c.as_ref().to_string())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(names(false), ["none"]);
+        assert_eq!(names(true), ["zlib@openssh.com", "none"]);
+    }
+
+    struct Quiet;
+    impl Prompter for Quiet {
+        fn ask(&self, _: Question) -> crate::fs::BoxFuture<'_, Answer> {
+            Box::pin(async { Answer::Cancel })
+        }
+        fn log(&self, _: String) {}
+    }
+
+    #[tokio::test]
+    async fn the_end_of_a_connection_is_told() {
+        use crate::servers::{ServerConfig, ServerGuard, ServerKind};
+        let config = ServerConfig {
+            user: Some("joe".into()),
+            password: Some(Secret::new("pw")),
+            ..ServerConfig::new(ServerKind::Ssh, std::env::temp_dir())
+        };
+        let server = crate::servers::start(config, ServerGuard::loopback_only()).await.unwrap();
+        let target = Target {
+            host: "127.0.0.1".into(),
+            port: server.addr().port(),
+            user: "joe".into(),
+            password: Some(Secret::new("pw")),
+            host_keys: HostKeyPolicy::AcceptNew,
+            ..Target::default()
+        };
+        let env = Env {
+            dialer: Arc::new(net::Tcp::default()),
+            known: Arc::new(super::super::MemoryKnownHosts::default()),
+            prompter: Arc::new(Quiet),
+        };
+        let ssh = connect(&target, &env).await.unwrap();
+        // Still connected: nothing to tell yet.
+        assert!(tokio::time::timeout(Duration::from_millis(200), ssh.closed()).await.is_err());
+        server.stop().await;
+        tokio::time::timeout(Duration::from_secs(10), ssh.closed()).await.expect("the end was never told");
+        assert!(ssh.is_closed());
+    }
+
+    #[tokio::test]
+    async fn an_x11_program_shows_our_cookie_before_anything_is_opened() {
+        let fake = "07".repeat(16);
+        let mut hello = vec![b'l', 0, 11, 0, 0, 0, 18, 0, 16, 0, 0, 0];
+        hello.extend_from_slice(x11::COOKIE.as_bytes());
+        hello.extend_from_slice(&[0, 0]);
+        let (mut a, mut b) = tokio::io::duplex(256);
+        let mut good = hello.clone();
+        good.extend_from_slice(&[7; 16]);
+        b.write_all(&good).await.unwrap();
+        assert_eq!(x11_hello(&mut a, &fake).await, Some(good));
+        let mut wrong = hello;
+        wrong.extend_from_slice(&[8; 16]);
+        b.write_all(&wrong).await.unwrap();
+        assert_eq!(x11_hello(&mut a, &fake).await, None);
+        // Silence is given up on by the caller's clock; a closed channel at once.
+        drop(b);
+        assert_eq!(x11_hello(&mut a, &fake).await, None);
+    }
+
+    #[test]
+    fn a_server_may_open_only_so_many_channels_to_us() {
+        let slots = Slots::default();
+        let held: Vec<_> = (0..MAX_SERVER_CHANNELS).map(|_| slots.take().unwrap()).collect();
+        assert!(slots.take().is_none());
+        drop(held);
+        assert!(slots.take().is_some());
+    }
+
+    #[test]
+    fn output_is_capped() {
+        let (mut v, mut t) = (Vec::new(), false);
+        keep(&mut v, b"abcdef", 4, &mut t);
+        assert_eq!((v.as_slice(), t), (&b"abcd"[..], true));
+    }
+}
+
+#[cfg(test)]
+mod end_tests {
+    use super::super::ended;
+    use super::*;
+
+    #[test]
+    fn what_the_server_said_as_it_left_is_kept_short_and_safe() {
+        assert_eq!(server_said(""), ended::SERVER_CLOSED);
+        assert_eq!(server_said("  "), ended::SERVER_CLOSED);
+        assert_eq!(server_said("idle too long"), format!("{}idle too long", ended::SERVER_SAID));
+        // Nothing that would move the cursor or hide text reaches the screen.
+        let shown = server_said("bye\u{1b}[2J\u{202e}now");
+        assert!(!shown.contains('\u{1b}') && !shown.contains('\u{202e}'), "{shown:?}");
+        assert!(server_said(&"x".repeat(500)).len() <= ended::SERVER_SAID.len() + 200);
+    }
+
+    #[test]
+    fn a_connection_that_stopped_answering_is_told_apart_from_one_lost() {
+        assert_eq!(gone_because(ended::TIMED_OUT), ended::TIMED_OUT);
+        assert_eq!(gone_because(crate::error::HUNG_UP), ended::LOST);
+        assert_eq!(gone_because("anything else"), ended::LOST);
+        let timed_out: Driver = russh::Error::KeepaliveTimeout.into();
+        assert_eq!(timed_out.0, ended::TIMED_OUT);
+    }
+
+    #[test]
+    fn signals_are_named_as_servers_name_them() {
+        assert_eq!(signal_text(&russh::Sig::TERM), "TERM");
+        assert_eq!(signal_text(&russh::Sig::Custom("XCPU\u{1b}".into())), "XCPU");
+    }
+
+    #[tokio::test]
+    async fn a_session_closed_alone_or_with_its_connection_says_which() {
+        let shared = Shared::default();
+        assert_eq!(why_gone(&shared, true).await, ended::SESSION_CLOSED);
+        assert_eq!(why_gone(&shared, false).await, ended::LOST);
+        *shared.gone.lock().unwrap() = Some(ended::TIMED_OUT.into());
+        assert_eq!(why_gone(&shared, true).await, ended::TIMED_OUT);
+    }
+}

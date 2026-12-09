@@ -1,0 +1,9 @@
+# Keep line endings as they are written (LF), on every platform.
+* text=auto eol=lf
+*.png binary
+*.ico binary
+*.svg text eol=lf
+*.ttf binary
+# Test data is kept byte for byte: recorded terminal output holds real CR LF.
+tests/fixtures/** -text
+*.bin binary

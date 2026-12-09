@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shellglow managed host directory",
+  "description": "Hosts and groups an organisation lists for everyone (policy hosts.managed_source). Shellglow shows them read-only under \"Managed by your organisation\". Passwords are references to a password manager, or \"ask\"; never values. A file that breaks any rule is refused whole and the last good copy stays.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1 },
+    "groups": { "type": "array", "items": { "$ref": "#/$defs/group" } },
+    "hosts": { "type": "array", "items": { "$ref": "#/$defs/host" } }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]{1,128}$",
+      "description": "Unique among the file's groups, and among its hosts. It stays the same from one version of the file to the next."
+    },
+    "line": {
+      "type": "string",
+      "pattern": "^[^\\u0000-\\u001f\\u007f]*$"
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "name": { "$ref": "#/$defs/line", "minLength": 1, "maxLength": 200 },
+        "parent": { "$ref": "#/$defs/id", "description": "Another group of this file. Without one, the group sits directly under \"Managed by your organisation\"." }
+      }
+    },
+    "host": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "address"],
+      "properties": {
+        "id": { "$ref": "#/$defs/id" },
+        "label": { "$ref": "#/$defs/line", "maxLength": 200, "description": "The name shown; the address when empty." },
+        "address": { "$ref": "#/$defs/line", "minLength": 1, "maxLength": 255 },
+        "protocol": {
+          "enum": ["ssh", "mosh", "telnet", "rlogin", "sftp", "ftp", "s3", "vnc", "rdp", "xdmcp", "browser"],
+          "default": "ssh"
+        },
+        "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+        "username": { "$ref": "#/$defs/line", "maxLength": 128 },
+        "password": {
+          "type": "string",
+          "pattern": "^(ask|op://.+|pass://.+|passbolt://.+|bw://.+)$",
+          "description": "A password manager's reference, or \"ask\" to ask each time. Never a password."
+        },
+        "group": { "$ref": "#/$defs/id", "description": "A group of this file." },
+        "tags": { "type": "array", "items": { "$ref": "#/$defs/line", "maxLength": 64 } },
+        "notes": { "$ref": "#/$defs/line", "maxLength": 2000 }
+      }
+    }
+  },
+  "examples": [
+    {
+      "version": 1,
+      "groups": [{ "id": "prod", "name": "Production" }],
+      "hosts": [
+        { "id": "web1", "label": "Web 1", "address": "web1.example.com", "username": "deploy", "password": "op://Servers/web1/password", "group": "prod", "tags": ["web"] },
+        { "id": "db1", "address": "db1.example.com", "port": 2222, "password": "ask", "group": "prod" }
+      ]
+    }
+  ]
+}

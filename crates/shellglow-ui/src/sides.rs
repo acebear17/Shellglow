@@ -1,0 +1,1025 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The file page: two sides and the list of transfers.
+
+use crate::ui::{Side, Ui, model, strings};
+use crate::{FileRow, JobRow, SideData};
+use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
+use shellglow_core::model::{Id, Protocol};
+use shellglow_core::monitor::human;
+use shellglow_core::transfer::queue::{
+    ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobState, TransferEvent, TransferRequest,
+};
+use slint::Model;
+use std::rc::Rc;
+use std::sync::Arc;
+
+impl Ui {
+    fn side<T>(&self, which: i32, f: impl FnOnce(&mut Side) -> T) -> Option<T> {
+        let mut st = self.state.borrow_mut();
+        (which >= 0).then(|| f(st.sides.entry(which).or_default()))
+    }
+
+    // ---- places ----
+
+    pub fn refresh_places(self: &Rc<Self>) {
+        let mut ids: Vec<Option<Id>> = vec![None];
+        let mut names = vec![self.say("local", "", "")];
+        use Protocol as P;
+        for h in self.core.hosts() {
+            if matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3) {
+                ids.push(Some(h.id.clone()));
+                names.push(h.label);
+            }
+        }
+        // A quick-connect host is a place too, while it is open.
+        for s in self.state.borrow().sides.values().filter(|s| s.session.is_none()) {
+            if let Some(h) = &s.host
+                && !ids.contains(&Some(h.clone()))
+            {
+                names.push(self.core.host(h).map(|h| h.label).unwrap_or_default());
+                ids.push(Some(h.clone()));
+            }
+        }
+        self.state.borrow_mut().place_ids = ids;
+        self.api().set_places(strings(names));
+        for which in [0, 1] {
+            let fresh =
+                self.side(which, |s| s.fs.is_none() && s.host.is_none() && s.path.is_empty()) == Some(true);
+            if fresh {
+                self.file_place(which, 0);
+            } else {
+                self.show_side(which);
+            }
+        }
+    }
+    pub fn file_place(self: &Rc<Self>, which: i32, i: i32) {
+        let id = self.state.borrow().place_ids.get(i.max(0) as usize).cloned().flatten();
+        self.open_place(which, id);
+    }
+    /// A new look at something: what an older one still brings is left out.
+    fn turn(&self, which: i32) -> i32 {
+        let n = {
+            let mut st = self.state.borrow_mut();
+            st.next += 1;
+            st.next
+        };
+        self.side(which, |s| s.turn = n);
+        n
+    }
+    fn is_turn(&self, which: i32, n: i32) -> bool {
+        self.state.borrow().sides.get(&which).is_some_and(|s| s.turn == n)
+    }
+    fn open_place(self: &Rc<Self>, which: i32, host: Option<Id>) {
+        self.side(which, |s| {
+            *s = Side {
+                host: host.clone(),
+                hidden: s.hidden,
+                busy: true,
+                session: s.session.clone(),
+                // What was dropped is for the place it was dropped on.
+                pending: if s.host == host { std::mem::take(&mut s.pending) } else { Vec::new() },
+                ..Side::default()
+            };
+        });
+        let turn = self.turn(which);
+        self.show_side(which);
+        if let Some(session) = self.side(which, |s| s.session.clone()).flatten() {
+            let core = self.core.clone();
+            return self.spawn(
+                async move {
+                    let fs = core.session_files(&session).await?;
+                    let start = if core.settings.bool("sftp.follow_terminal") {
+                        core.session_folder(&session).await
+                    } else {
+                        None
+                    };
+                    let start = match start {
+                        Some(f) => f,
+                        None => fs.home().await?,
+                    };
+                    Ok::<_, shellglow_core::Error>((fs, start))
+                },
+                move |ui, r| match r {
+                    _ if !ui.is_turn(which, turn) => {}
+                    Ok((fs, start)) => {
+                        ui.side(which, |s| s.fs = Some(fs));
+                        ui.file_go(which, &start);
+                    }
+                    Err(e) => ui.side_problem(which, &ui.explain(&e)),
+                },
+            );
+        }
+        let Some(h) = host else {
+            let fs = self.core.local_files();
+            return self.begin(which, fs, turn);
+        };
+        let core = self.core.clone();
+        self.spawn(async move { core.files(&h).await }, move |ui, r| {
+            // The person may have moved on meanwhile.
+            if !ui.is_turn(which, turn) {
+                return;
+            }
+            match r {
+                Ok(fs) => ui.begin(which, fs, turn),
+                Err(e) => ui.side_problem(which, &ui.explain(&e)),
+            }
+        });
+    }
+    fn begin(self: &Rc<Self>, which: i32, fs: Arc<dyn FileSystem>, turn: i32) {
+        self.side(which, |s| s.fs = Some(fs.clone()));
+        let start = self
+            .side(which, |s| s.host.clone())
+            .flatten()
+            .and_then(|h| self.core.host(&h))
+            .and_then(|h| shellglow_core::hosts::effective(&h, &self.core.groups()).remote_folder)
+            .filter(|f| !f.is_empty());
+        self.spawn(
+            async move {
+                match start {
+                    Some(f) => Ok(f),
+                    None => fs.home().await,
+                }
+            },
+            move |ui, r| match r {
+                _ if !ui.is_turn(which, turn) => {}
+                Ok(p) => ui.file_go(which, &p),
+                Err(e) => ui.side_problem(which, &ui.explain(&e)),
+            },
+        );
+    }
+    fn side_problem(&self, which: i32, text: &str) {
+        self.side(which, |s| {
+            s.busy = false;
+            s.problem = text.into();
+            s.pending.clear();
+            // The terminal may have connected again since: trying again starts afresh.
+            if s.session.is_some() {
+                s.fs = None;
+            }
+        });
+        self.show_side(which);
+    }
+    /// Open a host's files on the right, this computer on the which.
+    pub fn open_files(self: &Rc<Self>, host: &str) {
+        // The file page is the main window's.
+        self.in_main(|| {
+            self.api().set_page("files".into());
+            self.side(1, |s| s.host = Some(host.into()));
+            self.refresh_places();
+            self.open_place(1, Some(host.into()));
+        });
+    }
+
+    // ---- reading folders ----
+
+    pub fn file_go(self: &Rc<Self>, which: i32, path: &str) {
+        let Some(Some(fs)) = self.side(which, |s| {
+            s.busy = true;
+            s.problem.clear();
+            s.fs.clone()
+        }) else {
+            return;
+        };
+        let turn = self.turn(which);
+        let path = if path.is_empty() { "/".to_string() } else { path.replace('\\', "/") };
+        let p2 = path.clone();
+        self.spawn(
+            async move { tokio::time::timeout(std::time::Duration::from_secs(30), fs.list(&p2)).await },
+            move |ui, r| match r {
+                _ if !ui.is_turn(which, turn) => {}
+                Ok(Ok(files)) => {
+                    ui.side(which, |s| {
+                        s.path = path;
+                        s.files = files;
+                        s.chosen.clear();
+                        s.busy = false;
+                        s.problem.clear();
+                    });
+                    ui.show_side(which);
+                    ui.send_pending(which);
+                }
+                Ok(Err(e)) => ui.side_problem(which, &ui.explain(&e)),
+                Err(_) => ui.side_problem(which, &ui.say("fail-connect", "", "")),
+            },
+        );
+    }
+    pub fn file_refresh(self: &Rc<Self>, which: i32) {
+        let (path, has) = self.side(which, |s| (s.path.clone(), s.fs.is_some())).unwrap_or_default();
+        if has {
+            self.file_go(which, &path);
+        } else {
+            let h = self.side(which, |s| s.host.clone()).flatten();
+            self.open_place(which, h);
+        }
+    }
+    pub fn file_up(self: &Rc<Self>, which: i32) {
+        let p = self.side(which, |s| parent(&s.path)).unwrap_or_default();
+        self.file_go(which, &p);
+    }
+    /// The terminal changed folder: what shows its files follows, when wanted.
+    pub fn follow_folder(self: &Rc<Self>, session: &str, folder: &str) {
+        let host = self.core.session(session).and_then(|s| s.host.clone());
+        let own = host
+            .as_deref()
+            .and_then(|h| self.core.host(h))
+            .map(|h| shellglow_core::hosts::effective(&h, &self.core.groups()))
+            .and_then(|o| o.follow_folder);
+        if host.is_none() || !own.unwrap_or_else(|| self.core.settings.bool("sftp.follow_terminal")) {
+            return;
+        }
+        let moved: Vec<i32> = self
+            .state
+            .borrow()
+            .sides
+            .iter()
+            .filter(|(_, s)| {
+                s.fs.is_some() && !s.busy && s.path.trim_end_matches('/') != folder.trim_end_matches('/')
+            })
+            .filter(|(_, s)| match &s.session {
+                Some(x) => x == session,
+                None => s.host == host,
+            })
+            .map(|(w, _)| *w)
+            .collect();
+        for which in moved {
+            self.file_go(which, folder);
+        }
+    }
+
+    // ---- comparing ----
+
+    /// Where one of the two things to compare is.
+    pub fn compare_place(&self, n: i32, place: i32) {
+        let id = self.state.borrow().place_ids.get(place.max(0) as usize).cloned().flatten();
+        let n = usize::from(n == 1);
+        if let Some(p) = self.state.borrow_mut().compare.get_mut(n) {
+            *p = id;
+        }
+        self.compare_put(n, "");
+    }
+    fn compare_put(&self, n: usize, path: &str) {
+        if n == 0 { self.api().set_compare_a(path.into()) } else { self.api().set_compare_b(path.into()) }
+    }
+    /// Pick a file or folder: with the system's own window here, with our own on a server.
+    pub fn compare_pick(self: &Rc<Self>, n: i32, folders: bool) {
+        let n = usize::from(n == 1);
+        let place = self.state.borrow().compare.get(n).cloned().flatten();
+        let Some(host) = place else {
+            let pick = async move {
+                if folders { crate::outside::pick_folder().await } else { crate::outside::pick_file().await }
+            };
+            return self.spawn(pick, move |ui, p| {
+                if let Some(p) = p {
+                    ui.compare_put(n, &p.to_string_lossy());
+                }
+            });
+        };
+        self.state.borrow_mut().comparing = n;
+        self.api().set_compare_folders(folders);
+        self.api().set_picker_open(true);
+        self.open_place(3, Some(host));
+    }
+    /// Pick the folder a file tool looks in, with the system's own window.
+    pub fn tool_folder_pick(self: &Rc<Self>) {
+        self.spawn(crate::outside::pick_folder(), |ui, p| {
+            if let Some(p) = p {
+                ui.api().set_tool_folder(p.to_string_lossy().as_ref().into());
+            }
+        });
+    }
+    pub fn compare_chosen(&self, path: &str) {
+        let n = self.state.borrow().comparing;
+        self.compare_put(n, path);
+        self.api().set_picker_open(false);
+    }
+    /// The button of the picking window: the chosen file, or the folder that is open.
+    pub fn compare_choose(&self) {
+        let path = if self.api().get_compare_folders() {
+            let inside = self.chosen(3).into_iter().find(|c| c.2).map(|c| c.0);
+            inside.or_else(|| self.side(3, |s| s.path.clone()))
+        } else {
+            self.chosen(3).into_iter().find(|c| !c.2).map(|c| c.0)
+        };
+        match path {
+            Some(p) if !p.is_empty() => self.compare_chosen(&p),
+            _ => self.toast(&self.say("nothing-chosen", "", ""), 1),
+        }
+    }
+
+    // ---- the pane beside a terminal ----
+
+    /// The number of the side the window's current terminal has; none when it isn't on SSH.
+    fn dock_id(&self) -> Option<i32> {
+        let id = self.active()?;
+        let s = self.core.session(&id)?;
+        if s.protocol != Protocol::Ssh {
+            return None;
+        }
+        let mut st = self.state.borrow_mut();
+        let next = 10 + st.docks.values().max().map_or(0, |n| n - 9);
+        let which = *st.docks.entry(id.clone()).or_insert(next);
+        st.sides.entry(which).or_default().session = Some(id);
+        Some(which)
+    }
+    /// From what a window says (0 left, 1 right, 2 beside the terminal) to a side.
+    pub fn which(&self, n: i32) -> i32 {
+        if n == 2 { self.dock_id().unwrap_or(-1) } else { n }
+    }
+    pub fn toggle_dock(self: &Rc<Self>) {
+        let on = !self.api().get_dock_open();
+        self.api().set_dock_open(on);
+        let _ = self.core.store.set_setting("window.dock", &on);
+        self.refresh_dock();
+    }
+    /// Show the files of the current terminal's server.
+    pub fn refresh_dock(self: &Rc<Self>) {
+        let a = self.api();
+        a.set_follow(self.core.settings.bool("sftp.follow_terminal"));
+        if !a.get_dock_open() {
+            return;
+        }
+        {
+            // Sessions that are gone take their files with them.
+            let mut st = self.state.borrow_mut();
+            let gone: Vec<(Id, i32)> = st
+                .docks
+                .iter()
+                .filter(|(id, _)| self.core.session(id).is_none())
+                .map(|(id, w)| (id.clone(), *w))
+                .collect();
+            for (id, w) in gone {
+                st.docks.remove(&id);
+                st.sides.remove(&w);
+            }
+        }
+        let ready = self
+            .active()
+            .and_then(|id| self.core.session(&id))
+            .is_some_and(|s| s.protocol == Protocol::Ssh && s.state() == shellglow_core::live::State::Ready);
+        a.set_dock_ready(ready);
+        let Some(which) = self.dock_id().filter(|_| ready) else { return };
+        if self.side(which, |s| s.fs.is_none() && !s.busy && s.problem.is_empty()) == Some(true) {
+            self.open_place(which, None);
+        } else {
+            self.show_side(which);
+        }
+    }
+    pub fn set_follow(self: &Rc<Self>, on: bool) {
+        if let Err(e) = self.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(on)) {
+            self.toast_error(&e);
+        }
+        self.refresh_dock();
+        self.poll_folder();
+    }
+    /// Look where the terminals are, for the panes that follow.
+    pub fn poll_folder(self: &Rc<Self>) {
+        let wins: Vec<u32> = std::iter::once(0).chain(self.wins.borrow().keys().copied()).collect();
+        for w in wins {
+            self.within(w, || {
+                let a = self.api();
+                if !a.get_dock_open() || !a.get_dock_ready() || !a.get_follow() || a.get_page() != "terminal"
+                {
+                    return;
+                }
+                let (Some(id), Some(which)) = (self.active(), self.dock_id()) else { return };
+                // One question at a time.
+                if self.side(which, |s| s.fs.is_none() || s.busy || std::mem::replace(&mut s.asking, true))
+                    != Some(false)
+                {
+                    return;
+                }
+                let core = self.core.clone();
+                let session = id.clone();
+                self.spawn(async move { core.session_folder(&session).await }, move |ui, f| {
+                    ui.side(which, |s| s.asking = false);
+                    // Only a change counts, so browsing elsewhere by hand isn't undone.
+                    if let Some(f) = f
+                        && ui.side(which, |s| s.followed.replace(f.clone()).as_ref() != Some(&f))
+                            == Some(true)
+                    {
+                        ui.follow_folder(&id, &f);
+                    }
+                });
+            });
+        }
+    }
+    /// A file or folder was dropped on the window.
+    pub fn dropped(self: &Rc<Self>, path: std::path::PathBuf) {
+        let a = self.api();
+        a.set_dropping(false);
+        let page = a.get_page();
+        let which = if page == "terminal" {
+            match self.dock_id() {
+                Some(w) => w,
+                None => {
+                    // A terminal of this computer gets the name, as others do.
+                    let here = self.active().and_then(|id| self.core.session(&id));
+                    if let Some(s) = here.filter(|s| s.host.is_none() && s.protocol == Protocol::Shell) {
+                        let name = shellglow_core::snippets::dropped_name(&path.to_string_lossy());
+                        match name {
+                            Some(name) => self.paste(&s.id, name),
+                            None => self.toast(&self.say("fail", &path.to_string_lossy(), ""), 1),
+                        }
+                    }
+                    return;
+                }
+            }
+        } else if page == "files" {
+            // Onto the side that is another computer.
+            let remote = [1, 0].into_iter().find(|w| self.side(*w, |s| s.host.is_some()) == Some(true));
+            match remote {
+                Some(w) => w,
+                None => return self.toast(&self.say("drop-where", "", ""), 1),
+            }
+        } else {
+            return;
+        };
+        self.side(which, |s| s.pending.push(path));
+        if page == "terminal" && !a.get_dock_open() {
+            return self.toggle_dock();
+        }
+        self.send_pending(which);
+    }
+    /// Copy what was dropped, once there is a folder to copy to.
+    fn send_pending(&self, which: i32) {
+        let found = self.side(which, |s| {
+            let fs = s.fs.clone().filter(|_| !s.path.is_empty() && !s.busy)?;
+            Some((fs, s.path.clone(), std::mem::take(&mut s.pending)))
+        });
+        let Some(Some((to, folder, list))) = found else { return };
+        if list.is_empty() {
+            return;
+        }
+        let ask = self.core.settings.bool("sftp.confirm_overwrite");
+        for p in list {
+            let Some(name) = p.file_name().map(|n| n.to_string_lossy().into_owned()) else { continue };
+            self.core.transfers.add(TransferRequest {
+                from: self.core.local_files(),
+                from_path: p.to_string_lossy().replace('\\', "/"),
+                to: to.clone(),
+                to_path: join(&folder, &name),
+                policy: if ask { ConflictPolicy::Ask } else { ConflictPolicy::Overwrite },
+                preserve_dates: self.core.settings.bool("sftp.preserve_dates"),
+            });
+        }
+        self.refresh_jobs();
+    }
+
+    pub fn show_side(&self, which: i32) {
+        let place = {
+            let st = self.state.borrow();
+            let host = st.sides.get(&which).and_then(|s| s.host.clone());
+            st.place_ids.iter().position(|p| *p == host).unwrap_or(0) as i32
+        };
+        let Some(d) = self.side(which, |s| {
+            let want = s.filter.to_lowercase();
+            let mut v: Vec<usize> = (0..s.files.len())
+                .filter(|i| {
+                    s.files.get(*i).is_some_and(|f| {
+                        f.name != "."
+                            && f.name != ".."
+                            && (s.hidden || !f.name.starts_with('.'))
+                            && (want.is_empty() || f.name.to_lowercase().contains(&want))
+                    })
+                })
+                .collect();
+            // Folders stay on top whichever way the rest is sorted; each name is lowered once, not per comparison.
+            {
+                use std::cmp::Reverse;
+                let files = &s.files;
+                let folder = |i: &usize| files.get(*i).is_none_or(|f| f.kind != EntryKind::Folder);
+                match (s.sort, s.down) {
+                    (1, false) => v.sort_by_key(|i| (folder(i), files.get(*i).and_then(|f| f.modified))),
+                    (1, true) => {
+                        v.sort_by_key(|i| (folder(i), Reverse(files.get(*i).and_then(|f| f.modified))))
+                    }
+                    (2, false) => v.sort_by_key(|i| (folder(i), files.get(*i).map(|f| f.size))),
+                    (2, true) => v.sort_by_key(|i| (folder(i), Reverse(files.get(*i).map(|f| f.size)))),
+                    (_, down) => {
+                        let lower =
+                            |i: &usize| files.get(*i).map(|f| f.name.to_lowercase()).unwrap_or_default();
+                        if down {
+                            v.sort_by_cached_key(|i| (folder(i), Reverse(lower(i))));
+                        } else {
+                            v.sort_by_cached_key(|i| (folder(i), lower(i)));
+                        }
+                    }
+                }
+            }
+            let files = v
+                .iter()
+                .filter_map(|i| s.files.get(*i).map(|f| (i, f)))
+                .map(|(i, f)| FileRow {
+                    name: f.name.as_str().into(),
+                    kind: match f.kind {
+                        EntryKind::Folder => 0,
+                        EntryKind::File => 1,
+                        EntryKind::Link => 2,
+                    },
+                    size: if f.kind == EntryKind::Folder { String::new() } else { human(f.size as f64) }
+                        .into(),
+                    date: f.modified.map(date).unwrap_or_default().into(),
+                    mode: f.mode.map(mode_text).unwrap_or_default().into(),
+                    chosen: s.chosen.contains(i),
+                    hidden: f.name.starts_with('.'),
+                })
+                .collect();
+            s.shown = v;
+            SideData {
+                host: s.host.clone().unwrap_or_default().into(),
+                path: s.path.as_str().into(),
+                files: model(files),
+                busy: s.busy,
+                problem: s.problem.as_str().into(),
+                chosen: s.chosen.len() as i32,
+                filter: s.filter.as_str().into(),
+                hidden: s.hidden,
+                sort: s.sort,
+                down: s.down,
+                place,
+            }
+        }) else {
+            return;
+        };
+        match which {
+            0 => self.api().set_left(d),
+            1 => self.api().set_right(d),
+            3 => self.api().set_picker(d),
+            _ => {
+                let session = self.side(which, |s| s.session.clone()).flatten().unwrap_or_default();
+                self.within(self.win_of(&session), || {
+                    if self.active().as_deref() == Some(session.as_str()) {
+                        self.api().set_dock(d);
+                    }
+                });
+            }
+        }
+    }
+
+    // ---- choosing ----
+
+    pub fn file_pick(&self, which: i32, i: i32, ctrl: bool, shift: bool) {
+        self.side(which, |s| {
+            let i = i.max(0) as usize;
+            let Some(real) = s.shown.get(i).copied() else { return };
+            if shift {
+                let (a, b) = (s.last.min(i), s.last.max(i));
+                let range: Vec<usize> = s.shown.get(a..=b).unwrap_or_default().to_vec();
+                s.chosen.extend(range);
+            } else if ctrl {
+                if !s.chosen.remove(&real) {
+                    s.chosen.insert(real);
+                }
+                s.last = i;
+            } else {
+                s.chosen = [real].into();
+                s.last = i;
+            }
+        });
+        self.show_chosen(which);
+    }
+    /// Only which rows are chosen changed: those rows are touched, the list stays as it is.
+    fn show_chosen(&self, which: i32) {
+        let a = self.api();
+        let mut d = match which {
+            0 => a.get_left(),
+            1 => a.get_right(),
+            3 => a.get_picker(),
+            _ => return self.show_side(which),
+        };
+        let Some((flags, count)) = self.side(which, |s| {
+            let flags: Vec<bool> = s.shown.iter().map(|r| s.chosen.contains(r)).collect();
+            (flags, s.chosen.len())
+        }) else {
+            return;
+        };
+        if flags.len() != d.files.row_count() {
+            return self.show_side(which);
+        }
+        for (i, on) in flags.into_iter().enumerate() {
+            if let Some(mut row) = d.files.row_data(i)
+                && row.chosen != on
+            {
+                row.chosen = on;
+                d.files.set_row_data(i, row);
+            }
+        }
+        d.chosen = i32::try_from(count).unwrap_or(i32::MAX);
+        match which {
+            0 => a.set_left(d),
+            1 => a.set_right(d),
+            _ => a.set_picker(d),
+        }
+    }
+    pub fn file_open(self: &Rc<Self>, which: i32, i: i32) {
+        let Some(Some((path, kind))) = self.side(which, |s| {
+            let f = s.shown.get(i.max(0) as usize).and_then(|r| s.files.get(*r))?;
+            Some((join(&s.path, &f.name), f.kind))
+        }) else {
+            return;
+        };
+        if kind == EntryKind::Link {
+            return self.follow_link(which, path);
+        }
+        self.open_entry(which, &path, kind == EntryKind::Folder);
+    }
+    /// A link opens as what it leads to.
+    fn follow_link(self: &Rc<Self>, which: i32, path: String) {
+        let Some(fs) = self.side(which, |s| s.fs.clone()).flatten() else { return };
+        let turn = self.turn(which);
+        let asked = path.clone();
+        self.attempt(async move { fs.stat(&asked).await }, move |ui, e| {
+            if ui.is_turn(which, turn) {
+                ui.open_entry(which, &path, e.kind == EntryKind::Folder);
+            }
+        });
+    }
+    fn open_entry(self: &Rc<Self>, which: i32, path: &str, folder: bool) {
+        if folder {
+            self.file_go(which, path);
+        } else if which == 3 {
+            if !self.api().get_compare_folders() {
+                self.compare_chosen(path);
+            }
+        } else {
+            self.file_edit(which);
+        }
+    }
+    pub fn file_filter(&self, which: i32, t: &str) {
+        self.side(which, |s| s.filter = t.into());
+        self.show_side(which);
+    }
+    pub fn file_hidden(&self, which: i32) {
+        self.side(which, |s| s.hidden = !s.hidden);
+        self.show_side(which);
+    }
+    pub fn file_sort(&self, which: i32, by: i32) {
+        self.side(which, |s| {
+            s.down = s.sort == by && !s.down;
+            s.sort = by;
+        });
+        self.show_side(which);
+    }
+    /// The chosen entries: full path, name and whether it is a folder.
+    fn chosen(&self, which: i32) -> Vec<(String, String, bool)> {
+        self.side(which, |s| {
+            s.chosen
+                .iter()
+                .filter_map(|i| s.files.get(*i))
+                .map(|f| (join(&s.path, &f.name), f.name.clone(), f.kind == EntryKind::Folder))
+                .collect()
+        })
+        .unwrap_or_default()
+    }
+
+    // ---- doing ----
+
+    pub fn file_copy(&self, which: i32) {
+        let from = self.side(which, |s| s.fs.clone()).flatten();
+        let to = if which > 1 {
+            // Beside a terminal, copying means downloading.
+            let folder = dirs::download_dir().or_else(dirs::home_dir).unwrap_or_default();
+            Some((self.core.local_files(), folder.to_string_lossy().replace('\\', "/")))
+        } else {
+            self.side(1 - which, |s| s.fs.clone().map(|f| (f, s.path.clone()))).flatten()
+        };
+        let (Some(from), Some((to, folder))) = (from, to) else { return };
+        let ask = self.core.settings.bool("sftp.confirm_overwrite");
+        for (path, name, _) in self.chosen(which) {
+            self.core.transfers.add(TransferRequest {
+                from: from.clone(),
+                from_path: path,
+                to: to.clone(),
+                to_path: join(&folder, &name),
+                policy: if ask { ConflictPolicy::Ask } else { ConflictPolicy::Overwrite },
+                preserve_dates: self.core.settings.bool("sftp.preserve_dates"),
+            });
+        }
+        self.side(which, |s| s.chosen.clear());
+        self.show_side(which);
+        self.refresh_jobs();
+    }
+    pub fn file_remove(self: &Rc<Self>, which: i32) {
+        let list = self.chosen(which);
+        let Some(fs) = self.side(which, |s| s.fs.clone()).flatten() else { return };
+        if list.is_empty() {
+            return self.toast(&self.say("nothing-chosen", "", ""), 1);
+        }
+        let what = match list.as_slice() {
+            [(_, name, _)] => name.clone(),
+            many => many.len().to_string(),
+        };
+        let (t, n, y) = (
+            self.say("remove-files", &what, ""),
+            self.say("remove-note", "", ""),
+            self.say("delete", "", ""),
+        );
+        self.prompt(
+            &t,
+            &n,
+            None,
+            &y,
+            true,
+            Box::new(move |ui, yes, _| {
+                if !yes {
+                    return;
+                }
+                ui.spawn(
+                    async move {
+                        for (p, _, folder) in list {
+                            fs.remove(&p, folder).await?;
+                        }
+                        Ok::<_, shellglow_core::Error>(())
+                    },
+                    move |ui, r| {
+                        if let Err(e) = r {
+                            ui.toast_error(&e);
+                        }
+                        ui.file_refresh(which);
+                    },
+                );
+            }),
+        );
+    }
+    pub fn ask_folder(&self, which: i32) {
+        let t = self.say("new-folder", "", "");
+        let y = self.say("ok", "", "");
+        self.prompt(
+            &t,
+            "",
+            Some(""),
+            &y,
+            false,
+            Box::new(move |ui, yes, name| {
+                let name = name.trim().to_string();
+                if yes && !name.is_empty() && !name.contains(['/', '\\']) {
+                    ui.file_folder(which, &name);
+                }
+            }),
+        );
+    }
+    pub fn file_folder(&self, which: i32, name: &str) {
+        let Some((Some(fs), path)) = self.side(which, |s| (s.fs.clone(), join(&s.path, name))) else {
+            return;
+        };
+        self.spawn(async move { fs.mkdir(&path).await }, move |ui, r| {
+            if let Err(e) = r {
+                ui.toast_error(&e);
+            }
+            ui.file_refresh(which);
+        });
+    }
+    pub fn file_menu(&self, which: i32) {
+        self.menu(
+            &format!("side:{which}"),
+            &[
+                ("open", "folder", "", false),
+                ("edit", "edit", "", false),
+                (if which > 1 { "download" } else { "copy" }, "copy", "", false),
+                ("rename", "file", "", false),
+                ("mode", "lock", "", false),
+                ("new-folder", "plus", "", false),
+                ("delete", "trash", "", true),
+            ],
+        );
+    }
+    pub fn side_action(self: &Rc<Self>, which: i32, what: &str) {
+        match what {
+            "open" => {
+                let first = self.side(which, |s| s.shown.iter().position(|i| s.chosen.contains(i))).flatten();
+                if let Some(i) = first {
+                    self.file_open(which, i as i32);
+                }
+            }
+            "edit" => self.file_edit(which),
+            "copy" | "download" => self.file_copy(which),
+            "delete" => self.file_remove(which),
+            "new-folder" => self.ask_folder(which),
+            "rename" | "mode" => {
+                let list = self.chosen(which);
+                let [(path, name, _)] = list.as_slice() else { return };
+                let (path, name, is_mode) = (path.clone(), name.clone(), what == "mode");
+                let mode = self
+                    .side(which, |s| s.files.iter().find(|f| f.name == name).and_then(|f| f.mode))
+                    .flatten();
+                let title = self.say(what, "", "");
+                let yes_word = self.say("ok", "", "");
+                let start =
+                    if is_mode { mode.map_or_else(|| "644".into(), |m| format!("{m:o}")) } else { name };
+                self.prompt(
+                    &title,
+                    "",
+                    Some(&start),
+                    &yes_word,
+                    false,
+                    Box::new(move |ui, yes, text| {
+                        if yes {
+                            ui.rename_or_mode(which, path, text.trim().to_string(), is_mode);
+                        }
+                    }),
+                );
+            }
+            _ => {}
+        }
+    }
+    fn rename_or_mode(&self, which: i32, path: String, text: String, is_mode: bool) {
+        let Some(fs) = self.side(which, |s| s.fs.clone()).flatten() else { return };
+        let mode = u32::from_str_radix(&text, 8).ok().filter(|m| *m <= 0o7777);
+        if (is_mode && mode.is_none()) || (!is_mode && (text.is_empty() || text.contains(['/', '\\']))) {
+            return self.toast(&self.say("fail", &text, ""), 2);
+        }
+        self.spawn(
+            async move {
+                match mode {
+                    Some(m) if is_mode => fs.chmod(&path, m).await,
+                    _ => fs.rename(&path, &join(&parent(&path), &text)).await,
+                }
+            },
+            move |ui, r| {
+                if let Err(e) = r {
+                    ui.toast_error(&e);
+                }
+                ui.file_refresh(which);
+            },
+        );
+    }
+
+    /// Open a file in the system's editor and send changes back as they are saved.
+    pub fn file_edit(&self, which: i32) {
+        let list = self.chosen(which);
+        let [(path, name, false)] = list.as_slice() else { return };
+        let (path, name) = (path.clone(), name.clone());
+        let Some(fs) = self.side(which, |s| s.fs.clone()).flatten() else { return };
+        if self.side(which, |s| s.host.is_none() && s.session.is_none()) == Some(true) {
+            let native = path.trim_start_matches('/').to_string();
+            let p = if cfg!(windows) { native } else { path };
+            return self.open_file(std::path::Path::new(&p));
+        }
+        let temp = self.core.profile().join("editing");
+        self.attempt(
+            async move {
+                tokio::fs::create_dir_all(&temp).await?;
+                // Nothing cancels it from here; a file that never ends stops at the editing limit by itself.
+                EditSession::open(fs, &path, &temp, &shellglow_core::tools::Cancel::new()).await
+            },
+            move |ui, edit| {
+                ui.open_file(edit.local_path());
+                ui.core.runtime.spawn(edit.watch(move |e| {
+                    let name = name.clone();
+                    let _ = slint::invoke_from_event_loop(move || {
+                        crate::ui::with_ui(|ui| match e {
+                            EditEvent::Uploaded => ui.toast(&ui.say("edited", &name, ""), 0),
+                            EditEvent::Failed(e) => ui.toast(&ui.say("fail", &e, ""), 2),
+                            EditEvent::ChangedOnServer => ui.toast(&ui.say("edit-changed", &name, ""), 2),
+                        });
+                    });
+                }));
+            },
+        );
+    }
+
+    // ---- transfers ----
+
+    pub fn transfer_event(self: &Rc<Self>, e: &TransferEvent) {
+        // Progress comes many times a second: the list is drawn at most ten times a second, a change of state
+        // at once.
+        let settled = matches!(e, TransferEvent::Changed(s) if s.state != JobState::Running);
+        if settled {
+            self.refresh_jobs();
+        } else if !self.jobs_soon.replace(true) {
+            slint::Timer::single_shot(std::time::Duration::from_millis(100), || {
+                crate::ui::with_ui(|ui| {
+                    ui.jobs_soon.set(false);
+                    ui.refresh_jobs();
+                });
+            });
+        }
+        if let TransferEvent::Changed(s) = e
+            && s.state == JobState::Done
+        {
+            let all: Vec<i32> = self.state.borrow().sides.keys().copied().collect();
+            for which in all {
+                let here =
+                    self.side(which, |x| x.fs.is_some() && parent(&s.to) == x.path.trim_end_matches('/'));
+                if here == Some(true) || self.side(which, |x| parent(&s.to) == x.path) == Some(true) {
+                    self.file_refresh(which);
+                }
+            }
+        }
+    }
+    pub fn refresh_jobs(&self) {
+        let rows = self
+            .core
+            .transfers
+            .jobs()
+            .into_iter()
+            .rev()
+            .map(|j| {
+                let part = if j.total_bytes == 0 { 0.0 } else { j.bytes as f32 / j.total_bytes as f32 };
+                let state = match j.state {
+                    JobState::Queued | JobState::Running => 0,
+                    JobState::Done | JobState::Skipped => 1,
+                    JobState::Failed | JobState::Cancelled => 2,
+                    JobState::Paused => 3,
+                    JobState::Waiting => 4,
+                };
+                let detail = match (&j.error, state) {
+                    (Some(e), 2) => e.clone(),
+                    (_, 0) => {
+                        let eta = j.eta.map(|e| format!("  ·  {} s", e.as_secs())).unwrap_or_default();
+                        format!(
+                            "{} / {}  ·  {}/s{eta}",
+                            human(j.bytes as f64),
+                            human(j.total_bytes as f64),
+                            human(j.speed as f64)
+                        )
+                    }
+                    _ => format!("{}  ·  {}/{}", human(j.total_bytes as f64), j.files_done, j.files_total),
+                };
+                let name = j.from.rsplit('/').next().unwrap_or("").to_string();
+                JobRow {
+                    id: crate::ui::small(j.id).unwrap_or(-1),
+                    title: format!("{name}  →  {}", j.to_label).into(),
+                    detail: detail.into(),
+                    part: if state == 1 { 1.0 } else { part },
+                    state,
+                }
+            })
+            .collect();
+        let rows: Vec<JobRow> = rows;
+        self.each_window(|a| a.set_jobs(model(rows.clone())));
+    }
+    pub fn job(&self, id: i32, what: &str) {
+        let q = &self.core.transfers;
+        let Some(id) = crate::ui::big(id) else { return };
+        let answer = |policy, for_all| q.answer(id, ConflictAnswer { policy, for_all });
+        let over = q.status(id).is_ok_and(|s| s.state.is_over());
+        let r = match what {
+            "pause" => q.pause(id),
+            "resume" => q.resume(id),
+            "retry" => q.retry(id),
+            "overwrite" => answer(ConflictPolicy::Overwrite, false),
+            "overwrite-all" => answer(ConflictPolicy::Overwrite, true),
+            "skip" => answer(ConflictPolicy::Skip, false),
+            "skip-all" => answer(ConflictPolicy::Skip, true),
+            _ if over => {
+                q.clear_finished();
+                Ok(())
+            }
+            _ => q.cancel(id),
+        };
+        if let Err(e) = r {
+            self.toast_error(&e);
+        }
+        self.refresh_jobs();
+    }
+}
+
+/// 33188 & co: `rwxr-xr-x`.
+fn mode_text(m: u32) -> String {
+    let mut s = String::with_capacity(9);
+    for shift in [6, 3, 0] {
+        let b = m >> shift;
+        s.push(if b & 4 != 0 { 'r' } else { '-' });
+        s.push(if b & 2 != 0 { 'w' } else { '-' });
+        s.push(if b & 1 != 0 { 'x' } else { '-' });
+    }
+    s
+}
+/// The local time's distance from UTC, read once while the program has one thread: on Linux it can't be read
+/// safely later, and the answer would be UTC.
+static OFFSET: std::sync::OnceLock<time::UtcOffset> = std::sync::OnceLock::new();
+pub fn read_offset() {
+    let _ = OFFSET.set(time::UtcOffset::current_local_offset().unwrap_or(time::UtcOffset::UTC));
+}
+fn offset() -> time::UtcOffset {
+    OFFSET.get().copied().unwrap_or(time::UtcOffset::UTC)
+}
+/// The time of day, to the second.
+pub fn clock(secs: i64) -> String {
+    let off = offset();
+    match time::OffsetDateTime::from_unix_timestamp(secs) {
+        Ok(t) => {
+            let t = t.to_offset(off);
+            format!("{:02}:{:02}:{:02}", t.hour(), t.minute(), t.second())
+        }
+        Err(_) => String::new(),
+    }
+}
+pub fn date(secs: i64) -> String {
+    let off = offset();
+    match time::OffsetDateTime::from_unix_timestamp(secs) {
+        Ok(t) => {
+            let t = t.to_offset(off);
+            format!(
+                "{:04}-{:02}-{:02} {:02}:{:02}",
+                t.year(),
+                u8::from(t.month()),
+                t.day(),
+                t.hour(),
+                t.minute()
+            )
+        }
+        Err(_) => String::new(),
+    }
+}

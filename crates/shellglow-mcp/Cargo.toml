@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[package]
+name = "shellglow-mcp"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shellglow's AI access server: an adapter over the core interface."
+
+[dependencies]
+shellglow-core.workspace = true
+tokio = { workspace = true, features = ["io-std"] }
+rmcp = { workspace = true, features = ["transport-streamable-http-server"] }
+serde.workspace = true
+serde_json.workspace = true
+thiserror.workspace = true
+getrandom.workspace = true
+base64.workspace = true
+sha2.workspace = true
+hyper.workspace = true
+hyper-util.workspace = true
+http-body-util = "0.1"
+bytes = "1"
+tokio-util = "0.7"
+zeroize.workspace = true
+
+[target.'cfg(windows)'.dependencies]
+# The access list of the AI pipe (ADR 0018), the one place with unsafe code (ADR 0021 R9).
+shellglow-osbind.workspace = true
+
+[dev-dependencies]
+# The other end of the conversation, for tests only.
+rmcp = { workspace = true, features = ["client"] }
+
+[lints]
+workspace = true

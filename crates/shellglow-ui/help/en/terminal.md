@@ -1,0 +1,221 @@
+# Terminals {#terminal}
+
+The **Terminals** page shows the terminal of the tab you are in. When nothing is open, it says **No terminal is open** and offers **Hosts** and **Local terminal**.
+
+The toolbar above the terminal holds, from left to right: **Split right**, **Split down**, **Four panes**, **Focus on one pane**, **Type into all panes**, **Record output**, **Record a macro** and **Find**, and on the right **Save workspace** and **Files on this host**.
+
+#### Everyday keys
+
+- **Ctrl+Shift+C** copies the selected text, and **Ctrl+Shift+V** or **Shift+Insert** pastes.
+- Select text with the mouse; double-click selects a word. A middle click pastes.
+- Right-click for a menu: **Copy**, **Paste**, **Select all**, **Find**, **Split right**, **Split down**, **Files on this host**, **Read only**, **Clear scrollback**, **Reset terminal** and **Save text to a file**.
+- **Shift+Page Up** and **Shift+Page Down** scroll back through earlier output. When you have scrolled up, **Back to now** appears in the toolbar and takes you to the bottom; typing does too.
+- **Ctrl+=** and **Ctrl+-** make the text bigger or smaller.
+- **Ctrl+Space** suggests commands you typed before.
+
+When the terminal gets narrower or wider, for example when you open the file pane beside it, text already on screen re-wraps to the new width, as in other terminals: the end of a long line moves onto the next row, starting at its left edge. Something the server drew to fit the old width, such as a login banner, can look broken until it is printed again. The server is told the new size once you stop resizing.
+
+Links in the output can be clicked. If a link's text hides where it really goes, Shellglow asks **Open this link?** first. **Read only** stops your typing from reaching the session, which is useful when you only want to watch.
+
+You can change the font, colours, cursor and scrollback in [Settings](#settings). All keyboard shortcuts are listed in [Keyboard shortcuts](#shortcuts).
+
+@index: terminal; copy; paste; scrollback; Ctrl+Shift+C; Ctrl+Shift+V; zoom; Read only; right-click menu; re-wrap; resize; Back to now
+
+## Tabs {#terminal-tabs}
+
+Every session opens in a tab along the title bar. A dot on the tab shows its state: green when connected, amber while connecting or trying again, red when it has ended. A tab with new output you haven't seen is shown in bold, with a small dot.
+
+#### Opening and closing
+
+- **Ctrl+T** or the **+** button (**New tab**) opens a new tab with your hosts, ready for you to pick one or type an address.
+- **Ctrl+Shift+T** opens a terminal on this computer.
+- Close a tab with its **×** (**Close tab**), a middle click, or **Close** in its menu. If something is still connected, Shellglow asks **Close this tab?** first.
+- **Ctrl+Shift+W** closes the pane you are in.
+
+#### Moving between tabs
+
+**Ctrl+Tab** goes to the next tab and **Ctrl+Shift+Tab** to the one before. **Alt+1** to **Alt+9** jump straight to a tab.
+
+#### Rearranging
+
+- Drag a tab along the bar to change its place.
+- Drag a tab out of the window to give it its own window. Tabs in that window work just the same.
+- To bring it back, right-click it and choose **Back to the main window**. **Open in its own window** in the same menu does the opposite.
+- Drag a tab down over the terminal, and when it says **Let go to show it beside these**, let go: it becomes a pane beside the others.
+- Hold a dragged tab over another tab for a moment to bring that tab forward.
+
+Double-click a tab, or choose **Rename** in its menu, to give it another name. **Tab colour** in the host editor colours a host's tabs.
+
+@index: tabs; new tab; close tab; Ctrl+T; Ctrl+Tab; drag tab; own window; rename tab
+
+## Split panes {#terminal-split}
+
+One tab can show up to 16 terminals side by side, called panes.
+
+- **Split right** (**Ctrl+Shift+D**) adds a pane beside the one you are in.
+- **Split down** (**Ctrl+Shift+E**) adds a pane below it.
+- **Four panes** fills the tab with a grid of four.
+
+A new pane opens another session to the same host, or another shell on this computer.
+
+Drag the gap between two panes to change their sizes. Click a pane, or use **Alt+Shift** with an arrow key, to move between panes. The pane you are in has a coloured border.
+
+#### Moving a pane
+
+Each pane has a title bar. Drag it:
+
+- onto another pane to swap them (**Change places**);
+- onto the tabs to make it a tab of its own (**Own tab**);
+- out of the window to give it a window of its own (**Own window**).
+
+Close a pane with the **×** on its title bar. When a tab holds only one pane, the title bar is hidden.
+
+@index: split panes; split right; split down; four panes; grid; Ctrl+Shift+D; Ctrl+Shift+E; move pane
+
+## Focus mode {#terminal-focus}
+
+When a tab has several panes, **Focus on one pane** (the button in the toolbar) shows only the pane you are in, filling the whole tab. The other panes keep running out of sight.
+
+Click the button again to see all the panes once more. Splitting the tab also brings them all back.
+
+Focus mode belongs to the tab: other tabs keep their own layout.
+
+@index: focus mode; one pane; full size; zoom pane
+
+## Typing into several panes {#terminal-broadcast}
+
+Sometimes you want to type the same thing on several servers at once, for example to check a setting on each.
+
+1. Open the servers as panes of one tab (see [Split panes](#terminal-split)).
+2. Click **Type into all panes** in the toolbar.
+3. Each pane's title bar now has a **Type here too** button. Turn it on for every pane that should receive your typing.
+
+What you type in the pane you are in is then sent to every pane you chose as well. Click **Type into all panes** again to stop.
+
+Be careful: a command typed this way runs on every chosen server at once. To send a saved command to many hosts, a snippet is often clearer (see [Snippets](#snippets)).
+
+@index: broadcast; type into all panes; Type here too; multiple servers; send to all
+
+## Recording output and macros {#terminal-record}
+
+#### Recording output
+
+Click **Record output** in the toolbar to save everything the terminal shows to a log file. Shellglow says **Recording this session**, and a red dot appears in the pane. Click again to stop (**Recording stopped**).
+
+To record a host every time, turn on **Record output** in the **Terminal** section of the host editor. Your logs are on the [Logs](#logs) page.
+
+#### Recording a macro
+
+A macro remembers what you type, so you can play it back later.
+
+1. Click **Record a macro**.
+2. Type as usual.
+3. Click the button again to stop. Shellglow says **Macro saved as**, followed by its name.
+
+Your macros are kept with your snippets, where you can rename, edit and play them (see [Macros](#snippets-macros)).
+
+Your organisation may turn macros off.
+
+@index: record output; session log; recording; macro; record a macro; play back
+
+## Finding text {#terminal-find}
+
+To look for text in a terminal, including what has scrolled off the top:
+
+1. Press **Ctrl+Shift+F**, click **Find** in the toolbar, or choose **Find** in the right-click menu.
+2. Type in the **Find in this terminal** box. Matches are marked as you type, and the box shows how many there are.
+3. Press **Enter** or click **Earlier** to go to the match above, and **Later** for the one below.
+4. Press **Escape** or click **Close** when you have finished.
+
+How far back you can search depends on how many lines the terminal keeps, which you can change in [Settings](#settings).
+
+@index: find; search in terminal; Ctrl+Shift+F; scrollback search
+
+## Copying and pasting safely {#terminal-paste}
+
+Pasting into a terminal runs commands, so Shellglow looks at what you paste first. If it has several lines, or looks dangerous, Shellglow shows it in a **Paste this?** window instead of pasting straight away.
+
+The window says what it found, for example that the text:
+
+- has several lines, and each may run at once;
+- downloads something and runs it straight away;
+- changes a start-up file of your shell;
+- unpacks files over the whole system, or can delete or overwrite a lot;
+- has characters you can't see, control characters, or letters that only look normal;
+- ends with a line end, so it runs at once.
+
+Risky words are marked in the text: red for **May not be undone**, amber for **Changes the system**. **You can change the text first.** Then choose **Paste** (or **Ctrl+Enter**), or **Cancel** (or **Escape**).
+
+Shellglow also marks pasted text so that programs which support it don't run it as if you had typed it. You can turn these checks off, and add a pause after each line for slow serial devices, in [Settings](#settings).
+
+@index: paste protection; Paste this?; dangerous paste; multi-line paste; bracketed paste; clipboard
+
+## Local shells {#terminal-local}
+
+Shellglow also opens terminals on the computer in front of you.
+
+The shells it finds are listed under **This computer** on the **Hosts** page. On Windows these can be PowerShell 7, PowerShell, Command Prompt, Git Bash and each WSL distribution installed. On Linux they are your own shell and the others installed, such as bash and zsh. Click one to open it.
+
+**Ctrl+Shift+T**, the **Local terminal** button and **New terminal** in the tray menu open the first shell in the list.
+
+To keep a particular shell with its own settings, add a host and choose the local shell type (with a **Program**) or **WSL** (with a **Distribution**). See [Kinds of connection](#hosts-protocols).
+
+Dropping a file from your computer onto a local terminal types its name, ready for a command.
+
+Your organisation may turn local shells off.
+
+@index: local shell; PowerShell; Command Prompt; Git Bash; WSL; bash; local terminal; Ctrl+Shift+T
+
+## Files beside a terminal {#terminal-files}
+
+While you work in an SSH terminal, you can see the server's files beside it. Click **Files on this host** in the toolbar, or choose it in the right-click menu. A file pane opens on the right; drag its left edge to make it wider or narrower, and click **Hide files** to close it.
+
+With **Follow terminal folder** on, the file pane moves to the folder the terminal is in each time you change folder.
+
+In the file pane you can:
+
+- open folders and edit files, as on the [Files](#files) page;
+- choose files and click **Download** to copy them to your Downloads folder;
+- drop files from your computer onto it (**Drop to copy here**) to copy them to the folder shown.
+
+Transfers appear at the bottom of the pane. If the tab isn't an SSH connection, the pane says **No files to show**.
+
+@index: file pane; files beside terminal; Follow terminal folder; download; upload; drag and drop
+
+## Reconnecting {#terminal-reconnect}
+
+When a connection is not simply working, a note at the bottom of the pane says what is happening, such as **Connecting…** or why the session ended.
+
+#### When the line drops
+
+If a connection is lost, Shellglow tries again by itself and says **Connection lost. Trying again in** so many seconds. The wait grows after each try, up to a limit (60 seconds unless changed in [Settings](#settings)).
+
+You can turn this off for one host with **Connect again when the line drops** in the host editor, or for all hosts in Settings.
+
+#### When the session has ended
+
+When the session ends, for example because you signed out or the server closed the connection, the note says why. Choose **Connect again**, or press **Enter** in the pane, to start it again. **Close** closes the pane.
+
+If a connection keeps failing, see [When a connection fails](#trouble-connect) and [When a session ends](#trouble-ended).
+
+@index: reconnect; connection lost; Connect again; dropped connection; session ended
+
+## Server keys {#terminal-server-keys}
+
+Every SSH server has a key that proves it is the server you meant. Shellglow remembers each server's key and checks it every time you connect.
+
+#### A new server
+
+The first time you connect to a server, Shellglow asks whether to trust it, and shows its fingerprint. **You have not connected to this server before. Check that its fingerprint is the one you expect.** Choose:
+
+- **Trust** to connect and remember the key;
+- **Only this time** to connect without remembering it;
+- **Cancel** to stop.
+
+#### A changed key
+
+If a server's key is different from the one Shellglow remembers, it warns you that the server's key has changed (**The key of**, followed by the server's name, **has changed**), and shows both keys (**Was:** and **Now:**). **Someone may be pretending to be this server, or it was reinstalled. Only go on if you know why.** If you aren't sure, choose **Cancel** and ask whoever looks after the server.
+
+Your organisation can choose to accept new servers without asking, or to refuse any server not already known. A changed key is never accepted silently.
+
+@index: server key; host key; fingerprint; Trust; Only this time; changed key; known hosts

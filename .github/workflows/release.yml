@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: release
+on: { push: { tags: ["v*"] } }
+permissions:
+  contents: read
+# The public half of the release key (ADR 0019), built into the app so it only installs signed updates.
+env:
+  SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
+jobs:
+  # Nothing is built unless the tag is a release tag the project's rules allow (CONTRIBUTING.md "Releases"):
+  # annotated, on main, SemVer, newer than every release already published, and naming the same version as
+  # Cargo.toml and the Arch recipe.
+  versions:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0 }
+      - name: The tag is annotated and on main
+        run: |
+          # The checkout may leave the tag as a plain ref; fetch the tag object itself.
+          git fetch --force origin "refs/tags/$GITHUB_REF_NAME:refs/tags/$GITHUB_REF_NAME"
+          [ "$(git cat-file -t "refs/tags/$GITHUB_REF_NAME")" = tag ] || { echo "$GITHUB_REF_NAME is not an annotated tag"; exit 1; }
+          git merge-base --is-ancestor "$GITHUB_SHA" origin/main || { echo "$GITHUB_REF_NAME does not point at a commit on main"; exit 1; }
+      - name: The version is newer than every published release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/check-release-version.sh "$GITHUB_REF_NAME"
+      - name: The tag, Cargo.toml and the Arch recipe name one version
+        run: |
+          cargo=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          arch=$(sed -n 's/^pkgver=//p' packaging/arch/PKGBUILD)
+          tag=${GITHUB_REF_NAME#v}
+          echo "tag $tag, Cargo.toml $cargo, PKGBUILD $arch"
+          [ "$tag" = "$cargo" ] && [ "${cargo%%-*}" = "$arch" ]
+  windows:
+    needs: versions
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release
+      - run: dotnet tool restore
+        working-directory: packaging/windows
+      - run: ./packaging/windows/build.ps1
+        shell: pwsh
+      # Both installers: silent install, start and uninstall; the per-user one needs no administrator.
+      - run: ./packaging/windows/check.ps1 -Version "$env:GITHUB_REF_NAME".TrimStart('v')
+        shell: pwsh
+      # The winget manifests with the real SHA-256 values; sending them to winget-pkgs is the maintainer's step.
+      - run: |
+          ./packaging/winget/make.ps1 -Version "$env:GITHUB_REF_NAME".TrimStart('v')
+          winget validate --manifest dist/winget
+          if ($LASTEXITCODE -ne 0) { throw 'winget validate failed' }
+        shell: pwsh
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: msi, path: dist/* }
+  linux:
+    # Built on the oldest system still served (glibc 2.28: RHEL/Alma 8, Debian 10+, Ubuntu 20.04+), so the
+    # packages start on every supported distribution; on Intel/AMD and on ARM.
+    needs: versions
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    container: almalinux:8
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: dnf install -y git gcc gcc-c++ make pkgconf fontconfig-devel libxkbcommon-devel rpm-build
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1 cargo-cyclonedx@0.5.10
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release
+      - run: cargo deb -p shellglow-ui --no-build
+      - run: cargo generate-rpm -p crates/shellglow-ui
+      - run: cargo cyclonedx --format json
+      - run: mkdir -p dist && cp target/debian/*.deb target/generate-rpm/*.rpm dist/ && for f in crates/*/*.cdx.json; do cp "$f" "dist/$(uname -m)-$(basename "$f")"; done
+      - run: cp packaging/arch/PKGBUILD dist/
+        if: matrix.os == 'ubuntu-24.04'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "linux-${{ matrix.os }}", path: dist/* }
+  # One list of every file's SHA-256, signed with the release key when the project has one, and the release
+  # the app's updater reads (ADR 0019).
+  # The signing key is a secret of the "release" environment, so only a run a maintainer approves there (and,
+  # with tag protection, only a tag a maintainer may push) can read it.
+  publish:
+    needs: [windows, linux]
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { sparse-checkout: scripts }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: dist, merge-multiple: true }
+      # The Group Policy templates travel as one file, so the release is a flat list of files.
+      - run: cd dist && zip -r policy-templates.zip shellglow.admx en-US && rm -r shellglow.admx en-US
+      - run: cd dist && zip -r winget-manifests.zip winget && rm -r winget
+      - run: cd dist && sha256sum -- * > SHA256SUMS
+      - name: Sign the list
+        env:
+          KEY: ${{ secrets.SHELLGLOW_RELEASE_SIGNING_KEY }}
+        run: |
+          if [ -z "$KEY" ]; then
+            [ -z "$SHELLGLOW_RELEASE_KEY" ] || { echo "the app expects signed releases, but the signing key isn't set"; exit 1; }
+            exit 0
+          fi
+          umask 077
+          trap 'shred -u "$RUNNER_TEMP/release.pem" "$RUNNER_TEMP/sig.bin" 2>/dev/null || true' EXIT
+          printf '%s\n' "$KEY" > "$RUNNER_TEMP/release.pem"
+          # The key must be the one the app was built to trust, or every installed copy would refuse the update.
+          public=$(openssl pkey -in "$RUNNER_TEMP/release.pem" -pubout -outform DER | tail -c 32 | base64 -w0)
+          if [ "$public" != "$SHELLGLOW_RELEASE_KEY" ]; then
+            shred -u "$RUNNER_TEMP/release.pem" 2>/dev/null
+            echo "the signing key doesn't match SHELLGLOW_RELEASE_KEY"
+            exit 1
+          fi
+          openssl pkeyutl -sign -inkey "$RUNNER_TEMP/release.pem" -rawin -in dist/SHA256SUMS -out "$RUNNER_TEMP/sig.bin"
+          base64 -w0 "$RUNNER_TEMP/sig.bin" > dist/SHA256SUMS.sig
+          rm -f "$RUNNER_TEMP/release.pem" "$RUNNER_TEMP/sig.bin"
+      # Checked again just before publishing: another release may have been published while this one built.
+      - name: The version is still newer than every published release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/check-release-version.sh "$GITHUB_REF_NAME"
+      # A pre-release (v1.2.0-rc.1) is marked as one, so the app's updater never offers it.
+      - run: |
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $pre --title "Shellglow ${GITHUB_REF_NAME#v}"
+        env:
+          GH_TOKEN: ${{ github.token }}

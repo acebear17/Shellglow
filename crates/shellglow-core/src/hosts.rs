@@ -1,0 +1,517 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Hosts and groups: what a host inherits, what a search finds, and how a list is arranged.
+
+use crate::model::{Group, Host, Id, Options};
+use std::collections::{BTreeMap, HashSet};
+
+macro_rules! inherit {
+    ($child:expr, $parent:expr, $($f:ident),*) => { $( if $child.$f.is_none() { $child.$f = $parent.$f.clone(); } )* };
+}
+
+/// A host's settings after its groups fill in what it leaves open. The nearest group wins.
+pub fn effective(host: &Host, groups: &[Group]) -> Options {
+    let mut o = host.options.clone();
+    let mut env: BTreeMap<String, String> = o.env.clone().unwrap_or_default();
+    for g in ancestors(host.group.as_deref(), groups) {
+        let p = &g.options;
+        // Settings from a key, password or identity belong together: one source only.
+        let has_sign_in = o.identity.is_some() || o.password.is_some() || o.key.is_some();
+        if !has_sign_in {
+            inherit!(o, p, identity, password, key);
+        }
+        inherit!(
+            o,
+            p,
+            port,
+            username,
+            jump,
+            proxy,
+            startup_snippet,
+            startup_macro,
+            command,
+            keepalive_secs,
+            compression,
+            agent_auth,
+            agent_forwarding,
+            x11_forwarding,
+            legacy_algorithms,
+            post_quantum,
+            monitoring,
+            follow_folder,
+            remote_folder,
+            local_folder,
+            theme,
+            font_size,
+            term,
+            charset,
+            backspace_is_ctrl_h,
+            log_output,
+            paste_delay_ms,
+            highlight,
+            reconnect,
+            lock_title,
+            read_only
+        );
+        for (k, v) in p.env.iter().flatten() {
+            env.entry(k.clone()).or_insert_with(|| v.clone());
+        }
+    }
+    o.env = (!env.is_empty()).then_some(env);
+    o
+}
+
+/// A group and the groups around it, nearest first. A loop ends the list.
+pub fn ancestors<'a>(id: Option<&str>, groups: &'a [Group]) -> Vec<&'a Group> {
+    let mut out = Vec::new();
+    let mut seen = HashSet::new();
+    let mut next = id.map(str::to_string);
+    while let Some(id) = next {
+        if !seen.insert(id.clone()) {
+            break;
+        }
+        let Some(g) = groups.iter().find(|g| g.id == id) else { break };
+        out.push(g);
+        next = g.parent.clone();
+    }
+    out
+}
+
+/// "Company / Production / Web".
+pub fn path(id: Option<&str>, groups: &[Group]) -> String {
+    let mut names: Vec<_> = ancestors(id, groups).into_iter().map(|g| g.name.as_str()).collect();
+    names.reverse();
+    names.join(" / ")
+}
+
+/// Every host in a group and the groups inside it.
+pub fn hosts_in<'a>(group: &str, hosts: &'a [Host], groups: &[Group]) -> Vec<&'a Host> {
+    hosts.iter().filter(|h| ancestors(h.group.as_deref(), groups).iter().any(|g| g.id == group)).collect()
+}
+
+/// Whether moving `group` into `parent` would put it inside itself.
+pub fn would_loop(group: &str, parent: Option<&str>, groups: &[Group]) -> bool {
+    ancestors(parent, groups).iter().any(|g| g.id == group)
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Arrange {
+    #[default]
+    Name,
+    Recent,
+    Address,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct Filter {
+    pub text: String,
+    /// All of these must be on the host.
+    pub tags: Vec<String>,
+    /// Only what is directly in this group (everything below it while searching); `None` is the top level,
+    /// which lists every host.
+    pub group: Option<Id>,
+    pub arrange: Arrange,
+    /// "Hide grouped": only what is directly in `group` (at the top level, only hosts in no group), also while
+    /// searching or filtering by tag. A grouped host then shows only inside its group. A host whose group no
+    /// longer exists is in no group.
+    pub hide_grouped: bool,
+}
+
+/// The hosts to show.
+pub fn find(filter: &Filter, hosts: &[Host], groups: &[Group]) -> Vec<Host> {
+    let words: Vec<String> = filter.text.to_lowercase().split_whitespace().map(str::to_string).collect();
+    let searching = !words.is_empty() || !filter.tags.is_empty();
+    let mut v: Vec<Host> = hosts
+        .iter()
+        .filter(|h| {
+            // A group that no longer exists is no group.
+            let own = h.group.as_deref().filter(|g| groups.iter().any(|x| x.id == *g));
+            let inside = match (filter.group.as_deref(), searching) {
+                (g, _) if filter.hide_grouped => own == g,
+                // Hide grouped off: the top level lists every host, grouped ones too.
+                (None, _) => true,
+                (Some(g), true) => ancestors(own, groups).iter().any(|x| x.id == g),
+                (Some(g), false) => own == Some(g),
+            };
+            let user = h.options.username.as_deref().unwrap_or("");
+            let text = format!(
+                "{} {} {} {} {} {}",
+                h.label,
+                h.address,
+                user,
+                h.tags.join(" "),
+                h.notes,
+                h.protocol.id()
+            )
+            .to_lowercase();
+            inside && words.iter().all(|w| text.contains(w)) && filter.tags.iter().all(|t| h.tags.contains(t))
+        })
+        .cloned()
+        .collect();
+    match filter.arrange {
+        Arrange::Name => v.sort_by_key(|h| (!h.favorite, h.label.to_lowercase())),
+        Arrange::Recent => v.sort_by_key(|h| (std::cmp::Reverse(h.last_used), h.label.to_lowercase())),
+        Arrange::Address => v.sort_by_key(|h| (address_key(&h.address), h.label.to_lowercase())),
+    }
+    v
+}
+
+/// Sorts 10.0.0.9 before 10.0.0.10.
+fn address_key(a: &str) -> (u8, u128, String) {
+    match a.parse::<std::net::IpAddr>() {
+        Ok(std::net::IpAddr::V4(v)) => (0, u128::from(u32::from(v)), String::new()),
+        Ok(std::net::IpAddr::V6(v)) => (1, u128::from(v), String::new()),
+        Err(_) => (2, 0, a.to_lowercase()),
+    }
+}
+
+/// Every tag in use, with how many hosts have it.
+pub fn tags(hosts: &[Host]) -> Vec<(String, usize)> {
+    let mut m: BTreeMap<String, usize> = BTreeMap::new();
+    for t in hosts.iter().flat_map(|h| &h.tags) {
+        *m.entry(t.clone()).or_default() += 1;
+    }
+    m.into_iter().collect()
+}
+
+/// Whether text is a plain host name or address. Host names reach other programs, some through a shell, so
+/// nothing that means something to one is allowed.
+pub fn is_host_name(s: &str) -> bool {
+    !s.is_empty() && !s.starts_with('-') && s.chars().all(|c| c.is_alphanumeric() || ".-_:[]%".contains(c))
+}
+/// The same for a user name. `DOMAIN\name`, `name@domain` and spaces inside are real ones.
+pub fn is_user_name(s: &str) -> bool {
+    !s.starts_with('-') && s.chars().all(|c| c.is_alphanumeric() || ".-_@\\+$ ".contains(c))
+}
+
+/// What is wrong with a host as typed: field name and reason. Empty when it can be saved.
+pub fn validate(h: &Host) -> Vec<(&'static str, &'static str)> {
+    use crate::model::Protocol as P;
+    let mut out = Vec::new();
+    let needs_address = !matches!(h.protocol, P::Serial | P::Shell | P::Wsl | P::S3 | P::Xdmcp);
+    let a = h.address.trim();
+    if needs_address && a.is_empty() {
+        out.push(("address", "needed"));
+    }
+    let free = matches!(h.protocol, P::File | P::Shell | P::Browser | P::S3);
+    let plain = if free {
+        !a.starts_with('-') && !a.chars().any(char::is_control)
+    } else {
+        a.is_empty()
+            || is_host_name(a)
+            || matches!(h.protocol, P::Wsl | P::Serial | P::Xdmcp)
+                && !a.starts_with('-')
+                && !a.contains(char::is_whitespace)
+    };
+    if !plain {
+        out.push(("address", "not_an_address"));
+    }
+    if h.options.port == Some(0) {
+        out.push(("port", "out_of_range"));
+    }
+    if h.options.username.as_deref().is_some_and(|u| u.contains(char::is_whitespace) || !is_user_name(u)) {
+        out.push(("username", "has_spaces"));
+    }
+    out
+}
+
+/// What Shellglow runs to learn a server's system: the kernel's name (`uname -a`), then `/etc/os-release`, which
+/// names it more closely. Nothing in it changes the server, in any shell: no redirection (`2>/dev/null` would
+/// make a file `\dev\null` in a Windows shell) and `;`, which PowerShell takes too. What a shell that knows
+/// neither says on its error output is read as well ([`detect_os_output`]).
+pub const OS_PROBE: &str = "uname -a; cat /etc/os-release";
+
+/// The system a host runs, from what [`OS_PROBE`] printed and what it wrote as errors. A Windows server's own
+/// shell (`cmd` or PowerShell) knows neither `cat` nor `uname`, and says so on its error output.
+pub fn detect_os_output(stdout: &str, stderr: &str) -> String {
+    let found = detect_os(stdout);
+    if !found.is_empty() {
+        return found;
+    }
+    let e = stderr.to_lowercase();
+    let windows = [
+        // cmd and PowerShell, for a command they don't know.
+        "is not recognized as an internal or external command",
+        "is not recognized as the name of a cmdlet",
+        "is not recognized as a name of a cmdlet",
+        "commandnotfoundexception",
+        // Windows PowerShell 5 doesn't know `||`.
+        "is not a valid statement separator",
+        "microsoft windows",
+    ];
+    if windows.iter().any(|w| e.contains(w)) {
+        return "windows".into();
+    }
+    String::new()
+}
+
+/// The system a host runs, from the text of `/etc/os-release` or `uname`.
+pub fn detect_os(text: &str) -> String {
+    let id =
+        text.lines().find_map(|l| l.strip_prefix("ID=")).map(|v| v.trim_matches(['"', '\'']).to_lowercase());
+    if let Some(id) = id {
+        // It comes from the server, and goes on to other programs.
+        let plain = id.len() <= 32 && id.chars().all(|c| c.is_ascii_alphanumeric() || "._-".contains(c));
+        return if plain { id } else { String::new() };
+    }
+    // `uname -a`'s first word is the kernel's name; the rest (the host's own name among it) says nothing. What the
+    // server prints as it starts (a greeting, the last sign-in) may come before it: each line's first word is
+    // looked at, in order.
+    let kernels = [
+        ("darwin", "macos"),
+        ("freebsd", "freebsd"),
+        ("openbsd", "openbsd"),
+        ("netbsd", "netbsd"),
+        // busybox-w32 and other ports.
+        ("windows_nt", "windows"),
+        // Git for Windows, MSYS2 and Cygwin shells on a Windows server.
+        ("mingw", "windows"),
+        ("msys", "windows"),
+        ("cygwin", "windows"),
+        ("linux", "linux"),
+    ];
+    for line in text.lines() {
+        let first = line.split_whitespace().next().unwrap_or_default().to_lowercase();
+        if let Some((_, os)) = kernels.iter().find(|(start, _)| first.starts_with(start)) {
+            return (*os).into();
+        }
+    }
+    if cisco(text) {
+        return "cisco".into();
+    }
+    String::new()
+}
+
+/// Whether a network device that knows no kernel's name answered as Cisco's: in the words of its systems (`Cisco
+/// IOS`, `IOS-XE`, `NX-OS`) or with `Cisco` as a word of its own (`by Cisco Systems, Inc.`), never as part of a
+/// name such as a host's (`cisco-gw`, `cisco1#`).
+fn cisco(text: &str) -> bool {
+    let t = text.to_lowercase();
+    ["cisco ios", "ios-xe", "ios xe", "nx-os", "cisco nexus", "cisco adaptive security appliance"]
+        .iter()
+        .any(|m| t.contains(m))
+        || t.split_whitespace().any(|w| w.trim_matches([',', '.', ';', ':', '(', ')', '"', '\'']) == "cisco")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::secret::SecretRef;
+    fn g(id: &str, parent: Option<&str>, o: Options) -> Group {
+        Group { id: id.into(), name: id.to_uppercase(), parent: parent.map(Into::into), options: o }
+    }
+    fn h(label: &str, group: Option<&str>) -> Host {
+        Host {
+            id: label.into(),
+            label: label.into(),
+            address: label.into(),
+            group: group.map(Into::into),
+            ..Default::default()
+        }
+    }
+    #[test]
+    fn the_nearest_group_wins_and_sign_in_stays_together() {
+        let top = Options {
+            port: Some(2222),
+            username: Some("top".into()),
+            env: Some([("A".into(), "1".into()), ("B".into(), "1".into())].into()),
+            ..Default::default()
+        };
+        let sub = Options {
+            username: Some("sub".into()),
+            key: Some("k".into()),
+            env: Some([("B".into(), "2".into())].into()),
+            ..Default::default()
+        };
+        let groups = [g("top", None, top), g("sub", Some("top"), sub)];
+        let mut x = h("web", Some("sub"));
+        let e = effective(&x, &groups);
+        assert_eq!((e.port, e.username.as_deref(), e.key.as_deref()), (Some(2222), Some("sub"), Some("k")));
+        let env = e.env.unwrap();
+        assert_eq!((env.get("A").unwrap().as_str(), env.get("B").unwrap().as_str()), ("1", "2"));
+        x.options.password = Some(SecretRef::Vault("p".into()));
+        assert_eq!(effective(&x, &groups).key, None);
+        assert_eq!(path(Some("sub"), &groups), "TOP / SUB");
+    }
+    #[test]
+    fn loops_in_groups_end() {
+        let groups = [g("a", Some("b"), Options::default()), g("b", Some("a"), Options::default())];
+        assert_eq!(ancestors(Some("a"), &groups).len(), 2);
+        assert!(would_loop("a", Some("b"), &groups));
+        assert!(!would_loop("a", None, &groups));
+    }
+    #[test]
+    fn searching_looks_everywhere_below() {
+        let groups = [g("a", None, Options::default()), g("b", Some("a"), Options::default())];
+        let mut hosts = vec![h("web", Some("b")), h("db", None), h("cache", Some("a"))];
+        hosts.first_mut().unwrap().tags = vec!["prod".into(), "eu".into()];
+        let f = |text: &str, tags: &[&str], group: Option<&str>| {
+            let f = Filter {
+                text: text.into(),
+                tags: tags.iter().map(|s| (*s).to_string()).collect(),
+                group: group.map(Into::into),
+                ..Default::default()
+            };
+            find(&f, &hosts, &groups).into_iter().map(|h| h.label).collect::<Vec<_>>()
+        };
+        assert_eq!(f("", &[], None), ["cache", "db", "web"], "Hide grouped off: every host at the top level");
+        assert_eq!(f("", &[], Some("a")), ["cache"]);
+        assert_eq!(f("WEB eu", &[], Some("a")), ["web"]);
+        assert_eq!(f("", &["prod", "eu"], None), ["web"]);
+        assert!(f("", &["prod", "us"], None).is_empty());
+        assert_eq!(hosts_in("a", &hosts, &groups).len(), 2);
+        assert_eq!(tags(&hosts), [("eu".to_string(), 1), ("prod".to_string(), 1)]);
+    }
+    #[test]
+    fn hide_grouped_keeps_grouped_hosts_inside_their_group_even_while_searching() {
+        // only hosts in no group under Hosts; a grouped one only inside its group.
+        let groups = [g("a", None, Options::default()), g("b", Some("a"), Options::default())];
+        let mut hosts = vec![h("web", Some("b")), h("db", None), h("cache", Some("a"))];
+        for x in &mut hosts {
+            x.tags = vec!["prod".into()];
+        }
+        let f = |text: &str, tags: &[&str], group: Option<&str>| {
+            let f = Filter {
+                text: text.into(),
+                tags: tags.iter().map(|s| (*s).to_string()).collect(),
+                group: group.map(Into::into),
+                hide_grouped: true,
+                ..Default::default()
+            };
+            find(&f, &hosts, &groups).into_iter().map(|h| h.label).collect::<Vec<_>>()
+        };
+        assert_eq!(f("", &[], None), ["db"]);
+        assert_eq!(f("ssh", &[], None), ["db"], "web and cache are in groups");
+        assert_eq!(f("", &["prod"], None), ["db"]);
+        assert_eq!(f("", &["prod"], Some("a")), ["cache"], "web is in a, but inside b");
+        assert_eq!(f("web", &[], Some("b")), ["web"]);
+    }
+    #[test]
+    fn a_group_that_is_gone_is_no_group() {
+        let groups = [g("a", None, Options::default())];
+        let hosts = vec![h("web", Some("gone")), h("db", Some("a"))];
+        let f = |group: Option<&str>, hide_grouped: bool| {
+            let f = Filter { group: group.map(Into::into), hide_grouped, ..Default::default() };
+            find(&f, &hosts, &groups).into_iter().map(|h| h.label).collect::<Vec<_>>()
+        };
+        assert_eq!(f(None, false), ["db", "web"]);
+        assert_eq!(f(None, true), ["web"], "web's group is gone, so it is in none");
+        assert_eq!(f(Some("a"), true), ["db"]);
+        assert!(f(Some("gone"), false).is_empty());
+    }
+    #[test]
+    fn lists_are_arranged() {
+        let mut v = vec![h("10.0.0.10", None), h("10.0.0.9", None)];
+        v.first_mut().unwrap().last_used = 5;
+        let by =
+            |a| find(&Filter { arrange: a, ..Default::default() }, &v, &[]).first().unwrap().label.clone();
+        assert_eq!(by(Arrange::Address), "10.0.0.9");
+        assert_eq!(by(Arrange::Recent), "10.0.0.10");
+    }
+    #[test]
+    fn mistakes_are_named() {
+        assert_eq!(validate(&Host::default()), [("address", "needed")]);
+        let mut x = h("-oProxyCommand", None);
+        assert_eq!(validate(&x), [("address", "not_an_address")]);
+        x = h("web", None);
+        assert!(validate(&x).is_empty());
+        x.options.port = Some(0);
+        assert_eq!(validate(&x), [("port", "out_of_range")]);
+    }
+    #[test]
+    fn systems_are_recognised() {
+        assert_eq!(detect_os("NAME=x\nID=\"rocky\"\n"), "rocky");
+        assert_eq!(detect_os("Darwin mac 23"), "macos");
+        assert_eq!(detect_os("?"), "");
+    }
+    #[test]
+    fn windows_is_recognised_from_its_error_output() {
+        // What each shell printed for the probe, recorded from Windows OpenSSH.
+        let cmd_err = "The system cannot find the path specified.\r\n'uname' is not recognized as an internal or \
+                       external command,\r\noperable program or batch file.\r\n";
+        assert_eq!(
+            detect_os_output("\r\nMicrosoft Windows [Version 10.0.20348.2700]\r\n", cmd_err),
+            "windows"
+        );
+        assert_eq!(detect_os_output("", cmd_err), "windows");
+        let ps5 = "At line:1 char:33\r\n+ cat /etc/os-release 2>/dev/null || uname -a || ver\r\n+ \
+                   ~~\r\nThe token '||' is not a valid statement separator in this version.";
+        assert_eq!(detect_os_output("", ps5), "windows");
+        let ps7 = "uname: The term 'uname' is not recognized as a name of a cmdlet, function, script file, or \
+                   executable program.";
+        assert_eq!(detect_os_output("", ps7), "windows");
+        let ps = "+ CategoryInfo : ObjectNotFound: (uname:String) [], CommandNotFoundException";
+        assert_eq!(detect_os_output("", ps), "windows");
+        // A POSIX server answers on its output; its errors say nothing about Windows.
+        assert_eq!(detect_os_output("ID=debian\n", "ver: not found"), "debian");
+        assert_eq!(detect_os_output("", "sh: 1: ver: not found\n"), "");
+    }
+    #[test]
+    fn the_probe_is_harmless_in_every_shell() {
+        // `2>/dev/null` would make a file `\dev\null` in a Windows shell; `||` is no separator in PowerShell 5.
+        assert!(!OS_PROBE.contains("/dev/null") && !OS_PROBE.contains("||") && !OS_PROBE.contains('>'));
+        assert_eq!(OS_PROBE, "uname -a; cat /etc/os-release");
+        // A POSIX server: the kernel's line, then its release, which names it more closely.
+        assert_eq!(detect_os_output("Linux web 6.1.0 #1 SMP x86_64 GNU/Linux\nID=debian\n", ""), "debian");
+        assert_eq!(
+            detect_os_output("FreeBSD box 14.0-RELEASE amd64\n", "cat: /etc/os-release: No such file"),
+            "freebsd"
+        );
+    }
+    #[test]
+    fn the_system_is_the_kernel_s_name_not_a_host_s() {
+        for (uname, os) in [
+            ("Linux windows-build 6.1.0 #1 SMP x86_64 GNU/Linux", "linux"),
+            ("Darwin windows-mac 23.1.0 Darwin Kernel", "macos"),
+            ("Linux cisco-gw 5.10 x86_64", "linux"),
+            ("MINGW64_NT-10.0-20348 box 3.4.10.x86_64 2024-02-10 x86_64 Msys", "windows"),
+            ("MSYS_NT-10.0-22631 box 3.5.4 x86_64 Msys", "windows"),
+            ("CYGWIN_NT-10.0-19045 box 3.5.3-1.x86_64 x86_64 Cygwin", "windows"),
+            ("FreeBSD linux-box 14.0-RELEASE amd64", "freebsd"),
+            ("OpenBSD darwin 7.4 GENERIC#1 amd64", "openbsd"),
+        ] {
+            assert_eq!(detect_os(uname), os, "{uname}");
+            assert_eq!(detect_os(&format!("\n{uname}\n")), os, "{uname}");
+        }
+        // A network device answers with its own words.
+        assert_eq!(detect_os("% Invalid input detected at '^' marker.\nCisco IOS Software"), "cisco");
+    }
+    #[test]
+    fn what_a_server_prints_as_it_starts_doesn_t_hide_its_kernel() {
+        for (out, os) in [
+            (
+                "Welcome to web-1\nLast login: Mon Dec  7 10:00 from 10.0.0.2\nLinux web-1 6.1.0 x86_64",
+                "linux",
+            ),
+            ("\n  \nhello there\nFreeBSD box 14.0-RELEASE amd64\n", "freebsd"),
+            ("Welcome to cisco-lab\nLinux cisco 5.10 x86_64", "linux"),
+            ("Have a nice day\nDarwin mac 23.1.0", "macos"),
+            ("Windows_NT box 10.0 19045 x86_64", "windows"),
+            // The word Windows in a greeting is no kernel's name.
+            ("Windows users: see the wiki\nLinux web 6.1.0", "linux"),
+        ] {
+            assert_eq!(detect_os(out), os, "{out}");
+        }
+    }
+    #[test]
+    fn cisco_is_known_by_its_own_words_never_by_a_host_s_name() {
+        for out in [
+            "% Invalid input detected at '^' marker.\nCisco IOS Software, C2960 Software",
+            "Cisco IOS XE Software, Version 17.03.04a",
+            "IOS-XE Software",
+            "Cisco Nexus Operating System (NX-OS) Software",
+            "Copyright (c) 1986-2023 by Cisco Systems, Inc.",
+            "% Invalid command at '^' marker.\nCISCO",
+        ] {
+            assert_eq!(detect_os(out), "cisco", "{out}");
+        }
+        for out in [
+            "SunOS cisco-gw 5.11 i86pc",
+            "cisco-gw#",
+            "cisco1> uname\n% Unknown command",
+            "Welcome to cisco-lab.example.com",
+            "AIX ciscobox 3 7",
+        ] {
+            assert_eq!(detect_os(out), "", "{out}");
+        }
+    }
+}

@@ -1,0 +1,2249 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Generated from policy/schema.toml by shellglow-policy-gen. Do not edit. -->
+<policyDefinitions xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" revision="1.0" schemaVersion="1.0" xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions">
+  <policyNamespaces>
+    <target prefix="shellglow" namespace="Shellglow.Policies" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="SUPPORTED_Shellglow" displayName="$(string.SUPPORTED_Shellglow)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="Shellglow" displayName="$(string.Shellglow)" />
+    <category name="Cat_Interface" displayName="$(string.Cat_Interface)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Terminal" displayName="$(string.Cat_Terminal)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Logs" displayName="$(string.Cat_Logs)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_SSH" displayName="$(string.Cat_SSH)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Sessions" displayName="$(string.Cat_Sessions)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_File_transfer" displayName="$(string.Cat_File_transfer)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Port_forwarding" displayName="$(string.Cat_Port_forwarding)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Snippets_and_macros" displayName="$(string.Cat_Snippets_and_macros)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_History" displayName="$(string.Cat_History)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Network_tools" displayName="$(string.Cat_Network_tools)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Local_servers" displayName="$(string.Cat_Local_servers)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Vault" displayName="$(string.Cat_Vault)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Hosts" displayName="$(string.Cat_Hosts)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_AI_access" displayName="$(string.Cat_AI_access)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Assist" displayName="$(string.Cat_Assist)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Keyboard_shortcuts" displayName="$(string.Cat_Keyboard_shortcuts)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Branding" displayName="$(string.Cat_Branding)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Sharing" displayName="$(string.Cat_Sharing)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Updates" displayName="$(string.Cat_Updates)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Shellglow_recommended" displayName="$(string.Shellglow_recommended)">
+      <parentCategory ref="Shellglow" />
+    </category>
+    <category name="Cat_Interface_recommended" displayName="$(string.Cat_Interface_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Terminal_recommended" displayName="$(string.Cat_Terminal_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Logs_recommended" displayName="$(string.Cat_Logs_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_SSH_recommended" displayName="$(string.Cat_SSH_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Sessions_recommended" displayName="$(string.Cat_Sessions_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_File_transfer_recommended" displayName="$(string.Cat_File_transfer_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Port_forwarding_recommended" displayName="$(string.Cat_Port_forwarding_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Snippets_and_macros_recommended" displayName="$(string.Cat_Snippets_and_macros_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_History_recommended" displayName="$(string.Cat_History_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Network_tools_recommended" displayName="$(string.Cat_Network_tools_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Local_servers_recommended" displayName="$(string.Cat_Local_servers_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Vault_recommended" displayName="$(string.Cat_Vault_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Hosts_recommended" displayName="$(string.Cat_Hosts_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_AI_access_recommended" displayName="$(string.Cat_AI_access_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Assist_recommended" displayName="$(string.Cat_Assist_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Keyboard_shortcuts_recommended" displayName="$(string.Cat_Keyboard_shortcuts_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Sharing_recommended" displayName="$(string.Cat_Sharing_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Updates_recommended" displayName="$(string.Cat_Updates_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+  </categories>
+  <policies>
+    <policy name="ui_language" class="Both" displayName="$(string.ui_language)" explainText="$(string.ui_language_help)" presentation="$(presentation.ui_language)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Interface" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ui_language_value" valueName="ui.language" required="true">
+          <item displayName="$(string.ui_language_item0)"><value><string>auto</string></value></item>
+          <item displayName="$(string.ui_language_item1)"><value><string>en</string></value></item>
+          <item displayName="$(string.ui_language_item2)"><value><string>pt-PT</string></value></item>
+          <item displayName="$(string.ui_language_item3)"><value><string>de</string></value></item>
+          <item displayName="$(string.ui_language_item4)"><value><string>fr</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ui_theme" class="Both" displayName="$(string.ui_theme)" explainText="$(string.ui_theme_help)" presentation="$(presentation.ui_theme)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Interface" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ui_theme_value" valueName="ui.theme" required="true">
+          <item displayName="$(string.ui_theme_item0)"><value><string>auto</string></value></item>
+          <item displayName="$(string.ui_theme_item1)"><value><string>dark</string></value></item>
+          <item displayName="$(string.ui_theme_item2)"><value><string>light</string></value></item>
+          <item displayName="$(string.ui_theme_item3)"><value><string>high_contrast</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ui_reduced_motion" class="Both" displayName="$(string.ui_reduced_motion)" explainText="$(string.ui_reduced_motion_help)" presentation="$(presentation.ui_reduced_motion)" key="SOFTWARE\Policies\Shellglow" valueName="ui.reduced_motion">
+      <parentCategory ref="Cat_Interface" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ui_close_to_tray" class="Both" displayName="$(string.ui_close_to_tray)" explainText="$(string.ui_close_to_tray_help)" presentation="$(presentation.ui_close_to_tray)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Interface" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ui_close_to_tray_value" valueName="ui.close_to_tray" required="true">
+          <item displayName="$(string.ui_close_to_tray_item0)"><value><string>ask</string></value></item>
+          <item displayName="$(string.ui_close_to_tray_item1)"><value><string>tray</string></value></item>
+          <item displayName="$(string.ui_close_to_tray_item2)"><value><string>quit</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ui_reduced_transparency" class="Both" displayName="$(string.ui_reduced_transparency)" explainText="$(string.ui_reduced_transparency_help)" presentation="$(presentation.ui_reduced_transparency)" key="SOFTWARE\Policies\Shellglow" valueName="ui.reduced_transparency">
+      <parentCategory ref="Cat_Interface" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ui_text_scale_percent" class="Both" displayName="$(string.ui_text_scale_percent)" explainText="$(string.ui_text_scale_percent_help)" presentation="$(presentation.ui_text_scale_percent)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Interface" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ui_text_scale_percent_value" valueName="ui.text_scale_percent" required="true" minValue="80" maxValue="200" />
+      </elements>
+    </policy>
+    <policy name="terminal_font_family" class="Both" displayName="$(string.terminal_font_family)" explainText="$(string.terminal_font_family_help)" presentation="$(presentation.terminal_font_family)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_font_family_value" valueName="terminal.font_family" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_font_size" class="Both" displayName="$(string.terminal_font_size)" explainText="$(string.terminal_font_size_help)" presentation="$(presentation.terminal_font_size)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="terminal_font_size_value" valueName="terminal.font_size" required="true" minValue="6" maxValue="72" />
+      </elements>
+    </policy>
+    <policy name="terminal_scrollback_lines" class="Both" displayName="$(string.terminal_scrollback_lines)" explainText="$(string.terminal_scrollback_lines_help)" presentation="$(presentation.terminal_scrollback_lines)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="terminal_scrollback_lines_value" valueName="terminal.scrollback_lines" required="true" minValue="0" maxValue="1000000" />
+      </elements>
+    </policy>
+    <policy name="terminal_cursor_shape" class="Both" displayName="$(string.terminal_cursor_shape)" explainText="$(string.terminal_cursor_shape_help)" presentation="$(presentation.terminal_cursor_shape)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="terminal_cursor_shape_value" valueName="terminal.cursor_shape" required="true">
+          <item displayName="$(string.terminal_cursor_shape_item0)"><value><string>block</string></value></item>
+          <item displayName="$(string.terminal_cursor_shape_item1)"><value><string>bar</string></value></item>
+          <item displayName="$(string.terminal_cursor_shape_item2)"><value><string>underline</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="terminal_cursor_blink" class="Both" displayName="$(string.terminal_cursor_blink)" explainText="$(string.terminal_cursor_blink_help)" presentation="$(presentation.terminal_cursor_blink)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.cursor_blink">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_theme" class="Both" displayName="$(string.terminal_theme)" explainText="$(string.terminal_theme_help)" presentation="$(presentation.terminal_theme)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_theme_value" valueName="terminal.theme" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_copy_on_select" class="Both" displayName="$(string.terminal_copy_on_select)" explainText="$(string.terminal_copy_on_select_help)" presentation="$(presentation.terminal_copy_on_select)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.copy_on_select">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_right_click_paste" class="Both" displayName="$(string.terminal_right_click_paste)" explainText="$(string.terminal_right_click_paste_help)" presentation="$(presentation.terminal_right_click_paste)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.right_click_paste">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_warn_multiline_paste" class="Both" displayName="$(string.terminal_warn_multiline_paste)" explainText="$(string.terminal_warn_multiline_paste_help)" presentation="$(presentation.terminal_warn_multiline_paste)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.warn_multiline_paste">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_detect_dangerous_paste" class="Both" displayName="$(string.terminal_detect_dangerous_paste)" explainText="$(string.terminal_detect_dangerous_paste_help)" presentation="$(presentation.terminal_detect_dangerous_paste)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.detect_dangerous_paste">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_paste_delay_ms" class="Both" displayName="$(string.terminal_paste_delay_ms)" explainText="$(string.terminal_paste_delay_ms_help)" presentation="$(presentation.terminal_paste_delay_ms)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="terminal_paste_delay_ms_value" valueName="terminal.paste_delay_ms" required="true" minValue="0" maxValue="5000" />
+      </elements>
+    </policy>
+    <policy name="terminal_bracketed_paste" class="Both" displayName="$(string.terminal_bracketed_paste)" explainText="$(string.terminal_bracketed_paste_help)" presentation="$(presentation.terminal_bracketed_paste)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.bracketed_paste">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_bell" class="Both" displayName="$(string.terminal_bell)" explainText="$(string.terminal_bell_help)" presentation="$(presentation.terminal_bell)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="terminal_bell_value" valueName="terminal.bell" required="true">
+          <item displayName="$(string.terminal_bell_item0)"><value><string>none</string></value></item>
+          <item displayName="$(string.terminal_bell_item1)"><value><string>visual</string></value></item>
+          <item displayName="$(string.terminal_bell_item2)"><value><string>sound</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="terminal_word_delimiters" class="Both" displayName="$(string.terminal_word_delimiters)" explainText="$(string.terminal_word_delimiters_help)" presentation="$(presentation.terminal_word_delimiters)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_word_delimiters_value" valueName="terminal.word_delimiters" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_bold_is_bright" class="Both" displayName="$(string.terminal_bold_is_bright)" explainText="$(string.terminal_bold_is_bright_help)" presentation="$(presentation.terminal_bold_is_bright)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.bold_is_bright">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_ligatures" class="Both" displayName="$(string.terminal_ligatures)" explainText="$(string.terminal_ligatures_help)" presentation="$(presentation.terminal_ligatures)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.ligatures">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_keyword_highlighting" class="Both" displayName="$(string.terminal_keyword_highlighting)" explainText="$(string.terminal_keyword_highlighting_help)" presentation="$(presentation.terminal_keyword_highlighting)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.keyword_highlighting">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_osc52_clipboard" class="Both" displayName="$(string.terminal_osc52_clipboard)" explainText="$(string.terminal_osc52_clipboard_help)" presentation="$(presentation.terminal_osc52_clipboard)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="terminal_osc52_clipboard_value" valueName="terminal.osc52_clipboard" required="true">
+          <item displayName="$(string.terminal_osc52_clipboard_item0)"><value><string>off</string></value></item>
+          <item displayName="$(string.terminal_osc52_clipboard_item1)"><value><string>write</string></value></item>
+          <item displayName="$(string.terminal_osc52_clipboard_item2)"><value><string>read_write</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="terminal_hyperlinks" class="Both" displayName="$(string.terminal_hyperlinks)" explainText="$(string.terminal_hyperlinks_help)" presentation="$(presentation.terminal_hyperlinks)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.hyperlinks">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_activity_marker" class="Both" displayName="$(string.terminal_activity_marker)" explainText="$(string.terminal_activity_marker_help)" presentation="$(presentation.terminal_activity_marker)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.activity_marker">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_confirm_close_running" class="Both" displayName="$(string.terminal_confirm_close_running)" explainText="$(string.terminal_confirm_close_running_help)" presentation="$(presentation.terminal_confirm_close_running)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.confirm_close_running">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_log_output" class="Both" displayName="$(string.terminal_log_output)" explainText="$(string.terminal_log_output_help)" presentation="$(presentation.terminal_log_output)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.log_output">
+      <parentCategory ref="Cat_Logs" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_log_folder" class="Both" displayName="$(string.terminal_log_folder)" explainText="$(string.terminal_log_folder_help)" presentation="$(presentation.terminal_log_folder)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Logs" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_log_folder_value" valueName="terminal.log_folder" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_log_timestamps" class="Both" displayName="$(string.terminal_log_timestamps)" explainText="$(string.terminal_log_timestamps_help)" presentation="$(presentation.terminal_log_timestamps)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.log_timestamps">
+      <parentCategory ref="Cat_Logs" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="logs_sessions_enabled" class="Both" displayName="$(string.logs_sessions_enabled)" explainText="$(string.logs_sessions_enabled_help)" presentation="$(presentation.logs_sessions_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="logs.sessions_enabled">
+      <parentCategory ref="Cat_Logs" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="logs_retention_days" class="Both" displayName="$(string.logs_retention_days)" explainText="$(string.logs_retention_days_help)" presentation="$(presentation.logs_retention_days)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Logs" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="logs_retention_days_value" valueName="logs.retention_days" required="true" minValue="0" maxValue="3650" />
+      </elements>
+    </policy>
+    <policy name="logs_min_keep_days" class="Both" displayName="$(string.logs_min_keep_days)" explainText="$(string.logs_min_keep_days_help)" presentation="$(presentation.logs_min_keep_days)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Logs" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="logs_min_keep_days_value" valueName="logs.min_keep_days" required="true" minValue="0" maxValue="3650" />
+      </elements>
+    </policy>
+    <policy name="logs_space_mb" class="Both" displayName="$(string.logs_space_mb)" explainText="$(string.logs_space_mb_help)" presentation="$(presentation.logs_space_mb)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Logs" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="logs_space_mb_value" valueName="logs.space_mb" required="true" minValue="0" maxValue="1000000" />
+      </elements>
+    </policy>
+    <policy name="logs_when_full" class="Both" displayName="$(string.logs_when_full)" explainText="$(string.logs_when_full_help)" presentation="$(presentation.logs_when_full)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Logs" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="logs_when_full_value" valueName="logs.when_full" required="true">
+          <item displayName="$(string.logs_when_full_item0)"><value><string>delete_oldest</string></value></item>
+          <item displayName="$(string.logs_when_full_item1)"><value><string>stop</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ssh_keepalive_secs" class="Both" displayName="$(string.ssh_keepalive_secs)" explainText="$(string.ssh_keepalive_secs_help)" presentation="$(presentation.ssh_keepalive_secs)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ssh_keepalive_secs_value" valueName="ssh.keepalive_secs" required="true" minValue="0" maxValue="86400" />
+      </elements>
+    </policy>
+    <policy name="ssh_auto_reconnect" class="Both" displayName="$(string.ssh_auto_reconnect)" explainText="$(string.ssh_auto_reconnect_help)" presentation="$(presentation.ssh_auto_reconnect)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.auto_reconnect">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_reconnect_max_delay_secs" class="Both" displayName="$(string.ssh_reconnect_max_delay_secs)" explainText="$(string.ssh_reconnect_max_delay_secs_help)" presentation="$(presentation.ssh_reconnect_max_delay_secs)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ssh_reconnect_max_delay_secs_value" valueName="ssh.reconnect_max_delay_secs" required="true" minValue="1" maxValue="3600" />
+      </elements>
+    </policy>
+    <policy name="ssh_post_quantum" class="Both" displayName="$(string.ssh_post_quantum)" explainText="$(string.ssh_post_quantum_help)" presentation="$(presentation.ssh_post_quantum)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.post_quantum">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_kex" class="Both" displayName="$(string.ssh_kex)" explainText="$(string.ssh_kex_help)" presentation="$(presentation.ssh_kex)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ssh_kex_value" valueName="ssh.kex" />
+      </elements>
+    </policy>
+    <policy name="ssh_ciphers" class="Both" displayName="$(string.ssh_ciphers)" explainText="$(string.ssh_ciphers_help)" presentation="$(presentation.ssh_ciphers)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ssh_ciphers_value" valueName="ssh.ciphers" />
+      </elements>
+    </policy>
+    <policy name="ssh_host_key_algorithms" class="Both" displayName="$(string.ssh_host_key_algorithms)" explainText="$(string.ssh_host_key_algorithms_help)" presentation="$(presentation.ssh_host_key_algorithms)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ssh_host_key_algorithms_value" valueName="ssh.host_key_algorithms" />
+      </elements>
+    </policy>
+    <policy name="ssh_macs" class="Both" displayName="$(string.ssh_macs)" explainText="$(string.ssh_macs_help)" presentation="$(presentation.ssh_macs)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ssh_macs_value" valueName="ssh.macs" />
+      </elements>
+    </policy>
+    <policy name="ssh_allow_legacy_algorithms" class="Both" displayName="$(string.ssh_allow_legacy_algorithms)" explainText="$(string.ssh_allow_legacy_algorithms_help)" presentation="$(presentation.ssh_allow_legacy_algorithms)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.allow_legacy_algorithms">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_strict_host_keys" class="Both" displayName="$(string.ssh_strict_host_keys)" explainText="$(string.ssh_strict_host_keys_help)" presentation="$(presentation.ssh_strict_host_keys)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ssh_strict_host_keys_value" valueName="ssh.strict_host_keys" required="true">
+          <item displayName="$(string.ssh_strict_host_keys_item0)"><value><string>ask</string></value></item>
+          <item displayName="$(string.ssh_strict_host_keys_item1)"><value><string>accept_new</string></value></item>
+          <item displayName="$(string.ssh_strict_host_keys_item2)"><value><string>strict</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ssh_agent" class="Both" displayName="$(string.ssh_agent)" explainText="$(string.ssh_agent_help)" presentation="$(presentation.ssh_agent)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ssh_agent_value" valueName="ssh.agent" required="true">
+          <item displayName="$(string.ssh_agent_item0)"><value><string>off</string></value></item>
+          <item displayName="$(string.ssh_agent_item1)"><value><string>system</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ssh_agent_forwarding" class="Both" displayName="$(string.ssh_agent_forwarding)" explainText="$(string.ssh_agent_forwarding_help)" presentation="$(presentation.ssh_agent_forwarding)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.agent_forwarding">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_x11_forwarding" class="Both" displayName="$(string.ssh_x11_forwarding)" explainText="$(string.ssh_x11_forwarding_help)" presentation="$(presentation.ssh_x11_forwarding)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.x11_forwarding">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_compression" class="Both" displayName="$(string.ssh_compression)" explainText="$(string.ssh_compression_help)" presentation="$(presentation.ssh_compression)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.compression">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_monitoring" class="Both" displayName="$(string.ssh_monitoring)" explainText="$(string.ssh_monitoring_help)" presentation="$(presentation.ssh_monitoring)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.monitoring">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_monitoring_interval_secs" class="Both" displayName="$(string.ssh_monitoring_interval_secs)" explainText="$(string.ssh_monitoring_interval_secs_help)" presentation="$(presentation.ssh_monitoring_interval_secs)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ssh_monitoring_interval_secs_value" valueName="ssh.monitoring_interval_secs" required="true" minValue="1" maxValue="3600" />
+      </elements>
+    </policy>
+    <policy name="sessions_allowed_protocols" class="Both" displayName="$(string.sessions_allowed_protocols)" explainText="$(string.sessions_allowed_protocols_help)" presentation="$(presentation.sessions_allowed_protocols)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="sessions_allowed_protocols_value" valueName="sessions.allowed_protocols" />
+      </elements>
+    </policy>
+    <policy name="sessions_disable_local_shell" class="Both" displayName="$(string.sessions_disable_local_shell)" explainText="$(string.sessions_disable_local_shell_help)" presentation="$(presentation.sessions_disable_local_shell)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_local_shell">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sessions_disable_serial" class="Both" displayName="$(string.sessions_disable_serial)" explainText="$(string.sessions_disable_serial_help)" presentation="$(presentation.sessions_disable_serial)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_serial">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sessions_disable_browser" class="Both" displayName="$(string.sessions_disable_browser)" explainText="$(string.sessions_disable_browser_help)" presentation="$(presentation.sessions_disable_browser)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_browser">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sessions_disable_telnet_rlogin" class="Both" displayName="$(string.sessions_disable_telnet_rlogin)" explainText="$(string.sessions_disable_telnet_rlogin_help)" presentation="$(presentation.sessions_disable_telnet_rlogin)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_telnet_rlogin">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sessions_disable_ftp" class="Both" displayName="$(string.sessions_disable_ftp)" explainText="$(string.sessions_disable_ftp_help)" presentation="$(presentation.sessions_disable_ftp)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_ftp">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sessions_disable_s3" class="Both" displayName="$(string.sessions_disable_s3)" explainText="$(string.sessions_disable_s3_help)" presentation="$(presentation.sessions_disable_s3)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_s3">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sessions_disable_mosh" class="Both" displayName="$(string.sessions_disable_mosh)" explainText="$(string.sessions_disable_mosh_help)" presentation="$(presentation.sessions_disable_mosh)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_mosh">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sessions_disable_vnc" class="Both" displayName="$(string.sessions_disable_vnc)" explainText="$(string.sessions_disable_vnc_help)" presentation="$(presentation.sessions_disable_vnc)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_vnc">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sessions_disable_rdp" class="Both" displayName="$(string.sessions_disable_rdp)" explainText="$(string.sessions_disable_rdp_help)" presentation="$(presentation.sessions_disable_rdp)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_rdp">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_enabled" class="Both" displayName="$(string.sftp_enabled)" explainText="$(string.sftp_enabled_help)" presentation="$(presentation.sftp_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="sftp.enabled">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_max_parallel" class="Both" displayName="$(string.sftp_max_parallel)" explainText="$(string.sftp_max_parallel_help)" presentation="$(presentation.sftp_max_parallel)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="sftp_max_parallel_value" valueName="sftp.max_parallel" required="true" minValue="1" maxValue="32" />
+      </elements>
+    </policy>
+    <policy name="sftp_preserve_dates" class="Both" displayName="$(string.sftp_preserve_dates)" explainText="$(string.sftp_preserve_dates_help)" presentation="$(presentation.sftp_preserve_dates)" key="SOFTWARE\Policies\Shellglow" valueName="sftp.preserve_dates">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_confirm_overwrite" class="Both" displayName="$(string.sftp_confirm_overwrite)" explainText="$(string.sftp_confirm_overwrite_help)" presentation="$(presentation.sftp_confirm_overwrite)" key="SOFTWARE\Policies\Shellglow" valueName="sftp.confirm_overwrite">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_show_hidden" class="Both" displayName="$(string.sftp_show_hidden)" explainText="$(string.sftp_show_hidden_help)" presentation="$(presentation.sftp_show_hidden)" key="SOFTWARE\Policies\Shellglow" valueName="sftp.show_hidden">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_follow_terminal" class="Both" displayName="$(string.sftp_follow_terminal)" explainText="$(string.sftp_follow_terminal_help)" presentation="$(presentation.sftp_follow_terminal)" key="SOFTWARE\Policies\Shellglow" valueName="sftp.follow_terminal">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="forwarding_enabled" class="Both" displayName="$(string.forwarding_enabled)" explainText="$(string.forwarding_enabled_help)" presentation="$(presentation.forwarding_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="forwarding.enabled">
+      <parentCategory ref="Cat_Port_forwarding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="forwarding_allow_non_loopback_bind" class="Both" displayName="$(string.forwarding_allow_non_loopback_bind)" explainText="$(string.forwarding_allow_non_loopback_bind_help)" presentation="$(presentation.forwarding_allow_non_loopback_bind)" key="SOFTWARE\Policies\Shellglow" valueName="forwarding.allow_non_loopback_bind">
+      <parentCategory ref="Cat_Port_forwarding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="forwarding_auto_start" class="Both" displayName="$(string.forwarding_auto_start)" explainText="$(string.forwarding_auto_start_help)" presentation="$(presentation.forwarding_auto_start)" key="SOFTWARE\Policies\Shellglow" valueName="forwarding.auto_start">
+      <parentCategory ref="Cat_Port_forwarding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="snippets_enabled" class="Both" displayName="$(string.snippets_enabled)" explainText="$(string.snippets_enabled_help)" presentation="$(presentation.snippets_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="snippets.enabled">
+      <parentCategory ref="Cat_Snippets_and_macros" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="macros_enabled" class="Both" displayName="$(string.macros_enabled)" explainText="$(string.macros_enabled_help)" presentation="$(presentation.macros_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="macros.enabled">
+      <parentCategory ref="Cat_Snippets_and_macros" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="history_enabled" class="Both" displayName="$(string.history_enabled)" explainText="$(string.history_enabled_help)" presentation="$(presentation.history_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="history.enabled">
+      <parentCategory ref="Cat_History" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="tools_port_scanner" class="Both" displayName="$(string.tools_port_scanner)" explainText="$(string.tools_port_scanner_help)" presentation="$(presentation.tools_port_scanner)" key="SOFTWARE\Policies\Shellglow" valueName="tools.port_scanner">
+      <parentCategory ref="Cat_Network_tools" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="tools_network_scanner" class="Both" displayName="$(string.tools_network_scanner)" explainText="$(string.tools_network_scanner_help)" presentation="$(presentation.tools_network_scanner)" key="SOFTWARE\Policies\Shellglow" valueName="tools.network_scanner">
+      <parentCategory ref="Cat_Network_tools" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="tools_wake_on_lan" class="Both" displayName="$(string.tools_wake_on_lan)" explainText="$(string.tools_wake_on_lan_help)" presentation="$(presentation.tools_wake_on_lan)" key="SOFTWARE\Policies\Shellglow" valueName="tools.wake_on_lan">
+      <parentCategory ref="Cat_Network_tools" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_enabled" class="Both" displayName="$(string.servers_enabled)" explainText="$(string.servers_enabled_help)" presentation="$(presentation.servers_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="servers.enabled">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_allow_non_loopback" class="Both" displayName="$(string.servers_allow_non_loopback)" explainText="$(string.servers_allow_non_loopback_help)" presentation="$(presentation.servers_allow_non_loopback)" key="SOFTWARE\Policies\Shellglow" valueName="servers.allow_non_loopback">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_http" class="Both" displayName="$(string.servers_http)" explainText="$(string.servers_http_help)" presentation="$(presentation.servers_http)" key="SOFTWARE\Policies\Shellglow" valueName="servers.http">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_tftp" class="Both" displayName="$(string.servers_tftp)" explainText="$(string.servers_tftp_help)" presentation="$(presentation.servers_tftp)" key="SOFTWARE\Policies\Shellglow" valueName="servers.tftp">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_ftp" class="Both" displayName="$(string.servers_ftp)" explainText="$(string.servers_ftp_help)" presentation="$(presentation.servers_ftp)" key="SOFTWARE\Policies\Shellglow" valueName="servers.ftp">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_ssh" class="Both" displayName="$(string.servers_ssh)" explainText="$(string.servers_ssh_help)" presentation="$(presentation.servers_ssh)" key="SOFTWARE\Policies\Shellglow" valueName="servers.ssh">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_telnet" class="Both" displayName="$(string.servers_telnet)" explainText="$(string.servers_telnet_help)" presentation="$(presentation.servers_telnet)" key="SOFTWARE\Policies\Shellglow" valueName="servers.telnet">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_cron" class="Both" displayName="$(string.servers_cron)" explainText="$(string.servers_cron_help)" presentation="$(presentation.servers_cron)" key="SOFTWARE\Policies\Shellglow" valueName="servers.cron">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_dhcp" class="Both" displayName="$(string.servers_dhcp)" explainText="$(string.servers_dhcp_help)" presentation="$(presentation.servers_dhcp)" key="SOFTWARE\Policies\Shellglow" valueName="servers.dhcp">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_dns" class="Both" displayName="$(string.servers_dns)" explainText="$(string.servers_dns_help)" presentation="$(presentation.servers_dns)" key="SOFTWARE\Policies\Shellglow" valueName="servers.dns">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_iperf" class="Both" displayName="$(string.servers_iperf)" explainText="$(string.servers_iperf_help)" presentation="$(presentation.servers_iperf)" key="SOFTWARE\Policies\Shellglow" valueName="servers.iperf">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_ntp" class="Both" displayName="$(string.servers_ntp)" explainText="$(string.servers_ntp_help)" presentation="$(presentation.servers_ntp)" key="SOFTWARE\Policies\Shellglow" valueName="servers.ntp">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_syslog" class="Both" displayName="$(string.servers_syslog)" explainText="$(string.servers_syslog_help)" presentation="$(presentation.servers_syslog)" key="SOFTWARE\Policies\Shellglow" valueName="servers.syslog">
+      <parentCategory ref="Cat_Local_servers" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_auto_lock_minutes" class="Both" displayName="$(string.vault_auto_lock_minutes)" explainText="$(string.vault_auto_lock_minutes_help)" presentation="$(presentation.vault_auto_lock_minutes)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_auto_lock_minutes_value" valueName="vault.auto_lock_minutes" required="true" minValue="0" maxValue="1440" />
+      </elements>
+    </policy>
+    <policy name="vault_pin_first_open" class="Both" displayName="$(string.vault_pin_first_open)" explainText="$(string.vault_pin_first_open_help)" presentation="$(presentation.vault_pin_first_open)" key="SOFTWARE\Policies\Shellglow" valueName="vault.pin_first_open">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_pin_max_hours" class="Both" displayName="$(string.vault_pin_max_hours)" explainText="$(string.vault_pin_max_hours_help)" presentation="$(presentation.vault_pin_max_hours)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_pin_max_hours_value" valueName="vault.pin_max_hours" required="true" minValue="1" maxValue="720" />
+      </elements>
+    </policy>
+    <policy name="vault_pin_never_expires" class="Both" displayName="$(string.vault_pin_never_expires)" explainText="$(string.vault_pin_never_expires_help)" presentation="$(presentation.vault_pin_never_expires)" key="SOFTWARE\Policies\Shellglow" valueName="vault.pin_never_expires">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_require_user_binding" class="Both" displayName="$(string.vault_require_user_binding)" explainText="$(string.vault_require_user_binding_help)" presentation="$(presentation.vault_require_user_binding)" key="SOFTWARE\Policies\Shellglow" valueName="vault.require_user_binding">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_allow_os_unlock" class="Both" displayName="$(string.vault_allow_os_unlock)" explainText="$(string.vault_allow_os_unlock_help)" presentation="$(presentation.vault_allow_os_unlock)" key="SOFTWARE\Policies\Shellglow" valueName="vault.allow_os_unlock">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_allow_recovery_code" class="Both" displayName="$(string.vault_allow_recovery_code)" explainText="$(string.vault_allow_recovery_code_help)" presentation="$(presentation.vault_allow_recovery_code)" key="SOFTWARE\Policies\Shellglow" valueName="vault.allow_recovery_code">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_kdf_profile" class="Both" displayName="$(string.vault_kdf_profile)" explainText="$(string.vault_kdf_profile_help)" presentation="$(presentation.vault_kdf_profile)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="vault_kdf_profile_value" valueName="vault.kdf_profile" required="true">
+          <item displayName="$(string.vault_kdf_profile_item0)"><value><string>rfc9106-first</string></value></item>
+          <item displayName="$(string.vault_kdf_profile_item1)"><value><string>rfc9106-second</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="vault_min_password_length" class="Both" displayName="$(string.vault_min_password_length)" explainText="$(string.vault_min_password_length_help)" presentation="$(presentation.vault_min_password_length)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_min_password_length_value" valueName="vault.min_password_length" required="true" minValue="10" maxValue="128" />
+      </elements>
+    </policy>
+    <policy name="vault_allow_pin" class="Both" displayName="$(string.vault_allow_pin)" explainText="$(string.vault_allow_pin_help)" presentation="$(presentation.vault_allow_pin)" key="SOFTWARE\Policies\Shellglow" valueName="vault.allow_pin">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_pin_min_length" class="Both" displayName="$(string.vault_pin_min_length)" explainText="$(string.vault_pin_min_length_help)" presentation="$(presentation.vault_pin_min_length)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_pin_min_length_value" valueName="vault.pin_min_length" required="true" minValue="4" maxValue="12" />
+      </elements>
+    </policy>
+    <policy name="vault_pin_attempts" class="Both" displayName="$(string.vault_pin_attempts)" explainText="$(string.vault_pin_attempts_help)" presentation="$(presentation.vault_pin_attempts)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_pin_attempts_value" valueName="vault.pin_attempts" required="true" minValue="1" maxValue="10" />
+      </elements>
+    </policy>
+    <policy name="vault_app_lock" class="Both" displayName="$(string.vault_app_lock)" explainText="$(string.vault_app_lock_help)" presentation="$(presentation.vault_app_lock)" key="SOFTWARE\Policies\Shellglow" valueName="vault.app_lock">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_providers" class="Both" displayName="$(string.vault_providers)" explainText="$(string.vault_providers_help)" presentation="$(presentation.vault_providers)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_providers_value" valueName="vault.providers" />
+      </elements>
+    </policy>
+    <policy name="vault_require_external_provider" class="Both" displayName="$(string.vault_require_external_provider)" explainText="$(string.vault_require_external_provider_help)" presentation="$(presentation.vault_require_external_provider)" key="SOFTWARE\Policies\Shellglow" valueName="vault.require_external_provider">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_required_providers" class="Both" displayName="$(string.vault_required_providers)" explainText="$(string.vault_required_providers_help)" presentation="$(presentation.vault_required_providers)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_required_providers_value" valueName="vault.required_providers" />
+      </elements>
+    </policy>
+    <policy name="vault_onepassword_accounts" class="Both" displayName="$(string.vault_onepassword_accounts)" explainText="$(string.vault_onepassword_accounts_help)" presentation="$(presentation.vault_onepassword_accounts)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_onepassword_accounts_value" valueName="vault.onepassword_accounts" />
+      </elements>
+    </policy>
+    <policy name="vault_onepassword_vaults" class="Both" displayName="$(string.vault_onepassword_vaults)" explainText="$(string.vault_onepassword_vaults_help)" presentation="$(presentation.vault_onepassword_vaults)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_onepassword_vaults_value" valueName="vault.onepassword_vaults" />
+      </elements>
+    </policy>
+    <policy name="vault_protonpass_vaults" class="Both" displayName="$(string.vault_protonpass_vaults)" explainText="$(string.vault_protonpass_vaults_help)" presentation="$(presentation.vault_protonpass_vaults)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_protonpass_vaults_value" valueName="vault.protonpass_vaults" />
+      </elements>
+    </policy>
+    <policy name="vault_passbolt_address" class="Both" displayName="$(string.vault_passbolt_address)" explainText="$(string.vault_passbolt_address_help)" presentation="$(presentation.vault_passbolt_address)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="vault_passbolt_address_value" valueName="vault.passbolt_address" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="secrets_allow_installers" class="Both" displayName="$(string.secrets_allow_installers)" explainText="$(string.secrets_allow_installers_help)" presentation="$(presentation.secrets_allow_installers)" key="SOFTWARE\Policies\Shellglow" valueName="secrets.allow_installers">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_provider_cache_seconds" class="Both" displayName="$(string.vault_provider_cache_seconds)" explainText="$(string.vault_provider_cache_seconds_help)" presentation="$(presentation.vault_provider_cache_seconds)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_provider_cache_seconds_value" valueName="vault.provider_cache_seconds" required="true" minValue="0" maxValue="86400" />
+      </elements>
+    </policy>
+    <policy name="vault_max_cache_seconds" class="Both" displayName="$(string.vault_max_cache_seconds)" explainText="$(string.vault_max_cache_seconds_help)" presentation="$(presentation.vault_max_cache_seconds)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_max_cache_seconds_value" valueName="vault.max_cache_seconds" required="true" minValue="0" maxValue="86400" />
+      </elements>
+    </policy>
+    <policy name="vault_save_passwords" class="Both" displayName="$(string.vault_save_passwords)" explainText="$(string.vault_save_passwords_help)" presentation="$(presentation.vault_save_passwords)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Vault" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="vault_save_passwords_value" valueName="vault.save_passwords" required="true">
+          <item displayName="$(string.vault_save_passwords_item0)"><value><string>ask</string></value></item>
+          <item displayName="$(string.vault_save_passwords_item1)"><value><string>always</string></value></item>
+          <item displayName="$(string.vault_save_passwords_item2)"><value><string>never</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="hosts_managed_source" class="Both" displayName="$(string.hosts_managed_source)" explainText="$(string.hosts_managed_source_help)" presentation="$(presentation.hosts_managed_source)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Hosts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="hosts_managed_source_value" valueName="hosts.managed_source" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="hosts_managed_refresh_minutes" class="Both" displayName="$(string.hosts_managed_refresh_minutes)" explainText="$(string.hosts_managed_refresh_minutes_help)" presentation="$(presentation.hosts_managed_refresh_minutes)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Hosts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="hosts_managed_refresh_minutes_value" valueName="hosts.managed_refresh_minutes" required="true" minValue="5" maxValue="10080" />
+      </elements>
+    </policy>
+    <policy name="hosts_check_reachability" class="Both" displayName="$(string.hosts_check_reachability)" explainText="$(string.hosts_check_reachability_help)" presentation="$(presentation.hosts_check_reachability)" key="SOFTWARE\Policies\Shellglow" valueName="hosts.check_reachability">
+      <parentCategory ref="Cat_Hosts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="hosts_hide_offline" class="Both" displayName="$(string.hosts_hide_offline)" explainText="$(string.hosts_hide_offline_help)" presentation="$(presentation.hosts_hide_offline)" key="SOFTWARE\Policies\Shellglow" valueName="hosts.hide_offline">
+      <parentCategory ref="Cat_Hosts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="hosts_hide_grouped" class="Both" displayName="$(string.hosts_hide_grouped)" explainText="$(string.hosts_hide_grouped_help)" presentation="$(presentation.hosts_hide_grouped)" key="SOFTWARE\Policies\Shellglow" valueName="hosts.hide_grouped">
+      <parentCategory ref="Cat_Hosts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_enabled" class="Both" displayName="$(string.ai_access_enabled)" explainText="$(string.ai_access_enabled_help)" presentation="$(presentation.ai_access_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="ai_access.enabled">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_max_mode" class="Both" displayName="$(string.ai_access_max_mode)" explainText="$(string.ai_access_max_mode_help)" presentation="$(presentation.ai_access_max_mode)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_access_max_mode_value" valueName="ai_access.max_mode" required="true">
+          <item displayName="$(string.ai_access_max_mode_item0)"><value><string>off</string></value></item>
+          <item displayName="$(string.ai_access_max_mode_item1)"><value><string>read</string></value></item>
+          <item displayName="$(string.ai_access_max_mode_item2)"><value><string>ask</string></value></item>
+          <item displayName="$(string.ai_access_max_mode_item3)"><value><string>ask_once</string></value></item>
+          <item displayName="$(string.ai_access_max_mode_item4)"><value><string>allow</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_access_allowed_tools" class="Both" displayName="$(string.ai_access_allowed_tools)" explainText="$(string.ai_access_allowed_tools_help)" presentation="$(presentation.ai_access_allowed_tools)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_allowed_tools_value" valueName="ai_access.allowed_tools" />
+      </elements>
+    </policy>
+    <policy name="ai_access_allowed_tiers" class="Both" displayName="$(string.ai_access_allowed_tiers)" explainText="$(string.ai_access_allowed_tiers_help)" presentation="$(presentation.ai_access_allowed_tiers)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_allowed_tiers_value" valueName="ai_access.allowed_tiers" />
+      </elements>
+    </policy>
+    <policy name="ai_access_local_folders" class="Both" displayName="$(string.ai_access_local_folders)" explainText="$(string.ai_access_local_folders_help)" presentation="$(presentation.ai_access_local_folders)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_local_folders_value" valueName="ai_access.local_folders" />
+      </elements>
+    </policy>
+    <policy name="ai_access_allowed_hosts" class="Both" displayName="$(string.ai_access_allowed_hosts)" explainText="$(string.ai_access_allowed_hosts_help)" presentation="$(presentation.ai_access_allowed_hosts)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_allowed_hosts_value" valueName="ai_access.allowed_hosts" />
+      </elements>
+    </policy>
+    <policy name="ai_access_denied_commands" class="Both" displayName="$(string.ai_access_denied_commands)" explainText="$(string.ai_access_denied_commands_help)" presentation="$(presentation.ai_access_denied_commands)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_denied_commands_value" valueName="ai_access.denied_commands" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_session_minutes" class="Both" displayName="$(string.ai_access_max_session_minutes)" explainText="$(string.ai_access_max_session_minutes_help)" presentation="$(presentation.ai_access_max_session_minutes)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_session_minutes_value" valueName="ai_access.max_session_minutes" required="true" minValue="1" maxValue="525600" />
+      </elements>
+    </policy>
+    <policy name="notices_ai_questions" class="Both" displayName="$(string.notices_ai_questions)" explainText="$(string.notices_ai_questions_help)" presentation="$(presentation.notices_ai_questions)" key="SOFTWARE\Policies\Shellglow" valueName="notices.ai_questions">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_web_allowed" class="Both" displayName="$(string.ai_access_web_allowed)" explainText="$(string.ai_access_web_allowed_help)" presentation="$(presentation.ai_access_web_allowed)" key="SOFTWARE\Policies\Shellglow" valueName="ai_access.web_allowed">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_web_port" class="Both" displayName="$(string.ai_web_port)" explainText="$(string.ai_web_port_help)" presentation="$(presentation.ai_web_port)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_web_port_value" valueName="ai_web.port" required="true" minValue="1024" maxValue="65535" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_enabled" class="Both" displayName="$(string.ai_assist_enabled)" explainText="$(string.ai_assist_enabled_help)" presentation="$(presentation.ai_assist_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="ai_assist.enabled">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_allowed_providers" class="Both" displayName="$(string.ai_assist_allowed_providers)" explainText="$(string.ai_assist_allowed_providers_help)" presentation="$(presentation.ai_assist_allowed_providers)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_assist_allowed_providers_value" valueName="ai_assist.allowed_providers" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_allowed_models" class="Both" displayName="$(string.ai_assist_allowed_models)" explainText="$(string.ai_assist_allowed_models_help)" presentation="$(presentation.ai_assist_allowed_models)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_assist_allowed_models_value" valueName="ai_assist.allowed_models" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_autocomplete" class="Both" displayName="$(string.ai_assist_autocomplete)" explainText="$(string.ai_assist_autocomplete_help)" presentation="$(presentation.ai_assist_autocomplete)" key="SOFTWARE\Policies\Shellglow" valueName="ai_assist.autocomplete">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_remarks" class="Both" displayName="$(string.ai_assist_remarks)" explainText="$(string.ai_assist_remarks_help)" presentation="$(presentation.ai_assist_remarks)" key="SOFTWARE\Policies\Shellglow" valueName="ai_assist.remarks">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_context_lines" class="Both" displayName="$(string.ai_assist_context_lines)" explainText="$(string.ai_assist_context_lines_help)" presentation="$(presentation.ai_assist_context_lines)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_assist_context_lines_value" valueName="ai_assist.context_lines" required="true" minValue="0" maxValue="200" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_per_host_opt_in" class="Both" displayName="$(string.ai_assist_per_host_opt_in)" explainText="$(string.ai_assist_per_host_opt_in_help)" presentation="$(presentation.ai_assist_per_host_opt_in)" key="SOFTWARE\Policies\Shellglow" valueName="ai_assist.per_host_opt_in">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_log_content" class="Both" displayName="$(string.ai_assist_log_content)" explainText="$(string.ai_assist_log_content_help)" presentation="$(presentation.ai_assist_log_content)" key="SOFTWARE\Policies\Shellglow" valueName="ai_assist.log_content">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_provider" class="Both" displayName="$(string.ai_assist_provider)" explainText="$(string.ai_assist_provider_help)" presentation="$(presentation.ai_assist_provider)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_provider_value" valueName="ai_assist.provider" required="true">
+          <item displayName="$(string.ai_assist_provider_item0)"><value><string>none</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item1)"><value><string>claude_code</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item2)"><value><string>codex</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item3)"><value><string>gemini</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item4)"><value><string>ollama</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item5)"><value><string>ollama_cloud</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_assist_model" class="Both" displayName="$(string.ai_assist_model)" explainText="$(string.ai_assist_model_help)" presentation="$(presentation.ai_assist_model)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="ai_assist_model_value" valueName="ai_assist.model" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_effort" class="Both" displayName="$(string.ai_assist_effort)" explainText="$(string.ai_assist_effort_help)" presentation="$(presentation.ai_assist_effort)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="ai_assist_effort_value" valueName="ai_assist.effort" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="keyboard_shortcuts" class="Both" displayName="$(string.keyboard_shortcuts)" explainText="$(string.keyboard_shortcuts_help)" presentation="$(presentation.keyboard_shortcuts)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Keyboard_shortcuts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="keyboard_shortcuts_value" valueName="keyboard.shortcuts" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_accept_key" class="Both" displayName="$(string.ai_assist_accept_key)" explainText="$(string.ai_assist_accept_key_help)" presentation="$(presentation.ai_assist_accept_key)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Keyboard_shortcuts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_accept_key_value" valueName="ai_assist.accept_key" required="true">
+          <item displayName="$(string.ai_assist_accept_key_item0)"><value><string>right</string></value></item>
+          <item displayName="$(string.ai_assist_accept_key_item1)"><value><string>end</string></value></item>
+          <item displayName="$(string.ai_assist_accept_key_item2)"><value><string>alt_right</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_assist_accept_word_key" class="Both" displayName="$(string.ai_assist_accept_word_key)" explainText="$(string.ai_assist_accept_word_key_help)" presentation="$(presentation.ai_assist_accept_word_key)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Keyboard_shortcuts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_accept_word_key_value" valueName="ai_assist.accept_word_key" required="true">
+          <item displayName="$(string.ai_assist_accept_word_key_item0)"><value><string>ctrl_right</string></value></item>
+          <item displayName="$(string.ai_assist_accept_word_key_item1)"><value><string>alt_f</string></value></item>
+          <item displayName="$(string.ai_assist_accept_word_key_item2)"><value><string>none</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_assist_dismiss_key" class="Both" displayName="$(string.ai_assist_dismiss_key)" explainText="$(string.ai_assist_dismiss_key_help)" presentation="$(presentation.ai_assist_dismiss_key)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Keyboard_shortcuts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_dismiss_key_value" valueName="ai_assist.dismiss_key" required="true">
+          <item displayName="$(string.ai_assist_dismiss_key_item0)"><value><string>escape</string></value></item>
+          <item displayName="$(string.ai_assist_dismiss_key_item1)"><value><string>none</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_assist_toggle_shortcut" class="Both" displayName="$(string.ai_assist_toggle_shortcut)" explainText="$(string.ai_assist_toggle_shortcut_help)" presentation="$(presentation.ai_assist_toggle_shortcut)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Keyboard_shortcuts" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_toggle_shortcut_value" valueName="ai_assist.toggle_shortcut" required="true">
+          <item displayName="$(string.ai_assist_toggle_shortcut_item0)"><value><string>ctrl_shift_i</string></value></item>
+          <item displayName="$(string.ai_assist_toggle_shortcut_item1)"><value><string>ctrl_alt_i</string></value></item>
+          <item displayName="$(string.ai_assist_toggle_shortcut_item2)"><value><string>none</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="branding_company_name" class="Both" displayName="$(string.branding_company_name)" explainText="$(string.branding_company_name_help)" presentation="$(presentation.branding_company_name)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_company_name_value" valueName="branding.company_name" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_accent" class="Both" displayName="$(string.branding_accent)" explainText="$(string.branding_accent_help)" presentation="$(presentation.branding_accent)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_accent_value" valueName="branding.accent" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_logo_path" class="Both" displayName="$(string.branding_logo_path)" explainText="$(string.branding_logo_path_help)" presentation="$(presentation.branding_logo_path)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_logo_path_value" valueName="branding.logo_path" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_logo_sha256" class="Both" displayName="$(string.branding_logo_sha256)" explainText="$(string.branding_logo_sha256_help)" presentation="$(presentation.branding_logo_sha256)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_logo_sha256_value" valueName="branding.logo_sha256" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_splash_logo_path" class="Both" displayName="$(string.branding_splash_logo_path)" explainText="$(string.branding_splash_logo_path_help)" presentation="$(presentation.branding_splash_logo_path)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_splash_logo_path_value" valueName="branding.splash_logo_path" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_splash_logo_sha256" class="Both" displayName="$(string.branding_splash_logo_sha256)" explainText="$(string.branding_splash_logo_sha256_help)" presentation="$(presentation.branding_splash_logo_sha256)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_splash_logo_sha256_value" valueName="branding.splash_logo_sha256" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_about_logo_path" class="Both" displayName="$(string.branding_about_logo_path)" explainText="$(string.branding_about_logo_path_help)" presentation="$(presentation.branding_about_logo_path)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_about_logo_path_value" valueName="branding.about_logo_path" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_about_logo_sha256" class="Both" displayName="$(string.branding_about_logo_sha256)" explainText="$(string.branding_about_logo_sha256_help)" presentation="$(presentation.branding_about_logo_sha256)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_about_logo_sha256_value" valueName="branding.about_logo_sha256" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_window_title_suffix" class="Both" displayName="$(string.branding_window_title_suffix)" explainText="$(string.branding_window_title_suffix_help)" presentation="$(presentation.branding_window_title_suffix)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_window_title_suffix_value" valueName="branding.window_title_suffix" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_helpdesk_name" class="Both" displayName="$(string.branding_helpdesk_name)" explainText="$(string.branding_helpdesk_name_help)" presentation="$(presentation.branding_helpdesk_name)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_helpdesk_name_value" valueName="branding.helpdesk_name" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_helpdesk_email" class="Both" displayName="$(string.branding_helpdesk_email)" explainText="$(string.branding_helpdesk_email_help)" presentation="$(presentation.branding_helpdesk_email)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_helpdesk_email_value" valueName="branding.helpdesk_email" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_helpdesk_phone" class="Both" displayName="$(string.branding_helpdesk_phone)" explainText="$(string.branding_helpdesk_phone_help)" presentation="$(presentation.branding_helpdesk_phone)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_helpdesk_phone_value" valueName="branding.helpdesk_phone" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_notice_must_accept" class="Both" displayName="$(string.branding_notice_must_accept)" explainText="$(string.branding_notice_must_accept_help)" presentation="$(presentation.branding_notice_must_accept)" key="SOFTWARE\Policies\Shellglow" valueName="branding.notice_must_accept">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="branding_welcome_message" class="Both" displayName="$(string.branding_welcome_message)" explainText="$(string.branding_welcome_message_help)" presentation="$(presentation.branding_welcome_message)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_welcome_message_value" valueName="branding.welcome_message" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_docs_links" class="Both" displayName="$(string.branding_docs_links)" explainText="$(string.branding_docs_links_help)" presentation="$(presentation.branding_docs_links)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="branding_docs_links_value" valueName="branding.docs_links" />
+      </elements>
+    </policy>
+    <policy name="branding_login_banner" class="Both" displayName="$(string.branding_login_banner)" explainText="$(string.branding_login_banner_help)" presentation="$(presentation.branding_login_banner)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_login_banner_value" valueName="branding.login_banner" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="branding_support_url" class="Both" displayName="$(string.branding_support_url)" explainText="$(string.branding_support_url_help)" presentation="$(presentation.branding_support_url)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Branding" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="branding_support_url_value" valueName="branding.support_url" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="sharing_enabled" class="Both" displayName="$(string.sharing_enabled)" explainText="$(string.sharing_enabled_help)" presentation="$(presentation.sharing_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="sharing.enabled">
+      <parentCategory ref="Cat_Sharing" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sharing_locations" class="Both" displayName="$(string.sharing_locations)" explainText="$(string.sharing_locations_help)" presentation="$(presentation.sharing_locations)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Sharing" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="sharing_locations_value" valueName="sharing.locations" />
+      </elements>
+    </policy>
+    <policy name="updates_check" class="Both" displayName="$(string.updates_check)" explainText="$(string.updates_check_help)" presentation="$(presentation.updates_check)" key="SOFTWARE\Policies\Shellglow" valueName="updates.check">
+      <parentCategory ref="Cat_Updates" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ui_language_recommended" class="Both" displayName="$(string.ui_language_recommended)" explainText="$(string.ui_language_recommended_help)" presentation="$(presentation.ui_language_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Interface_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ui_language_recommended_value" valueName="ui.language" required="true">
+          <item displayName="$(string.ui_language_item0)"><value><string>auto</string></value></item>
+          <item displayName="$(string.ui_language_item1)"><value><string>en</string></value></item>
+          <item displayName="$(string.ui_language_item2)"><value><string>pt-PT</string></value></item>
+          <item displayName="$(string.ui_language_item3)"><value><string>de</string></value></item>
+          <item displayName="$(string.ui_language_item4)"><value><string>fr</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ui_theme_recommended" class="Both" displayName="$(string.ui_theme_recommended)" explainText="$(string.ui_theme_recommended_help)" presentation="$(presentation.ui_theme_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Interface_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ui_theme_recommended_value" valueName="ui.theme" required="true">
+          <item displayName="$(string.ui_theme_item0)"><value><string>auto</string></value></item>
+          <item displayName="$(string.ui_theme_item1)"><value><string>dark</string></value></item>
+          <item displayName="$(string.ui_theme_item2)"><value><string>light</string></value></item>
+          <item displayName="$(string.ui_theme_item3)"><value><string>high_contrast</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ui_reduced_motion_recommended" class="Both" displayName="$(string.ui_reduced_motion_recommended)" explainText="$(string.ui_reduced_motion_recommended_help)" presentation="$(presentation.ui_reduced_motion_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ui.reduced_motion">
+      <parentCategory ref="Cat_Interface_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ui_close_to_tray_recommended" class="Both" displayName="$(string.ui_close_to_tray_recommended)" explainText="$(string.ui_close_to_tray_recommended_help)" presentation="$(presentation.ui_close_to_tray_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Interface_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ui_close_to_tray_recommended_value" valueName="ui.close_to_tray" required="true">
+          <item displayName="$(string.ui_close_to_tray_item0)"><value><string>ask</string></value></item>
+          <item displayName="$(string.ui_close_to_tray_item1)"><value><string>tray</string></value></item>
+          <item displayName="$(string.ui_close_to_tray_item2)"><value><string>quit</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ui_reduced_transparency_recommended" class="Both" displayName="$(string.ui_reduced_transparency_recommended)" explainText="$(string.ui_reduced_transparency_recommended_help)" presentation="$(presentation.ui_reduced_transparency_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ui.reduced_transparency">
+      <parentCategory ref="Cat_Interface_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ui_text_scale_percent_recommended" class="Both" displayName="$(string.ui_text_scale_percent_recommended)" explainText="$(string.ui_text_scale_percent_recommended_help)" presentation="$(presentation.ui_text_scale_percent_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Interface_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ui_text_scale_percent_recommended_value" valueName="ui.text_scale_percent" required="true" minValue="80" maxValue="200" />
+      </elements>
+    </policy>
+    <policy name="terminal_font_family_recommended" class="Both" displayName="$(string.terminal_font_family_recommended)" explainText="$(string.terminal_font_family_recommended_help)" presentation="$(presentation.terminal_font_family_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_font_family_recommended_value" valueName="terminal.font_family" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_font_size_recommended" class="Both" displayName="$(string.terminal_font_size_recommended)" explainText="$(string.terminal_font_size_recommended_help)" presentation="$(presentation.terminal_font_size_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="terminal_font_size_recommended_value" valueName="terminal.font_size" required="true" minValue="6" maxValue="72" />
+      </elements>
+    </policy>
+    <policy name="terminal_scrollback_lines_recommended" class="Both" displayName="$(string.terminal_scrollback_lines_recommended)" explainText="$(string.terminal_scrollback_lines_recommended_help)" presentation="$(presentation.terminal_scrollback_lines_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="terminal_scrollback_lines_recommended_value" valueName="terminal.scrollback_lines" required="true" minValue="0" maxValue="1000000" />
+      </elements>
+    </policy>
+    <policy name="terminal_cursor_shape_recommended" class="Both" displayName="$(string.terminal_cursor_shape_recommended)" explainText="$(string.terminal_cursor_shape_recommended_help)" presentation="$(presentation.terminal_cursor_shape_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="terminal_cursor_shape_recommended_value" valueName="terminal.cursor_shape" required="true">
+          <item displayName="$(string.terminal_cursor_shape_item0)"><value><string>block</string></value></item>
+          <item displayName="$(string.terminal_cursor_shape_item1)"><value><string>bar</string></value></item>
+          <item displayName="$(string.terminal_cursor_shape_item2)"><value><string>underline</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="terminal_cursor_blink_recommended" class="Both" displayName="$(string.terminal_cursor_blink_recommended)" explainText="$(string.terminal_cursor_blink_recommended_help)" presentation="$(presentation.terminal_cursor_blink_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.cursor_blink">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_theme_recommended" class="Both" displayName="$(string.terminal_theme_recommended)" explainText="$(string.terminal_theme_recommended_help)" presentation="$(presentation.terminal_theme_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_theme_recommended_value" valueName="terminal.theme" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_copy_on_select_recommended" class="Both" displayName="$(string.terminal_copy_on_select_recommended)" explainText="$(string.terminal_copy_on_select_recommended_help)" presentation="$(presentation.terminal_copy_on_select_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.copy_on_select">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_right_click_paste_recommended" class="Both" displayName="$(string.terminal_right_click_paste_recommended)" explainText="$(string.terminal_right_click_paste_recommended_help)" presentation="$(presentation.terminal_right_click_paste_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.right_click_paste">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_warn_multiline_paste_recommended" class="Both" displayName="$(string.terminal_warn_multiline_paste_recommended)" explainText="$(string.terminal_warn_multiline_paste_recommended_help)" presentation="$(presentation.terminal_warn_multiline_paste_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.warn_multiline_paste">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_detect_dangerous_paste_recommended" class="Both" displayName="$(string.terminal_detect_dangerous_paste_recommended)" explainText="$(string.terminal_detect_dangerous_paste_recommended_help)" presentation="$(presentation.terminal_detect_dangerous_paste_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.detect_dangerous_paste">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_paste_delay_ms_recommended" class="Both" displayName="$(string.terminal_paste_delay_ms_recommended)" explainText="$(string.terminal_paste_delay_ms_recommended_help)" presentation="$(presentation.terminal_paste_delay_ms_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="terminal_paste_delay_ms_recommended_value" valueName="terminal.paste_delay_ms" required="true" minValue="0" maxValue="5000" />
+      </elements>
+    </policy>
+    <policy name="terminal_bracketed_paste_recommended" class="Both" displayName="$(string.terminal_bracketed_paste_recommended)" explainText="$(string.terminal_bracketed_paste_recommended_help)" presentation="$(presentation.terminal_bracketed_paste_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.bracketed_paste">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_bell_recommended" class="Both" displayName="$(string.terminal_bell_recommended)" explainText="$(string.terminal_bell_recommended_help)" presentation="$(presentation.terminal_bell_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="terminal_bell_recommended_value" valueName="terminal.bell" required="true">
+          <item displayName="$(string.terminal_bell_item0)"><value><string>none</string></value></item>
+          <item displayName="$(string.terminal_bell_item1)"><value><string>visual</string></value></item>
+          <item displayName="$(string.terminal_bell_item2)"><value><string>sound</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="terminal_word_delimiters_recommended" class="Both" displayName="$(string.terminal_word_delimiters_recommended)" explainText="$(string.terminal_word_delimiters_recommended_help)" presentation="$(presentation.terminal_word_delimiters_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_word_delimiters_recommended_value" valueName="terminal.word_delimiters" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_bold_is_bright_recommended" class="Both" displayName="$(string.terminal_bold_is_bright_recommended)" explainText="$(string.terminal_bold_is_bright_recommended_help)" presentation="$(presentation.terminal_bold_is_bright_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.bold_is_bright">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_ligatures_recommended" class="Both" displayName="$(string.terminal_ligatures_recommended)" explainText="$(string.terminal_ligatures_recommended_help)" presentation="$(presentation.terminal_ligatures_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.ligatures">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_keyword_highlighting_recommended" class="Both" displayName="$(string.terminal_keyword_highlighting_recommended)" explainText="$(string.terminal_keyword_highlighting_recommended_help)" presentation="$(presentation.terminal_keyword_highlighting_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.keyword_highlighting">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_osc52_clipboard_recommended" class="Both" displayName="$(string.terminal_osc52_clipboard_recommended)" explainText="$(string.terminal_osc52_clipboard_recommended_help)" presentation="$(presentation.terminal_osc52_clipboard_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="terminal_osc52_clipboard_recommended_value" valueName="terminal.osc52_clipboard" required="true">
+          <item displayName="$(string.terminal_osc52_clipboard_item0)"><value><string>off</string></value></item>
+          <item displayName="$(string.terminal_osc52_clipboard_item1)"><value><string>write</string></value></item>
+          <item displayName="$(string.terminal_osc52_clipboard_item2)"><value><string>read_write</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="terminal_hyperlinks_recommended" class="Both" displayName="$(string.terminal_hyperlinks_recommended)" explainText="$(string.terminal_hyperlinks_recommended_help)" presentation="$(presentation.terminal_hyperlinks_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.hyperlinks">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_activity_marker_recommended" class="Both" displayName="$(string.terminal_activity_marker_recommended)" explainText="$(string.terminal_activity_marker_recommended_help)" presentation="$(presentation.terminal_activity_marker_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.activity_marker">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_confirm_close_running_recommended" class="Both" displayName="$(string.terminal_confirm_close_running_recommended)" explainText="$(string.terminal_confirm_close_running_recommended_help)" presentation="$(presentation.terminal_confirm_close_running_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.confirm_close_running">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_log_output_recommended" class="Both" displayName="$(string.terminal_log_output_recommended)" explainText="$(string.terminal_log_output_recommended_help)" presentation="$(presentation.terminal_log_output_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.log_output">
+      <parentCategory ref="Cat_Logs_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_log_folder_recommended" class="Both" displayName="$(string.terminal_log_folder_recommended)" explainText="$(string.terminal_log_folder_recommended_help)" presentation="$(presentation.terminal_log_folder_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Logs_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_log_folder_recommended_value" valueName="terminal.log_folder" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_log_timestamps_recommended" class="Both" displayName="$(string.terminal_log_timestamps_recommended)" explainText="$(string.terminal_log_timestamps_recommended_help)" presentation="$(presentation.terminal_log_timestamps_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.log_timestamps">
+      <parentCategory ref="Cat_Logs_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="logs_sessions_enabled_recommended" class="Both" displayName="$(string.logs_sessions_enabled_recommended)" explainText="$(string.logs_sessions_enabled_recommended_help)" presentation="$(presentation.logs_sessions_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="logs.sessions_enabled">
+      <parentCategory ref="Cat_Logs_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="logs_retention_days_recommended" class="Both" displayName="$(string.logs_retention_days_recommended)" explainText="$(string.logs_retention_days_recommended_help)" presentation="$(presentation.logs_retention_days_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Logs_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="logs_retention_days_recommended_value" valueName="logs.retention_days" required="true" minValue="0" maxValue="3650" />
+      </elements>
+    </policy>
+    <policy name="logs_min_keep_days_recommended" class="Both" displayName="$(string.logs_min_keep_days_recommended)" explainText="$(string.logs_min_keep_days_recommended_help)" presentation="$(presentation.logs_min_keep_days_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Logs_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="logs_min_keep_days_recommended_value" valueName="logs.min_keep_days" required="true" minValue="0" maxValue="3650" />
+      </elements>
+    </policy>
+    <policy name="logs_space_mb_recommended" class="Both" displayName="$(string.logs_space_mb_recommended)" explainText="$(string.logs_space_mb_recommended_help)" presentation="$(presentation.logs_space_mb_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Logs_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="logs_space_mb_recommended_value" valueName="logs.space_mb" required="true" minValue="0" maxValue="1000000" />
+      </elements>
+    </policy>
+    <policy name="logs_when_full_recommended" class="Both" displayName="$(string.logs_when_full_recommended)" explainText="$(string.logs_when_full_recommended_help)" presentation="$(presentation.logs_when_full_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Logs_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="logs_when_full_recommended_value" valueName="logs.when_full" required="true">
+          <item displayName="$(string.logs_when_full_item0)"><value><string>delete_oldest</string></value></item>
+          <item displayName="$(string.logs_when_full_item1)"><value><string>stop</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ssh_keepalive_secs_recommended" class="Both" displayName="$(string.ssh_keepalive_secs_recommended)" explainText="$(string.ssh_keepalive_secs_recommended_help)" presentation="$(presentation.ssh_keepalive_secs_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ssh_keepalive_secs_recommended_value" valueName="ssh.keepalive_secs" required="true" minValue="0" maxValue="86400" />
+      </elements>
+    </policy>
+    <policy name="ssh_auto_reconnect_recommended" class="Both" displayName="$(string.ssh_auto_reconnect_recommended)" explainText="$(string.ssh_auto_reconnect_recommended_help)" presentation="$(presentation.ssh_auto_reconnect_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.auto_reconnect">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_reconnect_max_delay_secs_recommended" class="Both" displayName="$(string.ssh_reconnect_max_delay_secs_recommended)" explainText="$(string.ssh_reconnect_max_delay_secs_recommended_help)" presentation="$(presentation.ssh_reconnect_max_delay_secs_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ssh_reconnect_max_delay_secs_recommended_value" valueName="ssh.reconnect_max_delay_secs" required="true" minValue="1" maxValue="3600" />
+      </elements>
+    </policy>
+    <policy name="ssh_post_quantum_recommended" class="Both" displayName="$(string.ssh_post_quantum_recommended)" explainText="$(string.ssh_post_quantum_recommended_help)" presentation="$(presentation.ssh_post_quantum_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.post_quantum">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_kex_recommended" class="Both" displayName="$(string.ssh_kex_recommended)" explainText="$(string.ssh_kex_recommended_help)" presentation="$(presentation.ssh_kex_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ssh_kex_recommended_value" valueName="ssh.kex" />
+      </elements>
+    </policy>
+    <policy name="ssh_ciphers_recommended" class="Both" displayName="$(string.ssh_ciphers_recommended)" explainText="$(string.ssh_ciphers_recommended_help)" presentation="$(presentation.ssh_ciphers_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ssh_ciphers_recommended_value" valueName="ssh.ciphers" />
+      </elements>
+    </policy>
+    <policy name="ssh_host_key_algorithms_recommended" class="Both" displayName="$(string.ssh_host_key_algorithms_recommended)" explainText="$(string.ssh_host_key_algorithms_recommended_help)" presentation="$(presentation.ssh_host_key_algorithms_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ssh_host_key_algorithms_recommended_value" valueName="ssh.host_key_algorithms" />
+      </elements>
+    </policy>
+    <policy name="ssh_macs_recommended" class="Both" displayName="$(string.ssh_macs_recommended)" explainText="$(string.ssh_macs_recommended_help)" presentation="$(presentation.ssh_macs_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ssh_macs_recommended_value" valueName="ssh.macs" />
+      </elements>
+    </policy>
+    <policy name="ssh_allow_legacy_algorithms_recommended" class="Both" displayName="$(string.ssh_allow_legacy_algorithms_recommended)" explainText="$(string.ssh_allow_legacy_algorithms_recommended_help)" presentation="$(presentation.ssh_allow_legacy_algorithms_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.allow_legacy_algorithms">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_strict_host_keys_recommended" class="Both" displayName="$(string.ssh_strict_host_keys_recommended)" explainText="$(string.ssh_strict_host_keys_recommended_help)" presentation="$(presentation.ssh_strict_host_keys_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ssh_strict_host_keys_recommended_value" valueName="ssh.strict_host_keys" required="true">
+          <item displayName="$(string.ssh_strict_host_keys_item0)"><value><string>ask</string></value></item>
+          <item displayName="$(string.ssh_strict_host_keys_item1)"><value><string>accept_new</string></value></item>
+          <item displayName="$(string.ssh_strict_host_keys_item2)"><value><string>strict</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ssh_agent_recommended" class="Both" displayName="$(string.ssh_agent_recommended)" explainText="$(string.ssh_agent_recommended_help)" presentation="$(presentation.ssh_agent_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ssh_agent_recommended_value" valueName="ssh.agent" required="true">
+          <item displayName="$(string.ssh_agent_item0)"><value><string>off</string></value></item>
+          <item displayName="$(string.ssh_agent_item1)"><value><string>system</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ssh_agent_forwarding_recommended" class="Both" displayName="$(string.ssh_agent_forwarding_recommended)" explainText="$(string.ssh_agent_forwarding_recommended_help)" presentation="$(presentation.ssh_agent_forwarding_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.agent_forwarding">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_x11_forwarding_recommended" class="Both" displayName="$(string.ssh_x11_forwarding_recommended)" explainText="$(string.ssh_x11_forwarding_recommended_help)" presentation="$(presentation.ssh_x11_forwarding_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.x11_forwarding">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_compression_recommended" class="Both" displayName="$(string.ssh_compression_recommended)" explainText="$(string.ssh_compression_recommended_help)" presentation="$(presentation.ssh_compression_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.compression">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_monitoring_recommended" class="Both" displayName="$(string.ssh_monitoring_recommended)" explainText="$(string.ssh_monitoring_recommended_help)" presentation="$(presentation.ssh_monitoring_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.monitoring">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_monitoring_interval_secs_recommended" class="Both" displayName="$(string.ssh_monitoring_interval_secs_recommended)" explainText="$(string.ssh_monitoring_interval_secs_recommended_help)" presentation="$(presentation.ssh_monitoring_interval_secs_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ssh_monitoring_interval_secs_recommended_value" valueName="ssh.monitoring_interval_secs" required="true" minValue="1" maxValue="3600" />
+      </elements>
+    </policy>
+    <policy name="sessions_allowed_protocols_recommended" class="Both" displayName="$(string.sessions_allowed_protocols_recommended)" explainText="$(string.sessions_allowed_protocols_recommended_help)" presentation="$(presentation.sessions_allowed_protocols_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Sessions_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="sessions_allowed_protocols_recommended_value" valueName="sessions.allowed_protocols" />
+      </elements>
+    </policy>
+    <policy name="sftp_enabled_recommended" class="Both" displayName="$(string.sftp_enabled_recommended)" explainText="$(string.sftp_enabled_recommended_help)" presentation="$(presentation.sftp_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="sftp.enabled">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_max_parallel_recommended" class="Both" displayName="$(string.sftp_max_parallel_recommended)" explainText="$(string.sftp_max_parallel_recommended_help)" presentation="$(presentation.sftp_max_parallel_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="sftp_max_parallel_recommended_value" valueName="sftp.max_parallel" required="true" minValue="1" maxValue="32" />
+      </elements>
+    </policy>
+    <policy name="sftp_preserve_dates_recommended" class="Both" displayName="$(string.sftp_preserve_dates_recommended)" explainText="$(string.sftp_preserve_dates_recommended_help)" presentation="$(presentation.sftp_preserve_dates_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="sftp.preserve_dates">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_confirm_overwrite_recommended" class="Both" displayName="$(string.sftp_confirm_overwrite_recommended)" explainText="$(string.sftp_confirm_overwrite_recommended_help)" presentation="$(presentation.sftp_confirm_overwrite_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="sftp.confirm_overwrite">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_show_hidden_recommended" class="Both" displayName="$(string.sftp_show_hidden_recommended)" explainText="$(string.sftp_show_hidden_recommended_help)" presentation="$(presentation.sftp_show_hidden_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="sftp.show_hidden">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sftp_follow_terminal_recommended" class="Both" displayName="$(string.sftp_follow_terminal_recommended)" explainText="$(string.sftp_follow_terminal_recommended_help)" presentation="$(presentation.sftp_follow_terminal_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="sftp.follow_terminal">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="forwarding_enabled_recommended" class="Both" displayName="$(string.forwarding_enabled_recommended)" explainText="$(string.forwarding_enabled_recommended_help)" presentation="$(presentation.forwarding_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="forwarding.enabled">
+      <parentCategory ref="Cat_Port_forwarding_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="forwarding_allow_non_loopback_bind_recommended" class="Both" displayName="$(string.forwarding_allow_non_loopback_bind_recommended)" explainText="$(string.forwarding_allow_non_loopback_bind_recommended_help)" presentation="$(presentation.forwarding_allow_non_loopback_bind_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="forwarding.allow_non_loopback_bind">
+      <parentCategory ref="Cat_Port_forwarding_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="forwarding_auto_start_recommended" class="Both" displayName="$(string.forwarding_auto_start_recommended)" explainText="$(string.forwarding_auto_start_recommended_help)" presentation="$(presentation.forwarding_auto_start_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="forwarding.auto_start">
+      <parentCategory ref="Cat_Port_forwarding_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="snippets_enabled_recommended" class="Both" displayName="$(string.snippets_enabled_recommended)" explainText="$(string.snippets_enabled_recommended_help)" presentation="$(presentation.snippets_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="snippets.enabled">
+      <parentCategory ref="Cat_Snippets_and_macros_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="macros_enabled_recommended" class="Both" displayName="$(string.macros_enabled_recommended)" explainText="$(string.macros_enabled_recommended_help)" presentation="$(presentation.macros_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="macros.enabled">
+      <parentCategory ref="Cat_Snippets_and_macros_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="history_enabled_recommended" class="Both" displayName="$(string.history_enabled_recommended)" explainText="$(string.history_enabled_recommended_help)" presentation="$(presentation.history_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="history.enabled">
+      <parentCategory ref="Cat_History_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="tools_port_scanner_recommended" class="Both" displayName="$(string.tools_port_scanner_recommended)" explainText="$(string.tools_port_scanner_recommended_help)" presentation="$(presentation.tools_port_scanner_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="tools.port_scanner">
+      <parentCategory ref="Cat_Network_tools_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="tools_network_scanner_recommended" class="Both" displayName="$(string.tools_network_scanner_recommended)" explainText="$(string.tools_network_scanner_recommended_help)" presentation="$(presentation.tools_network_scanner_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="tools.network_scanner">
+      <parentCategory ref="Cat_Network_tools_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="tools_wake_on_lan_recommended" class="Both" displayName="$(string.tools_wake_on_lan_recommended)" explainText="$(string.tools_wake_on_lan_recommended_help)" presentation="$(presentation.tools_wake_on_lan_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="tools.wake_on_lan">
+      <parentCategory ref="Cat_Network_tools_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_enabled_recommended" class="Both" displayName="$(string.servers_enabled_recommended)" explainText="$(string.servers_enabled_recommended_help)" presentation="$(presentation.servers_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.enabled">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_allow_non_loopback_recommended" class="Both" displayName="$(string.servers_allow_non_loopback_recommended)" explainText="$(string.servers_allow_non_loopback_recommended_help)" presentation="$(presentation.servers_allow_non_loopback_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.allow_non_loopback">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_http_recommended" class="Both" displayName="$(string.servers_http_recommended)" explainText="$(string.servers_http_recommended_help)" presentation="$(presentation.servers_http_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.http">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_tftp_recommended" class="Both" displayName="$(string.servers_tftp_recommended)" explainText="$(string.servers_tftp_recommended_help)" presentation="$(presentation.servers_tftp_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.tftp">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_ftp_recommended" class="Both" displayName="$(string.servers_ftp_recommended)" explainText="$(string.servers_ftp_recommended_help)" presentation="$(presentation.servers_ftp_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.ftp">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_ssh_recommended" class="Both" displayName="$(string.servers_ssh_recommended)" explainText="$(string.servers_ssh_recommended_help)" presentation="$(presentation.servers_ssh_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.ssh">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_telnet_recommended" class="Both" displayName="$(string.servers_telnet_recommended)" explainText="$(string.servers_telnet_recommended_help)" presentation="$(presentation.servers_telnet_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.telnet">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_cron_recommended" class="Both" displayName="$(string.servers_cron_recommended)" explainText="$(string.servers_cron_recommended_help)" presentation="$(presentation.servers_cron_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.cron">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_dhcp_recommended" class="Both" displayName="$(string.servers_dhcp_recommended)" explainText="$(string.servers_dhcp_recommended_help)" presentation="$(presentation.servers_dhcp_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.dhcp">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_dns_recommended" class="Both" displayName="$(string.servers_dns_recommended)" explainText="$(string.servers_dns_recommended_help)" presentation="$(presentation.servers_dns_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.dns">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_iperf_recommended" class="Both" displayName="$(string.servers_iperf_recommended)" explainText="$(string.servers_iperf_recommended_help)" presentation="$(presentation.servers_iperf_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.iperf">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_ntp_recommended" class="Both" displayName="$(string.servers_ntp_recommended)" explainText="$(string.servers_ntp_recommended_help)" presentation="$(presentation.servers_ntp_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.ntp">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="servers_syslog_recommended" class="Both" displayName="$(string.servers_syslog_recommended)" explainText="$(string.servers_syslog_recommended_help)" presentation="$(presentation.servers_syslog_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="servers.syslog">
+      <parentCategory ref="Cat_Local_servers_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_auto_lock_minutes_recommended" class="Both" displayName="$(string.vault_auto_lock_minutes_recommended)" explainText="$(string.vault_auto_lock_minutes_recommended_help)" presentation="$(presentation.vault_auto_lock_minutes_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_auto_lock_minutes_recommended_value" valueName="vault.auto_lock_minutes" required="true" minValue="0" maxValue="1440" />
+      </elements>
+    </policy>
+    <policy name="vault_pin_first_open_recommended" class="Both" displayName="$(string.vault_pin_first_open_recommended)" explainText="$(string.vault_pin_first_open_recommended_help)" presentation="$(presentation.vault_pin_first_open_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="vault.pin_first_open">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_pin_max_hours_recommended" class="Both" displayName="$(string.vault_pin_max_hours_recommended)" explainText="$(string.vault_pin_max_hours_recommended_help)" presentation="$(presentation.vault_pin_max_hours_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_pin_max_hours_recommended_value" valueName="vault.pin_max_hours" required="true" minValue="1" maxValue="720" />
+      </elements>
+    </policy>
+    <policy name="vault_pin_never_expires_recommended" class="Both" displayName="$(string.vault_pin_never_expires_recommended)" explainText="$(string.vault_pin_never_expires_recommended_help)" presentation="$(presentation.vault_pin_never_expires_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="vault.pin_never_expires">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_require_user_binding_recommended" class="Both" displayName="$(string.vault_require_user_binding_recommended)" explainText="$(string.vault_require_user_binding_recommended_help)" presentation="$(presentation.vault_require_user_binding_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="vault.require_user_binding">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_allow_os_unlock_recommended" class="Both" displayName="$(string.vault_allow_os_unlock_recommended)" explainText="$(string.vault_allow_os_unlock_recommended_help)" presentation="$(presentation.vault_allow_os_unlock_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="vault.allow_os_unlock">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_allow_recovery_code_recommended" class="Both" displayName="$(string.vault_allow_recovery_code_recommended)" explainText="$(string.vault_allow_recovery_code_recommended_help)" presentation="$(presentation.vault_allow_recovery_code_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="vault.allow_recovery_code">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_kdf_profile_recommended" class="Both" displayName="$(string.vault_kdf_profile_recommended)" explainText="$(string.vault_kdf_profile_recommended_help)" presentation="$(presentation.vault_kdf_profile_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="vault_kdf_profile_recommended_value" valueName="vault.kdf_profile" required="true">
+          <item displayName="$(string.vault_kdf_profile_item0)"><value><string>rfc9106-first</string></value></item>
+          <item displayName="$(string.vault_kdf_profile_item1)"><value><string>rfc9106-second</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="vault_min_password_length_recommended" class="Both" displayName="$(string.vault_min_password_length_recommended)" explainText="$(string.vault_min_password_length_recommended_help)" presentation="$(presentation.vault_min_password_length_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_min_password_length_recommended_value" valueName="vault.min_password_length" required="true" minValue="10" maxValue="128" />
+      </elements>
+    </policy>
+    <policy name="vault_allow_pin_recommended" class="Both" displayName="$(string.vault_allow_pin_recommended)" explainText="$(string.vault_allow_pin_recommended_help)" presentation="$(presentation.vault_allow_pin_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="vault.allow_pin">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_pin_min_length_recommended" class="Both" displayName="$(string.vault_pin_min_length_recommended)" explainText="$(string.vault_pin_min_length_recommended_help)" presentation="$(presentation.vault_pin_min_length_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_pin_min_length_recommended_value" valueName="vault.pin_min_length" required="true" minValue="4" maxValue="12" />
+      </elements>
+    </policy>
+    <policy name="vault_pin_attempts_recommended" class="Both" displayName="$(string.vault_pin_attempts_recommended)" explainText="$(string.vault_pin_attempts_recommended_help)" presentation="$(presentation.vault_pin_attempts_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_pin_attempts_recommended_value" valueName="vault.pin_attempts" required="true" minValue="1" maxValue="10" />
+      </elements>
+    </policy>
+    <policy name="vault_app_lock_recommended" class="Both" displayName="$(string.vault_app_lock_recommended)" explainText="$(string.vault_app_lock_recommended_help)" presentation="$(presentation.vault_app_lock_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="vault.app_lock">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_providers_recommended" class="Both" displayName="$(string.vault_providers_recommended)" explainText="$(string.vault_providers_recommended_help)" presentation="$(presentation.vault_providers_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_providers_recommended_value" valueName="vault.providers" />
+      </elements>
+    </policy>
+    <policy name="vault_require_external_provider_recommended" class="Both" displayName="$(string.vault_require_external_provider_recommended)" explainText="$(string.vault_require_external_provider_recommended_help)" presentation="$(presentation.vault_require_external_provider_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="vault.require_external_provider">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_required_providers_recommended" class="Both" displayName="$(string.vault_required_providers_recommended)" explainText="$(string.vault_required_providers_recommended_help)" presentation="$(presentation.vault_required_providers_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_required_providers_recommended_value" valueName="vault.required_providers" />
+      </elements>
+    </policy>
+    <policy name="vault_onepassword_accounts_recommended" class="Both" displayName="$(string.vault_onepassword_accounts_recommended)" explainText="$(string.vault_onepassword_accounts_recommended_help)" presentation="$(presentation.vault_onepassword_accounts_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_onepassword_accounts_recommended_value" valueName="vault.onepassword_accounts" />
+      </elements>
+    </policy>
+    <policy name="vault_onepassword_vaults_recommended" class="Both" displayName="$(string.vault_onepassword_vaults_recommended)" explainText="$(string.vault_onepassword_vaults_recommended_help)" presentation="$(presentation.vault_onepassword_vaults_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_onepassword_vaults_recommended_value" valueName="vault.onepassword_vaults" />
+      </elements>
+    </policy>
+    <policy name="vault_protonpass_vaults_recommended" class="Both" displayName="$(string.vault_protonpass_vaults_recommended)" explainText="$(string.vault_protonpass_vaults_recommended_help)" presentation="$(presentation.vault_protonpass_vaults_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="vault_protonpass_vaults_recommended_value" valueName="vault.protonpass_vaults" />
+      </elements>
+    </policy>
+    <policy name="vault_passbolt_address_recommended" class="Both" displayName="$(string.vault_passbolt_address_recommended)" explainText="$(string.vault_passbolt_address_recommended_help)" presentation="$(presentation.vault_passbolt_address_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="vault_passbolt_address_recommended_value" valueName="vault.passbolt_address" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="secrets_allow_installers_recommended" class="Both" displayName="$(string.secrets_allow_installers_recommended)" explainText="$(string.secrets_allow_installers_recommended_help)" presentation="$(presentation.secrets_allow_installers_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="secrets.allow_installers">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="vault_provider_cache_seconds_recommended" class="Both" displayName="$(string.vault_provider_cache_seconds_recommended)" explainText="$(string.vault_provider_cache_seconds_recommended_help)" presentation="$(presentation.vault_provider_cache_seconds_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_provider_cache_seconds_recommended_value" valueName="vault.provider_cache_seconds" required="true" minValue="0" maxValue="86400" />
+      </elements>
+    </policy>
+    <policy name="vault_max_cache_seconds_recommended" class="Both" displayName="$(string.vault_max_cache_seconds_recommended)" explainText="$(string.vault_max_cache_seconds_recommended_help)" presentation="$(presentation.vault_max_cache_seconds_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="vault_max_cache_seconds_recommended_value" valueName="vault.max_cache_seconds" required="true" minValue="0" maxValue="86400" />
+      </elements>
+    </policy>
+    <policy name="vault_save_passwords_recommended" class="Both" displayName="$(string.vault_save_passwords_recommended)" explainText="$(string.vault_save_passwords_recommended_help)" presentation="$(presentation.vault_save_passwords_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Vault_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="vault_save_passwords_recommended_value" valueName="vault.save_passwords" required="true">
+          <item displayName="$(string.vault_save_passwords_item0)"><value><string>ask</string></value></item>
+          <item displayName="$(string.vault_save_passwords_item1)"><value><string>always</string></value></item>
+          <item displayName="$(string.vault_save_passwords_item2)"><value><string>never</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="hosts_managed_source_recommended" class="Both" displayName="$(string.hosts_managed_source_recommended)" explainText="$(string.hosts_managed_source_recommended_help)" presentation="$(presentation.hosts_managed_source_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Hosts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="hosts_managed_source_recommended_value" valueName="hosts.managed_source" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="hosts_managed_refresh_minutes_recommended" class="Both" displayName="$(string.hosts_managed_refresh_minutes_recommended)" explainText="$(string.hosts_managed_refresh_minutes_recommended_help)" presentation="$(presentation.hosts_managed_refresh_minutes_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Hosts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="hosts_managed_refresh_minutes_recommended_value" valueName="hosts.managed_refresh_minutes" required="true" minValue="5" maxValue="10080" />
+      </elements>
+    </policy>
+    <policy name="hosts_check_reachability_recommended" class="Both" displayName="$(string.hosts_check_reachability_recommended)" explainText="$(string.hosts_check_reachability_recommended_help)" presentation="$(presentation.hosts_check_reachability_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="hosts.check_reachability">
+      <parentCategory ref="Cat_Hosts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="hosts_hide_offline_recommended" class="Both" displayName="$(string.hosts_hide_offline_recommended)" explainText="$(string.hosts_hide_offline_recommended_help)" presentation="$(presentation.hosts_hide_offline_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="hosts.hide_offline">
+      <parentCategory ref="Cat_Hosts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="hosts_hide_grouped_recommended" class="Both" displayName="$(string.hosts_hide_grouped_recommended)" explainText="$(string.hosts_hide_grouped_recommended_help)" presentation="$(presentation.hosts_hide_grouped_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="hosts.hide_grouped">
+      <parentCategory ref="Cat_Hosts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_enabled_recommended" class="Both" displayName="$(string.ai_access_enabled_recommended)" explainText="$(string.ai_access_enabled_recommended_help)" presentation="$(presentation.ai_access_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_access.enabled">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_max_mode_recommended" class="Both" displayName="$(string.ai_access_max_mode_recommended)" explainText="$(string.ai_access_max_mode_recommended_help)" presentation="$(presentation.ai_access_max_mode_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_access_max_mode_recommended_value" valueName="ai_access.max_mode" required="true">
+          <item displayName="$(string.ai_access_max_mode_item0)"><value><string>off</string></value></item>
+          <item displayName="$(string.ai_access_max_mode_item1)"><value><string>read</string></value></item>
+          <item displayName="$(string.ai_access_max_mode_item2)"><value><string>ask</string></value></item>
+          <item displayName="$(string.ai_access_max_mode_item3)"><value><string>ask_once</string></value></item>
+          <item displayName="$(string.ai_access_max_mode_item4)"><value><string>allow</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_access_allowed_tools_recommended" class="Both" displayName="$(string.ai_access_allowed_tools_recommended)" explainText="$(string.ai_access_allowed_tools_recommended_help)" presentation="$(presentation.ai_access_allowed_tools_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_allowed_tools_recommended_value" valueName="ai_access.allowed_tools" />
+      </elements>
+    </policy>
+    <policy name="ai_access_allowed_tiers_recommended" class="Both" displayName="$(string.ai_access_allowed_tiers_recommended)" explainText="$(string.ai_access_allowed_tiers_recommended_help)" presentation="$(presentation.ai_access_allowed_tiers_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_allowed_tiers_recommended_value" valueName="ai_access.allowed_tiers" />
+      </elements>
+    </policy>
+    <policy name="ai_access_local_folders_recommended" class="Both" displayName="$(string.ai_access_local_folders_recommended)" explainText="$(string.ai_access_local_folders_recommended_help)" presentation="$(presentation.ai_access_local_folders_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_local_folders_recommended_value" valueName="ai_access.local_folders" />
+      </elements>
+    </policy>
+    <policy name="ai_access_allowed_hosts_recommended" class="Both" displayName="$(string.ai_access_allowed_hosts_recommended)" explainText="$(string.ai_access_allowed_hosts_recommended_help)" presentation="$(presentation.ai_access_allowed_hosts_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_allowed_hosts_recommended_value" valueName="ai_access.allowed_hosts" />
+      </elements>
+    </policy>
+    <policy name="ai_access_denied_commands_recommended" class="Both" displayName="$(string.ai_access_denied_commands_recommended)" explainText="$(string.ai_access_denied_commands_recommended_help)" presentation="$(presentation.ai_access_denied_commands_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_denied_commands_recommended_value" valueName="ai_access.denied_commands" />
+      </elements>
+    </policy>
+    <policy name="ai_access_max_session_minutes_recommended" class="Both" displayName="$(string.ai_access_max_session_minutes_recommended)" explainText="$(string.ai_access_max_session_minutes_recommended_help)" presentation="$(presentation.ai_access_max_session_minutes_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_access_max_session_minutes_recommended_value" valueName="ai_access.max_session_minutes" required="true" minValue="1" maxValue="525600" />
+      </elements>
+    </policy>
+    <policy name="notices_ai_questions_recommended" class="Both" displayName="$(string.notices_ai_questions_recommended)" explainText="$(string.notices_ai_questions_recommended_help)" presentation="$(presentation.notices_ai_questions_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="notices.ai_questions">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_access_web_allowed_recommended" class="Both" displayName="$(string.ai_access_web_allowed_recommended)" explainText="$(string.ai_access_web_allowed_recommended_help)" presentation="$(presentation.ai_access_web_allowed_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_access.web_allowed">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_web_port_recommended" class="Both" displayName="$(string.ai_web_port_recommended)" explainText="$(string.ai_web_port_recommended_help)" presentation="$(presentation.ai_web_port_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_web_port_recommended_value" valueName="ai_web.port" required="true" minValue="1024" maxValue="65535" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_enabled_recommended" class="Both" displayName="$(string.ai_assist_enabled_recommended)" explainText="$(string.ai_assist_enabled_recommended_help)" presentation="$(presentation.ai_assist_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_assist.enabled">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_allowed_providers_recommended" class="Both" displayName="$(string.ai_assist_allowed_providers_recommended)" explainText="$(string.ai_assist_allowed_providers_recommended_help)" presentation="$(presentation.ai_assist_allowed_providers_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_assist_allowed_providers_recommended_value" valueName="ai_assist.allowed_providers" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_allowed_models_recommended" class="Both" displayName="$(string.ai_assist_allowed_models_recommended)" explainText="$(string.ai_assist_allowed_models_recommended_help)" presentation="$(presentation.ai_assist_allowed_models_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_assist_allowed_models_recommended_value" valueName="ai_assist.allowed_models" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_autocomplete_recommended" class="Both" displayName="$(string.ai_assist_autocomplete_recommended)" explainText="$(string.ai_assist_autocomplete_recommended_help)" presentation="$(presentation.ai_assist_autocomplete_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_assist.autocomplete">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_remarks_recommended" class="Both" displayName="$(string.ai_assist_remarks_recommended)" explainText="$(string.ai_assist_remarks_recommended_help)" presentation="$(presentation.ai_assist_remarks_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_assist.remarks">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_context_lines_recommended" class="Both" displayName="$(string.ai_assist_context_lines_recommended)" explainText="$(string.ai_assist_context_lines_recommended_help)" presentation="$(presentation.ai_assist_context_lines_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="ai_assist_context_lines_recommended_value" valueName="ai_assist.context_lines" required="true" minValue="0" maxValue="200" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_per_host_opt_in_recommended" class="Both" displayName="$(string.ai_assist_per_host_opt_in_recommended)" explainText="$(string.ai_assist_per_host_opt_in_recommended_help)" presentation="$(presentation.ai_assist_per_host_opt_in_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_assist.per_host_opt_in">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_log_content_recommended" class="Both" displayName="$(string.ai_assist_log_content_recommended)" explainText="$(string.ai_assist_log_content_recommended_help)" presentation="$(presentation.ai_assist_log_content_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_assist.log_content">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ai_assist_provider_recommended" class="Both" displayName="$(string.ai_assist_provider_recommended)" explainText="$(string.ai_assist_provider_recommended_help)" presentation="$(presentation.ai_assist_provider_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_provider_recommended_value" valueName="ai_assist.provider" required="true">
+          <item displayName="$(string.ai_assist_provider_item0)"><value><string>none</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item1)"><value><string>claude_code</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item2)"><value><string>codex</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item3)"><value><string>gemini</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item4)"><value><string>ollama</string></value></item>
+          <item displayName="$(string.ai_assist_provider_item5)"><value><string>ollama_cloud</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_assist_model_recommended" class="Both" displayName="$(string.ai_assist_model_recommended)" explainText="$(string.ai_assist_model_recommended_help)" presentation="$(presentation.ai_assist_model_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="ai_assist_model_recommended_value" valueName="ai_assist.model" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_effort_recommended" class="Both" displayName="$(string.ai_assist_effort_recommended)" explainText="$(string.ai_assist_effort_recommended_help)" presentation="$(presentation.ai_assist_effort_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="ai_assist_effort_recommended_value" valueName="ai_assist.effort" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="keyboard_shortcuts_recommended" class="Both" displayName="$(string.keyboard_shortcuts_recommended)" explainText="$(string.keyboard_shortcuts_recommended_help)" presentation="$(presentation.keyboard_shortcuts_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Keyboard_shortcuts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="keyboard_shortcuts_recommended_value" valueName="keyboard.shortcuts" />
+      </elements>
+    </policy>
+    <policy name="ai_assist_accept_key_recommended" class="Both" displayName="$(string.ai_assist_accept_key_recommended)" explainText="$(string.ai_assist_accept_key_recommended_help)" presentation="$(presentation.ai_assist_accept_key_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Keyboard_shortcuts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_accept_key_recommended_value" valueName="ai_assist.accept_key" required="true">
+          <item displayName="$(string.ai_assist_accept_key_item0)"><value><string>right</string></value></item>
+          <item displayName="$(string.ai_assist_accept_key_item1)"><value><string>end</string></value></item>
+          <item displayName="$(string.ai_assist_accept_key_item2)"><value><string>alt_right</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_assist_accept_word_key_recommended" class="Both" displayName="$(string.ai_assist_accept_word_key_recommended)" explainText="$(string.ai_assist_accept_word_key_recommended_help)" presentation="$(presentation.ai_assist_accept_word_key_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Keyboard_shortcuts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_accept_word_key_recommended_value" valueName="ai_assist.accept_word_key" required="true">
+          <item displayName="$(string.ai_assist_accept_word_key_item0)"><value><string>ctrl_right</string></value></item>
+          <item displayName="$(string.ai_assist_accept_word_key_item1)"><value><string>alt_f</string></value></item>
+          <item displayName="$(string.ai_assist_accept_word_key_item2)"><value><string>none</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_assist_dismiss_key_recommended" class="Both" displayName="$(string.ai_assist_dismiss_key_recommended)" explainText="$(string.ai_assist_dismiss_key_recommended_help)" presentation="$(presentation.ai_assist_dismiss_key_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Keyboard_shortcuts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_dismiss_key_recommended_value" valueName="ai_assist.dismiss_key" required="true">
+          <item displayName="$(string.ai_assist_dismiss_key_item0)"><value><string>escape</string></value></item>
+          <item displayName="$(string.ai_assist_dismiss_key_item1)"><value><string>none</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="ai_assist_toggle_shortcut_recommended" class="Both" displayName="$(string.ai_assist_toggle_shortcut_recommended)" explainText="$(string.ai_assist_toggle_shortcut_recommended_help)" presentation="$(presentation.ai_assist_toggle_shortcut_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Keyboard_shortcuts_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="ai_assist_toggle_shortcut_recommended_value" valueName="ai_assist.toggle_shortcut" required="true">
+          <item displayName="$(string.ai_assist_toggle_shortcut_item0)"><value><string>ctrl_shift_i</string></value></item>
+          <item displayName="$(string.ai_assist_toggle_shortcut_item1)"><value><string>ctrl_alt_i</string></value></item>
+          <item displayName="$(string.ai_assist_toggle_shortcut_item2)"><value><string>none</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="sharing_enabled_recommended" class="Both" displayName="$(string.sharing_enabled_recommended)" explainText="$(string.sharing_enabled_recommended_help)" presentation="$(presentation.sharing_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="sharing.enabled">
+      <parentCategory ref="Cat_Sharing_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="sharing_locations_recommended" class="Both" displayName="$(string.sharing_locations_recommended)" explainText="$(string.sharing_locations_recommended_help)" presentation="$(presentation.sharing_locations_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Sharing_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="sharing_locations_recommended_value" valueName="sharing.locations" />
+      </elements>
+    </policy>
+    <policy name="updates_check_recommended" class="Both" displayName="$(string.updates_check_recommended)" explainText="$(string.updates_check_recommended_help)" presentation="$(presentation.updates_check_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="updates.check">
+      <parentCategory ref="Cat_Updates_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+  </policies>
+</policyDefinitions>

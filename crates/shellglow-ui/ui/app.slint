@@ -1,0 +1,1623 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import "../../../assets/fonts/JetBrainsMono-Regular.ttf";
+import { Palette } from "std-widgets.slint";
+import { Theme, Look } from "theme.slint";
+import { Api, Words, TabRow, HostForm } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Field, Choice, Toggle, Label, Icon, Dialog, Line, Tip, TipLayer, Hit, Spinner, Keys, Dot, Ghost } from "widgets.slint";
+import { HostsPage, HostSheet } from "hosts.slint";
+import { TerminalPage } from "terminal.slint";
+import { FilesPage, Side } from "files.slint";
+import { ForwardsPage, SnippetsPage, KeysPage, LogsPage, ToolsPage, ServersPage, AiPage, AskBanner, SettingsPage } from "pages.slint";
+
+export { Theme, Look }
+import { SettingWords } from "setting-words.slint";
+// The help is a window of its own (ADR 0026).
+export { HelpWindow, HelpRow, HelpLink, HelpBlock } from "help.slint";
+export { SettingWords }
+import { NavWords } from "nav-words.slint";
+import { KeyWords } from "key-words.slint";
+export { NavWords, KeyWords }
+export { Keys }
+export * from "api.slint";
+
+component RailItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> text;
+    in property <string> page;
+    in property <int> badge;
+    property <bool> on: Api.page == page;
+    // The rail folds to its icons when the window is too narrow for the words.
+    property <bool> wide: Api.rail-open && Api.win-width >= 900px * Theme.scale;
+    height: 38px * Theme.scale;
+    border-radius: Theme.r2;
+    background: on ? Theme.tint : t.pressed ? Theme.press : t.has-hover ? Theme.hover : transparent;
+    accessible-role: tab;
+    accessible-label: text;
+    accessible-item-selected: on;
+    accessible-action-default => { Api.go(root.page); }
+    f := FocusScope { width: 0px; x: 0; key-pressed(e) => { if (e.text == " " || e.text == "\n") { Api.go(root.page); return accept; } reject } }
+    t := TouchArea { clicked => { Api.go(root.page); } }
+    property <bool> hot: t.has-hover;
+    property <int> shown;
+    changed hot => {
+        if (self.hot && !root.wide) { root.shown = Tip.show(root.text, root.absolute-position.x + root.width / 2, root.absolute-position.y, root.height); }
+        else { Tip.hide(root.shown); }
+    }
+    if f.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r2; }
+    Icon { x: 11px; source: root.icon; tone: root.on ? Theme.accent : Theme.soft; size: 17px * Theme.scale; }
+    if root.wide : Label { x: 40px * Theme.scale; width: parent.width - self.x - 8px * Theme.scale; text: root.text; color: root.on ? Theme.text : Theme.soft; font-weight: root.on ? 600 : 500; }
+    if root.badge > 0 : Rectangle { width: 18px * Theme.scale; height: self.width; x: parent.width - self.width - 8px; border-radius: self.width / 2; background: Theme.accent; Label { width: 100%; text: root.badge; font-size: Theme.t-small - 1.5px; color: Theme.on-accent; horizontal-alignment: center; } }
+}
+
+component Tab inherits Rectangle {
+    in property <TabRow> data;
+    in property <int> index;
+    in property <int> count;
+    in property <length> slot;
+    property <bool> mine: Api.drag-from == index;
+    property <bool> front: data.active && (Api.page == "terminal" || (data.icon == "new" && Api.page == "hosts"));
+    property <length> start;
+    property <length> carried;
+    property <bool> moved;
+    // It left the strip: a window of its own has taken over.
+    property <bool> torn;
+    property <length> grab-x;
+    property <length> grab-y;
+    // The carried copy of a tab has a dot, not an icon.
+    property <image> no-icon;
+    width: root.slot - 4px * Theme.scale;
+    opacity: mine && Api.ghost == "tab" ? Theme.carried : 1;
+    // The carried tab stays under the pointer; the others make room.
+    x: index * slot + (mine ? carried
+        : Api.drag-from < 0 ? (Api.drop-at >= 0 && index >= Api.drop-at ? 24px : 0px)
+        : Api.drag-from < index && index <= Api.drag-to ? -slot
+        : Api.drag-to <= index && index < Api.drag-from ? slot : 0px);
+    z: mine ? 2 : 0;
+    border-radius: Theme.r1;
+    background: front ? Theme.raised : mine || t.has-hover ? Theme.hover : transparent;
+    accessible-role: tab;
+    accessible-label: data.title;
+    accessible-item-selected: data.active;
+    accessible-action-default => { Api.pick-tab(root.data.id); }
+    t := TouchArea {
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
+                root.start = root.x + self.mouse-x;
+                root.carried = 0px;
+                root.moved = false;
+                root.torn = false;
+                root.grab-x = self.mouse-x;
+                root.grab-y = self.mouse-y;
+            }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.middle) { Api.close-tab(root.data.id); }
+            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { Api.tab-menu(root.data.id); }
+            // Let go, or the pointer taken away: the carried copy goes.
+            if (root.mine && Api.ghost == "tab" && (e.kind == PointerEventKind.cancel || (e.kind == PointerEventKind.up && e.button == PointerEventButton.left))) { Api.ghost = ""; }
+            if ((e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) && e.button == PointerEventButton.left) {
+                if (root.moved && root.mine) {
+                    Api.drag-from = -1;
+                    Api.drag-hover = -1;
+                    if (Api.drop-panes) {
+                        Api.drop-panes = false;
+                        if (e.kind == PointerEventKind.up) { Api.tab-into(root.data.id); }
+                    } else if (e.kind == PointerEventKind.up && Api.drag-to != root.index) { Api.place-tab(root.data.id, Api.drag-to); }
+                } else if (e.kind == PointerEventKind.up && !root.moved && !root.torn) { Api.pick-tab(root.data.id); }
+                root.moved = false;
+            }
+        }
+        moved => {
+            if (self.pressed && !root.torn) {
+                root.carried = root.x + self.mouse-x - root.start;
+                if (!root.moved && (abs(root.carried / 1px) > 6 || abs(self.mouse-y / 1px - root.height / 2px) > 34)) {
+                    root.moved = true;
+                    if (Api.lone) {
+                        root.torn = true;
+                        Api.move-window();
+                        return;
+                    }
+                    Api.drag-to = root.index;
+                    Api.drag-from = root.index;
+                }
+                if (root.moved && root.mine) {
+                    // Out of the window it becomes a window; over the terminals, one of them.
+                    if (self.mouse-y < -24px || self.absolute-position.x + self.mouse-x < 0 || self.absolute-position.x + self.mouse-x > Api.win-width || self.absolute-position.y + self.mouse-y > Api.win-height) {
+                        root.torn = true;
+                        Api.drag-from = -1;
+                        Api.drop-panes = false;
+                        Api.ghost = "";
+                        Api.detach-tab(root.data.id, root.grab-x, root.grab-y);
+                        return;
+                    }
+                    // Held over the terminals: the one in front makes room by showing its neighbour.
+                    if (!Api.drop-panes && self.mouse-y > root.height + 24px) {
+                        if (root.front) { Api.tab-make-room(root.data.id); }
+                        Api.drop-panes = Api.tabs.length > 1;
+                    } else if (Api.drop-panes && self.mouse-y <= root.height + 24px) {
+                        Api.drop-panes = false;
+                    }
+                    Api.drag-to = clamp(round((root.index * root.slot + root.carried) / root.slot), 0, root.count - 1);
+                    // Held over another tab in the strip: that tab comes forward after a moment.
+                    Api.drag-hover = Api.drop-panes || abs(self.mouse-y - root.height / 2) > root.height ? -1 : Api.drag-to;
+                    // Pulled off the strip: a see-through copy of the tab follows the pointer, as in a browser.
+                    if (abs(self.mouse-y - root.height / 2) > root.height) {
+                        Api.ghost = "tab";
+                        Api.ghost-x = self.absolute-position.x + self.mouse-x - root.grab-x;
+                        Api.ghost-y = self.absolute-position.y + self.mouse-y - root.grab-y;
+                        Api.ghost-w = root.width;
+                        Api.ghost-h = root.height;
+                        Api.ghost-title = root.data.title;
+                        Api.ghost-detail = "";
+                        Api.ghost-icon = root.no-icon;
+                        Api.ghost-dot = root.data.state < 0 ? Theme.faint : Dot.tone(root.data.state);
+                    } else if (Api.ghost == "tab") {
+                        Api.ghost = "";
+                    }
+                }
+            }
+        }
+        double-clicked => { Api.menu-pick("rename-tab"); }
+    }
+    Rectangle { x: 10px * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state < 0 ? Theme.faint : Dot.tone(root.data.state); }
+    // Sessions an AI program used carry its mark until they close (ADR 0003 #4).
+    if root.data.ai-used : Icon {
+        x: 24px * Theme.scale;
+        source: Icons.ai;
+        tone: Theme.accent;
+        accessible-role: image;
+        accessible-label: root.data.ai == "" ? @tr("Used by an AI program") : @tr("Used by {}", root.data.ai);
+    }
+    Label { x: (root.data.ai-used ? 44px : 26px) * Theme.scale; width: max(0px, parent.width - (parent.width > 84px * Theme.scale ? 58px : 32px) * Theme.scale - (root.data.ai-used ? 18px : 0px) * Theme.scale); text: root.data.panes > 1 ? root.data.title + "  +" + (root.data.panes - 1) : root.data.title; color: root.data.active ? Theme.text : Theme.soft; font-weight: root.data.unseen ? 700 : 500; }
+    if root.data.unseen : Rectangle { x: parent.width - 40px * Theme.scale; width: 7px * Theme.scale; height: self.width; border-radius: self.width / 2; background: Theme.accent; }
+    if (t.has-hover || root.data.active) && root.width > 84px * Theme.scale : IconButton { size: 22px * Theme.scale; x: parent.width - self.width - 6px * Theme.scale; icon: Icons.close; tip: @tr("Close tab"); clicked => { Api.close-tab(root.data.id); } }
+    if root.front : Rectangle { y: parent.height - 2px; height: 2px; x: 8px; width: parent.width - 16px; background: Theme.accent; border-radius: 1px; }
+}
+
+component Overlays inherits Rectangle {
+    // Another page: what was pointed at may be gone.
+    property <string> page: Api.page;
+    changed page => { Tip.text = ""; }
+    if Api.menu-open : Rectangle {
+        TouchArea { clicked => { Api.menu-open = false; } pointer-event(e) => { if (e.kind == PointerEventKind.down) { Api.menu-open = false; } } }
+        chooser := FocusScope {
+            property <int> at: -1;
+            init => { self.focus(); }
+            key-pressed(e) => {
+                if (e.text == Key.Escape) { Api.menu-open = false; return accept; }
+                if (e.text == Key.DownArrow) { self.at = min(Api.menu.length - 1, self.at + 1); return accept; }
+                if (e.text == Key.UpArrow) { self.at = max(0, self.at - 1); return accept; }
+                if (e.text == Key.Return && self.at >= 0) { Api.menu-open = false; Api.menu-pick(Api.menu[self.at].id); return accept; }
+                reject
+            }
+        }
+        Rectangle {
+            width: 250px * Theme.scale;
+            // A menu taller than the window scrolls inside it.
+            property <length> full: Api.menu.length * 32px * Theme.scale + 10px;
+            height: max(0px, min(self.full, root.height - 16px));
+            x: max(0px, min(Api.menu-x, root.width - self.width - 8px));
+            y: max(0px, min(Api.menu-y, root.height - self.height - 8px));
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            border-width: 1px;
+            border-color: Theme.line;
+            clip: true;
+            Flickable {
+              content-width: self.width;
+              content-height: parent.full;
+              VerticalLayout {
+                width: parent.width;
+                height: parent.height;
+                padding: 5px;
+                alignment: start;
+                for m[i] in Api.menu : Rectangle {
+                    height: 32px * Theme.scale;
+                    border-radius: Theme.r1;
+                    background: mt.pressed ? Theme.press : mt.has-hover || chooser.at == i ? Theme.hover : transparent;
+                    accessible-role: button;
+                    accessible-label: m.title;
+                    mt := TouchArea { clicked => { Api.menu-open = false; Api.menu-pick(m.id); } }
+                    Icon { x: 9px; source: Icons.named(m.icon); tone: m.on ? Theme.bad : Theme.soft; size: 14px * Theme.scale; }
+                    Label { x: 14px + 20px * Theme.scale; width: parent.width - self.x - (m.detail == "" ? 10px : 100px * Theme.scale); text: m.title; color: m.on ? Theme.bad : Theme.text; }
+                    Label { x: parent.width - 90px * Theme.scale; width: 82px * Theme.scale; text: m.detail; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: right; }
+                }
+              }
+            }
+        }
+    }
+
+    if Api.prompt-open : Dialog {
+        visible: !Api.locked;
+        title: Api.prompt-title;
+        hold: !Api.prompt-field || Api.prompt-held;
+        under: Api.paste-open || Api.update-open;
+        // Something typed isn't thrown away by a click beside it.
+        keep: Api.prompt-field;
+        // Shown once (a recovery code): only its own button closes it.
+        dismissed => { if (!Api.prompt-held) { Api.prompt-done(false); } }
+        // Enter answers yes when there is nothing to type, unless it is the dangerous answer. Never for a code shown
+        // once: only its own button says it was written down.
+        accepted => { if (!Api.prompt-field && !Api.prompt-danger) { Api.prompt-done(true); } }
+        if Api.prompt-note != "" : Label { text: Api.prompt-note; color: Api.prompt-bad ? Theme.bad : Theme.soft; wrap: word-wrap; }
+        if Api.prompt-field && !Api.prompt-held : Field { accessible-label: Api.prompt-title; accessible-description: Api.prompt-bad ? Api.prompt-note : ""; secret: Api.prompt-secret; mono: Api.prompt-mono; text <=> Api.prompt-text; init => { if (!Api.paste-open && !Api.update-open) { self.grab(); } } accepted => { if (!Api.prompt-secret || Api.prompt-text != "") { Api.prompt-done(true); } } key(e) => { if (e.text == Key.Escape) { Api.prompt-done(false); return true; } false } }
+        // To read and write down: all of it in view, in letters that are told apart easily.
+        if Api.prompt-field && Api.prompt-held : Rectangle {
+            height: shown.preferred-height + 2 * Theme.s3;
+            border-radius: Theme.r1;
+            background: Theme.ground;
+            border-width: 1px;
+            border-color: Theme.line;
+            shown := Label {
+                x: Theme.s3;
+                width: parent.width - 2 * Theme.s3;
+                text: Api.prompt-text;
+                font-family: Theme.mono;
+                font-size: Theme.t-strong;
+                wrap: char-wrap;
+                overflow: clip;
+                horizontal-alignment: center;
+            }
+        }
+        if Api.prompt-other == "" : HorizontalLayout {
+            alignment: end;
+            spacing: Theme.s2;
+            if !Api.prompt-held : Button { text: @tr("Cancel"); clicked => { Api.prompt-done(false); } }
+            Button { text: Api.prompt-yes; primary: !Api.prompt-danger; danger: Api.prompt-danger; enabled: !Api.prompt-secret || Api.prompt-text != ""; clicked => { Api.prompt-done(true); } }
+        }
+        // Two ways forward: one under the other, the first one first, so longer words never squeeze.
+        if Api.prompt-other != "" : VerticalLayout {
+            spacing: Theme.s2;
+            Button { text: Api.prompt-yes; primary: !Api.prompt-danger; danger: Api.prompt-danger; clicked => { Api.prompt-done(true); } }
+            Button { text: Api.prompt-other; clicked => { Api.prompt-chose-other(); } }
+            if !Api.prompt-held : Button { quiet: true; text: @tr("Cancel"); clicked => { Api.prompt-done(false); } }
+        }
+    }
+
+    if Api.paste-open : Dialog {
+        visible: !Api.locked;
+        title: @tr("Paste this?");
+        card-width: 640px * Theme.scale;
+        // Its text may have been changed: a click beside it doesn't throw that away.
+        keep: true;
+        under: Api.update-open;
+        dismissed => { Api.paste-done(false); }
+        Label { text: Api.paste-note; color: Theme.soft; wrap: word-wrap; }
+        box := Rectangle {
+            property <length> line-h: two.preferred-height / 2;
+            property <length> letter: ten.preferred-width / 10;
+            property <length> gutter: (Api.paste-lines > 99 ? 46px : 36px) * Theme.scale;
+            height: clamp(Api.paste-lines * self.line-h + 18px, 4 * self.line-h + 18px, max(6 * self.line-h, min(14 * self.line-h + 18px, root.height - 300px)));
+            border-radius: Theme.r1;
+            background: Theme.ground;
+            border-width: input.has-focus ? 2px : 1px;
+            border-color: input.has-focus ? Theme.accent : Theme.line;
+            clip: true;
+            two := Text { visible: false; text: "0\n0"; font-family: Theme.mono; font-size: Theme.t-body; }
+            ten := Text { visible: false; text: "0000000000"; font-family: Theme.mono; font-size: Theme.t-body; }
+            Rectangle {
+                x: 2px; y: 2px;
+                width: box.gutter;
+                height: parent.height - 4px;
+                clip: true;
+                for n in Api.paste-lines : Text {
+                    x: 0;
+                    y: 7px + n * box.line-h + page.content-y;
+                    width: parent.width - 8px;
+                    height: box.line-h;
+                    text: n + 1;
+                    horizontal-alignment: right;
+                    vertical-alignment: center;
+                    color: Theme.faint;
+                    font-family: Theme.mono;
+                    font-size: Theme.t-small;
+                }
+            }
+            page := Flickable {
+                x: box.gutter + 4px;
+                y: 2px;
+                width: parent.width - self.x - 4px;
+                height: parent.height - 4px;
+                content-width: max(self.width, (Api.paste-wide + 4) * box.letter);
+                content-height: max(self.height, Api.paste-lines * box.line-h + 14px);
+                interactive: false;
+                // Risky words sit on a soft colour: red can't be undone, amber changes the system.
+                for m in Api.paste-marks : Rectangle {
+                    x: m.start * box.letter - 2px;
+                    y: 7px + m.line * box.line-h;
+                    width: m.len * box.letter + 4px;
+                    height: box.line-h;
+                    border-radius: 4px;
+                    background: (m.gone ? Theme.bad : Theme.warn).with-alpha(0.26);
+                    Rectangle { y: parent.height - 2px; height: 2px; border-radius: 1px; background: m.gone ? Theme.bad : Theme.warn; }
+                }
+                input := TextInput {
+                    x: 0;
+                    y: 7px;
+                    width: page.content-width;
+                    height: page.content-height - 7px;
+                    single-line: false;
+                    wrap: no-wrap;
+                    color: Theme.text;
+                    selection-background-color: Theme.accent;
+                    selection-foreground-color: Theme.on-accent;
+                    font-size: Theme.t-body;
+                    font-family: Theme.mono;
+                    accessible-role: text-input;
+                    accessible-label: @tr("Text to paste");
+                    text <=> Api.paste-text;
+                    edited => { Api.paste-edited(); }
+                    init => { self.focus(); }
+                    key-pressed(e) => {
+                        if (e.text == Key.Return && e.modifiers.control) { Api.paste-done(true); return accept; }
+                        if (e.text == Key.Escape) { Api.paste-done(false); return accept; }
+                        reject
+                    }
+                    cursor-position-changed(p) => {
+                        if (p.y + page.content-y < 0px) { page.content-y = -p.y; }
+                        if (p.y + box.line-h + 14px + page.content-y > page.height) { page.content-y = page.height - p.y - box.line-h - 14px; }
+                        if (p.x + page.content-x < 0px) { page.content-x = -p.x; }
+                        if (p.x + 24px + page.content-x > page.width) { page.content-x = page.width - p.x - 24px; }
+                    }
+                }
+            }
+        }
+        if Api.paste-gone || Api.paste-care : HorizontalLayout {
+            spacing: Theme.s4;
+            alignment: start;
+            if Api.paste-gone : HorizontalLayout { spacing: 7px; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.bad; } } Label { text: @tr("May not be undone"); font-size: Theme.t-small; color: Theme.soft; } }
+            if Api.paste-care : HorizontalLayout { spacing: 7px; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.warn; } } Label { text: @tr("Changes the system"); font-size: Theme.t-small; color: Theme.soft; } }
+        }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            Label { text: @tr("You can change the text first."); font-size: Theme.t-small; color: Theme.faint; horizontal-stretch: 1; vertical-alignment: center; }
+            Button { text: @tr("Cancel"); clicked => { Api.paste-done(false); } }
+            Button { text: @tr("Paste"); primary: !Api.paste-gone; danger: Api.paste-gone; enabled: Api.paste-text != ""; clicked => { Api.paste-done(true); } }
+        }
+    }
+
+    // A new version: what changed, and getting it. Closing it doesn't stop a download.
+    if Api.update-open : Dialog {
+        visible: !Api.locked;
+        property <bool> working: Api.update-step == 3 || Api.update-step == 5 || Api.update-step == 7 || Api.update-step == 8 || Api.update-step == 9;
+        title: !self.working ? @tr("Update available")
+            : Api.update-step == 9 ? @tr("Shellglow {} is installed", Api.update-version)
+            : Api.update-step == 3 && !Api.update-installing ? @tr("Downloading {}", Api.update-version)
+            : @tr("Updating to {}", Api.update-version);
+        card-width: 560px * Theme.scale;
+        // Drawn over every other dialog, so never under one.
+        hold: true;
+        property <int> step: Api.update-step;
+        changed step => { self.take-keyboard(); }
+        dismissed => { Api.update-close(); }
+        if !working : VerticalLayout {
+            spacing: 2px;
+            Label { text: @tr("Shellglow {} is available", Api.update-version); font-weight: 600; wrap: word-wrap; }
+            Label { text: @tr("You have {}.", Api.update-current); color: Theme.soft; wrap: word-wrap; }
+        }
+        // What changed, as the release tells it.
+        if !working && Api.update-notes.length > 0 : Rectangle {
+            height: min(notes.preferred-height + 2 * Theme.s3, max(120px * Theme.scale, root.height - 380px * Theme.scale));
+            border-radius: Theme.r1;
+            background: Theme.ground;
+            border-width: 1px;
+            border-color: Theme.line;
+            clip: true;
+            Flickable {
+                content-height: notes.preferred-height + 2 * Theme.s3;
+                notes := VerticalLayout {
+                    x: Theme.s3;
+                    y: Theme.s3;
+                    width: parent.width - 2 * Theme.s3;
+                    spacing: 3px;
+                    for l in Api.update-notes : HorizontalLayout {
+                        spacing: 6px;
+                        if l.kind == 2 : Label { text: "•"; color: Theme.faint; }
+                        Label {
+                            text: l.text;
+                            height: l.kind == 3 ? Theme.s2 : self.preferred-height;
+                            wrap: word-wrap;
+                            horizontal-stretch: 1;
+                            color: l.kind == 1 ? Theme.text : Theme.soft;
+                            font-weight: l.kind == 1 ? 650 : 400;
+                            font-size: l.kind == 1 ? Theme.t-strong : Theme.t-body;
+                        }
+                    }
+                }
+            }
+        }
+        if !working && Api.update-file != "" : Label { text: @tr("Download gets {}.", Api.update-file); color: Theme.faint; font-size: Theme.t-small; wrap: word-wrap; }
+        if !working && Api.update-file == "" : Label { text: @tr("This release has nothing to install on this computer yet."); color: Theme.soft; wrap: word-wrap; }
+        if !working && Api.update-unsigned : Label {
+            text: @tr("This build of Shellglow can't confirm who made a release, so it doesn't install one itself. Download the file and install it yourself.");
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        if !working && Api.update-no-prompt : Label {
+            text: @tr("Shellglow can't ask for the system password here (pkexec isn't installed). Download the file, or update it with the package manager.");
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        if !working && Api.update-file != "" && !Api.update-can-install && !Api.update-unsigned && !Api.update-no-prompt : Label {
+            text: @tr("This copy of Shellglow wasn't installed by its installer, so it can't replace itself. Download the file, or update it the way you installed it.");
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        if Api.update-step == 4 : HorizontalLayout {
+            spacing: Theme.s2;
+            Label { text: @tr("Saved to {}.", Api.update-note); color: Theme.good; wrap: word-wrap; horizontal-stretch: 1; vertical-alignment: center; }
+            Button { quiet: true; icon: Icons.folder; text: @tr("Show in folder"); clicked => { Api.update-folder(); } }
+        }
+        if Api.update-step == 6 : Label { text: @tr("The update didn't work: {}", Api.update-note); color: Theme.bad; wrap: word-wrap; }
+        if Api.update-step == 3 : VerticalLayout {
+            spacing: Theme.s2;
+            Label { text: @tr("Downloading and verifying… {} of {} MB", Api.update-done, Api.update-total); color: Theme.soft; }
+            Rectangle {
+                height: 6px * Theme.scale;
+                border-radius: self.height / 2;
+                background: Theme.line;
+                accessible-role: progress-indicator;
+                accessible-value: round(Api.update-progress * 100) + "%";
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(Api.update-progress, 0, 1);
+                    border-radius: parent.border-radius;
+                    background: Theme.accent;
+                }
+            }
+        }
+        if Api.update-step == 5 || Api.update-step == 8 : HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: start;
+            Spinner { tone: Theme.accent; }
+            Label { text: @tr("The installer is working. Shellglow closes when it is ready to be replaced."); color: Theme.soft; wrap: word-wrap; horizontal-stretch: 1; }
+        }
+        if Api.update-step == 3 : HorizontalLayout {
+            alignment: end;
+            Button { text: @tr("Cancel"); clicked => { Api.update-cancel(); } }
+        }
+        if Api.update-step == 9 : Label { text: @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", Api.update-version); color: Theme.good; wrap: word-wrap; }
+        // Downloaded and checked; installing closes Shellglow, and sessions are still open.
+        if Api.update-step == 7 : Label {
+            text: @tr("Shellglow {} is downloaded and checked. Installing it closes Shellglow, and the sessions still open will end.", Api.update-version);
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        if Api.update-step == 7 : HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: end;
+            Button { text: @tr("Not now"); clicked => { Api.update-hold(); } }
+            Button { primary: true; danger: true; text: @tr("Close sessions and install"); clicked => { Api.update-install-now(); } }
+        }
+        // On two rows: side by side, in longer languages, they are wider than the card.
+        if !working && (Api.update-file != "" || Api.update-can-install) : HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: end;
+            if Api.update-file != "" : Button { text: @tr("Download"); enabled: Api.update-step != 4; clicked => { Api.update-download(false); } }
+            if Api.update-can-install : Button { primary: true; text: @tr("Install (closes Shellglow)"); clicked => { Api.update-download(true); } }
+        }
+        if !working : HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: end;
+            Button { quiet: true; text: @tr("Skip this version"); clicked => { Api.update-skip(); } }
+            Button { quiet: true; text: @tr("Remind me later"); clicked => { Api.update-later(); } }
+        }
+    }
+
+    // Toasts: completion, warning, error. Each can be dismissed.
+    VerticalLayout {
+        x: root.width - self.width - 20px;
+        y: root.height - self.preferred-height - 20px;
+        width: min(360px * Theme.scale, root.width - 40px);
+        height: self.preferred-height;
+        spacing: 8px;
+        for t in Api.toasts : Rectangle {
+            height: max(44px * Theme.scale, tx.preferred-height + 20px);
+            border-radius: Theme.r2;
+            background: Theme.raised;
+            border-width: 1px;
+            border-color: Theme.line;
+            accessible-role: text;
+            accessible-label: t.text;
+            accessible-live-region: polite;
+            Rectangle { x: 0; width: 4px; background: t.kind == 2 ? Theme.bad : t.kind == 1 ? Theme.warn : Theme.good; }
+            HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 6px;
+                spacing: 8px;
+                tx := Label { text: t.text; wrap: word-wrap; horizontal-stretch: 1; }
+                if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { Api.toast-action(t.id); } } }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { Api.toast-close(t.id); } } }
+            }
+        }
+    }
+
+    TipLayer { width: 100%; height: 100%; }
+
+    // A host card or a tab being carried: a see-through copy of it follows the pointer, as a browser's tab does.
+    if Api.ghost != "" : Ghost {
+        x: Api.ghost-x;
+        y: Api.ghost-y;
+        width: Api.ghost-w;
+        height: Api.ghost-h;
+        title: Api.ghost-title;
+        detail: Api.ghost-detail;
+        icon: Api.ghost-icon;
+        icon-tone: Api.ghost-tone;
+        dot: Api.ghost-dot;
+        target: Api.ghost == "host" ? Api.host-drop-on : Api.drop-panes;
+    }
+
+    // A pane being carried: a see-through copy follows the pointer, saying what it becomes when let go.
+    if Api.drag-pane != "" : Ghost {
+        x: min(Api.drag-x - 24px * Theme.scale, root.width - self.width - 4px);
+        y: min(Api.drag-y - 18px * Theme.scale, root.height - self.height - 4px);
+        width: max(240px * Theme.scale, pane-hint.preferred-width + 2 * Theme.s5);
+        height: 52px * Theme.scale;
+        title: @tr("Terminal");
+        detail: Api.drag-hint == 1 ? @tr("Own tab") : Api.drag-hint == 2 ? @tr("Own window") : Api.drop-pane != "" ? @tr("Change places") : @tr("Drag to the tabs, or out of the window");
+        icon: Icons.terminal;
+        target: Api.drag-hint > 0 || Api.drop-pane != "";
+        pane-hint := Text { visible: false; text: parent.detail; font-size: Theme.t-small; }
+    }
+}
+
+// A newer version, offered in the title bar; while it downloads, how far it is.
+component UpdatePill inherits Hit {
+    property <bool> roomy: Api.win-width >= 1000px * Theme.scale;
+    property <string> words: Api.update-step == 3 && !Api.update-installing ? @tr("Downloading… {}%", round(Api.update-progress * 100))
+        : Api.update-step == 3 ? @tr("Updating… {}%", round(Api.update-progress * 100))
+        : Api.update-step == 5 ? @tr("Installing…")
+        : Api.update-step == 7 ? @tr("Ready to update")
+        : @tr("Update to {}", Api.update-version);
+    name: self.words;
+    width: self.roomy ? pill-text.preferred-width + 36px * Theme.scale : 32px * Theme.scale;
+    border-radius: self.height / 2;
+    background: root.down ? Theme.press : root.hot ? Theme.hover : Theme.accent.with-alpha(0.14);
+    border-width: 1px;
+    border-color: Theme.accent.with-alpha(0.6);
+    clicked => { Api.update-show(); }
+    // Only an arrow on a narrow window: the words come as a tip.
+    property <int> shown;
+    changed hot => {
+        if (root.hot && !root.roomy) { root.shown = Tip.show(root.words, root.absolute-position.x + root.width / 2, root.absolute-position.y, root.height); }
+        else { Tip.hide(root.shown); }
+    }
+    Icon { x: root.roomy ? 9px * Theme.scale : (root.width - self.width) / 2; source: Icons.down; tone: Theme.accent; size: 14px * Theme.scale; }
+    pill-text := Label {
+        visible: root.roomy;
+        x: 27px * Theme.scale;
+        text: root.words;
+        color: Theme.accent;
+        font-size: Theme.t-small;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+}
+
+// Empty parts of the title bar move the window; a double click makes it fill the screen.
+component Grip inherits TouchArea {
+    out property <bool> gone;
+    pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.gone = false; } }
+    moved => {
+        if (self.pressed && !self.gone && (abs((self.mouse-x - self.pressed-x) / 1px) > 3 || abs((self.mouse-y - self.pressed-y) / 1px) > 3)) {
+            self.gone = true;
+            Api.window-do("drag");
+        }
+    }
+    double-clicked => { Api.window-do("max"); }
+}
+
+component WindowButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> name;
+    in property <bool> closes;
+    callback clicked();
+    width: 46px * Theme.scale;
+    accessible-role: button;
+    accessible-label: root.name;
+    accessible-action-default => { root.clicked(); }
+    background: t.pressed ? (closes ? Theme.bad.darker(0.2) : Theme.press) : t.has-hover ? (closes ? Theme.bad : Theme.hover) : transparent;
+    // Maximising moves the button from under its own tip, so the tip goes as soon as it is clicked.
+    t := TouchArea { clicked => { Tip.text = ""; root.clicked(); } }
+    property <bool> hot: t.has-hover;
+    property <int> shown;
+    changed hot => {
+        if (self.hot) { root.shown = Tip.show(root.name, root.absolute-position.x + root.width / 2, root.absolute-position.y, root.height); }
+        else { Tip.hide(root.shown); }
+    }
+    Icon { source: root.icon; tone: t.has-hover && root.closes ? Theme.on-bad : Theme.soft; size: 16px * Theme.scale; }
+}
+
+component WindowButtons inherits HorizontalLayout {
+    WindowButton { icon: Icons.win-min; name: @tr("Minimise"); clicked => { Api.window-do("min"); } }
+    WindowButton { icon: Api.maximized ? Icons.win-back : Icons.win-max; name: Api.maximized ? @tr("Restore") : @tr("Maximise"); clicked => { Api.window-do("max"); } }
+    WindowButton { icon: Icons.close; name: @tr("Close window"); closes: true; clicked => { Api.window-do("close"); } }
+}
+
+// The top of a covered window: it moves the window, and its buttons work, but nothing behind shows.
+component LockBar inherits Rectangle {
+    x: 0;
+    y: 0;
+    width: 100%;
+    height: 44px * Theme.scale;
+    Grip { }
+    HorizontalLayout { alignment: end; WindowButtons { } }
+}
+
+// The tabs of a window.
+component Strip inherits Flickable {
+    in property <bool> adding;
+    property <length> at: self.absolute-position.x;
+    changed at => { Api.strip-x = self.at; }
+    init => { Api.strip-x = self.at; Api.slot = 194px * Theme.scale; }
+    // Tabs get narrower as there are more of them, so all of them and the plus stay in view.
+    property <length> slot: clamp((self.width - 44px * Theme.scale) / max(1, Api.tabs.length), 56px * Theme.scale, 194px * Theme.scale);
+    property <length> told: slot;
+    changed told => { Api.slot = self.told; }
+    content-width: max(self.width, Api.tabs.length * slot + 44px * Theme.scale);
+    interactive: false;
+    Grip { width: root.content-width; height: root.height; }
+    // A tab carried and held over another one for a moment shows that one, so it can be dropped into it.
+    property <int> held-over: -1;
+    property <int> ticks;
+    Timer {
+        interval: 150ms;
+        running: Api.drag-from >= 0;
+        triggered => {
+            if (Api.drag-hover < 0 || Api.drag-hover == Api.drag-from || Api.drag-hover != root.held-over) {
+                root.held-over = Api.drag-hover;
+                root.ticks = 0;
+            } else {
+                root.ticks += 1;
+                if (root.ticks == 4) { Api.peek-tab(root.held-over); }
+            }
+        }
+    }
+    for t[i] in Api.tabs : Tab { data: t; index: i; count: Api.tabs.length; height: root.height; slot: root.slot; }
+    if Api.drop-at >= 0 : Rectangle { x: Api.drop-at * root.slot + 8px; y: 2px; width: 3px; height: root.height - 4px; border-radius: 1.5px; background: Theme.accent; }
+    if root.adding && Api.drag-from < 0 && Api.drop-at < 0 : IconButton { x: Api.tabs.length * root.slot; size: 32px * Theme.scale; icon: Icons.plus; tip: @tr("New tab"); clicked => { Api.new-tab(); } }
+}
+
+// Tabs that were dragged out.
+export component TabWindow inherits Window {
+    in property <string> name;
+    title: root.name;
+    no-frame: true;
+    resize-border-width: 6px;
+    icon: @image-url("icons/logo.svg");
+    preferred-width: 980px;
+    preferred-height: 640px;
+    min-width: 420px;
+    min-height: 260px;
+    background: Theme.ground;
+    default-font-size: Theme.t-body;
+    init => { Api.win-width = self.width; Api.win-height = self.height; }
+    changed width => { Api.win-width = self.width; Tip.text = ""; }
+    changed height => { Api.win-height = self.height; Tip.text = ""; }
+    forward-focus: keys;
+    // Locking hides what had the keyboard: it comes here, so Enter still brings up the main window.
+    property <bool> locked: Api.locked;
+    changed locked => { if (self.locked) { keys.focus(); } }
+    keys := FocusScope {
+        capture-key-pressed(e) => {
+            // Locked: Enter or Space brings up the main window, where it is unlocked; nothing else goes through.
+            // Help's keys still work (ADR 0033).
+            if (Api.locked) {
+                if (e.text == Key.Return || e.text == " ") { Api.window-do("main"); }
+                Api.shortcut(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta);
+                return accept;
+            }
+            if (Api.shortcut(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
+            reject
+        }
+        VerticalLayout {
+            Rectangle {
+                visible: !Api.locked;
+                height: 44px * Theme.scale;
+                background: Theme.panel;
+                Grip { }
+                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                HorizontalLayout {
+                    HorizontalLayout {
+                        padding: 6px;
+                        padding-left: 8px;
+                        Strip { horizontal-stretch: 1; }
+                    }
+                    WindowButtons { }
+                }
+            }
+            Rectangle {
+                visible: !Api.locked;
+                vertical-stretch: 1;
+                TerminalPage { width: 100%; height: 100%; }
+                // An AI program waits for an answer: asked in every window, so it is seen wherever the person is.
+                if Api.approvals.length > 0 : AskBanner {
+                    x: (parent.width - self.width) / 2;
+                    y: Theme.s2;
+                    width: min(parent.width - 2 * Theme.s4, 760px * Theme.scale);
+                }
+            }
+        }
+    }
+    Overlays { width: 100%; height: 100%; visible: !Api.locked; }
+    if Api.locked : Rectangle {
+        background: Theme.ground;
+        TouchArea {}
+        // The window can still be moved, made smaller or closed.
+        LockBar { }
+        // The PIN is typed in the main window, which may be hidden or behind this one.
+        VerticalLayout {
+            alignment: center;
+            spacing: Theme.s3;
+            Label { text: @tr("Shellglow is locked"); horizontal-alignment: center; }
+            HorizontalLayout {
+                alignment: center;
+                Button { text: @tr("Show the main window"); primary: true; clicked => { Api.window-do("main"); } }
+            }
+        }
+    }
+}
+
+// A remote screen, in a window of its own.
+export component ScreenWindow inherits Window {
+    in property <string> name;
+    in property <image> picture;
+    in property <bool> locked;
+    callback key(string, bool);
+    callback pointer(float, float, int, int);
+    callback wheel(float, float, bool);
+    callback show-main();
+    title: @tr("Screen of {}", root.name);
+    background: Theme.ground;
+    preferred-width: max(480px, min(1400px, picture.width * 1px));
+    preferred-height: max(320px, min(900px, picture.height * 1px));
+    property <float> fit: picture.width > 0 ? min(root.width / (picture.width * 1px), root.height / (picture.height * 1px)) : 1;
+    forward-focus: keys;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (!root.locked) { root.key(e.text, true); }
+            else if (e.text == Key.Return || e.text == " ") { root.show-main(); }
+            accept
+        }
+        key-released(e) => { if (!root.locked) { root.key(e.text, false); } accept }
+        if !root.locked : Image {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: root.picture.width * 1px * root.fit;
+            height: root.picture.height * 1px * root.fit;
+            source: root.picture;
+            image-fit: fill;
+            t := TouchArea {
+                pointer-event(e) => {
+                    keys.focus();
+                    root.pointer(self.mouse-x / 1px / root.fit, self.mouse-y / 1px / root.fit,
+                        e.button == PointerEventButton.left ? 0 : e.button == PointerEventButton.middle ? 1 : e.button == PointerEventButton.right ? 2 : 3,
+                        e.kind == PointerEventKind.down ? 0 : e.kind == PointerEventKind.up ? 1 : 2);
+                }
+                scroll-event(e) => { root.wheel(self.mouse-x / 1px / root.fit, self.mouse-y / 1px / root.fit, e.delta-y > 0); accept }
+            }
+        }
+        if root.locked : VerticalLayout {
+            alignment: center;
+            spacing: Theme.s3;
+            Label { text: @tr("Shellglow is locked"); horizontal-alignment: center; }
+            HorizontalLayout {
+                alignment: center;
+                Button { text: @tr("Show the main window"); primary: true; clicked => { root.show-main(); } }
+            }
+        }
+    }
+}
+
+export component App inherits Window {
+    no-frame: true;
+    resize-border-width: 6px;
+    title: (Api.company != "" ? @tr("Shellglow for {}", Api.company) : @tr("Shellglow")) + (Api.title-suffix != "" ? " · " + Api.title-suffix : "");
+    icon: @image-url("icons/logo.svg");
+    preferred-width: 1280px;
+    preferred-height: 820px;
+    min-width: 720px;
+    min-height: 460px;
+    background: Theme.ground;
+    default-font-size: Theme.t-body;
+    init => { Api.win-width = self.width; Api.win-height = self.height; }
+    changed width => { Api.win-width = self.width; Tip.text = ""; }
+    changed height => { Api.win-height = self.height; Tip.text = ""; }
+    // What the system asks for (1 light, 2 dark, 0 not known), followed as it changes: the desktop portal on
+    // Linux may answer after the window is up.
+    out property <int> system-look: Palette.color-scheme == ColorScheme.light ? 1 : Palette.color-scheme == ColorScheme.dark ? 2 : 0;
+    changed system-look => { Api.system-look(); }
+    // A server password typed and not used doesn't stay behind once its page is left, however it was left.
+    property <string> page: Api.page;
+    changed page => { if (self.page != "servers" && Api.server-form.password != "") { Api.server-form.password = ""; } }
+
+    // What Tab goes through on the lock screen: the field, the way to another step, leaving it for later.
+    property <bool> lock-link: Api.lock-mode == 2 || (Api.lock-mode == 1 && Api.lock-recovery) || Api.lock-mode >= 3;
+    property <int> skip-stop: 1 + (self.lock-link ? 1 : 0);
+    property <int> quit-stop: self.skip-stop + (Api.lock-skip ? 1 : 0);
+    property <int> lock-stops: self.quit-stop + (Api.lock-quit ? 1 : 0);
+    // What the lock screen explains under the field, also read out with it.
+    property <string> lock-said: Api.lock-note != "" ? Api.lock-note : Api.lock-mode == 0 ? @tr("Checking the vault…") : Api.lock-mode == 3 ? @tr("The recovery code you were shown when the vault was made opens it here, with a new master password.") : "";
+    forward-focus: keys;
+    keys := FocusScope {
+        // Hidden under the lock: out of the accessibility tree, and nothing in it takes the keyboard.
+        visible: !Api.locked;
+        capture-key-pressed(e) => {
+            if (Api.shortcut(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
+            reject
+        }
+        HorizontalLayout {
+            // The rail
+            rail := Rectangle {
+                // Words beside the icons only when the window has room for them.
+                property <bool> wide: Api.rail-open && Api.win-width >= 900px * Theme.scale;
+                width: self.wide ? Theme.rail : 54px * Theme.scale;
+                background: Theme.panel;
+                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+                VerticalLayout {
+                    padding: Theme.s2;
+                    spacing: 2px;
+                    Rectangle {
+                        height: 48px * Theme.scale;
+                        logo-grip := Grip { clicked => { if (!self.gone) { Api.rail-open = !Api.rail-open; } } }
+                        Image { x: 4px; width: 28px * Theme.scale; height: 28px * Theme.scale; source: Api.company-logo.width > 0 ? Api.company-logo : Icons.logo; }
+                        if rail.wide : Label { x: 42px * Theme.scale; width: parent.width - self.x; text: Api.company != "" ? Api.company : "Shellglow"; font-size: Theme.t-strong + 2px; font-weight: 700; letter-spacing: -0.2px; }
+                    }
+                    Flickable {
+                    vertical-stretch: 1;
+                    content-width: self.width;
+                    // The list and the room it scrolls in are one height, so it starts at its top.
+                    content-height: max(mid.preferred-height, self.height);
+                    mid := VerticalLayout {
+                    width: parent.width;
+                    height: parent.height;
+                    spacing: 2px;
+                    alignment: start;
+                    RailItem { page: "hosts"; icon: Icons.hosts; text: @tr("Hosts"); }
+                    RailItem { page: "terminal"; icon: Icons.terminal; text: @tr("Terminals"); badge: Api.terminals; }
+                    RailItem { page: "files"; icon: Icons.files; text: @tr("Files"); }
+                    RailItem { page: "forwards"; icon: Icons.forward; text: @tr("Forwarding"); }
+                    RailItem { page: "snippets"; icon: Icons.snippets; text: @tr("Snippets"); }
+                    RailItem { page: "keys"; icon: Icons.key; text: @tr("Keys"); }
+                    RailItem { page: "logs"; icon: Icons.logs; text: @tr("Logs"); }
+                    RailItem { page: "tools"; icon: Icons.tools; text: @tr("Tools"); }
+                    RailItem { page: "servers"; icon: Icons.server; text: @tr("Local servers"); }
+                    if Api.workspaces.length > 0 && rail.wide : Label { height: 30px; text: "   " + @tr("Workspaces"); font-size: Theme.t-small; color: Theme.faint; font-weight: 600; }
+                    if rail.wide : VerticalLayout {
+                        for w in Api.workspaces : Rectangle {
+                            height: 32px * Theme.scale;
+                            border-radius: Theme.r1;
+                            background: wt.has-hover || wf.has-focus ? Theme.hover : transparent;
+                            accessible-role: button;
+                            accessible-label: w.title;
+                            accessible-action-default => { Api.workspace-open(w.id); }
+                            wf := FocusScope { width: 0px; x: 0; key-pressed(e) => { if (e.text == " " || e.text == "\n") { Api.workspace-open(w.id); return accept; } if (e.text == Key.Delete) { Api.workspace-remove(w.id); return accept; } reject } }
+                            wt := TouchArea { clicked => { Api.workspace-open(w.id); } }
+                            if wf.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r1; }
+                            Icon { x: 12px; source: Icons.grid; tone: Theme.faint; size: 14px * Theme.scale; }
+                            Label { x: 40px * Theme.scale; width: parent.width - self.x - 34px * Theme.scale; text: w.title; color: Theme.soft; }
+                            if wt.has-hover : IconButton { size: 24px * Theme.scale; x: parent.width - self.width - 4px; icon: Icons.close; tip: @tr("Remove"); clicked => { Api.workspace-remove(w.id); } }
+                        }
+                    }
+                    }
+                    }
+                    RailItem { page: "ai"; icon: Icons.ai; text: Api.ai-on ? @tr("AI access: on") : @tr("AI access"); badge: Api.approvals.length; }
+                    RailItem { page: "settings"; icon: Icons.settings; text: @tr("Settings"); }
+                }
+            }
+            VerticalLayout {
+                // Tabs and the palette
+                Rectangle {
+                    height: 44px * Theme.scale;
+                    background: Theme.panel;
+                    Grip { }
+                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                    HorizontalLayout {
+                      HorizontalLayout {
+                        padding: 6px;
+                        padding-left: 8px;
+                        spacing: 4px;
+                        Strip { horizontal-stretch: 1; adding: true; }
+                        if Api.update-pill || Api.update-step == 3 || Api.update-step == 5 || Api.update-step == 7 : UpdatePill { }
+                        // Help on what is in view: here, or with F1 anywhere.
+                        VerticalLayout { alignment: center; IconButton { icon: Icons.help; tip: Api.help-keys != "" ? @tr("Help ({})", Api.help-keys) : @tr("Help"); clicked => { Api.help-open(); } } }
+                        palette-button := Rectangle {
+                            width: clamp(Api.win-width * 0.2, 40px * Theme.scale, 250px * Theme.scale);
+                            property <bool> roomy: self.width > 150px * Theme.scale;
+                            border-radius: Theme.r1;
+                            background: pt.has-hover ? Theme.hover : Theme.ground;
+                            border-width: 1px;
+                            border-color: Theme.line;
+                            accessible-role: button;
+                            accessible-label: @tr("Command palette");
+                            accessible-action-default => { Api.palette-open = true; Api.palette-search(""); }
+                            pt := TouchArea { clicked => { Api.palette-open = true; Api.palette-search(""); } }
+                            Icon { x: palette-button.roomy ? 10px : (parent.width - self.width) / 2; source: Icons.search; tone: Theme.faint; size: 14px * Theme.scale; }
+                            if palette-button.roomy : Label { x: 16px + 14px * Theme.scale; width: parent.width - self.x - 70px * Theme.scale; text: @tr("Go to or run…"); color: Theme.faint; }
+                            if palette-button.roomy : Label { x: parent.width - self.width - 10px; width: 60px * Theme.scale; text: Api.palette-keys; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: right; }
+                        }
+                      }
+                      WindowButtons { }
+                    }
+                }
+                pages := Rectangle {
+                    vertical-stretch: 1;
+                    clip: true;
+                    if Api.page == "hosts" : HostsPage { width: 100%; height: 100%; }
+                    TerminalPage { width: 100%; height: 100%; visible: Api.page == "terminal"; }
+                    if Api.page == "files" : FilesPage { width: 100%; height: 100%; }
+                    if Api.page == "forwards" : ForwardsPage { width: 100%; height: 100%; }
+                    if Api.page == "snippets" : SnippetsPage { width: 100%; height: 100%; }
+                    if Api.page == "keys" : KeysPage { width: 100%; height: 100%; }
+                    if Api.page == "logs" : LogsPage { width: 100%; height: 100%; }
+                    if Api.page == "tools" : ToolsPage { width: 100%; height: 100%; }
+                    if Api.page == "servers" : ServersPage { width: 100%; height: 100%; }
+                    if Api.page == "ai" : AiPage { width: 100%; height: 100%; }
+                    if Api.page == "settings" : SettingsPage { width: 100%; height: 100%; }
+                    // An AI program waits for an answer while another page is open: asked here too.
+                    if Api.approvals.length > 0 && Api.page != "ai" : AskBanner {
+                        x: (parent.width - self.width) / 2;
+                        y: Theme.s2;
+                        width: min(parent.width - 2 * Theme.s4, 760px * Theme.scale);
+                    }
+                }
+            }
+        }
+    }
+
+    // The host sheet comes from the right and leaves the same way. Only how far out it is moves (0 gone, 1 out),
+    // never its place: so a window resized quickly keeps the sheet at its edge, and a closed one out of sight.
+    host-sheet := HostSheet {
+        property <float> out: Api.sheet-open ? 1 : 0;
+        animate out { duration: Theme.m-sheet; easing: Theme.e-out; }
+        width: min(Theme.sheet, root.width);
+        x: root.width - self.width * self.out;
+        y: 44px * Theme.scale;
+        height: root.height - self.y;
+        // Shown from the moment it opens, so its first field can take the keyboard while it slides in.
+        visible: !Api.locked && (Api.sheet-open || self.out > 0);
+    }
+
+    if Api.palette-open : Rectangle {
+        visible: !Api.locked;
+        background: Theme.veil;
+        TouchArea { clicked => { Api.palette-open = false; } }
+        Rectangle {
+            y: 76px;
+            width: min(620px * Theme.scale, parent.width - 60px);
+            property <bool> nothing: Api.palette.length == 0 && pf.text != "";
+            height: min(60px * Theme.scale + min(9, Api.palette.length) * 46px * Theme.scale + (Api.palette.length > 0 ? 8px : 0px) + (self.nothing ? 40px * Theme.scale : 0px), parent.height - 96px);
+            x: (parent.width - self.width) / 2;
+            border-radius: Theme.r3;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            clip: true;
+            TouchArea { }
+            VerticalLayout {
+                padding: 10px;
+                spacing: 6px;
+                pf := Field {
+                    icon: Icons.search;
+                    placeholder: @tr("A host, a page, a snippet, or ssh user@host");
+                    init => { self.grab(); }
+                    edited(t) => { Api.palette-search(t); }
+                    accepted(t) => { Api.palette-run(Api.palette-index); }
+                    key(e) => {
+                        if (e.text == Key.Escape) { Api.palette-open = false; return true; }
+                        if (e.text == Key.DownArrow) { Api.palette-index = min(Api.palette.length - 1, Api.palette-index + 1); list.show(); return true; }
+                        if (e.text == Key.UpArrow) { Api.palette-index = max(0, Api.palette-index - 1); list.show(); return true; }
+                        false
+                    }
+                }
+                if Api.palette.length == 0 && pf.text != "" : Label {
+                    height: 40px * Theme.scale;
+                    text: @tr("Nothing found. Try another word, or ssh user@host to connect.");
+                    color: Theme.soft;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    wrap: word-wrap;
+                }
+                list := Flickable {
+                    vertical-stretch: 1;
+                    content-height: Api.palette.length * 46px * Theme.scale;
+                    property <length> one: 46px * Theme.scale;
+                    function show() {
+                        if (Api.palette-index * self.one + self.content-y < 0px) { self.content-y = -Api.palette-index * self.one; }
+                        if ((Api.palette-index + 1) * self.one + self.content-y > self.height) { self.content-y = self.height - (Api.palette-index + 1) * self.one; }
+                    }
+                    for p[i] in Api.palette : Rectangle {
+                        y: i * list.one;
+                        height: list.one;
+                        border-radius: Theme.r1;
+                        background: i == Api.palette-index ? Theme.tint : pa.has-hover ? Theme.hover : transparent;
+                        accessible-role: list-item;
+                        accessible-label: p.title;
+                        pa := TouchArea { clicked => { Api.palette-run(i); } }
+                        Icon { x: 12px; source: Icons.named(p.icon); tone: i == Api.palette-index ? Theme.accent : Theme.soft; }
+                        Label { x: 22px + 20px * Theme.scale; width: max(0px, parent.width * 0.55 - self.x - 8px * Theme.scale); text: p.title; font-weight: 500; }
+                        Label { x: parent.width * 0.55; width: parent.width * 0.45 - 14px; text: p.detail; color: Theme.soft; font-size: Theme.t-small; horizontal-alignment: right; }
+                    }
+                }
+            }
+        }
+    }
+
+    if Api.import-step > 0 : Dialog {
+        visible: !Api.locked;
+        hold: true;
+        card-width: 560px * Theme.scale;
+        title: Api.import-step == 1 ? @tr("Where are your hosts now?") : Api.import-step == 2 ? Api.import-title : @tr("This is what was found");
+        under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
+        property <int> step: Api.import-step;
+        changed step => { if (!self.under) { self.take-keyboard(); } }
+        dismissed => { Api.import-close(); }
+        if Api.import-step == 1 : Flickable {
+            height: min(Api.import-sources.length * 54px * Theme.scale, root.height - 200px);
+            content-height: Api.import-sources.length * 54px * Theme.scale;
+            VerticalLayout {
+                alignment: start;
+                spacing: 2px;
+                for r in Api.import-sources : Line { icon: Icons.named(r.icon); title: r.title; detail: r.detail; clicked => { Api.import-pick(r.id); } }
+            }
+        }
+        if Api.import-step == 2 : Label { text: Api.import-how; wrap: word-wrap; color: Theme.text; }
+        if Api.import-step == 3 : Flickable {
+            height: clamp(Api.import-rows.length * 54px * Theme.scale, 54px * Theme.scale, max(120px, min(330px * Theme.scale, root.height - 320px)));
+            content-height: Api.import-rows.length * 54px * Theme.scale;
+            VerticalLayout {
+                alignment: start;
+                spacing: 2px;
+                for r in Api.import-rows : Line { plain: true; accessible-role: list-item; icon: Icons.named(r.icon); icon-tone: r.on ? Theme.accent : Theme.faint; title: r.title; detail: r.detail; }
+            }
+        }
+        if Api.import-step == 3 && Api.import-warnings.length > 0 : Flickable {
+            height: min(110px * Theme.scale, notes.preferred-height);
+            content-height: notes.preferred-height;
+            notes := VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                for w in Api.import-warnings : Label { text: w; wrap: word-wrap; font-size: Theme.t-small; color: Theme.warn; }
+            }
+        }
+        if Api.import-step < 3 : Label { text: @tr("Passwords are never imported."); font-size: Theme.t-small; color: Theme.soft; }
+        if Api.import-problem != "" : Label { text: Api.import-problem; wrap: word-wrap; color: Theme.bad; }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            if Api.import-step > 1 : Button { quiet: true; icon: Icons.left; text: @tr("Back"); clicked => { if (Api.import-step == 3) { Api.import-step = 2; } else { Api.import-open(); } } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: @tr("Cancel"); clicked => { Api.import-close(); } }
+            if Api.import-step == 2 && Api.import-sheet : Button { text: @tr("Save an empty sheet"); clicked => { Api.import-template(); } }
+            if Api.import-step == 2 : Button { text: @tr("Choose file"); primary: !Api.import-here; clicked => { Api.import-read(false); } }
+            if Api.import-step == 2 && Api.import-here : Button { text: @tr("Read from this computer"); primary: true; clicked => { Api.import-read(true); } }
+            if Api.import-step == 3 : Button { text: Api.import-yes; primary: true; clicked => { Api.import-apply(); } }
+        }
+    }
+
+    if Api.passbolt-open : passbolt := Dialog {
+        visible: !Api.locked;
+        title: @tr("Connect Passbolt");
+        // Everything Connect needs: an address, a key file that holds a key, and its passphrase.
+        property <bool> passbolt-given: Api.passbolt-address != "" && Api.passbolt-key != "" && Api.passbolt-key-problem == "" && phrase.text != "";
+        keep: true;
+        card-width: 560px * Theme.scale;
+        under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
+        dismissed => { Api.manager-cancel(); Api.passbolt-open = false; Api.questions-again(); }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            Button { primary: Api.passbolt-cloud; quiet: !Api.passbolt-cloud; checkable: true; checked: Api.passbolt-cloud; enabled: !Api.passbolt-address-fixed && !Api.manager-busy; text: @tr("Passbolt Cloud"); clicked => { Api.passbolt-cloud = true; if (Api.passbolt-address == "") { Api.passbolt-address = "https://cloud.passbolt.com/"; } address.grab(); } }
+            Button { primary: !Api.passbolt-cloud; quiet: Api.passbolt-cloud; checkable: true; checked: !Api.passbolt-cloud; enabled: !Api.passbolt-address-fixed && !Api.manager-busy; text: @tr("Self-hosted"); clicked => { Api.passbolt-cloud = false; if (Api.passbolt-address == "https://cloud.passbolt.com/") { Api.passbolt-address = ""; } address.grab(); } }
+        }
+        Label {
+            text: Api.passbolt-address-fixed ? @tr("Your organisation sets this address.")
+                : Api.passbolt-cloud
+                ? @tr("Your organisation's Passbolt address is the one you open in your browser.")
+                : @tr("The address of your own Passbolt server.");
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        // The first thing there is to type takes the keyboard: the key, when the address is the organisation's.
+        address := Field { label: @tr("Address"); placeholder: "https://"; mono: true; enabled: !Api.manager-busy && !Api.passbolt-address-fixed; text <=> Api.passbolt-address; init => { if (!passbolt.under) { if (Api.passbolt-address-fixed) { keyf.grab(); } else { self.grab(); } } } accepted => { keyf.grab(); } }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            keyf := Field { horizontal-stretch: 1; accepted => { phrase.grab(); } label: @tr("Private key: passbolt-recovery-kit.asc or passbolt_private.asc (either works)"); mono: true; enabled: !Api.manager-busy; problem: Api.passbolt-key-problem; text <=> Api.passbolt-key; edited => { Api.passbolt-key-problem = ""; } }
+            // Beside the field itself, not its problem, however many lines that takes.
+            VerticalLayout { alignment: start; padding-top: keyf.label-room; Button { icon: Icons.folder; text: @tr("Choose file"); enabled: !Api.manager-busy; clicked => { Api.passbolt-key-pick(); } } }
+        }
+        phrase := Field {
+            label: @tr("Passphrase of that key");
+            secret: true;
+            enabled: !Api.manager-busy;
+            // Enter with something still missing goes to it.
+            accepted => {
+                if (passbolt.passbolt-given) { Api.passbolt-connect(Api.passbolt-address, Api.passbolt-key, self.text); }
+                else if (Api.passbolt-address == "") { address.grab(); }
+                else if (Api.passbolt-key == "" || Api.passbolt-key-problem != "") { keyf.grab(); }
+            }
+        }
+        Label {
+            text: @tr("Shellglow keeps the key and its passphrase in its encrypted vault and signs in to your Passbolt server itself when it reads a password: nothing else needs installing. Accounts that ask for a second step (MFA) when signing in aren't supported yet.");
+            font-size: Theme.t-small;
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        // Always there, so a screen reader says a problem as soon as it appears.
+        Label { visible: Api.manager-problem != ""; height: Api.manager-problem != "" ? self.preferred-height : 0px; text: Api.manager-problem; color: Theme.bad; wrap: word-wrap; accessible-live-region: polite; }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: @tr("Cancel"); clicked => { Api.manager-cancel(); Api.passbolt-open = false; Api.questions-again(); } }
+            Button {
+                primary: true;
+                busy: Api.manager-busy;
+                text: Api.manager-busy ? @tr("Connecting…") : @tr("Connect");
+                description: Api.manager-busy ? @tr("Press again to stop.") : "";
+                // Pressed while it works: taken back; not by the second click of a double-click, nor by a key
+                // held down, which come just after it started.
+                // Greyed until everything it needs is given.
+                enabled: Api.manager-busy || passbolt.passbolt-given;
+                clicked => { if (Api.manager-busy) { Api.manager-take-back(); } else { Api.passbolt-connect(Api.passbolt-address, Api.passbolt-key, phrase.text); } }
+            }
+        }
+    }
+
+    if Api.bitwarden-open : bitwarden := Dialog {
+        visible: !Api.locked;
+        title: @tr("Connect Bitwarden");
+        keep: true;
+        card-width: 560px * Theme.scale;
+        under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
+        // Less room than the card was made for (large text, a small window): the choices go one under another.
+        property <bool> stacked: self.width - self.margin < self.card-width;
+        // Its account found on a cloud (or a server already given): the keyboard goes on to the API key.
+        property <int> at: Api.bitwarden-where;
+        changed at => { if (!self.under && (self.at != 2 || Api.bitwarden-address != "")) { client.grab(); } }
+        // Enter in the last field with the address still missing.
+        property <int> want-address;
+        property <bool> bitwarden-given: client.text != "" && secret.text != "" && master.text != "" && (Api.bitwarden-where != 2 || Api.bitwarden-address != "");
+        dismissed => { Api.manager-cancel(); Api.bitwarden-open = false; Api.questions-again(); }
+        if !bitwarden.stacked : HorizontalLayout {
+            spacing: Theme.s2;
+            Button { primary: Api.bitwarden-where == 0; quiet: Api.bitwarden-where != 0; checkable: true; checked: Api.bitwarden-where == 0; enabled: !Api.manager-busy; text: @tr("Bitwarden cloud (US)"); clicked => { Api.bitwarden-where = 0; client.grab(); } }
+            Button { primary: Api.bitwarden-where == 1; quiet: Api.bitwarden-where != 1; checkable: true; checked: Api.bitwarden-where == 1; enabled: !Api.manager-busy; text: @tr("Bitwarden cloud (EU)"); clicked => { Api.bitwarden-where = 1; client.grab(); } }
+            Button { primary: Api.bitwarden-where == 2; quiet: Api.bitwarden-where != 2; checkable: true; checked: Api.bitwarden-where == 2; enabled: !Api.manager-busy; text: @tr("Self-hosted"); clicked => { Api.bitwarden-where = 2; if (Api.bitwarden-address != "") { client.grab(); } } }
+        }
+        if bitwarden.stacked : VerticalLayout {
+            spacing: Theme.s2;
+            Button { primary: Api.bitwarden-where == 0; quiet: Api.bitwarden-where != 0; checkable: true; checked: Api.bitwarden-where == 0; enabled: !Api.manager-busy; text: @tr("Bitwarden cloud (US)"); clicked => { Api.bitwarden-where = 0; client.grab(); } }
+            Button { primary: Api.bitwarden-where == 1; quiet: Api.bitwarden-where != 1; checkable: true; checked: Api.bitwarden-where == 1; enabled: !Api.manager-busy; text: @tr("Bitwarden cloud (EU)"); clicked => { Api.bitwarden-where = 1; client.grab(); } }
+            Button { primary: Api.bitwarden-where == 2; quiet: Api.bitwarden-where != 2; checkable: true; checked: Api.bitwarden-where == 2; enabled: !Api.manager-busy; text: @tr("Self-hosted"); clicked => { Api.bitwarden-where = 2; if (Api.bitwarden-address != "") { client.grab(); } } }
+        }
+        Label {
+            text: Api.bitwarden-where == 2
+                ? @tr("The address of your own Bitwarden server.")
+                : Api.bitwarden-where == 1 ? @tr("Your account at vault.bitwarden.eu.") : @tr("Your account at vault.bitwarden.com.");
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        // Enter goes on to what is still to be typed; in the last one, it connects.
+        // The first thing still to type takes the keyboard.
+        if Api.bitwarden-where == 2 : Field { label: @tr("Address"); placeholder: "https://"; mono: true; enabled: !Api.manager-busy; text <=> Api.bitwarden-address; init => { if (self.text == "" && !bitwarden.under) { self.grab(); } } accepted => { client.grab(); } property <int> wanted: bitwarden.want-address; changed wanted => { self.grab(); } }
+        client := Field { label: @tr("API key: client_id"); placeholder: "user.…"; mono: true; enabled: !Api.manager-busy; init => { if (!bitwarden.under && (Api.bitwarden-where != 2 || Api.bitwarden-address != "")) { self.grab(); } } accepted => { secret.grab(); } }
+        secret := Field { label: @tr("API key: client_secret"); secret: true; mono: true; enabled: !Api.manager-busy; accepted => { master.grab(); } }
+        master := Field {
+            label: @tr("Master password");
+            secret: true;
+            enabled: !Api.manager-busy;
+            // Enter with something still missing goes to it.
+            accepted => {
+                if (bitwarden.bitwarden-given) { Api.bitwarden-connect(Api.bitwarden-where, Api.bitwarden-address, client.text, secret.text, self.text); }
+                else if (Api.bitwarden-where == 2 && Api.bitwarden-address == "") { bitwarden.want-address += 1; }
+                else if (client.text == "") { client.grab(); }
+                else if (secret.text == "") { secret.grab(); }
+            }
+        }
+        Label {
+            text: @tr("Your personal API key is in the web vault, under Account settings > Security > Keys > API key. Shellglow keeps it and your master password in its encrypted vault and hands them to Bitwarden's own command-line program (bw) to sign in and open your vault. The key that opens the vault stays in memory only.");
+            font-size: Theme.t-small;
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        Label {
+            text: @tr("If you also use bw yourself: connecting signs it out of any other account and points it at this server.");
+            font-size: Theme.t-small;
+            color: Theme.soft;
+            wrap: word-wrap;
+        }
+        // Always there, so a screen reader says a problem as soon as it appears.
+        Label { visible: Api.manager-problem != ""; height: Api.manager-problem != "" ? self.preferred-height : 0px; text: Api.manager-problem; color: Theme.bad; wrap: word-wrap; accessible-live-region: polite; }
+        if bitwarden.stacked : HorizontalLayout { alignment: start; Button { quiet: true; text: @tr("Get the program"); clicked => { Api.open-web("https://bitwarden.com/help/cli/"); } } }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            if !bitwarden.stacked : Button { quiet: true; text: @tr("Get the program"); clicked => { Api.open-web("https://bitwarden.com/help/cli/"); } }
+            Rectangle { horizontal-stretch: 1; }
+            Button { text: @tr("Cancel"); clicked => { Api.manager-cancel(); Api.bitwarden-open = false; Api.questions-again(); } }
+            Button {
+                primary: true;
+                busy: Api.manager-busy;
+                text: Api.manager-busy ? @tr("Connecting…") : @tr("Connect");
+                description: Api.manager-busy ? @tr("Press again to stop.") : "";
+                // Pressed while it works: taken back; not by the second click of a double-click, nor by a key
+                // held down, which come just after it started.
+                // Greyed until everything it needs is given.
+                enabled: Api.manager-busy || bitwarden.bitwarden-given;
+                clicked => { if (Api.manager-busy) { Api.manager-take-back(); } else { Api.bitwarden-connect(Api.bitwarden-where, Api.bitwarden-address, client.text, secret.text, master.text); } }
+            }
+        }
+    }
+
+    // Proton Pass is on and its program isn't found (ADR 0025 §A2): where to get it, Proton's own command for this
+    // computer, and, when the organisation allows it, running that command in a terminal tab the person watches.
+    if Api.pass-install-open : Dialog {
+        visible: !Api.locked;
+        title: @tr("Install Proton Pass's program");
+        hold: true;
+        card-width: 560px * Theme.scale;
+        under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
+        dismissed => { Api.pass-install-do("close"); }
+        Label { text: @tr("Shellglow reads Proton Pass through Proton's own command-line program, pass-cli, which isn't installed on this computer, or isn't where Shellglow looks."); color: Theme.soft; wrap: word-wrap; }
+        Label { text: @tr("Proton's installation page has the steps. This is its command for this computer:"); color: Theme.soft; wrap: word-wrap; }
+        Rectangle {
+            height: command.preferred-height + 2 * Theme.s3;
+            border-radius: Theme.r1;
+            background: Theme.ground;
+            border-width: 1px;
+            border-color: Theme.line;
+            accessible-role: text;
+            accessible-label: @tr("Command");
+            accessible-value: Api.pass-install-command;
+            command := Label {
+                x: Theme.s3;
+                width: parent.width - 2 * Theme.s3;
+                text: Api.pass-install-command;
+                font-family: Theme.mono;
+                wrap: char-wrap;
+                accessible-role: none;
+            }
+        }
+        if Api.pass-install-can : Label { text: @tr("Install it for me runs that command in a new terminal tab, where you see everything it does and answer anything it asks. Shellglow checks again when it ends."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+        // Always there, so a screen reader says it as soon as it changes.
+        Label { visible: Api.pass-install-note != ""; height: Api.pass-install-note != "" ? self.preferred-height : 0px; text: Api.pass-install-note; color: Theme.soft; wrap: word-wrap; accessible-live-region: polite; }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            Button { quiet: true; text: @tr("Installation page"); clicked => { Api.pass-install-do("page"); } }
+            Button { quiet: true; text: @tr("Copy the command"); clicked => { Api.pass-install-do("copy"); } }
+            Rectangle { horizontal-stretch: 1; }
+        }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: end;
+            Button { text: @tr("Close"); clicked => { Api.pass-install-do("close"); } }
+            Button { text: @tr("Check again"); primary: !Api.pass-install-can; clicked => { Api.pass-install-do("check"); } }
+            if Api.pass-install-can : Button { text: @tr("Install it for me"); primary: true; clicked => { Api.pass-install-do("install"); } }
+        }
+    }
+
+    if Api.reservations-open : reservations := Dialog {
+        visible: !Api.locked;
+        title: @tr("DHCP reservations");
+        hold: true;
+        // What is typed isn't thrown away by a click beside it.
+        keep: true;
+        under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
+        // Added: the fields are emptied for the next one.
+        property <int> added: Api.reserved;
+        changed added => { mac.text = ""; ip.text = ""; if (!self.under) { mac.grab(); } }
+        card-width: 560px * Theme.scale;
+        dismissed => { Api.reservations-open = false; }
+        Label { text: @tr("These devices always get the same address."); color: Theme.soft; wrap: word-wrap; }
+        Rectangle {
+            height: clamp(Api.reservations.length * 40px * Theme.scale + 8px, 48px * Theme.scale, 280px * Theme.scale);
+            border-radius: Theme.r1;
+            background: Theme.ground;
+            border-width: 1px;
+            border-color: Theme.line;
+            clip: true;
+            if Api.reservations.length == 0 : Label { x: 12px; text: @tr("None yet."); color: Theme.soft; }
+            Flickable {
+                content-height: Api.reservations.length * 40px * Theme.scale + 8px;
+                VerticalLayout {
+                    alignment: start;
+                    padding: 4px;
+                    for r in Api.reservations : HorizontalLayout {
+                        height: 40px * Theme.scale;
+                        padding-left: 10px;
+                        spacing: Theme.s3;
+                        Label { width: 200px * Theme.scale; text: r.title; font-family: Theme.mono; vertical-alignment: center; }
+                        Label { horizontal-stretch: 1; text: r.detail; font-family: Theme.mono; vertical-alignment: center; }
+                        VerticalLayout { alignment: center; IconButton { icon: Icons.trash; tip: @tr("Remove {}", r.title); clicked => { reservations.take-keyboard(); Api.unreserve(r.id); } } }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            mac := Field { horizontal-stretch: 1; label: @tr("Hardware (MAC) address"); placeholder: "aa:bb:cc:dd:ee:ff"; mono: true; accepted => { ip.grab(); } }
+            ip := Field { horizontal-stretch: 1; label: @tr("Address"); placeholder: "192.168.1.50"; mono: true; accepted => { Api.reserve(mac.text, ip.text); } }
+            VerticalLayout { alignment: end; Button { primary: true; icon: Icons.plus; text: @tr("Add"); clicked => { Api.reserve(mac.text, ip.text); } } }
+        }
+        HorizontalLayout { alignment: end; Button { text: @tr("Done"); clicked => { Api.reservations-open = false; } } }
+    }
+
+    if Api.ai-add-open : Dialog {
+        visible: !Api.locked;
+        title: @tr("Add an AI program");
+        hold: true;
+        card-width: 580px * Theme.scale;
+        under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
+        dismissed => { Api.ai-add-open = false; }
+        Label { text: @tr("Each program gets a key of its own, so it can have rules of its own."); color: Theme.soft; wrap: word-wrap; }
+        VerticalLayout {
+            spacing: 4px;
+            if Api.ai-addable.length == 0 : Label { text: @tr("No other AI program was found on this computer."); color: Theme.faint; font-size: Theme.t-small; wrap: word-wrap; }
+            for p in Api.ai-addable : Line { plain: true; accessible-role: list-item; wrap: true;
+                icon: Icons.ai;
+                icon-tone: Theme.soft;
+                title: p.title;
+                detail: @tr("Found on this computer");
+                room: 150px * Theme.scale;
+                Button {
+                    x: parent.width - self.width - 8px;
+                    y: (parent.height - self.height) / 2;
+                    width: 136px * Theme.scale;
+                    primary: true;
+                    text: @tr("Connect");
+                    clicked => { Api.ai-add-open = false; Api.ai-connect(p.id, true); }
+                }
+            }
+            if !Api.web-on : Line { plain: true; accessible-role: list-item; wrap: true;
+                icon: Icons.globe;
+                icon-tone: Theme.soft;
+                title: @tr("Assistants on the web");
+                detail: @tr("Only for assistants used in a web browser, through a tunnel you open. Programs on this computer connect above, without it.");
+                room: 150px * Theme.scale;
+                Button {
+                    x: parent.width - self.width - 8px;
+                    y: (parent.height - self.height) / 2;
+                    width: 136px * Theme.scale;
+                    text: @tr("Turn on");
+                    clicked => { Api.ai-add-open = false; Api.web-toggle(true); }
+                }
+            }
+            Line { plain: true; accessible-role: list-item; wrap: true;
+                icon: Icons.copy;
+                icon-tone: Theme.soft;
+                title: @tr("Another program");
+                detail: @tr("For a program not listed: copy the command it should run");
+                room: 150px * Theme.scale;
+                Button {
+                    x: parent.width - self.width - 8px;
+                    y: (parent.height - self.height) / 2;
+                    width: 136px * Theme.scale;
+                    text: @tr("Copy command");
+                    clicked => { Api.ai-copy(); }
+                }
+            }
+        }
+        HorizontalLayout { alignment: end; Button { text: @tr("Done"); clicked => { Api.ai-add-open = false; } } }
+    }
+
+    if Api.picker-open : Dialog {
+        visible: !Api.locked;
+        hold: true;
+        title: Api.compare-folders ? @tr("Choose a folder") : @tr("Choose a file");
+        card-width: 620px * Theme.scale;
+        under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
+        dismissed => { Api.picker-open = false; }
+        Side { height: min(440px * Theme.scale, root.height - 180px); data <=> Api.picker; which: 3; }
+    }
+
+    // New keys for an action (ADR 0033): pressed, shown, then saved or not. Esc cancels; nothing is saved until
+    // Save (or Replace) is pressed.
+    if Api.recording != "" : Dialog {
+        visible: !Api.locked;
+        // The keyboard goes to the listening below, not to the card.
+        hold: false;
+        keep: true;
+        title: @tr("Keys for {}", Api.recording-title);
+        under: Api.asking || Api.prompt-open;
+        dismissed => { Api.shortcut-cancel(); }
+        accepted => { if (Api.record-state == 1) { Api.shortcut-save(false); } }
+        // While listening, every key goes to the recording, Tab and Esc included (Esc cancels).
+        listen := FocusScope {
+            height: 0px;
+            init => { if (Api.record-listening) { self.focus(); } }
+            property <bool> listening: Api.record-listening;
+            changed listening => { if (self.listening) { self.focus(); } else if (Api.record-state == 1 || Api.record-state == 2) { save.take-focus(); } }
+            key-pressed(e) => {
+                if (Api.shortcut-hear(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
+                reject
+            }
+        }
+        Rectangle {
+            height: 54px * Theme.scale;
+            border-radius: Theme.r2;
+            background: Theme.ground;
+            border-width: 1px;
+            border-color: Api.record-listening ? Theme.accent : Theme.line;
+            Label {
+                text: Api.recorded != "" ? Api.recorded : @tr("Waiting for keys…");
+                color: Api.recorded != "" ? Theme.text : Theme.faint;
+                font-family: Theme.mono;
+                font-size: Theme.t-strong;
+                horizontal-alignment: center;
+                accessible-role: text;
+                accessible-label: Api.recorded != "" ? Api.recorded : @tr("Waiting for keys…");
+            }
+        }
+        // Said as it changes, for a screen reader.
+        Label { text: Api.record-note; color: Api.record-state == 3 ? Theme.bad : Api.record-state == 2 ? Theme.warn : Theme.soft; wrap: word-wrap; accessible-live-region: polite; }
+        HorizontalLayout {
+            alignment: end;
+            spacing: Theme.s2;
+            Button { text: @tr("Cancel"); clicked => { Api.shortcut-cancel(); } }
+            Button { text: @tr("Try again"); enabled: !Api.record-listening; clicked => { Api.shortcut-record(Api.recording); } }
+            save := Button {
+                text: Api.record-state == 2 ? @tr("Replace") : @tr("Save");
+                primary: Api.record-state != 2;
+                danger: Api.record-state == 2;
+                enabled: Api.record-state == 1 || Api.record-state == 2;
+                clicked => { Api.shortcut-save(Api.record-state == 2); }
+            }
+        }
+    }
+
+    if Api.asking && !Api.locked : question := Dialog {
+        title: Api.ask.title;
+        hold: Api.ask.kind == 0 || Api.ask-hold;
+        // Another question in its place, still held: what had the keyboard (its field, its button) is gone.
+        property <int> which: Api.ask.id;
+        changed which => { if (self.hold && !self.under) { self.take-keyboard(); } }
+        under: Api.prompt-open || Api.paste-open || Api.update-open;
+        keep: Api.ask.kind != 0;
+        card-width: 480px * Theme.scale;
+        dismissed => { Api.answer(Api.ask.id, 3); }
+        if Api.ask.text != "" : Label { text: Api.ask.text; wrap: word-wrap; color: Api.ask.danger ? Theme.bad : Theme.soft; }
+        if Api.ask.detail != "" : Rectangle { border-radius: Theme.r1; background: Theme.ground; height: told.preferred-height + 20px; told := Label { x: 12px; y: 10px; width: parent.width - 24px; text: Api.ask.detail; wrap: char-wrap; overflow: clip; font-family: Theme.mono; font-size: Theme.t-small; } }
+        // Logins a password manager keeps for this host (ADR 0025): used only when picked, the password never shown.
+        if Api.ask.kind == 2 && Api.ask-logins.length > 0 : VerticalLayout {
+            spacing: Theme.s2;
+            Label { text: Api.ask-logins.length == 1 ? @tr("A password manager keeps a login for this host.") : @tr("Your password managers keep logins for this host."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+            for l[i] in Api.ask-logins : Button { text: l; leading: true; primary: Api.ask-login-first; quiet: !Api.ask-login-first; clicked => { Api.ask-use-login(Api.ask.id, i); } }
+            if Api.ask-can-link : Toggle { text: @tr("Link this host to the login I pick"); note: @tr("Next time it signs in with it by itself. Only where the password is kept is saved, never the password."); value: Api.ask-link; changed(v) => { Api.ask-link = v; } }
+            Label { text: @tr("Or type them:"); font-size: Theme.t-small; color: Theme.soft; }
+        }
+        // A password manager that couldn't say what it keeps for this host, quietly (ADR 0031).
+        if Api.ask.kind == 2 && Api.ask-logins-note != "" : Label { text: Api.ask-logins-note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+        if Api.ask.kind == 2 : Field {
+            label: Api.ask.fields[0].label;
+            text: Api.ask.fields[0].text;
+            property <int> which: Api.ask.id;
+            changed which => { self.text = Api.ask.fields[0].text; }
+            edited(t) => { Api.ask-name = t; Api.ask-field(0, t); }
+            accepted => { Api.ask-turn += 1; }
+            init => { if (Api.ask-name == "" && !question.hold && !question.under) { self.grab(); } }
+        }
+        if Api.ask.kind == 2 && Api.ask-name != "" : Field {
+            property <int> turn: Api.ask-turn;
+            property <int> which: Api.ask.id;
+            changed which => { self.text = ""; }
+            label: Api.ask.fields[1].label;
+            placeholder: @tr("Leave empty to sign in with a key");
+            secret: true;
+            edited(t) => { Api.ask-field(1, t); }
+            accepted => { Api.answer(Api.ask.id, 0); }
+            changed turn => { self.grab(); }
+            init => {
+                Api.ask-field(1, "");
+                if (Api.ask.fields[0].text != "" && !question.hold && !question.under) { self.grab(); }
+            }
+        }
+        if Api.ask.kind == 2 && Api.ask-name != "" && Api.ask-can-save : Toggle { text: @tr("Remember this sign-in"); note: @tr("The password is kept in Shellglow's encrypted vault."); value: Api.ask-save; changed(v) => { Api.ask-save = v; } }
+        if Api.ask.kind != 2 : VerticalLayout { spacing: Theme.s3; for f[i] in Api.ask.fields : Field { label: f.label; secret: f.secret; property <int> which: Api.ask.id; changed which => { self.text = ""; } edited(t) => { Api.ask-field(i, t); } accepted => { Api.answer(Api.ask.id, 0); } init => { if (i == 0 && !question.hold && !question.under) { self.grab(); } } } }
+        HorizontalLayout {
+            alignment: end;
+            spacing: Theme.s2;
+            Button { text: @tr("Cancel"); clicked => { Api.answer(Api.ask.id, 2); } }
+            if Api.ask.kind == 0 : Button { text: @tr("Only this time"); clicked => { Api.answer(Api.ask.id, 1); } }
+            Button { text: Api.ask.kind == 0 ? @tr("Trust") : @tr("Continue"); primary: (!Api.ask.danger || Api.ask.kind != 0) && !(Api.ask.kind == 2 && Api.ask-login-first && Api.ask-logins.length > 0); danger: Api.ask.danger && Api.ask.kind == 0; enabled: Api.ask.kind != 2 || Api.ask-name != ""; clicked => { Api.answer(Api.ask.id, 0); } }
+        }
+    }
+
+    // Menus, prompts, toasts and tips go over every dialog.
+    Overlays { width: 100%; height: 100%; visible: !Api.locked; }
+    if Api.locked : Rectangle {
+        background: Theme.ground;
+        TouchArea { }
+        // The window can still be moved, made smaller, or closed (which quits, or goes to the tray).
+        LockBar { }
+        // The keyboard stays on the lock screen: Tab goes round its own controls only.
+        FocusScope {
+            capture-key-pressed(e) => {
+                // Help on the lock screen: the page about it, with help's keys (ADR 0033).
+                if (Api.shortcut(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
+                if (e.text == Key.Tab || e.text == Key.Backtab) {
+                    Api.lock-focus = Math.mod(Api.lock-focus + (e.text == Key.Tab ? 1 : root.lock-stops - 1), root.lock-stops);
+                    return accept;
+                }
+                reject
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: Theme.s3;
+                HorizontalLayout { alignment: center; Icon { source: Icons.lock; size: 40px * Theme.scale; tone: Theme.accent; } }
+                Label { text: @tr("Shellglow is locked"); font-size: Theme.t-title; font-weight: 650; horizontal-alignment: center; }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: Theme.s2;
+                    pin := Field {
+                        // Read out with the field, so a screen reader hears why it is asked again.
+                        accessible-description: Api.lock-problem != "" ? Api.lock-problem : root.lock-said;
+                        // A recovery code is long and read off paper: wider, shown, in letters told apart easily.
+                        width: Api.lock-mode == 3 ? min(400px * Theme.scale, root.width - 160px * Theme.scale) : 220px * Theme.scale;
+                        secret: Api.lock-mode != 3;
+                        mono: Api.lock-mode == 3;
+                        enabled: Api.lock-mode != 0 && !Api.lock-busy;
+                        key(e) => { if (e.text == Key.Escape && Api.lock-mode >= 2) { Api.lock-use-password(); self.text = ""; return true; } false }
+                        property <bool> wanted: Api.lock-focus == 0;
+                        changed wanted => { if (self.wanted && self.enabled) { self.grab(); } }
+                        changed has-focus => { if (self.has-focus) { Api.lock-focus = 0; } }
+                        placeholder: Api.lock-mode == 2 ? @tr("PIN") : Api.lock-mode == 3 ? @tr("Recovery code") : Api.lock-mode == 4 ? @tr("New master password") : Api.lock-mode == 5 ? @tr("New master password again") : @tr("Master password");
+                        accepted(t) => { Api.unlock(t); self.text = ""; }
+                        init => { self.grab(); }
+                        changed enabled => { if (self.enabled) { self.grab(); } }
+                        // Each step starts empty.
+                        property <int> step: Api.lock-mode;
+                        changed step => { self.text = ""; }
+                    }
+                    Button { primary: true; busy: Api.lock-busy || Api.lock-mode == 0; enabled: Api.lock-mode != 0 && !Api.lock-busy; text: Api.lock-mode == 3 || Api.lock-mode == 4 ? @tr("Continue") : @tr("Unlock"); clicked => { Api.unlock(pin.text); pin.text = ""; } }
+                }
+                // Room for the longer messages and for Portuguese: wrapped, never cut.
+                if Api.lock-problem != "" : HorizontalLayout {
+                    alignment: center;
+                    Label {
+                        width: min(420px * Theme.scale, root.width - 2 * Theme.s5);
+                        text: Api.lock-problem;
+                        color: Theme.bad;
+                        font-size: Theme.t-small;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                }
+                if root.lock-said != "" : HorizontalLayout {
+                    alignment: center;
+                    Label {
+                        width: min(420px * Theme.scale, root.width - 2 * Theme.s5);
+                        text: root.lock-said;
+                        color: Theme.soft;
+                        font-size: Theme.t-small;
+                        wrap: word-wrap;
+                        horizontal-alignment: center;
+                    }
+                }
+                if Api.lock-mode == 2 : HorizontalLayout {
+                    alignment: center;
+                    Button { quiet: true; enabled: !Api.lock-busy; text: @tr("Use the master password"); clicked => { Api.lock-use-password(); pin.text = ""; } property <bool> wanted: Api.lock-focus == 1; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = 1; } } }
+                }
+                if Api.lock-mode == 1 && Api.lock-recovery : HorizontalLayout {
+                    alignment: center;
+                    Button { quiet: true; enabled: !Api.lock-busy; text: @tr("Forgot it? Use the recovery code"); clicked => { Api.lock-use-recovery(); pin.text = ""; } property <bool> wanted: Api.lock-focus == 1; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = 1; } } }
+                }
+                if Api.lock-mode >= 3 : HorizontalLayout {
+                    alignment: center;
+                    Button { quiet: true; icon: Icons.left; enabled: !Api.lock-busy; text: @tr("Back"); clicked => { Api.lock-use-password(); pin.text = ""; } property <bool> wanted: Api.lock-focus == 1; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = 1; } } }
+                }
+                if Api.lock-skip : HorizontalLayout {
+                    alignment: center;
+                    Button { quiet: true; text: @tr("Continue without saved passwords"); clicked => { Api.lock-skip-clicked(); pin.text = ""; } property <bool> wanted: Api.lock-focus == root.skip-stop; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = root.skip-stop; } } }
+                }
+                // The vault can't be opened here: a way out besides the window's X.
+                if Api.lock-quit : HorizontalLayout {
+                    alignment: center;
+                    Button { quiet: true; enabled: !Api.lock-busy; text: @tr("Quit Shellglow"); clicked => { Api.lock-quit-clicked(); } property <bool> wanted: Api.lock-focus == root.quit-stop; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = root.quit-stop; } } }
+                }
+            }
+        }
+    }
+    // The organisation's start-up logo, for a moment while Shellglow opens (ADR 0005 B1); only when set.
+    if Api.splash-shown && Api.splash-logo.width > 0 : Rectangle {
+        background: Theme.ground;
+        TouchArea { clicked => { Api.splash-shown = false; } }
+        Image { width: 160px * Theme.scale; height: 160px * Theme.scale; source: Api.splash-logo; image-fit: contain; }
+    }
+}

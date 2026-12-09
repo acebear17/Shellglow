@@ -1,0 +1,101 @@
+# Richtlinien der Organisation {#policies}
+
+Eine Organisation kann Shellglow für die Menschen einrichten, die es verwenden: Einstellungen für sie wählen, einige davon sperren, begrenzen, was KI-Programme tun dürfen, eine Liste von Hosts vorgeben und ihren eigenen Namen und ihr Logo hinzufügen. Diese Vorgaben heißen Richtlinien. Sie werden von einem Administrator festgelegt, nie in Shellglow selbst.
+
+Es gibt zwei Arten:
+
+- **Verwaltete** Richtlinien entscheiden eine Einstellung. Sie zeigt **Von Ihrer Organisation festgelegt** oder **Von Ihrer Organisation verwaltet** und kann in Shellglow nicht geändert werden.
+- **Empfohlene** Richtlinien wählen nur den Anfangswert. Sie können ihn in den **Einstellungen** weiterhin ändern.
+
+Richtlinien können für den ganzen Computer oder für eine Person gelten. Fast jede Einstellung in Shellglow kann per Richtlinie festgelegt werden, und manche, etwa die Regeln des Tresors und die Liste der erlaubten Passwort-Manager, nur per Richtlinie.
+
+Ein Wert, den Shellglow nicht verwenden kann (außerhalb des Bereichs, falsch geschrieben, ein zu großes Logo), wird ignoriert und als solcher aufgeführt. Er hindert Shellglow nie am Starten.
+
+Nur eine Richtlinie, die Updates ausschaltet, hindert Shellglow daran, sich selbst zu aktualisieren; andere Richtlinien lassen Updates unverändert. Siehe [Von Ihrer Organisation verwaltete Updates](#updates-managed).
+
+@index: Richtlinien; Policies; Organisation; verwaltet; empfohlen; Administrator; Von Ihrer Organisation festgelegt; Gruppenrichtlinie; Group Policy
+
+## Welcher Wert gilt {#policies-order}
+
+Shellglow verwendet den ersten dieser Werte, der festgelegt ist:
+
+1. Verwaltete Richtlinie für den Computer.
+2. Verwaltete Richtlinie für die Person.
+3. Empfohlene Richtlinie für den Computer.
+4. Empfohlene Richtlinie für die Person.
+5. Ihre eigene Einstellung.
+6. Der Standardwert von Shellglow.
+
+#### Beim KI-Zugriff ist es anders
+
+Beim KI-Zugriff gilt jede festgelegte Richtlinie gleichzeitig, und jede kann die Dinge nur strenger machen als Ihre eigene Einstellung: eine niedrigere **Höchste KI-Berechtigung**, weniger Hosts, Werkzeuge oder Ordner, mehr Befehle, die die KI nie ausführen darf, oder eine kürzere Zeit, bis sich der KI-Zugriff selbst ausschaltet. Eine Richtlinie kann den KI-Zugriff ausschalten, aber nie einschalten: Das können nur Sie. Eine Regel, die sich nicht lesen lässt, schaltet den KI-Zugriff aus. Siehe [Regeln](#ai-rules).
+
+Einige Sicherheitslisten funktionieren genauso, etwa die SSH-Algorithmen, die Shellglow anbieten darf: Eine Richtlinie kann nur etwas daraus entfernen.
+
+@index: Vorrang; Reihenfolge; welcher Wert gilt; Computerrichtlinie; Benutzerrichtlinie; Richtlinie für KI-Zugriff; nur strenger
+
+## Unter Windows {#policies-windows}
+
+Unter Windows werden Richtlinien in der Registrierung gespeichert:
+
+- Verwaltet, für den Computer: **HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Shellglow**.
+- Verwaltet, für die Person: **HKEY_CURRENT_USER\SOFTWARE\Policies\Shellglow**.
+- Empfohlen: der Schlüssel **Recommended** unter jedem dieser beiden.
+
+Jeder Wert ist nach dem Schlüssel der Einstellung benannt (zum Beispiel **updates.check**). An und Aus sowie Zahlen sind DWORD-Werte (1 ist an, 0 ist aus); Text ist REG_SZ; eine Liste ist REG_MULTI_SZ.
+
+Shellglow wird mit einer administrativen Vorlage geliefert, **shellglow.admx** mit ihrer englischen **.adml**, sodass Richtlinien per Gruppenrichtlinie oder Microsoft Intune festgelegt werden können, ohne die Registrierung zu bearbeiten.
+
+#### Vorgaben aus dem Installationsprogramm
+
+Das Installationsprogramm für alle Benutzer des Computers akzeptiert drei Eigenschaften, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS und SHELLGLOW_LANGUAGE, und schreibt sie als empfohlene Richtlinie für den Computer. Das Installationsprogramm für eine Person ignoriert sie, weil ein gewöhnliches Konto keine Richtlinien schreiben kann: Legen Sie sie stattdessen per Gruppenrichtlinie fest.
+
+@index: Windows-Registrierung; Registry; ADMX; ADML; Gruppenrichtlinie; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI-Eigenschaften
+
+## Unter Linux {#policies-linux}
+
+Unter Linux sind Richtlinien JSON-Dateien:
+
+- Verwaltet: **/etc/shellglow/policies/managed/**, jede Datei mit der Endung **.json**.
+- Empfohlen: **/etc/shellglow/policies/recommended/**, jede Datei mit der Endung **.json**.
+
+Jede Datei enthält ein JSON-Objekt, dessen Namen die Schlüssel der Einstellungen sind, etwa **"updates.check": false**. Die Dateien werden in der Reihenfolge ihrer Namen gelesen, und eine spätere Datei hat Vorrang vor einer früheren. Ein JSON-Schema für diese Dateien wird mit Shellglow geliefert, um sie vor der Verteilung zu prüfen.
+
+Diese Ordner sollten nur für Administratoren beschreibbar sein, damit niemand seine eigenen verwalteten Richtlinien ändern kann.
+
+@index: Linux-Richtlinien; JSON; /etc/shellglow/policies; Ordner managed; Ordner recommended
+
+## Die wirksamen Richtlinien ansehen {#policies-see}
+
+So sehen Sie, was Ihre Organisation entschieden hat:
+
+1. Öffnen Sie **Einstellungen**, dann **Über**.
+2. Klicken Sie auf **Richtlinien**. Die Schaltfläche ist nur vorhanden, wenn mindestens eine Richtlinie festgelegt ist.
+
+**Richtlinien** listet jeden Wert, den eine Richtlinie festgelegt hat: seinen Schlüssel und Wert, woher er kommt (**Für diesen Computer verwaltet**, **Für Sie verwaltet**, **Für diesen Computer empfohlen** oder **Für Sie empfohlen**) und was aus ihm wurde:
+
+- **Wirksam**: Shellglow verwendet ihn.
+- **Nicht wirksam: Eine stärkere Richtlinie entscheidet**, mit der Quelle, die Vorrang hat.
+- **Ignoriert**, mit dem Grund, wenn der Wert nicht verwendet werden kann.
+
+Klicken Sie auf **Zurück**, um zu **Über** zurückzukehren. Einstellungen, die eine Richtlinie entscheidet, zeigen dies auch auf den Seiten der **Einstellungen** selbst.
+
+@index: Richtlinien; Über; wirksame Richtlinien; Wirksam; Ignoriert; Für diesen Computer verwaltet
+
+## Name und Logo Ihrer Organisation {#policies-branding}
+
+Eine Organisation kann Shellglow zu ihrem eigenen machen. Jedes dieser Elemente erscheint nur, wenn es festgelegt ist:
+
+- Ihr **Name**, im Fenstertitel (**Shellglow für** Ihre Organisation) und oben in der Leiste links.
+- Eine **Akzentfarbe**. Eine zu blasse, schlecht lesbare Farbe wird angepasst.
+- Ein **Logo** in der Leiste links, ein Logo, das kurz beim Öffnen von Shellglow gezeigt wird, und eines auf der Seite **Über**.
+- Ein Zusatz zum Fenstertitel.
+- Ein **Hinweis**, der bei jedem Start von Shellglow gezeigt wird, mit dem Titel **Ein Hinweis Ihrer Organisation**. Muss er akzeptiert werden, schließt sich Shellglow, wenn Sie ihn ablehnen.
+- Eine Willkommensnachricht, einmal bei jedem Start und auf der Seite **Über** gezeigt.
+- Helpdesk-Angaben auf der Seite **Über**: ein Name, eine E-Mail-Adresse, eine Telefonnummer und eine **Helpdesk-Website**, dazu nützliche Links.
+
+Die Seite **Über** behält immer die eigenen Zeilen von Shellglow, mit **Basiert auf Shellglow**.
+
+Eine Organisation kann auch allen eine Liste von Hosts vorgeben, die in der Hostliste unter **Von Ihrer Organisation verwaltet** erscheint: siehe [Hosts](#hosts).
+
+@index: Branding; Firmenname; Logo; Akzentfarbe; Helpdesk; Support; Hinweis; Willkommensnachricht; Basiert auf Shellglow

@@ -1,0 +1,6437 @@
+# SPDX-License-Identifier: GPL-3.0-only
+msgid ""
+msgstr ""
+"Project-Id-Version: Shellglow\n"
+"Language: pt_PT\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgctxt "Tab"
+msgid "Used by an AI program"
+msgstr "Usado por um programa de IA"
+
+msgctxt "Tab"
+msgid "Used by {}"
+msgstr "Usado por {}"
+
+msgctxt "Tab"
+msgid "Close tab"
+msgstr "Fechar separador"
+
+msgctxt "Overlays"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "Overlays"
+msgid "Paste this?"
+msgstr "Colar isto?"
+
+msgctxt "Overlays"
+msgid "Text to paste"
+msgstr "Texto a colar"
+
+msgctxt "Overlays"
+msgid "May not be undone"
+msgstr "Pode não ter volta"
+
+msgctxt "Overlays"
+msgid "Changes the system"
+msgstr "Altera o sistema"
+
+msgctxt "Overlays"
+msgid "You can change the text first."
+msgstr "Pode alterar o texto antes."
+
+msgctxt "Overlays"
+msgid "Paste"
+msgstr "Colar"
+
+msgctxt "Overlays"
+msgid "Update available"
+msgstr "Atualização disponível"
+
+msgctxt "Overlays"
+msgid "Shellglow {} is installed"
+msgstr "O Shellglow {} está instalado"
+
+msgctxt "Overlays"
+msgid "Downloading {}"
+msgstr "A transferir {}"
+
+msgctxt "Overlays"
+msgid "Updating to {}"
+msgstr "A atualizar para {}"
+
+msgctxt "Overlays"
+msgid "Shellglow {} is available"
+msgstr "O Shellglow {} está disponível"
+
+msgctxt "Overlays"
+msgid "You have {}."
+msgstr "Tem a {}."
+
+msgctxt "Overlays"
+msgid "Download gets {}."
+msgstr "A transferência traz {}."
+
+msgctxt "Overlays"
+msgid "This release has nothing to install on this computer yet."
+msgstr "Esta versão ainda não tem nada para instalar neste computador."
+
+msgctxt "Overlays"
+msgid "This build of Shellglow can't confirm who made a release, so it doesn't install one itself. Download the file and install it yourself."
+msgstr "Esta versão do Shellglow não consegue confirmar quem fez uma versão, por isso não a instala sozinha. Transfira o ficheiro e instale-o você mesmo."
+
+msgctxt "Overlays"
+msgid "Shellglow can't ask for the system password here (pkexec isn't installed). Download the file, or update it with the package manager."
+msgstr "O Shellglow não consegue pedir a palavra-passe do sistema aqui (o pkexec não está instalado). Transfira o ficheiro ou atualize-o com o gestor de pacotes."
+
+msgctxt "Overlays"
+msgid "This copy of Shellglow wasn't installed by its installer, so it can't replace itself. Download the file, or update it the way you installed it."
+msgstr "Esta cópia do Shellglow não foi instalada pelo seu instalador, por isso não se pode substituir. Transfira o ficheiro ou atualize-a da forma como a instalou."
+
+msgctxt "Overlays"
+msgid "Saved to {}."
+msgstr "Guardado em {}."
+
+msgctxt "Overlays"
+msgid "Show in folder"
+msgstr "Mostrar na pasta"
+
+msgctxt "Overlays"
+msgid "The update didn't work: {}"
+msgstr "A atualização não resultou: {}"
+
+msgctxt "Overlays"
+msgid "Downloading and verifying… {} of {} MB"
+msgstr "A transferir e verificar… {} de {} MB"
+
+msgctxt "Overlays"
+msgid "The installer is working. Shellglow closes when it is ready to be replaced."
+msgstr "O instalador está a trabalhar. O Shellglow fecha quando estiver pronto para ser substituído."
+
+msgctxt "Overlays"
+msgid "Shellglow {} is installed. It opens as the new version the next time you start it."
+msgstr "O Shellglow {} está instalado. Abre na nova versão da próxima vez que o iniciar."
+
+msgctxt "Overlays"
+msgid "Shellglow {} is downloaded and checked. Installing it closes Shellglow, and the sessions still open will end."
+msgstr "O Shellglow {} foi transferido e verificado. Instalá-lo fecha o Shellglow, e as sessões ainda abertas terminam."
+
+msgctxt "Overlays"
+msgid "Not now"
+msgstr "Agora não"
+
+msgctxt "Overlays"
+msgid "Close sessions and install"
+msgstr "Fechar sessões e instalar"
+
+msgctxt "Overlays"
+msgid "Skip this version"
+msgstr "Ignorar esta versão"
+
+msgctxt "Overlays"
+msgid "Remind me later"
+msgstr "Lembrar mais tarde"
+
+msgctxt "Overlays"
+msgid "Download"
+msgstr "Transferir"
+
+msgctxt "Overlays"
+msgid "Install (closes Shellglow)"
+msgstr "Instalar (fecha o Shellglow)"
+
+msgctxt "Overlays"
+msgid "Dismiss"
+msgstr "Dispensar"
+
+msgctxt "Overlays"
+msgid "Own tab"
+msgstr "Separador próprio"
+
+msgctxt "Overlays"
+msgid "Own window"
+msgstr "Janela própria"
+
+msgctxt "Overlays"
+msgid "Change places"
+msgstr "Trocar de lugar"
+
+msgctxt "Overlays"
+msgid "Drag to the tabs, or out of the window"
+msgstr "Arraste para os separadores, ou para fora da janela"
+
+msgctxt "UpdatePill"
+msgid "Downloading… {}%"
+msgstr "A transferir… {}%"
+
+msgctxt "UpdatePill"
+msgid "Updating… {}%"
+msgstr "A atualizar… {}%"
+
+msgctxt "UpdatePill"
+msgid "Installing…"
+msgstr "A instalar…"
+
+msgctxt "UpdatePill"
+msgid "Ready to update"
+msgstr "Pronto a atualizar"
+
+msgctxt "UpdatePill"
+msgid "Update to {}"
+msgstr "Atualizar para {}"
+
+msgctxt "WindowButtons"
+msgid "Minimise"
+msgstr "Minimizar"
+
+msgctxt "WindowButtons"
+msgid "Restore"
+msgstr "Restaurar"
+
+msgctxt "WindowButtons"
+msgid "Maximise"
+msgstr "Maximizar"
+
+msgctxt "WindowButtons"
+msgid "Close window"
+msgstr "Fechar janela"
+
+msgctxt "Strip"
+msgid "New tab"
+msgstr "Novo separador"
+
+msgctxt "TabWindow"
+msgid "Shellglow is locked"
+msgstr "O Shellglow está bloqueado"
+
+msgctxt "TabWindow"
+msgid "Show the main window"
+msgstr "Mostrar a janela principal"
+
+msgctxt "ScreenWindow"
+msgid "Screen of {}"
+msgstr "Ecrã de {}"
+
+msgctxt "ScreenWindow"
+msgid "Shellglow is locked"
+msgstr "O Shellglow está bloqueado"
+
+msgctxt "ScreenWindow"
+msgid "Show the main window"
+msgstr "Mostrar a janela principal"
+
+msgctxt "App"
+msgid "Shellglow for {}"
+msgstr "Shellglow para {}"
+
+msgctxt "App"
+msgid "Shellglow"
+msgstr "Shellglow"
+
+msgctxt "App"
+msgid "Checking the vault…"
+msgstr "A verificar o cofre…"
+
+msgctxt "App"
+msgid "The recovery code you were shown when the vault was made opens it here, with a new master password."
+msgstr "O código de recuperação mostrado quando o cofre foi criado abre-o aqui, com uma nova palavra-passe mestra."
+
+msgctxt "App"
+msgid "Hosts"
+msgstr "Servidores"
+
+msgctxt "App"
+msgid "Terminals"
+msgstr "Terminais"
+
+msgctxt "App"
+msgid "Files"
+msgstr "Ficheiros"
+
+msgctxt "App"
+msgid "Forwarding"
+msgstr "Reencaminhamento"
+
+msgctxt "App"
+msgid "Snippets"
+msgstr "Excertos"
+
+msgctxt "App"
+msgid "Keys"
+msgstr "Chaves"
+
+msgctxt "App"
+msgid "Logs"
+msgstr "Registos"
+
+msgctxt "App"
+msgid "Tools"
+msgstr "Ferramentas"
+
+msgctxt "App"
+msgid "Local servers"
+msgstr "Servidores locais"
+
+msgctxt "App"
+msgid "Workspaces"
+msgstr "Áreas de trabalho"
+
+msgctxt "App"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "App"
+msgid "AI access: on"
+msgstr "Acesso de IA: ligado"
+
+msgctxt "App"
+msgid "AI access"
+msgstr "Acesso de IA"
+
+msgctxt "App"
+msgid "Settings"
+msgstr "Definições"
+
+msgctxt "App"
+msgid "Command palette"
+msgstr "Paleta de comandos"
+
+msgctxt "App"
+msgid "Go to or run…"
+msgstr "Ir para ou executar…"
+
+msgctxt "App"
+msgid "A host, a page, a snippet, or ssh user@host"
+msgstr "Um servidor, uma página, um excerto ou ssh user@host"
+
+msgctxt "App"
+msgid "Nothing found. Try another word, or ssh user@host to connect."
+msgstr "Nada encontrado. Experimente outra palavra, ou ssh utilizador@servidor para ligar."
+
+msgctxt "App"
+msgid "Where are your hosts now?"
+msgstr "Onde estão agora os seus servidores?"
+
+msgctxt "App"
+msgid "This is what was found"
+msgstr "Foi isto que se encontrou"
+
+msgctxt "App"
+msgid "Passwords are never imported."
+msgstr "As palavras-passe nunca são importadas."
+
+msgctxt "App"
+msgid "Back"
+msgstr "Voltar"
+
+msgctxt "App"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "App"
+msgid "Save an empty sheet"
+msgstr "Guardar folha vazia"
+
+msgctxt "App"
+msgid "Choose file"
+msgstr "Escolher ficheiro"
+
+msgctxt "App"
+msgid "Read from this computer"
+msgstr "Ler deste computador"
+
+msgctxt "App"
+msgid "Connect Passbolt"
+msgstr "Ligar o Passbolt"
+
+msgctxt "App"
+msgid "Passbolt Cloud"
+msgstr "Passbolt Cloud"
+
+msgctxt "App"
+msgid "Self-hosted"
+msgstr "Alojado por si"
+
+msgctxt "App"
+msgid "Your organisation sets this address."
+msgstr "A sua organização define este endereço."
+
+msgctxt "App"
+msgid "Your organisation's Passbolt address is the one you open in your browser."
+msgstr "O endereço do Passbolt da sua organização é o que abre no navegador."
+
+msgctxt "App"
+msgid "The address of your own Passbolt server."
+msgstr "O endereço do seu próprio servidor Passbolt."
+
+msgctxt "App"
+msgid "Address"
+msgstr "Endereço"
+
+msgctxt "App"
+msgid "Passphrase of that key"
+msgstr "Frase-passe dessa chave"
+
+msgctxt "App"
+msgid "Shellglow keeps the key and its passphrase in its encrypted vault and signs in to your Passbolt server itself when it reads a password: nothing else needs installing. Accounts that ask for a second step (MFA) when signing in aren't supported yet."
+msgstr "O Shellglow guarda a chave e a respetiva frase-passe no seu cofre cifrado e inicia ele próprio sessão no seu servidor Passbolt quando lê uma palavra-passe: não é preciso instalar mais nada. As contas que pedem um segundo passo (MFA) ao iniciar sessão ainda não são suportadas."
+
+msgctxt "App"
+msgid "Connecting…"
+msgstr "A ligar…"
+
+msgctxt "App"
+msgid "Connect"
+msgstr "Ligar"
+
+msgctxt "App"
+msgid "Press again to stop."
+msgstr "Prima de novo para parar."
+
+msgctxt "App"
+msgid "Connect Bitwarden"
+msgstr "Ligar o Bitwarden"
+
+msgctxt "App"
+msgid "Bitwarden cloud (US)"
+msgstr "Nuvem Bitwarden (EUA)"
+
+msgctxt "App"
+msgid "Bitwarden cloud (EU)"
+msgstr "Nuvem Bitwarden (UE)"
+
+msgctxt "App"
+msgid "The address of your own Bitwarden server."
+msgstr "O endereço do seu próprio servidor Bitwarden."
+
+msgctxt "App"
+msgid "Your account at vault.bitwarden.eu."
+msgstr "A sua conta em vault.bitwarden.eu."
+
+msgctxt "App"
+msgid "Your account at vault.bitwarden.com."
+msgstr "A sua conta em vault.bitwarden.com."
+
+msgctxt "App"
+msgid "API key: client_id"
+msgstr "Chave de API: client_id"
+
+msgctxt "App"
+msgid "API key: client_secret"
+msgstr "Chave de API: client_secret"
+
+msgctxt "App"
+msgid "Master password"
+msgstr "Palavra-passe mestra"
+
+msgctxt "App"
+msgid "Your personal API key is in the web vault, under Account settings > Security > Keys > API key. Shellglow keeps it and your master password in its encrypted vault and hands them to Bitwarden's own command-line program (bw) to sign in and open your vault. The key that opens the vault stays in memory only."
+msgstr "A sua chave de API pessoal está no cofre web, em Account settings > Security > Keys > API key. O Shellglow guarda-a, e à sua palavra-passe mestra, no seu cofre cifrado e entrega-as ao programa de linha de comandos do próprio Bitwarden (bw) para iniciar sessão e abrir o seu cofre. A chave que abre o cofre fica apenas em memória."
+
+msgctxt "App"
+msgid "If you also use bw yourself: connecting signs it out of any other account and points it at this server."
+msgstr "Se também usa o bw: ligar termina a sessão em qualquer outra conta e aponta-o para este servidor."
+
+msgctxt "App"
+msgid "Get the program"
+msgstr "Obter o programa"
+
+msgctxt "App"
+msgid "DHCP reservations"
+msgstr "Reservas DHCP"
+
+msgctxt "App"
+msgid "These devices always get the same address."
+msgstr "Estes dispositivos recebem sempre o mesmo endereço."
+
+msgctxt "App"
+msgid "None yet."
+msgstr "Ainda nenhuma."
+
+msgctxt "App"
+msgid "Hardware (MAC) address"
+msgstr "Endereço físico (MAC)"
+
+msgctxt "App"
+msgid "Add"
+msgstr "Adicionar"
+
+msgctxt "App"
+msgid "Done"
+msgstr "Concluído"
+
+msgctxt "App"
+msgid "Add an AI program"
+msgstr "Adicionar um programa de IA"
+
+msgctxt "App"
+msgid "Each program gets a key of its own, so it can have rules of its own."
+msgstr "Cada programa recebe uma chave própria, para poder ter regras próprias."
+
+msgctxt "App"
+msgid "No other AI program was found on this computer."
+msgstr "Não foi encontrado nenhum outro programa de IA neste computador."
+
+msgctxt "App"
+msgid "Found on this computer"
+msgstr "Encontrado neste computador"
+
+msgctxt "App"
+msgid "Assistants on the web"
+msgstr "Assistentes na web"
+
+msgctxt "App"
+msgid "Turn on"
+msgstr "Ligar"
+
+msgctxt "App"
+msgid "Another program"
+msgstr "Outro programa"
+
+msgctxt "App"
+msgid "For a program not listed: copy the command it should run"
+msgstr "Para um programa que não está na lista: copie o comando que ele deve executar"
+
+msgctxt "App"
+msgid "Copy command"
+msgstr "Copiar comando"
+
+msgctxt "App"
+msgid "Choose a folder"
+msgstr "Escolher uma pasta"
+
+msgctxt "App"
+msgid "Choose a file"
+msgstr "Escolher um ficheiro"
+
+msgctxt "App"
+msgid "Leave empty to sign in with a key"
+msgstr "Deixe vazio para entrar com uma chave"
+
+msgctxt "App"
+msgid "Remember this sign-in"
+msgstr "Lembrar este início de sessão"
+
+msgctxt "App"
+msgid "The password is kept in Shellglow's encrypted vault."
+msgstr "A palavra-passe é guardada no cofre cifrado do Shellglow."
+
+msgctxt "App"
+msgid "Only this time"
+msgstr "Só desta vez"
+
+msgctxt "App"
+msgid "Trust"
+msgstr "Confiar"
+
+msgctxt "App"
+msgid "Continue"
+msgstr "Continuar"
+
+msgctxt "App"
+msgid "Shellglow is locked"
+msgstr "O Shellglow está bloqueado"
+
+msgctxt "App"
+msgid "PIN"
+msgstr "PIN"
+
+msgctxt "App"
+msgid "Recovery code"
+msgstr "Código de recuperação"
+
+msgctxt "App"
+msgid "New master password"
+msgstr "Nova palavra-passe mestra"
+
+msgctxt "App"
+msgid "New master password again"
+msgstr "Confirme a nova palavra-passe mestra"
+
+msgctxt "App"
+msgid "Unlock"
+msgstr "Desbloquear"
+
+msgctxt "App"
+msgid "Use the master password"
+msgstr "Usar a palavra-passe mestra"
+
+msgctxt "App"
+msgid "Forgot it? Use the recovery code"
+msgstr "Esqueceu-a? Use o código de recuperação"
+
+msgctxt "App"
+msgid "Continue without saved passwords"
+msgstr "Continuar sem palavras-passe guardadas"
+
+msgctxt "App"
+msgid "Quit Shellglow"
+msgstr "Sair do Shellglow"
+
+msgctxt "Words"
+msgid "Saved {}"
+msgstr "Guardado {}"
+
+msgctxt "Words"
+msgid "Removed {}"
+msgstr "Removido {}"
+
+msgctxt "Words"
+msgid "A PIN needs at least {} characters."
+msgstr "Um PIN precisa de pelo menos {} caracteres."
+
+msgctxt "Words"
+msgid "Too many wrong PINs: type the master password."
+msgstr "Demasiados PINs errados: escreva a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "Use at least {} characters."
+msgstr "Use pelo menos {} caracteres."
+
+msgctxt "Words"
+msgid "Sessions are still running: select Quit Shellglow again to end them."
+msgstr "Ainda há sessões em curso: selecione Sair do Shellglow de novo para as terminar."
+
+msgctxt "Words"
+msgid "Your account's keyring is locked or not running (GNOME Keyring, KWallet or KeePassXC). Unlock it, then try again."
+msgstr "O porta-chaves da sua conta está bloqueado ou não está a funcionar (GNOME Keyring, KWallet ou KeePassXC). Desbloqueie-o e tente de novo."
+
+msgctxt "Words"
+msgid "Quit Shellglow and open it with the newer version; the file is kept as it is."
+msgstr "Saia do Shellglow e abra-o com a versão mais recente; o ficheiro fica como está."
+
+msgctxt "Words"
+msgid "Put the vault's file back, then type the master password; or quit Shellglow."
+msgstr "Volte a pôr o ficheiro do cofre no lugar e escreva a palavra-passe mestra; ou saia do Shellglow."
+
+msgctxt "Words"
+msgid "That isn't the master password."
+msgstr "Essa não é a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "That recovery code isn't right."
+msgstr "Esse código de recuperação não está certo."
+
+msgctxt "Words"
+msgid "Too many wrong tries: try again in {} seconds."
+msgstr "Demasiadas tentativas erradas: tente de novo daqui a {} segundos."
+
+msgctxt "Words"
+msgid "The vault can't be checked yet: your account's keyring may still be locked (GNOME Keyring, KWallet or KeePassXC). Unlock it, then type the master password to try again."
+msgstr "Ainda não é possível verificar o cofre: o porta-chaves da sua conta pode estar bloqueado (GNOME Keyring, KWallet ou KeePassXC). Desbloqueie-o e escreva a palavra-passe mestra para tentar de novo."
+
+msgctxt "Words"
+msgid "This vault was made by a newer Shellglow"
+msgstr "Este cofre foi criado por um Shellglow mais recente"
+
+msgctxt "Words"
+msgid "This version can't read it. Update Shellglow to open it; the file is kept as it is."
+msgstr "Esta versão não o consegue ler. Atualize o Shellglow para o abrir; o ficheiro fica como está."
+
+msgctxt "Words"
+msgid "The vault's file is gone."
+msgstr "O ficheiro do cofre desapareceu."
+
+msgctxt "Words"
+msgid "Something went wrong with the vault. Try again."
+msgstr "Algo correu mal com o cofre. Tente de novo."
+
+msgctxt "Words"
+msgid "That isn't a recovery code: it has 52 letters and digits."
+msgstr "Isso não é um código de recuperação: tem 52 letras e algarismos."
+
+msgctxt "Words"
+msgid "The PIN can't be used any more: type the master password."
+msgstr "O PIN já não pode ser usado: escreva a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "The PIN can't be the master password."
+msgstr "O PIN não pode ser a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "This vault has no recovery code."
+msgstr "Este cofre não tem código de recuperação."
+
+msgctxt "Words"
+msgid "Your organisation doesn't allow recovery codes."
+msgstr "A sua organização não permite códigos de recuperação."
+
+msgctxt "Words"
+msgid "Your organisation doesn't allow a PIN."
+msgstr "A sua organização não permite um PIN."
+
+msgctxt "Words"
+msgid "Another copy of Shellglow changed the vault. Lock Shellglow and open it again."
+msgstr "Outra cópia do Shellglow alterou o cofre. Bloqueie o Shellglow e abra-o de novo."
+
+msgctxt "Words"
+msgid "This computer has no way to tie the vault to your account. Install GNOME Keyring, KWallet or KeePassXC (with its Secret Service turned on), then try again."
+msgstr "Este computador não tem forma de associar o cofre à sua conta. Instale o GNOME Keyring, o KWallet ou o KeePassXC (com o Secret Service ativado) e tente de novo."
+
+msgctxt "Words"
+msgid "The vault is full: it can't hold more."
+msgstr "O cofre está cheio: não pode guardar mais."
+
+msgctxt "Words"
+msgid "Master password"
+msgstr "Palavra-passe mestra"
+
+msgctxt "Words"
+msgid "Opens the vault on this account."
+msgstr "Abre o cofre nesta conta."
+
+msgctxt "Words"
+msgid "Recovery code"
+msgstr "Código de recuperação"
+
+msgctxt "Words"
+msgid "Make a new one if the old one was lost; the old one stops working."
+msgstr "Crie um novo se o antigo se perdeu; o antigo deixa de funcionar."
+
+msgctxt "Words"
+msgid "PIN"
+msgstr "PIN"
+
+msgctxt "Words"
+msgid "Change"
+msgstr "Alterar"
+
+msgctxt "Words"
+msgid "Turn off"
+msgstr "Desligar"
+
+msgctxt "Words"
+msgid "New code"
+msgstr "Novo código"
+
+msgctxt "Words"
+msgid "The PIN is off."
+msgstr "O PIN está desligado."
+
+msgctxt "Words"
+msgid "Use this PIN"
+msgstr "Usar este PIN"
+
+msgctxt "Words"
+msgid "Type the PIN again"
+msgstr "Escreva o PIN de novo"
+
+msgctxt "Words"
+msgid "The two PINs aren't the same."
+msgstr "Os dois PINs não são iguais."
+
+msgctxt "Words"
+msgid "Turn on"
+msgstr "Ligar"
+
+msgctxt "Words"
+msgid "That took too long: type the recovery code again."
+msgstr "Demorou demasiado: escreva de novo o código de recuperação."
+
+msgctxt "Words"
+msgid "That recovery code opens nothing here. Type it again: the new master password is kept."
+msgstr "Esse código de recuperação não abre nada aqui. Escreva-o de novo: a nova palavra-passe mestra mantém-se."
+
+msgctxt "Words"
+msgid "This isn't the vault Shellglow had open. Quit Shellglow to use another one."
+msgstr "Este não é o cofre que o Shellglow tinha aberto. Saia do Shellglow para usar outro."
+
+msgctxt "Words"
+msgid "Windows couldn't check the vault just now. Type the master password to try again."
+msgstr "O Windows não conseguiu verificar o cofre agora. Escreva a palavra-passe mestra para tentar de novo."
+
+msgctxt "Words"
+msgid "No vault yet"
+msgstr "Ainda não há cofre"
+
+msgctxt "Words"
+msgid "Set a master password to keep passwords and keys on this computer, encrypted and tied to your account."
+msgstr "Defina uma palavra-passe mestra para guardar palavras-passe e chaves neste computador, cifradas e associadas à sua conta."
+
+msgctxt "Words"
+msgid "Set up"
+msgstr "Configurar"
+
+msgctxt "Words"
+msgid "Shellglow can't use this vault here: make a new one, or bring it back with its recovery code."
+msgstr "O Shellglow não pode usar este cofre aqui: crie um novo, ou recupere-o com o código de recuperação."
+
+msgctxt "Words"
+msgid "Choose"
+msgstr "Escolher"
+
+msgctxt "Words"
+msgid "The vault couldn't be checked"
+msgstr "Não foi possível verificar o cofre"
+
+msgctxt "Words"
+msgid "Try again"
+msgstr "Tentar de novo"
+
+msgctxt "Words"
+msgid "Change the master password"
+msgstr "Alterar a palavra-passe mestra"
+
+msgctxt "Words"
+msgid "Type the master password you use now."
+msgstr "Escreva a palavra-passe mestra que usa agora."
+
+msgctxt "Words"
+msgid "The master password was changed."
+msgstr "A palavra-passe mestra foi alterada."
+
+msgctxt "Words"
+msgid "New recovery code"
+msgstr "Novo código de recuperação"
+
+msgctxt "Words"
+msgid "Type the master password. The old recovery code stops working."
+msgstr "Escreva a palavra-passe mestra. O código de recuperação antigo deixa de funcionar."
+
+msgctxt "Words"
+msgid "This vault isn't tied to your account"
+msgstr "Este cofre não está associado à sua conta"
+
+msgctxt "Words"
+msgid "Never"
+msgstr "Nunca"
+
+msgctxt "Words"
+msgid "Choose a master password"
+msgstr "Escolha uma palavra-passe mestra"
+
+msgctxt "Words"
+msgid "It opens the vault that keeps your saved passwords on this account. Use at least {} characters. No one can recover it for you."
+msgstr "Abre o cofre que guarda as suas palavras-passe nesta conta. Use pelo menos {} caracteres. Ninguém a pode recuperar por si."
+
+msgctxt "Words"
+msgid "Type the master password again"
+msgstr "Escreva de novo a palavra-passe mestra"
+
+msgctxt "Words"
+msgid "Create vault"
+msgstr "Criar cofre"
+
+msgctxt "Words"
+msgid "Continue"
+msgstr "Continuar"
+
+msgctxt "Words"
+msgid "A master password needs at least {} characters."
+msgstr "Uma palavra-passe mestra precisa de pelo menos {} caracteres."
+
+msgctxt "Words"
+msgid "The two passwords aren't the same."
+msgstr "As duas palavras-passe não são iguais."
+
+msgctxt "Words"
+msgid "Securing the vault…"
+msgstr "A proteger o cofre…"
+
+msgctxt "Words"
+msgid "Your recovery code"
+msgstr "O seu código de recuperação"
+
+msgctxt "Words"
+msgid "It opens this vault on any computer if the master password or this account is lost. It is shown only this once: save it somewhere safe, on paper or in a password manager."
+msgstr "Abre este cofre em qualquer computador se perder a palavra-passe mestra ou esta conta. Só é mostrado esta vez: guarde-o num lugar seguro, em papel ou num gestor de palavras-passe."
+
+msgctxt "Words"
+msgid "I've saved it"
+msgstr "Já o guardei"
+
+msgctxt "Words"
+msgid "This vault belongs to a different account"
+msgstr "Este cofre pertence a outra conta"
+
+msgctxt "Words"
+msgid "It was made for another account or on another computer, or what tied it to your account was reset, so it can't be opened here. The file is kept as it is."
+msgstr "Foi criado para outra conta ou noutro computador, ou o que o associava à sua conta foi reposto, por isso não pode ser aberto aqui. O ficheiro fica como está."
+
+msgctxt "Words"
+msgid "The vault file can't be read"
+msgstr "Não é possível ler o ficheiro do cofre"
+
+msgctxt "Words"
+msgid "It was changed or damaged, so it can't be opened. The file is kept as it is."
+msgstr "Foi alterado ou danificado, por isso não pode ser aberto. O ficheiro fica como está."
+
+msgctxt "Words"
+msgid "Create a new vault"
+msgstr "Criar um cofre novo"
+
+msgctxt "Words"
+msgid "An earlier vault was set aside"
+msgstr "Um cofre anterior foi posto de parte"
+
+msgctxt "Words"
+msgid "Its recovery code can still bring it back, with everything it held. Or make a new, empty vault."
+msgstr "O código de recuperação ainda o pode trazer de volta, com tudo o que guardava. Ou crie um cofre novo e vazio."
+
+msgctxt "Words"
+msgid "This vault isn't tied to your account: anyone with its file and the master password can open it."
+msgstr "Este cofre não está associado à sua conta: quem tiver o ficheiro e a palavra-passe mestra pode abri-lo."
+
+msgctxt "Words"
+msgid "Restore from a recovery code"
+msgstr "Restaurar com um código de recuperação"
+
+msgctxt "Words"
+msgid "Type the recovery code you were shown when the vault was made. A new master password follows."
+msgstr "Escreva o código de recuperação que lhe foi mostrado quando o cofre foi criado. Depois escolhe uma nova palavra-passe mestra."
+
+msgctxt "Words"
+msgid "The vault is open and tied to this account."
+msgstr "O cofre está aberto e associado a esta conta."
+
+msgctxt "Words"
+msgid "Your organisation requires the vault to be tied to your account, and this one isn't. Passwords can't be saved."
+msgstr "A sua organização exige que o cofre esteja associado à sua conta, e este não está. Não é possível guardar palavras-passe."
+
+msgctxt "Words"
+msgid "Moved into the vault from the system keychain: {}"
+msgstr "Passados para o cofre a partir do porta-chaves do sistema: {}"
+
+msgctxt "Words"
+msgid "Was: {}"
+msgstr "Era: {}"
+
+msgctxt "Words"
+msgid "Now: {}"
+msgstr "Agora: {}"
+
+msgctxt "Words"
+msgid "{} is a program, so it isn't opened here."
+msgstr "{} é um programa, por isso não é aberto aqui."
+
+msgctxt "Words"
+msgid "Open this file?"
+msgstr "Abrir este ficheiro?"
+
+msgctxt "Words"
+msgid "Close Shellglow?"
+msgstr "Fechar o Shellglow?"
+
+msgctxt "Words"
+msgid "Sessions that are still running will end."
+msgstr "As sessões ainda em curso vão terminar."
+
+msgctxt "Words"
+msgid "Warning: {}"
+msgstr "Aviso: {}"
+
+msgctxt "Words"
+msgid "A connection has a question for you in the main window."
+msgstr "Uma ligação tem uma pergunta para si na janela principal."
+
+msgctxt "Words"
+msgid "{} was changed on the server meanwhile, so your save was not sent."
+msgstr "{} foi alterado no servidor entretanto, por isso a sua gravação não foi enviada."
+
+msgctxt "Words"
+msgid "A tab can't hold that many terminals."
+msgstr "Um separador não consegue ter tantos terminais."
+
+msgctxt "Words"
+msgid "Own tab"
+msgstr "Separador próprio"
+
+msgctxt "Words"
+msgid "Own window"
+msgstr "Janela própria"
+
+msgctxt "Words"
+msgid "Show Shellglow"
+msgstr "Mostrar o Shellglow"
+
+msgctxt "Words"
+msgid "New terminal"
+msgstr "Novo terminal"
+
+msgctxt "Words"
+msgid "Go to or run…"
+msgstr "Ir para ou executar…"
+
+msgctxt "Words"
+msgid "Lock"
+msgstr "Bloquear"
+
+msgctxt "Words"
+msgid "Stop AI access"
+msgstr "Parar o acesso de IA"
+
+msgctxt "Words"
+msgid "Quit Shellglow"
+msgstr "Sair do Shellglow"
+
+msgctxt "Words"
+msgid "Keep Shellglow running in the tray?"
+msgstr "Manter o Shellglow a funcionar na área de notificação?"
+
+msgctxt "Words"
+msgid "Closing the window can leave Shellglow running in the system tray, so connections, forwarding and servers stay on. You can change this later in Settings."
+msgstr "Fechar a janela pode deixar o Shellglow a funcionar na área de notificação, para que as ligações, os reencaminhamentos e os servidores continuem ativos. Pode mudar isto mais tarde nas Definições."
+
+msgctxt "Words"
+msgid "Keep in tray"
+msgstr "Manter na área de notificação"
+
+msgctxt "Words"
+msgid "Quit"
+msgstr "Sair"
+
+msgctxt "Words"
+msgid "About"
+msgstr "Acerca"
+
+msgctxt "Words"
+msgid "Undo"
+msgstr "Anular"
+
+msgctxt "Words"
+msgid "Shellglow closed unexpectedly last time. A report was saved."
+msgstr "O Shellglow fechou inesperadamente da última vez. Foi guardado um relatório."
+
+msgctxt "Words"
+msgid "Open folder"
+msgstr "Abrir pasta"
+
+msgctxt "Words"
+msgid "Put back"
+msgstr "Reposto"
+
+msgctxt "Words"
+msgid "{} isn't encrypted"
+msgstr "{} não está encriptado"
+
+msgctxt "Words"
+msgid "Anyone on the network between here and this computer can see its screen and what you type. Connect through an SSH tunnel, or use a server that offers encryption."
+msgstr "Qualquer pessoa na rede entre aqui e este computador pode ver o ecrã dele e o que escreve. Ligue através de um túnel SSH ou use um servidor que ofereça encriptação."
+
+msgctxt "Words"
+msgid "Anyone on the network between here and this computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."
+msgstr "Qualquer pessoa na rede entre aqui e este computador pode ver o ecrã dele e o que escreve, e pode descobrir a palavra-passe VNC a partir do início de sessão. Ligue através de um túnel SSH ou de um servidor que ofereça encriptação, e não use essa palavra-passe em mais lado nenhum."
+
+msgctxt "Words"
+msgid "{} put text on your clipboard."
+msgstr "{} colocou texto na sua área de transferência."
+
+msgctxt "Words"
+msgid "{} tried to put more than 1 MB on your clipboard. Nothing was copied."
+msgstr "{} tentou colocar mais de 1 MB na sua área de transferência. Nada foi copiado."
+
+msgctxt "Words"
+msgid "That rule is already there."
+msgstr "Essa regra já existe."
+
+msgctxt "Words"
+msgid "Rule removed"
+msgstr "Regra removida"
+
+msgctxt "Words"
+msgid "Let AI programs act without asking?"
+msgstr "Deixar os programas de IA agir sem perguntar?"
+
+msgctxt "Words"
+msgid "The programs this rule covers will run commands and change files on these hosts without asking you each time. What is always refused stays refused, and every action is still recorded."
+msgstr "Os programas abrangidos por esta regra vão executar comandos e alterar ficheiros nestes servidores sem lhe perguntar de cada vez. O que é sempre recusado continua recusado, e todas as ações continuam a ser registadas."
+
+msgctxt "Words"
+msgid "Allow without asking"
+msgstr "Permitir sem perguntar"
+
+msgctxt "Words"
+msgid "Copied"
+msgstr "Copiado"
+
+msgctxt "Words"
+msgid "Connecting…"
+msgstr "A ligar…"
+
+msgctxt "Words"
+msgid "Connection lost. Trying again in {} s"
+msgstr "Ligação perdida. Nova tentativa em {} s"
+
+msgctxt "Words"
+msgid "Session ended: {}"
+msgstr "Sessão terminada: {}"
+
+msgctxt "Words"
+msgid "Import hosts"
+msgstr "Importar servidores"
+
+msgctxt "Words"
+msgid "Done"
+msgstr "Concluído"
+
+msgctxt "Words"
+msgid "Import {}"
+msgstr "Importar {}"
+
+msgctxt "Words"
+msgid "Import the rest"
+msgstr "Importar o resto"
+
+msgctxt "Words"
+msgid "already here, will gain details"
+msgstr "já existe, vai ganhar detalhes"
+
+msgctxt "Words"
+msgid "already here"
+msgstr "já existe"
+
+msgctxt "Words"
+msgid "No hosts were found in that file."
+msgstr "Não foi encontrado nenhum servidor nesse ficheiro."
+
+msgctxt "Words"
+msgid "That couldn't be read. Choose a file of this kind: {}"
+msgstr "Não foi possível ler. Escolha um ficheiro deste tipo: {}"
+
+msgctxt "Words"
+msgid "MobaXterm"
+msgstr "MobaXterm"
+
+msgctxt "Words"
+msgid "A .mxtsessions or .mobaconf file"
+msgstr "Um ficheiro .mxtsessions ou .mobaconf"
+
+msgctxt "Words"
+msgid "1. In MobaXterm, right-click “User sessions”.\n2. Choose “Export all sessions to file”.\n3. Come back here and choose the .mxtsessions file."
+msgstr "1. No MobaXterm, clique com o botão direito em “User sessions”.\n2. Escolha “Export all sessions to file”.\n3. Volte aqui e escolha o ficheiro .mxtsessions."
+
+msgctxt "Words"
+msgid "PuTTY"
+msgstr "PuTTY"
+
+msgctxt "Words"
+msgid "From this computer, or a .reg file"
+msgstr "Deste computador ou de um ficheiro .reg"
+
+msgctxt "Words"
+msgid "From another computer: open Registry Editor there, go to HKEY_CURRENT_USER, Software, SimonTatham, right-click it, choose Export, and bring the .reg file here."
+msgstr "De outro computador: abra lá o Editor de Registo, vá a HKEY_CURRENT_USER, Software, SimonTatham, clique com o botão direito, escolha Exportar e traga o ficheiro .reg para aqui."
+
+msgctxt "Words"
+msgid "OpenSSH"
+msgstr "OpenSSH"
+
+msgctxt "Words"
+msgid "The “config” file in your .ssh folder"
+msgstr "O ficheiro “config” da sua pasta .ssh"
+
+msgctxt "Words"
+msgid "Many programs can write an SSH config file. Choose one, or use your own."
+msgstr "Muitos programas conseguem criar um ficheiro de configuração SSH. Escolha um ou use o seu."
+
+msgctxt "Words"
+msgid "SecureCRT"
+msgstr "SecureCRT"
+
+msgctxt "Words"
+msgid "An .xml file"
+msgstr "Um ficheiro .xml"
+
+msgctxt "Words"
+msgid "1. In SecureCRT, open Tools and choose Export Settings.\n2. Come back here and choose the .xml file."
+msgstr "1. No SecureCRT, abra Tools e escolha Export Settings.\n2. Volte aqui e escolha o ficheiro .xml."
+
+msgctxt "Words"
+msgid "mRemoteNG"
+msgstr "mRemoteNG"
+
+msgctxt "Words"
+msgid "1. In mRemoteNG, open File and choose Export to File, without encryption.\n2. Come back here and choose the .xml file."
+msgstr "1. No mRemoteNG, abra File e escolha Export to File, sem encriptação.\n2. Volte aqui e escolha o ficheiro .xml."
+
+msgctxt "Words"
+msgid "SuperPuTTY"
+msgstr "SuperPuTTY"
+
+msgctxt "Words"
+msgid "1. In SuperPuTTY, open File and choose Export Sessions.\n2. Come back here and choose the .xml file."
+msgstr "1. No SuperPuTTY, abra File e escolha Export Sessions.\n2. Volte aqui e escolha o ficheiro .xml."
+
+msgctxt "Words"
+msgid "Another program, or a spreadsheet"
+msgstr "Outro programa ou uma folha de cálculo"
+
+msgctxt "Words"
+msgid "A CSV file, also for programs that can't export"
+msgstr "Um ficheiro CSV, também para programas que não exportam"
+
+msgctxt "Words"
+msgid "If your program can't export its hosts, save the empty sheet, fill in one row for each host, then choose it here."
+msgstr "Se o seu programa não exporta os servidores, guarde a folha vazia, preencha uma linha por servidor e depois escolha-a aqui."
+
+msgctxt "Words"
+msgid "Another Shellglow"
+msgstr "Outro Shellglow"
+
+msgctxt "Words"
+msgid "A file made with Export"
+msgstr "Um ficheiro criado com Exportar"
+
+msgctxt "Words"
+msgid "1. In the other Shellglow, open Hosts and choose Export.\n2. Come back here and choose the file."
+msgstr "1. No outro Shellglow, abra Servidores e escolha Exportar.\n2. Volte aqui e escolha o ficheiro."
+
+msgctxt "Words"
+msgid "Sign in to {}"
+msgstr "Iniciar sessão em {}"
+
+msgctxt "Words"
+msgid "That didn't work. Check the username and password."
+msgstr "Não funcionou. Verifique o nome de utilizador e a palavra-passe."
+
+msgctxt "Words"
+msgid "Save session"
+msgstr "Guardar sessão"
+
+msgctxt "Words"
+msgid "Save this name"
+msgstr "Guardar este nome"
+
+msgctxt "Words"
+msgid "{} is now in your hosts"
+msgstr "{} está agora nos seus servidores"
+
+msgctxt "Words"
+msgid "Back to the main window"
+msgstr "Voltar à janela principal"
+
+msgctxt "Words"
+msgid "Remove from history"
+msgstr "Remover do histórico"
+
+msgctxt "Words"
+msgid "Today {}"
+msgstr "Hoje {}"
+
+msgctxt "Words"
+msgid "Download"
+msgstr "Transferir"
+
+msgctxt "Words"
+msgid "Open a server on one side first, then drop files here."
+msgstr "Abra primeiro um servidor num dos lados e depois largue aqui os ficheiros."
+
+msgctxt "Words"
+msgid "Connected"
+msgstr "Ligado"
+
+msgctxt "Words"
+msgid "Not connected"
+msgstr "Não ligado"
+
+msgctxt "Words"
+msgid "Disconnected"
+msgstr "Desligado"
+
+msgctxt "Words"
+msgid "Part of Shellglow is missing. Install it again."
+msgstr "Falta uma parte do Shellglow. Instale-o de novo."
+
+msgctxt "Words"
+msgid "Another copy of Shellglow is already answering AI programs. Close it, then turn this on again."
+msgstr "Outra cópia do Shellglow já está a responder aos programas de IA. Feche-a e volte a ligar."
+
+msgctxt "Words"
+msgid "Scheduler"
+msgstr "Agendador"
+
+msgctxt "Words"
+msgid "Speed test"
+msgstr "Teste de velocidade"
+
+msgctxt "Words"
+msgid "Shares a folder as a web page."
+msgstr "Partilha uma pasta como página web."
+
+msgctxt "Words"
+msgid "Sends files to network devices. It has no passwords."
+msgstr "Envia ficheiros a dispositivos de rede. Não tem palavras-passe."
+
+msgctxt "Words"
+msgid "Shares a folder over FTP, unencrypted."
+msgstr "Partilha uma pasta por FTP, sem encriptação."
+
+msgctxt "Words"
+msgid "Shares a folder over SFTP. It needs a password."
+msgstr "Partilha uma pasta por SFTP. Precisa de palavra-passe."
+
+msgctxt "Words"
+msgid "Opens a terminal on this computer, unencrypted. It needs a password."
+msgstr "Abre um terminal neste computador, sem encriptação. Precisa de palavra-passe."
+
+msgctxt "Words"
+msgid "Runs commands at set times, such as backups."
+msgstr "Corre comandos a horas marcadas, como cópias de segurança."
+
+msgctxt "Words"
+msgid "Answers the names you list below, and no others."
+msgstr "Responde aos nomes que indicar abaixo, e a mais nenhum."
+
+msgctxt "Words"
+msgid "Tells devices on the network this computer's time."
+msgstr "Indica aos dispositivos da rede a hora deste computador."
+
+msgctxt "Words"
+msgid "Devices send their log lines here. They are shown below and kept in syslog.log in the folder."
+msgstr "Os dispositivos enviam para aqui as suas linhas de registo. São mostradas abaixo e guardadas em syslog.log na pasta."
+
+msgctxt "Words"
+msgid "Hands addresses to devices on your network. Use it only where no router or other server does that already: two of them give devices conflicting addresses."
+msgstr "Dá endereços aos dispositivos da sua rede. Use-o só onde nenhum router ou outro servidor o faça: dois dão endereços em conflito."
+
+msgctxt "Words"
+msgid "Lets another Shellglow measure how fast the network between you is: start it here, then measure from the other one."
+msgstr "Permite que outro Shellglow meça a rapidez da rede entre ambos: inicie-o aqui e meça a partir do outro."
+
+msgctxt "Words"
+msgid "{} Mbit/s to {}"
+msgstr "{} Mbit/s até {}"
+
+msgctxt "Words"
+msgid "{} always gets {}"
+msgstr "{} recebe sempre {}"
+
+msgctxt "Words"
+msgid "until {}"
+msgstr "até {}"
+
+msgctxt "Words"
+msgid "offered"
+msgstr "oferecido"
+
+msgctxt "Words"
+msgid "Choose a folder first"
+msgstr "Escolha primeiro uma pasta"
+
+msgctxt "Words"
+msgid "A port is a number from 1 to 65535"
+msgstr "Uma porta é um número de 1 a 65535"
+
+msgctxt "Words"
+msgid "Check the addresses: each is four numbers, such as 192.168.1.10"
+msgstr "Verifique os endereços: cada um são quatro números, como 192.168.1.10"
+
+msgctxt "Words"
+msgid "Turn on “Let other computers connect” first: DHCP is for other devices."
+msgstr "Ligue primeiro “Permitir que outros computadores se liguem”: o DHCP é para outros dispositivos."
+
+msgctxt "Words"
+msgid "Added {} hosts, updated {}"
+msgstr "Adicionados {} servidores, atualizados {}"
+
+msgctxt "Words"
+msgid "Exported to {}"
+msgstr "Exportado para {}"
+
+msgctxt "Words"
+msgid "Trust {}?"
+msgstr "Confiar em {}?"
+
+msgctxt "Words"
+msgid "You have not connected to this server before. Check that its fingerprint is the one you expect."
+msgstr "Nunca se ligou a este servidor. Confirme que a impressão digital é a que espera."
+
+msgctxt "Words"
+msgid "The key of {} has changed"
+msgstr "A chave de {} mudou"
+
+msgctxt "Words"
+msgid "Someone may be pretending to be this server, or it was reinstalled. Only go on if you know why."
+msgstr "Alguém pode estar a fazer-se passar por este servidor, ou foi reinstalado. Continue só se souber porquê."
+
+msgctxt "Words"
+msgid "Password for {} on {}"
+msgstr "Palavra-passe de {} em {}"
+
+msgctxt "Words"
+msgid "That password didn't work. Try again for {} on {}"
+msgstr "A palavra-passe não funcionou. Tente de novo para {} em {}"
+
+msgctxt "Words"
+msgid "Passphrase for the key {}"
+msgstr "Frase-passe da chave {}"
+
+msgctxt "Words"
+msgid "Password"
+msgstr "Palavra-passe"
+
+msgctxt "Words"
+msgid "Passphrase"
+msgstr "Frase-passe"
+
+msgctxt "Words"
+msgid "Username"
+msgstr "Nome de utilizador"
+
+msgctxt "Words"
+msgid "Paste this?"
+msgstr "Colar isto?"
+
+msgctxt "Words"
+msgid "It has {} lines. Each may run at once."
+msgstr "Tem {} linhas. Cada uma pode ser executada de imediato."
+
+msgctxt "Words"
+msgid "It downloads something and runs it straight away."
+msgstr "Transfere algo e executa-o de imediato."
+
+msgctxt "Words"
+msgid "It changes a start-up file of your shell."
+msgstr "Altera um ficheiro de arranque da sua linha de comandos."
+
+msgctxt "Words"
+msgid "It unpacks files over the whole system."
+msgstr "Extrai ficheiros por cima de todo o sistema."
+
+msgctxt "Words"
+msgid "It has characters you can't see."
+msgstr "Tem carateres que não se veem."
+
+msgctxt "Words"
+msgid "{} has letters that only look normal."
+msgstr "{} tem letras que só parecem normais."
+
+msgctxt "Words"
+msgid "It ends with a line end, so it runs at once."
+msgstr "Termina com uma mudança de linha, por isso corre logo."
+
+msgctxt "Words"
+msgid "It has control characters."
+msgstr "Tem carateres de controlo."
+
+msgctxt "Words"
+msgid "It can delete or overwrite a lot."
+msgstr "Pode eliminar ou substituir muita coisa."
+
+msgctxt "Words"
+msgid "Open this link?"
+msgstr "Abrir esta ligação?"
+
+msgctxt "Words"
+msgid "The text hides where it really goes: {}"
+msgstr "O texto esconde o verdadeiro destino: {}"
+
+msgctxt "Words"
+msgid "Delete {} for good?"
+msgstr "Eliminar {} definitivamente?"
+
+msgctxt "Words"
+msgid "This can't be undone."
+msgstr "Não é possível anular."
+
+msgctxt "Words"
+msgid "New folder"
+msgstr "Nova pasta"
+
+msgctxt "Words"
+msgid "Rename"
+msgstr "Mudar o nome"
+
+msgctxt "Words"
+msgid "Permissions (such as 644)"
+msgstr "Permissões (por exemplo, 644)"
+
+msgctxt "Words"
+msgid "Delete"
+msgstr "Eliminar"
+
+msgctxt "Words"
+msgid "Paste"
+msgstr "Colar"
+
+msgctxt "Words"
+msgid "Open"
+msgstr "Abrir"
+
+msgctxt "Words"
+msgid "OK"
+msgstr "OK"
+
+msgctxt "Words"
+msgid "Close this tab?"
+msgstr "Fechar este separador?"
+
+msgctxt "Words"
+msgid "Something is still connected in it."
+msgstr "Ainda há uma ligação ativa."
+
+msgctxt "Words"
+msgid "Close"
+msgstr "Fechar"
+
+msgctxt "Words"
+msgid "This computer"
+msgstr "Este computador"
+
+msgctxt "Words"
+msgid "Managed by your organisation"
+msgstr "Gerido pela sua organização"
+
+msgctxt "Words"
+msgid "Hosts managed by your organisation can't be changed. Duplicate one to make your own copy."
+msgstr "Os anfitriões geridos pela sua organização não podem ser alterados. Duplique um para ter a sua própria cópia."
+
+msgctxt "Words"
+msgid "None"
+msgstr "Nenhum"
+
+msgctxt "Words"
+msgid "Default"
+msgstr "Predefinição"
+
+msgctxt "Words"
+msgid "A notice from your organisation"
+msgstr "Um aviso da sua organização"
+
+msgctxt "Words"
+msgid "Accept"
+msgstr "Aceitar"
+
+msgctxt "Words"
+msgid "Updates are managed by your organisation"
+msgstr "As atualizações são geridas pela sua organização"
+
+msgctxt "Words"
+msgid "Managed for this computer"
+msgstr "Gerida para este computador"
+
+msgctxt "Words"
+msgid "Managed for you"
+msgstr "Gerida para si"
+
+msgctxt "Words"
+msgid "Recommended for this computer"
+msgstr "Recomendada para este computador"
+
+msgctxt "Words"
+msgid "Recommended for you"
+msgstr "Recomendada para si"
+
+msgctxt "Words"
+msgid "In effect"
+msgstr "Em vigor"
+
+msgctxt "Words"
+msgid "Not in effect: a stronger policy ({}) decides it"
+msgstr "Sem efeito: uma política mais forte ({}) decide"
+
+msgctxt "Words"
+msgid "Ignored: {}"
+msgstr "Ignorada: {}"
+
+msgctxt "Words"
+msgid "This is needed"
+msgstr "Este campo é necessário"
+
+msgctxt "Words"
+msgid "That isn't an address"
+msgstr "Isso não é um endereço"
+
+msgctxt "Words"
+msgid "Use a number from 1 to 65535"
+msgstr "Use um número de 1 a 65535"
+
+msgctxt "Words"
+msgid "It can't have spaces"
+msgstr "Não pode ter espaços"
+
+msgctxt "Words"
+msgid "Loading…"
+msgstr "A carregar…"
+
+msgctxt "Words"
+msgid "CPU {}%"
+msgstr "CPU {}%"
+
+msgctxt "Words"
+msgid "RAM {} of {}"
+msgstr "RAM {} de {}"
+
+msgctxt "Words"
+msgid "In {}/s, out {}/s"
+msgstr "Entrada {}/s, saída {}/s"
+
+msgctxt "Words"
+msgid "{} {}%"
+msgstr "{} {}%"
+
+msgctxt "Words"
+msgid "Up {}"
+msgstr "Ativo há {}"
+
+msgctxt "Words"
+msgid "{} signed in"
+msgstr "{} com sessão"
+
+msgctxt "Words"
+msgid "Macro saved as {}"
+msgstr "Macro guardada como {}"
+
+msgctxt "Words"
+msgid "Recording this session"
+msgstr "A gravar esta sessão"
+
+msgctxt "Words"
+msgid "Recording stopped"
+msgstr "Gravação parada"
+
+msgctxt "Words"
+msgid "Listening on port {}"
+msgstr "À escuta na porta {}"
+
+msgctxt "Words"
+msgid "Key added to {}"
+msgstr "Chave adicionada a {}"
+
+msgctxt "Words"
+msgid "Nothing"
+msgstr "Nada"
+
+msgctxt "Words"
+msgid "Look only"
+msgstr "Só ver"
+
+msgctxt "Words"
+msgid "Ask me each time"
+msgstr "Perguntar-me sempre"
+
+msgctxt "Words"
+msgid "Ask once per session"
+msgstr "Perguntar uma vez por sessão"
+
+msgctxt "Words"
+msgid "Allow"
+msgstr "Permitir"
+
+msgctxt "Words"
+msgid "AI programs can connect. You stay in control."
+msgstr "Os programas de IA podem ligar-se. O controlo é sempre seu."
+
+msgctxt "Words"
+msgid "Off. No AI program can see or do anything."
+msgstr "Desligado. Nenhum programa de IA pode ver ou fazer nada."
+
+msgctxt "Words"
+msgid "That isn't the PIN."
+msgstr "Esse não é o PIN."
+
+msgctxt "Words"
+msgid "Copy"
+msgstr "Copiar"
+
+msgctxt "Words"
+msgid "Select all"
+msgstr "Selecionar tudo"
+
+msgctxt "Words"
+msgid "Find"
+msgstr "Procurar"
+
+msgctxt "Words"
+msgid "Clear scrollback"
+msgstr "Limpar histórico do ecrã"
+
+msgctxt "Words"
+msgid "Save text to a file"
+msgstr "Guardar texto num ficheiro"
+
+msgctxt "Words"
+msgid "Read only"
+msgstr "Só leitura"
+
+msgctxt "Words"
+msgid "Split right"
+msgstr "Dividir para a direita"
+
+msgctxt "Words"
+msgid "Split down"
+msgstr "Dividir para baixo"
+
+msgctxt "Words"
+msgid "Files on this host"
+msgstr "Ficheiros neste servidor"
+
+msgctxt "Words"
+msgid "Reset terminal"
+msgstr "Repor terminal"
+
+msgctxt "Words"
+msgid "Connect"
+msgstr "Ligar"
+
+msgctxt "Words"
+msgid "Edit"
+msgstr "Editar"
+
+msgctxt "Words"
+msgid "Duplicate"
+msgstr "Duplicar"
+
+msgctxt "Words"
+msgid "Favourite"
+msgstr "Favorito"
+
+msgctxt "Words"
+msgid "Copy link"
+msgstr "Copiar ligação"
+
+msgctxt "Words"
+msgid "New host"
+msgstr "Novo servidor"
+
+msgctxt "Words"
+msgid "New tab"
+msgstr "Novo separador"
+
+msgctxt "Words"
+msgid "Open in its own window"
+msgstr "Abrir numa janela própria"
+
+msgctxt "Words"
+msgid "Choose when it starts"
+msgstr "Escolher ao iniciar"
+
+msgctxt "Words"
+msgid "No serial port was found. Plug the device in and try again."
+msgstr "Não foi encontrada nenhuma porta série. Ligue o dispositivo e tente de novo."
+
+msgctxt "Words"
+msgid "Give both parts of your API key and your master password. A server of your own needs an address starting with https://."
+msgstr "Indique as duas partes da sua chave de API e a sua palavra-passe mestra. Um servidor seu precisa de um endereço começado por https://."
+
+msgctxt "Words"
+msgid "Password managers"
+msgstr "Gestores de palavras-passe"
+
+msgctxt "Words"
+msgid "Every AI program"
+msgstr "Todos os programas de IA"
+
+msgctxt "Words"
+msgid "a program connected before keys"
+msgstr "um programa ligado antes das chaves"
+
+msgctxt "Words"
+msgid "{} · only {}"
+msgstr "{} · só {}"
+
+msgctxt "Words"
+msgid "On {} · {}"
+msgstr "Em {} · {}"
+
+msgctxt "Words"
+msgid "Allowed for good. You can take it back on the AI access page."
+msgstr "Permitido de vez. Pode retirar a permissão na página Acesso de IA."
+
+msgctxt "Words"
+msgid "Assistants on the web"
+msgstr "Assistentes na web"
+
+msgctxt "Words"
+msgid "Listening on this computer at port {}. Point your own tunnel at it, then use your tunnel's address with the path Copy address gives (from /mcp/ on)."
+msgstr "À escuta neste computador na porta {}. Aponte o seu próprio túnel para lá e use o endereço do túnel com o caminho que Copiar endereço dá (a partir de /mcp/)."
+
+msgctxt "Words"
+msgid "Opening a tunnel…"
+msgstr "A abrir um túnel…"
+
+msgctxt "Words"
+msgid "Your organisation doesn't allow assistants on the web."
+msgstr "A sua organização não permite assistentes na web."
+
+msgctxt "Words"
+msgid "cloudflared couldn't open a tunnel: {}"
+msgstr "O cloudflared não conseguiu abrir um túnel: {}"
+
+msgctxt "Words"
+msgid "Port {} is in use. Choose another in Settings, AI access."
+msgstr "A porta {} está em uso. Escolha outra em Definições, Acesso de IA."
+
+msgctxt "Words"
+msgid "Copied. It leaves the clipboard in a minute."
+msgstr "Copiado. Sai da área de transferência dentro de um minuto."
+
+msgctxt "Words"
+msgid "Open Shellglow"
+msgstr "Abrir o Shellglow"
+
+msgctxt "Words"
+msgid "This network is set as Public, where Windows keeps other computers out. If you trust it, make it Private in Windows Settings, Network."
+msgstr "Esta rede está definida como Pública, onde o Windows bloqueia outros computadores. Se confia nela, torne-a Privada nas Definições do Windows, Rede."
+
+msgctxt "Words"
+msgid "Windows Firewall wasn't changed."
+msgstr "A Firewall do Windows não foi alterada."
+
+msgctxt "Words"
+msgid "Ready"
+msgstr "Pronto"
+
+msgctxt "Words"
+msgid "Checking…"
+msgstr "A verificar…"
+
+msgctxt "Words"
+msgid "Waiting for a connection on its way to finish…"
+msgstr "À espera de que termine uma ligação em curso…"
+
+msgctxt "Words"
+msgid "Not installed: its command-line program ({}) wasn't found on this computer"
+msgstr "Não instalado: o seu programa de linha de comandos ({}) não foi encontrado neste computador"
+
+msgctxt "Words"
+msgid "Installed, but not signed in. Run {} in a terminal, then come back"
+msgstr "Instalado, mas sem sessão iniciada. Execute {} num terminal e volte aqui"
+
+msgctxt "Words"
+msgid "Installed, but not signed in. Turn on “Integrate with 1Password CLI” in the 1Password app (Settings, Developer), or run op signin in a terminal"
+msgstr "Instalado, mas sem sessão iniciada. Ative «Integrar com a CLI do 1Password» na aplicação 1Password (Definições, Programador) ou execute op signin num terminal"
+
+msgctxt "Words"
+msgid "Needs its command-line program ({})"
+msgstr "Precisa do seu programa de linha de comandos ({})"
+
+msgctxt "Words"
+msgid "Not connected yet. Press Connect and give it your account"
+msgstr "Ainda não está ligado. Prima Ligar e indique a sua conta"
+
+msgctxt "Words"
+msgid "This {} account asks for a second step (MFA) when signing in. Shellglow doesn't support that yet"
+msgstr "Esta conta {} pede um segundo passo (MFA) ao iniciar sessão. O Shellglow ainda não suporta isso"
+
+msgctxt "Words"
+msgid "It didn't accept what you gave to sign in. Check it and try again"
+msgstr "Não aceitou o que indicou para iniciar sessão. Verifique e tente de novo"
+
+msgctxt "Words"
+msgid "Its server couldn't be reached. Check the address and your connection"
+msgstr "Não foi possível chegar ao servidor. Verifique o endereço e a sua ligação"
+
+msgctxt "Words"
+msgid "This computer doesn't trust its server's certificate. If the server uses its own, add it to the system's trusted certificates"
+msgstr "Este computador não confia no certificado do servidor. Se o servidor usar um próprio, adicione-o aos certificados fidedignos do sistema"
+
+msgctxt "Words"
+msgid "It didn't answer as expected. Check the address and what you gave, then try again"
+msgstr "Não respondeu como esperado. Verifique o endereço e o que indicou e tente de novo"
+
+msgctxt "Words"
+msgid "{} is connected"
+msgstr "{} está ligado"
+
+msgctxt "Words"
+msgid "Change account"
+msgstr "Mudar de conta"
+
+msgctxt "Words"
+msgid "Disconnecting…"
+msgstr "A desligar…"
+
+msgctxt "Words"
+msgid "Taking that back…"
+msgstr "A desfazer…"
+
+msgctxt "Words"
+msgid "Cancelled. Nothing was changed."
+msgstr "Cancelado. Nada foi alterado."
+
+msgctxt "Words"
+msgid "The server's identity isn't trusted: {}"
+msgstr "A identidade do servidor não é de confiança: {}"
+
+msgctxt "Words"
+msgid "Settings"
+msgstr "Definições"
+
+msgctxt "Words"
+msgid "Save workspace"
+msgstr "Guardar área de trabalho"
+
+msgctxt "Words"
+msgid "Workspace name"
+msgstr "Nome da área de trabalho"
+
+msgctxt "Words"
+msgid "Choose something first"
+msgstr "Escolha primeiro alguma coisa"
+
+msgctxt "Words"
+msgid "Sent your changes to {}"
+msgstr "Alterações enviadas para {}"
+
+msgctxt "Words"
+msgid "All hosts"
+msgstr "Todos os servidores"
+
+msgctxt "Words"
+msgid "Opened {} outside Shellglow"
+msgstr "Aberto {} fora do Shellglow"
+
+msgctxt "Words"
+msgid "Sign-in failed. {}"
+msgstr "Falha ao iniciar sessão. {}"
+
+msgctxt "Words"
+msgid "Couldn't connect. {}"
+msgstr "Não foi possível ligar. {}"
+
+msgctxt "Words"
+msgid "Not allowed. {}"
+msgstr "Não permitido. {}"
+
+msgctxt "Words"
+msgid "That didn't work. {}"
+msgstr "Não resultou. {}"
+
+msgctxt "Words"
+msgid "Shellglow was updated. Restart Windows to finish replacing the files that were in use."
+msgstr "O Shellglow foi atualizado. Reinicie o Windows para acabar de substituir os ficheiros que estavam em uso."
+
+msgctxt "Words"
+msgid "The update didn't install: another installation was running. Try again once it has finished."
+msgstr "A atualização não foi instalada: estava a decorrer outra instalação. Tente de novo quando terminar."
+
+msgctxt "Words"
+msgid "The update didn't install (the Windows installer stopped with code {}). You still have the version you had."
+msgstr "A atualização não foi instalada (o instalador do Windows parou com o código {}). Continua com a versão que tinha."
+
+msgctxt "Words"
+msgid "Shellglow {} is installed. It opens as the new version the next time you start it."
+msgstr "O Shellglow {} está instalado. Abre na nova versão da próxima vez que o iniciar."
+
+msgctxt "HostsPage"
+msgid "Find a host, or type ssh user@host"
+msgstr "Procure um servidor ou escreva ssh user@host"
+
+msgctxt "HostsPage"
+msgid "Connect"
+msgstr "Ligar"
+
+msgctxt "HostsPage"
+msgid "New host"
+msgstr "Novo servidor"
+
+msgctxt "HostsPage"
+msgid "New group"
+msgstr "Novo grupo"
+
+msgctxt "HostsPage"
+msgid "By name"
+msgstr "Por nome"
+
+msgctxt "HostsPage"
+msgid "By last used"
+msgstr "Por última utilização"
+
+msgctxt "HostsPage"
+msgid "By address"
+msgstr "Por endereço"
+
+msgctxt "HostsPage"
+msgid "Import"
+msgstr "Importar"
+
+msgctxt "HostsPage"
+msgid "Your last session had open tabs."
+msgstr "A última sessão tinha separadores abertos."
+
+msgctxt "HostsPage"
+msgid "Bring them back"
+msgstr "Reabrir"
+
+msgctxt "HostsPage"
+msgid "Nothing found"
+msgstr "Nada encontrado"
+
+msgctxt "HostsPage"
+msgid "Your yard is empty"
+msgstr "O seu estaleiro está vazio"
+
+msgctxt "HostsPage"
+msgid "Press Enter to connect to it as typed."
+msgstr "Prima Enter para ligar tal como está escrito."
+
+msgctxt "HostsPage"
+msgid "Add a host, or bring your list from another program."
+msgstr "Adicione um servidor ou traga a sua lista de outro programa."
+
+msgctxt "HostsPage"
+msgid "Groups"
+msgstr "Grupos"
+
+msgctxt "HostsPage"
+msgid "1 host"
+msgstr "1 servidor"
+
+msgctxt "HostsPage"
+msgid "{} hosts"
+msgstr "{} servidores"
+
+msgctxt "HostsPage"
+msgid "Connect to all"
+msgstr "Ligar a todos"
+
+msgctxt "HostsPage"
+msgid "Edit group"
+msgstr "Editar grupo"
+
+msgctxt "HostsPage"
+msgid "Hosts"
+msgstr "Servidores"
+
+msgctxt "HostsPage"
+msgid "Edit"
+msgstr "Editar"
+
+msgctxt "HostsPage"
+msgid "More"
+msgstr "Mais"
+
+msgctxt "HostsPage"
+msgid "This computer"
+msgstr "Este computador"
+
+msgctxt "HostsPage"
+msgid "History"
+msgstr "Histórico"
+
+msgctxt "HostsPage"
+msgid "Clear history"
+msgstr "Limpar histórico"
+
+msgctxt "HostsPage"
+msgid "Sessions you open will appear here, so you can open them again."
+msgstr "As sessões que abrir aparecem aqui, para as poder abrir de novo."
+
+msgctxt "HostSheet"
+msgid "New group"
+msgstr "Novo grupo"
+
+msgctxt "HostSheet"
+msgid "Edit group"
+msgstr "Editar grupo"
+
+msgctxt "HostSheet"
+msgid "New host"
+msgstr "Novo servidor"
+
+msgctxt "HostSheet"
+msgid "Edit host"
+msgstr "Editar servidor"
+
+msgctxt "HostSheet"
+msgid "Close"
+msgstr "Fechar"
+
+msgctxt "HostSheet"
+msgid "Type"
+msgstr "Tipo"
+
+msgctxt "HostSheet"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "HostSheet"
+msgid "Label"
+msgstr "Nome"
+
+msgctxt "HostSheet"
+msgid "Optional"
+msgstr "Opcional"
+
+msgctxt "HostSheet"
+msgid "Web address"
+msgstr "Endereço Web"
+
+msgctxt "HostSheet"
+msgid "Server (empty for Amazon)"
+msgstr "Servidor (vazio para Amazon)"
+
+msgctxt "HostSheet"
+msgid "Address"
+msgstr "Endereço"
+
+msgctxt "HostSheet"
+msgid "Port"
+msgstr "Porta"
+
+msgctxt "HostSheet"
+msgid "Program"
+msgstr "Programa"
+
+msgctxt "HostSheet"
+msgid "Default shell"
+msgstr "Linha de comandos predefinida"
+
+msgctxt "HostSheet"
+msgid "Distribution"
+msgstr "Distribuição"
+
+msgctxt "HostSheet"
+msgid "File, folder or link"
+msgstr "Ficheiro, pasta ou ligação"
+
+msgctxt "HostSheet"
+msgid "Serial port"
+msgstr "Porta série"
+
+msgctxt "HostSheet"
+msgid "Speed"
+msgstr "Velocidade"
+
+msgctxt "HostSheet"
+msgid "Data bits"
+msgstr "Bits de dados"
+
+msgctxt "HostSheet"
+msgid "Parity"
+msgstr "Paridade"
+
+msgctxt "HostSheet"
+msgid "None"
+msgstr "Nenhum"
+
+msgctxt "HostSheet"
+msgid "Odd"
+msgstr "Ímpar"
+
+msgctxt "HostSheet"
+msgid "Even"
+msgstr "Par"
+
+msgctxt "HostSheet"
+msgid "Stop bits"
+msgstr "Bits de paragem"
+
+msgctxt "HostSheet"
+msgid "Flow control"
+msgstr "Controlo de fluxo"
+
+msgctxt "HostSheet"
+msgid "Software"
+msgstr "Software"
+
+msgctxt "HostSheet"
+msgid "Hardware"
+msgstr "Hardware"
+
+msgctxt "HostSheet"
+msgid "Group"
+msgstr "Grupo"
+
+msgctxt "HostSheet"
+msgid "Access key"
+msgstr "Chave de acesso"
+
+msgctxt "HostSheet"
+msgid "Username"
+msgstr "Nome de utilizador"
+
+msgctxt "HostSheet"
+msgid "Secret key"
+msgstr "Chave secreta"
+
+msgctxt "HostSheet"
+msgid "Password"
+msgstr "Palavra-passe"
+
+msgctxt "HostSheet"
+msgid "Kept in the vault"
+msgstr "Guardada no cofre"
+
+msgctxt "HostSheet"
+msgid "Ask each time"
+msgstr "Perguntar sempre"
+
+msgctxt "HostSheet"
+msgid "Key"
+msgstr "Chave"
+
+msgctxt "HostSheet"
+msgid "Sign-in"
+msgstr "Credencial"
+
+msgctxt "HostSheet"
+msgid "Encryption"
+msgstr "Encriptação"
+
+msgctxt "HostSheet"
+msgid "Required"
+msgstr "Obrigatória"
+
+msgctxt "HostSheet"
+msgid "From the start"
+msgstr "Desde o início"
+
+msgctxt "HostSheet"
+msgid "None: nothing is hidden"
+msgstr "Nenhuma: nada fica escondido"
+
+msgctxt "HostSheet"
+msgid "Region"
+msgstr "Região"
+
+msgctxt "HostSheet"
+msgid "Bucket"
+msgstr "Contentor"
+
+msgctxt "HostSheet"
+msgid "All"
+msgstr "Todos"
+
+msgctxt "HostSheet"
+msgid "Tags"
+msgstr "Etiquetas"
+
+msgctxt "HostSheet"
+msgid "prod, web"
+msgstr "prod, web"
+
+msgctxt "HostSheet"
+msgid "Getting there"
+msgstr "Como lá chegar"
+
+msgctxt "HostSheet"
+msgid "Go through"
+msgstr "Passar por"
+
+msgctxt "HostSheet"
+msgid "Proxy"
+msgstr "Proxy"
+
+msgctxt "HostSheet"
+msgid "Command"
+msgstr "Comando"
+
+msgctxt "HostSheet"
+msgid "Command (%host, %port, %user)"
+msgstr "Comando (%host, %port, %user)"
+
+msgctxt "HostSheet"
+msgid "Proxy address"
+msgstr "Endereço do proxy"
+
+msgctxt "HostSheet"
+msgid "Keep alive every (seconds)"
+msgstr "Manter ativa a cada (segundos)"
+
+msgctxt "HostSheet"
+msgid "Password manager reference"
+msgstr "Referência do gestor de palavras-passe"
+
+msgctxt "HostSheet"
+msgid "Use the SSH agent"
+msgstr "Usar o agente SSH"
+
+msgctxt "HostSheet"
+msgid "Forward the agent"
+msgstr "Reencaminhar o agente"
+
+msgctxt "HostSheet"
+msgid "The server can use your keys while you are connected."
+msgstr "O servidor pode usar as suas chaves enquanto estiver ligado."
+
+msgctxt "HostSheet"
+msgid "Forward X11"
+msgstr "Reencaminhar X11"
+
+msgctxt "HostSheet"
+msgid "Compression"
+msgstr "Compressão"
+
+msgctxt "HostSheet"
+msgid "Allow old algorithms"
+msgstr "Permitir algoritmos antigos"
+
+msgctxt "HostSheet"
+msgid "Only for old devices. They are weak."
+msgstr "Só para equipamentos antigos. São fracos."
+
+msgctxt "HostSheet"
+msgid "Show server load"
+msgstr "Mostrar carga do servidor"
+
+msgctxt "HostSheet"
+msgid "Run instead of the shell"
+msgstr "Executar em vez da linha de comandos"
+
+msgctxt "HostSheet"
+msgid "Environment (NAME=value)"
+msgstr "Ambiente (NOME=valor)"
+
+msgctxt "HostSheet"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "HostSheet"
+msgid "Colours"
+msgstr "Cores"
+
+msgctxt "HostSheet"
+msgid "Highlighting"
+msgstr "Realce"
+
+msgctxt "HostSheet"
+msgid "Default"
+msgstr "Predefinição"
+
+msgctxt "HostSheet"
+msgid "Standard"
+msgstr "Padrão"
+
+msgctxt "HostSheet"
+msgid "Shell"
+msgstr "Linha de comandos"
+
+msgctxt "HostSheet"
+msgid "Network gear"
+msgstr "Equipamento de rede"
+
+msgctxt "HostSheet"
+msgid "Logs"
+msgstr "Registos"
+
+msgctxt "HostSheet"
+msgid "Run when connected"
+msgstr "Executar ao ligar"
+
+msgctxt "HostSheet"
+msgid "Terminal type"
+msgstr "Tipo de terminal"
+
+msgctxt "HostSheet"
+msgid "Connect again when the line drops"
+msgstr "Ligar de novo quando a ligação cair"
+
+msgctxt "HostSheet"
+msgid "Record output"
+msgstr "Gravar a saída"
+
+msgctxt "HostSheet"
+msgid "Read only"
+msgstr "Só leitura"
+
+msgctxt "HostSheet"
+msgid "Notes and colour"
+msgstr "Notas e cor"
+
+msgctxt "HostSheet"
+msgid "Tab colour"
+msgstr "Cor do separador"
+
+msgctxt "HostSheet"
+msgid "Amber"
+msgstr "Âmbar"
+
+msgctxt "HostSheet"
+msgid "Green"
+msgstr "Verde"
+
+msgctxt "HostSheet"
+msgid "Red"
+msgstr "Vermelho"
+
+msgctxt "HostSheet"
+msgid "Grey"
+msgstr "Cinzento"
+
+msgctxt "HostSheet"
+msgid "Notes"
+msgstr "Notas"
+
+msgctxt "HostSheet"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "HostSheet"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "HostSheet"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "Pane"
+msgid "Type here too"
+msgstr "Escrever também aqui"
+
+msgctxt "Pane"
+msgid "Close"
+msgstr "Fechar"
+
+msgctxt "Pane"
+msgid "Terminal {}"
+msgstr "Terminal {}"
+
+msgctxt "Pane"
+msgid "Connect again"
+msgstr "Ligar de novo"
+
+msgctxt "TerminalPage"
+msgid "Split right"
+msgstr "Dividir para a direita"
+
+msgctxt "TerminalPage"
+msgid "Split down"
+msgstr "Dividir para baixo"
+
+msgctxt "TerminalPage"
+msgid "Four panes"
+msgstr "Quatro painéis"
+
+msgctxt "TerminalPage"
+msgid "Focus on one pane"
+msgstr "Focar um painel"
+
+msgctxt "TerminalPage"
+msgid "Type into all panes"
+msgstr "Escrever em todos os painéis"
+
+msgctxt "TerminalPage"
+msgid "Record output"
+msgstr "Gravar a saída"
+
+msgctxt "TerminalPage"
+msgid "Record a macro"
+msgstr "Gravar uma macro"
+
+msgctxt "TerminalPage"
+msgid "Find"
+msgstr "Procurar"
+
+msgctxt "TerminalPage"
+msgid "Find in this terminal"
+msgstr "Procurar neste terminal"
+
+msgctxt "TerminalPage"
+msgid "Earlier"
+msgstr "Anterior"
+
+msgctxt "TerminalPage"
+msgid "Later"
+msgstr "Seguinte"
+
+msgctxt "TerminalPage"
+msgid "Close"
+msgstr "Fechar"
+
+msgctxt "TerminalPage"
+msgid "Save workspace"
+msgstr "Guardar área de trabalho"
+
+msgctxt "TerminalPage"
+msgid "Files on this host"
+msgstr "Ficheiros neste servidor"
+
+msgctxt "TerminalPage"
+msgid "Let go to show it beside these"
+msgstr "Largue para o mostrar ao lado destes"
+
+msgctxt "TerminalPage"
+msgid "No terminal is open"
+msgstr "Nenhum terminal aberto"
+
+msgctxt "TerminalPage"
+msgid "Connect to a host, or open a shell on this computer."
+msgstr "Ligue-se a um servidor ou abra uma linha de comandos neste computador."
+
+msgctxt "TerminalPage"
+msgid "Hosts"
+msgstr "Servidores"
+
+msgctxt "TerminalPage"
+msgid "Local terminal"
+msgstr "Terminal local"
+
+msgctxt "TerminalPage"
+msgid "No files to show"
+msgstr "Sem ficheiros para mostrar"
+
+msgctxt "TerminalPage"
+msgid "Connect over SSH and the server's files appear here."
+msgstr "Ligue-se por SSH e os ficheiros do servidor aparecem aqui."
+
+msgctxt "TerminalPage"
+msgid "Try again"
+msgstr "Tentar de novo"
+
+msgctxt "TerminalPage"
+msgid "Replace"
+msgstr "Substituir"
+
+msgctxt "TerminalPage"
+msgid "Skip"
+msgstr "Ignorar"
+
+msgctxt "TerminalPage"
+msgid "Replace all"
+msgstr "Substituir tudo"
+
+msgctxt "TerminalPage"
+msgid "Stop or clear"
+msgstr "Parar ou limpar"
+
+msgctxt "TerminalPage"
+msgid "Follow terminal folder"
+msgstr "Seguir a pasta do terminal"
+
+msgctxt "TerminalPage"
+msgid "Drop to copy here"
+msgstr "Largue para copiar para aqui"
+
+msgctxt "Side"
+msgid "Files"
+msgstr "Ficheiros"
+
+msgctxt "Side"
+msgid "Up"
+msgstr "Subir"
+
+msgctxt "Side"
+msgid "Refresh"
+msgstr "Atualizar"
+
+msgctxt "Side"
+msgid "Show hidden files"
+msgstr "Mostrar ficheiros ocultos"
+
+msgctxt "Side"
+msgid "Hide files"
+msgstr "Esconder ficheiros"
+
+msgctxt "Side"
+msgid "Folder"
+msgstr "Pasta"
+
+msgctxt "Side"
+msgid "Filter"
+msgstr "Filtrar"
+
+msgctxt "Side"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "Side"
+msgid "Changed"
+msgstr "Alterado"
+
+msgctxt "Side"
+msgid "Size"
+msgstr "Tamanho"
+
+msgctxt "Side"
+msgid "Permissions"
+msgstr "Permissões"
+
+msgctxt "Side"
+msgid "Couldn't open this folder"
+msgstr "Não foi possível abrir esta pasta"
+
+msgctxt "Side"
+msgid "Try again"
+msgstr "Tentar de novo"
+
+msgctxt "Side"
+msgid "Loading…"
+msgstr "A carregar…"
+
+msgctxt "Side"
+msgid "Nothing here"
+msgstr "Nada aqui"
+
+msgctxt "Side"
+msgid "{} items"
+msgstr "{} itens"
+
+msgctxt "Side"
+msgid "{} chosen"
+msgstr "{} escolhidos"
+
+msgctxt "Side"
+msgid "New folder"
+msgstr "Nova pasta"
+
+msgctxt "Side"
+msgid "Edit"
+msgstr "Editar"
+
+msgctxt "Side"
+msgid "Delete"
+msgstr "Eliminar"
+
+msgctxt "Side"
+msgid "Download"
+msgstr "Transferir"
+
+msgctxt "Side"
+msgid "Copy →"
+msgstr "Copiar →"
+
+msgctxt "Side"
+msgid "← Copy"
+msgstr "← Copiar"
+
+msgctxt "Side"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "Side"
+msgid "Choose"
+msgstr "Escolher"
+
+msgctxt "FilesPage"
+msgid "Pause"
+msgstr "Pausar"
+
+msgctxt "FilesPage"
+msgid "Go on"
+msgstr "Retomar"
+
+msgctxt "FilesPage"
+msgid "Try again"
+msgstr "Tentar de novo"
+
+msgctxt "FilesPage"
+msgid "Replace"
+msgstr "Substituir"
+
+msgctxt "FilesPage"
+msgid "Skip"
+msgstr "Ignorar"
+
+msgctxt "FilesPage"
+msgid "Replace all"
+msgstr "Substituir tudo"
+
+msgctxt "FilesPage"
+msgid "Stop or clear"
+msgstr "Parar ou limpar"
+
+msgctxt "ForwardsPage"
+msgid "Forwarding"
+msgstr "Reencaminhamento"
+
+msgctxt "ForwardsPage"
+msgid "Reach a service on the far side as if it were here."
+msgstr "Aceda a um serviço remoto como se estivesse aqui."
+
+msgctxt "ForwardsPage"
+msgid "New rule"
+msgstr "Nova regra"
+
+msgctxt "ForwardsPage"
+msgid "No rules yet"
+msgstr "Ainda não há regras"
+
+msgctxt "ForwardsPage"
+msgid "A rule keeps a tunnel ready to start with one click."
+msgstr "Uma regra deixa um túnel pronto a iniciar com um clique."
+
+msgctxt "ForwardsPage"
+msgid "Duplicate"
+msgstr "Duplicar"
+
+msgctxt "ForwardsPage"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "ForwardsPage"
+msgid "Stop"
+msgstr "Parar"
+
+msgctxt "ForwardsPage"
+msgid "Start"
+msgstr "Iniciar"
+
+msgctxt "ForwardsPage"
+msgid "Edit rule"
+msgstr "Editar regra"
+
+msgctxt "ForwardsPage"
+msgid "Local: open a far service here"
+msgstr "Local: abrir aqui um serviço remoto"
+
+msgctxt "ForwardsPage"
+msgid "Remote: open a service here to the far side"
+msgstr "Remota: abrir um serviço daqui ao outro lado"
+
+msgctxt "ForwardsPage"
+msgid "Dynamic: a SOCKS proxy"
+msgstr "Dinâmica: um proxy SOCKS"
+
+msgctxt "ForwardsPage"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "ForwardsPage"
+msgid "Through"
+msgstr "Através de"
+
+msgctxt "ForwardsPage"
+msgid "Address on the server"
+msgstr "Endereço no servidor"
+
+msgctxt "ForwardsPage"
+msgid "Address on this computer"
+msgstr "Endereço neste computador"
+
+msgctxt "ForwardsPage"
+msgid "Port"
+msgstr "Porta"
+
+msgctxt "ForwardsPage"
+msgid "Goes to"
+msgstr "Destino"
+
+msgctxt "ForwardsPage"
+msgid "Start with Shellglow"
+msgstr "Iniciar com o Shellglow"
+
+msgctxt "ForwardsPage"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "ForwardsPage"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "SnippetsPage"
+msgid "Snippets"
+msgstr "Excertos"
+
+msgctxt "SnippetsPage"
+msgid "Scripts and macros you run often."
+msgstr "Scripts e macros que executa com frequência."
+
+msgctxt "SnippetsPage"
+msgid "Search"
+msgstr "Procurar"
+
+msgctxt "SnippetsPage"
+msgid "New snippet"
+msgstr "Novo excerto"
+
+msgctxt "SnippetsPage"
+msgid "No snippets"
+msgstr "Sem excertos"
+
+msgctxt "SnippetsPage"
+msgid "Run in this terminal"
+msgstr "Executar neste terminal"
+
+msgctxt "SnippetsPage"
+msgid "Run on chosen hosts"
+msgstr "Executar nos servidores escolhidos"
+
+msgctxt "SnippetsPage"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "SnippetsPage"
+msgid "Macros"
+msgstr "Macros"
+
+msgctxt "SnippetsPage"
+msgid "Play"
+msgstr "Reproduzir"
+
+msgctxt "SnippetsPage"
+msgid "Run on"
+msgstr "Executar em"
+
+msgctxt "SnippetsPage"
+msgid "Edit snippet"
+msgstr "Editar excerto"
+
+msgctxt "SnippetsPage"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "SnippetsPage"
+msgid "Package"
+msgstr "Pacote"
+
+msgctxt "SnippetsPage"
+msgid "Script"
+msgstr "Script"
+
+msgctxt "SnippetsPage"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "SnippetsPage"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "KeysPage"
+msgid "Keys and sign-ins"
+msgstr "Chaves e credenciais"
+
+msgctxt "KeysPage"
+msgid "Secrets stay in Shellglow's encrypted vault or your password manager."
+msgstr "Os segredos ficam no cofre cifrado do Shellglow ou no seu gestor de palavras-passe."
+
+msgctxt "KeysPage"
+msgid "New sign-in"
+msgstr "Nova credencial"
+
+msgctxt "KeysPage"
+msgid "Import key"
+msgstr "Importar chave"
+
+msgctxt "KeysPage"
+msgid "New key"
+msgstr "Nova chave"
+
+msgctxt "KeysPage"
+msgid "Keys"
+msgstr "Chaves"
+
+msgctxt "KeysPage"
+msgid "No keys"
+msgstr "Sem chaves"
+
+msgctxt "KeysPage"
+msgid "A key signs you in without a password."
+msgstr "Uma chave inicia a sessão sem palavra-passe."
+
+msgctxt "KeysPage"
+msgid "Copy public key"
+msgstr "Copiar chave pública"
+
+msgctxt "KeysPage"
+msgid "Put on a host"
+msgstr "Colocar num servidor"
+
+msgctxt "KeysPage"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "KeysPage"
+msgid "Sign-ins"
+msgstr "Credenciais"
+
+msgctxt "KeysPage"
+msgid "Known servers"
+msgstr "Servidores conhecidos"
+
+msgctxt "KeysPage"
+msgid "Forget"
+msgstr "Esquecer"
+
+msgctxt "KeysPage"
+msgid "Password managers"
+msgstr "Gestores de palavras-passe"
+
+msgctxt "KeysPage"
+msgid "None is set up."
+msgstr "Nenhum configurado."
+
+msgctxt "KeysPage"
+msgid "Set one up in Settings"
+msgstr "Configurar nas Definições"
+
+msgctxt "KeysPage"
+msgid "Change in Settings"
+msgstr "Alterar nas Definições"
+
+msgctxt "KeysPage"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "KeysPage"
+msgid "Kind"
+msgstr "Tipo"
+
+msgctxt "KeysPage"
+msgid "Passphrase (optional)"
+msgstr "Frase-passe (opcional)"
+
+msgctxt "KeysPage"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "KeysPage"
+msgid "Make key"
+msgstr "Criar chave"
+
+msgctxt "KeysPage"
+msgid "Username"
+msgstr "Nome de utilizador"
+
+msgctxt "KeysPage"
+msgid "Password, or a reference such as op://vault/item/password"
+msgstr "Palavra-passe ou referência como op://vault/item/password"
+
+msgctxt "KeysPage"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "LogsPage"
+msgid "Session logs"
+msgstr "Registos de sessão"
+
+msgctxt "LogsPage"
+msgid "What appeared on screen. What you type is never recorded."
+msgstr "O que apareceu no ecrã. O que escreve nunca é gravado."
+
+msgctxt "LogsPage"
+msgid "Search in all logs"
+msgstr "Procurar em todos os registos"
+
+msgctxt "LogsPage"
+msgid "No logs"
+msgstr "Sem registos"
+
+msgctxt "LogsPage"
+msgid "Press the record button in a terminal, or turn on recording in Settings."
+msgstr "Prima o botão de gravação num terminal ou ative a gravação nas Definições."
+
+msgctxt "LogsPage"
+msgid "Keep for good"
+msgstr "Guardar para sempre"
+
+msgctxt "LogsPage"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "ToolsPage"
+msgid "Port scan"
+msgstr "Análise de portas"
+
+msgctxt "ToolsPage"
+msgid "Host"
+msgstr "Servidor"
+
+msgctxt "ToolsPage"
+msgid "Network scan"
+msgstr "Análise da rede"
+
+msgctxt "ToolsPage"
+msgid "Reach test"
+msgstr "Teste de alcance"
+
+msgctxt "ToolsPage"
+msgid "Name lookup"
+msgstr "Consulta de nomes"
+
+msgctxt "ToolsPage"
+msgid "Name or address"
+msgstr "Nome ou endereço"
+
+msgctxt "ToolsPage"
+msgid "Web timing"
+msgstr "Tempos Web"
+
+msgctxt "ToolsPage"
+msgid "Domain"
+msgstr "Domínio"
+
+msgctxt "ToolsPage"
+msgid "Wake a computer"
+msgstr "Acordar um computador"
+
+msgctxt "ToolsPage"
+msgid "Subnet calculator"
+msgstr "Calculadora de sub-redes"
+
+msgctxt "ToolsPage"
+msgid "Open ports here"
+msgstr "Portas abertas aqui"
+
+msgctxt "ToolsPage"
+msgid "Programs running"
+msgstr "Programas em execução"
+
+msgctxt "ToolsPage"
+msgid "Filter"
+msgstr "Filtrar"
+
+msgctxt "ToolsPage"
+msgid "This computer"
+msgstr "Este computador"
+
+msgctxt "ToolsPage"
+msgid "Compare files"
+msgstr "Comparar ficheiros"
+
+msgctxt "ToolsPage"
+msgid "First file"
+msgstr "Primeiro ficheiro"
+
+msgctxt "ToolsPage"
+msgid "Second file"
+msgstr "Segundo ficheiro"
+
+msgctxt "ToolsPage"
+msgid "Compare folders"
+msgstr "Comparar pastas"
+
+msgctxt "ToolsPage"
+msgid "First folder"
+msgstr "Primeira pasta"
+
+msgctxt "ToolsPage"
+msgid "Second folder"
+msgstr "Segunda pasta"
+
+msgctxt "ToolsPage"
+msgid "Folder"
+msgstr "Pasta"
+
+msgctxt "ToolsPage"
+msgid "Find in files"
+msgstr "Procurar em ficheiros"
+
+msgctxt "ToolsPage"
+msgid "Text"
+msgstr "Texto"
+
+msgctxt "ToolsPage"
+msgid "Convert text"
+msgstr "Converter texto"
+
+msgctxt "ToolsPage"
+msgid "Tools"
+msgstr "Ferramentas"
+
+msgctxt "ToolsPage"
+msgid "Network checks and file tools."
+msgstr "Verificações de rede e ferramentas de ficheiros."
+
+msgctxt "ToolsPage"
+msgid "Browse"
+msgstr "Procurar"
+
+msgctxt "ToolsPage"
+msgid "Stop"
+msgstr "Parar"
+
+msgctxt "ToolsPage"
+msgid "Compare"
+msgstr "Comparar"
+
+msgctxt "ToolsPage"
+msgid "IP address or CIDR"
+msgstr "Endereço IP ou CIDR"
+
+msgctxt "ToolsPage"
+msgid "Subnet mask"
+msgstr "Máscara de sub-rede"
+
+msgctxt "ToolsPage"
+msgid "Calculate"
+msgstr "Calcular"
+
+msgctxt "ToolsPage"
+msgid "Start"
+msgstr "Iniciar"
+
+msgctxt "ToolsPage"
+msgid "Results appear here."
+msgstr "Os resultados aparecem aqui."
+
+msgctxt "ServersPage"
+msgid "Local servers"
+msgstr "Servidores locais"
+
+msgctxt "ServersPage"
+msgid "Small servers this computer can run for others."
+msgstr "Pequenos servidores que este computador pode servir a outros."
+
+msgctxt "ServersPage"
+msgid "Let other computers connect"
+msgstr "Permitir que outros computadores se liguem"
+
+msgctxt "ServersPage"
+msgid "When off, only programs on this computer can reach your servers."
+msgstr "Quando desligado, só programas deste computador chegam aos seus servidores."
+
+msgctxt "ServersPage"
+msgid "Stop"
+msgstr "Parar"
+
+msgctxt "ServersPage"
+msgid "Start"
+msgstr "Iniciar"
+
+msgctxt "ServersPage"
+msgid "Turn this server on"
+msgstr "Ligar este servidor"
+
+msgctxt "ServersPage"
+msgid "Set by your organisation"
+msgstr "Definido pela sua organização"
+
+msgctxt "ServersPage"
+msgid "It only runs once you press Start."
+msgstr "Só corre quando carregar em Iniciar."
+
+msgctxt "ServersPage"
+msgid "Turn this on first, then press Start."
+msgstr "Ligue isto primeiro e depois prima Iniciar."
+
+msgctxt "ServersPage"
+msgid "Folder"
+msgstr "Pasta"
+
+msgctxt "ServersPage"
+msgid "Choose a folder first"
+msgstr "Escolha primeiro uma pasta"
+
+msgctxt "ServersPage"
+msgid "Choose"
+msgstr "Escolher"
+
+msgctxt "ServersPage"
+msgid "Password (username: shellglow)"
+msgstr "Palavra-passe (nome de utilizador: shellglow)"
+
+msgctxt "ServersPage"
+msgid "Port"
+msgstr "Porta"
+
+msgctxt "ServersPage"
+msgid "One name on each line: an address, then its names"
+msgstr "Um nome por linha: um endereço, depois os seus nomes"
+
+msgctxt "ServersPage"
+msgid "One job on each line: minute, hour, day, month, weekday, then the command"
+msgstr "Uma tarefa por linha: minuto, hora, dia, mês, dia da semana, depois o comando"
+
+msgctxt "ServersPage"
+msgid "Let others change files"
+msgstr "Deixar outros alterar ficheiros"
+
+msgctxt "ServersPage"
+msgid "First address"
+msgstr "Primeiro endereço"
+
+msgctxt "ServersPage"
+msgid "Last address"
+msgstr "Último endereço"
+
+msgctxt "ServersPage"
+msgid "Network mask"
+msgstr "Máscara de rede"
+
+msgctxt "ServersPage"
+msgid "Lease (minutes)"
+msgstr "Duração (minutos)"
+
+msgctxt "ServersPage"
+msgid "Measure to another Shellglow"
+msgstr "Medir até outro Shellglow"
+
+msgctxt "ServersPage"
+msgid "Its address, such as 192.168.1.20"
+msgstr "O seu endereço, como 192.168.1.20"
+
+msgctxt "ServersPage"
+msgid "Measuring…"
+msgstr "A medir…"
+
+msgctxt "ServersPage"
+msgid "Measure"
+msgstr "Medir"
+
+msgctxt "ServersPage"
+msgid "DHCP reservations"
+msgstr "Reservas DHCP"
+
+msgctxt "ServersPage"
+msgid "This computer's address"
+msgstr "Endereço deste computador"
+
+msgctxt "ServersPage"
+msgid "Router"
+msgstr "Router"
+
+msgctxt "ServersPage"
+msgid "None"
+msgstr "Nenhum"
+
+msgctxt "ServersPage"
+msgid "DNS servers"
+msgstr "Servidores DNS"
+
+msgctxt "ServersPage"
+msgid "Running at {}"
+msgstr "A correr em {}"
+
+msgctxt "ServersPage"
+msgid "Devices"
+msgstr "Dispositivos"
+
+msgctxt "ServersPage"
+msgid "Clients"
+msgstr "Clientes"
+
+msgctxt "ServersPage"
+msgid "No one has used it yet."
+msgstr "Ainda ninguém o usou."
+
+msgctxt "ServersPage"
+msgid "offered"
+msgstr "oferecido"
+
+msgctxt "ServersPage"
+msgid "connected"
+msgstr "ligado"
+
+msgctxt "ServersPage"
+msgid "answered"
+msgstr "respondido"
+
+msgctxt "ServersPage"
+msgid "not answered"
+msgstr "sem resposta"
+
+msgctxt "ServersPage"
+msgid "received"
+msgstr "recebido"
+
+msgctxt "ServersPage"
+msgid "left"
+msgstr "saiu"
+
+msgctxt "ServersPage"
+msgid "Reserve"
+msgstr "Reservar"
+
+msgctxt "ServersPage"
+msgid "What happens appears here."
+msgstr "O que acontecer aparece aqui."
+
+msgctxt "AskBanner"
+msgid "Waiting for you"
+msgstr "À sua espera"
+
+msgctxt "AskBanner"
+msgid "{} wants to do this on {}"
+msgstr "{} quer fazer isto em {}"
+
+msgctxt "AskBanner"
+msgid "and {} more"
+msgstr "e mais {}"
+
+msgctxt "AskBanner"
+msgid "Always allow: this exact command, on this host, from this program, from now on."
+msgstr "Permitir sempre: este comando exato, neste servidor, a partir deste programa, daqui em diante."
+
+msgctxt "AskBanner"
+msgid "Open AI access"
+msgstr "Abrir Acesso de IA"
+
+msgctxt "AskBanner"
+msgid "Always allow"
+msgstr "Permitir sempre"
+
+msgctxt "AskBanner"
+msgid "No"
+msgstr "Não"
+
+msgctxt "AskBanner"
+msgid "Allow once"
+msgstr "Permitir uma vez"
+
+msgctxt "AuditPanel"
+msgid "AI Audit Log"
+msgstr "Registo de auditoria da IA"
+
+msgctxt "AuditPanel"
+msgid "Kinds of entry to show"
+msgstr "Tipos de entrada a mostrar"
+
+msgctxt "AuditPanel"
+msgid "Nothing of the kinds chosen."
+msgstr "Nada dos tipos escolhidos."
+
+msgctxt "AuditPanel"
+msgid "Nothing yet."
+msgstr "Ainda nada."
+
+msgctxt "AiPage"
+msgid "AI access"
+msgstr "Acesso de IA"
+
+msgctxt "AiPage"
+msgid "Stop everything now"
+msgstr "Parar tudo já"
+
+msgctxt "AiPage"
+msgid "Turn off"
+msgstr "Desligar"
+
+msgctxt "AiPage"
+msgid "Turn on"
+msgstr "Ligar"
+
+msgctxt "AiPage"
+msgid "Waiting for you"
+msgstr "À sua espera"
+
+msgctxt "AiPage"
+msgid "{} wants to do this on {}"
+msgstr "{} quer fazer isto em {}"
+
+msgctxt "AiPage"
+msgid "Always allow: this exact command, on this host, from this program, from now on."
+msgstr "Permitir sempre: este comando exato, neste servidor, a partir deste programa, daqui em diante."
+
+msgctxt "AiPage"
+msgid "Always allow"
+msgstr "Permitir sempre"
+
+msgctxt "AiPage"
+msgid "No"
+msgstr "Não"
+
+msgctxt "AiPage"
+msgid "Allow once"
+msgstr "Permitir uma vez"
+
+msgctxt "AiPage"
+msgid "AI programs"
+msgstr "Programas de IA"
+
+msgctxt "AiPage"
+msgid "None is connected yet."
+msgstr "Nenhum está ligado ainda."
+
+msgctxt "AiPage"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "AiPage"
+msgid "Disconnect"
+msgstr "Desligar"
+
+msgctxt "AiPage"
+msgid "Connect"
+msgstr "Ligar"
+
+msgctxt "AiPage"
+msgid "Assistants on the web"
+msgstr "Assistentes na web"
+
+msgctxt "AiPage"
+msgid "Open a tunnel"
+msgstr "Abrir um túnel"
+
+msgctxt "AiPage"
+msgid "Copy address"
+msgstr "Copiar endereço"
+
+msgctxt "AiPage"
+msgid "Add an AI program"
+msgstr "Adicionar um programa de IA"
+
+msgctxt "AiPage"
+msgid "What AI programs may do"
+msgstr "O que os programas de IA podem fazer"
+
+msgctxt "AiPage"
+msgid "Where"
+msgstr "Onde"
+
+msgctxt "AiPage"
+msgid "How much"
+msgstr "Quanto"
+
+msgctxt "AiPage"
+msgid "Look only"
+msgstr "Só ver"
+
+msgctxt "AiPage"
+msgid "Ask me each time"
+msgstr "Perguntar-me sempre"
+
+msgctxt "AiPage"
+msgid "Ask once per session"
+msgstr "Perguntar uma vez por sessão"
+
+msgctxt "AiPage"
+msgid "Allow"
+msgstr "Permitir"
+
+msgctxt "AiPage"
+msgid "For"
+msgstr "Para"
+
+msgctxt "AiPage"
+msgid "Add"
+msgstr "Adicionar"
+
+msgctxt "AiPage"
+msgid "Nothing is shared yet. Choose where, how much and for which program, then press Add."
+msgstr "Ainda nada está partilhado. Escolha onde, quanto e para que programa, e depois prima Adicionar."
+
+msgctxt "AiPage"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "AiPage"
+msgid "Always allowed"
+msgstr "Sempre permitidos"
+
+msgctxt "AiPage"
+msgid "Take back"
+msgstr "Retirar"
+
+msgctxt "AiPage"
+msgid "Private keys, password stores and system secrets are always refused."
+msgstr "Chaves privadas, gestores de palavras-passe e segredos do sistema são sempre recusados."
+
+msgctxt "About"
+msgid "An SSH and terminal workspace: your hosts, terminals, files, forwarding and small servers in one place."
+msgstr "Um espaço de trabalho de SSH e terminais: os seus servidores, terminais, ficheiros, reencaminhamentos e pequenos servidores num só lugar."
+
+msgctxt "About"
+msgid "Free software under the GNU General Public License, version 3."
+msgstr "Software livre sob a Licença Pública Geral GNU, versão 3."
+
+msgctxt "About"
+msgid "Powered by Shellglow"
+msgstr "Com tecnologia Shellglow"
+
+msgctxt "About"
+msgid "GitHub"
+msgstr "GitHub"
+
+msgctxt "About"
+msgid "Policies"
+msgstr "Políticas"
+
+msgctxt "About"
+msgid "Updates are managed by your organisation"
+msgstr "As atualizações são geridas pela sua organização"
+
+msgctxt "About"
+msgid "Check for updates"
+msgstr "Procurar atualizações"
+
+msgctxt "About"
+msgid "Update to {}"
+msgstr "Atualizar para {}"
+
+msgctxt "About"
+msgid "Shellglow {} is installed. It opens as the new version the next time you start it."
+msgstr "O Shellglow {} está instalado. Abre na nova versão da próxima vez que o iniciar."
+
+msgctxt "About"
+msgid "This is the newest version."
+msgstr "Esta é a versão mais recente."
+
+msgctxt "About"
+msgid "Help: {}"
+msgstr "Ajuda: {}"
+
+msgctxt "About"
+msgid "Help"
+msgstr "Ajuda"
+
+msgctxt "About"
+msgid "Helpdesk website"
+msgstr "Site de apoio"
+
+msgctxt "PoliciesView"
+msgid "Policies"
+msgstr "Políticas"
+
+msgctxt "PoliciesView"
+msgid "What your organisation decided for this copy, and where each value comes from."
+msgstr "O que a sua organização decidiu para esta cópia e de onde vem cada valor."
+
+msgctxt "PoliciesView"
+msgid "Back"
+msgstr "Voltar"
+
+msgctxt "SettingsPage"
+msgid "Settings"
+msgstr "Definições"
+
+msgctxt "Stepper"
+msgid "More: {}"
+msgstr "Mais: {}"
+
+msgctxt "Stepper"
+msgid "Less: {}"
+msgstr "Menos: {}"
+
+msgctxt "SettingWords"
+msgid "Interface"
+msgstr "Interface"
+
+msgctxt "SettingWords"
+msgid "Display language"
+msgstr "Idioma"
+
+msgctxt "SettingWords"
+msgid "Language of the window. Auto follows the system."
+msgstr "Idioma da janela. Automático segue o sistema."
+
+msgctxt "SettingWords"
+msgid "Auto"
+msgstr "Automático"
+
+msgctxt "SettingWords"
+msgid "English (UK)"
+msgstr "Inglês (Reino Unido)"
+
+msgctxt "SettingWords"
+msgid "European Portuguese"
+msgstr "Português europeu"
+
+msgctxt "SettingWords"
+msgid "Colour theme"
+msgstr "Tema de cores"
+
+msgctxt "SettingWords"
+msgid "Colours of the window. Auto follows the system."
+msgstr "Cores da janela. Automático segue o sistema."
+
+msgctxt "SettingWords"
+msgid "Dark"
+msgstr "Escuro"
+
+msgctxt "SettingWords"
+msgid "Light"
+msgstr "Claro"
+
+msgctxt "SettingWords"
+msgid "High contrast"
+msgstr "Alto contraste"
+
+msgctxt "SettingWords"
+msgid "Reduce motion"
+msgstr "Reduzir movimento"
+
+msgctxt "SettingWords"
+msgid "Turns off interface animations. The operating system setting is always honoured as well."
+msgstr "Desliga as animações da interface. A definição do sistema operativo também é sempre respeitada."
+
+msgctxt "SettingWords"
+msgid "When the window is closed"
+msgstr "Ao fechar a janela"
+
+msgctxt "SettingWords"
+msgid "Shellglow can keep running in the system tray, so connections, forwarding and servers stay on."
+msgstr "O Shellglow pode continuar a funcionar na área de notificação, para que as ligações, os reencaminhamentos e os servidores se mantenham ativos."
+
+msgctxt "SettingWords"
+msgid "Keep running in the tray"
+msgstr "Continuar na área de notificação"
+
+msgctxt "SettingWords"
+msgid "Quit"
+msgstr "Sair"
+
+msgctxt "SettingWords"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "SettingWords"
+msgid "Terminal font"
+msgstr "Tipo de letra do terminal"
+
+msgctxt "SettingWords"
+msgid "Font used in terminals."
+msgstr "Tipo de letra usado nos terminais."
+
+msgctxt "SettingWords"
+msgid "Terminal font size"
+msgstr "Tamanho de letra do terminal"
+
+msgctxt "SettingWords"
+msgid "Size of terminal text, in points."
+msgstr "Tamanho do texto do terminal, em pontos."
+
+msgctxt "SettingWords"
+msgid "Scrollback lines"
+msgstr "Linhas de histórico"
+
+msgctxt "SettingWords"
+msgid "How many lines each terminal keeps after they scroll off the top."
+msgstr "Quantas linhas cada terminal guarda depois de saírem pelo topo."
+
+msgctxt "SettingWords"
+msgid "Cursor shape"
+msgstr "Forma do cursor"
+
+msgctxt "SettingWords"
+msgid "Shape of the terminal cursor."
+msgstr "Forma do cursor do terminal."
+
+msgctxt "SettingWords"
+msgid "Block"
+msgstr "Bloco"
+
+msgctxt "SettingWords"
+msgid "Bar"
+msgstr "Barra"
+
+msgctxt "SettingWords"
+msgid "Underline"
+msgstr "Sublinhado"
+
+msgctxt "SettingWords"
+msgid "Blinking cursor"
+msgstr "Cursor intermitente"
+
+msgctxt "SettingWords"
+msgid "Makes the terminal cursor blink."
+msgstr "Faz o cursor do terminal piscar."
+
+msgctxt "SettingWords"
+msgid "Terminal colour scheme"
+msgstr "Esquema de cores do terminal"
+
+msgctxt "SettingWords"
+msgid "Colours used in terminals. Auto matches the interface theme."
+msgstr "Cores usadas nos terminais. Automático acompanha o tema da interface."
+
+msgctxt "SettingWords"
+msgid "Copy on select"
+msgstr "Copiar ao selecionar"
+
+msgctxt "SettingWords"
+msgid "Copies text to the clipboard as soon as it is selected."
+msgstr "Copia o texto para a área de transferência assim que é selecionado."
+
+msgctxt "SettingWords"
+msgid "Paste with right click"
+msgstr "Colar com o botão direito"
+
+msgctxt "SettingWords"
+msgid "Pastes the clipboard when the right mouse button is pressed, instead of opening a menu."
+msgstr "Cola a área de transferência ao premir o botão direito do rato, em vez de abrir um menu."
+
+msgctxt "SettingWords"
+msgid "Warn before pasting several lines"
+msgstr "Avisar antes de colar várias linhas"
+
+msgctxt "SettingWords"
+msgid "Asks for confirmation before pasting text that has more than one line."
+msgstr "Pede confirmação antes de colar texto com mais de uma linha."
+
+msgctxt "SettingWords"
+msgid "Warn about dangerous pastes"
+msgstr "Avisar sobre colagens perigosas"
+
+msgctxt "SettingWords"
+msgid "Asks for confirmation before pasting text that looks like a destructive command or hides control characters."
+msgstr "Pede confirmação antes de colar texto que pareça um comando destrutivo ou esconda caracteres de controlo."
+
+msgctxt "SettingWords"
+msgid "Delay between pasted lines (ms)"
+msgstr "Pausa entre linhas coladas (ms)"
+
+msgctxt "SettingWords"
+msgid "Wait after each pasted line, in milliseconds. Helps slow serial devices keep up."
+msgstr "Espera depois de cada linha colada, em milissegundos. Ajuda dispositivos série lentos a acompanhar."
+
+msgctxt "SettingWords"
+msgid "Bracketed paste"
+msgstr "Colagem delimitada"
+
+msgctxt "SettingWords"
+msgid "Marks pasted text so that programs supporting it do not run it as typed input."
+msgstr "Marca o texto colado para que os programas que o suportam não o executem como se tivesse sido escrito."
+
+msgctxt "SettingWords"
+msgid "Word delimiters"
+msgstr "Delimitadores de palavras"
+
+msgctxt "SettingWords"
+msgid "Characters that end a word when double-clicking to select."
+msgstr "Caracteres que terminam uma palavra ao selecionar com duplo clique."
+
+msgctxt "SettingWords"
+msgid "Show bold text in bright colours"
+msgstr "Mostrar texto a negrito em cores vivas"
+
+msgctxt "SettingWords"
+msgid "Uses the bright variant of a colour for bold text."
+msgstr "Usa a variante viva de uma cor para o texto a negrito."
+
+msgctxt "SettingWords"
+msgid "Highlight keywords"
+msgstr "Realçar palavras-chave"
+
+msgctxt "SettingWords"
+msgid "Colours words such as \"error\" and \"warning\", and addresses, in terminal output."
+msgstr "Colore palavras como \"error\" e \"warning\", e endereços, na saída do terminal."
+
+msgctxt "SettingWords"
+msgid "Clipboard access by remote programs"
+msgstr "Acesso à área de transferência por programas remotos"
+
+msgctxt "SettingWords"
+msgid "Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard."
+msgstr "Se os programas num terminal (OSC 52) ou num ecrã remoto (VNC) podem escrever ou ler a área de transferência local."
+
+msgctxt "SettingWords"
+msgid "Off"
+msgstr "Desligado"
+
+msgctxt "SettingWords"
+msgid "Copy only"
+msgstr "Só copiar"
+
+msgctxt "SettingWords"
+msgid "Copy and paste"
+msgstr "Copiar e colar"
+
+msgctxt "SettingWords"
+msgid "Clickable links"
+msgstr "Ligações clicáveis"
+
+msgctxt "SettingWords"
+msgid "Makes links in terminal output clickable."
+msgstr "Torna clicáveis as ligações na saída do terminal."
+
+msgctxt "SettingWords"
+msgid "Mark tabs with new output"
+msgstr "Marcar separadores com saída nova"
+
+msgctxt "SettingWords"
+msgid "Shows a marker on background tabs that have new output."
+msgstr "Mostra uma marca nos separadores em segundo plano com saída nova."
+
+msgctxt "SettingWords"
+msgid "Confirm before closing a running session"
+msgstr "Confirmar antes de fechar uma sessão em curso"
+
+msgctxt "SettingWords"
+msgid "Asks before closing a tab whose session is still running."
+msgstr "Pergunta antes de fechar um separador cuja sessão ainda está a correr."
+
+msgctxt "SettingWords"
+msgid "Logs"
+msgstr "Registos"
+
+msgctxt "SettingWords"
+msgid "Log terminal output"
+msgstr "Registar a saída do terminal"
+
+msgctxt "SettingWords"
+msgid "Saves the output of every terminal to a file."
+msgstr "Guarda a saída de cada terminal num ficheiro."
+
+msgctxt "SettingWords"
+msgid "Terminal log folder"
+msgstr "Pasta dos registos do terminal"
+
+msgctxt "SettingWords"
+msgid "Folder for terminal logs. Empty uses the Shellglow data folder."
+msgstr "Pasta para os registos do terminal. Vazia usa a pasta de dados do Shellglow."
+
+msgctxt "SettingWords"
+msgid "Timestamps in terminal logs"
+msgstr "Hora nos registos do terminal"
+
+msgctxt "SettingWords"
+msgid "Adds the time to each logged line."
+msgstr "Acrescenta a hora a cada linha registada."
+
+msgctxt "SettingWords"
+msgid "SSH"
+msgstr "SSH"
+
+msgctxt "SettingWords"
+msgid "Keep-alive interval (seconds)"
+msgstr "Intervalo de manutenção da ligação (segundos)"
+
+msgctxt "SettingWords"
+msgid "How often to send a keep-alive message. 0 turns it off."
+msgstr "Com que frequência enviar uma mensagem para manter a ligação. 0 desliga."
+
+msgctxt "SettingWords"
+msgid "Reconnect automatically"
+msgstr "Voltar a ligar automaticamente"
+
+msgctxt "SettingWords"
+msgid "Reconnects when a connection drops."
+msgstr "Volta a ligar quando uma ligação cai."
+
+msgctxt "SettingWords"
+msgid "Longest wait between reconnects (seconds)"
+msgstr "Espera máxima entre novas ligações (segundos)"
+
+msgctxt "SettingWords"
+msgid "Waits get longer after each failed attempt, up to this limit."
+msgstr "As esperas aumentam após cada tentativa falhada, até este limite."
+
+msgctxt "SettingWords"
+msgid "Post-quantum key exchange"
+msgstr "Troca de chaves pós-quântica"
+
+msgctxt "SettingWords"
+msgid "Prefers key exchange methods that resist future quantum computers."
+msgstr "Prefere métodos de troca de chaves que resistem a futuros computadores quânticos."
+
+msgctxt "SettingWords"
+msgid "Allow legacy algorithms"
+msgstr "Permitir algoritmos antigos"
+
+msgctxt "SettingWords"
+msgid "Lets users turn on old, weaker algorithms for hosts that need them."
+msgstr "Permite ligar algoritmos antigos e mais fracos para os servidores que precisam deles."
+
+msgctxt "SettingWords"
+msgid "Unknown host keys"
+msgstr "Chaves de servidor desconhecidas"
+
+msgctxt "SettingWords"
+msgid "What to do with a host key not seen before. A changed key is never accepted silently."
+msgstr "O que fazer com uma chave de servidor nunca vista. Uma chave alterada nunca é aceite em silêncio."
+
+msgctxt "SettingWords"
+msgid "Ask each time"
+msgstr "Perguntar sempre"
+
+msgctxt "SettingWords"
+msgid "Trust new servers"
+msgstr "Confiar em servidores novos"
+
+msgctxt "SettingWords"
+msgid "Known servers only"
+msgstr "Só servidores conhecidos"
+
+msgctxt "SettingWords"
+msgid "SSH agent"
+msgstr "Agente SSH"
+
+msgctxt "SettingWords"
+msgid "Which SSH agent supplies keys."
+msgstr "Que agente SSH fornece as chaves."
+
+msgctxt "SettingWords"
+msgid "System agent"
+msgstr "Agente do sistema"
+
+msgctxt "SettingWords"
+msgid "Forward the SSH agent"
+msgstr "Reencaminhar o agente SSH"
+
+msgctxt "SettingWords"
+msgid "Lets remote hosts use keys from the local agent."
+msgstr "Permite que os servidores remotos usem chaves do agente local."
+
+msgctxt "SettingWords"
+msgid "X11 forwarding"
+msgstr "Reencaminhamento X11"
+
+msgctxt "SettingWords"
+msgid "Shows remote graphical programs on an X server installed on this computer."
+msgstr "Mostra programas gráficos remotos num servidor X instalado neste computador."
+
+msgctxt "SettingWords"
+msgid "Compression"
+msgstr "Compressão"
+
+msgctxt "SettingWords"
+msgid "Compresses SSH traffic. Useful on slow links."
+msgstr "Comprime o tráfego SSH. Útil em ligações lentas."
+
+msgctxt "SettingWords"
+msgid "Remote monitoring"
+msgstr "Monitorização remota"
+
+msgctxt "SettingWords"
+msgid "Shows processor, memory, disk and network use of the connected host."
+msgstr "Mostra o uso de processador, memória, disco e rede do servidor ligado."
+
+msgctxt "SettingWords"
+msgid "Monitoring interval (seconds)"
+msgstr "Intervalo de monitorização (segundos)"
+
+msgctxt "SettingWords"
+msgid "How often remote monitoring figures are refreshed. Left alone, a little over once a second."
+msgstr "Com que frequência os valores da monitorização remota são atualizados. Por omissão, pouco mais de uma vez por segundo."
+
+msgctxt "SettingWords"
+msgid "File transfer"
+msgstr "Transferência de ficheiros"
+
+msgctxt "SettingWords"
+msgid "Parallel transfers"
+msgstr "Transferências em simultâneo"
+
+msgctxt "SettingWords"
+msgid "How many files are transferred at the same time."
+msgstr "Quantos ficheiros são transferidos ao mesmo tempo."
+
+msgctxt "SettingWords"
+msgid "Keep file dates"
+msgstr "Manter as datas dos ficheiros"
+
+msgctxt "SettingWords"
+msgid "Keeps modification dates when transferring files."
+msgstr "Mantém as datas de modificação ao transferir ficheiros."
+
+msgctxt "SettingWords"
+msgid "Confirm before overwriting"
+msgstr "Confirmar antes de substituir"
+
+msgctxt "SettingWords"
+msgid "Asks before replacing a file that already exists."
+msgstr "Pergunta antes de substituir um ficheiro que já existe."
+
+msgctxt "SettingWords"
+msgid "Show hidden files"
+msgstr "Mostrar ficheiros ocultos"
+
+msgctxt "SettingWords"
+msgid "Shows hidden files in the file browser."
+msgstr "Mostra os ficheiros ocultos no explorador de ficheiros."
+
+msgctxt "SettingWords"
+msgid "Follow the terminal folder"
+msgstr "Acompanhar a pasta do terminal"
+
+msgctxt "SettingWords"
+msgid "Moves the file browser to the folder the terminal is in."
+msgstr "Leva o explorador de ficheiros para a pasta em que o terminal está."
+
+msgctxt "SettingWords"
+msgid "Port forwarding"
+msgstr "Reencaminhamento de portas"
+
+msgctxt "SettingWords"
+msgid "Allow forwards reachable from the network"
+msgstr "Permitir reencaminhamentos acessíveis pela rede"
+
+msgctxt "SettingWords"
+msgid "Allows forwarded ports to listen on addresses other computers can reach."
+msgstr "Permite que as portas reencaminhadas escutem em endereços a que outros computadores chegam."
+
+msgctxt "SettingWords"
+msgid "Start saved forwards automatically"
+msgstr "Iniciar automaticamente os reencaminhamentos guardados"
+
+msgctxt "SettingWords"
+msgid "Starts saved port forwards that are marked to start with the application."
+msgstr "Inicia os reencaminhamentos de portas guardados marcados para arrancar com a aplicação."
+
+msgctxt "SettingWords"
+msgid "History"
+msgstr "Histórico"
+
+msgctxt "SettingWords"
+msgid "Keep connection and command history"
+msgstr "Guardar o histórico de ligações e comandos"
+
+msgctxt "SettingWords"
+msgid "Keeps a local history of connections and commands."
+msgstr "Guarda um histórico local de ligações e comandos."
+
+msgctxt "SettingWords"
+msgid "Keep session logs"
+msgstr "Guardar registos de sessões"
+
+msgctxt "SettingWords"
+msgid "Keeps a local list of the sessions that were opened, for History."
+msgstr "Guarda uma lista local das sessões abertas, para o Histórico."
+
+msgctxt "SettingWords"
+msgid "Delete logs after (days)"
+msgstr "Apagar registos ao fim de (dias)"
+
+msgctxt "SettingWords"
+msgid "Logs older than this are removed. 0 keeps them forever."
+msgstr "Os registos mais antigos do que isto são removidos. 0 guarda-os para sempre."
+
+msgctxt "SettingWords"
+msgid "Keep logs at least (days)"
+msgstr "Guardar registos pelo menos (dias)"
+
+msgctxt "SettingWords"
+msgid "Logs younger than this can't be deleted, by hand, by age or to make room. 0 lets them be deleted at any time."
+msgstr "Os registos mais recentes do que isto não podem ser apagados, à mão, por idade ou para libertar espaço. 0 permite apagá-los a qualquer momento."
+
+msgctxt "SettingWords"
+msgid "Space for all logs (MB)"
+msgstr "Espaço para todos os registos (MB)"
+
+msgctxt "SettingWords"
+msgid "How much all session logs together may take. 0 means no limit."
+msgstr "Quanto podem ocupar todos os registos de sessão juntos. 0 significa sem limite."
+
+msgctxt "SettingWords"
+msgid "When the space is full"
+msgstr "Quando o espaço estiver cheio"
+
+msgctxt "SettingWords"
+msgid "Logs younger than the days to keep, and bookmarked ones, are never deleted to make room."
+msgstr "Os registos mais recentes do que os dias a manter, e os marcados, nunca são apagados para abrir espaço."
+
+msgctxt "SettingWords"
+msgid "Delete the oldest logs"
+msgstr "Apagar os registos mais antigos"
+
+msgctxt "SettingWords"
+msgid "Stop recording"
+msgstr "Parar de gravar"
+
+msgctxt "SettingWords"
+msgid "Network tools"
+msgstr "Ferramentas de rede"
+
+msgctxt "SettingWords"
+msgid "Allow the port scanner"
+msgstr "Permitir o analisador de portas"
+
+msgctxt "SettingWords"
+msgid "Allows scanning a host for open ports."
+msgstr "Permite procurar portas abertas num servidor."
+
+msgctxt "SettingWords"
+msgid "Allow the network scanner"
+msgstr "Permitir o analisador de rede"
+
+msgctxt "SettingWords"
+msgid "Allows scanning a network for hosts."
+msgstr "Permite procurar servidores numa rede."
+
+msgctxt "SettingWords"
+msgid "Allow Wake-on-LAN"
+msgstr "Permitir Wake-on-LAN"
+
+msgctxt "SettingWords"
+msgid "Allows sending Wake-on-LAN packets."
+msgstr "Permite enviar pacotes Wake-on-LAN."
+
+msgctxt "SettingWords"
+msgid "Local servers"
+msgstr "Servidores locais"
+
+msgctxt "SettingWords"
+msgid "Enable local servers"
+msgstr "Ativar servidores locais"
+
+msgctxt "SettingWords"
+msgid "Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there."
+msgstr "Liga a página de servidores em Ferramentas, onde pode fazer deste computador um servidor. Nada corre até o iniciar lá."
+
+msgctxt "SettingWords"
+msgid "Let other computers connect"
+msgstr "Permitir que outros computadores se liguem"
+
+msgctxt "SettingWords"
+msgid "When off, only programs on this computer can reach your servers."
+msgstr "Quando desligado, só programas deste computador chegam aos seus servidores."
+
+msgctxt "SettingWords"
+msgid "Enable the HTTP server"
+msgstr "Ativar o servidor HTTP"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It shares a folder as a web page."
+msgstr "Permite iniciá-lo em Servidores locais. Partilha uma pasta como página web."
+
+msgctxt "SettingWords"
+msgid "Enable the TFTP server"
+msgstr "Ativar o servidor TFTP"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It sends files to network devices."
+msgstr "Permite iniciá-lo em Servidores locais. Envia ficheiros para dispositivos de rede."
+
+msgctxt "SettingWords"
+msgid "Enable the FTP server"
+msgstr "Ativar o servidor FTP"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It shares a folder over FTP."
+msgstr "Permite iniciá-lo em Servidores locais. Partilha uma pasta por FTP."
+
+msgctxt "SettingWords"
+msgid "Enable the SSH server"
+msgstr "Ativar o servidor SSH"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It shares a folder over SFTP."
+msgstr "Permite iniciá-lo em Servidores locais. Partilha uma pasta por SFTP."
+
+msgctxt "SettingWords"
+msgid "Enable the Telnet server"
+msgstr "Ativar o servidor Telnet"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It opens a terminal on this computer, unencrypted."
+msgstr "Permite iniciá-lo em Servidores locais. Abre um terminal neste computador, sem cifragem."
+
+msgctxt "SettingWords"
+msgid "Enable the scheduler"
+msgstr "Ativar o agendador"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It runs commands at set times."
+msgstr "Permite iniciá-lo em Servidores locais. Executa comandos a horas marcadas."
+
+msgctxt "SettingWords"
+msgid "Enable the DHCP server"
+msgstr "Ativar o servidor DHCP"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It hands addresses to devices on your network."
+msgstr "Permite iniciá-lo em Servidores locais. Atribui endereços aos dispositivos da sua rede."
+
+msgctxt "SettingWords"
+msgid "Enable the DNS server"
+msgstr "Ativar o servidor DNS"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It answers names from a list."
+msgstr "Permite iniciá-lo em Servidores locais. Responde a nomes a partir de uma lista."
+
+msgctxt "SettingWords"
+msgid "Enable the speed test server"
+msgstr "Ativar o servidor de teste de velocidade"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. Another Shellglow can measure the network with it."
+msgstr "Permite iniciá-lo em Servidores locais. Outro Shellglow pode medir a rede com ele."
+
+msgctxt "SettingWords"
+msgid "Enable the NTP server"
+msgstr "Ativar o servidor NTP"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. It tells devices this computer's time."
+msgstr "Permite iniciá-lo em Servidores locais. Dá aos dispositivos a hora deste computador."
+
+msgctxt "SettingWords"
+msgid "Enable the syslog server"
+msgstr "Ativar o servidor syslog"
+
+msgctxt "SettingWords"
+msgid "Lets you start it from Local Servers. Devices send it their log lines, which are kept in a file."
+msgstr "Permite iniciá-lo em Servidores locais. Os dispositivos enviam-lhe as suas linhas de registo, que ficam guardadas num ficheiro."
+
+msgctxt "SettingWords"
+msgid "Vault"
+msgstr "Cofre"
+
+msgctxt "SettingWords"
+msgid "Lock the vault after (minutes)"
+msgstr "Bloquear o cofre ao fim de (minutos)"
+
+msgctxt "SettingWords"
+msgid "Locks the vault after this long without use, or never."
+msgstr "Bloqueia o cofre após este tempo sem uso, ou nunca."
+
+msgctxt "SettingWords"
+msgid "Keep passwords from password managers"
+msgstr "Manter palavras-passe dos gestores de palavras-passe"
+
+msgctxt "SettingWords"
+msgid "Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere."
+msgstr "Segundos que uma palavra-passe lida de um gestor de palavras-passe fica em memória, para não voltar a ser pedida. 0 pede sempre. É apagada quando o Shellglow bloqueia ou fecha, e nunca é escrita em lado nenhum."
+
+msgctxt "SettingWords"
+msgid "Save passwords"
+msgstr "Guardar palavras-passe"
+
+msgctxt "SettingWords"
+msgid "Whether passwords typed when connecting are saved in the vault."
+msgstr "Se as palavras-passe escritas ao ligar são guardadas no cofre."
+
+msgctxt "SettingWords"
+msgid "Always"
+msgstr "Sempre"
+
+msgctxt "SettingWords"
+msgid "Never"
+msgstr "Nunca"
+
+msgctxt "SettingWords"
+msgid "AI access"
+msgstr "Acesso de IA"
+
+msgctxt "SettingWords"
+msgid "Allow AI access"
+msgstr "Permitir acesso de IA"
+
+msgctxt "SettingWords"
+msgid "Lets AI tools use Shellglow through MCP."
+msgstr "Permite que ferramentas de IA usem o Shellglow através de MCP."
+
+msgctxt "SettingWords"
+msgid "Highest AI permission"
+msgstr "Permissão máxima de IA"
+
+msgctxt "SettingWords"
+msgid "The most an AI tool may ever be given."
+msgstr "O máximo que alguma vez pode ser dado a uma ferramenta de IA."
+
+msgctxt "SettingWords"
+msgid "Look only"
+msgstr "Só ver"
+
+msgctxt "SettingWords"
+msgid "Ask once per session"
+msgstr "Perguntar uma vez por sessão"
+
+msgctxt "SettingWords"
+msgid "Allow"
+msgstr "Permitir"
+
+msgctxt "SettingWords"
+msgid "AI tools allowed"
+msgstr "Ferramentas de IA permitidas"
+
+msgctxt "SettingWords"
+msgid "What AI tools may use. * means everything. Empty means nothing."
+msgstr "O que as ferramentas de IA podem usar. * significa tudo. Vazio significa nada."
+
+msgctxt "SettingWords"
+msgid "Kinds of AI tools allowed"
+msgstr "Tipos de ferramentas de IA permitidas"
+
+msgctxt "SettingWords"
+msgid "read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files."
+msgstr "read: ferramentas que só observam. act: ferramentas que executam comandos, escrevem em sessões, abrem e fecham sessões e iniciam ou param reencaminhamentos. transfer: ferramentas que escrevem, enviam, buscam ou apagam ficheiros."
+
+msgctxt "SettingWords"
+msgid "Folders on this computer AI may send from and fetch to"
+msgstr "Pastas deste computador de onde a IA pode enviar e para onde pode buscar"
+
+msgctxt "SettingWords"
+msgid "Uploads must come from, and downloads go into, one of these folders. Empty means none."
+msgstr "Os envios têm de vir de uma destas pastas, e as transferências vão para uma delas. Vazio significa nenhuma."
+
+msgctxt "SettingWords"
+msgid "Hosts AI may reach"
+msgstr "Servidores a que a IA pode chegar"
+
+msgctxt "SettingWords"
+msgid "Hosts AI tools may reach. * means every host. Empty means none."
+msgstr "Servidores a que as ferramentas de IA podem chegar. * significa todos. Vazio significa nenhum."
+
+msgctxt "SettingWords"
+msgid "Commands AI may never run"
+msgstr "Comandos que a IA nunca pode executar"
+
+msgctxt "SettingWords"
+msgid "Commands AI tools may never run. * matches any text."
+msgstr "Comandos que as ferramentas de IA nunca podem executar. * corresponde a qualquer texto."
+
+msgctxt "SettingWords"
+msgid "Turn AI access off after (minutes)"
+msgstr "Desligar o acesso de IA ao fim de (minutos)"
+
+msgctxt "SettingWords"
+msgid "AI access stays on until you turn it off. A smaller number turns it off by itself after that long; 525600 is a year."
+msgstr "O acesso de IA fica ligado até o desligar. Um número menor desliga-o sozinho após esse tempo; 525600 é um ano."
+
+msgctxt "SettingWords"
+msgid "Tell me when an AI program is waiting"
+msgstr "Avisar quando um programa de IA está à espera"
+
+msgctxt "SettingWords"
+msgid "Shows a notification of the system when an AI program asks for something and Shellglow isn't in front. The question is answered in Shellglow."
+msgstr "Mostra uma notificação do sistema quando um programa de IA pede algo e o Shellglow não está à frente. A pergunta é respondida no Shellglow."
+
+msgctxt "SettingWords"
+msgid "Allow assistants on the web"
+msgstr "Permitir assistentes na web"
+
+msgctxt "SettingWords"
+msgid "Port for assistants on the web"
+msgstr "Porta para assistentes na web"
+
+msgctxt "SettingWords"
+msgid "Where Shellglow listens on this computer for your tunnel. Nothing outside this computer can reach it without one."
+msgstr "Onde o Shellglow escuta neste computador pelo seu túnel. Nada fora deste computador lhe chega sem um."
+
+msgctxt "SettingWords"
+msgid "Updates"
+msgstr "Atualizações"
+
+msgctxt "SettingWords"
+msgid "Check for updates"
+msgstr "Procurar atualizações"
+
+#: ui\app.slint:1236
+msgctxt "App"
+msgid "Remove {}"
+msgstr "Remover {}"
+
+#: ui\api.slint:668
+msgctxt "Words"
+msgid "A connection has a question for you: it shows once this dialog is closed."
+msgstr "Uma ligação tem uma pergunta para si: aparece quando fechar esta janela."
+
+#: ui\api.slint:671
+msgctxt "Words"
+msgid "An update is ready: it shows once you have finished here."
+msgstr "Há uma atualização pronta: aparece quando terminar aqui."
+
+#: ui\api.slint:600
+msgctxt "Words"
+msgid "Unlocking with your account couldn't be carried over to the new recovery code just now. Try again, or turn it off first."
+msgstr "Não foi possível passar o desbloqueio com a sua conta para o novo código de recuperação agora. Tente de novo, ou desligue-o primeiro."
+
+#: ui\widgets.slint:300
+msgctxt "Field"
+msgid "Hold to show the password"
+msgstr "Mantenha premido para ver a palavra-passe"
+
+#: ui\setting-words.slint:25
+msgctxt "SettingWords"
+msgid "Text size"
+msgstr "Tamanho do texto"
+
+#: ui\setting-words.slint:25
+msgctxt "SettingWords"
+msgid "Size of interface text. An organisation may set any size from 80 to 200 percent."
+msgstr "Tamanho do texto da interface. Uma organização pode definir qualquer tamanho entre 80 e 200 por cento."
+
+#: ui\setting-words.slint:25
+msgctxt "SettingWords"
+msgid "Default"
+msgstr "Predefinido"
+
+#: ui\setting-words.slint:25
+msgctxt "SettingWords"
+msgid "Large"
+msgstr "Grande"
+
+#: ui\setting-words.slint:25
+msgctxt "SettingWords"
+msgid "Extra large"
+msgstr "Muito grande"
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "Signed out: the shell on the server ended."
+msgstr "Sessão terminada: a shell no servidor terminou."
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "The shell on the server ended with code {}."
+msgstr "A shell no servidor terminou com o código {}."
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "The server stopped the shell (signal {})."
+msgstr "O servidor parou a shell (sinal {})."
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "The server closed the connection."
+msgstr "O servidor fechou a ligação."
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "The server closed the connection, saying: {}"
+msgstr "O servidor fechou a ligação, dizendo: {}"
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "The server closed this session."
+msgstr "O servidor fechou esta sessão."
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "The server stopped answering, so the connection timed out."
+msgstr "O servidor deixou de responder, por isso a ligação expirou."
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "The connection was lost: the network or the server went away."
+msgstr "A ligação perdeu-se: a rede ou o servidor deixou de estar disponível."
+
+#: ui\api.slint:707
+msgctxt "Words"
+msgid "The program ended."
+msgstr "O programa terminou."
+
+#: ui\app.slint:1082
+msgctxt "App"
+msgid "Private key: passbolt-recovery-kit.asc or passbolt_private.asc (either works)"
+msgstr "Chave privada: passbolt-recovery-kit.asc ou passbolt_private.asc (qualquer uma serve)"
+
+#: ui\api.slint:882
+msgctxt "Words"
+msgid "That file doesn't hold a private key. Choose passbolt-recovery-kit.asc (downloaded when you set up Passbolt) or passbolt_private.asc (downloaded from your profile's keys), not the account kit."
+msgstr "Esse ficheiro não contém uma chave privada. Escolha passbolt-recovery-kit.asc (transferido quando configurou o Passbolt) ou passbolt_private.asc (transferido das chaves do seu perfil), não o kit da conta."
+
+#: ui\api.slint:883
+msgctxt "Words"
+msgid "Give an address starting with https://, your private key file (passbolt-recovery-kit.asc or passbolt_private.asc) and the passphrase of that key."
+msgstr "Indique um endereço que comece por https://, o ficheiro da sua chave privada (passbolt-recovery-kit.asc ou passbolt_private.asc) e a frase de acesso dessa chave."
+
+#: ui\api.slint:907
+msgctxt "Words"
+msgid "While a server runs, the firewall lets other computers reach its port, and only that one. It closes again when the server stops. Your computer asks for an administrator's yes each time."
+msgstr "Enquanto um servidor está a correr, a firewall deixa outros computadores chegar à porta dele, e só a essa. Volta a fechá-la quando o servidor para. O computador pede o sim de um administrador de cada vez."
+
+#: ui\api.slint:908
+msgctxt "Words"
+msgid "No firewall is on here, so other computers can reach running servers without any change."
+msgstr "Não há nenhuma firewall ligada aqui, por isso outros computadores chegam aos servidores em execução sem mudar nada."
+
+#: ui\api.slint:909
+msgctxt "Words"
+msgid "A firewall here may keep other computers out, and Shellglow can't change it safely. Let each server's port in while you need it."
+msgstr "Uma firewall pode estar a impedir outros computadores de entrar, e o Shellglow não a consegue alterar com segurança. Deixe passar a porta de cada servidor enquanto precisar dela."
+
+#: ui\api.slint:911
+msgctxt "Words"
+msgid "Your organisation's firewall settings may keep other computers out of these servers."
+msgstr "As definições de firewall da sua organização podem impedir outros computadores de chegar a estes servidores."
+
+#: ui\api.slint:912
+msgctxt "Words"
+msgid "Checking the firewall…"
+msgstr "A verificar a firewall…"
+
+#: ui\api.slint:913
+msgctxt "Words"
+msgid "Opening {} in the firewall: your computer asks for an administrator's yes."
+msgstr "A abrir {} na firewall: o computador pede o sim de um administrador."
+
+#: ui\api.slint:914
+msgctxt "Words"
+msgid "The firewall wasn't changed (the administrator's question was answered No), so {} didn't start."
+msgstr "A firewall não foi alterada (a pergunta do administrador teve resposta Não), por isso {} não arrancou."
+
+#: ui\api.slint:915
+msgctxt "Words"
+msgid "This computer doesn't let Shellglow change its firewall (no one could be asked, or it isn't allowed), so {} didn't start."
+msgstr "Este computador não deixa o Shellglow alterar a firewall (não foi possível perguntar a ninguém, ou não é permitido), por isso {} não arrancou."
+
+#: ui\api.slint:916
+msgctxt "Words"
+msgid "The firewall couldn't be changed, so {} didn't start."
+msgstr "Não foi possível alterar a firewall, por isso {} não arrancou."
+
+#: ui\api.slint:917
+msgctxt "Words"
+msgid "A server's port is still open in the firewall: closing it was refused or failed. Shellglow tries again when it next starts."
+msgstr "A porta de um servidor continua aberta na firewall: fechá-la foi recusado ou falhou. O Shellglow volta a tentar da próxima vez que abrir."
+
+#: ui\api.slint:918
+msgctxt "Words"
+msgid "Closing the server ports Shellglow left open in the firewall last time…"
+msgstr "A fechar as portas de servidores que o Shellglow deixou abertas na firewall da última vez…"
+
+#: ui\api.slint:919
+msgctxt "Words"
+msgid "The older rule is gone. Only running servers' ports are let in now."
+msgstr "A regra antiga foi removida. Agora só passam as portas dos servidores em execução."
+
+#: ui\api.slint:921
+msgctxt "Words"
+msgid "Other computers can reach it ({}). Its port is open in the firewall only while it runs."
+msgstr "Outros computadores conseguem chegar a ele ({}). A porta só está aberta na firewall enquanto ele corre."
+
+#: ui\api.slint:922
+msgctxt "Words"
+msgid "Other computers can reach it: no firewall is on."
+msgstr "Outros computadores conseguem chegar a ele: não há nenhuma firewall ligada."
+
+#: ui\api.slint:923
+msgctxt "Words"
+msgid "A firewall here may keep other computers out. Let {} in while this server runs."
+msgstr "Uma firewall pode estar a impedir outros computadores de entrar. Deixe passar {} enquanto este servidor corre."
+
+#: ui\api.slint:924
+msgctxt "Words"
+msgid "Other computers can't reach it: its port isn't open in the firewall."
+msgstr "Outros computadores não conseguem chegar a ele: a porta não está aberta na firewall."
+
+#: ui\api.slint:925
+msgctxt "Words"
+msgid "Only this computer can reach it."
+msgstr "Só este computador consegue chegar a ele."
+
+#: ui\api.slint:926
+msgctxt "Words"
+msgid "Only this computer can reach it: it started before other computers could connect. Stop it and start it again."
+msgstr "Só este computador consegue chegar a ele: arrancou antes de outros computadores se poderem ligar. Pare-o e volte a iniciá-lo."
+
+#: ui\pages.slint:465
+msgctxt "ServersPage"
+msgid "An older rule lets other computers reach every port Shellglow listens on, even when no server runs."
+msgstr "Uma regra antiga deixa outros computadores chegar a qualquer porta em que o Shellglow esteja à escuta, mesmo sem nenhum servidor a correr."
+
+#: ui\pages.slint:469
+msgctxt "ServersPage"
+msgid "Remove it"
+msgstr "Removê-la"
+
+#: ui\api.slint:941
+msgctxt "Words"
+msgid "Ready. Its logins are offered when you connect to a host they are for."
+msgstr "Pronto. Os seus inícios de sessão são propostos quando se liga a um anfitrião a que se destinam."
+
+#: ui\api.slint:942
+msgctxt "Words"
+msgid "Ready. It can't list its logins: give a host its reference (pass://…)."
+msgstr "Pronto. Não consegue listar os seus inícios de sessão: dê a um anfitrião a respetiva referência (pass://…)."
+
+#: ui\api.slint:943
+msgctxt "Words"
+msgid "Shellglow can sign in to your hosts with logins kept in your password managers: matching logins are offered when you connect, and a host can be linked to one. Passwords are read only when needed and never shown."
+msgstr "O Shellglow pode iniciar sessão nos seus anfitriões com inícios de sessão guardados nos seus gestores de palavras-passe: os que correspondem são propostos quando se liga, e um anfitrião pode ficar associado a um deles. As palavras-passe só são lidas quando são precisas e nunca são mostradas."
+
+#: ui\api.slint:944
+msgctxt "Words"
+msgid "From {}: {}"
+msgstr "Do {}: {}"
+
+#: ui\api.slint:945
+msgctxt "Words"
+msgid "Type the user name first: this login doesn't say it."
+msgstr "Escreva primeiro o nome de utilizador: este início de sessão não o indica."
+
+#: ui\api.slint:946
+msgctxt "Words"
+msgid "This host now signs in with {}."
+msgstr "Este anfitrião passa a iniciar sessão com {}."
+
+#: ui\api.slint:947
+msgctxt "Words"
+msgid "Signs in with {} once saved."
+msgstr "Inicia sessão com {} depois de guardar."
+
+#: ui\api.slint:948
+msgctxt "Words"
+msgid "Looking in your password managers…"
+msgstr "A procurar nos seus gestores de palavras-passe…"
+
+#: ui\api.slint:949
+msgctxt "Words"
+msgid "No password manager that can list its logins is connected. Connect one in Settings."
+msgstr "Não está ligado nenhum gestor de palavras-passe que consiga listar os seus inícios de sessão. Ligue um nas Definições."
+
+#: ui\api.slint:950
+msgctxt "Words"
+msgid "No login is kept for this address. Search them all by name."
+msgstr "Não há nenhum início de sessão guardado para este endereço. Procure em todos pelo nome."
+
+#: ui\api.slint:951
+msgctxt "Words"
+msgid "Logins kept for this address:"
+msgstr "Inícios de sessão guardados para este endereço:"
+
+#: ui\api.slint:952
+msgctxt "Words"
+msgid "No login has that name."
+msgstr "Nenhum início de sessão tem esse nome."
+
+#: ui\app.slint:1337
+msgctxt "App"
+msgid "A password manager keeps a login for this host."
+msgstr "Um gestor de palavras-passe guarda um início de sessão para este anfitrião."
+
+#: ui\app.slint:1337
+msgctxt "App"
+msgid "Your password managers keep logins for this host."
+msgstr "Os seus gestores de palavras-passe guardam inícios de sessão para este anfitrião."
+
+#: ui\app.slint:1339
+msgctxt "App"
+msgid "Link this host to the login I pick"
+msgstr "Associar este anfitrião ao início de sessão que eu escolher"
+
+#: ui\app.slint:1339
+msgctxt "App"
+msgid "Next time it signs in with it by itself. Only where the password is kept is saved, never the password."
+msgstr "Da próxima vez inicia sessão com ele sozinho. Só fica guardado onde está a palavra-passe, nunca a palavra-passe."
+
+#: ui\app.slint:1340
+msgctxt "App"
+msgid "Or type them:"
+msgstr "Ou escreva-os:"
+
+#: ui\hosts.slint:321
+msgctxt "HostSheet"
+msgid "Use a login from a password manager"
+msgstr "Usar um início de sessão de um gestor de palavras-passe"
+
+#: ui\hosts.slint:322
+msgctxt "HostSheet"
+msgid "Search every login by name"
+msgstr "Procurar todos os inícios de sessão pelo nome"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "Shellglow Help"
+msgstr "Ajuda do Shellglow"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "Ways to find a page"
+msgstr "Formas de encontrar uma página"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "Contents"
+msgstr "Conteúdo"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "Index"
+msgstr "Índice"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "Search"
+msgstr "Procurar"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "Type a word to find"
+msgstr "Escreva uma palavra para a encontrar"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "Words to look for"
+msgstr "Palavras a procurar"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "No page holds all of these words."
+msgstr "Nenhuma página tem todas estas palavras."
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "Pages found"
+msgstr "Páginas encontradas"
+
+#: ui\help.slint
+msgctxt "HelpWindow"
+msgid "See also"
+msgstr "Ver também"
+
+#: ui\pages.slint
+msgctxt "SnippetsPage"
+msgid "Write variables as {{{{name}}}} and Shellglow asks for them. It fills in {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} and {{{{uptime}}}} by itself."
+msgstr "Escreva variáveis como {{{{nome}}}} e o Shellglow pergunta por elas. Preenche sozinho {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} e {{{{uptime}}}}."
+
+#: ui\pages.slint
+msgctxt "SnippetsPage"
+msgid "Shellglow fills these in by itself from the server and never asks for them. Press one to add it to the end of the script."
+msgstr "O Shellglow preenche estas sozinho a partir do servidor e nunca pergunta por elas. Prima uma para a acrescentar ao fim do script."
+
+#: ui\pages.slint
+msgctxt "SnippetsPage"
+msgid "The host's name, as saved in Shellglow"
+msgstr "O nome do servidor, tal como está guardado no Shellglow"
+
+#: ui\pages.slint
+msgctxt "SnippetsPage"
+msgid "The server's address, as connected"
+msgstr "O endereço do servidor, tal como o Shellglow se ligou a ele"
+
+#: ui\pages.slint
+msgctxt "SnippetsPage"
+msgid "The user signed in"
+msgstr "O utilizador com sessão iniciada"
+
+#: ui\pages.slint
+msgctxt "SnippetsPage"
+msgid "The server's own host name, read on the server"
+msgstr "O nome que o próprio servidor tem, lido no servidor"
+
+#: ui\pages.slint
+msgctxt "SnippetsPage"
+msgid "How long the server has been up, read on the server"
+msgstr "Há quanto tempo o servidor está ligado, lido no servidor"
+
+#: ui\pages.slint
+msgctxt "ToolsPage"
+msgid "Duplicated files"
+msgstr "Ficheiros duplicados"
+
+#: ui\app.slint
+msgctxt "App"
+msgid "Only for assistants used in a web browser, through a tunnel you open. Programs on this computer connect above, without it."
+msgstr "Só para assistentes usados num navegador, através de um túnel que abre. Os programas neste computador ligam-se acima, sem isto."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Listening on this computer only. Open a tunnel so assistants in a web browser can reach it. Programs on this computer don't need this."
+msgstr "À escuta só neste computador. Abra um túnel para que os assistentes num navegador lá cheguem. Os programas neste computador não precisam disto."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Reachable at {}. Add it as a connector in your web assistant. It changes each time this is turned on."
+msgstr "Acessível em {}. Adicione-o como conector no seu assistente na web. Muda sempre que isto é ligado."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "{} asks for your permission"
+msgstr "{} pede a sua autorização"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "An AI program"
+msgstr "Um programa de IA"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "{} is asking permission to do something. Open Shellglow to answer."
+msgstr "{} está a pedir autorização para fazer algo. Abra o Shellglow para responder."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "{} is asking permission to do something on {}. Open Shellglow to answer."
+msgstr "{} está a pedir autorização para fazer algo em {}. Abra o Shellglow para responder."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Set up, not connected yet. Fully quit {}, also from the system tray, and open it again."
+msgstr "Configurado, ainda não ligado. Feche completamente o {}, também na área de notificação, e abra-o de novo."
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Ask"
+msgstr "Perguntar"
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers."
+msgstr "Permite que os assistentes que usa num navegador se liguem através de um túnel que abre. Desligado até o ligar. Cada um continua a precisar das suas regras e das suas respostas."
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Looks for a new version on the project's GitHub page once a day, and offers it in the title bar."
+msgstr "Procura uma nova versão na página do projeto no GitHub uma vez por dia e propõe-na na barra de título."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Unlocks Shellglow instead of the master password. When the master password is asked again is set below."
+msgstr "Desbloqueia o Shellglow em vez da palavra-passe mestra. Quando a palavra-passe mestra volta a ser pedida define-se abaixo."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Turn the PIN off"
+msgstr "Desligar o PIN"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "From then on only the master password unlocks Shellglow."
+msgstr "A partir daí só a palavra-passe mestra desbloqueia o Shellglow."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "The PIN is on."
+msgstr "O PIN está ligado."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Unlock with a PIN"
+msgstr "Desbloquear com um PIN"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "A short PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault."
+msgstr "Um PIN curto que desbloqueia o Shellglow em vez da palavra-passe mestra. É guardado apenas dentro do cofre."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Choose a PIN of at least {} characters to unlock Shellglow instead of the master password. The master password is still asked after the hours set in Settings › Vault, after a few wrong PINs and, unless you turn it off there, the first time Shellglow opens."
+msgstr "Escolha um PIN de pelo menos {} caracteres para desbloquear o Shellglow em vez da palavra-passe mestra. A palavra-passe mestra continua a ser pedida depois das horas definidas em Definições › Cofre, depois de alguns PINs errados e, a menos que o desligue aí, da primeira vez que o Shellglow abre."
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Ask for the master password the first time Shellglow opens"
+msgstr "Pedir a palavra-passe mestra da primeira vez que o Shellglow abre"
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts."
+msgstr "Sempre que o Shellglow arranca, o primeiro desbloqueio precisa da palavra-passe mestra; o PIN funciona para os bloqueios seguintes. Desligado, o PIN também abre o Shellglow quando arranca."
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Ask for the master password again after (hours)"
+msgstr "Pedir de novo a palavra-passe mestra após (horas)"
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "After this many hours since the master password was typed, the PIN stops working until the master password is typed again."
+msgstr "Passadas estas horas desde que a palavra-passe mestra foi escrita, o PIN deixa de funcionar até a palavra-passe mestra ser escrita de novo."
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Never expire"
+msgstr "Nunca expirar"
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too."
+msgstr "O PIN continua a funcionar há quanto tempo quer que a palavra-passe mestra tenha sido escrita. Uma organização que define as horas desliga esta opção, a menos que também a defina."
+
+#: ui\api.slint:736
+msgctxt "Words"
+msgid "Online. Last check: {}."
+msgstr "Acessível. Última verificação: {}."
+
+#: ui\api.slint:737
+msgctxt "Words"
+msgid "Offline: {}. Last check: {}."
+msgstr "Inacessível: {}. Última verificação: {}."
+
+#: ui\api.slint:738
+msgctxt "Words"
+msgid "Not answering: {}. Last check: {}. Checked again before it is called offline."
+msgstr "Não responde: {}. Última verificação: {}. É verificado de novo antes de ser dado como inacessível."
+
+#: ui\api.slint:739
+msgctxt "Words"
+msgid "it turned the connection away on port {}"
+msgstr "recusou a ligação na porta {}"
+
+#: ui\api.slint:740
+msgctxt "Words"
+msgid "no answer on port {}"
+msgstr "sem resposta na porta {}"
+
+#: ui\api.slint:741
+msgctxt "Words"
+msgid "its name isn't known"
+msgstr "o nome não é conhecido"
+
+#: ui\api.slint:742
+msgctxt "Words"
+msgid "there is no way to it from this network"
+msgstr "não há caminho até ele a partir desta rede"
+
+#: ui\hosts.slint:69
+msgctxt "HostsPage"
+msgid "Hide offline"
+msgstr "Ocultar inacessíveis"
+
+#: ui\hosts.slint:102
+msgctxt "HostsPage"
+msgid "Every host here is offline"
+msgstr "Todos os servidores aqui estão inacessíveis"
+
+#: ui\hosts.slint:103
+msgctxt "HostsPage"
+msgid "They are hidden because Hide offline is on."
+msgstr "Estão ocultos porque Ocultar inacessíveis está ligado."
+
+#: ui\hosts.slint:104
+msgctxt "HostsPage"
+msgid "Show offline hosts"
+msgstr "Mostrar servidores inacessíveis"
+
+#: ui\setting-words.slint:185
+msgctxt "SettingWords"
+msgid "Hosts"
+msgstr "Servidores"
+
+#: ui\setting-words.slint:186
+msgctxt "SettingWords"
+msgid "Show which hosts are offline"
+msgstr "Mostrar que servidores estão inacessíveis"
+
+#: ui\setting-words.slint:187
+msgctxt "SettingWords"
+msgid "Now and then, Shellglow opens one connection to each saved host's port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer's shells are never checked."
+msgstr "De tempos a tempos, o Shellglow abre uma ligação à porta de cada servidor guardado para ver se responde, sem iniciar sessão, e põe a cinzento os servidores que continuam sem responder. Servidores alcançados através de outro servidor ou de um proxy, portas série e as consolas deste computador nunca são verificados."
+
+#: ui\pages.slint
+msgctxt "SnippetsPage"
+msgid "These need sh, bash or zsh on the server. They aren't exported, so a shell the script starts, such as sudo sh -c, doesn't see them; text you hand it on its command line does."
+msgstr "Estas precisam de sh, bash ou zsh no servidor. Não são exportadas, por isso uma shell que o script inicie, como sudo sh -c, não as vê; o texto que lhe passa na linha de comandos recebe o valor."
+
+#: ui\pages.slint
+msgctxt "AskBanner"
+msgid "{} wants to do this"
+msgstr "{} quer fazer isto"
+
+#: ui\pages.slint
+msgctxt "AiPage"
+msgid "{} wants to do this"
+msgstr "{} quer fazer isto"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "{} (says: {})"
+msgstr "{} (diz: {})"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Kept as it was"
+msgstr "Ficou como estava"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Still connected, with a new key"
+msgstr "Continua ligado, com uma chave nova"
+
+#: ui\api.slint:971
+msgctxt "Words"
+msgid "Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server."
+msgstr "Bloqueado por uma regra da firewall que já tem para {}. O Shellglow deixa a sua regra como está: altere-a no ufw se outros computadores devem chegar a este servidor."
+
+#: ui\pages.slint
+msgctxt "ToolsPage"
+msgid "Scan type"
+msgstr "Tipo de análise"
+
+#: ui\pages.slint
+msgctxt "ToolsPage"
+msgid "Ping scan"
+msgstr "Análise por ping"
+
+#: ui\pages.slint
+msgctxt "ToolsPage"
+msgid "Fast scan"
+msgstr "Análise rápida"
+
+#: ui\pages.slint
+msgctxt "ToolsPage"
+msgid "Regular scan"
+msgstr "Análise normal"
+
+#: ui\pages.slint
+msgctxt "ToolsPage"
+msgid "Intense scan"
+msgstr "Análise intensa"
+
+#: ui\pages.slint
+msgctxt "ToolsPage"
+msgid "This scan checks every TCP port and common UDP ports, and can take a long time."
+msgstr "Esta análise verifica todas as portas TCP e as portas UDP comuns, e pode demorar muito tempo."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Looking for hosts: {} of {} addresses"
+msgstr "À procura de dispositivos: {} de {} endereços"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Trying TCP ports: {} of {}"
+msgstr "A experimentar portas TCP: {} de {}"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Asking UDP ports: {} of {}"
+msgstr "A perguntar a portas UDP: {} de {}"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Reading what open ports say: {} of {}"
+msgstr "A ler o que dizem as portas abertas: {} de {}"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Not found on this computer, so it can't be opened."
+msgstr "Não foi encontrado neste computador, por isso não pode ser aberto."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Set up, not connected yet. Reload the window of {}, or close it and open it again."
+msgstr "Configurado, ainda não ligado. Recarregue a janela do {}, ou feche-o e abra-o de novo."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Set up, not connected yet. Start a new {} session."
+msgstr "Configurado, ainda não ligado. Comece uma sessão nova do {}."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "{} may need to be restarted for Shellglow to work. Quit it fully and open it again."
+msgstr "O {} pode precisar de ser reiniciado para o Shellglow funcionar. Feche-o completamente e abra-o de novo."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "{} may need its window reloaded for Shellglow to work. Reload the window, or close it and open it again."
+msgstr "O {} pode precisar de recarregar a janela para o Shellglow funcionar. Recarregue a janela, ou feche-o e abra-o de novo."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "{} may need a new session for Shellglow to work. Start a new session: one already running doesn't see it."
+msgstr "O {} pode precisar de uma sessão nova para o Shellglow funcionar. Comece uma sessão nova: uma que já esteja a correr não o vê."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Bring hosts in from another program or a file, such as PuTTY, MobaXterm, OpenSSH's config or a spreadsheet."
+msgstr "Traga servidores de outro programa ou de um ficheiro, como o PuTTY, o MobaXterm, a configuração do OpenSSH ou uma folha de cálculo."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Export hosts"
+msgstr "Exportar servidores"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Save your hosts and groups to a file. Where their passwords are kept is left out."
+msgstr "Guarde os seus servidores e grupos num ficheiro. Não inclui o sítio onde as palavras-passe estão guardadas."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Import"
+msgstr "Importar"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Export"
+msgstr "Exportar"
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "{} chosen"
+msgstr "{} escolhidos"
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Read"
+msgstr "Ler"
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Act"
+msgstr "Agir"
+
+#: ui\setting-words.slint
+msgctxt "SettingWords"
+msgid "Transfer"
+msgstr "Transferir"
+
+#: ui\api.slint:1020
+msgctxt "Words"
+msgid "Ready. Its entries whose URL is a host's address, such as ssh://10.0.0.5 or ssh://10.0.0.5:2222, are offered when you connect to that host."
+msgstr "Pronto. As entradas cujo URL é o endereço de um servidor, como ssh://10.0.0.5 ou ssh://10.0.0.5:2222, são oferecidas quando se liga a esse servidor."
+
+#: ui\api.slint:1021
+msgctxt "Words"
+msgid "KeePassXC isn't open, or its browser integration is off. Open KeePassXC, turn on Tools > Settings > Browser Integration > Enable browser integration, then press Connect"
+msgstr "O KeePassXC não está aberto, ou a integração com navegador está desligada. Abra o KeePassXC, ligue Ferramentas > Definições > Integração com navegador > Ativar integração com navegador e prima Ligar"
+
+#: ui\api.slint:1022
+msgctxt "Words"
+msgid "Your KeePassXC database is locked. Unlock it in KeePassXC, then press Connect"
+msgstr "A sua base de dados do KeePassXC está bloqueada. Desbloqueie-a no KeePassXC e prima Ligar"
+
+#: ui\api.slint:1023
+msgctxt "Words"
+msgid "Not connected yet. Press Connect, then allow Shellglow in the window KeePassXC opens"
+msgstr "Ainda não está ligado. Prima Ligar e depois permita o Shellglow na janela que o KeePassXC abre"
+
+#: ui\api.slint:1024
+msgctxt "Words"
+msgid "KeePassXC didn't allow Shellglow. Press Connect to ask again"
+msgstr "O KeePassXC não permitiu o Shellglow. Prima Ligar para pedir de novo"
+
+#: ui\api.slint:1025
+msgctxt "Words"
+msgid "KeePassXC didn't answer as expected. Press Connect"
+msgstr "O KeePassXC não respondeu como esperado. Prima Ligar"
+
+#: ui\api.slint:1026
+msgctxt "Words"
+msgid "Needs the KeePassXC app, open, with Tools > Settings > Browser Integration > Enable browser integration turned on"
+msgstr "Precisa da aplicação KeePassXC, aberta, com Ferramentas > Definições > Integração com navegador > Ativar integração com navegador ligado"
+
+#: ui\api.slint:1027
+msgctxt "Words"
+msgid "KeePassXC is locked: unlock it to see its logins"
+msgstr "O KeePassXC está bloqueado: desbloqueie-o para ver os inícios de sessão dele"
+
+#: ui\api.slint:1028
+msgctxt "Words"
+msgid "Needs the 1Password app and its command-line program (op), with “Integrate with 1Password CLI” turned on in the app's settings (Developer)"
+msgstr "Precisa da aplicação 1Password e do programa de linha de comandos dela (op), com «Integrar com a CLI do 1Password» ligado na aplicação (Definições, Programador)"
+
+#: ui\api.slint:1028
+msgctxt "Words"
+msgid "LastPass and Keeper can't be connected yet. Help, Password managers, says why, and what to use meanwhile."
+msgstr "O LastPass e o Keeper ainda não podem ser ligados. A Ajuda, em Gestores de palavras-passe, diz porquê e o que usar entretanto."
+
+#: ui\api.slint:1005
+msgctxt "Words"
+msgid "AI Assist was turned off: your organisation no longer allows the AI app or model chosen."
+msgstr "O Assistente IA foi desligado: a sua organização já não permite a aplicação de IA ou o modelo escolhido."
+
+#: ui\api.slint:1006
+msgctxt "Words"
+msgid "AI Assist is turned off by your organisation"
+msgstr "O Assistente IA está desligado pela sua organização"
+
+#: ui\api.slint:1007
+msgctxt "Words"
+msgid "Your organisation doesn't allow the AI app or model chosen. Choose another in Settings › AI Assist"
+msgstr "A sua organização não permite a aplicação de IA ou o modelo escolhido. Escolha outro em Definições › Assistente IA"
+
+#: ui\api.slint:1115
+msgctxt "Words"
+msgid "AI use was stopped. Turn AI access on again to use AI Assist"
+msgstr "O uso de IA foi parado. Volte a ligar o acesso de IA para usar o Assistente IA"
+
+#: ui\api.slint:1009
+msgctxt "Words"
+msgid "AI app"
+msgstr "Aplicação de IA"
+
+#: ui\api.slint:1011
+msgctxt "Words"
+msgid "Claude Code"
+msgstr "Claude Code"
+
+#: ui\api.slint:1012
+msgctxt "Words"
+msgid "Codex"
+msgstr "Codex"
+
+#: ui\api.slint:1013
+msgctxt "Words"
+msgid "Gemini CLI"
+msgstr "Gemini CLI"
+
+#: ui\api.slint:1014
+msgctxt "Words"
+msgid "Ollama on this computer"
+msgstr "Ollama neste computador"
+
+#: ui\api.slint:1015
+msgctxt "Words"
+msgid "Ollama cloud models"
+msgstr "Modelos do Ollama na nuvem"
+
+#: ui\api.slint:1016
+msgctxt "Words"
+msgid "The AI app that AI Assist asks. It runs as you, signed in with your own account. Shellglow never installs or signs in to it for you."
+msgstr "A aplicação de IA a que o Assistente IA pergunta. Corre como si, com a sua própria conta. O Shellglow nunca a instala nem inicia sessão nela por si."
+
+#: ui\api.slint:1017
+msgctxt "Words"
+msgid "Ollama isn't running on this computer. Start it, then press Check again."
+msgstr "O Ollama não está a correr neste computador. Inicie-o e prima Verificar de novo."
+
+#: ui\api.slint:1018
+msgctxt "Words"
+msgid "{} wasn't found on this computer. Install it and sign in, then press Check again."
+msgstr "{} não foi encontrado neste computador. Instale-o e inicie sessão, depois prima Verificar de novo."
+
+#: ui\api.slint:1019
+msgctxt "Words"
+msgid "Found, but not signed in: run {} in a terminal, then press Check again."
+msgstr "Encontrado, mas sem sessão iniciada: execute {} num terminal e prima Verificar de novo."
+
+#: ui\api.slint:1020
+msgctxt "Words"
+msgid "{} is ready. {}"
+msgstr "{} está pronto. {}"
+
+#: ui\api.slint:1021
+msgctxt "Words"
+msgid "Last request: {}"
+msgstr "Último pedido: {}"
+
+#: ui\api.slint:1022
+msgctxt "Words"
+msgid "Look at the AI app again"
+msgstr "Ver a aplicação de IA de novo"
+
+#: ui\api.slint:1023
+msgctxt "Words"
+msgid "Asks it again whether it is installed and signed in, and which models it has."
+msgstr "Pergunta-lhe de novo se está instalada e com sessão iniciada, e que modelos tem."
+
+#: ui\api.slint:1024
+msgctxt "Words"
+msgid "Check again"
+msgstr "Verificar de novo"
+
+#: ui\api.slint:1025
+msgctxt "Words"
+msgid "The app's own choice"
+msgstr "A escolha da própria aplicação"
+
+#: ui\api.slint:1026
+msgctxt "Words"
+msgid "Model"
+msgstr "Modelo"
+
+#: ui\api.slint:1027
+msgctxt "Words"
+msgid "The model the AI app uses."
+msgstr "O modelo que a aplicação de IA usa."
+
+#: ui\api.slint:1028
+msgctxt "Words"
+msgid "Type a model name, or leave it empty for the app's own choice. Names it knows: {}"
+msgstr "Escreva o nome de um modelo, ou deixe vazio para a escolha da própria aplicação. Nomes que conhece: {}"
+
+#: ui\api.slint:1029
+msgctxt "Words"
+msgid "Reasoning effort"
+msgstr "Esforço de raciocínio"
+
+#: ui\api.slint:1030
+msgctxt "Words"
+msgid "How hard the model thinks. Lower answers sooner."
+msgstr "Quanto o modelo pensa. Mais baixo responde mais depressa."
+
+#: ui\api.slint:1031
+msgctxt "Words"
+msgid "Try the model"
+msgstr "Experimentar o modelo"
+
+#: ui\api.slint:1032
+msgctxt "Words"
+msgid "Sends one short made-up line, never your terminal's text, to see that the model answers."
+msgstr "Envia uma linha curta inventada, nunca o texto do seu terminal, para ver se o modelo responde."
+
+#: ui\api.slint:1033
+msgctxt "Words"
+msgid "Test"
+msgstr "Testar"
+
+#: ui\api.slint:1034
+msgctxt "Words"
+msgid "The model answered."
+msgstr "O modelo respondeu."
+
+#: ui\api.slint:1035
+msgctxt "Words"
+msgid "It didn't answer: {}"
+msgstr "Não respondeu: {}"
+
+#: ui\api.slint:1036
+msgctxt "Words"
+msgid "Hosts AI Assist is on for"
+msgstr "Servidores com o Assistente IA"
+
+#: ui\api.slint:1037
+msgctxt "Words"
+msgid "Nothing typed on other hosts is ever sent."
+msgstr "Nada do que escreve noutros servidores é alguma vez enviado."
+
+#: ui\api.slint:1038
+msgctxt "Words"
+msgid "Local terminal"
+msgstr "Terminal local"
+
+#: ui\setting-words.slint:223
+msgctxt "SettingWords"
+msgid "Assist"
+msgstr "Assistente IA"
+
+#: ui\setting-words.slint:224
+msgctxt "SettingWords"
+msgid "AI Assist in the terminal"
+msgstr "Assistente IA no terminal"
+
+#: ui\setting-words.slint:225
+msgctxt "SettingWords"
+msgid "Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter."
+msgstr "Sugere como terminar o que escreve e comenta comandos, através de uma aplicação de IA que escolheu. Desligada até a ligar. Só sugere: nada é executado sem premir Enter."
+
+#: ui\setting-words.slint:226
+msgctxt "SettingWords"
+msgid "Suggestions as you type"
+msgstr "Sugestões enquanto escreve"
+
+#: ui\setting-words.slint:227
+msgctxt "SettingWords"
+msgid "Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it."
+msgstr "Mostra como um comando pode continuar, em texto mais claro a seguir ao cursor. A Seta para a direita aceita-o."
+
+#: ui\setting-words.slint:228
+msgctxt "SettingWords"
+msgid "Remarks under the line"
+msgstr "Observações por baixo da linha"
+
+#: ui\setting-words.slint:229
+msgctxt "SettingWords"
+msgid "Shows a short note under the line when a command looks wrong or failed."
+msgstr "Mostra uma nota curta por baixo da linha quando um comando parece errado ou falhou."
+
+#: ui\setting-words.slint:230
+msgctxt "SettingWords"
+msgid "Lines of output sent with a request"
+msgstr "Linhas de saída enviadas com um pedido"
+
+#: ui\setting-words.slint:231
+msgctxt "SettingWords"
+msgid "How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type."
+msgstr "Quantas linhas acima da linha de comandos vão com cada pedido, depois de retirados os segredos. 0 envia só a linha que escreve."
+
+#: ui\setting-words.slint:232
+msgctxt "SettingWords"
+msgid "Only on hosts I choose"
+msgstr "Só nos servidores que eu escolher"
+
+#: ui\setting-words.slint:233
+msgctxt "SettingWords"
+msgid "AI Assist works only on the hosts you pick below. The robot button in a terminal's toolbar adds or removes that terminal's host. The local terminal counts as one."
+msgstr "O Assistente IA só funciona nos servidores que escolher abaixo. O botão do robô na barra de um terminal acrescenta ou retira o servidor desse terminal. O terminal local conta como um."
+
+#: ui\setting-words.slint:234
+msgctxt "SettingWords"
+msgid "Keep what was sent in the AI record"
+msgstr "Guardar o que foi enviado no registo de IA"
+
+#: ui\setting-words.slint:235
+msgctxt "SettingWords"
+msgid "Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes."
+msgstr "Escreve cada pedido e resposta, sem os segredos, no registo de uso de IA. Sem isto o registo guarda só os tamanhos."
+
+#: ui\terminal.slint:214
+msgctxt "TerminalPage"
+msgid "Back to now"
+msgstr "Voltar ao fim"
+
+#: ui\terminal.slint:251
+msgctxt "TerminalPage"
+msgid "AI Assist"
+msgstr "Assistente IA"
+
+#: ui\terminal.slint:252
+msgctxt "TerminalPage"
+msgid "On"
+msgstr "Ligado"
+
+#: ui\terminal.slint:252
+msgctxt "TerminalPage"
+msgid "Off"
+msgstr "Desligado"
+
+#: ui\terminal.slint:253
+msgctxt "TerminalPage"
+msgid "AI Assist is on: suggestions and remarks"
+msgstr "O Assistente IA está ligado: sugestões e observações"
+
+#: ui\terminal.slint:253
+msgctxt "TerminalPage"
+msgid "AI Assist: suggestions and remarks"
+msgstr "Assistente IA: sugestões e observações"
+
+#: ui\api.slint:730
+msgctxt "Words"
+msgid "Came in"
+msgstr "Chegou"
+
+#: ui\api.slint:731
+msgctxt "Words"
+msgid "Allowed"
+msgstr "Permitido"
+
+#: ui\api.slint:732
+msgctxt "Words"
+msgid "Asked you"
+msgstr "Perguntou-lhe"
+
+#: ui\api.slint:733
+msgctxt "Words"
+msgid "Refused"
+msgstr "Recusado"
+
+#: ui\api.slint:735
+msgctxt "Words"
+msgid "Failed or cancelled"
+msgstr "Falhou ou foi cancelado"
+
+#: ui\api.slint:736
+msgctxt "Words"
+msgid "AI access turned on, off or stopped"
+msgstr "Acesso de IA ligado, desligado ou parado"
+
+#: ui\api.slint:737
+msgctxt "Words"
+msgid "Every entry"
+msgstr "Todas as entradas"
+
+#: ui\api.slint:738
+msgctxt "Words"
+msgid "No entries"
+msgstr "Nenhuma entrada"
+
+#: ui\api.slint:739
+msgctxt "Words"
+msgid "{} of {} kinds"
+msgstr "{} de {} tipos"
+
+#: ui\api.slint:868
+msgctxt "Words"
+msgid "A stratum is a number from 1 to 15"
+msgstr "Um estrato é um número de 1 a 15"
+
+#: ui\pages.slint:586
+msgctxt "ServersPage"
+msgid "Stratum (1 to 15)"
+msgstr "Estrato (1 a 15)"
+
+#: ui\api.slint:675
+msgctxt "Words"
+msgid "Press the new keys for {}. Esc cancels."
+msgstr "Prima as novas teclas para {}. Esc cancela."
+
+#: ui\api.slint:676
+msgctxt "Words"
+msgid "You pressed {}. Save to use them."
+msgstr "Premiu {}. Guarde para as usar."
+
+#: ui\api.slint:677
+msgctxt "Words"
+msgid "You pressed {}: these are its keys already."
+msgstr "Premiu {}: já são as suas teclas."
+
+#: ui\api.slint:678
+msgctxt "Words"
+msgid "You pressed {}, which {} has now. Replace leaves it with none."
+msgstr "Premiu {}, que {} tem agora. Substituir deixa-a sem teclas."
+
+#: ui\api.slint:679
+msgctxt "Words"
+msgid "Programs in the terminal use these keys: given to this action, they no longer reach them."
+msgstr "Os programas no terminal usam estas teclas: dadas a esta ação, deixam de lhes chegar."
+
+#: ui\api.slint:680
+msgctxt "Words"
+msgid "You pressed {}, which can't be used. {} Press other keys."
+msgstr "Premiu {}, que não pode ser usado. {} Prima outras teclas."
+
+#: ui\api.slint:681
+msgctxt "Words"
+msgid "Set by your organisation"
+msgstr "Definido pela sua organização"
+
+#: ui\api.slint:682
+msgctxt "Words"
+msgid "Changed. By default: {}"
+msgstr "Alterado. Predefinição: {}"
+
+#: ui\api.slint:683
+msgctxt "Words"
+msgid "Changed. It has no keys by default."
+msgstr "Alterado. De origem não tem teclas."
+
+#: ui\api.slint:684
+msgctxt "Words"
+msgid "Give {} its default keys back?"
+msgstr "Devolver a {} as teclas de origem?"
+
+#: ui\api.slint:685
+msgctxt "Words"
+msgid "{} has {} now. It will be left with none."
+msgstr "{} tem {} agora. Vai ficar sem teclas."
+
+#: ui\api.slint:686
+msgctxt "Words"
+msgid "Replace"
+msgstr "Substituir"
+
+#: ui\api.slint:687
+msgctxt "Words"
+msgid "Reset every keyboard shortcut?"
+msgstr "Repor todos os atalhos de teclado?"
+
+#: ui\api.slint:688
+msgctxt "Words"
+msgid "Every action gets its default keys back. What your organisation set stays."
+msgstr "Todas as ações voltam às teclas de origem. O que a sua organização definiu fica."
+
+#: ui\api.slint:689
+msgctxt "Words"
+msgid "Reset all"
+msgstr "Repor tudo"
+
+#: ui\app.slint:893
+msgctxt "App"
+msgid "Help ({})"
+msgstr "Ajuda ({})"
+
+#: ui\app.slint:893
+msgctxt "App"
+msgid "Help"
+msgstr "Ajuda"
+
+#: ui\app.slint:1338
+msgctxt "App"
+msgid "Keys for {}"
+msgstr "Teclas para {}"
+
+#: ui\app.slint:1360
+msgctxt "App"
+msgid "Waiting for keys…"
+msgstr "À espera de teclas…"
+
+#: ui\app.slint:1375
+msgctxt "App"
+msgid "Try again"
+msgstr "Tentar de novo"
+
+#: ui\app.slint:1377
+msgctxt "App"
+msgid "Replace"
+msgstr "Substituir"
+
+#: ui\app.slint:1377
+msgctxt "App"
+msgid "Save"
+msgstr "Guardar"
+
+#: ui\help.slint:309
+msgctxt "HelpWindow"
+msgid "Back ({})"
+msgstr "Voltar ({})"
+
+#: ui\help.slint:309
+msgctxt "HelpWindow"
+msgid "Back"
+msgstr "Voltar"
+
+#: ui\help.slint:310
+msgctxt "HelpWindow"
+msgid "Forward ({})"
+msgstr "Avançar ({})"
+
+#: ui\help.slint:310
+msgctxt "HelpWindow"
+msgid "Forward"
+msgstr "Avançar"
+
+#: ui\key-words.slint:8
+msgctxt "KeyWords"
+msgid "Command palette"
+msgstr "Paleta de comandos"
+
+#: ui\key-words.slint:9
+msgctxt "KeyWords"
+msgid "Opens or closes the palette that finds hosts, pages and actions."
+msgstr "Abre ou fecha a paleta que encontra servidores, páginas e ações."
+
+#: ui\key-words.slint:10
+msgctxt "KeyWords"
+msgid "Help"
+msgstr "Ajuda"
+
+#: ui\key-words.slint:11
+msgctxt "KeyWords"
+msgid "Opens the help at the page about where you are."
+msgstr "Abre a ajuda na página sobre onde está."
+
+#: ui\key-words.slint:12
+msgctxt "KeyWords"
+msgid "Settings"
+msgstr "Definições"
+
+#: ui\key-words.slint:13
+msgctxt "KeyWords"
+msgid "Opens Settings."
+msgstr "Abre as Definições."
+
+#: ui\key-words.slint:14
+msgctxt "KeyWords"
+msgid "Go to Hosts"
+msgstr "Ir para Servidores"
+
+#: ui\key-words.slint:15
+msgctxt "KeyWords"
+msgid "Opens the Hosts page."
+msgstr "Abre a página Servidores."
+
+#: ui\key-words.slint:16
+msgctxt "KeyWords"
+msgid "Lock Shellglow"
+msgstr "Bloquear o Shellglow"
+
+#: ui\key-words.slint:17
+msgctxt "KeyWords"
+msgid "Locks the vault and covers the windows."
+msgstr "Bloqueia o cofre e tapa as janelas."
+
+#: ui\key-words.slint:18
+msgctxt "KeyWords"
+msgid "New host"
+msgstr "Novo servidor"
+
+#: ui\key-words.slint:19
+msgctxt "KeyWords"
+msgid "Opens the editor for a new host."
+msgstr "Abre o editor para um novo servidor."
+
+#: ui\key-words.slint:20
+msgctxt "KeyWords"
+msgid "Import hosts"
+msgstr "Importar servidores"
+
+#: ui\key-words.slint:21
+msgctxt "KeyWords"
+msgid "Imports hosts from another program or a file."
+msgstr "Importa servidores de outro programa ou de um ficheiro."
+
+#: ui\key-words.slint:22
+msgctxt "KeyWords"
+msgid "New tab"
+msgstr "Novo separador"
+
+#: ui\key-words.slint:23
+msgctxt "KeyWords"
+msgid "Opens a new tab that shows the hosts to connect to."
+msgstr "Abre um novo separador que mostra os servidores a que se pode ligar."
+
+#: ui\key-words.slint:24
+msgctxt "KeyWords"
+msgid "New local terminal"
+msgstr "Novo terminal local"
+
+#: ui\key-words.slint:25
+msgctxt "KeyWords"
+msgid "Opens a terminal on this computer with your usual shell."
+msgstr "Abre um terminal neste computador com a sua shell habitual."
+
+#: ui\key-words.slint:26
+msgctxt "KeyWords"
+msgid "Next tab"
+msgstr "Separador seguinte"
+
+#: ui\key-words.slint:27
+msgctxt "KeyWords"
+msgid "Goes to the tab on the right."
+msgstr "Vai para o separador à direita."
+
+#: ui\key-words.slint:28
+msgctxt "KeyWords"
+msgid "Previous tab"
+msgstr "Separador anterior"
+
+#: ui\key-words.slint:29
+msgctxt "KeyWords"
+msgid "Goes to the tab on the left."
+msgstr "Vai para o separador à esquerda."
+
+#: ui\key-words.slint:30
+msgctxt "KeyWords"
+msgid "Go to tab 1"
+msgstr "Ir para o separador 1"
+
+#: ui\key-words.slint:31
+msgctxt "KeyWords"
+msgid "Goes to the first tab."
+msgstr "Vai para o primeiro separador."
+
+#: ui\key-words.slint:32
+msgctxt "KeyWords"
+msgid "Go to tab 2"
+msgstr "Ir para o separador 2"
+
+#: ui\key-words.slint:33
+msgctxt "KeyWords"
+msgid "Goes to the second tab."
+msgstr "Vai para o segundo separador."
+
+#: ui\key-words.slint:34
+msgctxt "KeyWords"
+msgid "Go to tab 3"
+msgstr "Ir para o separador 3"
+
+#: ui\key-words.slint:35
+msgctxt "KeyWords"
+msgid "Goes to the third tab."
+msgstr "Vai para o terceiro separador."
+
+#: ui\key-words.slint:36
+msgctxt "KeyWords"
+msgid "Go to tab 4"
+msgstr "Ir para o separador 4"
+
+#: ui\key-words.slint:37
+msgctxt "KeyWords"
+msgid "Goes to the fourth tab."
+msgstr "Vai para o quarto separador."
+
+#: ui\key-words.slint:38
+msgctxt "KeyWords"
+msgid "Go to tab 5"
+msgstr "Ir para o separador 5"
+
+#: ui\key-words.slint:39
+msgctxt "KeyWords"
+msgid "Goes to the fifth tab."
+msgstr "Vai para o quinto separador."
+
+#: ui\key-words.slint:40
+msgctxt "KeyWords"
+msgid "Go to tab 6"
+msgstr "Ir para o separador 6"
+
+#: ui\key-words.slint:41
+msgctxt "KeyWords"
+msgid "Goes to the sixth tab."
+msgstr "Vai para o sexto separador."
+
+#: ui\key-words.slint:42
+msgctxt "KeyWords"
+msgid "Go to tab 7"
+msgstr "Ir para o separador 7"
+
+#: ui\key-words.slint:43
+msgctxt "KeyWords"
+msgid "Goes to the seventh tab."
+msgstr "Vai para o sétimo separador."
+
+#: ui\key-words.slint:44
+msgctxt "KeyWords"
+msgid "Go to tab 8"
+msgstr "Ir para o separador 8"
+
+#: ui\key-words.slint:45
+msgctxt "KeyWords"
+msgid "Goes to the eighth tab."
+msgstr "Vai para o oitavo separador."
+
+#: ui\key-words.slint:46
+msgctxt "KeyWords"
+msgid "Go to tab 9"
+msgstr "Ir para o separador 9"
+
+#: ui\key-words.slint:47
+msgctxt "KeyWords"
+msgid "Goes to the ninth tab."
+msgstr "Vai para o nono separador."
+
+#: ui\key-words.slint:48
+msgctxt "KeyWords"
+msgid "Save workspace"
+msgstr "Guardar área de trabalho"
+
+#: ui\key-words.slint:49
+msgctxt "KeyWords"
+msgid "Saves the open tabs and panes as a workspace."
+msgstr "Guarda os separadores e painéis abertos como uma área de trabalho."
+
+#: ui\key-words.slint:50
+msgctxt "KeyWords"
+msgid "Close pane"
+msgstr "Fechar painel"
+
+#: ui\key-words.slint:51
+msgctxt "KeyWords"
+msgid "Closes the pane you are in."
+msgstr "Fecha o painel em que está."
+
+#: ui\key-words.slint:52
+msgctxt "KeyWords"
+msgid "Split right"
+msgstr "Dividir para a direita"
+
+#: ui\key-words.slint:53
+msgctxt "KeyWords"
+msgid "Splits the pane, with the new one on the right."
+msgstr "Divide o painel, com o novo à direita."
+
+#: ui\key-words.slint:54
+msgctxt "KeyWords"
+msgid "Split down"
+msgstr "Dividir para baixo"
+
+#: ui\key-words.slint:55
+msgctxt "KeyWords"
+msgid "Splits the pane, with the new one below."
+msgstr "Divide o painel, com o novo em baixo."
+
+#: ui\key-words.slint:56
+msgctxt "KeyWords"
+msgid "Pane on the left"
+msgstr "Painel à esquerda"
+
+#: ui\key-words.slint:57
+msgctxt "KeyWords"
+msgid "Moves to the pane on the left."
+msgstr "Passa para o painel à esquerda."
+
+#: ui\key-words.slint:58
+msgctxt "KeyWords"
+msgid "Pane on the right"
+msgstr "Painel à direita"
+
+#: ui\key-words.slint:59
+msgctxt "KeyWords"
+msgid "Moves to the pane on the right."
+msgstr "Passa para o painel à direita."
+
+#: ui\key-words.slint:60
+msgctxt "KeyWords"
+msgid "Pane above"
+msgstr "Painel acima"
+
+#: ui\key-words.slint:61
+msgctxt "KeyWords"
+msgid "Moves to the pane above."
+msgstr "Passa para o painel acima."
+
+#: ui\key-words.slint:62
+msgctxt "KeyWords"
+msgid "Pane below"
+msgstr "Painel abaixo"
+
+#: ui\key-words.slint:63
+msgctxt "KeyWords"
+msgid "Moves to the pane below."
+msgstr "Passa para o painel abaixo."
+
+#: ui\key-words.slint:64
+msgctxt "KeyWords"
+msgid "Copy"
+msgstr "Copiar"
+
+#: ui\key-words.slint:65
+msgctxt "KeyWords"
+msgid "Copies the text selected in the terminal."
+msgstr "Copia o texto selecionado no terminal."
+
+#: ui\key-words.slint:66
+msgctxt "KeyWords"
+msgid "Paste"
+msgstr "Colar"
+
+#: ui\key-words.slint:67
+msgctxt "KeyWords"
+msgid "Pastes into the terminal."
+msgstr "Cola no terminal."
+
+#: ui\key-words.slint:68
+msgctxt "KeyWords"
+msgid "Paste (second shortcut)"
+msgstr "Colar (segundo atalho)"
+
+#: ui\key-words.slint:69
+msgctxt "KeyWords"
+msgid "Pastes into the terminal too, for those used to it."
+msgstr "Também cola no terminal, para quem está habituado."
+
+#: ui\key-words.slint:70
+msgctxt "KeyWords"
+msgid "Find"
+msgstr "Procurar"
+
+#: ui\key-words.slint:71
+msgctxt "KeyWords"
+msgid "Finds text in this terminal."
+msgstr "Procura texto neste terminal."
+
+#: ui\key-words.slint:72
+msgctxt "KeyWords"
+msgid "Suggest earlier commands"
+msgstr "Sugerir comandos anteriores"
+
+#: ui\key-words.slint:73
+msgctxt "KeyWords"
+msgid "Lists commands you used before on this host."
+msgstr "Lista os comandos que já usou neste servidor."
+
+#: ui\key-words.slint:74
+msgctxt "KeyWords"
+msgid "Scroll back"
+msgstr "Recuar um ecrã"
+
+#: ui\key-words.slint:75
+msgctxt "KeyWords"
+msgid "Scrolls back by a screen."
+msgstr "Recua um ecrã."
+
+#: ui\key-words.slint:76
+msgctxt "KeyWords"
+msgid "Scroll forward"
+msgstr "Avançar um ecrã"
+
+#: ui\key-words.slint:77
+msgctxt "KeyWords"
+msgid "Scrolls forward by a screen."
+msgstr "Avança um ecrã."
+
+#: ui\key-words.slint:78
+msgctxt "KeyWords"
+msgid "Bigger text"
+msgstr "Texto maior"
+
+#: ui\key-words.slint:79
+msgctxt "KeyWords"
+msgid "Makes terminal text bigger."
+msgstr "Aumenta o texto do terminal."
+
+#: ui\key-words.slint:80
+msgctxt "KeyWords"
+msgid "Smaller text"
+msgstr "Texto menor"
+
+#: ui\key-words.slint:81
+msgctxt "KeyWords"
+msgid "Makes terminal text smaller."
+msgstr "Diminui o texto do terminal."
+
+#: ui\key-words.slint:82
+msgctxt "KeyWords"
+msgid "Files on this host"
+msgstr "Ficheiros neste servidor"
+
+#: ui\key-words.slint:83
+msgctxt "KeyWords"
+msgid "Opens the files of the host of the terminal you are in."
+msgstr "Abre os ficheiros do servidor do terminal em que está."
+
+#: ui\key-words.slint:84
+msgctxt "KeyWords"
+msgid "Turn AI Assist on or off"
+msgstr "Ligar ou desligar o Assistente IA"
+
+#: ui\key-words.slint:85
+msgctxt "KeyWords"
+msgid "The same as the robot button in the terminal's toolbar."
+msgstr "O mesmo que o botão do robô na barra de ferramentas do terminal."
+
+#: ui\key-words.slint:86
+msgctxt "KeyWords"
+msgid "Take a suggestion"
+msgstr "Aceitar uma sugestão"
+
+#: ui\key-words.slint:87
+msgctxt "KeyWords"
+msgid "Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual."
+msgstr "Aceita a sugestão inteira enquanto uma é mostrada. Caso contrário, a tecla vai para o terminal como de costume."
+
+#: ui\key-words.slint:88
+msgctxt "KeyWords"
+msgid "Take one word"
+msgstr "Aceitar uma palavra"
+
+#: ui\key-words.slint:89
+msgctxt "KeyWords"
+msgid "Takes the next word of a suggestion while one shows."
+msgstr "Aceita a palavra seguinte de uma sugestão enquanto uma é mostrada."
+
+#: ui\key-words.slint:90
+msgctxt "KeyWords"
+msgid "Close a remark"
+msgstr "Fechar uma observação"
+
+#: ui\key-words.slint:91
+msgctxt "KeyWords"
+msgid "Closes a remark while one shows. A click, or changing the line, closes it too."
+msgstr "Fecha uma observação enquanto uma é mostrada. Um clique, ou mudar a linha, também a fecha."
+
+#: ui\key-words.slint:92
+msgctxt "KeyWords"
+msgid "Back"
+msgstr "Voltar"
+
+#: ui\key-words.slint:93
+msgctxt "KeyWords"
+msgid "Goes back to the help page you saw before."
+msgstr "Volta à página de ajuda que viu antes."
+
+#: ui\key-words.slint:94
+msgctxt "KeyWords"
+msgid "Forward"
+msgstr "Avançar"
+
+#: ui\key-words.slint:95
+msgctxt "KeyWords"
+msgid "Goes forward again through the help pages."
+msgstr "Avança de novo pelas páginas de ajuda."
+
+#: ui\key-words.slint:96
+msgctxt "KeyWords"
+msgid "Ctrl"
+msgstr "Ctrl"
+
+#: ui\key-words.slint:97
+msgctxt "KeyWords"
+msgid "Alt"
+msgstr "Alt"
+
+#: ui\key-words.slint:98
+msgctxt "KeyWords"
+msgid "Shift"
+msgstr "Shift"
+
+#: ui\key-words.slint:99
+msgctxt "KeyWords"
+msgid "Win"
+msgstr "Win"
+
+#: ui\key-words.slint:100
+msgctxt "KeyWords"
+msgid "Super"
+msgstr "Super"
+
+#: ui\key-words.slint:101
+msgctxt "KeyWords"
+msgid "Enter"
+msgstr "Enter"
+
+#: ui\key-words.slint:102
+msgctxt "KeyWords"
+msgid "Tab"
+msgstr "Tab"
+
+#: ui\key-words.slint:103
+msgctxt "KeyWords"
+msgid "Space"
+msgstr "Espaço"
+
+#: ui\key-words.slint:104
+msgctxt "KeyWords"
+msgid "Backspace"
+msgstr "Retrocesso"
+
+#: ui\key-words.slint:105
+msgctxt "KeyWords"
+msgid "Esc"
+msgstr "Esc"
+
+#: ui\key-words.slint:106
+msgctxt "KeyWords"
+msgid "Insert"
+msgstr "Insert"
+
+#: ui\key-words.slint:107
+msgctxt "KeyWords"
+msgid "Delete"
+msgstr "Delete"
+
+#: ui\key-words.slint:108
+msgctxt "KeyWords"
+msgid "Home"
+msgstr "Home"
+
+#: ui\key-words.slint:109
+msgctxt "KeyWords"
+msgid "End"
+msgstr "End"
+
+#: ui\key-words.slint:110
+msgctxt "KeyWords"
+msgid "Page Up"
+msgstr "Page Up"
+
+#: ui\key-words.slint:111
+msgctxt "KeyWords"
+msgid "Page Down"
+msgstr "Page Down"
+
+#: ui\key-words.slint:112
+msgctxt "KeyWords"
+msgid "Up Arrow"
+msgstr "Seta para cima"
+
+#: ui\key-words.slint:113
+msgctxt "KeyWords"
+msgid "Down Arrow"
+msgstr "Seta para baixo"
+
+#: ui\key-words.slint:114
+msgctxt "KeyWords"
+msgid "Left Arrow"
+msgstr "Seta para a esquerda"
+
+#: ui\key-words.slint:115
+msgctxt "KeyWords"
+msgid "Right Arrow"
+msgstr "Seta para a direita"
+
+#: ui\key-words.slint:116
+msgctxt "KeyWords"
+msgid "Print Screen"
+msgstr "Print Screen"
+
+#: ui\key-words.slint:117
+msgctxt "KeyWords"
+msgid "Plus"
+msgstr "Mais"
+
+#: ui\key-words.slint:118
+msgctxt "KeyWords"
+msgid "App"
+msgstr "Aplicação"
+
+#: ui\key-words.slint:119
+msgctxt "KeyWords"
+msgid "Hosts"
+msgstr "Servidores"
+
+#: ui\key-words.slint:120
+msgctxt "KeyWords"
+msgid "Tabs"
+msgstr "Separadores"
+
+#: ui\key-words.slint:121
+msgctxt "KeyWords"
+msgid "Panes"
+msgstr "Painéis"
+
+#: ui\key-words.slint:122
+msgctxt "KeyWords"
+msgid "Terminal"
+msgstr "Terminal"
+
+#: ui\key-words.slint:123
+msgctxt "KeyWords"
+msgid "Files"
+msgstr "Ficheiros"
+
+#: ui\key-words.slint:124
+msgctxt "KeyWords"
+msgid "AI Assist"
+msgstr "Assistente IA"
+
+#: ui\key-words.slint:125
+msgctxt "KeyWords"
+msgid "Help window"
+msgstr "Janela de ajuda"
+
+#: ui\key-words.slint:126
+msgctxt "KeyWords"
+msgid "The system keeps combinations with the Windows or Super key for itself."
+msgstr "O sistema guarda para si as combinações com a tecla Windows ou Super."
+
+#: ui\key-words.slint:127
+msgctxt "KeyWords"
+msgid "Ctrl+Alt+Delete always goes to the system."
+msgstr "Ctrl+Alt+Delete vai sempre para o sistema."
+
+#: ui\key-words.slint:128
+msgctxt "KeyWords"
+msgid "Print Screen belongs to the system's screenshots."
+msgstr "Print Screen pertence às capturas de ecrã do sistema."
+
+#: ui\key-words.slint:129
+msgctxt "KeyWords"
+msgid "The system uses these keys to switch, close or open windows."
+msgstr "O sistema usa estas teclas para mudar, fechar ou abrir janelas."
+
+#: ui\key-words.slint:130
+msgctxt "KeyWords"
+msgid "On Linux these keys switch to a text console."
+msgstr "No Linux, estas teclas mudam para uma consola de texto."
+
+#: ui\key-words.slint:131
+msgctxt "KeyWords"
+msgid "Linux desktops use these keys themselves."
+msgstr "Os ambientes de trabalho Linux usam estas teclas."
+
+#: ui\key-words.slint:132
+msgctxt "KeyWords"
+msgid "A key that types needs Ctrl or Alt with it."
+msgstr "Uma tecla que escreve precisa de Ctrl ou Alt com ela."
+
+#: ui\nav-words.slint:7
+msgctxt "NavWords"
+msgid "General"
+msgstr "Geral"
+
+#: ui\nav-words.slint:8
+msgctxt "NavWords"
+msgid "Connections"
+msgstr "Ligações"
+
+#: ui\nav-words.slint:9
+msgctxt "NavWords"
+msgid "Tools"
+msgstr "Ferramentas"
+
+#: ui\nav-words.slint:10
+msgctxt "NavWords"
+msgid "Data"
+msgstr "Dados"
+
+#: ui\nav-words.slint:11
+msgctxt "NavWords"
+msgid "Security"
+msgstr "Segurança"
+
+#: ui\nav-words.slint:12
+msgctxt "NavWords"
+msgid "App"
+msgstr "Aplicação"
+
+#: ui\nav-words.slint:13
+msgctxt "NavWords"
+msgid "Keyboard shortcuts"
+msgstr "Atalhos de teclado"
+
+#: ui\nav-words.slint:14
+msgctxt "NavWords"
+msgid "Session logs"
+msgstr "Registos de sessões"
+
+#: ui\nav-words.slint:15
+msgctxt "NavWords"
+msgid "Password managers"
+msgstr "Gestores de palavras-passe"
+
+#: ui\nav-words.slint:16
+msgctxt "NavWords"
+msgid "About"
+msgstr "Acerca"
+
+#: ui\nav-words.slint:17
+msgctxt "NavWords"
+msgid "AI Assist"
+msgstr "Assistente IA"
+
+#: ui\nav-words.slint:17
+msgctxt "NavWords"
+msgid "Language, colours, text size, motion, and what closing the window does."
+msgstr "Idioma, cores, tamanho do texto, movimento e o que faz fechar a janela."
+
+#: ui\nav-words.slint:18
+msgctxt "NavWords"
+msgid "Font, cursor, pasting, links and words. Snippets have no settings of their own. Keys are on Keyboard shortcuts."
+msgstr "Tipo de letra, cursor, colar, ligações e palavras. Os excertos não têm definições próprias. As teclas estão em Atalhos de teclado."
+
+#: ui\nav-words.slint:19
+msgctxt "NavWords"
+msgid "Every key that starts an action, and the keys you gave them."
+msgstr "Todas as teclas que iniciam uma ação, e as teclas que lhes deu."
+
+#: ui\nav-words.slint:20
+msgctxt "NavWords"
+msgid "The list of hosts: which ones answer, importing and exporting."
+msgstr "A lista de servidores: quais respondem, importar e exportar."
+
+#: ui\nav-words.slint:21
+msgctxt "NavWords"
+msgid "How connections are made. SSH keys are kept in the vault, as the Keys page shows."
+msgstr "Como as ligações são feitas. As chaves SSH ficam no cofre, como mostra a página Chaves."
+
+#: ui\nav-words.slint:22
+msgctxt "NavWords"
+msgid "Copying files to and from hosts."
+msgstr "Copiar ficheiros de e para os servidores."
+
+#: ui\nav-words.slint:23
+msgctxt "NavWords"
+msgid "Who may reach forwarded ports, and starting saved forwards."
+msgstr "Quem pode chegar às portas reencaminhadas, e iniciar reencaminhamentos guardados."
+
+#: ui\nav-words.slint:24
+msgctxt "NavWords"
+msgid "Which network tools may be used."
+msgstr "Que ferramentas de rede podem ser usadas."
+
+#: ui\nav-words.slint:25
+msgctxt "NavWords"
+msgid "Small servers this computer can run for others."
+msgstr "Pequenos servidores que este computador pode correr para outros."
+
+#: ui\nav-words.slint:26
+msgctxt "NavWords"
+msgid "Whether the connections you open and the commands you type are remembered."
+msgstr "Se as ligações que abre e os comandos que escreve são lembrados."
+
+#: ui\nav-words.slint:27
+msgctxt "NavWords"
+msgid "Saving what sessions show, and how long session logs are kept."
+msgstr "Guardar o que as sessões mostram, e quanto tempo os registos de sessões são mantidos."
+
+#: ui\nav-words.slint:28
+msgctxt "NavWords"
+msgid "Where passwords and the SSH keys of the Keys page are kept, and how it locks."
+msgstr "Onde ficam as palavras-passe e as chaves SSH da página Chaves, e como se bloqueia."
+
+#: ui\nav-words.slint:29
+msgctxt "NavWords"
+msgid "What AI programs may do through Shellglow."
+msgstr "O que os programas de IA podem fazer através do Shellglow."
+
+#: ui\nav-words.slint:30
+msgctxt "NavWords"
+msgid "Suggestions and remarks in the terminal from your own AI apps."
+msgstr "Sugestões e observações no terminal das suas próprias aplicações de IA."
+
+#: ui\nav-words.slint:31
+msgctxt "NavWords"
+msgid "New versions of Shellglow."
+msgstr "Novas versões do Shellglow."
+
+#: ui\pages.slint:1093
+msgctxt "ShortcutsPage"
+msgid "Find an action or keys"
+msgstr "Procurar uma ação ou teclas"
+
+#: ui\pages.slint:1094
+msgctxt "ShortcutsPage"
+msgid "Reset all"
+msgstr "Repor tudo"
+
+#: ui\pages.slint:1096
+msgctxt "ShortcutsPage"
+msgid "Your organisation manages keyboard shortcuts: they can't be changed here."
+msgstr "A sua organização gere os atalhos de teclado: não podem ser alterados aqui."
+
+#: ui\pages.slint:1097
+msgctxt "ShortcutsPage"
+msgid "No action has those words or keys."
+msgstr "Nenhuma ação tem essas palavras ou teclas."
+
+#: ui\pages.slint:1138
+msgctxt "ShortcutsPage"
+msgid "None"
+msgstr "Nenhum"
+
+#: ui\pages.slint:1145
+msgctxt "ShortcutsPage"
+msgid "Change"
+msgstr "Alterar"
+
+#: ui\pages.slint:1146
+msgctxt "ShortcutsPage"
+msgid "Remove"
+msgstr "Remover"
+
+#: ui\pages.slint:1147
+msgctxt "ShortcutsPage"
+msgid "Reset"
+msgstr "Repor"
+
+#: ui\hosts.slint:96
+msgctxt "HostsPage"
+msgid "Hide grouped"
+msgstr "Ocultar agrupados"
+
+#: ui\app.slint:1223
+msgctxt "App"
+msgid "Install Proton Pass's program"
+msgstr "Instalar o programa do Proton Pass"
+
+#: ui\app.slint:1228
+msgctxt "App"
+msgid "Shellglow reads Proton Pass through Proton's own command-line program, pass-cli, which isn't installed on this computer, or isn't where Shellglow looks."
+msgstr "O Shellglow lê o Proton Pass através do programa de linha de comandos da própria Proton, o pass-cli, que não está instalado neste computador, ou não está onde o Shellglow procura."
+
+#: ui\app.slint:1229
+msgctxt "App"
+msgid "Proton's installation page has the steps. This is its command for this computer:"
+msgstr "A página de instalação da Proton tem os passos. Este é o comando dela para este computador:"
+
+#: ui\app.slint:1237
+msgctxt "App"
+msgid "Command"
+msgstr "Comando"
+
+#: ui\app.slint:1248
+msgctxt "App"
+msgid "Install it for me runs that command in a new terminal tab, where you see everything it does and answer anything it asks. Shellglow checks again when it ends."
+msgstr "Instalar por mim executa esse comando num novo separador de terminal, onde vê tudo o que ele faz e responde ao que ele perguntar. O Shellglow volta a verificar quando ele terminar."
+
+#: ui\app.slint:1253
+msgctxt "App"
+msgid "Installation page"
+msgstr "Página de instalação"
+
+#: ui\app.slint:1254
+msgctxt "App"
+msgid "Copy the command"
+msgstr "Copiar o comando"
+
+#: ui\app.slint:1260
+msgctxt "App"
+msgid "Close"
+msgstr "Fechar"
+
+#: ui\app.slint:1261
+msgctxt "App"
+msgid "Check again"
+msgstr "Verificar de novo"
+
+#: ui\app.slint:1262
+msgctxt "App"
+msgid "Install it for me"
+msgstr "Instalar por mim"
+
+#: ui\api.slint:711
+msgctxt "Words"
+msgid "Moved {} to {}"
+msgstr "{} passou para {}"
+
+#: ui\api.slint:712
+msgctxt "Words"
+msgid "Moved {} out of its group"
+msgstr "{} saiu do seu grupo"
+
+#: ui\api.slint:714
+msgctxt "Words"
+msgid "Install"
+msgstr "Instalar"
+
+#: ui\api.slint:715
+msgctxt "Words"
+msgid "Download and run Proton's installer?"
+msgstr "Descarregar e executar o instalador da Proton?"
+
+#: ui\api.slint:716
+msgctxt "Words"
+msgid "Shellglow opens a terminal tab on this computer and runs the command shown in it. That command downloads Proton's installer from proton.me and runs it with your account's rights. You see everything it does there and answer anything it asks."
+msgstr "O Shellglow abre um separador de terminal neste computador e executa nele o comando mostrado. Esse comando descarrega o instalador da Proton a partir de proton.me e executa-o com os direitos da sua conta. Vê lá tudo o que ele faz e responde ao que ele perguntar."
+
+#: ui\api.slint:717
+msgctxt "Words"
+msgid "Download and install"
+msgstr "Descarregar e instalar"
+
+#: ui\api.slint:718
+msgctxt "Words"
+msgid "Looking for pass-cli…"
+msgstr "À procura do pass-cli…"
+
+#: ui\api.slint:719
+msgctxt "Words"
+msgid "pass-cli still isn't found. If the installer put it somewhere else, add that folder to your PATH, then check again."
+msgstr "O pass-cli ainda não foi encontrado. Se o instalador o pôs noutro sítio, acrescente essa pasta ao seu PATH e volte a verificar."
+
+#: ui\api.slint:720
+msgctxt "Words"
+msgid "pass-cli is installed. Sign in with pass-cli login in a terminal, then Proton Pass is ready."
+msgstr "O pass-cli está instalado. Inicie sessão com pass-cli login num terminal e o Proton Pass fica pronto."
+
+#: ui\api.slint:721
+msgctxt "Words"
+msgid "There is no terminal on this computer to run the installer in."
+msgstr "Não há neste computador um terminal onde executar o instalador."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "It now signs in the way {} does."
+msgstr "Agora inicia sessão da mesma forma que {}."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "It now goes through {}'s jump host."
+msgstr "Agora passa pelo servidor intermédio de {}."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "It now connects through {}'s proxy."
+msgstr "Agora liga-se através do proxy de {}."
+
+#: ui\api.slint
+msgctxt "Words"
+msgid "Proton Pass is installed and signed in: it is ready."
+msgstr "O Proton Pass está instalado e com sessão iniciada: está pronto."
+
+msgctxt "Overlays"
+msgid "Terminal"
+msgstr "Terminal"
+
+msgctxt "SettingWords"
+msgid "German"
+msgstr "Alemão"
+
+msgctxt "SettingWords"
+msgid "French"
+msgstr "Francês"

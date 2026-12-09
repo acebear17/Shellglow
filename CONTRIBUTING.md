@@ -1,0 +1,165 @@
+# Contributing to Shellglow
+
+Thank you for helping. This page is the guide for people. Coding agents follow [`AGENTS.md`](AGENTS.md), which holds the same rules in short form. Where the two disagree, `AGENTS.md` wins. Please report the difference.
+
+Questions, bugs and ideas go in [GitHub issues](https://github.com/acebear17/Shellglow/issues). A security problem goes in a private report instead: see [SECURITY.md](SECURITY.md). [`ROADMAP.md`](ROADMAP.md) lists what isn't built yet and what each item needs: a good place to look for something to work on.
+
+## Get it running
+
+You need [rustup](https://rustup.rs). `rust-toolchain.toml` pins Rust 1.99.1, and rustup installs it on first use. The code also builds on Rust 1.95 or later.
+
+On Linux, install the libraries Slint needs first:
+
+```sh
+sudo apt install libfontconfig1-dev libxkbcommon-dev pkg-config   # Debian and Ubuntu
+```
+
+Then:
+
+```sh
+git clone https://github.com/acebear17/Shellglow && cd Shellglow
+cargo run --release -p shellglow-ui      # the app (the binary is called `shellglow`)
+cargo test --workspace                   # every test
+```
+
+## How the code is laid out
+
+| Crate | Owns |
+|---|---|
+| `shellglow-core` | All behaviour: sessions, terminals, transfers, tunnels, the vault, secret providers, permissions and the audit record. Headless, and owns the Tokio runtime. |
+| `shellglow-ui` | The Slint window. Draws what core reports and passes on what the person asks for. Holds no behaviour. |
+| `shellglow-mcp` | The MCP server that AI programs connect to. Talks to the same core interface as the window. Holds no behaviour. |
+| `shellglow-policy` | The policy schema, the generators (ADMX, ADML, Linux JSON schema, docs) and the policy reader. |
+| `shellglow-osbind` | OS calls that need unsafe code: binding the vault to the signed-in user, and the Windows AI pipe's access list. The only crate allowed `unsafe`. |
+
+Other folders:
+
+- `docs/adr/`: the decisions behind the design. Read the ones about an area before changing it. The index is [`docs/adr/table-of-contents.md`](docs/adr/table-of-contents.md).
+- `docs/design-principles.md`: the standard UI and motion changes are reviewed against.
+- `policy/`: the policy schema and the files generated from it.
+- `i18n/`: translations (`shellglow-ui.pot`, and one `.po` per language).
+- `tests/fixtures/`: recorded SSH sessions, terminal escape sequences and sample import files.
+- `crates/shellglow-ui/help/`: the in-app manual, one folder per language.
+- `packaging/`: the Windows installer, the winget manifest, the Arch recipe and the Linux desktop files.
+
+## Rules every change follows
+
+1. **Behaviour lives in `shellglow-core`.** The window and the MCP server only adapt it. Every feature can be tested through core, with no UI.
+2. **Never crash.** `unwrap`, `expect`, unchecked indexing and `panic!` are denied by Clippy. An exception needs a comment that says why it can't fail.
+3. **No unsafe code outside `shellglow-osbind`.** Each `unsafe` block there has a `// SAFETY:` comment.
+4. **Secrets stay in memory.** They are never written to the database, logs, crash reports, MCP answers or any plain-text file. Hosts store references to secrets, never the secrets themselves.
+5. **The window never waits.** The UI thread never awaits network work, and startup never waits on the network.
+6. **Everything is themed and translatable.** Colours, sizes, spacing and motion come from the `Theme` global. Every string a person sees goes through `@tr()`.
+7. **Motion is restrained.** Terminal output, typing and keyboard actions never animate. Reduced-motion settings are always honoured.
+8. **Policy can only tighten.** Every setting has a policy key, and an enterprise policy outranks the person's own setting.
+9. **Licences.** Shellglow is GPL-3.0-only. A dependency's licence must be on the `deny.toml` allowlist. Every source file starts with `// SPDX-License-Identifier: GPL-3.0-only`.
+
+## Tests
+
+Write the failing test first, through the core interface, then make it pass.
+
+| Kind | Where | Run with |
+|---|---|---|
+| Unit and core tests | next to the code and in `crates/*/tests/` | `cargo test --workspace` |
+| Recorded sessions and terminal fixtures | `tests/fixtures/` | `cargo test --workspace` |
+| Performance budgets | `crates/shellglow-core/tests/budgets.rs` | `cargo test --release -p shellglow-core --test budgets` |
+| A real OpenSSH server | `tests/openssh/` | in CI |
+
+The performance budgets are in ADR 0004 #1. A change may not make them more than 5% worse than `main`.
+
+## Before you send a change
+
+Run every check CI runs:
+
+```sh
+cargo fmt --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cargo test --release -p shellglow-core --test budgets
+cargo deny check
+cargo run -p shellglow-policy --bin shellglow-policy-gen -- --check
+```
+
+Also check that:
+
+- a new setting has a key in `policy/schema.toml`, and the generated files are regenerated with `cargo run -p shellglow-policy --bin shellglow-policy-gen` and committed;
+- new words are in `i18n/shellglow-ui.pot` (CI regenerates it with `slint-tr-extractor` and fails if it differs);
+- a change to what the app does is described in the manual under `crates/shellglow-ui/help/`.
+
+## Translations
+
+The window is in English, European Portuguese, German and French. New words go into every language: a test fails while one has a word missing, and the manual falls back to English for a page a language lacks.
+
+To add a language, say `es`:
+
+- copy `i18n/shellglow-ui.pot` to `i18n/es/LC_MESSAGES/shellglow-ui.po` and translate every entry;
+- copy `crates/shellglow-ui/help/en/` to `crates/shellglow-ui/help/es/` and translate it, keeping every `{#id}`;
+- add `es` to `LANGUAGES` in `crates/shellglow-ui/src/help.rs` and `crates/shellglow-ui/tests/i18n.rs`, and the folder to the `chapter!` macro;
+- map the setting and the system language to the folder in `language` and `folder_for` (`crates/shellglow-ui/src/ui.rs`);
+- add the value and its label to `ui.language` in `policy/schema.toml`, and regenerate the policy files.
+
+## Decisions
+
+A new dependency, protocol, storage format, crate boundary, policy shape or security change needs an ADR. Add one to `docs/adr/` with the next free number and the status `Proposed`, list it in `docs/adr/table-of-contents.md`, and open it as its own pull request or as part of the change it explains. Small changes and fixes need no ADR.
+
+## Sending a change
+
+1. Open an issue first for anything bigger than a fix, so the approach can be agreed before you write it.
+2. Branch from `main`. Keep each pull request to one change. `main` is protected: nobody pushes to it directly or force-pushes it, maintainers included.
+3. Write every commit message as a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) (see below).
+4. Sign every commit with `git commit -s`. It adds a `Signed-off-by:` line under the [Developer Certificate of Origin](https://developercertificate.org/). There is no CLA.
+5. Give the pull request a Conventional Commit title too, since it becomes the commit message when the pull request is squashed. Say what changed and why, and link the issue. For a change you can see, add a screenshot.
+
+CI refuses a pull request with a commit that isn't signed off, or whose subject or title isn't a Conventional Commit.
+
+Then:
+
+- Every review conversation must be resolved before the pull request can merge. Pushing new commits dismisses earlier approvals, so a changed pull request is reviewed again.
+- Pull requests are **squash-merged**, the only merge method enabled, so `main` keeps a linear history with one commit per pull request. Your branch is deleted automatically after the merge.
+
+## Releases
+
+Releases are tagged `v` plus a [SemVer](https://semver.org/) version, such as `v0.1.0`. Only the maintainer creates release tags: annotated, from `main`, after the merge. Tags matching `v*` are protected and can't be moved or deleted. Pushing a tag starts the release workflow, which builds and publishes the installers. It refuses to build unless the tag is annotated, points at a commit on `main`, names the same version as `Cargo.toml` and `packaging/arch/PKGBUILD`, and is newer by SemVer precedence than every release already published (`scripts/check-release-version.sh`), so a version is never released twice and never goes backwards. A pre-release such as `v0.2.0-rc.1` is published as a pre-release, and the app's updater never offers it.
+
+## Commit messages
+
+Only [Conventional Commits](https://www.conventionalcommits.org/en/v1.0.0/) are accepted:
+
+```
+type(scope): what the change does, in the imperative
+
+Why it was needed, if the subject doesn't say.
+
+Signed-off-by: Your Name <you@example.com>
+```
+
+- **type** is one of:
+
+  | Type | For |
+  |---|---|
+  | `feat` | a new feature |
+  | `fix` | a bug fix |
+  | `docs` | documentation only, including ADRs and the manual |
+  | `refactor` | a code change that neither fixes a bug nor adds a feature |
+  | `perf` | a change that makes something faster or smaller |
+  | `test` | adding or correcting tests |
+  | `build` | the build, dependencies or packaging |
+  | `ci` | the CI workflows |
+  | `style` | formatting only |
+  | `revert` | undoing an earlier commit |
+  | `chore` | anything else that doesn't touch the app's behaviour |
+
+- **scope** is optional, in lowercase: usually the crate without its prefix (`core`, `ui`, `mcp`, `policy`, `osbind`) or an area (`vault`, `terminal`, `ssh`, `i18n`, `adr`).
+- A breaking change adds `!` before the colon (`feat(policy)!: rename the AI access keys`) or a `BREAKING CHANGE:` footer.
+
+Examples:
+
+```
+feat(terminal): find text in the scrollback
+fix(vault): keep the PIN after the master password changes
+docs(adr): add ADR 0034 on serial ports
+```
+
+## Licence
+
+By contributing you agree that your work is licensed under the GPL-3.0-only, the same as the rest of Shellglow.

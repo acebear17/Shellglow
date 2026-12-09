@@ -1,0 +1,470 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Theme } from "theme.slint";
+import { Api, HostForm } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Field, Area, Toggle, Choice, Chip, Line, PageHead, Empty, Label, Icon, Dot } from "widgets.slint";
+
+export global Tone {
+    pure public function named(n: string) -> color {
+        n == "teal" ? Theme.good : n == "red" ? Theme.bad : n == "amber" ? Theme.warn : n == "grey" ? Theme.soft : Theme.accent
+    }
+}
+
+// Where a host card being carried is let go: over which group (or crumb), by the pointer's place in the window.
+global DropAt {
+    pure public function over(x: length, y: length, w: length, h: length) -> bool {
+        Api.host-drag != "" && Api.host-drag-x >= x && Api.host-drag-x < x + w && Api.host-drag-y >= y && Api.host-drag-y < y + h
+    }
+    public function mark(on: bool, id: string) {
+        if (on) {
+            Api.host-drop-on = true;
+            Api.host-drop = id;
+        } else if (Api.host-drop-on && Api.host-drop == id) {
+            Api.host-drop-on = false;
+        }
+    }
+}
+
+export component HostsPage inherits Rectangle {
+    forward-focus: quick;
+    init => { quick.focus(); }
+    property <int> turn: Api.host-turn;
+    changed turn => { quick.focus(); }
+    VerticalLayout {
+        // Quick connect: the first thing anyone needs.
+        Rectangle {
+            height: 74px * Theme.scale;
+            HorizontalLayout {
+                padding-left: Theme.s5;
+                padding-right: Theme.s5;
+                padding-top: 20px;
+                padding-bottom: 20px;
+                spacing: Theme.s2;
+                quick := Field {
+                    horizontal-stretch: 1;
+                    icon: Icons.search;
+                    placeholder: @tr("Find a host, or type ssh user@host");
+                    text <=> Api.host-search;
+                    edited(t) => { Api.search-hosts(t); }
+                    accepted(t) => { Api.quick-connect(t); }
+                }
+                Button { text: @tr("Connect"); primary: true; enabled: Api.host-search != ""; clicked => { Api.quick-connect(Api.host-search); } }
+                Button { text: @tr("New host"); icon: Icons.plus; clicked => { Api.new-host(0); } }
+                Button { text: @tr("New group"); icon: Icons.folder; clicked => { Api.new-group(); } }
+            }
+        }
+        HorizontalLayout {
+            padding-left: Theme.s5;
+            padding-right: Theme.s5;
+            padding-bottom: Theme.s2;
+            spacing: Theme.s2;
+            height: 40px * Theme.scale;
+            for c[i] in Api.crumbs : HorizontalLayout {
+                spacing: Theme.s1;
+                // A host carried here goes up into this group (the first one: into no group). Not the group shown.
+                crumb := Rectangle {
+                    property <bool> under: i < Api.crumbs.length - 1 && DropAt.over(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+                    changed under => { DropAt.mark(self.under, c.id); }
+                    width: link.preferred-width;
+                    border-radius: Theme.r1;
+                    border-width: self.under ? 2px : 0px;
+                    border-color: Theme.accent;
+                    background: self.under ? Theme.tint : transparent;
+                    link := Button { quiet: true; text: c.name; clicked => { Api.open-group(c.id); } }
+                }
+                if i < Api.crumbs.length - 1 : Label { text: "/"; color: Theme.faint; }
+            }
+            // Many tags scroll sideways instead of pushing the sort choice out of the window. Import and Export live in
+            // Settings › Hosts once there are hosts; an empty page offers Import below.
+            tag-strip := Flickable {
+                horizontal-stretch: 1;
+                min-width: 0px;
+                content-width: chips.width;
+                content-height: self.height;
+                chips := HorizontalLayout {
+                    width: max(tag-strip.width, self.preferred-width);
+                    height: tag-strip.height;
+                    alignment: end;
+                    spacing: Theme.s2;
+                    for t in Api.tags : VerticalLayout { alignment: center; Chip { text: t.name; on: t.on; clicked => { Api.toggle-tag(t.name); } } }
+                }
+            }
+            // Offline hosts left out, or not; remembered (ADR 0028).
+            // Hosts in a group shown only inside it, also while searching; remembered.
+            VerticalLayout {
+                alignment: center;
+                Chip { text: @tr("Hide grouped"); on: Api.hide-grouped; clicked => { Api.set-hide-grouped(!Api.hide-grouped); } }
+            }
+            if Api.reach-on : VerticalLayout {
+                alignment: center;
+                Chip { text: @tr("Hide offline"); on: Api.hide-offline; clicked => { Api.set-hide-offline(!Api.hide-offline); } }
+            }
+            Choice {
+                width: 140px * Theme.scale;
+                options: [@tr("By name"), @tr("By last used"), @tr("By address")];
+                index <=> Api.host-sort;
+                picked(i) => { Api.sort-hosts(i); }
+            }
+        }
+        if Api.can-restore && Api.host-search == "" : Rectangle {
+            height: 50px * Theme.scale;
+            HorizontalLayout {
+                padding-left: Theme.s5;
+                padding-right: Theme.s5;
+                padding-bottom: Theme.s2;
+                Rectangle {
+                    border-radius: Theme.r2;
+                    background: Theme.tint;
+                    HorizontalLayout {
+                        padding-left: Theme.s3;
+                        padding-right: 4px;
+                        spacing: Theme.s3;
+                        Label { text: @tr("Your last session had open tabs."); horizontal-stretch: 1; }
+                        VerticalLayout { alignment: center; Button { quiet: true; text: @tr("Bring them back"); clicked => { Api.restore-last(); } } }
+                    }
+                }
+            }
+        }
+        if Api.hosts.length == 0 && Api.groups.length == 0 && ((Api.local-hosts.length == 0 && Api.history.length == 0) || Api.host-search == "") : Empty {
+            max-height: 260px;
+            icon: Icons.hosts;
+            title: Api.host-search != "" ? @tr("Nothing found") : Api.hidden-offline > 0 ? @tr("Every host here is offline") : @tr("Your yard is empty");
+            note: Api.host-search != "" ? @tr("Press Enter to connect to it as typed.") : Api.hidden-offline > 0 ? @tr("They are hidden because Hide offline is on.") : @tr("Add a host, or bring your list from another program.");
+            if Api.host-search == "" && Api.hidden-offline > 0 : Button { primary: true; text: @tr("Show offline hosts"); clicked => { Api.set-hide-offline(false); } }
+            if Api.host-search == "" && Api.hidden-offline == 0 : Button { primary: true; text: @tr("New host"); clicked => { Api.new-host(0); } }
+            if Api.host-search == "" && Api.hidden-offline == 0 : Button { text: @tr("Import"); clicked => { Api.import-open(); } }
+        }
+        if Api.hosts.length != 0 || Api.groups.length != 0 || Api.local-hosts.length != 0 || Api.history.length != 0 : flick := Flickable {
+            vertical-stretch: 1;
+            property <int> columns: max(1, floor((self.width - 2 * Theme.s5) / (300px * Theme.scale)));
+            property <length> cell: (self.width - 2 * Theme.s5 - (columns - 1) * Theme.s2) / columns;
+            property <length> tall: 62px * Theme.scale;
+            property <int> group-rows: ceil(Api.groups.length / columns);
+            property <length> hosts-y: Api.groups.length == 0 ? 0px : 30px * Theme.scale + group-rows * (tall + Theme.s2) + Theme.s3;
+            property <length> local-y: hosts-y + (Api.hosts.length == 0 ? 0px : 30px * Theme.scale + ceil(Api.hosts.length / columns) * (tall + Theme.s2) + Theme.s3);
+            property <length> history-y: local-y + (Api.local-hosts.length == 0 ? 0px : 30px * Theme.scale + ceil(Api.local-hosts.length / columns) * (tall + Theme.s2) + Theme.s3);
+            content-height: history-y + (Api.history-shown ? 30px * Theme.scale + max(1, ceil(Api.history.length / columns)) * (tall + Theme.s2) : 0px) + Theme.s5;
+            if Api.groups.length > 0 : Label { x: Theme.s5; y: 0; height: 24px; text: @tr("Groups"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
+            for g[i] in Api.groups : Rectangle {
+                x: Theme.s5 + mod(i, flick.columns) * (flick.cell + Theme.s2);
+                y: 28px * Theme.scale + floor(i / flick.columns) * (flick.tall + Theme.s2);
+                width: flick.cell;
+                height: flick.tall;
+                // A host carried over it goes into it when let go.
+                property <bool> under: DropAt.over(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+                changed under => { DropAt.mark(self.under, g.id); }
+                border-radius: Theme.r2;
+                background: self.under ? Theme.tint : Theme.panel;
+                border-width: self.under ? 2px : 1px;
+                border-color: self.under ? Theme.accent : Theme.line;
+                Line {
+                    width: 100%;
+                    height: 100%;
+                    icon: Icons.folder;
+                    title: g.name;
+                    detail: g.count == 1 ? @tr("1 host") : @tr("{} hosts", g.count);
+                    room: 70px * Theme.scale;
+                    clicked => { Api.open-group(g.id); }
+                    menu => { Api.edit-group(g.id); }
+                    HorizontalLayout {
+                        x: parent.width - 72px * Theme.scale;
+                        width: 64px * Theme.scale;
+                        alignment: end;
+                        padding-top: (parent.height - 28px * Theme.scale) / 2;
+                        spacing: 2px;
+                        IconButton { icon: Icons.play; tip: @tr("Connect to all"); clicked => { Api.connect-group(g.id); } }
+                        IconButton { icon: Icons.edit; tip: @tr("Edit group"); clicked => { Api.edit-group(g.id); } }
+                    }
+                }
+            }
+            if Api.hosts.length > 0 : Label { x: Theme.s5; y: flick.hosts-y; height: 24px; text: @tr("Hosts"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
+            for h[i] in Api.hosts : Rectangle {
+                x: Theme.s5 + mod(i, flick.columns) * (flick.cell + Theme.s2);
+                y: flick.hosts-y + 28px * Theme.scale + floor(i / flick.columns) * (flick.tall + Theme.s2);
+                width: flick.cell;
+                height: flick.tall;
+                border-radius: Theme.r2;
+                background: Theme.panel;
+                border-width: 1px;
+                border-color: Theme.line;
+                // Being carried onto a group.
+                opacity: Api.host-drag == h.id ? Theme.carried : 1;
+                card := Line {
+                    width: 100%;
+                    height: 100%;
+                    // Carried onto a group (or a crumb above) and let go there, it goes into it; Escape takes it back.
+                    // The editor's Group does the same from the keyboard.
+                    carries: true;
+                    carry(x, y) => {
+                        Api.host-drag = h.id;
+                        Api.host-drag-x = x;
+                        Api.host-drag-y = y;
+                        // A see-through copy follows the pointer, held where it was taken hold of.
+                        Api.ghost = "host";
+                        Api.ghost-x = x - self.held-x;
+                        Api.ghost-y = y - self.held-y;
+                        Api.ghost-w = self.width;
+                        Api.ghost-h = self.height;
+                        Api.ghost-title = h.title;
+                        Api.ghost-detail = h.detail;
+                        Api.ghost-icon = Icons.named(h.icon);
+                        Api.ghost-tone = Tone.named(h.tone);
+                        Api.ghost-dot = transparent;
+                    }
+                    put => {
+                        if (Api.host-drag == h.id && Api.host-drop-on) { Api.move-host(h.id, Api.host-drop); }
+                        Api.host-drag = "";
+                        Api.host-drop-on = false;
+                        Api.ghost = "";
+                    }
+                    dropped => { Api.host-drag = ""; Api.host-drop-on = false; Api.ghost = ""; }
+                    icon: Icons.named(h.icon);
+                    // Offline: greyed, with the last check over the icon and said to a screen reader.
+                    icon-tone: h.reach == 2 ? Theme.faint : Tone.named(h.tone);
+                    status: h.reach-note;
+                    title: h.title;
+                    detail: h.tags != "" ? h.detail + "  ·  " + h.tags : h.detail;
+                    dot: h.state < 0 ? transparent : Dot.tone(h.state);
+                    room: 70px * Theme.scale;
+                    if h.favorite : Icon { x: parent.width - 96px * Theme.scale; source: Icons.star; tone: Theme.accent; size: 14px * Theme.scale; }
+                    clicked => { Api.connect-host(h.id); }
+                    menu => { Api.host-menu(h.id); }
+                    HorizontalLayout {
+                        x: parent.width - 72px * Theme.scale;
+                        width: 64px * Theme.scale;
+                        alignment: end;
+                        padding-top: (parent.height - 28px * Theme.scale) / 2;
+                        spacing: 2px;
+                        
+                        IconButton { icon: Icons.edit; tip: @tr("Edit"); clicked => { Api.edit-host(h.id); } }
+                        IconButton { icon: Icons.more; tip: @tr("More"); clicked => { Api.host-menu(h.id); } }
+                    }
+                }
+            }
+            if Api.local-hosts.length > 0 : Label { x: Theme.s5; y: flick.local-y; height: 24px; text: @tr("This computer"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
+            for h[i] in Api.local-hosts : Rectangle {
+                x: Theme.s5 + mod(i, flick.columns) * (flick.cell + Theme.s2);
+                y: flick.local-y + 28px * Theme.scale + floor(i / flick.columns) * (flick.tall + Theme.s2);
+                width: flick.cell;
+                height: flick.tall;
+                border-radius: Theme.r2;
+                background: Theme.panel;
+                border-width: 1px;
+                border-color: Theme.line;
+                Line {
+                    width: 100%;
+                    height: 100%;
+                    icon: Icons.named(h.icon);
+                    // Found on this computer: available, lit as an online host is (ADR 0028).
+                    icon-tone: h.reach == 2 ? Theme.faint : h.reach == 1 ? Tone.named(h.tone) : Theme.soft;
+                    status: h.reach-note;
+                    title: h.title;
+                    detail: h.detail;
+                    dot: h.state < 0 ? transparent : Dot.tone(h.state);
+                    clicked => { Api.connect-host(h.id); }
+                }
+            }
+            if Api.history-shown && (Api.history.length > 0 || Api.host-search == "") : Label { x: Theme.s5; y: flick.history-y; height: 24px; text: @tr("History"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
+            if Api.history-shown && Api.history.length > 0 && Api.host-search == "" : Button { x: flick.width - self.width - Theme.s5; y: flick.history-y - 6px; height: 28px * Theme.scale; width: self.preferred-width; quiet: true; text: @tr("Clear history"); clicked => { Api.clear-history(); } }
+            if Api.history-shown && Api.history.length == 0 && Api.host-search == "" : Label { x: Theme.s5; y: flick.history-y + 28px * Theme.scale; width: flick.width - 2 * Theme.s5; text: @tr("Sessions you open will appear here, so you can open them again."); color: Theme.faint; }
+            for h[i] in Api.history : Rectangle {
+                x: Theme.s5 + mod(i, flick.columns) * (flick.cell + Theme.s2);
+                y: flick.history-y + 28px * Theme.scale + floor(i / flick.columns) * (flick.tall + Theme.s2);
+                width: flick.cell;
+                height: flick.tall;
+                border-radius: Theme.r2;
+                background: Theme.panel;
+                border-width: 1px;
+                border-color: Theme.line;
+                Line {
+                    width: 100%;
+                    height: 100%;
+                    icon: Icons.named(h.icon);
+                    icon-tone: Theme.soft;
+                    title: h.title;
+                    detail: h.detail;
+                    clicked => { Api.connect-host(h.id); }
+                    menu => { Api.host-menu(h.id); }
+                }
+            }
+        }
+    }
+}
+
+component Section inherits Rectangle {
+    in property <string> title;
+    in-out property <bool> open: false;
+    height: Theme.control + (open ? inner.preferred-height + Theme.s3 : 0px);
+    clip: true;
+    head := Button {
+        y: 0;
+        width: 100%;
+        quiet: true;
+        leading: true;
+        icon: root.open ? Icons.chevron : Icons.right;
+        text: root.title;
+        clicked => { root.open = !root.open; }
+    }
+    inner := VerticalLayout {
+        y: head.height + Theme.s2;
+        height: self.preferred-height;
+        spacing: Theme.s3;
+        visible: root.open;
+        @children
+    }
+}
+
+// The host editor: the common path first, the rest one level deeper.
+export component HostSheet inherits Rectangle {
+    property <int> p: Api.form.protocol;
+    // ssh 0, mosh 1, telnet 2, rlogin 3, serial 4, shell 5, wsl 6, sftp 7, ftp 8, s3 9, vnc 10, rdp 11, xdmcp 12, browser 13, file 14
+    property <bool> net: p != 4 && p != 5 && p != 6 && p != 14;
+    property <bool> sshy: p == 0 || p == 1 || p == 7;
+    // Each form put in the sheet takes the keyboard, so Tab and Escape work at once.
+    // Every picker follows the form both ways (`<=>`): a one-way `index:` would be cut the first time something is
+    // picked, and the next host would open showing the last pick instead of its own. FTP's encryption is a word in the
+    // form, so it is read again each time a form is put in the sheet.
+    pure function ftp-security-of(w: string) -> int { w == "implicit" ? 1 : w == "plain" ? 2 : 0 }
+    property <int> ftp-security: ftp-security-of(Api.form.extra-a);
+    property <int> turn: Api.sheet-turn;
+    changed turn => { flick.content-y = 0; root.ftp-security = ftp-security-of(Api.form.extra-a); label-field.grab(); }
+    width: Theme.sheet;
+    background: Theme.panel;
+    TouchArea { }
+    Rectangle { x: 0; width: 1px; background: Theme.line; }
+    // Escape closes the sheet from any field in it: keys the fields leave unused come up to here.
+    FocusScope {
+        key-pressed(e) => { if (e.text == Key.Escape) { Api.form.password = ""; Api.sheet-open = false; return accept; } reject }
+        VerticalLayout {
+            Rectangle {
+                height: 58px * Theme.scale;
+                Label { x: Theme.s5; text: Api.form.is-group ? (Api.form.id == "" ? @tr("New group") : @tr("Edit group")) : Api.form.id == "" ? @tr("New host") : @tr("Edit host"); font-size: Theme.t-strong + 2px; font-weight: 650; }
+                IconButton { x: parent.width - self.width - Theme.s3; icon: Icons.close; tip: @tr("Close"); clicked => { Api.form.password = ""; Api.sheet-open = false; } }
+            }
+            flick := Flickable {
+                vertical-stretch: 1;
+                content-height: body.preferred-height;
+                body := VerticalLayout {
+                    padding-left: Theme.s5;
+                    padding-right: Theme.s5;
+                    padding-bottom: Theme.s5;
+                    spacing: Theme.s3;
+                    alignment: start;
+                    if !Api.form.is-group : Choice { label: @tr("Type"); options: Api.protocols; index <=> Api.form.protocol; }
+                    label-field := Field { label: Api.form.is-group ? @tr("Name") : @tr("Label"); text <=> Api.form.label; placeholder: Api.form.is-group ? "" : @tr("Optional"); accepted => { Api.save-form(); } }
+                    if !Api.form.is-group && root.net : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Field {
+                            horizontal-stretch: 1;
+                            label: root.p == 13 ? @tr("Web address") : root.p == 9 ? @tr("Server (empty for Amazon)") : @tr("Address");
+                            text <=> Api.form.address;
+                            problem: Api.form-problem;
+                            accepted => { Api.save-form(); }
+                        }
+                        if root.p != 13 && root.p != 9 : Field { width: 84px * Theme.scale; label: @tr("Port"); text <=> Api.form.port; accepted => { Api.save-form(); } }
+                    }
+                    if root.p == 5 : Field { label: @tr("Program"); text <=> Api.form.address; placeholder: @tr("Default shell"); accepted => { Api.save-form(); } }
+                    if root.p == 6 : Choice { label: @tr("Distribution"); options: Api.wsl-names; index <=> Api.form.distro; }
+                    if root.p == 14 : Field { label: @tr("File, folder or link"); text <=> Api.form.address; problem: Api.form-problem; accepted => { Api.save-form(); } }
+                    if root.p == 4 : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Choice { horizontal-stretch: 2; label: @tr("Serial port"); options: Api.serial-ports; index <=> Api.form.serial-port; }
+                        Choice { horizontal-stretch: 1; label: @tr("Speed"); options: Api.speeds; index <=> Api.form.baud; }
+                    }
+                    if root.p == 4 : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Choice { label: @tr("Data bits"); options: ["8", "7", "6", "5"]; index <=> Api.form.data-bits; }
+                        Choice { label: @tr("Parity"); options: [@tr("None"), @tr("Odd"), @tr("Even")]; index <=> Api.form.parity; }
+                    }
+                    if root.p == 4 : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Choice { label: @tr("Stop bits"); options: ["1", "2"]; index <=> Api.form.stop-bits; }
+                        Choice { label: @tr("Flow control"); options: [@tr("None"), @tr("Software"), @tr("Hardware")]; index <=> Api.form.flow; }
+                    }
+                    Choice { label: @tr("Group"); options: Api.group-names; index <=> Api.form.group; }
+                    if root.net || root.p == 6 || Api.form.is-group : Field { label: root.p == 9 ? @tr("Access key") : @tr("Username"); text <=> Api.form.username; accepted => { Api.save-form(); } }
+                    if (root.net || Api.form.is-group) && Api.form-can-keep : Field {
+                        label: root.p == 9 ? @tr("Secret key") : @tr("Password");
+                        secret: true;
+                        text <=> Api.form.password;
+                        placeholder: Api.form.has-password ? @tr("Kept in the vault") : @tr("Ask each time");
+                        accepted => { Api.save-form(); }
+                    }
+                    // A host with no password can use a login a password manager keeps (ADR 0025).
+                    if !Api.form.is-group && root.net && Api.form-can-refer && !Api.form.has-password && Api.form.password == "" && Api.form.secret-ref == "" : VerticalLayout {
+                        spacing: Theme.s2;
+                        if !Api.form-logins-open : HorizontalLayout { alignment: start; Button { text: @tr("Use a login from a password manager"); clicked => { Api.form-find-logins(""); } } }
+                        if Api.form-logins-open : Field { label: @tr("Search every login by name"); placeholder: @tr("Name"); edited(t) => { Api.form-find-logins(t); } }
+                        if Api.form-logins-open && Api.form-logins-note != "" : Label { text: Api.form-logins-note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                        if Api.form-logins-open : VerticalLayout { spacing: 2px; for l[i] in Api.form-logins : Button { text: l; leading: true; quiet: true; clicked => { Api.form-use-login(i); } } }
+                    }
+                    if root.sshy || Api.form.is-group : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Choice { label: @tr("Key"); options: Api.key-names; index <=> Api.form.key; }
+                        Choice { label: @tr("Sign-in"); options: Api.identity-names; index <=> Api.form.identity; }
+                    }
+                    if root.p == 8 : Choice { label: @tr("Encryption"); options: [@tr("Required"), @tr("From the start"), @tr("None: nothing is hidden")]; index <=> root.ftp-security; picked(i) => { Api.form.extra-a = i == 1 ? "implicit" : i == 2 ? "plain" : "explicit"; } }
+                    if root.p == 9 : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Field { label: @tr("Region"); text <=> Api.form.extra-a; placeholder: "us-east-1"; accepted => { Api.save-form(); } }
+                        Field { label: @tr("Bucket"); text <=> Api.form.extra-b; placeholder: @tr("All"); accepted => { Api.save-form(); } }
+                    }
+                    if !Api.form.is-group : Field { label: @tr("Tags"); text <=> Api.form.tags; placeholder: @tr("prod, web"); accepted => { Api.save-form(); } }
+                    Section {
+                        title: @tr("Getting there");
+                        Choice { label: @tr("Go through"); options: Api.jump-names; index <=> Api.form.jump; }
+                        Choice { label: @tr("Proxy"); options: [@tr("None"), "SOCKS5", "HTTP", @tr("Command")]; index <=> Api.form.proxy-kind; }
+                        if Api.form.proxy-kind > 0 : HorizontalLayout {
+                            spacing: Theme.s2;
+                            Field { horizontal-stretch: 1; label: Api.form.proxy-kind == 3 ? @tr("Command (%host, %port, %user)") : @tr("Proxy address"); text <=> Api.form.proxy-host; accepted => { Api.save-form(); } }
+                            if Api.form.proxy-kind < 3 : Field { width: 84px * Theme.scale; label: @tr("Port"); text <=> Api.form.proxy-port; accepted => { Api.save-form(); } }
+                        }
+                        Field { label: @tr("Keep alive every (seconds)"); text <=> Api.form.keepalive; placeholder: "60"; accepted => { Api.save-form(); } }
+                        if Api.form-can-refer : Field { label: @tr("Password manager reference"); text <=> Api.form.secret-ref; placeholder: "op://vault/item/password"; accepted => { Api.save-form(); } }
+                    }
+                    if root.sshy || Api.form.is-group : Section {
+                        title: "SSH";
+                        Toggle { text: @tr("Use the SSH agent"); value: Api.form.agent; changed(v) => { Api.form.agent = v; } }
+                        Toggle { text: @tr("Forward the agent"); note: @tr("The server can use your keys while you are connected."); value: Api.form.agent-forward; changed(v) => { Api.form.agent-forward = v; } }
+                        Toggle { text: @tr("Forward X11"); value: Api.form.x11; changed(v) => { Api.form.x11 = v; } }
+                        Toggle { text: @tr("Compression"); value: Api.form.compression; changed(v) => { Api.form.compression = v; } }
+                        Toggle { text: @tr("Allow old algorithms"); note: @tr("Only for old devices. They are weak."); value: Api.form.legacy; changed(v) => { Api.form.legacy = v; } }
+                        Toggle { text: @tr("Show server load"); value: Api.form.monitor; changed(v) => { Api.form.monitor = v; } }
+                        Field { label: @tr("Run instead of the shell"); text <=> Api.form.command; accepted => { Api.save-form(); } }
+                        Area { label: @tr("Environment (NAME=value)"); text <=> Api.form.env; min-height: 96px * Theme.scale; }
+                    }
+                    Section {
+                        title: @tr("Terminal");
+                        Choice { label: @tr("Colours"); options: Api.theme-names; index <=> Api.form.theme; }
+                        Choice { label: @tr("Highlighting"); options: [@tr("Default"), @tr("None"), @tr("Standard"), @tr("Shell"), @tr("Network gear"), @tr("Logs"), "SQL"]; index <=> Api.form.highlight; }
+                        Choice { label: @tr("Run when connected"); options: Api.snippet-names; index <=> Api.form.snippet; }
+                        Field { label: @tr("Terminal type"); text <=> Api.form.term; placeholder: "xterm-256color"; accepted => { Api.save-form(); } }
+                        Toggle { text: @tr("Connect again when the line drops"); value: Api.form.reconnect; changed(v) => { Api.form.reconnect = v; } }
+                        Toggle { text: @tr("Record output"); value: Api.form.log; changed(v) => { Api.form.log = v; } }
+                        Toggle { text: @tr("Read only"); value: Api.form.read-only; changed(v) => { Api.form.read-only = v; } }
+                    }
+                    if !Api.form.is-group : Section {
+                        title: @tr("Notes and colour");
+                        Choice { label: @tr("Tab colour"); options: [@tr("Default"), @tr("Amber"), @tr("Green"), @tr("Red"), @tr("Grey")]; index <=> Api.form.tone; }
+                        Area { label: @tr("Notes"); text <=> Api.form.notes; min-height: 110px * Theme.scale; }
+                    }
+                }
+            }
+            Rectangle {
+                height: 64px * Theme.scale;
+                Rectangle { y: 0; height: 1px; background: Theme.line; }
+                HorizontalLayout {
+                    padding: Theme.s3;
+                    padding-left: Theme.s5;
+                    padding-right: Theme.s5;
+                    spacing: Theme.s2;
+                    alignment: end;
+                    if Api.form.id != "" : Button { text: @tr("Remove"); danger: true; quiet: true; clicked => { if (Api.form.is-group) { Api.remove-group(Api.form.id); } else { Api.remove-host(Api.form.id); } } }
+                    Rectangle { horizontal-stretch: 1; }
+                    Button { text: @tr("Cancel"); clicked => { Api.form.password = ""; Api.sheet-open = false; } }
+                    Button { text: @tr("Save"); primary: true; clicked => { Api.save-form(); } }
+                }
+            }
+        }
+    }
+}

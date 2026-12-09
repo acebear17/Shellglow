@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<component type="desktop-application">
+  <id>shellglow</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <name>Shellglow</name>
+  <summary>SSH and terminal workspace</summary>
+  <summary xml:lang="pt">Espaço de trabalho SSH e terminal</summary>
+  <summary xml:lang="de">SSH- und Terminal-Arbeitsbereich</summary>
+  <summary xml:lang="fr">Espace de travail SSH et terminal</summary>
+  <description>
+    <p>Shellglow keeps your servers, terminals, files and tunnels in one place: SSH, SFTP, FTP, S3, Telnet,
+    serial, VNC and remote desktops, with port forwarding, snippets, keys and local servers.</p>
+    <p>AI programs can be given access, off by default, through rules you choose; every call is recorded.</p>
+  </description>
+  <launchable type="desktop-id">shellglow.desktop</launchable>
+  <url type="homepage">https://github.com/acebear17/Shellglow</url>
+  <provides>
+    <binary>shellglow</binary>
+  </provides>
+  <content_rating type="oars-1.1"/>
+</component>
