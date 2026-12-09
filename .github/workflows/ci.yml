@@ -1,6 +1,14 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: ci
-on: [push, pull_request]
+# A pull request is checked once, as a pull request; main is checked again after each merge, which is also the
+# run whose budget results the next pull requests are compared with.
+on:
+  push: { branches: [main] }
+  pull_request:
+# A newer push to a pull request makes its older run pointless: that one is cancelled. Runs on main all finish.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 # Nothing here writes to the repository.
 permissions:
   contents: read
@@ -27,7 +35,7 @@ jobs:
           - { name: windows, os: windows-latest, image: "" }
           - { name: arch, os: ubuntu-latest, image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel git rustup fontconfig libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb && rustup default stable" }
           - { name: debian, os: ubuntu-latest, image: "debian:stable", setup: "apt-get update && apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
-          - { name: fedora, os: ubuntu-latest, image: "fedora:latest", setup: "dnf install -y gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
+          - { name: fedora, os: ubuntu-latest, image: "fedora:latest", setup: "dnf install -y tar gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
@@ -39,10 +47,20 @@ jobs:
         run: ${{ matrix.setup }}
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: rustup component add rustfmt clippy
-      - run: cargo fmt --check
+      # Compiled dependencies are kept between runs, one cache per platform; main's runs fill it.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { key: "${{ matrix.name }}", save-if: "${{ github.ref == 'refs/heads/main' }}" }
+      # These read only the source, so one platform is enough.
+      - if: matrix.name == 'debian'
+        run: cargo fmt --check
       # Unsafe code lives only in shellglow-osbind (ADR 0021 R9).
-      - run: sh scripts/unsafe-only-in-osbind.sh
-      - run: cargo clippy --locked --workspace --all-targets -- -D warnings
+      - if: matrix.name == 'debian'
+        run: sh scripts/unsafe-only-in-osbind.sh
+      - if: matrix.name == 'debian'
+        run: cargo run --locked -p shellglow-policy --bin shellglow-policy-gen -- --check
+      # Clippy sees different code on Windows and on Linux; once for each.
+      - if: matrix.name == 'windows' || matrix.name == 'debian'
+        run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
       # Budgets (ADR 0004 #1): three runs, their median compared with main's; more than 5 % worse fails.
       - name: budgets, three runs
@@ -73,7 +91,6 @@ jobs:
         with:
           name: budgets-main-${{ matrix.name }}
           path: target/budgets/${{ matrix.name }}.json
-      - run: cargo run --locked -p shellglow-policy --bin shellglow-policy-gen -- --check
       # Renderer evaluation (ADR 0021 R4): measures only, with the software renderer; never changes it.
       - name: renderer harness
         run: |
@@ -97,19 +114,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      # The translation tests themselves run with every other test; this compares the template with the window.
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: cargo install --locked slint-tr-extractor --version 1.19.1
-      - run: cargo test --locked -p shellglow-ui --test i18n
       - run: |
           cd crates/shellglow-ui
           slint-tr-extractor -o /tmp/new.pot -d shellglow-ui --package-name Shellglow ui/*.slint
           diff <(grep ^msgid /tmp/new.pot | sort -u) <(grep ^msgid ../../i18n/shellglow-ui.pot | tr -d '\r' | sort -u)
-  integration:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
-      - run: cargo test --locked -p shellglow-core --test engine
   openssh:
     # Every recorded scenario runs against a real OpenSSH server in a debian:stable
     # container, is recorded, and must replay through core as it ran. The server is started with
@@ -118,6 +130,8 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - name: start the OpenSSH server
         run: |
           mkdir -p "$RUNNER_TEMP/job"
