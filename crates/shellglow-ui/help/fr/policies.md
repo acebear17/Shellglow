@@ -59,9 +59,9 @@ Sous Linux, les stratégies sont des fichiers JSON :
 - Gérées : **/etc/shellglow/policies/managed/**, tout fichier se terminant par **.json**.
 - Recommandées : **/etc/shellglow/policies/recommended/**, tout fichier se terminant par **.json**.
 
-Chaque fichier contient un objet JSON dont les noms sont les clés des paramètres, comme **"updates.check": false**. Les fichiers sont lus dans l'ordre de leur nom, et un fichier lu plus tard l'emporte sur un fichier lu plus tôt. Un schéma JSON pour ces fichiers est fourni avec Shellglow, pour les vérifier avant de les déployer.
+Chaque fichier contient un objet JSON dont les noms sont les clés des paramètres, comme **"updates.check": false**. Les fichiers sont lus dans l'ordre de leur nom, et un fichier lu plus tard l'emporte sur un fichier lu plus tôt. Les limites font exception : un fichier lu plus tard peut les resserrer, jamais les assouplir. Les listes de dossiers sont comparées nom par nom : indiquez les mêmes dossiers dans chacune. Un schéma JSON pour ces fichiers est fourni avec Shellglow, pour les vérifier avant de les déployer.
 
-Ces dossiers ne doivent être modifiables que par les administrateurs, pour que les utilisateurs ne puissent pas changer leurs propres stratégies gérées.
+Ces dossiers ne doivent être modifiables que par les administrateurs, pour que les utilisateurs ne puissent pas changer leurs propres stratégies gérées. Les dossiers et les fichiers doivent appartenir à root, et ni leur groupe ni les autres utilisateurs ne doivent pouvoir y écrire. Shellglow signale tout le reste et ne l'utilise pas.
 
 @index: stratégies Linux; JSON; /etc/shellglow/policies; dossier managed; dossier recommended
 

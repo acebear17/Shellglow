@@ -180,7 +180,7 @@ A portable copy uses a folder called **Shellglow-Data** next to the program, whe
 
 Inside it:
 
-- **shellglow.db**: your hosts, groups, snippets, settings, history and known server keys.
+- **shellglow.db** (a profile from before the program was renamed keeps **shellyard.db**): your hosts, groups, snippets, settings, history and known server keys.
 - **logs**: session logs, and terminal logs unless you chose another **Terminal log folder**.
 - **crashes**: crash reports.
 - **audit.jsonl**: the record of what AI programs did (see [The AI record](#ai-record)).

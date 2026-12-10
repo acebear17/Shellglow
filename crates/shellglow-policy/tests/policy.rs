@@ -312,23 +312,62 @@ fn an_invalid_user_value_for_ai_becomes_the_strictest() {
 
 fn scratch(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+    // An earlier run with this process id may have left files in it.
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("managed")).unwrap();
     std::fs::create_dir_all(dir.join("recommended")).unwrap();
+    #[cfg(unix)]
+    {
+        // Only the owner may change policy, whatever this user's umask is.
+        use std::os::unix::fs::PermissionsExt;
+        for folder in ["managed", "recommended"] {
+            std::fs::set_permissions(dir.join(folder), std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+    }
     dir
+}
+
+/// Writes a policy file only its owner may change.
+fn put(path: impl AsRef<std::path::Path>, text: &str) -> std::io::Result<()> {
+    std::fs::write(&path, text)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o644))?;
+    }
+    Ok(())
+}
+
+#[cfg(unix)]
+fn owner(path: &std::path::Path) -> u32 {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(path).unwrap().uid()
+}
+
+/// Reads the policy below `dir`, trusting the files this test wrote as its own user.
+fn source(dir: &std::path::Path) -> FileSource {
+    #[cfg(unix)]
+    {
+        FileSource::new(dir).trusting_owner(owner(dir))
+    }
+    #[cfg(not(unix))]
+    {
+        FileSource::new(dir)
+    }
 }
 
 #[test]
 fn json_files_are_read_in_name_order() {
     let dir = scratch("order");
-    std::fs::write(dir.join("managed/20-b.json"), r#"{"ui.theme": "light"}"#).unwrap();
-    std::fs::write(
+    put(dir.join("managed/20-b.json"), r#"{"ui.theme": "light"}"#).unwrap();
+    put(
         dir.join("managed/10-a.json"),
         r#"{"$schema": "x", "ui.theme": "dark", "ui.reduced_motion": true, "ssh.keepalive_secs": 5}"#,
     )
     .unwrap();
-    std::fs::write(dir.join("managed/note.txt"), "ignored").unwrap();
-    std::fs::write(dir.join("recommended/a.json"), r#"{"vault.providers": ["vault"]}"#).unwrap();
-    let policy = Policy::load(&FileSource::new(&dir));
+    put(dir.join("managed/note.txt"), "ignored").unwrap();
+    put(dir.join("recommended/a.json"), r#"{"vault.providers": ["vault"]}"#).unwrap();
+    let policy = Policy::load(&source(&dir));
     assert!(policy.problems().is_empty(), "{:?}", policy.problems());
     assert_eq!(policy.resolve("ui.theme", None).as_str(), "light");
     assert!(policy.resolve("ui.reduced_motion", None).as_bool());
@@ -340,14 +379,14 @@ fn json_files_are_read_in_name_order() {
 #[test]
 fn broken_json_files_are_reported_and_skipped() {
     let dir = scratch("broken");
-    std::fs::write(dir.join("managed/a.json"), "{ not json").unwrap();
-    std::fs::write(dir.join("managed/b.json"), "[1]").unwrap();
-    std::fs::write(
+    put(dir.join("managed/a.json"), "{ not json").unwrap();
+    put(dir.join("managed/b.json"), "[1]").unwrap();
+    put(
         dir.join("managed/c.json"),
         r#"{"ui.theme": "dark", "ssh.keepalive_secs": 1.5, "vault.providers": [1], "ssh.monitoring": 1}"#,
     )
     .unwrap();
-    let policy = Policy::load(&FileSource::new(&dir));
+    let policy = Policy::load(&source(&dir));
     assert_eq!(policy.problems().len(), 5, "{:?}", policy.problems());
     assert_eq!(policy.resolve("ui.theme", None).as_str(), "dark");
 }
@@ -355,9 +394,9 @@ fn broken_json_files_are_reported_and_skipped() {
 #[test]
 fn an_invalid_value_in_a_later_file_does_not_undo_an_earlier_one() {
     let dir = scratch("later");
-    std::fs::write(dir.join("managed/10.json"), r#"{"ai_access.max_mode": "read"}"#).unwrap();
-    std::fs::write(dir.join("managed/20.json"), r#"{"ai_access.max_mode": "reed"}"#).unwrap();
-    let policy = Policy::load(&FileSource::new(&dir));
+    put(dir.join("managed/10.json"), r#"{"ai_access.max_mode": "read"}"#).unwrap();
+    put(dir.join("managed/20.json"), r#"{"ai_access.max_mode": "reed"}"#).unwrap();
+    let policy = Policy::load(&source(&dir));
     let user = Value::Str("allow".to_owned());
     assert_eq!(policy.resolve("ai_access.max_mode", Some(&user)).as_str(), "read");
     assert_eq!(policy.problems().len(), 1);
@@ -370,20 +409,72 @@ fn policy_anyone_on_the_computer_can_change_is_reported_and_not_used() {
     use std::os::unix::fs::PermissionsExt;
     let dir = scratch("open");
     let file = dir.join("managed/a.json");
-    std::fs::write(&file, r#"{"ui.theme": "dark"}"#).unwrap();
+    put(&file, r#"{"ui.theme": "dark"}"#).unwrap();
     set_permissions(&file, Permissions::from_mode(0o666)).unwrap();
-    let policy = Policy::load(&FileSource::new(&dir));
+    let policy = Policy::load(&source(&dir));
     assert_eq!(policy.problems().len(), 1, "{:?}", policy.problems());
     assert_ne!(policy.resolve("ui.theme", None).origin, Origin::MachineManaged);
     // Nor a folder anyone can put a file in.
     set_permissions(&file, Permissions::from_mode(0o644)).unwrap();
     set_permissions(dir.join("managed"), Permissions::from_mode(0o777)).unwrap();
-    let policy = Policy::load(&FileSource::new(&dir));
+    let policy = Policy::load(&source(&dir));
     assert_eq!(policy.problems().len(), 1, "{:?}", policy.problems());
     assert_ne!(policy.resolve("ui.theme", None).origin, Origin::MachineManaged);
     set_permissions(dir.join("managed"), Permissions::from_mode(0o755)).unwrap();
-    let policy = Policy::load(&FileSource::new(&dir));
+    let policy = Policy::load(&source(&dir));
     assert_eq!(policy.resolve("ui.theme", None).origin, Origin::MachineManaged);
+}
+
+#[cfg(unix)]
+#[test]
+fn policy_its_group_can_change_is_reported_and_not_used() {
+    use std::fs::{Permissions, set_permissions};
+    use std::os::unix::fs::PermissionsExt;
+    let dir = scratch("group");
+    let file = dir.join("managed/a.json");
+    put(&file, r#"{"ui.theme": "dark"}"#).unwrap();
+    set_permissions(&file, Permissions::from_mode(0o664)).unwrap();
+    let policy = Policy::load(&source(&dir));
+    assert_eq!(policy.problems().len(), 1, "{:?}", policy.problems());
+    assert_ne!(policy.resolve("ui.theme", None).origin, Origin::MachineManaged);
+    set_permissions(&file, Permissions::from_mode(0o644)).unwrap();
+    set_permissions(dir.join("managed"), Permissions::from_mode(0o775)).unwrap();
+    let policy = Policy::load(&source(&dir));
+    assert_eq!(policy.problems().len(), 1, "{:?}", policy.problems());
+    assert_ne!(policy.resolve("ui.theme", None).origin, Origin::MachineManaged);
+}
+
+#[cfg(unix)]
+#[test]
+fn policy_that_does_not_belong_to_root_is_reported_and_not_used() {
+    let dir = scratch("owner");
+    put(dir.join("managed/a.json"), r#"{"ui.theme": "dark"}"#).unwrap();
+    if owner(&dir) == 0 {
+        return; // Run as root, every file belongs to root.
+    }
+    let policy = Policy::load(&FileSource::new(&dir));
+    // Both folders belong to this user, not root.
+    assert_eq!(policy.problems().len(), 2, "{:?}", policy.problems());
+    assert!(policy.problems().iter().all(|p| p.reason.contains("root")), "{:?}", policy.problems());
+    assert_ne!(policy.resolve("ui.theme", None).origin, Origin::MachineManaged);
+}
+
+#[test]
+fn a_later_file_cannot_loosen_a_limit() {
+    let dir = scratch("loosen");
+    put(dir.join("managed/10-base.json"), r#"{"ai_access.max_mode": "read", "ai_access.enabled": false}"#)
+        .unwrap();
+    put(dir.join("managed/20-team.json"), r#"{"ai_access.max_mode": "allow", "ai_access.enabled": true}"#)
+        .unwrap();
+    let policy = Policy::load(&source(&dir));
+    assert!(policy.problems().is_empty(), "{:?}", policy.problems());
+    let user = Value::Str("allow".to_owned());
+    assert_eq!(policy.resolve("ai_access.max_mode", Some(&user)).as_str(), "read");
+    assert!(!policy.resolve("ai_access.enabled", Some(&Value::Bool(true))).as_bool());
+    // A later file may still tighten.
+    put(dir.join("managed/30-strict.json"), r#"{"ai_access.max_mode": "off"}"#).unwrap();
+    let policy = Policy::load(&source(&dir));
+    assert_eq!(policy.resolve("ai_access.max_mode", Some(&user)).as_str(), "off");
 }
 
 #[test]

@@ -4,6 +4,7 @@
 
 use super::SecretName;
 use crate::secret::SecretRef;
+use std::collections::HashSet;
 use std::net::IpAddr;
 
 /// A login a password manager keeps, without its password.
@@ -73,9 +74,14 @@ pub fn same_host(a: &str, b: &str) -> bool {
 
 /// Every login listed, each once, by name.
 pub fn every(listed: &[(&'static str, SecretName)]) -> Vec<Login> {
+    once_by_name(listed.iter())
+}
+
+fn once_by_name<'a>(listed: impl Iterator<Item = &'a (&'static str, SecretName)>) -> Vec<Login> {
+    let mut seen: HashSet<&SecretRef> = HashSet::new();
     let mut all: Vec<Login> = Vec::new();
     for (provider, n) in listed {
-        if all.iter().any(|l| l.reference == n.reference) {
+        if !seen.insert(&n.reference) {
             continue;
         }
         all.push(Login {
@@ -95,10 +101,7 @@ pub fn every(listed: &[(&'static str, SecretName)]) -> Vec<Login> {
 pub fn matching(listed: &[(&'static str, SecretName)], address: &str, port: u16, user: &str) -> Vec<Login> {
     let Some(host) = host_of(address) else { return Vec::new() };
     let fits = |a: &String| split(a).is_some_and(|(h, p)| h == host && p.is_none_or(|p| p == port));
-    let found: Vec<&(&'static str, SecretName)> =
-        listed.iter().filter(|(_, n)| n.addresses.iter().any(fits)).collect();
-    let found: Vec<(&'static str, SecretName)> = found.into_iter().cloned().collect();
-    let mut all = every(&found);
+    let mut all = once_by_name(listed.iter().filter(|(_, n)| n.addresses.iter().any(fits)));
     let user = user.trim();
     // Stable: those for this user keep their order by name.
     all.sort_by_key(|l| user.is_empty() || l.username.as_deref() != Some(user));
@@ -129,10 +132,10 @@ mod tests {
     fn the_host_is_read_out_of_any_way_an_address_is_written() {
         for (written, host) in [
             ("ssh://192.0.2.215", "192.0.2.215"),
-            ("57.131.164.141", "57.131.164.141"),
+            ("192.0.2.141", "192.0.2.141"),
             ("https://Web.Example.COM/login?next=1", "web.example.com"),
             ("ssh://joe@web.example.com:2222/home", "web.example.com"),
-            ("almalinux@57.131.164.141", "57.131.164.141"),
+            ("admin@192.0.2.141", "192.0.2.141"),
             ("web.example.com:22", "web.example.com"),
             ("web.example.com.", "web.example.com"),
             ("ssh://[2001:DB8::1]:22", "2001:db8::1"),
@@ -169,19 +172,19 @@ mod tests {
     #[test]
     fn logins_for_a_host_come_with_the_one_for_its_user_first() {
         let listed = vec![
-            named("Another", Some("root"), &["57.131.164.141"]),
-            named("Skyline Backend VPS Login", Some("almalinux"), &["57.131.164.141"]),
+            named("Another", Some("root"), &["192.0.2.141"]),
+            named("Web backend login", Some("admin"), &["192.0.2.141"]),
             named("web-01", Some("deploy"), &["ssh://192.0.2.215"]),
-            named("Near miss", Some("almalinux"), &["57.131.164.14"]),
+            named("Near miss", Some("admin"), &["192.0.2.14"]),
             named("Nowhere", None, &[]),
         ];
-        let found = matching(&listed, "57.131.164.141", 22, "almalinux");
+        let found = matching(&listed, "192.0.2.141", 22, "admin");
         let labels: Vec<&str> = found.iter().map(|l| l.label.as_str()).collect();
-        assert_eq!(labels, ["Skyline Backend VPS Login", "Another"]);
+        assert_eq!(labels, ["Web backend login", "Another"]);
         // Without a user, by name.
-        let found = matching(&listed, "57.131.164.141", 22, "");
+        let found = matching(&listed, "192.0.2.141", 22, "");
         let labels: Vec<&str> = found.iter().map(|l| l.label.as_str()).collect();
-        assert_eq!(labels, ["Another", "Skyline Backend VPS Login"]);
+        assert_eq!(labels, ["Another", "Web backend login"]);
         let found = matching(&listed, "deploy@192.0.2.215", 22, "deploy");
         assert_eq!(found.len(), 1);
         assert_eq!(found.first().map(shown).as_deref(), Some("web-01 (deploy)"));
@@ -193,13 +196,13 @@ mod tests {
     fn a_port_in_a_saved_address_must_be_the_host_s_own() {
         // Two machines behind one address, told apart by their ports.
         let listed = vec![
-            named("VM a", Some("root"), &["ssh://1.2.3.4:2222"]),
-            named("VM b", Some("root"), &["1.2.3.4:2223"]),
-            named("Any port", None, &["1.2.3.4"]),
-            named("Web", None, &["https://1.2.3.4/login"]),
+            named("VM a", Some("root"), &["ssh://198.51.100.4:2222"]),
+            named("VM b", Some("root"), &["198.51.100.4:2223"]),
+            named("Any port", None, &["198.51.100.4"]),
+            named("Web", None, &["https://198.51.100.4/login"]),
         ];
         let labels = |port| -> Vec<String> {
-            matching(&listed, "1.2.3.4", port, "").into_iter().map(|l| l.label).collect()
+            matching(&listed, "198.51.100.4", port, "").into_iter().map(|l| l.label).collect()
         };
         assert_eq!(labels(2222), ["Any port", "VM a", "Web"]);
         assert_eq!(labels(2223), ["Any port", "VM b", "Web"]);

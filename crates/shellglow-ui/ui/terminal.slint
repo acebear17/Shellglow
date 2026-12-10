@@ -321,6 +321,12 @@ export component TerminalPage inherits Rectangle {
                     height: 30px * Theme.scale;
                     border-radius: Theme.r1;
                     background: i == Api.suggestion ? Theme.tint : t.has-hover ? Theme.hover : transparent;
+                    accessible-role: list-item;
+                    accessible-label: s;
+                    accessible-item-index: i;
+                    accessible-item-selected: i == Api.suggestion;
+                    accessible-item-selectable: true;
+                    accessible-action-default => { Api.take-suggestion(s); }
                     t := TouchArea { clicked => { Api.take-suggestion(s); } }
                     Label { x: 10px; width: parent.width - 20px; text: s; font-family: Theme.mono; color: i == Api.suggestion ? Theme.accent : Theme.text; }
                 }

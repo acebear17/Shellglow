@@ -180,7 +180,7 @@ Uma cópia portátil usa uma pasta chamada **Shellglow-Data** ao lado do program
 
 Lá dentro:
 
-- **shellglow.db**: os seus servidores, grupos, excertos, definições, histórico e chaves de servidores conhecidos.
+- **shellglow.db** (um perfil anterior à mudança de nome do programa mantém **shellyard.db**): os seus servidores, grupos, excertos, definições, histórico e chaves de servidores conhecidos.
 - **logs**: os registos de sessões e, a menos que tenha escolhido outra **Pasta dos registos do terminal**, os registos do terminal.
 - **crashes**: os relatórios de falha.
 - **audit.jsonl**: o registo do que os programas de IA fizeram (consulte [O registo da IA](#ai-record)).

@@ -582,7 +582,7 @@ export component ServersPage inherits Rectangle {
                         spacing: Theme.s3;
                         if root.chosen.password : Field { horizontal-stretch: 1; label: @tr("Password (username: shellglow)"); secret: true; text <=> Api.server-form.password; }
                         Field { width: 130px * Theme.scale; label: @tr("Port"); placeholder: root.chosen.port; text <=> Api.server-form.port; }
-                        // How far from a reference clock it says it is: devices prefer the lowest they can reach.
+                        // How far from a reference clock it is: devices prefer the lowest they reach.
                         if root.chosen.id == "NTP" : Field { width: 150px * Theme.scale; label: @tr("Stratum (1 to 15)"); placeholder: Api.ntp-stratum; text <=> Api.server-form.stratum; }
                         if !root.chosen.password : Rectangle { horizontal-stretch: 1; }
                     }
@@ -655,7 +655,7 @@ export component ServersPage inherits Rectangle {
                                                 color: p.state == 3 ? Theme.warn : Theme.soft;
                                             }
                                             Label { horizontal-stretch: 1; text: p.last; font-size: Theme.t-small; color: Theme.soft; }
-                                            Label { text: p.times > 1 ? p.when + "  ×" + p.times : p.when; font-size: Theme.t-small; color: Theme.faint; horizontal-alignment: right; }
+                                            Label { text: p.times > 1 ? @tr("{}  ×{}", p.when, p.times) : p.when; font-size: Theme.t-small; color: Theme.faint; horizontal-alignment: right; }
                                             if p.can-reserve : VerticalLayout { alignment: center; Button { height: 26px * Theme.scale; quiet: true; text: @tr("Reserve"); clicked => { Api.reserve(p.address, p.ip); } } }
                                         }
                                     }
@@ -965,6 +965,9 @@ component About inherits Rectangle {
     // From 0 to 1 and back, for as long as the page is open; still when motion is reduced.
     property <float> breath: 0;
     init => { if (!Theme.still) { self.breath = 1; } }
+    // Reduced motion turned on while it is open stops it at once (its duration is then zero); off starts it again.
+    property <bool> still: Theme.still;
+    changed still => { self.breath = self.still ? 0 : 1; }
     animate breath { duration: Theme.m-breath; easing: ease-in-out; iteration-count: -1; direction: alternate; }
     // Centred when it fits; on a short window it scrolls instead of losing its foot.
     Flickable {

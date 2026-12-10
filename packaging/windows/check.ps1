@@ -23,6 +23,25 @@ function Test-Starts([string] $Exe) {
     if ($p.ExitCode -ne 0 -or "$out" -notmatch [regex]::Escape(($Version -split '-')[0])) {
         throw "$Exe --version said '$out'"
     }
+    # --version exits before loading the window system. Render a real window too, with made-up
+    # screenshot data, so missing runtime libraries and packaging problems fail the release.
+    $picture = Join-Path $env:RUNNER_TEMP ("shellglow-installed-" + [guid]::NewGuid() + '.png')
+    $p = Start-Process -FilePath $Exe -ArgumentList @('--screenshot', "`"$picture`"") -PassThru -WindowStyle Hidden
+    if (-not $p.WaitForExit(30000)) {
+        $p.Kill()
+        throw "$Exe did not render within 30 seconds"
+    }
+    if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $picture) -or (Get-Item -LiteralPath $picture).Length -lt 100) {
+        throw "$Exe could not render its installed window"
+    }
+}
+
+# The policy templates sit where Group Policy expects them: policy\shellglow.admx and policy\en-US\shellglow.adml.
+function Test-PolicyTemplates([string] $Folder) {
+    foreach ($file in @('policy\shellglow.admx', 'policy\en-US\shellglow.adml')) {
+        $path = Join-Path $Folder $file
+        if (-not (Test-Path -LiteralPath $path)) { throw "not installed: $path" }
+    }
 }
 
 # The per-user package: the "no elevation" flag (bit 8 of the Word Count summary property) is set.
@@ -33,6 +52,7 @@ $words = $summary.GetType().InvokeMember('Property', 'GetProperty', $null, $summ
 if (($words -band 8) -eq 0) { throw "the per-user package would ask for an administrator (Word Count $words)" }
 Invoke-Msi @('/i', "`"$user`"", '/qn', '/l*v', "`"$env:RUNNER_TEMP\user.log`"")
 Test-Starts (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow\shellglow.exe')
+Test-PolicyTemplates (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow')
 Invoke-Msi @('/x', "`"$user`"", '/qn')
 if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow')) { throw 'the per-user folder stayed after uninstall' }
 
@@ -41,6 +61,7 @@ $machine = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch.msi")).Path
 Invoke-Msi @('/i', "`"$machine`"", '/qn', 'SHELLGLOW_UPDATES_CHECK=0', 'SHELLGLOW_AI_ACCESS=1', 'SHELLGLOW_LANGUAGE=pt-PT',
     '/l*v', "`"$env:RUNNER_TEMP\machine.log`"")
 Test-Starts (Join-Path $env:ProgramFiles 'Shellglow\shellglow.exe')
+Test-PolicyTemplates (Join-Path $env:ProgramFiles 'Shellglow')
 $key = 'HKLM:\SOFTWARE\Policies\Shellglow\Recommended'
 $got = Get-ItemProperty -Path $key
 if ($got.'updates.check' -ne 0 -or $got.'ai_access.enabled' -ne 1 -or $got.'ui.language' -ne 'pt-PT') {

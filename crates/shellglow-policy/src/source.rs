@@ -4,7 +4,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use crate::schema::Schema;
+use crate::policy::stricter;
+use crate::schema::{Schema, Tighten, Value};
 
 /// Who set a policy, strongest first.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -59,10 +60,17 @@ pub fn default_source() -> Box<dyn Source + Send + Sync> {
 }
 
 /// Reads `managed/*.json` and `recommended/*.json` below a folder, in file name order. Later
-/// files win. They are machine policy: there is no per-user file.
+/// files win, except that a later file can only make a limit stricter. They are machine policy:
+/// there is no per-user file.
+///
+/// On Unix a folder or file is trusted only when the administrator alone can change it: it belongs
+/// to root (or the owner given to [`FileSource::trusting_owner`]) and neither its group nor anyone
+/// else may write to it. Anything else is reported and not used.
 #[derive(Debug, Clone)]
 pub struct FileSource {
     root: PathBuf,
+    /// The user, besides root, whose folders and files are trusted.
+    owner: u32,
 }
 
 /// A policy file bigger than this is not read.
@@ -71,7 +79,15 @@ const MAX_FILE: u64 = 1024 * 1024;
 impl FileSource {
     #[must_use]
     pub fn new(root: impl Into<PathBuf>) -> Self {
-        Self { root: root.into() }
+        Self { root: root.into(), owner: 0 }
+    }
+
+    /// Also trusts policy that belongs to the user `uid`, such as a test's own files. Never use it
+    /// for the system folder: whoever owns the files decides the policy.
+    #[must_use]
+    pub const fn trusting_owner(mut self, uid: u32) -> Self {
+        self.owner = uid;
+        self
     }
 }
 
@@ -83,7 +99,7 @@ impl Source for FileSource {
             Layer::UserManaged | Layer::UserRecommended => return BTreeMap::new(),
         };
         let mut values = BTreeMap::new();
-        if let Some(reason) = open_to_anyone(&folder) {
+        if let Some(reason) = untrusted(&folder, self.owner) {
             values.insert(folder.display().to_string(), RawValue::Invalid(reason));
             return values;
         }
@@ -96,15 +112,24 @@ impl Source for FileSource {
             }
         };
         for path in files {
-            match read_file(&path) {
+            match read_file(&path, self.owner) {
                 Ok(found) => {
                     for (key, value) in found {
                         // A mistake in a later file must not undo an earlier file's policy.
-                        let checked = Schema::embedded().setting(&key).map(|setting| setting.coerce(&value));
-                        match checked {
-                            Some(Err(reason)) if values.contains_key(&key) => {
+                        let setting = Schema::embedded().setting(&key);
+                        match setting.map(|setting| (setting, setting.coerce(&value))) {
+                            Some((_, Err(reason))) if values.contains_key(&key) => {
                                 let place = format!("{}: {key}", path.display());
                                 values.insert(place, RawValue::Invalid(reason));
+                            }
+                            // Nor may a later file loosen a limit an earlier one set: limits add up.
+                            Some((setting, Ok(later))) if setting.tighten != Tighten::None => {
+                                let earlier = values.get(&key).and_then(|raw| setting.coerce(raw).ok());
+                                let value = earlier.map_or_else(
+                                    || later.clone(),
+                                    |earlier| stricter(setting, &earlier, &later),
+                                );
+                                values.insert(key, raw(value));
                             }
                             _ => {
                                 values.insert(key, value);
@@ -121,18 +146,28 @@ impl Source for FileSource {
     }
 }
 
-/// Why policy at `path` can't be trusted: anyone on this computer may change it (or, for a folder, add a
-/// file to it). A missing path is none of this function's business.
-fn open_to_anyone(path: &Path) -> Option<String> {
+/// Why policy at `path` can't be trusted: someone other than the administrator may change it (or, for a
+/// folder, add a file to it). `owner` is the user trusted besides root. A missing path is none of this
+/// function's business.
+fn untrusted(path: &Path, owner: u32) -> Option<String> {
     #[cfg(unix)]
     {
-        use std::os::unix::fs::PermissionsExt;
-        let mode = std::fs::metadata(path).ok()?.permissions().mode();
-        (mode & 0o002 != 0).then(|| "anyone on this computer can change it, so it is not used".to_owned())
+        use std::os::unix::fs::MetadataExt;
+        let metadata = std::fs::metadata(path).ok()?;
+        let mode = metadata.mode();
+        if mode & 0o002 != 0 {
+            Some("anyone on this computer can change it, so it is not used".to_owned())
+        } else if mode & 0o020 != 0 {
+            Some("its group can change it, so it is not used".to_owned())
+        } else if metadata.uid() != 0 && metadata.uid() != owner {
+            Some(format!("it belongs to user {} rather than root, so it is not used", metadata.uid()))
+        } else {
+            None
+        }
     }
     #[cfg(not(unix))]
     {
-        let _ = path;
+        let _ = (path, owner);
         None
     }
 }
@@ -146,7 +181,7 @@ fn json_files(folder: &Path) -> std::io::Result<Vec<PathBuf>> {
     Ok(files)
 }
 
-fn read_file(path: &Path) -> Result<Vec<(String, RawValue)>, String> {
+fn read_file(path: &Path, owner: u32) -> Result<Vec<(String, RawValue)>, String> {
     let metadata = std::fs::metadata(path).map_err(|error| error.to_string())?;
     if !metadata.is_file() {
         return Err("it is not a file".to_owned());
@@ -154,7 +189,7 @@ fn read_file(path: &Path) -> Result<Vec<(String, RawValue)>, String> {
     if metadata.len() > MAX_FILE {
         return Err("the file is larger than 1 MiB".to_owned());
     }
-    if let Some(reason) = open_to_anyone(path) {
+    if let Some(reason) = untrusted(path, owner) {
         return Err(reason);
     }
     let text = std::fs::read_to_string(path).map_err(|error| error.to_string())?;
@@ -165,6 +200,16 @@ fn read_file(path: &Path) -> Result<Vec<(String, RawValue)>, String> {
         .filter(|(key, _)| !key.starts_with('$'))
         .map(|(key, value)| (key, from_json(value)))
         .collect())
+}
+
+/// A checked value as a raw one again.
+fn raw(value: Value) -> RawValue {
+    match value {
+        Value::Bool(value) => RawValue::Bool(value),
+        Value::Int(value) => RawValue::Int(value),
+        Value::Str(value) => RawValue::Str(value),
+        Value::List(value) => RawValue::List(value),
+    }
 }
 
 fn from_json(value: serde_json::Value) -> RawValue {

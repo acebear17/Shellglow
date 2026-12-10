@@ -69,15 +69,33 @@ pub(crate) fn home() -> io::Result<PathBuf> {
 /// `$XDG_DATA_HOME/shellglow`, when it is inside this user's home, else `~/.local/share/shellglow`.
 pub(crate) fn vault_folder() -> io::Result<PathBuf> {
     let home = home()?;
-    // Inside home as written, or once links are followed (a home reached through /var/home, say).
-    let real_home = home.canonicalize().unwrap_or_else(|_| home.clone());
-    let inside =
-        |d: &Path| d.starts_with(&home) || d.canonicalize().is_ok_and(|real| real.starts_with(&real_home));
     let data = std::env::var_os("XDG_DATA_HOME")
         .map(PathBuf::from)
-        .filter(|d| d.is_absolute() && !d.components().any(|c| c.as_os_str() == "..") && inside(d))
+        .filter(|d| d.is_absolute() && !d.components().any(|c| c.as_os_str() == "..") && inside(d, &home))
         .unwrap_or_else(|| home.join(".local").join("share"));
     Ok(data.join("shellglow"))
+}
+
+/// Whether `dir` is inside `home` once links are followed (a home reached through /var/home, say): a link inside
+/// home that leads out of it doesn't count. What doesn't exist yet is judged by the deepest part that does.
+fn inside(dir: &Path, home: &Path) -> bool {
+    let real_home = home.canonicalize().unwrap_or_else(|_| home.to_path_buf());
+    let mut existing = dir;
+    let mut rest = Vec::new();
+    loop {
+        if let Ok(real) = existing.canonicalize() {
+            let real = rest.iter().rev().fold(real, |p: PathBuf, part| p.join(part));
+            return real.starts_with(&real_home);
+        }
+        match (existing.parent(), existing.file_name()) {
+            (Some(parent), Some(name)) => {
+                rest.push(name.to_os_string());
+                existing = parent;
+            }
+            // Nothing of it exists, not even `/`: as written.
+            _ => return dir.starts_with(home),
+        }
+    }
 }
 
 /// What this process may use: the computer's memory, or less where its control group is limited (a container).
@@ -338,4 +356,29 @@ fn item_name(sealed: &[u8]) -> Result<String, BindingError> {
         return Err(BindingError::OtherAccount);
     }
     Ok(name.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    #![allow(clippy::unwrap_used)] // Tests: a failure is the finding.
+    use super::*;
+
+    #[test]
+    fn a_data_folder_counts_as_inside_home_only_where_its_links_lead() {
+        let base = std::env::temp_dir().join(format!("shellglow-inside-{}", std::process::id()));
+        let home = base.join("home");
+        let outside = base.join("elsewhere");
+        std::fs::create_dir_all(&home).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::os::unix::fs::symlink(&outside, home.join("link")).unwrap();
+        std::os::unix::fs::symlink(&home, base.join("home-link")).unwrap();
+        assert!(inside(&home.join("data"), &home), "not made yet, inside");
+        assert!(inside(&home.join("data/deeper"), &home));
+        assert!(!inside(&home.join("link"), &home), "a link inside home that leads out of it");
+        assert!(!inside(&home.join("link/data"), &home), "and what would be made through it");
+        assert!(!inside(&outside, &home));
+        assert!(inside(&base.join("home-link/data"), &home), "home reached through a link");
+        assert!(inside(&home.join("data"), &base.join("home-link")));
+        let _ = std::fs::remove_dir_all(&base);
+    }
 }

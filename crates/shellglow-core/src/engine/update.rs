@@ -90,6 +90,8 @@ struct Now {
     cancel: Option<Cancel>,
     /// The download under way is for installing.
     installing: bool,
+    /// The SHA-256 the file of `UpdateStep::Ready` checked out with, checked again right before installing.
+    ready_sha256: Option<String>,
     notice: Option<InstallerSaid>,
     /// Installers kept from an earlier update have been cleared away this run.
     cleared: bool,
@@ -313,17 +315,22 @@ impl Core {
                 }
             };
             let got = updater.download(&offer, &folder, &progress, &cancel).await;
+            let mut sha256 = None;
             let step = match got {
                 // Cancelled at the last moment: nothing is installed.
                 _ if cancel.is_cancelled() => UpdateStep::Idle,
-                Ok(path) if install => UpdateStep::Ready(path),
-                Ok(path) => UpdateStep::Saved(path),
+                Ok(got) if install => {
+                    sha256 = Some(got.sha256);
+                    UpdateStep::Ready(got.path)
+                }
+                Ok(got) => UpdateStep::Saved(got.path),
                 Err(Error::Cancelled) => UpdateStep::Idle,
                 Err(e) => UpdateStep::Failed(e.to_string()),
             };
             {
                 let mut now = lock(&core.updates.now);
                 now.step = step;
+                now.ready_sha256 = sha256;
                 now.cancel = None;
                 now.installing &= matches!(now.step, UpdateStep::Ready(_));
             }
@@ -334,16 +341,18 @@ impl Core {
     /// The person let Shellglow close: the downloaded update is installed.
     pub fn install_ready(&self) {
         let (Some(updater), Ok(core)) = (self.updates.updater.clone(), self.arc()) else { return };
-        let file = {
+        let (file, sha256) = {
             let mut now = lock(&self.updates.now);
             let UpdateStep::Ready(file) = &now.step else { return };
             let file = file.clone();
+            // Nothing checked, nothing installed.
+            let Some(sha256) = now.ready_sha256.take() else { return };
             now.step = UpdateStep::Installing;
-            file
+            (file, sha256)
         };
         self.tell(Event::Update);
         self.runtime.spawn(async move {
-            let step = core.install_update(updater.install(), &file).await;
+            let step = core.install_update(updater.install(), &file, &sha256).await;
             {
                 let mut now = lock(&core.updates.now);
                 now.step = step;
@@ -375,6 +384,7 @@ impl Core {
             if ready {
                 now.step = UpdateStep::Idle;
                 now.installing = false;
+                now.ready_sha256 = None;
             }
             ready
         };
@@ -383,7 +393,12 @@ impl Core {
         }
     }
 
-    async fn install_update(&self, install: Install, file: &Path) -> UpdateStep {
+    /// Installs `file`, once it is shown to still be the file that checked out as `sha256`: it waited on disk
+    /// since then, and some installers (rpm's) don't check signatures themselves.
+    async fn install_update(&self, install: Install, file: &Path, sha256: &str) -> UpdateStep {
+        if let Err(e) = crate::update::unchanged(file, sha256).await {
+            return UpdateStep::Failed(e.to_string());
+        }
         let Some((program, args)) = installer(install, file, &|p: &Path| p.exists()) else {
             return UpdateStep::Saved(file.to_path_buf());
         };
@@ -761,6 +776,23 @@ mod tests {
         c.hold_update();
         c.install_ready();
         assert_eq!(c.update_view().step, UpdateStep::Idle);
+        let _ = std::fs::remove_dir_all(c.profile());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_file_changed_after_its_check_is_not_installed() {
+        use sha2::{Digest, Sha256};
+        let c = core(None);
+        let kept = c.profile().join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        let file = kept.join("Shellglow-9.0.0-x64.msi");
+        std::fs::write(&file, b"checked").unwrap();
+        let sha256 = crate::tools::hex(&Sha256::digest(b"checked"));
+        // Unchanged: on to the installer (none for this kind of install, so it is kept).
+        assert_eq!(c.install_update(Install::Other, &file, &sha256).await, UpdateStep::Saved(file.clone()));
+        // Swapped while it waited: refused before any installer runs.
+        std::fs::write(&file, b"swapped").unwrap();
+        assert!(matches!(c.install_update(Install::Other, &file, &sha256).await, UpdateStep::Failed(_)));
         let _ = std::fs::remove_dir_all(c.profile());
     }
 

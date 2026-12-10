@@ -659,8 +659,8 @@ fn ufw_leftovers_are_deleted_with_one_question() {
         ["open", "any", "tcp", "8022", "open", "any", "udp", "8069", "pending", "any", "tcp", "8080"]
     );
     assert!(!ledger.exists());
-    // A script that fails found nothing to close; a No keeps everything written down.
-    for (code, cleaned) in [(1, Ok(())), (126, Err(Trouble::SaidNo))] {
+    // A delete that failed (the script tells one found gone already apart) or a No keeps everything written down.
+    for (code, cleaned) in [(1, Err(Trouble::Failed)), (126, Err(Trouble::SaidNo))] {
         let fake = ufw();
         let (k, ledger) = keeper(Os::Linux, &fake);
         std::fs::write(&ledger, "shellglow-firewall 1\nsystem ufw\nopen ssh tcp 8022 8022\n").unwrap();
@@ -1096,7 +1096,7 @@ fn ufw_status_with(rule: &str) -> String {
 }
 
 /// The person's own rules for 8080/tcp from any address, and whether each lets others in.
-const PERSONS_RULES: [(&str, bool); 9] = [
+const PERSONS_RULES: [(&str, bool); 12] = [
     ("8080/tcp                   ALLOW       Anywhere                   # mine", true),
     ("8080/tcp                   ALLOW       Anywhere", true),
     ("8080/tcp (v6)              ALLOW       Anywhere (v6)", true),
@@ -1106,10 +1106,16 @@ const PERSONS_RULES: [(&str, bool); 9] = [
     ("8080/tcp                   DENY IN     Anywhere", false),
     ("8080/tcp                   REJECT      Anywhere (log)", false),
     ("8080/tcp (v6)              REJECT IN   Anywhere (v6)", false),
+    // Without a protocol: for TCP and UDP both.
+    ("8080                       DENY        Anywhere", false),
+    ("8080 (v6)                  REJECT IN   Anywhere (v6)", false),
+    ("8080                       ALLOW       Anywhere", true),
 ];
 
 /// Rules for the port that aren't the same rule as Shellglow's: its own is added beside them.
-const OTHER_RULES: [&str; 5] = [
+const OTHER_RULES: [&str; 7] = [
+    "80                         DENY        Anywhere",
+    "18080                      DENY        Anywhere",
     "8080/tcp on eth0           ALLOW       Anywhere",
     "8080/tcp                   ALLOW       10.0.0.0/8",
     "8080/udp                   ALLOW       Anywhere",
@@ -1256,8 +1262,8 @@ fn real_sh() -> Option<PathBuf> {
         .find(|p| works(p))
 }
 
-/// A ufw that lists `status` (or fails to, with `None`), says it added or deleted each rule, and writes down its
-/// arguments.
+/// A ufw that lists `status` (or fails to, with `None`), says it added or deleted each rule (or, when a file `delete`
+/// is there, fails to delete, saying what it holds), and writes down its arguments.
 struct ShUfw {
     sh: PathBuf,
     dir: PathBuf,
@@ -1273,8 +1279,8 @@ impl ShUfw {
         std::fs::write(
             dir.join("ufw"),
             "#!/bin/sh\nd=$(dirname \"$0\")\nprintf '%s\\n' \"$*\" >>\"$d/log\"\ncase \"$1\" in\n  status) cat \
-             \"$d/status\" || exit 1; [ ! -f \"$d/fails\" ] || exit 1 ;;\n  allow) echo 'Rule added'; echo 'Rule added (v6)' ;;\n  delete) echo \
-             'Rule deleted' ;;\nesac\n",
+             \"$d/status\" || exit 1; [ ! -f \"$d/fails\" ] || exit 1 ;;\n  allow) echo 'Rule added'; echo 'Rule added (v6)' ;;\n  delete) [ ! -f \"$d/delete\" ] || \
+             { cat \"$d/delete\"; exit 1; }; echo 'Rule deleted' ;;\nesac\n",
         )
         .unwrap();
         let ufw = Self { sh: sh.to_path_buf(), dir };
@@ -1429,4 +1435,104 @@ fn a_named_pipe_is_never_opened_as_a_ruleset() {
         }
     }
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---- Audit ----
+
+#[test]
+fn a_ufw_delete_that_fails_keeps_its_rule_held_and_written_down() {
+    let fake = ufw();
+    let (k, ledger) = keeper(Os::Linux, &fake);
+    fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n"), Some("Rule added\n")])));
+    assert_eq!(k.open(ServerKind::Ftp, 2121), Ok(Reach::Opened));
+    // The first rule deleted, the second refused.
+    fake.answer(Ok(said(1, "Rule deleted\nshellglow-ufw rule 1 gone\nERROR: Couldn't update rules\n", "")));
+    assert_eq!(k.close_all(), Err(Trouble::Failed));
+    assert!(k.is_open(ServerKind::Ftp), "still held");
+    let left = std::fs::read_to_string(&ledger).unwrap();
+    assert!(left.contains("open ftp tcp 50100 50199\n") && !left.contains("2121"), "{left}");
+    // Asked again, only what is left is deleted.
+    fake.forget_calls();
+    assert_eq!(k.close_all(), Ok(()));
+    assert_eq!(ufw_words(&fake.calls()[0]).1, ["open", "any", "tcp", "50100:50199"]);
+    assert!(!ledger.exists() && !k.is_open(ServerKind::Ftp));
+    // A rule gone already (deleted by hand) counts as closed.
+    let fake = ufw();
+    let (k, ledger) = keeper(Os::Linux, &fake);
+    fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n")])));
+    k.open(ServerKind::Http, 8080).unwrap();
+    fake.answer(Ok(said(0, "Could not delete non-existent rule\nshellglow-ufw rule 1 gone\n", "")));
+    assert_eq!(k.close_all(), Ok(()));
+    assert!(!ledger.exists() && !k.is_open(ServerKind::Http));
+    assert_eq!(ufw_gone("shellglow-ufw rule 2 gone\nshellglow-ufw rule x gone\nrule 3 gone\n"), [2]);
+}
+
+#[test]
+fn the_ufw_clean_up_tells_a_rule_gone_already_from_a_failed_delete_in_a_real_shell() {
+    let Some(sh) = real_sh() else {
+        eprintln!("no POSIX shell here; skipped");
+        return;
+    };
+    let words = ["open", "any", "tcp", "8022", "pending", "any", "tcp", "8080"];
+    // Deleted: each is gone.
+    let ufw = ShUfw::new(&sh, Some(UFW_STATUS));
+    let (ran, log) = ufw.run(UFW_CLEAN, &words);
+    assert_eq!(ran.code, Some(0), "{}", ran.err);
+    assert_eq!(ufw_gone(&ran.out), [1, 2]);
+    assert_eq!(log.len(), 3, "{log:?}");
+    // Gone already: as good as deleted.
+    let ufw = ShUfw::new(&sh, Some(UFW_STATUS));
+    std::fs::write(ufw.dir.join("delete"), "Could not delete non-existent rule\n").unwrap();
+    let (ran, _) = ufw.run(UFW_CLEAN, &words);
+    assert_eq!((ran.code, ufw_gone(&ran.out)), (Some(0), vec![1, 2]), "{}", ran.out);
+    // Any other failure: every delete is still tried, none is gone, and the script fails.
+    let ufw = ShUfw::new(&sh, Some(UFW_STATUS));
+    std::fs::write(ufw.dir.join("delete"), "ERROR: Couldn't update rules\n").unwrap();
+    let (ran, log) = ufw.run(UFW_CLEAN, &words);
+    assert_eq!(ran.code, Some(1), "{}", ran.out);
+    assert!(ufw_gone(&ran.out).is_empty(), "{}", ran.out);
+    assert_eq!(log.len(), 3, "{log:?}");
+    // A pending rule ufw doesn't show as Shellglow's is gone without a delete.
+    let ufw = ShUfw::new(&sh, Some(ACTIVE));
+    std::fs::write(ufw.dir.join("delete"), "ERROR\n").unwrap();
+    let (ran, log) = ufw.run(UFW_CLEAN, &["pending", "any", "tcp", "8080"]);
+    assert_eq!((ran.code, ufw_gone(&ran.out), log.len()), (Some(0), vec![1], 1));
+}
+
+#[test]
+fn without_this_program_s_path_windows_firewall_is_only_named() {
+    let fake = Arc::new(Fake::default());
+    let ledger = ledger_path();
+    let k = Keeper::new(fake.clone(), Os::Windows, PathBuf::new(), ledger.clone());
+    assert_eq!(k.system(), System::Unmanaged);
+    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Unmanaged));
+    assert_eq!(k.check(), None);
+    assert_eq!(k.remove_wide(), Err(Trouble::Failed));
+    // What an earlier run left can't be found without the path: it stays written down.
+    std::fs::write(&ledger, "shellglow-firewall 1\nsystem windows\nopen http tcp 8080 8080\n").unwrap();
+    assert_eq!(k.clean_leftovers(), Err(Trouble::Failed));
+    assert!(ledger.exists());
+    assert!(fake.calls().is_empty());
+}
+
+#[test]
+fn a_change_that_hangs_is_given_up() {
+    let Some(sh) = real_sh() else {
+        eprintln!("no POSIX shell here; skipped");
+        return;
+    };
+    let mut c = Command::new(&sh);
+    c.args(["-c", "cat; echo done >&2"]);
+    let ran = run_within(c, Some("batch\n"), std::time::Duration::from_secs(30)).unwrap();
+    assert_eq!((ran.code, ran.out.as_str(), ran.err.trim()), (Some(0), "batch\n", "done"));
+    let mut c = Command::new(&sh);
+    c.args(["-c", "sleep 30"]);
+    let started = std::time::Instant::now();
+    let e = run_within(c, None, std::time::Duration::from_millis(300)).unwrap_err();
+    assert_eq!(e.kind(), std::io::ErrorKind::TimedOut);
+    assert!(started.elapsed() < std::time::Duration::from_secs(10));
+    // An administrator's child cannot safely be abandoned: wait until the change is known complete.
+    let mut c = Command::new(&sh);
+    c.args(["-c", "sleep 0.1; echo complete"]).env(WAIT_FOR_ADMIN, "1");
+    assert_eq!(run_within(c, None, std::time::Duration::ZERO).unwrap().out.trim(), "complete");
 }

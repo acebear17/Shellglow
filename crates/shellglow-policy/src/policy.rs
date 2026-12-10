@@ -245,7 +245,7 @@ fn tightened(setting: &Setting, base: Value, origin: Origin, set: &[(Layer, &Val
 }
 
 /// The stricter of two values of a setting.
-fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value {
+pub(crate) fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value {
     let lower = setting.tighten == Tighten::Lower;
     match (setting.tighten, value, limit) {
         (Tighten::OnlyFalse, Value::Bool(a), Value::Bool(b)) => Value::Bool(*a && *b),
@@ -256,6 +256,12 @@ fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value {
             let keep = if lower { rank(a) <= rank(b) } else { rank(a) >= rank(b) };
             Value::Str(if keep { a.clone() } else { b.clone() })
         }
+        // Folders are paths, not patterns: a `*` or a folder above must not take another on its name, which
+        // may be a link that leads outside. Only what both name is shared.
+        (_, Value::List(a), Value::List(b)) if lower && setting.key == "ai_access.local_folders" => {
+            let mut seen = HashSet::new();
+            Value::List(a.iter().filter(|f| b.contains(f) && seen.insert(f.as_str())).cloned().collect())
+        }
         (_, Value::List(a), Value::List(b)) => Value::List(combine(a, b, lower)),
         _ => value.clone(),
     }
@@ -264,9 +270,15 @@ fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value {
 /// What both lists allow (`intersect`), or the entries of either; without repeats.
 fn combine(a: &[String], b: &[String], intersect: bool) -> Vec<String> {
     let mut seen = HashSet::new();
-    let covered = |item: &String, by: &[String]| by.iter().any(|pattern| covers(pattern, item));
-    let from_a = a.iter().filter(|item| !intersect || covered(item, b));
-    let from_b = b.iter().filter(|item| !intersect || covered(item, a));
+    let literals = |list: &[String]| list.iter().cloned().collect::<HashSet<_>>();
+    let (a_names, b_names) = (literals(a), literals(b));
+    let patterns = |list: &[String]| list.iter().filter(|s| s.contains('*')).cloned().collect::<Vec<_>>();
+    let (a_patterns, b_patterns) = (patterns(a), patterns(b));
+    let covered = |item: &String, names: &HashSet<String>, patterns: &[String]| {
+        names.contains(item) || patterns.iter().any(|pattern| covers(pattern, item))
+    };
+    let from_a = a.iter().filter(|item| !intersect || covered(item, &b_names, &b_patterns));
+    let from_b = b.iter().filter(|item| !intersect || covered(item, &a_names, &a_patterns));
     from_a.chain(from_b).filter(|item| seen.insert(item.as_str())).cloned().collect()
 }
 
@@ -308,6 +320,29 @@ fn covers(pattern: &str, item: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_folder_inside_another_layers_folder_is_not_taken_on_its_name() {
+        // It may be a link that leads outside: only a folder both name is shared.
+        let schema = Schema::embedded();
+        let folders = schema.setting("ai_access.local_folders").unwrap();
+        let list = |items: &[&str]| Value::List(items.iter().map(|s| (*s).to_string()).collect());
+        let shared = stricter(folders, &list(&["/srv", "/tmp"]), &list(&["/srv/link", "/tmp"]));
+        assert_eq!(shared, list(&["/tmp"]));
+        // Nor by a pattern.
+        assert_eq!(stricter(folders, &list(&["/srv/*"]), &list(&["/srv/link"])), list(&[]));
+        assert_eq!(stricter(folders, &list(&["/srv/link"]), &list(&["*"])), list(&[]));
+    }
+
+    #[test]
+    fn large_literal_intersections_preserve_order_and_remove_duplicates() {
+        let a: Vec<_> = (0..20_000).map(|i| format!("host-{i}")).collect();
+        let mut b: Vec<_> = (10_000..30_000).rev().map(|i| format!("host-{i}")).collect();
+        b.push("host-10000".into());
+        let expected: Vec<_> = (10_000..20_000).map(|i| format!("host-{i}")).collect();
+        assert_eq!(combine(&a, &b, true), expected);
+        assert_eq!(combine(&["web-*".into()], &["web-1".into(), "db-1".into()], true), ["web-1"]);
+    }
 
     #[test]
     fn patterns_cover_names_and_narrower_patterns() {

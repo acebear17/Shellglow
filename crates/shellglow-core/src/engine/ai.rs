@@ -414,9 +414,12 @@ impl Workspace for AiWorkspace {
     }
     fn write_file<'a>(&'a self, host: &'a str, path: &'a str, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let fs = self.core()?.files(host).await?;
+            let core = self.core()?;
+            let fs = core.files(host).await?;
+            // Kept until the file is in place, which goes on even when this call is cancelled.
+            let held = core.transfers.keep(&*fs, path)?;
             fs.write(path, 0, data).await?;
-            fs.finish(path).await
+            crate::fs::finish_whole(&fs, path, held).await
         })
     }
     fn list_forwards(&self) -> BoxFuture<'_, Result<Vec<ForwardInfo>>> {
@@ -490,6 +493,7 @@ impl Workspace for AiWorkspace {
             }
             let mut chunk = vec![0u8; CHUNK];
             let mut sent = 0u64;
+            let held = self.core()?.transfers.keep(&*fs, remote)?;
             loop {
                 let n = file.read(&mut chunk).await?;
                 let Some(part) = chunk.get(..n).filter(|p| !p.is_empty()) else { break };
@@ -502,7 +506,7 @@ impl Workspace for AiWorkspace {
             if sent == 0 {
                 fs.write(remote, 0, &[]).await?;
             }
-            fs.finish(remote).await?;
+            crate::fs::finish_whole(&fs, remote, held).await?;
             Ok(sent)
         })
     }
@@ -513,7 +517,6 @@ impl Workspace for AiWorkspace {
         local: &'a std::path::Path,
     ) -> BoxFuture<'a, Result<u64>> {
         Box::pin(async move {
-            use tokio::io::AsyncWriteExt;
             let fs = self.core()?.files(host).await?;
             let entry = fs.stat(remote).await?;
             if entry.kind != crate::fs::EntryKind::File {
@@ -523,29 +526,42 @@ impl Workspace for AiWorkspace {
                 return Err(Error::Invalid("the file is too big to fetch this way".into()));
             }
             // New, never replacing or following anything already there.
-            let mut file = tokio::fs::OpenOptions::new().write(true).create_new(true).open(local).await?;
-            let copied = async {
+            let path = local.to_path_buf();
+            let mut file = tokio::task::spawn_blocking(move || Download::create(path))
+                .await
+                .map_err(|e| Error::Store(e.to_string()))??;
+            async {
                 let mut got = 0u64;
                 loop {
                     let part = fs.read(remote, got, CHUNK).await?;
                     if part.is_empty() {
                         break;
                     }
-                    file.write_all(&part).await?;
                     got += part.len() as u64;
                     if got > MAX_TRANSFER {
                         return Err(Error::Invalid("the file is too big to fetch this way".into()));
                     }
+                    // The blocking operation owns cleanup too; cancellation cannot leave a write in flight
+                    // holding the destination open while its name is being removed on Windows.
+                    file = tokio::task::spawn_blocking(move || {
+                        use std::io::Write;
+                        file.writer()?.write_all(&part)?;
+                        Ok::<_, Error>(file)
+                    })
+                    .await
+                    .map_err(|e| Error::Store(e.to_string()))??;
                 }
-                file.flush().await?;
+                file = tokio::task::spawn_blocking(move || {
+                    use std::io::Write;
+                    file.writer()?.flush()?;
+                    Ok::<_, Error>(file)
+                })
+                .await
+                .map_err(|e| Error::Store(e.to_string()))??;
+                file.keep();
                 Ok(got)
             }
-            .await;
-            if copied.is_err() {
-                drop(file);
-                let _ = tokio::fs::remove_file(local).await;
-            }
-            copied
+            .await
         })
     }
     fn delete_file<'a>(&'a self, host: &'a str, path: &'a str) -> BoxFuture<'a, Result<()>> {
@@ -569,6 +585,51 @@ const MAX_TRANSFER: u64 = 256 << 20;
 /// How much is moved at a time.
 const CHUNK: usize = 256 << 10;
 
+/// A newly created download is removed on errors and cancellation, including cancellation during creation.
+struct Download {
+    file: Option<std::fs::File>,
+    path: std::path::PathBuf,
+    keep: bool,
+}
+impl Download {
+    fn create(path: std::path::PathBuf) -> Result<Self> {
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        // Shared for reading and writing but not deleting: nothing can move it or take its name while it is open.
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 0x1 | 0x2);
+        let file = options.open(&path)?;
+        Ok(Self { file: Some(file), path, keep: false })
+    }
+    fn writer(&mut self) -> Result<&mut std::fs::File> {
+        self.file.as_mut().ok_or(Error::Cancelled)
+    }
+    fn keep(mut self) {
+        self.keep = true;
+    }
+}
+/// Whether `path` still names the open `file`, not another put there since.
+#[cfg(unix)]
+fn still_at(file: &std::fs::File, path: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let (Ok(open), Ok(named)) = (file.metadata(), std::fs::symlink_metadata(path)) else { return false };
+    (open.dev(), open.ino()) == (named.dev(), named.ino())
+}
+/// Elsewhere (Windows) the name can't be taken from an open download.
+#[cfg(not(unix))]
+fn still_at(_: &std::fs::File, _: &std::path::Path) -> bool {
+    true
+}
+impl Drop for Download {
+    fn drop(&mut self) {
+        let ours = self.file.as_ref().is_some_and(|f| still_at(f, &self.path));
+        drop(self.file.take());
+        if !self.keep && ours {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
 /// One at a time builds a gate.
 static BUILDING: Mutex<()> = Mutex::new(());
 
@@ -585,6 +646,47 @@ fn note_problems(gate: &Gate, problems: Vec<String>) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn a_cancelled_download_removes_only_the_file_it_created() {
+        use std::io::Write;
+        let dir = profile();
+        let path = dir.join("partial");
+        let mut download = Download::create(path.clone()).unwrap();
+        download.writer().unwrap().write_all(b"partial").unwrap();
+        let (ready, waiting) = tokio::sync::oneshot::channel();
+        let task = tokio::spawn(async move {
+            let _download = download;
+            ready.send(()).unwrap();
+            std::future::pending::<()>().await;
+        });
+        waiting.await.unwrap();
+        task.abort();
+        assert!(task.await.unwrap_err().is_cancelled());
+        assert!(!path.exists());
+        std::fs::write(&path, "existing").unwrap();
+        assert!(Download::create(path.clone()).is_err());
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn a_cancelled_download_never_removes_a_file_put_in_its_place() {
+        let dir = profile();
+        let path = dir.join("report");
+        let download = Download::create(path.clone()).unwrap();
+        let aside = dir.join("report.partial");
+        let moved = std::fs::rename(&path, &aside);
+        if cfg!(windows) {
+            assert!(moved.is_err(), "an open download keeps its name");
+            drop(download);
+            assert!(!path.exists());
+        } else {
+            moved.unwrap();
+            std::fs::write(&path, "another").unwrap();
+            drop(download);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "another");
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     use crate::access::SystemClock;
     use crate::engine::Parts;
     use crate::secrets::MemoryKeychain;

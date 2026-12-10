@@ -180,7 +180,7 @@ Une copie portable utilise un dossier nommé **Shellglow-Data** à côté du pro
 
 À l'intérieur :
 
-- **shellglow.db** : vos hôtes, groupes, extraits, paramètres, historique et clés des serveurs connus.
+- **shellglow.db** (un profil antérieur au changement de nom du programme conserve **shellyard.db**) : vos hôtes, groupes, extraits, paramètres, historique et clés des serveurs connus.
 - **logs** : les journaux de session, et les journaux de terminal sauf si vous avez choisi un autre **Dossier des journaux de terminal**.
 - **crashes** : les rapports de plantage.
 - **audit.jsonl** : le registre de ce qu'ont fait les programmes d'IA (voir [Le registre de l'IA](#ai-record)).

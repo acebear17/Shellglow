@@ -102,11 +102,41 @@ pub async fn pick_save(name: &str) -> Option<PathBuf> {
     rfd::AsyncFileDialog::new().set_file_name(name).save_file().await.map(|f| f.path().to_path_buf())
 }
 
+// What went wrong here, kept readable in a log and said in the person's language by `Ui::explain` (through
+// `words`).
+const LINK_KIND: &str = "that kind of link isn't opened";
+const NOT_AN_ADDRESS: &str = "that isn't an address";
+const NOT_INSTALLED: &str = " isn't installed";
+const NO_EDITOR: &str = "a text editor";
+use shellglow_core::macros::{UNSAFE_HOST, UNSAFE_USER};
+
+/// Whether opening failed for want of an editor, not because the file is a program.
+pub fn no_editor(unsupported: &str) -> bool {
+    unsupported == NO_EDITOR
+}
+
+/// The `Words.say` key, and what goes in it, for an error made here; `None` for any other.
+pub fn words(e: &Error) -> Option<(&'static str, &str)> {
+    match e {
+        Error::Denied(m) if m == LINK_KIND => Some(("link-kind", "")),
+        Error::Invalid(m) if m == NOT_AN_ADDRESS => Some(("not_an_address", "")),
+        Error::Unsupported(m) if m == NO_EDITOR => Some(("no-editor", "")),
+        Error::Invalid(m) if m == UNSAFE_HOST => Some(("unsafe-host", "${HOST}")),
+        Error::Invalid(m) if m == UNSAFE_USER => Some(("unsafe-user", "${USER}")),
+        // A program's own name, which has no spaces in it.
+        Error::Unsupported(m) => m
+            .strip_suffix(NOT_INSTALLED)
+            .filter(|p| !p.is_empty() && !p.contains(' '))
+            .map(|p| ("not-installed", p)),
+        _ => None,
+    }
+}
+
 /// Open a link or a file with the system's own program. Only plain kinds of link are opened.
 pub fn open_link(target: &str) -> Result<()> {
     let ok = ["https://", "http://", "mailto:", "ftp://"].iter().any(|s| target.starts_with(s));
     if !ok {
-        return Err(Error::Denied("that kind of link isn't opened".into()));
+        return Err(Error::Denied(LINK_KIND.into()));
     }
     webbrowser::open(target).map_err(|e| Error::Connect(e.to_string()))
 }
@@ -178,7 +208,7 @@ fn open_in_editor(path: &Path) -> Result<()> {
         .into_iter()
         .chain(editors.into_iter().map(String::from))
         .find(|e| shellglow_core::session::local::on_path(e));
-    let editor = found.ok_or_else(|| Error::NotFound("a text editor".into()))?;
+    let editor = found.ok_or_else(|| Error::Unsupported(NO_EDITOR.into()))?;
     detach(std::process::Command::new(editor).arg(path)).map_err(|e| Error::Connect(e.to_string()))
 }
 
@@ -191,7 +221,7 @@ pub fn open(h: &Host) -> Result<()> {
     };
     let run = |program: &str, args: &[String]| {
         detach(std::process::Command::new(program).args(args))
-            .map_err(|_| Error::NotFound(format!("{program} isn't installed")))
+            .map_err(|_| Error::Unsupported(format!("{program}{NOT_INSTALLED}")))
     };
     match h.protocol {
         Protocol::Browser => {
@@ -208,7 +238,7 @@ pub fn open(h: &Host) -> Result<()> {
         }
         Protocol::Rdp => {
             if !safe(&h.address) {
-                return Err(Error::Invalid("that isn't an address".into()));
+                return Err(Error::Invalid(NOT_AN_ADDRESS.into()));
             }
             let port = h.options.port.unwrap_or(3389);
             if cfg!(windows) {
@@ -230,7 +260,7 @@ pub fn open(h: &Host) -> Result<()> {
         }
         Protocol::Xdmcp => {
             if !safe(&h.address) {
-                return Err(Error::Invalid("that isn't an address".into()));
+                return Err(Error::Invalid(NOT_AN_ADDRESS.into()));
             }
             run(
                 if cfg!(windows) { "vcxsrv" } else { "Xephyr" },
@@ -238,5 +268,22 @@ pub fn open(h: &Host) -> Result<()> {
             )
         }
         p => Err(Error::Unsupported(p.id().into())),
+    }
+}
+
+#[cfg(test)]
+mod error_tests {
+    use super::*;
+    #[test]
+    fn missing_filenames_are_not_interpreted_as_missing_programs() {
+        assert_eq!(words(&Error::Invalid(UNSAFE_USER.into())), Some(("unsafe-user", "${USER}")));
+        for name in [NO_EDITOR, "mstsc isn't installed"] {
+            assert!(words(&Error::NotFound(name.into())).is_none());
+        }
+        assert_eq!(words(&Error::Unsupported(NO_EDITOR.into())), Some(("no-editor", "")));
+        assert_eq!(
+            words(&Error::Unsupported("mstsc isn't installed".into())),
+            Some(("not-installed", "mstsc"))
+        );
     }
 }

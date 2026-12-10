@@ -24,7 +24,7 @@ dirs.workspace = true
 [target.'cfg(unix)'.dependencies]
 # A password manager's program in a session of its own, and its group stopped (ADR 0015): the version the
 # lock file already has.
-libc = "0.2.191"
+libc.workspace = true
 
 [target.'cfg(not(windows))'.dependencies]
 # The second choice for the vault's binding on Linux (ADR 0020 D4).

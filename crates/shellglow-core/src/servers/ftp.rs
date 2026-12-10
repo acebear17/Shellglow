@@ -3,6 +3,7 @@
 //! doesn't translate line endings. Data connections only ever go to, or come from, the client's
 //! own address.
 
+use super::http::{allowed, in_all};
 use super::root::{self, Item, combine};
 use super::{Ctx, LOGIN_DELAY, within};
 use crate::{Error, Result};
@@ -381,16 +382,22 @@ impl Session {
         let (full, _) = self.ctx.root.file(&path).await?;
         let mut file = tokio::fs::File::open(full).await.map_err(|e| root::friendly(e.into()))?;
         file.seek(std::io::SeekFrom::Start(offset)).await?;
+        let left = file.metadata().await?.len().saturating_sub(offset);
         let mut data = self.connect().await?;
         let mut buffer = vec![0u8; 64 * 1024];
-        loop {
-            let n = file.read(&mut buffer).await?;
-            if n == 0 {
-                break;
+        // Each chunk within its own wait, and the whole within what its size allows, as HTTP does: a client that
+        // takes a byte now and then must not hold its place for ever.
+        let sending = async {
+            loop {
+                let n = file.read(&mut buffer).await?;
+                if n == 0 {
+                    break Ok(());
+                }
+                let chunk = buffer.get(..n).unwrap_or_default();
+                within(DATA_WAIT, data.write_all(chunk)).await.map_err(|e| Error::Connect(e.to_string()))?;
             }
-            let chunk = buffer.get(..n).unwrap_or_default();
-            within(DATA_WAIT, data.write_all(chunk)).await.map_err(|e| Error::Connect(e.to_string()))?;
-        }
+        };
+        in_all(allowed(left), sending).await?;
         let _ = data.shutdown().await;
         self.ctx.client(self.peer, format!("RETR {path}"));
         self.reply(226, "done").await
@@ -406,17 +413,20 @@ impl Session {
             return Err(Error::Connect("no data connection".into()));
         }
         let mut data = self.connect().await?;
+        let started = tokio::time::Instant::now();
+        let mut received = 0u64;
         if !append && offset == 0 {
             // The old file stays until the new one is whole.
             let mut upload = self.ctx.root.upload(&path).await?;
             let mut buffer = vec![0u8; 64 * 1024];
             loop {
-                let n = within(DATA_WAIT, data.read(&mut buffer))
-                    .await
-                    .map_err(|e| Error::Connect(e.to_string()))?;
+                let wait = next_wait(started, tokio::time::Instant::now(), received);
+                let n =
+                    within(wait, data.read(&mut buffer)).await.map_err(|e| Error::Connect(e.to_string()))?;
                 if n == 0 {
                     break;
                 }
+                received += n as u64;
                 upload.write(buffer.get(..n).unwrap_or_default()).await?;
             }
             upload.commit().await?;
@@ -441,11 +451,12 @@ impl Session {
         };
         let mut buffer = vec![0u8; 64 * 1024];
         loop {
-            let n =
-                within(DATA_WAIT, data.read(&mut buffer)).await.map_err(|e| Error::Connect(e.to_string()))?;
+            let wait = next_wait(started, tokio::time::Instant::now(), received);
+            let n = within(wait, data.read(&mut buffer)).await.map_err(|e| Error::Connect(e.to_string()))?;
             if n == 0 {
                 break;
             }
+            received += n as u64;
             // Added to or resumed, one file still may only grow so large.
             if !root::fits(at, n as u64) {
                 return Err(root::too_large().into());
@@ -457,6 +468,14 @@ impl Session {
         self.ctx.client(self.peer, format!("{} {path}", if append { "APPE" } else { "STOR" }));
         self.reply(226, "done").await
     }
+}
+
+/// How long the next read of a file coming in may wait: [`DATA_WAIT`] at most, and never past what the bytes
+/// received since `started` allow in all ([`allowed`], as HTTP has): its size isn't known before it ends.
+fn next_wait(started: tokio::time::Instant, now: tokio::time::Instant, received: u64) -> Duration {
+    started
+        .checked_add(allowed(received))
+        .map_or(DATA_WAIT, |until| DATA_WAIT.min(until.saturating_duration_since(now)))
 }
 
 /// The ports files are sent on: any the system picks for this computer alone; the fixed range the firewall lets in
@@ -536,6 +555,19 @@ mod tests {
         assert_eq!(passive_range("::1".parse().unwrap()), None);
         assert_eq!(passive_range(Ipv4Addr::UNSPECIFIED.into()), Some(super::super::FTP_PASSIVE));
         assert_eq!(passive_range("192.168.1.5".parse().unwrap()), Some(super::super::FTP_PASSIVE));
+    }
+
+    #[test]
+    fn a_file_coming_in_may_take_only_so_long_in_all() {
+        let t = tokio::time::Instant::now();
+        let s = Duration::from_secs;
+        assert_eq!(next_wait(t, t, 0), DATA_WAIT);
+        // A byte now and then: each wait shrinks to what is left of the whole.
+        assert_eq!(next_wait(t, t + s(29), 1), s(1));
+        assert_eq!(next_wait(t, t + s(40), 1), Duration::ZERO);
+        // What has come so far earns more time: 20 s for 160 KiB at the slowest.
+        assert_eq!(next_wait(t, t + s(40), 20 * 8 * 1024), s(10));
+        assert_eq!(next_wait(t, t, u64::MAX), DATA_WAIT);
     }
 
     #[test]

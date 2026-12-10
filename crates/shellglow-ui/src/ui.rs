@@ -723,10 +723,19 @@ impl Ui {
     }
     /// Open a file with the system's own program. Programs aren't started, only looked into.
     pub fn open_file(&self, path: &std::path::Path) {
-        match crate::outside::open_file(path) {
-            Ok(()) => {}
-            Err(Error::Unsupported(name)) => self.toast(&self.say("edit-program", &name, ""), 1),
-            Err(e) => self.toast_error(&e),
+        if let Err(e) = crate::outside::open_file(path) {
+            self.file_not_opened(e);
+        }
+    }
+
+    /// Say why a file wasn't opened. A program is not started by opening it, and is offered for editing
+    /// instead; wanting an editor and finding none is something else.
+    pub(crate) fn file_not_opened(&self, e: Error) {
+        match e {
+            Error::Unsupported(name) if !crate::outside::no_editor(&name) => {
+                self.toast(&self.say("edit-program", &name, ""), 1)
+            }
+            e => self.toast_error(&e),
         }
     }
     /// Do something in one window, then go back to the one before.
@@ -742,6 +751,9 @@ impl Ui {
     }
     /// An engine error, in the person's language where the kind is known.
     pub fn explain(&self, e: &Error) -> String {
+        if let Some((id, a)) = crate::outside::words(e) {
+            return self.say(id, a, "");
+        }
         let t = e.to_string();
         let rest = |p: &str| t.strip_prefix(p).unwrap_or(&t).to_string();
         match e {

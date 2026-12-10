@@ -111,9 +111,7 @@ pub fn prepare(
     guard: &ServerGuard,
 ) -> std::result::Result<ServerConfig, Problem> {
     let folder = wanted.folder.trim();
-    let uses_files =
-        !matches!(kind, ServerKind::Iperf | ServerKind::Dhcp | ServerKind::Dns | ServerKind::Ntp);
-    if uses_files && !std::path::Path::new(folder).is_dir() {
+    if kind.uses_root() && !std::path::Path::new(folder).is_dir() {
         return Err(Problem::Folder);
     }
     let mut cfg = ServerConfig::new(kind, folder);

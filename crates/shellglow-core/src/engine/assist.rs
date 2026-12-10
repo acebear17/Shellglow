@@ -612,7 +612,7 @@ impl Core {
         let generation = slot.generation.load(Ordering::Acquire);
         let lines = usize::try_from(self.settings.int("ai_assist.context_lines").clamp(0, 200)).unwrap_or(0);
         let (area, mark, scrolled, above) = live.with(|t| {
-            let scrolled = t.offset() != 0 || t.selected_text().is_some();
+            let scrolled = t.offset() != 0 || t.has_selection();
             (t.input_area(), t.shell_mark().clone(), scrolled, t.lines_above(lines))
         });
         if scrolled {

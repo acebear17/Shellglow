@@ -13,7 +13,7 @@
 On Windows, the value name is the setting's key. Use a DWORD for a number and for on (1) or off (0),
 REG_SZ for text, and REG_MULTI_SZ for a list.
 
-On Linux, each file holds one JSON object. Files are read in name order and later ones win.
+On Linux, each file holds one JSON object. Files are read in name order and later ones win, except that a later file can make a limit stricter, never looser.
 
 ## Which value applies
 

@@ -59,9 +59,9 @@ On Linux, policies are JSON files:
 - Managed: **/etc/shellglow/policies/managed/**, any file ending in **.json**.
 - Recommended: **/etc/shellglow/policies/recommended/**, any file ending in **.json**.
 
-Each file holds one JSON object whose names are the settings' keys, such as **"updates.check": false**. Files are read in name order, and a later file wins over an earlier one. A JSON schema for these files comes with Shellglow, to check them before they are deployed.
+Each file holds one JSON object whose names are the settings' keys, such as **"updates.check": false**. Files are read in name order, and a later file wins over an earlier one. A limit is the exception: a later file can make it stricter, never looser. Folder lists are compared name by name, so name the same folders in each. A JSON schema for these files comes with Shellglow, to check them before they are deployed.
 
-These folders should be writable by administrators only, so that people can't change their own managed policies.
+These folders should be writable by administrators only, so that people can't change their own managed policies. The folders and files must belong to root, and neither their group nor other users may write to them. Shellglow reports anything else and does not use it.
 
 @index: Linux policies; JSON; /etc/shellglow/policies; managed folder; recommended folder
 

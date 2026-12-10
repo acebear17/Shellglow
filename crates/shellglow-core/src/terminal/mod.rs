@@ -884,6 +884,11 @@ impl Terminal {
         self.term.selection_to_string().filter(|s| !s.is_empty())
     }
 
+    /// Whether something is selected, without building its text.
+    pub fn has_selection(&self) -> bool {
+        self.term.selection.as_ref().is_some_and(|s| !s.is_empty() && s.to_range(&self.term).is_some())
+    }
+
     fn bottom_right(&self) -> Point {
         Point::new(Line(self.size.rows as i32 - 1), Column(self.size.cols - 1))
     }
@@ -1336,8 +1341,13 @@ mod tests {
         x.select_start(0, 0, false, SelectKind::Block);
         x.select_update(2, 1, true);
         assert_eq!(x.selected_text().unwrap(), "alp\ngam");
+        assert!(x.has_selection());
         x.select_clear();
         assert!(x.selected_text().is_none());
+        assert!(!x.has_selection());
+        // Pressed but not yet dragged: nothing is selected.
+        x.select_start(2, 0, false, SelectKind::Character);
+        assert_eq!(x.has_selection(), x.selected_text().is_some());
     }
     #[test]
     fn finds_links_and_flags_disguised_ones() {

@@ -2,7 +2,8 @@
 //! Files on an SSH server.
 
 use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem};
-use crate::session::ssh::Ssh;
+use crate::session::net::Proxy;
+use crate::session::ssh::{Ssh, Target};
 use crate::transfer::local::{partial_path as partial, unfinished_name};
 use crate::transfer::tree::{Tree, remove_tree};
 use crate::{Error, Result};
@@ -20,6 +21,8 @@ use tokio::sync::{Mutex, Notify};
 
 pub struct Sftp {
     label: String,
+    /// The way to the server and its address, whatever it is called here.
+    server: String,
     session: SftpSession,
     /// Files kept open between chunks, for speed.
     reading: Mutex<HashMap<String, (File, u64)>>,
@@ -156,6 +159,29 @@ fn entry(name: String, m: &Metadata) -> Entry {
     }
 }
 
+/// Every server gone through and the one reached, each with the proxy before it: one address behind
+/// two jump hosts or two proxies is two servers. Nothing secret goes in.
+fn way_to(to: &Target) -> String {
+    let one = |t: &Target| {
+        let proxy = match &t.proxy {
+            None => String::new(),
+            Some(Proxy::Socks5 { host, port, .. }) => format!("socks5 {}|", place(host, *port)),
+            Some(Proxy::Http { host, port, .. }) => format!("http {}|", place(host, *port)),
+            Some(Proxy::Command { command }) => format!("command {command}|"),
+        };
+        // Port 0 is dialled as 22.
+        format!("{proxy}{}", place(&t.host, if t.port == 0 { 22 } else { t.port }))
+    };
+    to.jump.iter().map(one).chain([one(to)]).collect::<Vec<_>>().join(">")
+}
+
+/// A host as the dialler takes it: brackets off, case folded, and an address in its one written form.
+fn place(host: &str, port: u16) -> String {
+    let host = host.trim_matches(['[', ']']);
+    let host = host.parse::<std::net::IpAddr>().map_or_else(|_| host.to_lowercase(), |ip| ip.to_string());
+    format!("{host}:{port}")
+}
+
 impl Sftp {
     /// Open the file to write. One that replaces another is written beside it first, so a lost connection
     /// never leaves half a file where a whole one was.
@@ -233,7 +259,9 @@ impl Sftp {
         remove_tree(&mut Emptying(self), path).await
     }
     pub async fn open(ssh: &Ssh, label: &str) -> Result<Self> {
-        Self::over(ssh.subsystem("sftp").await?, label).await
+        let mut files = Self::over(ssh.subsystem("sftp").await?, label).await?;
+        files.server = way_to(ssh.target());
+        Ok(files)
     }
     /// SFTP over any stream.
     pub async fn over(stream: crate::session::net::AnyStream, label: &str) -> Result<Self> {
@@ -243,6 +271,7 @@ impl Sftp {
         session.set_timeout(30);
         Ok(Self {
             label: label.into(),
+            server: label.into(),
             session,
             reading: Mutex::default(),
             writing: Mutex::default(),
@@ -255,6 +284,9 @@ impl Sftp {
 impl FileSystem for Sftp {
     fn label(&self) -> String {
         self.label.clone()
+    }
+    fn identity(&self) -> String {
+        self.server.clone()
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok(self.session.canonicalize(".").await.map_err(oops)?.to_string()) })
@@ -453,5 +485,37 @@ mod tests {
         assert_eq!(arrivals.listing.load(Ordering::SeqCst), 0, "nobody waits any more");
         drop(far);
         reading.await.unwrap();
+    }
+}
+
+#[cfg(test)]
+mod identity {
+    use super::*;
+
+    #[test]
+    fn one_address_behind_two_jump_hosts_is_two_servers() {
+        let at = |host: &str| Target { host: host.into(), port: 22, ..Target::default() };
+        let behind = |jump: &str| Target { jump: vec![at(jump)], ..at("10.0.0.1") };
+        assert_ne!(way_to(&behind("bastion-1")), way_to(&behind("bastion-2")));
+        // What it is called, and who signs in, don't change which files they are.
+        let other = Target { label: "a terminal".into(), user: "bob".into(), ..behind("Bastion-1") };
+        assert_eq!(way_to(&other), way_to(&behind("bastion-1")));
+        assert_eq!(way_to(&behind("[2001:db8::1]")), way_to(&behind("2001:DB8::1")));
+        assert_ne!(way_to(&behind("[2001:db8::1]")), way_to(&behind("[2001:db8::2]")));
+        assert_eq!(way_to(&behind("2001:0db8:0:0:0:0:0:1")), way_to(&behind("2001:db8::1")));
+        assert_eq!(way_to(&Target { port: 0, ..at("web-01") }), way_to(&at("web-01")));
+        let through = |host: &str, password: &str| Target {
+            proxy: Some(Proxy::Socks5 {
+                host: host.into(),
+                port: 1080,
+                user: None,
+                password: Some(crate::secret::Secret::new(password)),
+            }),
+            ..at("10.0.0.1")
+        };
+        assert_ne!(way_to(&through("proxy-1", "a")), way_to(&through("proxy-2", "a")));
+        assert_ne!(way_to(&through("proxy-1", "a")), way_to(&at("10.0.0.1")));
+        assert_eq!(way_to(&through("proxy-1", "a")), way_to(&through("proxy-1", "b")));
+        assert!(!way_to(&through("proxy-1", "s3cret")).contains("s3cret"));
     }
 }

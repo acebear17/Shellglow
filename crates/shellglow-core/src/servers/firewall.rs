@@ -227,25 +227,71 @@ pub trait Runner: Send + Sync {
 /// The real one.
 pub struct SystemRunner;
 
-impl Runner for SystemRunner {
-    fn run(&self, mut command: Command, input: Option<&str>) -> std::io::Result<Ran> {
-        command.stdout(Stdio::piped()).stderr(Stdio::piped());
-        command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
-        let mut child = command.spawn()?;
-        let wrote = match (input, child.stdin.take()) {
-            (Some(text), Some(mut stdin)) => {
-                use std::io::Write;
-                stdin.write_all(text.as_bytes())
+/// Bound read-only probes. Elevated changes must be observed to completion: abandoning their wrapper could
+/// leave a privileged child opening a port after its ledger was cleared (ADR 0024).
+const RUN_LIMIT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+const WAIT_FOR_ADMIN: &str = "SHELLGLOW_FIREWALL_WAIT_FOR_ADMIN";
+
+/// Bound probes, including pipe reads and writes. Elevated changes are explicitly marked to wait for completion.
+fn run_within(mut command: Command, input: Option<&str>, limit: std::time::Duration) -> std::io::Result<Ran> {
+    use std::io::Read;
+    let elevated = command.get_envs().any(|(key, value)| key == WAIT_FOR_ADMIN && value.is_some());
+    command.stdout(Stdio::piped()).stderr(Stdio::piped());
+    command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
+    let mut child = command.spawn()?;
+    // Read as it comes, so a program that says a lot never waits on a full pipe.
+    fn drain(pipe: Option<impl Read + Send + 'static>) -> std::thread::JoinHandle<Vec<u8>> {
+        std::thread::spawn(move || {
+            let mut all = Vec::new();
+            if let Some(mut pipe) = pipe {
+                let _ = pipe.read_to_end(&mut all);
             }
-            _ => Ok(()),
-        };
-        let out = child.wait_with_output()?;
-        wrote?;
-        Ok(Ran {
-            code: out.status.code(),
-            out: String::from_utf8_lossy(&out.stdout).into_owned(),
-            err: String::from_utf8_lossy(&out.stderr).into_owned(),
+            all
         })
+    }
+    let (out, err) = (drain(child.stdout.take()), drain(child.stderr.take()));
+    let input = input.map(str::to_owned);
+    let stdin = child.stdin.take();
+    let wrote = std::thread::spawn(move || match (input, stdin) {
+        (Some(text), Some(mut stdin)) => {
+            use std::io::Write;
+            stdin.write_all(text.as_bytes())
+        }
+        _ => Ok(()),
+    });
+    let until = std::time::Instant::now() + limit;
+    let mut exited = None;
+    let status = loop {
+        if exited.is_none() {
+            exited = child.try_wait()?;
+        }
+        if let Some(status) = exited
+            && out.is_finished()
+            && err.is_finished()
+            && wrote.is_finished()
+        {
+            break status;
+        }
+        if !elevated && std::time::Instant::now() >= until {
+            let _ = child.kill();
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
+            // Its readers are left to end with whatever still holds the pipes.
+            return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "took too long"));
+        }
+        std::thread::sleep(std::time::Duration::from_millis(20));
+    };
+    wrote.join().map_err(|_| std::io::Error::other("the input writer stopped"))??;
+    let text = |h: std::thread::JoinHandle<Vec<u8>>| {
+        String::from_utf8_lossy(&h.join().unwrap_or_default()).into_owned()
+    };
+    Ok(Ran { code: status.code(), out: text(out), err: text(err) })
+}
+
+impl Runner for SystemRunner {
+    fn run(&self, command: Command, input: Option<&str>) -> std::io::Result<Ran> {
+        run_within(command, input, RUN_LIMIT)
     }
     fn read(&self, path: &Path) -> std::io::Result<String> {
         use std::io::{Error, ErrorKind, Read};
@@ -369,6 +415,11 @@ impl Keeper {
         Self::new(Arc::new(SystemRunner), Os::current(), program, ledger)
     }
 
+    /// This program's path couldn't be found ([`std::env::current_exe`] failed).
+    fn no_program(&self) -> bool {
+        self.program.as_os_str().is_empty()
+    }
+
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -387,6 +438,8 @@ impl Keeper {
             return s;
         }
         let found = match self.os {
+            // Rules are for this program: without its path none can be made, or told apart from others.
+            Os::Windows if self.no_program() => System::Unmanaged,
             Os::Windows => System::Windows,
             Os::Linux => self.detect_linux(),
             Os::Other => System::None,
@@ -537,6 +590,8 @@ impl Keeper {
         let same_boot = left.boot.is_some() && left.boot == self.boot_id();
         let mut kept = Vec::new();
         let done = match left.system {
+            // Without this program's path its rules can't be found: they stay written down.
+            System::Windows if self.no_program() => Err(Trouble::Failed),
             System::Windows => {
                 // Nothing is open in this run yet: every rule of the group for this program is a leftover.
                 let listed = left.openings();
@@ -551,16 +606,21 @@ impl Keeper {
             // One question for all of it: ufw's list (when something is pending) and every delete, in one script
             // ([`UFW_CLEAN`]). What was written down before ufw answered is Shellglow's only if ufw shows it with
             // Shellglow's comment; an inactive ufw lists no rules, so a pending one can't be told from the person's
-            // own: it stays written down until a start where ufw can show it. A delete that fails found the rule
-            // gone already, or deleted by hand.
+            // own: it stays written down until a start where ufw can show it. A rule found gone already counts as
+            // deleted; any other failure keeps everything written down, to be tried again (deleting what is gone
+            // already then counts as done).
             System::Ufw if left.open.is_empty() && left.pending.is_empty() => Ok(()),
             System::Ufw => {
                 let open = left.open.iter().map(|(o, half)| ("open", *o, *half));
                 let pending = left.pending.iter().map(|o| ("pending", *o, Half::Both));
-                self.ufw_clean(&open.chain(pending).collect::<Vec<_>>()).map(|ran| {
+                self.ufw_clean(&open.chain(pending).collect::<Vec<_>>()).and_then(|ran| {
+                    if ran.code != Some(0) {
+                        return Err(Trouble::Failed);
+                    }
                     if ran.out.lines().any(|l| l.trim() == "shellglow-ufw inactive") {
                         kept.clone_from(&left.pending);
                     }
+                    Ok(())
                 })
             }
             // Without nft there is nothing of nftables' to close.
@@ -583,9 +643,11 @@ impl Keeper {
         };
         match done {
             // A Linux change that failed found nothing to close (its table loaded again, a rule deleted by hand).
-            // nftables' failure is never taken as that: only finding no jump and no chain of Shellglow's is.
+            // nftables' failure is never taken as that: only finding no jump and no chain of Shellglow's is; nor is
+            // ufw's, whose script tells a rule gone already apart from a delete that failed.
             Ok(()) => {}
-            Err(Trouble::Failed) if !matches!(left.system, System::Windows | System::Nftables) => {}
+            Err(Trouble::Failed)
+                if !matches!(left.system, System::Windows | System::Nftables | System::Ufw) => {}
             Err(t) => return Err(t),
         }
         let _ = std::fs::remove_file(&self.ledger);
@@ -606,7 +668,7 @@ impl Keeper {
 
     /// What Windows Firewall says about this program. None elsewhere, or when it can't be read. Takes a few seconds.
     pub fn check(&self) -> Option<Reading> {
-        if self.os != Os::Windows {
+        if self.os != Os::Windows || self.no_program() {
             return None;
         }
         let ran = self.runner.run(powershell(&check_script(), &self.program), None).ok()?;
@@ -615,7 +677,7 @@ impl Keeper {
 
     /// Take away the rules that let other computers reach every port of this program ([`Reading::wide`]).
     pub fn remove_wide(&self) -> Result<(), Trouble> {
-        if self.os != Os::Windows {
+        if self.os != Os::Windows || self.no_program() {
             return Err(Trouble::Failed);
         }
         let _one = self.one_at_a_time();
@@ -669,7 +731,9 @@ impl Keeper {
 
     /// PowerShell running `inner` as administrator, after Windows' question.
     fn windows(&self, inner: &str) -> Command {
-        powershell(&elevate_script(inner), &self.program)
+        let mut command = powershell(&elevate_script(inner), &self.program);
+        command.env(WAIT_FOR_ADMIN, "1");
+        command
     }
 
     fn windows_open(&self, new: &[Opening]) -> Result<(), Trouble> {
@@ -726,8 +790,8 @@ impl Keeper {
                 [(*what).to_string(), half.any().to_string(), o.protocol.lower().to_string(), o.ports(":")]
             })
             .collect();
-        let ran = self.ufw_script(UFW_CLEAN, words)?;
-        if ran.code == Some(0) { Ok(ran) } else { Err(Trouble::Failed) }
+        // How it ended is the caller's to read: which rules are gone is said even when one failed.
+        self.ufw_script(UFW_CLEAN, words)
     }
 
     /// One question for every rule: ufw's list is read and each rule added, in one script ([`UFW_OPEN`]). All of
@@ -773,12 +837,18 @@ impl Keeper {
             let half = |o: &Opening| st.held.iter().find(|h| h.opening == *o).map_or(Half::Both, |h| h.half);
             ours.iter().map(|o| ("open", *o, half(o))).collect()
         };
-        match self.ufw_clean(&rules) {
-            // Deleted by hand meanwhile: nothing left to close.
-            Ok(_) | Err(Trouble::Failed) => self.forget(ours),
-            Err(t) => return Err(t),
+        // Deleted by hand meanwhile counts as gone (the script tells it apart); a delete that failed otherwise
+        // leaves its rule held, and written down, to be closed again.
+        let ran = self.ufw_clean(&rules)?;
+        if ran.code == Some(0) {
+            self.forget(ours);
+            return Ok(());
         }
-        Ok(())
+        let gone = ufw_gone(&ran.out);
+        let closed: Vec<Opening> =
+            (1..).zip(ours).filter(|(n, _)| gone.contains(n)).map(|(_, o)| *o).collect();
+        self.forget(&closed);
+        Err(Trouble::Failed)
     }
 
     /// The rulesets nftables loads at start ([`NFT_CONFS`]), one after the other, and whether one of them is
@@ -991,7 +1061,12 @@ impl Ledger {
 /// `tool args...` as the administrator, after polkit's question. In English, so what it says can be read.
 fn pkexec(tool: &Path, args: &[String]) -> Command {
     let mut c = Command::new(PKEXEC);
-    c.arg(tool).args(args).env("LC_ALL", "C").env("LANG", "C").env_remove("LANGUAGE");
+    c.arg(tool)
+        .args(args)
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .env_remove("LANGUAGE")
+        .env(WAIT_FOR_ADMIN, "1");
     c
 }
 
@@ -1067,7 +1142,7 @@ const UFW_OPEN: &str = concat!(
     ufw_inactive_sh!(),
     r#"has() {
   printf '%s\n' "$status" | while read -r to a b c rest; do
-    [ "$to" = "$1" ] || continue
+    [ "$to" = "$1" ] || [ "$to" = "${1%/*}" ] || continue
     if [ "$a" = '(v6)' ]; then a=$b; b=$c; c=${rest%% *}; fi
     case "$a" in ALLOW|DENY|REJECT|LIMIT) ;; *) continue ;; esac
     [ "$b" = IN ] && b=$c
@@ -1104,7 +1179,9 @@ exit 0
 /// <tcp|udp> <port[:port]>]...`: deletes each `open` rule of Shellglow's as that part of it, and each `pending`
 /// one only as ufw's list shows it with Shellglow's comment (as `ufw_listed`, the tests' measure, reads it). The
 /// list is read only when something is pending; when ufw is off it says `shellglow-ufw inactive` and deletes
-/// nothing pending. A delete that fails is passed over: the rule is gone already. Fixed text, as [`UFW_OPEN`].
+/// nothing pending. Each rule done with (deleted, found gone already: `Could not delete non-existent rule`, or a
+/// pending one ufw doesn't show as Shellglow's) is said as `shellglow-ufw rule <n> gone`; any other failed delete
+/// makes it end with 1, after trying the rest. Fixed text, as [`UFW_OPEN`].
 const UFW_CLEAN: &str = concat!(
     ufw_inactive_sh!(),
     r#"listed() {
@@ -1140,12 +1217,15 @@ if [ "$look" = yes ]; then
     look=no
   fi
 fi
+n=0
+failed=0
 while [ $# -ge 4 ]; do
   what=$1
   any=$2
   proto=$3
   port=$4
   shift 4
+  n=$((n + 1))
   case "$proto" in tcp|udp) ;; *) exit 1 ;; esac
   case "$port" in ''|*[!0-9:]*) exit 1 ;; esac
   case "$any" in any|0.0.0.0/0|::/0) ;; *) exit 1 ;; esac
@@ -1154,15 +1234,30 @@ while [ $# -ge 4 ]; do
     pending)
       [ "$look" = yes ] || continue
       any=$(listed "$port/$proto")
-      [ -n "$any" ] || continue ;;
+      if [ -z "$any" ]; then printf 'shellglow-ufw rule %s gone\n' "$n"; continue; fi ;;
     *) exit 1 ;;
   esac
-  "$ufw" delete allow proto "$proto" from "$any" to "$any" port "$port" comment shellglow-server
+  if said=$("$ufw" delete allow proto "$proto" from "$any" to "$any" port "$port" comment shellglow-server 2>&1)
+  then
+    gone=yes
+  else
+    case "$said" in *'Could not delete non-existent rule'*) gone=yes ;; *) gone=no ;; esac
+  fi
+  printf '%s\n' "$said"
+  if [ "$gone" = yes ]; then printf 'shellglow-ufw rule %s gone\n' "$n"; else failed=1; fi
 done
 [ $# -eq 0 ] || exit 1
-exit 0
+exit "$failed"
 "#
 );
+
+/// Which rules (counted from 1) [`UFW_CLEAN`] said are gone: deleted, found gone already, or (pending) never
+/// Shellglow's.
+fn ufw_gone(out: &str) -> Vec<usize> {
+    out.lines()
+        .filter_map(|l| l.strip_prefix("shellglow-ufw rule ")?.strip_suffix(" gone")?.parse().ok())
+        .collect()
+}
 
 /// What [`UFW_OPEN`] said: ufw's list, whether ufw is off, which rules (counted from 1) it found there already, and
 /// what ufw said for each it added.
@@ -1291,11 +1386,13 @@ impl UfwAction {
 /// as the same rule as Shellglow's and rewrite. When its IPv4 and IPv6 rules differ, one that keeps others out
 /// counts. None when there is no such rule. [`UFW_OPEN`] finds the same rules in the shell.
 fn ufw_has(status: &str, o: &Opening) -> Option<UfwAction> {
-    let what = format!("{}/{}", o.ports(":"), o.protocol.lower());
+    let bare = o.ports(":");
+    let what = format!("{bare}/{}", o.protocol.lower());
     let actions = status.lines().filter_map(|line| {
         let words: Vec<&str> = line.split_whitespace().collect();
         let rest = match words.as_slice() {
-            [port, "(v6)", rest @ ..] | [port, rest @ ..] if *port == what => rest,
+            // `8080` without a protocol is a rule for both, which ufw reads before Shellglow's.
+            [port, "(v6)", rest @ ..] | [port, rest @ ..] if *port == what || *port == bare => rest,
             _ => return None,
         };
         let (action, rest) = match rest {

@@ -6003,3 +6003,33 @@ msgstr "Plus : {}"
 msgctxt "Stepper"
 msgid "Less: {}"
 msgstr "Moins : {}"
+
+msgctxt "Words"
+msgid "Links of that kind aren't opened"
+msgstr "Les liens de ce type ne sont pas ouverts"
+
+msgctxt "Words"
+msgid "{} isn't installed"
+msgstr "{} n'est pas installé"
+
+msgctxt "Words"
+msgid "No text editor was found"
+msgstr "Aucun éditeur de texte n'a été trouvé"
+
+#: ui/api.slint:1215
+msgctxt "Words"
+msgid "{} stands for the saved address, which has characters that can't be typed safely into a shell (only letters, digits and . _ : @ - can). Change the host's saved address, or type the value into the macro instead."
+msgstr "{} représente l’adresse enregistrée, qui contient des caractères impossibles à saisir sans risque dans un shell (seuls les lettres, les chiffres et . _ : @ - le peuvent). Modifiez l’adresse enregistrée de l’hôte ou saisissez la valeur directement dans la macro."
+
+#: ui/api.slint:1215
+msgctxt "Words"
+msgid "{} stands for the user, which has characters that can't be typed safely into a shell (only letters, digits and . _ : @ - can). Change the host's saved user name, or type the value into the macro instead."
+msgstr "{} représente l’utilisateur, qui contient des caractères impossibles à saisir sans risque dans un shell (seuls les lettres, les chiffres et . _ : @ - le peuvent). Modifiez le nom d’utilisateur enregistré de l’hôte ou saisissez la valeur directement dans la macro."
+
+msgctxt "Overlays"
+msgid "{}%"
+msgstr "{} %"
+
+msgctxt "ServersPage"
+msgid "{}  ×{}"
+msgstr "{}  ×{}"

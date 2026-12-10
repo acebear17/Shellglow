@@ -12,7 +12,7 @@ use shellglow_core::live::{Live, State};
 use shellglow_core::secret::Secret;
 use shellglow_core::secrets::MemoryKeychain;
 use shellglow_core::session::net::Tcp;
-use shellglow_core::session::{FromRemote, LinkEnd, ToRemote, link};
+use shellglow_core::session::{LinkEnd, ToRemote, link};
 use shellglow_core::store::Store;
 use shellglow_core::terminal::input::{Key, Mods};
 use shellglow_policy::{Layer, Policy, RawValue, Source, Value};
@@ -110,12 +110,9 @@ async fn until(f: impl Fn() -> bool) {
 impl World {
     /// Output from the program, shown before going on.
     async fn show(&mut self, s: &str) {
-        let marker = self.live.uptime();
-        self.end.tx.send(FromRemote::Data(s.as_bytes().to_vec())).await.unwrap();
-        until(|| {
-            self.live.quiet_for() < self.live.uptime().saturating_sub(marker) + Duration::from_millis(1)
-        })
-        .await;
+        // The fake shell acknowledges output synchronously. Millisecond timestamps cannot
+        // distinguish this character from the preceding one on a fast runner.
+        self.live.feed(s.as_bytes());
         self.drain();
     }
     /// Take what the terminal sent to the program.

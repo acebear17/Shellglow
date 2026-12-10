@@ -195,6 +195,37 @@ async fn pausing_keeps_the_place_and_cancelling_cleans_up() {
 }
 
 #[tokio::test]
+async fn cancelling_while_a_file_is_put_in_place_waits_for_it() {
+    let f = fixture(1);
+    f.a.put("/f", b"new", 1);
+    f.b.put("/f", b"old", 1);
+    let (started, release) = f.b.hold_finish();
+    let id = f.add("/f", "/f", Overwrite);
+    started.notified().await;
+    f.queue.cancel(id).unwrap();
+    // Time for the cancel to be seen while the file is still being put in place.
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    release.notify_one();
+    f.over(id).await;
+    assert_eq!(f.b.finished(), ["/f"]);
+    assert_eq!(f.b.get("/f").unwrap(), b"new");
+}
+
+#[tokio::test]
+async fn a_destination_kept_from_outside_the_queue_is_not_written_by_it() {
+    let f = fixture(1);
+    f.a.put("/f", b"new", 1);
+    // As an AI program's upload keeps it, until its file is in place.
+    // Under the host's name, while the queue reaches the same server under a terminal's title.
+    let held = f.queue.keep(&f.b.same_files_as("web-01"), "/f").unwrap();
+    assert!(f.queue.keep(&*f.b, "/f").is_err());
+    assert_ne!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(f.b.get("/f"), None);
+    drop(held);
+    assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+}
+
+#[tokio::test]
 async fn no_more_files_at_once_than_allowed() {
     let f = fixture(2);
     for i in 0..8 {

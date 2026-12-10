@@ -5,6 +5,7 @@ use crate::Result;
 use crate::store::Store;
 use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::LazyLock;
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct LogEntry {
@@ -129,25 +130,35 @@ pub fn clean_up(store: &Store, now: i64, days: i64, keep: i64) -> Result<usize> 
     Ok(old.len())
 }
 
+/// Escape codes in a raw log. Built once: `search` reads every log.
+static ESCAPES: LazyLock<Option<regex::Regex>> = LazyLock::new(|| {
+    regex::Regex::new(
+        r"\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[()][0-9A-Za-z]|\x1b[=>78MDEHc]",
+    )
+    .ok()
+});
+
 /// The readable text of a raw log: escape codes removed.
 pub fn plain(raw: &[u8]) -> String {
     let text = String::from_utf8_lossy(raw);
-    let Ok(rx) = regex::Regex::new(
-        r"\x1b\][^\x07\x1b]*(\x07|\x1b\\)|\x1b\[[0-?]*[ -/]*[@-~]|\x1b[()][0-9A-Za-z]|\x1b[=>78MDEHc]",
-    ) else {
+    let Some(rx) = ESCAPES.as_ref() else {
         return text.into_owned();
     };
     rx.replace_all(&text, "").chars().filter(|c| !c.is_control() || matches!(c, '\n' | '\t')).collect()
 }
 
-/// Lines of logs that contain `text`: (log, line number from 1, line).
+/// Lines of logs that contain `text`, in any case: (log, line number from 1, line).
 pub fn search(logs: &[LogEntry], text: &str, limit: usize) -> Vec<(LogEntry, usize, String)> {
     let want = text.to_lowercase();
     let mut out = Vec::new();
     for l in logs {
         let Ok(raw) = std::fs::read(&l.path) else { continue };
-        for (i, line) in plain(&raw).lines().enumerate() {
-            if line.to_lowercase().contains(&want) {
+        // Lowered once for the whole log. Lowering never makes or removes a line break, and looks no further
+        // than the letters around it, so the lines pair up and each is what lowering it alone would give.
+        let text = plain(&raw);
+        let lower = text.to_lowercase();
+        for (i, (line, low)) in text.lines().zip(lower.lines()).enumerate() {
+            if low.contains(&want) {
                 out.push((l.clone(), i + 1, line.trim_end().to_string()));
                 if out.len() >= limit {
                     return out;
@@ -183,6 +194,20 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&p).unwrap(), "[1] a\n[1] bc\n");
         let e = LogEntry { path: p.to_string_lossy().into(), ..l("1", "h", 0, false) };
         assert_eq!(search(&[e], "BC", 5).first().unwrap().1, 2);
+    }
+    #[test]
+    fn search_ignores_case_line_by_line() {
+        let p = std::env::temp_dir().join(format!("sy-log-{}", crate::model::new_id()));
+        // `İ` lowers to two characters, and a final `Σ` lowers by what is around it.
+        std::fs::write(&p, "İSTANBUL\n\x1b[1mΟΔΟΣ\x1b[0m\r\nnone\nodos ΟΔΟΣ x\n").unwrap();
+        let e = LogEntry { path: p.to_string_lossy().into(), ..l("1", "h", 0, false) };
+        let found =
+            |text: &str| search(std::slice::from_ref(&e), text, 9).iter().map(|f| f.1).collect::<Vec<_>>();
+        assert_eq!(found("οδος"), [2, 4]);
+        assert!(found("οδοσ").is_empty());
+        assert_eq!(found("STANBUL"), [1]);
+        assert_eq!(search(&[e], "o", 1).len(), 1, "stops at the limit");
+        let _ = std::fs::remove_file(&p);
     }
     #[test]
     fn the_newest_and_bookmarked_stay() {

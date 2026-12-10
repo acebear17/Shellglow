@@ -1208,6 +1208,12 @@ export global Words {
         if (id == "edited") { return @tr("Sent your changes to {}", a); }
         if (id == "all-hosts") { return @tr("All hosts"); }
         if (id == "external") { return @tr("Opened {} outside Shellglow", a); }
+        // Why something couldn't be opened outside Shellglow.
+        if (id == "link-kind") { return @tr("Links of that kind aren't opened"); }
+        if (id == "not-installed") { return @tr("{} isn't installed", a); }
+        if (id == "no-editor") { return @tr("No text editor was found"); }
+        if (id == "unsafe-host") { return @tr("{} stands for the saved address, which has characters that can't be typed safely into a shell (only letters, digits and . _ : @ - can). Change the host's saved address, or type the value into the macro instead.", a); }
+        if (id == "unsafe-user") { return @tr("{} stands for the user, which has characters that can't be typed safely into a shell (only letters, digits and . _ : @ - can). Change the host's saved user name, or type the value into the macro instead.", a); }
         if (id == "fail-auth") { return @tr("Sign-in failed. {}", a); }
         if (id == "fail-connect") { return @tr("Couldn't connect. {}", a); }
         if (id == "fail-denied") { return @tr("Not allowed. {}", a); }

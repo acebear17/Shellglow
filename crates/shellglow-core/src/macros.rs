@@ -327,22 +327,56 @@ pub struct Variables {
     pub date: String,
 }
 
+/// Why [`Variables::check`] refused `${HOST}`; the window says it in the person's words.
+pub const UNSAFE_HOST: &str = "${HOST} stands for the saved address, which has characters that can't be \
+     typed safely into a shell (only letters, digits and . _ : @ - can); change the host's saved address, or \
+     type the value into the macro instead";
+/// The same for `${USER}`.
+pub const UNSAFE_USER: &str = "${USER} stands for the user, which has characters that can't be typed safely \
+     into a shell (only letters, digits and . _ : @ - can); change the host's saved user name, or type the \
+     value into the macro instead";
+
 impl Variables {
     /// Replace `${HOST}`, `${USER}` and `${DATE}`. Others belong to the shell and stay; `$${HOST}` gives
     /// `${HOST}` itself.
     pub fn fill(&self, text: &str) -> String {
+        self.fill_noting(text, &mut [false; 3])
+    }
+
+    /// Refuse when `text` uses `${HOST}` or `${USER}` and the value isn't host-like
+    /// ([`crate::snippets::host_like`]): typed into a shell, a newline or `;` in a saved address would run as a
+    /// command of its own. An empty value types nothing and is allowed.
+    pub fn check(&self, text: &str) -> Result<()> {
+        let mut used = [false; 3];
+        self.fill_noting(text, &mut used);
+        let named = [(&self.host, UNSAFE_HOST), (&self.user, UNSAFE_USER)];
+        for ((value, why), used) in named.into_iter().zip(used) {
+            if used && !value.is_empty() && !crate::snippets::host_like(value) {
+                return Err(Error::Invalid(why.into()));
+            }
+        }
+        Ok(())
+    }
+
+    /// [`Self::fill`], marking in `used` which of [`VARIABLES`] were filled in.
+    fn fill_noting(&self, text: &str, used: &mut [bool; 3]) -> String {
         let values = [&self.host, &self.user, &self.date];
         let mut out = String::new();
         let mut rest = text;
         while let Some(at) = rest.find('$') {
             let (before, here) = rest.split_at_checked(at).unwrap_or((rest, ""));
             out.push_str(before);
-            let known = |text: &str| VARIABLES.iter().zip(values).find(|(name, _)| text.starts_with(**name));
+            let known = |text: &str| {
+                VARIABLES.iter().zip(values).enumerate().find(|(_, (name, _))| text.starts_with(**name))
+            };
             let after_dollar = here.get(1..).unwrap_or_default();
-            let used = if let Some((name, _)) = known(after_dollar) {
+            let used = if let Some((_, (name, _))) = known(after_dollar) {
                 out.push_str(name);
                 1 + name.len()
-            } else if let Some((name, value)) = known(here) {
+            } else if let Some((n, (name, value))) = known(here) {
+                if let Some(seen) = used.get_mut(n) {
+                    *seen = true;
+                }
                 out.push_str(value);
                 name.len()
             } else {
@@ -376,6 +410,21 @@ pub async fn play(
     watcher: &mut dyn OutputWatcher,
     cancel: &Cancel,
 ) -> Result<Ending> {
+    // Nothing is typed when a step anywhere in the run would type an unsafe value.
+    let mut seen = HashSet::new();
+    let mut next = vec![start];
+    while let Some(m) = next.pop() {
+        if !seen.insert(&m.id) {
+            continue;
+        }
+        for step in &m.steps {
+            match step {
+                MacroStep::Type { text } => variables.check(text)?,
+                MacroStep::Run { macro_id } => next.extend(library.get(macro_id)),
+                MacroStep::Wait { .. } | MacroStep::Expect { .. } => {}
+            }
+        }
+    }
     // Where we are in each macro being played, innermost last.
     let mut stack = vec![(start, 0usize)];
     let mut played = 0;
@@ -651,6 +700,32 @@ mod tests {
         let (result, typed) = run(&[a, b], &output).await;
         assert_eq!(result.unwrap(), Ending::Finished);
         assert_eq!(typed, ["ssh web1\r", "in b", "end"]);
+    }
+
+    #[tokio::test]
+    async fn a_saved_address_that_isnt_host_like_is_never_typed() {
+        let none = HashMap::new();
+        let inner = make("b", vec![typed("ssh ${USER}@${HOST}\r")]);
+        let outer = make("a", vec![typed("echo first\r"), run_step("b")]);
+        let both = library(&[outer.clone(), inner]);
+        for address in ["x\ntouch pwned", "a;id", "$(id)", "-oProxyCommand=id"] {
+            let v = Variables { host: address.into(), user: "ana".into(), ..Variables::default() };
+            let (_tx, rx) = channel::<String>(1);
+            let mut sink = Typed::default();
+            let played =
+                play(&outer, &both, &v, &mut sink, &mut ChannelWatcher::new(rx), &Cancel::new()).await;
+            assert!(matches!(played, Err(Error::Invalid(_))), "{address:?}");
+            assert!(sink.0.lock().unwrap().is_empty(), "nothing is typed, not even the steps before");
+            // Escaped, or not used at all, it is fine.
+            let quiet = make("q", vec![typed("echo $${HOST} ${DATE}")]);
+            let (_tx, rx) = channel::<String>(1);
+            let ok = play(&quiet, &none, &v, &mut sink, &mut ChannelWatcher::new(rx), &Cancel::new()).await;
+            assert_eq!(ok.unwrap(), Ending::Finished);
+        }
+        let v = Variables { host: "web1".into(), user: "a b".into(), ..Variables::default() };
+        assert!(matches!(v.check("${USER}"), Err(Error::Invalid(_))));
+        assert!(v.check("${HOST}").is_ok());
+        assert!(Variables::default().check("${HOST} ${USER}").is_ok(), "an empty value types nothing");
     }
 
     #[tokio::test]

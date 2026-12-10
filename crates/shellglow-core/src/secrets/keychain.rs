@@ -99,6 +99,8 @@ impl Keychain for OsKeychain {
         let Some(found) = Self::read(&old)? else { return Ok(None) };
         // Moved: written under the new name first, then taken away from the old one.
         self.set(name, &found)?;
+        // Best effort, and nowhere to log it (Shellglow logs nothing): the value is safe under its new name, and
+        // failing the read over a copy left under the old one would only hide a value that is there.
         let _ = old.delete_credential();
         Ok(Some(found))
     }

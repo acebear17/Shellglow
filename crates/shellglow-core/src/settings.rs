@@ -29,7 +29,7 @@ impl Settings {
         Ok(Self { store: store.clone(), policy: Arc::new(policy), user: Arc::new(RwLock::new(user)) })
     }
     pub fn get(&self, key: &str) -> Resolved {
-        let user = self.user.read().ok().and_then(|u| u.get(key).cloned());
+        let user = self.read().get(key).cloned();
         self.policy.resolve(key, user.as_ref())
     }
     pub fn bool(&self, key: &str) -> bool {
@@ -46,7 +46,7 @@ impl Settings {
     }
     /// The person's own value, before policy.
     pub fn own(&self, key: &str) -> Option<Value> {
-        self.user.read().ok().and_then(|u| u.get(key).cloned())
+        self.read().get(key).cloned()
     }
     /// Change a setting. Refused when it is locked or the value doesn't fit.
     pub fn set(&self, key: &str, value: Value) -> Result<()> {
@@ -56,18 +56,22 @@ impl Settings {
             return Err(Error::Denied("your organisation manages this setting".into()));
         }
         self.store.set_setting(key, &value)?;
-        if let Ok(mut u) = self.user.write() {
-            u.insert(key.into(), value);
-        }
+        self.write().insert(key.into(), value);
         Ok(())
     }
     /// Go back to the default.
     pub fn reset(&self, key: &str) -> Result<()> {
         self.store.clear_setting(key)?;
-        if let Ok(mut u) = self.user.write() {
-            u.remove(key);
-        }
+        self.write().remove(key);
         Ok(())
+    }
+    // A panic elsewhere while the lock was held leaves the choices as they were (each change is one insert or
+    // remove): poisoning is no reason to forget them, which would let a looser default through.
+    fn read(&self) -> std::sync::RwLockReadGuard<'_, BTreeMap<String, Value>> {
+        self.user.read().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+    fn write(&self) -> std::sync::RwLockWriteGuard<'_, BTreeMap<String, Value>> {
+        self.user.write().unwrap_or_else(std::sync::PoisonError::into_inner)
     }
     pub fn policy(&self) -> &Policy {
         &self.policy
@@ -101,5 +105,20 @@ mod tests {
         assert_eq!(again.int("ssh.keepalive_secs"), 60);
         again.reset("terminal.font_size").unwrap();
         assert_eq!(again.own("terminal.font_size"), None);
+    }
+    #[test]
+    fn a_choice_outlives_a_panic_while_the_lock_was_held() {
+        let s = Settings::load(&Store::memory().unwrap(), Policy::default()).unwrap();
+        s.set("ai_access.max_mode", Value::Str("read".into())).unwrap();
+        let other = s.clone();
+        let _ = std::thread::spawn(move || {
+            let _held = other.user.write();
+            panic!("broke while holding the lock");
+        })
+        .join();
+        assert!(s.user.is_poisoned());
+        assert_eq!(s.text("ai_access.max_mode"), "read", "not the looser default");
+        s.set("terminal.font_size", Value::Int(16)).unwrap();
+        assert_eq!(s.int("terminal.font_size"), 16);
     }
 }

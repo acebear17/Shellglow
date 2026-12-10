@@ -66,7 +66,7 @@ pub async fn connect(profile: &Path, key: Option<&str>) -> Result<Box<dyn Stream
         read_line(&mut stream).await
     };
     let answer = match tokio::time::timeout(ANSWER_TIME, talk).await {
-        Ok(a) => a.map_err(|e: std::io::Error| e)?,
+        Ok(a) => a?,
         Err(_) => return Err(BridgeError::Refused("it didn't answer in time".into())),
     };
     match answer.strip_prefix(NO) {

@@ -229,26 +229,21 @@ impl Tree {
 impl Drop for Tree {
     fn drop(&mut self) {
         let Some(pid) = self.0 else { return };
+        // The whole group it leads.
+        #[cfg(unix)]
+        shellglow_osbind::stop_group(pid);
         #[cfg(windows)]
-        let mut end = {
+        {
             use std::os::windows::process::CommandExt;
-            let mut c = std::process::Command::new(crate::session::local::system32("taskkill.exe"));
-            c.args(["/F", "/T", "/PID"]).arg(pid.to_string()).creation_flags(NO_WINDOW);
-            c
-        };
-        #[cfg(not(windows))]
-        let mut end = {
-            let mut c = std::process::Command::new("kill");
-            // The whole group it leads.
-            c.args(["-KILL", "--"]).arg(format!("-{pid}"));
-            c
-        };
-        let quiet = || std::process::Stdio::null();
-        end.stdin(quiet()).stdout(quiet()).stderr(quiet());
-        // Dropped inside async code: ending them takes a moment, which must not hold up its thread.
-        std::thread::spawn(move || {
-            let _ = end.status();
-        });
+            let mut end = std::process::Command::new(crate::session::local::system32("taskkill.exe"));
+            end.args(["/F", "/T", "/PID"]).arg(pid.to_string()).creation_flags(NO_WINDOW);
+            let quiet = || std::process::Stdio::null();
+            end.stdin(quiet()).stdout(quiet()).stderr(quiet());
+            // Dropped inside async code: ending them takes a moment, which must not hold up its thread.
+            std::thread::spawn(move || {
+                let _ = end.status();
+            });
+        }
     }
 }
 

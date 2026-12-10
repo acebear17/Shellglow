@@ -328,7 +328,9 @@ impl Ui {
     pub fn toggle_dock(self: &Rc<Self>) {
         let on = !self.api().get_dock_open();
         self.api().set_dock_open(on);
-        let _ = self.core.store.set_setting("window.dock", &on);
+        if let Err(e) = self.core.store.set_setting("window.dock", &on) {
+            self.toast_error(&e);
+        }
         self.refresh_dock();
     }
     /// Show the files of the current terminal's server.

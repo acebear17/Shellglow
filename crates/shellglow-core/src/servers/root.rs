@@ -343,6 +343,8 @@ impl Upload {
         use tokio::io::AsyncWriteExt;
         if let Some(mut file) = self.file.take() {
             file.flush().await?;
+            // On the disk before it takes the old file's place: a crash can't leave an empty or half file there.
+            file.sync_all().await?;
             drop(file.into_std().await);
         }
         tokio::fs::rename(&self.partial, &self.target).await?;

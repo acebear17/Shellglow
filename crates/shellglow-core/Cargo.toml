@@ -52,7 +52,7 @@ log.workspace = true
 
 [target.'cfg(unix)'.dependencies]
 # Opening a chosen key file without waiting on a pipe (O_NONBLOCK): the same version tokio already brings.
-libc = "=0.2.191"
+libc.workspace = true
 
 [target.'cfg(windows)'.dependencies]
 winreg.workspace = true

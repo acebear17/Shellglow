@@ -31,6 +31,8 @@ pub struct Preview {
 
 /// The biggest file worth reading as an import.
 const MAX_IMPORT: u64 = 64 << 20;
+/// The longest wait between monitor samples after some failed.
+const MONITOR_LONGEST_WAIT_MS: u64 = 60_000;
 
 fn ssh_config_file() -> Option<std::path::PathBuf> {
     Some(dirs::home_dir()?.join(".ssh").join("config"))
@@ -595,13 +597,28 @@ impl Core {
             };
             // Only the newest one goes on: connecting again starts another.
             let turn = s.monitors.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
+            // Failures in a row, and whether the server ever gave a sample: a slow `df` or a busy server misses
+            // one, and waits longer before the next, but a server that never could isn't asked again.
+            let (mut failed, mut ever) = (0u32, false);
             while !s.is_closed() && s.monitors.load(std::sync::atomic::Ordering::Acquire) == turn {
                 let Some(c) = lock(&s.ssh).clone() else { return };
-                let Ok(out) = c.exec(monitor::COMMAND, None, 256 * 1024, Duration::from_secs(10)).await
-                else {
-                    return;
+                let out = c.exec(monitor::COMMAND, None, 256 * 1024, Duration::from_secs(10)).await;
+                let (answered, sample) = match out {
+                    Ok(o) => (true, monitor::parse(&String::from_utf8_lossy(&o.stdout))),
+                    Err(_) if c.is_closed() => return,
+                    Err(_) => (false, None),
                 };
-                let Some(sample) = monitor::parse(&String::from_utf8_lossy(&out.stdout)) else { return };
+                let Some(sample) = sample else {
+                    // Printed, but not what a Linux server prints: asking again won't change that.
+                    if answered && !ever {
+                        return;
+                    }
+                    failed = failed.saturating_add(1);
+                    let wait = monitor_wait(tick, failed);
+                    tokio::time::sleep(Duration::from_millis(wait)).await;
+                    continue;
+                };
+                (failed, ever) = (0, true);
                 {
                     let mut v = lock(&s.samples);
                     v.push((Instant::now(), sample));
@@ -684,6 +701,10 @@ pub fn command_on_line(line: &str) -> Option<&str> {
 fn local_now() -> time::OffsetDateTime {
     time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
 }
+
+fn monitor_wait(tick: u64, failed: u32) -> u64 {
+    tick.saturating_mul(1 << failed.min(5)).min(MONITOR_LONGEST_WAIT_MS.max(tick))
+}
 /// Today's date and the time, for file names.
 pub fn date_time() -> (String, String) {
     let t = local_now();
@@ -700,6 +721,12 @@ pub(super) fn time_text() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failures_never_poll_faster_than_the_configured_interval() {
+        assert_eq!(monitor_wait(300_000, 1), 300_000);
+        assert_eq!(monitor_wait(1000, 3), 8000);
+        assert_eq!(monitor_wait(5000, 9), 60_000);
+    }
     #[test]
     fn the_command_is_found_after_the_prompt() {
         assert_eq!(command_on_line("ana@web:~$ ls -la"), Some("ls -la"));

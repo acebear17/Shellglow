@@ -221,8 +221,13 @@ impl AuditSink for FileSink {
             let _ = undo(&mut f, before);
             return Err(e.into());
         }
-        // A file that was moved or deleted behind our back would keep taking lines nobody can find.
-        if std::fs::metadata(&self.path)?.len() != f.metadata()?.len() {
+        // A file that was moved or deleted behind our back would keep taking lines nobody can find. The line is
+        // taken back then too: the call it is about won't happen, and a line the chain didn't count would look
+        // like tampering for ever.
+        let here = std::fs::metadata(&self.path).ok().map(|m| m.len());
+        let ours = f.metadata().ok().map(|m| m.len());
+        if here.is_none() || here != ours {
+            let _ = undo(&mut f, before);
             return Err(Error::Store("the AI access record was moved or changed".into()));
         }
         Ok(())
@@ -260,6 +265,9 @@ pub struct Audit {
 
 const START: &str = "start";
 const MAX_FIELD: usize = 1024;
+/// The command or path, in characters: the longest command the rules accept (16 KiB) with room for what is put
+/// around it, so the record shows every command that was allowed as it was.
+const MAX_DETAIL: usize = 20 * 1024;
 
 fn fingerprint(line: &str) -> String {
     Sha256::digest(line.as_bytes()).iter().map(|b| format!("{b:02x}")).collect()
@@ -287,10 +295,15 @@ impl Audit {
     }
 
     fn clean(&self, text: &str) -> String {
+        self.clean_to(text, MAX_FIELD)
+    }
+
+    /// Cleaned, and at most `max` characters of it kept as it was.
+    fn clean_to(&self, text: &str, max: usize) -> String {
         // Known secrets first: cutting or rewriting the text could leave part of one behind.
         let plain = zeroize::Zeroizing::new(plain(text));
         let s = redact(&zeroize::Zeroizing::new(self.scrub.scrub(&plain)));
-        match s.char_indices().nth(MAX_FIELD) {
+        match s.char_indices().nth(max) {
             // What was cut off can still be recognised.
             Some((i, _)) => format!(
                 "{}... ({} characters, SHA-256 {})",
@@ -314,7 +327,7 @@ impl Audit {
             program: e.program.map(|t| self.clean(&t)),
             tool: self.clean(&e.tool),
             host: e.host.map(|t| self.clean(&t)),
-            detail: e.detail.map(|t| self.clean(&t)),
+            detail: e.detail.map(|t| self.clean_to(&t, MAX_DETAIL)),
             reason: e.reason.map(|t| self.clean(&t)),
             bytes: e.bytes,
             prev: String::new(),
@@ -436,7 +449,44 @@ mod tests {
             assert!(!text.contains(secret), "{secret} in {text}");
         }
         a.record(entry(2, &"x".repeat(100_000))).unwrap();
-        assert!(sink.lines().unwrap()[1].len() < 2000);
+        assert!(sink.lines().unwrap()[1].len() < MAX_DETAIL + 1000);
+    }
+
+    #[test]
+    fn the_longest_command_the_rules_accept_is_kept_whole() {
+        let (a, sink, _) = audit();
+        let command = format!("echo {}", "x".repeat(16 * 1024 - 5));
+        assert_eq!(command.len(), 16 * 1024);
+        let line = |n: usize| serde_json::from_str::<AuditEntry>(&sink.lines().unwrap()[n]).unwrap();
+        a.record(entry(1, &command)).unwrap();
+        assert_eq!(line(0).detail.as_deref(), Some(command.as_str()));
+        // With what the gate puts around it, too.
+        let detail = format!("host: web, command: {command}");
+        a.record(entry(2, &detail)).unwrap();
+        assert_eq!(line(1).detail, Some(detail));
+        // Other fields stay short.
+        a.record(NewEntry { reason: Some("y".repeat(5000)), ..entry(3, "x") }).unwrap();
+        assert!(line(2).reason.unwrap().len() < 1200);
+    }
+
+    #[test]
+    fn a_line_written_but_not_confirmed_is_taken_back_so_the_chain_holds() {
+        let dir = std::env::temp_dir().join(format!("shellglow-audit-{}", crate::model::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("audit.jsonl");
+        let aside = dir.join("moved.jsonl");
+        let a = Audit::open(Arc::new(FileSink::open(&path).unwrap()), Arc::new(ManualClock::new(1))).unwrap();
+        a.record(entry(1, "uptime")).unwrap();
+        // The file is moved behind its back: the line is written, then found not to be where it should be.
+        std::fs::rename(&path, &aside).unwrap();
+        std::fs::write(&path, "someone else's file\n").unwrap();
+        assert!(a.record(entry(2, "df")).is_err());
+        std::fs::remove_file(&path).unwrap();
+        std::fs::rename(&aside, &path).unwrap();
+        a.record(entry(3, "ls")).unwrap();
+        assert_eq!(a.verify().unwrap(), 2);
+        drop(a);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]

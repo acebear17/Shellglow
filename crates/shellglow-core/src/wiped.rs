@@ -7,15 +7,25 @@ use zeroize::Zeroize;
 
 /// Adds `more` to the end of `to`; when it has to grow, the old buffer is wiped.
 pub fn extend(to: &mut Vec<u8>, more: &[u8]) {
+    extend_within(to, more, usize::MAX);
+}
+
+/// As [`extend`], never past `most` bytes: `false`, and nothing added, when `more` doesn't fit. A buffer that has
+/// to grow is never given room past `most`.
+pub fn extend_within(to: &mut Vec<u8>, more: &[u8], most: usize) -> bool {
     let need = to.len().saturating_add(more.len());
+    if need > most {
+        return false;
+    }
     if need > to.capacity() {
-        let mut bigger = Vec::with_capacity(need.max(to.capacity().saturating_mul(2)));
+        let mut bigger = Vec::with_capacity(need.max(to.capacity().saturating_mul(2)).min(most));
         bigger.extend_from_slice(to);
         bigger.extend_from_slice(more);
         std::mem::replace(to, bigger).zeroize();
-        return;
+        return true;
     }
     to.extend_from_slice(more);
+    true
 }
 
 /// Adds `more` to the end of `to`; when it has to grow, the old buffer is wiped.
@@ -111,6 +121,18 @@ mod tests {
         extend(&mut b, b"e");
         assert_ne!(before, b.as_ptr());
         assert!(b.capacity() >= 8);
+    }
+
+    #[test]
+    fn growing_within_a_limit_stops_at_it() {
+        let mut b = Vec::with_capacity(4);
+        assert!(extend_within(&mut b, b"abcd", 10));
+        assert!(extend_within(&mut b, b"efg", 10));
+        assert!(b.capacity() <= 10, "never more room than the limit");
+        assert!(!extend_within(&mut b, b"hijk", 10), "past the limit");
+        assert_eq!(b, b"abcdefg", "nothing added past it");
+        assert!(extend_within(&mut b, b"hij", 10));
+        assert_eq!(b, b"abcdefghij");
     }
 
     #[test]

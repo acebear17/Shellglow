@@ -1,7 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Only licences that can be shipped with GPL-3.0-only (checked against the FSF's list).
 [graph]
-targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-gnu"]
+targets = [
+    "x86_64-pc-windows-msvc",
+    "aarch64-pc-windows-msvc",
+    "x86_64-unknown-linux-gnu",
+    "aarch64-unknown-linux-gnu",
+]
 
 [licenses]
 confidence-threshold = 0.9

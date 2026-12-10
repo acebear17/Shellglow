@@ -80,7 +80,7 @@
       <Component><File Source="../../LICENSE" /></Component>
       <Component Subdirectory="fonts"><File Source="../../assets/fonts/OFL.txt" /></Component>
       <Component Subdirectory="policy"><File Source="../../policy/shellglow.admx" /></Component>
-      <Component Subdirectory="policyen-US"><File Source="../../policy/en-US/shellglow.adml" /></Component>
+      <Component Subdirectory="policy\en-US"><File Source="../../policy/en-US/shellglow.adml" /></Component>
       <Component Id="RecommendUpdates" Condition="SHELLGLOW_UPDATES_CHECK">
         <RegistryValue Root="HKLM" Key="SOFTWARE\Policies\Shellglow\Recommended" Name="updates.check" Type="integer" Value="[SHELLGLOW_UPDATES_CHECK]" KeyPath="yes" />
       </Component>

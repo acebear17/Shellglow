@@ -376,7 +376,7 @@ fn context(text: &str) -> Context {
 /// `fe80::1%eth0`). No spaces, no `/`, never empty. A value Shellglow knows that isn't one is refused anywhere
 /// in a script: where it lands, a program may read it again as code (`eval`, `sh -c`, `awk '…'`, `printf -v`),
 /// and no reader of shell text can tell every such program apart.
-fn host_like(value: &str) -> bool {
+pub(crate) fn host_like(value: &str) -> bool {
     let mut colon = false;
     !value.is_empty()
         && !value.starts_with('-')

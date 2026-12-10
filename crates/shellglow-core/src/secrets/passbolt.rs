@@ -130,7 +130,7 @@ impl HttpsWeb {
                 if part.is_empty() {
                     break;
                 }
-                if !grow(&mut body, &part, most) {
+                if !crate::wiped::extend_within(&mut body, &part, most) {
                     return Err(Error::Protocol("the server's answer is too large".into()));
                 }
             }
@@ -391,21 +391,6 @@ fn decrypt(key: &SignedSecretKey, armored: &[u8]) -> Step<Zeroizing<Vec<u8>>> {
     open(message, key, armored.len())
 }
 
-/// Add `part` to `out`, at most `most` bytes in all. Grown by hand, so the old room is wiped as it is let go.
-pub(super) fn grow(out: &mut Zeroizing<Vec<u8>>, part: &[u8], most: usize) -> bool {
-    let size = out.len() + part.len();
-    if size > most {
-        return false;
-    }
-    if size > out.capacity() {
-        let mut bigger = Zeroizing::new(Vec::with_capacity((out.capacity() * 2).max(size).min(most)));
-        bigger.extend_from_slice(out);
-        *out = bigger;
-    }
-    out.extend_from_slice(part);
-    true
-}
-
 /// Everything `from` gives, at most `most` bytes. Every buffer it passes through is wiped.
 fn read_wiped(from: &mut impl Read, hint: usize, most: usize) -> Option<Zeroizing<Vec<u8>>> {
     let mut out = Zeroizing::new(Vec::with_capacity(hint.max(64).min(most)));
@@ -415,7 +400,7 @@ fn read_wiped(from: &mut impl Read, hint: usize, most: usize) -> Option<Zeroizin
         if n == 0 {
             return Some(out);
         }
-        if !grow(&mut out, chunk.get(..n)?, most) {
+        if !crate::wiped::extend_within(&mut out, chunk.get(..n)?, most) {
             return None;
         }
     }
@@ -1164,6 +1149,8 @@ impl Passbolt {
             // Not kept, or the rest failed: the account connected before is put back as it was.
             let back: Vec<(&str, Option<&Secret>)> =
                 before.iter().map(|(name, old)| (*name, old.as_ref())).collect();
+            // Nowhere to log a failure here (Shellglow logs nothing), and the error that matters is the first: it
+            // is what is returned. The write is one, so a failure leaves this account or the one before, whole.
             let _ = vault.keep_own_all(&back);
             talk.sign_out(&session);
             return Err(e);

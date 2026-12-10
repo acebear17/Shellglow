@@ -4,6 +4,7 @@
 use crate::Result;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -29,6 +30,11 @@ pub struct Entry {
 /// Paths are absolute and use `/`. Implementations are cheap to clone behind an Arc.
 pub trait FileSystem: Send + Sync {
     fn label(&self) -> String;
+    /// What tells this place's files from another's, however it was reached: a server opened from its host and
+    /// again from a terminal, whatever the two are called, must give one answer.
+    fn identity(&self) -> String {
+        self.label()
+    }
     /// Where a path really leads, with every link followed; its last part may not exist yet. Only where the
     /// server can tell for certain.
     fn real_path<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<String>> {
@@ -72,17 +78,34 @@ pub trait FileSystem: Send + Sync {
     fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>>;
 }
 
+/// [`FileSystem::finish`] on a task of its own. Putting a file in place may move the one it replaces out of the
+/// way for a moment, so once begun it goes on to the end even when whoever asked is dropped, as an AI program's
+/// call is when it is cancelled or no longer allowed. `held` is let go of only then.
+pub async fn finish_whole<H: Send + 'static>(fs: &Arc<dyn FileSystem>, path: &str, held: H) -> Result<()> {
+    let (fs, path) = (fs.clone(), path.to_owned());
+    let done = tokio::spawn(async move {
+        let done = fs.finish(&path).await;
+        drop(held);
+        done
+    });
+    done.await.map_err(|e| crate::Error::Store(e.to_string()))?
+}
+
 /// The permissions a new file gets on this computer: read and write for all, less what the process's umask
-/// takes away (Linux tells it; elsewhere the common 022 is assumed).
+/// takes away (Linux tells it; elsewhere the common 022 is assumed). Read once: the umask doesn't change while
+/// Shellglow runs.
 #[cfg(unix)]
 pub fn usual_mode() -> u32 {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let mask = status
-        .lines()
-        .find_map(|l| l.strip_prefix("Umask:"))
-        .and_then(|v| u32::from_str_radix(v.trim(), 8).ok())
-        .unwrap_or(0o022);
-    0o666 & !mask
+    static MODE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *MODE.get_or_init(|| {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        let mask = status
+            .lines()
+            .find_map(|l| l.strip_prefix("Umask:"))
+            .and_then(|v| u32::from_str_radix(v.trim(), 8).ok())
+            .unwrap_or(0o022);
+        0o666 & !mask
+    })
 }
 
 /// Join a folder and a name with exactly one `/`.
@@ -110,5 +133,35 @@ mod tests {
         assert_eq!(parent("/a"), "/");
         assert_eq!(parent("/"), "/");
         assert_eq!(parent("C:/Users"), "C:/");
+    }
+}
+
+#[cfg(test)]
+mod finishing {
+    use super::*;
+    use crate::transfer::testing::MemFs;
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn a_file_being_put_in_place_is_finished_though_nobody_waits() {
+        let memory = Arc::new(MemFs::new("server"));
+        let (started, release) = memory.hold_finish();
+        let fs: Arc<dyn FileSystem> = memory.clone();
+        let held = Arc::new(());
+        let (kept, waiting) = (held.clone(), fs.clone());
+        let caller = tokio::spawn(async move { finish_whole(&waiting, "/a", kept).await });
+        started.notified().await;
+        caller.abort();
+        assert!(caller.await.is_err());
+        // What was given to it is still held.
+        assert_eq!(Arc::strong_count(&held), 2);
+        release.notify_one();
+        let let_go = async {
+            while Arc::strong_count(&held) > 1 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), let_go).await.unwrap();
+        assert_eq!(memory.finished(), ["/a"]);
     }
 }

@@ -9,7 +9,7 @@ use crate::fs::{Entry, EntryKind, FileSystem, join, parent};
 use crate::transfer::local::{partial_path, unfinished_name};
 use crate::{Error, Result};
 use std::collections::{HashMap, HashSet};
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{OwnedSemaphorePermit, mpsc, oneshot};
 use tokio::task::JoinSet;
@@ -85,9 +85,19 @@ async fn work(inner: Arc<Inner>, job: Arc<Job>) -> Result<()> {
         if !waiting {
             continue;
         }
-        let result = tokio::select! {
-            result = copy(&inner, &job, index) => result,
-            () = cancelled(&job) => Err(Error::Cancelled),
+        let finishing = AtomicBool::new(false);
+        let result = {
+            let copying = copy(&inner, &job, index, &finishing);
+            tokio::pin!(copying);
+            tokio::select! {
+                result = &mut copying => result,
+                // Cancelled while the file is being put in place: that goes on to its end, so the old file is
+                // never left aside and nothing is tidied away from under it.
+                () = cancelled(&job) => match finishing.load(Ordering::SeqCst) {
+                    true => copying.await,
+                    false => Err(Error::Cancelled),
+                },
+            }
         };
         if matches!(result, Err(Error::Cancelled)) {
             clean_up(&job, index).await;
@@ -174,7 +184,7 @@ fn same_place(job: &Job) -> bool {
 }
 
 /// A file one job is writing. Another job may not write it at the same time; it is let go when dropped.
-pub(super) struct Claim {
+pub(crate) struct Claim {
     busy: Arc<Mutex<HashSet<(String, String)>>>,
     key: (String, String),
 }
@@ -187,8 +197,12 @@ impl Drop for Claim {
 
 fn claim(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Option<Claim> {
     let path = if fs.ignores_case() { path.to_lowercase() } else { path.to_string() };
-    let key = (fs.label(), path);
+    let key = (fs.identity(), path);
     lock(&inner.busy).insert(key.clone()).then(|| Claim { busy: inner.busy.clone(), key })
+}
+
+pub(super) fn keep(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Result<Claim> {
+    claim(inner, fs, path).ok_or_else(|| busy(path))
 }
 
 fn busy(path: &str) -> Error {
@@ -378,7 +392,7 @@ struct Start {
 }
 
 /// Copies one file; false when it was skipped.
-async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize) -> Result<bool> {
+async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &AtomicBool) -> Result<bool> {
     let Some(Start { to, offset, existed, claim }) = decide(inner, job, index).await? else {
         return Ok(false);
     };
@@ -419,6 +433,7 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize) -> Result<bool> 
         }
         drop(slot);
     }
+    finishing.store(true, Ordering::SeqCst);
     if existed {
         r.to.finish(&to).await?;
     } else {

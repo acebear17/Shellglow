@@ -123,7 +123,9 @@ pub(crate) fn judge(sddl: &str, me: &str) -> Access {
         };
         // Entries that deny, or only pass down to what is made inside, let no one in here.
         let allows = matches!(*kind, "A" | "OA" | "XA" | "ZA");
-        if !allows || flags.contains("IO") {
+        // Flags are two letters each, run together (`OICIIO`): `CIOI` holds no IO, though the letters line up.
+        let inherit_only = flags.as_bytes().chunks(2).any(|f| f == b"IO");
+        if !allows || inherit_only {
             continue;
         }
         if !(is_me(sid) || matches!(*sid, "SY" | "S-1-5-18" | "BA" | "S-1-5-32-544" | "OW")) {
@@ -202,6 +204,9 @@ mod tests {
         let inherited =
             format!("O:{ME}G:S-1-5-21-1-2-3-513D:AI(A;ID;FA;;;{ME})(A;OICIIO;GA;;;CO)(D;;FA;;;WD)");
         assert_eq!(judge(&inherited, ME), Access::Private);
+        // Passed down to children and applying here too: `CI` then `OI` reads as IO only across the two.
+        assert_eq!(judge(&format!("O:{ME}D:(A;CIOI;FA;;;WD)(A;;FA;;;{ME})"), ME), Access::Wider);
+        assert_eq!(judge(&format!("O:{ME}D:(A;CIOI;FA;;;{ME})"), ME), Access::Private);
         assert_eq!(judge(&format!("O:{ME}D:(A;;FR;;;BU)(A;;FA;;;{ME})"), ME), Access::Wider);
         assert_eq!(judge(&format!("O:{ME}D:(A;;FA;;;WD)"), ME), Access::Wider);
         assert_eq!(judge(&format!("O:{ME}D:NO_ACCESS_CONTROL"), ME), Access::Wider);

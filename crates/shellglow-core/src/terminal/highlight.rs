@@ -14,7 +14,9 @@ pub struct Rule {
 #[derive(Clone)]
 pub struct Highlighter {
     rules: Vec<(regex::Regex, u8)>,
-    any: RegexSet,
+    /// Which rules can match a line, found in one pass; `None` when the set couldn't be built, and each rule
+    /// is tried on its own instead.
+    any: Option<RegexSet>,
 }
 
 fn rule(name: &str, pattern: &str, color: u8) -> Rule {
@@ -59,6 +61,9 @@ pub fn built_in(set: &str) -> Vec<Rule> {
     r
 }
 
+/// The most memory one rule's compiled pattern may take.
+const SIZE_LIMIT: usize = 1 << 20;
+
 impl Highlighter {
     /// Build from rules; bad patterns are skipped and their names returned.
     pub fn new(rules: &[Rule]) -> (Self, Vec<String>) {
@@ -66,7 +71,7 @@ impl Highlighter {
         let mut pats = Vec::new();
         let mut bad = Vec::new();
         for r in rules {
-            match regex::RegexBuilder::new(&r.pattern).size_limit(1 << 20).build() {
+            match regex::RegexBuilder::new(&r.pattern).size_limit(SIZE_LIMIT).build() {
                 Ok(rx) => {
                     ok.push((rx, r.color.min(15)));
                     pats.push(r.pattern.clone());
@@ -74,7 +79,9 @@ impl Highlighter {
                 Err(_) => bad.push(r.name.clone()),
             }
         }
-        let any = RegexSet::new(&pats).unwrap_or_else(|_| RegexSet::empty());
+        // Each rule within the same limit as on its own.
+        let limit = SIZE_LIMIT.saturating_mul(pats.len().max(1));
+        let any = regex::RegexSetBuilder::new(&pats).size_limit(limit).build().ok();
         (Self { rules: ok, any }, bad)
     }
     pub fn is_empty(&self) -> bool {
@@ -82,11 +89,19 @@ impl Highlighter {
     }
     /// Character spans of a line and the palette colour for each; earlier rules win.
     pub fn spans(&self, line: &str) -> Vec<(std::ops::Range<usize>, u8)> {
-        if self.rules.is_empty() || line.is_empty() || line.len() > 2000 || !self.any.is_match(line) {
+        if self.rules.is_empty()
+            || line.is_empty()
+            || line.len() > 2000
+            || self.any.as_ref().is_some_and(|any| !any.is_match(line))
+        {
             return Vec::new();
         }
+        let matching: Vec<usize> = match &self.any {
+            Some(any) => any.matches(line).into_iter().collect(),
+            None => (0..self.rules.len()).collect(),
+        };
         let mut out: Vec<(std::ops::Range<usize>, u8)> = Vec::new();
-        for i in self.any.matches(line) {
+        for i in matching {
             let Some((rx, color)) = self.rules.get(i) else { continue };
             for m in rx.find_iter(line) {
                 let start = line.get(..m.start()).map_or(0, |s| s.chars().count());
@@ -116,6 +131,15 @@ mod tests {
         let (h, bad) = Highlighter::new(&[rule("x", "(", 1), rule("y", "b", 2)]);
         assert_eq!(bad, ["x"]);
         assert_eq!(h.spans("abc"), [(1..2, 2)]);
+    }
+    #[test]
+    fn without_the_set_each_rule_is_tried_on_its_own() {
+        let (h, _) = Highlighter::new(&built_in("standard"));
+        assert!(h.any.is_some());
+        let alone = Highlighter { any: None, ..h.clone() };
+        for line in ["é ERROR at 10.0.0.1:22", "nothing here", "warning: x failed"] {
+            assert_eq!(alone.spans(line), h.spans(line), "{line}");
+        }
     }
     #[test]
     fn every_set_compiles() {

@@ -95,15 +95,9 @@ fn read_all(mut from: impl Read) -> std::result::Result<Zeroizing<Vec<u8>>, Unre
         if n == 0 {
             return Ok(all);
         }
-        if all.len() + n > MAX_OUTPUT {
+        if !crate::wiped::extend_within(&mut all, piece.get(..n).ok_or(Unread::Broken)?, MAX_OUTPUT) {
             return Err(Unread::TooMuch);
         }
-        if all.len() + n > all.capacity() {
-            let mut bigger = Zeroizing::new(Vec::with_capacity(all.capacity() * 2));
-            bigger.extend_from_slice(&all);
-            all = bigger;
-        }
-        all.extend_from_slice(piece.get(..n).ok_or(Unread::Broken)?);
     }
 }
 

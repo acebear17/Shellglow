@@ -197,9 +197,7 @@ impl Scan {
 
 /// Random bytes from the system.
 fn random<const N: usize>() -> Result<Zeroizing<[u8; N]>> {
-    let mut b = Zeroizing::new([0u8; N]);
-    getrandom::fill(&mut *b).map_err(|_| Error::Protocol("no random numbers to be had".into()))?;
-    Ok(b)
+    super::crypto::random::<N>().map_err(|_| Error::Protocol("no random numbers to be had".into()))
 }
 
 /// Base64 decoded into memory that is wiped, sized at once so nothing is left behind.
@@ -722,10 +720,14 @@ async fn reach() -> Result<Box<dyn Duplex>> {
     let name = format!(r"\\.\pipe\org.keepassxc.KeePassXC.BrowserServer_{user}");
     let pipe = tokio::net::windows::named_pipe::ClientOptions::new().open(&name).map_err(|_| closed())?;
     // Only a KeePassXC of this account: a pipe another account made first under this name is never spoken to.
-    if !shellglow_osbind::pipe_server_is_mine(&pipe).unwrap_or(false) {
-        return Err(closed());
+    match shellglow_osbind::pipe_server_is_mine(&pipe) {
+        Ok(true) => Ok(Box::new(pipe)),
+        Ok(false) => Err(closed()),
+        // Never spoken to either, but not said to be closed: something is there that couldn't be checked.
+        Err(e) => {
+            Err(Error::Connect(format!("KeePassXC's connection couldn't be checked as this account's: {e}")))
+        }
     }
-    Ok(Box::new(pipe))
 }
 
 impl LocalKeePassXc {
@@ -819,7 +821,11 @@ impl KeePassXcConn for LocalConn {
                     if n == 0 {
                         return Err(Error::Connect("KeePassXC closed the connection".into()));
                     }
-                    if !super::passbolt::grow(&mut buf, chunk.get(..n).unwrap_or_default(), MOST_MESSAGE) {
+                    if !crate::wiped::extend_within(
+                        &mut buf,
+                        chunk.get(..n).unwrap_or_default(),
+                        MOST_MESSAGE,
+                    ) {
                         return Err(Error::Protocol("KeePassXC's answer is too large".into()));
                     }
                 }
