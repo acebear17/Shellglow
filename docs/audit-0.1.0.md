@@ -1,0 +1,55 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# 0.1.0 security and release audit
+
+Reviewed on 2026-12-10. This records findings and verification, not a guarantee that the
+software has no vulnerabilities. The implementation audit is in PR #3.
+
+## Follow-up findings
+
+- **AI folder-denial bypass:** POSIX paths such as `//tmp/../var/secret/x` could evade a
+  refusal for `/var/secret`. The UNC interpretation retained `tmp` before the POSIX
+  comparison. Refusals now interpret each root before normalising dot components,
+  including the configured refusal and file requests. The regression failed with
+  `Allow` before the fix and passes afterwards. Allow-list matching remains strict.
+- **Release test environment:** Windows release tests ran in PowerShell without Git's
+  POSIX utilities. The firewall regression failed locally with `chmod: command not
+  found`. Release tests now run in Bash, as they do in regular CI.
+- **Dependency-check coverage:** `cargo deny` checked x64 only, while releases also
+  ship ARM64. Its target list now includes Windows and Linux on both architectures.
+
+## CodeQL triage
+
+The initial scan of `main` reported 79 alerts. Locations and call sites were reviewed;
+the scanner's severity alone is not evidence that production credentials are exposed.
+
+| Alerts | Assessment |
+|---|---|
+| 1–30, 32–76 | Test fixtures, cryptographic known-answer vectors, or test assertions checking that synthetic secrets are absent. Alert 73 concerns a generated UUID in a test. These are not production credentials or production logging. |
+| 31 | The empty default argument in the FTP command parser. It is not a built-in password: authentication compares the argument with the configured credential. |
+| 78–79 | SHA-256 digests used transiently to compare incoming and configured credentials, not persisted password hashes. The vault's password derivation uses Argon2id. |
+| 77 | Real legacy-protocol limitation: traditional VNC authentication requires DES. It does not provide secure transport. The client supports verified TLS and SSH tunnelling, can require encryption, and reports unencrypted exposure. This warning must not be described as a false positive. |
+
+## Existing limitations
+
+- `deny.toml` documents accepted rPGP dependency advisories under ADR 0023. The latest
+  rPGP checked, 0.22.0, still requires RSA 0.9.10 and curve25519-dalek 4.1.3, so simply
+  upgrading it would not remove those advisories. No advisory was added to the ignore
+  list during this follow-up audit.
+- Protocols explicitly supported for compatibility include unencrypted FTP, HTTP,
+  Telnet, TFTP and VNC. Their warnings, opt-in operation and transport controls matter;
+  supporting them is not a claim that those protocols are secure on hostile networks.
+- ADR 0019 uses an Ed25519-signed checksum list for release authenticity. This is
+  separate from Windows Authenticode or native package signatures.
+- Memory locking, crash-dump prevention, trusted X11 forwarding, typed vault errors
+  and remaining theme-token cleanup are not resolved by this audit. Architectural
+  changes remain subject to the repository's ADR process.
+
+## Verification
+
+- The POSIX path regression was observed failing before the fix.
+- All 123 access tests passed on Windows after the fix.
+- Full Windows workspace tests, formatting, Clippy with warnings denied, generated
+  policy verification and the unsafe-code boundary check passed.
+- `cargo deny check` passed with all four release targets selected, subject to the
+  existing documented advisory exceptions.
+- Final CI, release trial and installed-artifact checks must pass before publishing.

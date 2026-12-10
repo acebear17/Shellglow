@@ -88,7 +88,9 @@ jobs:
             if ($p.ExitCode -ne 0) { throw "LLVM install ended with $($p.ExitCode)" }
             "$env:ProgramFiles\LLVM\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
           }
+      # Tests launch Git's POSIX utilities on Windows, just as the regular CI job does.
       - run: cargo test --locked --workspace
+        shell: bash
       - run: cargo build --locked --release
       - run: dotnet tool restore
         working-directory: packaging/windows

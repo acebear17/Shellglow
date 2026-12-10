@@ -917,22 +917,30 @@ fn refusals(g: &Grant, r: &Request, a: Option<&Analysis>, path: Option<&str>) ->
         }
     }
     for folder in &g.path_deny {
+        // Interpret POSIX roots before removing `..`: a UNC server name cannot be climbed above,
+        // but the first directory of a POSIX path can.
+        let Ok(posix) = paths::normalise(&paths::as_posix(folder)) else {
+            return deny("a rule for this host is not valid");
+        };
         let Ok(folder) = paths::normalise(folder) else { return deny("a rule for this host is not valid") };
         // Also as Windows reads names, where `private.` and `private::$DATA` are `private`, and as POSIX reads a
         // path that starts with `//`, which is `/` there. Only refusals are compared this way: an allow list
         // compared loosely would let more through.
-        let folders = [folder.clone(), paths::as_posix(&folder)];
+        let folders = [folder.clone(), posix];
         let wide = folders.clone().map(|f| paths::folded(&f));
         let inside = |p: &str| {
-            paths::normalise(p).is_ok_and(|p| {
-                [paths::as_posix(&p), p].iter().any(|p| {
-                    let folded = paths::folded(p);
-                    folders.iter().any(|f| paths::within(p, f, true))
+            [p.to_string(), paths::as_posix(p)].iter().any(|p| {
+                paths::normalise(p).is_ok_and(|p| {
+                    let folded = paths::folded(&p);
+                    folders.iter().any(|f| paths::within(&p, f, true))
                         || wide.iter().any(|f| paths::within(&folded, f, true))
                 })
             })
         };
-        if path.is_some_and(inside) || a.is_some_and(|a| mentions(a, &inside)) {
+        if r.path.as_deref().is_some_and(inside)
+            || path.is_some_and(inside)
+            || a.is_some_and(|a| mentions(a, &inside))
+        {
             return deny("a rule refuses this folder");
         }
         if a.is_some_and(|a| mentions(a, &|w| may_lead_into(w, &folder))) {
@@ -1395,6 +1403,11 @@ mod tests {
             assert!(denied(&run(&p, bad)), "{bad:?} -> {:?}", run(&p, bad));
         }
         assert!(denied(&file(&p, Tool::ReadFile, "//var/secret/x")));
+        // POSIX `..` can also walk above the first component after `//`.
+        for bad in ["cat //tmp/../var/secret/x", "cat //tmp/a/../../var/secret/x"] {
+            assert!(denied(&run(&p, bad)), "{bad:?} -> {:?}", run(&p, bad));
+        }
+        assert!(denied(&file(&p, Tool::ReadFile, "//tmp/../var/secret/x")));
         let mut send = Request::new(Tool::SendInput, host("a"), NOW);
         send.shell = Shell::Posix;
         send.command = Some("cat //var/secret/x\n".into());
@@ -1403,6 +1416,9 @@ mod tests {
         // A refusal written with a doubled slash holds for the single one too.
         let mut g = grant(Scope::All, Mode::Allow);
         g.path_deny = vec!["//var/secret".into()];
+        assert!(denied(&run(&on(vec![g]), "cat /var/secret/x")));
+        let mut g = grant(Scope::All, Mode::Allow);
+        g.path_deny = vec!["//tmp/../var/secret".into()];
         assert!(denied(&run(&on(vec![g]), "cat /var/secret/x")));
     }
 
