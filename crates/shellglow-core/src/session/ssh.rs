@@ -173,6 +173,8 @@ const DIRECT_TIME: Duration = Duration::from_secs(30);
 /// How long a request the caller stopped waiting for is still listened to, to close what it opens. A server
 /// that never answers mustn't keep the connection for ever.
 const LATE_TIME: Duration = Duration::from_secs(5 * 60);
+/// How long a goodbye may take to be queued: a server that has stopped reading mustn't hold whoever says it.
+const CLOSE_TIME: Duration = Duration::from_secs(5);
 
 /// Places for channels the server opens; each is given back when its channel ends.
 struct Slots(Arc<tokio::sync::Semaphore>);
@@ -1207,15 +1209,19 @@ impl Ssh {
         let (send, receive) = tokio::sync::oneshot::channel();
         let (ssh, bind) = (self.clone(), bind.to_owned());
         tokio::spawn(async move {
-            let result = ssh.listen_inner(&bind, port, to).await.map(|port| PendingListener {
+            let result = ssh.listen_inner(&bind, port, to).await.map(|(port, agreed)| PendingListener {
                 ssh: ssh.clone(),
                 bind,
                 port: Some(port),
+                agreed,
             });
             let _ = send.send(result);
         });
         let mut pending = receive.await.map_err(|_| Error::Cancelled)??;
-        pending.port.take().ok_or(Error::Cancelled)
+        let port = pending.port.take().ok_or(Error::Cancelled)?;
+        // Only now that someone has the forward may its connections go on.
+        pending.agreed.send_replace(true);
+        Ok(port)
     }
 
     /// Ask the server to listen, giving the port it answers with. One silent for `late` has its connection
@@ -1230,7 +1236,7 @@ impl Ssh {
         }
     }
 
-    async fn listen_inner(&self, bind: &str, port: u16, to: Route) -> Result<u16> {
+    async fn listen_inner(&self, bind: &str, port: u16, to: Route) -> Result<(u16, watch::Sender<bool>)> {
         let routes = || self.shared.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let refused = || Error::Denied(format!("the server won't listen on port {port}"));
         if port != 0 {
@@ -1242,18 +1248,14 @@ impl Ssh {
                 routes().remove(&u32::from(port));
                 return Err(refused());
             }
-            agreed.send_replace(true);
-            return Ok(port);
+            return Ok((port, agreed));
         }
         let got = self.ask_to_listen(bind, 0, LATE_TIME).await.ok_or_else(refused)?;
         // The server chose it, so it isn't believed blindly: it must be a port, and not another forward's.
         let kept = match u16::try_from(got).ok().filter(|p| *p != 0) {
             None => Err(Error::Protocol("the server answered with no real port".into())),
             Some(chosen) => match self.claim(got, to) {
-                Some(agreed) => {
-                    agreed.send_replace(true);
-                    Ok(chosen)
-                }
+                Some(agreed) => Ok((chosen, agreed)),
                 None => Err(Error::Denied(format!("port {chosen} is already forwarded"))),
             },
         };
@@ -1271,7 +1273,8 @@ impl Ssh {
         Ok(self.handle.cancel_tcpip_forward(bind, u32::from(port)).await?)
     }
     pub async fn close(&self) {
-        let _ = self.handle.disconnect(russh::Disconnect::ByApplication, "", "").await;
+        let goodbye = self.handle.disconnect(russh::Disconnect::ByApplication, "", "");
+        let _ = tokio::time::timeout(CLOSE_TIME, goodbye).await;
     }
 }
 
@@ -1352,6 +1355,8 @@ struct PendingListener {
     ssh: Ssh,
     bind: String,
     port: Option<u16>,
+    /// Dropped unsaid, it refuses what is waiting on the forward.
+    agreed: watch::Sender<bool>,
 }
 impl Drop for PendingListener {
     fn drop(&mut self) {
@@ -1570,11 +1575,15 @@ mod tests {
             let call =
                 tokio::spawn(async move { copy.listen("127.0.0.1", port, ("127.0.0.1".into(), 80)).await });
             delayed.started.notified().await;
+            // A chosen port has its route before the server answers.
+            let agreed = ssh.shared.routes.lock().unwrap().get(&u32::from(port)).map(|r| r.1.clone());
             call.abort();
             assert!(call.await.unwrap_err().is_cancelled());
             delayed.release.notify_one();
             tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
             assert!(ssh.shared.routes.lock().unwrap().is_empty());
+            // Nobody took the forward, so nothing that arrived for it was ever let through.
+            assert!(agreed.is_none_or(|a| !*a.borrow()));
             ssh.close().await;
         }
     }

@@ -29,7 +29,7 @@ software has no vulnerabilities. The implementation audit is in PR #3.
 - Downloads remove partial files on cancellation. SSH setup retains cleanup ownership until late replies
   arrive, then closes abandoned channels and listeners.
 - A database from before the rename keeps its file name, so no start can find it moved from under it.
-  Journals under the new name beside it stop startup and every file is preserved.
+  While no database has the new name, journals under it stop startup and every file is preserved.
 - PIN writes share the process lock used by temporary-file cleanup. HTTP usernames containing a colon are
   refused before listening. SVG attribute checks use XML context instead of scanning description text.
 - Monitor backoff never shortens a configured interval, certificate filenames survive export, literal
