@@ -14,7 +14,7 @@ mod tests;
 
 pub use web::{Chunks, Fetched, GitHub, Web};
 
-use crate::tools::Cancel;
+use crate::tools::{Cancel, hex};
 use crate::{Error, Result};
 use base64::Engine as _;
 use serde::Deserialize;
@@ -234,6 +234,23 @@ struct ReleaseFile {
     digest: Option<String>,
 }
 
+/// A downloaded file that checked out.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Downloaded {
+    pub path: PathBuf,
+    /// Its SHA-256 (lowercase hex), as the release lists it: checked again just before it is installed.
+    pub sha256: String,
+}
+
+/// Checks that the file at `path` still has the SHA-256 it was downloaded with. Time passes between the download
+/// and the install, so the file is read again right before its installer starts.
+pub async fn unchanged(path: &Path, sha256: &str) -> Result<()> {
+    if sha256_of(path.to_path_buf()).await? == sha256 {
+        return Ok(());
+    }
+    Err(Error::Denied(format!("{} changed after it was checked, so it isn't installed", path.display())))
+}
+
 /// Finds, fetches and checks new versions.
 pub struct Updater {
     web: Arc<dyn Web>,
@@ -344,15 +361,16 @@ impl Updater {
         }))
     }
 
-    /// Downloads the offer's file into `folder`, checking it on the way, and gives where it is. `progress` hears
-    /// the bytes so far and the whole size. A file that doesn't check out is removed.
+    /// Downloads the offer's file into `folder`, checking it on the way, and gives where it is with the SHA-256
+    /// it checked out with. `progress` hears the bytes so far and the whole size. A file that doesn't check out
+    /// is removed.
     pub async fn download(
         &self,
         offer: &Offer,
         folder: &Path,
         progress: &(dyn Fn(u64, u64) + Send + Sync),
         cancel: &Cancel,
-    ) -> Result<PathBuf> {
+    ) -> Result<Downloaded> {
         let file = offer.file.as_ref().ok_or_else(|| Error::NotFound("a file for this computer".into()))?;
         let sums = offer.sums.as_ref().ok_or_else(|| Error::Denied(format!("the release has no {SUMS}")))?;
         let list = cancel.guard(self.small(&sums.url, MAX_SUMS)).await??;
@@ -373,7 +391,7 @@ impl Updater {
         // Already here from before, and the same file: nothing to fetch.
         if sha256_of(done.clone()).await.is_ok_and(|have| have == want) {
             progress(file.size, file.size);
-            return Ok(done);
+            return Ok(Downloaded { path: done, sha256: want });
         }
         let part = folder.join(format!("{}.part", file.name));
         let fetched = cancel.guard(self.fetch_to(file, &part, progress)).await;
@@ -395,7 +413,7 @@ impl Updater {
             let _ = tokio::fs::remove_file(&part).await;
             return Err(e.into());
         }
-        Ok(done)
+        Ok(Downloaded { path: done, sha256: want })
     }
 
     async fn fetch_to(
@@ -530,10 +548,6 @@ fn verify(key: &[u8; 32], list: &[u8], signature: &[u8]) -> Result<()> {
     ring::signature::UnparsedPublicKey::new(&ring::signature::ED25519, key)
         .verify(list, &signature)
         .map_err(|_| refused())
-}
-
-fn hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 /// The SHA-256 of a file, read away from the threads that serve the network.

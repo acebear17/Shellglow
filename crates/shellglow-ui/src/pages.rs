@@ -238,10 +238,16 @@ impl Ui {
         );
     }
     pub fn forward_copy(&self, id: &str) {
-        if let Ok(Some(mut f)) = self.core.store.get::<Forward>(id) {
-            f.id = String::new();
-            f.auto_start = false;
-            let _ = self.core.store.put(&f);
+        match self.core.store.get::<Forward>(id) {
+            Ok(Some(mut f)) => {
+                f.id = String::new();
+                f.auto_start = false;
+                if let Err(e) = self.core.store.put(&f) {
+                    self.toast_error(&e);
+                }
+            }
+            Ok(None) => {}
+            Err(e) => self.toast_error(&e),
         }
         self.refresh_forwards();
     }
@@ -660,7 +666,9 @@ impl Ui {
     pub fn log_mark(&self, id: &str) {
         if let Some(mut l) = self.core.store.logs().unwrap_or_default().into_iter().find(|l| l.id == id) {
             l.bookmarked = !l.bookmarked;
-            let _ = self.core.store.put_log(&l);
+            if let Err(e) = self.core.store.put_log(&l) {
+                self.toast_error(&e);
+            }
         }
         self.refresh_logs();
     }
@@ -1613,11 +1621,23 @@ impl Ui {
         }
     }
     pub fn refresh_approvals(&self) {
+        // Asked twice a second: nothing is built while nothing is asked, or while the same requests are shown.
+        let pending = self.core.approvals.pending();
+        // Every window shows the questions: the banner over a tab in another window answers them too.
+        let shown = slint::ComponentHandle::global::<Api>(&self.app).get_approvals();
+        if pending.is_empty() && shown.row_count() == 0 {
+            return;
+        }
+        // For a moment after the list changes nothing can be allowed: another request may have moved under the
+        // pointer.
+        let calm = self.approvals_at.get().is_none_or(|t| t.elapsed() > APPROVAL_SETTLE);
+        let ids: Vec<i32> = pending.iter().filter_map(|p| crate::ui::small(p.id)).collect();
+        let same = ids.len() == shown.row_count() && ids.iter().zip(shown.iter()).all(|(a, b)| *a == b.id);
+        if same {
+            return self.each_window(|a| a.set_approvals_calm(calm));
+        }
         let programs = self.core.programs();
-        let rows: Vec<ApprovalRow> = self
-            .core
-            .approvals
-            .pending()
+        let rows: Vec<ApprovalRow> = pending
             .into_iter()
             .filter_map(|p| Some((crate::ui::small(p.id)?, p)))
             .map(|(id, p)| ApprovalRow {
@@ -1636,16 +1656,6 @@ impl Ui {
                 host: p.host.and_then(|h| self.core.host(&h)).map(|h| h.label).unwrap_or_default().into(),
             })
             .collect();
-        // For a moment after the list changes nothing can be allowed: another request may have moved under the
-        // pointer.
-        let calm = self.approvals_at.get().is_none_or(|t| t.elapsed() > APPROVAL_SETTLE);
-        // Every window shows the questions: the banner over a tab in another window answers them too.
-        let shown = slint::ComponentHandle::global::<Api>(&self.app).get_approvals();
-        let same =
-            rows.len() == shown.row_count() && rows.iter().zip(shown.iter()).all(|(a, b)| a.id == b.id);
-        if same {
-            return self.each_window(|a| a.set_approvals_calm(calm));
-        }
         self.notice_new(&rows);
         let rows = model(rows);
         self.approvals_at.set(Some(std::time::Instant::now()));

@@ -50,8 +50,15 @@ jobs:
       - id: find
         if: github.event_name == 'pull_request'
         env: { GH_TOKEN: "${{ github.token }}" }
+        # A merge of documentation alone measures nothing: the newest of the last 20 that kept its budget results.
         run: |
-          id=$(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success -L 1 --json databaseId -q '.[0].databaseId' || true)
+          id=""
+          for run in $(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success -L 20 --json databaseId -q '.[].databaseId' || true); do
+            kept=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
+              -q '[.artifacts[] | select((.name | startswith("budgets-main-")) and (.expired | not))] | length' || echo 0)
+            if [ "${kept:-0}" -gt 0 ]; then id=$run; break; fi
+          done
+          [ -n "$id" ] || echo "::warning::no run on main has budget results: the budgets are only reported"
           echo "id=$id" >> "$GITHUB_OUTPUT"
   # Formatting, lints and every test, on each platform.
   check:
@@ -138,7 +145,8 @@ jobs:
           for t in budgets startup idle renderer; do
             path=$(grep -o "\"executable\":\"[^\"]*[/\\\\]$t-[^\"]*\"" "$RUNNER_TEMP/built.json" | head -1 | cut -d'"' -f4 | sed 's#\\\\#/#g')
             [ -n "$path" ] || { echo "no test program for $t"; exit 1; }
-            echo "$t=$path" >> "$RUNNER_TEMP/programs"
+            # Read back as shell: quoted, so a path with spaces stays one word.
+            printf "%s='%s'\n" "$t" "$(printf '%s' "$path" | sed "s/'/'\\\\''/g")" >> "$RUNNER_TEMP/programs"
           done
           cat "$RUNNER_TEMP/programs"
       # Budgets (ADR 0004 #1): three runs, their median compared with main's; more than 5 % worse fails. Then the
@@ -190,10 +198,17 @@ jobs:
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: cargo install --locked slint-tr-extractor --version 1.19.1
+      - run: command -v msgcat || { sudo apt-get update -qq && sudo apt-get install -y -qq gettext; }
+      # Every entry whole, in both: its context, its words however they are wrapped (and their plural) and the note
+      # for translators, but not where it was found, nor the header with its date. msgcat also refuses a template
+      # gettext can't read.
       - run: |
           cd crates/shellglow-ui
           slint-tr-extractor -o /tmp/new.pot -d shellglow-ui --package-name Shellglow ui/*.slint
-          diff <(grep ^msgid /tmp/new.pot | sort -u) <(grep ^msgid ../../i18n/shellglow-ui.pot | tr -d '\r' | sort -u)
+          entries() { msgcat --no-location --no-wrap --sort-output -o "$2" "$1" && sed -i '1,/^$/d' "$2"; }
+          entries /tmp/new.pot /tmp/new.entries
+          entries ../../i18n/shellglow-ui.pot /tmp/kept.entries
+          diff /tmp/new.entries /tmp/kept.entries
   openssh:
     needs: baseline
     if: needs.baseline.outputs.code == 'true'

@@ -92,8 +92,8 @@ export global Theme {
     out property <duration> m-pop: still ? 0ms : 160ms;
     out property <duration> m-sheet: still ? 0ms : 240ms;
     // The About page's logo breathing in, or out.
-    out property <duration> m-breath: 2600ms;
+    out property <duration> m-breath: still ? 0ms : 2600ms;
     // Once round, for the ring that says something is being worked on.
-    out property <duration> m-spin: 900ms;
+    out property <duration> m-spin: still ? 0ms : 900ms;
     out property <easing> e-out: cubic-bezier(0.16, 1, 0.3, 1);
 }

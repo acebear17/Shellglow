@@ -193,12 +193,13 @@ impl Cli {
         if out.success {
             return Ok(Ok(out));
         }
-        // In small letters in a copy that is wiped: what it printed may hold something secret. The words
-        // looked for are plain ASCII, so the bytes are compared as they are.
-        let mut said = Zeroizing::new(out.stderr.clone());
-        said.make_ascii_lowercase();
+        // Compared in place, whatever the case, without a copy: what it printed may hold something secret. The
+        // words looked for are plain ASCII, so the bytes are compared as they are.
+        let said = &out.stderr;
         let has = |words: &[&str]| {
-            words.iter().any(|w| !w.is_empty() && said.windows(w.len()).any(|x| x == w.as_bytes()))
+            words
+                .iter()
+                .any(|w| !w.is_empty() && said.windows(w.len()).any(|x| x.eq_ignore_ascii_case(w.as_bytes())))
         };
         Ok(Err(if has(self.mfa) {
             Trouble::Mfa

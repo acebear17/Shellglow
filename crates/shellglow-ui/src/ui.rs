@@ -742,6 +742,9 @@ impl Ui {
     }
     /// An engine error, in the person's language where the kind is known.
     pub fn explain(&self, e: &Error) -> String {
+        if let Some((id, a)) = crate::outside::words(e) {
+            return self.say(id, a, "");
+        }
         let t = e.to_string();
         let rest = |p: &str| t.strip_prefix(p).unwrap_or(&t).to_string();
         match e {

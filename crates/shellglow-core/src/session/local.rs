@@ -120,7 +120,13 @@ pub fn on_path(name: &str) -> bool {
     if name.contains('/') || name.contains('\\') {
         return std::path::Path::new(name).exists();
     }
-    std::env::var_os("PATH").is_some_and(|p| std::env::split_paths(&p).any(|d| d.join(name).is_file()))
+    std::env::var_os("PATH").is_some_and(|p| in_folders(&p, name))
+}
+
+/// Whether `name` is a file in one of the folders listed in `path`. A relative folder (or an empty entry,
+/// which means the current one) depends on where Shellglow was started, so it doesn't count.
+fn in_folders(path: &std::ffi::OsStr, name: &str) -> bool {
+    std::env::split_paths(path).filter(|d| d.is_absolute()).any(|d| d.join(name).is_file())
 }
 
 /// The names of the installed WSL systems, from the list Windows keeps. Asking `wsl.exe` would start its
@@ -289,6 +295,14 @@ pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn only_absolute_folders_on_the_path_count() {
+        // Tests run in the crate's folder, which has this file.
+        let here = std::env::current_dir().unwrap();
+        assert!(in_folders(here.as_os_str(), "Cargo.toml"));
+        let relative = std::env::join_paths([".", ""]).unwrap();
+        assert!(!in_folders(&relative, "Cargo.toml"));
+    }
     #[tokio::test]
     async fn runs_a_program_and_reports_its_end() {
         let (path, args) =

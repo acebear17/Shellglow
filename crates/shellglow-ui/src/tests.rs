@@ -2246,6 +2246,22 @@ fn programs_are_not_started_by_opening_them() {
 }
 
 #[test]
+fn what_could_not_be_opened_outside_is_said_by_the_window() {
+    use shellglow_core::Error;
+    let w = world();
+    let e = crate::outside::open_link("file:///example").unwrap_err();
+    assert_eq!(w.ui.explain(&e), "Links of that kind aren't opened");
+    assert_eq!(w.ui.explain(&Error::NotFound("mstsc isn't installed".into())), "mstsc isn't installed");
+    assert_eq!(w.ui.explain(&Error::Invalid("that isn't an address".into())), "That isn't an address");
+    // Longer words from elsewhere are kept as they were said.
+    let other = Error::NotFound("Proton's program (pass-cli) isn't installed".into());
+    assert_eq!(
+        w.ui.explain(&other),
+        "That didn't work. not found: Proton's program (pass-cli) isn't installed"
+    );
+}
+
+#[test]
 fn a_pane_becomes_a_tab_and_a_tab_goes_back_beside_another() {
     let w = world();
     let ui = &w.ui;
@@ -3751,20 +3767,15 @@ fn a_sign_in_without_linking_leaves_the_host_as_it_was() {
     use shellglow_core::session::Question;
     let w = world();
     let ui = &w.ui;
-    let login = kept_login(&w, "Skyline Backend VPS Login", "almalinux");
+    let login = kept_login(&w, "Web backend login", "admin");
     let host = ui
         .core
-        .save_host(shellglow_core::model::Host { address: "57.131.164.141".into(), ..Default::default() })
+        .save_host(shellglow_core::model::Host { address: "192.0.2.141".into(), ..Default::default() })
         .unwrap();
     let core = ui.core.clone();
     let (tx, rx) = std::sync::mpsc::channel();
     w._rt.spawn(async move {
-        let q = Question::SignIn {
-            host: "57.131.164.141".into(),
-            port: 22,
-            user: "almalinux".into(),
-            retry: false,
-        };
+        let q = Question::SignIn { host: "192.0.2.141".into(), port: 22, user: "admin".into(), retry: false };
         let _ = tx.send(core.ask_for_test(q).await);
     });
     for _ in 0..200 {
@@ -3776,7 +3787,7 @@ fn a_sign_in_without_linking_leaves_the_host_as_it_was() {
     let p = ui.core.questions().remove(0);
     ui.core.offer_for_test(p.id, Some(host.clone()), vec![login]);
     ui.show_question();
-    press(ui, "From Passbolt: Skyline Backend VPS Login (almalinux)");
+    press(ui, "From Passbolt: Web backend login (admin)");
     assert!(rx.recv_timeout(std::time::Duration::from_secs(10)).is_ok());
     assert_eq!(ui.core.host(&host).unwrap().options.password, None);
 }
@@ -3871,7 +3882,7 @@ fn a_host_without_a_password_can_take_a_login_from_a_password_manager() {
     let ui = &w.ui;
     let a = ui.api();
     let here = kept_login(&w, "web-01", "deploy");
-    let other = kept_login(&w, "Skyline Backend VPS Login", "almalinux");
+    let other = kept_login(&w, "Web backend login", "admin");
     press(ui, "New host");
     let mut f = a.get_form();
     f.address = "192.0.2.215".into();
@@ -3887,9 +3898,9 @@ fn a_host_without_a_password_can_take_a_login_from_a_password_manager() {
     let shown: Vec<String> = a.get_form_logins().iter().map(Into::into).collect();
     assert_eq!(shown, ["From Passbolt: web-01 (deploy)"]);
     // Every one, by name.
-    ui.form_find_logins("skyline");
+    ui.form_find_logins("backend");
     let shown: Vec<String> = a.get_form_logins().iter().map(Into::into).collect();
-    assert_eq!(shown, ["From Passbolt: Skyline Backend VPS Login (almalinux)"]);
+    assert_eq!(shown, ["From Passbolt: Web backend login (admin)"]);
     ui.form_find_logins("nothing like it");
     assert_eq!(a.get_form_logins().row_count(), 0);
     ui.form_find_logins("");

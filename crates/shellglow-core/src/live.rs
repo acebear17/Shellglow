@@ -58,6 +58,8 @@ pub struct Live {
     pub recorder: Mutex<Option<Recorder>>,
     pub macro_recorder: Mutex<Option<macros::Recorder>>,
     watchers: Mutex<Vec<mpsc::Sender<String>>>,
+    /// The start of a character the last output to the watchers ended in the middle of.
+    watched_tail: Mutex<Vec<u8>>,
     pub samples: Mutex<Vec<(Instant, Sample)>>,
     /// The name and password typed for this tab, so connecting again doesn't ask. Memory only.
     pub typed: Mutex<Option<(String, crate::secret::Secret)>>,
@@ -116,6 +118,7 @@ impl Live {
             recorder: Mutex::new(None),
             macro_recorder: Mutex::new(None),
             watchers: Mutex::new(Vec::new()),
+            watched_tail: Mutex::new(Vec::new()),
             samples: Mutex::new(Vec::new()),
             typed: Mutex::new(None),
             runs: std::sync::atomic::AtomicU64::new(0),
@@ -374,8 +377,11 @@ impl Live {
         }
         {
             let mut w = lock(&self.watchers);
-            if !w.is_empty() {
-                let text = String::from_utf8_lossy(b).into_owned();
+            let mut tail = lock(&self.watched_tail);
+            if w.is_empty() {
+                tail.clear();
+            } else {
+                let text = whole_text(&mut tail, b);
                 // What isn't read in time is skipped, so a flood doesn't pile up.
                 w.retain(|tx| {
                     !matches!(tx.try_send(text.clone()), Err(mpsc::error::TrySendError::Closed(_)))
@@ -388,10 +394,38 @@ impl Live {
     }
 }
 
+/// `b` after what was kept in `tail` last time, as text. A character cut off at the end is kept in `tail` for the
+/// next piece instead of turning into a replacement mark in both.
+fn whole_text(tail: &mut Vec<u8>, b: &[u8]) -> String {
+    tail.extend_from_slice(b);
+    let len = tail.len();
+    // A UTF-8 character is at most 4 bytes, so an unfinished one is at most 3.
+    let unfinished = (1..=len.min(3)).find(|n| {
+        let end = tail.get(len - n..).unwrap_or_default();
+        matches!(std::str::from_utf8(end), Err(e) if e.valid_up_to() == 0 && e.error_len().is_none())
+    });
+    let rest = tail.split_off(len - unfinished.unwrap_or(0));
+    let text = String::from_utf8_lossy(tail).into_owned();
+    *tail = rest;
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::session::replay;
+    #[test]
+    fn a_character_split_between_pieces_stays_whole() {
+        let mut tail = Vec::new();
+        let all = "é→😀".as_bytes();
+        let pieces: Vec<String> = all.chunks(1).map(|b| whole_text(&mut tail, b)).collect();
+        assert_eq!(pieces.concat(), "é→😀");
+        assert!(tail.is_empty());
+        // Broken bytes in the middle still become one mark each, and an unfinished end waits.
+        assert_eq!(whole_text(&mut tail, b"a\xffb\xe2\x86"), "a\u{fffd}b");
+        assert_eq!(tail, b"\xe2\x86");
+        assert_eq!(whole_text(&mut tail, b"\x92!"), "\u{2192}!");
+    }
     fn live() -> (Arc<Live>, Arc<Mutex<Vec<Notice>>>) {
         let seen: Arc<Mutex<Vec<Notice>>> = Arc::default();
         let s2 = seen.clone();

@@ -77,7 +77,13 @@ pub struct Shared {
 }
 
 impl Shared {
+    /// Hardware addresses are written as [`Reservation::new`] writes them, however they came (a saved list is read
+    /// without it); one that isn't a hardware address can never match and is left out.
     pub fn set_reservations(&self, list: Vec<Reservation>) {
+        let list = list
+            .into_iter()
+            .filter_map(|r| Some(Reservation { mac: show_mac(&parse_mac(&r.mac)?), ..r }))
+            .collect();
         *self.reservations.lock().unwrap_or_else(PoisonError::into_inner) = list;
     }
     pub fn leases(&self) -> Vec<LeaseInfo> {
@@ -507,6 +513,19 @@ mod tests {
         assert!(
             Reservation::new("zz", "10.0.0.1").is_err() && Reservation::new("aabbccddeeff", "x").is_err()
         );
+    }
+
+    #[test]
+    fn a_reservation_matches_however_its_hardware_address_was_written() {
+        // As a saved list is read back: without Reservation::new.
+        let shared = Shared::default();
+        let ip = Ipv4Addr::new(10, 0, 0, 3);
+        let typed = |mac: &str| Reservation { mac: mac.into(), ip };
+        shared.set_reservations(vec![typed("00-00-00-00-00-0A"), typed("not a mac")]);
+        assert_eq!(*shared.reservations.lock().unwrap(), [typed("00:00:00:00:00:0a")]);
+        let mut book = Book::new(range(), shared);
+        let offer = book.answer(&ask(10, DISCOVER, &[]), Instant::now()).unwrap();
+        assert_eq!(offer.what, "offered 10.0.0.3");
     }
 
     fn range() -> DhcpRange {

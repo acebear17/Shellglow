@@ -20,12 +20,12 @@ const PATIENCE: Duration = Duration::from_secs(30);
 const SLOWEST: u64 = 8 * 1024;
 
 /// How long `bytes` may take to go through, at the very slowest.
-fn allowed(bytes: u64) -> Duration {
+pub(super) fn allowed(bytes: u64) -> Duration {
     PATIENCE.saturating_add(Duration::from_secs(bytes / SLOWEST))
 }
 
 /// Do `work`, but within `limit` in all.
-async fn in_all<T>(limit: Duration, work: impl Future<Output = Result<T>>) -> Result<T> {
+pub(super) async fn in_all<T>(limit: Duration, work: impl Future<Output = Result<T>>) -> Result<T> {
     match tokio::time::timeout(limit, work).await {
         Ok(done) => done,
         Err(_) => Err(Error::Connect("too slow: it was given up".into())),
@@ -291,7 +291,8 @@ async fn answer(
     if !host_allowed(request, ctx) {
         return Err(refuse(421, "Unknown host name").into());
     }
-    if ctx.config.password.is_some() && !signed_in(request, peer, ctx) {
+    // A user name alone is asked for too, as FTP does.
+    if (ctx.config.password.is_some() || ctx.config.user.is_some()) && !signed_in(request, peer, ctx) {
         tokio::time::sleep(LOGIN_DELAY).await;
         let header = "WWW-Authenticate: Basic realm=\"Shellglow\", charset=\"UTF-8\"\r\n".into();
         return Err(Refusal { header, ..refuse(401, "Sign-in required") }.into());

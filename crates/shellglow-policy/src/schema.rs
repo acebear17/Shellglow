@@ -304,7 +304,14 @@ impl Schema {
     #[must_use]
     pub fn embedded() -> &'static Self {
         static SCHEMA: OnceLock<Schema> = OnceLock::new();
-        SCHEMA.get_or_init(|| Self::parse(include_str!("../../../policy/schema.toml")).unwrap_or_default())
+        SCHEMA.get_or_init(|| {
+            // The text is compiled in and `embedded_schema_parses_and_is_large_enough` parses it, so this
+            // cannot fail in a build that passed its tests. An empty schema instead would silently drop
+            // every policy, AI limits included: stopping is the safe failure.
+            #[allow(clippy::expect_used)]
+            Self::parse(include_str!("../../../policy/schema.toml"))
+                .expect("the built-in policy schema parses")
+        })
     }
 
     #[must_use]

@@ -1309,3 +1309,75 @@ async fn built_in_variables_are_refused_on_a_server_without_a_posix_shell() {
     assert!(e.contains("POSIX"), "{e}");
     assert_eq!(w.fake.did().iter().filter(|d| d.starts_with("run")).count(), 0);
 }
+
+#[tokio::test]
+async fn the_longest_command_the_rules_accept_is_on_record_as_it_came_in() {
+    let w = world(vec![grant(Scope::All, Mode::Allow)]);
+    let command = format!("echo {}", "x".repeat(10_000));
+    w.call("run_command", json!({"host": "web", "command": command})).await.unwrap();
+    let all = w.gate.audit().query(&AuditFilter::default()).unwrap();
+    assert_eq!(all[0].event, Event::Received);
+    assert_eq!(all[0].detail, Some(format!("host: web, command: {command}")));
+    assert!(all.iter().filter(|e| e.event == Event::Allowed).all(|e| e.detail.as_deref() == Some(&*command)));
+}
+
+#[tokio::test]
+async fn a_running_call_stops_by_itself_when_its_grant_runs_out() {
+    let mut g = grant(Scope::All, Mode::Allow);
+    g.expires_at = Some(NOW + 60);
+    let w = world_with(vec![g], GateOptions { recheck_every: Duration::from_millis(10), ..options() });
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let call = w.start("run_command", json!({"host": "web", "command": "uptime"}));
+    w.until(|w| w.fake.did().iter().any(|d| d.starts_with("run"))).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert_eq!(w.gate.active().len(), 1, "still allowed, so still running");
+    w.clock.advance(61);
+    let ended = tokio::time::timeout(Duration::from_secs(5), call).await.unwrap().unwrap();
+    assert!(matches!(ended, Err(Error::Cancelled)), "{ended:?}");
+    assert!(w.fake.dropped.load(Ordering::SeqCst));
+}
+
+#[tokio::test]
+async fn a_running_call_stops_by_itself_when_ai_access_has_been_on_for_as_long_as_policy_allows() {
+    let w = world_with(
+        vec![grant(Scope::All, Mode::Allow)],
+        GateOptions { recheck_every: Duration::from_millis(10), ..options() },
+    );
+    w.gate.update(|p| {
+        drop(p.tighten(&AccessPolicy { max_session_minutes: Some(1), ..AccessPolicy::default() }))
+    });
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let call = w.start("run_command", json!({"host": "web", "command": "uptime"}));
+    w.until(|w| w.fake.did().iter().any(|d| d.starts_with("run"))).await;
+    w.clock.advance(61);
+    let ended = tokio::time::timeout(Duration::from_secs(5), call).await.unwrap().unwrap();
+    assert!(matches!(ended, Err(Error::Cancelled)), "{ended:?}");
+}
+
+#[tokio::test]
+async fn setting_the_clock_back_does_not_open_what_ran_out() {
+    let mut g = grant(Scope::All, Mode::Allow);
+    g.expires_at = Some(NOW + 60);
+    let w = world(vec![g]);
+    w.call("list_hosts", json!({})).await.unwrap();
+    w.clock.advance(61);
+    assert!(denied(&w.call("list_hosts", json!({})).await));
+    w.clock.set_unix(NOW);
+    assert!(denied(&w.call("list_hosts", json!({})).await), "a grant that ran out stays out");
+    assert!(w.gate.permitted_tools(None).is_empty());
+
+    let w = world(vec![grant(Scope::All, Mode::Allow)]);
+    w.gate.update(|p| {
+        drop(p.tighten(&AccessPolicy { max_session_minutes: Some(1), ..AccessPolicy::default() }))
+    });
+    w.call("list_hosts", json!({})).await.unwrap();
+    w.clock.advance(61);
+    assert!(w.gate.closed().is_some());
+    w.clock.set_unix(NOW + 10);
+    assert!(w.gate.closed().is_some(), "the session that ran out stays closed");
+    assert!(denied(&w.call("list_hosts", json!({})).await));
+    // A person turning it on again starts a new session, whatever the clock says.
+    let now = w.clock.unix();
+    w.gate.update(|p| p.enable(now));
+    w.call("list_hosts", json!({})).await.unwrap();
+}

@@ -16,6 +16,7 @@ jobs:
   # Cargo.toml and the Arch recipe. A trial run checks only that Cargo.toml and the Arch recipe agree.
   versions:
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
@@ -55,6 +56,7 @@ jobs:
           - { runner: windows-latest, arch: x64 }
           - { runner: windows-11-arm, arch: arm64 }
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
     defaults: { run: { shell: pwsh } }
     env:
       VERSION: ${{ needs.versions.outputs.version }}
@@ -104,14 +106,17 @@ jobs:
   winget:
     needs: [versions, windows]
     runs-on: windows-latest
+    timeout-minutes: 60
     defaults: { run: { shell: pwsh } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { sparse-checkout: packaging }
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with: { path: msi, pattern: "windows-*", merge-multiple: true }
-      - run: |
-          ./packaging/winget/make.ps1 -Version "${{ needs.versions.outputs.version }}" -Dist msi -Out winget
+      - env:
+          VERSION: ${{ needs.versions.outputs.version }}
+        run: |
+          ./packaging/winget/make.ps1 -Version $env:VERSION -Dist msi -Out winget
           winget validate --manifest winget
           if ($LASTEXITCODE -ne 0) { throw 'winget validate failed' }
           New-Item -ItemType Directory -Force out | Out-Null
@@ -126,6 +131,7 @@ jobs:
       matrix:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     container: almalinux:8
     defaults: { run: { shell: bash } }
     steps:
@@ -151,6 +157,7 @@ jobs:
   sign:
     needs: [windows, winget, linux]
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: release
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
@@ -164,7 +171,12 @@ jobs:
         run: |
           if [ -z "$KEY" ]; then
             [ -z "$SHELLGLOW_RELEASE_KEY" ] || { echo "the app expects signed releases, but the signing key isn't set"; exit 1; }
-            echo "::warning::no release key: this release is not signed"
+            # A release tag is never published unsigned; only a trial run may go on without the key.
+            if [ "$GITHUB_EVENT_NAME" = push ]; then
+              echo "::error::no release key: a release tag is never published unsigned"
+              exit 1
+            fi
+            echo "::warning::no release key: this trial run is not signed"
             exit 0
           fi
           umask 077
@@ -196,6 +208,7 @@ jobs:
     if: github.event_name == 'push'
     needs: sign
     runs-on: ubuntu-24.04
+    timeout-minutes: 60
     environment: release
     permissions:
       contents: write

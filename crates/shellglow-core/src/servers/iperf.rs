@@ -8,7 +8,7 @@
 
 use super::{Ctx, within};
 use crate::{Error, Result};
-use std::net::SocketAddr;
+use std::net::{IpAddr, SocketAddr};
 use std::time::{Duration, Instant};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -57,15 +57,23 @@ pub(super) async fn client(mut stream: TcpStream, peer: SocketAddr, ctx: Ctx) ->
 /// Measure to another Shellglow's speed test, by name: `host` or `host:port`.
 pub async fn measure_to(target: &str, duration: Duration) -> Result<Throughput> {
     let target = target.trim();
-    let with_port =
-        if target.rsplit_once(':').is_some_and(|(_, p)| p.parse::<u16>().is_ok()) && !target.ends_with(']') {
-            target.to_string()
-        } else {
-            format!("{}:{}", target.trim_matches(['[', ']']), super::ServerKind::Iperf.usual_port())
-        };
-    let found = within(PATIENCE, tokio::net::lookup_host(with_port.as_str())).await?.next();
+    let found = within(PATIENCE, tokio::net::lookup_host(with_port(target).as_str())).await?.next();
     let addr = found.ok_or_else(|| crate::Error::NotFound(target.to_string()))?;
     measure_throughput(addr, duration).await
+}
+
+/// `host`, `host:port`, an address, `[address]` or `[address]:port`, as something to look up with a port. An IPv6
+/// address's last part (`::1`, `fe80::1`) is never taken for a port.
+fn with_port(target: &str) -> String {
+    let port = super::ServerKind::Iperf.usual_port();
+    let bare = target.trim_matches(['[', ']']);
+    if let Ok(ip) = bare.parse::<IpAddr>() {
+        SocketAddr::new(ip, port).to_string()
+    } else if target.rsplit_once(':').is_some_and(|(_, p)| p.parse::<u16>().is_ok()) {
+        target.to_string()
+    } else {
+        format!("{bare}:{port}")
+    }
 }
 
 /// Measure how fast data gets from here to a speed test server, sending for `duration`.
@@ -83,4 +91,26 @@ pub async fn measure_throughput(server: SocketAddr, duration: Duration) -> Resul
     let both = u128::from_be_bytes(reply);
     let (bytes, micros) = ((both >> 64) as u64, both as u64);
     Ok(Throughput { bytes, elapsed: Duration::from_micros(micros) })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_ipv6_address_is_never_split_at_its_last_colon() {
+        let port = super::super::ServerKind::Iperf.usual_port();
+        for (target, want) in [
+            ("::1", format!("[::1]:{port}")),
+            ("fe80::1", format!("[fe80::1]:{port}")),
+            ("[::1]", format!("[::1]:{port}")),
+            ("[::1]:9000", "[::1]:9000".to_string()),
+            ("10.0.0.7", format!("10.0.0.7:{port}")),
+            ("10.0.0.7:9000", "10.0.0.7:9000".to_string()),
+            ("box.lan", format!("box.lan:{port}")),
+            ("box.lan:9000", "box.lan:9000".to_string()),
+        ] {
+            assert_eq!(with_port(target), want, "{target}");
+        }
+    }
 }

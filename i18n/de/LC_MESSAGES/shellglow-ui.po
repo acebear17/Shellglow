@@ -6003,3 +6003,23 @@ msgstr "Mehr: {}"
 msgctxt "Stepper"
 msgid "Less: {}"
 msgstr "Weniger: {}"
+
+msgctxt "Words"
+msgid "Links of that kind aren't opened"
+msgstr "Links dieser Art werden nicht geöffnet"
+
+msgctxt "Words"
+msgid "{} isn't installed"
+msgstr "{} ist nicht installiert"
+
+msgctxt "Words"
+msgid "No text editor was found"
+msgstr "Es wurde kein Texteditor gefunden"
+
+msgctxt "Overlays"
+msgid "{}%"
+msgstr "{}%"
+
+msgctxt "ServersPage"
+msgid "{}  ×{}"
+msgstr "{}  ×{}"

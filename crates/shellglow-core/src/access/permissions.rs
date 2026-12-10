@@ -918,12 +918,18 @@ fn refusals(g: &Grant, r: &Request, a: Option<&Analysis>, path: Option<&str>) ->
     }
     for folder in &g.path_deny {
         let Ok(folder) = paths::normalise(folder) else { return deny("a rule for this host is not valid") };
-        // Also as Windows reads names, where `private.` and `private::$DATA` are `private`. Only refusals are
-        // compared this way: an allow list compared loosely would let more through.
-        let wide = paths::folded(&folder);
+        // Also as Windows reads names, where `private.` and `private::$DATA` are `private`, and as POSIX reads a
+        // path that starts with `//`, which is `/` there. Only refusals are compared this way: an allow list
+        // compared loosely would let more through.
+        let folders = [folder.clone(), paths::as_posix(&folder)];
+        let wide = folders.clone().map(|f| paths::folded(&f));
         let inside = |p: &str| {
             paths::normalise(p).is_ok_and(|p| {
-                paths::within(&p, &folder, true) || paths::within(&paths::folded(&p), &wide, true)
+                [paths::as_posix(&p), p].iter().any(|p| {
+                    let folded = paths::folded(p);
+                    folders.iter().any(|f| paths::within(p, f, true))
+                        || wide.iter().any(|f| paths::within(&folded, f, true))
+                })
             })
         };
         if path.is_some_and(inside) || a.is_some_and(|a| mentions(a, &inside)) {
@@ -944,6 +950,13 @@ fn refusals(g: &Grant, r: &Request, a: Option<&Analysis>, path: Option<&str>) ->
 /// folder the command starts in, may be anywhere above it.
 fn may_lead_into(word: &str, folder: &str) -> bool {
     let word = word.trim_start_matches("./");
+    // `~` can't be compared with `/home/joe`: a whole path that could be in the home folder is asked about.
+    if folder.starts_with('~')
+        && (word.starts_with('/') || word.get(1..2) == Some(":"))
+        && !word.contains("://")
+    {
+        return may_be_in_home(word, folder);
+    }
     if word.starts_with(['/', '-']) || word.contains("://") || (word.get(1..2) == Some(":")) {
         return false;
     }
@@ -959,6 +972,20 @@ fn may_lead_into(word: &str, folder: &str) -> bool {
         }
     }
     false
+}
+
+/// Whether a whole path could be inside a folder of the home folder, wherever the home folder is: it holds the
+/// folder's names one after the other, or, for the home folder itself, it is in a folder of home folders.
+fn may_be_in_home(word: &str, folder: &str) -> bool {
+    let names = |p: &str| -> Vec<String> {
+        paths::folded(&paths::as_posix(p)).split('/').filter(|n| !n.is_empty()).map(str::to_string).collect()
+    };
+    let Ok(clean) = paths::normalise(word) else { return false };
+    let (word, inside) = (names(&clean), names(folder));
+    match inside.get(1..) {
+        Some(tail) if !tail.is_empty() => word.windows(tail.len()).any(|w| w == tail),
+        _ => word.iter().take(2).any(|n| matches!(n.as_str(), "home" | "users" | "root")),
+    }
 }
 
 /// The parts of a grant that limit what it allows.
@@ -1355,6 +1382,50 @@ mod tests {
         assert!(asks(&run(&p, "cat ../x")));
         assert!(denied(&run(&p, "cat /srv/app/private/x")));
         assert!(denied(&run(&p, "cd /srv/app; cat private/x")));
+    }
+
+    #[test]
+    fn a_doubled_slash_at_the_start_does_not_slip_past_a_folder_refusal() {
+        // On a POSIX server `//var` is `/var`; only Windows reads it as a file server.
+        let mut g = grant(Scope::All, Mode::Allow);
+        g.path_deny = vec!["/var/secret".into()];
+        let p = on(vec![g]);
+        for bad in ["cat //var/secret/x", "cat ///var/secret/x", "cd //var; cat secret/x", "ls //var/secret"]
+        {
+            assert!(denied(&run(&p, bad)), "{bad:?} -> {:?}", run(&p, bad));
+        }
+        assert!(denied(&file(&p, Tool::ReadFile, "//var/secret/x")));
+        let mut send = Request::new(Tool::SendInput, host("a"), NOW);
+        send.shell = Shell::Posix;
+        send.command = Some("cat //var/secret/x\n".into());
+        assert!(denied(&p.decide(&send)));
+        assert_eq!(run(&p, "cat //var/public/x"), Decision::Allow);
+        // A refusal written with a doubled slash holds for the single one too.
+        let mut g = grant(Scope::All, Mode::Allow);
+        g.path_deny = vec!["//var/secret".into()];
+        assert!(denied(&run(&on(vec![g]), "cat /var/secret/x")));
+    }
+
+    #[test]
+    fn a_refusal_in_the_home_folder_asks_about_the_home_folder_written_out() {
+        // Which home folder `~` is can't be known from the command, so a path that could be it is asked about.
+        let mut g = grant(Scope::All, Mode::Allow);
+        g.path_deny = vec!["~/private".into()];
+        let p = on(vec![g]);
+        for doubtful in [
+            "cat /home/joe/private/x",
+            "cat /root/private",
+            "cat /Users/joe/private/notes",
+            "cd /home/joe; cat private/x",
+        ] {
+            assert!(!matches!(run(&p, doubtful), Decision::Allow), "{doubtful:?}");
+        }
+        assert!(denied(&run(&p, "cat ~/private/x")));
+        assert_eq!(run(&p, "cat /home/joe/public/x"), Decision::Allow);
+        assert_eq!(run(&p, "cat /var/log/syslog"), Decision::Allow);
+        // The whole home folder: anything written out under a folder of home folders may be in it.
+        assert!(may_lead_into("/home/joe/x", "~") && may_lead_into(r"C:\Users\joe\x", "~"));
+        assert!(!may_lead_into("/var/log/syslog", "~"));
     }
 
     #[test]

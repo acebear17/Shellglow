@@ -73,16 +73,20 @@ pub trait FileSystem: Send + Sync {
 }
 
 /// The permissions a new file gets on this computer: read and write for all, less what the process's umask
-/// takes away (Linux tells it; elsewhere the common 022 is assumed).
+/// takes away (Linux tells it; elsewhere the common 022 is assumed). Read once: the umask doesn't change while
+/// Shellglow runs.
 #[cfg(unix)]
 pub fn usual_mode() -> u32 {
-    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
-    let mask = status
-        .lines()
-        .find_map(|l| l.strip_prefix("Umask:"))
-        .and_then(|v| u32::from_str_radix(v.trim(), 8).ok())
-        .unwrap_or(0o022);
-    0o666 & !mask
+    static MODE: std::sync::OnceLock<u32> = std::sync::OnceLock::new();
+    *MODE.get_or_init(|| {
+        let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+        let mask = status
+            .lines()
+            .find_map(|l| l.strip_prefix("Umask:"))
+            .and_then(|v| u32::from_str_radix(v.trim(), 8).ok())
+            .unwrap_or(0o022);
+        0o666 & !mask
+    })
 }
 
 /// Join a folder and a name with exactly one `/`.

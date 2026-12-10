@@ -187,13 +187,15 @@ pub(crate) fn csv_fields(line: &str) -> Vec<String> {
     fields
 }
 
-/// Lower-case hexadecimal.
+/// Lower-case hexadecimal: the one helper for digests and fingerprints.
 pub(crate) fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut out, b| {
-        let _ = write!(out, "{b:02x}");
-        out
-    })
+    let mut out = String::with_capacity(bytes.len() * 2);
+    for b in bytes {
+        // A nibble is always a hex digit; the fallback is never taken.
+        out.push(char::from_digit(u32::from(b >> 4), 16).unwrap_or('0'));
+        out.push(char::from_digit(u32::from(b & 0x0f), 16).unwrap_or('0'));
+    }
+    out
 }
 
 #[cfg(test)]

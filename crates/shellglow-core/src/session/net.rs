@@ -104,13 +104,28 @@ pub fn expand_command(command: &str, host: &str, port: u16, user: &str) -> Resul
     if !safe(host) || !safe(user) || host.starts_with('-') || user.starts_with('-') {
         return Err(Error::Invalid("the host or user name has characters a proxy command can't take".into()));
     }
-    Ok(command
-        .replace("%host", host)
-        .replace("%port", &port.to_string())
-        .replace("%user", user)
-        .replace("%h", host)
-        .replace("%p", &port.to_string())
-        .replace("%r", user))
+    // In one pass, so a `%` in a value is never read again as the start of another token.
+    let port = port.to_string();
+    let tokens =
+        [("%host", host), ("%port", &port), ("%user", user), ("%h", host), ("%p", &port), ("%r", user)];
+    let mut out = String::new();
+    let mut rest = command;
+    while let Some(at) = rest.find('%') {
+        let (before, here) = rest.split_at_checked(at).unwrap_or((rest, ""));
+        out.push_str(before);
+        let used = match tokens.iter().find(|(token, _)| here.starts_with(token)) {
+            Some((token, value)) => {
+                out.push_str(value);
+                token.len()
+            }
+            None => {
+                out.push('%');
+                1
+            }
+        };
+        rest = here.get(used..).unwrap_or_default();
+    }
+    Ok(out + rest)
 }
 
 /// A command run by the platform's shell.
@@ -488,5 +503,22 @@ mod tests {
         assert_eq!(expand_command("nc %host %port", "web", 22, "u").unwrap(), "nc web 22");
         assert!(expand_command("nc %h %p", "web;reboot", 22, "u").is_err());
         assert!(expand_command("nc %h %p", "-oX", 22, "u").is_err());
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn a_percent_in_a_value_is_not_read_again() {
+        // `%` is allowed in a value (an IPv6 zone), and must stay what it is.
+        assert_eq!(expand_command("nc %h %p %r", "%r", 22, "%p").unwrap(), "nc %r 22 %p");
+        assert_eq!(
+            expand_command("x %hostname %%h 100%", "fe80::1%eth0", 2, "u").unwrap(),
+            "x fe80::1%eth0name %fe80::1%eth0 100%"
+        );
+    }
+
+    #[test]
+    fn every_token_fills_in_once() {
+        let got = expand_command("%host:%port %user %h:%p %r %x", "web", 2222, "ana").unwrap();
+        assert_eq!(got, "web:2222 ana web:2222 ana %x");
     }
 }

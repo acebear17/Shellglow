@@ -135,6 +135,9 @@ export component Spinner inherits Rectangle {
     height: size;
     accessible-role: none;
     init => { if (!Theme.still) { self.turn = 1; } }
+    // Reduced motion turned on while it turns stops it at once (its duration is then zero); off starts it again.
+    property <bool> still: Theme.still;
+    changed still => { self.turn = self.still ? 0 : 1; }
     animate turn { duration: Theme.m-spin; easing: linear; iteration-count: -1; }
     Rectangle {
         border-radius: self.width / 2;

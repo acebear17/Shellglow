@@ -2,6 +2,7 @@
 //! How the file and screen protocols reach a server: an injected dialler, and TLS that verifies.
 
 use crate::fs::BoxFuture;
+pub(crate) use crate::tools::hex;
 use crate::{Error, Result};
 use sha2::{Digest, Sha256};
 use std::sync::Arc;
@@ -178,12 +179,4 @@ impl ServerCertVerifier for Verifier {
     fn supported_verify_schemes(&self) -> Vec<SignatureScheme> {
         self.inner.supported_verify_schemes()
     }
-}
-
-pub(crate) fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write;
-    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
 }

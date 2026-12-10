@@ -853,11 +853,26 @@ fn a_crash_s_leftover_copies_are_cleared_when_the_vault_is_checked() {
     let w = World::new("leftovers");
     w.start().create(&s(MASTER), false).unwrap();
     std::fs::write(w.folder.join(format!("{FILE}.0011223344556677.tmp")), w.bytes()).unwrap();
+    std::fs::write(w.folder.join(format!("{BIND}.0011223344556677.tmp")), b"sealed").unwrap();
+    std::fs::write(w.folder.join(format!("{START_PIN}.0011223344556677.tmp")), b"{}").unwrap();
     std::fs::write(w.folder.join("notes.tmp"), b"not ours").unwrap();
     assert_eq!(w.start().check(), VaultStatus::Locked);
     let names: Vec<String> = w.snapshot().into_iter().map(|(n, _)| n).collect();
-    assert!(!names.iter().any(|n| n.starts_with(FILE) && n.ends_with(".tmp")), "{names:?}");
+    assert!(!names.iter().any(|n| n.starts_with("vault.") && n.ends_with(".tmp")), "{names:?}");
     assert!(names.contains(&"notes.tmp".to_string()), "only the vault's own leftovers go");
+}
+
+#[test]
+fn another_account_s_folder_is_left_untouched_when_its_vault_is_refused() {
+    let w = World::new("leftovers-other");
+    w.start().create(&s(MASTER), false).unwrap();
+    std::fs::remove_file(w.folder.join(LOCK)).unwrap();
+    let leftover = w.folder.join(format!("{FILE}.0011223344556677.tmp"));
+    std::fs::write(&leftover, w.bytes()).unwrap();
+    let other = w.start_as(Arc::new(OneBinding(Arc::new(MemoryBinding::new("1001", "m1")))));
+    assert_eq!(other.check(), VaultStatus::OtherAccount);
+    assert!(leftover.exists(), "nothing removed before the checks pass");
+    assert!(!w.folder.join(LOCK).exists(), "no lock file made before the checks pass");
 }
 
 #[test]
@@ -1038,6 +1053,28 @@ fn what_the_binding_kept_for_an_old_key_is_dropped() {
     assert_eq!(forgot.load(std::sync::atomic::Ordering::SeqCst), 1, "the account-unlock key");
     w.start_as(binding).restore(&code, &s("a new master pw")).unwrap();
     assert_eq!(forgot.load(std::sync::atomic::Ordering::SeqCst), 2, "the old binding secret");
+}
+
+#[test]
+fn no_binding_item_is_left_behind_by_a_replaced_slot_a_restore_or_a_failed_write() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let w = World::new("forget-more");
+    let forgot = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let binding = Arc::new(OneBinding(Arc::new(Forgetful(w.binding.clone(), forgot.clone()))));
+    // A vault that can't be written (its sealed B has nowhere to go): the B sealed for it is forgotten.
+    std::fs::create_dir_all(w.folder.join(BIND)).unwrap();
+    assert!(w.start_as(binding.clone()).create(&s(MASTER), true).is_err());
+    assert_eq!(forgot.load(SeqCst), 1, "the new B of a vault never written");
+    std::fs::remove_dir(w.folder.join(BIND)).unwrap();
+    let v = w.start_as(binding.clone());
+    let code = v.create(&s(MASTER), true).unwrap().unwrap();
+    assert_eq!(forgot.load(SeqCst), 1);
+    v.enable_os_unlock().unwrap();
+    assert_eq!(forgot.load(SeqCst), 1, "nothing replaced yet");
+    v.enable_os_unlock().unwrap();
+    assert_eq!(forgot.load(SeqCst), 2, "the account-unlock key it replaced");
+    w.start_as(binding).restore(&code, &s("a new master pw")).unwrap();
+    assert_eq!(forgot.load(SeqCst), 4, "the old B and the dropped account-unlock key");
 }
 
 #[test]

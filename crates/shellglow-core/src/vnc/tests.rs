@@ -485,3 +485,16 @@ async fn oversized_and_broken_pictures_end_the_session() {
     let closed = VncEvent::Closed(Some("the server closed the connection".into()));
     assert_eq!(next(&mut events).await, closed);
 }
+
+#[test]
+fn the_same_size_again_keeps_the_screen_memory_but_blanks_it() {
+    let mut frame = blank(4, 2, 100).unwrap();
+    frame.rgba.fill(7);
+    let before = frame.rgba.as_ptr();
+    resize(&mut frame, 4, 2, 100).unwrap();
+    assert_eq!(frame.rgba.as_ptr(), before, "no new screen for the same size");
+    assert!(frame.rgba.chunks(4).all(|p| p == BLACK));
+    resize(&mut frame, 2, 2, 100).unwrap();
+    assert_eq!((frame.width, frame.height, frame.rgba.len()), (2, 2, 16));
+    assert!(resize(&mut frame, 20, 20, 100).is_err(), "still too large is refused");
+}

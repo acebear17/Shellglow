@@ -238,7 +238,12 @@ impl Drop for Tree {
         };
         #[cfg(not(windows))]
         let mut end = {
-            let mut c = std::process::Command::new("kill");
+            // By its full path, never one found on the PATH.
+            let kill = ["/bin/kill", "/usr/bin/kill"]
+                .into_iter()
+                .find(|p| std::path::Path::new(p).exists())
+                .unwrap_or("/bin/kill");
+            let mut c = std::process::Command::new(kill);
             // The whole group it leads.
             c.args(["-KILL", "--"]).arg(format!("-{pid}"));
             c

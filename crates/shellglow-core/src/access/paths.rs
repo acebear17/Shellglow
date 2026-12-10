@@ -67,6 +67,15 @@ fn split_root(path: &str) -> (String, &str) {
     ("~".into(), path)
 }
 
+/// A clean path as a POSIX system reads it: there `//var` is `/var`, where Windows reads a file server named
+/// `var`. Refusals compare both, so neither reading slips past one.
+pub fn as_posix(clean: &str) -> String {
+    match clean.strip_prefix("//") {
+        Some(rest) => format!("/{rest}"),
+        None => clean.to_string(),
+    }
+}
+
 /// Whether `path` is `prefix` or inside it. Both are cleaned up already.
 pub fn within(path: &str, prefix: &str, ignore_case: bool) -> bool {
     let (path, prefix) = if ignore_case {
@@ -440,6 +449,13 @@ mod tests {
         for bad in ["", "../x", "~/../root", "/a\0b", "/a\nb"] {
             assert!(normalise(bad).is_err(), "{bad:?}");
         }
+    }
+
+    #[test]
+    fn a_file_server_path_is_also_read_as_posix_reads_it() {
+        assert_eq!(as_posix(&normalise("//var/secret/x").unwrap()), "/var/secret/x");
+        assert_eq!(as_posix("/var/x"), "/var/x");
+        assert_eq!(as_posix("C:/x"), "C:/x");
     }
 
     #[test]

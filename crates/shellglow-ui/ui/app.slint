@@ -216,6 +216,7 @@ component Overlays inherits Rectangle {
                     background: mt.pressed ? Theme.press : mt.has-hover || chooser.at == i ? Theme.hover : transparent;
                     accessible-role: button;
                     accessible-label: m.title;
+                    accessible-action-default => { Api.menu-open = false; Api.menu-pick(m.id); }
                     mt := TouchArea { clicked => { Api.menu-open = false; Api.menu-pick(m.id); } }
                     Icon { x: 9px; source: Icons.named(m.icon); tone: m.on ? Theme.bad : Theme.soft; size: 14px * Theme.scale; }
                     Label { x: 14px + 20px * Theme.scale; width: parent.width - self.x - (m.detail == "" ? 10px : 100px * Theme.scale); text: m.title; color: m.on ? Theme.bad : Theme.text; }
@@ -456,7 +457,7 @@ component Overlays inherits Rectangle {
                 border-radius: self.height / 2;
                 background: Theme.line;
                 accessible-role: progress-indicator;
-                accessible-value: round(Api.update-progress * 100) + "%";
+                accessible-value: @tr("{}%", round(Api.update-progress * 100));
                 Rectangle {
                     x: 0;
                     width: parent.width * clamp(Api.update-progress, 0, 1);
@@ -1033,6 +1034,9 @@ export component App inherits Window {
                         background: i == Api.palette-index ? Theme.tint : pa.has-hover ? Theme.hover : transparent;
                         accessible-role: list-item;
                         accessible-label: p.title;
+                        accessible-item-index: i;
+                        accessible-item-selected: i == Api.palette-index;
+                        accessible-action-default => { Api.palette-run(i); }
                         pa := TouchArea { clicked => { Api.palette-run(i); } }
                         Icon { x: 12px; source: Icons.named(p.icon); tone: i == Api.palette-index ? Theme.accent : Theme.soft; }
                         Label { x: 22px + 20px * Theme.scale; width: max(0px, parent.width * 0.55 - self.x - 8px * Theme.scale); text: p.title; font-weight: 500; }
@@ -1116,7 +1120,7 @@ export component App inherits Window {
             color: Theme.soft;
             wrap: word-wrap;
         }
-        // The first thing there is to type takes the keyboard: the key, when the address is the organisation's.
+        // The first thing to type takes the keyboard: the key, if the address is set.
         address := Field { label: @tr("Address"); placeholder: "https://"; mono: true; enabled: !Api.manager-busy && !Api.passbolt-address-fixed; text <=> Api.passbolt-address; init => { if (!passbolt.under) { if (Api.passbolt-address-fixed) { keyf.grab(); } else { self.grab(); } } } accepted => { keyf.grab(); } }
         HorizontalLayout {
             spacing: Theme.s2;

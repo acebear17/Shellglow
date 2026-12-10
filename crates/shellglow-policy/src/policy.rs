@@ -245,7 +245,7 @@ fn tightened(setting: &Setting, base: Value, origin: Origin, set: &[(Layer, &Val
 }
 
 /// The stricter of two values of a setting.
-fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value {
+pub(crate) fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value {
     let lower = setting.tighten == Tighten::Lower;
     match (setting.tighten, value, limit) {
         (Tighten::OnlyFalse, Value::Bool(a), Value::Bool(b)) => Value::Bool(*a && *b),

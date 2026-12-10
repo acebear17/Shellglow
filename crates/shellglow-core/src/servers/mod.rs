@@ -561,7 +561,16 @@ async fn prepare(ctx: &Ctx) -> Result<(SocketAddr, Option<String>, Life)> {
                     let client = move |stream, peer, ctx| ssh::client(host.clone(), stream, peer, ctx);
                     Box::pin(serve_tcp(listener, ctx, client))
                 }
-                _ => Box::pin(serve_tcp(listener, ctx, iperf::client)),
+                ServerKind::Iperf => Box::pin(serve_tcp(listener, ctx, iperf::client)),
+                // Named one by one, never `_`: a new kind must choose its own way here.
+                ServerKind::Tftp
+                | ServerKind::Dns
+                | ServerKind::Dhcp
+                | ServerKind::Cron
+                | ServerKind::Ntp
+                | ServerKind::Syslog => {
+                    return Err(Error::Invalid(format!("{} isn't a TCP server", config.kind.name())));
+                }
             };
             (addr, life)
         }
@@ -857,30 +866,44 @@ struct Rate {
     per_second: u64,
     /// How many may come at once.
     burst: u64,
+    seen: Mutex<Seen>,
+}
+
+#[derive(Default)]
+struct Seen {
     /// Thousandths of a question each address has left, and when that was worked out.
-    left: Mutex<HashMap<IpAddr, (u64, Instant)>>,
+    left: HashMap<IpAddr, (u64, Instant)>,
+    /// When the addresses refilled to the full were last forgotten.
+    swept: Option<Instant>,
 }
 
 impl Rate {
-    /// Addresses remembered at once; past that the oldest are forgotten.
+    /// Addresses remembered at once; past that those refilled to the full are forgotten.
     const MOST: usize = 4096;
 
     fn new(per_second: u64, burst: u64) -> Self {
-        Self { per_second, burst, left: Mutex::new(HashMap::new()) }
+        Self { per_second, burst, seen: Mutex::default() }
     }
 
     /// Whether this question may be answered now.
     fn allow(&self, ip: IpAddr, now: Instant) -> bool {
         let full = self.burst.saturating_mul(1000);
-        let mut left = self.left.lock().unwrap_or_else(PoisonError::into_inner);
-        if left.len() >= Self::MOST && !left.contains_key(&network_of(ip)) {
+        let network = network_of(ip);
+        let mut seen = self.seen.lock().unwrap_or_else(PoisonError::into_inner);
+        let Seen { left, swept } = &mut *seen;
+        if left.len() >= Self::MOST && !left.contains_key(&network) {
             let refill = Duration::from_millis(self.burst.saturating_mul(1000) / self.per_second.max(1));
+            // A flood of new addresses must not sweep the whole table for each one: once a refill at most.
+            if swept.is_some_and(|at| now.saturating_duration_since(at) < refill) {
+                return false;
+            }
+            *swept = Some(now);
             left.retain(|_, (_, at)| now.saturating_duration_since(*at) < refill);
             if left.len() >= Self::MOST {
                 return false;
             }
         }
-        let (tokens, at) = left.entry(network_of(ip)).or_insert((full, now));
+        let (tokens, at) = left.entry(network).or_insert((full, now));
         let earned = u64::try_from(now.saturating_duration_since(*at).as_millis())
             .unwrap_or(u64::MAX)
             .saturating_mul(self.per_second);

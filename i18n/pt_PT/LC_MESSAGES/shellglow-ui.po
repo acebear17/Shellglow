@@ -6435,3 +6435,23 @@ msgstr "Alemão"
 msgctxt "SettingWords"
 msgid "French"
 msgstr "Francês"
+
+msgctxt "Words"
+msgid "Links of that kind aren't opened"
+msgstr "Ligações deste tipo não são abertas"
+
+msgctxt "Words"
+msgid "{} isn't installed"
+msgstr "O {} não está instalado"
+
+msgctxt "Words"
+msgid "No text editor was found"
+msgstr "Não foi encontrado nenhum editor de texto"
+
+msgctxt "Overlays"
+msgid "{}%"
+msgstr "{}%"
+
+msgctxt "ServersPage"
+msgid "{}  ×{}"
+msgstr "{}  ×{}"

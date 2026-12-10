@@ -562,6 +562,28 @@ type Rewrap = (Header, Zeroizing<Vec<u8>>, Key, Option<([u8; KEY], Kdf, Key)>);
 
 type NewBinding = (String, Zeroizing<Vec<u8>>, Option<Vec<u8>>);
 
+/// An item a binding sealed for a vault not written yet (a login-keyring entry): forgotten when dropped, unless
+/// [`Unused::keep`] says the vault on disk now names it, so a failed write leaves nothing behind.
+struct Unused<'a> {
+    file: &'a VaultFile,
+    binding: String,
+    sealed: Option<Vec<u8>>,
+}
+
+impl Unused<'_> {
+    fn keep(mut self) {
+        self.sealed = None;
+    }
+}
+
+impl Drop for Unused<'_> {
+    fn drop(&mut self) {
+        if let Some(s) = self.sealed.take() {
+            self.file.forget_raw(&self.binding, &[s]);
+        }
+    }
+}
+
 /// The vault, its state and its file.
 pub struct VaultFile {
     place: VaultPlace,
@@ -798,16 +820,19 @@ impl VaultFile {
             .map(|(_, _, p)| p)
     }
 
-    /// Temporary files a crash left behind: whole copies of the encrypted vault, never needed again.
+    /// Temporary files a crash left behind: whole copies of the encrypted vault, its sealed B or its PIN-at-start
+    /// file, never needed again.
     fn clear_leftovers(&self) {
         let _w = guard(&self.writing);
         // Another copy of Shellglow may be writing one of them right now.
         let Ok(_held) = self.hold_files() else { return };
+        let _start = guard(&self.start_writing);
         let Ok(entries) = std::fs::read_dir(&self.place.folder) else { return };
+        let prefixes = [FILE, BIND, START_PIN].map(|n| format!("{n}."));
         for e in entries.filter_map(|e| e.ok()) {
             let name = e.file_name();
             let name = name.to_string_lossy();
-            let ours = name.starts_with(&format!("{FILE}.")) || name.starts_with(&format!("{BIND}."));
+            let ours = prefixes.iter().any(|p| name.starts_with(p.as_str()));
             if ours && name.ends_with(".tmp") && e.file_type().is_ok_and(|t| t.is_file()) {
                 let _ = std::fs::remove_file(e.path());
             }
@@ -852,8 +877,12 @@ impl VaultFile {
         if matches!(guard(&self.state).inner, Inner::Open(_) | Inner::Wrapped(_)) {
             return self.status();
         }
-        self.clear_leftovers();
-        let found = self.inspect().map(|ready| self.load_start(&ready));
+        // Only once the folder and the file are known to be this account's (ADR 0020 D5): never a lock file made
+        // or a file removed in another account's folder.
+        let found = self.inspect().map(|ready| {
+            self.clear_leftovers();
+            self.load_start(&ready)
+        });
         let mut s = guard(&self.state);
         match found {
             Ok(()) => {
@@ -1056,6 +1085,7 @@ impl VaultFile {
         }
         self.check_password(password)?;
         let (binding, bound, sealed) = self.new_binding()?;
+        let fresh = Unused { file: self, binding: binding.clone(), sealed };
         let account = self.place.bindings.account().map_err(|e| Error::Store(e.to_string()))?;
         let machine = self.place.bindings.machine().map_err(|e| Error::Store(e.to_string()))?;
         let dek = crypto::random::<KEY>()?;
@@ -1092,7 +1122,7 @@ impl VaultFile {
         }
         let moved = if replacing { self.put_aside()? } else { Vec::new() };
         let written = (|| -> Result<()> {
-            match &sealed {
+            match &fresh.sealed {
                 Some(sealed) => write_atomic(&self.place.folder, BIND, sealed)?,
                 None => remove_if_there(&self.place.folder.join(BIND))?,
             }
@@ -1122,6 +1152,7 @@ impl VaultFile {
         s.inner = Inner::Open(Box::new(opened));
         s.refused = None;
         drop(s);
+        fresh.keep();
         // A PIN of a vault set aside opens nothing here.
         self.forget_start();
         Ok(code)
@@ -1269,11 +1300,19 @@ impl VaultFile {
         let (parsed, dek) = self.read_with_code(code)?;
         let entries = read_body(&dek, &parsed)?;
         let (binding, bound, sealed) = self.new_binding()?;
+        let fresh = Unused { file: self, binding: binding.clone(), sealed };
         let account = self.place.bindings.account().map_err(|e| Error::Store(e.to_string()))?;
         let machine = self.place.bindings.machine().map_err(|e| Error::Store(e.to_string()))?;
         let mut header = parsed.header;
         let old_kind = std::mem::replace(&mut header.binding, binding);
         header.owner = B64.encode(owner_tag(&bound, &account, &machine)?);
+        // What the old binding sealed for the OS-unlock slot, forgotten once the new vault is in place.
+        let mut old_items: Vec<Vec<u8>> = header
+            .slots
+            .iter()
+            .filter(|s| s.kind == OS)
+            .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()))
+            .collect();
         header.slots.retain(|s| s.kind == RECOVERY);
         self.with_password(&mut header, password, &bound, &dek)?;
         self.prepare_folder()?;
@@ -1299,7 +1338,7 @@ impl VaultFile {
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
             Err(e) => return Err(e.into()),
         };
-        match &sealed {
+        match &fresh.sealed {
             Some(sealed) => write_atomic(&self.place.folder, BIND, sealed)?,
             None => remove_if_there(&bind)?,
         }
@@ -1310,14 +1349,12 @@ impl VaultFile {
             };
             return Err(e);
         }
+        fresh.keep();
         drop(_held);
         drop(_w);
-        // The old binding's item (a login-keyring entry) has nothing left to open.
-        if let (Some(old), Some(kind)) = (&old_bind, BindingKind::from_name(&old_kind))
-            && let Ok(b) = self.place.bindings.of(kind)
-        {
-            let _ = b.forget(old);
-        }
+        // The old binding's items (login-keyring entries): B and the OS-unlock key have nothing left to open.
+        old_items.extend(old_bind);
+        self.forget_raw(&old_kind, &old_items);
         self.saw(&opened.header, &opened.dek)?;
         {
             let mut s = guard(&self.state);
@@ -1386,12 +1423,20 @@ impl VaultFile {
 
     /// Asks the binding to drop what the given OS-unlock slots sealed (a login-keyring item).
     fn forget_sealed(&self, binding: &str, sealed: &[String]) {
+        let bytes: Vec<Vec<u8>> = sealed.iter().filter_map(|s| B64.decode(s).ok()).collect();
+        self.forget_raw(binding, &bytes);
+    }
+
+    /// Asks the binding to drop what it sealed (a login-keyring item). Best effort, and nowhere to log a failure
+    /// (Shellglow logs nothing): an item left behind opens nothing without the vault that named it.
+    fn forget_raw(&self, binding: &str, sealed: &[Vec<u8>]) {
+        if sealed.is_empty() {
+            return;
+        }
         let Some(kind) = BindingKind::from_name(binding) else { return };
         let Ok(b) = self.place.bindings.of(kind) else { return };
         for s in sealed {
-            if let Ok(bytes) = B64.decode(s) {
-                let _ = b.forget(&bytes);
-            }
+            let _ = b.forget(s);
         }
     }
 
@@ -1514,13 +1559,24 @@ impl VaultFile {
         let kek = crypto::random::<KEY>()?;
         // Sealing can take seconds (a TPM): nothing is locked meanwhile.
         let sealed = binding.seal(kek.as_ref()).map_err(|e| Error::Store(e.to_string()))?;
-        self.update(move |h, _, o| {
+        let fresh = Unused { file: self, binding: binding.kind().name().to_string(), sealed: Some(sealed) };
+        let encoded = fresh.sealed.as_ref().map(|s| B64.encode(s));
+        let mut gone = (String::new(), Vec::new());
+        self.update(|h, _, o| {
             let mut new = make_slot(OS, &kek, h, &o.dek)?;
-            new.sealed = Some(B64.encode(sealed));
+            new.sealed = encoded;
+            gone = (
+                h.binding.clone(),
+                h.slots.iter().filter(|s| s.kind == OS).filter_map(|s| s.sealed.clone()).collect(),
+            );
             h.slots.retain(|s| s.kind != OS);
             h.slots.push(new);
             Ok(())
-        })
+        })?;
+        fresh.keep();
+        // The slot replaced: what the binding sealed for it has nothing left to open.
+        self.forget_sealed(&gone.0, &gone.1);
+        Ok(())
     }
 
     pub fn disable_os_unlock(&self) -> Result<()> {
@@ -2272,7 +2328,7 @@ impl Staged {
     }
 
     fn commit(mut self) -> Result<()> {
-        std::fs::rename(&self.temporary, self.folder.join(&self.name))?;
+        rename_over(&self.temporary, &self.folder.join(&self.name))?;
         self.done = true;
         #[cfg(unix)]
         if let Ok(dir) = std::fs::File::open(&self.folder) {
@@ -2288,6 +2344,25 @@ impl Drop for Staged {
             let _ = std::fs::remove_file(&self.temporary);
         }
     }
+}
+
+/// Renames `from` over `to`. On Windows a virus scanner, the search indexer or a backup tool may hold the old file
+/// open for a moment (a sharing violation, seen as access denied): tried again a few times over about 250 ms.
+fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
+    #[cfg(windows)]
+    for _ in 0..5 {
+        const SHARING_VIOLATION: i32 = 32;
+        match std::fs::rename(from, to) {
+            Err(e)
+                if e.kind() == std::io::ErrorKind::PermissionDenied
+                    || e.raw_os_error() == Some(SHARING_VIOLATION) =>
+            {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            done => return done,
+        }
+    }
+    std::fs::rename(from, to)
 }
 
 /// Writes `name` in `folder` by writing a new file, this account's alone, and renaming it over the old one.

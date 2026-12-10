@@ -303,6 +303,11 @@ async fn http_asks_for_the_password() {
     assert!(http(handle.addr(), &with("joe:wrong")).await.starts_with("HTTP/1.1 401"));
     assert!(http(handle.addr(), &with("ann:pa:ss")).await.starts_with("HTTP/1.1 401"));
     assert!(http(handle.addr(), &with("joe:pa:ss")).await.starts_with("HTTP/1.1 200"));
+    // A user name alone is asked for too, as FTP does.
+    let handle = run(ServerConfig { user: Some("joe".into()), ..place.config(ServerKind::Http) }).await;
+    assert!(http(handle.addr(), &get("/hello.txt", "")).await.starts_with("HTTP/1.1 401"));
+    assert!(http(handle.addr(), &with("ann:x")).await.starts_with("HTTP/1.1 401"));
+    assert!(http(handle.addr(), &with("joe:x")).await.starts_with("HTTP/1.1 200"));
 }
 
 // ---- TFTP ----
@@ -1261,6 +1266,28 @@ fn one_address_may_only_ask_so_often() {
     assert!(!rate.allow(a, now + Duration::from_millis(50)));
     assert!(rate.allow(a, now + Duration::from_millis(150)), "one more after a tenth of a second");
     assert!(!rate.allow(a, now + Duration::from_millis(150)));
+}
+
+#[test]
+fn a_full_table_is_swept_at_most_once_per_refill() {
+    // Refilled in 300 ms: an address not heard from for that long is forgotten, but only by a sweep.
+    let rate = Rate::new(10, 3);
+    let now = Instant::now();
+    let ms = |n: u64| now + Duration::from_millis(n);
+    let ip = |n: usize| IpAddr::V4(Ipv4Addr::from(0x0a00_0000 + u32::try_from(n).unwrap()));
+    for n in 0..Rate::MOST - 1 {
+        assert!(rate.allow(ip(n), now));
+    }
+    assert!(rate.allow(ip(Rate::MOST), ms(200)));
+    // Full, and nothing is old enough yet: swept for nothing, and refused.
+    assert!(!rate.allow(ip(Rate::MOST + 1), ms(250)));
+    // Most are old enough now, but the last sweep was too recent: refused without one.
+    assert!(!rate.allow(ip(Rate::MOST + 1), ms(310)));
+    assert_eq!(rate.seen.lock().unwrap().left.len(), Rate::MOST, "not swept again");
+    // A refill later it is swept, and the newcomer let in.
+    assert!(!rate.allow(ip(Rate::MOST + 1), ms(549)));
+    assert!(rate.allow(ip(Rate::MOST + 1), ms(550)));
+    assert_eq!(rate.seen.lock().unwrap().left.len(), 1);
 }
 
 #[test]

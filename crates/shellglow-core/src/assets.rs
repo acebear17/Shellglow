@@ -154,7 +154,9 @@ fn svg(text: &str) -> Result<()> {
         let rest = bytes.get(at + 2..).unwrap_or_default();
         let name_len = rest.iter().take_while(|b| b.is_ascii_alphabetic()).count();
         let after = rest.get(name_len..).and_then(|r| r.iter().find(|b| !b.is_ascii_whitespace()));
-        if before.is_ascii_whitespace() && name_len > 0 && after == Some(&b'=') {
+        // XML lets an attribute follow a quote or a `/` with no space between (`<svg/onload=`, `"x"onload=`).
+        let starts_attribute = before.is_ascii_whitespace() || matches!(before, b'/' | b'"' | b'\'');
+        if starts_attribute && name_len > 0 && after == Some(&b'=') {
             return refuse("it has an event attribute");
         }
     }
@@ -316,6 +318,9 @@ mod tests {
             r#"<svg><foreignObject><div/></foreignObject></svg>"#,
             r#"<svg onload="x()"></svg>"#,
             r#"<svg><rect onclick = "x()"/></svg>"#,
+            r#"<svg/onload="x()"></svg>"#,
+            r#"<svg><rect id="a"onclick="x()"/></svg>"#,
+            r#"<svg><rect id='a'onmouseover='x()'/></svg>"#,
             r#"<svg><image href="https://elsewhere/x.png"/></svg>"#,
             r#"<svg><image xlink:href='file:///etc/passwd'/></svg>"#,
             r#"<svg><rect style="fill:url(https://elsewhere/x)"/></svg>"#,

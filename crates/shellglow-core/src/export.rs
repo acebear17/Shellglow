@@ -265,6 +265,23 @@ impl Bundle {
             for host in self.hosts.iter_mut().filter(|h| h.label.ends_with(&format!("@{}", h.address))) {
                 host.label.clone_from(&host.address);
             }
+            // So do the folders keys are kept in (/home/joe/.ssh, C:\Users\joe\.ssh): only the file's name
+            // stays. A certificate written out in full names its users, and a public key's comment is
+            // often "joe@laptop".
+            let file_name = |path: &str| path.rsplit(['/', '\\']).next().unwrap_or(path).to_string();
+            for key in &mut self.keys {
+                key.path = key.path.as_deref().map(file_name);
+                key.certificate = match key.certificate.as_deref() {
+                    Some(c) if c.trim_start().starts_with("ssh-") || c.contains("-cert-v01@openssh.com") => {
+                        None
+                    }
+                    other => other.map(file_name),
+                };
+                let mut words = key.public.split_whitespace();
+                if let (Some(kind), Some(body)) = (words.next(), words.next()) {
+                    key.public = format!("{kind} {body}");
+                }
+            }
         }
     }
 

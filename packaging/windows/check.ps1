@@ -25,6 +25,14 @@ function Test-Starts([string] $Exe) {
     }
 }
 
+# The policy templates sit where Group Policy expects them: policy\shellglow.admx and policy\en-US\shellglow.adml.
+function Test-PolicyTemplates([string] $Folder) {
+    foreach ($file in @('policy\shellglow.admx', 'policy\en-US\shellglow.adml')) {
+        $path = Join-Path $Folder $file
+        if (-not (Test-Path -LiteralPath $path)) { throw "not installed: $path" }
+    }
+}
+
 # The per-user package: the "no elevation" flag (bit 8 of the Word Count summary property) is set.
 $user = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch-user.msi")).Path
 $installer = New-Object -ComObject WindowsInstaller.Installer
@@ -33,6 +41,7 @@ $words = $summary.GetType().InvokeMember('Property', 'GetProperty', $null, $summ
 if (($words -band 8) -eq 0) { throw "the per-user package would ask for an administrator (Word Count $words)" }
 Invoke-Msi @('/i', "`"$user`"", '/qn', '/l*v', "`"$env:RUNNER_TEMP\user.log`"")
 Test-Starts (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow\shellglow.exe')
+Test-PolicyTemplates (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow')
 Invoke-Msi @('/x', "`"$user`"", '/qn')
 if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow')) { throw 'the per-user folder stayed after uninstall' }
 
@@ -41,6 +50,7 @@ $machine = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch.msi")).Path
 Invoke-Msi @('/i', "`"$machine`"", '/qn', 'SHELLGLOW_UPDATES_CHECK=0', 'SHELLGLOW_AI_ACCESS=1', 'SHELLGLOW_LANGUAGE=pt-PT',
     '/l*v', "`"$env:RUNNER_TEMP\machine.log`"")
 Test-Starts (Join-Path $env:ProgramFiles 'Shellglow\shellglow.exe')
+Test-PolicyTemplates (Join-Path $env:ProgramFiles 'Shellglow')
 $key = 'HKLM:\SOFTWARE\Policies\Shellglow\Recommended'
 $got = Get-ItemProperty -Path $key
 if ($got.'updates.check' -ne 0 -or $got.'ai_access.enabled' -ne 1 -or $got.'ui.language' -ne 'pt-PT') {

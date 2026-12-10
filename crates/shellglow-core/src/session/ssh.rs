@@ -167,6 +167,8 @@ type Route = (String, u16);
 const MAX_SERVER_CHANNELS: usize = 256;
 /// How long an X11 program on the server has to show its cookie.
 const X11_HELLO_TIME: Duration = Duration::from_secs(10);
+/// How long the server has to open a connection onwards (`direct-tcpip`).
+const DIRECT_TIME: Duration = Duration::from_secs(30);
 
 /// Places for channels the server opens; each is given back when its channel ends.
 struct Slots(Arc<tokio::sync::Semaphore>);
@@ -298,7 +300,13 @@ impl client::Handler for Client {
         };
         let answer = match (self.policy, &previous) {
             (HostKeyPolicy::Strict, _) => Answer::Cancel,
-            (HostKeyPolicy::AcceptNew, None) => Answer::Trust,
+            (HostKeyPolicy::AcceptNew, None) => {
+                // Trusted without asking, so the log is the only place the person can check it later.
+                self.env
+                    .prompter
+                    .log(format!("The server is new; trusting its {algorithm} key {fingerprint}"));
+                Answer::Trust
+            }
             _ => {
                 let q = Question::HostKey {
                     host: super::host_name(&self.host, self.port),
@@ -866,8 +874,9 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
                         }
                         let found = answer_prompts(h, t, env, who, (name, instructions), prompts).await?;
                         let Some(answers) = found else { return Ok(false) };
-                        // The SSH library takes answers only as plain strings, and doesn't wipe them
-                        // after use; ours are wiped as soon as this round is over.
+                        // The SSH library takes answers only as plain strings: `answers` is wiped when this
+                        // round is over, but the plain copies handed over here are not, and stay in memory
+                        // until it is reused.
                         let plain = answers.iter().map(|s| s.expose().to_string()).collect();
                         r = h.authenticate_keyboard_interactive_respond(plain).await?;
                     }
@@ -923,6 +932,14 @@ async fn answer_prompts(
     }
 }
 
+/// Whether a key failing to decode with a passphrase looks like the passphrase was wrong: decryption gave
+/// garbage (bad padding, a check that doesn't match, a MAC that doesn't match), rather than the key being
+/// unreadable or of a kind that isn't supported.
+fn wrong_passphrase(e: &russh::keys::Error) -> bool {
+    use russh::keys::{Error as E, ssh_key::Error as K};
+    matches!(e, E::KeyIsCorrupt | E::Pad(_) | E::Unpad(_) | E::Pkcs8(_) | E::SshKey(K::Crypto | K::Ppk(_)))
+}
+
 async fn unlock_key(k: &KeyMaterial, env: &Env) -> Result<Option<PrivateKey>> {
     let mut pass = k.passphrase.clone();
     for retry in 0..3 {
@@ -931,6 +948,10 @@ async fn unlock_key(k: &KeyMaterial, env: &Env) -> Result<Option<PrivateKey>> {
             Err(russh::keys::Error::KeyIsEncrypted) => {}
             Err(e) if pass.is_none() => {
                 return Err(Error::Invalid(format!("the key {} can't be read: {e}", k.label)));
+            }
+            // Asked again either way, but a key that fails for another reason says why in the log.
+            Err(e) if !wrong_passphrase(&e) => {
+                env.prompter.log(format!("The key {} can't be opened: {e}", k.label));
             }
             Err(_) => {}
         }
@@ -963,10 +984,15 @@ impl Ssh {
 
     /// Open a connection from the server to somewhere it can reach.
     pub async fn direct(&self, host: &str, port: u16) -> Result<Channel<client::Msg>> {
-        self.handle
-            .channel_open_direct_tcpip(host, u32::from(port), "127.0.0.1", 0)
+        let through = &self.target.host;
+        let open = self.handle.channel_open_direct_tcpip(host, u32::from(port), "127.0.0.1", 0);
+        // A server that never answers would otherwise hold the caller, and the forward's place, for ever.
+        tokio::time::timeout(DIRECT_TIME, open)
             .await
-            .map_err(|e| Error::Connect(format!("{host} port {port} through {}: {e}", self.target.host)))
+            .map_err(|_| {
+                Error::Connect(format!("{host} port {port} through {through}: the server didn't answer"))
+            })?
+            .map_err(|e| Error::Connect(format!("{host} port {port} through {through}: {e}")))
     }
 
     /// The same, as a stream that keeps this connection open.
@@ -1044,11 +1070,19 @@ impl Ssh {
         if self.target.x11 {
             let display = x11::from_env();
             if x11::available(&display).await {
-                let cookie = x11::new_cookie()?;
+                // One cookie per connection: the server's X11 channels don't say which shell they came from, so
+                // a new cookie for each shell would lock out X programs started in the shells before it.
+                let kept = self.shared.x11_cookie.lock().ok().and_then(|c| c.clone());
+                let cookie = match kept {
+                    Some(cookie) => cookie,
+                    None => {
+                        let fresh = x11::new_cookie()?;
+                        let mut c =
+                            self.shared.x11_cookie.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                        c.get_or_insert(fresh).clone()
+                    }
+                };
                 let _ = ch.request_x11(false, false, x11::COOKIE, cookie.as_str(), u32::from(0u8)).await;
-                if let Ok(mut c) = self.shared.x11_cookie.lock() {
-                    *c = Some(cookie);
-                }
             } else {
                 self.env
                     .prompter
@@ -1119,23 +1153,47 @@ impl Ssh {
         Ok(Box::new(Holding { io: ch.into_stream(), _keep: self.clone() }))
     }
 
+    /// Keep `to` as where the server's connections to `port` go, unless another forward has the port.
+    fn claim(&self, port: u32, to: Route) -> bool {
+        let mut routes = self.shared.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        match routes.entry(port) {
+            std::collections::hash_map::Entry::Occupied(_) => false,
+            std::collections::hash_map::Entry::Vacant(free) => {
+                free.insert(to);
+                true
+            }
+        }
+    }
+
     /// Ask the server to listen. Returns the port it chose.
     pub async fn listen(&self, bind: &str, port: u16, to: Route) -> Result<u16> {
-        let got = self
-            .handle
-            .tcpip_forward(bind, u32::from(port))
-            .await
-            .map_err(|_| Error::Denied(format!("the server won't listen on port {port}")))?;
-        let actual = if port == 0 { got } else { u32::from(port) };
-        // The server chose it, so it isn't believed blindly: it must be a port, and not another forward's.
-        let chosen = u16::try_from(actual).ok().filter(|p| *p != 0);
-        let chosen = chosen.ok_or_else(|| Error::Protocol("the server answered with no real port".into()))?;
-        let mut routes = self.shared.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        if routes.contains_key(&actual) {
-            return Err(Error::Denied(format!("port {chosen} is already forwarded")));
+        let routes = || self.shared.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let refused = |_| Error::Denied(format!("the server won't listen on port {port}"));
+        if port != 0 {
+            // The route is in place before the server listens, so a connection that arrives at once finds it.
+            if !self.claim(u32::from(port), to) {
+                return Err(Error::Denied(format!("port {port} is already forwarded")));
+            }
+            if let Err(e) = self.handle.tcpip_forward(bind, u32::from(port)).await {
+                routes().remove(&u32::from(port));
+                return Err(refused(e));
+            }
+            return Ok(port);
         }
-        routes.insert(actual, to);
-        Ok(chosen)
+        let got = self.handle.tcpip_forward(bind, 0).await.map_err(refused)?;
+        // The server chose it, so it isn't believed blindly: it must be a port, and not another forward's.
+        let kept = match u16::try_from(got).ok().filter(|p| *p != 0) {
+            None => Err(Error::Protocol("the server answered with no real port".into())),
+            Some(chosen) => match self.claim(got, to) {
+                true => Ok(chosen),
+                false => Err(Error::Denied(format!("port {chosen} is already forwarded"))),
+            },
+        };
+        if kept.is_err() {
+            // Don't leave the server listening for a forward that isn't kept.
+            let _ = self.handle.cancel_tcpip_forward(bind, got).await;
+        }
+        kept
     }
     pub async fn unlisten(&self, bind: &str, port: u16) -> Result<()> {
         if let Ok(mut r) = self.shared.routes.lock() {
@@ -1267,6 +1325,19 @@ impl tokio::io::AsyncWrite for Holding {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[tokio::test]
+    async fn only_garbled_decryption_counts_as_a_wrong_passphrase() {
+        use russh::keys::{Error as E, ssh_key::Error as K};
+        assert!(wrong_passphrase(&E::SshKey(K::Crypto)));
+        assert!(wrong_passphrase(&E::KeyIsCorrupt));
+        assert!(!wrong_passphrase(&E::CouldNotReadKey));
+        assert!(!wrong_passphrase(&E::SshKey(K::AlgorithmUnknown)));
+        // A real key, encrypted, opened with the wrong passphrase.
+        let kind = crate::tools::keygen::KeyKind::Ed25519;
+        let made = crate::tools::keygen::generate(kind, "c".into(), Some(Secret::new("one"))).await.unwrap();
+        let wrong = russh::keys::decode_secret_key(made.private.expose(), Some("two"));
+        assert!(wrong.as_ref().is_err_and(wrong_passphrase), "{:?}", wrong.err());
+    }
     #[test]
     fn weak_algorithms_only_when_asked_for() {
         let names =

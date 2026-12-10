@@ -165,6 +165,19 @@ fn blank(width: u16, height: u16, max_pixels: usize) -> Result<Frame> {
     Ok(Frame { width, height, rgba })
 }
 
+/// Make `frame` a black screen of the new size, keeping its memory when the size hasn't changed: a server may
+/// say the size again and again, and each time a new screen would be up to `max_pixels` large.
+fn resize(frame: &mut Frame, width: u16, height: u16, max_pixels: usize) -> Result<()> {
+    if (frame.width, frame.height) != (width, height) {
+        *frame = blank(width, height, max_pixels)?;
+        return Ok(());
+    }
+    for p in frame.rgba.as_chunks_mut::<4>().0 {
+        *p = [0, 0, 0, 255];
+    }
+    Ok(())
+}
+
 fn update_request(incremental: bool, (width, height): (u16, u16)) -> Vec<u8> {
     let mut m = vec![3, u8::from(incremental), 0, 0, 0, 0];
     m.extend_from_slice(&width.to_be_bytes());
@@ -407,7 +420,7 @@ impl Receiver {
                 }
                 decode::DESKTOP_SIZE => {
                     resizes += 1;
-                    *self.screen.lock() = blank(rect.width, rect.height, self.max_pixels)?;
+                    resize(&mut self.screen.lock(), rect.width, rect.height, self.max_pixels)?;
                     damage.clear();
                     resized = true;
                     self.event(VncEvent::Resized { width: rect.width, height: rect.height }).await;

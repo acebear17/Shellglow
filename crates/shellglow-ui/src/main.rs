@@ -889,8 +889,10 @@ fn wire(a: Api<'_>, win: u32) {
         on_approve => |ui, id, yes| ui.approve(id, yes);
         on_workspace_open => |ui, id| ui.workspace_open(&id);
         on_workspace_remove => |ui, id| {
-            let _ = ui.core.store.remove::<shellglow_core::workspace::Workspace>(&[id.to_string()], "Removed a workspace");
-            ui.toast_undo(&ui.say("removed", "", ""));
+            match ui.core.store.remove::<shellglow_core::workspace::Workspace>(&[id.to_string()], "Removed a workspace") {
+                Ok(()) => ui.toast_undo(&ui.say("removed", "", "")),
+                Err(e) => ui.toast_error(&e),
+            }
             ui.refresh_workspaces()
         };
         on_restore_last => |ui| ui.workspace_open("previous");

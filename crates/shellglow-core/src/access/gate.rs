@@ -120,6 +120,9 @@ pub struct GateOptions {
     /// The most text the arguments of one call may hold, in bytes. Longer calls are refused before anything
     /// of them is looked at or kept.
     pub max_arguments: usize,
+    /// How often a running call is looked at again, so it stops once time runs out for it: its grant expires,
+    /// or AI access has been on for as long as policy allows.
+    pub recheck_every: Duration,
 }
 
 impl Default for GateOptions {
@@ -136,6 +139,7 @@ impl Default for GateOptions {
             max_calls_per_program: 8,
             max_questions_per_program: 3,
             max_arguments: 2 << 20,
+            recheck_every: Duration::from_secs(5),
         }
     }
 }
@@ -205,6 +209,9 @@ pub struct Gate {
     /// came with. Memory only.
     seen: Mutex<HashMap<String, String>>,
     quiet: Mutex<HashMap<QuietKey, Quiet>>,
+    /// The wall clock and the steady clock when the gate was made or a person last turned AI access on. Time
+    /// goes on from there by the steady clock however the wall clock is set (see `now`).
+    since: Mutex<(i64, Duration)>,
 }
 
 /// Read beyond what was asked for, to recognise secrets at the end.
@@ -420,7 +427,6 @@ impl Gate {
             permissions: Mutex::new(parts.permissions),
             audit,
             approver: parts.approver,
-            clock: parts.clock,
             scrub: parts.scrub,
             options: parts.options,
             changes: watch::channel(0).0,
@@ -433,7 +439,18 @@ impl Gate {
             programs: Mutex::default(),
             seen: Mutex::default(),
             quiet: Mutex::default(),
+            since: Mutex::new((parts.clock.unix(), parts.clock.monotonic())),
+            clock: parts.clock,
         })
+    }
+
+    /// Seconds since 1970, for deciding: the wall clock, but never behind the time the steady clock has
+    /// counted since the gate was made or AI access last turned on. Setting the clock back doesn't open a grant
+    /// that expired or a session that ran out.
+    fn now(&self) -> i64 {
+        let (wall, steady) = *lock(&self.since);
+        let passed = self.clock.monotonic().saturating_sub(steady).as_secs();
+        self.clock.unix().max(wall.saturating_add(i64::try_from(passed).unwrap_or(i64::MAX)))
     }
 
     pub fn audit(&self) -> &Audit {
@@ -446,12 +463,17 @@ impl Gate {
 
     /// Change the permissions. Calls the new rules refuse are stopped.
     pub fn update(&self, change: impl FnOnce(&mut PermissionSet)) {
-        let (was, is) = {
+        let (was, is, turned_on) = {
             let mut p = lock(&self.permissions);
             let was = (p.enabled, p.kill_switch);
+            let at = p.enabled_at;
             change(&mut p);
-            (was, (p.enabled, p.kill_switch))
+            (was, (p.enabled, p.kill_switch), p.enabled && (!was.0 || p.enabled_at != at))
         };
+        if turned_on {
+            // A person turning it on starts a new session from the wall clock as it is now.
+            *lock(&self.since) = (self.clock.unix(), self.clock.monotonic());
+        }
         self.stop_refused();
         if was != is {
             // What was counted while it was closed goes on record before it opens or closes again.
@@ -461,10 +483,13 @@ impl Gate {
                 (true, false) => "turned on",
                 (false, false) => "turned off",
             };
-            let _ = self.audit.record(NewEntry {
+            // The change itself stands either way: a person's own switch can't wait for the record.
+            if let Err(e) = self.audit.record(NewEntry {
                 reason: Some(said.into()),
                 ..NewEntry::new(0, Event::Control, "person", "ai_access")
-            });
+            }) {
+                log::warn!("AI access was {said}, but that couldn't be put on record: {e}");
+            }
         }
         self.changes.send_modify(|n| *n = n.wrapping_add(1));
         self.stirred();
@@ -548,20 +573,18 @@ impl Gate {
 
     /// Why nothing is allowed right now, if so.
     pub fn closed(&self) -> Option<&'static str> {
-        lock(&self.permissions).closed(self.clock.unix()).or(self.workspace.locked().then_some(LOCKED))
+        lock(&self.permissions).closed(self.now()).or(self.workspace.locked().then_some(LOCKED))
     }
 
     /// Why nothing is allowed for this program right now, if so: also when policy shuts it out, as it can
     /// the program `web`.
     pub fn closed_for(&self, program: Option<&str>) -> Option<&'static str> {
-        lock(&self.permissions)
-            .closed_for(program, self.clock.unix())
-            .or(self.workspace.locked().then_some(LOCKED))
+        lock(&self.permissions).closed_for(program, self.now()).or(self.workspace.locked().then_some(LOCKED))
     }
 
     /// The tools worth showing to this program.
     pub fn permitted_tools(&self, program: Option<&str>) -> Vec<Tool> {
-        lock(&self.permissions).permitted_tools(program, self.clock.unix())
+        lock(&self.permissions).permitted_tools(program, self.now())
     }
 
     /// The tools worth showing to a program known by its key: none once it is disconnected or has a new key.
@@ -582,12 +605,14 @@ impl Gate {
             p.standing.retain(|s| *s != standing);
             p.standing.push(standing.clone());
         });
-        let _ = self.audit.record(NewEntry {
+        if let Err(e) = self.audit.record(NewEntry {
             host: Some(standing.host.clone()),
             detail: Some(standing.command.clone()),
             reason: Some("always allowed".into()),
             ..NewEntry::new(id, Event::Control, "person", standing.tool.id())
-        });
+        }) {
+            log::warn!("a command was allowed for good, but that couldn't be put on record: {e}");
+        }
         Ok(standing)
     }
 
@@ -617,20 +642,34 @@ impl Gate {
     }
 
     fn stop_refused(&self) {
-        let p = self.permissions();
-        let now = self.clock.unix();
-        if p.closed(now).is_some() || self.workspace.locked() {
-            // Nothing to look at: everything stops.
-            for a in lock(&self.active).values() {
+        let all: Vec<u64> = lock(&self.active).keys().copied().collect();
+        let refused = self.refused(&all);
+        let active = lock(&self.active);
+        for id in refused {
+            if let Some(a) = active.get(&id) {
                 let _ = a.stop.send(true);
             }
-            return;
+        }
+    }
+
+    /// Those of these calls that wouldn't be allowed now.
+    fn refused(&self, ids: &[u64]) -> Vec<u64> {
+        let p = self.permissions();
+        let now = self.now();
+        if p.closed(now).is_some() || self.workspace.locked() {
+            // Nothing to look at: everything stops.
+            return ids.to_vec();
         }
         let connected = lock(&self.programs).clone();
         // Looked at without holding the list, which every call needs to start and end.
-        let calls: Vec<(u64, Vec<Request>, Option<Program>)> =
-            lock(&self.active).values().map(|a| (a.call.id, a.requests.clone(), a.known.clone())).collect();
-        let refused: Vec<u64> = calls
+        let calls: Vec<(u64, Vec<Request>, Option<Program>)> = {
+            let active = lock(&self.active);
+            ids.iter()
+                .filter_map(|id| active.get(id))
+                .map(|a| (a.call.id, a.requests.clone(), a.known.clone()))
+                .collect()
+        };
+        calls
             .into_iter()
             .filter(|(_, requests, known)| {
                 known.as_ref().is_some_and(|k| !k.still_in(&connected))
@@ -639,11 +678,17 @@ impl Gate {
                         .any(|r| matches!(p.decide(&Request { now, ..r.clone() }), Decision::Deny(_)))
             })
             .map(|(id, _, _)| id)
-            .collect();
-        let active = lock(&self.active);
-        for id in refused {
-            if let Some(a) = active.get(&id) {
-                let _ = a.stop.send(true);
+            .collect()
+    }
+
+    /// Returns once this call wouldn't be allowed any more. Time alone can end what a call was allowed (a grant
+    /// expires, AI access has been on for as long as policy allows) without anything else changing, so it is
+    /// looked at again every so often while it runs.
+    async fn until_refused(&self, id: u64) {
+        loop {
+            tokio::time::sleep(self.options.recheck_every).await;
+            if !self.refused(&[id]).is_empty() {
+                return;
             }
         }
     }
@@ -823,6 +868,7 @@ impl Gate {
         let result = tokio::select! {
             biased;
             _ = stopped.wait_for(|s| *s) => Err(Error::Cancelled),
+            () = self.until_refused(id) => Err(Error::Cancelled),
             r = self.run(&mut call, from, tool, args) => {
                 call.open = false;
                 r
@@ -905,7 +951,7 @@ impl Gate {
         }
         // On a copy: however long it takes, the kill switch is never waiting for it.
         let p = self.permissions();
-        let now = self.clock.unix();
+        let now = self.now();
         let mut asked = None;
         for r in requests {
             match p.decide(&Request { now, ..r.clone() }) {
@@ -1003,7 +1049,7 @@ impl Gate {
                 }
                 call.record(Event::Approved, None, None)?;
                 // In "Ask once per session" mode the yes holds for this program, tool and host from now on.
-                let now = self.clock.unix();
+                let now = self.now();
                 let mut p = lock(&self.permissions);
                 for r in &plan.requests {
                     p.remember_once(&Request { now, ..r.clone() });
@@ -1033,7 +1079,7 @@ impl Gate {
         let s = Standing::for_request(r, crate::model::new_id())?;
         let mut p = self.permissions();
         p.standing.push(s.clone());
-        (p.decide(&Request { now: self.clock.unix(), ..r.clone() }) == Decision::Allow).then_some(s)
+        (p.decide(&Request { now: self.now(), ..r.clone() }) == Decision::Allow).then_some(s)
     }
 
     fn can_show(&self, what: &str) -> bool {
@@ -1042,7 +1088,7 @@ impl Gate {
     }
 
     fn request(&self, tool: Tool, host: Option<&HostInfo>, program: Option<&str>) -> Request {
-        let mut r = Request::new(tool, host.map(scope_of), self.clock.unix());
+        let mut r = Request::new(tool, host.map(scope_of), self.now());
         r.program = program.map(str::to_string);
         r.shell = host.map_or(Shell::Unknown, shell_of);
         r
@@ -1057,7 +1103,7 @@ impl Gate {
     }
 
     fn shares(&self, tool: Tool, host: Option<&HostScope>, program: Option<&str>) -> bool {
-        self.permissions().shares(tool, host, program, self.clock.unix())
+        self.permissions().shares(tool, host, program, self.now())
     }
 
     /// The host a session belongs to.
@@ -1348,7 +1394,7 @@ impl Gate {
         // The name people see, for the mark on a session's tab.
         let named = || program.and_then(|p| self.program(p)).map(|p| p.name).unwrap_or_default();
         // One copy of the rules for a whole list.
-        let (p, now) = (self.permissions(), self.clock.unix());
+        let (p, now) = (self.permissions(), self.now());
         let shares =
             |tool: Tool, host: Option<&HostInfo>| p.shares(tool, host.map(scope_of).as_ref(), program, now);
         match act {
@@ -1594,8 +1640,9 @@ fn weight(value: &Value) -> usize {
 /// What a call is about, without what may be a password or the contents of a file.
 fn summary(args: &Value) -> Option<String> {
     let of = |key: &str| {
+        // Up to the longest command the rules accept (as long as the longest typed line that is followed).
         args.get(key).and_then(Value::as_str).map(|v| {
-            if v.len() > 4096 { format!("{key}: ({} bytes)", v.len()) } else { format!("{key}: {v}") }
+            if v.len() > MAX_TYPED { format!("{key}: ({} bytes)", v.len()) } else { format!("{key}: {v}") }
         })
     };
     let parts: Vec<String> =

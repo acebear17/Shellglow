@@ -213,14 +213,15 @@ impl Store {
     }
     /// Put one change back. Returns what was undone.
     pub fn undo(&self, n: u64) -> Result<Option<String>> {
-        let found = self.undo.lock().ok().and_then(|mut u| {
-            let at = u.iter().position(|x| x.n == n)?;
-            Some(u.remove(at))
+        // The step is only let go of once it was put back: one that failed can be tried again.
+        let found = self.undo.lock().ok().and_then(|u| {
+            let x = u.iter().find(|x| x.n == n)?;
+            Some((x.label.clone(), x.rows.clone()))
         });
-        let Some(u) = found else { return Ok(None) };
+        let Some((label, rows)) = found else { return Ok(None) };
         self.with(|db| {
             let tx = db.unchecked_transaction()?;
-            for (kind, id, json) in u.rows.iter().rev() {
+            for (kind, id, json) in rows.iter().rev() {
                 match json {
                     Some(j) => write_row(&tx, kind, id, j)?,
                     None => {
@@ -228,8 +229,12 @@ impl Store {
                     }
                 }
             }
+            // Already undone by another caller meanwhile: not again.
+            let mut u = self.undo.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let Some(at) = u.iter().position(|x| x.n == n) else { return Ok(None) };
             tx.commit()?;
-            Ok(Some(u.label))
+            u.remove(at);
+            Ok(Some(label))
         })
     }
 
@@ -292,12 +297,15 @@ impl Store {
             return Ok(());
         }
         self.with(|db| {
-            db.execute("DELETE FROM history WHERE host = ?1 AND command = ?2", params![host, c])?;
-            db.execute("INSERT INTO history (host, command, at) VALUES (?1, ?2, ?3)", params![host, c, at])?;
-            db.execute(
+            // One step: the command is never lost between taking the old line out and adding the new one.
+            let tx = db.unchecked_transaction()?;
+            tx.execute("DELETE FROM history WHERE host = ?1 AND command = ?2", params![host, c])?;
+            tx.execute("INSERT INTO history (host, command, at) VALUES (?1, ?2, ?3)", params![host, c, at])?;
+            tx.execute(
                 "DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY id DESC LIMIT 5000)",
                 [],
             )?;
+            tx.commit()?;
             Ok(())
         })
     }
@@ -439,35 +447,58 @@ pub fn looks_secret(c: &str) -> bool {
         || SECRET_SHAPES.as_ref().is_none_or(|r| r.is_match(c))
 }
 
+/// The keys known for a server (`host_name`), found in SQL rather than by reading every row. `None` when one of
+/// its rows can't be read: then nothing can be said about it.
+fn known_keys(db: &Connection, name: &str) -> Result<Option<Vec<KnownHost>>> {
+    // Rows are written by serde_json, compactly, so the host field appears exactly like this.
+    let field = format!("\"host\":{}", serde_json::to_string(name)?);
+    let mut q =
+        db.prepare_cached("SELECT json FROM item WHERE kind = ?1 AND instr(json, ?2) > 0 ORDER BY id")?;
+    let rows = q.query_map(params![KnownHost::KIND, field], |r| r.get::<_, String>(0))?;
+    let mut out = Vec::new();
+    for r in rows {
+        match serde_json::from_str::<KnownHost>(&r?) {
+            Ok(k) if k.host == name => out.push(k),
+            Ok(_) => {}
+            Err(_) => return Ok(None),
+        }
+    }
+    Ok(Some(out))
+}
+
 impl KnownHosts for Store {
     fn check(&self, host: &str, port: u16, algorithm: &str, key: &str) -> Known {
         let name = host_name(host, port);
-        let Ok(all) = self.all::<KnownHost>() else { return Known::Unreadable };
-        let mine = all.iter().filter(|k| k.host == name).map(|k| (k.algorithm.as_str(), k.key.as_str()));
-        crate::session::judge(mine, algorithm, key)
+        // A key that was saved but can't be read is not a first meeting.
+        let Ok(Some(mine)) = self.with(|db| known_keys(db, &name)) else { return Known::Unreadable };
+        crate::session::judge(mine.iter().map(|k| (k.algorithm.as_str(), k.key.as_str())), algorithm, key)
     }
     fn remember(&self, host: &str, port: u16, algorithm: &str, key: &str) -> Result<()> {
         let name = host_name(host, port);
-        let old: Vec<Id> = self
-            .all::<KnownHost>()?
-            .into_iter()
-            .filter(|k| k.host == name && k.algorithm == algorithm)
-            .map(|k| k.id)
-            .collect();
-        self.remove::<KnownHost>(&old, "")?;
-        self.put(&KnownHost {
-            id: String::new(),
-            host: name,
-            algorithm: algorithm.into(),
-            key: key.into(),
-            added: 0,
+        // The old key goes and the new one comes in one step: never neither, never both.
+        self.batch("", |b| {
+            for old in known_keys(b.db, &name)?.unwrap_or_default() {
+                if old.algorithm == algorithm {
+                    b.db.execute(
+                        "DELETE FROM item WHERE kind = ?1 AND id = ?2",
+                        params![KnownHost::KIND, old.id],
+                    )?;
+                }
+            }
+            b.put_all(&[KnownHost {
+                id: String::new(),
+                host: name.clone(),
+                algorithm: algorithm.into(),
+                key: key.into(),
+                added: 0,
+            }])
         })?;
         Ok(())
     }
     fn algorithms(&self, host: &str, port: u16) -> Vec<String> {
         let name = host_name(host, port);
-        let all = self.all::<KnownHost>().unwrap_or_default();
-        all.into_iter().filter(|k| k.host == name).map(|k| k.algorithm).collect()
+        let mine = self.with(|db| known_keys(db, &name)).ok().flatten().unwrap_or_default();
+        mine.into_iter().map(|k| k.algorithm).collect()
     }
 }
 
@@ -622,6 +653,36 @@ mod tests {
         s.remember("web", 22, "ssh-ed25519", "K2").unwrap();
         assert_eq!(s.check("web", 22, "ssh-ed25519", "K2"), Known::Yes);
         assert_eq!(s.all::<KnownHost>().unwrap().len(), 1);
+    }
+    #[test]
+    fn a_saved_key_that_cannot_be_read_is_not_a_first_meeting() {
+        let s = Store::memory().unwrap();
+        s.remember("other", 22, "ssh-ed25519", "K9").unwrap();
+        s.with(|db| write_row(db, "known_host", "k1", r#"{"host":"web","algorithm":7}"#)).unwrap();
+        assert_eq!(s.check("web", 22, "ssh-ed25519", "K1"), Known::Unreadable);
+        // Other servers are told apart as before.
+        assert_eq!(s.check("other", 22, "ssh-ed25519", "K9"), Known::Yes);
+        assert_eq!(s.check("new", 22, "ssh-ed25519", "K1"), Known::New);
+        assert_eq!(s.algorithms("other", 22), ["ssh-ed25519"]);
+    }
+    #[test]
+    fn a_failed_undo_can_be_tried_again() {
+        let s = Store::memory().unwrap();
+        let id = s.put(&Host { label: "web".into(), ..Default::default() }).unwrap();
+        s.remove::<Host>(std::slice::from_ref(&id), "Removed web").unwrap();
+        let n = s.newest_change().unwrap();
+        s.with(|db| {
+            db.execute_batch(
+                "CREATE TRIGGER no_writes BEFORE INSERT ON item BEGIN SELECT RAISE(ABORT, 'read only'); END;",
+            )?;
+            Ok(())
+        })
+        .unwrap();
+        assert!(s.undo(n).is_err());
+        assert_eq!(s.newest_change(), Some(n), "kept for another try");
+        s.with(|db| Ok(db.execute_batch("DROP TRIGGER no_writes")?)).unwrap();
+        assert_eq!(s.undo(n).unwrap().as_deref(), Some("Removed web"));
+        assert_eq!(s.all::<Host>().unwrap().len(), 1);
     }
     #[test]
     fn settings_round_trip() {

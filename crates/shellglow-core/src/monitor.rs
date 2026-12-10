@@ -47,6 +47,16 @@ pub fn level(percent: f32) -> Level {
     }
 }
 
+/// The most disks shown; a server can mount any number.
+const MOST_DISKS: usize = 32;
+/// The longest host name or mount point shown, in characters.
+const LONGEST_NAME: usize = 64;
+
+/// A name the server printed, made safe to show and kept short.
+fn safe(name: &str) -> String {
+    crate::session::shown(name, false).chars().take(LONGEST_NAME).collect()
+}
+
 /// Read what the command printed. `None` when the server isn't Linux enough.
 pub fn parse(text: &str) -> Option<Sample> {
     let parts: Vec<&str> = text.split("==\n").collect();
@@ -91,8 +101,9 @@ pub fn parse(text: &str) -> Option<Sample> {
             if !(dev.starts_with("/dev/") || dev.contains(":/")) || dev.starts_with("/dev/loop") {
                 return None;
             }
-            Some((f.get(5..)?.join(" "), f.get(4)?.trim_end_matches('%').parse().ok()?))
+            Some((safe(&f.get(5..)?.join(" ")), f.get(4)?.trim_end_matches('%').parse().ok()?))
         })
+        .take(MOST_DISKS)
         .collect();
     let mut up = up.split_whitespace();
     let uptime = up.next()?.parse::<f64>().ok()? as u64;
@@ -113,7 +124,7 @@ pub fn parse(text: &str) -> Option<Sample> {
         load1,
         users: signed_in.iter().map(|(_, n)| n).fold(0u32, |a, n| a.saturating_add(*n)),
         signed_in,
-        host: host.trim().to_string(),
+        host: safe(host.trim()),
         os: rest.first().map(|t| crate::hosts::detect_os(t)).unwrap_or_default(),
     })
 }
@@ -183,6 +194,19 @@ mod tests {
                 .unwrap();
         assert_eq!(rates(&a, &b, 2.0), (50.0, 1000.0, 0.0));
         assert_eq!(rates(&a, &a, 2.0).0, 0.0);
+    }
+    #[test]
+    fn names_from_the_server_are_made_safe_and_short() {
+        let mounts: String = (0..50).map(|n| format!("/dev/sd{n} 10 2 8 20% /m{n}\n")).collect();
+        let text = A
+            .replace("/dev/sda1 10 2 8 20% /\n", &format!("/dev/x 1 1 0 50% /a\u{1b}]0;pwn\u{7}b\n{mounts}"))
+            .replace("==\nweb\n", &format!("==\nweb\u{1b}[31m\u{202e}{}\n", "x".repeat(500)));
+        let s = parse(&text).unwrap();
+        assert!(!s.host.chars().any(|c| c.is_control() || c == '\u{202e}'), "{:?}", s.host);
+        assert_eq!(s.host.chars().count(), LONGEST_NAME);
+        assert!(s.host.starts_with("web[31m"));
+        assert_eq!(s.disks.first().map(|d| d.0.as_str()), Some("/a]0;pwnb"));
+        assert_eq!(s.disks.len(), MOST_DISKS);
     }
     #[test]
     fn other_systems_give_nothing() {

@@ -31,6 +31,8 @@ pub struct Preview {
 
 /// The biggest file worth reading as an import.
 const MAX_IMPORT: u64 = 64 << 20;
+/// The longest wait between monitor samples after some failed.
+const MONITOR_LONGEST_WAIT_MS: u64 = 60_000;
 
 fn ssh_config_file() -> Option<std::path::PathBuf> {
     Some(dirs::home_dir()?.join(".ssh").join("config"))
@@ -595,13 +597,28 @@ impl Core {
             };
             // Only the newest one goes on: connecting again starts another.
             let turn = s.monitors.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
+            // Failures in a row, and whether the server ever gave a sample: a slow `df` or a busy server misses
+            // one, and waits longer before the next, but a server that never could isn't asked again.
+            let (mut failed, mut ever) = (0u32, false);
             while !s.is_closed() && s.monitors.load(std::sync::atomic::Ordering::Acquire) == turn {
                 let Some(c) = lock(&s.ssh).clone() else { return };
-                let Ok(out) = c.exec(monitor::COMMAND, None, 256 * 1024, Duration::from_secs(10)).await
-                else {
-                    return;
+                let out = c.exec(monitor::COMMAND, None, 256 * 1024, Duration::from_secs(10)).await;
+                let (answered, sample) = match out {
+                    Ok(o) => (true, monitor::parse(&String::from_utf8_lossy(&o.stdout))),
+                    Err(_) if c.is_closed() => return,
+                    Err(_) => (false, None),
                 };
-                let Some(sample) = monitor::parse(&String::from_utf8_lossy(&out.stdout)) else { return };
+                let Some(sample) = sample else {
+                    // Printed, but not what a Linux server prints: asking again won't change that.
+                    if answered && !ever {
+                        return;
+                    }
+                    failed = failed.saturating_add(1);
+                    let wait = tick.saturating_mul(1 << failed.min(5)).min(MONITOR_LONGEST_WAIT_MS);
+                    tokio::time::sleep(Duration::from_millis(wait)).await;
+                    continue;
+                };
+                (failed, ever) = (0, true);
                 {
                     let mut v = lock(&s.samples);
                     v.push((Instant::now(), sample));

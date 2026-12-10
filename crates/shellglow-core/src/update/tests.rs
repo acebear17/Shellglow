@@ -212,9 +212,16 @@ fn a_file_is_kept_only_when_it_is_the_one_the_release_lists() {
     let (u, web) = updater(ready("", MSI, &sums(MSI)), Install::Msi, "x86_64", None);
     let offer = rt.block_on(u.check()).unwrap().unwrap();
     let seen = Mutex::new(Vec::new());
-    let path = rt
+    let got = rt
         .block_on(u.download(&offer, &to, &|a, b| seen.lock().unwrap().push((a, b)), &Cancel::new()))
         .unwrap();
+    let path = got.path.clone();
+    assert_eq!(got.sha256, hex(&Sha256::digest(MSI)));
+    // Checked again before installing: the same file passes, a changed one is refused.
+    rt.block_on(unchanged(&path, &got.sha256)).unwrap();
+    std::fs::write(&path, b"evil bytes!").unwrap();
+    assert!(matches!(rt.block_on(unchanged(&path, &got.sha256)), Err(Error::Denied(_))));
+    std::fs::write(&path, MSI).unwrap();
     assert_eq!(std::fs::read(&path).unwrap(), MSI);
     assert_eq!(path.file_name().unwrap(), "Shellglow-0.2.0-x64.msi");
     assert_eq!(seen.lock().unwrap().last(), Some(&(11, 11)));

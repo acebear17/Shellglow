@@ -248,6 +248,34 @@ fn stripping_takes_out_what_is_personal() {
 }
 
 #[test]
+fn stripping_user_names_leaves_no_home_folder_in_key_files() {
+    let mut b = sample();
+    b.keys = vec![
+        Key {
+            id: "k1".into(),
+            label: "work".into(),
+            public: "ssh-ed25519 AAAAC3Nza joe@laptop".into(),
+            path: Some("/home/joe/.ssh/id_work".into()),
+            certificate: Some(r"C:\Users\joe\.ssh\id_work-cert.pub".into()),
+            ..Key::default()
+        },
+        Key {
+            id: "k2".into(),
+            label: "signed".into(),
+            certificate: Some("ssh-ed25519-cert-v01@openssh.com AAAAIHNzaC1lZDI1NTE5 joe@laptop".into()),
+            ..Key::default()
+        },
+    ];
+    b.strip_personal(Strip { secrets: false, usernames: true });
+    let text = to_json(&b).unwrap();
+    assert!(!text.contains("joe"), "{text}");
+    assert_eq!(b.keys[0].path.as_deref(), Some("id_work"));
+    assert_eq!(b.keys[0].certificate.as_deref(), Some("id_work-cert.pub"));
+    assert_eq!(b.keys[0].public, "ssh-ed25519 AAAAC3Nza");
+    assert_eq!(b.keys[1].certificate, None);
+}
+
+#[test]
 fn files_that_start_programs_say_so() {
     let mut b = sample();
     b.hosts[2].options.proxy = Some(Proxy::Command { command: "nc %host %port".into() });
