@@ -16,6 +16,9 @@ software has no vulnerabilities. The implementation audit is in PR #3.
   found`. Release tests now run in Bash, as they do in regular CI.
 - **Dependency-check coverage:** `cargo deny` checked x64 only, while releases also
   ship ARM64. Its target list now includes Windows and Linux on both architectures.
+- **Installed GUI coverage:** release checks now render the installed Windows MSI
+  and portable programs. Linux release packages must install and render on Debian
+  and Fedora (x64 and ARM64), and the AppImage must render on Arch (x64), before signing.
 
 ## CodeQL triage
 
@@ -47,9 +50,11 @@ the scanner's severity alone is not evidence that production credentials are exp
 ## Verification
 
 - The POSIX path regression was observed failing before the fix.
-- All 123 access tests passed on Windows after the fix.
+- All 123 access tests passed on Windows and Debian after the fix.
 - Full Windows workspace tests, formatting, Clippy with warnings denied, generated
   policy verification and the unsafe-code boundary check passed.
 - `cargo deny check` passed with all four release targets selected, subject to the
   existing documented advisory exceptions.
+- Actionlint validated both workflows. The Windows rendering smoke check passed
+  locally against the built application; release CI applies it to installed packages.
 - Final CI, release trial and installed-artifact checks must pass before publishing.

@@ -152,18 +152,68 @@ jobs:
         if: matrix.os == 'ubuntu-24.04'
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: "linux-${{ matrix.os }}", path: dist/* }
+  # Install the actual packages in fresh distributions. A --version check alone never loads the window system.
+  linux-check:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, image: "debian:stable", kind: deb }
+          - { runner: ubuntu-24.04-arm, image: "debian:stable", kind: deb }
+          - { runner: ubuntu-24.04, image: "fedora:latest", kind: rpm }
+          - { runner: ubuntu-24.04-arm, image: "fedora:latest", kind: rpm }
+          - { runner: ubuntu-24.04, image: "archlinux:latest", kind: appimage }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: "linux-${{ matrix.runner }}", path: dist }
+      - name: Install and render the packaged application
+        env: { KIND: "${{ matrix.kind }}" }
+        run: |
+          set -euo pipefail
+          case "$KIND" in
+            deb)
+              apt-get update
+              apt-get install -y xvfb xauth fonts-dejavu-core ./dist/*.deb
+              program=/usr/bin/shellglow
+              ;;
+            rpm)
+              dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dejavu-sans-mono-fonts ./dist/*.rpm
+              program=/usr/bin/shellglow
+              ;;
+            appimage)
+              pacman -Syu --noconfirm fontconfig libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi gcc-libs ca-certificates ttf-dejavu xorg-server-xvfb xorg-xauth
+              program=$(find "$PWD/dist" -maxdepth 1 -name '*.AppImage' -print -quit)
+              test -n "$program"
+              chmod +x "$program"
+              export APPIMAGE_EXTRACT_AND_RUN=1
+              ;;
+          esac
+          "$program" --version
+          timeout 30s xvfb-run -a "$program" --screenshot "$PWD/installed.png"
+          test -s installed.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "installed-${{ matrix.kind }}-${{ matrix.runner }}", path: installed.png }
   # One list of every file's SHA-256, signed with the release key (ADR 0019). This runs in a trial run too, so a
   # signing key that is missing, damaged or not the one the app trusts is found before any tag is pushed.
   # The signing key is a secret of the "release" environment, so only a run a maintainer approves there can
   # read it.
   sign:
-    needs: [windows, winget, linux]
+    needs: [windows, winget, linux, linux-check]
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     environment: release
     steps:
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with: { path: dist, merge-multiple: true }
+        with: { path: dist, pattern: "windows-*", merge-multiple: true }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: dist, pattern: "linux-*", merge-multiple: true }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: dist, name: winget }
       # The Group Policy templates travel as one file, so the release is a flat list of files.
       - run: cd dist && zip -r policy-templates.zip shellglow.admx en-US && rm -r shellglow.admx en-US
       - run: cd dist && sha256sum -- * > SHA256SUMS

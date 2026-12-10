@@ -23,6 +23,17 @@ function Test-Starts([string] $Exe) {
     if ($p.ExitCode -ne 0 -or "$out" -notmatch [regex]::Escape(($Version -split '-')[0])) {
         throw "$Exe --version said '$out'"
     }
+    # --version exits before loading the window system. Render a real window too, with made-up
+    # screenshot data, so missing runtime libraries and packaging problems fail the release.
+    $picture = Join-Path $env:RUNNER_TEMP ("shellglow-installed-" + [guid]::NewGuid() + '.png')
+    $p = Start-Process -FilePath $Exe -ArgumentList @('--screenshot', "`"$picture`"") -PassThru -WindowStyle Hidden
+    if (-not $p.WaitForExit(30000)) {
+        $p.Kill()
+        throw "$Exe did not render within 30 seconds"
+    }
+    if ($p.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $picture) -or (Get-Item -LiteralPath $picture).Length -lt 100) {
+        throw "$Exe could not render its installed window"
+    }
 }
 
 # The policy templates sit where Group Policy expects them: policy\shellglow.admx and policy\en-US\shellglow.adml.
