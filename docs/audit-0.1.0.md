@@ -28,8 +28,8 @@ software has no vulnerabilities. The implementation audit is in PR #3.
   Automatically authorised work stops when only permission to ask remains; a person's approval still counts.
 - Downloads remove partial files on cancellation. SSH setup retains cleanup ownership until late replies
   arrive, then closes abandoned channels and listeners.
-- Legacy databases with journals keep their old name. Ambiguous interrupted migrations stop startup and
-  preserve every file, avoiding multi-file rename and rollback loss.
+- A database from before the rename keeps its file name, so no start can find it moved from under it.
+  Journals under the new name beside it stop startup and every file is preserved.
 - PIN writes share the process lock used by temporary-file cleanup. HTTP usernames containing a colon are
   refused before listening. SVG attribute checks use XML context instead of scanning description text.
 - Monitor backoff never shortens a configured interval, certificate filenames survive export, literal
@@ -41,7 +41,8 @@ software has no vulnerabilities. The implementation audit is in PR #3.
 - A remote forward on a chosen port holds incoming connections until the server agrees to listen, and
   refuses them if it says no. With a server-chosen port (0), one that arrives before the answer is processed
   is refused. A late SSH reply is waited for at most five minutes;
-  a channel still unanswered then ends the connection, so nothing the server opens later is kept.
+  a channel or listen request still unanswered then ends the connection, so nothing the server opens
+  later is kept.
 - DHCP keeps the address a device took until it takes another, releases or declines it, or its lease ends.
 
 ## CodeQL triage

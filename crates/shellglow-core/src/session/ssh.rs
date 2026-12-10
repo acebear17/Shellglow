@@ -1218,6 +1218,18 @@ impl Ssh {
         pending.port.take().ok_or(Error::Cancelled)
     }
 
+    /// Ask the server to listen, giving the port it answers with. One silent for `late` has its connection
+    /// ended: it may be listening already, and nothing else would undo that.
+    async fn ask_to_listen(&self, bind: &str, port: u32, late: Duration) -> Option<u32> {
+        match tokio::time::timeout(late, self.handle.tcpip_forward(bind, port)).await {
+            Ok(answer) => answer.ok(),
+            Err(_) => {
+                self.close().await;
+                None
+            }
+        }
+    }
+
     async fn listen_inner(&self, bind: &str, port: u16, to: Route) -> Result<u16> {
         let routes = || self.shared.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let refused = || Error::Denied(format!("the server won't listen on port {port}"));
@@ -1226,16 +1238,14 @@ impl Ssh {
             let Some(agreed) = self.claim(u32::from(port), to) else {
                 return Err(Error::Denied(format!("port {port} is already forwarded")));
             };
-            let asked = tokio::time::timeout(LATE_TIME, self.handle.tcpip_forward(bind, u32::from(port)));
-            if !matches!(asked.await, Ok(Ok(_))) {
+            if self.ask_to_listen(bind, u32::from(port), LATE_TIME).await.is_none() {
                 routes().remove(&u32::from(port));
                 return Err(refused());
             }
             agreed.send_replace(true);
             return Ok(port);
         }
-        let asked = tokio::time::timeout(LATE_TIME, self.handle.tcpip_forward(bind, 0));
-        let got = asked.await.map_err(|_| refused())?.map_err(|_| refused())?;
+        let got = self.ask_to_listen(bind, 0, LATE_TIME).await.ok_or_else(refused)?;
         // The server chose it, so it isn't believed blindly: it must be a port, and not another forward's.
         let kept = match u16::try_from(got).ok().filter(|p| *p != 0) {
             None => Err(Error::Protocol("the server answered with no real port".into())),
@@ -1348,7 +1358,9 @@ impl Drop for PendingListener {
         let (Some(port), Ok(rt)) = (self.port.take(), tokio::runtime::Handle::try_current()) else { return };
         let (ssh, bind) = (self.ssh.clone(), self.bind.clone());
         rt.spawn(async move {
-            let _ = tokio::time::timeout(LATE_TIME, ssh.unlisten(&bind, port)).await;
+            if tokio::time::timeout(LATE_TIME, ssh.unlisten(&bind, port)).await.is_err() {
+                ssh.close().await;
+            }
         });
     }
 }
@@ -1532,6 +1544,17 @@ mod tests {
         let (ssh, _delayed) = delayed_server().await;
         let short = Duration::from_millis(100);
         assert!(ssh.direct_with_limit("example.com", 80, short, short * 3).await.is_err());
+        let ended = async {
+            while !ssh.is_closed() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), ended).await.unwrap();
+    }
+    #[tokio::test]
+    async fn a_server_that_never_answers_a_listen_request_has_its_connection_ended() {
+        let (ssh, _delayed) = delayed_server().await;
+        assert!(ssh.ask_to_listen("127.0.0.1", 12345, Duration::from_millis(100)).await.is_none());
         let ended = async {
             while !ssh.is_closed() {
                 tokio::time::sleep(Duration::from_millis(10)).await;

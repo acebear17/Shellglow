@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The program was first called Shellyard. What a person kept under that name comes along once, the first
-//! time Shellglow starts. A database with active journals keeps its old name until a clean start.
+//! time Shellglow starts. The profile folder is renamed; the database in it keeps the file name it has.
 
 use std::path::{Path, PathBuf};
 
@@ -18,18 +18,23 @@ pub const FILE_MARK: &str = "shellyard";
 pub fn folder(new: PathBuf, old_name: &str) -> PathBuf {
     let old = new.with_file_name(old_name);
     if !new.exists() && old.is_dir() {
-        // In use or not allowed: the old one keeps working where it is.
-        if std::fs::rename(&old, &new).is_err() {
-            return old;
-        }
+        let renamed = std::fs::rename(&old, &new);
+        return after_rename(&renamed, old, new);
     }
     new
 }
 
-/// The database in a profile folder, renamed from the old name when only that one is there.
+/// Which folder to use after trying to rename. One in use or not allowed to move keeps working where it is;
+/// one that is gone was moved by another start, and must not be made again, empty.
+fn after_rename(renamed: &std::io::Result<()>, old: PathBuf, new: PathBuf) -> PathBuf {
+    if renamed.is_err() && old.is_dir() { old } else { new }
+}
+
+/// The database in a profile folder: under the old name when only that one is there. It is never renamed:
+/// another start, or one still running, could then open the name just left and find an empty database there.
 ///
-/// A database with journals stays under its old name: moving a set of files cannot be atomic. Unexpected
-/// journals under the new name may be from an interrupted older migration; preserve them and stop startup.
+/// Unexpected journals under the new name beside an old database may be from an interrupted migration made by an
+/// earlier build; preserve them and stop startup.
 pub fn database(profile: &Path) -> crate::Result<PathBuf> {
     let new = profile.join("shellglow.db");
     let old = profile.join(DATABASE);
@@ -37,33 +42,12 @@ pub fn database(profile: &Path) -> crate::Result<PathBuf> {
         return Ok(new);
     }
     if ["-wal", "-shm", "-journal"].iter().any(|end| profile.join(format!("shellglow.db{end}")).exists()) {
-        // Another start renamed and opened it since the look above: these are its journals.
-        if new.exists() {
-            return Ok(new);
-        }
         return Err(crate::Error::Store(
             "an interrupted database migration needs recovery; the database and journals have been preserved"
                 .into(),
         ));
     }
-    if ["-wal", "-shm", "-journal"].iter().any(|end| profile.join(format!("{DATABASE}{end}")).exists()) {
-        return Ok(old);
-    }
-    let renamed = std::fs::rename(&old, &new);
-    after_rename(renamed, old, new)
-}
-
-/// Which name to open after trying to rename. Never a name with nothing there: opening one would start an
-/// empty database beside the kept one.
-fn after_rename(renamed: std::io::Result<()>, old: PathBuf, new: PathBuf) -> crate::Result<PathBuf> {
-    match renamed {
-        Ok(()) => Ok(new),
-        // In use or not allowed: the old one keeps working where it is.
-        Err(_) if old.is_file() => Ok(old),
-        // Another start renamed it first.
-        Err(_) if new.is_file() => Ok(new),
-        Err(e) => Err(e.into()),
-    }
+    Ok(old)
 }
 
 #[cfg(test)]
@@ -71,18 +55,15 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_start_that_loses_the_rename_to_another_opens_the_renamed_database() {
-        let base = std::env::temp_dir().join(format!("shellglow-legacy-race-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&base);
-        std::fs::create_dir_all(&base).unwrap();
-        let (old, new) = (base.join(DATABASE), base.join("shellglow.db"));
-        let lost = || Err(std::io::ErrorKind::NotFound.into());
-        std::fs::write(&new, "db").unwrap();
-        assert_eq!(after_rename(lost(), old.clone(), new.clone()).unwrap(), new);
-        std::fs::rename(&new, &old).unwrap();
-        assert_eq!(after_rename(lost(), old.clone(), new.clone()).unwrap(), old);
-        std::fs::remove_file(&old).unwrap();
-        assert!(after_rename(lost(), old, new).is_err());
+    fn a_start_that_loses_the_rename_to_another_uses_the_renamed_folder() {
+        let base = std::env::temp_dir().join(format!("shellglow-legacy-{}", crate::model::new_id()));
+        let (old, new) = (base.join(PROFILE), base.join("Shellglow"));
+        let failed = || Err(std::io::ErrorKind::NotFound.into());
+        std::fs::create_dir_all(&new).unwrap();
+        assert_eq!(after_rename(&failed(), old.clone(), new.clone()), new);
+        std::fs::create_dir_all(&old).unwrap();
+        assert_eq!(after_rename(&failed(), old.clone(), new.clone()), old);
+        assert_eq!(after_rename(&Ok(()), old, new.clone()), new);
         let _ = std::fs::remove_dir_all(base);
     }
 
@@ -101,21 +82,21 @@ mod tests {
     }
 
     #[test]
-    fn the_journal_comes_along_and_a_failed_move_keeps_the_old_name() {
+    fn the_database_keeps_its_name_and_its_journals() {
         let base = std::env::temp_dir().join(format!("shellglow-legacy-{}", crate::model::new_id()));
         let profile = base.join("journal");
         std::fs::create_dir_all(&profile).unwrap();
         std::fs::write(profile.join(DATABASE), "db").unwrap();
         std::fs::write(profile.join(format!("{DATABASE}-wal")), "wal").unwrap();
         std::fs::write(profile.join(format!("{DATABASE}-shm")), "shm").unwrap();
-        // Something in the way of the second journal file: nothing moves, the old name stays in use.
+        // A journal under the new name is not this database's: startup stops rather than guess.
         std::fs::create_dir_all(profile.join("shellglow.db-shm").join("in-the-way")).unwrap();
         assert!(database(&profile).is_err());
         assert!(!profile.join("shellglow.db").exists());
-        assert!(!profile.join("shellglow.db-wal").exists(), "the journal moved back");
+        assert!(!profile.join("shellglow.db-wal").exists());
         assert_eq!(std::fs::read_to_string(profile.join(format!("{DATABASE}-wal"))).unwrap(), "wal");
         assert_eq!(std::fs::read_to_string(profile.join(DATABASE)).unwrap(), "db");
-        // Once nothing is in the way, the complete old set stays usable without a multi-file rename.
+        // Without it, the old set is used as it is.
         std::fs::remove_dir_all(profile.join("shellglow.db-shm")).unwrap();
         assert_eq!(database(&profile).unwrap(), profile.join(DATABASE));
         for (end, text) in [("", "db"), ("-wal", "wal"), ("-shm", "shm")] {
