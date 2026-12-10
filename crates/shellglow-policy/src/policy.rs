@@ -256,6 +256,12 @@ pub(crate) fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value
             let keep = if lower { rank(a) <= rank(b) } else { rank(a) >= rank(b) };
             Value::Str(if keep { a.clone() } else { b.clone() })
         }
+        // Folders are paths, not patterns: a `*` or a folder above must not take another on its name, which
+        // may be a link that leads outside. Only what both name is shared.
+        (_, Value::List(a), Value::List(b)) if lower && setting.key == "ai_access.local_folders" => {
+            let mut seen = HashSet::new();
+            Value::List(a.iter().filter(|f| b.contains(f) && seen.insert(f.as_str())).cloned().collect())
+        }
         (_, Value::List(a), Value::List(b)) => Value::List(combine(a, b, lower)),
         _ => value.clone(),
     }
@@ -323,6 +329,9 @@ mod tests {
         let list = |items: &[&str]| Value::List(items.iter().map(|s| (*s).to_string()).collect());
         let shared = stricter(folders, &list(&["/srv", "/tmp"]), &list(&["/srv/link", "/tmp"]));
         assert_eq!(shared, list(&["/tmp"]));
+        // Nor by a pattern.
+        assert_eq!(stricter(folders, &list(&["/srv/*"]), &list(&["/srv/link"])), list(&[]));
+        assert_eq!(stricter(folders, &list(&["/srv/link"]), &list(&["*"])), list(&[]));
     }
 
     #[test]
