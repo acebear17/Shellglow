@@ -26,10 +26,10 @@ software has no vulnerabilities. The implementation audit is in PR #3.
 
 - Expiry decisions retain the highest observed time; session renewal cannot revive an expired grant.
   Automatically authorised work stops when only permission to ask remains; a person's approval still counts.
-- Downloads remove partial files on cancellation. SSH setup retains cleanup ownership until late replies
-  arrive, then closes abandoned channels and listeners.
+- Downloads remove partial files on cancellation. SSH setup closes channels and listeners that are answered
+  after the caller gave up, and ends the connection if no answer comes within five minutes.
 - A database from before the rename keeps its file name, so no start can find it moved from under it.
-  While no database has the new name, journals under it stop startup and every file is preserved.
+  Where only the old database exists, journals under the new name stop startup and every file is preserved.
 - PIN writes share the process lock used by temporary-file cleanup. HTTP usernames containing a colon are
   refused before listening. SVG attribute checks use XML context instead of scanning description text.
 - Monitor backoff never shortens a configured interval, certificate filenames survive export, literal

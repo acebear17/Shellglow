@@ -30,6 +30,21 @@
   <a href="https://github.com/acebear17/Shellglow/issues">Issues</a>
 </p>
 
+## Install
+Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD; `arm64` and `aarch64` are ARM.
+
+| System | File | How |
+| --- | --- | --- |
+| Windows, just you | `Shellglow-<version>-<arch>-user.msi` | Run it; no administrator needed |
+| Windows, everyone | `Shellglow-<version>-<arch>.msi` | Run it as an administrator |
+| Windows, no install | `Shellglow-<version>-windows-<arch>.zip` | Unzip and run `shellglow.exe` |
+| Debian, Ubuntu | the `.deb` | `sudo apt install ./<file>.deb` |
+| Fedora, RHEL | the `.rpm` | `sudo dnf install ./<file>.rpm` |
+| Arch and others | `Shellglow-<version>-<arch>.AppImage` | `chmod +x <file>`, then run it |
+
+The Windows installers are not code-signed, so SmartScreen may warn: choose **More info**, then **Run anyway**.
+To check a download, compare its SHA-256 with its line in `SHA256SUMS`.
+
 ## Build
 ```
 cargo build --release
