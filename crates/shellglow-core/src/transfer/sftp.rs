@@ -2,6 +2,7 @@
 //! Files on an SSH server.
 
 use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem};
+use crate::session::net::Proxy;
 use crate::session::ssh::{Ssh, Target};
 use crate::transfer::local::{partial_path as partial, unfinished_name};
 use crate::transfer::tree::{Tree, remove_tree};
@@ -158,11 +159,27 @@ fn entry(name: String, m: &Metadata) -> Entry {
     }
 }
 
-/// Every server gone through and the one reached: one address behind two jump hosts is two servers.
+/// Every server gone through and the one reached, each with the proxy before it: one address behind
+/// two jump hosts or two proxies is two servers. Nothing secret goes in.
 fn way_to(to: &Target) -> String {
-    // Brackets off as the dialler takes them: `[::1]` and `::1` are one host.
-    let one = |t: &Target| format!("{}:{}", t.host.trim_matches(['[', ']']).to_lowercase(), t.port);
+    let one = |t: &Target| {
+        let proxy = match &t.proxy {
+            None => String::new(),
+            Some(Proxy::Socks5 { host, port, .. }) => format!("socks5 {}|", place(host, *port)),
+            Some(Proxy::Http { host, port, .. }) => format!("http {}|", place(host, *port)),
+            Some(Proxy::Command { command }) => format!("command {command}|"),
+        };
+        // Port 0 is dialled as 22.
+        format!("{proxy}{}", place(&t.host, if t.port == 0 { 22 } else { t.port }))
+    };
     to.jump.iter().map(one).chain([one(to)]).collect::<Vec<_>>().join(">")
+}
+
+/// A host as the dialler takes it: brackets off, case folded, and an address in its one written form.
+fn place(host: &str, port: u16) -> String {
+    let host = host.trim_matches(['[', ']']);
+    let host = host.parse::<std::net::IpAddr>().map_or_else(|_| host.to_lowercase(), |ip| ip.to_string());
+    format!("{host}:{port}")
 }
 
 impl Sftp {
@@ -485,5 +502,20 @@ mod identity {
         assert_eq!(way_to(&other), way_to(&behind("bastion-1")));
         assert_eq!(way_to(&behind("[2001:db8::1]")), way_to(&behind("2001:DB8::1")));
         assert_ne!(way_to(&behind("[2001:db8::1]")), way_to(&behind("[2001:db8::2]")));
+        assert_eq!(way_to(&behind("2001:0db8:0:0:0:0:0:1")), way_to(&behind("2001:db8::1")));
+        assert_eq!(way_to(&Target { port: 0, ..at("web-01") }), way_to(&at("web-01")));
+        let through = |host: &str, password: &str| Target {
+            proxy: Some(Proxy::Socks5 {
+                host: host.into(),
+                port: 1080,
+                user: None,
+                password: Some(crate::secret::Secret::new(password)),
+            }),
+            ..at("10.0.0.1")
+        };
+        assert_ne!(way_to(&through("proxy-1", "a")), way_to(&through("proxy-2", "a")));
+        assert_ne!(way_to(&through("proxy-1", "a")), way_to(&at("10.0.0.1")));
+        assert_eq!(way_to(&through("proxy-1", "a")), way_to(&through("proxy-1", "b")));
+        assert!(!way_to(&through("proxy-1", "s3cret")).contains("s3cret"));
     }
 }
