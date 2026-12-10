@@ -9,8 +9,10 @@ software has no vulnerabilities. The implementation audit is in PR #3.
 - **AI folder-denial bypass:** POSIX paths such as `//tmp/../var/secret/x` could evade a
   refusal for `/var/secret`. The UNC interpretation retained `tmp` before the POSIX
   comparison. Refusals now interpret each root before normalising dot components,
-  including the configured refusal and file requests. The regression failed with
-  `Allow` before the fix and passes afterwards. Allow-list matching remains strict.
+  in direct `PermissionSet` checks. The regression failed with `Allow` before the fix
+  and passes afterwards. The gate already normalises file requests before both
+  permission checks and execution; this regression does not establish a gate bypass.
+  Allow-list matching remains strict.
 - **Release test environment:** Windows release tests ran in PowerShell without Git's
   POSIX utilities. The firewall regression failed locally with `chmod: command not
   found`. Release tests now run in Bash, as they do in regular CI.
@@ -19,6 +21,25 @@ software has no vulnerabilities. The implementation audit is in PR #3.
 - **Installed GUI coverage:** release checks now render the installed Windows MSI
   and portable programs. Linux release packages must install and render on Debian
   and Fedora (x64 and ARM64), and the AppImage must render on Arch (x64), before signing.
+
+## Review follow-up
+
+- Expiry decisions retain the highest observed time; session renewal cannot revive an expired grant.
+  Automatically authorised work stops when only permission to ask remains; a person's approval still counts.
+- Downloads remove partial files on cancellation. SSH setup retains cleanup ownership until late replies
+  arrive, then closes abandoned channels and listeners.
+- Legacy databases with journals keep their old name. Ambiguous interrupted migrations stop startup and
+  preserve every file, avoiding multi-file rename and rollback loss.
+- PIN writes share the process lock used by temporary-file cleanup. HTTP usernames containing a colon are
+  refused before listening. SVG attribute checks use XML context instead of scanning description text.
+- Monitor backoff never shortens a configured interval, certificate filenames survive export, literal
+  policy inventories use set lookups, and selection accessibility and missing-file error wording are corrected.
+- Firewall probes have bounded input, output and process waits. Elevated changes still wait for completion
+  as required by ADR 0024; abandoning a wrapper cannot safely cancel its privileged child.
+- The Arch Assist failure recorded `fals` instead of `false`. Its fake terminal now feeds output synchronously
+  rather than treating a millisecond timestamp as acknowledgement of the latest character.
+- A remote forward holds incoming connections until the server agrees to listen, and refuses them if it
+  says no. DHCP keeps the address a device took until it takes another, releases it or its lease ends.
 
 ## CodeQL triage
 
@@ -30,7 +51,7 @@ the scanner's severity alone is not evidence that production credentials are exp
 | 1–30, 32–76 | Test fixtures, cryptographic known-answer vectors, or test assertions checking that synthetic secrets are absent. Alert 73 concerns a generated UUID in a test. These are not production credentials or production logging. |
 | 31 | The empty default argument in the FTP command parser. It is not a built-in password: authentication compares the argument with the configured credential. |
 | 78–79 | SHA-256 digests used transiently to compare incoming and configured credentials, not persisted password hashes. The vault's password derivation uses Argon2id. |
-| 77 | Real legacy-protocol limitation: traditional VNC authentication requires DES. It does not provide secure transport. The client supports verified TLS and SSH tunnelling, can require encryption, and reports unencrypted exposure. This warning must not be described as a false positive. |
+| 77 | Real legacy-protocol limitation: traditional VNC authentication requires DES. It does not provide secure transport. The client supports verified TLS and SSH tunnelling, can require encryption, and reports unencrypted exposure. This warning must not be described as a false positive: it was dismissed as "won't fix", with these reasons. |
 
 ## Existing limitations
 

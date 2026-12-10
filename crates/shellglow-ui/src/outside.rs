@@ -114,9 +114,9 @@ pub fn words(e: &Error) -> Option<(&'static str, &str)> {
     match e {
         Error::Denied(m) if m == LINK_KIND => Some(("link-kind", "")),
         Error::Invalid(m) if m == NOT_AN_ADDRESS => Some(("not_an_address", "")),
-        Error::NotFound(m) if m == NO_EDITOR => Some(("no-editor", "")),
+        Error::Unsupported(m) if m == NO_EDITOR => Some(("no-editor", "")),
         // A program's own name, which has no spaces in it.
-        Error::NotFound(m) => m
+        Error::Unsupported(m) => m
             .strip_suffix(NOT_INSTALLED)
             .filter(|p| !p.is_empty() && !p.contains(' '))
             .map(|p| ("not-installed", p)),
@@ -200,7 +200,7 @@ fn open_in_editor(path: &Path) -> Result<()> {
         .into_iter()
         .chain(editors.into_iter().map(String::from))
         .find(|e| shellglow_core::session::local::on_path(e));
-    let editor = found.ok_or_else(|| Error::NotFound(NO_EDITOR.into()))?;
+    let editor = found.ok_or_else(|| Error::Unsupported(NO_EDITOR.into()))?;
     detach(std::process::Command::new(editor).arg(path)).map_err(|e| Error::Connect(e.to_string()))
 }
 
@@ -213,7 +213,7 @@ pub fn open(h: &Host) -> Result<()> {
     };
     let run = |program: &str, args: &[String]| {
         detach(std::process::Command::new(program).args(args))
-            .map_err(|_| Error::NotFound(format!("{program}{NOT_INSTALLED}")))
+            .map_err(|_| Error::Unsupported(format!("{program}{NOT_INSTALLED}")))
     };
     match h.protocol {
         Protocol::Browser => {
@@ -260,5 +260,21 @@ pub fn open(h: &Host) -> Result<()> {
             )
         }
         p => Err(Error::Unsupported(p.id().into())),
+    }
+}
+
+#[cfg(test)]
+mod error_tests {
+    use super::*;
+    #[test]
+    fn missing_filenames_are_not_interpreted_as_missing_programs() {
+        for name in [NO_EDITOR, "mstsc isn't installed"] {
+            assert!(words(&Error::NotFound(name.into())).is_none());
+        }
+        assert_eq!(words(&Error::Unsupported(NO_EDITOR.into())), Some(("no-editor", "")));
+        assert_eq!(
+            words(&Error::Unsupported("mstsc isn't installed".into())),
+            Some(("not-installed", "mstsc"))
+        );
     }
 }

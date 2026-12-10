@@ -146,7 +146,7 @@ impl Parts {
     /// The real ones.
     pub fn system(profile: &Path, tell: Tell, runtime: Handle) -> Result<Self> {
         Ok(Self {
-            store: Store::open(&crate::legacy::database(profile))?,
+            store: Store::open(&crate::legacy::database(profile)?)?,
             policy: Policy::load(&*shellglow_policy::default_source()),
             keychain: Arc::new(
                 crate::secrets::OsKeychain::new("Shellglow").carrying_over(crate::legacy::KEYCHAIN),

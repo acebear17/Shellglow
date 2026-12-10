@@ -175,6 +175,8 @@ struct Lease {
 pub(super) struct Book {
     range: DhcpRange,
     leases: HashMap<Mac, Lease>,
+    /// An address a device took and still has while it is offered another, and until when.
+    held: HashMap<Mac, (Ipv4Addr, Instant)>,
     taken: HashMap<Ipv4Addr, Instant>,
     shared: Shared,
     /// The leases changed since they were last shown.
@@ -204,7 +206,14 @@ pub(super) struct Reply {
 
 impl Book {
     pub fn new(range: DhcpRange, shared: Shared) -> Self {
-        Self { range, leases: HashMap::new(), taken: HashMap::new(), shared, changed: false }
+        Self {
+            range,
+            leases: HashMap::new(),
+            held: HashMap::new(),
+            taken: HashMap::new(),
+            shared,
+            changed: false,
+        }
     }
 
     /// The reservations, read once, and the running leases by address.
@@ -216,7 +225,9 @@ impl Book {
             keeps.entry(x.mac.clone()).or_insert(x.ip);
             kept.entry(x.ip).or_insert_with(Vec::new).push(x.mac);
         }
-        let in_use = self.leases.iter().filter(|(_, l)| l.until > now).map(|(m, l)| (l.ip, *m)).collect();
+        let leased = self.leases.iter().filter(|(_, l)| l.until > now).map(|(m, l)| (l.ip, *m));
+        let held = self.held.iter().filter(|(_, (_, until))| *until > now).map(|(m, (ip, _))| (*ip, *m));
+        let in_use = leased.chain(held).collect();
         View { kept, keeps, in_use, me: show_mac(mac) }
     }
     /// The address kept for a device, when it is one this network can use.
@@ -245,7 +256,7 @@ impl Book {
         if let Some(kept) = self.reserved_for(view) {
             return self.free(view, kept, mac, now).then_some(kept);
         }
-        let before = self.leases.get(mac).map(|l| l.ip);
+        let before = self.held.get(mac).map(|h| h.0).or_else(|| self.leases.get(mac).map(|l| l.ip));
         let all = u32::from(self.range.first)..=u32::from(self.range.last);
         let mut order = before.into_iter().chain(wish).chain(all.map(Ipv4Addr::from));
         order.find(|ip| self.free(view, *ip, mac, now))
@@ -282,6 +293,7 @@ impl Book {
         // What has ended is forgotten, so made-up devices can't fill the memory.
         let before = self.leases.len();
         self.leases.retain(|_, l| l.until > now);
+        self.held.retain(|_, (_, until)| *until > now);
         self.taken.retain(|_, t| *t > now);
         self.changed |= self.leases.len() != before;
         let mac = ask.mac;
@@ -297,6 +309,10 @@ impl Book {
                     .filter(|l| l.ip == ip)
                     .map_or(now + HOLD, |l| l.until.max(now + HOLD));
                 let taken = self.leases.get(&mac).is_some_and(|l| l.ip == ip && l.taken);
+                // The offer may never arrive: until another is taken, the device still has this one.
+                if let Some(old) = self.leases.get(&mac).filter(|l| l.taken && l.ip != ip) {
+                    self.held.insert(mac, (old.ip, old.until));
+                }
                 self.leases.insert(mac, Lease { ip, until, taken });
                 self.changed = true;
                 Some(self.reply(&ask, OFFER, Some(ip)))
@@ -311,6 +327,7 @@ impl Book {
                 if (known || ask.server.is_some()) && self.free(&view, ip, &mac, now) {
                     let until = now + Duration::from_secs(u64::from(self.range.lease_secs));
                     self.leases.insert(mac, Lease { ip, until, taken: true });
+                    self.held.remove(&mac);
                     self.changed = true;
                     return Some(self.reply(&ask, ACK, Some(ip)));
                 }
@@ -331,6 +348,10 @@ impl Book {
             }
             RELEASE => {
                 let ip = ask.current?;
+                if self.held.get(&mac).is_some_and(|h| h.0 == ip) {
+                    self.held.remove(&mac);
+                    self.changed = true;
+                }
                 if self.leases.get(&mac).is_some_and(|l| l.ip == ip) {
                     self.leases.remove(&mac);
                     self.changed = true;
@@ -526,6 +547,41 @@ mod tests {
         let mut book = Book::new(range(), shared);
         let offer = book.answer(&ask(10, DISCOVER, &[]), Instant::now()).unwrap();
         assert_eq!(offer.what, "offered 10.0.0.3");
+    }
+
+    #[test]
+    fn an_address_a_device_still_has_is_kept_while_another_is_offered() {
+        let shared = Shared::default();
+        let mut book = Book::new(range(), shared.clone());
+        let now = Instant::now();
+        let take = |ip| [(54, [10, 0, 0, 1]), (50, [10, 0, 0, ip])];
+        book.answer(&ask(1, DISCOVER, &[]), now).unwrap();
+        book.answer(&ask(1, REQUEST, &take(2)), now).unwrap();
+        // A new reservation: the device is offered it, and may never see the offer.
+        shared.set_reservations(vec![Reservation::new("00:00:00:00:00:01", "10.0.0.3").unwrap()]);
+        assert_eq!(given(&book.answer(&ask(1, DISCOVER, &[]), now).unwrap()), Ipv4Addr::new(10, 0, 0, 3));
+        let later = now + Duration::from_secs(120);
+        assert!(book.answer(&ask(2, DISCOVER, &[]), now).is_none(), "it still has 10.0.0.2");
+        assert!(book.answer(&ask(2, DISCOVER, &[]), later).is_none(), "even once the offer ran out");
+        // Once it takes the new one, the old one is free.
+        book.answer(&ask(1, DISCOVER, &[]), later).unwrap();
+        assert_eq!(kind(&book.answer(&ask(1, REQUEST, &take(3)), later).unwrap()), ACK);
+        assert_eq!(given(&book.answer(&ask(2, DISCOVER, &[]), later).unwrap()), Ipv4Addr::new(10, 0, 0, 2));
+    }
+
+    #[test]
+    fn an_address_a_device_still_has_is_free_once_released() {
+        let shared = Shared::default();
+        let mut book = Book::new(range(), shared.clone());
+        let now = Instant::now();
+        book.answer(&ask(1, DISCOVER, &[]), now).unwrap();
+        book.answer(&ask(1, REQUEST, &[(54, [10, 0, 0, 1]), (50, [10, 0, 0, 2])]), now).unwrap();
+        shared.set_reservations(vec![Reservation::new("00:00:00:00:00:01", "10.0.0.3").unwrap()]);
+        book.answer(&ask(1, DISCOVER, &[]), now).unwrap();
+        let mut release = ask(1, RELEASE, &[]);
+        release[12..16].copy_from_slice(&[10, 0, 0, 2]);
+        assert!(book.answer(&release, now).is_none());
+        assert_eq!(given(&book.answer(&ask(2, DISCOVER, &[]), now).unwrap()), Ipv4Addr::new(10, 0, 0, 2));
     }
 
     fn range() -> DhcpRange {

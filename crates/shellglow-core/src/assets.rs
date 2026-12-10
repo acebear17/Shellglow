@@ -147,28 +147,36 @@ fn svg(text: &str) -> Result<()> {
             return refuse(why);
         }
     }
-    // Any attribute that starts with "on" (onload, onclick...) runs something.
-    let bytes = lower.as_bytes();
-    for (at, _) in lower.match_indices("on") {
-        let before = at.checked_sub(1).and_then(|i| bytes.get(i)).copied().unwrap_or(b'<');
-        let rest = bytes.get(at + 2..).unwrap_or_default();
-        let name_len = rest.iter().take_while(|b| b.is_ascii_alphabetic()).count();
-        let after = rest.get(name_len..).and_then(|r| r.iter().find(|b| !b.is_ascii_whitespace()));
-        // XML lets an attribute follow a quote or a `/` with no space between (`<svg/onload=`, `"x"onload=`).
-        let starts_attribute = before.is_ascii_whitespace() || matches!(before, b'/' | b'"' | b'\'');
-        if starts_attribute && name_len > 0 && after == Some(&b'=') {
-            return refuse("it has an event attribute");
-        }
-    }
-    // References: only to something inside the file (`#name`).
-    for attr in ["href", "src"] {
-        for (at, _) in lower.match_indices(attr) {
-            let rest = lower.get(at + attr.len()..).unwrap_or("").trim_start();
-            let Some(value) = rest.strip_prefix('=') else { continue };
-            let value = value.trim_start().trim_start_matches(['"', '\'']).trim_start();
-            if !value.starts_with('#') {
-                return refuse("it refers to something outside the file");
+    // Attribute checks belong to XML tags; ordinary description text is not executable.
+    let mut reader = quick_xml::Reader::from_str(text);
+    loop {
+        use quick_xml::events::Event;
+        match reader.read_event() {
+            Ok(Event::Start(tag) | Event::Empty(tag)) => {
+                if tag.name().as_ref().iter().any(|b| matches!(b, b'/' | b'=' | b'"' | b'\'')) {
+                    return refuse("it has an invalid element name");
+                }
+                for attr in tag.attributes() {
+                    let Ok(attr) = attr else { return refuse("it has invalid attributes") };
+                    let name = String::from_utf8_lossy(attr.key.local_name().as_ref()).to_ascii_lowercase();
+                    if name.starts_with("on") {
+                        return refuse("it has an event attribute");
+                    }
+                    if matches!(name.as_str(), "href" | "src") {
+                        let Ok(value) = attr.normalized_value(quick_xml::XmlVersion::Implicit1_0) else {
+                            return refuse("it has an invalid reference");
+                        };
+                        if !value.trim_start().starts_with('#') {
+                            return refuse("it refers to something outside the file");
+                        }
+                    }
+                }
             }
+            // `<?xml-stylesheet ...?>` and the like bring in files of their own.
+            Ok(Event::PI(_)) => return refuse("it has a processing instruction"),
+            Ok(Event::Eof) => break,
+            Err(_) => return refuse("it is not valid XML"),
+            _ => {}
         }
     }
     for (at, _) in lower.match_indices("url(") {
@@ -333,6 +341,9 @@ mod tests {
         }
         // Words that merely contain "on" are fine.
         assert!(vet(br#"<svg><g id="icon" class="button"/></svg>"#, "").is_ok());
+        assert!(vet(br#"<svg><desc>a/one=1 and href=example</desc></svg>"#, "").is_ok());
+        assert!(vet(br#"<?xml version="1.0"?><svg/>"#, "").is_ok());
+        assert!(vet(br#"<?xml-stylesheet href="https://example.com/a.css"?><svg/>"#, "").is_err());
     }
 
     /// A web server with one picture, or none.

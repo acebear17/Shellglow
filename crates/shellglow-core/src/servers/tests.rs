@@ -310,6 +310,13 @@ async fn http_asks_for_the_password() {
     assert!(http(handle.addr(), &with("joe:x")).await.starts_with("HTTP/1.1 200"));
 }
 
+#[tokio::test]
+async fn http_refuses_a_username_basic_auth_cannot_represent() {
+    let place = Place::new();
+    let cfg = ServerConfig { user: Some("first:last".into()), ..place.config(ServerKind::Http) };
+    assert!(matches!(start(cfg, ServerGuard::loopback_only()).await, Err(Error::Invalid(_))));
+}
+
 // ---- TFTP ----
 
 struct Tftp {

@@ -264,9 +264,15 @@ pub(crate) fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value
 /// What both lists allow (`intersect`), or the entries of either; without repeats.
 fn combine(a: &[String], b: &[String], intersect: bool) -> Vec<String> {
     let mut seen = HashSet::new();
-    let covered = |item: &String, by: &[String]| by.iter().any(|pattern| covers(pattern, item));
-    let from_a = a.iter().filter(|item| !intersect || covered(item, b));
-    let from_b = b.iter().filter(|item| !intersect || covered(item, a));
+    let literals = |list: &[String]| list.iter().cloned().collect::<HashSet<_>>();
+    let (a_names, b_names) = (literals(a), literals(b));
+    let patterns = |list: &[String]| list.iter().filter(|s| s.contains('*')).cloned().collect::<Vec<_>>();
+    let (a_patterns, b_patterns) = (patterns(a), patterns(b));
+    let covered = |item: &String, names: &HashSet<String>, patterns: &[String]| {
+        names.contains(item) || patterns.iter().any(|pattern| covers(pattern, item))
+    };
+    let from_a = a.iter().filter(|item| !intersect || covered(item, &b_names, &b_patterns));
+    let from_b = b.iter().filter(|item| !intersect || covered(item, &a_names, &a_patterns));
     from_a.chain(from_b).filter(|item| seen.insert(item.as_str())).cloned().collect()
 }
 
@@ -308,6 +314,16 @@ fn covers(pattern: &str, item: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn large_literal_intersections_preserve_order_and_remove_duplicates() {
+        let a: Vec<_> = (0..20_000).map(|i| format!("host-{i}")).collect();
+        let mut b: Vec<_> = (10_000..30_000).rev().map(|i| format!("host-{i}")).collect();
+        b.push("host-10000".into());
+        let expected: Vec<_> = (10_000..20_000).map(|i| format!("host-{i}")).collect();
+        assert_eq!(combine(&a, &b, true), expected);
+        assert_eq!(combine(&["web-*".into()], &["web-1".into(), "db-1".into()], true), ["web-1"]);
+    }
 
     #[test]
     fn patterns_cover_names_and_narrower_patterns() {

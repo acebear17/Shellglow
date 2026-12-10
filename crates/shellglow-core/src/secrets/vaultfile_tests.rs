@@ -543,6 +543,29 @@ fn no_master_first() -> VaultRules {
     VaultRules { pin_first_open: false, ..VaultRules::default() }
 }
 
+#[test]
+fn pin_writers_hold_the_same_process_lock_as_temporary_cleanup() {
+    let w = start_pin_world("pin-writer-lock", no_master_first());
+    let vault = Arc::new(w.start_with(no_master_first()));
+    let pin: StartPin = serde_json::from_slice(&std::fs::read(w.folder.join(START_PIN)).unwrap()).unwrap();
+    let held = vault.hold_files().unwrap();
+    let (started, waiting) = std::sync::mpsc::channel();
+    let (done, finished) = std::sync::mpsc::channel();
+    let copy = vault.clone();
+    let writer = std::thread::spawn(move || {
+        started.send(()).unwrap();
+        done.send(copy.write_start(&pin)).unwrap();
+    });
+    waiting.recv().unwrap();
+    assert!(matches!(
+        finished.recv_timeout(Duration::from_millis(100)),
+        Err(std::sync::mpsc::RecvTimeoutError::Timeout)
+    ));
+    drop(held);
+    finished.recv_timeout(Duration::from_secs(5)).unwrap().unwrap();
+    writer.join().unwrap();
+}
+
 /// A vault with a PIN that may open Shellglow at start, then Shellglow quit.
 fn start_pin_world(name: &str, rules: VaultRules) -> World {
     let w = World::new(name);

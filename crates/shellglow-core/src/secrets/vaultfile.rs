@@ -1788,6 +1788,8 @@ impl VaultFile {
     }
 
     fn write_start(&self, file: &StartPin) -> Result<()> {
+        // The same process lock as temporary-file cleanup, always before the instance lock.
+        let _held = self.hold_files()?;
         let _w = guard(&self.start_writing);
         let bytes = serde_json::to_vec(file)?;
         write_atomic(&self.place.folder, START_PIN, &bytes)?;

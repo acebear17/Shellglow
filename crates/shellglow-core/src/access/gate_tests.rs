@@ -1360,11 +1360,13 @@ async fn setting_the_clock_back_does_not_open_what_ran_out() {
     g.expires_at = Some(NOW + 60);
     let w = world(vec![g]);
     w.call("list_hosts", json!({})).await.unwrap();
-    w.clock.advance(61);
+    w.clock.set_unix(NOW + 61);
     assert!(denied(&w.call("list_hosts", json!({})).await));
     w.clock.set_unix(NOW);
     assert!(denied(&w.call("list_hosts", json!({})).await), "a grant that ran out stays out");
     assert!(w.gate.permitted_tools(None).is_empty());
+    w.gate.update(|p| p.enable(NOW));
+    assert!(denied(&w.call("list_hosts", json!({})).await), "renewal cannot revive an expired grant");
 
     let w = world(vec![grant(Scope::All, Mode::Allow)]);
     w.gate.update(|p| {
@@ -1380,4 +1382,76 @@ async fn setting_the_clock_back_does_not_open_what_ran_out() {
     let now = w.clock.unix();
     w.gate.update(|p| p.enable(now));
     w.call("list_hosts", json!({})).await.unwrap();
+}
+
+#[tokio::test]
+async fn an_automatic_call_stops_when_expiry_leaves_only_ask_permission() {
+    let mut specific = grant(Scope::Host("web".into()), Mode::Allow);
+    specific.expires_at = Some(NOW + 60);
+    let w = world_with(
+        vec![grant(Scope::All, Mode::Ask), specific],
+        GateOptions { recheck_every: Duration::from_millis(10), ..options() },
+    );
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let call = w.start("run_command", json!({"host": "web", "command": "uptime"}));
+    w.until(|w| w.fake.did().iter().any(|d| d.starts_with("run"))).await;
+    w.clock.advance(61);
+    let ended = tokio::time::timeout(Duration::from_secs(2), call).await.unwrap().unwrap();
+    assert!(matches!(ended, Err(Error::Cancelled)), "{ended:?}");
+}
+
+#[tokio::test]
+async fn ask_permission_keeps_pending_and_person_approved_calls() {
+    let w = world_with(
+        vec![grant(Scope::All, Mode::Ask)],
+        GateOptions { recheck_every: Duration::from_millis(10), ..options() },
+    );
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let call = w.start("run_command", json!({"host": "web", "command": "uptime"}));
+    w.until(|w| !w.queue.pending().is_empty()).await;
+    w.clock.advance(61);
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    assert!(!call.is_finished());
+    assert!(w.queue.answer(w.queue.pending()[0].id, true));
+    w.until(|w| w.fake.did().iter().any(|d| d.starts_with("run"))).await;
+    tokio::time::sleep(Duration::from_millis(40)).await;
+    assert!(!call.is_finished());
+    call.abort();
+    assert!(call.await.unwrap_err().is_cancelled());
+}
+
+#[tokio::test]
+async fn a_call_allowed_by_an_earlier_yes_runs_on_after_that_session_closes() {
+    let w = world_with(
+        vec![grant(Scope::All, Mode::AskOnce)],
+        GateOptions { recheck_every: Duration::from_millis(10), ..options() },
+    );
+    let first = w.start("run_command", json!({"host": "web", "command": "uptime"}));
+    w.until(|w| !w.queue.pending().is_empty()).await;
+    assert!(w.queue.answer(w.queue.pending()[0].id, true));
+    first.await.unwrap().unwrap();
+    w.fake.hang.store(true, Ordering::SeqCst);
+    let call = w.start("run_command", json!({"host": "web", "command": "uptime"}));
+    w.until(|w| w.fake.did().iter().filter(|d| d.starts_with("run")).count() == 2).await;
+    w.gate.session_closed("web");
+    tokio::time::sleep(Duration::from_millis(60)).await;
+    assert!(!call.is_finished(), "the person said yes before it started");
+    call.abort();
+    assert!(call.await.unwrap_err().is_cancelled());
+}
+
+#[tokio::test]
+async fn a_renewed_session_still_counts_steady_time_after_wall_clock_corrections() {
+    let w = world(vec![grant(Scope::All, Mode::Allow)]);
+    w.clock.set_unix(NOW + 3600);
+    w.call("list_hosts", json!({})).await.unwrap();
+    w.clock.set_unix(NOW);
+    w.gate.update(PermissionSet::disable);
+    w.gate.update(|p| {
+        drop(p.tighten(&AccessPolicy { max_session_minutes: Some(1), ..AccessPolicy::default() }));
+        p.enable(NOW);
+    });
+    w.call("list_hosts", json!({})).await.unwrap();
+    w.clock.advance(61);
+    assert!(denied(&w.call("list_hosts", json!({})).await));
 }

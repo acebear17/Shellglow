@@ -2251,7 +2251,11 @@ fn what_could_not_be_opened_outside_is_said_by_the_window() {
     let w = world();
     let e = crate::outside::open_link("file:///example").unwrap_err();
     assert_eq!(w.ui.explain(&e), "Links of that kind aren't opened");
-    assert_eq!(w.ui.explain(&Error::NotFound("mstsc isn't installed".into())), "mstsc isn't installed");
+    assert_eq!(w.ui.explain(&Error::Unsupported("mstsc isn't installed".into())), "mstsc isn't installed");
+    assert_eq!(
+        w.ui.explain(&Error::NotFound("a text editor".into())),
+        "That didn't work. not found: a text editor"
+    );
     assert_eq!(w.ui.explain(&Error::Invalid("that isn't an address".into())), "That isn't an address");
     // Longer words from elsewhere are kept as they were said.
     let other = Error::NotFound("Proton's program (pass-cli) isn't installed".into());

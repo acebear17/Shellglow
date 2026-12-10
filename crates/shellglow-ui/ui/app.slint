@@ -1036,6 +1036,7 @@ export component App inherits Window {
                         accessible-label: p.title;
                         accessible-item-index: i;
                         accessible-item-selected: i == Api.palette-index;
+                        accessible-item-selectable: true;
                         accessible-action-default => { Api.palette-run(i); }
                         pa := TouchArea { clicked => { Api.palette-run(i); } }
                         Icon { x: 12px; source: Icons.named(p.icon); tone: i == Api.palette-index ? Theme.accent : Theme.soft; }

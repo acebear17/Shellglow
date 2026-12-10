@@ -614,7 +614,7 @@ impl Core {
                         return;
                     }
                     failed = failed.saturating_add(1);
-                    let wait = tick.saturating_mul(1 << failed.min(5)).min(MONITOR_LONGEST_WAIT_MS);
+                    let wait = monitor_wait(tick, failed);
                     tokio::time::sleep(Duration::from_millis(wait)).await;
                     continue;
                 };
@@ -701,6 +701,10 @@ pub fn command_on_line(line: &str) -> Option<&str> {
 fn local_now() -> time::OffsetDateTime {
     time::OffsetDateTime::now_local().unwrap_or_else(|_| time::OffsetDateTime::now_utc())
 }
+
+fn monitor_wait(tick: u64, failed: u32) -> u64 {
+    tick.saturating_mul(1 << failed.min(5)).min(MONITOR_LONGEST_WAIT_MS.max(tick))
+}
 /// Today's date and the time, for file names.
 pub fn date_time() -> (String, String) {
     let t = local_now();
@@ -717,6 +721,12 @@ pub(super) fn time_text() -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn failures_never_poll_faster_than_the_configured_interval() {
+        assert_eq!(monitor_wait(300_000, 1), 300_000);
+        assert_eq!(monitor_wait(1000, 3), 8000);
+        assert_eq!(monitor_wait(5000, 9), 60_000);
+    }
     #[test]
     fn the_command_is_found_after_the_prompt() {
         assert_eq!(command_on_line("ana@web:~$ ls -la"), Some("ls -la"));

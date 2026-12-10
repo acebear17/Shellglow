@@ -432,6 +432,9 @@ pub async fn start(config: ServerConfig, guard: ServerGuard) -> Result<ServerHan
     if config.password.as_ref().is_some_and(Secret::is_empty) {
         return Err(Error::Invalid("the password is empty".into()));
     }
+    if config.kind == ServerKind::Http && config.user.as_deref().is_some_and(|user| user.contains(':')) {
+        return Err(Error::Invalid("an HTTP user name cannot contain a colon".into()));
+    }
     let root = if config.kind.uses_root() { Root::open(&config.root)? } else { Root::nowhere() };
     let claim = Claim::take(&config, root.path())?;
     let (sender, events) = broadcast::channel(256);

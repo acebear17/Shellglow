@@ -273,6 +273,9 @@ fn stripping_user_names_leaves_no_home_folder_in_key_files() {
     assert_eq!(b.keys[0].certificate.as_deref(), Some("id_work-cert.pub"));
     assert_eq!(b.keys[0].public, "ssh-ed25519 AAAAC3Nza");
     assert_eq!(b.keys[1].certificate, None);
+    b.keys[0].certificate = Some("ssh-work-cert.pub".into());
+    b.strip_personal(Strip { secrets: false, usernames: true });
+    assert_eq!(b.keys[0].certificate.as_deref(), Some("ssh-work-cert.pub"));
 }
 
 #[test]

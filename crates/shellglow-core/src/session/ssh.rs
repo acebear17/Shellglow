@@ -16,6 +16,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::watch;
 
 /// The most keys of the agent to offer one server.
 const MAX_AGENT_KEYS: usize = 4;
@@ -169,6 +170,9 @@ const MAX_SERVER_CHANNELS: usize = 256;
 const X11_HELLO_TIME: Duration = Duration::from_secs(10);
 /// How long the server has to open a connection onwards (`direct-tcpip`).
 const DIRECT_TIME: Duration = Duration::from_secs(30);
+/// How long a request the caller stopped waiting for is still listened to, to close what it opens. A server
+/// that never answers mustn't keep the connection for ever.
+const LATE_TIME: Duration = Duration::from_secs(5 * 60);
 
 /// Places for channels the server opens; each is given back when its channel ends.
 struct Slots(Arc<tokio::sync::Semaphore>);
@@ -194,7 +198,7 @@ struct Shared {
     /// Channels the server has open towards us.
     slots: Slots,
     /// Ports forwarded from the server, and where each goes.
-    routes: Mutex<HashMap<u32, Route>>,
+    routes: Mutex<HashMap<u32, (Route, watch::Receiver<bool>)>>,
     x11_cookie: Mutex<Option<String>>,
     agent_ok: std::sync::atomic::AtomicBool,
     refused: Mutex<Option<String>>,
@@ -349,7 +353,7 @@ impl client::Handler for Client {
         _: &mut client::Session,
     ) -> std::result::Result<(), Driver> {
         let route = self.shared.routes.lock().ok().and_then(|r| r.get(&port).cloned());
-        let Some((host, to)) = route else {
+        let Some(((host, to), mut agreed)) = route else {
             reply.reject(ChannelOpenFailure::AdministrativelyProhibited).await;
             return Ok(());
         };
@@ -360,6 +364,12 @@ impl client::Handler for Client {
         let dialer = self.env.dialer.clone();
         tokio::spawn(async move {
             let _slot = slot;
+            // Nothing goes on until the server has agreed to listen: another may still hold the port.
+            let refused = agreed.wait_for(|yes| *yes).await.is_err();
+            if refused {
+                reply.reject(ChannelOpenFailure::AdministrativelyProhibited).await;
+                return;
+            }
             match dialer.dial(&host, to).await {
                 Ok(mut s) => {
                     reply.accept().await;
@@ -984,15 +994,34 @@ impl Ssh {
 
     /// Open a connection from the server to somewhere it can reach.
     pub async fn direct(&self, host: &str, port: u16) -> Result<Channel<client::Msg>> {
+        self.direct_with_limit(host, port, DIRECT_TIME).await
+    }
+
+    async fn direct_with_limit(
+        &self,
+        host: &str,
+        port: u16,
+        limit: Duration,
+    ) -> Result<Channel<client::Msg>> {
         let through = &self.target.host;
-        let open = self.handle.channel_open_direct_tcpip(host, u32::from(port), "127.0.0.1", 0);
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let (ssh, destination) = (self.clone(), host.to_owned());
+        // russh must receive even a late reply. The result owns cleanup until this caller accepts it.
+        tokio::spawn(async move {
+            let open = ssh.handle.channel_open_direct_tcpip(destination, u32::from(port), "127.0.0.1", 0);
+            if let Ok(result) = tokio::time::timeout(LATE_TIME, open).await {
+                let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
+            }
+        });
         // A server that never answers would otherwise hold the caller, and the forward's place, for ever.
-        tokio::time::timeout(DIRECT_TIME, open)
+        let mut pending = tokio::time::timeout(limit, receive)
             .await
             .map_err(|_| {
                 Error::Connect(format!("{host} port {port} through {through}: the server didn't answer"))
             })?
-            .map_err(|e| Error::Connect(format!("{host} port {port} through {through}: {e}")))
+            .map_err(|_| Error::Cancelled)?
+            .map_err(|e| Error::Connect(format!("{host} port {port} through {through}: {e}")))?;
+        pending.0.take().ok_or(Error::Cancelled)
     }
 
     /// The same, as a stream that keeps this connection open.
@@ -1154,39 +1183,62 @@ impl Ssh {
     }
 
     /// Keep `to` as where the server's connections to `port` go, unless another forward has the port.
-    fn claim(&self, port: u32, to: Route) -> bool {
+    /// Connections wait there until the claim is told the server agreed; dropped untold, they are refused.
+    fn claim(&self, port: u32, to: Route) -> Option<watch::Sender<bool>> {
         let mut routes = self.shared.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         match routes.entry(port) {
-            std::collections::hash_map::Entry::Occupied(_) => false,
+            std::collections::hash_map::Entry::Occupied(_) => None,
             std::collections::hash_map::Entry::Vacant(free) => {
-                free.insert(to);
-                true
+                let (agreed, wait) = watch::channel(false);
+                free.insert((to, wait));
+                Some(agreed)
             }
         }
     }
 
     /// Ask the server to listen. Returns the port it chose.
     pub async fn listen(&self, bind: &str, port: u16, to: Route) -> Result<u16> {
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let (ssh, bind) = (self.clone(), bind.to_owned());
+        tokio::spawn(async move {
+            let result = ssh.listen_inner(&bind, port, to).await.map(|port| PendingListener {
+                ssh: ssh.clone(),
+                bind,
+                port: Some(port),
+            });
+            let _ = send.send(result);
+        });
+        let mut pending = receive.await.map_err(|_| Error::Cancelled)??;
+        pending.port.take().ok_or(Error::Cancelled)
+    }
+
+    async fn listen_inner(&self, bind: &str, port: u16, to: Route) -> Result<u16> {
         let routes = || self.shared.routes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let refused = |_| Error::Denied(format!("the server won't listen on port {port}"));
+        let refused = || Error::Denied(format!("the server won't listen on port {port}"));
         if port != 0 {
             // The route is in place before the server listens, so a connection that arrives at once finds it.
-            if !self.claim(u32::from(port), to) {
+            let Some(agreed) = self.claim(u32::from(port), to) else {
                 return Err(Error::Denied(format!("port {port} is already forwarded")));
-            }
-            if let Err(e) = self.handle.tcpip_forward(bind, u32::from(port)).await {
+            };
+            let asked = tokio::time::timeout(LATE_TIME, self.handle.tcpip_forward(bind, u32::from(port)));
+            if !matches!(asked.await, Ok(Ok(_))) {
                 routes().remove(&u32::from(port));
-                return Err(refused(e));
+                return Err(refused());
             }
+            agreed.send_replace(true);
             return Ok(port);
         }
-        let got = self.handle.tcpip_forward(bind, 0).await.map_err(refused)?;
+        let asked = tokio::time::timeout(LATE_TIME, self.handle.tcpip_forward(bind, 0));
+        let got = asked.await.map_err(|_| refused())?.map_err(|_| refused())?;
         // The server chose it, so it isn't believed blindly: it must be a port, and not another forward's.
         let kept = match u16::try_from(got).ok().filter(|p| *p != 0) {
             None => Err(Error::Protocol("the server answered with no real port".into())),
             Some(chosen) => match self.claim(got, to) {
-                true => Ok(chosen),
-                false => Err(Error::Denied(format!("port {chosen} is already forwarded"))),
+                Some(agreed) => {
+                    agreed.send_replace(true);
+                    Ok(chosen)
+                }
+                None => Err(Error::Denied(format!("port {chosen} is already forwarded"))),
             },
         };
         if kept.is_err() {
@@ -1266,6 +1318,33 @@ fn keep(to: &mut Vec<u8>, data: &[u8], limit: usize, truncated: &mut bool) {
 
 /// Closes a channel that is given up half way, so nothing is left running on the server.
 struct CloseOnDrop(Option<ChannelWriteHalf<client::Msg>>, Ssh);
+
+struct PendingChannel(Option<Channel<client::Msg>>, Ssh);
+impl Drop for PendingChannel {
+    fn drop(&mut self) {
+        let (Some(channel), Ok(rt)) = (self.0.take(), tokio::runtime::Handle::try_current()) else { return };
+        let keep = self.1.clone();
+        rt.spawn(async move {
+            let _ = channel.close().await;
+            drop(keep);
+        });
+    }
+}
+
+struct PendingListener {
+    ssh: Ssh,
+    bind: String,
+    port: Option<u16>,
+}
+impl Drop for PendingListener {
+    fn drop(&mut self) {
+        let (Some(port), Ok(rt)) = (self.port.take(), tokio::runtime::Handle::try_current()) else { return };
+        let (ssh, bind) = (self.ssh.clone(), self.bind.clone());
+        rt.spawn(async move {
+            let _ = ssh.unlisten(&bind, port).await;
+        });
+    }
+}
 impl CloseOnDrop {
     fn writer(&self) -> Result<&ChannelWriteHalf<client::Msg>> {
         self.0.as_ref().ok_or(Error::Cancelled)
@@ -1325,6 +1404,154 @@ impl tokio::io::AsyncWrite for Holding {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[derive(Default)]
+    struct Delayed {
+        started: tokio::sync::Notify,
+        release: tokio::sync::Notify,
+        closed: tokio::sync::Notify,
+        refuse: std::sync::atomic::AtomicBool,
+        /// Open a connection back before answering a request to listen.
+        early: std::sync::atomic::AtomicBool,
+    }
+    struct DelayedServer(Arc<Delayed>, Vec<Channel<russh::server::Msg>>);
+    impl russh::server::Handler for DelayedServer {
+        type Error = russh::Error;
+        async fn auth_password(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<russh::server::Auth, Self::Error> {
+            Ok(russh::server::Auth::Accept)
+        }
+        async fn channel_open_direct_tcpip(
+            &mut self,
+            channel: Channel<russh::server::Msg>,
+            _: &str,
+            _: u32,
+            _: &str,
+            _: u32,
+            reply: russh::server::ChannelOpenHandle,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            self.0.started.notify_one();
+            self.0.release.notified().await;
+            self.1.push(channel);
+            reply.accept().await;
+            Ok(())
+        }
+        async fn channel_close(
+            &mut self,
+            _: russh::ChannelId,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            self.0.closed.notify_one();
+            Ok(())
+        }
+        async fn tcpip_forward(
+            &mut self,
+            _: &str,
+            port: &mut u32,
+            session: &mut russh::server::Session,
+        ) -> std::result::Result<bool, Self::Error> {
+            use std::sync::atomic::Ordering;
+            if self.0.early.load(Ordering::SeqCst) {
+                // Sent ahead of the answer, as a listener left from before would be.
+                session.channel_open_forwarded_tcpip("127.0.0.1", *port, "127.0.0.1", 1)?;
+                return Ok(!self.0.refuse.load(Ordering::SeqCst));
+            }
+            self.0.started.notify_one();
+            self.0.release.notified().await;
+            if *port == 0 {
+                *port = 12345;
+            }
+            Ok(true)
+        }
+        async fn cancel_tcpip_forward(
+            &mut self,
+            _: &str,
+            _: u32,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<bool, Self::Error> {
+            self.0.closed.notify_one();
+            Ok(true)
+        }
+    }
+    async fn delayed_server() -> (Ssh, Arc<Delayed>) {
+        use russh::keys::ssh_key::private::Ed25519Keypair;
+        let config = Arc::new(russh::server::Config {
+            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))],
+            ..Default::default()
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let delayed = Arc::new(Delayed::default());
+        let handler = DelayedServer(delayed.clone(), Vec::new());
+        tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let session = russh::server::run_stream(config, socket, handler).await.unwrap();
+            let _ = session.await;
+        });
+        let target = Target {
+            host: "127.0.0.1".into(),
+            port,
+            user: "user".into(),
+            password: Some(Secret::new("password")),
+            host_keys: HostKeyPolicy::AcceptNew,
+            ..Target::default()
+        };
+        let env = Env {
+            dialer: Arc::new(net::Tcp::default()),
+            known: Arc::new(super::super::MemoryKnownHosts::default()),
+            prompter: Arc::new(Quiet),
+        };
+        (connect(&target, &env).await.unwrap(), delayed)
+    }
+    #[tokio::test]
+    async fn a_channel_accepted_after_timeout_is_closed() {
+        let (ssh, delayed) = delayed_server().await;
+        let copy = ssh.clone();
+        let call = tokio::spawn(async move {
+            copy.direct_with_limit("example.com", 80, Duration::from_millis(100)).await
+        });
+        delayed.started.notified().await;
+        assert!(call.await.unwrap().is_err());
+        delayed.release.notify_one();
+        tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
+        ssh.close().await;
+    }
+    #[tokio::test]
+    async fn a_listener_accepted_after_cancellation_is_closed_and_unclaimed() {
+        for port in [0, 12345] {
+            let (ssh, delayed) = delayed_server().await;
+            let copy = ssh.clone();
+            let call =
+                tokio::spawn(async move { copy.listen("127.0.0.1", port, ("127.0.0.1".into(), 80)).await });
+            delayed.started.notified().await;
+            call.abort();
+            assert!(call.await.unwrap_err().is_cancelled());
+            delayed.release.notify_one();
+            tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
+            assert!(ssh.shared.routes.lock().unwrap().is_empty());
+            ssh.close().await;
+        }
+    }
+    #[tokio::test]
+    async fn a_connection_ahead_of_the_servers_answer_goes_on_only_once_it_says_yes() {
+        use std::sync::atomic::Ordering;
+        for refuse in [true, false] {
+            let (ssh, delayed) = delayed_server().await;
+            delayed.early.store(true, Ordering::SeqCst);
+            delayed.refuse.store(refuse, Ordering::SeqCst);
+            let local = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let to = ("127.0.0.1".to_string(), local.local_addr().unwrap().port());
+            let answer = ssh.listen("127.0.0.1", 12345, to).await;
+            assert_eq!(answer.is_err(), refuse, "{answer:?}");
+            let reached = tokio::time::timeout(Duration::from_millis(500), local.accept()).await;
+            assert_eq!(reached.is_ok(), !refuse, "refused: {refuse}");
+            ssh.close().await;
+        }
+    }
     #[tokio::test]
     async fn only_garbled_decryption_counts_as_a_wrong_passphrase() {
         use russh::keys::{Error as E, ssh_key::Error as K};

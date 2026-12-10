@@ -162,6 +162,8 @@ struct Active {
     /// The program as it was known by its key when the call came in. The call stops when that changes.
     known: Option<Program>,
     requests: Vec<Request>,
+    /// None while planning or asking; false for automatic execution, true after person approval.
+    approved: Option<bool>,
     stop: watch::Sender<bool>,
 }
 
@@ -445,12 +447,21 @@ impl Gate {
     }
 
     /// Seconds since 1970, for deciding: the wall clock, but never behind the time the steady clock has
-    /// counted since the gate was made or AI access last turned on. Setting the clock back doesn't open a grant
+    /// counted since the gate was made or any time already observed. Setting the clock back doesn't open a grant
     /// that expired or a session that ran out.
     fn now(&self) -> i64 {
-        let (wall, steady) = *lock(&self.since);
-        let passed = self.clock.monotonic().saturating_sub(steady).as_secs();
-        self.clock.unix().max(wall.saturating_add(i64::try_from(passed).unwrap_or(i64::MAX)))
+        let mut anchor = lock(&self.since);
+        let steady = self.clock.monotonic();
+        let passed = steady.saturating_sub(anchor.1).as_secs();
+        let counted = anchor.0.saturating_add(i64::try_from(passed).unwrap_or(i64::MAX));
+        let wall = self.clock.unix();
+        if wall > counted {
+            // Count steady time from every forward correction, even if the wall clock later goes back.
+            *anchor = (wall, steady);
+            wall
+        } else {
+            counted
+        }
     }
 
     pub fn audit(&self) -> &Audit {
@@ -471,8 +482,8 @@ impl Gate {
             (was, (p.enabled, p.kill_switch), p.enabled && (!was.0 || p.enabled_at != at))
         };
         if turned_on {
-            // A person turning it on starts a new session from the wall clock as it is now.
-            *lock(&self.since) = (self.clock.unix(), self.clock.monotonic());
+            // Renewal resets only session duration, never the history of expired grants.
+            lock(&self.permissions).enabled_at = Some(self.now());
         }
         self.stop_refused();
         if was != is {
@@ -498,6 +509,14 @@ impl Gate {
     /// A session of this host closed: yeses given in "Ask once per session" mode for it are forgotten.
     pub fn session_closed(&self, host: &str) {
         lock(&self.permissions).forget_once(host);
+    }
+
+    /// Whether any of `requests` would be asked about without the yeses remembered this session.
+    fn needed_a_yes(&self, requests: &[Request]) -> bool {
+        let now = self.now();
+        let mut p = lock(&self.permissions).clone();
+        p.once.clear();
+        requests.iter().any(|r| matches!(p.decide(&Request { now, ..r.clone() }), Decision::Ask(_)))
     }
 
     /// Whether the kill switch is on.
@@ -662,22 +681,24 @@ impl Gate {
         }
         let connected = lock(&self.programs).clone();
         // Looked at without holding the list, which every call needs to start and end.
-        let calls: Vec<(u64, Vec<Request>, Option<Program>)> = {
+        let calls: Vec<_> = {
             let active = lock(&self.active);
             ids.iter()
                 .filter_map(|id| active.get(id))
-                .map(|a| (a.call.id, a.requests.clone(), a.known.clone()))
+                .map(|a| (a.call.id, a.requests.clone(), a.known.clone(), a.approved))
                 .collect()
         };
         calls
             .into_iter()
-            .filter(|(_, requests, known)| {
+            .filter(|(_, requests, known, approved)| {
                 known.as_ref().is_some_and(|k| !k.still_in(&connected))
-                    || requests
-                        .iter()
-                        .any(|r| matches!(p.decide(&Request { now, ..r.clone() }), Decision::Deny(_)))
+                    || requests.iter().any(|r| match p.decide(&Request { now, ..r.clone() }) {
+                        Decision::Deny(_) => true,
+                        Decision::Ask(_) => *approved == Some(false),
+                        Decision::Allow => false,
+                    })
             })
-            .map(|(id, _, _)| id)
+            .map(|(id, _, _, _)| id)
             .collect()
     }
 
@@ -837,7 +858,14 @@ impl Gate {
                     started_at: self.clock.unix(),
                     waiting_for_person: false,
                 };
-                let a = Active { call: now, program: program.clone(), known, requests: Vec::new(), stop };
+                let a = Active {
+                    call: now,
+                    program: program.clone(),
+                    known,
+                    requests: Vec::new(),
+                    approved: None,
+                    stop,
+                };
                 active.insert(id, a);
                 None
             }
@@ -992,9 +1020,12 @@ impl Gate {
             a.call.host.clone_from(&plan.host);
             a.requests.clone_from(&plan.requests);
         }
+        let approved;
         match self.decide(&plan.requests) {
             Decision::Deny(why) => return Err(call.refuse(Event::Denied, &why)),
             Decision::Allow => {
+                // Allowed only by a yes given earlier in the session: a person approved this one too.
+                approved = self.needed_a_yes(&plan.requests);
                 self.note_guess(call, guessed)?;
                 call.record(Event::Allowed, None, None)?;
             }
@@ -1048,6 +1079,7 @@ impl Gate {
                     return Err(call.refuse(Event::Denied, &why));
                 }
                 call.record(Event::Approved, None, None)?;
+                approved = true;
                 // In "Ask once per session" mode the yes holds for this program, tool and host from now on.
                 let now = self.now();
                 let mut p = lock(&self.permissions);
@@ -1056,6 +1088,12 @@ impl Gate {
                 }
                 drop(p);
             }
+        }
+        if let Some(active) = lock(&self.active).get_mut(&call.id) {
+            active.approved = Some(approved);
+        }
+        if !self.refused(&[call.id]).is_empty() {
+            return Err(call.refuse(Event::Denied, "the rules changed before the call could start"));
         }
         let result = self.act(tool, program, plan.act).await.map(|v| self.clean_value(v));
         match result {

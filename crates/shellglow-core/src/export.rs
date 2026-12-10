@@ -272,7 +272,12 @@ impl Bundle {
             for key in &mut self.keys {
                 key.path = key.path.as_deref().map(file_name);
                 key.certificate = match key.certificate.as_deref() {
-                    Some(c) if c.trim_start().starts_with("ssh-") || c.contains("-cert-v01@openssh.com") => {
+                    Some(c)
+                        if c.split_whitespace()
+                            .next()
+                            .is_some_and(|kind| kind.ends_with("-cert-v01@openssh.com"))
+                            && c.split_whitespace().nth(1).is_some() =>
+                    {
                         None
                     }
                     other => other.map(file_name),

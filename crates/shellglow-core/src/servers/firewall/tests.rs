@@ -1531,4 +1531,8 @@ fn a_change_that_hangs_is_given_up() {
     let e = run_within(c, None, std::time::Duration::from_millis(300)).unwrap_err();
     assert_eq!(e.kind(), std::io::ErrorKind::TimedOut);
     assert!(started.elapsed() < std::time::Duration::from_secs(10));
+    // An administrator's child cannot safely be abandoned: wait until the change is known complete.
+    let mut c = Command::new(&sh);
+    c.args(["-c", "sleep 0.1; echo complete"]).env(WAIT_FOR_ADMIN, "1");
+    assert_eq!(run_within(c, None, std::time::Duration::ZERO).unwrap().out.trim(), "complete");
 }

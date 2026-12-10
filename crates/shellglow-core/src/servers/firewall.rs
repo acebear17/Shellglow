@@ -227,14 +227,15 @@ pub trait Runner: Send + Sync {
 /// The real one.
 pub struct SystemRunner;
 
-/// The longest a change may take, the administrator's question included: one that hangs must not keep every later
-/// change (and quitting's) waiting for ever.
+/// Bound read-only probes. Elevated changes must be observed to completion: abandoning their wrapper could
+/// leave a privileged child opening a port after its ledger was cleared (ADR 0024).
 const RUN_LIMIT: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+const WAIT_FOR_ADMIN: &str = "SHELLGLOW_FIREWALL_WAIT_FOR_ADMIN";
 
-/// Run `command` to its end, with `input` on its standard input; after `limit` it is ended and `TimedOut` given.
-/// (A program already running as the administrator can't be ended from here; it is then only no longer waited for.)
+/// Bound probes, including pipe reads and writes. Elevated changes are explicitly marked to wait for completion.
 fn run_within(mut command: Command, input: Option<&str>, limit: std::time::Duration) -> std::io::Result<Ran> {
     use std::io::Read;
+    let elevated = command.get_envs().any(|(key, value)| key == WAIT_FOR_ADMIN && value.is_some());
     command.stdout(Stdio::piped()).stderr(Stdio::piped());
     command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() });
     let mut child = command.spawn()?;
@@ -249,27 +250,39 @@ fn run_within(mut command: Command, input: Option<&str>, limit: std::time::Durat
         })
     }
     let (out, err) = (drain(child.stdout.take()), drain(child.stderr.take()));
-    let wrote = match (input, child.stdin.take()) {
+    let input = input.map(str::to_owned);
+    let stdin = child.stdin.take();
+    let wrote = std::thread::spawn(move || match (input, stdin) {
         (Some(text), Some(mut stdin)) => {
             use std::io::Write;
             stdin.write_all(text.as_bytes())
         }
         _ => Ok(()),
-    };
+    });
     let until = std::time::Instant::now() + limit;
+    let mut exited = None;
     let status = loop {
-        if let Some(status) = child.try_wait()? {
+        if exited.is_none() {
+            exited = child.try_wait()?;
+        }
+        if let Some(status) = exited
+            && out.is_finished()
+            && err.is_finished()
+            && wrote.is_finished()
+        {
             break status;
         }
-        if std::time::Instant::now() >= until {
+        if !elevated && std::time::Instant::now() >= until {
             let _ = child.kill();
-            let _ = child.wait();
+            std::thread::spawn(move || {
+                let _ = child.wait();
+            });
             // Its readers are left to end with whatever still holds the pipes.
             return Err(std::io::Error::new(std::io::ErrorKind::TimedOut, "took too long"));
         }
         std::thread::sleep(std::time::Duration::from_millis(20));
     };
-    wrote?;
+    wrote.join().map_err(|_| std::io::Error::other("the input writer stopped"))??;
     let text = |h: std::thread::JoinHandle<Vec<u8>>| {
         String::from_utf8_lossy(&h.join().unwrap_or_default()).into_owned()
     };
@@ -718,7 +731,9 @@ impl Keeper {
 
     /// PowerShell running `inner` as administrator, after Windows' question.
     fn windows(&self, inner: &str) -> Command {
-        powershell(&elevate_script(inner), &self.program)
+        let mut command = powershell(&elevate_script(inner), &self.program);
+        command.env(WAIT_FOR_ADMIN, "1");
+        command
     }
 
     fn windows_open(&self, new: &[Opening]) -> Result<(), Trouble> {
@@ -1046,7 +1061,12 @@ impl Ledger {
 /// `tool args...` as the administrator, after polkit's question. In English, so what it says can be read.
 fn pkexec(tool: &Path, args: &[String]) -> Command {
     let mut c = Command::new(PKEXEC);
-    c.arg(tool).args(args).env("LC_ALL", "C").env("LANG", "C").env_remove("LANGUAGE");
+    c.arg(tool)
+        .args(args)
+        .env("LC_ALL", "C")
+        .env("LANG", "C")
+        .env_remove("LANGUAGE")
+        .env(WAIT_FOR_ADMIN, "1");
     c
 }
 
