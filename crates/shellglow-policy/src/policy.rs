@@ -2,6 +2,7 @@
 //! Which value of a setting applies, and who decided it.
 
 use std::collections::{BTreeMap, HashSet};
+use std::path::{Component, Path};
 
 use crate::schema::{Platform, Schema, Setting, Tighten, Value};
 use crate::source::{Layer, RawValue, Source};
@@ -256,6 +257,10 @@ pub(crate) fn stricter(setting: &Setting, value: &Value, limit: &Value) -> Value
             let keep = if lower { rank(a) <= rank(b) } else { rank(a) >= rank(b) };
             Value::Str(if keep { a.clone() } else { b.clone() })
         }
+        // A folder allows what is inside it, so two lists share whatever is inside both.
+        (_, Value::List(a), Value::List(b)) if lower && setting.key == "ai_access.local_folders" => {
+            Value::List(shared_folders(a, b))
+        }
         (_, Value::List(a), Value::List(b)) => Value::List(combine(a, b, lower)),
         _ => value.clone(),
     }
@@ -274,6 +279,20 @@ fn combine(a: &[String], b: &[String], intersect: bool) -> Vec<String> {
     let from_a = a.iter().filter(|item| !intersect || covered(item, &b_names, &b_patterns));
     let from_b = b.iter().filter(|item| !intersect || covered(item, &a_names, &a_patterns));
     from_a.chain(from_b).filter(|item| seen.insert(item.as_str())).cloned().collect()
+}
+
+/// Each folder of either list that is, or is inside, a folder of the other; without repeats.
+fn shared_folders(a: &[String], b: &[String]) -> Vec<String> {
+    // `..` could lead out of the folder it seems to be in, so such a path is inside only itself.
+    let within = |inner: &String, outer: &String| {
+        let (inner, outer) = (Path::new(inner), Path::new(outer));
+        inner == outer || (inner.starts_with(outer) && !inner.components().any(|c| c == Component::ParentDir))
+    };
+    let mut seen = HashSet::new();
+    let inside = |one: &[String], other: &[String]| {
+        one.iter().filter(|x| other.iter().any(|y| within(x, y))).cloned().collect::<Vec<_>>()
+    };
+    inside(a, b).into_iter().chain(inside(b, a)).filter(|f| seen.insert(f.clone())).collect()
 }
 
 /// The strictest value a tightened setting can have.
@@ -314,6 +333,17 @@ fn covers(pattern: &str, item: &str) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn folder_limits_keep_what_is_inside_both() {
+        let list = |items: &[&str]| items.iter().map(|s| (*s).to_string()).collect::<Vec<_>>();
+        let shared = |a: &[&str], b: &[&str]| shared_folders(&list(a), &list(b));
+        assert_eq!(shared(&["/srv"], &["/srv/team"]), ["/srv/team"]);
+        assert_eq!(shared(&["/srv/team", "/home/a"], &["/srv", "/tmp"]), ["/srv/team"]);
+        assert_eq!(shared(&["/srv"], &["/srv"]), ["/srv"]);
+        assert!(shared(&["/srv/team"], &["/srv/teams"]).is_empty());
+        assert!(shared(&["/srv"], &["/srv/../etc"]).is_empty());
+    }
 
     #[test]
     fn large_literal_intersections_preserve_order_and_remove_duplicates() {

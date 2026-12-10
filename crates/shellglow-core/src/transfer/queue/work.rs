@@ -419,12 +419,8 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize) -> Result<bool> 
         }
         drop(slot);
     }
-    if existed {
-        r.to.finish(&to).await?;
-    } else {
-        // A private file ends as private as where it came from.
-        r.to.finish_new(&to, source.mode.map(|m| m & 0o777)).await?;
-    }
+    // A private file ends as private as where it came from.
+    crate::fs::finish_whole(&r.to, &to, existed, source.mode.map(|m| m & 0o777)).await?;
     if r.to.is_this_computer()
         && !r.from.is_this_computer()
         && let Ok(Some(path)) = crate::transfer::local::native(&to)

@@ -6016,6 +6016,16 @@ msgctxt "Words"
 msgid "No text editor was found"
 msgstr "Aucun éditeur de texte n'a été trouvé"
 
+#: ui/api.slint:1215
+msgctxt "Words"
+msgid "{} stands for the saved address, which has characters that can't be typed safely into a shell (only letters, digits and . _ : @ - can). Rename the host, or type the value into the macro instead."
+msgstr "{} représente l’adresse enregistrée, qui contient des caractères impossibles à saisir sans risque dans un shell (seuls les lettres, les chiffres et . _ : @ - le peuvent). Renommez l’hôte ou saisissez la valeur directement dans la macro."
+
+#: ui/api.slint:1215
+msgctxt "Words"
+msgid "{} stands for the user, which has characters that can't be typed safely into a shell (only letters, digits and . _ : @ - can). Rename the host, or type the value into the macro instead."
+msgstr "{} représente l’utilisateur, qui contient des caractères impossibles à saisir sans risque dans un shell (seuls les lettres, les chiffres et . _ : @ - le peuvent). Renommez l’hôte ou saisissez la valeur directement dans la macro."
+
 msgctxt "Overlays"
 msgid "{}%"
 msgstr "{} %"

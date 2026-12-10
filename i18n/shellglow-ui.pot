@@ -2694,6 +2694,16 @@ msgstr ""
 
 #: ui/api.slint:1215
 msgctxt "Words"
+msgid "{} stands for the saved address, which has characters that can't be typed safely into a shell (only letters, digits and . _ : @ - can). Rename the host, or type the value into the macro instead."
+msgstr ""
+
+#: ui/api.slint:1215
+msgctxt "Words"
+msgid "{} stands for the user, which has characters that can't be typed safely into a shell (only letters, digits and . _ : @ - can). Rename the host, or type the value into the macro instead."
+msgstr ""
+
+#: ui/api.slint:1215
+msgctxt "Words"
 msgid "Sign-in failed. {}"
 msgstr ""
 

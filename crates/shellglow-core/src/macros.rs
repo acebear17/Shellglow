@@ -327,6 +327,15 @@ pub struct Variables {
     pub date: String,
 }
 
+/// Why [`Variables::check`] refused `${HOST}`; the window says it in the person's words.
+pub const UNSAFE_HOST: &str = "${HOST} stands for the saved address, which has characters that can't be \
+     typed safely into a shell (only letters, digits and . _ : @ - can); rename the host, or type the value \
+     into the macro instead";
+/// The same for `${USER}`.
+pub const UNSAFE_USER: &str = "${USER} stands for the user, which has characters that can't be typed safely \
+     into a shell (only letters, digits and . _ : @ - can); rename the host, or type the value into the macro \
+     instead";
+
 impl Variables {
     /// Replace `${HOST}`, `${USER}` and `${DATE}`. Others belong to the shell and stay; `$${HOST}` gives
     /// `${HOST}` itself.
@@ -340,14 +349,10 @@ impl Variables {
     pub fn check(&self, text: &str) -> Result<()> {
         let mut used = [false; 3];
         self.fill_noting(text, &mut used);
-        let named = [(&self.host, "${HOST}", "saved address"), (&self.user, "${USER}", "user")];
-        for ((value, name, what), used) in named.into_iter().zip(used) {
+        let named = [(&self.host, UNSAFE_HOST), (&self.user, UNSAFE_USER)];
+        for ((value, why), used) in named.into_iter().zip(used) {
             if used && !value.is_empty() && !crate::snippets::host_like(value) {
-                return Err(Error::Invalid(format!(
-                    "{name} stands for the {what}, which has characters that can't be typed safely into a \
-                     shell (only letters, digits and . _ : @ - can); rename the host, or type the value into \
-                     the macro instead"
-                )));
+                return Err(Error::Invalid(why.into()));
             }
         }
         Ok(())

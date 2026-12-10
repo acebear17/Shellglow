@@ -266,16 +266,16 @@ impl Book {
         let wall = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(0, |d| i64::try_from(d.as_secs()).unwrap_or(0));
-        let mut list: Vec<LeaseInfo> = self
-            .leases
-            .iter()
-            .map(|(mac, l)| LeaseInfo {
-                mac: show_mac(mac),
-                ip: l.ip,
-                until: wall + i64::try_from(l.until.saturating_duration_since(now).as_secs()).unwrap_or(0),
-                taken: l.taken,
-            })
-            .collect();
+        let row = |mac: &Mac, ip: Ipv4Addr, until: Instant, taken: bool| LeaseInfo {
+            mac: show_mac(mac),
+            ip,
+            until: wall + i64::try_from(until.saturating_duration_since(now).as_secs()).unwrap_or(0),
+            taken,
+        };
+        // An address a device still has while it is offered another is its own row.
+        let held = self.held.iter().filter(|(_, h)| h.1 > now).map(|(mac, h)| row(mac, h.0, h.1, true));
+        let mut list: Vec<LeaseInfo> =
+            self.leases.iter().map(|(mac, l)| row(mac, l.ip, l.until, l.taken)).chain(held).collect();
         list.sort_by_key(|l| u32::from(l.ip));
         *self.shared.leases.lock().unwrap_or_else(PoisonError::into_inner) = list;
     }
@@ -597,6 +597,10 @@ mod tests {
         book.answer(&ask(1, REQUEST, &[(54, [10, 0, 0, 1]), (50, [10, 0, 0, 2])]), now).unwrap();
         shared.set_reservations(vec![Reservation::new("00:00:00:00:00:01", "10.0.0.3").unwrap()]);
         book.answer(&ask(1, DISCOVER, &[]), now).unwrap();
+        // Both are listed: the one it has, and the one offered.
+        let listed: Vec<_> =
+            shared.leases.lock().unwrap().iter().map(|l| (l.ip.octets()[3], l.taken)).collect();
+        assert_eq!(listed, [(2, true), (3, false)]);
         // It finds someone else on the address it has: set aside, and not offered to it again.
         assert!(book.answer(&ask(1, DECLINE, &[(50, [10, 0, 0, 2])]), now).is_none());
         shared.set_reservations(Vec::new());

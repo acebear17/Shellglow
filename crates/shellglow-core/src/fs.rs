@@ -4,6 +4,7 @@
 use crate::Result;
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
@@ -72,6 +73,22 @@ pub trait FileSystem: Send + Sync {
     fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>>;
 }
 
+/// [`FileSystem::finish`], or [`FileSystem::finish_new`] for a file that wasn't there before, on a task of its
+/// own. Putting a file in place may move the one it replaces out of the way for a moment, so once begun it goes
+/// on to the end even when whoever asked stops waiting: cancelled, or no longer allowed.
+pub async fn finish_whole(
+    fs: &Arc<dyn FileSystem>,
+    path: &str,
+    existed: bool,
+    mode: Option<u32>,
+) -> Result<()> {
+    let (fs, path) = (fs.clone(), path.to_owned());
+    let done = tokio::spawn(async move {
+        if existed { fs.finish(&path).await } else { fs.finish_new(&path, mode).await }
+    });
+    done.await.map_err(|e| crate::Error::Store(e.to_string()))?
+}
+
 /// The permissions a new file gets on this computer: read and write for all, less what the process's umask
 /// takes away (Linux tells it; elsewhere the common 022 is assumed). Read once: the umask doesn't change while
 /// Shellglow runs.
@@ -114,5 +131,27 @@ mod tests {
         assert_eq!(parent("/a"), "/");
         assert_eq!(parent("/"), "/");
         assert_eq!(parent("C:/Users"), "C:/");
+    }
+}
+
+#[cfg(test)]
+mod finishing {
+    use super::*;
+    use crate::transfer::testing::MemFs;
+    use std::time::Duration;
+
+    #[tokio::test]
+    async fn a_file_being_put_in_place_is_finished_though_nobody_waits() {
+        let memory = Arc::new(MemFs::new("server"));
+        memory.set_finish_delay(Duration::from_millis(100));
+        let fs: Arc<dyn FileSystem> = memory.clone();
+        let waited = tokio::time::timeout(Duration::from_millis(10), finish_whole(&fs, "/a", true, None));
+        assert!(waited.await.is_err());
+        let finished = async {
+            while memory.finished().is_empty() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), finished).await.unwrap();
     }
 }

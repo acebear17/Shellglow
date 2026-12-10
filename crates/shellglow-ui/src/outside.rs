@@ -108,6 +108,7 @@ const LINK_KIND: &str = "that kind of link isn't opened";
 const NOT_AN_ADDRESS: &str = "that isn't an address";
 const NOT_INSTALLED: &str = " isn't installed";
 const NO_EDITOR: &str = "a text editor";
+use shellglow_core::macros::{UNSAFE_HOST, UNSAFE_USER};
 
 /// Whether opening failed for want of an editor, not because the file is a program.
 pub fn no_editor(unsupported: &str) -> bool {
@@ -120,6 +121,8 @@ pub fn words(e: &Error) -> Option<(&'static str, &str)> {
         Error::Denied(m) if m == LINK_KIND => Some(("link-kind", "")),
         Error::Invalid(m) if m == NOT_AN_ADDRESS => Some(("not_an_address", "")),
         Error::Unsupported(m) if m == NO_EDITOR => Some(("no-editor", "")),
+        Error::Invalid(m) if m == UNSAFE_HOST => Some(("unsafe-host", "${HOST}")),
+        Error::Invalid(m) if m == UNSAFE_USER => Some(("unsafe-user", "${USER}")),
         // A program's own name, which has no spaces in it.
         Error::Unsupported(m) => m
             .strip_suffix(NOT_INSTALLED)
@@ -273,6 +276,7 @@ mod error_tests {
     use super::*;
     #[test]
     fn missing_filenames_are_not_interpreted_as_missing_programs() {
+        assert_eq!(words(&Error::Invalid(UNSAFE_USER.into())), Some(("unsafe-user", "${USER}")));
         for name in [NO_EDITOR, "mstsc isn't installed"] {
             assert!(words(&Error::NotFound(name.into())).is_none());
         }

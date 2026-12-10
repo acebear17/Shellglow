@@ -180,7 +180,7 @@ Eine portable Kopie verwendet einen Ordner namens **Shellglow-Data** neben dem P
 
 Darin:
 
-- **shellglow.db**: Ihre Hosts, Gruppen, Snippets, Einstellungen, der Verlauf und die bekannten Serverschlüssel.
+- **shellglow.db** (ein Profil aus der Zeit vor der Umbenennung des Programms behält **shellyard.db**): Ihre Hosts, Gruppen, Snippets, Einstellungen, der Verlauf und die bekannten Serverschlüssel.
 - **logs**: Sitzungsprotokolle sowie Terminalprotokolle, sofern Sie keinen anderen **Ordner für Terminalprotokolle** gewählt haben.
 - **crashes**: Absturzberichte.
 - **audit.jsonl**: die Aufzeichnung dessen, was KI-Programme getan haben (siehe [Die Aufzeichnung](#ai-record)).

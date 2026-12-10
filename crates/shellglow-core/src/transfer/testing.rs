@@ -21,6 +21,7 @@ struct State {
     finished: Vec<String>,
     write_budget: Option<usize>,
     delay: Duration,
+    finish_delay: Duration,
     active: usize,
     most_active: usize,
     listed_size: Option<u64>,
@@ -83,6 +84,10 @@ impl MemFs {
     /// Makes every read take this long.
     pub fn set_delay(&self, delay: Duration) {
         self.state().delay = delay;
+    }
+    /// Makes every `finish` take this long before it is done.
+    pub fn set_finish_delay(&self, delay: Duration) {
+        self.state().finish_delay = delay;
     }
     /// Makes every file say it has this many bytes, whatever it holds.
     pub fn set_listed_size(&self, size: Option<u64>) {
@@ -202,6 +207,8 @@ impl FileSystem for MemFs {
     }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
+            let delay = self.state().finish_delay;
+            tokio::time::sleep(delay).await;
             self.state().finished.push(clean(path));
             Ok(())
         })
