@@ -75,10 +75,14 @@ pub trait FileSystem: Send + Sync {
 
 /// [`FileSystem::finish`] on a task of its own. Putting a file in place may move the one it replaces out of the
 /// way for a moment, so once begun it goes on to the end even when whoever asked is dropped, as an AI program's
-/// call is when it is cancelled or no longer allowed.
-pub async fn finish_whole(fs: &Arc<dyn FileSystem>, path: &str) -> Result<()> {
+/// call is when it is cancelled or no longer allowed. `held` is let go of only then.
+pub async fn finish_whole<H: Send + 'static>(fs: &Arc<dyn FileSystem>, path: &str, held: H) -> Result<()> {
     let (fs, path) = (fs.clone(), path.to_owned());
-    let done = tokio::spawn(async move { fs.finish(&path).await });
+    let done = tokio::spawn(async move {
+        let done = fs.finish(&path).await;
+        drop(held);
+        done
+    });
     done.await.map_err(|e| crate::Error::Store(e.to_string()))?
 }
 
@@ -136,15 +140,23 @@ mod finishing {
     #[tokio::test]
     async fn a_file_being_put_in_place_is_finished_though_nobody_waits() {
         let memory = Arc::new(MemFs::new("server"));
-        memory.set_finish_delay(Duration::from_millis(100));
+        let (started, release) = memory.hold_finish();
         let fs: Arc<dyn FileSystem> = memory.clone();
-        let waited = tokio::time::timeout(Duration::from_millis(10), finish_whole(&fs, "/a"));
-        assert!(waited.await.is_err());
-        let finished = async {
-            while memory.finished().is_empty() {
-                tokio::time::sleep(Duration::from_millis(10)).await;
+        let held = Arc::new(());
+        let (kept, waiting) = (held.clone(), fs.clone());
+        let caller = tokio::spawn(async move { finish_whole(&waiting, "/a", kept).await });
+        started.notified().await;
+        caller.abort();
+        assert!(caller.await.is_err());
+        // What was given to it is still held.
+        assert_eq!(Arc::strong_count(&held), 2);
+        release.notify_one();
+        let let_go = async {
+            while Arc::strong_count(&held) > 1 {
+                tokio::time::sleep(Duration::from_millis(5)).await;
             }
         };
-        tokio::time::timeout(Duration::from_secs(5), finished).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(5), let_go).await.unwrap();
+        assert_eq!(memory.finished(), ["/a"]);
     }
 }

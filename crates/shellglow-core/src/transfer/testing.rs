@@ -6,6 +6,7 @@ use crate::{Error, Result};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
+use tokio::sync::Notify;
 
 #[derive(Clone)]
 struct Node {
@@ -21,7 +22,7 @@ struct State {
     finished: Vec<String>,
     write_budget: Option<usize>,
     delay: Duration,
-    finish_delay: Duration,
+    finish_hold: Option<(Arc<Notify>, Arc<Notify>)>,
     active: usize,
     most_active: usize,
     listed_size: Option<u64>,
@@ -85,9 +86,11 @@ impl MemFs {
     pub fn set_delay(&self, delay: Duration) {
         self.state().delay = delay;
     }
-    /// Makes every `finish` take this long before it is done.
-    pub fn set_finish_delay(&self, delay: Duration) {
-        self.state().finish_delay = delay;
+    /// Makes `finish` say it has started, then wait to be released.
+    pub fn hold_finish(&self) -> (Arc<Notify>, Arc<Notify>) {
+        let hold = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+        self.state().finish_hold = Some(hold.clone());
+        hold
     }
     /// Makes every file say it has this many bytes, whatever it holds.
     pub fn set_listed_size(&self, size: Option<u64>) {
@@ -207,8 +210,11 @@ impl FileSystem for MemFs {
     }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let delay = self.state().finish_delay;
-            tokio::time::sleep(delay).await;
+            let hold = self.state().finish_hold.clone();
+            if let Some((started, release)) = hold {
+                started.notify_one();
+                release.notified().await;
+            }
             self.state().finished.push(clean(path));
             Ok(())
         })
