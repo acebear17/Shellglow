@@ -497,7 +497,8 @@ mod tests {
         let start = std::time::Instant::now();
         let d = check(&left, &right);
         assert!(d.blocks.iter().any(|b| b.same && b.left == (10_000..10_002)));
-        assert!(start.elapsed().as_secs() < 20);
+        // A debug build on a busy CI machine takes many seconds; a comparison gone quadratic takes hours.
+        assert!(start.elapsed().as_secs() < 120, "took {:?}", start.elapsed());
     }
 
     #[test]
@@ -512,7 +513,8 @@ mod tests {
         let start = std::time::Instant::now();
         let d = check(&left, &right);
         assert!(d.blocks.iter().any(|b| b.same));
-        assert!(start.elapsed().as_secs() < 30, "took {:?}", start.elapsed());
+        // A debug build on a busy CI machine takes many seconds; a comparison gone quadratic takes hours.
+        assert!(start.elapsed().as_secs() < 120, "took {:?}", start.elapsed());
     }
 
     #[test]

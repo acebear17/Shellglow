@@ -774,8 +774,9 @@ async fn a_failed_command_gets_a_remark_at_the_next_prompt() {
     w.show(PROMPT).await;
     until(|| w.core.assist_view(&w.live.id).remark.is_some()).await;
     let asked = w.fake.asked();
-    let a = asked.iter().find(|a| a.text.contains("Exit code: 1")).unwrap();
-    assert!(a.text.contains("Last command: false"));
+    let texts: Vec<&str> = asked.iter().map(|a| a.text.as_str()).collect();
+    let a = asked.iter().find(|a| a.text.contains("Exit code: 1")).unwrap_or_else(|| panic!("{texts:#?}"));
+    assert!(a.text.contains("Last command: false"), "{texts:#?}");
     // A remark under the last row lifts the view by one; the terminal keeps its size.
     let mut w = world().await;
     w.fake.answer(|a| {
