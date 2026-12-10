@@ -1,0 +1,213 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Made-up hosts and a recorded session, for pictures of the program. Nothing here is real.
+
+use crate::ui::Ui;
+use shellglow_core::model::{Group, Host, Options, Protocol, Snippet};
+use shellglow_core::session::replay;
+use slint::ComponentHandle;
+use std::rc::Rc;
+
+const TEXT: &str = "\x1b[38;5;215m●\x1b[0m Welcome to \x1b[1mharbour-web-1\x1b[0m\r\n  Debian 13, 4 cores, 8 GB\r\n\r\n\x1b[32mana@harbour-web-1\x1b[0m:\x1b[34m~\x1b[0m$ systemctl status caddy --no-pager\r\n\x1b[32m●\x1b[0m caddy.service - Web server\r\n     Loaded: loaded (/usr/lib/systemd/system/caddy.service; enabled)\r\n     Active: \x1b[32mactive (running)\x1b[0m since Tue 2026-12-01 08:12:44 UTC; 1 day 3h ago\r\n   Main PID: 812 (caddy)\r\n     Memory: 41.2M (peak: 58.9M)\r\n        CPU: 1min 12.408s\r\n\r\nDec 02 11:02:19 harbour-web-1 caddy[812]: INFO served 10.20.0.14 in 2 ms\r\nDec 02 11:02:21 harbour-web-1 caddy[812]: WARNING slow upstream 10.20.0.31:8080\r\nDec 02 11:02:24 harbour-web-1 caddy[812]: ERROR upstream 10.20.0.31:8080 timed out\r\n\x1b[32mana@harbour-web-1\x1b[0m:\x1b[34m~\x1b[0m$ df -h /\r\nFilesystem      Size  Used Avail Use% Mounted on\r\n/dev/sda1        79G   16G   60G  21% /\r\n\x1b[32mana@harbour-web-1\x1b[0m:\x1b[34m~\x1b[0m$ ";
+
+const OTHER: &str = "\x1b[32mana@harbour-db-1\x1b[0m:\x1b[34m/srv/data\x1b[0m$ ls --color\r\n\x1b[34mbackups\x1b[0m   \x1b[34mdumps\x1b[0m   \x1b[32mrotate.sh\x1b[0m   schema.sql   notes.md\r\n\x1b[32mana@harbour-db-1\x1b[0m:\x1b[34m/srv/data\x1b[0m$ git log --oneline -4\r\n\x1b[33m9f2c1ab\x1b[0m Rotate dumps weekly\r\n\x1b[33m4b81d02\x1b[0m Add restore notes\r\n\x1b[33me07aa51\x1b[0m Tighten access\r\n\x1b[33m01c9de4\x1b[0m First import\r\n\x1b[32mana@harbour-db-1\x1b[0m:\x1b[34m/srv/data\x1b[0m$ ";
+
+const SAMPLE: &str = "[Bookmarks]\nSubRep=\nImgNum=42\nharbour-mail=#109#0%10.20.0.40%22%ana%%-1%-1%%%%%0%-1%0%%%-1%-1%0%0%%1080%%0%0%1%#x#0# #-1\nharbour-web-2=#109#0%10.20.0.12%22%ana%%-1%-1%%%%%0%-1%0%%%-1%-1%0%0%%1080%%0%0%1%#x#0# #-1\nlinux=#151#14%Ubuntu%\n[Passwords]\nssh22:ana@10.20.0.40=x\n";
+
+pub fn fill(ui: &Rc<Ui>) {
+    let s = &ui.core.store;
+    let g = |name: &str| s.put(&Group { name: name.into(), ..Group::default() }).unwrap_or_default();
+    let (prod, _lab) = (g("Production"), g("Lab"));
+    let host =
+        |label: &str, address: &str, p: Protocol, group: Option<&String>, tags: &[&str], tone: &str| {
+            let h = Host {
+                label: label.into(),
+                address: address.into(),
+                protocol: p,
+                group: group.cloned(),
+                tags: tags.iter().map(|t| (*t).to_string()).collect(),
+                color: tone.into(),
+                favorite: tone == "amber",
+                options: Options { username: Some("ana".into()), ..Options::default() },
+                ..Host::default()
+            };
+            let _ = s.put(&h);
+        };
+    host("harbour-web-1", "10.20.0.11", Protocol::Ssh, Some(&prod), &["web", "eu"], "amber");
+    host("harbour-web-2", "10.20.0.12", Protocol::Ssh, None, &["web"], "");
+    host("harbour-db-1", "10.20.0.31", Protocol::Ssh, None, &["db"], "teal");
+    host("lighthouse", "192.0.2.10", Protocol::Ssh, None, &[], "amber");
+    host("switch-a", "10.20.0.2", Protocol::Telnet, None, &["net"], "grey");
+    host("backups", "", Protocol::S3, None, &[], "");
+    host("console", "COM3", Protocol::Serial, None, &[], "");
+    host("desk", "10.20.0.50", Protocol::Vnc, None, &[], "");
+    let snippet = Snippet {
+        label: "Restart service".into(),
+        script: "sudo systemctl restart {{service}}".into(),
+        ..Snippet::default()
+    };
+    let _ = s.put(&snippet);
+    let a = ui.core.open_link(
+        "harbour-web-1",
+        replay(vec![(0, TEXT.into()), (9_000_000, Vec::new())]),
+        (100, 30),
+    );
+    let b = ui.core.open_link(
+        "harbour-db-1",
+        replay(vec![(0, OTHER.into()), (9_000_000, Vec::new())]),
+        (100, 30),
+    );
+    ui.show_session(&b);
+    ui.show_session(&a);
+    ui.demo_join(&b.id);
+    ui.refresh_hosts();
+    // Which page to picture, for checking every screen.
+    let page = std::env::var("SHELLGLOW_DEMO_PAGE").unwrap_or_default();
+    match page.as_str() {
+        "" => {}
+        "sheet" => {
+            ui.go("hosts");
+            if let Some(h) = ui.core.hosts().into_iter().next() {
+                ui.edit_host(&h.id);
+            }
+        }
+        "serial" | "wsl" => {
+            ui.go("hosts");
+            if let Some(h) = ui.core.hosts().into_iter().find(|h| h.label == "console") {
+                ui.edit_host(&h.id);
+            }
+        }
+        "managers" => ui.open_settings("managers"),
+        "about" => ui.open_settings("about"),
+        "terminal-settings" => ui.open_settings("Terminal"),
+        "logs" => ui.open_settings("Logs"),
+        "update" => {
+            ui.core.update_example();
+            ui.update_show();
+            // Pictures never look online, so the title bar is told by hand.
+            ui.api().set_update_pill(true);
+        }
+        "update-ready" => {
+            ui.core.update_example();
+            ui.update_show();
+            // Downloaded and checked, with sessions open: what the window asks.
+            ui.api().set_update_step(7);
+        }
+        "logs-off" => {
+            ui.set_setting("logs.space_mb", "0");
+            ui.open_settings("Logs");
+        }
+        "server" | "compare" | "subnet" => {
+            ui.go(if page == "server" { "servers" } else { "tools" });
+            match page.as_str() {
+                "server" => {
+                    ui.server_enable("DHCP", true);
+                    ui.api().set_server_at(7);
+                }
+                "compare" => ui.api().set_tool_at(12),
+                _ => ui.api().set_tool_at(7),
+            }
+        }
+        "dock" => ui.toggle_dock(),
+        "tip" => {
+            slint::Timer::single_shot(std::time::Duration::from_millis(300), || {
+                crate::ui::with_ui(|ui| {
+                    let position = slint::LogicalPosition::new(324.0, 63.0);
+                    ui.app.window().dispatch_event(slint::platform::WindowEvent::PointerMoved { position });
+                });
+            });
+        }
+        "new-tab" => ui.new_tab(),
+        "meters" => {
+            slint::Timer::single_shot(std::time::Duration::from_millis(500), || {
+                crate::ui::with_ui(|ui| {
+                    let row = |text: &str, value, system: &str| crate::MeterRow {
+                        text: text.into(),
+                        level: 0,
+                        value,
+                        system: system.into(),
+                    };
+                    let a = ui.api();
+                    a.set_meter_note("".into());
+                    a.set_meters_shown(true);
+                    let system = std::env::var("SHELLGLOW_DEMO_SYSTEM").unwrap_or_else(|_| "debian".into());
+                    a.set_meters(crate::ui::model(vec![
+                        row("harbour-web-1", -1.0, &system),
+                        row("CPU 1%", 0.01, ""),
+                        row("RAM 958 MB of 3.8 GB", 0.25, ""),
+                        row("In 1.3 KB/s, out 4.9 KB/s", -1.0, ""),
+                        row("Up 1 min", -1.0, ""),
+                        row("ana (x2)", -1.0, ""),
+                        row("/ 14%", 0.14, ""),
+                        row("/boot 33%", 0.33, ""),
+                    ]));
+                });
+            });
+        }
+        "sign-in" => {
+            slint::Timer::single_shot(std::time::Duration::from_millis(600), || {
+                crate::ui::with_ui(|ui| {
+                    let a = ui.api();
+                    a.set_ask_name("ana".into());
+                    a.set_ask_can_save(true);
+                    let field = |label: &str, secret, text: &str| crate::AskField {
+                        label: label.into(),
+                        secret,
+                        text: text.into(),
+                    };
+                    a.set_ask(crate::AskData {
+                        kind: 2,
+                        title: ui.say("sign-in", "harbour-web-1", "").into(),
+                        fields: crate::ui::model(vec![
+                            field("Username", false, "ana"),
+                            field("Password", true, ""),
+                        ]),
+                        ..crate::AskData::default()
+                    });
+                    a.set_asking(true);
+                })
+            });
+        }
+        "import" => {
+            ui.go("hosts");
+            ui.import_open();
+        }
+        "import-how" => {
+            ui.go("hosts");
+            ui.import_open();
+            ui.import_pick("mxt");
+        }
+        "import-show" => {
+            ui.go("hosts");
+            ui.import_open();
+            ui.import_pick("mxt");
+            let sample = shellglow_core::import::import_mxtsessions(SAMPLE.as_bytes());
+            if let Ok(p) = ui.core.preview(sample) {
+                ui.import_show(p);
+            }
+        }
+        "own-window" => {
+            let id = ui.state.borrow().tabs.first().map(|t| t.id.clone());
+            slint::Timer::single_shot(std::time::Duration::from_millis(400), move || {
+                crate::ui::with_ui(|ui| ui.detach_tab(&id.unwrap_or_default(), None));
+            });
+        }
+        "palette" => {
+            ui.api().set_palette_open(true);
+            ui.palette_search("");
+        }
+        "paste" => {
+            if let Some(id) = ui.active() {
+                ui.paste(
+                    &id,
+                    "cd /srv/data\nrm -f dumps/old.sql\nsudo systemctl restart caddy\ngit status\necho \"all done\"\n".into(),
+                );
+            }
+        }
+        p => ui.go(p),
+    }
+    for (k, v) in [("ui.theme", "SHELLGLOW_DEMO_LOOK"), ("ui.language", "SHELLGLOW_DEMO_LANGUAGE")] {
+        if let Ok(v) = std::env::var(v) {
+            ui.set_setting(k, &v);
+        }
+    }
+}

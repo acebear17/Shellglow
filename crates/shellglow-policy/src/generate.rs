@@ -1,0 +1,570 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The files administrators use, made from the schema. The same schema always gives the same text.
+
+use std::collections::BTreeMap;
+use std::fmt::Write as _;
+
+use serde_json::{Value as Json, json};
+
+use crate::schema::{Format, Kind, MAX_TEXT, Schema, Setting, Tighten, Value};
+
+/// The registry key of managed policy, below HKLM and HKCU.
+pub(crate) const MANAGED_KEY: &str = r"SOFTWARE\Policies\Shellglow";
+/// The registry key of recommended policy, below HKLM and HKCU.
+pub(crate) const RECOMMENDED_KEY: &str = r"SOFTWARE\Policies\Shellglow\Recommended";
+
+const XML: &str = "<?xml version=\"1.0\" encoding=\"utf-8\"?>\n\
+    <!-- SPDX-License-Identifier: GPL-3.0-only -->\n\
+    <!-- Generated from policy/schema.toml by shellglow-policy-gen. Do not edit. -->\n";
+const NAMESPACES: &str = "xmlns:xsd=\"http://www.w3.org/2001/XMLSchema\" \
+    xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" revision=\"1.0\" schemaVersion=\"1.0\" \
+    xmlns=\"http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions\"";
+
+/// Every generated file: its path below the repository, and its text.
+#[must_use]
+pub fn all(schema: &Schema) -> [(&'static str, String); 5] {
+    [
+        ("policy/shellglow.admx", admx(schema)),
+        ("policy/en-US/shellglow.adml", adml(schema)),
+        ("policy/shellglow-policy.schema.json", json_schema(schema)),
+        ("docs/policy-reference.md", reference(schema)),
+        ("crates/shellglow-ui/ui/setting-words.slint", setting_words(schema)),
+    ]
+}
+
+/// The words the settings screen shows (categories, titles, descriptions and choices), each marked for
+/// translation, so a schema change reaches the translators: `SettingWords.say(text)` gives the person's language.
+#[must_use]
+pub fn setting_words(schema: &Schema) -> String {
+    let mut seen = std::collections::BTreeSet::new();
+    let mut out = String::from(
+        "// SPDX-License-Identifier: GPL-3.0-only\n\
+         // Generated from policy/schema.toml by shellglow-policy-gen. Do not edit.\n\
+         // The settings screen's words in the person's language; anything else comes back as it is.\n\n\
+         export global SettingWords {\n    pure public function say(text: string) -> string {\n",
+    );
+    let quoted = |t: &str| t.replace('\\', "\\\\").replace('"', "\\\"");
+    for s in schema.settings().iter().filter(|s| s.show) {
+        for text in [&s.category, &s.title, &s.description].into_iter().chain(&s.labels) {
+            if text.is_empty() || !seen.insert(text.clone()) {
+                continue;
+            }
+            let plain = quoted(text);
+            let tr = plain.replace('{', "{{").replace('}', "}}");
+            let _ = writeln!(out, "        if (text == \"{plain}\") {{ return @tr(\"{tr}\"); }}");
+        }
+    }
+    out.push_str("        text\n    }\n}\n");
+    out
+}
+
+/// The two forms a policy can take.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Form {
+    Managed,
+    Recommended,
+}
+
+impl Form {
+    const ALL: [Self; 2] = [Self::Managed, Self::Recommended];
+
+    const fn suffix(self) -> &'static str {
+        match self {
+            Self::Managed => "",
+            Self::Recommended => "_recommended",
+        }
+    }
+
+    const fn key(self) -> &'static str {
+        match self {
+            Self::Managed => MANAGED_KEY,
+            Self::Recommended => RECOMMENDED_KEY,
+        }
+    }
+
+    const fn root(self) -> &'static str {
+        match self {
+            Self::Managed => "Shellglow",
+            Self::Recommended => "Shellglow_recommended",
+        }
+    }
+
+    const fn has(self, setting: &Setting) -> bool {
+        match self {
+            Self::Managed => setting.enforced,
+            Self::Recommended => setting.recommended,
+        }
+    }
+}
+
+/// Categories with the settings of one form, in schema order.
+fn categories(schema: &Schema, form: Form) -> Vec<(&str, Vec<&Setting>)> {
+    let mut found: Vec<(&str, Vec<&Setting>)> = Vec::new();
+    for setting in schema.settings().iter().filter(|setting| form.has(setting)) {
+        match found.iter_mut().find(|(name, _)| *name == setting.category) {
+            Some((_, settings)) => settings.push(setting),
+            None => found.push((&setting.category, vec![setting])),
+        }
+    }
+    found
+}
+
+fn category_id(name: &str, form: Form) -> String {
+    let name: String = name.chars().map(|c| if c.is_ascii_alphanumeric() { c } else { '_' }).collect();
+    format!("Cat_{name}{}", form.suffix())
+}
+
+fn escape(text: &str) -> String {
+    let mut escaped = String::with_capacity(text.len());
+    for c in text.chars() {
+        match c {
+            '&' => escaped.push_str("&amp;"),
+            '<' => escaped.push_str("&lt;"),
+            '>' => escaped.push_str("&gt;"),
+            '"' => escaped.push_str("&quot;"),
+            '\'' => escaped.push_str("&apos;"),
+            c => escaped.push(c),
+        }
+    }
+    escaped
+}
+
+// Writing to a String cannot fail.
+macro_rules! line {
+    ($out:expr, $($text:tt)*) => {{ let _ = writeln!($out, $($text)*); }};
+}
+
+/// The Group Policy definitions.
+#[must_use]
+pub fn admx(schema: &Schema) -> String {
+    let mut out = String::from(XML);
+    line!(out, "<policyDefinitions {NAMESPACES}>");
+    line!(out, "  <policyNamespaces>");
+    line!(out, "    <target prefix=\"shellglow\" namespace=\"Shellglow.Policies\" />");
+    line!(out, "  </policyNamespaces>");
+    line!(out, "  <resources minRequiredRevision=\"1.0\" />");
+    line!(out, "  <supportedOn>");
+    line!(out, "    <definitions>");
+    line!(
+        out,
+        "      <definition name=\"SUPPORTED_Shellglow\" displayName=\"$(string.SUPPORTED_Shellglow)\" />"
+    );
+    line!(out, "    </definitions>");
+    line!(out, "  </supportedOn>");
+    line!(out, "  <categories>");
+    for form in Form::ALL {
+        let root = form.root();
+        match form {
+            Form::Managed => line!(out, "    <category name=\"{root}\" displayName=\"$(string.{root})\" />"),
+            Form::Recommended => {
+                line!(out, "    <category name=\"{root}\" displayName=\"$(string.{root})\">");
+                line!(out, "      <parentCategory ref=\"{}\" />", Form::Managed.root());
+                line!(out, "    </category>");
+            }
+        }
+        for (name, _) in categories(schema, form) {
+            let id = category_id(name, form);
+            line!(out, "    <category name=\"{id}\" displayName=\"$(string.{id})\">");
+            line!(out, "      <parentCategory ref=\"{root}\" />");
+            line!(out, "    </category>");
+        }
+    }
+    line!(out, "  </categories>");
+    line!(out, "  <policies>");
+    for form in Form::ALL {
+        for (name, settings) in categories(schema, form) {
+            for setting in settings {
+                admx_policy(&mut out, setting, form, &category_id(name, form));
+            }
+        }
+    }
+    line!(out, "  </policies>");
+    line!(out, "</policyDefinitions>");
+    out
+}
+
+fn admx_policy(out: &mut String, setting: &Setting, form: Form, category: &str) {
+    let id = format!("{}{}", setting.id(), form.suffix());
+    let key = &setting.key;
+    let value_name = if setting.kind == Kind::Bool { format!(" valueName=\"{key}\"") } else { String::new() };
+    line!(
+        out,
+        "    <policy name=\"{id}\" class=\"Both\" displayName=\"$(string.{id})\" \
+         explainText=\"$(string.{id}_help)\" presentation=\"$(presentation.{id})\" key=\"{}\"{value_name}>",
+        form.key()
+    );
+    line!(out, "      <parentCategory ref=\"{category}\" />");
+    line!(out, "      <supportedOn ref=\"SUPPORTED_Shellglow\" />");
+    if setting.kind == Kind::Bool {
+        line!(out, "      <enabledValue><decimal value=\"1\" /></enabledValue>");
+        line!(out, "      <disabledValue><decimal value=\"0\" /></disabledValue>");
+        line!(out, "    </policy>");
+        return;
+    }
+    line!(out, "      <elements>");
+    match setting.kind {
+        Kind::Bool => {}
+        Kind::Int => line!(
+            out,
+            "        <decimal id=\"{id}_value\" valueName=\"{key}\" required=\"true\" \
+             minValue=\"{}\" maxValue=\"{}\" />",
+            setting.min.unwrap_or(0),
+            setting.max.unwrap_or(i64::from(u32::MAX))
+        ),
+        Kind::Enum => {
+            line!(out, "        <enum id=\"{id}_value\" valueName=\"{key}\" required=\"true\">");
+            for (index, value) in setting.values.iter().enumerate() {
+                line!(
+                    out,
+                    "          <item displayName=\"$(string.{}_item{index})\">\
+                     <value><string>{}</string></value></item>",
+                    setting.id(),
+                    escape(value)
+                );
+            }
+            line!(out, "        </enum>");
+        }
+        Kind::String => {
+            line!(out, "        <text id=\"{id}_value\" valueName=\"{key}\" maxLength=\"{MAX_TEXT}\" />");
+        }
+        Kind::StringList => line!(out, "        <multiText id=\"{id}_value\" valueName=\"{key}\" />"),
+    }
+    line!(out, "      </elements>");
+    line!(out, "    </policy>");
+}
+
+/// The en-US texts of the Group Policy definitions.
+#[must_use]
+pub fn adml(schema: &Schema) -> String {
+    let mut out = String::from(XML);
+    line!(out, "<policyDefinitionResources {NAMESPACES}>");
+    line!(out, "  <displayName>Shellglow</displayName>");
+    line!(out, "  <description>Policy settings for Shellglow.</description>");
+    line!(out, "  <resources>");
+    line!(out, "    <stringTable>");
+    for (id, text) in strings(schema) {
+        line!(out, "      <string id=\"{id}\">{}</string>", escape(&text));
+    }
+    line!(out, "    </stringTable>");
+    line!(out, "    <presentationTable>");
+    for form in Form::ALL {
+        for (_, settings) in categories(schema, form) {
+            for setting in settings {
+                presentation(&mut out, setting, form);
+            }
+        }
+    }
+    line!(out, "    </presentationTable>");
+    line!(out, "  </resources>");
+    line!(out, "</policyDefinitionResources>");
+    out
+}
+
+/// Every string of the ADML, by id.
+fn strings(schema: &Schema) -> Vec<(String, String)> {
+    let mut all = vec![
+        ("SUPPORTED_Shellglow".to_owned(), "Shellglow on Windows 10 or later".to_owned()),
+        (Form::Managed.root().to_owned(), "Shellglow".to_owned()),
+        (Form::Recommended.root().to_owned(), "Recommended".to_owned()),
+    ];
+    for form in Form::ALL {
+        for (name, settings) in categories(schema, form) {
+            all.push((category_id(name, form), name.to_owned()));
+            for setting in settings {
+                let id = format!("{}{}", setting.id(), form.suffix());
+                all.push((format!("{id}_help"), help(setting, form)));
+                all.push((id, setting.title.clone()));
+            }
+        }
+    }
+    for setting in schema.settings() {
+        if setting.kind == Kind::Enum && Form::ALL.iter().any(|form| form.has(setting)) {
+            for (index, value) in setting.values.iter().enumerate() {
+                all.push((format!("{}_item{index}", setting.id()), value.clone()));
+            }
+        }
+    }
+    all
+}
+
+fn presentation(out: &mut String, setting: &Setting, form: Form) {
+    let id = format!("{}{}", setting.id(), form.suffix());
+    let title = escape(&setting.title);
+    if setting.kind == Kind::Bool {
+        line!(out, "      <presentation id=\"{id}\" />");
+        return;
+    }
+    let default = &setting.default;
+    line!(out, "      <presentation id=\"{id}\">");
+    match setting.kind {
+        Kind::Bool => {}
+        Kind::Int => line!(
+            out,
+            "        <decimalTextBox refId=\"{id}_value\" defaultValue=\"{}\">{title}:</decimalTextBox>",
+            default.as_int().unwrap_or_default()
+        ),
+        Kind::Enum => {
+            let default = default.as_str().unwrap_or_default();
+            let index = setting.values.iter().position(|value| value == default).unwrap_or_default();
+            line!(
+                out,
+                "        <dropdownList refId=\"{id}_value\" noSort=\"true\" \
+                 defaultItem=\"{index}\">{title}:</dropdownList>"
+            );
+        }
+        Kind::StringList => {
+            line!(out, "        <text>{title}, one on each line:</text>");
+            line!(out, "        <multiTextBox refId=\"{id}_value\" defaultHeight=\"8\" />");
+        }
+        Kind::String => {
+            line!(out, "        <textBox refId=\"{id}_value\">");
+            line!(out, "          <label>{title}:</label>");
+            let default = default.as_str().unwrap_or_default();
+            // Control characters such as a tab do not survive the policy editor.
+            if !default.is_empty() && !default.chars().any(char::is_control) {
+                line!(out, "          <defaultValue>{}</defaultValue>", escape(default));
+            }
+            line!(out, "        </textBox>");
+        }
+    }
+    line!(out, "      </presentation>");
+}
+
+fn help(setting: &Setting, form: Form) -> String {
+    let mut text = format!("{}\n\nDefault: {}", setting.description, shown(&setting.default));
+    if let Some(allowed) = allowed(setting) {
+        text.push_str("\nAllowed: ");
+        text.push_str(&allowed);
+    }
+    text.push_str("\n\n");
+    text.push_str(match (setting.tighten, form) {
+        (Tighten::None, Form::Managed) => "When set, users cannot change it.",
+        (Tighten::None, Form::Recommended) => {
+            "When set, it outranks the user's own choice. Managed policy outranks it."
+        }
+        _ => "It can only make the user's own choice stricter.",
+    });
+    text
+}
+
+/// A value as people read it.
+fn shown(value: &Value) -> String {
+    match value {
+        Value::Bool(true) => "on".to_owned(),
+        Value::Bool(false) => "off".to_owned(),
+        Value::Int(number) => number.to_string(),
+        Value::Str(text) if text.is_empty() => "empty".to_owned(),
+        Value::Str(text) => text.replace('\t', "\\t"),
+        Value::List(items) if items.is_empty() => "empty".to_owned(),
+        Value::List(items) => items.join(", "),
+    }
+}
+
+fn allowed(setting: &Setting) -> Option<String> {
+    if !setting.values.is_empty() {
+        return Some(setting.values.join(", "));
+    }
+    match (setting.min, setting.max, setting.format) {
+        (Some(min), Some(max), _) => Some(format!("{min} to {max}")),
+        (Some(min), None, _) => Some(format!("{min} or more")),
+        (None, Some(max), _) => Some(format!("{max} or less")),
+        (None, None, Some(Format::HexColor)) => Some("#RRGGBB or empty".to_owned()),
+        (None, None, Some(Format::HttpsUrl)) => Some("an https:// address or empty".to_owned()),
+        (None, None, Some(Format::Sha256)) => Some("64 hexadecimal characters or empty".to_owned()),
+        (None, None, None) => None,
+    }
+}
+
+/// The JSON Schema (2020-12) of the Linux policy files.
+#[must_use]
+pub fn json_schema(schema: &Schema) -> String {
+    let mut properties: BTreeMap<&str, Json> =
+        schema.settings().iter().map(|setting| (setting.key.as_str(), json_property(setting))).collect();
+    properties.insert("$schema", json!({ "type": "string" }));
+    let document = json!({
+        "$schema": "https://json-schema.org/draft/2020-12/schema",
+        "$comment": "SPDX-License-Identifier: GPL-3.0-only. Generated from policy/schema.toml.",
+        "title": "Shellglow policy",
+        "description": "A policy file in /etc/shellglow/policies/managed or /etc/shellglow/policies/recommended.",
+        "type": "object",
+        "additionalProperties": false,
+        "properties": properties,
+    });
+    format!("{:#}\n", sorted(document))
+}
+
+fn json_property(setting: &Setting) -> Json {
+    let mut property = BTreeMap::from([
+        ("title", json!(setting.title)),
+        ("description", json!(setting.description)),
+        ("default", json!(setting.default)),
+    ]);
+    let kind = match setting.kind {
+        Kind::Bool => "boolean",
+        Kind::Int => "integer",
+        Kind::String | Kind::Enum => "string",
+        Kind::StringList => "array",
+    };
+    property.insert("type", json!(kind));
+    if let Some(min) = setting.min {
+        property.insert("minimum", json!(min));
+    }
+    if let Some(max) = setting.max {
+        property.insert("maximum", json!(max));
+    }
+    match setting.format {
+        Some(Format::HexColor) => {
+            property.insert("pattern", json!("^(#[0-9A-Fa-f]{6})?$"));
+        }
+        Some(Format::HttpsUrl) => {
+            property.insert("pattern", json!("^(https://\\S+)?$"));
+        }
+        Some(Format::Sha256) => {
+            property.insert("pattern", json!("^([0-9A-Fa-f]{64})?$"));
+        }
+        None => {}
+    }
+    match setting.kind {
+        Kind::Bool | Kind::Int => {}
+        Kind::Enum => {
+            property.insert("enum", json!(setting.values));
+        }
+        Kind::String => {
+            property.insert("maxLength", json!(MAX_TEXT));
+        }
+        Kind::StringList => {
+            let items = if setting.values.is_empty() {
+                json!({ "type": "string", "maxLength": MAX_TEXT })
+            } else {
+                json!({ "type": "string", "enum": setting.values })
+            };
+            property.insert("items", items);
+        }
+    }
+    json!(property)
+}
+
+/// The same JSON with object keys in order, however `serde_json` was built.
+fn sorted(value: Json) -> Json {
+    match value {
+        Json::Object(object) => {
+            let ordered: BTreeMap<String, Json> =
+                object.into_iter().map(|(key, value)| (key, sorted(value))).collect();
+            Json::Object(ordered.into_iter().collect())
+        }
+        Json::Array(items) => Json::Array(items.into_iter().map(sorted).collect()),
+        other => other,
+    }
+}
+
+const REFERENCE_START: &str = r"<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Generated from policy/schema.toml by shellglow-policy-gen. Do not edit. -->
+
+# Policy reference
+
+## Where policy is read from
+
+| Platform | Managed | Recommended |
+|---|---|---|
+| Windows | `HKLM` and `HKCU`, `SOFTWARE\Policies\Shellglow` | The `Recommended` key below it |
+| Linux | `/etc/shellglow/policies/managed/*.json` | `/etc/shellglow/policies/recommended/*.json` |
+
+On Windows, the value name is the setting's key. Use a DWORD for a number and for on (1) or off (0),
+REG_SZ for text, and REG_MULTI_SZ for a list.
+
+On Linux, each file holds one JSON object. Files are read in name order and later ones win.
+
+## Which value applies
+
+The first of these that is set:
+
+1. Managed policy for the machine
+2. Managed policy for the user
+3. Recommended policy for the machine
+4. Recommended policy for the user
+5. The user's own setting
+6. The default
+
+A value that is not allowed is ignored and reported. It never stops Shellglow.
+
+AI access is different. Every policy that is set applies, and each can only make the user's own
+setting stricter.
+";
+
+/// The reference for administrators.
+#[must_use]
+pub fn reference(schema: &Schema) -> String {
+    let mut out = String::from(REFERENCE_START);
+    let mut seen: Vec<&str> = Vec::new();
+    for first in schema.settings() {
+        if seen.contains(&first.category.as_str()) {
+            continue;
+        }
+        seen.push(&first.category);
+        line!(out, "\n## {}\n", first.category);
+        line!(out, "| Key | Type | Default | Allowed | Policy | Description |");
+        line!(out, "|---|---|---|---|---|---|");
+        for setting in schema.settings().iter().filter(|other| other.category == first.category) {
+            row(&mut out, setting);
+        }
+    }
+    out
+}
+
+fn row(out: &mut String, setting: &Setting) {
+    let kind = match setting.kind {
+        Kind::Bool => "on/off",
+        Kind::Int => "number",
+        Kind::String => "text",
+        Kind::Enum => "choice",
+        Kind::StringList => "list",
+    };
+    let default = match &setting.default {
+        Value::Str(text) if !text.is_empty() => {
+            format!("`{}`", shown(&setting.default).replace('|', "\\|"))
+        }
+        default => cell(&shown(default)),
+    };
+    let policy = match (setting.enforced, setting.recommended) {
+        _ if setting.tighten != Tighten::None => "tightens only",
+        (true, true) => "managed, recommended",
+        (true, false) => "managed",
+        (false, true) => "recommended",
+        (false, false) => "none",
+    };
+    line!(
+        out,
+        "| `{}` | {kind} | {default} | {} | {policy} | {} |",
+        setting.key,
+        cell(&allowed(setting).unwrap_or_default()),
+        cell(&setting.description)
+    );
+}
+
+/// Text that is safe in a Markdown table.
+fn cell(text: &str) -> String {
+    text.replace('|', "\\|").replace('*', "\\*").replace('<', "&lt;").replace('\n', " ")
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn text_is_escaped() {
+        assert_eq!(escape("a<b>&\"c'"), "a&lt;b&gt;&amp;&quot;c&apos;");
+        assert_eq!(cell("a|b\n*<c"), "a\\|b \\*&lt;c");
+    }
+
+    #[test]
+    fn odd_text_in_a_schema_survives() {
+        let schema = Schema::parse(
+            "[[setting]]\nkey='a.b'\ntype='string'\ndefault='<&>'\ncategory='C & D'\ntitle='<t>'\ndescription='\"d\" & e'\nplatforms=['linux']\n",
+        )
+        .unwrap();
+        let adml = adml(&schema);
+        assert!(adml.contains("&lt;t&gt;") && adml.contains("&quot;d&quot; &amp; e"));
+        assert!(!adml.contains("<t>"));
+        assert!(admx(&schema).contains("Cat_C___D"));
+    }
+}

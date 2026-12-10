@@ -1,0 +1,9 @@
+size 20x6 alternate false cursor row 1 column 5
+0|main text
+1|after
+2|
+3|
+4|
+5|
+styles
+links

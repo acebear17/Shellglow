@@ -1,0 +1,63 @@
+# A sample SSH config
+Include conf.d/*.conf
+
+Host web web1
+    HostName web.example.com
+    Port 2222
+    User deploy
+    IdentityFile ~/.ssh/id_web
+    CertificateFile "~/.ssh/id web-cert.pub"
+    ForwardAgent yes
+    ForwardX11 no
+    LocalForward 8080 localhost:80
+    LocalForward 127.0.0.1:5433 [2001:db8::1]:5432
+    RemoteForward *:9000 127.0.0.1:9001
+    DynamicForward 1080
+    LocalForward /run/a.sock /run/b.sock
+    SetEnv TERM=xterm "GREETING=hello there"
+    RemoteCommand tmux new -A -s main
+
+Host alpha beta
+    User ops
+
+Host db
+    HostName=10.0.0.5
+    ProxyJump deploy@web.example.com:2222,jumper@hop.example.net:2200
+
+Host inner
+    HostName 10.0.0.6
+    ProxyJump hop2.example.net
+
+Host old
+    ProxyCommand ssh -q -W %h:%p web
+
+Host tunnelled
+    ProxyCommand nc -x proxy:1080 %h %p as %r
+
+# shellglow:ignore
+Host secretbox
+    HostName secret.example.com
+
+Host quiet
+    # shellglow:ignore
+    HostName quiet.example.com
+
+Host beyond
+    ProxyJump secretbox
+
+Host skip.example.net
+    HostName 10.0.0.7
+
+Host *.example.net !skip.example.net
+    User netadmin
+
+Match exec "test -f /run/x"
+    Port 9999
+
+Match all
+    Compression yes
+
+Host *
+    ServerAliveInterval 30
+    User fallback
+    ControlMaster auto

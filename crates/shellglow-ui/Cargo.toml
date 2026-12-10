@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[package]
+name = "shellglow-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shellglow's window: a Slint adapter over the core."
+build = "build.rs"
+
+[[bin]]
+name = "shellglow"
+path = "src/main.rs"
+
+[dependencies]
+dirs.workspace = true
+shellglow-core.workspace = true
+shellglow-policy.workspace = true
+shellglow-mcp.workspace = true
+slint.workspace = true
+tokio.workspace = true
+png.workspace = true
+serde_json.workspace = true
+time.workspace = true
+arboard.workspace = true
+webbrowser.workspace = true
+sys-locale.workspace = true
+rfd.workspace = true
+notify-rust.workspace = true
+
+[dev-dependencies]
+i-slint-backend-testing.workspace = true
+# Tests stand in a binding that doesn't answer.
+shellglow-osbind.workspace = true
+zeroize.workspace = true
+
+[build-dependencies]
+slint-build.workspace = true
+
+[features]
+# Measuring Skia only (ADR 0021 R4): off by default, never in a shipped build. Its prebuilt
+# binaries are fed from a local file whose SHA-256 is checked (benches/renderer/README.md).
+skia-eval = ["slint/renderer-skia"]
+
+[lints]
+workspace = true
+
+[target."cfg(windows)".dependencies]
+tray-icon.workspace = true
+winreg.workspace = true
+
+[package.metadata.deb]
+name = "shellglow"
+maintainer = "Shellglow contributors"
+section = "net"
+# The window system's libraries are opened while running, so they are named here: $auto can't see them.
+depends = "$auto, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libwayland-client0, libx11-6, libx11-xcb1, libxcursor1, libxi6, ca-certificates"
+# pkexec lets the in-app updater ask for the system password (its own package from Debian 12; part of
+# policykit-1 before).
+recommends = "gnome-keyring | kwalletd6 | libkf5wallet-bin | keepassxc, pkexec | policykit-1, xdg-desktop-portal, xdg-desktop-portal-gtk | xdg-desktop-portal-kde | zenity, xdg-utils, fonts-dejavu-core"
+suggests = "freerdp3-x11 | freerdp2-x11, mosh, xserver-xephyr, cloudflared"
+assets = [
+    ["target/release/shellglow", "usr/bin/", "755"],
+    ["target/release/shellglow-mcp", "usr/bin/", "755"],
+    ["../../packaging/shellglow.desktop", "usr/share/applications/", "644"],
+    ["../../packaging/shellglow.metainfo.xml", "usr/share/metainfo/", "644"],
+    ["ui/icons/logo.svg", "usr/share/icons/hicolor/scalable/apps/shellglow.svg", "644"],
+    ["../../LICENSE", "usr/share/doc/shellglow/", "644"],
+    ["../../assets/fonts/OFL.txt", "usr/share/doc/shellglow/", "644"],
+]
+
+[package.metadata.generate-rpm]
+name = "shellglow"
+assets = [
+    { source = "target/release/shellglow", dest = "/usr/bin/shellglow", mode = "755" },
+    { source = "target/release/shellglow-mcp", dest = "/usr/bin/shellglow-mcp", mode = "755" },
+    { source = "packaging/shellglow.desktop", dest = "/usr/share/applications/shellglow.desktop", mode = "644" },
+    { source = "packaging/shellglow.metainfo.xml", dest = "/usr/share/metainfo/shellglow.metainfo.xml", mode = "644" },
+    { source = "crates/shellglow-ui/ui/icons/logo.svg", dest = "/usr/share/icons/hicolor/scalable/apps/shellglow.svg", mode = "644" },
+    { source = "LICENSE", dest = "/usr/share/licenses/shellglow/LICENSE", mode = "644" },
+    { source = "assets/fonts/OFL.txt", dest = "/usr/share/licenses/shellglow/OFL.txt", mode = "644" },
+]
+
+# Opened while running, so rpm's own search for what is needed can't see them. Named by library rather than
+# package, so Fedora/RHEL and openSUSE (which name the packages differently) both find them.
+[package.metadata.generate-rpm.requires]
+"libfontconfig.so.1()(64bit)" = "*"
+"libxkbcommon.so.0()(64bit)" = "*"
+"libxkbcommon-x11.so.0()(64bit)" = "*"
+"libwayland-client.so.0()(64bit)" = "*"
+"libX11.so.6()(64bit)" = "*"
+"libX11-xcb.so.1()(64bit)" = "*"
+"libXcursor.so.1()(64bit)" = "*"
+"libXi.so.6()(64bit)" = "*"
+ca-certificates = "*"
+
+[package.metadata.generate-rpm.recommends]
+# A Secret Service keeps what ties the vault to the account (ADR 0020 D4); any one of them will do.
+"(gnome-keyring or kf6-kwallet or kwalletd6 or kf5-kwallet or kwalletd5 or keepassxc)" = "*"
+# Lets the in-app updater ask for the system password (its own package on openSUSE).
+"/usr/bin/pkexec" = "*"
+xdg-desktop-portal = "*"
+xdg-utils = "*"
+"(dejavu-sans-mono-fonts or dejavu-fonts)" = "*"

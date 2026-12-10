@@ -1,0 +1,412 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The help: a book of how Shellglow behaves, in a window of its own beside the main one (ADR 0026).
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Label, Icon, IconButton, Hit, Field, TipLayer, Tip } from "widgets.slint";
+
+// A row of the Contents tree.
+export struct HelpRow { page: int, number: string, title: string, depth: int, kids: bool, open: bool }
+// A row of the Index, of what was found, or of the pages a page links to.
+export struct HelpLink { page: int, term: string, detail: string }
+// A block of a page: 0 a heading in it, 1 a paragraph, 2 an item of a list (its mark is "•" or "1.").
+export struct HelpBlock { kind: int, text: styled-text, plain: string, mark: string }
+
+// A list that is moved through with the arrows and opened with Enter.
+component LinkList inherits Rectangle {
+    in property <[HelpLink]> items;
+    in property <string> name;
+    in property <bool> numbered;
+    property <int> cursor: 0;
+    property <length> one: 34px * Theme.scale;
+    callback chosen(int);
+    public function take-focus() { keys.focus(); }
+    forward-focus: keys;
+    accessible-role: AccessibleRole.list;
+    accessible-label: root.name;
+    accessible-item-count: root.items.length;
+    keys := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) { root.cursor = min(root.items.length - 1, root.cursor + 1); list.show(); return accept; }
+            if (e.text == Key.UpArrow) { root.cursor = max(0, root.cursor - 1); list.show(); return accept; }
+            if (e.text == Key.Home) { root.cursor = 0; list.show(); return accept; }
+            if (e.text == Key.End) { root.cursor = max(0, root.items.length - 1); list.show(); return accept; }
+            if ((e.text == "\n" || e.text == " ") && root.cursor < root.items.length) { root.chosen(root.items[root.cursor].page); return accept; }
+            reject
+        }
+    }
+    list := Flickable {
+        content-height: root.items.length * root.one;
+        function show() {
+            if (root.cursor * root.one + self.content-y < 0px) { self.content-y = -root.cursor * root.one; }
+            if ((root.cursor + 1) * root.one + self.content-y > self.height) { self.content-y = self.height - (root.cursor + 1) * root.one; }
+        }
+        for item[i] in root.items : Rectangle {
+            y: i * root.one;
+            height: root.one;
+            border-radius: Theme.r1;
+            background: i == root.cursor && keys.has-focus ? Theme.tint : area.has-hover ? Theme.hover : transparent;
+            accessible-role: AccessibleRole.list-item;
+            accessible-label: item.term;
+            accessible-description: item.detail;
+            accessible-item-index: i;
+            accessible-item-selectable: true;
+            accessible-item-selected: i == root.cursor;
+            accessible-action-default => { root.chosen(item.page); }
+            area := TouchArea { clicked => { root.cursor = i; keys.focus(); root.chosen(item.page); } }
+            if i == root.cursor && keys.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r1; }
+            Label { x: Theme.s2; width: parent.width * 0.58 - self.x; text: item.term; }
+            Label { x: parent.width * 0.58; width: parent.width * 0.42 - Theme.s2; text: item.detail; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: right; }
+        }
+    }
+}
+
+export component HelpWindow inherits Window {
+    // The Contents tree: its rows, and which shows the page on screen (-1 when it is hidden in a closed chapter).
+    in property <[HelpRow]> rows;
+    in property <int> current-row: -1;
+    // The page on screen.
+    in property <int> page;
+    in property <string> number;
+    in property <string> heading;
+    in property <[HelpBlock]> blocks;
+    in property <[HelpLink]> related;
+    in property <bool> can-back;
+    in property <bool> can-forward;
+    // The Index and the search.
+    in property <[HelpLink]> terms;
+    in property <[HelpLink]> found;
+    in property <bool> searched;
+    // 0 Contents, 1 Index, 2 Search.
+    in-out property <int> tab;
+    in-out property <string> query;
+    in-out property <string> index-filter;
+    callback open(int);
+    callback toggle(int);
+    callback link(string);
+    callback back();
+    callback forward();
+    callback search(string);
+    callback index-find(string);
+    callback tree-key(string) -> bool;
+    // Escape from anywhere in the window: it goes away, keeping its place and what was typed for next time.
+    callback close();
+    // Which of the window's actions keys start (ADR 0033): "help.back", "help.forward" or "".
+    callback chord(string, bool, bool, bool, bool) -> string;
+    // Their keys now, for the tips; empty for none.
+    in property <string> back-keys;
+    in property <string> forward-keys;
+
+    title: @tr("Shellglow Help");
+    icon: @image-url("icons/logo.svg");
+    preferred-width: 1000px;
+    preferred-height: 700px;
+    min-width: 560px;
+    min-height: 360px;
+    background: Theme.ground;
+    default-font-size: Theme.t-body;
+    changed width => { Tip.text = ""; }
+    changed height => { Tip.text = ""; }
+    // A new page starts at its top.
+    changed page => { content.content-y = 0px; }
+    changed current-row => { tree.show(); }
+    // One of the three ways, with the keyboard in it.
+    public function show-tab(i: int) {
+        root.tab = i;
+        if (i == 0) { tree-keys.focus(); }
+        if (i == 1) { index-field.grab(); }
+        if (i == 2) { search-field.grab(); }
+    }
+    forward-focus: tree-keys;
+
+    // Back and forward from anywhere in the window.
+    FocusScope {
+        capture-key-pressed(e) => {
+            let act = root.chord(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta);
+            if (act == "help.back") { root.back(); return accept; }
+            if (act == "help.forward") { root.forward(); return accept; }
+            reject
+        }
+        // Escape closes the window, from a search field too, as it closes the palette and Find: the keys the parts
+        // leave unused come up to here.
+        key-pressed(e) => {
+            if (e.text == Key.Escape) { Tip.text = ""; root.close(); return accept; }
+            reject
+        }
+        HorizontalLayout {
+            // The way through the book.
+            Rectangle {
+                preferred-width: 300px * Theme.scale;
+                min-width: 220px * Theme.scale;
+                max-width: 360px * Theme.scale;
+                background: Theme.panel;
+                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+                VerticalLayout {
+                    padding: Theme.s2;
+                    spacing: Theme.s2;
+                    Rectangle {
+                        height: Theme.control;
+                        accessible-role: AccessibleRole.tab-list;
+                        accessible-label: @tr("Ways to find a page");
+                        HorizontalLayout {
+                            spacing: Theme.s1;
+                            for name[i] in [@tr("Contents"), @tr("Index"), @tr("Search")] : Hit {
+                                name: name;
+                                accessible-role: AccessibleRole.tab;
+                                accessible-item-selected: root.tab == i;
+                                accessible-item-index: i;
+                                checked: root.tab == i;
+                                border-radius: Theme.r1;
+                                background: root.tab == i ? Theme.tint : self.hot ? Theme.hover : transparent;
+                                clicked => { root.show-tab(i); }
+                                HorizontalLayout {
+                                    alignment: center;
+                                    spacing: Theme.s1;
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Icon {
+                                            size: 14px * Theme.scale;
+                                            source: i == 0 ? Icons.logs : i == 1 ? Icons.link : Icons.search;
+                                            tone: root.tab == i ? Theme.accent : Theme.soft;
+                                        }
+                                    }
+                                    Label { text: name; color: root.tab == i ? Theme.text : Theme.soft; font-weight: root.tab == i ? 600 : 500; }
+                                }
+                            }
+                        }
+                    }
+                    Rectangle { height: 1px; background: Theme.line; }
+
+                    // Only one of the three ways shows at a time, in the same room.
+                    Rectangle {
+                    vertical-stretch: 1;
+                    // Contents: chapters and their pages, opened and closed like books.
+                    Rectangle {
+                        visible: root.tab == 0;
+                        accessible-role: AccessibleRole.tree;
+                        accessible-label: @tr("Contents");
+                        tree-keys := FocusScope {
+                            enabled: root.tab == 0;
+                            key-pressed(e) => {
+                                if (e.text == Key.UpArrow) { return root.tree-key("up") ? accept : reject; }
+                                if (e.text == Key.DownArrow) { return root.tree-key("down") ? accept : reject; }
+                                if (e.text == Key.LeftArrow && !e.modifiers.alt) { return root.tree-key("left") ? accept : reject; }
+                                if (e.text == Key.RightArrow && !e.modifiers.alt) { return root.tree-key("right") ? accept : reject; }
+                                if (e.text == Key.Home) { return root.tree-key("home") ? accept : reject; }
+                                if (e.text == Key.End) { return root.tree-key("end") ? accept : reject; }
+                                if (e.text == "\n" || e.text == " ") { return root.tree-key("enter") ? accept : reject; }
+                                reject
+                            }
+                        }
+                        tree := Flickable {
+                            property <length> one: 30px * Theme.scale;
+                            content-height: root.rows.length * self.one;
+                            function show() {
+                                if (root.current-row < 0) { return; }
+                                if (root.current-row * self.one + self.content-y < 0px) { self.content-y = -root.current-row * self.one; }
+                                if ((root.current-row + 1) * self.one + self.content-y > self.height) { self.content-y = self.height - (root.current-row + 1) * self.one; }
+                            }
+                            for r[i] in root.rows : Rectangle {
+                                y: i * tree.one;
+                                height: tree.one;
+                                border-radius: Theme.r1;
+                                background: i == root.current-row ? Theme.tint : area.has-hover ? Theme.hover : transparent;
+                                accessible-role: AccessibleRole.list-item;
+                                accessible-label: r.number + " " + r.title;
+                                accessible-item-index: i;
+                                accessible-item-selectable: true;
+                                accessible-item-selected: i == root.current-row;
+                                accessible-expandable: r.kids;
+                                accessible-expanded: r.open;
+                                accessible-action-default => { root.open(r.page); }
+                                accessible-action-expand => { root.toggle(r.page); }
+                                area := TouchArea { clicked => { tree-keys.focus(); root.open(r.page); } }
+                                if i == root.current-row && tree-keys.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r1; }
+                                property <length> indent: Theme.s1 + r.depth * 16px * Theme.scale;
+                                if r.kids : Rectangle {
+                                    x: indent;
+                                    width: 20px * Theme.scale;
+                                    Icon { source: r.open ? Icons.chevron : Icons.right; size: 12px * Theme.scale; tone: Theme.faint; }
+                                    TouchArea { clicked => { tree-keys.focus(); root.toggle(r.page); } }
+                                }
+                                Icon {
+                                    x: indent + 20px * Theme.scale;
+                                    source: r.kids ? Icons.folder : Icons.file;
+                                    size: 14px * Theme.scale;
+                                    tone: i == root.current-row ? Theme.accent : Theme.soft;
+                                }
+                                Label {
+                                    x: indent + 40px * Theme.scale;
+                                    width: parent.width - self.x - Theme.s1;
+                                    text: r.number + "  " + r.title;
+                                    font-weight: r.depth == 0 ? 600 : 400;
+                                    color: i == root.current-row ? Theme.text : Theme.soft;
+                                }
+                            }
+                        }
+                    }
+
+                    // Index: every term, A to Z, narrowed by what is typed.
+                    Rectangle {
+                        visible: root.tab == 1;
+                        VerticalLayout {
+                        spacing: Theme.s2;
+                        index-field := Field {
+                            icon: Icons.search;
+                            enabled: root.tab == 1;
+                            placeholder: @tr("Type a word to find");
+                            text <=> root.index-filter;
+                            edited(t) => { root.index-find(t); }
+                            accepted(t) => { index-list.take-focus(); }
+                            key(e) => { if (e.text == Key.DownArrow) { index-list.take-focus(); return true; } false }
+                        }
+                        index-list := LinkList {
+                            vertical-stretch: 1;
+                            name: @tr("Index");
+                            items: root.terms;
+                            chosen(p) => { root.open(p); }
+                        }
+                        }
+                    }
+
+                    // Search: pages holding every word typed.
+                    Rectangle {
+                        visible: root.tab == 2;
+                        VerticalLayout {
+                        spacing: Theme.s2;
+                        search-field := Field {
+                            icon: Icons.search;
+                            enabled: root.tab == 2;
+                            placeholder: @tr("Words to look for");
+                            text <=> root.query;
+                            edited(t) => { root.search(t); }
+                            accepted(t) => { root.search(t); found-list.take-focus(); }
+                            key(e) => { if (e.text == Key.DownArrow) { found-list.take-focus(); return true; } false }
+                        }
+                        if root.searched && root.found.length == 0 : Label {
+                            text: @tr("No page holds all of these words.");
+                            color: Theme.soft;
+                            wrap: word-wrap;
+                        }
+                        found-list := LinkList {
+                            vertical-stretch: 1;
+                            name: @tr("Pages found");
+                            items: root.found;
+                            chosen(p) => { root.open(p); }
+                        }
+                        }
+                    }
+                    }
+                }
+            }
+
+            // The page.
+            VerticalLayout {
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    padding: Theme.s2;
+                    spacing: Theme.s1;
+                    height: 44px * Theme.scale;
+                    IconButton { icon: Icons.left; tip: root.back-keys != "" ? @tr("Back ({})", root.back-keys) : @tr("Back"); enabled: root.can-back; clicked => { root.back(); } }
+                    IconButton { icon: Icons.right; tip: root.forward-keys != "" ? @tr("Forward ({})", root.forward-keys) : @tr("Forward"); enabled: root.can-forward; clicked => { root.forward(); } }
+                    Label { horizontal-stretch: 1; text: root.number + "  " + root.heading; color: Theme.soft; font-size: Theme.t-small; }
+                }
+                Rectangle { height: 1px; background: Theme.line; }
+                Rectangle {
+                vertical-stretch: 1;
+                // The page scrolls with the keyboard too once it has it.
+                property <length> bottom: min(0px, content.height - body.preferred-height);
+                page-keys := FocusScope {
+                    x: 0;
+                    width: 0px;
+                    key-pressed(e) => {
+                        if (e.text == Key.DownArrow) { content.content-y = max(parent.bottom, content.content-y - 40px); return accept; }
+                        if (e.text == Key.UpArrow) { content.content-y = min(0px, content.content-y + 40px); return accept; }
+                        if (e.text == Key.PageDown || e.text == " ") { content.content-y = max(parent.bottom, content.content-y - content.height * 0.9); return accept; }
+                        if (e.text == Key.PageUp) { content.content-y = min(0px, content.content-y + content.height * 0.9); return accept; }
+                        if (e.text == Key.Home) { content.content-y = 0px; return accept; }
+                        if (e.text == Key.End) { content.content-y = parent.bottom; return accept; }
+                        reject
+                    }
+                }
+                content := Flickable {
+                    accessible-role: AccessibleRole.main;
+                    accessible-label: root.heading;
+                    content-height: body.preferred-height;
+                    body := VerticalLayout {
+                        width: content.width;
+                        padding: Theme.s5;
+                        spacing: Theme.s3;
+                        alignment: start;
+                        Text {
+                            text: root.heading;
+                            color: Theme.text;
+                            font-size: Theme.t-title;
+                            font-weight: 650;
+                            wrap: word-wrap;
+                            accessible-role: AccessibleRole.text;
+                        }
+                        for b in root.blocks : HorizontalLayout {
+                            spacing: Theme.s2;
+                            padding-top: b.kind == 0 ? Theme.s2 : 0px;
+                            padding-left: b.kind == 2 ? Theme.s3 : 0px;
+                            if b.kind == 0 : Text {
+                                text: b.plain;
+                                color: Theme.text;
+                                font-size: Theme.t-strong + 1px;
+                                font-weight: 650;
+                                wrap: word-wrap;
+                                accessible-role: AccessibleRole.text;
+                            }
+                            if b.kind == 2 : Text {
+                                width: 18px * Theme.scale;
+                                text: b.mark;
+                                color: Theme.soft;
+                                accessible-role: AccessibleRole.none;
+                            }
+                            if b.kind != 0 : StyledText {
+                                horizontal-stretch: 1;
+                                text: b.text;
+                                default-color: Theme.text;
+                                link-color: Theme.accent;
+                                selectable: true;
+                                selection-background-color: Theme.accent;
+                                selection-foreground-color: Theme.on-accent;
+                                accessible-role: AccessibleRole.text;
+                                accessible-label: (b.kind == 2 ? b.mark + " " : "") + b.plain;
+                                link-clicked(to) => { root.link(to); }
+                            }
+                        }
+                        // The pages this one leads to, reached with Tab as well as with the mouse.
+                        if root.related.length > 0 : Text {
+                            text: @tr("See also");
+                            color: Theme.soft;
+                            font-size: Theme.t-small;
+                            font-weight: 600;
+                        }
+                        for l in root.related : HorizontalLayout {
+                            alignment: start;
+                            Hit {
+                                name: l.detail + " " + l.term;
+                                accessible-role: AccessibleRole.button;
+                                height: 28px * Theme.scale;
+                                border-radius: Theme.r1;
+                                background: self.hot ? Theme.hover : transparent;
+                                clicked => { root.open(l.page); }
+                                HorizontalLayout {
+                                    padding-left: Theme.s1;
+                                    padding-right: Theme.s2;
+                                    spacing: Theme.s2;
+                                    VerticalLayout { alignment: center; Icon { source: Icons.right; size: 12px * Theme.scale; tone: Theme.accent; } }
+                                    Label { text: l.detail + "  " + l.term; color: Theme.accent; }
+                                }
+                            }
+                        }
+                    }
+                }
+                if page-keys.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; }
+                }
+            }
+        }
+    }
+    TipLayer { width: 100%; height: 100%; }
+}

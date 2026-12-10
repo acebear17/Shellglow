@@ -1,0 +1,99 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Every colour, size, space, radius and motion value lives here.
+
+export enum Look { dark, light, contrast }
+
+export global Theme {
+    in property <Look> look: Look.dark;
+    in property <color> brand: #f0a94b;
+    in property <bool> has-brand: false;
+    in property <bool> still: false;
+    in property <float> scale: 1.0;
+
+    property <bool> d: look == Look.dark;
+    property <bool> l: look == Look.light;
+
+    // color
+    out property <color> ground: d ? #14161a : l ? #f3efe6 : #000000;
+    out property <color> panel: d ? #1a1d23 : l ? #faf7f0 : #000000;
+    out property <color> raised: d ? #22262e : l ? #ffffff : #0d0d0d;
+    out property <color> hover: d ? #2a2f39 : l ? #ece6d9 : #262626;
+    out property <color> press: d ? #333946 : l ? #e0d8c7 : #404040;
+    out property <color> line: d ? #2d323c : l ? #ddd6c8 : #ffffff;
+    out property <color> text: d ? #ece7da : l ? #26231e : #ffffff;
+    out property <color> soft: d ? #a7a396 : l ? #5f594d : #ffffff;
+    out property <color> faint: d ? #7f7c72 : l ? #7d7668 : #d0d0d0;
+    out property <color> accent: has-brand ? brand : d ? #f0a94b : l ? #a85a06 : #ffd75f;
+    out property <color> on-bad: #ffffff;
+    // The logo's own colours, the same in every look.
+    out property <color> logo-ground: #22262e;
+    out property <color> logo-glow: #f0a94b;
+    out property <color> on-accent: l ? #ffffff : #1b1408;
+    out property <color> tint: accent.with-alpha(d ? 0.16 : l ? 0.13 : 0.3);
+    out property <color> good: d ? #7fc08a : l ? #2f7a3d : #5fff5f;
+    out property <color> warn: d ? #e8b45a : l ? #8f6100 : #ffff5f;
+    out property <color> bad: d ? #ee7a70 : l ? #b3372c : #ff8080;
+    // Assist (ADR 0032): a suggestion after the cursor, and remarks under the line, over the terminal.
+    out property <color> assist-ghost: d ? #8a8678 : l ? #8a8373 : #c0c0c0;
+    out property <color> assist-remark-info: d ? #8fb4d8 : l ? #2f5f8f : #87d7ff;
+    out property <color> assist-remark-warning: d ? #e8b45a : l ? #8f6100 : #ffff5f;
+    out property <color> assist-remark-error: d ? #ee7a70 : l ? #b3372c : #ff8080;
+    in property <bool> solid;
+    out property <color> veil: solid ? ground : d ? #0b0c0fb0 : l ? #3a342a80 : #000000d0;
+    out property <color> shade: #00000050;
+
+    // type
+    out property <length> t-small: 11.5px * scale;
+    out property <length> t-body: 13px * scale;
+    out property <length> t-strong: 14px * scale;
+    out property <length> t-title: 21px * scale;
+    out property <length> t-huge: 27px * scale;
+
+    // space
+    out property <length> s1: 4px;
+    out property <length> s2: 8px;
+    out property <length> s3: 12px;
+    out property <length> s4: 16px;
+    out property <length> s5: 24px;
+    out property <length> s6: 36px;
+
+    // size
+    out property <length> control: 34px * scale;
+    out property <length> row: 40px * scale;
+    out property <length> rail: 182px * scale;
+    out property <length> sheet: 400px * scale;
+
+    // A narrow picker beside other controls (how a list is sorted).
+    out property <length> picker: 140px * scale;
+    // A chip, a small on/off button: its height.
+    out property <length> chip: 24px * scale;
+
+    // radius
+    out property <length> r1: 5px;
+    out property <length> r2: 8px;
+    out property <length> r3: 12px;
+
+    // edges
+    out property <length> edge: 1px;
+    // Where something carried would land.
+    out property <length> edge-strong: 2px;
+
+    // carrying: what is carried follows the pointer as a see-through copy, and its place stays dimmed. Opaque
+    // when the person asked for less transparency.
+    out property <float> ghost: solid ? 1.0 : 0.6;
+    out property <float> carried: 0.4;
+    out property <length> ghost-blur: 18px;
+
+    // fonts
+    out property <string> mono: "JetBrains Mono";
+
+    // motion: named, and zero when the person asked for stillness
+    out property <duration> m-press: still ? 0ms : 110ms;
+    out property <duration> m-pop: still ? 0ms : 160ms;
+    out property <duration> m-sheet: still ? 0ms : 240ms;
+    // The About page's logo breathing in, or out.
+    out property <duration> m-breath: 2600ms;
+    // Once round, for the ring that says something is being worked on.
+    out property <duration> m-spin: 900ms;
+    out property <easing> e-out: cubic-bezier(0.16, 1, 0.3, 1);
+}

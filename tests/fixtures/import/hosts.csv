@@ -1,0 +1,11 @@
+Group;Label;Protocol;IP Address;Login;Port;Key File;Command;Proxy Type;Proxy Host;Proxy User;Proxy Port;Proxy Cmd;Key Certificate;Host Certificate;Gateway Host;Gateway User;Gateway Port;Tags;Notes;Password
+Prod/EU\Web;web one;ssh;web.example.com;deploy;2222;~/.ssh/id_web;;;;;;;~/.ssh/id_web-cert.pub;/etc/ca.pub;bastion.example.com;jump;2200;"linux; web";"first line
+second ""quoted"" line";hunter2
+prod/eu;bastion;;bastion.example.com;jump;2200;;;;;;;;;;;;;;;
+;;telnet;switch.example.com;;;;;;;;;;;;;;;;;
+;console;serial;COM4;;115200;;;;;;;;;;;;;;;
+;proxied;ssh;10.0.0.9;;;;uptime;http;proxy.example.com;joe;3128;;;;;;;;;
+;cmd;ssh;10.0.0.10;;;;;;;;;nc %h %p;;;;;;;;
+;pasted;ssh;10.0.0.11;;;-----BEGIN OPENSSH PRIVATE KEY-----;;;;;;;;;;;;;;
+;badport;ssh;10.0.0.12;;99999;;;;;;;;;;;;;;;
+;badtype;hologram;10.0.0.13;;;;;;;;;;;;;;;;;

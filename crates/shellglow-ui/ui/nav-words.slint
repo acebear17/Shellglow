@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The words of Settings' menu that aren't the schema's (ADR 0033): the groups' headings, the names of pages that
+// aren't a category of settings, and the line under each page's title. Anything else comes back as it is.
+
+export global NavWords {
+    pure public function say(text: string) -> string {
+        if (text == "General") { return @tr("General"); }
+        if (text == "Connections") { return @tr("Connections"); }
+        if (text == "Tools") { return @tr("Tools"); }
+        if (text == "Data") { return @tr("Data"); }
+        if (text == "Security") { return @tr("Security"); }
+        if (text == "App") { return @tr("App"); }
+        if (text == "Keyboard shortcuts") { return @tr("Keyboard shortcuts"); }
+        if (text == "Session logs") { return @tr("Session logs"); }
+        if (text == "Password managers") { return @tr("Password managers"); }
+        if (text == "About") { return @tr("About"); }
+        if (text == "AI Assist") { return @tr("AI Assist"); }
+        if (text == "Language, colours, text size, motion, and what closing the window does.") { return @tr("Language, colours, text size, motion, and what closing the window does."); }
+        if (text == "Font, cursor, pasting, links and words. Snippets have no settings of their own. Keys are on Keyboard shortcuts.") { return @tr("Font, cursor, pasting, links and words. Snippets have no settings of their own. Keys are on Keyboard shortcuts."); }
+        if (text == "Every key that starts an action, and the keys you gave them.") { return @tr("Every key that starts an action, and the keys you gave them."); }
+        if (text == "The list of hosts: which ones answer, importing and exporting.") { return @tr("The list of hosts: which ones answer, importing and exporting."); }
+        if (text == "How connections are made. SSH keys are kept in the vault, as the Keys page shows.") { return @tr("How connections are made. SSH keys are kept in the vault, as the Keys page shows."); }
+        if (text == "Copying files to and from hosts.") { return @tr("Copying files to and from hosts."); }
+        if (text == "Who may reach forwarded ports, and starting saved forwards.") { return @tr("Who may reach forwarded ports, and starting saved forwards."); }
+        if (text == "Which network tools may be used.") { return @tr("Which network tools may be used."); }
+        if (text == "Small servers this computer can run for others.") { return @tr("Small servers this computer can run for others."); }
+        if (text == "Whether the connections you open and the commands you type are remembered.") { return @tr("Whether the connections you open and the commands you type are remembered."); }
+        if (text == "Saving what sessions show, and how long session logs are kept.") { return @tr("Saving what sessions show, and how long session logs are kept."); }
+        if (text == "Where passwords and the SSH keys of the Keys page are kept, and how it locks.") { return @tr("Where passwords and the SSH keys of the Keys page are kept, and how it locks."); }
+        if (text == "What AI programs may do through Shellglow.") { return @tr("What AI programs may do through Shellglow."); }
+        if (text == "Suggestions and remarks in the terminal from your own AI apps.") { return @tr("Suggestions and remarks in the terminal from your own AI apps."); }
+        if (text == "New versions of Shellglow.") { return @tr("New versions of Shellglow."); }
+        return text;
+    }
+}

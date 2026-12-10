@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[Desktop Entry]
+Type=Application
+Name=Shellglow
+Comment=SSH and terminal workspace
+Comment[pt]=Espaço de trabalho SSH e terminal
+Comment[de]=SSH- und Terminal-Arbeitsbereich
+Comment[fr]=Espace de travail SSH et terminal
+Exec=shellglow
+Icon=shellglow
+Terminal=false
+Categories=System;TerminalEmulator;Network;
+Keywords=ssh;sftp;terminal;telnet;serial;vnc;rdp;
+StartupNotify=true
+StartupWMClass=shellglow

@@ -1,0 +1,112 @@
+# Dateien {#files}
+
+Die Seite **Dateien** ist ein Dateibrowser mit zwei Seiten, sodass Sie Dateien zwischen Ihrem Computer und einem Server oder zwischen zwei Servern kopieren können.
+
+Jede Seite kann diesen Computer oder einen Ihrer Hosts zeigen, die Dateien anbieten: SSH-, SFTP-, FTP- und S3-Hosts. Um die Dateien eines Hosts sofort zu öffnen, wählen Sie **Dateien auf diesem Host** im Menü des Hosts auf der Seite **Hosts**; der Host öffnet sich auf der rechten Seite.
+
+Sie können die Dateien eines Servers auch neben seinem Terminal sehen (siehe [Dateien neben einem Terminal](#terminal-files)).
+
+Ihre Organisation kann den Dateibrowser ausschalten.
+
+@index: Dateien; Dateibrowser; SFTP; FTP; S3; Dateimanager; Dateiübertragung
+
+## Die beiden Seiten {#files-sides}
+
+Oben auf jeder Seite steht eine Liste von Orten: **Dieser Computer** und Ihre Hosts. Wählen Sie einen, um seine Dateien anzuzeigen. Fragt der Host nach einem Passwort oder einem Serverschlüssel, fragt Shellglow Sie, wie bei einem Terminal.
+
+Unter der Liste:
+
+- **Nach oben** wechselt in den übergeordneten Ordner, und **Aktualisieren** liest den Ordner neu ein.
+- **Versteckte Dateien anzeigen** blendet versteckte Dateien ein oder aus (siehe [Versteckte Dateien, Filter und Sortierung](#files-hidden)).
+- Das Feld **Ordner** zeigt, wo Sie sich befinden. Geben Sie einen anderen Ordner ein und drücken Sie die **Eingabetaste**, um dorthin zu wechseln.
+- Das Feld **Filtern** zeigt nur Namen, die das Eingegebene enthalten.
+
+Doppelklicken Sie auf einen Ordner, um ihn zu öffnen, und auf eine Datei, um sie zu bearbeiten (siehe [Dateien bearbeiten](#files-edit)). Verknüpfungen führen zu ihrem Ziel.
+
+Klicken Sie auf eine Datei, um sie auszuwählen. Halten Sie **Strg** gedrückt und klicken Sie, um mehrere auszuwählen, oder **Umschalt**, um eine zusammenhängende Reihe auszuwählen. Unten auf der Seite steht, wie viele Elemente es gibt oder wie viele ausgewählt sind.
+
+Kann ein Ordner nicht gelesen werden, zeigt die Seite **Dieser Ordner konnte nicht geöffnet werden**, mit dem Grund und **Erneut versuchen**.
+
+@index: zwei Seiten; Orte; Dieser Computer; Nach oben; Aktualisieren; Ordner; Dateien auswählen
+
+## Kopieren und Übertragungen {#files-transfers}
+
+So kopieren Sie Dateien von einer Seite auf die andere:
+
+1. Öffnen Sie auf einer Seite den Ordner, in den Sie kopieren möchten.
+2. Wählen Sie auf der anderen Seite die zu kopierenden Dateien oder Ordner aus.
+3. Klicken Sie auf **Kopieren →** (auf der linken Seite) oder **← Kopieren** (auf der rechten Seite). Sie können auch mit der rechten Maustaste klicken und **Kopieren** wählen.
+
+Sie können auch Dateien von Ihrem Computer (zum Beispiel aus dem Windows-Explorer) ziehen und auf dem Fenster ablegen: Sie werden auf die Seite kopiert, die einen Server zeigt. Zeigt keine Seite einen, weist Shellglow Sie darauf hin, zuerst auf einer Seite einen Server zu öffnen.
+
+#### Die Übertragungsliste
+
+Übertragungen erscheinen in einer Liste unter den beiden Seiten, jede mit einem Fortschrittsbalken. Mehrere Dateien werden gleichzeitig kopiert (vier, sofern Ihre Einstellungen nichts anderes sagen), und die Änderungsdaten bleiben erhalten.
+
+- **Pausieren** und **Fortsetzen** halten eine Übertragung an und setzen sie fort.
+- **Erneut versuchen** startet eine fehlgeschlagene neu.
+- **Stoppen oder leeren** stoppt eine Übertragung oder entfernt eine abgeschlossene aus der Liste.
+
+Ist eine Datei mit demselben Namen bereits vorhanden, fragt Shellglow: **Ersetzen**, **Überspringen** oder **Alle ersetzen**.
+
+Dateien aus Shellglow auf Ihren Desktop zu ziehen, ist noch nicht möglich: Verwenden Sie stattdessen **Kopieren** auf diesen Computer.
+
+@index: Dateien kopieren; Übertragung; hochladen; herunterladen; Upload; Download; Drag and Drop; Ersetzen; Überspringen; Übertragungsliste
+
+## Dateien bearbeiten {#files-edit}
+
+Um eine Datei auf einem Server zu bearbeiten, doppelklicken Sie darauf, oder wählen Sie sie aus und klicken Sie auf **Bearbeiten** (die Stift-Schaltfläche).
+
+Shellglow holt eine Kopie und öffnet sie in einem Programm auf Ihrem Computer. Jedes Mal, wenn Sie sie dort speichern, sendet Shellglow Ihre Änderungen zurück an den Server und meldet **Ihre Änderungen wurden an** die Datei **gesendet**.
+
+Hat jemand die Datei auf dem Server geändert, während Sie sie bearbeitet haben, wird Ihr Speichern nicht gesendet, damit dessen Änderungen nicht verloren gehen. Shellglow teilt es Ihnen mit, und Sie können die Datei erneut öffnen, um mit der neuen Version zu beginnen.
+
+#### Welches Programm sie öffnet
+
+- Gewöhnliche Dateien öffnen sich in dem Programm, das Ihr System für sie verwendet.
+- Skripte und andere Dateien, die beim Öffnen ausgeführt würden (etwa .bat, .ps1, .sh oder Webseiten), öffnen sich stattdessen in einem einfachen Texteditor: unter Windows im Editor (Notepad).
+- Programme werden nie geöffnet: Shellglow meldet, dass die Datei ein Programm ist und deshalb hier nicht geöffnet wird.
+
+Dateien auf diesem Computer öffnen sich direkt, auf dieselbe Weise.
+
+@index: Datei bearbeiten; entfernt bearbeiten; Notepad; Editor; Texteditor; auf dem Server speichern; Datei öffnen
+
+## Berechtigungen, umbenennen und löschen {#files-permissions}
+
+Ein Rechtsklick auf eine Datei oder einen Ordner öffnet ein Menü: **Öffnen**, **Bearbeiten**, **Kopieren**, **Umbenennen**, **Berechtigungen (etwa 644)**, **Neuer Ordner** und **Löschen**.
+
+#### Berechtigungen
+
+Die Spalte **Berechtigungen** zeigt, wer jede Datei lesen, schreiben und ausführen darf, wie unter Linux (zum Beispiel **rw-r--r--**). Um sie zu ändern, wählen Sie die Datei aus, klicken Sie mit der rechten Maustaste, wählen Sie **Berechtigungen (etwa 644)** und geben Sie den neuen Wert als drei Ziffern ein:
+
+- **644**: Der Eigentümer darf lesen und schreiben; alle anderen dürfen nur lesen.
+- **755**: wie 644, und alle dürfen sie außerdem ausführen (bzw. den Ordner öffnen).
+- **600**: Nur der Eigentümer darf sie lesen und schreiben.
+
+#### Umbenennen und neue Ordner
+
+**Umbenennen** fragt nach dem neuen Namen. **Neuer Ordner** (auch eine Schaltfläche unten auf jeder Seite) fragt nach dem Namen des anzulegenden Ordners.
+
+#### Löschen
+
+Wählen Sie die Dateien aus und klicken Sie auf **Löschen** (die Papierkorb-Schaltfläche), oder wählen Sie **Löschen** im Menü. Shellglow fragt, ob sie endgültig gelöscht werden sollen, denn **Das kann nicht rückgängig gemacht werden.**
+
+@index: Berechtigungen; Rechte; chmod; 644; 755; umbenennen; neuer Ordner; Dateien löschen
+
+## Versteckte Dateien, Filter und Sortierung {#files-hidden}
+
+#### Versteckte Dateien
+
+Unter Linux und ähnlichen Systemen sind Dateien versteckt, deren Namen mit einem Punkt beginnen (etwa **.bashrc**). Klicken Sie auf **Versteckte Dateien anzeigen** (die Augen-Schaltfläche), um sie anzuzeigen; sie erscheinen etwas blasser. Klicken Sie erneut, um sie auszublenden. Jede Seite merkt sich ihre eigene Wahl. Ob versteckte Dateien anfangs angezeigt werden, legen Sie in den [Einstellungen](#settings) fest.
+
+#### Filtern
+
+Geben Sie einen Teil eines Namens in das Feld **Filtern** ein, um nur die Dateien anzuzeigen, deren Namen ihn enthalten. Leeren Sie das Feld, um wieder alles zu sehen.
+
+#### Sortieren
+
+Klicken Sie auf eine Spaltenüberschrift, **Name**, **Geändert** oder **Größe**, um danach zu sortieren. Klicken Sie erneut auf dieselbe Überschrift, um die Reihenfolge umzukehren. Ein Pfeil neben der Überschrift zeigt, wie die Liste sortiert ist.
+
+In einem schmalen Fenster werden die Spalten **Geändert** und **Berechtigungen** ausgelassen, um Platz für die Namen zu schaffen.
+
+@index: versteckte Dateien; Punktdateien; Filter; filtern; sortieren; Spalten; Versteckte Dateien anzeigen

@@ -1,0 +1,11 @@
+size 20x6 alternate false cursor row 1 column 4
+0|see the docs now
+1|link
+2|
+3|
+4|
+5|
+styles
+links
+0:4-11 https://example.org/docs
+1:0-3 http://a.example

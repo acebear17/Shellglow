@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+pkgname=shellglow
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="SSH and terminal workspace"
+arch=('x86_64' 'aarch64')
+url="https://github.com/acebear17/Shellglow"
+license=('GPL-3.0-only')
+# The window system's libraries are opened while running, so they are named here.
+depends=('fontconfig' 'libxkbcommon' 'libxkbcommon-x11' 'wayland' 'libx11' 'libxcursor' 'libxi' 'gcc-libs' 'ca-certificates')
+optdepends=('org.freedesktop.secrets: tie the vault to your login where systemd is older than 256 (gnome-keyring, kwallet, keepassxc)'
+            'xdg-desktop-portal: file dialogs and light or dark from the desktop'
+            'xdg-utils: open links and files'
+            'freerdp: remote desktops (RDP)'
+            'mosh: mobile shell'
+            'xorg-server-xephyr: remote X desktops (XDMCP)'
+            'cloudflared: reach Shellglow from assistants on the web'
+            'bitwarden-cli: Bitwarden as a password manager')
+makedepends=('cargo')
+# ring and SQLite are built from C; makepkg's link-time optimisation breaks them.
+options=('!lto')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+# Filled in with the sum of the published archive when a version comes out.
+sha256sums=('SKIP')
+prepare() {
+  cd "Shellglow-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+build() {
+  cd "Shellglow-$pkgver"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo build --release --frozen
+}
+check() {
+  cd "Shellglow-$pkgver"
+  cargo test --frozen -p shellglow-core --lib
+}
+package() {
+  cd "Shellglow-$pkgver"
+  install -Dm755 target/release/shellglow "$pkgdir/usr/bin/shellglow"
+  install -Dm755 target/release/shellglow-mcp "$pkgdir/usr/bin/shellglow-mcp"
+  install -Dm644 packaging/shellglow.desktop "$pkgdir/usr/share/applications/shellglow.desktop"
+  install -Dm644 packaging/shellglow.metainfo.xml "$pkgdir/usr/share/metainfo/shellglow.metainfo.xml"
+  install -Dm644 crates/shellglow-ui/ui/icons/logo.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/shellglow.svg"
+  install -Dm644 LICENSE "$pkgdir/usr/share/licenses/shellglow/LICENSE"
+  install -Dm644 assets/fonts/OFL.txt "$pkgdir/usr/share/licenses/shellglow/OFL.txt"
+}

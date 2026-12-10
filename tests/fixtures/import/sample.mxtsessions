@@ -1,0 +1,43 @@
+[Bookmarks]
+SubRep=
+ImgNum=42
+web=#109#0%web.example.com%2222%deploy%%-1%-1%%%%%0%0%0%_ProfileDir_\.ssh\id_web%%-1%0%0%0#Font%10%0#0# #-1
+no user= #109#0%10.0.0.1%22%%%-1%-1#x#0# #-1
+signed in=#109#0%10.0.0.2%22%[ops login]%%-1#x#0# #-1
+lost=#109#0%10.0.0.3%22%[gone]%%-1#x#0# #-1
+
+[Bookmarks_1]
+SubRep=Café\Lab
+ImgNum=41
+switch=#98#1%switch.example.com%23%admin%%2#x#0# #-1
+desk=#91#4%desk.example.com%3390%DOMAIN\joe%0%0#x#0# #-1
+screen=#128#5%vnc.example.com%5901%-1%0#x#0# #-1
+files=#130#6%ftp.example.com%21%ana%#x#0# #-1
+secure=#140#7%sftp.example.com%22%ana%#x#0# #-1
+console=#131#8%COM5%115200%3#x#0# #-1
+console2=#131#8%-2%100009600#x#0# #-1
+rsh=#130#2%rsh.example.com%513%ana#x#0# #-1
+x=#130#3%xdm.example.com%177#x#0# #-1
+local=#130#9%/home#x#0# #-1
+shell=#130#10%1#x#0# #-1
+site=#130#11%https://example.com/a#x#0# #-1
+roaming=#145#12%mosh.example.com%22%ana#x#0# #-1
+bucket=#146#13%s3.example.com%443#x#0# #-1
+linux=#151#14%Ubuntu%x#x#0# #-1
+100__PERCENT__ __DIEZE__1=#109#0%10.0.0.4%22%a#x#0# #-1
+roaming2=#145#12%mosh2.example.com%ana%2200%%%%mosh-server#x#0# #-1
+full=#109#0%full.example.com%22%ana%%-1%-1%uptime%jump.example.com__PIPE__second.example.com%2222__PIPE__22%gate__PIPE__%0%-1%0%_ProfileDir_\.ssh\id_full%%-1%-1%0%2%proxy.example.com%1081%%0%0%1%%0%%%%0%-1%-1%0%%%0%#Font%10%0#0#ask Ana first__PTVIRG__ rack __DIEZE__2#-1
+bare=#109#0%192.0.2.7%22%ana%%-1%-1%%%%%0%-1%0%%%-1%-1%0%0%%1080%%0%0%1%%0%%%%0%-1%-1%0%%%0%#Font%10%0%0%-1%15%236,236,236%30,30,30%180,180,192%0%-1%0%%xterm%-1%0%_Std_Colors_0_%80%24%0%1%-1%<none>%%0%1%-1%0%#0# #-1
+Short-WSL=#105#14%Ubuntu-small%
+console3=#131#8%-2%100115200%3%0%0%1%2%COM4   (USB Serial Port (COM4))#x#0# #-1
+future=#1#99%h%1#x
+not a session
+
+[Passwords]
+ssh22:deploy@web.example.com=xYzHunter2
+
+[Credentials]
+ops login=opsuser:xYzHunter3
+
+[Colors]
+White=#255#0%1%2

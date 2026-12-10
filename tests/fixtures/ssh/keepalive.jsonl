@@ -1,0 +1,4 @@
+{"ms":3543,"dir":"note","text":"idle for 3.5 s with a keepalive every second"}
+{"ms":3544,"dir":"in","b64":"c3RpbGwgY29ubmVjdGVkDQo="}
+{"ms":3544,"dir":"closed","code":0}
+{"ms":3544,"dir":"seen","text":"still connected\ncursor (0, 1)\nevents []"}

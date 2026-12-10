@@ -1,0 +1,9 @@
+size 20x6 alternate true cursor row 1 column 10
+0|
+1|  alt text
+2|
+3|
+4|
+5|
+styles
+links

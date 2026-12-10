@@ -1,0 +1,788 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! New versions, for the window: looked for in the background once a day (never at start-up), shown when the
+//! person wants them, downloaded and checked in the app, and installed by the system's own installer (ADR 0019).
+
+use super::{Core, Event};
+use crate::live::lock;
+use crate::tools::Cancel;
+use crate::update::{
+    INSTALLER_RESULT, Install, InstallerSaid, Line, Offer, Updater, installer, installer_said,
+};
+use crate::{Error, Result};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+
+/// How often the background looks for a new version.
+const EVERY: Duration = Duration::from_secs(24 * 60 * 60);
+/// How soon it looks again when looking failed (no network at start-up, say).
+const RETRY: Duration = Duration::from_secs(60 * 60);
+/// How long "Remind me later" keeps it quiet.
+const LATER: u64 = 24 * 60 * 60;
+/// How often progress is told to the window.
+const PROGRESS_EVERY: Duration = Duration::from_millis(150);
+const SKIPPED: &str = "updates.skipped";
+const QUIET_UNTIL: &str = "updates.later";
+pub(super) const CHECK: &str = "updates.check";
+
+/// Where an update is.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum UpdateStep {
+    #[default]
+    Idle,
+    /// Looking, because the person asked.
+    Checking,
+    /// The person asked and this is the newest.
+    Newest,
+    Downloading {
+        done: u64,
+        total: u64,
+    },
+    /// Downloaded and checked, kept where the person can find it.
+    Saved(PathBuf),
+    /// Downloaded and checked for installing: waits for the person to let Shellglow close.
+    Ready(PathBuf),
+    /// The system's installer was asked and is working.
+    Installing,
+    /// The installer is replacing Shellglow: the window should close now.
+    Close,
+    /// Installed (Linux) while the person kept working: the next start is the new version.
+    Installed,
+    Failed(String),
+}
+
+/// What the window shows about updates.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct UpdateView {
+    /// Whether looking for updates is allowed (the `updates.check` setting).
+    pub allowed: bool,
+    /// The organisation updates this copy: policy is present, or it was installed for everyone on the computer
+    /// (ADR 0021 R11). Then the built-in updater is off.
+    pub managed: bool,
+    pub current: String,
+    /// The newer version, empty when there is none.
+    pub version: String,
+    pub notes: Arc<[Line]>,
+    /// The file that would be downloaded, empty when the release has nothing for this computer.
+    pub file: String,
+    pub size: u64,
+    /// The file can be installed from here; otherwise the person updates the way they installed it.
+    pub can_install: bool,
+    /// This build can't tell who made a release (it has no release key), so it only downloads.
+    pub unsigned: bool,
+    /// Installed by a package, but nothing here can ask for the system password (no pkexec).
+    pub no_prompt: bool,
+    /// The download under way is for installing, not only for keeping.
+    pub installing: bool,
+    /// What the Windows installer answered after the last copy closed, to be told once.
+    pub notice: Option<InstallerSaid>,
+    pub step: UpdateStep,
+    /// The title bar offers it (not skipped, not put off for later).
+    pub pill: bool,
+}
+
+#[derive(Default)]
+struct Now {
+    offer: Option<Offer>,
+    step: UpdateStep,
+    /// When the background looks next; at the first chance when none.
+    next: Option<Instant>,
+    cancel: Option<Cancel>,
+    /// The download under way is for installing.
+    installing: bool,
+    notice: Option<InstallerSaid>,
+    /// Installers kept from an earlier update have been cleared away this run.
+    cleared: bool,
+}
+
+/// What the person chose about offers: the version skipped, and until when to keep quiet. Read once, not at
+/// every bit of progress.
+#[derive(Default)]
+struct Chosen {
+    skipped: Option<String>,
+    quiet_until: u64,
+}
+
+/// The updater and where it is.
+pub(super) struct Updates {
+    updater: Option<Arc<Updater>>,
+    now: Mutex<Now>,
+    chosen: Mutex<Chosen>,
+    /// The system's installer can be run here (looked for once, not at every bit of progress).
+    runs: bool,
+}
+
+/// The input of the copy that finishes a Windows update: held until this process ends, which is how that copy
+/// knows the program's files are free. Never dropped.
+static FINISHER: Mutex<Option<std::process::ChildStdin>> = Mutex::new(None);
+
+impl Updates {
+    pub(super) fn new(updater: Option<Updater>, store: &crate::store::Store) -> Self {
+        let chosen = Chosen {
+            skipped: store.setting(SKIPPED).ok().flatten(),
+            quiet_until: store.setting(QUIET_UNTIL).ok().flatten().unwrap_or(0),
+        };
+        let runs = updater
+            .as_ref()
+            .is_some_and(|u| installer(u.install(), Path::new("x"), &|p: &Path| p.exists()).is_some());
+        Self { updater: updater.map(Arc::new), now: Mutex::default(), chosen: Mutex::new(chosen), runs }
+    }
+}
+
+/// The organisation updates this copy when its policy turns updates off (an `updates.check` of false from any policy
+/// source) or it was installed for everyone on the computer. Any other policy leaves updates as they are.
+fn managed(updates_off: bool, install: Install) -> bool {
+    updates_off || install == Install::Msi
+}
+
+fn unix_now() -> u64 {
+    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+}
+
+impl Core {
+    fn updates_allowed(&self) -> bool {
+        self.updates.updater.is_some() && !self.updates_managed() && self.settings.bool(CHECK)
+    }
+
+    /// Whether the organisation updates this copy, so the built-in updater stays off (ADR 0021 R11).
+    fn updates_managed(&self) -> bool {
+        let install = self.updates.updater.as_ref().map_or(Install::Other, |u| u.install());
+        let check = self.settings.get(CHECK);
+        managed(check.locked && !check.as_bool(), install)
+    }
+
+    /// What the window shows about updates.
+    #[must_use]
+    pub fn update_view(&self) -> UpdateView {
+        let now = lock(&self.updates.now);
+        let mut view = UpdateView {
+            allowed: self.updates_allowed(),
+            managed: self.updates_managed(),
+            current: env!("CARGO_PKG_VERSION").to_string(),
+            step: now.step.clone(),
+            installing: now.installing,
+            notice: now.notice,
+            ..UpdateView::default()
+        };
+        let Some(offer) = &now.offer else { return view };
+        let version = offer.version.to_string();
+        let (skipped, quiet) = {
+            let chosen = lock(&self.updates.chosen);
+            (chosen.skipped.as_ref().is_some_and(|v| *v == version), unix_now() < chosen.quiet_until)
+        };
+        let (install, signed) =
+            self.updates.updater.as_ref().map_or((Install::Other, false), |u| (u.install(), u.signed()));
+        view.pill = view.allowed
+            && !skipped
+            && !quiet
+            && !matches!(view.step, UpdateStep::Close | UpdateStep::Installed);
+        view.notes = offer.notes.clone();
+        if let Some(file) = &offer.file {
+            view.file.clone_from(&file.name);
+            view.size = file.size;
+            let installable = self.updates.runs;
+            view.unsigned = installable && !signed;
+            view.can_install = installable && signed;
+            view.no_prompt = !installable && matches!(install, Install::Deb | Install::Rpm);
+        }
+        view.version = version;
+        view
+    }
+
+    /// Looks for a newer version. `by_hand`: the person asked, so what happens is shown, failures too; the
+    /// background looks quietly.
+    pub fn check_updates(&self, by_hand: bool) {
+        let (Some(updater), Ok(core)) = (self.updates.updater.clone(), self.arc()) else { return };
+        if !self.updates_allowed() {
+            return;
+        }
+        {
+            let mut now = lock(&self.updates.now);
+            if matches!(
+                now.step,
+                UpdateStep::Checking
+                    | UpdateStep::Downloading { .. }
+                    | UpdateStep::Ready(_)
+                    | UpdateStep::Installing
+                    | UpdateStep::Close
+                    | UpdateStep::Installed
+            ) {
+                return;
+            }
+            now.next = Some(Instant::now() + EVERY);
+            if by_hand {
+                now.step = UpdateStep::Checking;
+            }
+        }
+        if by_hand {
+            self.tell(Event::Update);
+        }
+        self.runtime.spawn(async move {
+            let found = updater.check().await;
+            {
+                let mut now = lock(&core.updates.now);
+                let step = match &found {
+                    Ok(None) if by_hand => UpdateStep::Newest,
+                    Err(e) if by_hand => UpdateStep::Failed(e.to_string()),
+                    _ => UpdateStep::Idle,
+                };
+                match found {
+                    Ok(offer) => now.offer = offer,
+                    Err(_) => now.next = Some(Instant::now() + RETRY),
+                }
+                if by_hand || now.step == UpdateStep::Idle {
+                    now.step = step;
+                }
+            }
+            core.tell(Event::Update);
+        });
+    }
+
+    /// Called now and then: looks for a new version once a day. The first time, installers kept from an
+    /// update that has happened since are cleared away.
+    pub(super) fn updates_due(&self) {
+        let (clear, due) = {
+            let mut now = lock(&self.updates.now);
+            // Not while an install is being fetched into that folder.
+            let busy = matches!(
+                now.step,
+                UpdateStep::Downloading { .. }
+                    | UpdateStep::Ready(_)
+                    | UpdateStep::Installing
+                    | UpdateStep::Close
+                    | UpdateStep::Installed
+            );
+            let clear = !now.cleared && !busy;
+            now.cleared |= clear;
+            (clear, now.next.is_none_or(|at| Instant::now() >= at))
+        };
+        if clear {
+            let kept = self.profile.join("updates");
+            let core = self.arc().ok();
+            self.runtime.spawn(async move {
+                // What the Windows installer answered, when it ran after the last copy closed.
+                let said = tokio::fs::read_to_string(kept.join(INSTALLER_RESULT)).await.ok();
+                let _ = tokio::fs::remove_dir_all(&kept).await;
+                let said = said.and_then(|code| code.trim().parse().ok()).and_then(installer_said);
+                if let (Some(core), Some(said)) = (core, said) {
+                    lock(&core.updates.now).notice = Some(said);
+                    core.tell(Event::Update);
+                }
+            });
+        }
+        if due && self.updates_allowed() {
+            self.check_updates(false);
+        }
+    }
+
+    /// Downloads the offered file and checks it. With `install`, it then waits (`UpdateStep::Ready`) for the
+    /// window to say Shellglow may close (`install_ready`); without, it is kept in the Downloads folder.
+    pub fn download_update(&self, install: bool) {
+        let (Some(updater), Ok(core)) = (self.updates.updater.clone(), self.arc()) else { return };
+        let cancel = Cancel::new();
+        let offer = {
+            let mut now = lock(&self.updates.now);
+            let busy = matches!(
+                now.step,
+                UpdateStep::Checking
+                    | UpdateStep::Downloading { .. }
+                    | UpdateStep::Ready(_)
+                    | UpdateStep::Installing
+                    | UpdateStep::Close
+                    | UpdateStep::Installed
+            );
+            // Only a release this build can vouch for is installed from here.
+            let may = !install || updater.signed();
+            let Some(offer) = now.offer.clone().filter(|o| o.file.is_some() && !busy && may) else { return };
+            now.step = UpdateStep::Downloading { done: 0, total: offer.file.as_ref().map_or(0, |f| f.size) };
+            now.cancel = Some(cancel.clone());
+            now.installing = install;
+            offer
+        };
+        self.tell(Event::Update);
+        let kept = self.profile.join("updates");
+        let folder = if install { kept } else { dirs::download_dir().unwrap_or(kept) };
+        self.runtime.spawn(async move {
+            let told = Mutex::new(Instant::now());
+            let progress = |done: u64, total: u64| {
+                lock(&core.updates.now).step = UpdateStep::Downloading { done, total };
+                let mut last = lock(&told);
+                if last.elapsed() >= PROGRESS_EVERY || done == total {
+                    *last = Instant::now();
+                    core.tell(Event::Update);
+                }
+            };
+            let got = updater.download(&offer, &folder, &progress, &cancel).await;
+            let step = match got {
+                // Cancelled at the last moment: nothing is installed.
+                _ if cancel.is_cancelled() => UpdateStep::Idle,
+                Ok(path) if install => UpdateStep::Ready(path),
+                Ok(path) => UpdateStep::Saved(path),
+                Err(Error::Cancelled) => UpdateStep::Idle,
+                Err(e) => UpdateStep::Failed(e.to_string()),
+            };
+            {
+                let mut now = lock(&core.updates.now);
+                now.step = step;
+                now.cancel = None;
+                now.installing &= matches!(now.step, UpdateStep::Ready(_));
+            }
+            core.tell(Event::Update);
+        });
+    }
+
+    /// The person let Shellglow close: the downloaded update is installed.
+    pub fn install_ready(&self) {
+        let (Some(updater), Ok(core)) = (self.updates.updater.clone(), self.arc()) else { return };
+        let file = {
+            let mut now = lock(&self.updates.now);
+            let UpdateStep::Ready(file) = &now.step else { return };
+            let file = file.clone();
+            now.step = UpdateStep::Installing;
+            file
+        };
+        self.tell(Event::Update);
+        self.runtime.spawn(async move {
+            let step = core.install_update(updater.install(), &file).await;
+            {
+                let mut now = lock(&core.updates.now);
+                now.step = step;
+                now.installing = false;
+            }
+            core.tell(Event::Update);
+        });
+    }
+
+    /// The update was installed, but the window stays open for the sessions opened meanwhile.
+    pub fn update_installed(&self) {
+        let mut now = lock(&self.updates.now);
+        if now.step == UpdateStep::Close {
+            now.step = UpdateStep::Installed;
+        }
+    }
+
+    /// The window told what the installer answered.
+    pub fn forget_update_notice(&self) {
+        lock(&self.updates.now).notice = None;
+    }
+
+    /// The person wants to keep working: the downloaded update waits for another time (the checked file stays,
+    /// so installing later doesn't fetch it again).
+    pub fn hold_update(&self) {
+        let held = {
+            let mut now = lock(&self.updates.now);
+            let ready = matches!(now.step, UpdateStep::Ready(_));
+            if ready {
+                now.step = UpdateStep::Idle;
+                now.installing = false;
+            }
+            ready
+        };
+        if held {
+            self.tell(Event::Update);
+        }
+    }
+
+    async fn install_update(&self, install: Install, file: &Path) -> UpdateStep {
+        let Some((program, args)) = installer(install, file, &|p: &Path| p.exists()) else {
+            return UpdateStep::Saved(file.to_path_buf());
+        };
+        match run_installer(install, file, &program, &args).await {
+            Ok(()) => UpdateStep::Close,
+            // The person said no to the password prompt: back to the offer.
+            Err(Error::Cancelled) => UpdateStep::Idle,
+            Err(e) => UpdateStep::Failed(e.to_string()),
+        }
+    }
+
+    /// Stops a download, or lets go of one that waits to be installed.
+    pub fn cancel_update(&self) {
+        if let Some(cancel) = lock(&self.updates.now).cancel.take() {
+            cancel.cancel();
+        }
+        self.hold_update();
+    }
+
+    /// Never offers this version again; a newer one is offered as usual.
+    pub fn skip_update(&self) -> Result<()> {
+        let version = lock(&self.updates.now).offer.as_ref().map(|o| o.version.to_string());
+        if let Some(version) = version {
+            self.store.set_setting(SKIPPED, &version)?;
+            lock(&self.updates.chosen).skipped = Some(version);
+        }
+        self.forget_update_step();
+        Ok(())
+    }
+
+    /// Keeps the offer out of the title bar for a day.
+    pub fn update_later(&self) -> Result<()> {
+        let until = unix_now() + LATER;
+        self.store.set_setting(QUIET_UNTIL, &until)?;
+        lock(&self.updates.chosen).quiet_until = until;
+        self.forget_update_step();
+        Ok(())
+    }
+
+    /// Shows a made-up offer, for pictures of the window.
+    pub fn update_example(&self) {
+        lock(&self.updates.now).offer = Some(Offer::example());
+    }
+
+    /// A finished or failed step isn't shown again once the window was closed.
+    pub fn forget_update_step(&self) {
+        let mut now = lock(&self.updates.now);
+        if matches!(now.step, UpdateStep::Newest | UpdateStep::Saved(_) | UpdateStep::Failed(_)) {
+            now.step = UpdateStep::Idle;
+        }
+    }
+}
+
+/// Starts the installer.
+///
+/// On Windows the installer replaces the running program, so a copy of Shellglow kept beside the downloaded
+/// file runs it once this one has closed, and then opens Shellglow again (`update::finish_update`). On Linux the
+/// package manager asks for the system password and installs while Shellglow waits; then Shellglow opens again
+/// once this copy has ended, with the same arguments.
+async fn run_installer(
+    install: Install,
+    file: &Path,
+    program: &Path,
+    args: &[std::ffi::OsString],
+) -> Result<()> {
+    let quiet = |command: &mut std::process::Command| {
+        command
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null());
+    };
+    if matches!(install, Install::Msi | Install::MsiUser) {
+        let me = std::env::current_exe()?;
+        let folder = file.parent().ok_or_else(|| Error::NotFound("the installer's folder".into()))?;
+        let helper = folder.join(format!("shellglow-update-{}.exe", std::process::id()));
+        tokio::fs::copy(&me, &helper).await?;
+        let mut command = std::process::Command::new(&helper);
+        // The profile options this copy was started with go along, so the new one opens the same profile.
+        command
+            .arg("--finish-update")
+            .arg(file)
+            .arg(&me)
+            .args(crate::cli::kept_options(std::env::args_os().skip(1)))
+            .current_dir(folder);
+        quiet(&mut command);
+        // Its input stays open as long as this process runs: that is how it knows when to start.
+        command.stdin(std::process::Stdio::piped());
+        let mut child =
+            command.spawn().map_err(|e| Error::Unsupported(format!("the installer didn't start: {e}")))?;
+        *lock(&FINISHER) = child.stdin.take();
+        return Ok(());
+    }
+    let mut command = tokio::process::Command::new(program);
+    command
+        .args(args)
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    let status =
+        command.status().await.map_err(|e| Error::Unsupported(format!("the installer didn't start: {e}")))?;
+    // zypper answers these when it installed and has something to add: updates remain (100, 101), a restart
+    // is advised (102), a repository or a package's script had a problem (106, 107).
+    let zypper = args.iter().any(|a| a == "/usr/bin/zypper");
+    let done = status.success() || (zypper && matches!(status.code(), Some(100..=102 | 106 | 107)));
+    if !done {
+        return Err(match status.code() {
+            // pkexec: the person said no.
+            Some(126) => Error::Cancelled,
+            Some(127) => Error::Unsupported(
+                "nothing on this desktop can ask for the system password (a polkit agent); update with the package manager".into(),
+            ),
+            code => Error::Unsupported(format!("the package manager stopped ({})", code.unwrap_or(-1))),
+        });
+    }
+    Ok(())
+}
+
+/// Called by the window as it closes for an update installed on Linux: the new version opens once this copy
+/// has ended (so the two never share the profile or the AI socket), with the same profile options. Not
+/// called when the person keeps working instead, so a later ordinary close doesn't reopen Shellglow.
+pub fn reopen_after_update() -> Result<()> {
+    if cfg!(windows) {
+        // The copy that ran the installer opens it.
+        return Ok(());
+    }
+    let mut command = std::process::Command::new("/bin/sh");
+    command
+        .args([
+            "-c",
+            r#"while kill -0 "$1" 2>/dev/null; do sleep 0.2; done; shift; exec /usr/bin/shellglow "$@""#,
+            "sh",
+        ])
+        .arg(std::process::id().to_string())
+        .args(crate::cli::kept_options(std::env::args_os().skip(1)))
+        .stdin(std::process::Stdio::null())
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::null());
+    command.spawn().map_err(|e| Error::Unsupported(format!("Shellglow couldn't open again: {e}")))?;
+    Ok(())
+}
+
+/// The updater for this copy of Shellglow, reaching GitHub through `web`.
+pub(super) fn real(web: Arc<dyn crate::update::Web>) -> Option<Updater> {
+    Updater::new(web, env!("CARGO_PKG_REPOSITORY"), env!("CARGO_PKG_VERSION"), Install::here()).ok()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::access::SystemClock;
+    use crate::engine::Parts;
+    use crate::secrets::MemoryKeychain;
+    use crate::store::Store;
+    use crate::update::{Chunks, Fetched, Web};
+
+    /// GitHub with one release, 9.0.0, that has nothing for any computer.
+    struct OneRelease;
+
+    struct Once(Option<Vec<u8>>);
+
+    impl Chunks for Once {
+        fn next(&mut self) -> crate::fs::BoxFuture<'_, Result<Vec<u8>>> {
+            let next = self.0.take().unwrap_or_default();
+            Box::pin(async move { Ok(next) })
+        }
+    }
+
+    impl Web for OneRelease {
+        fn get<'a>(
+            &'a self,
+            _host: &'a str,
+            target: &'a str,
+            _accept: &'a str,
+        ) -> crate::fs::BoxFuture<'a, Result<Fetched>> {
+            let found = target.ends_with("/releases/latest");
+            let body = br#"{"tag_name":"v9.0.0","body":"- Better","assets":[]}"#.to_vec();
+            Box::pin(async move {
+                Ok(Fetched {
+                    status: if found { 200 } else { 404 },
+                    location: None,
+                    length: None,
+                    body: Box::new(Once(Some(body))),
+                })
+            })
+        }
+    }
+
+    fn core(web: Option<Arc<dyn Web>>) -> Arc<Core> {
+        Core::new(Parts {
+            store: Store::memory().unwrap(),
+            policy: Default::default(),
+            keychain: Arc::new(MemoryKeychain::new()),
+            vault: crate::secrets::VaultPlace::pretend(
+                std::env::temp_dir().join("shellglow-vault-test").join(crate::model::new_id()),
+            ),
+            runner: Arc::new(crate::secrets::NoRunner),
+            dialer: Arc::new(crate::session::net::Tcp::default()),
+            clock: Arc::new(SystemClock::new()),
+            // Its own folder: the first check clears the profile's "updates" folder.
+            profile: std::env::temp_dir().join("shellglow-update-test").join(crate::model::new_id()),
+            tell: Arc::new(|_| {}),
+            runtime: tokio::runtime::Handle::current(),
+            web,
+            passbolt: None,
+            keepassxc: None,
+            knock: None,
+        })
+        .unwrap()
+    }
+
+    async fn settled(c: &Core) -> UpdateView {
+        until(c, |v| v.step != UpdateStep::Checking).await
+    }
+
+    async fn until(c: &Core, done: impl Fn(&UpdateView) -> bool) -> UpdateView {
+        for _ in 0..200 {
+            let view = c.update_view();
+            if done(&view) {
+                return view;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        c.update_view()
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_newer_version_is_offered_until_it_is_skipped_or_put_off() {
+        let c = core(Some(Arc::new(OneRelease)));
+        assert!(c.update_view().allowed);
+        c.check_updates(true);
+        let view = settled(&c).await;
+        assert_eq!(view.version, "9.0.0");
+        assert!(view.pill);
+        assert_eq!(view.file, "", "nothing in it fits");
+        assert!(!view.can_install);
+        assert_eq!(view.notes.len(), 1);
+        // Nothing to download: asking does nothing.
+        c.download_update(true);
+        assert_eq!(c.update_view().step, UpdateStep::Idle);
+        c.skip_update().unwrap();
+        let view = c.update_view();
+        assert!(!view.pill, "a skipped version isn't offered again");
+        assert_eq!(view.version, "9.0.0", "but About still says it is there");
+
+        let c = core(Some(Arc::new(OneRelease)));
+        c.check_updates(false);
+        assert_eq!(c.update_view().step, UpdateStep::Idle, "looking quietly shows nothing");
+        assert_eq!(until(&c, |v| !v.version.is_empty()).await.version, "9.0.0");
+        c.update_later().unwrap();
+        assert!(!c.update_view().pill);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn nothing_is_looked_for_when_it_is_turned_off_or_there_is_nowhere_to_look() {
+        let c = core(Some(Arc::new(OneRelease)));
+        c.change_setting(CHECK, shellglow_policy::Value::Bool(false)).unwrap();
+        assert!(!c.update_view().allowed);
+        c.check_updates(true);
+        c.updates_due();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert_eq!(
+            c.update_view(),
+            UpdateView { current: env!("CARGO_PKG_VERSION").into(), ..UpdateView::default() }
+        );
+        let c = core(None);
+        assert!(!c.update_view().allowed);
+        c.check_updates(true);
+        assert_eq!(c.update_view().step, UpdateStep::Idle);
+    }
+
+    #[test]
+    fn the_organisation_updates_a_managed_or_machine_wide_copy() {
+        // Each condition alone turns the updater off; a per-user install with updates on checks as before.
+        assert!(managed(true, Install::MsiUser));
+        assert!(managed(true, Install::Other));
+        assert!(managed(false, Install::Msi));
+        assert!(!managed(false, Install::MsiUser));
+        assert!(!managed(false, Install::Other));
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn only_a_policy_that_turns_updates_off_stops_the_updater() {
+        use shellglow_policy::{Layer, RawValue, Source};
+        use std::collections::BTreeMap;
+        struct One(Layer, &'static str, RawValue);
+        impl Source for One {
+            fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
+                if layer == self.0 { [(self.1.to_string(), self.2.clone())].into() } else { BTreeMap::new() }
+            }
+        }
+        let with = |policy: One| {
+            Core::new(Parts {
+                store: Store::memory().unwrap(),
+                policy: shellglow_policy::Policy::load(&policy),
+                keychain: Arc::new(MemoryKeychain::new()),
+                vault: crate::secrets::VaultPlace::pretend(
+                    std::env::temp_dir().join("shellglow-vault-test").join(crate::model::new_id()),
+                ),
+                runner: Arc::new(crate::secrets::NoRunner),
+                dialer: Arc::new(crate::session::net::Tcp::default()),
+                clock: Arc::new(SystemClock::new()),
+                profile: std::env::temp_dir().join("shellglow-update-test").join(crate::model::new_id()),
+                tell: Arc::new(|_| {}),
+                runtime: tokio::runtime::Handle::current(),
+                web: Some(Arc::new(OneRelease)),
+                passbolt: None,
+                keepassxc: None,
+                knock: None,
+            })
+            .unwrap()
+        };
+        // A policy about anything else, from any source, leaves updates as they are.
+        for layer in Layer::ALL {
+            let c = with(One(layer, "ui.theme", RawValue::Str("dark".into())));
+            let view = c.update_view();
+            assert!(!view.managed && view.allowed, "{layer:?}");
+        }
+        // Updates turned off by policy, from any source (each holds its value): the organisation updates this copy.
+        for layer in Layer::ALL {
+            let c = with(One(layer, "updates.check", RawValue::Bool(false)));
+            let view = c.update_view();
+            assert!(view.managed && !view.allowed, "{layer:?}");
+            c.check_updates(true);
+            c.updates_due();
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            assert_eq!(c.update_view().version, "", "nothing was looked for");
+        }
+        // A policy that turns updates on, from any source: updates go on.
+        for layer in Layer::ALL {
+            let c = with(One(layer, "updates.check", RawValue::Bool(true)));
+            assert!(!c.update_view().managed && c.update_view().allowed, "{layer:?}");
+        }
+        // No policy, a copy that wasn't installed for everyone: as before.
+        let c = core(Some(Arc::new(OneRelease)));
+        assert!(!c.update_view().managed && c.update_view().allowed);
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn installers_kept_from_an_earlier_update_are_cleared_once() {
+        let c = core(None);
+        let kept = c.profile().join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(kept.join("Shellglow-0.0.1-x64.msi"), b"old").unwrap();
+        c.updates_due();
+        for _ in 0..200 {
+            if !kept.exists() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert!(!kept.exists());
+        assert_eq!(c.update_view().step, UpdateStep::Idle, "nothing was left to tell");
+        // Only the first time: a later download into it stays.
+        std::fs::create_dir_all(&kept).unwrap();
+        c.updates_due();
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        assert!(kept.exists());
+        let _ = std::fs::remove_dir_all(c.profile());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn what_the_windows_installer_answered_is_said_at_the_next_start() {
+        let c = core(None);
+        let kept = c.profile().join("updates");
+        std::fs::create_dir_all(&kept).unwrap();
+        std::fs::write(kept.join(INSTALLER_RESULT), "3010").unwrap();
+        c.updates_due();
+        let view = until(&c, |v| v.notice.is_some()).await;
+        assert_eq!(view.notice, Some(InstallerSaid::Restart));
+        assert_eq!(view.step, UpdateStep::Idle, "installed: nothing failed");
+        assert!(!kept.exists());
+        c.forget_update_notice();
+        assert_eq!(c.update_view().notice, None);
+        // Nothing waits to be installed, so holding and installing do nothing.
+        c.hold_update();
+        c.install_ready();
+        assert_eq!(c.update_view().step, UpdateStep::Idle);
+        let _ = std::fs::remove_dir_all(c.profile());
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_check_by_hand_says_when_this_is_the_newest() {
+        struct NoRelease;
+        impl Web for NoRelease {
+            fn get<'a>(
+                &'a self,
+                _: &'a str,
+                _: &'a str,
+                _: &'a str,
+            ) -> crate::fs::BoxFuture<'a, Result<Fetched>> {
+                Box::pin(async {
+                    Ok(Fetched { status: 404, location: None, length: None, body: Box::new(Once(None)) })
+                })
+            }
+        }
+        let c = core(Some(Arc::new(NoRelease)));
+        c.check_updates(true);
+        assert_eq!(settled(&c).await.step, UpdateStep::Newest);
+        c.forget_update_step();
+        assert_eq!(c.update_view().step, UpdateStep::Idle);
+    }
+}

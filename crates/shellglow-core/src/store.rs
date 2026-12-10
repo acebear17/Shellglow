@@ -1,0 +1,634 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! What a person saved, in one SQLite file. Secrets never come here: only references to them do.
+
+use crate::model::{Forward, Group, Host, Id, Identity, Key, KnownHost, Macro, Snippet, new_id};
+use crate::session::{Known, KnownHosts, host_name};
+use crate::{Error, Result};
+use rusqlite::{Connection, OptionalExtension, params};
+use serde::Serialize;
+use serde::de::DeserializeOwned;
+use std::path::Path;
+use std::sync::{Arc, Mutex};
+
+/// A kind of thing that can be saved.
+pub trait Item: Serialize + DeserializeOwned + Clone + Send + 'static {
+    const KIND: &'static str;
+    fn id(&self) -> &str;
+    fn set_id(&mut self, id: Id);
+}
+
+macro_rules! item {
+    ($($t:ty => $k:literal),* $(,)?) => {$(
+        impl Item for $t {
+            const KIND: &'static str = $k;
+            fn id(&self) -> &str { &self.id }
+            fn set_id(&mut self, id: Id) { self.id = id; }
+        }
+    )*};
+}
+item! { Host => "host", Group => "group", Identity => "identity", Key => "key", Snippet => "snippet",
+Forward => "forward", Macro => "macro", KnownHost => "known_host", crate::workspace::Workspace => "workspace", crate::workspace::Visit => "visit" }
+
+/// One undoable step: how to put things back.
+struct Undo {
+    n: u64,
+    label: String,
+    rows: Vec<(String, String, Option<String>)>,
+}
+
+/// The saved data. Cheap to clone.
+#[derive(Clone)]
+pub struct Store {
+    db: Arc<Mutex<Connection>>,
+    undo: Arc<Mutex<Vec<Undo>>>,
+    undos: Arc<std::sync::atomic::AtomicU64>,
+}
+
+const SCHEMA: &str = "
+PRAGMA journal_mode = WAL;
+PRAGMA synchronous = NORMAL;
+CREATE TABLE IF NOT EXISTS item (kind TEXT NOT NULL, id TEXT NOT NULL, json TEXT NOT NULL, PRIMARY KEY (kind, id)) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS setting (key TEXT PRIMARY KEY, json TEXT NOT NULL) WITHOUT ROWID;
+CREATE TABLE IF NOT EXISTS history (id INTEGER PRIMARY KEY, host TEXT NOT NULL, command TEXT NOT NULL, at INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS history_command ON history (command);
+CREATE TABLE IF NOT EXISTS log (id TEXT PRIMARY KEY, host TEXT NOT NULL, label TEXT NOT NULL, started INTEGER NOT NULL,
+  ended INTEGER NOT NULL, path TEXT NOT NULL, bookmarked INTEGER NOT NULL DEFAULT 0, comment TEXT NOT NULL DEFAULT '');
+";
+const VERSION: i32 = 1;
+
+/// Make a folder that only the person can look into. One that is there already is made so too, when it is
+/// theirs to change. Windows folders keep what they inherit from where they are.
+pub(crate) fn make_private(folder: &Path) -> Result<()> {
+    let mut builder = std::fs::DirBuilder::new();
+    builder.recursive(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        builder.mode(0o700);
+    }
+    builder.create(folder)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o700));
+    }
+    Ok(())
+}
+
+/// Open a new file only the person can read: made that way, never changed to it afterwards.
+fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
+    let mut o = std::fs::OpenOptions::new();
+    o.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        o.mode(0o600);
+    }
+    o.open(path)
+}
+
+/// Write a whole file at once, readable by the person only: what was there stays until the new one is
+/// complete, and a file cut short is never left behind.
+pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
+    use std::io::Write;
+    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let temp = path.with_file_name(format!(".{name}.{}.part", new_id()));
+    let written = create_private(&temp).and_then(|mut f| {
+        f.write_all(bytes)?;
+        f.sync_all()
+    });
+    match written.and_then(|()| std::fs::rename(&temp, path)) {
+        Ok(()) => Ok(()),
+        Err(e) => {
+            let _ = std::fs::remove_file(&temp);
+            Err(e.into())
+        }
+    }
+}
+
+impl Store {
+    pub fn open(path: &Path) -> Result<Self> {
+        if let Some(p) = path.parent() {
+            make_private(p)?;
+        }
+        // Made private before anything is in it; one from before is made private too.
+        match create_private(path) {
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e.into()),
+        }
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
+        }
+        Self::setup(Connection::open(path)?)
+    }
+    pub fn memory() -> Result<Self> {
+        Self::setup(Connection::open_in_memory()?)
+    }
+    fn setup(db: Connection) -> Result<Self> {
+        let have: i32 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
+        if have > VERSION {
+            return Err(Error::Store("this profile was made by a newer Shellglow".into()));
+        }
+        db.execute_batch(SCHEMA)?;
+        db.pragma_update(None, "user_version", VERSION)?;
+        Ok(Self { db: Arc::new(Mutex::new(db)), undo: Arc::default(), undos: Arc::default() })
+    }
+    fn with<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
+        // A step that failed halfway was rolled back by SQLite: the file is as it was before it.
+        let db = self.db.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        f(&db)
+    }
+
+    pub fn all<T: Item>(&self) -> Result<Vec<T>> {
+        self.with(|db| {
+            let mut q = db.prepare_cached("SELECT json FROM item WHERE kind = ?1 ORDER BY id")?;
+            let rows = q.query_map([T::KIND], |r| r.get::<_, String>(0))?;
+            let mut out = Vec::new();
+            for r in rows {
+                // One unreadable row must not hide the others.
+                if let Ok(v) = serde_json::from_str(&r?) {
+                    out.push(v);
+                }
+            }
+            Ok(out)
+        })
+    }
+    pub fn get<T: Item>(&self, id: &str) -> Result<Option<T>> {
+        self.with(|db| {
+            let j = read_row(db, T::KIND, id)?;
+            Ok(j.map(|j| serde_json::from_str(&j)).transpose()?)
+        })
+    }
+    /// Save; a thing without an id gets one. Returns the id.
+    pub fn put<T: Item>(&self, item: &T) -> Result<Id> {
+        self.put_all(std::slice::from_ref(item), "").map(|v| v.into_iter().next().unwrap_or_default())
+    }
+    /// Save several as one step that can be undone (when `label` is given).
+    pub fn put_all<T: Item>(&self, items: &[T], label: &str) -> Result<Vec<Id>> {
+        self.batch(label, |b| b.put_all(items))
+    }
+    /// Save several kinds of things as one step: all of it or, when `f` fails, nothing. Undone as one step
+    /// (when `label` is given).
+    pub fn batch<R>(&self, label: &str, f: impl FnOnce(&mut Batch<'_>) -> Result<R>) -> Result<R> {
+        self.with(|db| {
+            let tx = db.unchecked_transaction()?;
+            let mut b = Batch { db: &tx, rows: Vec::new() };
+            let r = f(&mut b)?;
+            let rows = b.rows;
+            tx.commit()?;
+            self.keep_undo(label, rows);
+            Ok(r)
+        })
+    }
+    /// Remove; can be undone.
+    pub fn remove<T: Item>(&self, ids: &[Id], label: &str) -> Result<()> {
+        self.with(|db| {
+            let tx = db.unchecked_transaction()?;
+            let mut rows = Vec::new();
+            for id in ids {
+                rows.push((T::KIND.to_string(), id.clone(), read_row(&tx, T::KIND, id)?));
+                tx.execute("DELETE FROM item WHERE kind = ?1 AND id = ?2", params![T::KIND, id])?;
+            }
+            tx.commit()?;
+            self.keep_undo(label, rows);
+            Ok(())
+        })
+    }
+    fn keep_undo(&self, label: &str, rows: Vec<(String, String, Option<String>)>) {
+        if !label.is_empty()
+            && let Ok(mut u) = self.undo.lock()
+        {
+            let n = self.undos.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+            u.push(Undo { n, label: label.into(), rows });
+            let extra = u.len().saturating_sub(50);
+            u.drain(..extra);
+        }
+    }
+    /// The number of the newest change that can be put back.
+    pub fn newest_change(&self) -> Option<u64> {
+        self.undo.lock().ok()?.last().map(|u| u.n)
+    }
+    /// Put one change back. Returns what was undone.
+    pub fn undo(&self, n: u64) -> Result<Option<String>> {
+        let found = self.undo.lock().ok().and_then(|mut u| {
+            let at = u.iter().position(|x| x.n == n)?;
+            Some(u.remove(at))
+        });
+        let Some(u) = found else { return Ok(None) };
+        self.with(|db| {
+            let tx = db.unchecked_transaction()?;
+            for (kind, id, json) in u.rows.iter().rev() {
+                match json {
+                    Some(j) => write_row(&tx, kind, id, j)?,
+                    None => {
+                        tx.execute("DELETE FROM item WHERE kind = ?1 AND id = ?2", params![kind, id])?;
+                    }
+                }
+            }
+            tx.commit()?;
+            Ok(Some(u.label))
+        })
+    }
+
+    pub fn setting<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+        self.with(|db| {
+            let j: Option<String> =
+                db.query_row("SELECT json FROM setting WHERE key = ?1", [key], |r| r.get(0)).optional()?;
+            Ok(j.and_then(|j| serde_json::from_str(&j).ok()))
+        })
+    }
+    pub fn set_setting<T: Serialize>(&self, key: &str, v: &T) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT INTO setting (key, json) VALUES (?1, ?2) ON CONFLICT (key) DO UPDATE SET json = ?2",
+                params![key, serde_json::to_string(v)?],
+            )?;
+            Ok(())
+        })
+    }
+    pub fn clear_setting(&self, key: &str) -> Result<()> {
+        self.with(|db| {
+            db.execute("DELETE FROM setting WHERE key = ?1", [key])?;
+            Ok(())
+        })
+    }
+    /// Whether any saved thing or setting holds `text`, as it is written in the file: rows that can't be read
+    /// any more count too. The setting `except` is left out.
+    pub fn mentions(&self, text: &str, except: &str) -> Result<bool> {
+        self.with(|db| {
+            let found: Option<i64> = db
+                .query_row(
+                    "SELECT 1 FROM item WHERE instr(json, ?1) > 0
+                     UNION ALL SELECT 1 FROM setting WHERE key != ?2 AND instr(json, ?1) > 0 LIMIT 1",
+                    params![text, except],
+                    |r| r.get(0),
+                )
+                .optional()?;
+            Ok(found.is_some())
+        })
+    }
+    pub fn settings(&self) -> Result<Vec<(String, serde_json::Value)>> {
+        self.with(|db| {
+            let mut q = db.prepare_cached("SELECT key, json FROM setting")?;
+            let rows = q.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+            let mut out = Vec::new();
+            for r in rows {
+                let (k, j) = r?;
+                if let Ok(v) = serde_json::from_str(&j) {
+                    out.push((k, v));
+                }
+            }
+            Ok(out)
+        })
+    }
+
+    /// Remember a command that was run. Lines that look like they hold a secret are not kept.
+    pub fn add_history(&self, host: &str, command: &str, at: i64) -> Result<()> {
+        let c = command.trim();
+        if c.is_empty() || c.len() > 4096 || command.starts_with(' ') || looks_secret(c) {
+            return Ok(());
+        }
+        self.with(|db| {
+            db.execute("DELETE FROM history WHERE host = ?1 AND command = ?2", params![host, c])?;
+            db.execute("INSERT INTO history (host, command, at) VALUES (?1, ?2, ?3)", params![host, c, at])?;
+            db.execute(
+                "DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY id DESC LIMIT 5000)",
+                [],
+            )?;
+            Ok(())
+        })
+    }
+    /// Commands that contain `text`, newest first; this host's come first.
+    /// Commands used on one host. What one server showed is never offered on another.
+    pub fn history(&self, host: &str, text: &str, limit: usize) -> Result<Vec<String>> {
+        self.with(|db| {
+            let mut q = db.prepare_cached(
+                "SELECT command, MAX(id) AS n FROM history
+                 WHERE host = ?1 AND (instr(lower(command), lower(?2)) > 0 OR ?2 = '') GROUP BY command
+                 ORDER BY n DESC LIMIT ?3",
+            )?;
+            let rows = q.query_map(params![host, text, limit as i64], |r| r.get::<_, String>(0))?;
+            Ok(rows.collect::<std::result::Result<_, _>>()?)
+        })
+    }
+    pub fn clear_history(&self) -> Result<()> {
+        self.with(|db| {
+            db.execute("DELETE FROM history", [])?;
+            Ok(())
+        })
+    }
+
+    pub fn put_log(&self, l: &crate::logs::LogEntry) -> Result<()> {
+        self.with(|db| {
+            db.execute(
+                "INSERT OR REPLACE INTO log (id, host, label, started, ended, path, bookmarked, comment)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![l.id, l.host, l.label, l.started, l.ended, l.path, l.bookmarked, l.comment],
+            )?;
+            Ok(())
+        })
+    }
+    pub fn logs(&self) -> Result<Vec<crate::logs::LogEntry>> {
+        self.with(|db| {
+            let mut q = db.prepare_cached(
+                "SELECT id, host, label, started, ended, path, bookmarked, comment FROM log ORDER BY started DESC",
+            )?;
+            let rows = q.query_map([], |r| {
+                Ok(crate::logs::LogEntry {
+                    id: r.get(0)?,
+                    host: r.get(1)?,
+                    label: r.get(2)?,
+                    started: r.get(3)?,
+                    ended: r.get(4)?,
+                    path: r.get(5)?,
+                    bookmarked: r.get(6)?,
+                    comment: r.get(7)?,
+                })
+            })?;
+            Ok(rows.collect::<std::result::Result<_, _>>()?)
+        })
+    }
+    pub fn remove_log(&self, id: &str) -> Result<()> {
+        self.with(|db| {
+            db.execute("DELETE FROM log WHERE id = ?1", [id])?;
+            Ok(())
+        })
+    }
+}
+
+/// Changes made together, by [`Store::batch`].
+pub struct Batch<'a> {
+    db: &'a Connection,
+    /// How to put each row back.
+    rows: Vec<(String, String, Option<String>)>,
+}
+
+impl Batch<'_> {
+    /// Save; a thing without an id gets one. What is saved already, as it is, isn't written again.
+    pub fn put_all<T: Item>(&mut self, items: &[T]) -> Result<Vec<Id>> {
+        let mut ids = Vec::with_capacity(items.len());
+        for it in items {
+            let mut it = it.clone();
+            if it.id().is_empty() {
+                it.set_id(new_id());
+            }
+            let id = it.id().to_string();
+            let json = serde_json::to_string(&it)?;
+            let old = read_row(self.db, T::KIND, &id)?;
+            if old.as_deref() != Some(json.as_str()) {
+                write_row(self.db, T::KIND, &id, &json)?;
+                self.rows.push((T::KIND.to_string(), id.clone(), old));
+            }
+            ids.push(id);
+        }
+        Ok(ids)
+    }
+}
+
+fn read_row(db: &Connection, kind: &str, id: &str) -> Result<Option<String>> {
+    let mut q = db.prepare_cached("SELECT json FROM item WHERE kind = ?1 AND id = ?2")?;
+    Ok(q.query_row(params![kind, id], |r| r.get(0)).optional()?)
+}
+fn write_row(db: &Connection, kind: &str, id: &str, json: &str) -> Result<()> {
+    db.execute(
+        "INSERT INTO item (kind, id, json) VALUES (?1, ?2, ?3) ON CONFLICT (kind, id) DO UPDATE SET json = ?3",
+        params![kind, id, json],
+    )?;
+    Ok(())
+}
+
+/// Ways of giving a secret on a command line that a plain word doesn't catch: `sshpass -p`, `mysql -pX`, a
+/// password in an address, `curl -u name:password`, SQL's `IDENTIFIED BY '...'` and `PASSWORD '...'`, and
+/// OpenSSL's `-passin pass:...`.
+static SECRET_SHAPES: std::sync::LazyLock<Option<regex::Regex>> = std::sync::LazyLock::new(|| {
+    regex::Regex::new(
+        r#"(?i)(sshpass\s+-p|mysql\S*\s.*-p\S|://[^/\s:]+:[^@\s]+@|\s(-u|--user)[\s=]+[^\s:]+:\S|identified\s+by\s|\bpassword\s+['"]|-pass(in|out)\s+pass:)"#,
+    )
+    .ok()
+});
+
+/// A command that seems to carry a password or a token.
+pub fn looks_secret(c: &str) -> bool {
+    let l = c.to_lowercase();
+    [
+        "password=",
+        "passwd=",
+        "pass=",
+        "pwd=",
+        "passphrase",
+        "token=",
+        "secret=",
+        "secret_access_key",
+        "client_secret",
+        "private_key=",
+        "apikey=",
+        "api_key=",
+        "--password",
+        "authorization:",
+        "bearer ",
+    ]
+    .iter()
+    .any(|w| l.contains(w))
+        || ["AKIA", "AIza", "ghp_", "gho_", "github_pat_", "glpat-", "xoxb-", "xoxp-", "xoxa-", "sk-ant-", "-----BEGIN"]
+            .iter()
+            .any(|w| c.contains(w))
+        // Unreadable when built: nothing is kept rather than everything.
+        || SECRET_SHAPES.as_ref().is_none_or(|r| r.is_match(c))
+}
+
+impl KnownHosts for Store {
+    fn check(&self, host: &str, port: u16, algorithm: &str, key: &str) -> Known {
+        let name = host_name(host, port);
+        let Ok(all) = self.all::<KnownHost>() else { return Known::Unreadable };
+        let mine = all.iter().filter(|k| k.host == name).map(|k| (k.algorithm.as_str(), k.key.as_str()));
+        crate::session::judge(mine, algorithm, key)
+    }
+    fn remember(&self, host: &str, port: u16, algorithm: &str, key: &str) -> Result<()> {
+        let name = host_name(host, port);
+        let old: Vec<Id> = self
+            .all::<KnownHost>()?
+            .into_iter()
+            .filter(|k| k.host == name && k.algorithm == algorithm)
+            .map(|k| k.id)
+            .collect();
+        self.remove::<KnownHost>(&old, "")?;
+        self.put(&KnownHost {
+            id: String::new(),
+            host: name,
+            algorithm: algorithm.into(),
+            key: key.into(),
+            added: 0,
+        })?;
+        Ok(())
+    }
+    fn algorithms(&self, host: &str, port: u16) -> Vec<String> {
+        let name = host_name(host, port);
+        let all = self.all::<KnownHost>().unwrap_or_default();
+        all.into_iter().filter(|k| k.host == name).map(|k| k.algorithm).collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn saves_finds_removes_and_undoes() {
+        let s = Store::memory().unwrap();
+        let id = s.put(&Host { label: "web".into(), ..Default::default() }).unwrap();
+        assert_eq!(s.get::<Host>(&id).unwrap().unwrap().label, "web");
+        s.remove::<Host>(std::slice::from_ref(&id), "Removed web").unwrap();
+        assert!(s.all::<Host>().unwrap().is_empty());
+        let n = s.newest_change().unwrap();
+        assert_eq!(s.undo(n).unwrap().as_deref(), Some("Removed web"));
+        assert_eq!(s.all::<Host>().unwrap().len(), 1);
+        assert_eq!(s.undo(n).unwrap(), None);
+        assert_eq!(s.newest_change(), None);
+    }
+    #[test]
+    fn a_profile_survives_and_a_newer_one_is_refused() {
+        let dir = std::env::temp_dir().join(format!("sy-store-{}", new_id()));
+        let p = dir.join("p.db");
+        Store::open(&p).unwrap().put(&Group { name: "g".into(), ..Default::default() }).unwrap();
+        assert_eq!(Store::open(&p).unwrap().all::<Group>().unwrap().len(), 1);
+        Connection::open(&p).unwrap().pragma_update(None, "user_version", 99).unwrap();
+        assert!(Store::open(&p).is_err());
+    }
+    #[test]
+    fn history_finds_but_never_keeps_secrets() {
+        let s = Store::memory().unwrap();
+        for (h, c) in [("a", "ls -la"), ("b", "ls /tmp"), ("a", "export TOKEN=abc"), ("a", " hidden")] {
+            s.add_history(h, c, 0).unwrap();
+        }
+        for c in ["curl https://u:p@x.io", "mysql -u r -pabc", "sshpass -p x ssh y", "echo ghp_abc"] {
+            s.add_history("a", c, 0).unwrap();
+        }
+        assert_eq!(s.history("a", "LS", 9).unwrap(), ["ls -la"]);
+        assert_eq!(s.history("b", "", 9).unwrap(), ["ls /tmp"]);
+    }
+    #[test]
+    fn more_kinds_of_secrets_are_noticed() {
+        for c in [
+            "export AWS_SECRET_ACCESS_KEY=wJalrXUtnFEMI",
+            "aws configure set aws_secret_access_key abc",
+            "ssh-keygen -p -N x --passphrase=abc",
+            "openssl rsa -passin pass:hunter2",
+            "curl -u joe:hunter2 https://x.io",
+            "curl --user joe:hunter2 https://x.io",
+            "git clone https://oauth2:glpat-abcdef@gitlab.com/x",
+            "echo glpat-abcdef1234",
+            "slack xoxp-1234-5678",
+            "mysql -e \"CREATE USER a IDENTIFIED BY 'hunter2'\"",
+            "psql -c \"ALTER USER a WITH PASSWORD 'hunter2'\"",
+            "export GITHUB_TOKEN=abc",
+            "export DB_PASS=abc",
+        ] {
+            assert!(looks_secret(c), "{c}");
+        }
+        for c in ["ls -la", "curl -u joe https://x.io", "git commit -m 'fix passwords page'", "cd /etc/ssh"] {
+            assert!(!looks_secret(c), "{c}");
+        }
+    }
+    #[test]
+    fn rows_that_cannot_be_read_are_still_searched() {
+        let s = Store::memory().unwrap();
+        s.with(|db| {
+            write_row(
+                db,
+                "host",
+                "h1",
+                r#"{"label":"web","protocol":"from-the-future","password":"vault://p-1"}"#,
+            )
+        })
+        .unwrap();
+        s.set_setting("kept", &["vault://p-2"]).unwrap();
+        assert!(s.all::<Host>().unwrap().is_empty());
+        assert!(s.mentions("\"vault://p-1\"", "kept").unwrap());
+        assert!(!s.mentions("\"vault://p-2\"", "kept").unwrap());
+        assert!(s.mentions("\"vault://p-2\"", "other").unwrap());
+    }
+    #[test]
+    fn a_batch_is_saved_whole_or_not_at_all_and_undone_as_one() {
+        let s = Store::memory().unwrap();
+        let g = Group { id: "g".into(), name: "g".into(), ..Default::default() };
+        let failed = s.batch("Imported", |b| {
+            b.put_all(std::slice::from_ref(&g))?;
+            Err::<(), _>(Error::Invalid("stopped halfway".into()))
+        });
+        assert!(failed.is_err());
+        assert!(s.all::<Group>().unwrap().is_empty());
+        assert_eq!(s.newest_change(), None);
+        s.put(&g).unwrap();
+        s.batch("Imported", |b| {
+            b.put_all(std::slice::from_ref(&g))?;
+            b.put_all(&[Host { label: "web".into(), ..Default::default() }])
+        })
+        .unwrap();
+        // Undone together; what was there before and didn't change stays.
+        s.undo(s.newest_change().unwrap()).unwrap();
+        assert!(s.all::<Host>().unwrap().is_empty());
+        assert_eq!(s.all::<Group>().unwrap().len(), 1);
+    }
+    #[test]
+    fn files_are_written_whole() {
+        let dir = std::env::temp_dir().join(format!("sy-write-{}", new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("out.json");
+        write_private(&p, b"first").unwrap();
+        write_private(&p, b"second").unwrap();
+        assert_eq!(std::fs::read(&p).unwrap(), b"second");
+        assert!(write_private(&dir.join("no-such-folder").join("x"), b"x").is_err());
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        }
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[cfg(unix)]
+    #[test]
+    fn the_profile_is_private_also_when_it_was_there_before() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("sy-private-{}", new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let p = dir.join("p.db");
+        Store::open(&p).unwrap();
+        assert_eq!(std::fs::metadata(&dir).unwrap().permissions().mode() & 0o777, 0o700);
+        assert_eq!(std::fs::metadata(&p).unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+    #[test]
+    fn a_step_that_broke_halfway_does_not_close_the_profile() {
+        let s = Store::memory().unwrap();
+        let other = s.clone();
+        let broke = std::thread::spawn(move || {
+            let _ = other.with(|_| -> Result<()> { panic!("broke halfway") });
+        })
+        .join();
+        assert!(broke.is_err());
+        s.put(&Group { name: "g".into(), ..Default::default() }).unwrap();
+        assert_eq!(s.all::<Group>().unwrap().len(), 1);
+    }
+    #[test]
+    fn server_keys_are_kept_and_changes_noticed() {
+        let s = Store::memory().unwrap();
+        s.remember("Web", 22, "ssh-ed25519", "K1").unwrap();
+        assert_eq!(s.check("web", 22, "ssh-ed25519", "K1"), Known::Yes);
+        assert!(matches!(s.check("web", 22, "ssh-ed25519", "K2"), Known::Changed(_)));
+        s.remember("web", 22, "ssh-ed25519", "K2").unwrap();
+        assert_eq!(s.check("web", 22, "ssh-ed25519", "K2"), Known::Yes);
+        assert_eq!(s.all::<KnownHost>().unwrap().len(), 1);
+    }
+    #[test]
+    fn settings_round_trip() {
+        let s = Store::memory().unwrap();
+        s.set_setting("a", &5).unwrap();
+        assert_eq!(s.setting::<i32>("a").unwrap(), Some(5));
+        s.clear_setting("a").unwrap();
+        assert_eq!(s.setting::<i32>("a").unwrap(), None);
+    }
+}

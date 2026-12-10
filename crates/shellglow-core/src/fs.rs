@@ -1,0 +1,114 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! One file-system interface over every place files can live: this computer, SFTP, FTP, S3.
+
+use crate::Result;
+use std::future::Future;
+use std::pin::Pin;
+
+pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum EntryKind {
+    Folder,
+    File,
+    Link,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Entry {
+    pub name: String,
+    pub kind: EntryKind,
+    pub size: u64,
+    /// Seconds since 1970, when known.
+    pub modified: Option<i64>,
+    /// Unix permission bits, when the place has them.
+    pub mode: Option<u32>,
+    pub owner: Option<String>,
+}
+
+/// Paths are absolute and use `/`. Implementations are cheap to clone behind an Arc.
+pub trait FileSystem: Send + Sync {
+    fn label(&self) -> String;
+    /// Where a path really leads, with every link followed; its last part may not exist yet. Only where the
+    /// server can tell for certain.
+    fn real_path<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async { Err(crate::Error::Unsupported("this place can't say where a path leads".into())) })
+    }
+    /// Whether `README` and `readme` are the same file there.
+    fn ignores_case(&self) -> bool {
+        false
+    }
+    /// Whether these are this computer's own files, so a file brought here came from elsewhere.
+    fn is_this_computer(&self) -> bool {
+        false
+    }
+    fn home(&self) -> BoxFuture<'_, Result<String>>;
+    fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>>;
+    fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>>;
+    /// Read up to `len` bytes from `offset`; an empty result means the end.
+    fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>>;
+    /// Write at `offset`; offset 0 creates or truncates. Calls for one file arrive in order.
+    fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>>;
+    /// Called once after the last write (upload protocols finish here).
+    fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>>;
+    /// `finish` for a file that wasn't there before: it ends with these Unix permissions, or the place's usual
+    /// ones when None. Places that write a file privately first give it its own only once it is whole.
+    fn finish_new<'a>(&'a self, path: &'a str, mode: Option<u32>) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.finish(path).await?;
+            if let Some(m) = mode {
+                // Not every place has Unix permissions; the file itself is fine without.
+                let _ = self.chmod(path, m).await;
+            }
+            Ok(())
+        })
+    }
+    fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>>;
+    fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>>;
+    /// Remove a file, or a folder and everything in it.
+    fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>>;
+    fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>>;
+    /// Set the modified time, where supported.
+    fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>>;
+}
+
+/// The permissions a new file gets on this computer: read and write for all, less what the process's umask
+/// takes away (Linux tells it; elsewhere the common 022 is assumed).
+#[cfg(unix)]
+pub fn usual_mode() -> u32 {
+    let status = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+    let mask = status
+        .lines()
+        .find_map(|l| l.strip_prefix("Umask:"))
+        .and_then(|v| u32::from_str_radix(v.trim(), 8).ok())
+        .unwrap_or(0o022);
+    0o666 & !mask
+}
+
+/// Join a folder and a name with exactly one `/`.
+pub fn join(folder: &str, name: &str) -> String {
+    format!("{}/{}", folder.trim_end_matches('/'), name)
+}
+
+/// The parent of an absolute path; the root is its own parent.
+pub fn parent(path: &str) -> String {
+    match path.trim_end_matches('/').rsplit_once('/') {
+        Some(("", _)) | None => "/".into(),
+        Some((p, _)) if p.len() == 2 && p.ends_with(':') => format!("{p}/"),
+        Some((p, _)) => p.into(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn paths_join_and_climb() {
+        assert_eq!(join("/", "a"), "/a");
+        assert_eq!(join("/a/", "b"), "/a/b");
+        assert_eq!(parent("/a/b"), "/a");
+        assert_eq!(parent("/a"), "/");
+        assert_eq!(parent("/"), "/");
+        assert_eq!(parent("C:/Users"), "C:/");
+    }
+}

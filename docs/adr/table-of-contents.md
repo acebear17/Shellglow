@@ -1,0 +1,39 @@
+# Architecture decision records
+
+Each record explains one decision: its context, what was chosen and why. Read the ones for an area before changing it. A new decision gets the next number and the status `Proposed` (see `CONTRIBUTING.md`).
+
+| Number | Title | Status |
+|---|---|---|
+| [0001](0001-foundations.md) | Foundations | Accepted |
+| [0002](0002-platform-rules.md) | Platform rules | Accepted |
+| [0003](0003-ui-toolkit-and-mcp.md) | UI toolkit confirmed; MCP integration | Accepted |
+| [0004](0004-runtime-data-and-enterprise-management.md) | Runtime budgets, data, and enterprise management | Accepted |
+| [0005](0005-company-customisation.md) | Company customisation via policy | Accepted |
+| [0006](0006-password-manager-integration.md) | Password manager integration: 1Password, Proton Pass, Passbolt, Bitwarden | Accepted |
+| [0007](0007-repo-governance-and-cross-cutting.md) | Repo governance and cross-cutting rules | Accepted |
+| [0008](0008-initial-build-decisions.md) | Decisions for the initial build | Accepted |
+| [0009](0009-servers-built-in.md) | Servers built in | Accepted |
+| [0010](0010-how-assistants-reach-the-app.md) | How AI programs reach the app | Accepted |
+| [0011](0011-ai-rules-for-commands.md) | How rules for commands are read | Accepted |
+| [0012](0012-files-opened-outside.md) | Files opened outside | Accepted |
+| [0013](0013-audit-record.md) | The AI access record | Accepted |
+| [0014](0014-system-tray.md) | System tray | Accepted |
+| [0015](0015-password-managers.md) | Password managers | Accepted |
+| [0016](0016-ai-access-per-program-rules-notices-and-web-assistants.md) | AI access per program, standing rules, notices, and assistants on the web | Accepted |
+| [0017](0017-linux-x11-first-and-desktop-integration.md) | Linux: X11 first, and fitting into the desktop | Accepted |
+| [0018](0018-owner-only-ai-pipe-on-windows.md) | The AI pipe on Windows lets in only its own account | Accepted |
+| [0019](0019-updates-from-github-releases.md) | Updates from the project's GitHub releases, in the app | Accepted |
+| [0020](0020-vault-file-cryptography-and-user-binding.md) | Vault file: post-quantum cryptography and binding to the signed-in user | Accepted |
+| [0021](0021-amendments-to-the-founding-adrs.md) | Amendments to ADRs 0002–0008: AI access, renderer, unsafe code and updates | Accepted |
+| [0022](0022-recovery-codes.md) | Recovery codes: a new vault key with each new code, and no saving to a file | Accepted |
+| [0023](0023-passbolt-without-its-command-line-program.md) | Passbolt without its command-line program | Accepted |
+| [0024](0024-firewall-rules-follow-the-servers.md) | Firewall rules follow the servers | Accepted |
+| [0025](0025-logins-from-password-managers-matched-to-hosts.md) | Logins from password managers, matched to hosts | Accepted |
+| [0026](0026-help-window.md) | A help window, opened where the person is | Accepted |
+| [0027](0027-a-pin-kept-in-the-vault-and-the-master-password-first.md) | A PIN kept in the vault, the master password first, and a PIN at start | Accepted |
+| [0028](0028-checking-whether-saved-hosts-answer.md) | Checking whether saved hosts answer | Accepted |
+| [0029](0029-snippet-variables-and-the-shell.md) | Snippet variables and the server's shell | Accepted |
+| [0030](0030-network-scan-kinds.md) | Kinds of network scan: ping, fast, regular and intense | Accepted |
+| [0031](0031-password-manager-sdks-and-bundling.md) | Password managers through their SDKs, KeePassXC, and what Shellglow brings with it | Accepted |
+| [0032](0032-in-terminal-ai-assist.md) | In-terminal AI assist ("Assist") | Accepted |
+| [0033](0033-settings-menu-and-keyboard-shortcuts.md) | Settings in groups, and keyboard shortcuts a person can change | Accepted |

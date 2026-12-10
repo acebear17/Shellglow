@@ -1,0 +1,1349 @@
+{
+  "$comment": "SPDX-License-Identifier: GPL-3.0-only. Generated from policy/schema.toml.",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "A policy file in /etc/shellglow/policies/managed or /etc/shellglow/policies/recommended.",
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "ai_access.allowed_hosts": {
+      "default": [
+        "*"
+      ],
+      "description": "Hosts AI tools may reach. * means every host. Empty means none.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Hosts AI may reach",
+      "type": "array"
+    },
+    "ai_access.allowed_tiers": {
+      "default": [
+        "read",
+        "act",
+        "transfer"
+      ],
+      "description": "read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files.",
+      "items": {
+        "enum": [
+          "read",
+          "act",
+          "transfer"
+        ],
+        "type": "string"
+      },
+      "title": "Kinds of AI tools allowed",
+      "type": "array"
+    },
+    "ai_access.allowed_tools": {
+      "default": [
+        "*"
+      ],
+      "description": "What AI tools may use. * means everything. Empty means nothing.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "AI tools allowed",
+      "type": "array"
+    },
+    "ai_access.denied_commands": {
+      "default": [],
+      "description": "Commands AI tools may never run. * matches any text.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Commands AI may never run",
+      "type": "array"
+    },
+    "ai_access.enabled": {
+      "default": false,
+      "description": "Lets AI tools use Shellglow through MCP.",
+      "title": "Allow AI access",
+      "type": "boolean"
+    },
+    "ai_access.local_folders": {
+      "default": [],
+      "description": "Uploads must come from, and downloads go into, one of these folders. Empty means none.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Folders on this computer AI may send from and fetch to",
+      "type": "array"
+    },
+    "ai_access.max_mode": {
+      "default": "ask",
+      "description": "The most an AI tool may ever be given.",
+      "enum": [
+        "off",
+        "read",
+        "ask",
+        "ask_once",
+        "allow"
+      ],
+      "title": "Highest AI permission",
+      "type": "string"
+    },
+    "ai_access.max_session_minutes": {
+      "default": 525600,
+      "description": "AI access stays on until you turn it off. A smaller number turns it off by itself after that long; 525600 is a year.",
+      "maximum": 525600,
+      "minimum": 1,
+      "title": "Turn AI access off after (minutes)",
+      "type": "integer"
+    },
+    "ai_access.web_allowed": {
+      "default": false,
+      "description": "Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers.",
+      "title": "Allow assistants on the web",
+      "type": "boolean"
+    },
+    "ai_assist.accept_key": {
+      "default": "right",
+      "description": "Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual.",
+      "enum": [
+        "right",
+        "end",
+        "alt_right"
+      ],
+      "title": "Key that takes a suggestion",
+      "type": "string"
+    },
+    "ai_assist.accept_word_key": {
+      "default": "ctrl_right",
+      "description": "Takes the next word of a suggestion while one shows.",
+      "enum": [
+        "ctrl_right",
+        "alt_f",
+        "none"
+      ],
+      "title": "Key that takes one word",
+      "type": "string"
+    },
+    "ai_assist.allowed_models": {
+      "default": [
+        "*"
+      ],
+      "description": "Models as app:model, for example ollama:qwen2.5-coder. * matches any text. Empty means none.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Models AI Assist may use",
+      "type": "array"
+    },
+    "ai_assist.allowed_providers": {
+      "default": [
+        "claude_code",
+        "codex",
+        "gemini",
+        "ollama",
+        "ollama_cloud"
+      ],
+      "description": "The AI apps that AI Assist may send to. Policy can only remove apps.",
+      "items": {
+        "enum": [
+          "claude_code",
+          "codex",
+          "gemini",
+          "ollama",
+          "ollama_cloud"
+        ],
+        "type": "string"
+      },
+      "title": "AI apps that AI Assist may use",
+      "type": "array"
+    },
+    "ai_assist.autocomplete": {
+      "default": true,
+      "description": "Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it.",
+      "title": "Suggestions as you type",
+      "type": "boolean"
+    },
+    "ai_assist.context_lines": {
+      "default": 10,
+      "description": "How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type.",
+      "maximum": 200,
+      "minimum": 0,
+      "title": "Lines of output sent with a request",
+      "type": "integer"
+    },
+    "ai_assist.dismiss_key": {
+      "default": "escape",
+      "description": "Closes a remark while one shows. A click, or changing the line, closes it too.",
+      "enum": [
+        "escape",
+        "none"
+      ],
+      "title": "Key that closes a remark",
+      "type": "string"
+    },
+    "ai_assist.effort": {
+      "default": "",
+      "description": "How hard the model thinks, where the app and model let it be chosen. Empty uses the app's own choice.",
+      "maxLength": 4096,
+      "title": "Reasoning effort",
+      "type": "string"
+    },
+    "ai_assist.enabled": {
+      "default": false,
+      "description": "Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter.",
+      "title": "AI Assist in the terminal",
+      "type": "boolean"
+    },
+    "ai_assist.log_content": {
+      "default": false,
+      "description": "Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes.",
+      "title": "Keep what was sent in the AI record",
+      "type": "boolean"
+    },
+    "ai_assist.model": {
+      "default": "",
+      "description": "The model the AI app uses. Empty uses the app's own choice.",
+      "maxLength": 4096,
+      "title": "Model",
+      "type": "string"
+    },
+    "ai_assist.per_host_opt_in": {
+      "default": true,
+      "description": "AI Assist works only on the hosts you pick below. The robot button in a terminal's toolbar adds or removes that terminal's host. The local terminal counts as one.",
+      "title": "Only on hosts I choose",
+      "type": "boolean"
+    },
+    "ai_assist.provider": {
+      "default": "none",
+      "description": "The AI app that AI Assist asks. It runs as you, signed in with your own account.",
+      "enum": [
+        "none",
+        "claude_code",
+        "codex",
+        "gemini",
+        "ollama",
+        "ollama_cloud"
+      ],
+      "title": "AI app",
+      "type": "string"
+    },
+    "ai_assist.remarks": {
+      "default": true,
+      "description": "Shows a short note under the line when a command looks wrong or failed.",
+      "title": "Remarks under the line",
+      "type": "boolean"
+    },
+    "ai_assist.toggle_shortcut": {
+      "default": "ctrl_shift_i",
+      "description": "The same as the robot button in the terminal's toolbar.",
+      "enum": [
+        "ctrl_shift_i",
+        "ctrl_alt_i",
+        "none"
+      ],
+      "title": "Shortcut that turns AI Assist on or off",
+      "type": "string"
+    },
+    "ai_web.port": {
+      "default": 47821,
+      "description": "Where Shellglow listens on this computer for your tunnel. Nothing outside this computer can reach it without one.",
+      "maximum": 65535,
+      "minimum": 1024,
+      "title": "Port for assistants on the web",
+      "type": "integer"
+    },
+    "branding.about_logo_path": {
+      "default": "",
+      "description": "Logo shown on the About page, above Powered by Shellglow. Same rules as the logo file.",
+      "maxLength": 4096,
+      "title": "About logo",
+      "type": "string"
+    },
+    "branding.about_logo_sha256": {
+      "default": "",
+      "description": "SHA-256 of the About logo.",
+      "maxLength": 4096,
+      "pattern": "^([0-9A-Fa-f]{64})?$",
+      "title": "About logo SHA-256",
+      "type": "string"
+    },
+    "branding.accent": {
+      "default": "",
+      "description": "Accent colour as #RRGGBB. It is adjusted when its contrast is too low. Empty uses the theme's own accent.",
+      "maxLength": 4096,
+      "pattern": "^(#[0-9A-Fa-f]{6})?$",
+      "title": "Accent colour",
+      "type": "string"
+    },
+    "branding.company_name": {
+      "default": "",
+      "description": "Name shown in the application.",
+      "maxLength": 4096,
+      "title": "Company name",
+      "type": "string"
+    },
+    "branding.docs_links": {
+      "default": [],
+      "description": "Links shown on the About page, each written as Label|https://address. Entries that aren't https:// are left out.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Internal documentation links",
+      "type": "array"
+    },
+    "branding.helpdesk_email": {
+      "default": "",
+      "description": "Helpdesk email address, shown on the About page.",
+      "maxLength": 4096,
+      "title": "Helpdesk email",
+      "type": "string"
+    },
+    "branding.helpdesk_name": {
+      "default": "",
+      "description": "Who helps people here; shown on the About page with the contact details below.",
+      "maxLength": 4096,
+      "title": "Helpdesk name",
+      "type": "string"
+    },
+    "branding.helpdesk_phone": {
+      "default": "",
+      "description": "Helpdesk phone number, shown on the About page.",
+      "maxLength": 4096,
+      "title": "Helpdesk phone",
+      "type": "string"
+    },
+    "branding.login_banner": {
+      "default": "",
+      "description": "Text that users must acknowledge when the application starts.",
+      "maxLength": 4096,
+      "title": "Start-up notice",
+      "type": "string"
+    },
+    "branding.logo_path": {
+      "default": "",
+      "description": "Where the company logo is: an https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it.",
+      "maxLength": 4096,
+      "title": "Logo file",
+      "type": "string"
+    },
+    "branding.logo_sha256": {
+      "default": "",
+      "description": "SHA-256 of the logo file. When it doesn't match, the default logo is used. Required for a logo from https://.",
+      "maxLength": 4096,
+      "pattern": "^([0-9A-Fa-f]{64})?$",
+      "title": "Logo file SHA-256",
+      "type": "string"
+    },
+    "branding.notice_must_accept": {
+      "default": false,
+      "description": "When on, the start-up notice must be accepted; declining it closes Shellglow.",
+      "title": "Notice must be accepted",
+      "type": "boolean"
+    },
+    "branding.splash_logo_path": {
+      "default": "",
+      "description": "Logo shown for a moment while Shellglow opens. Same rules as the logo file.",
+      "maxLength": 4096,
+      "title": "Start-up logo",
+      "type": "string"
+    },
+    "branding.splash_logo_sha256": {
+      "default": "",
+      "description": "SHA-256 of the start-up logo.",
+      "maxLength": 4096,
+      "pattern": "^([0-9A-Fa-f]{64})?$",
+      "title": "Start-up logo SHA-256",
+      "type": "string"
+    },
+    "branding.support_url": {
+      "default": "",
+      "description": "The helpdesk's web address, shown on the About page. It must start with https://.",
+      "maxLength": 4096,
+      "pattern": "^(https://\\S+)?$",
+      "title": "Support address",
+      "type": "string"
+    },
+    "branding.welcome_message": {
+      "default": "",
+      "description": "A message shown once each time Shellglow starts, and on the About page.",
+      "maxLength": 4096,
+      "title": "Welcome message",
+      "type": "string"
+    },
+    "branding.window_title_suffix": {
+      "default": "",
+      "description": "Added to the window title after a dot, for example Shellglow · Acme.",
+      "maxLength": 4096,
+      "title": "Window title suffix",
+      "type": "string"
+    },
+    "forwarding.allow_non_loopback_bind": {
+      "default": false,
+      "description": "Allows forwarded ports to listen on addresses other computers can reach.",
+      "title": "Allow forwards reachable from the network",
+      "type": "boolean"
+    },
+    "forwarding.auto_start": {
+      "default": true,
+      "description": "Starts saved port forwards that are marked to start with the application.",
+      "title": "Start saved forwards automatically",
+      "type": "boolean"
+    },
+    "forwarding.enabled": {
+      "default": true,
+      "description": "Allows local, remote and dynamic SSH port forwarding.",
+      "title": "Allow port forwarding",
+      "type": "boolean"
+    },
+    "history.enabled": {
+      "default": true,
+      "description": "Keeps a local history of connections and commands.",
+      "title": "Keep connection and command history",
+      "type": "boolean"
+    },
+    "hosts.check_reachability": {
+      "default": true,
+      "description": "Now and then, Shellglow opens one connection to each saved host's port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer's shells are never checked.",
+      "title": "Show which hosts are offline",
+      "type": "boolean"
+    },
+    "hosts.hide_grouped": {
+      "default": false,
+      "description": "Hosts in a group show only inside their group, also while searching or filtering by tag. Set with Hide grouped on the Hosts page.",
+      "title": "Hide grouped hosts",
+      "type": "boolean"
+    },
+    "hosts.hide_offline": {
+      "default": false,
+      "description": "Leaves hosts that don't answer out of the Hosts page. Set with Hide offline on that page.",
+      "title": "Hide offline hosts",
+      "type": "boolean"
+    },
+    "hosts.managed_refresh_minutes": {
+      "default": 60,
+      "description": "Minutes between fetches of the managed host directory. The last good copy is used meanwhile, and at start.",
+      "maximum": 10080,
+      "minimum": 5,
+      "title": "Managed host directory refresh",
+      "type": "integer"
+    },
+    "hosts.managed_source": {
+      "default": "",
+      "description": "Where the organisation's host list is: an https:// address, a local path or a shared folder (never http://). It follows policy/managed-hosts.schema.json and shows read-only under Managed by your organisation. Empty shows none.",
+      "maxLength": 4096,
+      "title": "Managed host directory",
+      "type": "string"
+    },
+    "keyboard.shortcuts": {
+      "default": [],
+      "description": "Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can't be changed. Settings, Keyboard shortcuts lists the actions.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Changed keyboard shortcuts",
+      "type": "array"
+    },
+    "logs.min_keep_days": {
+      "default": 0,
+      "description": "Logs younger than this can't be deleted, by hand, by age or to make room. 0 lets them be deleted at any time.",
+      "maximum": 3650,
+      "minimum": 0,
+      "title": "Keep logs at least (days)",
+      "type": "integer"
+    },
+    "logs.retention_days": {
+      "default": 90,
+      "description": "Logs older than this are removed. 0 keeps them forever.",
+      "maximum": 3650,
+      "minimum": 0,
+      "title": "Delete logs after (days)",
+      "type": "integer"
+    },
+    "logs.sessions_enabled": {
+      "default": true,
+      "description": "Keeps a local list of the sessions that were opened, for History.",
+      "title": "Keep session logs",
+      "type": "boolean"
+    },
+    "logs.space_mb": {
+      "default": 2048,
+      "description": "How much all session logs together may take. 0 means no limit.",
+      "maximum": 1000000,
+      "minimum": 0,
+      "title": "Space for all logs (MB)",
+      "type": "integer"
+    },
+    "logs.when_full": {
+      "default": "delete_oldest",
+      "description": "Logs younger than the days to keep, and bookmarked ones, are never deleted to make room.",
+      "enum": [
+        "delete_oldest",
+        "stop"
+      ],
+      "title": "When the space is full",
+      "type": "string"
+    },
+    "macros.enabled": {
+      "default": true,
+      "description": "Allows recording and replaying of keystrokes.",
+      "title": "Allow macros",
+      "type": "boolean"
+    },
+    "notices.ai_questions": {
+      "default": true,
+      "description": "Shows a notification of the system when an AI program asks for something and Shellglow isn't in front. The question is answered in Shellglow.",
+      "title": "Tell me when an AI program is waiting",
+      "type": "boolean"
+    },
+    "secrets.allow_installers": {
+      "default": true,
+      "description": "When a password manager's program is missing (Proton Pass's pass-cli), offers to run its maker's official installer in a terminal tab the person watches, after asking. Off hides that offer; the installation page and the command are still shown.",
+      "title": "Offer to install a password manager's program",
+      "type": "boolean"
+    },
+    "servers.allow_non_loopback": {
+      "default": false,
+      "description": "When off, only programs on this computer can reach your servers.",
+      "title": "Let other computers connect",
+      "type": "boolean"
+    },
+    "servers.cron": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It runs commands at set times.",
+      "title": "Enable the scheduler",
+      "type": "boolean"
+    },
+    "servers.dhcp": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It hands addresses to devices on your network.",
+      "title": "Enable the DHCP server",
+      "type": "boolean"
+    },
+    "servers.dns": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It answers names from a list.",
+      "title": "Enable the DNS server",
+      "type": "boolean"
+    },
+    "servers.enabled": {
+      "default": false,
+      "description": "Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.",
+      "title": "Enable local servers",
+      "type": "boolean"
+    },
+    "servers.ftp": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It shares a folder over FTP.",
+      "title": "Enable the FTP server",
+      "type": "boolean"
+    },
+    "servers.http": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It shares a folder as a web page.",
+      "title": "Enable the HTTP server",
+      "type": "boolean"
+    },
+    "servers.iperf": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. Another Shellglow can measure the network with it.",
+      "title": "Enable the speed test server",
+      "type": "boolean"
+    },
+    "servers.ntp": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It tells devices this computer's time.",
+      "title": "Enable the NTP server",
+      "type": "boolean"
+    },
+    "servers.ssh": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It shares a folder over SFTP.",
+      "title": "Enable the SSH server",
+      "type": "boolean"
+    },
+    "servers.syslog": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. Devices send it their log lines, which are kept in a file.",
+      "title": "Enable the syslog server",
+      "type": "boolean"
+    },
+    "servers.telnet": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It opens a terminal on this computer, unencrypted.",
+      "title": "Enable the Telnet server",
+      "type": "boolean"
+    },
+    "servers.tftp": {
+      "default": false,
+      "description": "Lets you start it from Local Servers. It sends files to network devices.",
+      "title": "Enable the TFTP server",
+      "type": "boolean"
+    },
+    "sessions.allowed_protocols": {
+      "default": [
+        "ssh",
+        "sftp",
+        "local_shell",
+        "wsl",
+        "telnet",
+        "rlogin",
+        "serial",
+        "mosh",
+        "ftp",
+        "s3",
+        "rdp",
+        "vnc",
+        "browser"
+      ],
+      "description": "Session types that may be opened. The \"Disable\" settings below are applied on top of this list.",
+      "items": {
+        "enum": [
+          "ssh",
+          "sftp",
+          "local_shell",
+          "wsl",
+          "telnet",
+          "rlogin",
+          "serial",
+          "mosh",
+          "ftp",
+          "s3",
+          "rdp",
+          "vnc",
+          "browser"
+        ],
+        "type": "string"
+      },
+      "title": "Allowed session types",
+      "type": "array"
+    },
+    "sessions.disable_browser": {
+      "default": false,
+      "description": "Blocks browser sessions.",
+      "title": "Disable browser sessions",
+      "type": "boolean"
+    },
+    "sessions.disable_ftp": {
+      "default": false,
+      "description": "Blocks FTP sessions.",
+      "title": "Disable FTP sessions",
+      "type": "boolean"
+    },
+    "sessions.disable_local_shell": {
+      "default": false,
+      "description": "Blocks terminals that run on this computer.",
+      "title": "Disable local terminals",
+      "type": "boolean"
+    },
+    "sessions.disable_mosh": {
+      "default": false,
+      "description": "Blocks Mosh sessions.",
+      "title": "Disable Mosh sessions",
+      "type": "boolean"
+    },
+    "sessions.disable_rdp": {
+      "default": false,
+      "description": "Blocks RDP sessions.",
+      "title": "Disable RDP sessions",
+      "type": "boolean"
+    },
+    "sessions.disable_s3": {
+      "default": false,
+      "description": "Blocks sessions to S3 storage.",
+      "title": "Disable S3 sessions",
+      "type": "boolean"
+    },
+    "sessions.disable_serial": {
+      "default": false,
+      "description": "Blocks serial port sessions.",
+      "title": "Disable serial sessions",
+      "type": "boolean"
+    },
+    "sessions.disable_telnet_rlogin": {
+      "default": false,
+      "description": "Blocks Telnet and rlogin sessions, which are not encrypted.",
+      "title": "Disable Telnet and rlogin",
+      "type": "boolean"
+    },
+    "sessions.disable_vnc": {
+      "default": false,
+      "description": "Blocks VNC sessions.",
+      "title": "Disable VNC sessions",
+      "type": "boolean"
+    },
+    "sftp.confirm_overwrite": {
+      "default": true,
+      "description": "Asks before replacing a file that already exists.",
+      "title": "Confirm before overwriting",
+      "type": "boolean"
+    },
+    "sftp.enabled": {
+      "default": true,
+      "description": "Allows the file browser and SFTP transfers.",
+      "title": "Allow SFTP",
+      "type": "boolean"
+    },
+    "sftp.follow_terminal": {
+      "default": true,
+      "description": "Moves the file browser to the folder the terminal is in.",
+      "title": "Follow the terminal folder",
+      "type": "boolean"
+    },
+    "sftp.max_parallel": {
+      "default": 4,
+      "description": "How many files are transferred at the same time.",
+      "maximum": 32,
+      "minimum": 1,
+      "title": "Parallel transfers",
+      "type": "integer"
+    },
+    "sftp.preserve_dates": {
+      "default": true,
+      "description": "Keeps modification dates when transferring files.",
+      "title": "Keep file dates",
+      "type": "boolean"
+    },
+    "sftp.show_hidden": {
+      "default": false,
+      "description": "Shows hidden files in the file browser.",
+      "title": "Show hidden files",
+      "type": "boolean"
+    },
+    "sharing.enabled": {
+      "default": true,
+      "description": "Allows saving hosts and snippets to shared folders. Secrets are never included.",
+      "title": "Allow sharing",
+      "type": "boolean"
+    },
+    "sharing.locations": {
+      "default": [],
+      "description": "Folders that may be used for sharing. Empty allows any folder.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Shared folders",
+      "type": "array"
+    },
+    "snippets.enabled": {
+      "default": true,
+      "description": "Allows saved commands.",
+      "title": "Allow snippets",
+      "type": "boolean"
+    },
+    "ssh.agent": {
+      "default": "system",
+      "description": "Which SSH agent supplies keys.",
+      "enum": [
+        "off",
+        "system"
+      ],
+      "title": "SSH agent",
+      "type": "string"
+    },
+    "ssh.agent_forwarding": {
+      "default": false,
+      "description": "Lets remote hosts use keys from the local agent.",
+      "title": "Forward the SSH agent",
+      "type": "boolean"
+    },
+    "ssh.allow_legacy_algorithms": {
+      "default": false,
+      "description": "Lets users turn on old, weaker algorithms for hosts that need them.",
+      "title": "Allow legacy algorithms",
+      "type": "boolean"
+    },
+    "ssh.auto_reconnect": {
+      "default": true,
+      "description": "Reconnects when a connection drops.",
+      "title": "Reconnect automatically",
+      "type": "boolean"
+    },
+    "ssh.ciphers": {
+      "default": [
+        "chacha20-poly1305@openssh.com",
+        "aes256-gcm@openssh.com",
+        "aes256-ctr",
+        "aes192-ctr",
+        "aes128-ctr",
+        "aes256-cbc",
+        "aes128-cbc"
+      ],
+      "description": "SSH ciphers Shellglow may offer. Policy can only remove ciphers. The CBC ones are offered only to hosts that allow older algorithms.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Ciphers allowed",
+      "type": "array"
+    },
+    "ssh.compression": {
+      "default": false,
+      "description": "Compresses SSH traffic. Useful on slow links.",
+      "title": "Compression",
+      "type": "boolean"
+    },
+    "ssh.host_key_algorithms": {
+      "default": [
+        "ssh-ed25519",
+        "ecdsa-sha2-nistp256",
+        "ecdsa-sha2-nistp384",
+        "ecdsa-sha2-nistp521",
+        "rsa-sha2-512",
+        "rsa-sha2-256",
+        "ssh-rsa"
+      ],
+      "description": "Kinds of server key Shellglow may accept. Policy can only remove kinds. ssh-rsa (RSA with SHA-1) is offered only to hosts that allow older algorithms.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Host key types allowed",
+      "type": "array"
+    },
+    "ssh.keepalive_secs": {
+      "default": 60,
+      "description": "How often to send a keep-alive message. 0 turns it off.",
+      "maximum": 86400,
+      "minimum": 0,
+      "title": "Keep-alive interval (seconds)",
+      "type": "integer"
+    },
+    "ssh.kex": {
+      "default": [
+        "mlkem768x25519-sha256",
+        "curve25519-sha256",
+        "curve25519-sha256@libssh.org",
+        "diffie-hellman-group-exchange-sha256",
+        "diffie-hellman-group18-sha512",
+        "diffie-hellman-group17-sha512",
+        "diffie-hellman-group16-sha512",
+        "diffie-hellman-group15-sha512",
+        "diffie-hellman-group14-sha256",
+        "diffie-hellman-group-exchange-sha1",
+        "diffie-hellman-group14-sha1",
+        "diffie-hellman-group1-sha1"
+      ],
+      "description": "SSH key exchange methods Shellglow may offer. Policy can only remove methods. The SHA-1 ones are offered only to hosts that allow older algorithms.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Key exchange methods allowed",
+      "type": "array"
+    },
+    "ssh.macs": {
+      "default": [
+        "hmac-sha2-512-etm@openssh.com",
+        "hmac-sha2-256-etm@openssh.com",
+        "hmac-sha2-512",
+        "hmac-sha2-256",
+        "hmac-sha1"
+      ],
+      "description": "SSH message authentication codes Shellglow may offer. Policy can only remove them. hmac-sha1 is offered only to hosts that allow older algorithms.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Message checks (MACs) allowed",
+      "type": "array"
+    },
+    "ssh.monitoring": {
+      "default": true,
+      "description": "Shows processor, memory, disk and network use of the connected host.",
+      "title": "Remote monitoring",
+      "type": "boolean"
+    },
+    "ssh.monitoring_interval_secs": {
+      "default": 5,
+      "description": "How often remote monitoring figures are refreshed. Left alone, a little over once a second.",
+      "maximum": 3600,
+      "minimum": 1,
+      "title": "Monitoring interval (seconds)",
+      "type": "integer"
+    },
+    "ssh.post_quantum": {
+      "default": true,
+      "description": "Prefers key exchange methods that resist future quantum computers.",
+      "title": "Post-quantum key exchange",
+      "type": "boolean"
+    },
+    "ssh.reconnect_max_delay_secs": {
+      "default": 60,
+      "description": "Waits get longer after each failed attempt, up to this limit.",
+      "maximum": 3600,
+      "minimum": 1,
+      "title": "Longest wait between reconnects (seconds)",
+      "type": "integer"
+    },
+    "ssh.strict_host_keys": {
+      "default": "ask",
+      "description": "What to do with a host key not seen before. A changed key is never accepted silently.",
+      "enum": [
+        "ask",
+        "accept_new",
+        "strict"
+      ],
+      "title": "Unknown host keys",
+      "type": "string"
+    },
+    "ssh.x11_forwarding": {
+      "default": false,
+      "description": "Shows remote graphical programs on an X server installed on this computer.",
+      "title": "X11 forwarding",
+      "type": "boolean"
+    },
+    "terminal.activity_marker": {
+      "default": true,
+      "description": "Shows a marker on background tabs that have new output.",
+      "title": "Mark tabs with new output",
+      "type": "boolean"
+    },
+    "terminal.bell": {
+      "default": "visual",
+      "description": "What happens when a program rings the terminal bell.",
+      "enum": [
+        "none",
+        "visual",
+        "sound"
+      ],
+      "title": "Terminal bell",
+      "type": "string"
+    },
+    "terminal.bold_is_bright": {
+      "default": false,
+      "description": "Uses the bright variant of a colour for bold text.",
+      "title": "Show bold text in bright colours",
+      "type": "boolean"
+    },
+    "terminal.bracketed_paste": {
+      "default": true,
+      "description": "Marks pasted text so that programs supporting it do not run it as typed input.",
+      "title": "Bracketed paste",
+      "type": "boolean"
+    },
+    "terminal.confirm_close_running": {
+      "default": true,
+      "description": "Asks before closing a tab whose session is still running.",
+      "title": "Confirm before closing a running session",
+      "type": "boolean"
+    },
+    "terminal.copy_on_select": {
+      "default": false,
+      "description": "Copies text to the clipboard as soon as it is selected.",
+      "title": "Copy on select",
+      "type": "boolean"
+    },
+    "terminal.cursor_blink": {
+      "default": false,
+      "description": "Makes the terminal cursor blink.",
+      "title": "Blinking cursor",
+      "type": "boolean"
+    },
+    "terminal.cursor_shape": {
+      "default": "block",
+      "description": "Shape of the terminal cursor.",
+      "enum": [
+        "block",
+        "bar",
+        "underline"
+      ],
+      "title": "Cursor shape",
+      "type": "string"
+    },
+    "terminal.detect_dangerous_paste": {
+      "default": true,
+      "description": "Asks for confirmation before pasting text that looks like a destructive command or hides control characters.",
+      "title": "Warn about dangerous pastes",
+      "type": "boolean"
+    },
+    "terminal.font_family": {
+      "default": "JetBrains Mono",
+      "description": "Font used in terminals.",
+      "maxLength": 4096,
+      "title": "Terminal font",
+      "type": "string"
+    },
+    "terminal.font_size": {
+      "default": 13,
+      "description": "Size of terminal text, in points.",
+      "maximum": 72,
+      "minimum": 6,
+      "title": "Terminal font size",
+      "type": "integer"
+    },
+    "terminal.hyperlinks": {
+      "default": true,
+      "description": "Makes links in terminal output clickable.",
+      "title": "Clickable links",
+      "type": "boolean"
+    },
+    "terminal.keyword_highlighting": {
+      "default": true,
+      "description": "Colours words such as \"error\" and \"warning\", and addresses, in terminal output.",
+      "title": "Highlight keywords",
+      "type": "boolean"
+    },
+    "terminal.ligatures": {
+      "default": false,
+      "description": "Joins character sequences into ligatures when the font has them.",
+      "title": "Font ligatures",
+      "type": "boolean"
+    },
+    "terminal.log_folder": {
+      "default": "",
+      "description": "Folder for terminal logs. Empty uses the Shellglow data folder.",
+      "maxLength": 4096,
+      "title": "Terminal log folder",
+      "type": "string"
+    },
+    "terminal.log_output": {
+      "default": false,
+      "description": "Saves the output of every terminal to a file.",
+      "title": "Log terminal output",
+      "type": "boolean"
+    },
+    "terminal.log_timestamps": {
+      "default": true,
+      "description": "Adds the time to each logged line.",
+      "title": "Timestamps in terminal logs",
+      "type": "boolean"
+    },
+    "terminal.osc52_clipboard": {
+      "default": "write",
+      "description": "Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.",
+      "enum": [
+        "off",
+        "write",
+        "read_write"
+      ],
+      "title": "Clipboard access by remote programs",
+      "type": "string"
+    },
+    "terminal.paste_delay_ms": {
+      "default": 0,
+      "description": "Wait after each pasted line, in milliseconds. Helps slow serial devices keep up.",
+      "maximum": 5000,
+      "minimum": 0,
+      "title": "Delay between pasted lines (ms)",
+      "type": "integer"
+    },
+    "terminal.right_click_paste": {
+      "default": false,
+      "description": "Pastes the clipboard when the right mouse button is pressed, instead of opening a menu.",
+      "title": "Paste with right click",
+      "type": "boolean"
+    },
+    "terminal.scrollback_lines": {
+      "default": 100000,
+      "description": "How many lines each terminal keeps after they scroll off the top.",
+      "maximum": 1000000,
+      "minimum": 0,
+      "title": "Scrollback lines",
+      "type": "integer"
+    },
+    "terminal.theme": {
+      "default": "auto",
+      "description": "Colours used in terminals. Auto matches the interface theme.",
+      "maxLength": 4096,
+      "title": "Terminal colour scheme",
+      "type": "string"
+    },
+    "terminal.warn_multiline_paste": {
+      "default": true,
+      "description": "Asks for confirmation before pasting text that has more than one line.",
+      "title": "Warn before pasting several lines",
+      "type": "boolean"
+    },
+    "terminal.word_delimiters": {
+      "default": " \t()[]{}<>'\",;|",
+      "description": "Characters that end a word when double-clicking to select.",
+      "maxLength": 4096,
+      "title": "Word delimiters",
+      "type": "string"
+    },
+    "tools.network_scanner": {
+      "default": true,
+      "description": "Allows scanning a network for hosts.",
+      "title": "Allow the network scanner",
+      "type": "boolean"
+    },
+    "tools.port_scanner": {
+      "default": true,
+      "description": "Allows scanning a host for open ports.",
+      "title": "Allow the port scanner",
+      "type": "boolean"
+    },
+    "tools.wake_on_lan": {
+      "default": true,
+      "description": "Allows sending Wake-on-LAN packets.",
+      "title": "Allow Wake-on-LAN",
+      "type": "boolean"
+    },
+    "ui.close_to_tray": {
+      "default": "ask",
+      "description": "Shellglow can keep running in the system tray, so connections, forwarding and servers stay on.",
+      "enum": [
+        "ask",
+        "tray",
+        "quit"
+      ],
+      "title": "When the window is closed",
+      "type": "string"
+    },
+    "ui.language": {
+      "default": "auto",
+      "description": "Language of the window. Auto follows the system.",
+      "enum": [
+        "auto",
+        "en",
+        "pt-PT",
+        "de",
+        "fr"
+      ],
+      "title": "Display language",
+      "type": "string"
+    },
+    "ui.reduced_motion": {
+      "default": false,
+      "description": "Turns off interface animations. The operating system setting is always honoured as well.",
+      "title": "Reduce motion",
+      "type": "boolean"
+    },
+    "ui.reduced_transparency": {
+      "default": false,
+      "description": "Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well.",
+      "title": "Reduce transparency",
+      "type": "boolean"
+    },
+    "ui.text_scale_percent": {
+      "default": 100,
+      "description": "Size of interface text. An organisation may set any size from 80 to 200 percent.",
+      "maximum": 200,
+      "minimum": 80,
+      "title": "Text size",
+      "type": "integer"
+    },
+    "ui.theme": {
+      "default": "auto",
+      "description": "Colours of the window. Auto follows the system.",
+      "enum": [
+        "auto",
+        "dark",
+        "light",
+        "high_contrast"
+      ],
+      "title": "Colour theme",
+      "type": "string"
+    },
+    "updates.check": {
+      "default": true,
+      "description": "Looks for a new version on the project's GitHub page once a day, and offers it in the title bar.",
+      "title": "Check for updates",
+      "type": "boolean"
+    },
+    "vault.allow_os_unlock": {
+      "default": true,
+      "description": "Allows opening the vault with the signed-in account alone, without the master password.",
+      "title": "Allow unlocking with the account",
+      "type": "boolean"
+    },
+    "vault.allow_pin": {
+      "default": true,
+      "description": "Allows a PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault, and beside it, encrypted, when it may open Shellglow at start.",
+      "title": "Allow a PIN",
+      "type": "boolean"
+    },
+    "vault.allow_recovery_code": {
+      "default": true,
+      "description": "Offers a recovery code when a vault is made. It opens the vault on any computer, for when the password or the account is lost.",
+      "title": "Allow a recovery code",
+      "type": "boolean"
+    },
+    "vault.app_lock": {
+      "default": false,
+      "description": "Hides the whole application, not only the secrets, while the vault is locked.",
+      "title": "Lock the application with the vault",
+      "type": "boolean"
+    },
+    "vault.auto_lock_minutes": {
+      "default": 15,
+      "description": "Locks the vault after this long without use, or never.",
+      "maximum": 1440,
+      "minimum": 0,
+      "title": "Lock the vault after (minutes)",
+      "type": "integer"
+    },
+    "vault.kdf_profile": {
+      "default": "rfc9106-first",
+      "description": "How hard the master password is to guess from a stolen vault file. Computers with less than 8 GiB of memory always use the second option.",
+      "enum": [
+        "rfc9106-first",
+        "rfc9106-second"
+      ],
+      "title": "Master password hardening",
+      "type": "string"
+    },
+    "vault.max_cache_seconds": {
+      "default": 3600,
+      "description": "The most Keep passwords from password managers may be set to, in seconds. 0 forbids keeping them.",
+      "maximum": 86400,
+      "minimum": 0,
+      "title": "Longest time passwords from password managers are kept",
+      "type": "integer"
+    },
+    "vault.min_password_length": {
+      "default": 10,
+      "description": "The fewest characters a new master password may have.",
+      "maximum": 128,
+      "minimum": 10,
+      "title": "Shortest master password",
+      "type": "integer"
+    },
+    "vault.onepassword_accounts": {
+      "default": [],
+      "description": "Sign-in addresses (acme.1password.com) or account ids. Empty allows every account.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Allowed 1Password accounts",
+      "type": "array"
+    },
+    "vault.onepassword_vaults": {
+      "default": [],
+      "description": "Vault ids or names. A name allows any vault of that name, also one a person renames to it: list ids for a strict limit. A reference is checked as written, so list both when hosts use either. Empty allows every vault.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Allowed 1Password vaults",
+      "type": "array"
+    },
+    "vault.passbolt_address": {
+      "default": "",
+      "description": "The https address of the Passbolt server passwords are read from. The account's key and passphrase are kept in the built-in vault, never here.",
+      "maxLength": 4096,
+      "title": "Passbolt address",
+      "type": "string"
+    },
+    "vault.pin_attempts": {
+      "default": 5,
+      "description": "Wrong PINs in a row before only the master password unlocks.",
+      "maximum": 10,
+      "minimum": 1,
+      "title": "Wrong PINs allowed",
+      "type": "integer"
+    },
+    "vault.pin_first_open": {
+      "default": true,
+      "description": "Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts.",
+      "title": "Ask for the master password the first time Shellglow opens",
+      "type": "boolean"
+    },
+    "vault.pin_max_hours": {
+      "default": 12,
+      "description": "After this many hours since the master password was typed, the PIN stops working until the master password is typed again.",
+      "maximum": 720,
+      "minimum": 1,
+      "title": "Ask for the master password again after (hours)",
+      "type": "integer"
+    },
+    "vault.pin_min_length": {
+      "default": 4,
+      "description": "The fewest characters a PIN may have, from 4 to 12.",
+      "maximum": 12,
+      "minimum": 4,
+      "title": "Shortest PIN",
+      "type": "integer"
+    },
+    "vault.pin_never_expires": {
+      "default": false,
+      "description": "The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too.",
+      "title": "Never expire",
+      "type": "boolean"
+    },
+    "vault.protonpass_vaults": {
+      "default": [],
+      "description": "Share ids, as in pass://share/item/field. Empty allows every vault.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Allowed Proton Pass vaults",
+      "type": "array"
+    },
+    "vault.provider_cache_seconds": {
+      "default": 0,
+      "description": "Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere.",
+      "maximum": 86400,
+      "minimum": 0,
+      "title": "Keep passwords from password managers",
+      "type": "integer"
+    },
+    "vault.providers": {
+      "default": [
+        "vault"
+      ],
+      "description": "Where passwords may be read from.",
+      "items": {
+        "enum": [
+          "vault",
+          "onepassword",
+          "protonpass",
+          "passbolt",
+          "bitwarden",
+          "keepassxc"
+        ],
+        "type": "string"
+      },
+      "title": "Password managers",
+      "type": "array"
+    },
+    "vault.require_external_provider": {
+      "default": false,
+      "description": "Passwords are never kept in Shellglow's own vault: hosts read them from a password manager, or ask each time.",
+      "title": "Require a password manager",
+      "type": "boolean"
+    },
+    "vault.require_user_binding": {
+      "default": true,
+      "description": "Refuses to create or open a vault that isn't tied to the signed-in account. Turn off only where the computer has no way to tie it.",
+      "title": "Tie the vault to the signed-in account",
+      "type": "boolean"
+    },
+    "vault.required_providers": {
+      "default": [],
+      "description": "Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed.",
+      "items": {
+        "enum": [
+          "vault",
+          "onepassword",
+          "protonpass",
+          "passbolt",
+          "bitwarden",
+          "keepassxc"
+        ],
+        "type": "string"
+      },
+      "title": "Password sources hosts must use",
+      "type": "array"
+    },
+    "vault.save_passwords": {
+      "default": "ask",
+      "description": "Whether passwords typed when connecting are saved in the vault.",
+      "enum": [
+        "ask",
+        "always",
+        "never"
+      ],
+      "title": "Save passwords",
+      "type": "string"
+    }
+  },
+  "title": "Shellglow policy",
+  "type": "object"
+}

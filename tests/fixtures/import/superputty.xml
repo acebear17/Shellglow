@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ArrayOfSessionData xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <SessionData SessionId="Prod/EU/web" SessionName="web" ImageKey="computer" Host="web.example.com" Port="2222" Proto="SSH" PuttySession="Default Settings" Username="deploy" ExtraArgs="-pw hunter2 -i &quot;C:\my keys\web.ppk&quot; -C" />
+  <SessionData SessionId="switch" SessionName="switch" Host="switch.example.com" Port="23" Proto="Telnet" Username="" ExtraArgs="" />
+  <SessionData SessionId="console" SessionName="console" Host="COM7" Port="57600" Proto="Serial" />
+  <SessionData SessionId="odd" SessionName="odd" Host="x" Port="1" Proto="Carrier" />
+</ArrayOfSessionData>

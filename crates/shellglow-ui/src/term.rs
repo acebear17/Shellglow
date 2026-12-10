@@ -1,0 +1,2493 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Tabs, panes, keys, mouse and painting.
+
+use crate::dots::number;
+use crate::ui::{Ui, model, strings, with_ui};
+use crate::{DividerRow, MeterRow, PaneRow, PlainRow, TabRow};
+use shellglow_core::hosts;
+use shellglow_core::live::{Live, Notice, State as LiveState, lock};
+use shellglow_core::model::Id;
+use shellglow_core::monitor::{self, Level};
+use shellglow_core::terminal::highlight::{Highlighter, built_in};
+use shellglow_core::terminal::input::{Key, KeyOptions, Mods, Mouse, encode_key, encode_mouse};
+use shellglow_core::terminal::paste::{self, Checks, Concern};
+use shellglow_core::terminal::render::{Overlay, Renderer};
+use shellglow_core::terminal::{SelectKind, TermEvent, theme};
+use shellglow_core::workspace::{Node, SavedPane, SavedTab, Split, Toward, Workspace, grid};
+use slint::{ComponentHandle, Image, Model, ModelRc, Rgb8Pixel, SharedPixelBuffer, VecModel};
+use std::rc::Rc;
+use std::time::{Duration, Instant};
+
+pub struct Tab {
+    pub id: String,
+    pub title: String,
+    pub color: String,
+    pub pinned: bool,
+    pub layout: Node,
+    pub active: Id,
+    pub focus_mode: bool,
+    pub unseen: bool,
+    pub renamed: bool,
+    /// A new tab: it shows the hosts until one is chosen.
+    pub blank: bool,
+    /// The window it is in: 0 is the main one.
+    pub win: u32,
+}
+
+pub struct PaneView {
+    pub renderer: Renderer,
+    pub rows: Rc<VecModel<Image>>,
+    pub size: (f32, f32),
+    pub chosen: bool,
+    pub last_paint: Instant,
+    pub queued: bool,
+    pub note: String,
+    pub clicks: (Instant, u8, usize, usize),
+    pub dragging: bool,
+    pub focused: bool,
+    /// What Assist shows over this pane, drawn once per change: never in the terminal's rows (ADR 0032 §4).
+    pub assist: crate::assist::Shown,
+}
+
+impl Ui {
+    fn scale(&self) -> f32 {
+        use slint::ComponentHandle;
+        match self.wins.borrow().get(&self.win.get()) {
+            Some(w) => w.window().scale_factor(),
+            None => self.app.window().scale_factor(),
+        }
+    }
+
+    /// The options a session's host works with, its groups' filled in. Asked on every key, so kept.
+    pub fn options_of(&self, s: &Live) -> Option<shellglow_core::model::Options> {
+        let h = s.host.as_deref()?;
+        if let Some(o) = self.options.borrow().get(h) {
+            return Some(o.clone());
+        }
+        let o = hosts::effective(&self.core.host(h)?, &self.core.groups());
+        self.options.borrow_mut().insert(h.to_string(), o.clone());
+        Some(o)
+    }
+
+    /// A renderer dressed for one session.
+    fn view_for(&self, s: &Live) -> Option<PaneView> {
+        let o = self.options_of(s).unwrap_or_default();
+        let set = &self.core.settings;
+        let mut name = o.theme.unwrap_or_else(|| set.text("terminal.theme"));
+        if name == "auto" {
+            name = match self.app.global::<crate::Theme>().get_look() {
+                crate::Look::Light => "Yard Day",
+                crate::Look::Contrast => "High Contrast",
+                crate::Look::Dark => "Yard Night",
+            }
+            .into();
+        }
+        let pt = f32::from(
+            o.font_size.unwrap_or_else(|| u16::try_from(set.int("terminal.font_size")).unwrap_or(13)),
+        );
+        let font = shellglow_core::terminal::fonts::file(&set.text("terminal.font_family"));
+        let size = pt * 1.15 * self.scale();
+        let mut renderer = Renderer::new(size, 1.0, theme::by_name(&name), font.as_deref())
+            .or_else(|| Renderer::new(size, 1.0, theme::default_theme(), None))?;
+        let rules = match o.highlight.as_deref() {
+            Some(r) => r.to_string(),
+            None if set.bool("terminal.keyword_highlighting") => "standard".into(),
+            None => "none".into(),
+        };
+        renderer.set_highlighter(Some(Highlighter::new(&built_in(&rules)).0));
+        let (w, h) = renderer.cell();
+        s.with(|t| t.set_cell_px(w as u16, h as u16));
+        Some(PaneView {
+            renderer,
+            rows: Rc::new(VecModel::default()),
+            size: (0.0, 0.0),
+            chosen: true,
+            last_paint: Instant::now() - Duration::from_secs(1),
+            queued: false,
+            note: String::new(),
+            clicks: (Instant::now() - Duration::from_secs(9), 0, 0, 0),
+            dragging: false,
+            focused: false,
+            assist: crate::assist::Shown::default(),
+        })
+    }
+
+    /// What a session is called in tabs and pane titles: the host's name as it was saved or typed, or for a
+    /// terminal of this computer, the title its program gives itself.
+    pub fn name_of(&self, s: &Live) -> String {
+        let host = s.host.as_deref().and_then(|h| {
+            if let Some(l) = self.labels.borrow().get(h) {
+                return Some(l.clone());
+            }
+            let label = self.core.host(h).map(|x| x.label)?;
+            self.labels.borrow_mut().insert(h.to_string(), label.clone());
+            Some(label)
+        });
+        host.filter(|l| !l.is_empty()).unwrap_or_else(|| s.title())
+    }
+    /// A pane's title: its name, and what the server says it is doing.
+    fn pane_title(&self, s: &Live) -> String {
+        let (name, live) = (self.name_of(s), s.title());
+        if live.is_empty() || live == name { name } else { format!("{name}  ·  {live}") }
+    }
+
+    // ---- opening ----
+
+    fn add_tab(self: &Rc<Self>, s: &Live) {
+        let Some(v) = self.view_for(s) else {
+            self.core.close_session(&s.id);
+            return;
+        };
+        let color = s.host.as_deref().and_then(|h| self.core.host(h)).map(|h| h.color).unwrap_or_default();
+        {
+            let mut st = self.state.borrow_mut();
+            st.views.insert(s.id.clone(), v);
+            let tab = Tab {
+                id: s.id.clone(),
+                title: self.name_of(s),
+                color,
+                pinned: false,
+                layout: Node::pane(&s.id),
+                active: s.id.clone(),
+                focus_mode: false,
+                unseen: false,
+                renamed: false,
+                blank: false,
+                win: 0,
+            };
+            // A host chosen in a new tab opens in that tab.
+            let here = st.at(0);
+            let on_hosts = self.app.global::<crate::Api>().get_page() == "hosts";
+            match st.tabs.get_mut(here) {
+                Some(t) if t.blank && on_hosts => *t = tab,
+                _ => {
+                    st.tabs.push(tab);
+                    st.tab = st.tabs.len() - 1;
+                }
+            }
+        }
+        self.within(0, || {
+            self.api().set_page("terminal".into());
+            self.close_sheet();
+            self.refresh_tabs();
+            self.refresh_panes();
+        });
+    }
+    pub fn open_in_tab(self: &Rc<Self>, host: &str) {
+        match self.core.open_host(host, (100, 30)) {
+            Ok(s) => self.add_tab(&s),
+            Err(e) => self.toast_error(&e),
+        }
+    }
+    pub fn show_session(self: &Rc<Self>, s: &Live) {
+        self.add_tab(s);
+    }
+    /// A new tab starts where every connection starts: the hosts.
+    pub fn new_tab(self: &Rc<Self>) {
+        let title = self.say("new-tab", "", "");
+        self.in_main(|| {
+            {
+                let mut st = self.state.borrow_mut();
+                st.next += 1;
+                let id = format!("new-{}", st.next);
+                st.tabs.push(Tab {
+                    layout: Node::pane(&id),
+                    active: id.clone(),
+                    id,
+                    title,
+                    color: String::new(),
+                    pinned: false,
+                    focus_mode: false,
+                    unseen: false,
+                    renamed: false,
+                    blank: true,
+                    win: 0,
+                });
+                st.tab = st.tabs.len() - 1;
+                st.group = None;
+            }
+            self.show_blank();
+        });
+    }
+    /// The hosts, ready for typing.
+    fn show_blank(self: &Rc<Self>) {
+        let a = self.api();
+        a.set_host_search("".into());
+        self.go("hosts");
+        a.set_host_turn(a.get_host_turn() + 1);
+        self.refresh_tabs();
+    }
+    /// Open the first shell of this computer.
+    pub fn local_shell(self: &Rc<Self>) {
+        if let Some(p) = self.core.shells().into_iter().next() {
+            self.new_shell(&p.label);
+        }
+    }
+    pub fn new_shell(self: &Rc<Self>, label: &str) {
+        if let Some(p) = self.core.shells().into_iter().find(|p| p.label == label) {
+            match self.core.open_program(p, (100, 30)) {
+                Ok(s) => {
+                    self.add_tab(&s);
+                    self.core.remember_shell(label);
+                }
+                Err(e) => self.toast_error(&e),
+            }
+        }
+    }
+
+    /// Put the first demo session beside the second, in one tab.
+    pub fn demo_join(self: &Rc<Self>, other: &str) {
+        {
+            let mut st = self.state.borrow_mut();
+            st.tabs.retain(|t| t.id != other);
+            st.tab = 0;
+            if let Some(t) = st.tabs.first_mut() {
+                let me = t.active.clone();
+                t.layout.split(&me, other, Split::Columns);
+                t.layout.set_ratio(&[], 0.6);
+            }
+        }
+        self.refresh_tabs();
+        self.refresh_panes();
+    }
+
+    // ---- tabs ----
+
+    pub fn refresh_tabs(&self) {
+        let wins: Vec<u32> = std::iter::once(0).chain(self.wins.borrow().keys().copied()).collect();
+        for win in wins {
+            self.refresh_strip(win);
+        }
+    }
+    /// The tab strip of one window.
+    fn refresh_strip(&self, win: u32) {
+        let st = self.state.borrow();
+        let front = st.at(win);
+        let rows: Vec<TabRow> = st
+            .tabs
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.win == win)
+            .map(|(i, t)| {
+                let none = if t.blank { -1 } else { 3 };
+                // The mark stays while any session of the tab was used by an AI program.
+                let ai = t.layout.panes().iter().find_map(|p| self.core.session(p).and_then(|s| s.ai_user()));
+                TabRow {
+                    ai_used: ai.is_some(),
+                    ai: ai.unwrap_or_default().into(),
+                    id: t.id.as_str().into(),
+                    title: t.title.as_str().into(),
+                    icon: if t.blank { "new" } else { "terminal" }.into(),
+                    state: self.core.session(&t.active).map_or(none, |s| number(&s.state())),
+                    active: i == front,
+                    unseen: t.unseen,
+                    tone: t.color.as_str().into(),
+                    panes: t.layout.panes().len() as i32,
+                }
+            })
+            .collect();
+        if let Some(w) = self.wins.borrow().get(&win) {
+            w.set_name(st.tabs.get(front).map(|t| t.title.clone()).unwrap_or_default().into());
+        }
+        let terminals = st.tabs.iter().filter(|t| t.win == 0 && !t.blank).count() as i32;
+        drop(st);
+        let old = match self.tab_lists.borrow().get(&win) {
+            Some(l) if win != 0 => l.clone(),
+            _ => self.tab_rows.clone(),
+        };
+        self.within(win, || {
+            self.api().set_lone(win != 0 && rows.len() == 1);
+            self.api().set_terminals(terminals);
+            // The robot button follows the tab in front.
+            self.refresh_assist();
+        });
+        // Rows change in place: a new list would end the drag that is going on.
+        let same = old.row_count() == rows.len() && old.iter().zip(&rows).all(|(a, b)| a.id == b.id);
+        if same {
+            for (i, r) in rows.into_iter().enumerate() {
+                if old.row_data(i).as_ref() != Some(&r) {
+                    old.set_row_data(i, r);
+                }
+            }
+        } else {
+            old.set_vec(rows);
+        }
+    }
+    pub fn pick_tab(self: &Rc<Self>, i: usize) {
+        let win = {
+            let mut st = self.state.borrow_mut();
+            let Some(t) = st.tabs.get_mut(i) else { return };
+            t.unseen = false;
+            let win = t.win;
+            let id = t.id.clone();
+            if win == 0 {
+                st.tab = i;
+            } else {
+                st.fronts.insert(win, id);
+            }
+            win
+        };
+        // In another window: bring that forward.
+        if win != self.win.get()
+            && let Some(w) = self.wins.borrow().get(&win)
+        {
+            crate::raise(w.window());
+        }
+        self.within(win, || {
+            if self.state.borrow().tabs.get(i).is_some_and(|t| t.blank) {
+                return self.show_blank();
+            }
+            self.api().set_page("terminal".into());
+            self.find_close();
+            self.refresh_tabs();
+            self.refresh_panes();
+        });
+    }
+    pub fn tab_index(&self, id: &str) -> Option<usize> {
+        self.state.borrow().tabs.iter().position(|t| t.id == id)
+    }
+    /// Put a tab at a place among the tabs of its window.
+    pub fn place_tab(&self, id: &str, to: i32) {
+        {
+            let mut st = self.state.borrow_mut();
+            let front = st.tabs.get(st.tab).map(|t| t.id.clone());
+            let Some(i) = st.tabs.iter().position(|t| t.id == id) else { return };
+            let t = st.tabs.remove(i);
+            let at = st.tabs_of(t.win).get(to.max(0) as usize).copied().unwrap_or(st.tabs.len());
+            st.tabs.insert(at, t);
+            if let Some(n) = front.and_then(|f| st.tabs.iter().position(|t| t.id == f)) {
+                st.tab = n;
+            }
+        }
+        self.refresh_tabs();
+    }
+    pub fn next_tab(self: &Rc<Self>, by: i32) {
+        let next = {
+            let st = self.state.borrow();
+            let win = self.win.get();
+            let list = st.tabs_of(win);
+            let front = st.at(win);
+            let n = list.len() as i32;
+            let at = list.iter().position(|i| *i == front).unwrap_or(0) as i32;
+            if n == 0 { None } else { list.get((at + by).rem_euclid(n) as usize).copied() }
+        };
+        if let Some(i) = next {
+            self.pick_tab(i);
+        }
+    }
+
+    // ---- windows of their own ----
+
+    /// Move a tab into a new window. `grab` is where in the tab the pointer holds it: then the window
+    /// follows the pointer, as a browser's does.
+    pub fn detach_tab(self: &Rc<Self>, id: &str, grab: Option<(f32, f32)>) {
+        let Some(i) = self.tab_index(id) else { return };
+        let from = match self.state.borrow().tabs.get(i) {
+            Some(t) if !t.blank => t.win,
+            _ => return,
+        };
+        if grab.is_some() {
+            // The old window is done with this press.
+            self.let_go(from);
+        }
+        let win = {
+            let mut st = self.state.borrow_mut();
+            st.next += 1;
+            st.next as u32
+        };
+        let Some(w) = crate::new_window(self, win) else { return };
+        let size = self.within(from, || match self.wins.borrow().get(&from) {
+            Some(w) => w.window().size(),
+            None => self.app.window().size(),
+        });
+        if let Some(t) = self.state.borrow_mut().tabs.get_mut(i) {
+            t.win = win;
+        }
+        self.state.borrow_mut().settle();
+        let list = Rc::new(VecModel::default());
+        w.global::<crate::Api>().set_tabs(ModelRc::from(list.clone()));
+        w.global::<crate::Api>().set_page("terminal".into());
+        w.global::<crate::Api>().set_dock_open(self.within(from, || self.api().get_dock_open()));
+        self.tab_lists.borrow_mut().insert(win, list);
+        // A little smaller than where it came from, in sizes that mean the same on a screen of another
+        // sharpness: the new window may open on another monitor.
+        let k = self.app.window().scale_factor().max(0.25);
+        let wide = (size.width as f32 / k * 0.8).max(640.0);
+        let tall = (size.height as f32 / k * 0.8).max(420.0);
+        w.window().set_size(slint::LogicalSize::new(wide, tall));
+        let (x, y) = self.screen.get();
+        let (gx, gy) = grab.unwrap_or((90.0, 16.0));
+        w.window()
+            .set_position(slint::LogicalPosition::new(x as f32 / k - 8.0 - gx, y as f32 / k - 6.0 - gy));
+        let weak = w.as_weak();
+        self.wins.borrow_mut().insert(win, w);
+        self.dress();
+        self.within(win, || {
+            self.refresh_tabs();
+            self.refresh_panes();
+        });
+        if let Some(w) = self.wins.borrow().get(&win) {
+            let _ = w.show();
+        }
+        if from == 0 {
+            self.after_move();
+        } else if !self.state.borrow().tabs.iter().any(|t| t.win == from) {
+            self.drop_window(from);
+        } else {
+            self.within(from, || self.refresh_panes());
+        }
+        if grab.is_some() {
+            // Its real window exists a moment later.
+            let _ = slint::spawn_local(async move {
+                use slint::winit_030::WinitWindowAccessor;
+                let Some(w) = weak.upgrade() else { return };
+                if let Ok(n) = w.window().winit_window().await {
+                    crate::ui::with_ui(|ui| ui.follow(win, &n, (gx, gy)));
+                }
+            });
+        }
+    }
+    // ---- panes carried out of their tab, and tabs carried into another ----
+
+    /// A pane is carried by its title: show where it would go, and put it there when let go.
+    pub fn pane_drag(self: &Rc<Self>, id: &str, x: f32, y: f32, kind: i32) {
+        let a = self.api();
+        let scale = self.app.global::<crate::Theme>().get_scale();
+        let outside = x < 0.0 || y < 0.0 || x >= a.get_win_width() || y >= a.get_win_height();
+        let strip = a.get_strip_x();
+        let on_strip = !outside && y < 44.0 * scale && x >= strip;
+        let win = self.win.get();
+        let at = {
+            let n = self.state.borrow().tabs_of(win).len() as i32;
+            (((x - strip) / a.get_slot().max(1.0)).round() as i32).clamp(0, n)
+        };
+        if kind == 0 {
+            a.set_drag_pane(id.into());
+            a.set_drag_x(x);
+            a.set_drag_y(y);
+            a.set_drag_hint(if on_strip {
+                1
+            } else if outside {
+                2
+            } else {
+                0
+            });
+            a.set_drop_at(if on_strip { at } else { -1 });
+            return;
+        }
+        a.set_drag_pane("".into());
+        a.set_drag_hint(0);
+        a.set_drop_at(-1);
+        if kind != 1 {
+            a.set_drop_pane("".into());
+            return;
+        }
+        let onto = a.get_drop_pane().to_string();
+        a.set_drop_pane("".into());
+        if on_strip {
+            self.pane_to_tab(id, at);
+        } else if !onto.is_empty() && onto != id {
+            self.swap_panes(id, &onto);
+        } else if outside && let Some(tab) = self.pane_to_tab(id, i32::MAX) {
+            self.detach_tab(&tab, None);
+        }
+    }
+    /// Two panes of one tab change places.
+    pub fn swap_panes(&self, a: &str, b: &str) {
+        {
+            let mut st = self.state.borrow_mut();
+            let both = |t: &&mut Tab| {
+                let p = t.layout.panes();
+                p.iter().any(|x| x == a) && p.iter().any(|x| x == b)
+            };
+            let Some(t) = st.tabs.iter_mut().find(both) else { return };
+            t.layout.swap(a, b);
+            t.active = a.into();
+        }
+        self.refresh_panes();
+    }
+    /// Take a pane out of its tab and make it a tab of its own, beside the others. Returns the new tab.
+    pub fn pane_to_tab(self: &Rc<Self>, id: &str, at: i32) -> Option<String> {
+        let (tab, win) = {
+            let mut st = self.state.borrow_mut();
+            let i = st.tabs.iter().position(|t| holds(&t.layout, id))?;
+            let t = st.tabs.get_mut(i)?;
+            // The only one is a tab already.
+            let rest = t.layout.clone().remove(id).filter(|_| t.layout.panes().len() > 1)?;
+            t.layout = rest;
+            if t.active == id {
+                t.active = t.layout.panes().into_iter().next().unwrap_or_default();
+            }
+            t.focus_mode = false;
+            let (win, color) = (t.win, t.color.clone());
+            st.next += 1;
+            let tab = format!("pane-{}", st.next);
+            let title = self.core.session(id).map(|s| self.name_of(&s)).unwrap_or_default();
+            st.tabs.push(Tab {
+                id: tab.clone(),
+                title,
+                color,
+                pinned: false,
+                layout: Node::pane(id),
+                active: id.into(),
+                focus_mode: false,
+                unseen: false,
+                renamed: false,
+                blank: false,
+                win,
+            });
+            (tab, win)
+        };
+        self.within(win, || self.place_tab(&tab, at));
+        if let Some(i) = self.tab_index(&tab) {
+            self.within(win, || self.pick_tab(i));
+        }
+        Some(tab)
+    }
+    /// A carried tab is held over another tab: that one comes forward, so the carried one can be dropped
+    /// into its terminals.
+    pub fn peek_tab(self: &Rc<Self>, at: i32) {
+        let win = self.win.get();
+        let found = {
+            let st = self.state.borrow();
+            let mine = st.tabs_of(win);
+            usize::try_from(at).ok().and_then(|n| mine.get(n).copied()).filter(|i| st.at(win) != *i)
+        };
+        let Some(i) = found else { return };
+        if self.state.borrow().tabs.get(i).is_some_and(|t| !t.blank) {
+            self.pick_tab(i);
+        }
+    }
+    /// The tab in front is carried over its own terminals: its neighbour comes forward, so it can go beside
+    /// that one.
+    pub fn tab_make_room(self: &Rc<Self>, id: &str) {
+        let win = self.win.get();
+        let next = {
+            let st = self.state.borrow();
+            let mine = st.tabs_of(win);
+            let at = mine.iter().position(|i| st.tabs.get(*i).is_some_and(|t| t.id == id));
+            let usable = |i: &&usize| st.tabs.get(**i).is_some_and(|t| !t.blank && t.id != id);
+            let before = at.and_then(|at| mine.iter().take(at).rev().find(usable));
+            before.or_else(|| mine.iter().find(usable)).copied()
+        };
+        if let Some(i) = next {
+            self.pick_tab(i);
+        }
+    }
+    /// A tab let go over the terminals of a window: its panes go beside the tab in front there.
+    pub fn tab_into(self: &Rc<Self>, id: &str) {
+        let to = self.win.get();
+        self.join_tab(id, to);
+    }
+    fn join_tab(self: &Rc<Self>, id: &str, to: u32) {
+        let from = {
+            let mut st = self.state.borrow_mut();
+            let Some(i) = st.tabs.iter().position(|t| t.id == id && !t.blank) else { return };
+            let front = st.at(to);
+            let Some(target) = st.tabs.get(front).filter(|t| !t.blank && t.id != id) else { return };
+            let Some(source) = st.tabs.get(i) else { return };
+            let Some(joined) = target.layout.clone().join(source.layout.clone(), Split::Columns) else {
+                drop(st);
+                return self.toast(&self.say("too-many-panes", "", ""), 1);
+            };
+            let from = source.win;
+            let moved = st.tabs.remove(i);
+            if i < st.tab {
+                st.tab -= 1;
+            }
+            let front = if i < front { front - 1 } else { front };
+            if let Some(t) = st.tabs.get_mut(front) {
+                t.layout = joined;
+                t.active = moved.active;
+                t.focus_mode = false;
+            }
+            st.settle();
+            from
+        };
+        if from != to && !self.state.borrow().tabs.iter().any(|t| t.win == from) {
+            self.drop_window(from);
+        } else if from != to {
+            self.within(from, || {
+                self.refresh_tabs();
+                self.refresh_panes();
+            });
+        }
+        if from == 0 || to == 0 {
+            self.after_move();
+        }
+        self.within(to, || {
+            self.refresh_tabs();
+            self.refresh_panes();
+        });
+    }
+
+    /// End a press or a tab drag in a window, whatever became of the mouse button.
+    pub fn let_go(&self, win: u32) {
+        use slint::platform::{PointerEventButton, WindowEvent};
+        self.within(win, || self.api().set_drag_from(-1));
+        let up = WindowEvent::PointerReleased {
+            position: slint::LogicalPosition::new(-1000.0, -1000.0),
+            button: PointerEventButton::Left,
+        };
+        // The list of windows is let go before the event: what it sets off may open or close one.
+        let w = self.wins.borrow().get(&win).map(ComponentHandle::clone_strong);
+        match w {
+            Some(w) => w.window().dispatch_event(up),
+            None if win == 0 => self.app.window().dispatch_event(up),
+            None => {}
+        }
+    }
+    /// A drag that lost its mouse button or its window (a screenshot, another program) ends.
+    pub fn end_lost_drag(&self, win: u32) {
+        let dragging = self.within(win, || self.api().get_drag_from() >= 0);
+        if dragging {
+            self.let_go(win);
+        }
+    }
+    /// Let a new window hang on the pointer by its tab.
+    fn follow(&self, win: u32, n: &slint::winit_030::winit::window::Window, (gx, gy): (f32, f32)) {
+        let k = n.scale_factor() as f32;
+        let (Ok(o), Ok(i)) = (n.outer_position(), n.inner_position()) else {
+            // No positions here (Wayland): the system can still carry it.
+            if self.held.get() {
+                let _ = n.drag_window();
+            }
+            return;
+        };
+        let dx = i.x - o.x + ((8.0 + gx) * k) as i32;
+        let dy = i.y - o.y + ((6.0 + gy) * k) as i32;
+        let (x, y) = self.screen.get();
+        n.set_outer_position(slint::winit_030::winit::dpi::PhysicalPosition::new(x - dx, y - dy));
+        if self.held.get() {
+            let s = n.inner_size();
+            *self.carry.borrow_mut() = Some(crate::ui::Carry { win, dx, dy, size: (s.width, s.height) });
+            let _ = n.drag_window();
+        }
+    }
+    /// Bring the main window up and forward, from the tray or wherever it was (where the PIN is typed).
+    pub fn show_main(&self) {
+        let _ = self.app.window().show();
+        crate::raise(self.app.window());
+    }
+    /// What our own title bar asks of the window.
+    pub fn window_do(&self, what: &str) {
+        use slint::winit_030::WinitWindowAccessor;
+        if what == "main" {
+            return self.show_main();
+        }
+        let win = self.win.get();
+        let act = |w: &slint::Window| match what {
+            "min" => w.set_minimized(true),
+            "max" => w.set_maximized(!w.is_maximized()),
+            "drag" => {
+                w.with_winit_window(|n| {
+                    let _ = n.drag_window();
+                });
+            }
+            _ => {}
+        };
+        let w = self.wins.borrow().get(&win).map(ComponentHandle::clone_strong);
+        match w {
+            Some(w) => act(w.window()),
+            None => act(self.app.window()),
+        }
+        if what == "close" {
+            // Once the button's own callback has ended.
+            slint::Timer::single_shot(Duration::ZERO, move || {
+                crate::ui::with_ui(|ui| {
+                    if win == 0 {
+                        ui.app.window().dispatch_event(slint::platform::WindowEvent::CloseRequested);
+                    } else {
+                        let _ = ui.ask_close_window(win);
+                    }
+                });
+            });
+        }
+    }
+    /// The only tab of a window is dragged: the window goes along.
+    pub fn move_window(&self) {
+        use slint::winit_030::WinitWindowAccessor;
+        let win = self.win.get();
+        let Some(w) = self.wins.borrow().get(&win).map(ComponentHandle::clone_strong) else { return };
+        let (x, y) = self.screen.get();
+        w.window().with_winit_window(|n| {
+            if let Ok(o) = n.outer_position() {
+                let s = n.inner_size();
+                let c = crate::ui::Carry { win, dx: x - o.x, dy: y - o.y, size: (s.width, s.height) };
+                *self.carry.borrow_mut() = Some(c);
+            }
+            let _ = n.drag_window();
+        });
+    }
+    /// The window and place among its tabs that a carried window is held over; `-1` is over its terminals.
+    fn target(&self) -> Option<(u32, i32)> {
+        use slint::winit_030::WinitWindowAccessor;
+        let carry = self.carry.borrow();
+        let c = carry.as_ref()?;
+        let (x, y) = {
+            let wins = self.wins.borrow();
+            let at = wins.get(&c.win)?.window().with_winit_window(|n| {
+                let s = n.inner_size();
+                // Snapped to an edge of the screen: it isn't on the pointer any more.
+                let same = (s.width, s.height) == c.size;
+                n.outer_position().ok().filter(|_| same)
+            });
+            let at = at.flatten()?;
+            (at.x + c.dx, at.y + c.dy)
+        };
+        let mut others: Vec<u32> = std::iter::once(0).chain(self.wins.borrow().keys().copied()).collect();
+        others.retain(|w| *w != c.win);
+        for win in others {
+            let spot = |w: &slint::Window| {
+                w.with_winit_window(|n| {
+                    let i = n.inner_position().ok().filter(|_| n.is_minimized() != Some(true))?;
+                    let k = n.scale_factor() as f32;
+                    let s = n.inner_size();
+                    Some((
+                        (x - i.x) as f32 / k,
+                        (y - i.y) as f32 / k,
+                        s.width as f32 / k,
+                        s.height as f32 / k,
+                    ))
+                })
+                .flatten()
+            };
+            let found = match self.wins.borrow().get(&win) {
+                Some(w) => spot(w.window()),
+                None => spot(self.app.window()),
+            };
+            let Some((lx, ly, wide, tall)) = found else { continue };
+            let size = self.app.global::<crate::Theme>().get_scale();
+            let (strip, slot) = self.within(win, || (self.api().get_strip_x(), self.api().get_slot()));
+            if (0.0..44.0 * size).contains(&ly) && lx >= strip && lx < wide {
+                let n = self.state.borrow().tabs_of(win).len() as i32;
+                let at = ((lx - strip) / slot.max(1.0)).round() as i32;
+                return Some((win, at.clamp(0, n)));
+            }
+            let shows = self.within(win, || {
+                self.api().get_page() == "terminal" && self.api().get_panes().row_count() > 0
+            });
+            if shows && lx >= 0.0 && lx < wide && ly >= 44.0 * size && ly < tall {
+                return Some((win, -1));
+            }
+        }
+        None
+    }
+    /// While a window is carried: show where its tab would land.
+    pub fn carried(&self) {
+        if self.carry.borrow().is_none() {
+            return;
+        }
+        let t = self.target();
+        self.each_window(|a| {
+            a.set_drop_at(-1);
+            a.set_drop_panes(false);
+        });
+        match t {
+            Some((win, -1)) => self.within(win, || self.api().set_drop_panes(true)),
+            Some((win, at)) => self.within(win, || self.api().set_drop_at(at)),
+            None => {}
+        }
+    }
+    /// The carried window was let go: over a tab strip, its tab joins that window.
+    pub fn land(self: &Rc<Self>) {
+        let t = self.target();
+        let Some(c) = self.carry.borrow_mut().take() else { return };
+        self.each_window(|a| {
+            a.set_drop_at(-1);
+            a.set_drop_panes(false);
+        });
+        let Some((win, at)) = t else { return };
+        let ids: Vec<String> = {
+            let st = self.state.borrow();
+            st.tabs.iter().filter(|t| t.win == c.win).map(|t| t.id.clone()).collect()
+        };
+        for id in ids {
+            if at < 0 {
+                self.join_tab(&id, win);
+            } else {
+                self.dock(&id, win, at);
+            }
+        }
+    }
+    /// Move a tab to another window, at a place among its tabs.
+    pub fn dock(self: &Rc<Self>, id: &str, to: u32, at: i32) {
+        let Some(i) = self.tab_index(id) else { return };
+        let from = {
+            let mut st = self.state.borrow_mut();
+            let Some(t) = st.tabs.get_mut(i) else { return };
+            std::mem::replace(&mut t.win, to)
+        };
+        if from == to {
+            return;
+        }
+        self.place_tab(id, at);
+        if from == 0 {
+            self.state.borrow_mut().settle();
+            self.after_move();
+        } else if !self.state.borrow().tabs.iter().any(|t| t.win == from) {
+            self.drop_window(from);
+        } else {
+            self.within(from, || self.refresh_panes());
+        }
+        if let Some(i) = self.tab_index(id) {
+            self.within(to, || self.pick_tab(i));
+        }
+    }
+    /// Close a window, after asking when something in it is still running. True when it is gone.
+    pub fn ask_close_window(self: &Rc<Self>, win: u32) -> bool {
+        let panes: Vec<Id> = {
+            let st = self.state.borrow();
+            st.tabs.iter().filter(|t| t.win == win).flat_map(|t| t.layout.panes()).collect()
+        };
+        // Locked: sessions still running are never ended unasked, nor a recovery code shown once thrown away; the
+        // window goes down instead.
+        if self.is_locked() && (self.running(&panes) || self.held_codes.borrow().contains_key(&win)) {
+            if let Some(w) = self.wins.borrow().get(&win) {
+                w.window().set_minimized(true);
+            }
+            return false;
+        }
+        if !self.asks_before_closing(&panes) {
+            self.window_closed(win);
+            return true;
+        }
+        self.within(win, || self.ask_stop(move |ui| ui.window_closed(win)));
+        false
+    }
+    fn running(&self, panes: &[Id]) -> bool {
+        panes.iter().filter_map(|p| self.core.session(p)).any(|s| s.state() == LiveState::Ready)
+    }
+    fn asks_before_closing(&self, panes: &[Id]) -> bool {
+        self.running(panes) && !self.is_locked() && self.core.settings.bool("terminal.confirm_close_running")
+    }
+    fn ask_stop(&self, then: impl FnOnce(&Rc<Self>) + 'static) {
+        let word = |id: &str| self.say(id, "", "");
+        self.prompt(
+            &word("stop-title"),
+            &word("stop-text"),
+            None,
+            &word("close"),
+            true,
+            Box::new(move |ui, yes, _| {
+                if yes {
+                    then(ui);
+                }
+            }),
+        );
+    }
+    /// The person closed a window: that closes its tabs.
+    pub fn window_closed(self: &Rc<Self>, win: u32) {
+        let ids: Vec<String> = {
+            let st = self.state.borrow();
+            st.tabs.iter().filter(|t| t.win == win).map(|t| t.id.clone()).collect()
+        };
+        for id in &ids {
+            self.drop_tab(id);
+        }
+        self.drop_window(win);
+    }
+    fn drop_window(&self, win: u32) {
+        let w = self.wins.borrow_mut().remove(&win);
+        self.tab_lists.borrow_mut().remove(&win);
+        {
+            // Whatever that window was asking or about to do goes with it.
+            let mut st = self.state.borrow_mut();
+            st.fronts.remove(&win);
+            st.prompt.remove(&win);
+            st.prompts_waiting.remove(&win);
+            st.menu_for.remove(&win);
+            st.paste_to.remove(&win);
+        }
+        if let Some(w) = w {
+            let _ = w.hide();
+            // Let the callback that asked for this finish first.
+            slint::Timer::single_shot(Duration::from_millis(50), move || drop(w));
+        }
+        if self.focused_win.get() == Some(win) {
+            self.focused_win.set(None);
+        }
+        if self.carry.borrow().as_ref().is_some_and(|c| c.win == win) {
+            *self.carry.borrow_mut() = None;
+        }
+    }
+    fn after_move(self: &Rc<Self>) {
+        let none = !self.state.borrow().tabs.iter().any(|t| t.win == 0);
+        self.within(0, || {
+            if none && self.api().get_page() == "terminal" {
+                self.go("hosts");
+            }
+            self.refresh_tabs();
+            self.refresh_panes();
+        });
+    }
+    pub fn tab_menu(&self, id: &str) {
+        let mut items = Vec::new();
+        let (session, title) = {
+            let st = self.state.borrow();
+            let t = st.tabs.iter().find(|t| t.id == id);
+            (t.map(|t| t.active.clone()).unwrap_or_default(), t.map(|t| t.title.clone()).unwrap_or_default())
+        };
+        let host = self.core.session(&session).and_then(|s| s.host.clone());
+        if let Some(h) = host {
+            match self.core.store.get::<shellglow_core::model::Host>(&h).ok().flatten() {
+                None => items.push(("keep-session", "save", "", false)),
+                Some(h) if h.label != title => items.push(("keep-name", "save", "", false)),
+                Some(_) => {}
+            }
+        }
+        items.push(("rename", "edit", "", false));
+        let (win, alone) = {
+            let st = self.state.borrow();
+            let win = st.tabs.iter().find(|t| t.id == id).map_or(0, |t| t.win);
+            (win, st.tabs_of(win).len() == 1)
+        };
+        if !session.starts_with("new-") && (win == 0 || !alone) {
+            items.push(("own-window", "screen", "", false));
+        }
+        if win != 0 {
+            items.push(("back", "left", "", false));
+        }
+        items.push(("close", "close", "", false));
+        self.menu(&format!("tab:{id}"), &items);
+    }
+    /// Keep the host of a tab, under the tab's name.
+    pub fn keep_tab(self: &Rc<Self>, id: &str) {
+        let found = {
+            let st = self.state.borrow();
+            st.tabs.iter().find(|t| t.id == id).map(|t| (t.active.clone(), t.title.clone()))
+        };
+        let Some((session, title)) = found else { return };
+        match self.core.keep_session(&session, &title) {
+            Ok(_) => {
+                self.toast(&self.say("kept", &title, ""), 0);
+                self.within(0, || self.refresh_hosts());
+            }
+            Err(e) => self.toast_error(&e),
+        }
+    }
+    /// The window a session is in.
+    pub fn win_of(&self, session: &str) -> u32 {
+        let st = self.state.borrow();
+        st.tabs.iter().find(|t| holds(&t.layout, session)).map_or(0, |t| t.win)
+    }
+
+    pub fn close_tab(self: &Rc<Self>, id: &str) {
+        let Some(i) = self.tab_index(id) else { return };
+        let panes = self.state.borrow().tabs.get(i).map(|t| t.layout.panes()).unwrap_or_default();
+        // One terminal in a tab closes like a page in a browser; several at once are asked about.
+        if panes.len() > 1 && self.asks_before_closing(&panes) {
+            let id = id.to_string();
+            return self.ask_stop(move |ui| ui.drop_tab(&id));
+        }
+        self.drop_tab(id);
+    }
+    fn drop_tab(self: &Rc<Self>, id: &str) {
+        let Some(i) = self.tab_index(id) else { return };
+        let front;
+        let t = {
+            let mut st = self.state.borrow_mut();
+            front = st.tabs.get(i).is_some_and(|t| st.at(t.win) == i);
+            let t = st.tabs.remove(i);
+            if i < st.tab {
+                st.tab -= 1;
+            }
+            st.settle();
+            t
+        };
+        let last = !self.state.borrow().tabs.iter().any(|x| x.win == t.win);
+        if t.win != 0 && last {
+            self.drop_window(t.win);
+        }
+        for p in t.layout.panes() {
+            self.core.close_session(&p);
+            self.state.borrow_mut().views.remove(&p);
+        }
+        self.after_move();
+        // Show the tab beside the one that was closed.
+        let page = self.app.global::<crate::Api>().get_page();
+        if t.win != 0 {
+            if front && !last {
+                let next = self.state.borrow().at(t.win);
+                self.within(t.win, || self.pick_tab(next));
+            }
+        } else if front && (page == "terminal" || t.blank && page == "hosts") {
+            let next = self.state.borrow().at(0);
+            self.pick_tab(next);
+        }
+        self.within(0, || self.refresh_live());
+    }
+    pub fn ask_rename_tab(&self) {
+        let found = {
+            let st = self.state.borrow();
+            st.tabs.get(st.at(self.win.get())).map(|t| (t.id.clone(), t.title.clone()))
+        };
+        let Some((id, title)) = found else { return };
+        let word = self.say("rename", "", "");
+        self.prompt(
+            &word,
+            "",
+            Some(&title),
+            &word,
+            false,
+            Box::new(move |ui, yes, text| {
+                if yes && !text.trim().is_empty() {
+                    let mut st = ui.state.borrow_mut();
+                    if let Some(t) = st.tabs.iter_mut().find(|t| t.id == id) {
+                        t.title = text.trim().into();
+                        t.renamed = true;
+                    }
+                    drop(st);
+                    ui.refresh_tabs();
+                }
+            }),
+        );
+    }
+
+    // ---- panes ----
+
+    /// The pane that has the keyboard.
+    pub fn active(&self) -> Option<Id> {
+        let st = self.state.borrow();
+        st.tabs.get(st.at(self.win.get())).map(|t| t.active.clone())
+    }
+    /// Lay the tab's panes out again.
+    pub fn refresh_panes(&self) {
+        let (list, dividers, focus) = {
+            let st = self.state.borrow();
+            match st.tabs.get(st.at(self.win.get())) {
+                None => (Vec::new(), Vec::new(), false),
+                Some(t) if t.focus_mode => {
+                    let all = shellglow_core::workspace::Area { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
+                    (vec![(t.active.clone(), all)], Vec::new(), true)
+                }
+                Some(t) => {
+                    let (p, d) = t.layout.layout();
+                    (p, d, false)
+                }
+            }
+        };
+        let rows: Vec<PaneRow> = list.iter().filter_map(|(id, a)| self.pane_row(id, *a)).collect();
+        let a = self.api();
+        a.set_focus_mode(focus);
+        a.set_panes(model(rows));
+        let d = dividers
+            .iter()
+            .map(|d| DividerRow {
+                path: d.path.iter().map(|b| char::from(b'0' + b)).collect::<String>().into(),
+                columns: d.dir == Split::Columns,
+                x: d.area.x,
+                y: d.area.y,
+                w: d.area.w,
+                h: d.area.h,
+                at: d.at,
+            })
+            .collect();
+        a.set_dividers(model(d));
+        self.note_back();
+        for (id, _) in &list {
+            if let Some(s) = self.core.session(id) {
+                s.with(|t| t.mark_all_changed());
+            }
+            self.paint(id);
+        }
+        self.refresh_meters();
+    }
+    fn pane_row(&self, id: &str, a: shellglow_core::workspace::Area) -> Option<PaneRow> {
+        let s = self.core.session(id)?;
+        let st = self.state.borrow();
+        let v = st.views.get(id)?;
+        let state = s.state();
+        let (offset, history, lines) = s.with(|t| (t.offset(), t.history(), t.size().rows));
+        let bg = v.renderer.theme().background;
+        let text = match &state {
+            LiveState::Connecting(_) if !v.note.is_empty() => v.note.clone(),
+            LiveState::Connecting(_) => self.say("connecting", "", ""),
+            LiveState::Retrying(n) => self.say("retrying", &n.to_string(), ""),
+            LiveState::Ended(why) => self.why(why),
+            LiveState::Ready => String::new(),
+        };
+        Some(PaneRow {
+            id: id.into(),
+            title: self.pane_title(&s).into(),
+            x: a.x,
+            y: a.y,
+            w: a.w,
+            h: a.h,
+            rows: ModelRc::from(v.rows.clone()),
+            cell_h: v.renderer.cell().1 as i32,
+            state: number(&state),
+            state_text: text.into(),
+            active: st.tabs.get(st.at(self.win.get())).is_some_and(|t| t.active == id),
+            chosen: v.chosen,
+            offset: offset as i32,
+            history: history as i32,
+            lines: lines as i32,
+            read_only: s.read_only.load(std::sync::atomic::Ordering::Relaxed),
+            recording: lock(&s.recorder).is_some(),
+            ground: slint::Color::from_rgb_u8(bg.0, bg.1, bg.2),
+            can_retry: s.host.is_some() && matches!(state, LiveState::Ended(_)),
+            cell_w: v.renderer.cell().0 as i32,
+            ghost: v.assist.ghost.clone(),
+            ghost_col: v.assist.view.ghost.as_ref().map_or(0, |g| g.col as i32),
+            ghost_row: v.assist.view.ghost.as_ref().map_or(0, |g| g.row as i32),
+            ghost_on: v.assist.view.ghost.is_some(),
+            remark: v.assist.remark.clone(),
+            remark_row: v.assist.view.remark.as_ref().map_or(0, |r| r.row as i32),
+            remark_level: v.assist.level(),
+            remark_on: v.assist.view.remark.is_some(),
+            lift: v.assist.view.lift,
+            assist_text: v.assist.view.description().into(),
+        })
+    }
+    /// Bring one pane's row up to date without touching the others.
+    pub fn touch_pane(&self, id: &str) {
+        self.within(self.win_of(id), || self.touch_here(id));
+    }
+    fn touch_here(&self, id: &str) {
+        let panes = self.api().get_panes();
+        for i in 0..panes.row_count() {
+            let Some(old) = panes.row_data(i) else { continue };
+            if old.id == id {
+                let a = shellglow_core::workspace::Area { x: old.x, y: old.y, w: old.w, h: old.h };
+                if let Some(new) = self.pane_row(id, a) {
+                    let same = new.state == old.state
+                        && new.state_text == old.state_text
+                        && new.offset == old.offset
+                        && new.history == old.history
+                        && new.title == old.title
+                        && new.active == old.active
+                        && new.chosen == old.chosen
+                        && new.lines == old.lines
+                        && new.cell_h == old.cell_h
+                        && new.ground == old.ground
+                        && new.recording == old.recording
+                        && new.cell_w == old.cell_w
+                        && new.ghost_on == old.ghost_on
+                        && new.ghost == old.ghost
+                        && new.ghost_col == old.ghost_col
+                        && new.ghost_row == old.ghost_row
+                        && new.remark_on == old.remark_on
+                        && new.remark == old.remark
+                        && new.remark_row == old.remark_row
+                        && new.remark_level == old.remark_level
+                        && new.lift == old.lift
+                        && new.assist_text == old.assist_text;
+                    if !same {
+                        panes.set_row_data(i, new);
+                    }
+                }
+            }
+        }
+        self.note_back();
+    }
+    /// Offer "Back to now" in the bar for the pane with the keyboard, while it shows earlier output.
+    fn note_back(&self) {
+        let a = self.api();
+        let back = a.get_panes().iter().find(|p| p.active && p.offset > 0).map(|p| p.id).unwrap_or_default();
+        if a.get_back_pane() != back {
+            a.set_back_pane(back);
+        }
+    }
+
+    pub fn pane_resized(&self, id: &str, w: f32, h: f32) {
+        // The window it has left may still be closing its pane.
+        if w < 20.0 || h < 20.0 || self.win.get() != self.win_of(id) {
+            return;
+        }
+        let k = self.scale();
+        let fit = {
+            let mut st = self.state.borrow_mut();
+            let Some(v) = st.views.get_mut(id) else { return };
+            v.size = (w, h);
+            v.renderer.fit(w * k, h * k)
+        };
+        if let Some(s) = self.core.session(id) {
+            s.resize(fit.0, fit.1);
+            self.paint(id);
+        }
+    }
+
+    /// Draw what changed in a pane.
+    pub fn paint(&self, id: &str) {
+        self.within(self.win_of(id), || self.paint_here(id));
+    }
+    fn paint_here(&self, id: &str) {
+        let Some(s) = self.core.session(id) else { return };
+        let on = Overlay {
+            focused: self.focused_win.get() == Some(self.win.get()) && self.active().as_deref() == Some(id),
+            cursor_on: !self.core.settings.bool("terminal.cursor_blink") || self.blink.get(),
+            bold_is_bright: self.core.settings.bool("terminal.bold_is_bright"),
+        };
+        {
+            let mut st = self.state.borrow_mut();
+            let Some(v) = st.views.get_mut(id) else { return };
+            v.queued = false;
+            v.last_paint = Instant::now();
+            s.painting();
+            let (n, rows) = s.with(|t| (t.size().rows, v.renderer.paint(t, on)));
+            let images = rows.into_iter().map(|r| {
+                let b = SharedPixelBuffer::<Rgb8Pixel>::clone_from_slice(&r.rgb, r.width, r.height);
+                (r.row, Image::from_rgb8(b))
+            });
+            if v.rows.row_count() == n {
+                for (i, img) in images {
+                    v.rows.set_row_data(i, img);
+                }
+            } else {
+                let mut all: Vec<Image> = v.rows.iter().collect();
+                all.resize(n, Image::default());
+                for (i, img) in images {
+                    if let Some(x) = all.get_mut(i) {
+                        *x = img;
+                    }
+                }
+                v.rows.set_vec(all);
+            }
+        }
+        self.assist_draw(id);
+        // Already in its window.
+        self.touch_here(id);
+    }
+    fn visible(&self, id: &str) -> bool {
+        self.within(self.win_of(id), || self.visible_here(id))
+    }
+    fn visible_here(&self, id: &str) -> bool {
+        let st = self.state.borrow();
+        self.api().get_page() == "terminal"
+            && st
+                .tabs
+                .get(st.at(self.win.get()))
+                .is_some_and(|t| if t.focus_mode { t.active == id } else { holds(&t.layout, id) })
+    }
+    /// Paint soon: at once when quiet, at most once a frame during a flood.
+    fn paint_soon(self: &Rc<Self>, id: &str) {
+        let wait = {
+            let mut st = self.state.borrow_mut();
+            let Some(v) = st.views.get_mut(id) else { return };
+            if v.queued {
+                return;
+            }
+            let since = v.last_paint.elapsed();
+            let frame = Duration::from_micros(8300);
+            if since >= frame {
+                None
+            } else {
+                v.queued = true;
+                Some(frame - since)
+            }
+        };
+        match wait {
+            None => self.paint(id),
+            Some(d) => {
+                let id = id.to_string();
+                slint::Timer::single_shot(d, move || with_ui(|ui| ui.paint(&id)));
+            }
+        }
+    }
+
+    pub fn session_event(self: &Rc<Self>, id: &str, n: Notice) {
+        self.within(self.win_of(id), || self.session_event_here(id, n));
+    }
+    fn session_event_here(self: &Rc<Self>, id: &str, n: Notice) {
+        match n {
+            Notice::UsedByAi => self.refresh_tabs(),
+            // A suggestion or remark came or went, or Assist's settings changed.
+            Notice::Assist => {
+                if self.visible(id) {
+                    self.paint(id);
+                }
+                if self.active().as_deref() == Some(id) {
+                    self.refresh_assist();
+                }
+            }
+            Notice::Output => {
+                if self.visible(id) {
+                    self.paint_soon(id);
+                } else {
+                    let changed = {
+                        let mut st = self.state.borrow_mut();
+                        let t = st.tabs.iter_mut().find(|t| holds(&t.layout, id));
+                        t.is_some_and(|t| !std::mem::replace(&mut t.unseen, true))
+                    };
+                    if changed && self.core.settings.bool("terminal.activity_marker") {
+                        self.refresh_tabs();
+                    }
+                }
+            }
+            Notice::State(s) => {
+                if s == LiveState::Ready
+                    && let Some(v) = self.state.borrow_mut().views.get_mut(id)
+                {
+                    v.note.clear();
+                }
+                self.refresh_tabs();
+                self.touch_pane(id);
+                self.within(0, || self.refresh_live());
+                self.show_question();
+            }
+            // A program far away writing this computer's clipboard is always said out loud.
+            Notice::Term(TermEvent::Copy(t)) => {
+                crate::outside::set_clipboard(&t);
+                let name = self.core.session(id).map(|s| self.name_of(&s)).unwrap_or_default();
+                self.toast(&self.say("osc-copied", &name, ""), 0);
+            }
+            Notice::Term(TermEvent::CopyRefused) => {
+                let name = self.core.session(id).map(|s| self.name_of(&s)).unwrap_or_default();
+                self.toast(&self.say("osc-refused", &name, ""), 1);
+            }
+            Notice::Term(TermEvent::Title(_)) => {
+                let title = self.core.session(id).map(|s| s.title()).unwrap_or_default();
+                {
+                    let mut st = self.state.borrow_mut();
+                    if let Some(t) = st.tabs.iter_mut().find(|t| t.active == id && !t.renamed)
+                        && self.core.session(id).is_some_and(|s| s.host.is_none())
+                    {
+                        t.title = title;
+                    }
+                }
+                self.refresh_tabs();
+                self.touch_pane(id);
+            }
+            Notice::Term(TermEvent::Folder(f)) => self.follow_folder(id, &f),
+            Notice::Term(TermEvent::CommandDone(code)) if !self.visible(id) => {
+                let title = self.core.session(id).map(|s| s.title()).unwrap_or_default();
+                let mark = if code.unwrap_or(0) == 0 { "✓" } else { "✕" };
+                self.toast(&format!("{mark} {title}"), i32::from(code.unwrap_or(0) != 0));
+            }
+            Notice::Term(_) => {}
+        }
+    }
+    /// Why a session ended, in the person's language where the kind is known.
+    pub fn why(&self, text: &str) -> String {
+        use shellglow_core::session::ended;
+        for (whole, id) in [
+            (ended::SIGNED_OUT, "ended-signed-out"),
+            (ended::SERVER_CLOSED, "ended-server-closed"),
+            (ended::SESSION_CLOSED, "ended-session-closed"),
+            (ended::TIMED_OUT, "ended-timed-out"),
+            (ended::LOST, "ended-lost"),
+            ("the program ended", "ended-program"),
+        ] {
+            if text == whole {
+                return self.say(id, "", "");
+            }
+        }
+        for (start, id) in [
+            (ended::WITH_CODE, "ended-code"),
+            (ended::STOPPED, "ended-stopped"),
+            (ended::SERVER_SAID, "ended-server-said"),
+            ("could not connect: ", "fail-connect"),
+            ("sign-in failed: ", "fail-auth"),
+            ("not allowed: ", "fail-denied"),
+            ("the server's identity is not trusted: ", "fail-key"),
+        ] {
+            if let Some(rest) = text.strip_prefix(start) {
+                return self.say(id, rest, "");
+            }
+        }
+        self.say("ended", text, "")
+    }
+    pub fn connection_log(&self, id: &str, line: &str) {
+        let first = line.lines().next().unwrap_or("").to_string();
+        if let Some(v) = self.state.borrow_mut().views.get_mut(id) {
+            v.note = first;
+        }
+        self.touch_pane(id);
+    }
+    /// The blinking cursor, and other things that happen by themselves.
+    pub fn beat(&self) {
+        self.blink.set(!self.blink.get());
+        self.beats.set(self.beats.get().wrapping_add(1));
+        // A program that froze its screen and never let go.
+        for s in self.core.sessions() {
+            if s.with(|t| t.end_held_update()) {
+                self.paint(&s.id);
+            }
+        }
+        if self.beats.get().is_multiple_of(4) {
+            crate::ui::with_ui(|ui| ui.poll_folder());
+        }
+        if self.core.settings.bool("terminal.cursor_blink") {
+            let wins: Vec<u32> = std::iter::once(0).chain(self.wins.borrow().keys().copied()).collect();
+            for w in wins {
+                self.within(w, || {
+                    if let Some(id) = self.active()
+                        && self.visible(&id)
+                    {
+                        self.paint(&id);
+                    }
+                });
+            }
+        }
+    }
+
+    // ---- splitting ----
+
+    pub fn split(self: &Rc<Self>, columns: bool) {
+        let Some(id) = self.active() else { return self.new_tab() };
+        let Some(s) = self.core.session(&id) else { return };
+        let new = match &s.host {
+            Some(h) => self.core.open_host(h, (80, 24)),
+            None => match self.core.shells().into_iter().next() {
+                Some(p) => self.core.open_program(p, (80, 24)),
+                None => return,
+            },
+        };
+        let new = match new {
+            Ok(n) => n,
+            Err(e) => return self.toast_error(&e),
+        };
+        let Some(v) = self.view_for(&new) else {
+            self.core.close_session(&new.id);
+            return;
+        };
+        let ok = {
+            let mut st = self.state.borrow_mut();
+            st.views.insert(new.id.clone(), v);
+            let i = st.at(self.win.get());
+            let dir = if columns { Split::Columns } else { Split::Rows };
+            st.tabs.get_mut(i).is_some_and(|t| {
+                t.focus_mode = false;
+                let ok = t.layout.split(&id, &new.id, dir);
+                if ok {
+                    t.active = new.id.clone();
+                }
+                ok
+            })
+        };
+        if !ok {
+            self.core.close_session(&new.id);
+            self.state.borrow_mut().views.remove(&new.id);
+        }
+        self.refresh_tabs();
+        self.refresh_panes();
+    }
+    /// Four panes: fill the tab up to four terminals.
+    pub fn split_grid(self: &Rc<Self>) {
+        for _ in 0..3 {
+            let n = {
+                let st = self.state.borrow();
+                st.tabs.get(st.at(self.win.get())).map_or(0, |t| t.layout.panes().len())
+            };
+            if (1..4).contains(&n) {
+                self.split(true);
+            }
+        }
+        {
+            let mut st = self.state.borrow_mut();
+            let i = st.at(self.win.get());
+            if let Some(t) = st.tabs.get_mut(i)
+                && let Some(g) = grid(&t.layout.panes())
+            {
+                t.layout = g;
+            }
+        }
+        self.refresh_panes();
+    }
+    pub fn close_pane(self: &Rc<Self>, id: &str) {
+        let tab = {
+            let st = self.state.borrow();
+            st.tabs.iter().position(|t| holds(&t.layout, id))
+        };
+        let Some(i) = tab else { return };
+        let single = self.state.borrow().tabs.get(i).is_some_and(|t| t.layout.panes().len() == 1);
+        if single {
+            let tid = self.state.borrow().tabs.get(i).map(|t| t.id.clone()).unwrap_or_default();
+            return self.close_tab(&tid);
+        }
+        self.core.close_session(id);
+        {
+            let mut st = self.state.borrow_mut();
+            st.views.remove(id);
+            if let Some(t) = st.tabs.get_mut(i) {
+                if let Some(n) = t.layout.clone().remove(id) {
+                    t.layout = n;
+                }
+                if t.active == id {
+                    t.active = t.layout.panes().into_iter().next().unwrap_or_default();
+                }
+                t.focus_mode = false;
+            }
+        }
+        self.refresh_tabs();
+        self.refresh_panes();
+    }
+    pub fn pick_pane(&self, id: &str) {
+        let old = {
+            let mut st = self.state.borrow_mut();
+            let i = st.at(self.win.get());
+            match st.tabs.get_mut(i) {
+                Some(t) if t.active != id => Some(std::mem::replace(&mut t.active, id.into())),
+                _ => None,
+            }
+        };
+        if let Some(old) = old {
+            self.paint(&old);
+            self.paint(id);
+            self.refresh_tabs();
+            self.refresh_meters();
+        }
+    }
+    pub fn move_focus(&self, to: Toward) {
+        let next = {
+            let st = self.state.borrow();
+            st.tabs.get(st.at(self.win.get())).and_then(|t| t.layout.neighbour(&t.active, to))
+        };
+        if let Some(n) = next {
+            self.pick_pane(&n);
+        }
+    }
+    pub fn drag_divider(&self, path: &str, at: f32) {
+        let p: Vec<u8> = path.bytes().map(|b| b.saturating_sub(b'0')).collect();
+        {
+            let mut st = self.state.borrow_mut();
+            let i = st.at(self.win.get());
+            if let Some(t) = st.tabs.get_mut(i) {
+                t.layout.set_ratio(&p, at);
+            }
+        }
+        // Move what is there, so the drag isn't interrupted.
+        let (list, dividers) = {
+            let st = self.state.borrow();
+            match st.tabs.get(st.at(self.win.get())) {
+                Some(t) => t.layout.layout(),
+                None => return,
+            }
+        };
+        let rows = self.api().get_panes();
+        for i in 0..rows.row_count() {
+            if let Some(mut r) = rows.row_data(i)
+                && let Some((_, a)) = list.iter().find(|(id, _)| *id == r.id.as_str())
+            {
+                (r.x, r.y, r.w, r.h) = (a.x, a.y, a.w, a.h);
+                rows.set_row_data(i, r);
+            }
+        }
+        let ds = self.api().get_dividers();
+        for (i, d) in dividers.iter().enumerate() {
+            if let Some(mut r) = ds.row_data(i) {
+                (r.x, r.y, r.w, r.h, r.at) = (d.area.x, d.area.y, d.area.w, d.area.h, d.at);
+                ds.set_row_data(i, r);
+            }
+        }
+    }
+    pub fn toggle_focus_mode(&self) {
+        {
+            let mut st = self.state.borrow_mut();
+            let i = st.at(self.win.get());
+            if let Some(t) = st.tabs.get_mut(i)
+                && t.layout.panes().len() > 1
+            {
+                t.focus_mode = !t.focus_mode;
+            }
+        }
+        self.refresh_panes();
+    }
+    pub fn toggle_broadcast(&self) {
+        let a = self.api();
+        let on = !a.get_broadcast();
+        a.set_broadcast(on);
+        // What Assist would type would go to one pane only: it keeps quiet while typing goes to several.
+        self.core.assist_broadcasting(on);
+    }
+    pub fn toggle_pane(&self, id: &str) {
+        if let Some(v) = self.state.borrow_mut().views.get_mut(id) {
+            v.chosen = !v.chosen;
+        }
+        self.touch_pane(id);
+    }
+
+    // ---- typing ----
+
+    /// Where typed bytes go: one pane, or every chosen one.
+    fn type_into(&self, id: &str, bytes: Vec<u8>) {
+        self.core.broadcast(&self.typed_into(id), &bytes);
+    }
+    /// The panes that get what is typed into one.
+    fn typed_into(&self, id: &str) -> Vec<Id> {
+        if !self.api().get_broadcast() {
+            return vec![id.into()];
+        }
+        let st = self.state.borrow();
+        let all = st.tabs.get(st.at(self.win.get())).map(|t| t.layout.panes()).unwrap_or_default();
+        all.into_iter().filter(|p| p == id || st.views.get(p).is_some_and(|v| v.chosen)).collect()
+    }
+
+    pub fn key(self: &Rc<Self>, id: &str, text: &str, ctrl: bool, alt: bool, shift: bool) -> bool {
+        self.typed_at.set(Some(std::time::Instant::now()));
+        // Locked (perhaps by this very key, after a long time away): nothing reaches a session under the cover.
+        if self.is_locked() {
+            return true;
+        }
+        use slint::platform::Key as K;
+        let is = |k: K| text.chars().eq(std::iter::once(char::from(k)));
+        // Keys that only mean something together with another key.
+        for k in
+            [K::Shift, K::ShiftR, K::Control, K::ControlR, K::Alt, K::AltGr, K::Meta, K::MetaR, K::CapsLock]
+        {
+            if is(k) {
+                return false;
+            }
+        }
+        let Some(s) = self.core.session(id) else { return false };
+        let a = self.api();
+        // A question is in front: nothing typed goes to what is behind it.
+        if a.get_prompt_open()
+            || a.get_asking()
+            || a.get_paste_open()
+            || a.get_picker_open()
+            || a.get_import_step() > 0
+        {
+            return true;
+        }
+        if a.get_suggestions().row_count() > 0 {
+            let n = a.get_suggestions().row_count() as i32;
+            if is(K::DownArrow) {
+                a.set_suggestion((a.get_suggestion() + 1) % n);
+                return true;
+            }
+            if is(K::UpArrow) {
+                a.set_suggestion((a.get_suggestion() + n - 1) % n);
+                return true;
+            }
+            if is(K::Tab) || is(K::Return) {
+                if let Some(t) = a.get_suggestions().row_data(a.get_suggestion().max(0) as usize) {
+                    self.take_suggestion(&t);
+                }
+                return true;
+            }
+            a.set_suggestions(strings(Vec::<String>::new()));
+            if is(K::Escape) {
+                return true;
+            }
+        }
+        // The terminal's own shortcuts (ADR 0033): copy, paste, suggestions, scrolling.
+        let keys = self.core.shortcuts();
+        if let Some(act) = crate::keys::chord_of(text, ctrl, alt, shift, false)
+            .and_then(|c| crate::keys::terminal_action(&keys, c))
+        {
+            match act.id {
+                "terminal.copy" => self.term_action("copy"),
+                "terminal.paste" | "terminal.paste_other" => self.term_action("paste"),
+                "terminal.suggest" => {
+                    let list = self.core.suggest(id, 7);
+                    a.set_suggestion(0);
+                    a.set_suggestions(strings(list));
+                }
+                "terminal.page_up" | "terminal.page_down" => {
+                    let up = act.id == "terminal.page_up";
+                    s.with(|t| {
+                        let n = t.size().rows as i32 - 1;
+                        t.scroll(if up { n } else { -n });
+                    });
+                    self.paint(id);
+                }
+                _ => {}
+            }
+            return true;
+        }
+        if matches!(s.state(), LiveState::Ended(_)) {
+            if is(K::Return) && s.host.is_some() {
+                self.reconnect(id);
+            }
+            return true;
+        }
+        let fkeys = [K::F1, K::F2, K::F3, K::F4, K::F5, K::F6, K::F7, K::F8, K::F9, K::F10, K::F11, K::F12];
+        let key = if let Some(n) = fkeys.into_iter().position(is) {
+            Key::F(n as u8 + 1)
+        } else if is(K::Return) {
+            Key::Enter
+        } else if is(K::Tab) || is(K::Backtab) {
+            Key::Tab
+        } else if is(K::Backspace) {
+            Key::Backspace
+        } else if is(K::Escape) {
+            Key::Escape
+        } else if is(K::UpArrow) {
+            Key::Up
+        } else if is(K::DownArrow) {
+            Key::Down
+        } else if is(K::LeftArrow) {
+            Key::Left
+        } else if is(K::RightArrow) {
+            Key::Right
+        } else if is(K::Home) {
+            Key::Home
+        } else if is(K::End) {
+            Key::End
+        } else if is(K::PageUp) {
+            Key::PageUp
+        } else if is(K::PageDown) {
+            Key::PageDown
+        } else if is(K::Insert) {
+            Key::Insert
+        } else if is(K::Delete) {
+            Key::Delete
+        } else if text.is_empty() || text.chars().any(|c| ('\u{f700}'..='\u{f8ff}').contains(&c)) {
+            return false;
+        } else {
+            Key::Text(text.into())
+        };
+        // AltGr arrives as Ctrl+Alt with the finished character.
+        let altgr = ctrl
+            && alt
+            && matches!(&key, Key::Text(t) if !t.chars().all(|c| c.is_ascii_alphanumeric() || c.is_control()));
+        let shift = shift || is(K::Backtab);
+        let mods = Mods { shift, alt: alt && !altgr, ctrl: ctrl && !altgr };
+        // Assist takes only its own keys, and only while a suggestion or remark shows; the rest pass untouched.
+        if self.core.assist_key(id, &key, mods) == shellglow_core::assist::KeyOutcome::Taken {
+            self.blink.set(true);
+            self.paint(id);
+            return true;
+        }
+        if key == Key::Enter && !ctrl && !alt {
+            self.core.remember_command(id);
+        }
+        let o = self.options_of(&s);
+        let opt = KeyOptions {
+            backspace_is_ctrl_h: o.and_then(|o| o.backspace_is_ctrl_h).unwrap_or(false),
+            newline: false,
+        };
+        let (bytes, scrolled) = s.with(|t| {
+            let was = t.offset() > 0;
+            t.scroll_to_bottom();
+            t.select_clear();
+            (encode_key(&key, mods, t.mode(), opt), was)
+        });
+        if bytes.is_empty() {
+            return false;
+        }
+        self.core.secrets.touch();
+        self.blink.set(true);
+        self.type_into(id, bytes);
+        if scrolled {
+            self.paint(id);
+        }
+        true
+    }
+
+    pub fn take_suggestion(&self, text: &str) {
+        self.api().set_suggestions(strings(Vec::<String>::new()));
+        if let Some(id) = self.active() {
+            self.core.accept(&id, text);
+        }
+    }
+
+    // ---- mouse ----
+
+    fn cell_at(&self, id: &str, x: f32, y: f32) -> Option<(usize, usize, bool)> {
+        let st = self.state.borrow();
+        let v = st.views.get(id)?;
+        let k = self.scale();
+        let (cw, ch) = v.renderer.cell();
+        // While a remark under the last row shows, the view is moved up one row.
+        let lift = if v.assist.view.lift { ch as f32 } else { 0.0 };
+        let (px, py) = ((x * k).max(0.0), (y * k + lift).max(0.0));
+        let col = (px / cw as f32) as usize;
+        Some((col, (py / ch as f32) as usize, px - (col * cw) as f32 > cw as f32 / 2.0))
+    }
+    // The window's message has exactly these parts.
+    #[allow(clippy::too_many_arguments)]
+    pub fn mouse(
+        self: &Rc<Self>,
+        id: &str,
+        kind: i32,
+        button: i32,
+        x: f32,
+        y: f32,
+        ctrl: bool,
+        alt: bool,
+        shift: bool,
+    ) {
+        let Some(s) = self.core.session(id) else { return };
+        let Some((col, row, right)) = self.cell_at(id, x, y) else { return };
+        // A click on a remark closes it, and goes no further.
+        if kind == 0 && self.assist_clicked(id, row) {
+            return;
+        }
+        let mods = Mods { shift, alt, ctrl };
+        // A program that asked for the mouse gets it; Shift keeps it for the window.
+        if !shift && s.with(|t| t.wants_mouse()) {
+            let held = self.state.borrow().views.get(id).is_some_and(|v| v.dragging);
+            let m = match kind {
+                0 => Mouse::Press(button.clamp(0, 2) as u8),
+                1 => Mouse::Release(button.clamp(0, 2) as u8),
+                _ => Mouse::Move(if held { 0 } else { 3 }),
+            };
+            if kind < 2
+                && let Some(v) = self.state.borrow_mut().views.get_mut(id)
+            {
+                v.dragging = kind == 0;
+            }
+            let b = s.with(|t| encode_mouse(m, col, row, mods, t.mode()));
+            s.send(b);
+            return;
+        }
+        match (kind, button) {
+            (0, 0) => {
+                if ctrl && !alt {
+                    let link = s.with(|t| t.link_at(col, row));
+                    if let Some(l) = link {
+                        return self.open_link(&l.target, l.disguised);
+                    }
+                }
+                let n = {
+                    let mut st = self.state.borrow_mut();
+                    let Some(v) = st.views.get_mut(id) else { return };
+                    let again = v.clicks.0.elapsed() < Duration::from_millis(400)
+                        && (v.clicks.2, v.clicks.3) == (col, row);
+                    let n = if again { v.clicks.1 % 3 + 1 } else { 1 };
+                    v.clicks = (Instant::now(), n, col, row);
+                    v.dragging = true;
+                    n
+                };
+                let kind = match (n, ctrl && alt) {
+                    (_, true) => SelectKind::Block,
+                    (2, _) => SelectKind::Word,
+                    (3, _) => SelectKind::Line,
+                    _ => SelectKind::Character,
+                };
+                s.with(|t| {
+                    if shift {
+                        t.select_update(col, row, right);
+                    } else {
+                        t.select_start(col, row, right, kind);
+                    }
+                });
+                self.paint(id);
+            }
+            (2, _) => {
+                let dragging = self.state.borrow().views.get(id).is_some_and(|v| v.dragging);
+                if dragging {
+                    // Past the edge: scroll, so a selection can be longer than the screen.
+                    let h = self.state.borrow().views.get(id).map_or(0.0, |v| v.size.1);
+                    s.with(|t| {
+                        if y < 0.0 {
+                            t.scroll(1);
+                        } else if y > h {
+                            t.scroll(-1);
+                        }
+                        t.select_update(col, row, right);
+                    });
+                    self.paint(id);
+                }
+            }
+            (1, 0) => {
+                if let Some(v) = self.state.borrow_mut().views.get_mut(id) {
+                    v.dragging = false;
+                }
+                if self.core.settings.bool("terminal.copy_on_select")
+                    && let Some(t) = s.with(|t| t.selected_text())
+                {
+                    crate::outside::set_clipboard(&t);
+                }
+            }
+            (1, 1) => self.term_action("paste"),
+            (1, 2) => {
+                if self.core.settings.bool("terminal.right_click_paste") && !ctrl {
+                    self.term_action("paste");
+                } else {
+                    // Each with its keys as they are now (ADR 0033).
+                    let k = |action: &str| self.keys_of(action);
+                    let hints = [
+                        ("copy", "copy", k("terminal.copy")),
+                        ("paste", "file", k("terminal.paste")),
+                        ("select-all", "check", String::new()),
+                        ("find", "search", k("terminal.find")),
+                        ("split-right", "splitv", k("panes.split_right")),
+                        ("split-down", "splith", k("panes.split_down")),
+                        ("files-here", "files", k("files.open")),
+                        ("read-only", "lock", String::new()),
+                        ("clear", "trash", String::new()),
+                        ("reset", "refresh", String::new()),
+                        ("save-text", "save", String::new()),
+                    ];
+                    let items: Vec<(&str, &str, &str, bool)> =
+                        hints.iter().map(|(id, icon, keys)| (*id, *icon, keys.as_str(), false)).collect();
+                    self.menu("term:", &items);
+                }
+            }
+            _ => {}
+        }
+    }
+    pub fn open_link(&self, target: &str, disguised: bool) {
+        if !self.core.settings.bool("terminal.hyperlinks") {
+            return;
+        }
+        if !disguised {
+            if let Err(e) = crate::outside::open_link(target) {
+                self.toast_error(&e);
+            }
+            return;
+        }
+        let t = target.to_string();
+        let (a, b, c) =
+            (self.say("link-title", "", ""), self.say("link-text", target, ""), self.say("open", "", ""));
+        self.prompt(
+            &a,
+            &b,
+            None,
+            &c,
+            true,
+            Box::new(move |ui, yes, _| {
+                if yes && let Err(e) = crate::outside::open_link(&t) {
+                    ui.toast_error(&e);
+                }
+            }),
+        );
+    }
+    pub fn wheel(&self, id: &str, dy: f32, x: f32, y: f32, ctrl: bool, shift: bool) {
+        let Some(s) = self.core.session(id) else { return };
+        if ctrl {
+            return self.zoom(if dy > 0.0 { 1 } else { -1 });
+        }
+        let up = dy > 0.0;
+        if !shift && s.with(|t| t.wants_mouse()) {
+            if let Some((col, row, _)) = self.cell_at(id, x, y) {
+                let m = if up { Mouse::WheelUp } else { Mouse::WheelDown };
+                let b = s.with(|t| encode_mouse(m, col, row, Mods::default(), t.mode()));
+                s.send(b);
+            }
+            return;
+        }
+        let n = ((dy.abs() / 20.0).round() as i32).clamp(1, 12);
+        if s.with(|t| t.alt_screen()) {
+            // A full-screen program has no scrollback: send arrows instead.
+            let key = if up { Key::Up } else { Key::Down };
+            let b = s.with(|t| encode_key(&key, Mods::default(), t.mode(), KeyOptions::default()));
+            s.send(b.repeat(n as usize));
+            return;
+        }
+        s.with(|t| t.scroll(if up { n } else { -n }));
+        self.paint(id);
+    }
+    pub fn scroll_to(&self, id: &str, part: f32) {
+        if let Some(s) = self.core.session(id) {
+            s.with(|t| t.scroll_to_offset((part.clamp(0.0, 1.0) * t.history() as f32).round() as usize));
+            self.paint(id);
+        }
+    }
+    pub fn zoom(&self, by: i64) {
+        let n = (self.core.settings.int("terminal.font_size") + by).clamp(7, 40);
+        // A turn of the wheel brings several steps: the panes are made again once they stop.
+        if self.core.settings.set("terminal.font_size", shellglow_policy::Value::Int(n)).is_ok()
+            && !self.redress_soon.replace(true)
+        {
+            slint::Timer::single_shot(Duration::from_millis(80), || {
+                with_ui(|ui| {
+                    ui.redress_soon.set(false);
+                    ui.redress_panes();
+                });
+            });
+        }
+    }
+    /// Make every pane's renderer again, after a change of font or colours.
+    pub fn redress_panes(&self) {
+        for s in self.core.sessions() {
+            let win = self.win_of(&s.id);
+            let Some(mut v) = self.within(win, || self.view_for(&s)) else { continue };
+            let size = {
+                let mut st = self.state.borrow_mut();
+                let Some(old) = st.views.remove(&s.id) else { continue };
+                v.size = old.size;
+                v.chosen = old.chosen;
+                v.rows = old.rows;
+                let size = v.size;
+                st.views.insert(s.id.clone(), v);
+                size
+            };
+            s.with(|t| t.mark_all_changed());
+            self.within(win, || self.pane_resized(&s.id, size.0, size.1));
+        }
+        let wins: Vec<u32> = std::iter::once(0).chain(self.wins.borrow().keys().copied()).collect();
+        for w in wins {
+            self.within(w, || self.refresh_panes());
+        }
+    }
+
+    // ---- actions in a terminal ----
+
+    pub fn term_action(self: &Rc<Self>, what: &str) {
+        let Some(id) = self.active() else { return };
+        let Some(s) = self.core.session(&id) else { return };
+        match what {
+            "copy" => {
+                if let Some(t) = s.with(|t| t.selected_text()) {
+                    crate::outside::set_clipboard(&t);
+                    s.with(|t| t.select_clear());
+                    self.paint(&id);
+                }
+            }
+            "paste" => {
+                if let Some(t) = crate::outside::clipboard() {
+                    self.paste(&id, t);
+                }
+            }
+            "select-all" => {
+                s.with(|t| t.select_all());
+                self.paint(&id);
+            }
+            "find" => self.api().set_find_open(true),
+            "clear" => {
+                s.with(|t| t.clear_scrollback());
+                self.paint(&id);
+            }
+            "reset" => {
+                s.with(|t| t.reset());
+                self.paint(&id);
+            }
+            "read-only" => {
+                let was = s.read_only.fetch_xor(true, std::sync::atomic::Ordering::Relaxed);
+                self.toast(&self.say("read-only", "", ""), i32::from(!was));
+            }
+            "split-right" => self.split(true),
+            "split-down" => self.split(false),
+            "files" | "files-here" => match &s.host {
+                Some(h) => self.open_files(h),
+                None => self.go("files"),
+            },
+            "save-text" => {
+                let text = s.with(|t| t.all_text());
+                let save = async move {
+                    let p = crate::outside::pick_save("terminal.txt")
+                        .await
+                        .ok_or(shellglow_core::Error::Cancelled)?;
+                    tokio::fs::write(&p, text).await?;
+                    Ok(p)
+                };
+                self.attempt(save, |ui, p| ui.toast(&ui.say("exported", &p.to_string_lossy(), ""), 0));
+            }
+            "workspace" => {
+                let (t, n, y) =
+                    (self.say("save-space", "", ""), self.say("space-name", "", ""), self.say("ok", "", ""));
+                self.prompt(
+                    &t,
+                    &n,
+                    Some(""),
+                    &y,
+                    false,
+                    Box::new(|ui, yes, name| {
+                        if yes && !name.trim().is_empty() {
+                            ui.workspace_save(name.trim());
+                        }
+                    }),
+                );
+            }
+            _ => {}
+        }
+    }
+    /// Paste, after a second look when the text deserves one.
+    pub fn paste(self: &Rc<Self>, id: &str, text: String) {
+        if self.is_locked() {
+            return;
+        }
+        let set = &self.core.settings;
+        let checks = Checks {
+            many_lines: set.bool("terminal.warn_multiline_paste"),
+            dangerous: set.bool("terminal.detect_dangerous_paste"),
+            bracketed: set.bool("terminal.bracketed_paste")
+                && self.core.session(id).is_some_and(|s| s.with(|t| t.bracketed_paste())),
+        };
+        let concerns = paste::inspect(&text, checks);
+        if concerns.is_empty() {
+            return self.paste_now(id, &text);
+        }
+        let why: Vec<String> = concerns
+            .iter()
+            .map(|c| match c {
+                Concern::ManyLines(n) => self.say("paste-lines", &n.to_string(), ""),
+                Concern::RunsAtOnce => self.say("paste-once", "", ""),
+                Concern::PipeToShell => self.say("paste-pipe", "", ""),
+                Concern::ChangesProfile => self.say("paste-profile", "", ""),
+                Concern::UnpacksToRoot => self.say("paste-root", "", ""),
+                Concern::Invisible => self.say("paste-hidden", "", ""),
+                Concern::LookAlike(w) => self.say("paste-fake", w, ""),
+                Concern::Control => self.say("paste-control", "", ""),
+                Concern::Destructive => self.say("paste-destroy", "", ""),
+            })
+            .collect();
+        let danger = concerns.iter().any(|c| !matches!(c, Concern::ManyLines(_) | Concern::RunsAtOnce));
+        // Too much to edit by hand: only ask.
+        if text.len() > 100_000 || text.lines().count() > 1500 {
+            let id = id.to_string();
+            let (t, y) = (self.say("paste-title", "", ""), self.say("paste", "", ""));
+            return self.prompt(
+                &t,
+                &why.join("\n"),
+                None,
+                &y,
+                danger,
+                Box::new(move |ui, yes, _| {
+                    if yes {
+                        ui.paste_now(&id, &text);
+                    }
+                }),
+            );
+        }
+        let a = self.api();
+        a.set_paste_note(why.join("\n").into());
+        a.set_paste_text(paste::clean(&text).trim_end_matches('\n').into());
+        // A last line end runs the last line: it is put back.
+        let end = text.ends_with(['\n', '\r']);
+        self.state.borrow_mut().paste_to.insert(self.win.get(), (id.into(), end));
+        self.paste_look();
+        a.set_paste_open(true);
+    }
+    /// Point out what is risky in the text as it is now.
+    pub fn paste_look(&self) {
+        let a = self.api();
+        let text = a.get_paste_text().to_string();
+        let on = self.core.settings.bool("terminal.detect_dangerous_paste");
+        let marks = if on { paste::marks(&text) } else { Vec::new() };
+        let has = |c: paste::Care| marks.iter().any(|m| m.care == c);
+        a.set_paste_lines(text.split('\n').count() as i32);
+        a.set_paste_wide(text.lines().map(|l| l.chars().count()).max().unwrap_or(0) as i32);
+        a.set_paste_gone(has(paste::Care::Destructive));
+        a.set_paste_care(has(paste::Care::Caution));
+        let rows = marks
+            .iter()
+            .map(|m| crate::MarkRow {
+                line: m.line as i32,
+                start: m.start as i32,
+                len: m.len as i32,
+                gone: m.care == paste::Care::Destructive,
+            })
+            .collect();
+        a.set_paste_marks(model(rows));
+    }
+    pub fn paste_done(&self, yes: bool) {
+        let a = self.api();
+        let text = a.get_paste_text().to_string();
+        a.set_paste_open(false);
+        a.set_paste_text("".into());
+        // A question held back while it was open.
+        self.show_question();
+        let to = self.state.borrow_mut().paste_to.remove(&self.win.get());
+        let Some((id, end)) = to else { return };
+        if yes && !text.is_empty() {
+            self.paste_now(&id, &if end { format!("{text}\n") } else { text });
+        }
+    }
+    fn paste_now(&self, id: &str, text: &str) {
+        let Some(s) = self.core.session(id) else { return };
+        let own = self.core.settings.bool("terminal.bracketed_paste");
+        let bracketed = own && s.with(|t| t.bracketed_paste());
+        let delay = self
+            .options_of(&s)
+            .and_then(|o| o.paste_delay_ms)
+            .unwrap_or_else(|| u32::try_from(self.core.settings.int("terminal.paste_delay_ms")).unwrap_or(0));
+        if delay == 0 || bracketed {
+            return self.type_into(id, paste::encode(text, bracketed));
+        }
+        // Slow devices: a pause after each line.
+        let lines: Vec<String> = text.split_inclusive('\n').map(str::to_string).collect();
+        let (core, ids) = (self.core.clone(), self.typed_into(id));
+        self.core.runtime.spawn(async move {
+            for l in lines {
+                core.broadcast(&ids, &paste::encode(&l, false));
+                tokio::time::sleep(Duration::from_millis(u64::from(delay))).await;
+            }
+        });
+    }
+    pub fn reconnect(&self, id: &str) {
+        if let Err(e) = self.core.reconnect(id) {
+            self.toast_error(&e);
+        }
+    }
+    pub fn toggle_record(&self) {
+        let Some(id) = self.active() else { return };
+        let Some(s) = self.core.session(&id) else { return };
+        let on = lock(&s.recorder).is_none();
+        match self.core.record(&id, on) {
+            Ok(()) => self.toast(&self.say(if on { "log-on" } else { "log-off" }, "", ""), 0),
+            Err(e) => self.toast_error(&e),
+        }
+        self.touch_pane(&id);
+    }
+    pub fn toggle_macro(self: &Rc<Self>) {
+        let Some(id) = self.active() else { return };
+        let on = !self.api().get_macro_on();
+        match self.core.record_macro(&id, on) {
+            Ok(None) => self.api().set_macro_on(on),
+            Ok(Some(m)) => {
+                self.api().set_macro_on(false);
+                if m.steps.is_empty() {
+                    return;
+                }
+                let label = m.label.clone();
+                match self.core.store.put(&m) {
+                    Ok(_) => self.toast(&self.say("macro-saved", &label, ""), 0),
+                    Err(e) => self.toast_error(&e),
+                }
+            }
+            Err(e) => self.toast_error(&e),
+        }
+    }
+
+    // ---- find ----
+
+    pub fn find(&self, text: &str) {
+        let Some(id) = self.active() else { return };
+        let Some(s) = self.core.session(&id) else { return };
+        let n = s.with(|t| t.search(text, false, false)).unwrap_or(0);
+        self.state.borrow_mut().find_total.insert(self.win.get(), n);
+        let at = s.with(|t| t.search_step(true));
+        self.api().set_find_count(
+            if text.is_empty() { String::new() } else { format!("{}/{n}", at.unwrap_or(0)) }.into(),
+        );
+        self.paint(&id);
+    }
+    pub fn find_step(&self, back: bool) {
+        let Some(id) = self.active() else { return };
+        let Some(s) = self.core.session(&id) else { return };
+        let n = self.state.borrow().find_total.get(&self.win.get()).copied().unwrap_or(0);
+        if let Some(at) = s.with(|t| t.search_step(back)) {
+            self.api().set_find_count(format!("{at}/{n}").into());
+            self.paint(&id);
+        }
+    }
+    pub fn find_close(&self) {
+        if !self.api().get_find_open() {
+            return;
+        }
+        self.api().set_find_open(false);
+        self.api().set_find_text("".into());
+        self.api().set_find_count("".into());
+        if let Some(id) = self.active()
+            && let Some(s) = self.core.session(&id)
+        {
+            s.with(|t| t.search_clear());
+            self.paint(&id);
+        }
+    }
+
+    // ---- server load ----
+
+    pub fn refresh_meters(&self) {
+        // Whatever changed the terminal in front changed the files beside it.
+        crate::ui::with_ui(|ui| ui.refresh_dock());
+        self.refresh_load();
+    }
+    /// The server's load beside the terminal in front: a new sample changes only this.
+    pub fn refresh_load(&self) {
+        let a = self.api();
+        let s = self.active().and_then(|id| self.core.session(&id));
+        let wanted = s.as_ref().is_some_and(|s| {
+            let own = self.options_of(s).and_then(|o| o.monitoring);
+            s.protocol == shellglow_core::model::Protocol::Ssh
+                && own.unwrap_or_else(|| self.core.settings.bool("ssh.monitoring"))
+                || !lock(&s.samples).is_empty()
+        });
+        a.set_meters_shown(wanted);
+        let Some(s) = s.filter(|_| wanted) else { return };
+        let v = lock(&s.samples);
+        let (Some((t1, now)), Some((t0, before))) = (v.last(), v.len().checked_sub(2).and_then(|i| v.get(i)))
+        else {
+            // Stand-by: nothing to show until two samples exist.
+            a.set_meter_note(self.say("load-wait", "", "").into());
+            a.set_meters(model(Vec::new()));
+            return;
+        };
+        a.set_meter_note("".into());
+        let (cpu, rx, tx) = monitor::rates(before, now, t1.duration_since(*t0).as_secs_f32());
+        let lv = |p: f32| match monitor::level(p) {
+            Level::Fine => 0,
+            Level::High => 1,
+            Level::Critical => 2,
+        };
+        let kb = |k: u64| monitor::human(k as f64 * 1024.0);
+        let mem = now.mem_used_kb as f32 / now.mem_total_kb.max(1) as f32;
+        let row = |text: String, level: i32, value: f32| MeterRow {
+            text: text.into(),
+            level,
+            value,
+            system: "".into(),
+        };
+        let mut rows = vec![
+            MeterRow {
+                system: if now.os.is_empty() { "linux" } else { &now.os }.into(),
+                ..row(now.host.clone(), 0, -1.0)
+            },
+            row(self.say("cpu", &format!("{cpu:.0}"), ""), lv(cpu), cpu / 100.0),
+            row(self.say("memory", &kb(now.mem_used_kb), &kb(now.mem_total_kb)), lv(mem * 100.0), mem),
+            row(self.say("net", &monitor::human(f64::from(rx)), &monitor::human(f64::from(tx))), 0, -1.0),
+            row(self.say("uptime", &monitor::duration(now.uptime_secs), ""), 0, -1.0),
+        ];
+        // Who is signed in, before the disks, so it stays in view.
+        let who = monitor::signed_in(now);
+        if !who.is_empty() {
+            rows.push(row(who, 0, -1.0));
+        }
+        for (m, p) in now.disks.iter().take(3) {
+            rows.push(row(self.say("disk", m, &p.to_string()), lv(f32::from(*p)), f32::from(*p) / 100.0));
+        }
+        a.set_meters(model(rows));
+    }
+
+    // ---- workspaces ----
+
+    fn snapshot(&self, name: &str) -> Workspace {
+        let st = self.state.borrow();
+        let tabs = st
+            .tabs
+            .iter()
+            .filter(|t| !t.blank)
+            .map(|t| SavedTab {
+                title: t.title.clone(),
+                color: t.color.clone(),
+                pinned: t.pinned,
+                layout: t.layout.clone(),
+                focus_mode: t.focus_mode,
+                panes: t
+                    .layout
+                    .panes()
+                    .iter()
+                    .filter_map(|p| self.core.session(p))
+                    .map(|s| SavedPane {
+                        id: s.id.clone(),
+                        host: s.host.clone().filter(|h| self.core.host(h).is_some()),
+                        shell: s.host.is_none().then(|| "local".to_string()),
+                        folder: s.folder(),
+                    })
+                    .collect(),
+            })
+            .collect();
+        Workspace { id: String::new(), name: name.into(), tabs }
+    }
+    pub fn workspace_save(&self, name: &str) {
+        let w = self.snapshot(name);
+        match self.core.store.put(&w) {
+            Ok(_) => self.toast(&self.say("saved", name, ""), 0),
+            Err(e) => self.toast_error(&e),
+        }
+        self.refresh_workspaces();
+    }
+    /// Remember what is open, so it can come back next time.
+    /// Keep what is open, for next time. Written only when it changed since it was last kept.
+    pub fn remember_open(&self) {
+        let mut w = self.snapshot("");
+        w.id = "last".into();
+        if self.kept_open.borrow().as_ref() == Some(&w) {
+            return;
+        }
+        if self.core.store.put(&w).is_ok() {
+            *self.kept_open.borrow_mut() = Some(w);
+        }
+    }
+    pub fn refresh_workspaces(&self) {
+        let all = self.core.store.all::<Workspace>().unwrap_or_default();
+        let rows = all
+            .iter()
+            .filter(|w| !w.name.is_empty())
+            .map(|w| PlainRow {
+                id: w.id.as_str().into(),
+                title: w.name.as_str().into(),
+                ..PlainRow::default()
+            })
+            .collect();
+        self.api().set_workspaces(model(rows));
+    }
+    pub fn check_restore(&self) {
+        // Put aside: "last" is soon what is open now.
+        let last = self.core.store.get::<Workspace>("last").ok().flatten().filter(|w| !w.tabs.is_empty());
+        self.api().set_can_restore(last.is_some());
+        if let Some(mut w) = last {
+            w.id = "previous".into();
+            let _ = self.core.store.put(&w);
+        }
+    }
+    pub fn workspace_open(self: &Rc<Self>, id: &str) {
+        let Ok(Some(w)) = self.core.store.get::<Workspace>(id) else { return };
+        for t in w.tabs {
+            let mut layout = t.layout.clone();
+            let mut first = None;
+            for p in &t.panes {
+                let opened = match (&p.host, &p.shell) {
+                    (Some(h), _) => self.core.open_host(h, (80, 24)),
+                    // Not kept as a host and not of this computer: there is nothing to open it with.
+                    (None, None) => {
+                        if let Some(l) = layout.clone().remove(&p.id) {
+                            layout = l;
+                        }
+                        continue;
+                    }
+                    (None, Some(_)) => match self.core.shells().into_iter().next() {
+                        Some(mut x) => {
+                            x.folder = p.folder.clone().filter(|f| std::path::Path::new(f).is_dir());
+                            self.core.open_program(x, (80, 24))
+                        }
+                        None => continue,
+                    },
+                };
+                match opened {
+                    Ok(s) => {
+                        if let Some(v) = self.view_for(&s) {
+                            self.state.borrow_mut().views.insert(s.id.clone(), v);
+                        }
+                        layout.swap(&p.id, &s.id);
+                        first.get_or_insert_with(|| s.id.clone());
+                        self.restore_pane(&s, p.clone());
+                    }
+                    Err(e) => {
+                        self.toast_error(&e);
+                        if let Some(l) = layout.clone().remove(&p.id) {
+                            layout = l;
+                        }
+                    }
+                }
+            }
+            if let Some(active) = first {
+                let mut st = self.state.borrow_mut();
+                st.tabs.push(Tab {
+                    id: active.clone(),
+                    title: t.title,
+                    color: t.color,
+                    pinned: t.pinned,
+                    layout,
+                    active,
+                    focus_mode: t.focus_mode,
+                    unseen: false,
+                    renamed: false,
+                    blank: false,
+                    win: 0,
+                });
+                st.tab = st.tabs.len() - 1;
+            }
+        }
+        self.api().set_can_restore(false);
+        if !self.state.borrow().tabs.is_empty() {
+            self.api().set_page("terminal".into());
+        }
+        self.refresh_tabs();
+        self.refresh_panes();
+    }
+    /// Put a pane back in its folder once it is connected.
+    fn restore_pane(&self, s: &std::sync::Arc<Live>, p: SavedPane) {
+        if p.host.is_none() {
+            return;
+        }
+        let s = s.clone();
+        self.core.runtime.spawn(async move {
+            for _ in 0..600 {
+                if s.state() == LiveState::Ready {
+                    tokio::time::sleep(Duration::from_millis(500)).await;
+                    for c in shellglow_core::workspace::restore_commands(&p) {
+                        s.send(format!("{c}\r").into_bytes());
+                    }
+                    return;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+        });
+    }
+}
+
+/// Whether a tab's layout holds a pane, without listing them all (asked on every frame drawn).
+fn holds(node: &shellglow_core::workspace::Node, id: &str) -> bool {
+    use shellglow_core::workspace::Node;
+    match node {
+        Node::Pane { id: p } => p == id,
+        Node::Split { a, b, .. } => holds(a, id) || holds(b, id),
+    }
+}

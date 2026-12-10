@@ -1,0 +1,49 @@
+# Roadmap
+
+What Shellglow doesn't do yet, what it offers in the meantime, and what each item needs. Nothing here has a date. Ideas and offers of help are welcome in [GitHub issues](https://github.com/acebear17/Shellglow/issues).
+
+## Next
+
+| Item | Today | What it needs |
+|---|---|---|
+| **Bitwarden without installing `bw` by hand** | **Get the program** in the Bitwarden dialog opens Bitwarden's download page | Download `bw` the first time Bitwarden is switched on, from Bitwarden's GitHub release, checked against a SHA-256 pinned in Shellglow's source, kept in Shellglow's data folder and never run while the switch is off. It is not bundled in the installer: it is larger than Shellglow itself |
+| **A native Bitwarden client** | Shellglow drives `bw` | A Rust client for Bitwarden's identity and sync API and its vault encryption |
+| **Code signing** | The Windows installer is unsigned, so Windows warns when it is opened. Updates are checked against published hashes (ADR 0019) | A code-signing certificate, chosen in its own ADR |
+| **Tray icon on Linux** | The tray icon is Windows only (ADR 0014) | StatusNotifierItem support, tried on the supported desktops |
+| **Online status through jump hosts** | Hosts behind a jump host or proxy show as unknown (ADR 0028) | Checking them through the jump host |
+| **The Skia renderer** | The software renderer is the only one shipped | Running the evaluation in ADR 0021 R4 on every reference machine; Skia ships only if it passes every gate |
+
+## Later
+
+| Item | Today | What it needs |
+|---|---|---|
+| **Encrypted sync** to storage the person owns, and sharing between devices | Sharing through exported files that hold no secrets | A sync ADR. Keys that leave the machine are wrapped with a hybrid ML-KEM-1024 + X25519 KEM, using a combiner from the CFRG hybrid-KEM drafts (`draft-irtf-cfrg-hybrid-kems`), picked when that ADR is written. The vault format already leaves room for it (ADR 0020) |
+| **Gesture-driven motion** for dragging tabs and sheets | Motion uses Slint `animate` with the motion tokens | A small Rust-side spring that sets a Slint property each frame, within the motion rules of ADR 0001 #6 |
+| **AI access without the window open** | AI programs need the app running, because approvals need a visible window (ADR 0003 #6) | A headless mode and a separate file of pre-approved permissions |
+| **Codex through `codex app-server`** | AI Assist calls `codex exec` (ADR 0032) | `codex app-server` marked stable, which would also fill the model list |
+| **Keeper** | — | A small Rust client on `ring`, with its configuration kept in the vault and set up by pasting a one-time token. Keeper's Secrets Manager is for Business accounts set up by an administrator |
+| **LastPass** | — | A LastPass API that can read a vault. Today's public API only manages users |
+| **Flatpak** | `.deb`, `.rpm` and an Arch PKGBUILD | A Flatpak manifest, and policy files reachable from the sandbox |
+| **Policy templates in more languages** | ADML is en-US only, the only language Intune accepts for custom import | Translations of the policy text |
+
+## Not built, with what to use instead
+
+| Feature | Use instead | What building it would take |
+|---|---|---|
+| **Remote desktop (RDP) inside a tab** | Shellglow starts the system's client (`mstsc`, `xfreerdp`) | An RDP engine with a compatible licence, its codecs, and a security review |
+| **A bundled X server**, XDMCP in a tab, OpenGL options | X11 is forwarded to an X server you install, guarded by a fresh cookie (ADR 0007 R6) | An ADR on its licence and maintenance |
+| **A built-in Mosh client** | The installed `mosh` client runs in a terminal (through WSL on Windows) | The State Synchronization Protocol, written and reviewed |
+| **Accounts, teams, SSO, a mobile app, shared live sessions** | Exported files that hold no secrets | Servers to run, accounts and legal terms |
+| **Hardware keys, smart cards, GSSAPI, biometric keys, ML-DSA** | Any SSH agent works, so hardware keys held by an agent do too. Hybrid ML-KEM key exchange works | Platform APIs (Windows Hello, PKCS#11, SSPI) in `shellglow-osbind`, and support in the SSH library |
+| **Built-in Unix tools and a package manager on Windows** | WSL, Git Bash and PowerShell | A Unix environment shipped and maintained with Shellglow |
+| **AI chat and text-to-command** | AI programs connect through AI access (ADR 0003); AI Assist gives inline suggestions (ADR 0032) | A model provider chosen by the person, with its key in the vault |
+| **Packet capture** | — | A capture driver whose licence allows bundling |
+
+## Not planned
+
+| Item | Why |
+|---|---|
+| **1Password through its SDK** | Its core is a closed WebAssembly blob, desktop sign-in loads a proprietary library, and its terms forbid redistribution. None of that can be part of a GPL-3.0-only program. Shellglow keeps using `op`, which can't be bundled for the same reason |
+| **Bitwarden's Secrets Manager SDK** | Its licence forbids redistribution, and it is for machine secrets, not a person's vault |
+| **NFS and VNC servers** | Large, and risky to expose |
+| **Graphical macros, a screensaver, games** | No purpose in an SSH and terminal workspace (`docs/design-principles.md` §1) |

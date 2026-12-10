@@ -1,0 +1,14 @@
+size 20x6 alternate false cursor row 4 column 2
+0|日本語 ok
+1|😀x
+2|áe
+3|1234567890123456789
+4|日
+5|
+styles
+0:0-0 fg=Named(Foreground) bg=Named(Background) Flags(WIDE_CHAR)
+0:2-2 fg=Named(Foreground) bg=Named(Background) Flags(WIDE_CHAR)
+0:4-4 fg=Named(Foreground) bg=Named(Background) Flags(WIDE_CHAR)
+1:0-0 fg=Named(Foreground) bg=Named(Background) Flags(WIDE_CHAR)
+4:0-0 fg=Named(Foreground) bg=Named(Background) Flags(WIDE_CHAR)
+links

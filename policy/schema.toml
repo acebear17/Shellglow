@@ -1,0 +1,2010 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Every Shellglow setting. After editing, run: cargo run -p shellglow-policy --bin shellglow-policy-gen
+# tighten says how policy may tighten an AI-access key: "lower" shrinks a list, "higher" grows it.
+# Enum values of a tightened key go from strictest to loosest.
+
+[[setting]]
+key = "ui.language"
+type = "enum"
+default = "auto"
+values = ["auto", "en", "pt-PT", "de", "fr"]
+labels = ["Auto", "English (UK)", "European Portuguese", "German", "French"]
+enforced = true
+recommended = true
+category = "Interface"
+title = "Display language"
+description = "Language of the window. Auto follows the system."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ui.theme"
+type = "enum"
+default = "auto"
+values = ["auto", "dark", "light", "high_contrast"]
+labels = ["Auto", "Dark", "Light", "High contrast"]
+enforced = true
+recommended = true
+category = "Interface"
+title = "Colour theme"
+description = "Colours of the window. Auto follows the system."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ui.reduced_motion"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Interface"
+title = "Reduce motion"
+description = "Turns off interface animations. The operating system setting is always honoured as well."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ui.close_to_tray"
+type = "enum"
+default = "ask"
+values = ["ask", "tray", "quit"]
+labels = ["Ask", "Keep running in the tray", "Quit"]
+enforced = true
+recommended = true
+category = "Interface"
+title = "When the window is closed"
+description = "Shellglow can keep running in the system tray, so connections, forwarding and servers stay on."
+platforms = ["windows"]
+
+[[setting]]
+key = "ui.reduced_transparency"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Interface"
+title = "Reduce transparency"
+description = "Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ui.text_scale_percent"
+type = "int"
+default = 100
+min = 80
+max = 200
+enforced = true
+recommended = true
+category = "Interface"
+title = "Text size"
+description = "Size of interface text. An organisation may set any size from 80 to 200 percent."
+# Offered on the settings screen as 100, 125 and 150 percent; any other size is shown as its percentage.
+labels = ["Default", "Large", "Extra large"]
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.font_family"
+type = "string"
+default = "JetBrains Mono"
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Terminal font"
+description = "Font used in terminals."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.font_size"
+type = "int"
+default = 13
+min = 6
+max = 72
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Terminal font size"
+description = "Size of terminal text, in points."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.scrollback_lines"
+type = "int"
+default = 100000
+min = 0
+max = 1000000
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Scrollback lines"
+description = "How many lines each terminal keeps after they scroll off the top."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.cursor_shape"
+type = "enum"
+default = "block"
+values = ["block", "bar", "underline"]
+labels = ["Block", "Bar", "Underline"]
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Cursor shape"
+description = "Shape of the terminal cursor."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.cursor_blink"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Blinking cursor"
+description = "Makes the terminal cursor blink."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.theme"
+type = "string"
+default = "auto"
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Terminal colour scheme"
+description = "Colours used in terminals. Auto matches the interface theme."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.copy_on_select"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Copy on select"
+description = "Copies text to the clipboard as soon as it is selected."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.right_click_paste"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Paste with right click"
+description = "Pastes the clipboard when the right mouse button is pressed, instead of opening a menu."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.warn_multiline_paste"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Warn before pasting several lines"
+description = "Asks for confirmation before pasting text that has more than one line."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.detect_dangerous_paste"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Warn about dangerous pastes"
+description = "Asks for confirmation before pasting text that looks like a destructive command or hides control characters."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.paste_delay_ms"
+type = "int"
+default = 0
+min = 0
+max = 5000
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Delay between pasted lines (ms)"
+description = "Wait after each pasted line, in milliseconds. Helps slow serial devices keep up."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.bracketed_paste"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Bracketed paste"
+description = "Marks pasted text so that programs supporting it do not run it as typed input."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.bell"
+type = "enum"
+default = "visual"
+values = ["none", "visual", "sound"]
+labels = ["None", "Visual", "Sound"]
+enforced = true
+recommended = true
+show = false
+category = "Terminal"
+title = "Terminal bell"
+description = "What happens when a program rings the terminal bell."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.word_delimiters"
+type = "string"
+default = " \t()[]{}<>'\",;|"
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Word delimiters"
+description = "Characters that end a word when double-clicking to select."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.bold_is_bright"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Show bold text in bright colours"
+description = "Uses the bright variant of a colour for bold text."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.ligatures"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Terminal"
+title = "Font ligatures"
+description = "Joins character sequences into ligatures when the font has them."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.keyword_highlighting"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Highlight keywords"
+description = "Colours words such as \"error\" and \"warning\", and addresses, in terminal output."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.osc52_clipboard"
+type = "enum"
+default = "write"
+values = ["off", "write", "read_write"]
+labels = ["Off", "Copy only", "Copy and paste"]
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Clipboard access by remote programs"
+description = "Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.hyperlinks"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Clickable links"
+description = "Makes links in terminal output clickable."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.activity_marker"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Mark tabs with new output"
+description = "Shows a marker on background tabs that have new output."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.confirm_close_running"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Confirm before closing a running session"
+description = "Asks before closing a tab whose session is still running."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.log_output"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Logs"
+title = "Log terminal output"
+description = "Saves the output of every terminal to a file."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.log_folder"
+type = "string"
+default = ""
+enforced = true
+recommended = true
+category = "Logs"
+title = "Terminal log folder"
+description = "Folder for terminal logs. Empty uses the Shellglow data folder."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.log_timestamps"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Logs"
+title = "Timestamps in terminal logs"
+description = "Adds the time to each logged line."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.keepalive_secs"
+type = "int"
+default = 60
+min = 0
+max = 86400
+enforced = true
+recommended = true
+category = "SSH"
+title = "Keep-alive interval (seconds)"
+description = "How often to send a keep-alive message. 0 turns it off."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.auto_reconnect"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "SSH"
+title = "Reconnect automatically"
+description = "Reconnects when a connection drops."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.reconnect_max_delay_secs"
+type = "int"
+default = 60
+min = 1
+max = 3600
+enforced = true
+recommended = true
+category = "SSH"
+title = "Longest wait between reconnects (seconds)"
+description = "Waits get longer after each failed attempt, up to this limit."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.post_quantum"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "SSH"
+title = "Post-quantum key exchange"
+description = "Prefers key exchange methods that resist future quantum computers."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.kex"
+type = "string_list"
+default = ["mlkem768x25519-sha256", "curve25519-sha256", "curve25519-sha256@libssh.org", "diffie-hellman-group-exchange-sha256", "diffie-hellman-group18-sha512", "diffie-hellman-group17-sha512", "diffie-hellman-group16-sha512", "diffie-hellman-group15-sha512", "diffie-hellman-group14-sha256", "diffie-hellman-group-exchange-sha1", "diffie-hellman-group14-sha1", "diffie-hellman-group1-sha1"]
+tighten = "lower"
+enforced = true
+recommended = true
+show = false
+category = "SSH"
+title = "Key exchange methods allowed"
+description = "SSH key exchange methods Shellglow may offer. Policy can only remove methods. The SHA-1 ones are offered only to hosts that allow older algorithms."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.ciphers"
+type = "string_list"
+default = ["chacha20-poly1305@openssh.com", "aes256-gcm@openssh.com", "aes256-ctr", "aes192-ctr", "aes128-ctr", "aes256-cbc", "aes128-cbc"]
+tighten = "lower"
+enforced = true
+recommended = true
+show = false
+category = "SSH"
+title = "Ciphers allowed"
+description = "SSH ciphers Shellglow may offer. Policy can only remove ciphers. The CBC ones are offered only to hosts that allow older algorithms."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.host_key_algorithms"
+type = "string_list"
+default = ["ssh-ed25519", "ecdsa-sha2-nistp256", "ecdsa-sha2-nistp384", "ecdsa-sha2-nistp521", "rsa-sha2-512", "rsa-sha2-256", "ssh-rsa"]
+tighten = "lower"
+enforced = true
+recommended = true
+show = false
+category = "SSH"
+title = "Host key types allowed"
+description = "Kinds of server key Shellglow may accept. Policy can only remove kinds. ssh-rsa (RSA with SHA-1) is offered only to hosts that allow older algorithms."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.macs"
+type = "string_list"
+default = ["hmac-sha2-512-etm@openssh.com", "hmac-sha2-256-etm@openssh.com", "hmac-sha2-512", "hmac-sha2-256", "hmac-sha1"]
+tighten = "lower"
+enforced = true
+recommended = true
+show = false
+category = "SSH"
+title = "Message checks (MACs) allowed"
+description = "SSH message authentication codes Shellglow may offer. Policy can only remove them. hmac-sha1 is offered only to hosts that allow older algorithms."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.allow_legacy_algorithms"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "SSH"
+title = "Allow legacy algorithms"
+description = "Lets users turn on old, weaker algorithms for hosts that need them."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.strict_host_keys"
+type = "enum"
+default = "ask"
+values = ["ask", "accept_new", "strict"]
+labels = ["Ask each time", "Trust new servers", "Known servers only"]
+enforced = true
+recommended = true
+category = "SSH"
+title = "Unknown host keys"
+description = "What to do with a host key not seen before. A changed key is never accepted silently."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.agent"
+type = "enum"
+default = "system"
+values = ["off", "system"]
+labels = ["Off", "System agent"]
+enforced = true
+recommended = true
+category = "SSH"
+title = "SSH agent"
+description = "Which SSH agent supplies keys."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.agent_forwarding"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "SSH"
+title = "Forward the SSH agent"
+description = "Lets remote hosts use keys from the local agent."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.x11_forwarding"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "SSH"
+title = "X11 forwarding"
+description = "Shows remote graphical programs on an X server installed on this computer."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.compression"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "SSH"
+title = "Compression"
+description = "Compresses SSH traffic. Useful on slow links."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.monitoring"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "SSH"
+title = "Remote monitoring"
+description = "Shows processor, memory, disk and network use of the connected host."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh.monitoring_interval_secs"
+type = "int"
+default = 5
+min = 1
+max = 3600
+enforced = true
+recommended = true
+category = "SSH"
+title = "Monitoring interval (seconds)"
+description = "How often remote monitoring figures are refreshed. Left alone, a little over once a second."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.allowed_protocols"
+type = "string_list"
+default = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "rdp", "vnc", "browser"]
+values = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "rdp", "vnc", "browser"]
+enforced = true
+recommended = true
+show = false
+category = "Sessions"
+title = "Allowed session types"
+description = "Session types that may be opened. The \"Disable\" settings below are applied on top of this list."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_local_shell"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable local terminals"
+description = "Blocks terminals that run on this computer."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_serial"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable serial sessions"
+description = "Blocks serial port sessions."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_browser"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable browser sessions"
+description = "Blocks browser sessions."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_telnet_rlogin"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable Telnet and rlogin"
+description = "Blocks Telnet and rlogin sessions, which are not encrypted."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_ftp"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable FTP sessions"
+description = "Blocks FTP sessions."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_s3"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable S3 sessions"
+description = "Blocks sessions to S3 storage."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_mosh"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable Mosh sessions"
+description = "Blocks Mosh sessions."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_vnc"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable VNC sessions"
+description = "Blocks VNC sessions."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_rdp"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable RDP sessions"
+description = "Blocks RDP sessions."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sftp.enabled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Allow SFTP"
+description = "Allows the file browser and SFTP transfers."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sftp.max_parallel"
+type = "int"
+default = 4
+min = 1
+max = 32
+enforced = true
+recommended = true
+category = "File transfer"
+title = "Parallel transfers"
+description = "How many files are transferred at the same time."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sftp.preserve_dates"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "File transfer"
+title = "Keep file dates"
+description = "Keeps modification dates when transferring files."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sftp.confirm_overwrite"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "File transfer"
+title = "Confirm before overwriting"
+description = "Asks before replacing a file that already exists."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sftp.show_hidden"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "File transfer"
+title = "Show hidden files"
+description = "Shows hidden files in the file browser."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sftp.follow_terminal"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "File transfer"
+title = "Follow the terminal folder"
+description = "Moves the file browser to the folder the terminal is in."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "forwarding.enabled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Port forwarding"
+title = "Allow port forwarding"
+description = "Allows local, remote and dynamic SSH port forwarding."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "forwarding.allow_non_loopback_bind"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Port forwarding"
+title = "Allow forwards reachable from the network"
+description = "Allows forwarded ports to listen on addresses other computers can reach."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "forwarding.auto_start"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Port forwarding"
+title = "Start saved forwards automatically"
+description = "Starts saved port forwards that are marked to start with the application."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "snippets.enabled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Snippets and macros"
+title = "Allow snippets"
+description = "Allows saved commands."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "macros.enabled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Snippets and macros"
+title = "Allow macros"
+description = "Allows recording and replaying of keystrokes."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "history.enabled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "History"
+title = "Keep connection and command history"
+description = "Keeps a local history of connections and commands."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "logs.sessions_enabled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Logs"
+title = "Keep session logs"
+description = "Keeps a local list of the sessions that were opened, for History."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "logs.retention_days"
+type = "int"
+default = 90
+min = 0
+max = 3650
+enforced = true
+recommended = true
+category = "Logs"
+title = "Delete logs after (days)"
+description = "Logs older than this are removed. 0 keeps them forever."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "logs.min_keep_days"
+type = "int"
+default = 0
+min = 0
+max = 3650
+enforced = true
+recommended = true
+category = "Logs"
+title = "Keep logs at least (days)"
+description = "Logs younger than this can't be deleted, by hand, by age or to make room. 0 lets them be deleted at any time."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "logs.space_mb"
+type = "int"
+default = 2048
+min = 0
+max = 1000000
+enforced = true
+recommended = true
+category = "Logs"
+title = "Space for all logs (MB)"
+description = "How much all session logs together may take. 0 means no limit."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "logs.when_full"
+needs = "logs.space_mb"
+type = "enum"
+default = "delete_oldest"
+values = ["delete_oldest", "stop"]
+labels = ["Delete the oldest logs", "Stop recording"]
+enforced = true
+recommended = true
+category = "Logs"
+title = "When the space is full"
+description = "Logs younger than the days to keep, and bookmarked ones, are never deleted to make room."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "tools.port_scanner"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Network tools"
+title = "Allow the port scanner"
+description = "Allows scanning a host for open ports."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "tools.network_scanner"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Network tools"
+title = "Allow the network scanner"
+description = "Allows scanning a network for hosts."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "tools.wake_on_lan"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Network tools"
+title = "Allow Wake-on-LAN"
+description = "Allows sending Wake-on-LAN packets."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.enabled"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable local servers"
+description = "Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.allow_non_loopback"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Let other computers connect"
+description = "When off, only programs on this computer can reach your servers."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.http"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the HTTP server"
+description = "Lets you start it from Local Servers. It shares a folder as a web page."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.tftp"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the TFTP server"
+description = "Lets you start it from Local Servers. It sends files to network devices."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.ftp"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the FTP server"
+description = "Lets you start it from Local Servers. It shares a folder over FTP."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.ssh"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the SSH server"
+description = "Lets you start it from Local Servers. It shares a folder over SFTP."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.telnet"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the Telnet server"
+description = "Lets you start it from Local Servers. It opens a terminal on this computer, unencrypted."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.cron"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the scheduler"
+description = "Lets you start it from Local Servers. It runs commands at set times."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.dhcp"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the DHCP server"
+description = "Lets you start it from Local Servers. It hands addresses to devices on your network."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.dns"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the DNS server"
+description = "Lets you start it from Local Servers. It answers names from a list."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.iperf"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the speed test server"
+description = "Lets you start it from Local Servers. Another Shellglow can measure the network with it."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.ntp"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the NTP server"
+description = "Lets you start it from Local Servers. It tells devices this computer's time."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "servers.syslog"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Local servers"
+title = "Enable the syslog server"
+description = "Lets you start it from Local Servers. Devices send it their log lines, which are kept in a file."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.auto_lock_minutes"
+type = "int"
+default = 15
+min = 0
+max = 1440
+enforced = true
+recommended = true
+category = "Vault"
+title = "Lock the vault after (minutes)"
+description = "Locks the vault after this long without use, or never."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.pin_first_open"
+needs = "vault.allow_pin"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Vault"
+title = "Ask for the master password the first time Shellglow opens"
+description = "Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.pin_max_hours"
+needs = "vault.allow_pin"
+type = "int"
+default = 12
+min = 1
+max = 720
+enforced = true
+recommended = true
+category = "Vault"
+title = "Ask for the master password again after (hours)"
+description = "After this many hours since the master password was typed, the PIN stops working until the master password is typed again."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.pin_never_expires"
+needs = "vault.allow_pin"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Vault"
+title = "Never expire"
+description = "The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.require_user_binding"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Tie the vault to the signed-in account"
+description = "Refuses to create or open a vault that isn't tied to the signed-in account. Turn off only where the computer has no way to tie it."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.allow_os_unlock"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Allow unlocking with the account"
+description = "Allows opening the vault with the signed-in account alone, without the master password."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.allow_recovery_code"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Allow a recovery code"
+description = "Offers a recovery code when a vault is made. It opens the vault on any computer, for when the password or the account is lost."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.kdf_profile"
+type = "enum"
+default = "rfc9106-first"
+values = ["rfc9106-first", "rfc9106-second"]
+labels = ["RFC 9106 first option (2 GiB)", "RFC 9106 second option (64 MiB)"]
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Master password hardening"
+description = "How hard the master password is to guess from a stolen vault file. Computers with less than 8 GiB of memory always use the second option."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.min_password_length"
+type = "int"
+default = 10
+min = 10
+max = 128
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Shortest master password"
+description = "The fewest characters a new master password may have."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.allow_pin"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Allow a PIN"
+description = "Allows a PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault, and beside it, encrypted, when it may open Shellglow at start."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.pin_min_length"
+type = "int"
+default = 4
+min = 4
+max = 12
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Shortest PIN"
+description = "The fewest characters a PIN may have, from 4 to 12."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.pin_attempts"
+type = "int"
+default = 5
+min = 1
+max = 10
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Wrong PINs allowed"
+description = "Wrong PINs in a row before only the master password unlocks."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.app_lock"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Lock the application with the vault"
+description = "Hides the whole application, not only the secrets, while the vault is locked."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.providers"
+type = "string_list"
+default = ["vault"]
+values = ["vault", "onepassword", "protonpass", "passbolt", "bitwarden", "keepassxc"]
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Password managers"
+description = "Where passwords may be read from."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.require_external_provider"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Require a password manager"
+description = "Passwords are never kept in Shellglow's own vault: hosts read them from a password manager, or ask each time."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.required_providers"
+type = "string_list"
+default = []
+values = ["vault", "onepassword", "protonpass", "passbolt", "bitwarden", "keepassxc"]
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Password sources hosts must use"
+description = "Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.onepassword_accounts"
+type = "string_list"
+default = []
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Allowed 1Password accounts"
+description = "Sign-in addresses (acme.1password.com) or account ids. Empty allows every account."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.onepassword_vaults"
+type = "string_list"
+default = []
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Allowed 1Password vaults"
+description = "Vault ids or names. A name allows any vault of that name, also one a person renames to it: list ids for a strict limit. A reference is checked as written, so list both when hosts use either. Empty allows every vault."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.protonpass_vaults"
+type = "string_list"
+default = []
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Allowed Proton Pass vaults"
+description = "Share ids, as in pass://share/item/field. Empty allows every vault."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.passbolt_address"
+type = "string"
+default = ""
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Passbolt address"
+description = "The https address of the Passbolt server passwords are read from. The account's key and passphrase are kept in the built-in vault, never here."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "hosts.managed_source"
+type = "string"
+default = ""
+enforced = true
+recommended = true
+show = false
+category = "Hosts"
+title = "Managed host directory"
+description = "Where the organisation's host list is: an https:// address, a local path or a shared folder (never http://). It follows policy/managed-hosts.schema.json and shows read-only under Managed by your organisation. Empty shows none."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "hosts.managed_refresh_minutes"
+type = "int"
+default = 60
+min = 5
+max = 10080
+enforced = true
+recommended = true
+show = false
+category = "Hosts"
+title = "Managed host directory refresh"
+description = "Minutes between fetches of the managed host directory. The last good copy is used meanwhile, and at start."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "hosts.check_reachability"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Hosts"
+title = "Show which hosts are offline"
+description = "Now and then, Shellglow opens one connection to each saved host's port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer's shells are never checked."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "hosts.hide_offline"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Hosts"
+title = "Hide offline hosts"
+description = "Leaves hosts that don't answer out of the Hosts page. Set with Hide offline on that page."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "hosts.hide_grouped"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Hosts"
+title = "Hide grouped hosts"
+description = "Hosts in a group show only inside their group, also while searching or filtering by tag. Set with Hide grouped on the Hosts page."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "secrets.allow_installers"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Offer to install a password manager's program"
+description = "When a password manager's program is missing (Proton Pass's pass-cli), offers to run its maker's official installer in a terminal tab the person watches, after asking. Off hides that offer; the installation page and the command are still shown."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.provider_cache_seconds"
+type = "int"
+default = 0
+min = 0
+max = 86400
+enforced = true
+recommended = true
+category = "Vault"
+title = "Keep passwords from password managers"
+description = "Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.max_cache_seconds"
+type = "int"
+default = 3600
+min = 0
+max = 86400
+tighten = "lower"
+enforced = true
+recommended = true
+show = false
+category = "Vault"
+title = "Longest time passwords from password managers are kept"
+description = "The most Keep passwords from password managers may be set to, in seconds. 0 forbids keeping them."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "vault.save_passwords"
+type = "enum"
+default = "ask"
+values = ["ask", "always", "never"]
+labels = ["Ask each time", "Always", "Never"]
+enforced = true
+recommended = true
+category = "Vault"
+title = "Save passwords"
+description = "Whether passwords typed when connecting are saved in the vault."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.enabled"
+type = "bool"
+default = false
+tighten = "only_false"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Allow AI access"
+description = "Lets AI tools use Shellglow through MCP."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.max_mode"
+type = "enum"
+default = "ask"
+values = ["off", "read", "ask", "ask_once", "allow"]
+labels = ["Off", "Look only", "Ask each time", "Ask once per session", "Allow"]
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Highest AI permission"
+description = "The most an AI tool may ever be given."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.allowed_tools"
+type = "string_list"
+default = ["*"]
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "AI tools allowed"
+description = "What AI tools may use. * means everything. Empty means nothing."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.allowed_tiers"
+type = "string_list"
+default = ["read", "act", "transfer"]
+values = ["read", "act", "transfer"]
+labels = ["Read", "Act", "Transfer"]
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Kinds of AI tools allowed"
+description = "read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.local_folders"
+type = "string_list"
+default = []
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Folders on this computer AI may send from and fetch to"
+description = "Uploads must come from, and downloads go into, one of these folders. Empty means none."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.allowed_hosts"
+type = "string_list"
+default = ["*"]
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Hosts AI may reach"
+description = "Hosts AI tools may reach. * means every host. Empty means none."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.denied_commands"
+type = "string_list"
+default = []
+tighten = "higher"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Commands AI may never run"
+description = "Commands AI tools may never run. * matches any text."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.max_session_minutes"
+type = "int"
+default = 525600
+min = 1
+max = 525600
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Turn AI access off after (minutes)"
+description = "AI access stays on until you turn it off. A smaller number turns it off by itself after that long; 525600 is a year."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "notices.ai_questions"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "AI access"
+title = "Tell me when an AI program is waiting"
+description = "Shows a notification of the system when an AI program asks for something and Shellglow isn't in front. The question is answered in Shellglow."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_access.web_allowed"
+type = "bool"
+default = false
+tighten = "only_false"
+enforced = true
+recommended = true
+category = "AI access"
+title = "Allow assistants on the web"
+description = "Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_web.port"
+type = "int"
+default = 47821
+min = 1024
+max = 65535
+enforced = true
+recommended = true
+category = "AI access"
+title = "Port for assistants on the web"
+description = "Where Shellglow listens on this computer for your tunnel. Nothing outside this computer can reach it without one."
+platforms = ["windows", "linux"]
+
+# AI Assist (ADR 0032; its category keeps the id "Assist"): suggestions and remarks in the terminal, through the person's own AI app.
+[[setting]]
+key = "ai_assist.enabled"
+type = "bool"
+default = false
+tighten = "only_false"
+enforced = true
+recommended = true
+category = "Assist"
+title = "AI Assist in the terminal"
+description = "Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.allowed_providers"
+type = "string_list"
+default = ["claude_code", "codex", "gemini", "ollama", "ollama_cloud"]
+values = ["claude_code", "codex", "gemini", "ollama", "ollama_cloud"]
+labels = ["Claude Code", "Codex", "Gemini CLI", "Ollama on this computer", "Ollama cloud models"]
+tighten = "lower"
+enforced = true
+recommended = true
+show = false
+category = "Assist"
+title = "AI apps that AI Assist may use"
+description = "The AI apps that AI Assist may send to. Policy can only remove apps."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.allowed_models"
+type = "string_list"
+default = ["*"]
+tighten = "lower"
+enforced = true
+recommended = true
+show = false
+category = "Assist"
+title = "Models AI Assist may use"
+description = "Models as app:model, for example ollama:qwen2.5-coder. * matches any text. Empty means none."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.autocomplete"
+type = "bool"
+default = true
+tighten = "only_false"
+enforced = true
+recommended = true
+category = "Assist"
+title = "Suggestions as you type"
+description = "Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.remarks"
+type = "bool"
+default = true
+tighten = "only_false"
+enforced = true
+recommended = true
+category = "Assist"
+title = "Remarks under the line"
+description = "Shows a short note under the line when a command looks wrong or failed."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.context_lines"
+type = "int"
+default = 10
+min = 0
+max = 200
+tighten = "lower"
+enforced = true
+recommended = true
+category = "Assist"
+title = "Lines of output sent with a request"
+description = "How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.per_host_opt_in"
+type = "bool"
+default = true
+tighten = "only_true"
+enforced = true
+recommended = true
+category = "Assist"
+title = "Only on hosts I choose"
+description = "AI Assist works only on the hosts you pick below. The robot button in a terminal's toolbar adds or removes that terminal's host. The local terminal counts as one."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.log_content"
+type = "bool"
+default = false
+tighten = "only_false"
+enforced = true
+recommended = true
+category = "Assist"
+title = "Keep what was sent in the AI record"
+description = "Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.provider"
+type = "enum"
+default = "none"
+values = ["none", "claude_code", "codex", "gemini", "ollama", "ollama_cloud"]
+labels = ["None", "Claude Code", "Codex", "Gemini CLI", "Ollama on this computer", "Ollama cloud models"]
+enforced = true
+recommended = true
+show = false
+category = "Assist"
+title = "AI app"
+description = "The AI app that AI Assist asks. It runs as you, signed in with your own account."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.model"
+type = "string"
+default = ""
+enforced = true
+recommended = true
+show = false
+category = "Assist"
+title = "Model"
+description = "The model the AI app uses. Empty uses the app's own choice."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.effort"
+type = "string"
+default = ""
+enforced = true
+recommended = true
+show = false
+category = "Assist"
+title = "Reasoning effort"
+description = "How hard the model thinks, where the app and model let it be chosen. Empty uses the app's own choice."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "keyboard.shortcuts"
+type = "string_list"
+default = []
+show = false
+enforced = true
+recommended = true
+category = "Keyboard shortcuts"
+title = "Changed keyboard shortcuts"
+description = "Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can't be changed. Settings, Keyboard shortcuts lists the actions."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.accept_key"
+type = "enum"
+default = "right"
+values = ["right", "end", "alt_right"]
+labels = ["Right Arrow", "End", "Alt+Right Arrow"]
+enforced = true
+recommended = true
+show = false
+category = "Keyboard shortcuts"
+title = "Key that takes a suggestion"
+description = "Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.accept_word_key"
+type = "enum"
+default = "ctrl_right"
+values = ["ctrl_right", "alt_f", "none"]
+labels = ["Ctrl+Right Arrow", "Alt+F", "None"]
+enforced = true
+recommended = true
+show = false
+category = "Keyboard shortcuts"
+title = "Key that takes one word"
+description = "Takes the next word of a suggestion while one shows."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.dismiss_key"
+type = "enum"
+default = "escape"
+values = ["escape", "none"]
+labels = ["Esc", "None"]
+enforced = true
+recommended = true
+show = false
+category = "Keyboard shortcuts"
+title = "Key that closes a remark"
+description = "Closes a remark while one shows. A click, or changing the line, closes it too."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ai_assist.toggle_shortcut"
+type = "enum"
+default = "ctrl_shift_i"
+values = ["ctrl_shift_i", "ctrl_alt_i", "none"]
+labels = ["Ctrl+Shift+I", "Ctrl+Alt+I", "None"]
+enforced = true
+recommended = true
+show = false
+category = "Keyboard shortcuts"
+title = "Shortcut that turns AI Assist on or off"
+description = "The same as the robot button in the terminal's toolbar."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.company_name"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Company name"
+description = "Name shown in the application."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.accent"
+type = "string"
+default = ""
+format = "hex_color"
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Accent colour"
+description = "Accent colour as #RRGGBB. It is adjusted when its contrast is too low. Empty uses the theme's own accent."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.logo_path"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Logo file"
+description = "Where the company logo is: an https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.logo_sha256"
+type = "string"
+default = ""
+format = "sha256"
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Logo file SHA-256"
+description = "SHA-256 of the logo file. When it doesn't match, the default logo is used. Required for a logo from https://."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.splash_logo_path"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Start-up logo"
+description = "Logo shown for a moment while Shellglow opens. Same rules as the logo file."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.splash_logo_sha256"
+type = "string"
+default = ""
+format = "sha256"
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Start-up logo SHA-256"
+description = "SHA-256 of the start-up logo."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.about_logo_path"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "About logo"
+description = "Logo shown on the About page, above Powered by Shellglow. Same rules as the logo file."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.about_logo_sha256"
+type = "string"
+default = ""
+format = "sha256"
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "About logo SHA-256"
+description = "SHA-256 of the About logo."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.window_title_suffix"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Window title suffix"
+description = "Added to the window title after a dot, for example Shellglow · Acme."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.helpdesk_name"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Helpdesk name"
+description = "Who helps people here; shown on the About page with the contact details below."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.helpdesk_email"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Helpdesk email"
+description = "Helpdesk email address, shown on the About page."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.helpdesk_phone"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Helpdesk phone"
+description = "Helpdesk phone number, shown on the About page."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.notice_must_accept"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Notice must be accepted"
+description = "When on, the start-up notice must be accepted; declining it closes Shellglow."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.welcome_message"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Welcome message"
+description = "A message shown once each time Shellglow starts, and on the About page."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.docs_links"
+type = "string_list"
+default = []
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Internal documentation links"
+description = "Links shown on the About page, each written as Label|https://address. Entries that aren't https:// are left out."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.login_banner"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Start-up notice"
+description = "Text that users must acknowledge when the application starts."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "branding.support_url"
+type = "string"
+default = ""
+format = "https_url"
+enforced = true
+recommended = false
+show = false
+category = "Branding"
+title = "Support address"
+description = "The helpdesk's web address, shown on the About page. It must start with https://."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sharing.enabled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Sharing"
+title = "Allow sharing"
+description = "Allows saving hosts and snippets to shared folders. Secrets are never included."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sharing.locations"
+type = "string_list"
+default = []
+enforced = true
+recommended = true
+show = false
+category = "Sharing"
+title = "Shared folders"
+description = "Folders that may be used for sharing. Empty allows any folder."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "updates.check"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Updates"
+title = "Check for updates"
+description = "Looks for a new version on the project's GitHub page once a day, and offers it in the title bar."
+platforms = ["windows", "linux"]

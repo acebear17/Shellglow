@@ -1,0 +1,101 @@
+# Organisation policies {#policies}
+
+An organisation can set Shellglow up for the people who use it: choose settings for them, lock some, limit what AI programs may do, give a list of hosts, and add its own name and logo. These choices are called policies. They are set by an administrator, never from inside Shellglow.
+
+There are two kinds:
+
+- **Managed** policies decide a setting. It shows **Set by your organisation** or **Managed by your organisation**, and can't be changed in Shellglow.
+- **Recommended** policies only choose the starting value. You can still change it in **Settings**.
+
+Policies can be set for the whole computer or for one person. Almost every setting in Shellglow can be set by policy, and some, such as the vault's rules and the list of password managers allowed, only by policy.
+
+A value Shellglow can't use (out of range, misspelt, a logo that is too large) is ignored and listed as such. It never stops Shellglow from starting.
+
+Only a policy that turns updates off stops Shellglow from updating itself; other policies leave updates as they are. See [Updates managed by your organisation](#updates-managed).
+
+@index: policies; organisation; managed; recommended; administrator; Set by your organisation; Group Policy
+
+## Which value applies {#policies-order}
+
+Shellglow uses the first of these that is set:
+
+1. Managed policy for the computer.
+2. Managed policy for the person.
+3. Recommended policy for the computer.
+4. Recommended policy for the person.
+5. Your own setting.
+6. Shellglow's default.
+
+#### AI access is different
+
+For AI access, every policy that is set applies at once, and each can only make things stricter than your own setting: a smaller **Highest AI permission**, fewer hosts, tools or folders, more commands AI may never run, or a shorter time before AI access turns itself off. Policy can turn AI access off, but never on: only you can turn it on. A rule that can't be read turns AI access off. See [Rules](#ai-rules).
+
+Some security lists work the same way, such as the SSH algorithms Shellglow may offer: policy can only remove from them.
+
+@index: precedence; which value applies; machine policy; user policy; AI access policy; tightens only
+
+## On Windows {#policies-windows}
+
+On Windows, policies are kept in the registry:
+
+- Managed, for the computer: **HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Shellglow**.
+- Managed, for the person: **HKEY_CURRENT_USER\SOFTWARE\Policies\Shellglow**.
+- Recommended: the **Recommended** key under each of these.
+
+Each value is named after the setting's key (for example **updates.check**). On and off, and numbers, are DWORD values (1 is on, 0 is off); text is REG_SZ; a list is REG_MULTI_SZ.
+
+Shellglow comes with an administrative template, **shellglow.admx** with its English **.adml**, so policies can be set with Group Policy or Microsoft Intune without editing the registry.
+
+#### Defaults from the installer
+
+The installer for everyone on the computer accepts three properties, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS and SHELLGLOW_LANGUAGE, and writes them as recommended policy for the computer. The installer for one person ignores them, because an ordinary account can't write policies: set them by Group Policy instead.
+
+@index: Windows registry; ADMX; ADML; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI properties
+
+## On Linux {#policies-linux}
+
+On Linux, policies are JSON files:
+
+- Managed: **/etc/shellglow/policies/managed/**, any file ending in **.json**.
+- Recommended: **/etc/shellglow/policies/recommended/**, any file ending in **.json**.
+
+Each file holds one JSON object whose names are the settings' keys, such as **"updates.check": false**. Files are read in name order, and a later file wins over an earlier one. A JSON schema for these files comes with Shellglow, to check them before they are deployed.
+
+These folders should be writable by administrators only, so that people can't change their own managed policies.
+
+@index: Linux policies; JSON; /etc/shellglow/policies; managed folder; recommended folder
+
+## Seeing the policies in effect {#policies-see}
+
+To see what your organisation decided:
+
+1. Open **Settings**, then **About**.
+2. Press **Policies**. The button is there only when at least one policy is set.
+
+**Policies** lists every value set by a policy: its key and value, where it comes from (**Managed for this computer**, **Managed for you**, **Recommended for this computer** or **Recommended for you**) and what became of it:
+
+- **In effect**: Shellglow uses it.
+- **Not in effect: a stronger policy decides it**, with the source that wins.
+- **Ignored**, with the reason, when the value can't be used.
+
+Press **Back** to return to **About**. Settings decided by a policy also show this on the **Settings** pages themselves.
+
+@index: Policies; About; policies in effect; In effect; Ignored; Managed for this computer
+
+## Your organisation's name and logo {#policies-branding}
+
+An organisation can make Shellglow its own. Each of these appears only when it is set:
+
+- Its **name**, in the window title (**Shellglow for** your organisation) and at the top of the bar on the left.
+- An **accent colour**. A colour too faint to read is adjusted.
+- A **logo** in the bar on the left, a logo shown for a moment while Shellglow opens, and one on the **About** page.
+- Something added to the window title.
+- A **notice** shown each time Shellglow starts, titled **A notice from your organisation**. When it must be accepted, declining it closes Shellglow.
+- A welcome message, shown once at each start and on the **About** page.
+- Helpdesk details on the **About** page: a name, an email address, a phone number and a **Helpdesk website**, plus useful links.
+
+The **About** page always keeps Shellglow's own lines, with **Powered by Shellglow**.
+
+An organisation can also give everyone a list of hosts, shown under **Managed by your organisation** in the host list: see [Hosts](#hosts).
+
+@index: branding; company name; logo; accent colour; helpdesk; notice; welcome message; Powered by Shellglow

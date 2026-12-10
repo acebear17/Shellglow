@@ -1,0 +1,1221 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What the window shows, and what it asks for. It decides nothing itself.
+
+// state: its sessions' dot, as a tab's (-1 none, 0 connecting, 1 ready, 2 retrying, 3 ended).
+// reach: whether it answers (0 unknown, 1 online, 2 offline); reach-note says the last check and when.
+export struct HostRow { id: string, title: string, detail: string, icon: string, tone: string, state: int, reach: int, reach-note: string, favorite: bool, tags: string, group: string }
+export struct GroupRow { id: string, name: string, count: int }
+export struct TagRow { name: string, on: bool }
+export struct Crumb { id: string, name: string }
+// ai-used: an AI program used the session in front (ADR 0003 #4); ai: its name, empty when not known.
+export struct TabRow { id: string, title: string, icon: string, state: int, active: bool, unseen: bool, tone: string, panes: int, ai-used: bool, ai: string }
+// state: 0 connecting, 1 ready, 2 retrying, 3 ended
+export struct PaneRow { id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
+export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
+export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool }
+// state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
+export struct PeerRow { address: string, state: int, last: string, when: string, times: int, ip: string, can-reserve: bool }
+export struct ServerForm { list: string, folder: string, password: string, port: string, stratum: string, writes: bool, server: string, first: string, last: string, mask: string, router: string, dns: string, minutes: string }
+export struct MarkRow { line: int, start: int, len: int, gone: bool }
+export struct MeterRow { text: string, level: int, value: float, system: string }
+export struct FileRow { name: string, kind: int, size: string, date: string, mode: string, chosen: bool, hidden: bool }
+export struct SideData { host: string, path: string, files: [FileRow], busy: bool, problem: string, chosen: int, filter: string, hidden: bool, sort: int, down: bool, place: int }
+export struct JobRow { id: int, title: string, detail: string, part: float, state: int }
+export struct ForwardRow { id: string, title: string, detail: string, kind: int, running: bool, note: string }
+export struct SnippetRow { id: string, title: string, detail: string, package: string }
+export struct KeyRow { id: string, title: string, detail: string, public: string }
+export struct PlainRow { id: string, title: string, detail: string, on: bool, icon: string }
+// An AI program on this computer. busy: connecting or disconnecting right now.
+export struct AssistantRow { id: string, title: string, detail: string, on: bool, busy: bool }
+export struct ResultRow { host: string, text: string, ok: bool, running: bool }
+export struct PaletteRow { id: string, title: string, detail: string, icon: string }
+// A line of Settings' menu (ADR 0033): a group's heading, which is only words, or a page by its number.
+export struct SettingNavRow { heading: bool, label: string, page: int }
+// An action on the Keyboard shortcuts page, or the heading of an area of them. keys: its keys now, empty for none;
+// state: changed from what, or set by the organisation.
+export struct ShortcutRow { id: string, heading: bool, title: string, detail: string, keys: string, state: string, changed: bool, managed: bool }
+// A policy value as About → Policies lists it (ADR 0004 M8).
+export struct PolicyRow { key: string, value: string, source: string, status: string, ok: bool }
+export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool }
+// kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which). action: the words of a button beside a switch, if it has one.
+// idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
+// free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
+// A line of release notes: 0 text, 1 heading, 2 point, 3 space.
+export struct UpdateLine { kind: int, text: string }
+export struct ToastRow { id: int, text: string, kind: int, action: string }
+export struct AskField { label: string, secret: bool, text: string }
+export struct AskData { id: int, kind: int, title: string, text: string, detail: string, fields: [AskField], danger: bool }
+// kind: 0 server key, 1 fields
+// stand: "always allow" can be offered for it.
+// who: the name the program gave itself; program: the name Shellglow knows it by, by its key (empty when it can't
+// tell). Only the second goes outside Shellglow.
+export struct ApprovalRow { id: int, who: string, program: string, what: string, why: string, host: string, stand: bool }
+export struct HostForm {
+    id: string, label: string, address: string, port: string, username: string, protocol: int, group: int, identity: int, key: int, jump: int,
+    tags: string, notes: string, tone: int, has-password: bool, password: string, secret-ref: string, proxy-kind: int, proxy-host: string, proxy-port: string,
+    env: string, command: string, snippet: int, theme: int, highlight: int, agent: bool, agent-forward: bool, x11: bool, compression: bool, legacy: bool,
+    monitor: bool, log: bool, reconnect: bool, read-only: bool, serial-port: int, baud: int, distro: int, data-bits: int, parity: int, stop-bits: int, flow: int,
+    charset: string, term: string, keepalive: string, extra-a: string, extra-b: string, is-group: bool
+}
+export struct ForwardForm { id: string, label: string, kind: int, host: int, bind-address: string, bind-port: string, target-host: string, target-port: string, auto-start: bool }
+export struct SnippetForm { id: string, label: string, script: string, package: string }
+
+export global Api {
+    // where we are
+    in-out property <string> page: "hosts";
+    in-out property <bool> rail-open: true;
+    in property <string> company;
+    in property <image> company-logo;
+    // Branding a policy sets (ADR 0005 B1); each shows only when it is set.
+    in property <string> title-suffix;
+    in property <image> about-logo;
+    in property <image> splash-logo;
+    in-out property <bool> splash-shown;
+    in property <string> helpdesk-name;
+    in property <string> helpdesk-email;
+    in property <string> helpdesk-phone;
+    in property <string> helpdesk-url;
+    in property <string> welcome;
+    // Internal documentation: id is the https:// address, title its label.
+    in property <[PlainRow]> docs;
+    in property <bool> ai-on;
+    callback go(string);
+
+    // hosts
+    in property <[HostRow]> hosts;
+    in property <[GroupRow]> groups;
+    in property <[HostRow]> local-hosts;
+    in property <[HostRow]> history;
+    in property <bool> history-shown;
+    callback clear-history();
+    // The system's light or dark changed.
+    callback system-look();
+    in property <[TagRow]> tags;
+    in property <[Crumb]> crumbs;
+    in property <int> host-total;
+    in-out property <string> host-search;
+    in-out property <int> host-sort;
+    // Hosts are checked for whether they answer, and offline ones may be left out (ADR 0028).
+    in property <bool> reach-on;
+    in property <bool> hide-offline;
+    in property <int> hidden-offline;
+    callback set-hide-offline(bool);
+    // Hosts in a group shown only inside it, also while searching; remembered.
+    in property <bool> hide-grouped;
+    callback set-hide-grouped(bool);
+    // A host card carried onto a group (or a crumb above it): which host, and the group under the pointer
+    // (`drop-on`, with "" for the top level). Escape takes it back.
+    in-out property <string> host-drag;
+    in-out property <bool> host-drop-on;
+    in-out property <string> host-drop;
+    in-out property <length> host-drag-x;
+    in-out property <length> host-drag-y;
+    callback move-host(string, string);
+    // What is being carried (a host card, a tab, a pane), shown as a see-through copy following the pointer:
+    // its kind ("" nothing, "host", "tab", "pane"), its top-left corner in the window, its size and its look.
+    in-out property <string> ghost;
+    in-out property <length> ghost-x;
+    in-out property <length> ghost-y;
+    in-out property <length> ghost-w;
+    in-out property <length> ghost-h;
+    in-out property <string> ghost-title;
+    in-out property <string> ghost-detail;
+    in-out property <image> ghost-icon;
+    in-out property <color> ghost-tone;
+    in-out property <color> ghost-dot;
+    in property <string> group-id;
+    callback search-hosts(string);
+    callback sort-hosts(int);
+    callback open-group(string);
+    callback toggle-tag(string);
+    callback connect-host(string);
+    callback connect-group(string);
+    callback host-menu(string);
+    callback host-files(string);
+    callback edit-host(string);
+    callback edit-group(string);
+    callback copy-host(string);
+    callback remove-host(string);
+    callback remove-group(string);
+    callback favorite(string);
+    callback copy-link(string);
+    callback quick-connect(string);
+    // Bringing hosts in: 0 closed, 1 from where, 2 how, 3 look first.
+    in-out property <int> import-step;
+    in property <[PlainRow]> import-sources;
+    in-out property <string> import-title;
+    in property <string> import-how;
+    in property <bool> import-here;
+    in property <bool> import-sheet;
+    in property <string> import-problem;
+    in property <[PlainRow]> import-rows;
+    in property <[string]> import-warnings;
+    in-out property <int> import-count;
+    in property <string> import-yes;
+    callback import-open();
+    callback import-pick(string);
+    callback import-read(bool);
+    callback import-apply();
+    callback import-close();
+    callback import-template();
+    callback export-file();
+
+    // the host sheet
+    in-out property <bool> sheet-open;
+    // Changes each time a form is put in the sheet, so the sheet takes the keyboard.
+    in property <int> sheet-turn;
+    in-out property <HostForm> form;
+    in property <[string]> protocols;
+    in property <[string]> group-names;
+    in property <[string]> identity-names;
+    in property <[string]> key-names;
+    in property <[string]> jump-names;
+    in property <[string]> snippet-names;
+    in property <[string]> theme-names;
+    in property <[string]> serial-ports;
+    in property <[string]> speeds;
+    in property <[string]> wsl-names;
+    in property <string> form-problem;
+    // Whether the host editor offers keeping a password in the vault, and a password manager's reference.
+    in property <bool> form-can-keep: true;
+    in property <bool> form-can-refer: true;
+    callback new-host(int);
+    callback new-group();
+    callback save-form();
+    // Logins from password managers for the host being edited (ADR 0025): those for its address, or by name.
+    in-out property <bool> form-logins-open;
+    in property <[string]> form-logins;
+    in property <string> form-logins-note;
+    callback form-find-logins(string);
+    callback form-use-login(int);
+
+    // tabs and panes
+    in property <[TabRow]> tabs;
+    in property <[PaneRow]> panes;
+    in property <[DividerRow]> dividers;
+    in property <[MeterRow]> meters;
+    in property <bool> meters-shown;
+    in property <string> meter-note;
+    in-out property <bool> broadcast;
+    in property <bool> focus-mode;
+    callback pick-tab(string);
+    callback close-tab(string);
+    // Goes up when the hosts search should take the keyboard.
+    in-out property <int> host-turn;
+    in property <int> terminals;
+    callback place-tab(string, int);
+    callback detach-tab(string, length, length);
+    callback tab-menu(string);
+    callback local-shell();
+    // A tab being dragged: which, and where it would land.
+    in-out property <int> drag-from: -1;
+    in-out property <int> drag-to: -1;
+    // Where a carried window's tab would land here, and where this window's tabs start.
+    in-out property <int> drop-at: -1;
+    in-out property <length> strip-x;
+    in-out property <length> slot: 194px;
+    // The only tab of a window that isn't the main one.
+    in property <bool> lone;
+    callback move-window();
+    // A pane carried by its title: where the pointer is, and what letting go would do
+    // (0 nothing, 1 a tab of its own, 2 a window of its own).
+    in property <string> drag-pane;
+    in property <length> drag-x;
+    in property <length> drag-y;
+    in property <int> drag-hint;
+    // The pane of the same tab it is held over: letting go there swaps the two.
+    in-out property <string> drop-pane;
+    // kind: 0 moving, 1 let go, 2 given up.
+    callback pane-drag(string, length, length, int);
+    // A tab carried over the terminals: letting go puts it beside them.
+    in-out property <bool> drop-panes;
+    callback tab-into(string);
+    // The tab a carried tab is held over, by its place in the strip; -1 for none.
+    in-out property <int> drag-hover: -1;
+    callback peek-tab(int);
+    // The tab in front is carried over the terminals: show another one, to put it beside.
+    callback tab-make-room(string);
+    // The window's size, for knowing when something is carried out of it.
+    in-out property <length> win-width;
+    in-out property <length> win-height;
+    // Our own title bar: drag, min, max, close.
+    in property <bool> maximized;
+    callback window-do(string);
+    callback new-tab();
+    callback split(bool);
+    callback split-grid();
+    callback close-pane(string);
+    callback pick-pane(string);
+    callback toggle-pane(string);
+    callback drag-divider(string, float);
+    callback toggle-focus-mode();
+    callback toggle-broadcast();
+    callback toggle-record();
+    callback toggle-macro();
+    in property <bool> macro-on;
+    callback reconnect(string);
+    callback pane-resized(string, length, length);
+    callback key(string, string, bool, bool, bool) -> bool;
+    callback mouse(string, int, int, length, length, bool, bool, bool);
+    callback wheel(string, length, length, length, bool, bool);
+    callback scroll-to(string, float);
+    // The pane with the keyboard, while it shows earlier output; empty when it shows the newest.
+    in property <string> back-pane;
+    callback focus-changed(string, bool);
+    callback term-action(string);
+    // Assist (ADR 0032) for the tab in front: 0 off, 1 on, 2 unavailable, and why when it is.
+    in property <int> assist-state;
+    in property <string> assist-why;
+    callback toggle-assist();
+
+    // search inside a terminal
+    in-out property <bool> find-open;
+    in-out property <string> find-text;
+    in property <string> find-count;
+    callback find(string);
+    callback find-step(bool);
+    callback find-close();
+
+    // suggestions
+    in property <[string]> suggestions;
+    in-out property <int> suggestion;
+    callback take-suggestion(string);
+
+    // files
+    in-out property <SideData> left;
+    in-out property <SideData> right;
+    // The files beside a terminal.
+    in-out property <SideData> dock;
+    in-out property <bool> dock-open;
+    in property <bool> dock-ready;
+    in-out property <length> dock-width: 340px;
+    in property <bool> follow;
+    // Text to look over, and change, before it is pasted.
+    in-out property <bool> paste-open;
+    in-out property <string> paste-text;
+    in property <string> paste-note;
+    in property <[MarkRow]> paste-marks;
+    in property <int> paste-lines: 1;
+    in property <int> paste-wide;
+    in property <bool> paste-gone;
+    in property <bool> paste-care;
+    callback paste-edited();
+    callback paste-done(bool);
+    // A file from outside is held over the window.
+    in property <bool> dropping;
+    callback toggle-dock();
+    callback set-follow(bool);
+    in property <[JobRow]> jobs;
+    callback file-open(int, int);
+    callback file-pick(int, int, bool, bool);
+    callback file-up(int);
+    callback file-go(int, string);
+    callback file-refresh(int);
+    callback file-copy(int);
+    callback file-remove(int);
+    callback file-edit(int);
+    callback file-filter(int, string);
+    callback file-hidden(int);
+    callback file-sort(int, int);
+    callback file-place(int, int);
+    in property <[string]> places;
+    callback job(int, string);
+
+    // forwards
+    in property <[ForwardRow]> forwards;
+    in-out property <bool> forward-open;
+    in-out property <ForwardForm> forward-form;
+    in property <[string]> host-names;
+    in property <string> forward-problem;
+    callback forward-edit(string);
+    callback forward-save();
+    callback forward-toggle(string);
+    callback forward-copy(string);
+    callback forward-remove(string);
+
+    // snippets and macros
+    in property <[SnippetRow]> snippets;
+    in-out property <bool> snippet-open;
+    in-out property <SnippetForm> snippet-form;
+    in-out property <string> snippet-search;
+    in property <[ResultRow]> results;
+    in property <[PlainRow]> targets;
+    in property <[PlainRow]> macros;
+    callback snippet-search-changed(string);
+    callback snippet-edit(string);
+    callback snippet-save();
+    callback snippet-run(string);
+    callback snippet-here(string);
+    callback snippet-remove(string);
+    callback target-toggle(string);
+    callback macro-play(string);
+    callback macro-remove(string);
+
+    // keys and sign-ins
+    in property <[KeyRow]> keys;
+    in property <[PlainRow]> identities;
+    in property <[PlainRow]> known;
+    in property <[PlainRow]> providers;
+    in property <[string]> key-kinds;
+    callback key-make(string, int, string);
+    callback key-import();
+    callback key-copy(string);
+    callback key-send(string, int);
+    callback key-remove(string);
+    callback identity-save(string, string, string);
+    callback identity-remove(string);
+    callback known-remove(string);
+
+    // logs
+    in property <[PlainRow]> logs;
+    in property <string> log-text;
+    in-out property <string> log-search;
+    callback log-open(string);
+    callback log-mark(string);
+    callback log-find(string);
+    callback log-remove(string);
+
+    // tools
+    in property <string> tool-out;
+    in property <bool> tool-busy;
+    in property <[ServerRow]> servers;
+    // Comparing: two places, two paths, and a window to pick on a server.
+    pure callback mask-of(string) -> string;
+    in-out property <string> compare-a;
+    in-out property <string> compare-b;
+    // Which tool or server the Tools page shows.
+    in-out property <int> tool-at;
+    // The kind of network scan, in the order of `Profile::ALL`: ping, fast, regular (the first chosen), intense.
+    in-out property <int> scan-profile: 2;
+    in-out property <int> server-at: -1;
+    in-out property <bool> compare-folders;
+    in-out property <bool> picker-open;
+    in-out property <SideData> picker;
+    callback compare-place(int, int);
+    callback compare-pick(int, bool);
+    callback compare-choose();
+    // The folder a file tool (duplicated files, find in files) looks in, picked with the system's window.
+    in-out property <string> tool-folder;
+    callback tool-folder-pick();
+    in-out property <ServerForm> server-form;
+    // The stratum the NTP server gives when none is typed (core's NTP_STRATUM).
+    in property <string> ntp-stratum;
+    in property <bool> server-network;
+    // What the firewall does with the servers, when other computers may connect; empty when nothing to say.
+    in property <string> server-firewall;
+    // It needs the person's attention.
+    in property <bool> server-firewall-fix;
+    // An older rule lets other computers reach every port of Shellglow (ADR 0024).
+    in property <bool> server-firewall-wide;
+    in property <bool> server-firewall-busy;
+    callback server-firewall-tidy();
+    callback server-enable(string, bool);
+    callback server-share(bool);
+    callback server-folder();
+    in property <string> server-log;
+    // Who has used the server in view.
+    in-out property <[PeerRow]> peers;
+    // DHCP reservations: a device's hardware address, and the address it always gets.
+    in property <[PlainRow]> reservations;
+    in-out property <bool> reservations-open;
+    // Counts reservations added, so the dialog empties its fields for the next one.
+    in property <int> reserved;
+    callback reserve(string, string);
+    callback unreserve(string);
+    // Measure the network to another Shellglow's speed test.
+    callback speed-test(string);
+    // Connecting Passbolt: in the cloud or on its own server, where, and the file with the account's key.
+    in-out property <bool> passbolt-open;
+    in-out property <bool> passbolt-cloud: true;
+    in-out property <string> passbolt-address;
+    // The organisation sets it: shown, not changed.
+    in property <bool> passbolt-address-fixed;
+    in-out property <string> passbolt-key;
+    // What is wrong with the chosen key file, said as soon as it is chosen.
+    in-out property <string> passbolt-key-problem;
+    // Address, key file, passphrase of the key.
+    callback passbolt-connect(string, string, string);
+    callback passbolt-key-pick();
+    // Connecting Bitwarden. Where: 0 its cloud in the US, 1 in the EU, 2 a server of one's own.
+    in-out property <bool> bitwarden-open;
+    in-out property <int> bitwarden-where;
+    in-out property <string> bitwarden-address;
+    // Where, address, the API key's client_id and client_secret, master password.
+    callback bitwarden-connect(int, string, string, string, string);
+    // A manager is being connected right now, and why the last try didn't work.
+    in property <bool> manager-busy;
+    in-out property <string> manager-problem;
+    callback manager-cancel();
+    // The busy Connect button pressed again.
+    callback manager-take-back();
+    // A connection's question held back while a password manager's dialog was open: shown now.
+    callback questions-again();
+    // Proton Pass is on but its program (pass-cli) isn't found: the installation page, Proton's own command for this
+    // computer, and, when allowed, running that command in a terminal tab the person watches (ADR 0025 §A2).
+    in-out property <bool> pass-install-open;
+    in property <string> pass-install-command;
+    in property <bool> pass-install-can;
+    in property <string> pass-install-note;
+    // page, copy, install (asks first), check, close.
+    callback pass-install-do(string);
+    callback open-web(string);
+    in property <bool> speed-busy;
+    callback tool-run(string, string, string);
+    callback tool-stop();
+    callback server-toggle(string);
+
+    // AI access
+    in property <[PlainRow]> grants;
+    in property <[PlainRow]> audit;
+    // The AI audit log's filter: the kinds of entry, whether each is shown, and what the button says.
+    in property <[string]> audit-kinds;
+    in property <[bool]> audit-shown;
+    in property <string> audit-summary;
+    // Some kind is left out, so an empty log means none of those shown.
+    in property <bool> audit-narrowed;
+    callback audit-show(int, bool);
+    in property <[ApprovalRow]> approvals;
+    // They have been the same long enough to be read.
+    in property <bool> approvals-calm;
+    in property <[string]> scope-names;
+    in property <string> ai-address;
+    in property <string> ai-state;
+    // Connected programs, and those that could be.
+    in property <[AssistantRow]> assistants;
+    in property <[AssistantRow]> ai-addable;
+    in-out property <bool> ai-add-open;
+    // Whom a rule is for: every program, then each one.
+    in property <[string]> program-names;
+    // Commands allowed for good.
+    in property <[PlainRow]> standing;
+    callback standing-remove(string);
+    callback approve-always(int);
+    // Assistants on the web: whether the door is open, what to say about it, whether cloudflared is here.
+    in property <bool> web-on;
+    in property <bool> web-busy;
+    in property <string> web-state;
+    in property <bool> web-can-tunnel;
+    in property <bool> web-tunnel-up;
+    callback web-toggle(bool);
+    callback web-tunnel();
+    callback web-copy();
+    callback ai-connect(string, bool);
+    callback ai-copy();
+    callback ai-toggle(bool);
+    callback ai-kill();
+    callback grant-add(int, int, int);
+    callback grant-remove(string);
+    callback approve(int, bool);
+
+    // workspaces
+    in property <[PlainRow]> workspaces;
+    in property <bool> can-restore;
+    callback workspace-open(string);
+    callback workspace-remove(string);
+    callback restore-last();
+
+    // settings
+    // The pages' names, by their numbers, and the menu as drawn: headings and pages.
+    in property <[string]> setting-groups;
+    in property <[SettingNavRow]> setting-nav;
+    in-out property <int> setting-group;
+    in property <[SettingRow]> settings;
+    callback pick-setting-group(int);
+    callback set-setting(string, string);
+    callback setting-action(string);
+    callback pick-setting(string, int);
+    // One of a list setting's choices ticked or not, by its place.
+    callback tick-setting(string, int, bool);
+    callback step-setting(string, int);
+    callback open-settings(string);
+    in property <string> about;
+    // The last page of Settings: what this program is.
+    in property <bool> about-shown;
+    in property <string> about-version;
+    in property <string> about-link;
+    // About → Policies: every policy value set, where it came from and whether it applies.
+    in property <[PolicyRow]> policies;
+    in-out property <bool> policies-open;
+
+    // New versions (ADR 0019). The title bar offers one; the window tells what changed and installs it.
+    in property <bool> update-allowed;
+    // The organisation updates this copy (ADR 0021 R11).
+    in property <bool> update-managed;
+    in property <bool> update-pill;
+    in-out property <bool> update-open;
+    in property <string> update-current;
+    in property <string> update-version;
+    in property <[UpdateLine]> update-notes;
+    in property <string> update-file;
+    in property <bool> update-can-install;
+    in property <bool> update-unsigned;
+    in property <bool> update-no-prompt;
+    // The download under way is for installing.
+    in property <bool> update-installing;
+    // The person chose "Close sessions and install".
+    in-out property <bool> update-agreed;
+    // The window is closing for the update (done once).
+    in-out property <bool> update-closing;
+    // 0 nothing going on, 1 looking, 2 this is the newest, 3 downloading, 4 saved, 5 installing, 6 failed.
+    in property <int> update-step;
+    in property <float> update-progress;
+    in property <string> update-done;
+    in property <string> update-total;
+    // Why it failed, or where it was saved.
+    in property <string> update-note;
+    callback update-show();
+    callback update-check();
+    callback update-download(bool);
+    callback update-skip();
+    callback update-later();
+    callback update-cancel();
+    // Downloaded and checked, with sessions open: close them and install, or not now.
+    callback update-install-now();
+    callback update-hold();
+    callback update-close();
+    callback update-folder();
+
+    // palette
+    in-out property <bool> palette-open;
+    in property <[PaletteRow]> palette;
+    in-out property <int> palette-index;
+    callback palette-search(string);
+    callback palette-run(int);
+    // The help window, at the page about what is in view (F1 does it too).
+    callback help-open();
+
+    // questions, toasts, locking
+    in property <bool> asking;
+    in-out property <AskData> ask;
+    // The name typed so far where a sign-in is asked; the password appears with it.
+    in-out property <string> ask-name;
+    in-out property <int> ask-turn;
+    in-out property <bool> ask-save;
+    in property <bool> ask-can-save;
+    // The question came while something else was being typed: its field waits to be clicked or tabbed to.
+    in property <bool> ask-hold;
+    // Logins password managers keep for the host a sign-in is for, as they are called (ADR 0025); never a password.
+    in property <[string]> ask-logins;
+    // One login, and the host isn't linked to one yet: it is offered first.
+    in property <bool> ask-login-first;
+    in property <bool> ask-can-link;
+    in-out property <bool> ask-link;
+    // Why a password manager offers nothing for this sign-in (its database is locked, ADR 0031); empty otherwise.
+    in property <string> ask-logins-note;
+    callback ask-use-login(int, int);
+    callback answer(int, int);
+    callback ask-field(int, string);
+    in property <[ToastRow]> toasts;
+    callback toast-close(int);
+    callback toast-action(int);
+    in property <bool> locked;
+    in property <string> lock-problem;
+    // What the lock screen asks for: 0 while the vault is checked, 1 the master password, 2 the PIN, then for a
+    // forgotten master password 3 the recovery code, 4 a new master password and 5 that again (ADR 0020).
+    in property <int> lock-mode: 1;
+    in property <bool> lock-busy;
+    // Whether policy allows recovery codes.
+    in property <bool> lock-recovery;
+    // At start, a vault that can't be checked just now may be left for later.
+    in property <bool> lock-skip;
+    callback lock-skip-clicked();
+    // The vault can't be opened here: "Quit Shellglow" is offered.
+    in property <bool> lock-quit;
+    callback lock-quit-clicked();
+    // A soft note under the field (what a new master password needs).
+    in property <string> lock-note;
+    // Which of the lock screen's controls has the keyboard: 0 the field, then the buttons below it.
+    in-out property <int> lock-focus;
+    callback unlock(string);
+    callback lock-use-password();
+    callback lock-use-recovery();
+
+    // a small question with one answer
+    in-out property <bool> prompt-open;
+    in property <string> prompt-title;
+    in property <string> prompt-note;
+    in-out property <string> prompt-text;
+    in property <bool> prompt-danger;
+    in property <bool> prompt-field;
+    in property <bool> prompt-secret;
+    // Only its own button closes it (a recovery code shown once).
+    in property <bool> prompt-held;
+    // The note says what was wrong with the last try.
+    in property <bool> prompt-bad;
+    // What is typed is a recovery code: in letters told apart easily.
+    in property <bool> prompt-mono;
+    in property <string> prompt-yes;
+    callback prompt-done(bool);
+    // A second way forward besides yes, such as Quit beside Keep in tray.
+    in property <string> prompt-other;
+    callback prompt-chose-other();
+
+    // a menu at the pointer
+    in-out property <bool> menu-open;
+    in property <[PlainRow]> menu;
+    in property <length> menu-x;
+    in property <length> menu-y;
+    callback menu-pick(string);
+
+    // Keys pressed anywhere in a window (text, Ctrl, Alt, Shift, the system key): true when they started an action.
+    callback shortcut(string, bool, bool, bool, bool) -> bool;
+    // The palette's and the help's keys now, for the title bar.
+    in property <string> palette-keys;
+    in property <string> help-keys;
+
+    // Settings → Keyboard shortcuts (ADR 0033)
+    in property <bool> shortcuts-shown;
+    in property <[ShortcutRow]> shortcut-rows;
+    in-out property <string> shortcut-filter;
+    // The organisation manages them all; some were changed (so Reset all has something to do).
+    in property <bool> shortcuts-locked;
+    in property <bool> shortcuts-changed;
+    // An action's row takes the keyboard back (its id) each time the turn changes.
+    in property <string> shortcut-focus;
+    in property <int> shortcut-focus-turn;
+    // Recording new keys for one action: its id (empty when not), its name, the keys heard, what they mean.
+    in property <string> recording;
+    in property <string> recording-title;
+    in property <string> recorded;
+    in property <string> record-note;
+    // 0 nothing heard yet, 1 can be saved, 2 another action has them (Replace), 3 can't be used.
+    in property <int> record-state;
+    // Keys pressed go to the recording, not to what they would do.
+    in property <bool> record-listening;
+    callback shortcut-search(string);
+    callback shortcut-record(string);
+    callback shortcut-hear(string, bool, bool, bool, bool) -> bool;
+    callback shortcut-save(bool);
+    callback shortcut-cancel();
+    callback shortcut-reset(string);
+    callback shortcut-unbind(string);
+    callback shortcut-reset-all();
+}
+
+// Words that come from the engine, in the person's language.
+export global Words {
+    // Who asks: the name Shellglow knows the program by, by its key, then what it calls itself.
+    pure public function asker(program: string, who: string) -> string {
+        if (program == "") { return who; }
+        if (who == "" || who == program) { return program; }
+        return @tr("{} (says: {})", program, who);
+    }
+    pure public function say(id: string, a: string, b: string) -> string {
+        if (id == "saved") { return @tr("Saved {}", a); }
+        // The Keyboard shortcuts page (ADR 0033).
+        if (id == "shortcut-press") { return @tr("Press the new keys for {}. Esc cancels.", a); }
+        if (id == "shortcut-free") { return @tr("You pressed {}. Save to use them.", a); }
+        if (id == "shortcut-same") { return @tr("You pressed {}: these are its keys already.", a); }
+        if (id == "shortcut-taken") { return @tr("You pressed {}, which {} has now. Replace leaves it with none.", a, b); }
+        if (id == "shortcut-terminal") { return @tr("Programs in the terminal use these keys: given to this action, they no longer reach them."); }
+        if (id == "shortcut-refused") { return @tr("You pressed {}, which can't be used. {} Press other keys.", a, b); }
+        if (id == "shortcut-managed") { return @tr("Set by your organisation"); }
+        if (id == "shortcut-changed") { return @tr("Changed. By default: {}", a); }
+        if (id == "shortcut-changed-none") { return @tr("Changed. It has no keys by default."); }
+        if (id == "shortcut-reset-title") { return @tr("Give {} its default keys back?", a); }
+        if (id == "shortcut-reset-note") { return @tr("{} has {} now. It will be left with none.", a, b); }
+        if (id == "shortcut-replace") { return @tr("Replace"); }
+        if (id == "shortcut-reset-all-title") { return @tr("Reset every keyboard shortcut?"); }
+        if (id == "shortcut-reset-all-note") { return @tr("Every action gets its default keys back. What your organisation set stays."); }
+        if (id == "shortcut-reset-all-yes") { return @tr("Reset all"); }
+        if (id == "removed") { return @tr("Removed {}", a); }
+        // A host carried onto a group, or onto the top level.
+        if (id == "moved-in") { return @tr("Moved {} to {}", a, b); }
+        if (id == "moved-out") { return @tr("Moved {} out of its group", a); }
+        // What a host takes from the group it was carried into ({} is the group).
+        if (id == "moved-sign-in") { return @tr("It now signs in the way {} does.", a); }
+        if (id == "moved-jump") { return @tr("It now goes through {}'s jump host.", a); }
+        if (id == "moved-proxy") { return @tr("It now connects through {}'s proxy.", a); }
+        // Proton Pass's program (ADR 0025 §A2).
+        if (id == "pass-install-action") { return @tr("Install"); }
+        if (id == "pass-install-ask") { return @tr("Download and run Proton's installer?"); }
+        if (id == "pass-install-ask-note") { return @tr("Shellglow opens a terminal tab on this computer and runs the command shown in it. That command downloads Proton's installer from proton.me and runs it with your account's rights. You see everything it does there and answer anything it asks."); }
+        if (id == "pass-install-yes") { return @tr("Download and install"); }
+        if (id == "pass-install-checking") { return @tr("Looking for pass-cli…"); }
+        if (id == "pass-install-missing") { return @tr("pass-cli still isn't found. If the installer put it somewhere else, add that folder to your PATH, then check again."); }
+        if (id == "pass-install-ready") { return @tr("Proton Pass is installed and signed in: it is ready."); }
+        if (id == "pass-install-found") { return @tr("pass-cli is installed. Sign in with pass-cli login in a terminal, then Proton Pass is ready."); }
+        if (id == "pass-install-no-shell") { return @tr("There is no terminal on this computer to run the installer in."); }
+        if (id == "pin-short") { return @tr("A PIN needs at least {} characters.", a); }
+        if (id == "pin-gone") { return @tr("Too many wrong PINs: type the master password."); }
+        if (id == "lock-new-note") { return @tr("Use at least {} characters.", a); }
+        if (id == "quit-again") { return @tr("Sessions are still running: select Quit Shellglow again to end them."); }
+        if (id == "keyring-locked") { return @tr("Your account's keyring is locked or not running (GNOME Keyring, KWallet or KeePassXC). Unlock it, then try again."); }
+        if (id == "lock-newer-note") { return @tr("Quit Shellglow and open it with the newer version; the file is kept as it is."); }
+        if (id == "lock-gone-note") { return @tr("Put the vault's file back, then type the master password; or quit Shellglow."); }
+        if (id == "wrong-password") { return @tr("That isn't the master password."); }
+        if (id == "wrong-code") { return @tr("That recovery code isn't right."); }
+        if (id == "wait-seconds") { return @tr("Too many wrong tries: try again in {} seconds.", a); }
+        if (id == "vault-unchecked") { return @tr("The vault can't be checked yet: your account's keyring may still be locked (GNOME Keyring, KWallet or KeePassXC). Unlock it, then type the master password to try again."); }
+        if (id == "vault-newer") { return @tr("This vault was made by a newer Shellglow"); }
+        if (id == "vault-newer-note") { return @tr("This version can't read it. Update Shellglow to open it; the file is kept as it is."); }
+        if (id == "vault-gone") { return @tr("The vault's file is gone."); }
+        if (id == "vault-failed") { return @tr("Something went wrong with the vault. Try again."); }
+        if (id == "not-a-code") { return @tr("That isn't a recovery code: it has 52 letters and digits."); }
+        if (id == "pin-expired") { return @tr("The PIN can't be used any more: type the master password."); }
+        if (id == "pin-is-master") { return @tr("The PIN can't be the master password."); }
+        if (id == "vault-no-code") { return @tr("This vault has no recovery code."); }
+        if (id == "vault-no-codes-allowed") { return @tr("Your organisation doesn't allow recovery codes."); }
+        if (id == "pin-not-allowed") { return @tr("Your organisation doesn't allow a PIN."); }
+        if (id == "vault-other-copy") { return @tr("Another copy of Shellglow changed the vault. Lock Shellglow and open it again."); }
+        if (id == "vault-account-not-carried") { return @tr("Unlocking with your account couldn't be carried over to the new recovery code just now. Try again, or turn it off first."); }
+        if (id == "vault-no-binding") { return @tr("This computer has no way to tie the vault to your account. Install GNOME Keyring, KWallet or KeePassXC (with its Secret Service turned on), then try again."); }
+        if (id == "vault-full") { return @tr("The vault is full: it can't hold more."); }
+        if (id == "vault-password-row") { return @tr("Master password"); }
+        if (id == "vault-password-row-note") { return @tr("Opens the vault on this account."); }
+        if (id == "vault-code-row") { return @tr("Recovery code"); }
+        if (id == "vault-code-row-note") { return @tr("Make a new one if the old one was lost; the old one stops working."); }
+        if (id == "pin-row") { return @tr("PIN"); }
+        if (id == "pin-row-note") { return @tr("Unlocks Shellglow instead of the master password. When the master password is asked again is set below."); }
+        if (id == "pin-off-row") { return @tr("Turn the PIN off"); }
+        if (id == "pin-off-row-note") { return @tr("From then on only the master password unlocks Shellglow."); }
+        if (id == "change") { return @tr("Change"); }
+        if (id == "turn-off") { return @tr("Turn off"); }
+        if (id == "vault-code-new") { return @tr("New code"); }
+        if (id == "pin-off") { return @tr("The PIN is off."); }
+        if (id == "pin-on") { return @tr("The PIN is on."); }
+        if (id == "pin-offer") { return @tr("Unlock with a PIN"); }
+        if (id == "pin-use") { return @tr("Use this PIN"); }
+        if (id == "pin-again") { return @tr("Type the PIN again"); }
+        if (id == "pin-mismatch") { return @tr("The two PINs aren't the same."); }
+        if (id == "pin-row-off-note") { return @tr("A short PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault."); }
+        if (id == "turn-on") { return @tr("Turn on"); }
+        if (id == "code-again") { return @tr("That took too long: type the recovery code again."); }
+        if (id == "wrong-code-kept") { return @tr("That recovery code opens nothing here. Type it again: the new master password is kept."); }
+        if (id == "vault-not-same") { return @tr("This isn't the vault Shellglow had open. Quit Shellglow to use another one."); }
+        if (id == "vault-unchecked-win") { return @tr("Windows couldn't check the vault just now. Type the master password to try again."); }
+        if (id == "vault-none-row") { return @tr("No vault yet"); }
+        if (id == "vault-none-row-note") { return @tr("Set a master password to keep passwords and keys on this computer, encrypted and tied to your account."); }
+        if (id == "set-up") { return @tr("Set up"); }
+        if (id == "vault-refused-row-note") { return @tr("Shellglow can't use this vault here: make a new one, or bring it back with its recovery code."); }
+        if (id == "vault-ways") { return @tr("Choose"); }
+        if (id == "vault-unchecked-row") { return @tr("The vault couldn't be checked"); }
+        if (id == "try-again") { return @tr("Try again"); }
+        if (id == "vault-password-title") { return @tr("Change the master password"); }
+        if (id == "vault-password-note") { return @tr("Type the master password you use now."); }
+        if (id == "vault-password-done") { return @tr("The master password was changed."); }
+        if (id == "vault-code-title") { return @tr("New recovery code"); }
+        if (id == "vault-code-ask-note") { return @tr("Type the master password. The old recovery code stops working."); }
+        if (id == "vault-unbound-title") { return @tr("This vault isn't tied to your account"); }
+        if (id == "never") { return @tr("Never"); }
+        if (id == "vault-new") { return @tr("Choose a master password"); }
+        if (id == "vault-new-note") { return @tr("It opens the vault that keeps your saved passwords on this account. Use at least {} characters. No one can recover it for you.", a); }
+        if (id == "vault-again") { return @tr("Type the master password again"); }
+        if (id == "vault-make") { return @tr("Create vault"); }
+        if (id == "vault-next") { return @tr("Continue"); }
+        if (id == "vault-short") { return @tr("A master password needs at least {} characters.", a); }
+        if (id == "vault-mismatch") { return @tr("The two passwords aren't the same."); }
+        if (id == "vault-making") { return @tr("Securing the vault…"); }
+        if (id == "vault-code") { return @tr("Your recovery code"); }
+        if (id == "vault-code-note") { return @tr("It opens this vault on any computer if the master password or this account is lost. It is shown only this once: save it somewhere safe, on paper or in a password manager."); }
+        if (id == "vault-code-done") { return @tr("I've saved it"); }
+        if (id == "vault-other") { return @tr("This vault belongs to a different account"); }
+        if (id == "vault-other-note") { return @tr("It was made for another account or on another computer, or what tied it to your account was reset, so it can't be opened here. The file is kept as it is."); }
+        if (id == "vault-damaged") { return @tr("The vault file can't be read"); }
+        if (id == "vault-damaged-note") { return @tr("It was changed or damaged, so it can't be opened. The file is kept as it is."); }
+        if (id == "vault-fresh") { return @tr("Create a new vault"); }
+        if (id == "vault-aside") { return @tr("An earlier vault was set aside"); }
+        if (id == "vault-aside-note") { return @tr("Its recovery code can still bring it back, with everything it held. Or make a new, empty vault."); }
+        if (id == "vault-not-bound") { return @tr("This vault isn't tied to your account: anyone with its file and the master password can open it."); }
+        if (id == "vault-restore") { return @tr("Restore from a recovery code"); }
+        if (id == "vault-restore-note") { return @tr("Type the recovery code you were shown when the vault was made. A new master password follows."); }
+        if (id == "vault-restored") { return @tr("The vault is open and tied to this account."); }
+        if (id == "vault-unbound") { return @tr("Your organisation requires the vault to be tied to your account, and this one isn't. Passwords can't be saved."); }
+        if (id == "vault-moved") { return @tr("Moved into the vault from the system keychain: {}", a); }
+        if (id == "key-was") { return @tr("Was: {}", a); }
+        if (id == "key-now") { return @tr("Now: {}", a); }
+        if (id == "edit-program") { return @tr("{} is a program, so it isn't opened here.", a); }
+        if (id == "open-file-title") { return @tr("Open this file?"); }
+        if (id == "quit-title") { return @tr("Close Shellglow?"); }
+        if (id == "quit-text") { return @tr("Sessions that are still running will end."); }
+        if (id == "ai-record") { return @tr("Warning: {}", a); }
+        // The kinds of entry in the AI audit log, and what its filter button says.
+        if (id == "audit-received") { return @tr("Came in"); }
+        if (id == "audit-allowed") { return @tr("Allowed"); }
+        if (id == "audit-asked") { return @tr("Asked you"); }
+        if (id == "audit-refused") { return @tr("Refused"); }
+        if (id == "audit-finished") { return @tr("Done"); }
+        if (id == "audit-failed") { return @tr("Failed or cancelled"); }
+        if (id == "audit-control") { return @tr("AI access turned on, off or stopped"); }
+        if (id == "audit-all") { return @tr("Every entry"); }
+        if (id == "audit-none") { return @tr("No entries"); }
+        if (id == "audit-some") { return @tr("{} of {} kinds", a, b); }
+        if (id == "asks-after") { return @tr("A connection has a question for you: it shows once this dialog is closed."); }
+        if (id == "update-after") { return @tr("An update is ready: it shows once you have finished here."); }
+        if (id == "asks-main") { return @tr("A connection has a question for you in the main window."); }
+        if (id == "edit-changed") { return @tr("{} was changed on the server meanwhile, so your save was not sent.", a); }
+        if (id == "too-many-panes") { return @tr("A tab can't hold that many terminals."); }
+        if (id == "own-tab") { return @tr("Own tab"); }
+        if (id == "own-win") { return @tr("Own window"); }
+        if (id == "tray-show") { return @tr("Show Shellglow"); }
+        if (id == "tray-new") { return @tr("New terminal"); }
+        if (id == "tray-palette") { return @tr("Go to or run…"); }
+        if (id == "tray-lock") { return @tr("Lock"); }
+        if (id == "tray-stop-ai") { return @tr("Stop AI access"); }
+        if (id == "tray-quit") { return @tr("Quit Shellglow"); }
+        if (id == "tray-title") { return @tr("Keep Shellglow running in the tray?"); }
+        if (id == "tray-note") { return @tr("Closing the window can leave Shellglow running in the system tray, so connections, forwarding and servers stay on. You can change this later in Settings."); }
+        if (id == "tray-keep") { return @tr("Keep in tray"); }
+        if (id == "tray-close") { return @tr("Quit"); }
+        if (id == "about") { return @tr("About"); }
+        if (id == "undo") { return @tr("Undo"); }
+        if (id == "crashed") { return @tr("Shellglow closed unexpectedly last time. A report was saved."); }
+        if (id == "open-folder") { return @tr("Open folder"); }
+        if (id == "undone") { return @tr("Put back"); }
+        if (id == "continue") { return @tr("Continue"); }
+        if (id == "vnc-plain-title") { return @tr("{} isn't encrypted", a); }
+        if (id == "vnc-plain") { return @tr("Anyone on the network between here and this computer can see its screen and what you type. Connect through an SSH tunnel, or use a server that offers encryption."); }
+        if (id == "vnc-plain-password") { return @tr("Anyone on the network between here and this computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."); }
+        if (id == "osc-copied") { return @tr("{} put text on your clipboard.", a); }
+        if (id == "osc-refused") { return @tr("{} tried to put more than 1 MB on your clipboard. Nothing was copied.", a); }
+        if (id == "rule-same") { return @tr("That rule is already there."); }
+        if (id == "rule-removed") { return @tr("Rule removed"); }
+        if (id == "allow-rule-title") { return @tr("Let AI programs act without asking?"); }
+        if (id == "allow-rule-note") { return @tr("The programs this rule covers will run commands and change files on these hosts without asking you each time. What is always refused stays refused, and every action is still recorded."); }
+        if (id == "allow-rule-yes") { return @tr("Allow without asking"); }
+        if (id == "copied") { return @tr("Copied"); }
+        if (id == "reach-online") { return @tr("Online. Last check: {}.", a); }
+        if (id == "reach-offline") { return @tr("Offline: {}. Last check: {}.", a, b); }
+        if (id == "local-missing") { return @tr("Not found on this computer, so it can't be opened."); }
+        if (id == "reach-doubt") { return @tr("Not answering: {}. Last check: {}. Checked again before it is called offline.", a, b); }
+        if (id == "why-refused") { return @tr("it turned the connection away on port {}", a); }
+        if (id == "why-silent") { return @tr("no answer on port {}", a); }
+        if (id == "why-no-name") { return @tr("its name isn't known"); }
+        if (id == "why-no-route") { return @tr("there is no way to it from this network"); }
+        if (id == "connecting") { return @tr("Connecting…"); }
+        if (id == "retrying") { return @tr("Connection lost. Trying again in {} s", a); }
+        if (id == "ended-signed-out") { return @tr("Signed out: the shell on the server ended."); }
+        if (id == "ended-code") { return @tr("The shell on the server ended with code {}.", a); }
+        if (id == "ended-stopped") { return @tr("The server stopped the shell (signal {}).", a); }
+        if (id == "ended-server-closed") { return @tr("The server closed the connection."); }
+        if (id == "ended-server-said") { return @tr("The server closed the connection, saying: {}", a); }
+        if (id == "ended-session-closed") { return @tr("The server closed this session."); }
+        if (id == "ended-timed-out") { return @tr("The server stopped answering, so the connection timed out."); }
+        if (id == "ended-lost") { return @tr("The connection was lost: the network or the server went away."); }
+        if (id == "ended-program") { return @tr("The program ended."); }
+        if (id == "ended") { return @tr("Session ended: {}", a); }
+        if (id == "import-hosts") { return @tr("Import hosts"); }
+        if (id == "done") { return @tr("Done"); }
+        if (id == "import-n") { return @tr("Import {}", a); }
+        if (id == "import-rest") { return @tr("Import the rest"); }
+        if (id == "import-more") { return @tr("already here, will gain details"); }
+        if (id == "import-same") { return @tr("already here"); }
+        if (id == "import-empty") { return @tr("No hosts were found in that file."); }
+        if (id == "import-unread") { return @tr("That couldn't be read. Choose a file of this kind: {}", a); }
+        if (id == "from-mxt") { return @tr("MobaXterm"); }
+        if (id == "kind-mxt") { return @tr("A .mxtsessions or .mobaconf file"); }
+        if (id == "how-mxt") { return @tr("1. In MobaXterm, right-click “User sessions”.\n2. Choose “Export all sessions to file”.\n3. Come back here and choose the .mxtsessions file."); }
+        if (id == "from-putty") { return @tr("PuTTY"); }
+        if (id == "kind-putty") { return @tr("From this computer, or a .reg file"); }
+        if (id == "how-putty") { return @tr("From another computer: open Registry Editor there, go to HKEY_CURRENT_USER, Software, SimonTatham, right-click it, choose Export, and bring the .reg file here."); }
+        if (id == "from-openssh") { return @tr("OpenSSH"); }
+        if (id == "kind-openssh") { return @tr("The “config” file in your .ssh folder"); }
+        if (id == "how-openssh") { return @tr("Many programs can write an SSH config file. Choose one, or use your own."); }
+        if (id == "from-securecrt") { return @tr("SecureCRT"); }
+        if (id == "kind-securecrt") { return @tr("An .xml file"); }
+        if (id == "how-securecrt") { return @tr("1. In SecureCRT, open Tools and choose Export Settings.\n2. Come back here and choose the .xml file."); }
+        if (id == "from-mremoteng") { return @tr("mRemoteNG"); }
+        if (id == "kind-mremoteng") { return @tr("An .xml file"); }
+        if (id == "how-mremoteng") { return @tr("1. In mRemoteNG, open File and choose Export to File, without encryption.\n2. Come back here and choose the .xml file."); }
+        if (id == "from-superputty") { return @tr("SuperPuTTY"); }
+        if (id == "kind-superputty") { return @tr("An .xml file"); }
+        if (id == "how-superputty") { return @tr("1. In SuperPuTTY, open File and choose Export Sessions.\n2. Come back here and choose the .xml file."); }
+        if (id == "from-csv") { return @tr("Another program, or a spreadsheet"); }
+        if (id == "kind-csv") { return @tr("A CSV file, also for programs that can't export"); }
+        if (id == "how-csv") { return @tr("If your program can't export its hosts, save the empty sheet, fill in one row for each host, then choose it here."); }
+        if (id == "from-shellglow") { return @tr("Another Shellglow"); }
+        if (id == "kind-shellglow") { return @tr("A file made with Export"); }
+        if (id == "how-shellglow") { return @tr("1. In the other Shellglow, open Hosts and choose Export.\n2. Come back here and choose the file."); }
+        if (id == "sign-in") { return @tr("Sign in to {}", a); }
+        if (id == "sign-in-again") { return @tr("That didn't work. Check the username and password."); }
+        if (id == "keep-session") { return @tr("Save session"); }
+        if (id == "keep-name") { return @tr("Save this name"); }
+        if (id == "kept") { return @tr("{} is now in your hosts", a); }
+        if (id == "back") { return @tr("Back to the main window"); }
+        if (id == "forget") { return @tr("Remove from history"); }
+        if (id == "today") { return @tr("Today {}", a); }
+        if (id == "download") { return @tr("Download"); }
+        if (id == "drop-where") { return @tr("Open a server on one side first, then drop files here."); }
+        if (id == "ai-linked") { return @tr("Connected"); }
+        if (id == "ai-unlinked") { return @tr("Not connected"); }
+        if (id == "ai-set-up") { return @tr("Set up, not connected yet. Fully quit {}, also from the system tray, and open it again.", a); }
+        if (id == "picked-none") { return @tr("None"); }
+        if (id == "picked-many") { return @tr("{} chosen", a); }
+        if (id == "ai-set-up-reload") { return @tr("Set up, not connected yet. Reload the window of {}, or close it and open it again.", a); }
+        if (id == "ai-set-up-session") { return @tr("Set up, not connected yet. Start a new {} session.", a); }
+        if (id == "ai-done") { return @tr("{} may need to be restarted for Shellglow to work. Quit it fully and open it again.", a); }
+        if (id == "ai-done-reload") { return @tr("{} may need its window reloaded for Shellglow to work. Reload the window, or close it and open it again.", a); }
+        if (id == "ai-done-session") { return @tr("{} may need a new session for Shellglow to work. Start a new session: one already running doesn't see it.", a); }
+        if (id == "ai-undone") { return @tr("Disconnected"); }
+        if (id == "ai-missing") { return @tr("Part of Shellglow is missing. Install it again."); }
+        if (id == "ai-other") { return @tr("Another copy of Shellglow is already answering AI programs. Close it, then turn this on again."); }
+        if (id == "scheduler") { return @tr("Scheduler"); }
+        if (id == "speed-test") { return @tr("Speed test"); }
+        if (id == "server-http") { return @tr("Shares a folder as a web page."); }
+        if (id == "server-tftp") { return @tr("Sends files to network devices. It has no passwords."); }
+        if (id == "server-ftp") { return @tr("Shares a folder over FTP, unencrypted."); }
+        if (id == "server-ssh") { return @tr("Shares a folder over SFTP. It needs a password."); }
+        if (id == "server-telnet") { return @tr("Opens a terminal on this computer, unencrypted. It needs a password."); }
+        if (id == "server-cron") { return @tr("Runs commands at set times, such as backups."); }
+        if (id == "server-dns") { return @tr("Answers the names you list below, and no others."); }
+        if (id == "server-ntp") { return @tr("Tells devices on the network this computer's time."); }
+        if (id == "server-syslog") { return @tr("Devices send their log lines here. They are shown below and kept in syslog.log in the folder."); }
+        if (id == "server-dhcp") { return @tr("Hands addresses to devices on your network. Use it only where no router or other server does that already: two of them give devices conflicting addresses."); }
+        if (id == "server-speed-test") { return @tr("Lets another Shellglow measure how fast the network between you is: start it here, then measure from the other one."); }
+        if (id == "speed-result") { return @tr("{} Mbit/s to {}", a, b); }
+        if (id == "reserved") { return @tr("{} always gets {}", a, b); }
+        if (id == "lease-until") { return @tr("until {}", a); }
+        if (id == "offered") { return @tr("offered"); }
+        if (id == "no-folder") { return @tr("Choose a folder first"); }
+        if (id == "bad-port") { return @tr("A port is a number from 1 to 65535"); }
+        if (id == "bad-stratum") { return @tr("A stratum is a number from 1 to 15"); }
+        if (id == "bad-address") { return @tr("Check the addresses: each is four numbers, such as 192.168.1.10"); }
+        if (id == "dhcp-network") { return @tr("Turn on “Let other computers connect” first: DHCP is for other devices."); }
+        if (id == "imported") { return @tr("Added {} hosts, updated {}", a, b); }
+        if (id == "exported") { return @tr("Exported to {}", a); }
+        if (id == "import") { return @tr("Import"); }
+        if (id == "export") { return @tr("Export"); }
+        if (id == "hosts-import-title") { return @tr("Import hosts"); }
+        if (id == "hosts-import-note") { return @tr("Bring hosts in from another program or a file, such as PuTTY, MobaXterm, OpenSSH's config or a spreadsheet."); }
+        if (id == "hosts-export-title") { return @tr("Export hosts"); }
+        if (id == "hosts-export-note") { return @tr("Save your hosts and groups to a file. Where their passwords are kept is left out."); }
+        if (id == "key-new") { return @tr("Trust {}?", a); }
+        if (id == "key-new-text") { return @tr("You have not connected to this server before. Check that its fingerprint is the one you expect."); }
+        if (id == "key-changed") { return @tr("The key of {} has changed", a); }
+        if (id == "key-changed-text") { return @tr("Someone may be pretending to be this server, or it was reinstalled. Only go on if you know why."); }
+        if (id == "password") { return @tr("Password for {} on {}", a, b); }
+        if (id == "password-again") { return @tr("That password didn't work. Try again for {} on {}", a, b); }
+        if (id == "passphrase") { return @tr("Passphrase for the key {}", a); }
+        if (id == "field-password") { return @tr("Password"); }
+        if (id == "field-passphrase") { return @tr("Passphrase"); }
+        if (id == "field-username") { return @tr("Username"); }
+        if (id == "paste-title") { return @tr("Paste this?"); }
+        if (id == "paste-lines") { return @tr("It has {} lines. Each may run at once.", a); }
+        if (id == "paste-pipe") { return @tr("It downloads something and runs it straight away."); }
+        if (id == "paste-profile") { return @tr("It changes a start-up file of your shell."); }
+        if (id == "paste-root") { return @tr("It unpacks files over the whole system."); }
+        if (id == "paste-hidden") { return @tr("It has characters you can't see."); }
+        if (id == "paste-fake") { return @tr("{} has letters that only look normal.", a); }
+        if (id == "paste-once") { return @tr("It ends with a line end, so it runs at once."); }
+        if (id == "paste-control") { return @tr("It has control characters."); }
+        if (id == "paste-destroy") { return @tr("It can delete or overwrite a lot."); }
+        if (id == "link-title") { return @tr("Open this link?"); }
+        if (id == "link-text") { return @tr("The text hides where it really goes: {}", a); }
+        if (id == "remove-files") { return @tr("Delete {} for good?", a); }
+        if (id == "remove-note") { return @tr("This can't be undone."); }
+        if (id == "new-folder") { return @tr("New folder"); }
+        if (id == "rename") { return @tr("Rename"); }
+        if (id == "mode") { return @tr("Permissions (such as 644)"); }
+        if (id == "delete") { return @tr("Delete"); }
+        if (id == "paste") { return @tr("Paste"); }
+        if (id == "open") { return @tr("Open"); }
+        if (id == "ok") { return @tr("OK"); }
+        if (id == "stop-title") { return @tr("Close this tab?"); }
+        if (id == "stop-text") { return @tr("Something is still connected in it."); }
+        if (id == "close") { return @tr("Close"); }
+        if (id == "local") { return @tr("This computer"); }
+        if (id == "managed-group") { return @tr("Managed by your organisation"); }
+        if (id == "managed-locked") { return @tr("Hosts managed by your organisation can't be changed. Duplicate one to make your own copy."); }
+        if (id == "none") { return @tr("None"); }
+        if (id == "default") { return @tr("Default"); }
+        if (id == "managed") { return @tr("Managed by your organisation"); }
+        if (id == "notice-title") { return @tr("A notice from your organisation"); }
+        if (id == "accept") { return @tr("Accept"); }
+        if (id == "updates-managed") { return @tr("Updates are managed by your organisation"); }
+        if (id == "policy-machine") { return @tr("Managed for this computer"); }
+        if (id == "policy-user") { return @tr("Managed for you"); }
+        if (id == "policy-machine-rec") { return @tr("Recommended for this computer"); }
+        if (id == "policy-user-rec") { return @tr("Recommended for you"); }
+        if (id == "policy-in-effect") { return @tr("In effect"); }
+        if (id == "policy-overridden") { return @tr("Not in effect: a stronger policy ({}) decides it", a); }
+        if (id == "policy-ignored") { return @tr("Ignored: {}", a); }
+        if (id == "needed") { return @tr("This is needed"); }
+        if (id == "not_an_address") { return @tr("That isn't an address"); }
+        if (id == "out_of_range") { return @tr("Use a number from 1 to 65535"); }
+        if (id == "has_spaces") { return @tr("It can't have spaces"); }
+        if (id == "load-wait") { return @tr("Loading…"); }
+        if (id == "scan-hosts") { return @tr("Looking for hosts: {} of {} addresses", a, b); }
+        if (id == "scan-tcp") { return @tr("Trying TCP ports: {} of {}", a, b); }
+        if (id == "scan-udp") { return @tr("Asking UDP ports: {} of {}", a, b); }
+        if (id == "scan-services") { return @tr("Reading what open ports say: {} of {}", a, b); }
+        if (id == "cpu") { return @tr("CPU {}%", a); }
+        if (id == "memory") { return @tr("RAM {} of {}", a, b); }
+        if (id == "net") { return @tr("In {}/s, out {}/s", a, b); }
+        if (id == "disk") { return @tr("{} {}%", a, b); }
+        if (id == "uptime") { return @tr("Up {}", a); }
+        if (id == "users") { return @tr("{} signed in", a); }
+        if (id == "macro-saved") { return @tr("Macro saved as {}", a); }
+        if (id == "log-on") { return @tr("Recording this session"); }
+        if (id == "log-off") { return @tr("Recording stopped"); }
+        if (id == "listening") { return @tr("Listening on port {}", a); }
+        if (id == "key-sent") { return @tr("Key added to {}", a); }
+        if (id == "mode-off") { return @tr("Nothing"); }
+        if (id == "mode-read") { return @tr("Look only"); }
+        if (id == "mode-ask") { return @tr("Ask me each time"); }
+        if (id == "mode-ask-once") { return @tr("Ask once per session"); }
+        if (id == "mode-allow") { return @tr("Allow"); }
+        if (id == "ai-on") { return @tr("AI programs can connect. You stay in control."); }
+        if (id == "ai-off") { return @tr("Off. No AI program can see or do anything."); }
+        if (id == "wrong-pin") { return @tr("That isn't the PIN."); }
+        if (id == "copy") { return @tr("Copy"); }
+        if (id == "select-all") { return @tr("Select all"); }
+        if (id == "find") { return @tr("Find"); }
+        if (id == "clear") { return @tr("Clear scrollback"); }
+        if (id == "save-text") { return @tr("Save text to a file"); }
+        if (id == "read-only") { return @tr("Read only"); }
+        if (id == "split-right") { return @tr("Split right"); }
+        if (id == "split-down") { return @tr("Split down"); }
+        if (id == "files-here") { return @tr("Files on this host"); }
+        if (id == "reset") { return @tr("Reset terminal"); }
+        if (id == "connect") { return @tr("Connect"); }
+        if (id == "edit") { return @tr("Edit"); }
+        if (id == "duplicate") { return @tr("Duplicate"); }
+        if (id == "favorite") { return @tr("Favourite"); }
+        if (id == "copy-link") { return @tr("Copy link"); }
+        if (id == "new-host") { return @tr("New host"); }
+        if (id == "new-tab") { return @tr("New tab"); }
+        if (id == "own-window") { return @tr("Open in its own window"); }
+        if (id == "port-later") { return @tr("Choose when it starts"); }
+        if (id == "no-port") { return @tr("No serial port was found. Plug the device in and try again."); }
+        if (id == "passbolt-not-key") { return @tr("That file doesn't hold a private key. Choose passbolt-recovery-kit.asc (downloaded when you set up Passbolt) or passbolt_private.asc (downloaded from your profile's keys), not the account kit."); }
+        if (id == "passbolt-check") { return @tr("Give an address starting with https://, your private key file (passbolt-recovery-kit.asc or passbolt_private.asc) and the passphrase of that key."); }
+        if (id == "bitwarden-check") { return @tr("Give both parts of your API key and your master password. A server of your own needs an address starting with https://."); }
+        if (id == "managers") { return @tr("Password managers"); }
+        if (id == "every-program") { return @tr("Every AI program"); }
+        if (id == "keyless") { return @tr("a program connected before keys"); }
+        if (id == "only-for") { return @tr("{} · only {}", a, b); }
+        if (id == "stand-detail") { return @tr("On {} · {}", a, b); }
+        if (id == "always-done") { return @tr("Allowed for good. You can take it back on the AI access page."); }
+        if (id == "web-name") { return @tr("Assistants on the web"); }
+        if (id == "web-local") { return @tr("Listening on this computer only. Open a tunnel so assistants in a web browser can reach it. Programs on this computer don't need this."); }
+        if (id == "web-own") { return @tr("Listening on this computer at port {}. Point your own tunnel at it, then use your tunnel's address with the path Copy address gives (from /mcp/ on).", a); }
+        if (id == "web-public") { return @tr("Reachable at {}. Add it as a connector in your web assistant. It changes each time this is turned on.", a); }
+        if (id == "web-tunneling") { return @tr("Opening a tunnel…"); }
+        if (id == "web-policy") { return @tr("Your organisation doesn't allow assistants on the web."); }
+        if (id == "web-no-tunnel") { return @tr("cloudflared couldn't open a tunnel: {}", a); }
+        if (id == "web-in-use") { return @tr("Port {} is in use. Choose another in Settings, AI access.", a); }
+        if (id == "ask-notice-title") { return @tr("{} asks for your permission", a); }
+        if (id == "pin-note") { return @tr("Choose a PIN of at least {} characters to unlock Shellglow instead of the master password. The master password is still asked after the hours set in Settings › Vault, after a few wrong PINs and, unless you turn it off there, the first time Shellglow opens.", a); }
+        if (id == "copied-for-a-minute") { return @tr("Copied. It leaves the clipboard in a minute."); }
+        if (id == "ask-notice-someone") { return @tr("An AI program"); }
+        if (id == "ask-notice-body") { return @tr("{} is asking permission to do something. Open Shellglow to answer.", a); }
+        if (id == "ask-notice-on") { return @tr("{} is asking permission to do something on {}. Open Shellglow to answer.", a, b); }
+        if (id == "notice-open") { return @tr("Open Shellglow"); }
+        if (id == "fw-opens") { return @tr("While a server runs, the firewall lets other computers reach its port, and only that one. It closes again when the server stops. Your computer asks for an administrator's yes each time."); }
+        if (id == "fw-none") { return @tr("No firewall is on here, so other computers can reach running servers without any change."); }
+        if (id == "fw-unmanaged") { return @tr("A firewall here may keep other computers out, and Shellglow can't change it safely. Let each server's port in while you need it."); }
+        if (id == "fw-public") { return @tr("This network is set as Public, where Windows keeps other computers out. If you trust it, make it Private in Windows Settings, Network."); }
+        if (id == "fw-organisation") { return @tr("Your organisation's firewall settings may keep other computers out of these servers."); }
+        if (id == "fw-checking") { return @tr("Checking the firewall…"); }
+        if (id == "fw-asking") { return @tr("Opening {} in the firewall: your computer asks for an administrator's yes.", a); }
+        if (id == "fw-said-no") { return @tr("The firewall wasn't changed (the administrator's question was answered No), so {} didn't start.", a); }
+        if (id == "fw-not-allowed") { return @tr("This computer doesn't let Shellglow change its firewall (no one could be asked, or it isn't allowed), so {} didn't start.", a); }
+        if (id == "fw-failed") { return @tr("The firewall couldn't be changed, so {} didn't start.", a); }
+        if (id == "fw-still-open") { return @tr("A server's port is still open in the firewall: closing it was refused or failed. Shellglow tries again when it next starts."); }
+        if (id == "fw-cleaning") { return @tr("Closing the server ports Shellglow left open in the firewall last time…"); }
+        if (id == "fw-wide-done") { return @tr("The older rule is gone. Only running servers' ports are let in now."); }
+        if (id == "fw-no") { return @tr("Windows Firewall wasn't changed."); }
+        if (id == "reach-open") { return @tr("Other computers can reach it ({}). Its port is open in the firewall only while it runs.", a); }
+        if (id == "reach-no-firewall") { return @tr("Other computers can reach it: no firewall is on."); }
+        if (id == "reach-unmanaged") { return @tr("A firewall here may keep other computers out. Let {} in while this server runs.", a); }
+        if (id == "reach-closed") { return @tr("Other computers can't reach it: its port isn't open in the firewall."); }
+        if (id == "reach-blocked") { return @tr("Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server.", a); }
+        if (id == "reach-local") { return @tr("Only this computer can reach it."); }
+        if (id == "reach-restart") { return @tr("Only this computer can reach it: it started before other computers could connect. Stop it and start it again."); }
+        if (id == "manager-ready") { return @tr("Ready"); }
+        if (id == "manager-ready-logins") { return @tr("Ready. Its logins are offered when you connect to a host they are for."); }
+        if (id == "manager-ready-reference") { return @tr("Ready. It can't list its logins: give a host its reference (pass://…)."); }
+        if (id == "managers-explain") { return @tr("Shellglow can sign in to your hosts with logins kept in your password managers: matching logins are offered when you connect, and a host can be linked to one. Passwords are read only when needed and never shown."); }
+        if (id == "assist-policy-off") { return @tr("AI Assist was turned off: your organisation no longer allows the AI app or model chosen."); }
+        if (id == "assist-why-policy") { return @tr("AI Assist is turned off by your organisation"); }
+        if (id == "assist-why-app") { return @tr("Your organisation doesn't allow the AI app or model chosen. Choose another in Settings › AI Assist"); }
+        if (id == "assist-why-stopped") { return @tr("AI use was stopped. Turn AI access on again to use AI Assist"); }
+        if (id == "assist-app-title") { return @tr("AI app"); }
+        if (id == "assist-app-none") { return @tr("None"); }
+        if (id == "assist-app-claude_code") { return @tr("Claude Code"); }
+        if (id == "assist-app-codex") { return @tr("Codex"); }
+        if (id == "assist-app-gemini") { return @tr("Gemini CLI"); }
+        if (id == "assist-app-ollama") { return @tr("Ollama on this computer"); }
+        if (id == "assist-app-ollama_cloud") { return @tr("Ollama cloud models"); }
+        if (id == "assist-pick") { return @tr("The AI app that AI Assist asks. It runs as you, signed in with your own account. Shellglow never installs or signs in to it for you."); }
+        if (id == "assist-ollama-missing") { return @tr("Ollama isn't running on this computer. Start it, then press Check again."); }
+        if (id == "assist-missing") { return @tr("{} wasn't found on this computer. Install it and sign in, then press Check again.", a); }
+        if (id == "assist-signed-out") { return @tr("Found, but not signed in: run {} in a terminal, then press Check again.", b); }
+        if (id == "assist-ready") { return @tr("{} is ready. {}", a, b); }
+        if (id == "assist-problem") { return @tr("Last request: {}", a); }
+        if (id == "assist-check-title") { return @tr("Look at the AI app again"); }
+        if (id == "assist-check-note") { return @tr("Asks it again whether it is installed and signed in, and which models it has."); }
+        if (id == "assist-check") { return @tr("Check again"); }
+        if (id == "assist-own-choice") { return @tr("The app's own choice"); }
+        if (id == "assist-model-title") { return @tr("Model"); }
+        if (id == "assist-model-note") { return @tr("The model the AI app uses."); }
+        if (id == "assist-model-free") { return @tr("Type a model name, or leave it empty for the app's own choice. Names it knows: {}", a); }
+        if (id == "assist-effort-title") { return @tr("Reasoning effort"); }
+        if (id == "assist-effort-note") { return @tr("How hard the model thinks. Lower answers sooner."); }
+        if (id == "assist-test-title") { return @tr("Try the model"); }
+        if (id == "assist-test-note") { return @tr("Sends one short made-up line, never your terminal's text, to see that the model answers."); }
+        if (id == "assist-test") { return @tr("Test"); }
+        if (id == "assist-test-ok") { return @tr("The model answered."); }
+        if (id == "assist-test-failed") { return @tr("It didn't answer: {}", a); }
+        if (id == "assist-hosts-title") { return @tr("Hosts AI Assist is on for"); }
+        if (id == "assist-hosts-note") { return @tr("Nothing typed on other hosts is ever sent."); }
+        if (id == "assist-local") { return @tr("Local terminal"); }
+        if (id == "login-from") { return @tr("From {}: {}", a, b); }
+        if (id == "login-needs-user") { return @tr("Type the user name first: this login doesn't say it."); }
+        if (id == "login-linked") { return @tr("This host now signs in with {}.", a); }
+        if (id == "login-chosen") { return @tr("Signs in with {} once saved.", a); }
+        if (id == "logins-looking") { return @tr("Looking in your password managers…"); }
+        if (id == "logins-none") { return @tr("No password manager that can list its logins is connected. Connect one in Settings."); }
+        if (id == "logins-none-here") { return @tr("No login is kept for this address. Search them all by name."); }
+        if (id == "logins-here") { return @tr("Logins kept for this address:"); }
+        if (id == "logins-no-name") { return @tr("No login has that name."); }
+        if (id == "manager-checking") { return @tr("Checking…"); }
+        if (id == "manager-waiting") { return @tr("Waiting for a connection on its way to finish…"); }
+        if (id == "manager-missing") { return @tr("Not installed: its command-line program ({}) wasn't found on this computer", a); }
+        if (id == "manager-out") { return @tr("Installed, but not signed in. Run {} in a terminal, then come back", a); }
+        if (id == "manager-out-op") { return @tr("Installed, but not signed in. Turn on “Integrate with 1Password CLI” in the 1Password app (Settings, Developer), or run op signin in a terminal"); }
+        if (id == "manager-needs") { return @tr("Needs its command-line program ({})", a); }
+        if (id == "manager-unconnected") { return @tr("Not connected yet. Press Connect and give it your account"); }
+        if (id == "manager-mfa") { return @tr("This {} account asks for a second step (MFA) when signing in. Shellglow doesn't support that yet", a); }
+        if (id == "manager-refused") { return @tr("It didn't accept what you gave to sign in. Check it and try again"); }
+        if (id == "manager-unreachable") { return @tr("Its server couldn't be reached. Check the address and your connection"); }
+        if (id == "manager-untrusted") { return @tr("This computer doesn't trust its server's certificate. If the server uses its own, add it to the system's trusted certificates"); }
+        if (id == "manager-failed") { return @tr("It didn't answer as expected. Check the address and what you gave, then try again"); }
+        if (id == "manager-connected") { return @tr("{} is connected", a); }
+        if (id == "manager-change") { return @tr("Change account"); }
+        if (id == "kpxc-ready") { return @tr("Ready. Its entries whose URL is a host's address, such as ssh://10.0.0.5 or ssh://10.0.0.5:2222, are offered when you connect to that host."); }
+        if (id == "kpxc-closed") { return @tr("KeePassXC isn't open, or its browser integration is off. Open KeePassXC, turn on Tools > Settings > Browser Integration > Enable browser integration, then press Connect"); }
+        if (id == "kpxc-locked") { return @tr("Your KeePassXC database is locked. Unlock it in KeePassXC, then press Connect"); }
+        if (id == "kpxc-unconnected") { return @tr("Not connected yet. Press Connect, then allow Shellglow in the window KeePassXC opens"); }
+        if (id == "kpxc-refused") { return @tr("KeePassXC didn't allow Shellglow. Press Connect to ask again"); }
+        if (id == "kpxc-failed") { return @tr("KeePassXC didn't answer as expected. Press Connect"); }
+        if (id == "kpxc-needs") { return @tr("Needs the KeePassXC app, open, with Tools > Settings > Browser Integration > Enable browser integration turned on"); }
+        if (id == "kpxc-locked-logins") { return @tr("KeePassXC is locked: unlock it to see its logins"); }
+        if (id == "op-needs") { return @tr("Needs the 1Password app and its command-line program (op), with “Integrate with 1Password CLI” turned on in the app's settings (Developer)"); }
+        if (id == "managers-others") { return @tr("LastPass and Keeper can't be connected yet. Help, Password managers, says why, and what to use meanwhile."); }
+        if (id == "ai-linking") { return @tr("Connecting…"); }
+        if (id == "ai-unlinking") { return @tr("Disconnecting…"); }
+        if (id == "ai-undoing") { return @tr("Taking that back…"); }
+        if (id == "ai-cancelled") { return @tr("Cancelled. Nothing was changed."); }
+        if (id == "ai-kept") { return @tr("Kept as it was"); }
+        if (id == "ai-kept-new-key") { return @tr("Still connected, with a new key"); }
+        if (id == "fail-key") { return @tr("The server's identity isn't trusted: {}", a); }
+        if (id == "settings") { return @tr("Settings"); }
+        if (id == "save-space") { return @tr("Save workspace"); }
+        if (id == "space-name") { return @tr("Workspace name"); }
+        if (id == "lock") { return @tr("Lock"); }
+        if (id == "nothing-chosen") { return @tr("Choose something first"); }
+        if (id == "edited") { return @tr("Sent your changes to {}", a); }
+        if (id == "all-hosts") { return @tr("All hosts"); }
+        if (id == "external") { return @tr("Opened {} outside Shellglow", a); }
+        if (id == "fail-auth") { return @tr("Sign-in failed. {}", a); }
+        if (id == "fail-connect") { return @tr("Couldn't connect. {}", a); }
+        if (id == "fail-denied") { return @tr("Not allowed. {}", a); }
+        if (id == "fail") { return @tr("That didn't work. {}", a); }
+        if (id == "update-restart") { return @tr("Shellglow was updated. Restart Windows to finish replacing the files that were in use."); }
+        if (id == "update-busy") { return @tr("The update didn't install: another installation was running. Try again once it has finished."); }
+        if (id == "update-failed") { return @tr("The update didn't install (the Windows installer stopped with code {}). You still have the version you had.", a); }
+        if (id == "update-installed") { return @tr("Shellglow {} is installed. It opens as the new version the next time you start it.", a); }
+        return id;
+    }
+}

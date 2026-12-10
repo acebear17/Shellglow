@@ -1,0 +1,490 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! A live session: one terminal, the connection behind it, and what happens when that drops.
+
+use crate::logs::Recorder;
+use crate::macros;
+use crate::model::{Id, Protocol};
+use crate::monitor::Sample;
+use crate::session::ssh::Ssh;
+use crate::session::{FromRemote, Link, ToRemote};
+use crate::terminal::{TermEvent, TermOptions, Terminal};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::time::{Duration, Instant};
+use tokio::sync::{mpsc, watch};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum State {
+    Connecting(String),
+    Ready,
+    /// Lost; trying again in this many seconds.
+    Retrying(u64),
+    Ended(String),
+}
+
+/// What the owner of a session is told.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Notice {
+    /// New output; sent once until the screen is painted.
+    Output,
+    /// An AI program used this session for the first time (ADR 0003 #4).
+    UsedByAi,
+    /// What Assist shows on this session changed: [`crate::engine::Core::assist_view`] (ADR 0032).
+    Assist,
+    State(State),
+    Term(TermEvent),
+}
+
+/// Tells the owner of a session (by id) what happened.
+pub type Tell = Arc<dyn Fn(&str, Notice) + Send + Sync>;
+
+pub struct Live {
+    pub id: Id,
+    pub host: Option<Id>,
+    pub protocol: Protocol,
+    /// What to run when it isn't a saved host.
+    pub shell: Option<crate::session::local::Program>,
+    title: Mutex<String>,
+    term: Mutex<Terminal>,
+    waiting: AtomicUsize,
+    dirty: AtomicBool,
+    state: Mutex<State>,
+    out: Mutex<Option<mpsc::Sender<ToRemote>>>,
+    /// The screen's size, while the server hasn't been told it yet.
+    unsent_size: Mutex<Option<(u16, u16)>>,
+    resized: tokio::sync::Notify,
+    pub ssh: Mutex<Option<Ssh>>,
+    folder: Mutex<Option<String>>,
+    pub recorder: Mutex<Option<Recorder>>,
+    pub macro_recorder: Mutex<Option<macros::Recorder>>,
+    watchers: Mutex<Vec<mpsc::Sender<String>>>,
+    pub samples: Mutex<Vec<(Instant, Sample)>>,
+    /// The name and password typed for this tab, so connecting again doesn't ask. Memory only.
+    pub typed: Mutex<Option<(String, crate::secret::Secret)>>,
+    pub read_only: AtomicBool,
+    /// Counts the times this was connected, so an old try knows to stop.
+    pub runs: std::sync::atomic::AtomicU64,
+    /// Counts the monitors started, so an old one knows to stop.
+    pub monitors: std::sync::atomic::AtomicU64,
+    started: Instant,
+    /// When output last arrived, in milliseconds after `started` (ADR 0032 §4: a prompt is quiet).
+    last_output: std::sync::atomic::AtomicU64,
+    closed: watch::Sender<bool>,
+    tell: Tell,
+    /// The AI program that used this session, by the name people see (empty when unknown). Until it closes.
+    ai: Mutex<Option<String>>,
+}
+
+/// How long the size must stay still before the server is told (a trailing debounce). Short enough that a
+/// program redraws for the new width before anyone notices; long enough that a dragged splitter sends one.
+pub const RESIZE_SETTLE: Duration = Duration::from_millis(75);
+
+fn clamp16(n: usize) -> u16 {
+    u16::try_from(n).unwrap_or(u16::MAX)
+}
+
+/// A lock that outlives a panic elsewhere: the data is still whole enough to show.
+pub fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Live {
+    pub fn new(
+        id: &str,
+        title: &str,
+        host: Option<Id>,
+        protocol: Protocol,
+        size: (usize, usize),
+        options: TermOptions,
+        tell: Tell,
+    ) -> Arc<Self> {
+        Arc::new(Self {
+            id: id.into(),
+            host,
+            protocol,
+            shell: None,
+            title: Mutex::new(title.into()),
+            term: Mutex::new(Terminal::new(size.0, size.1, options)),
+            waiting: AtomicUsize::new(0),
+            dirty: AtomicBool::new(false),
+            state: Mutex::new(State::Connecting(String::new())),
+            out: Mutex::new(None),
+            unsent_size: Mutex::new(None),
+            resized: tokio::sync::Notify::new(),
+            ssh: Mutex::new(None),
+            folder: Mutex::new(None),
+            recorder: Mutex::new(None),
+            macro_recorder: Mutex::new(None),
+            watchers: Mutex::new(Vec::new()),
+            samples: Mutex::new(Vec::new()),
+            typed: Mutex::new(None),
+            runs: std::sync::atomic::AtomicU64::new(0),
+            monitors: std::sync::atomic::AtomicU64::new(0),
+            read_only: AtomicBool::new(false),
+            started: Instant::now(),
+            last_output: std::sync::atomic::AtomicU64::new(0),
+            ai: Mutex::new(None),
+            closed: watch::channel(false).0,
+            tell,
+        })
+    }
+
+    /// Use the terminal. The thread that feeds it steps aside while someone waits here.
+    pub fn with<T>(&self, f: impl FnOnce(&mut Terminal) -> T) -> T {
+        self.waiting.fetch_add(1, Ordering::AcqRel);
+        let mut t = lock(&self.term);
+        self.waiting.fetch_sub(1, Ordering::AcqRel);
+        f(&mut t)
+    }
+    /// Call before painting: the next output sends a notice again.
+    pub fn painting(&self) {
+        self.dirty.store(false, Ordering::Release);
+    }
+    pub fn title(&self) -> String {
+        lock(&self.title).clone()
+    }
+    /// An AI program used this session. Its tab shows that from now until the session closes.
+    pub fn used_by_ai(&self, program: &str) {
+        let name: String = program.chars().filter(|c| !c.is_control()).take(60).collect();
+        let changed = {
+            let mut ai = lock(&self.ai);
+            let changed = ai.as_deref() != Some(name.as_str());
+            *ai = Some(name);
+            changed
+        };
+        if changed {
+            (self.tell)(&self.id, Notice::UsedByAi);
+        }
+    }
+    /// The AI program that used this session, if one did.
+    pub fn ai_user(&self) -> Option<String> {
+        lock(&self.ai).clone()
+    }
+    pub fn set_title(&self, t: &str) {
+        *lock(&self.title) = t.chars().filter(|c| !c.is_control()).take(120).collect();
+    }
+    pub fn state(&self) -> State {
+        lock(&self.state).clone()
+    }
+    pub fn set_state(&self, s: State) {
+        *lock(&self.state) = s.clone();
+        (self.tell)(&self.id, Notice::State(s));
+    }
+    pub fn folder(&self) -> Option<String> {
+        lock(&self.folder).clone()
+    }
+    pub fn is_closed(&self) -> bool {
+        *self.closed.borrow()
+    }
+    pub async fn until_closed(&self) {
+        let mut c = self.closed.subscribe();
+        if c.wait_for(|c| *c).await.is_err() {
+            std::future::pending::<()>().await;
+        }
+    }
+    /// Whether the line with the cursor looks like a question for a password.
+    pub fn asks_secret(&self) -> bool {
+        let line = self.with(|t| t.cursor_text()).to_lowercase();
+        let line = line.trim_end();
+        // A question, not a prompt that happens to hold one of these as part of a name.
+        let asks = line.ends_with([':', '?', '>'])
+            && line.chars().count() <= 120
+            && !line.contains(['\\', '~', '@']);
+        let mut words = line.split(|c: char| !c.is_alphanumeric());
+        let secret =
+            ["password", "passphrase", "passcode", "passwd", "pin", "secret", "token", "otp", "verification"];
+        let named = words.any(|w| secret.contains(&w)) || line.contains("one-time");
+        // "ana@web's password:" is how SSH asks.
+        (asks && named) || line.ends_with("password:") || line.ends_with("passphrase:")
+    }
+    pub fn uptime(&self) -> Duration {
+        self.started.elapsed()
+    }
+    /// How long no output has arrived.
+    pub fn quiet_for(&self) -> Duration {
+        let last = Duration::from_millis(self.last_output.load(Ordering::Relaxed));
+        self.started.elapsed().saturating_sub(last)
+    }
+    /// Tell the owner that what Assist shows changed.
+    pub fn assist_changed(&self) {
+        (self.tell)(&self.id, Notice::Assist);
+    }
+
+    /// Send typed bytes. False when nothing is connected or the session only shows.
+    pub fn send(&self, bytes: Vec<u8>) -> bool {
+        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
+            return false;
+        }
+        // Nothing typed into a hidden question is ever recorded.
+        let recording = lock(&self.macro_recorder).is_some();
+        let hidden = recording && self.asks_secret();
+        // A paste can hold its Enter, and more than one line.
+        let enter = bytes.iter().any(|b| matches!(b, b'\r' | b'\n'));
+        let line = if recording && enter { self.with(|t| t.cursor_text()) } else { String::new() };
+        if let Some(r) = lock(&self.macro_recorder).as_mut() {
+            let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(0);
+            r.type_chunk(&String::from_utf8_lossy(&bytes), ms, &line, hidden);
+        }
+        self.reply(bytes)
+    }
+    /// Send bytes the terminal itself answers with.
+    pub fn reply(&self, bytes: Vec<u8>) -> bool {
+        lock(&self.out).as_ref().is_some_and(|tx| tx.try_send(ToRemote::Data(bytes)).is_ok())
+    }
+    /// Fit the screen to a new size at once. The server is told once the size stops changing
+    /// ([`RESIZE_SETTLE`]), so dragging a panel open sends it one window change, not dozens.
+    pub fn resize(&self, cols: usize, rows: usize) {
+        let changed = self.with(|t| {
+            let before = t.size();
+            t.resize(cols, rows);
+            let now = t.size();
+            (before != now).then_some(now)
+        });
+        if let Some(s) = changed {
+            *lock(&self.unsent_size) = Some((clamp16(s.cols), clamp16(s.rows)));
+            self.resized.notify_one();
+        }
+    }
+    /// Tell the server the size the screen settled on, if it hasn't been told. False when the way to it is full:
+    /// the size is kept, to be sent again shortly.
+    fn send_size(&self) -> bool {
+        let Some((cols, rows)) = lock(&self.unsent_size).take() else { return true };
+        let full = lock(&self.out).as_ref().is_some_and(|tx| {
+            matches!(tx.try_send(ToRemote::Resize { cols, rows }), Err(mpsc::error::TrySendError::Full(_)))
+        });
+        if full {
+            // A newer size, if one came meanwhile, is the one to send.
+            lock(&self.unsent_size).get_or_insert((cols, rows));
+        }
+        !full
+    }
+    pub fn close(&self) {
+        let _ = self.closed.send(true);
+        if let Some(tx) = lock(&self.out).take() {
+            let _ = tx.try_send(ToRemote::Close);
+        }
+        *lock(&self.ssh) = None;
+        if let Some(r) = lock(&self.recorder).as_mut() {
+            r.flush();
+        }
+    }
+    /// A copy of the output as text, for macros that wait for something.
+    pub fn watch_output(&self) -> mpsc::Receiver<String> {
+        let (tx, rx) = mpsc::channel(256);
+        lock(&self.watchers).push(tx);
+        rx
+    }
+
+    /// Show bytes, as if they had arrived.
+    pub fn feed(&self, bytes: &[u8]) {
+        let events = {
+            let mut t = lock(&self.term);
+            t.feed(bytes);
+            t.take_events()
+        };
+        let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
+        self.last_output.store(ms, Ordering::Relaxed);
+        for e in events {
+            match e {
+                TermEvent::Reply(b) => {
+                    self.reply(b);
+                }
+                TermEvent::Title(t) => {
+                    self.set_title(&t);
+                    (self.tell)(&self.id, Notice::Term(TermEvent::Title(t)));
+                }
+                TermEvent::Folder(f) => {
+                    *lock(&self.folder) = Some(f.clone());
+                    (self.tell)(&self.id, Notice::Term(TermEvent::Folder(f)));
+                }
+                e => (self.tell)(&self.id, Notice::Term(e)),
+            }
+        }
+        if !self.dirty.swap(true, Ordering::AcqRel) {
+            (self.tell)(&self.id, Notice::Output);
+        }
+    }
+
+    /// Serve a link until it ends. Returns the exit code and the reason.
+    pub async fn serve(
+        &self,
+        link: Link,
+        clock: &(dyn Fn() -> String + Send + Sync),
+    ) -> (Option<i32>, String) {
+        let Link { tx, mut rx } = link;
+        *lock(&self.out) = Some(tx);
+        self.set_state(State::Ready);
+        let mut closed = self.closed.subscribe();
+        // When to tell the server the new size: the last change, plus a short settle.
+        let mut due: Option<tokio::time::Instant> = None;
+        loop {
+            let m = tokio::select! {
+                m = rx.recv() => m,
+                () = self.resized.notified() => {
+                    due = Some(tokio::time::Instant::now() + RESIZE_SETTLE);
+                    continue;
+                }
+                () = tokio::time::sleep_until(due.unwrap_or_else(tokio::time::Instant::now)), if due.is_some() => {
+                    due = (!self.send_size()).then(|| tokio::time::Instant::now() + RESIZE_SETTLE);
+                    continue;
+                }
+                _ = closed.wait_for(|c| *c) => {
+                    *lock(&self.out) = None;
+                    return (None, "closed".into());
+                }
+            };
+            match m {
+                Some(FromRemote::Data(mut b)) => {
+                    // Take what else is ready, so a flood is drawn in big steps.
+                    while b.len() < 65_536 {
+                        match rx.try_recv() {
+                            Ok(FromRemote::Data(more)) => b.extend(more),
+                            Ok(FromRemote::Closed { code, reason }) => {
+                                self.show(&b, clock);
+                                *lock(&self.out) = None;
+                                return (code, reason);
+                            }
+                            Err(_) => break,
+                        }
+                    }
+                    self.show(&b, clock);
+                    // Fairness: painting and typing go first.
+                    let mut spins = 0;
+                    while self.waiting.load(Ordering::Acquire) > 0 && spins < 20 {
+                        tokio::time::sleep(Duration::from_micros(200)).await;
+                        spins += 1;
+                    }
+                    tokio::task::yield_now().await;
+                }
+                Some(FromRemote::Closed { code, reason }) => {
+                    *lock(&self.out) = None;
+                    return (code, reason);
+                }
+                None => {
+                    *lock(&self.out) = None;
+                    return (None, crate::session::ended::LOST.into());
+                }
+            }
+        }
+    }
+
+    fn show(&self, b: &[u8], clock: &(dyn Fn() -> String + Send + Sync)) {
+        if let Some(r) = lock(&self.recorder).as_mut() {
+            r.write(b, &clock());
+        }
+        {
+            let mut w = lock(&self.watchers);
+            if !w.is_empty() {
+                let text = String::from_utf8_lossy(b).into_owned();
+                // What isn't read in time is skipped, so a flood doesn't pile up.
+                w.retain(|tx| {
+                    !matches!(tx.try_send(text.clone()), Err(mpsc::error::TrySendError::Closed(_)))
+                });
+            }
+        }
+        for chunk in b.chunks(16_384) {
+            self.feed(chunk);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::session::replay;
+    fn live() -> (Arc<Live>, Arc<Mutex<Vec<Notice>>>) {
+        let seen: Arc<Mutex<Vec<Notice>>> = Arc::default();
+        let s2 = seen.clone();
+        let tell: Tell = Arc::new(move |_, n| lock(&s2).push(n));
+        (Live::new("1", "t", None, Protocol::Shell, (40, 5), TermOptions::default(), tell), seen)
+    }
+    #[tokio::test]
+    async fn a_recorded_session_shows_and_ends() {
+        let (l, seen) = live();
+        let end =
+            l.serve(replay(vec![(0, b"hi\x1b]2;T\x07".to_vec()), (1, b" you".to_vec())]), &String::new).await;
+        assert_eq!(end.0, Some(0));
+        assert_eq!(l.with(|t| t.row_text(0)), "hi you");
+        assert_eq!(l.title(), "T");
+        let s = lock(&seen);
+        // One notice until it is painted, however much arrives.
+        assert_eq!(s.iter().filter(|n| **n == Notice::Output).count(), 1);
+    }
+    #[tokio::test]
+    async fn many_resizes_tell_the_server_once_with_the_last_size() {
+        let (l, _) = live();
+        let (link, mut end) = crate::session::link();
+        let l2 = l.clone();
+        let job = tokio::spawn(async move { l2.serve(link, &String::new).await });
+        while l.state() != State::Ready {
+            tokio::task::yield_now().await;
+        }
+        // A side panel dragged open: a new size at every step, with the session's loop running in between.
+        let began = Instant::now();
+        for (i, cols) in (41..=60).enumerate() {
+            l.resize(cols, 5 + i % 3);
+            tokio::task::yield_now().await;
+        }
+        // The screen follows at once; the server only when the size stops changing.
+        assert_eq!(l.with(|t| t.size().cols), 60);
+        if began.elapsed() < RESIZE_SETTLE {
+            assert!(end.rx.try_recv().is_err(), "told while still resizing");
+        }
+        tokio::time::sleep(RESIZE_SETTLE * 3).await;
+        assert_eq!(end.rx.try_recv(), Ok(ToRemote::Resize { cols: 60, rows: 6 }));
+        assert!(end.rx.try_recv().is_err(), "told more than once");
+        // Back to a size it already has: nothing more to say.
+        l.resize(60, 6);
+        tokio::time::sleep(RESIZE_SETTLE * 3).await;
+        assert!(end.rx.try_recv().is_err());
+        l.close();
+        let _ = job.await;
+    }
+    #[tokio::test]
+    async fn a_size_that_finds_the_way_full_is_sent_once_there_is_room() {
+        let (l, _) = live();
+        let (link, mut end) = crate::session::link();
+        let l2 = l.clone();
+        let job = tokio::spawn(async move { l2.serve(link, &String::new).await });
+        while l.state() != State::Ready {
+            tokio::task::yield_now().await;
+        }
+        // Typing filled the way to the server.
+        let mut sent = 0;
+        while l.send(b"x".to_vec()) {
+            sent += 1;
+        }
+        assert!(sent > 0);
+        l.resize(70, 9);
+        tokio::time::sleep(RESIZE_SETTLE * 3).await;
+        // Room again: the size still goes.
+        let mut got = Vec::new();
+        let began = Instant::now();
+        while began.elapsed() < Duration::from_secs(3)
+            && !got.contains(&ToRemote::Resize { cols: 70, rows: 9 })
+        {
+            while let Ok(m) = end.rx.try_recv() {
+                got.push(m);
+            }
+            tokio::time::sleep(RESIZE_SETTLE).await;
+        }
+        assert!(got.contains(&ToRemote::Resize { cols: 70, rows: 9 }), "the size was lost");
+        l.close();
+        let _ = job.await;
+    }
+    #[tokio::test]
+    async fn closing_stops_at_once_and_read_only_sends_nothing() {
+        let (l, _) = live();
+        let l2 = l.clone();
+        let job = tokio::spawn(async move { l2.serve(replay(vec![(60_000, vec![])]), &String::new).await });
+        while l.state() != State::Ready {
+            tokio::time::sleep(Duration::from_millis(2)).await;
+        }
+        assert!(l.send(b"x".to_vec()));
+        l.read_only.store(true, Ordering::Relaxed);
+        assert!(!l.send(b"x".to_vec()));
+        l.close();
+        let (_, why) = tokio::time::timeout(Duration::from_secs(2), job).await.unwrap().unwrap();
+        assert_eq!(why, "closed");
+    }
+}

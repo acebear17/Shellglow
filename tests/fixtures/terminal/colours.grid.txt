@@ -1,0 +1,18 @@
+size 20x6 alternate false cursor row 2 column 18
+0|red bold green
+1|208 rgb bg
+2|under rev ital dim
+3|
+4|
+5|
+styles
+0:0-2 fg=Named(Red) bg=Named(Background) Flags(0x0)
+0:4-13 fg=Named(Green) bg=Named(Background) Flags(BOLD)
+1:0-2 fg=Indexed(208) bg=Named(Background) Flags(0x0)
+1:4-6 fg=Spec(Rgb { r: 10, g: 20, b: 30 }) bg=Named(Background) Flags(0x0)
+1:8-9 fg=Named(Foreground) bg=Indexed(4) Flags(0x0)
+2:0-4 fg=Named(Foreground) bg=Named(Background) Flags(UNDERLINE)
+2:6-8 fg=Named(Foreground) bg=Named(Background) Flags(INVERSE)
+2:10-13 fg=Named(Foreground) bg=Named(Background) Flags(ITALIC)
+2:15-17 fg=Named(Foreground) bg=Named(Background) Flags(DIM)
+links

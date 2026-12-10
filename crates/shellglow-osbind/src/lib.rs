@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The operating-system calls Shellglow can only make with `unsafe` code, kept in one place (ADR 0020 D8,
+//! ADR 0021 R9). Every other crate forbids `unsafe`; here each block says why it is sound.
+//!
+//! What it offers is safe to call:
+//! - [`UserBinding`]: keeps a small secret so that only the signed-in account can read it back (the vault's
+//!   binding secret, ADR 0020 D4): DPAPI on Windows, `systemd-creds --user` or the Secret Service on Linux, and an
+//!   in-memory stand-in for tests. [`SystemBindings`] picks the best one.
+//! - The vault's folder and its files' owner and access ([`vault_folder`], [`access`], [`make_private`]).
+//! - On Windows, [`ProgramGroup`]: programs that end together, so what a password manager's program starts
+//!   is stopped with it (ADR 0015).
+//! - On Linux and macOS, [`own_session`] (or [`own_session_outliving`]) and [`stop_group`]: the same for a
+//!   program started in a session of its own (ADR 0015); [`effective_uid`]: the user this process runs as, to check a socket's other end (ADR 0031).
+//! - On Windows, [`PipeAccess`]: makes the AI pipe with an access list that lets in this account only (ADR 0018);
+//!   [`pipe_server_is_mine`]: whether a pipe opened was made by a program of this account (ADR 0031).
+#![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
+
+mod binding;
+mod files;
+#[cfg(not(windows))]
+mod linux;
+#[cfg(unix)]
+mod unix_group;
+#[cfg(windows)]
+mod windows;
+
+pub use binding::{
+    BindingError, BindingKind, BindingSource, MemoryBinding, NoBinding, OneBinding, UserBinding,
+};
+pub use files::{Access, SystemBindings, access, make_private, memory_bytes, vault_folder};
+#[cfg(unix)]
+pub use unix_group::{effective_uid, own_session, own_session_outliving, stop_group};
+#[cfg(windows)]
+pub use windows::job::{ProgramGroup, START_PAUSED};
+#[cfg(windows)]
+pub use windows::pipe_acl::{PipeAccess, pipe_server_is_mine};

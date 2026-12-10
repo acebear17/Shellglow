@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# Release CI check of both installers for one architecture: silent install, start, uninstall for each scope; the
+# per-user package asks for no administrator; the per-machine properties land as recommended policy values.
+# Runs on a throwaway CI machine: it installs and removes Shellglow.
+param(
+    [Parameter(Mandatory)] [string] $Version,
+    [ValidateSet('x64', 'arm64')] [string] $Arch = 'x64',
+    [string] $Dist = (Join-Path $PSScriptRoot '..\..\dist')
+)
+$ErrorActionPreference = 'Stop'
+
+function Invoke-Msi([string[]] $Arguments) {
+    $p = Start-Process msiexec.exe -ArgumentList $Arguments -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "msiexec $($Arguments -join ' ') ended with $($p.ExitCode)" }
+}
+
+function Test-Starts([string] $Exe) {
+    if (-not (Test-Path -LiteralPath $Exe)) { throw "not installed: $Exe" }
+    # A windowed program: its output is only seen when redirected.
+    $file = Join-Path $env:RUNNER_TEMP 'version.txt'
+    $p = Start-Process -FilePath $Exe -ArgumentList '--version' -RedirectStandardOutput $file -Wait -PassThru -NoNewWindow
+    $out = Get-Content -Raw -LiteralPath $file
+    if ($p.ExitCode -ne 0 -or "$out" -notmatch [regex]::Escape(($Version -split '-')[0])) {
+        throw "$Exe --version said '$out'"
+    }
+}
+
+# The per-user package: the "no elevation" flag (bit 8 of the Word Count summary property) is set.
+$user = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch-user.msi")).Path
+$installer = New-Object -ComObject WindowsInstaller.Installer
+$summary = $installer.GetType().InvokeMember('SummaryInformation', 'GetProperty', $null, $installer, @($user, 0))
+$words = $summary.GetType().InvokeMember('Property', 'GetProperty', $null, $summary, @(15))
+if (($words -band 8) -eq 0) { throw "the per-user package would ask for an administrator (Word Count $words)" }
+Invoke-Msi @('/i', "`"$user`"", '/qn', '/l*v', "`"$env:RUNNER_TEMP\user.log`"")
+Test-Starts (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow\shellglow.exe')
+Invoke-Msi @('/x', "`"$user`"", '/qn')
+if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow')) { throw 'the per-user folder stayed after uninstall' }
+
+# The per-machine package, with the three properties.
+$machine = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch.msi")).Path
+Invoke-Msi @('/i', "`"$machine`"", '/qn', 'SHELLGLOW_UPDATES_CHECK=0', 'SHELLGLOW_AI_ACCESS=1', 'SHELLGLOW_LANGUAGE=pt-PT',
+    '/l*v', "`"$env:RUNNER_TEMP\machine.log`"")
+Test-Starts (Join-Path $env:ProgramFiles 'Shellglow\shellglow.exe')
+$key = 'HKLM:\SOFTWARE\Policies\Shellglow\Recommended'
+$got = Get-ItemProperty -Path $key
+if ($got.'updates.check' -ne 0 -or $got.'ai_access.enabled' -ne 1 -or $got.'ui.language' -ne 'pt-PT') {
+    throw "the recommended values aren't what was given: $($got | Out-String)"
+}
+Invoke-Msi @('/x', "`"$machine`"", '/qn')
+if (Test-Path (Join-Path $env:ProgramFiles 'Shellglow\shellglow.exe')) { throw 'the per-machine copy stayed after uninstall' }
+if ((Get-ItemProperty -Path $key -ErrorAction SilentlyContinue).'updates.check' -ne $null) {
+    throw 'the recommended values stayed after uninstall'
+}
+# The portable copy starts from wherever it is unpacked.
+$portable = Join-Path $env:RUNNER_TEMP "portable-$Arch"
+Expand-Archive -LiteralPath (Join-Path $Dist "Shellglow-$Version-windows-$Arch.zip") -DestinationPath $portable -Force
+Test-Starts (Join-Path $portable 'Shellglow\shellglow.exe')
+Write-Output "both $Arch installers install, start and uninstall; the portable copy starts"

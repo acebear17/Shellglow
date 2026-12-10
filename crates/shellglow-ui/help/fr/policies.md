@@ -1,0 +1,101 @@
+# Stratégies de l'organisation {#policies}
+
+Une organisation peut configurer Shellglow pour les personnes qui l'utilisent : choisir des paramètres pour elles, en verrouiller certains, limiter ce que les programmes d'IA peuvent faire, fournir une liste d'hôtes, et ajouter son propre nom et son logo. Ces choix s'appellent des stratégies. Ils sont définis par un administrateur, jamais depuis Shellglow.
+
+Il en existe deux sortes :
+
+- Les stratégies **Gérées** décident d'un paramètre. Il affiche **Défini par votre organisation** ou **Géré par votre organisation**, et ne peut pas être modifié dans Shellglow.
+- Les stratégies **Recommandées** ne choisissent que la valeur de départ. Vous pouvez toujours la modifier dans **Paramètres**.
+
+Les stratégies peuvent être définies pour tout l'ordinateur ou pour une seule personne. Presque tous les paramètres de Shellglow peuvent être définis par stratégie, et certains, comme les règles du coffre et la liste des gestionnaires de mots de passe autorisés, uniquement par stratégie.
+
+Une valeur que Shellglow ne peut pas utiliser (hors plage, mal orthographiée, un logo trop grand) est ignorée et listée comme telle. Elle n'empêche jamais Shellglow de démarrer.
+
+Seule une stratégie qui désactive les mises à jour empêche Shellglow de se mettre à jour lui-même ; les autres stratégies laissent les mises à jour telles quelles. Voir [Mises à jour gérées par votre organisation](#updates-managed).
+
+@index: stratégies; politiques; organisation; gérée; recommandée; administrateur; Défini par votre organisation; stratégie de groupe; Group Policy
+
+## Quelle valeur s'applique {#policies-order}
+
+Shellglow utilise la première de ces sources qui est définie :
+
+1. Stratégie gérée pour l'ordinateur.
+2. Stratégie gérée pour la personne.
+3. Stratégie recommandée pour l'ordinateur.
+4. Stratégie recommandée pour la personne.
+5. Votre propre paramètre.
+6. La valeur par défaut de Shellglow.
+
+#### L'accès IA est différent
+
+Pour l'accès IA, toutes les stratégies définies s'appliquent à la fois, et chacune ne peut que rendre les choses plus strictes que votre propre paramètre : une **Permission IA maximale** plus basse, moins d'hôtes, d'outils ou de dossiers, davantage de commandes que l'IA ne peut jamais exécuter, ou un délai plus court avant que l'accès IA se désactive de lui-même. Une stratégie peut désactiver l'accès IA, mais jamais l'activer : vous seul pouvez l'activer. Une règle illisible désactive l'accès IA. Voir [Règles](#ai-rules).
+
+Certaines listes de sécurité fonctionnent de la même façon, comme les algorithmes SSH que Shellglow peut proposer : une stratégie ne peut qu'en retirer.
+
+@index: priorité; quelle valeur s'applique; stratégie ordinateur; stratégie utilisateur; stratégie d'accès IA; plus strict uniquement
+
+## Sous Windows {#policies-windows}
+
+Sous Windows, les stratégies sont conservées dans le registre :
+
+- Gérées, pour l'ordinateur : **HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Shellglow**.
+- Gérées, pour la personne : **HKEY_CURRENT_USER\SOFTWARE\Policies\Shellglow**.
+- Recommandées : la clé **Recommended** sous chacune d'elles.
+
+Chaque valeur porte le nom de la clé du paramètre (par exemple **updates.check**). Activé et désactivé, ainsi que les nombres, sont des valeurs DWORD (1 pour activé, 0 pour désactivé) ; le texte est en REG_SZ ; une liste est en REG_MULTI_SZ.
+
+Shellglow est fourni avec un modèle d'administration, **shellglow.admx** avec son fichier **.adml** anglais, de sorte que les stratégies peuvent être définies avec la Stratégie de groupe ou Microsoft Intune sans modifier le registre.
+
+#### Valeurs par défaut du programme d'installation
+
+Le programme d'installation pour tous les utilisateurs de l'ordinateur accepte trois propriétés, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS et SHELLGLOW_LANGUAGE, et les écrit comme stratégie recommandée pour l'ordinateur. Le programme d'installation pour une seule personne les ignore, car un compte ordinaire ne peut pas écrire de stratégies : définissez-les plutôt par Stratégie de groupe.
+
+@index: registre Windows; ADMX; ADML; stratégie de groupe; Group Policy; Intune; HKEY_LOCAL_MACHINE; propriétés MSI
+
+## Sous Linux {#policies-linux}
+
+Sous Linux, les stratégies sont des fichiers JSON :
+
+- Gérées : **/etc/shellglow/policies/managed/**, tout fichier se terminant par **.json**.
+- Recommandées : **/etc/shellglow/policies/recommended/**, tout fichier se terminant par **.json**.
+
+Chaque fichier contient un objet JSON dont les noms sont les clés des paramètres, comme **"updates.check": false**. Les fichiers sont lus dans l'ordre de leur nom, et un fichier lu plus tard l'emporte sur un fichier lu plus tôt. Un schéma JSON pour ces fichiers est fourni avec Shellglow, pour les vérifier avant de les déployer.
+
+Ces dossiers ne doivent être modifiables que par les administrateurs, pour que les utilisateurs ne puissent pas changer leurs propres stratégies gérées.
+
+@index: stratégies Linux; JSON; /etc/shellglow/policies; dossier managed; dossier recommended
+
+## Voir les stratégies en vigueur {#policies-see}
+
+Pour voir ce que votre organisation a décidé :
+
+1. Ouvrez **Paramètres**, puis **À propos**.
+2. Appuyez sur **Stratégies**. Le bouton n'est là que si au moins une stratégie est définie.
+
+**Stratégies** liste chaque valeur définie par une stratégie : sa clé et sa valeur, sa provenance (**Gérée pour cet ordinateur**, **Gérée pour vous**, **Recommandée pour cet ordinateur** ou **Recommandée pour vous**) et ce qu'il en est advenu :
+
+- **En vigueur** : Shellglow l'utilise.
+- **Sans effet : une stratégie plus forte en décide**, avec la source qui l'emporte.
+- **Ignorée**, avec la raison, quand la valeur ne peut pas être utilisée.
+
+Appuyez sur **Retour** pour revenir à **À propos**. Les paramètres décidés par une stratégie l'indiquent aussi sur les pages **Paramètres** elles-mêmes.
+
+@index: Stratégies; À propos; stratégies en vigueur; En vigueur; Ignorée; Gérée pour cet ordinateur
+
+## Le nom et le logo de votre organisation {#policies-branding}
+
+Une organisation peut s'approprier Shellglow. Chacun de ces éléments n'apparaît que s'il est défini :
+
+- Son **nom**, dans le titre de la fenêtre (**Shellglow pour** votre organisation) et en haut de la barre de gauche.
+- Une **couleur d'accentuation**. Une couleur trop pâle pour être lisible est ajustée.
+- Un **logo** dans la barre de gauche, un logo affiché un instant pendant l'ouverture de Shellglow, et un logo sur la page **À propos**.
+- Un ajout au titre de la fenêtre.
+- Un **avis** affiché à chaque démarrage de Shellglow, intitulé **Un avis de votre organisation**. Quand il doit être accepté, le refuser ferme Shellglow.
+- Un message d'accueil, affiché une fois à chaque démarrage et sur la page **À propos**.
+- Les coordonnées du service d'assistance sur la page **À propos** : un nom, une adresse e-mail, un numéro de téléphone et un **Site du support**, ainsi que des liens utiles.
+
+La page **À propos** garde toujours les lignes propres à Shellglow, avec **Propulsé par Shellglow**.
+
+Une organisation peut aussi fournir à tous une liste d'hôtes, affichée sous **Géré par votre organisation** dans la liste des hôtes : voir [Hôtes](#hosts).
+
+@index: personnalisation; image de marque; nom de l'entreprise; logo; couleur d'accentuation; service d'assistance; support; avis; message d'accueil; Propulsé par Shellglow
