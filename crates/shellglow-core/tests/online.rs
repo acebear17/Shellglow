@@ -252,7 +252,9 @@ async fn a_check_that_panics_does_not_leave_its_host_busy_for_good() {
         }
         tokio::time::sleep(Duration::from_millis(10)).await;
     }
-    assert_eq!(again, 2, "the host was left busy");
+    // A later check started at all: on a slow machine the second can end before it is counted, and the next
+    // try then starts a third.
+    assert!(again >= 2, "the host was left busy");
     settle(&w, 1).await;
     assert_eq!(w.core.host_reach(&web).unwrap().reach, Reach::Online);
 }
