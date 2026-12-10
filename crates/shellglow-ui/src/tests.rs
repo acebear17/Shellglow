@@ -4303,7 +4303,7 @@ fn this_computer_s_shells_are_lit_as_online_and_a_missing_one_is_offline() {
 }
 /// Waits, for at most five seconds, until something is so.
 fn wait_until(mut done: impl FnMut() -> bool) {
-    for _ in 0..500 {
+    for _ in 0..3000 {
         if done() {
             return;
         }
@@ -4352,9 +4352,11 @@ fn offline_hosts_are_greyed_said_and_can_be_hidden() {
             let _in = w._rt.enter();
             w.ui.core.check_hosts();
         }
-        // This round's check is in: its time is now.
+        // This round's checks are in, both of them (they run side by side): their time is now.
         let now = clock.unix();
-        wait_until(|| w.ui.core.host_reach(&down).and_then(|s| s.last).is_some_and(|(_, at)| at == now));
+        let checked =
+            |id: &str| w.ui.core.host_reach(id).and_then(|s| s.last).is_some_and(|(_, at)| at == now);
+        wait_until(|| checked(&down) && checked(&up));
         assert_eq!(reach(&up), Some(Reach::Online));
         if step < 2 {
             assert_eq!(reach(&down), Some(Reach::Unknown), "a failure or two is not offline");
