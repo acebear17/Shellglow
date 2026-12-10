@@ -4352,11 +4352,11 @@ fn offline_hosts_are_greyed_said_and_can_be_hidden() {
             let _in = w._rt.enter();
             w.ui.core.check_hosts();
         }
-        // This round's checks are in, both of them (they run side by side): their time is now.
+        // This round's check of the host that fails is in: its time is now. The other is checked side by side, the
+        // first time at least; one that answers isn't asked again each round.
         let now = clock.unix();
-        let checked =
-            |id: &str| w.ui.core.host_reach(id).and_then(|s| s.last).is_some_and(|(_, at)| at == now);
-        wait_until(|| checked(&down) && checked(&up));
+        let last = |id: &str| w.ui.core.host_reach(id).and_then(|s| s.last).map(|(_, at)| at);
+        wait_until(|| last(&down) == Some(now) && last(&up).is_some());
         assert_eq!(reach(&up), Some(Reach::Online));
         if step < 2 {
             assert_eq!(reach(&down), Some(Reach::Unknown), "a failure or two is not offline");
