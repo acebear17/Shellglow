@@ -339,7 +339,11 @@ impl Book {
                 // Only about an address this device was given and took: one that was only offered
                 // can't be set aside, or anyone could set the whole range aside, one made-up device at a time.
                 let ip = ask.wish?;
-                if self.leases.get(&mac).is_some_and(|l| l.ip == ip && l.taken) {
+                if self.held.get(&mac).is_some_and(|h| h.0 == ip) {
+                    self.taken.insert(ip, now + TAKEN);
+                    self.held.remove(&mac);
+                    self.changed = true;
+                } else if self.leases.get(&mac).is_some_and(|l| l.ip == ip && l.taken) {
                     self.taken.insert(ip, now + TAKEN);
                     self.leases.remove(&mac);
                     self.changed = true;
@@ -582,6 +586,21 @@ mod tests {
         release[12..16].copy_from_slice(&[10, 0, 0, 2]);
         assert!(book.answer(&release, now).is_none());
         assert_eq!(given(&book.answer(&ask(2, DISCOVER, &[]), now).unwrap()), Ipv4Addr::new(10, 0, 0, 2));
+    }
+
+    #[test]
+    fn an_address_a_device_still_has_can_be_declined() {
+        let shared = Shared::default();
+        let mut book = Book::new(range(), shared.clone());
+        let now = Instant::now();
+        book.answer(&ask(1, DISCOVER, &[]), now).unwrap();
+        book.answer(&ask(1, REQUEST, &[(54, [10, 0, 0, 1]), (50, [10, 0, 0, 2])]), now).unwrap();
+        shared.set_reservations(vec![Reservation::new("00:00:00:00:00:01", "10.0.0.3").unwrap()]);
+        book.answer(&ask(1, DISCOVER, &[]), now).unwrap();
+        // It finds someone else on the address it has: set aside, and not offered to it again.
+        assert!(book.answer(&ask(1, DECLINE, &[(50, [10, 0, 0, 2])]), now).is_none());
+        shared.set_reservations(Vec::new());
+        assert_eq!(given(&book.answer(&ask(1, DISCOVER, &[]), now).unwrap()), Ipv4Addr::new(10, 0, 0, 3));
     }
 
     fn range() -> DhcpRange {

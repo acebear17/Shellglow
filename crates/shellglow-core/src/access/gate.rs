@@ -511,14 +511,6 @@ impl Gate {
         lock(&self.permissions).forget_once(host);
     }
 
-    /// Whether any of `requests` would be asked about without the yeses remembered this session.
-    fn needed_a_yes(&self, requests: &[Request]) -> bool {
-        let now = self.now();
-        let mut p = lock(&self.permissions).clone();
-        p.once.clear();
-        requests.iter().any(|r| matches!(p.decide(&Request { now, ..r.clone() }), Decision::Ask(_)))
-    }
-
     /// Whether the kill switch is on.
     pub fn killed(&self) -> bool {
         lock(&self.permissions).kill_switch
@@ -974,21 +966,34 @@ impl Gate {
     }
 
     fn decide(&self, requests: &[Request]) -> Decision {
+        self.decide_and_how(requests).0
+    }
+
+    /// What the rules say, and whether an allowed call is allowed only by a yes given earlier in the session.
+    /// Both come from one copy of the rules at one moment: a grant expiring between two looks would otherwise
+    /// pass for a person's yes.
+    fn decide_and_how(&self, requests: &[Request]) -> (Decision, bool) {
         if self.workspace.locked() {
-            return Decision::Deny(LOCKED.into());
+            return (Decision::Deny(LOCKED.into()), false);
         }
         // On a copy: however long it takes, the kill switch is never waiting for it.
-        let p = self.permissions();
+        let mut p = self.permissions();
         let now = self.now();
         let mut asked = None;
         for r in requests {
             match p.decide(&Request { now, ..r.clone() }) {
-                Decision::Deny(why) => return Decision::Deny(why),
+                Decision::Deny(why) => return (Decision::Deny(why), false),
                 Decision::Ask(why) => asked = asked.or(Some(why)),
                 Decision::Allow => {}
             }
         }
-        asked.map_or(Decision::Allow, Decision::Ask)
+        if let Some(why) = asked {
+            return (Decision::Ask(why), false);
+        }
+        p.once.clear();
+        let by_yes =
+            requests.iter().any(|r| matches!(p.decide(&Request { now, ..r.clone() }), Decision::Ask(_)));
+        (Decision::Allow, by_yes)
     }
 
     async fn run(
@@ -1021,11 +1026,12 @@ impl Gate {
             a.requests.clone_from(&plan.requests);
         }
         let approved;
-        match self.decide(&plan.requests) {
+        let (decision, by_earlier_yes) = self.decide_and_how(&plan.requests);
+        match decision {
             Decision::Deny(why) => return Err(call.refuse(Event::Denied, &why)),
             Decision::Allow => {
                 // Allowed only by a yes given earlier in the session: a person approved this one too.
-                approved = self.needed_a_yes(&plan.requests);
+                approved = by_earlier_yes;
                 self.note_guess(call, guessed)?;
                 call.record(Event::Allowed, None, None)?;
             }

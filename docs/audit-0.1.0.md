@@ -38,8 +38,11 @@ software has no vulnerabilities. The implementation audit is in PR #3.
   as required by ADR 0024; abandoning a wrapper cannot safely cancel its privileged child.
 - The Arch Assist failure recorded `fals` instead of `false`. Its fake terminal now feeds output synchronously
   rather than treating a millisecond timestamp as acknowledgement of the latest character.
-- A remote forward holds incoming connections until the server agrees to listen, and refuses them if it
-  says no. DHCP keeps the address a device took until it takes another, releases it or its lease ends.
+- A remote forward on a chosen port holds incoming connections until the server agrees to listen, and
+  refuses them if it says no. With a server-chosen port (0), one that arrives before the answer is processed
+  is refused. A late SSH reply is waited for at most five minutes;
+  a channel still unanswered then ends the connection, so nothing the server opens later is kept.
+- DHCP keeps the address a device took until it takes another, releases or declines it, or its lease ends.
 
 ## CodeQL triage
 
@@ -51,7 +54,7 @@ the scanner's severity alone is not evidence that production credentials are exp
 | 1–30, 32–76 | Test fixtures, cryptographic known-answer vectors, or test assertions checking that synthetic secrets are absent. Alert 73 concerns a generated UUID in a test. These are not production credentials or production logging. |
 | 31 | The empty default argument in the FTP command parser. It is not a built-in password: authentication compares the argument with the configured credential. |
 | 78–79 | SHA-256 digests used transiently to compare incoming and configured credentials, not persisted password hashes. The vault's password derivation uses Argon2id. |
-| 77 | Real legacy-protocol limitation: traditional VNC authentication requires DES. It does not provide secure transport. The client supports verified TLS and SSH tunnelling, can require encryption, and reports unencrypted exposure. This warning must not be described as a false positive: it was dismissed as "won't fix", with these reasons. |
+| 77 | Real legacy-protocol limitation: traditional VNC authentication requires DES. It does not provide secure transport. The client supports verified TLS and SSH tunnelling and can require encryption. Its warning about an unencrypted session comes after sign-in (before anything is shown or typed), so it does not protect the sign-in exchange itself. This warning must not be described as a false positive: it was dismissed as "won't fix", with these reasons. |
 
 ## Existing limitations
 

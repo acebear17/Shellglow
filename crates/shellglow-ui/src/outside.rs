@@ -109,6 +109,11 @@ const NOT_AN_ADDRESS: &str = "that isn't an address";
 const NOT_INSTALLED: &str = " isn't installed";
 const NO_EDITOR: &str = "a text editor";
 
+/// Whether opening failed for want of an editor, not because the file is a program.
+pub fn no_editor(unsupported: &str) -> bool {
+    unsupported == NO_EDITOR
+}
+
 /// The `Words.say` key, and what goes in it, for an error made here; `None` for any other.
 pub fn words(e: &Error) -> Option<(&'static str, &str)> {
     match e {

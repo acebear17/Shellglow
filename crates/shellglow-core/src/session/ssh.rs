@@ -994,7 +994,7 @@ impl Ssh {
 
     /// Open a connection from the server to somewhere it can reach.
     pub async fn direct(&self, host: &str, port: u16) -> Result<Channel<client::Msg>> {
-        self.direct_with_limit(host, port, DIRECT_TIME).await
+        self.direct_with_limit(host, port, DIRECT_TIME, LATE_TIME).await
     }
 
     async fn direct_with_limit(
@@ -1002,6 +1002,7 @@ impl Ssh {
         host: &str,
         port: u16,
         limit: Duration,
+        late: Duration,
     ) -> Result<Channel<client::Msg>> {
         let through = &self.target.host;
         let (send, receive) = tokio::sync::oneshot::channel();
@@ -1009,8 +1010,13 @@ impl Ssh {
         // russh must receive even a late reply. The result owns cleanup until this caller accepts it.
         tokio::spawn(async move {
             let open = ssh.handle.channel_open_direct_tcpip(destination, u32::from(port), "127.0.0.1", 0);
-            if let Ok(result) = tokio::time::timeout(LATE_TIME, open).await {
-                let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
+            match tokio::time::timeout(late, open).await {
+                Ok(result) => {
+                    let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
+                }
+                // russh keeps a channel confirmed after its request was dropped, with nothing left that
+                // could close it. A server silent this long has its connection ended instead.
+                Err(_) => ssh.close().await,
             }
         });
         // A server that never answers would otherwise hold the caller, and the forward's place, for ever.
@@ -1243,7 +1249,8 @@ impl Ssh {
         };
         if kept.is_err() {
             // Don't leave the server listening for a forward that isn't kept.
-            let _ = self.handle.cancel_tcpip_forward(bind, got).await;
+            let cancel = self.handle.cancel_tcpip_forward(bind, got);
+            let _ = tokio::time::timeout(LATE_TIME, cancel).await;
         }
         kept
     }
@@ -1341,7 +1348,7 @@ impl Drop for PendingListener {
         let (Some(port), Ok(rt)) = (self.port.take(), tokio::runtime::Handle::try_current()) else { return };
         let (ssh, bind) = (self.ssh.clone(), self.bind.clone());
         rt.spawn(async move {
-            let _ = ssh.unlisten(&bind, port).await;
+            let _ = tokio::time::timeout(LATE_TIME, ssh.unlisten(&bind, port)).await;
         });
     }
 }
@@ -1512,13 +1519,25 @@ mod tests {
         let (ssh, delayed) = delayed_server().await;
         let copy = ssh.clone();
         let call = tokio::spawn(async move {
-            copy.direct_with_limit("example.com", 80, Duration::from_millis(100)).await
+            copy.direct_with_limit("example.com", 80, Duration::from_millis(100), LATE_TIME).await
         });
         delayed.started.notified().await;
         assert!(call.await.unwrap().is_err());
         delayed.release.notify_one();
         tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
         ssh.close().await;
+    }
+    #[tokio::test]
+    async fn a_server_that_never_answers_a_channel_has_its_connection_ended() {
+        let (ssh, _delayed) = delayed_server().await;
+        let short = Duration::from_millis(100);
+        assert!(ssh.direct_with_limit("example.com", 80, short, short * 3).await.is_err());
+        let ended = async {
+            while !ssh.is_closed() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), ended).await.unwrap();
     }
     #[tokio::test]
     async fn a_listener_accepted_after_cancellation_is_closed_and_unclaimed() {

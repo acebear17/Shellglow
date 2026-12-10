@@ -79,6 +79,16 @@ fn press(ui: &Ui, label: &str) {
 }
 
 #[test]
+fn a_missing_editor_is_not_called_a_program() {
+    let w = world();
+    let last = || w.ui.api().get_toasts().iter().last().unwrap().text.to_string();
+    w.ui.file_not_opened(shellglow_core::Error::Unsupported("a text editor".into()));
+    assert_eq!(last(), "No text editor was found");
+    w.ui.file_not_opened(shellglow_core::Error::Unsupported("run.sh".into()));
+    assert_eq!(last(), w.ui.say("edit-program", "run.sh", ""));
+}
+
+#[test]
 fn every_page_is_reachable_and_named_for_a_screen_reader() {
     let w = world();
     for (name, page) in [

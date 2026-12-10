@@ -589,7 +589,12 @@ struct Download {
 }
 impl Download {
     fn create(path: std::path::PathBuf) -> Result<Self> {
-        let file = std::fs::OpenOptions::new().write(true).create_new(true).open(&path)?;
+        let mut options = std::fs::OpenOptions::new();
+        options.write(true).create_new(true);
+        // Shared for reading and writing but not deleting: nothing can move it or take its name while it is open.
+        #[cfg(windows)]
+        std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 0x1 | 0x2);
+        let file = options.open(&path)?;
         Ok(Self { file: Some(file), path, keep: false })
     }
     fn writer(&mut self) -> Result<&mut std::fs::File> {
@@ -599,10 +604,23 @@ impl Download {
         self.keep = true;
     }
 }
+/// Whether `path` still names the open `file`, not another put there since.
+#[cfg(unix)]
+fn still_at(file: &std::fs::File, path: &std::path::Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    let (Ok(open), Ok(named)) = (file.metadata(), std::fs::symlink_metadata(path)) else { return false };
+    (open.dev(), open.ino()) == (named.dev(), named.ino())
+}
+/// Elsewhere (Windows) the name can't be taken from an open download.
+#[cfg(not(unix))]
+fn still_at(_: &std::fs::File, _: &std::path::Path) -> bool {
+    true
+}
 impl Drop for Download {
     fn drop(&mut self) {
+        let ours = self.file.as_ref().is_some_and(|f| still_at(f, &self.path));
         drop(self.file.take());
-        if !self.keep {
+        if !self.keep && ours {
             let _ = std::fs::remove_file(&self.path);
         }
     }
@@ -644,6 +662,25 @@ mod tests {
         std::fs::write(&path, "existing").unwrap();
         assert!(Download::create(path.clone()).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[test]
+    fn a_cancelled_download_never_removes_a_file_put_in_its_place() {
+        let dir = profile();
+        let path = dir.join("report");
+        let download = Download::create(path.clone()).unwrap();
+        let aside = dir.join("report.partial");
+        let moved = std::fs::rename(&path, &aside);
+        if cfg!(windows) {
+            assert!(moved.is_err(), "an open download keeps its name");
+            drop(download);
+            assert!(!path.exists());
+        } else {
+            moved.unwrap();
+            std::fs::write(&path, "another").unwrap();
+            drop(download);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "another");
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
     use crate::access::SystemClock;

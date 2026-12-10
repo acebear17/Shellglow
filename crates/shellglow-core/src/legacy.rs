@@ -37,6 +37,10 @@ pub fn database(profile: &Path) -> crate::Result<PathBuf> {
         return Ok(new);
     }
     if ["-wal", "-shm", "-journal"].iter().any(|end| profile.join(format!("shellglow.db{end}")).exists()) {
+        // Another start renamed and opened it since the look above: these are its journals.
+        if new.exists() {
+            return Ok(new);
+        }
         return Err(crate::Error::Store(
             "an interrupted database migration needs recovery; the database and journals have been preserved"
                 .into(),
@@ -45,12 +49,42 @@ pub fn database(profile: &Path) -> crate::Result<PathBuf> {
     if ["-wal", "-shm", "-journal"].iter().any(|end| profile.join(format!("{DATABASE}{end}")).exists()) {
         return Ok(old);
     }
-    Ok(if std::fs::rename(&old, &new).is_ok() { new } else { old })
+    let renamed = std::fs::rename(&old, &new);
+    after_rename(renamed, old, new)
+}
+
+/// Which name to open after trying to rename. Never a name with nothing there: opening one would start an
+/// empty database beside the kept one.
+fn after_rename(renamed: std::io::Result<()>, old: PathBuf, new: PathBuf) -> crate::Result<PathBuf> {
+    match renamed {
+        Ok(()) => Ok(new),
+        // In use or not allowed: the old one keeps working where it is.
+        Err(_) if old.is_file() => Ok(old),
+        // Another start renamed it first.
+        Err(_) if new.is_file() => Ok(new),
+        Err(e) => Err(e.into()),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_start_that_loses_the_rename_to_another_opens_the_renamed_database() {
+        let base = std::env::temp_dir().join(format!("shellglow-legacy-race-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&base);
+        std::fs::create_dir_all(&base).unwrap();
+        let (old, new) = (base.join(DATABASE), base.join("shellglow.db"));
+        let lost = || Err(std::io::ErrorKind::NotFound.into());
+        std::fs::write(&new, "db").unwrap();
+        assert_eq!(after_rename(lost(), old.clone(), new.clone()).unwrap(), new);
+        std::fs::rename(&new, &old).unwrap();
+        assert_eq!(after_rename(lost(), old.clone(), new.clone()).unwrap(), old);
+        std::fs::remove_file(&old).unwrap();
+        assert!(after_rename(lost(), old, new).is_err());
+        let _ = std::fs::remove_dir_all(base);
+    }
 
     #[test]
     fn what_was_kept_under_the_old_name_comes_along() {
