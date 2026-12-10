@@ -426,12 +426,12 @@ fn read_as(name: &str, var: &str, context: Context, known: Option<&str>) -> Resu
     })
 }
 
-/// The server's own host name, read by its shell.
-const HOSTNAME: &str = r#""$(hostname)""#;
+/// The server's own host name, read by its shell. Some minimal systems have no `hostname`; `uname -n` is POSIX.
+const HOSTNAME: &str = r#""$(hostname 2>/dev/null || uname -n)""#;
 /// The server's address, read by its shell: the one its default route goes out from (`ip route get`, on Linux),
 /// else the first `hostname -I` lists (Linux only: elsewhere `-I` can mean something else, such as setting the
-/// name), else its host name. Plain POSIX shell and `sed`.
-const ADDRESS: &str = r#""$(a=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p'); [ -n "$a" ] || a=$([ "$(uname -s)" = Linux ] && hostname -I 2>/dev/null | cut -d' ' -f1); echo "${a:-$(hostname)}")""#;
+/// name), else its host name, from `uname -n` where there is no `hostname`. Plain POSIX shell and `sed`.
+const ADDRESS: &str = r#""$(a=$(ip route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([^ ]*\).*/\1/p'); [ -n "$a" ] || a=$([ "$(uname -s)" = Linux ] && hostname -I 2>/dev/null | cut -d' ' -f1); echo "${a:-$(hostname 2>/dev/null || uname -n)}")""#;
 /// The user signed in, read by the server's shell.
 const WHOAMI: &str = r#""$(id -un)""#;
 /// How long the server has been up, read by its shell: the short form where there is one.
@@ -694,17 +694,17 @@ mod tests {
         .unwrap();
         assert_eq!(
             got,
-            r#"SG_HOST=web-1 SG_ADDRESS=10.0.0.5 SG_USER=ana SG_HOSTNAME="$(hostname)" SG_UPTIME="$(uptime -p 2>/dev/null || uptime)"; echo "$SG_HOST"|"$SG_ADDRESS"|"$SG_USER"|"$SG_HOSTNAME"|"$SG_UPTIME"|/srv"#
+            r#"SG_HOST=web-1 SG_ADDRESS=10.0.0.5 SG_USER=ana SG_HOSTNAME="$(hostname 2>/dev/null || uname -n)" SG_UPTIME="$(uptime -p 2>/dev/null || uptime)"; echo "$SG_HOST"|"$SG_ADDRESS"|"$SG_USER"|"$SG_HOSTNAME"|"$SG_UPTIME"|/srv"#
         );
         // Nothing known: the server's shell is asked, for an address first.
         let none = fill_here("{{host}} {{address}} {{user}}", &values(&[]), Quote::None, &Here::default());
         assert_eq!(
             none.unwrap(),
             format!(
-                r#"SG_HOST="$(hostname)" SG_ADDRESS={ADDRESS} SG_USER="$(id -un)"; "$SG_HOST" "$SG_ADDRESS" "$SG_USER""#
+                r#"SG_HOST="$(hostname 2>/dev/null || uname -n)" SG_ADDRESS={ADDRESS} SG_USER="$(id -un)"; "$SG_HOST" "$SG_ADDRESS" "$SG_USER""#
             )
         );
-        assert!(ADDRESS.contains("hostname -I") && ADDRESS.contains(":-$(hostname)"));
+        assert!(ADDRESS.contains("hostname -I") && ADDRESS.contains(":-$(hostname 2>/dev/null || uname -n)"));
         // The address the server goes out from comes first; `hostname -I` lists addresses in no useful order.
         let route = ADDRESS.find("ip route get 1.1.1.1 2>/dev/null").unwrap();
         assert!(route < ADDRESS.find("hostname -I").unwrap(), "{ADDRESS}");
