@@ -220,7 +220,12 @@ async fn run(job: &Job<'_>, requests: &Requests, since: u64) -> Result<(bool, Ve
     };
     let input = Zeroizing::new(job.input.as_bytes().to_vec());
     let read = async move {
-        stdin.write_all(&input).await?;
+        // A program may answer without reading all it was given and close its input: that is no failure, and
+        // what it printed and how it ended decide, as for any other.
+        match stdin.write_all(&input).await {
+            Err(e) if e.kind() == std::io::ErrorKind::BrokenPipe => {}
+            other => other?,
+        }
         drop(stdin);
         let mut lines = Vec::new();
         let mut r = BufReader::new(out);
@@ -1256,6 +1261,21 @@ mod tests {
         assert_eq!(missing, Status::default());
         assert_eq!(claude_missing, Status::default());
         assert_eq!((gemini.installed, gemini.signed_in), (true, None), "Gemini can't say");
+    }
+
+    #[tokio::test(flavor = "multi_thread")]
+    async fn a_program_that_answers_without_reading_its_input_still_answers() {
+        let dir = std::env::temp_dir().join(format!("sg-deaf-{}", crate::model::new_id()));
+        let program = fake_app(&dir, "sg-deaf", "@echo hello\r\n", "echo hello\n");
+        // Far more than a pipe holds, so writing it meets the closed end.
+        let input = "x".repeat(4 << 20);
+        let work = dir.join("work");
+        let job = Job { folder: &work, program: &program, args: &[], env: &[], input: &input };
+        let r = run(&job, &Requests::default(), 0).await;
+        let _ = std::fs::remove_dir_all(&dir);
+        let (ok, lines) = r.unwrap();
+        assert!(ok);
+        assert_eq!(lines, ["hello"]);
     }
 
     #[tokio::test(flavor = "multi_thread")]
