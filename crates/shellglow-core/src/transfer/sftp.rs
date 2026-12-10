@@ -2,7 +2,7 @@
 //! Files on an SSH server.
 
 use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem};
-use crate::session::ssh::Ssh;
+use crate::session::ssh::{Ssh, Target};
 use crate::transfer::local::{partial_path as partial, unfinished_name};
 use crate::transfer::tree::{Tree, remove_tree};
 use crate::{Error, Result};
@@ -20,7 +20,7 @@ use tokio::sync::{Mutex, Notify};
 
 pub struct Sftp {
     label: String,
-    /// The server's address and port, whatever it is called here.
+    /// The way to the server and its address, whatever it is called here.
     server: String,
     session: SftpSession,
     /// Files kept open between chunks, for speed.
@@ -158,6 +158,12 @@ fn entry(name: String, m: &Metadata) -> Entry {
     }
 }
 
+/// Every server gone through and the one reached: one address behind two jump hosts is two servers.
+fn way_to(to: &Target) -> String {
+    let one = |t: &Target| format!("{}:{}", t.host.to_lowercase(), t.port);
+    to.jump.iter().map(one).chain([one(to)]).collect::<Vec<_>>().join(">")
+}
+
 impl Sftp {
     /// Open the file to write. One that replaces another is written beside it first, so a lost connection
     /// never leaves half a file where a whole one was.
@@ -236,8 +242,7 @@ impl Sftp {
     }
     pub async fn open(ssh: &Ssh, label: &str) -> Result<Self> {
         let mut files = Self::over(ssh.subsystem("sftp").await?, label).await?;
-        let to = ssh.target();
-        files.server = format!("{}:{}", to.host.to_lowercase(), to.port);
+        files.server = way_to(ssh.target());
         Ok(files)
     }
     /// SFTP over any stream.
@@ -462,5 +467,20 @@ mod tests {
         assert_eq!(arrivals.listing.load(Ordering::SeqCst), 0, "nobody waits any more");
         drop(far);
         reading.await.unwrap();
+    }
+}
+
+#[cfg(test)]
+mod identity {
+    use super::*;
+
+    #[test]
+    fn one_address_behind_two_jump_hosts_is_two_servers() {
+        let at = |host: &str| Target { host: host.into(), port: 22, ..Target::default() };
+        let behind = |jump: &str| Target { jump: vec![at(jump)], ..at("10.0.0.1") };
+        assert_ne!(way_to(&behind("bastion-1")), way_to(&behind("bastion-2")));
+        // What it is called, and who signs in, don't change which files they are.
+        let other = Target { label: "a terminal".into(), user: "bob".into(), ..behind("Bastion-1") };
+        assert_eq!(way_to(&other), way_to(&behind("bastion-1")));
     }
 }
