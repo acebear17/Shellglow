@@ -18,6 +18,10 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use zeroize::Zeroizing;
 
+/// How far back, in seconds, the wall clock may step when the computer sets its time right (seen at 2 s on a
+/// busy virtual machine) before it counts as set back.
+const CLOCK_CORRECTION: i64 = 60;
+
 #[derive(Clone, Copy, Debug)]
 pub struct SecretsOptions {
     /// Lock after this many minutes without use. None never locks by itself.
@@ -250,8 +254,11 @@ impl Secrets {
         let (wall, steady) = s.used;
         let passed = self.clock.unix().saturating_sub(wall);
         let steady = self.clock.monotonic().saturating_sub(steady).as_secs();
-        // Either clock counts: one stops while the computer sleeps, the other can be changed.
-        if passed >= limit || passed < 0 || i64::try_from(steady).unwrap_or(limit) >= limit {
+        // Either clock counts: one stops while the computer sleeps, the other can be changed. A clock set back
+        // locks too, but not the small steps back of the computer setting its time right: the steady clock
+        // goes on counting through them, so they keep nothing open for longer.
+        let set_back = passed < -CLOCK_CORRECTION;
+        if passed >= limit || set_back || i64::try_from(steady).unwrap_or(limit) >= limit {
             let was = self.vault.is_locked();
             self.close(s);
             return self.vault.is_locked() && !was;

@@ -761,7 +761,10 @@ fn it_locks_by_itself_and_the_pin_opens_it_again() {
     assert!(matches!(w.secrets.unlock_pin(&s("111111")), Err(Error::Auth(_))));
     w.secrets.unlock_pin(&s("246813")).unwrap();
     assert_eq!(w.secrets.get(&v("web")).unwrap().expose(), "hunter2");
-    // Setting the clock back locks too.
+    // The computer setting its time right, a few seconds back, locks nothing; setting the clock back does.
+    let now = w.clock.unix();
+    w.clock.set_unix(now - 3);
+    assert!(!w.secrets.is_locked());
     w.clock.set_unix(1);
     assert!(w.secrets.is_locked());
 }
