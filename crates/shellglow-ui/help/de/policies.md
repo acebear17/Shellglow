@@ -61,7 +61,7 @@ Unter Linux sind Richtlinien JSON-Dateien:
 
 Jede Datei enthält ein JSON-Objekt, dessen Namen die Schlüssel der Einstellungen sind, etwa **"updates.check": false**. Die Dateien werden in der Reihenfolge ihrer Namen gelesen, und eine spätere Datei hat Vorrang vor einer früheren. Eine Ausnahme sind Beschränkungen: Eine spätere Datei kann sie verschärfen, aber nie lockern. Ordnerlisten werden Name für Name verglichen; nennen Sie also in jeder dieselben Ordner. Ein JSON-Schema für diese Dateien wird mit Shellglow geliefert, um sie vor der Verteilung zu prüfen.
 
-Diese Ordner sollten nur für Administratoren beschreibbar sein, damit niemand seine eigenen verwalteten Richtlinien ändern kann.
+Diese Ordner sollten nur für Administratoren beschreibbar sein, damit niemand seine eigenen verwalteten Richtlinien ändern kann. Die Ordner und Dateien müssen root gehören, und weder ihre Gruppe noch andere Benutzer dürfen in sie schreiben. Alles andere meldet Shellglow und verwendet es nicht.
 
 @index: Linux-Richtlinien; JSON; /etc/shellglow/policies; Ordner managed; Ordner recommended
 

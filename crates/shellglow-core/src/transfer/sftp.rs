@@ -160,7 +160,8 @@ fn entry(name: String, m: &Metadata) -> Entry {
 
 /// Every server gone through and the one reached: one address behind two jump hosts is two servers.
 fn way_to(to: &Target) -> String {
-    let one = |t: &Target| format!("{}:{}", t.host.to_lowercase(), t.port);
+    // Brackets off as the dialler takes them: `[::1]` and `::1` are one host.
+    let one = |t: &Target| format!("{}:{}", t.host.trim_matches(['[', ']']).to_lowercase(), t.port);
     to.jump.iter().map(one).chain([one(to)]).collect::<Vec<_>>().join(">")
 }
 
@@ -482,5 +483,7 @@ mod identity {
         // What it is called, and who signs in, don't change which files they are.
         let other = Target { label: "a terminal".into(), user: "bob".into(), ..behind("Bastion-1") };
         assert_eq!(way_to(&other), way_to(&behind("bastion-1")));
+        assert_eq!(way_to(&behind("[2001:db8::1]")), way_to(&behind("2001:DB8::1")));
+        assert_ne!(way_to(&behind("[2001:db8::1]")), way_to(&behind("[2001:db8::2]")));
     }
 }
