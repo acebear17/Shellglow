@@ -11,7 +11,7 @@ use crate::access::{
 use crate::fs::BoxFuture;
 use crate::model::{Forward, Snippet};
 use crate::{Error, Result, hosts, tunnel};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::time::Duration;
 
@@ -414,8 +414,10 @@ impl Workspace for AiWorkspace {
     }
     fn write_file<'a>(&'a self, host: &'a str, path: &'a str, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let fs = self.core()?.files(host).await?;
-            let held = hold_destination(host, path).await;
+            let core = self.core()?;
+            let fs = core.files(host).await?;
+            // Kept until the file is in place, which goes on even when this call is cancelled.
+            let held = core.transfers.keep(&*fs, path)?;
             fs.write(path, 0, data).await?;
             crate::fs::finish_whole(&fs, path, held).await
         })
@@ -491,7 +493,7 @@ impl Workspace for AiWorkspace {
             }
             let mut chunk = vec![0u8; CHUNK];
             let mut sent = 0u64;
-            let held = hold_destination(host, remote).await;
+            let held = self.core()?.transfers.keep(&*fs, remote)?;
             loop {
                 let n = file.read(&mut chunk).await?;
                 let Some(part) = chunk.get(..n).filter(|p| !p.is_empty()) else { break };
@@ -631,19 +633,6 @@ impl Drop for Download {
 /// One at a time builds a gate.
 static BUILDING: Mutex<()> = Mutex::new(());
 
-/// Waits until nothing else is writing `path` on `host`, and keeps others out while held. A call that is
-/// cancelled leaves its file still being put in place, and a second one would write over the same unfinished file.
-async fn hold_destination(host: &str, path: &str) -> tokio::sync::OwnedMutexGuard<()> {
-    type Writers = BTreeMap<(String, String), Arc<tokio::sync::Mutex<()>>>;
-    static HELD: Mutex<Writers> = Mutex::new(BTreeMap::new());
-    let one = {
-        let mut held = HELD.lock().unwrap_or_else(PoisonError::into_inner);
-        held.retain(|_, one| Arc::strong_count(one) > 1);
-        held.entry((host.to_owned(), path.to_owned())).or_default().clone()
-    };
-    one.lock_owned().await
-}
-
 /// Rules of the policy that couldn't be used were made stricter; that goes on record, so someone can mend them.
 fn note_problems(gate: &Gate, problems: Vec<String>) {
     for p in problems {
@@ -678,15 +667,6 @@ mod tests {
         assert!(Download::create(path.clone()).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing");
         std::fs::remove_dir_all(dir).unwrap();
-    }
-    #[tokio::test]
-    async fn a_destination_is_written_by_one_call_at_a_time() {
-        let first = hold_destination("web-01", "/srv/f").await;
-        let short = Duration::from_millis(50);
-        assert!(tokio::time::timeout(short, hold_destination("web-01", "/srv/f")).await.is_err());
-        drop(hold_destination("web-02", "/srv/f").await);
-        drop(first);
-        drop(hold_destination("web-01", "/srv/f").await);
     }
     #[test]
     fn a_cancelled_download_never_removes_a_file_put_in_its_place() {

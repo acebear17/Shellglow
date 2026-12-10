@@ -212,6 +212,19 @@ async fn cancelling_while_a_file_is_put_in_place_waits_for_it() {
 }
 
 #[tokio::test]
+async fn a_destination_kept_from_outside_the_queue_is_not_written_by_it() {
+    let f = fixture(1);
+    f.a.put("/f", b"new", 1);
+    // As an AI program's upload keeps it, until its file is in place.
+    let held = f.queue.keep(&*f.b, "/f").unwrap();
+    assert!(f.queue.keep(&*f.b, "/f").is_err());
+    assert_ne!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(f.b.get("/f"), None);
+    drop(held);
+    assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+}
+
+#[tokio::test]
 async fn no_more_files_at_once_than_allowed() {
     let f = fixture(2);
     for i in 0..8 {

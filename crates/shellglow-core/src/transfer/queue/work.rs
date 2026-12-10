@@ -184,7 +184,7 @@ fn same_place(job: &Job) -> bool {
 }
 
 /// A file one job is writing. Another job may not write it at the same time; it is let go when dropped.
-pub(super) struct Claim {
+pub(crate) struct Claim {
     busy: Arc<Mutex<HashSet<(String, String)>>>,
     key: (String, String),
 }
@@ -199,6 +199,10 @@ fn claim(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Option<Claim> {
     let path = if fs.ignores_case() { path.to_lowercase() } else { path.to_string() };
     let key = (fs.label(), path);
     lock(&inner.busy).insert(key.clone()).then(|| Claim { busy: inner.busy.clone(), key })
+}
+
+pub(super) fn keep(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Result<Claim> {
+    claim(inner, fs, path).ok_or_else(|| busy(path))
 }
 
 fn busy(path: &str) -> Error {

@@ -328,6 +328,12 @@ impl TransferQueue {
     }
 
     /// Adds a job at the end of the queue.
+    /// Keeps `path` for one writer from outside the queue, as a queued file does; refused while something else
+    /// is writing it.
+    pub(crate) fn keep(&self, fs: &dyn FileSystem, path: &str) -> Result<work::Claim> {
+        work::keep(&self.inner, fs, path)
+    }
+
     pub fn add(&self, request: TransferRequest) -> JobId {
         let id = self.inner.last_id.fetch_add(1, Ordering::SeqCst) + 1;
         let job = Arc::new(Job {
