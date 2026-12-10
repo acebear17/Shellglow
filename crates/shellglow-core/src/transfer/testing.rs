@@ -32,6 +32,7 @@ struct State {
 /// Files and folders that live in memory. Failures and slowness can be switched on.
 pub struct MemFs {
     label: String,
+    server: String,
     state: Arc<Mutex<State>>,
 }
 
@@ -42,11 +43,11 @@ fn clean(path: &str) -> String {
 
 impl MemFs {
     pub fn new(label: &str) -> Self {
-        Self { label: label.into(), state: Arc::default() }
+        Self { label: label.into(), server: label.into(), state: Arc::default() }
     }
     /// The same files under another name, as when one server is reached twice.
     pub fn same_files_as(&self, label: &str) -> Self {
-        Self { label: label.into(), state: self.state.clone() }
+        Self { label: label.into(), server: self.server.clone(), state: self.state.clone() }
     }
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -123,6 +124,9 @@ impl MemFs {
 impl FileSystem for MemFs {
     fn label(&self) -> String {
         self.label.clone()
+    }
+    fn identity(&self) -> String {
+        self.server.clone()
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok("/".into()) })

@@ -312,6 +312,8 @@ fn an_invalid_user_value_for_ai_becomes_the_strictest() {
 
 fn scratch(name: &str) -> PathBuf {
     let dir = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join(format!("{name}-{}", std::process::id()));
+    // An earlier run with this process id may have left files in it.
+    let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("managed")).unwrap();
     std::fs::create_dir_all(dir.join("recommended")).unwrap();
     #[cfg(unix)]

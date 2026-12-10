@@ -30,6 +30,11 @@ pub struct Entry {
 /// Paths are absolute and use `/`. Implementations are cheap to clone behind an Arc.
 pub trait FileSystem: Send + Sync {
     fn label(&self) -> String;
+    /// What tells this place's files from another's, however it was reached: a server opened from its host and
+    /// again from a terminal, whatever the two are called, must give one answer.
+    fn identity(&self) -> String {
+        self.label()
+    }
     /// Where a path really leads, with every link followed; its last part may not exist yet. Only where the
     /// server can tell for certain.
     fn real_path<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<String>> {

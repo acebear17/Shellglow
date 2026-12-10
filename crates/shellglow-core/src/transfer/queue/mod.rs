@@ -205,7 +205,7 @@ struct Inner {
     slots: Arc<Semaphore>,
     parallel: AtomicUsize,
     events: broadcast::Sender<TransferEvent>,
-    /// The files being written now, by the place's label and path.
+    /// The files being written now, by the place's identity and path.
     busy: Arc<Mutex<HashSet<(String, String)>>>,
 }
 

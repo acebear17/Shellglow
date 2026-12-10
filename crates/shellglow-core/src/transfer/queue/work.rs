@@ -197,7 +197,7 @@ impl Drop for Claim {
 
 fn claim(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Option<Claim> {
     let path = if fs.ignores_case() { path.to_lowercase() } else { path.to_string() };
-    let key = (fs.label(), path);
+    let key = (fs.identity(), path);
     lock(&inner.busy).insert(key.clone()).then(|| Claim { busy: inner.busy.clone(), key })
 }
 

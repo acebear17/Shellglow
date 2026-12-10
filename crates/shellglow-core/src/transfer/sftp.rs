@@ -20,6 +20,8 @@ use tokio::sync::{Mutex, Notify};
 
 pub struct Sftp {
     label: String,
+    /// The server's address and port, whatever it is called here.
+    server: String,
     session: SftpSession,
     /// Files kept open between chunks, for speed.
     reading: Mutex<HashMap<String, (File, u64)>>,
@@ -233,7 +235,10 @@ impl Sftp {
         remove_tree(&mut Emptying(self), path).await
     }
     pub async fn open(ssh: &Ssh, label: &str) -> Result<Self> {
-        Self::over(ssh.subsystem("sftp").await?, label).await
+        let mut files = Self::over(ssh.subsystem("sftp").await?, label).await?;
+        let to = ssh.target();
+        files.server = format!("{}:{}", to.host.to_lowercase(), to.port);
+        Ok(files)
     }
     /// SFTP over any stream.
     pub async fn over(stream: crate::session::net::AnyStream, label: &str) -> Result<Self> {
@@ -243,6 +248,7 @@ impl Sftp {
         session.set_timeout(30);
         Ok(Self {
             label: label.into(),
+            server: label.into(),
             session,
             reading: Mutex::default(),
             writing: Mutex::default(),
@@ -255,6 +261,9 @@ impl Sftp {
 impl FileSystem for Sftp {
     fn label(&self) -> String {
         self.label.clone()
+    }
+    fn identity(&self) -> String {
+        self.server.clone()
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok(self.session.canonicalize(".").await.map_err(oops)?.to_string()) })

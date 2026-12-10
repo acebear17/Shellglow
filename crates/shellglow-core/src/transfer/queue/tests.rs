@@ -216,7 +216,8 @@ async fn a_destination_kept_from_outside_the_queue_is_not_written_by_it() {
     let f = fixture(1);
     f.a.put("/f", b"new", 1);
     // As an AI program's upload keeps it, until its file is in place.
-    let held = f.queue.keep(&*f.b, "/f").unwrap();
+    // Under the host's name, while the queue reaches the same server under a terminal's title.
+    let held = f.queue.keep(&f.b.same_files_as("web-01"), "/f").unwrap();
     assert!(f.queue.keep(&*f.b, "/f").is_err());
     assert_ne!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
     assert_eq!(f.b.get("/f"), None);
