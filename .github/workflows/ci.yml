@@ -23,6 +23,7 @@ jobs:
   # forms) builds nothing, so the jobs that build are skipped; a skipped job counts as passed.
   # Also the newest successful run on main, whose budget results a pull request is compared with (ADR 0004 #1).
   baseline:
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     permissions: { actions: read, contents: read }
     outputs:
@@ -59,10 +60,11 @@ jobs:
       matrix:
         include:
           - { name: windows, os: windows-latest, image: "" }
-          - { name: arch, os: ubuntu-latest, image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel git rustup fontconfig libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb && rustup default stable" }
+          - { name: arch, os: ubuntu-latest, image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel git rustup fontconfig ttf-dejavu libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb && rustup default stable" }
           - { name: debian, os: ubuntu-latest, image: "debian:stable", setup: "apt-get update && apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
           - { name: fedora, os: ubuntu-latest, image: "fedora:latest", setup: "dnf install -y tar gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
     name: ${{ matrix.name }}
+    timeout-minutes: 40
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     defaults: { run: { shell: bash } }
@@ -77,9 +79,10 @@ jobs:
         run: ${{ matrix.setup }}
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: rustup component add rustfmt clippy
-      # Compiled dependencies are kept between runs, one cache per platform and job; main's runs fill it.
+      # Compiled dependencies are kept between runs, one cache per platform and job. main's cache is the start of
+      # every pull request's; a pull request's own is kept for its next push.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { key: "${{ matrix.name }}", save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { key: "${{ matrix.name }}", cache-on-failure: true }
       # These read only the source, so one platform is enough.
       - if: matrix.name == 'debian'
         run: cargo fmt --check
@@ -103,10 +106,11 @@ jobs:
       matrix:
         include:
           - { name: windows, os: windows-latest, image: "" }
-          - { name: arch, os: ubuntu-latest, image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel git rustup fontconfig libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb && rustup default stable" }
+          - { name: arch, os: ubuntu-latest, image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel git rustup fontconfig ttf-dejavu libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb && rustup default stable" }
           - { name: debian, os: ubuntu-latest, image: "debian:stable", setup: "apt-get update && apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
           - { name: fedora, os: ubuntu-latest, image: "fedora:latest", setup: "dnf install -y tar gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
     name: ${{ matrix.name }} performance
+    timeout-minutes: 40
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     defaults: { run: { shell: bash } }
@@ -120,14 +124,15 @@ jobs:
         run: ${{ matrix.setup }}
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { key: "${{ matrix.name }}-performance", save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { key: "${{ matrix.name }}-performance", cache-on-failure: true }
       # Budgets (ADR 0004 #1): three runs, their median compared with main's; more than 5 % worse fails.
+      # Each test runs in its own crate's folder, so the results go to absolute paths.
       - name: budgets, three runs
         run: |
           screen=""
           if [ "$SHELLGLOW_BUDGET_NAME" != windows ]; then screen="xvfb-run -a"; fi
           for i in 1 2 3; do
-            export SHELLGLOW_BUDGET_DIR="target/budgets/run-$i"
+            export SHELLGLOW_BUDGET_DIR="$GITHUB_WORKSPACE/target/budgets/run-$i"
             cargo test --locked --release -p shellglow-core --test budgets -- --nocapture
             $screen cargo test --locked --release -p shellglow-ui --test startup --test idle -- --nocapture
           done
@@ -155,7 +160,7 @@ jobs:
         run: |
           screen=""
           if [ "$SHELLGLOW_BUDGET_NAME" != windows ]; then screen="xvfb-run -a"; fi
-          export SHELLGLOW_RENDERER_RESULTS="target/renderer/$SHELLGLOW_BUDGET_NAME.md"
+          export SHELLGLOW_RENDERER_RESULTS="$GITHUB_WORKSPACE/target/renderer/$SHELLGLOW_BUDGET_NAME.md"
           $screen cargo test --locked --release -p shellglow-ui --test renderer -- --nocapture
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -163,6 +168,7 @@ jobs:
           path: target/renderer/
           if-no-files-found: ignore
   deny:
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -172,12 +178,13 @@ jobs:
   i18n:
     needs: baseline
     if: needs.baseline.outputs.code == 'true'
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # The translation tests themselves run with every other test; this compares the template with the window.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { cache-on-failure: true }
       - run: cargo install --locked slint-tr-extractor --version 1.19.1
       - run: |
           cd crates/shellglow-ui
@@ -189,12 +196,13 @@ jobs:
     # Every recorded scenario runs against a real OpenSSH server in a debian:stable
     # container, is recorded, and must replay through core as it ran. The server is started with
     # `docker run` rather than as a service so the image can install openssh-server first.
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { cache-on-failure: true }
       - name: start the OpenSSH server
         run: |
           mkdir -p "$RUNNER_TEMP/job"
@@ -232,6 +240,7 @@ jobs:
   # (ADR 0007 R2, CONTRIBUTING.md).
   commits:
     if: github.event_name == 'pull_request'
+    timeout-minutes: 40
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
