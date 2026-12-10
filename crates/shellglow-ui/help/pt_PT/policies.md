@@ -59,7 +59,7 @@ No Linux, as políticas são ficheiros JSON:
 - Geridas: **/etc/shellglow/policies/managed/**, qualquer ficheiro terminado em **.json**.
 - Recomendadas: **/etc/shellglow/policies/recommended/**, qualquer ficheiro terminado em **.json**.
 
-Cada ficheiro contém um objeto JSON cujos nomes são as chaves das definições, como **"updates.check": false**. Os ficheiros são lidos por ordem do nome, e um ficheiro posterior ganha a um anterior. Os limites são a exceção: um ficheiro posterior pode apertá-los, nunca alargá-los. O Shellglow traz um esquema JSON para estes ficheiros, para os verificar antes de serem distribuídos.
+Cada ficheiro contém um objeto JSON cujos nomes são as chaves das definições, como **"updates.check": false**. Os ficheiros são lidos por ordem do nome, e um ficheiro posterior ganha a um anterior. Os limites são a exceção: um ficheiro posterior pode apertá-los, nunca alargá-los. As listas de pastas são comparadas nome a nome, por isso indique as mesmas pastas em cada uma. O Shellglow traz um esquema JSON para estes ficheiros, para os verificar antes de serem distribuídos.
 
 Estas pastas só devem poder ser alteradas por administradores, para que as pessoas não possam mudar as suas próprias políticas geridas.
 

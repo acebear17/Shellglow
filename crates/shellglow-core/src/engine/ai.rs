@@ -416,7 +416,7 @@ impl Workspace for AiWorkspace {
         Box::pin(async move {
             let fs = self.core()?.files(host).await?;
             fs.write(path, 0, data).await?;
-            crate::fs::finish_whole(&fs, path, true, None).await
+            crate::fs::finish_whole(&fs, path).await
         })
     }
     fn list_forwards(&self) -> BoxFuture<'_, Result<Vec<ForwardInfo>>> {
@@ -502,7 +502,7 @@ impl Workspace for AiWorkspace {
             if sent == 0 {
                 fs.write(remote, 0, &[]).await?;
             }
-            crate::fs::finish_whole(&fs, remote, true, None).await?;
+            crate::fs::finish_whole(&fs, remote).await?;
             Ok(sent)
         })
     }

@@ -329,12 +329,12 @@ pub struct Variables {
 
 /// Why [`Variables::check`] refused `${HOST}`; the window says it in the person's words.
 pub const UNSAFE_HOST: &str = "${HOST} stands for the saved address, which has characters that can't be \
-     typed safely into a shell (only letters, digits and . _ : @ - can); rename the host, or type the value \
-     into the macro instead";
+     typed safely into a shell (only letters, digits and . _ : @ - can); change the host's saved address, or \
+     type the value into the macro instead";
 /// The same for `${USER}`.
 pub const UNSAFE_USER: &str = "${USER} stands for the user, which has characters that can't be typed safely \
-     into a shell (only letters, digits and . _ : @ - can); rename the host, or type the value into the macro \
-     instead";
+     into a shell (only letters, digits and . _ : @ - can); change the host's saved user name, or type the \
+     value into the macro instead";
 
 impl Variables {
     /// Replace `${HOST}`, `${USER}` and `${DATE}`. Others belong to the shell and stay; `$${HOST}` gives

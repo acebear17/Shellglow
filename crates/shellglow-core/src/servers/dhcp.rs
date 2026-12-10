@@ -291,11 +291,11 @@ impl Book {
     fn answer_inner(&mut self, packet: &[u8], now: Instant) -> Option<Reply> {
         let ask = Ask::parse(packet)?;
         // What has ended is forgotten, so made-up devices can't fill the memory.
-        let before = self.leases.len();
+        let before = (self.leases.len(), self.held.len());
         self.leases.retain(|_, l| l.until > now);
         self.held.retain(|_, (_, until)| *until > now);
         self.taken.retain(|_, t| *t > now);
-        self.changed |= self.leases.len() != before;
+        self.changed |= (self.leases.len(), self.held.len()) != before;
         let mac = ask.mac;
         let here = self.range.server;
         let view = self.view(now, &mac);
@@ -586,6 +586,23 @@ mod tests {
         release[12..16].copy_from_slice(&[10, 0, 0, 2]);
         assert!(book.answer(&release, now).is_none());
         assert_eq!(given(&book.answer(&ask(2, DISCOVER, &[]), now).unwrap()), Ipv4Addr::new(10, 0, 0, 2));
+    }
+
+    #[test]
+    fn a_held_address_that_ran_out_leaves_the_list() {
+        let shared = Shared::default();
+        let mut book = Book::new(range(), shared.clone());
+        let start = Instant::now();
+        book.answer(&ask(1, DISCOVER, &[]), start).unwrap();
+        book.answer(&ask(1, REQUEST, &[(54, [10, 0, 0, 1]), (50, [10, 0, 0, 2])]), start).unwrap();
+        shared.set_reservations(vec![Reservation::new("00:00:00:00:00:01", "10.0.0.3").unwrap()]);
+        book.answer(&ask(1, DISCOVER, &[]), start).unwrap();
+        let listed = || shared.leases.lock().unwrap().iter().map(|l| l.ip.octets()[3]).collect::<Vec<_>>();
+        // The offer lapses, then the lease on the address it had.
+        let _ = book.answer(&ask(2, INFORM, &[]), start + Duration::from_secs(120));
+        assert_eq!(listed(), [2]);
+        let _ = book.answer(&ask(2, INFORM, &[]), start + Duration::from_secs(2 * 24 * 3600));
+        assert!(listed().is_empty());
     }
 
     #[test]

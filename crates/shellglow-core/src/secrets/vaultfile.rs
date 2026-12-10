@@ -825,10 +825,12 @@ impl VaultFile {
     fn clear_leftovers(&self) {
         let _w = guard(&self.writing);
         // Another copy of Shellglow may be writing one of them right now.
-        let Ok(_held) = self.hold_files() else { return };
+        let Ok((_held, locked)) = self.hold_files() else { return };
         let _start = guard(&self.start_writing);
         let Ok(entries) = std::fs::read_dir(&self.place.folder) else { return };
-        let prefixes = [FILE, BIND, START_PIN].map(|n| format!("{n}."));
+        // Where files can't be locked, another copy may be writing a start-up PIN: those are left alone.
+        let swept: &[&str] = if locked { &[FILE, BIND, START_PIN] } else { &[FILE, BIND] };
+        let prefixes: Vec<_> = swept.iter().map(|n| format!("{n}.")).collect();
         for e in entries.filter_map(|e| e.ok()) {
             let name = e.file_name();
             let name = name.to_string_lossy();
@@ -1406,17 +1408,18 @@ impl VaultFile {
 
     /// Held while the vault's files are read, checked and replaced, so another copy of Shellglow (another
     /// profile, or a portable copy) waits instead of writing at the same moment. Released when dropped.
-    fn hold_files(&self) -> Result<std::fs::File> {
+    /// The second value says whether it is really locked.
+    fn hold_files(&self) -> Result<(std::fs::File, bool)> {
         let f = std::fs::OpenOptions::new()
             .create(true)
             .truncate(false)
             .write(true)
             .open(self.place.folder.join(LOCK))?;
         match f.lock() {
-            Ok(()) => Ok(f),
+            Ok(()) => Ok((f, true)),
             // Some network home folders (NFS without a lock service) can't lock files at all. Writing still
             // never lands on another copy's vault: the id and write counter on disk are checked first.
-            Err(e) if no_locks_here(&e) => Ok(f),
+            Err(e) if no_locks_here(&e) => Ok((f, false)),
             Err(e) => Err(Error::Store(format!("the vault's lock file can't be held: {e}"))),
         }
     }

@@ -195,6 +195,21 @@ async fn pausing_keeps_the_place_and_cancelling_cleans_up() {
 }
 
 #[tokio::test]
+async fn cancelling_while_a_file_is_put_in_place_waits_for_it() {
+    let f = fixture(1);
+    f.a.put("/f", b"new", 1);
+    f.b.put("/f", b"old", 1);
+    f.b.set_finish_delay(Duration::from_millis(300));
+    let id = f.add("/f", "/f", Overwrite);
+    f.until(id, |s| s.bytes == 3).await;
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    f.queue.cancel(id).unwrap();
+    f.over(id).await;
+    assert_eq!(f.b.finished(), ["/f"]);
+    assert_eq!(f.b.get("/f").unwrap(), b"new");
+}
+
+#[tokio::test]
 async fn no_more_files_at_once_than_allowed() {
     let f = fixture(2);
     for i in 0..8 {
