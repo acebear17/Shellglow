@@ -45,6 +45,8 @@ Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD; 
 The Windows installers are not code-signed, so SmartScreen may warn: choose **More info**, then **Run anyway**.
 To check a download, compare its SHA-256 with its line in `SHA256SUMS`.
 
+To uninstall, open Windows **Settings > Apps > Installed apps**, select **Shellglow**, and choose **Uninstall**.
+
 ## Build
 ```
 cargo build --release

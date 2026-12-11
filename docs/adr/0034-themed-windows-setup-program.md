@@ -1,0 +1,133 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# ADR 0034 — A themed Windows setup program in place of the MSI
+
+- **Status:** Accepted (2026-12-11)
+- **Date:** 2026-12-11
+- **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity), ADR 0019 (updates, item 4), ADR 0020/0021 (unsafe code only in `shellglow-osbind`), `docs/design-principles.md`, AGENTS.md "UI", "Dependencies", "Policy"
+- **Amends if accepted:** ADR 0004 M5 and M6, ADR 0007 R3, ADR 0019 item 4
+
+## Context
+Windows is installed today by two MSIs built with WiX (`packaging/windows/shellglow.wxs`): per-machine and
+per-user. They have no user interface, so a person is told nothing about the app's network use when installing
+it. `docs/privacy/data-flows.md` lists what Shellglow sends and `PRIVACY.md` says so, but the installer itself
+discloses nothing, and it cannot look like Shellglow.
+
+Replacing them with one setup program, themed like Shellglow, offers a per-user or per-machine install,
+accepts flags for managed deployment and silent installs, and shows the data-transfer disclosure. Group Policy
+software installation is the one deployment path that only accepts MSI, so Shellglow would no longer support
+it. Intune (as a Win32 app with a detection rule), winget (installer type `exe`), SCCM and scripts all accept
+an EXE.
+
+What the MSI gives today and the EXE must therefore reproduce: file copy, Start menu shortcut, uninstall entry
+in Windows Settings, major upgrade and refusal to downgrade, rollback of a failed install, silent install, and
+policy defaults given at install (`SHELLGLOW_UPDATES_CHECK`, `SHELLGLOW_AI_ACCESS`, `SHELLGLOW_LANGUAGE`,
+written as recommended values, per-machine only).
+
+## Decision
+1. **One setup program per architecture:** `Shellglow-<version>-<arch>-setup.exe` (`x64`, `arm64`). It carries
+   the application files as a compressed payload with a SHA-256 manifest compiled in, checks every file
+   before writing it, and does not need the network. The portable zip stays as it is. The two MSIs are no
+   longer built after the transition release (item 12).
+2. **A new crate, `shellglow-setup`.** A Slint front end. It reuses the application's `Theme` by including
+   `crates/shellglow-ui/ui/theme.slint` (and the bundled fonts); it does not link `shellglow-ui` or
+   `shellglow-core`. It holds the installer's behaviour, since an installer has no core to delegate to, but no
+   Shellglow application logic. It contains no `unsafe` code: elevation, shortcuts and files in use go through a
+   new `installer` module of `shellglow-osbind` (ADR 0021 R9), with a `// SAFETY:` comment per block. Registry
+   access uses `winreg`, already a workspace dependency. **No new third-party dependency** is proposed; one
+   found necessary during the work is added to this ADR before it is used.
+3. **Pages**, in this order, each reachable by keyboard, with text from `@tr()`: Welcome and licence
+   (GPL-3.0-only); **What leaves your computer** (item 4); Where to install (just you, or everyone; everyone
+   asks for administrator approval through the Windows prompt, and shows the shield); Progress; Finished, with a
+   "Start Shellglow" choice. Motion follows restraint: only the page change and the progress bar animate, using
+   the named motion tokens, and reduced-motion and reduced-transparency settings are honoured.
+4. **The disclosure** is short and links to `PRIVACY.md`: Shellglow checks GitHub for updates (once a day, with
+   its version as the only identifying text) and checks whether saved hosts answer; nothing else is sent unless
+   the person uses a feature that connects; AI features are off until turned on. It names where each is
+   switched off (**Settings**, **Updates**; **Settings**, **Hosts**). It is informational: the setup does not
+   change settings, because a per-user install cannot write policy (ADR 0004 M5) and the person's own choices
+   belong in the application. A test compares the flows named on the page with `docs/privacy/data-flows.md`.
+5. **Flags** (case-insensitive, `/` or `--`; documented in `docs/` and shown by `/?`):
+
+   | Flag | Meaning |
+   | --- | --- |
+   | `/S`, `/quiet` | No window and no questions |
+   | `/passive` | Progress window only, no questions (the updater uses it) |
+   | `/user`, `/machine` | Scope. Neither: ask on the page, or `/user` when silent |
+   | `/dir=<path>` | Install folder (per-machine only) |
+   | `/UPDATES_CHECK=0\|1`, `/AI_ACCESS=0\|1`, `/LANGUAGE=<tag>` | Recommended policy defaults, per-machine only, the same values the MSI properties wrote; a per-user install ignores them and says so in the log (ADR 0004 M5) |
+   | `/log=<file>` | Write a log |
+   | `/force-close` | Close a running Shellglow instead of asking |
+   | `/no-start` | Do not start Shellglow at the end |
+   | `/uninstall` | Remove (item 8) |
+   | `/purge-profile` | With `/uninstall`: also delete the profile |
+
+   An unknown flag, or a value that is not valid, stops the program with exit code 2 and a message. Flags are
+   never ignored silently. **Exit codes:** 0 done, 2 bad flags, 1602 cancelled by the person, 1603 failed,
+   1638 a newer version is already installed; these are the MSI's numbers, so deployment tools' existing
+   handling keeps working. A silent install shows nothing and does not require any acceptance flag.
+6. **How it installs.** Files go to `%ProgramFiles%\Shellglow` (everyone) or `%LOCALAPPDATA%\Programs\Shellglow`
+   (just you), the same folders as the MSIs, so the updater's detection of the install kind is unchanged. The
+   setup stages the new files beside the target, verifies them, moves the old ones to a backup folder, moves the
+   new ones in, writes the shortcut and registry entries, and only then deletes the backup. Any failure puts the
+   backup back (rollback). A journal in the temporary folder lets a crashed run be undone by the next one.
+   A running Shellglow (or a `shellglow-mcp` bridge an assistant started) is asked to close, or closed by
+   `/force-close`; a file still held is replaced at the next restart and reported as a notice, as ADR 0019 now
+   does for the MSI.
+7. **Registration.** An uninstall entry under `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall`
+   (everyone) or `HKCU\...` (just you) named `Shellglow`, with the display name, version, publisher, install
+   folder, size, help link, `UninstallString` and `QuietUninstallString`. An existing install of the same scope
+   is upgraded in place; an older setup never replaces a newer install (1638).
+8. **Uninstall.** The setup copies itself to `<install folder>\uninstall.exe`, which the entry runs. In Windows
+   Settings it opens a themed page that lists what is removed and asks whether to also delete the profile
+   (hosts, settings, vault, logs). **Keep is the default**; deleting the vault shows a second confirmation.
+   Silent uninstall (`/uninstall /S`) keeps the profile unless `/purge-profile` is given. It removes the program
+   files, shortcut and registry entries (including recommended policy the setup wrote) and then itself, after
+   the process ends.
+9. **The updater (ADR 0019 item 4, Windows).** It downloads `-x64-setup.exe` or `-arm64-setup.exe` instead of
+   the MSI, verifies it against the signed hash list as before, and the `--finish-update` copy runs
+   `<file> /passive /<scope> /force-close` (scope from where Shellglow is installed), waits, reopens
+   Shellglow, and reads the exit code as it reads `msiexec`'s today. `Install::Msi` and `Install::MsiUser`
+   become `Install::Setup` and `Install::SetupUser`; the install kind is still taken from the install
+   folder. ADR 0004 M6 and ADR 0019's rule that a per-machine install with `updates.check` off disables the
+   updater are unchanged, with "per-machine install" replacing "per-machine MSI".
+10. **Winget and Intune.** The winget manifests become `InstallerType: exe` with `InstallerSwitches` of
+    `/S` (silent) and `/passive` (silent with progress), one installer per scope and architecture, and the
+    uninstall entry name as the product code. Intune guidance in the policy help is rewritten for a Win32 app:
+    install command `Shellglow-<version>-x64-setup.exe /S /machine`, uninstall command
+    `"%ProgramFiles%\Shellglow\uninstall.exe" /uninstall /S`, detection rule on the uninstall registry key
+    and its `DisplayVersion`.
+11. **Release and checks.** `packaging/windows/build.ps1` builds the setup instead of running `wix build`;
+    `.github/workflows/release.yml` builds it on the same `windows` runners and adds it to `SHA256SUMS` and the
+    signed list. `packaging/windows/check.ps1` installs, upgrades, downgrades (refused), rolls back a forced
+    failure, and uninstalls through the EXE, silently, in both scopes; the screenshot job renders every page in
+    the Slint testing backend. ADR 0007 R3 ("signed Windows MSI/exe") is unchanged in intent: nothing here adds
+    signing, and the SHA-256 and Ed25519 checks of ADR 0019 are what vouch for the file.
+12. **Transition.** Shellglow 0.1.0's updater looks for `-x64.msi` and `-arm64.msi` assets and cannot use a
+    setup. The first release with the setup therefore ships **both** the MSIs and the setup. Its updater uses the
+    setup, which finds an MSI-installed Shellglow of the old product code, removes it with `msiexec /x` (same
+    scope, profile untouched) and installs in its place. From the release after that, MSIs are no longer built.
+    A person still on 0.1.0 can reach that release through the MSI it ships.
+
+## Why
+One themed program gives the disclosure a place at install time, matches the application's look, and gives
+managed deployments explicit, documented flags. Keeping the folders, the uninstall name, the exit codes, the
+policy keys and the updater's flow means little else changes.
+
+## Costs and risks
+- Shellglow now owns install, upgrade, rollback and uninstall, which Windows Installer did before. These are
+  covered by the checks in item 11; a defect here can leave a machine half installed, which is why the
+  journal, backup and rollback are part of the decision and not later work.
+- No repair command and no native MSI deployment: Group Policy software installation accepts only MSI packages,
+  so it is no longer supported. Deploy with Intune, SCCM, winget or a startup script instead; the help for
+  policies will say so.
+- A larger new crate and one more thing to keep in step with `data-flows.md` (item 4's test).
+- The setup, like the MSIs, is unsigned, so SmartScreen warns on first run (`ROADMAP.md`, "Code signing").
+
+## Other options
+- **Keep the MSIs and add a stock WiX user interface:** simplest, but cannot follow `Theme` or the motion
+  rules.
+- **Wrap the MSIs in a themed bootstrapper:** keeps native MSI features, but the uninstall entry would stay
+  the MSI's, so the themed uninstall and the profile question (item 8) would need extra plumbing, and two
+  installers would be kept in step.
+- **A different installer toolkit (NSIS, Inno Setup, WiX Burn):** each is a new build-time dependency with a
+  look of its own, and none can use the Slint `Theme` directly.
