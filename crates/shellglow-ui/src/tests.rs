@@ -2277,6 +2277,27 @@ fn what_could_not_be_opened_outside_is_said_by_the_window() {
 }
 
 #[test]
+fn a_server_that_owes_too_many_answers_is_said_by_the_window() {
+    use shellglow_core::Error;
+    let w = world();
+    let e = Error::Connect(format!("web-01{}", shellglow_core::session::ssh::NOT_ANSWERING));
+    let said = "Couldn't connect. web-01 isn't answering: too many requests are still waiting for an answer";
+    assert_eq!(w.ui.explain(&e), said);
+    // A session that couldn't start for it says the same.
+    assert_eq!(w.ui.why(&e.to_string()), said);
+    // Other words are kept as they were said.
+    assert_eq!(w.ui.explain(&Error::Connect("it was refused".into())), "Couldn't connect. it was refused");
+    for language in ["de", "fr", "pt_PT"] {
+        let catalogue =
+            format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
+        let catalogue = std::fs::read_to_string(catalogue).unwrap();
+        let entry =
+            "msgid \"{} isn't answering: too many requests are still waiting for an answer\"\nmsgstr \"{}";
+        assert!(catalogue.replace("\r\n", "\n").contains(entry), "{language} has the words");
+    }
+}
+
+#[test]
 fn a_pane_becomes_a_tab_and_a_tab_goes_back_beside_another() {
     let w = world();
     let ui = &w.ui;

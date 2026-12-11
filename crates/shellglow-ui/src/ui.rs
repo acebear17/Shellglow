@@ -758,9 +758,18 @@ impl Ui {
         let rest = |p: &str| t.strip_prefix(p).unwrap_or(&t).to_string();
         match e {
             Error::Auth(_) => self.say("fail-auth", &rest("sign-in failed: "), ""),
-            Error::Connect(_) => self.say("fail-connect", &rest("could not connect: "), ""),
+            Error::Connect(_) => {
+                self.say("fail-connect", &self.connect_words(&rest("could not connect: ")), "")
+            }
             Error::Denied(_) => self.say("fail-denied", &rest("not allowed: "), ""),
             _ => self.say("fail", &t, ""),
+        }
+    }
+    /// Why a connection couldn't be made, in the person's language where the engine's words for it are known.
+    pub fn connect_words(&self, why: &str) -> String {
+        match why.strip_suffix(shellglow_core::session::ssh::NOT_ANSWERING) {
+            Some(host) if !host.is_empty() => self.say("not-answering", host, ""),
+            _ => why.to_string(),
         }
     }
 

@@ -1989,6 +1989,10 @@ msgid "Couldn't connect. {}"
 msgstr "Connexion impossible. {}"
 
 msgctxt "Words"
+msgid "{} isn't answering: too many requests are still waiting for an answer"
+msgstr "{} ne répond pas : trop de demandes attendent encore une réponse"
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Non autorisé. {}"
 

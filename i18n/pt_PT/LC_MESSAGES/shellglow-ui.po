@@ -1885,6 +1885,10 @@ msgid "Couldn't connect. {}"
 msgstr "Não foi possível ligar. {}"
 
 msgctxt "Words"
+msgid "{} isn't answering: too many requests are still waiting for an answer"
+msgstr "{} não responde: demasiados pedidos ainda aguardam resposta"
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Não permitido. {}"
 
