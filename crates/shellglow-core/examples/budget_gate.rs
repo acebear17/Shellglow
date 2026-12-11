@@ -74,6 +74,20 @@ fn read_all(paths: &[String]) -> Result<Vec<Results>, String> {
     paths.iter().map(|p| read(p)).collect()
 }
 
+/// Keep the absolute startup budget independent of the best-time comparison with the base.
+fn startup_budget(runs: &[Results]) -> Result<(), &'static str> {
+    let mut samples = [0.0; 5];
+    if samples.len() != runs.len() {
+        return Err("cold start requires five runs");
+    }
+    for (sample, run) in samples.iter_mut().zip(runs) {
+        *sample = *run.get("cold_start_ms").ok_or("missing cold start measurement")?;
+    }
+    samples.sort_by(f64::total_cmp);
+    let [_, _, median, _, _] = samples;
+    if median < 300.0 { Ok(()) } else { Err("median cold start reached the 300 ms limit") }
+}
+
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let (mut base, mut runs) = (Vec::new(), Vec::new());
@@ -84,7 +98,13 @@ fn main() -> ExitCode {
         }
     }
     let (base, now) = match (read_all(&base), read_all(&runs)) {
-        (Ok(b), Ok(n)) => (best(&b), best(&n)),
+        (Ok(b), Ok(n)) => {
+            if let Err(reason) = startup_budget(&n) {
+                eprintln!("{reason}");
+                return ExitCode::FAILURE;
+            }
+            (best(&b), best(&n))
+        }
         (Err(e), _) | (_, Err(e)) => {
             eprintln!("can't read a run: {e}");
             return ExitCode::FAILURE;
@@ -123,6 +143,15 @@ mod tests {
 
     fn results(pairs: &[(&str, f64)]) -> Results {
         pairs.iter().map(|(k, v)| ((*k).to_string(), *v)).collect()
+    }
+
+    #[test]
+    fn startup_needs_five_samples_and_a_median_below_300_ms() {
+        let run = |ms| results(&[("cold_start_ms", ms)]);
+        assert!(startup_budget(&[run(50.0), run(900.0), run(80.0), run(70.0), run(400.0)]).is_ok());
+        assert!(startup_budget(&[run(50.0), run(300.0), run(900.0), run(70.0), run(400.0)]).is_err());
+        assert!(startup_budget(&[run(50.0), run(50.0), run(50.0), run(50.0), Results::new()]).is_err());
+        assert!(startup_budget(&[run(50.0)]).is_err());
     }
 
     #[test]

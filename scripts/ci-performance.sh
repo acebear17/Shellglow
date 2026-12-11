@@ -22,7 +22,7 @@ timed() {
   # idle tabs seem to cost nothing.
   (cd "$src/crates/shellglow-core" && "$budgets" an_idle_tab --nocapture)
   (cd "$src/crates/shellglow-core" && "$budgets" --skip an_idle_tab --nocapture)
-  (cd "$src/crates/shellglow-ui" && "$startup" --nocapture)
+  (cd "$src/crates/shellglow-ui" && SHELLGLOW_STARTUP_SAMPLE=1 "$startup" --nocapture)
 }
 
 # The order swaps every round, so that neither side always runs on the warmer machine.

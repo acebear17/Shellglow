@@ -158,6 +158,9 @@ jobs:
             # crates are removed from the copy: the base's sources are older than they are, so cargo would take
             # them as up to date and measure the change against itself.
             mv base ../base
+            # Time both application binaries with the same startup probe harness. The gate checks
+            # the absolute limit after all five samples, including when the base predates sampling.
+            cp crates/shellglow-ui/tests/startup.rs ../base/crates/shellglow-ui/tests/startup.rs
             cp -a target ../base/target
             (cd ../base && cargo clean --release --workspace)
             build "$(cd ../base && pwd)" "$RUNNER_TEMP/programs-base"

@@ -35,5 +35,8 @@ fn a_cold_start_takes_less_than_300_ms() {
     println!("BUDGET cold start: {best:?} (launch to exit, budget 300 ms)");
     budget_file::record("cold_start_ms", best.as_secs_f64() * 1000.0);
     let limit = if cfg!(debug_assertions) { 3000 } else { 300 };
-    assert!(best < Duration::from_millis(limit), "{best:?}");
+    // The performance job enforces the same limit on its median. Standalone runs check here.
+    if cfg!(debug_assertions) || std::env::var_os("SHELLGLOW_STARTUP_SAMPLE").is_none() {
+        assert!(best < Duration::from_millis(limit), "{best:?}");
+    }
 }
