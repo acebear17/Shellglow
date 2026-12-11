@@ -207,7 +207,9 @@ fn a_0_1_0_vault_keeps_its_exact_password_and_pin_and_is_left_where_it_is() {
     v.new_recovery_code(&s(OLD_PASSWORD)).unwrap();
     assert_eq!(old.header(&old.folder).version, LEGACY);
     assert!(!old.new_dir().exists());
-    assert!(!String::from_utf8_lossy(&std::fs::read(old.folder.join(FILE)).unwrap()).contains("nfc"));
+    let raw: serde_json::Value =
+        serde_json::from_slice(&read_file(&old.folder.join(FILE)).unwrap().raw).unwrap();
+    assert!(raw.get("password_nfc").is_none(), "{raw}");
     old.start().unlock_pin(&s(OLD_PIN)).unwrap();
 }
 
@@ -797,6 +799,54 @@ fn a_new_folder_open_to_others_is_made_private_before_a_vault_is_put_in_it() {
     assert_eq!(shellglow_osbind::access(&w.new_dir()).unwrap(), Access::Private);
     w.start().create(&s("a new master password"), false).unwrap();
     assert_eq!(w.start().status(), VaultStatus::Locked);
+}
+
+/// "Create a new vault" asked for in place of the old vault never takes the place of the one another copy moved
+/// while it waited.
+#[test]
+fn a_replacement_agreed_for_the_old_vault_leaves_one_moved_meanwhile_alone() {
+    let old = Old::new("replace-meanwhile");
+    let (a, b) = (old.start(), old.open());
+    *old.binding.on_seal.lock().unwrap() =
+        Some(Box::new(move || b.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap()));
+    let e = a.replace(&s("another master password"), false).unwrap_err();
+    assert!(matches!(e, Error::Vault(VaultError::ChangedElsewhere)), "{e}");
+    assert!(!old.names().iter().any(|n| n.contains(".set-aside-")), "{:?}", old.names());
+    old.start().unlock(&s("a new master password")).unwrap();
+}
+
+/// Locked while the new vault was being made: it isn't opened behind the lock, and nothing of it is left.
+#[test]
+fn a_new_vault_not_opened_behind_a_lock_is_taken_back_whole() {
+    let w = Old::empty("take-back");
+    let v = Arc::new(w.start());
+    v.create(&s("a new master password"), false).unwrap();
+    std::fs::remove_dir_all(w.new_dir()).unwrap();
+    std::fs::remove_file(w.folder.join(FILE)).unwrap();
+    let again = v.clone();
+    *w.binding.on_seal.lock().unwrap() = Some(Box::new(move || again.lock()));
+    let e = v.create(&s("another master password"), false).unwrap_err();
+    assert!(matches!(e, Error::Vault(VaultError::NotTheSame)), "{e}");
+    assert!(w.names().is_empty(), "{:?}", w.names());
+}
+
+/// A vault just installed that another copy has opened and saved to is never taken back with that save.
+#[test]
+fn a_new_vault_another_copy_has_saved_to_is_never_taken_back() {
+    let w = Old::empty("saved-meanwhile");
+    let v = w.start();
+    v.create(&s("a new master password"), false).unwrap();
+    let made = std::fs::read(w.new_dir().join(FILE)).unwrap();
+    let other = w.start();
+    other.unlock(&s("a new master password")).unwrap();
+    other.set("vault/kept", &s("kept")).unwrap();
+    assert!(!v.take_back(&w.new_dir(), &made));
+    let again = w.start();
+    again.unlock(&s("a new master password")).unwrap();
+    assert_eq!(again.get("vault/kept").unwrap(), Some(s("kept")));
+    // As it was made, it goes whole.
+    let now = std::fs::read(w.new_dir().join(FILE)).unwrap();
+    assert!(v.take_back(&w.new_dir(), &now) && !w.new_dir().exists());
 }
 
 /// Retirement stopped early and the new folder lost: the old vault is never what opens instead.

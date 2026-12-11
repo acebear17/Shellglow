@@ -354,10 +354,13 @@ impl VaultFile {
             }
         }
         let Some(kind) = kind else { return };
-        // The marker first: the old vault is closed to 0.1.0 before anything that can fail. What the record
-        // doesn't have yet is added to it.
-        if items.len() > recorded {
-            let _ = write_atomic(&new, RETIRE, retire_record(id, &kind, &items).as_bytes());
+        // What the record doesn't have yet is added to it before anything that names an item goes: an item is
+        // never left with nothing to forget it by. Then the marker: the old vault is closed to 0.1.0 before
+        // anything else that can fail.
+        if items.len() > recorded
+            && write_atomic(&new, RETIRE, retire_record(id, &kind, &items).as_bytes()).is_err()
+        {
+            return;
         }
         let done = marker()
             .and_then(|m| write_atomic(folder, FILE, &m))

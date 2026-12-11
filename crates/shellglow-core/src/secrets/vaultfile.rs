@@ -1195,6 +1195,8 @@ impl VaultFile {
         if replacing && self.inspect().is_err_and(|s| s == VaultStatus::Newer) {
             return Err(Error::Vault(VaultError::Newer));
         }
+        // What the person agreed to replace, and nothing that comes to be there meanwhile.
+        let agreed = replacing.then(|| self.in_place());
         self.check_password(password)?;
         let (binding, bound, sealed) = self.new_binding()?;
         let fresh = Unused { file: self, binding: binding.clone(), sealed };
@@ -1238,6 +1240,11 @@ impl VaultFile {
         if !replacing && self.path().exists() {
             return Err(Error::Invalid("there already is a vault".into()));
         }
+        // Nor has another copy moved the vault, or put another there, while this one waited: that one was never
+        // asked about.
+        if agreed.is_some_and(|agreed| agreed != self.in_place()) {
+            return Err(Error::Vault(VaultError::ChangedElsewhere));
+        }
         let moved = if replacing {
             self.put_aside(&if there { target.clone() } else { self.place.folder.clone() })?
         } else {
@@ -1273,7 +1280,13 @@ impl VaultFile {
             drop(s);
             // The old files go back where they were; nothing of the new one is left.
             if installed {
-                let _ = std::fs::remove_dir_all(&target);
+                if !self.take_back(&target, &bytes) {
+                    // Another copy of Shellglow opened the new vault and saved to it: it stays, with what it
+                    // is tied to the account by.
+                    fresh.keep();
+                    self.retire();
+                    return Err(e);
+                }
             } else if there {
                 let _ = remove_if_there(&target.join(FILE));
                 let _ = remove_if_there(&target.join(BIND));
@@ -1293,6 +1306,29 @@ impl VaultFile {
         // A PIN of a vault set aside opens nothing here.
         self.forget_start();
         Ok(code)
+    }
+
+    /// The home in use and the vault there, when it can be read: what "Create a new vault" takes the place of.
+    fn in_place(&self) -> (PathBuf, Option<String>) {
+        let home = self.dir();
+        let plain = std::fs::symlink_metadata(home.join(FILE)).is_ok_and(|m| m.is_file());
+        let id = if plain { self.read_in(&home).ok().map(|p| p.header.id) } else { None };
+        (home, id)
+    }
+
+    /// Takes back the folder of a vault just installed, as `bytes`, that isn't to be opened after all. Never
+    /// one another copy of Shellglow has saved to since. Decided under the folder's lock, and the vault goes
+    /// first: a save came before and is kept, or finds no vault and fails. False when it is kept.
+    fn take_back(&self, target: &Path, bytes: &[u8]) -> bool {
+        {
+            let _held = self.hold_files(target);
+            if std::fs::read(target.join(FILE)).is_ok_and(|now| now != bytes) {
+                return false;
+            }
+            let _ = remove_if_there(&target.join(FILE));
+        }
+        let _ = std::fs::remove_dir_all(target);
+        true
     }
 
     /// Makes the folder if needed, this account's alone.
