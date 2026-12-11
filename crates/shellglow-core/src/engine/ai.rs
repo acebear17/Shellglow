@@ -608,25 +608,52 @@ impl Download {
         self.keep = true;
     }
 }
-/// Whether `path` still names the open `file`, not another put there since.
+/// Whether `path` names the open `file`, not another put there since.
 #[cfg(unix)]
 fn still_at(file: &std::fs::File, path: &std::path::Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     let (Ok(open), Ok(named)) = (file.metadata(), std::fs::symlink_metadata(path)) else { return false };
     (open.dev(), open.ino()) == (named.dev(), named.ino())
 }
-/// Elsewhere (Windows) the name can't be taken from an open download.
+/// Removes `path` while it still names `file`. The system has no way to do both at once, so the file is first
+/// moved to a name nobody else knows and looked at again there: one that took the name in between is put back,
+/// or left under that other name where it can't be, but never removed. `between` runs after the first look.
+#[cfg(unix)]
+fn remove_if_ours(file: &std::fs::File, path: &std::path::Path, between: impl FnOnce()) {
+    if !still_at(file, path) {
+        return;
+    }
+    between();
+    let mut random = [0u8; 16];
+    if getrandom::fill(&mut random).is_err() {
+        return;
+    }
+    let name: String = random.iter().map(|b| format!("{b:02x}")).collect();
+    let aside = path.with_file_name(format!(".shellglow-removing-{name}"));
+    if std::fs::rename(path, &aside).is_err() {
+        return;
+    }
+    // A link, unlike a rename, never takes the place of a file that is there by now.
+    if still_at(file, &aside) || std::fs::hard_link(&aside, path).is_ok() {
+        let _ = std::fs::remove_file(&aside);
+    }
+}
+/// Elsewhere (Windows) the name can't be taken from an open download, which has just been closed.
 #[cfg(not(unix))]
-fn still_at(_: &std::fs::File, _: &std::path::Path) -> bool {
-    true
+fn remove_if_ours(file: std::fs::File, path: &std::path::Path) {
+    drop(file);
+    let _ = std::fs::remove_file(path);
 }
 impl Drop for Download {
     fn drop(&mut self) {
-        let ours = self.file.as_ref().is_some_and(|f| still_at(f, &self.path));
-        drop(self.file.take());
-        if !self.keep && ours {
-            let _ = std::fs::remove_file(&self.path);
+        let Some(file) = self.file.take() else { return };
+        if self.keep {
+            return;
         }
+        #[cfg(unix)]
+        remove_if_ours(&file, &self.path, || {});
+        #[cfg(not(unix))]
+        remove_if_ours(file, &self.path);
     }
 }
 
@@ -668,6 +695,21 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing");
         std::fs::remove_dir_all(dir).unwrap();
     }
+    #[cfg(unix)]
+    #[test]
+    fn a_file_put_in_place_during_cleanup_is_not_removed() {
+        let dir = profile();
+        let path = dir.join("report");
+        let file = std::fs::File::create(&path).unwrap();
+        // Another file takes the name right after it was looked at.
+        remove_if_ours(&file, &path, || {
+            std::fs::rename(&path, dir.join("aside")).unwrap();
+            std::fs::write(&path, "another").unwrap();
+        });
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "another");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
     #[test]
     fn a_cancelled_download_never_removes_a_file_put_in_its_place() {
         let dir = profile();
@@ -704,6 +746,7 @@ mod tests {
             dialer: Arc::new(crate::session::net::Tcp::default()),
             clock: Arc::new(SystemClock::new()),
             profile: profile.to_path_buf(),
+            claims: None,
             tell: Arc::new(|_| {}),
             runtime: tokio::runtime::Handle::current(),
             web: None,

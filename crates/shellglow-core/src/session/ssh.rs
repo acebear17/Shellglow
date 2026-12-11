@@ -13,7 +13,9 @@ use russh::keys::{HashAlg, PrivateKey, PrivateKeyWithHashAlg, PublicKeyBase64};
 use russh::{Channel, ChannelMsg, ChannelOpenFailure, ChannelReadHalf, ChannelWriteHalf, cipher, kex, mac};
 use std::borrow::Cow;
 use std::collections::HashMap;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex};
+use std::task::{Context, Poll, Waker};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::sync::watch;
@@ -206,6 +208,10 @@ struct Shared {
     refused: Mutex<Option<String>>,
     /// The person was asked about the server's identity, which can take longer than a server waits.
     asked: std::sync::atomic::AtomicBool,
+    /// The fingerprint of the server's host key.
+    host_key: std::sync::OnceLock<String>,
+    /// The transport, which `close` takes away when it can't ask for the connection to end.
+    wire: Arc<Wire>,
     /// Told when the connection ends: its other end lives as long as the connection does.
     ended: Mutex<Option<tokio::sync::watch::Receiver<()>>>,
     /// Why the connection ended, once it has (see [`super::ended`]).
@@ -283,6 +289,8 @@ impl client::Handler for Client {
         let algorithm = key.algorithm().to_string();
         let body = key.public_key_base64();
         let fingerprint = key.fingerprint(HashAlg::Sha256).to_string();
+        // Of use only on a connection that is made, which means this key was accepted.
+        let _ = self.shared.host_key.set(fingerprint.clone());
         let known = self.env.known.check(&self.host, self.port, &algorithm, &body);
         let previous = match known {
             Known::Yes => return Ok(true),
@@ -755,6 +763,7 @@ async fn reach(
         agreed: agreed.clone(),
         _alive: alive,
     };
+    let stream = shared.wire.carry(stream);
     let handle = client::connect_stream(Arc::new(config), stream, handler).await.map_err(|e| {
         *slow = shared.asked.load(std::sync::atomic::Ordering::Relaxed);
         match shared.refused.lock().ok().and_then(|mut r| r.take()) {
@@ -986,6 +995,11 @@ impl Ssh {
         self.handle.is_closed()
     }
 
+    /// The SHA-256 fingerprint of the server's host key.
+    pub fn host_key(&self) -> Option<&str> {
+        self.shared.host_key.get().map(String::as_str)
+    }
+
     /// Done once the connection has ended, however it ended.
     pub async fn closed(&self) {
         let ended = self.shared.ended.lock().ok().and_then(|e| e.clone());
@@ -1007,20 +1021,7 @@ impl Ssh {
         late: Duration,
     ) -> Result<Channel<client::Msg>> {
         let through = &self.target.host;
-        let (send, receive) = tokio::sync::oneshot::channel();
-        let (ssh, destination) = (self.clone(), host.to_owned());
-        // russh must receive even a late reply. The result owns cleanup until this caller accepts it.
-        tokio::spawn(async move {
-            let open = ssh.handle.channel_open_direct_tcpip(destination, u32::from(port), "127.0.0.1", 0);
-            match tokio::time::timeout(late, open).await {
-                Ok(result) => {
-                    let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
-                }
-                // russh keeps a channel confirmed after its request was dropped, with nothing left that
-                // could close it. A server silent this long has its connection ended instead.
-                Err(_) => ssh.close().await,
-            }
-        });
+        let receive = self.open_channel(Some((host.to_owned(), port)), late);
         // A server that never answers would otherwise hold the caller, and the forward's place, for ever.
         let mut pending = tokio::time::timeout(limit, receive)
             .await
@@ -1032,6 +1033,42 @@ impl Ssh {
         pending.0.take().ok_or(Error::Cancelled)
     }
 
+    /// Asks for a channel (to `to`, else a session) in a task of its own: russh must receive even a late
+    /// reply, and the result owns cleanup until the caller accepts it.
+    fn open_channel(
+        &self,
+        to: Option<(String, u16)>,
+        late: Duration,
+    ) -> tokio::sync::oneshot::Receiver<std::result::Result<PendingChannel, russh::Error>> {
+        let (send, receive) = tokio::sync::oneshot::channel();
+        let ssh = self.clone();
+        tokio::spawn(async move {
+            let open = async {
+                match to {
+                    Some((host, port)) => {
+                        ssh.handle.channel_open_direct_tcpip(host, u32::from(port), "127.0.0.1", 0).await
+                    }
+                    None => ssh.handle.channel_open_session().await,
+                }
+            };
+            match tokio::time::timeout(late, open).await {
+                Ok(result) => {
+                    let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
+                }
+                // russh keeps a channel confirmed after its request was dropped, with nothing left that
+                // could close it. A server silent this long has its connection ended instead.
+                Err(_) => ssh.close().await,
+            }
+        });
+        receive
+    }
+
+    /// A session channel; one confirmed after the caller gave up is closed.
+    async fn session_channel(&self) -> Result<Channel<client::Msg>> {
+        let mut pending = self.open_channel(None, LATE_TIME).await.map_err(|_| Error::Cancelled)??;
+        pending.0.take().ok_or(Error::Cancelled)
+    }
+
     /// The same, as a stream that keeps this connection open.
     pub async fn direct_stream(&self, host: &str, port: u16) -> Result<AnyStream> {
         let io = self.direct(host, port).await?.into_stream();
@@ -1040,7 +1077,7 @@ impl Ssh {
 
     /// Open a terminal (a login shell, or one command).
     pub async fn shell(&self, req: &ShellRequest) -> Result<Link> {
-        let ch = self.handle.channel_open_session().await?;
+        let ch = self.session_channel().await?;
         let (mut r, w): (ChannelReadHalf, ChannelWriteHalf<client::Msg>) = ch.split();
         let guard = CloseOnDrop(Some(w), self.clone());
         self.set_up(guard.writer()?, req).await?;
@@ -1143,7 +1180,7 @@ impl Ssh {
         timeout: Duration,
     ) -> Result<Output> {
         let work = async {
-            let (mut r, w) = self.handle.channel_open_session().await?.split();
+            let (mut r, w) = self.session_channel().await?.split();
             // However this ends, the command is told to end too.
             let guard = CloseOnDrop(Some(w), self.clone());
             guard.writer()?.exec(true, command).await?;
@@ -1175,7 +1212,7 @@ impl Ssh {
 
     /// Open a subsystem as a plain stream (SFTP uses this).
     pub async fn subsystem(&self, name: &str) -> Result<AnyStream> {
-        let mut ch = self.handle.channel_open_session().await?;
+        let mut ch = self.session_channel().await?;
         ch.request_subsystem(true, name).await?;
         loop {
             match ch.wait().await {
@@ -1274,7 +1311,96 @@ impl Ssh {
     }
     pub async fn close(&self) {
         let goodbye = self.handle.disconnect(russh::Disconnect::ByApplication, "", "");
-        let _ = tokio::time::timeout(CLOSE_TIME, goodbye).await;
+        // Not even queued: the connection is stuck, so its transport is taken from under it.
+        if tokio::time::timeout(CLOSE_TIME, goodbye).await.is_err() {
+            self.shared.wire.cut();
+        }
+    }
+}
+
+/// The transport under a connection, held where it can be taken from the protocol driver.
+#[derive(Default)]
+struct Wire(Mutex<WireState>);
+
+#[derive(Default)]
+struct WireState {
+    stream: Option<AnyStream>,
+    reading: Option<Waker>,
+    writing: Option<Waker>,
+}
+
+impl Wire {
+    fn state(&self) -> std::sync::MutexGuard<'_, WireState> {
+        self.0.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+    }
+
+    /// The stream to give the driver, which goes through here.
+    fn carry(self: &Arc<Self>, stream: AnyStream) -> Wired {
+        self.state().stream = Some(stream);
+        Wired(self.clone())
+    }
+
+    /// Lets the transport go and wakes whoever waits on it, who finds it gone.
+    fn cut(&self) {
+        let (stream, reading, writing) = {
+            let mut s = self.state();
+            (s.stream.take(), s.reading.take(), s.writing.take())
+        };
+        drop(stream);
+        for waker in [reading, writing].into_iter().flatten() {
+            waker.wake();
+        }
+    }
+}
+
+/// The driver's end of a [`Wire`]; the transport goes when the driver drops it.
+struct Wired(Arc<Wire>);
+
+impl Wired {
+    fn poll<T>(
+        &self,
+        cx: &mut Context<'_>,
+        writes: bool,
+        with: impl FnOnce(Pin<&mut AnyStream>, &mut Context<'_>) -> Poll<std::io::Result<T>>,
+    ) -> Poll<std::io::Result<T>> {
+        let mut state = self.0.state();
+        let Some(stream) = state.stream.as_mut() else {
+            return Poll::Ready(Err(std::io::ErrorKind::ConnectionAborted.into()));
+        };
+        let done = with(Pin::new(stream), cx);
+        if done.is_pending() {
+            let waiting = if writes { &mut state.writing } else { &mut state.reading };
+            *waiting = Some(cx.waker().clone());
+        }
+        done
+    }
+}
+
+impl Drop for Wired {
+    fn drop(&mut self) {
+        self.0.cut();
+    }
+}
+
+impl tokio::io::AsyncRead for Wired {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut tokio::io::ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        self.poll(cx, false, |s, cx| s.poll_read(cx, buf))
+    }
+}
+
+impl tokio::io::AsyncWrite for Wired {
+    fn poll_write(self: Pin<&mut Self>, cx: &mut Context<'_>, b: &[u8]) -> Poll<std::io::Result<usize>> {
+        self.poll(cx, true, |s, cx| s.poll_write(cx, b))
+    }
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        self.poll(cx, true, |s, cx| s.poll_flush(cx))
+    }
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        self.poll(cx, true, |s, cx| s.poll_shutdown(cx))
     }
 }
 
@@ -1435,6 +1561,8 @@ mod tests {
         release: tokio::sync::Notify,
         closed: tokio::sync::Notify,
         refuse: std::sync::atomic::AtomicBool,
+        /// Hold the confirmation of a session channel until released.
+        slow_session: std::sync::atomic::AtomicBool,
         /// Open a connection back before answering a request to listen.
         early: std::sync::atomic::AtomicBool,
     }
@@ -1460,6 +1588,20 @@ mod tests {
         ) -> std::result::Result<(), Self::Error> {
             self.0.started.notify_one();
             self.0.release.notified().await;
+            self.1.push(channel);
+            reply.accept().await;
+            Ok(())
+        }
+        async fn channel_open_session(
+            &mut self,
+            channel: Channel<russh::server::Msg>,
+            reply: russh::server::ChannelOpenHandle,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            if self.0.slow_session.load(std::sync::atomic::Ordering::SeqCst) {
+                self.0.started.notify_one();
+                self.0.release.notified().await;
+            }
             self.1.push(channel);
             reply.accept().await;
             Ok(())
@@ -1502,6 +1644,9 @@ mod tests {
         }
     }
     async fn delayed_server() -> (Ssh, Arc<Delayed>) {
+        delayed_server_through(Arc::new(net::Tcp::default())).await
+    }
+    async fn delayed_server_through(dialer: Arc<dyn Dialer>) -> (Ssh, Arc<Delayed>) {
         use russh::keys::ssh_key::private::Ed25519Keypair;
         let config = Arc::new(russh::server::Config {
             keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))],
@@ -1525,7 +1670,7 @@ mod tests {
             ..Target::default()
         };
         let env = Env {
-            dialer: Arc::new(net::Tcp::default()),
+            dialer,
             known: Arc::new(super::super::MemoryKnownHosts::default()),
             prompter: Arc::new(Quiet),
         };
@@ -1544,6 +1689,99 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
         ssh.close().await;
     }
+    #[tokio::test]
+    async fn a_session_confirmed_after_the_command_gave_up_is_closed() {
+        let (ssh, delayed) = delayed_server().await;
+        delayed.slow_session.store(true, std::sync::atomic::Ordering::SeqCst);
+        let copy = ssh.clone();
+        let call = tokio::spawn(async move { copy.exec("true", None, 16, Duration::from_millis(100)).await });
+        delayed.started.notified().await;
+        assert!(call.await.unwrap().is_err());
+        delayed.release.notify_one();
+        tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
+        ssh.close().await;
+    }
+
+    /// A network that can stop taking anything, and says when its connection is let go.
+    #[derive(Default)]
+    struct Stalls {
+        stalled: Arc<std::sync::atomic::AtomicBool>,
+        dropped: Arc<std::sync::atomic::AtomicBool>,
+    }
+    impl Dialer for Stalls {
+        fn dial<'a>(&'a self, host: &'a str, port: u16) -> crate::fs::BoxFuture<'a, Result<AnyStream>> {
+            Box::pin(async move {
+                let socket = tokio::net::TcpStream::connect((host, port)).await?;
+                let (stalled, dropped) = (self.stalled.clone(), self.dropped.clone());
+                Ok(Box::new(Stalling { socket, stalled, dropped }) as AnyStream)
+            })
+        }
+    }
+    struct Stalling {
+        socket: tokio::net::TcpStream,
+        stalled: Arc<std::sync::atomic::AtomicBool>,
+        dropped: Arc<std::sync::atomic::AtomicBool>,
+    }
+    impl Drop for Stalling {
+        fn drop(&mut self) {
+            self.dropped.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+    }
+    impl tokio::io::AsyncRead for Stalling {
+        fn poll_read(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            buf: &mut tokio::io::ReadBuf<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.socket).poll_read(cx, buf)
+        }
+    }
+    impl tokio::io::AsyncWrite for Stalling {
+        fn poll_write(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+            b: &[u8],
+        ) -> std::task::Poll<std::io::Result<usize>> {
+            if self.stalled.load(std::sync::atomic::Ordering::SeqCst) {
+                return std::task::Poll::Pending;
+            }
+            std::pin::Pin::new(&mut self.socket).poll_write(cx, b)
+        }
+        fn poll_flush(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.socket).poll_flush(cx)
+        }
+        fn poll_shutdown(
+            mut self: std::pin::Pin<&mut Self>,
+            cx: &mut std::task::Context<'_>,
+        ) -> std::task::Poll<std::io::Result<()>> {
+            std::pin::Pin::new(&mut self.socket).poll_shutdown(cx)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_disconnect_that_cannot_be_queued_closes_the_transport() {
+        let network = Arc::new(Stalls::default());
+        let (stalled, dropped) = (network.stalled.clone(), network.dropped.clone());
+        let (ssh, _delayed) = delayed_server_through(network).await;
+        stalled.store(true, std::sync::atomic::Ordering::SeqCst);
+        // Far more requests than the connection's queue holds.
+        for _ in 0..2000 {
+            let copy = ssh.clone();
+            tokio::spawn(async move { copy.handle.cancel_tcpip_forward("127.0.0.1", 1).await });
+        }
+        tokio::time::sleep(Duration::from_millis(200)).await;
+        ssh.close().await;
+        let ended = async {
+            while !(ssh.is_closed() && dropped.load(std::sync::atomic::Ordering::SeqCst)) {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), ended).await.unwrap();
+    }
+
     #[tokio::test]
     async fn a_server_that_never_answers_a_channel_has_its_connection_ended() {
         let (ssh, _delayed) = delayed_server().await;

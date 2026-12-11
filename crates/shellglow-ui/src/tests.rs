@@ -51,6 +51,7 @@ fn world_full(
         clock,
         // Each window its own profile: one AI access record has one writer.
         profile: std::env::temp_dir().join("shellglow-ui-test").join(shellglow_core::model::new_id()),
+        claims: None,
         tell: Arc::new(|_| {}),
         runtime: rt.handle().clone(),
         web: None,

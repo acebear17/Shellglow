@@ -65,6 +65,7 @@ fn world_on(clock: Arc<dyn Clock>) -> World {
         dialer: Arc::new(Tcp::default()),
         clock,
         profile: root.join("profile"),
+        claims: None,
         tell: Arc::new(move |e| e2.lock().unwrap().push(e)),
         runtime: tokio::runtime::Handle::current(),
         web: None,

@@ -130,6 +130,9 @@ pub struct Parts {
     pub dialer: Arc<dyn Dialer>,
     pub clock: Arc<dyn Clock>,
     pub profile: PathBuf,
+    /// Where transfers hold their destinations against other Shellglow processes (one folder for the account,
+    /// whatever the profile); none in tests and pictures.
+    pub claims: Option<PathBuf>,
     pub tell: Tell,
     pub runtime: Handle,
     /// Where new versions are looked for (ADR 0019); none in tests and pictures, which never look.
@@ -156,6 +159,8 @@ impl Parts {
             dialer: Arc::new(Tcp::default()),
             clock: Arc::new(SystemClock::new()),
             profile: profile.to_path_buf(),
+            // Never the vault's folder, which Linux's data folder would be.
+            claims: dirs::runtime_dir().or_else(dirs::cache_dir).map(|d| d.join("shellglow").join("claims")),
             tell,
             passbolt: crate::secrets::HttpsWeb::new(crate::transfer::net::direct_dial(), runtime.clone())
                 .ok()
@@ -304,6 +309,9 @@ impl Core {
         let was_locked = AtomicBool::new(secrets.is_locked());
         let parallel = usize::try_from(settings.int("sftp.max_parallel")).unwrap_or(4).max(1);
         let transfers = TransferQueue::new(parallel, p.runtime.clone());
+        if let Some(folder) = p.claims {
+            transfers.claim_across(folder);
+        }
         let firewall = Arc::new(crate::servers::firewall::Keeper::for_this_computer(
             p.profile.join("firewall-openings.txt"),
         ));

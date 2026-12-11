@@ -226,6 +226,38 @@ async fn a_destination_kept_from_outside_the_queue_is_not_written_by_it() {
 }
 
 #[tokio::test]
+async fn a_destination_kept_by_another_process_is_not_written() {
+    let dir = TempDir::new();
+    let claims = std::path::PathBuf::from(dir.path()).join("claims");
+    // Two queues sharing a folder of claims, as two Shellglow processes do.
+    let (first, second) = (fixture(1), fixture(1));
+    first.queue.claim_across(claims.clone());
+    second.queue.claim_across(claims.clone());
+    second.a.put("/f", b"new", 1);
+    let held = first.queue.keep(&*second.b, "/f").unwrap();
+    assert!(second.queue.keep(&*second.b, "/f").is_err());
+    assert_ne!(second.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(second.b.get("/f"), None);
+    // Other files, and the same path somewhere else, are free.
+    drop(second.queue.keep(&*second.b, "/g").unwrap());
+    drop(second.queue.keep(&*second.a, "/f").unwrap());
+    drop(held);
+    assert_eq!(second.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(std::fs::read_dir(&claims).unwrap().count(), 0, "nothing is left behind");
+}
+
+#[tokio::test]
+async fn a_claim_folder_that_cannot_be_used_does_not_stop_transfers() {
+    let dir = TempDir::new();
+    let file = std::path::PathBuf::from(dir.path()).join("not-a-folder");
+    std::fs::write(&file, b"x").unwrap();
+    let f = fixture(1);
+    f.queue.claim_across(file);
+    f.a.put("/f", b"new", 1);
+    assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+}
+
+#[tokio::test]
 async fn no_more_files_at_once_than_allowed() {
     let f = fixture(2);
     for i in 0..8 {

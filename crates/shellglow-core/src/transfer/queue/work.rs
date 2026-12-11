@@ -3,7 +3,7 @@
 
 use super::{
     CHUNK, Conflict, ConflictPolicy, Control, Inner, Item, Job, JobState, Outcome, Target, TransferEvent,
-    lock,
+    across, lock,
 };
 use crate::fs::{Entry, EntryKind, FileSystem, join, parent};
 use crate::transfer::local::{partial_path, unfinished_name};
@@ -187,10 +187,14 @@ fn same_place(job: &Job) -> bool {
 pub(crate) struct Claim {
     busy: Arc<Mutex<HashSet<(String, String)>>>,
     key: (String, String),
+    /// The same against other processes, where that can be done.
+    across: Option<across::Held>,
 }
 
 impl Drop for Claim {
     fn drop(&mut self) {
+        // Before the file is free here, so the next writer in this process never finds it still locked.
+        self.across = None;
         lock(&self.busy).remove(&self.key);
     }
 }
@@ -198,7 +202,17 @@ impl Drop for Claim {
 fn claim(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Option<Claim> {
     let path = if fs.ignores_case() { path.to_lowercase() } else { path.to_string() };
     let key = (fs.identity(), path);
-    lock(&inner.busy).insert(key.clone()).then(|| Claim { busy: inner.busy.clone(), key })
+    if !lock(&inner.busy).insert(key.clone()) {
+        return None;
+    }
+    let held = inner.claims.get().map_or(Ok(None), |folder| across::hold(folder, &key.0, &key.1));
+    match held {
+        Ok(across) => Some(Claim { busy: inner.busy.clone(), key, across }),
+        Err(across::Elsewhere) => {
+            lock(&inner.busy).remove(&key);
+            None
+        }
+    }
 }
 
 pub(super) fn keep(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Result<Claim> {

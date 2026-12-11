@@ -2,8 +2,7 @@
 //! Files on an SSH server.
 
 use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem};
-use crate::session::net::Proxy;
-use crate::session::ssh::{Ssh, Target};
+use crate::session::ssh::Ssh;
 use crate::transfer::local::{partial_path as partial, unfinished_name};
 use crate::transfer::tree::{Tree, remove_tree};
 use crate::{Error, Result};
@@ -21,7 +20,7 @@ use tokio::sync::{Mutex, Notify};
 
 pub struct Sftp {
     label: String,
-    /// The way to the server and its address, whatever it is called here.
+    /// The server's host key, the same by whatever way it is reached and whatever it is called here.
     server: String,
     session: SftpSession,
     /// Files kept open between chunks, for speed.
@@ -159,29 +158,6 @@ fn entry(name: String, m: &Metadata) -> Entry {
     }
 }
 
-/// Every server gone through and the one reached, each with the proxy before it: one address behind
-/// two jump hosts or two proxies is two servers. Nothing secret goes in.
-fn way_to(to: &Target) -> String {
-    let one = |t: &Target| {
-        let proxy = match &t.proxy {
-            None => String::new(),
-            Some(Proxy::Socks5 { host, port, .. }) => format!("socks5 {}|", place(host, *port)),
-            Some(Proxy::Http { host, port, .. }) => format!("http {}|", place(host, *port)),
-            Some(Proxy::Command { command }) => format!("command {command}|"),
-        };
-        // Port 0 is dialled as 22.
-        format!("{proxy}{}", place(&t.host, if t.port == 0 { 22 } else { t.port }))
-    };
-    to.jump.iter().map(one).chain([one(to)]).collect::<Vec<_>>().join(">")
-}
-
-/// A host as the dialler takes it: brackets off, case folded, and an address in its one written form.
-fn place(host: &str, port: u16) -> String {
-    let host = host.trim_matches(['[', ']']);
-    let host = host.parse::<std::net::IpAddr>().map_or_else(|_| host.to_lowercase(), |ip| ip.to_string());
-    format!("{host}:{port}")
-}
-
 impl Sftp {
     /// Open the file to write. One that replaces another is written beside it first, so a lost connection
     /// never leaves half a file where a whole one was.
@@ -260,7 +236,9 @@ impl Sftp {
     }
     pub async fn open(ssh: &Ssh, label: &str) -> Result<Self> {
         let mut files = Self::over(ssh.subsystem("sftp").await?, label).await?;
-        files.server = way_to(ssh.target());
+        if let Some(key) = ssh.host_key() {
+            files.server = format!("sftp {key}");
+        }
         Ok(files)
     }
     /// SFTP over any stream.
@@ -491,31 +469,105 @@ mod tests {
 #[cfg(test)]
 mod identity {
     use super::*;
+    use crate::secret::Secret;
+    use crate::session::ssh::{Env, HostKeyPolicy, Target, connect};
 
-    #[test]
-    fn one_address_behind_two_jump_hosts_is_two_servers() {
-        let at = |host: &str| Target { host: host.into(), port: 22, ..Target::default() };
-        let behind = |jump: &str| Target { jump: vec![at(jump)], ..at("10.0.0.1") };
-        assert_ne!(way_to(&behind("bastion-1")), way_to(&behind("bastion-2")));
-        // What it is called, and who signs in, don't change which files they are.
-        let other = Target { label: "a terminal".into(), user: "bob".into(), ..behind("Bastion-1") };
-        assert_eq!(way_to(&other), way_to(&behind("bastion-1")));
-        assert_eq!(way_to(&behind("[2001:db8::1]")), way_to(&behind("2001:DB8::1")));
-        assert_ne!(way_to(&behind("[2001:db8::1]")), way_to(&behind("[2001:db8::2]")));
-        assert_eq!(way_to(&behind("2001:0db8:0:0:0:0:0:1")), way_to(&behind("2001:db8::1")));
-        assert_eq!(way_to(&Target { port: 0, ..at("web-01") }), way_to(&at("web-01")));
-        let through = |host: &str, password: &str| Target {
-            proxy: Some(Proxy::Socks5 {
-                host: host.into(),
-                port: 1080,
-                user: None,
-                password: Some(crate::secret::Secret::new(password)),
-            }),
-            ..at("10.0.0.1")
+    struct Quiet;
+    impl crate::session::Prompter for Quiet {
+        fn ask(&self, _: crate::session::Question) -> BoxFuture<'_, crate::session::Answer> {
+            Box::pin(async { crate::session::Answer::Cancel })
+        }
+        fn log(&self, _: String) {}
+    }
+
+    /// An SSH server with an SFTP subsystem that serves nothing.
+    #[derive(Default)]
+    struct Server(Option<russh::Channel<russh::server::Msg>>);
+    impl russh::server::Handler for Server {
+        type Error = russh::Error;
+        async fn auth_password(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<russh::server::Auth, Self::Error> {
+            Ok(russh::server::Auth::Accept)
+        }
+        async fn channel_open_session(
+            &mut self,
+            channel: russh::Channel<russh::server::Msg>,
+            reply: russh::server::ChannelOpenHandle,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            self.0 = Some(channel);
+            reply.accept().await;
+            Ok(())
+        }
+        async fn subsystem_request(
+            &mut self,
+            id: russh::ChannelId,
+            _: &str,
+            session: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            if let Some(channel) = self.0.take() {
+                session.channel_success(id)?;
+                russh_sftp::server::run(channel.into_stream(), Nothing).await;
+            }
+            Ok(())
+        }
+    }
+    struct Nothing;
+    impl russh_sftp::server::Handler for Nothing {
+        type Error = StatusCode;
+        fn unimplemented(&self) -> StatusCode {
+            StatusCode::OpUnsupported
+        }
+    }
+
+    /// One more way in to the server with the host key made from seed.
+    async fn way_in(seed: u8) -> u16 {
+        use russh::keys::ssh_key::private::Ed25519Keypair;
+        let config = Arc::new(russh::server::Config {
+            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]))],
+            ..Default::default()
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((socket, _)) = listener.accept().await {
+                let config = config.clone();
+                tokio::spawn(async move {
+                    if let Ok(session) = russh::server::run_stream(config, socket, Server::default()).await {
+                        let _ = session.await;
+                    }
+                });
+            }
+        });
+        port
+    }
+
+    async fn identity(port: u16, user: &str) -> String {
+        let target = Target {
+            host: "127.0.0.1".into(),
+            port,
+            user: user.into(),
+            password: Some(Secret::new("password")),
+            host_keys: HostKeyPolicy::AcceptNew,
+            ..Target::default()
         };
-        assert_ne!(way_to(&through("proxy-1", "a")), way_to(&through("proxy-2", "a")));
-        assert_ne!(way_to(&through("proxy-1", "a")), way_to(&at("10.0.0.1")));
-        assert_eq!(way_to(&through("proxy-1", "a")), way_to(&through("proxy-1", "b")));
-        assert!(!way_to(&through("proxy-1", "s3cret")).contains("s3cret"));
+        let env = Env {
+            dialer: Arc::new(crate::session::net::Tcp::default()),
+            known: Arc::new(crate::session::MemoryKnownHosts::default()),
+            prompter: Arc::new(Quiet),
+        };
+        let ssh = connect(&target, &env).await.unwrap();
+        Sftp::open(&ssh, user).await.unwrap().identity()
+    }
+
+    #[tokio::test]
+    async fn two_ways_to_one_server_are_one_place() {
+        let (one, two, other) = (way_in(1).await, way_in(1).await, way_in(2).await);
+        let first = identity(one, "ana").await;
+        assert_eq!(identity(two, "bo").await, first);
+        assert_ne!(identity(other, "ana").await, first);
     }
 }
