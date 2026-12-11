@@ -618,8 +618,9 @@ impl Place {
         let bindings = Arc::new(shellglow_osbind::OneBinding(self.binding.clone()));
         Arc::new(VaultFile::new(VaultPlace::testing(&self.folder.0, bindings), clock, VaultRules::default()))
     }
+    /// The vault itself, in its own folder: at the old place there is only the marker.
     fn bytes(&self) -> Vec<u8> {
-        std::fs::read(self.folder.0.join("vault.sgv")).unwrap()
+        std::fs::read(self.folder.0.join("v2").join("vault.sgv")).unwrap()
     }
 }
 

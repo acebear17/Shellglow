@@ -65,11 +65,25 @@ impl VaultFile {
     }
 
     /// The version 2 folder, if it is there, is a folder of its own: never a link, which could lead anywhere.
+    /// And this account's own, kept from the others, as the checks at start want it: a vault is never made
+    /// where the next start would refuse it.
     pub(super) fn check_new_folder(&self) -> Result<()> {
-        if self.moved() && !std::fs::symlink_metadata(self.new_folder()).is_ok_and(|m| m.is_dir()) {
+        if !self.moved() {
+            return Ok(());
+        }
+        let new = self.new_folder();
+        if !std::fs::symlink_metadata(&new).is_ok_and(|m| m.is_dir()) {
             return Err(refusal(&VaultStatus::OtherAccount));
         }
-        Ok(())
+        match shellglow_osbind::access(&new) {
+            Ok(Access::Private) => Ok(()),
+            Ok(Access::Wider) => Ok(shellglow_osbind::make_private(&new, true)?),
+            Ok(Access::NotMine) => Err(refusal(&VaultStatus::OtherAccount)),
+            Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
+                Err(refusal(&VaultStatus::OtherAccount))
+            }
+            Err(e) => Err(e.into()),
+        }
     }
 
     /// The folder of the vault in use.
@@ -174,6 +188,8 @@ impl VaultFile {
     /// Moves the open version 1 vault into its own folder with the new credential `change` puts in (ADR 0036).
     /// Every other slot stays as it was, over the same B and DEK, with new binding items of its own. Until the
     /// folder is renamed into place nothing of the old vault changes; after it, the old files are retired.
+    /// A new `pin` becomes the open vault's with the header that holds it, in one step: a lock in between
+    /// keeps either the old pair or the new one.
     pub(super) fn move_with(
         &self,
         change: impl FnOnce(&mut Header, &Key) -> Result<()>,
@@ -282,14 +298,17 @@ impl VaultFile {
             if let Some(seen) = &mut s.seen {
                 seen.counter = header.counter;
             }
-            if start.is_some() {
-                s.start = Some(StartInfo { since, wrong: 0, moved: true });
-            }
+            // The PIN at start is the one that went in with the folder, or none: the old folder's file is
+            // retired, whatever was written there since this move looked.
+            s.start = start.is_some().then_some(StartInfo { since, wrong: 0, moved: true });
             if let Inner::Open(o) = &mut s.inner
                 && o.header.id == header.id
             {
                 o.header = header;
                 o.entries = entries;
+                if let Some(pin) = pin {
+                    o.pin = Some(pin.copy());
+                }
             }
         }
         self.retire();

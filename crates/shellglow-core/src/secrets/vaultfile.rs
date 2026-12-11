@@ -1741,7 +1741,8 @@ impl VaultFile {
                 },
                 None,
             )?;
-            // Its PIN at start went in with the new folder.
+            // Its PIN at start went in with the new folder, as the rules were then: as they are now.
+            self.sync_start();
             Ok(())
         } else {
             self.update(|h, _, _| {
@@ -1892,19 +1893,18 @@ impl VaultFile {
             Ok(())
         };
         if header.version == LEGACY {
+            // The open vault takes the PIN with the header that holds it.
             self.move_with(put, Some(&chosen))?;
         } else {
             self.update(|h, _, o| put(h, &o.dek))?;
+            // Locked meanwhile: the PIN is in the vault all the same, and is read from it at the next unlock.
+            if let Inner::Open(o) = &mut guard(&self.state).inner {
+                o.pin = Some(chosen);
+            }
         }
-        {
-            let mut s = guard(&self.state);
-            let Inner::Open(o) = &mut s.inner else { return Err(refusal(&VaultStatus::Locked)) };
-            o.pin = Some(chosen);
-        }
-        // A moved vault has its PIN at start already, in with the new folder.
-        if header.version != LEGACY {
-            self.sync_start();
-        }
+        // The PIN at start as the rules want it now: they may have changed while the PIN was hardened or the
+        // vault moved.
+        self.sync_start();
         Ok(())
     }
 
@@ -2054,8 +2054,8 @@ impl VaultFile {
     }
 
     /// The PIN-at-start file, believed only when its check under B holds and it is this vault's.
-    fn read_start(&self, bound: &[u8], id: &str) -> Option<StartPin> {
-        let path = self.dir().join(START_PIN);
+    fn read_start(&self, home: &Path, bound: &[u8], id: &str) -> Option<StartPin> {
+        let path = home.join(START_PIN);
         let file = std::fs::File::open(path).ok()?;
         let mut bytes = Vec::new();
         std::io::Read::read_to_end(&mut std::io::Read::take(file, MOST_START_BYTES + 1), &mut bytes).ok()?;
@@ -2069,16 +2069,18 @@ impl VaultFile {
     }
 
     /// After the checks before any prompt: the PIN-at-start file there is read, or removed when it isn't
-    /// believed (another vault's, changed, or the vault isn't tied to the account).
+    /// believed (another vault's, changed, or the vault isn't tied to the account). All in the home of the
+    /// vault that was checked: one moved meanwhile by another copy has its own file, which isn't touched.
     fn load_start(&self, ready: &Ready) {
         let h = &ready.parsed.header;
-        let found = if h.binding == UNBOUND { None } else { self.read_start(&ready.bound, &h.id) };
+        let home = self.home(h.version);
+        let found = if h.binding == UNBOUND { None } else { self.read_start(&home, &ready.bound, &h.id) };
         match found {
             Some(p) => {
-                let moved = self.moved();
+                let moved = home != self.place.folder;
                 guard(&self.state).start = Some(StartInfo { since: p.since, wrong: p.wrong, moved });
             }
-            None => self.forget_start(),
+            None => self.forget_start_in(&home),
         }
     }
 
@@ -2138,7 +2140,7 @@ impl VaultFile {
 
     /// The PIN in memory, after a lock in this run.
     fn unlock_wrapped(&self, pin: &Secret) -> Result<()> {
-        let (salt, kdf, r, nonce, sealed, commit, master_at, nfc) = {
+        let (salt, kdf, r, nonce, sealed, commit, master_at, nfc, home) = {
             let mut s = guard(&self.state);
             let alive = match &s.inner {
                 Inner::Wrapped(w) => self.pin_alive(&s, w),
@@ -2153,7 +2155,8 @@ impl VaultFile {
             let Inner::Wrapped(w) = &s.inner else {
                 return Err(Error::Vault(VaultError::PasswordNeeded));
             };
-            (w.salt, w.kdf, w.r.clone(), w.nonce, w.sealed.clone(), w.commit, w.master_at, w.nfc)
+            let home = self.home(w.version);
+            (w.salt, w.kdf, w.r.clone(), w.nonce, w.sealed.clone(), w.commit, w.master_at, w.nfc, home)
         };
         let stretched = crypto::stretch(ruled(pin, nfc).expose().as_bytes(), &salt, kdf)?;
         let key = pin_key(&stretched, &r, &salt)?;
@@ -2180,7 +2183,13 @@ impl VaultFile {
                 .map_err(|_| crypto::changed())?,
         );
         let bound = Zeroizing::new(plain.get(KEY..).ok_or_else(crypto::changed)?.to_vec());
-        let parsed = self.read()?;
+        // Another copy moved the vault while the PIN was hardened: this PIN is of the old one, and the moved
+        // vault keeps its key and B, so nothing below would tell them apart.
+        if home != self.dir() {
+            guard(&self.state).inner = Inner::Locked;
+            return Err(Error::Vault(VaultError::PasswordNeeded));
+        }
+        let parsed = self.read_in(&home)?;
         // The file must still be the one this B was for: one restored meanwhile by another copy has a new B,
         // and writing over it with the old one would leave a file the next start can't open.
         let id = fixed::<KEY>(&parsed.header.id)?;
@@ -2191,8 +2200,10 @@ impl VaultFile {
         self.same_vault(&parsed.header)?;
         let entries = read_body(&dek, &parsed)?;
         let mut s = guard(&self.state);
-        // Policy, or the PIN being turned off, may have changed while the PIN was being hardened.
-        let still = matches!(&s.inner, Inner::Wrapped(w) if w.commit == commit && self.pin_alive(&s, w));
+        // Policy, or the PIN being turned off, may have changed while the PIN was being hardened; and the vault
+        // may have moved since it was read.
+        let still = matches!(&s.inner, Inner::Wrapped(w) if w.commit == commit && self.pin_alive(&s, w))
+            && home == self.dir();
         if !still {
             if matches!(s.inner, Inner::Wrapped(_)) {
                 s.inner = Inner::Locked;
@@ -2216,12 +2227,12 @@ impl VaultFile {
     /// goes and only the master password opens Shellglow.
     fn unlock_start_pin(&self, pin: &Secret) -> Result<()> {
         let needed = || Error::Vault(VaultError::PasswordNeeded);
-        // The folder this try is made in, to the end.
-        let home = self.dir();
         let ready = self.inspect().map_err(|why| refusal(&why))?;
         let h = &ready.parsed.header;
+        // The folder of the vault that was checked: this try is made there, to the end.
+        let home = self.home(h.version);
         self.same_vault(h)?;
-        let found = if h.binding == UNBOUND { None } else { self.read_start(&ready.bound, &h.id) };
+        let found = if h.binding == UNBOUND { None } else { self.read_start(&home, &ready.bound, &h.id) };
         let Some(mut file) = found else {
             self.forget_start_in(&home);
             return Err(needed());
@@ -2229,7 +2240,10 @@ impl VaultFile {
         let (alive, attempts) = {
             let s = guard(&self.state);
             (
-                self.start_alive(&s, StartInfo { since: file.since, wrong: file.wrong, moved: self.moved() }),
+                self.start_alive(
+                    &s,
+                    StartInfo { since: file.since, wrong: file.wrong, moved: home != self.place.folder },
+                ),
                 s.rules.pin_attempts.max(1),
             )
         };
@@ -2261,21 +2275,22 @@ impl VaultFile {
         let dek = Zeroizing::new(<[u8; KEY]>::try_from(plain.as_slice()).map_err(|_| crypto::changed())?);
         self.same_key(h, &dek)?;
         let entries = read_body(&dek, &ready.parsed)?;
-        // Policy, or the PIN being turned off, may have changed while the PIN was being hardened.
-        // (This try is already counted: the last one allowed may still be the right one.)
-        let still = {
-            let s = guard(&self.state);
-            s.start.is_some_and(|i| self.start_alive(&s, StartInfo { since: file.since, wrong: 0, ..i }))
-        };
-        if !still {
-            self.forget_start_in(&home);
-            return Err(needed());
-        }
         self.saw(h, &dek)?;
         // The hours still count from the master password, by the steady clock too from now on.
         let (now_wall, now_steady) = self.now();
         let ago = u64::try_from(now_wall.saturating_sub(file.since)).unwrap_or(0);
         let master_at = (file.since, now_steady.saturating_sub(Duration::from_secs(ago)));
+        // Policy, or the PIN being turned off, may have changed while the PIN was being hardened.
+        // (This try is already counted: the last one allowed may still be the right one.)
+        // Nor does it open a vault another copy moved meanwhile: that one has a PIN of its own.
+        let still = {
+            let s = guard(&self.state);
+            s.start.is_some_and(|i| self.start_alive(&s, StartInfo { since: file.since, wrong: 0, ..i }))
+        } && home == self.dir();
+        if !still {
+            self.forget_start_in(&home);
+            return Err(needed());
+        }
         let opened = Opened {
             dek,
             bound: ready.bound,

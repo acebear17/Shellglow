@@ -38,6 +38,18 @@ struct Fixture {
     forgotten: Mutex<Vec<Vec<u8>>>,
     /// Nothing kept can be forgotten, as with a locked keyring.
     locked: std::sync::atomic::AtomicBool,
+    /// Done once, when something is next sealed or forgotten: what else happens while a vault is at work.
+    on_seal: Then,
+    on_forget: Then,
+}
+
+type Then = Mutex<Option<Box<dyn FnOnce() + Send + Sync>>>;
+
+fn now(then: &Then) {
+    let then = then.lock().unwrap().take();
+    if let Some(then) = then {
+        then();
+    }
 }
 
 impl UserBinding for Fixture {
@@ -51,6 +63,7 @@ impl UserBinding for Fixture {
         Ok("m1".into())
     }
     fn seal(&self, secret: &[u8]) -> std::result::Result<Vec<u8>, BindingError> {
+        now(&self.on_seal);
         let n = self.seals.fetch_add(1, SeqCst);
         let mark = match self.mode.load(SeqCst) {
             REFUSES => return Err(BindingError::System("refused".into())),
@@ -68,6 +81,7 @@ impl UserBinding for Fixture {
         Ok(Zeroizing::new(sealed[at + 1..].to_vec()))
     }
     fn forget(&self, sealed: &[u8]) -> std::result::Result<(), BindingError> {
+        now(&self.on_forget);
         if self.locked.load(SeqCst) {
             return Err(BindingError::System("locked".into()));
         }
@@ -647,6 +661,142 @@ fn an_old_pin_held_in_memory_doesn_t_open_the_moved_vault() {
     old.open().set_pin(&s("a new PIN 77")).unwrap();
     assert!(a.unlock_pin(&s(OLD_PIN)).is_err());
     assert!(!a.is_open());
+}
+
+/// A clock that lets another copy of Shellglow do its work at one of this copy's readings of it.
+struct Meanwhile {
+    clock: Arc<ManualClock>,
+    /// Readings left until then; none when it is zero.
+    left: AtomicUsize,
+    then: Then,
+}
+
+impl Meanwhile {
+    fn read(&self) {
+        if self.left.load(SeqCst) > 0 && self.left.fetch_sub(1, SeqCst) == 1 {
+            now(&self.then);
+        }
+    }
+}
+
+impl crate::access::clock::Clock for Meanwhile {
+    fn unix(&self) -> i64 {
+        self.read();
+        self.clock.unix()
+    }
+    fn monotonic(&self) -> Duration {
+        self.read();
+        self.clock.monotonic()
+    }
+}
+
+/// Another copy moves the vault with a new PIN at each moment of a PIN unlock here before it has opened, the
+/// last of them once the PIN is hardened and the vault read: the old PIN never opens anything then. `at_start`
+/// is the PIN read from disk, else the one held in memory; `readings` is how often the clock is read before
+/// the vault is open.
+fn the_old_pin_opens_nothing_once_another_copy_moved_the_vault(at_start: bool, readings: usize) {
+    for reading in 1..=readings {
+        let old = Old::new("meanwhile");
+        let clock = Arc::new(Meanwhile {
+            clock: old.clock.clone(),
+            left: AtomicUsize::new(0),
+            then: Mutex::new(None),
+        });
+        let rules = if at_start { self::at_start() } else { VaultRules::default() };
+        let place = VaultPlace::testing(&old.folder, Arc::new(OneBinding(old.binding.clone())));
+        let a = VaultFile::new(place, clock.clone(), rules);
+        a.check();
+        if !at_start {
+            a.unlock(&s(OLD_PASSWORD)).unwrap();
+            a.lock();
+        }
+        assert!(a.has_pin());
+        let b = old.open();
+        *clock.then.lock().unwrap() = Some(Box::new(move || b.set_pin(&s("a new PIN 77")).unwrap()));
+        clock.left.store(reading, SeqCst);
+        let opened = a.unlock_pin(&s(OLD_PIN));
+        assert!(clock.then.lock().unwrap().is_none(), "the vault moved at reading {reading}");
+        assert!(opened.is_err() && !a.is_open(), "at reading {reading}");
+        assert_eq!(old.header(&old.new_dir()).version, VERSION);
+    }
+}
+
+#[test]
+fn an_old_pin_in_memory_opens_nothing_when_the_vault_moves_while_it_is_hardened() {
+    the_old_pin_opens_nothing_once_another_copy_moved_the_vault(false, 4);
+}
+
+#[test]
+fn an_old_pin_at_start_opens_nothing_when_the_vault_moves_while_it_is_hardened() {
+    the_old_pin_opens_nothing_once_another_copy_moved_the_vault(true, 5);
+}
+
+/// The lock that comes when Shellglow is left alone can come right after the move, before the new PIN is
+/// reported: it is the vault's PIN all the same, said to be, and the only one that opens it.
+#[test]
+fn a_lock_right_after_the_move_keeps_and_reports_the_new_pin() {
+    for rules in [at_start(), VaultRules::default()] {
+        let old = Old::new("lock-after-move");
+        let v = Arc::new(old.start_with(rules));
+        v.unlock(&s(OLD_PASSWORD)).unwrap();
+        let again = v.clone();
+        // The old items are forgotten once the move is made.
+        *old.binding.on_forget.lock().unwrap() = Some(Box::new(move || again.lock()));
+        v.set_pin(&s("a new PIN 77")).unwrap();
+        assert!(v.is_locked() && v.has_pin(), "{:?}", v.status());
+        assert_eq!(old.header(&old.new_dir()).version, VERSION);
+        v.unlock_pin(&s("a new PIN 77")).unwrap();
+        v.lock();
+        assert!(matches!(v.unlock_pin(&s(OLD_PIN)), Err(Error::Vault(VaultError::WrongPin))));
+    }
+}
+
+/// The rules come to allow the PIN at start while a move is under way, after it looked: `set_rules` wrote the
+/// file in the old folder. After the move the PIN at start is the moved vault's own, and works.
+#[test]
+fn a_pin_at_start_written_to_the_old_folder_during_a_move_is_made_anew_after_it() {
+    let old = Old::new("start-meanwhile");
+    let v = Arc::new(old.start_with(VaultRules::default()));
+    v.unlock(&s(OLD_PASSWORD)).unwrap();
+    assert!(!old.folder.join(START_PIN).exists(), "the master password first: no PIN at start");
+    let file: StartPin = serde_json::from_slice(FIXTURES[2].1).unwrap();
+    v.write_start_in(&file, &old.folder).unwrap();
+    let again = v.clone();
+    *old.binding.on_seal.lock().unwrap() = Some(Box::new(move || guard(&again.state).rules = at_start()));
+    v.set_pin(&s("a new PIN 77")).unwrap();
+    assert!(old.new_dir().join(START_PIN).exists() && !old.folder.join(START_PIN).exists());
+    v.lock();
+    assert_eq!(v.status(), VaultStatus::PinReady);
+    v.unlock_pin(&s("a new PIN 77")).unwrap();
+}
+
+/// A copy that checked the old vault, which had no PIN at start, leaves the PIN at start of the vault another
+/// copy moved meanwhile where it is, and doesn't take it for its own.
+#[test]
+fn the_pin_at_start_looked_for_after_a_check_is_the_checked_vault_s() {
+    let old = Old::new("start-home");
+    std::fs::remove_file(old.folder.join(START_PIN)).unwrap();
+    let stale = old.start();
+    let ready = stale.inspect().unwrap();
+    old.open().set_pin(&s("a new PIN 77")).unwrap();
+    let kept = std::fs::read(old.new_dir().join(START_PIN)).unwrap();
+    stale.load_start(&ready);
+    assert_eq!(std::fs::read(old.new_dir().join(START_PIN)).unwrap(), kept);
+    assert!(guard(&stale.state).start.is_none());
+}
+
+/// A folder for the new vault that others can read is closed to them before anything is written into it.
+#[cfg(unix)]
+#[test]
+fn a_new_folder_open_to_others_is_made_private_before_a_vault_is_put_in_it() {
+    use std::os::unix::fs::PermissionsExt;
+    let w = Old::empty("wider");
+    std::fs::create_dir_all(w.new_dir()).unwrap();
+    std::fs::set_permissions(w.new_dir(), std::fs::Permissions::from_mode(0o755)).unwrap();
+    w.start().check_new_folder().unwrap();
+    assert_eq!(shellglow_osbind::access(&w.new_dir()).unwrap(), Access::Private);
+    w.start().create(&s("a new master password"), false).unwrap();
+    assert_eq!(w.start().status(), VaultStatus::Locked);
 }
 
 /// Retirement stopped early and the new folder lost: the old vault is never what opens instead.
