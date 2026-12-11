@@ -2,7 +2,7 @@
 //! Draws the grid: one picture per row, and only the rows that changed.
 
 use super::Terminal;
-use super::highlight::Highlighter;
+use super::highlight::{Colour, Highlighter, Style};
 use super::theme::{Rgb, TermTheme};
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::TermMode;
@@ -83,6 +83,9 @@ struct Glyph {
     w: usize,
     alpha: Vec<u8>,
 }
+
+/// Characters of a row and how highlighting draws them.
+type Spans = Vec<(std::ops::Range<usize>, Style)>;
 
 /// A row's pixels, 3 bytes each (red, green, blue).
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -305,12 +308,52 @@ impl Renderer {
         self.last_overlay = overlay;
         self.last_offset = offset;
         self.last_history = history;
-        let out = list.into_iter().map(|r| self.paint_row(t, r, overlay)).collect();
+        // A line wrapped over several rows is looked at once for all of them.
+        let mut lines = Vec::new();
+        let out = list.into_iter().map(|r| self.paint_row(t, r, overlay, &mut lines)).collect();
         t.unseen = false;
         out
     }
 
-    fn paint_row(&mut self, t: &Terminal, row: usize, overlay: Overlay) -> RowImage {
+    /// What highlighting gives a row's characters: found in the whole line the row is part of, so a word cut by
+    /// the window's edge is still found, then cut to the row. Lines already looked at in this frame are kept in
+    /// `lines`. Only the drawing changes: the terminal's text is never touched.
+    fn row_spans(&self, t: &Terminal, row: usize, lines: &mut Vec<(i32, Spans)>) -> Spans {
+        let Some(h) = self.highlighter.as_ref().filter(|_| !t.alt_screen()) else { return Vec::new() };
+        let (start, text, at) = t.wrapped_row_text(row, super::highlight::MAX_LINE);
+        // Too long to look at whole: the row on its own, as before.
+        if text.len() > super::highlight::MAX_LINE {
+            return h.spans(&t.row_text(row));
+        }
+        let all = match lines.iter().find(|(s, _)| *s == start) {
+            Some((_, spans)) => spans.clone(),
+            None => {
+                let spans = h.spans(&text);
+                lines.push((start, spans.clone()));
+                spans
+            }
+        };
+        let end = at + t.size().cols;
+        all.into_iter()
+            .filter(|(r, _)| r.start < end && r.end > at)
+            .map(|(r, s)| (r.start.max(at) - at..r.end.min(end) - at, s))
+            .collect()
+    }
+
+    fn colour(&self, c: Colour) -> Rgb {
+        match c {
+            Colour::Palette(i) => self.theme.color(usize::from(i)),
+            Colour::Rgb(r, g, b) => (r, g, b),
+        }
+    }
+
+    fn paint_row(
+        &mut self,
+        t: &Terminal,
+        row: usize,
+        overlay: Overlay,
+        lines: &mut Vec<(i32, Spans)>,
+    ) -> RowImage {
         let cols = t.size().cols;
         let (cw, ch) = (self.cell_w, self.cell_h);
         let width = cols * cw;
@@ -322,10 +365,7 @@ impl Renderer {
         let cur = content.cursor;
         let shown = cur.shape != CursorShape::Hidden && t.term.mode().contains(TermMode::SHOW_CURSOR);
         let cursor_col = (cur.point.line == line && shown).then_some(cur.point.column.0);
-        let spans = match &self.highlighter {
-            Some(h) if !t.alt_screen() => h.spans(&t.row_text(row)),
-            _ => Vec::new(),
-        };
+        let spans = self.row_spans(t, row, lines);
         let data = &t.term.grid()[line];
         let mut text_col = 0usize;
         for col in 0..cols {
@@ -336,11 +376,23 @@ impl Renderer {
             let w = if cell.flags.contains(Flags::WIDE_CHAR) { 2 * cw } else { cw };
             let pt = Point::new(line, Column(col));
             let (mut fg, mut cbg) = self.cell_colors(cell, t, overlay.bold_is_bright);
-            if matches!(cell.fg, Color::Named(NamedColor::Foreground))
-                && !cell.flags.contains(Flags::INVERSE)
-                && let Some((_, c)) = spans.iter().find(|(r, _)| r.contains(&text_col))
+            // Highlighting never shows hidden text, nor colours reversed text (how programs draw bars); text a
+            // program coloured itself keeps its colours unless the rule says otherwise.
+            let mut hl = Style::default();
+            if !cell.flags.intersects(Flags::INVERSE | Flags::HIDDEN)
+                && let Some((_, s)) = spans.iter().find(|(r, _)| r.contains(&text_col))
             {
-                fg = self.theme.color(usize::from(*c));
+                let plain_fg = matches!(cell.fg, Color::Named(NamedColor::Foreground));
+                let plain_bg = matches!(cell.bg, Color::Named(NamedColor::Background));
+                if plain_fg || !s.keep {
+                    hl = *s;
+                    if let Some(c) = s.fg {
+                        fg = self.colour(c);
+                    }
+                }
+                if let Some(c) = s.bg.filter(|_| plain_bg || !s.keep) {
+                    cbg = self.colour(c);
+                }
             }
             text_col += 1;
             if selection.is_some_and(|s| s.contains(pt)) {
@@ -370,8 +422,8 @@ impl Renderer {
                 fill(&mut px, width, (x0, 0, w, ch), cbg);
             }
             if cell.c != ' ' && cell.c != '\t' && !draw_block(&mut px, width, x0, cw, ch, cell.c, fg) {
-                let style = u8::from(cell.flags.contains(Flags::BOLD))
-                    | (u8::from(cell.flags.contains(Flags::ITALIC)) << 1);
+                let style = u8::from(cell.flags.contains(Flags::BOLD) || hl.bold)
+                    | (u8::from(cell.flags.contains(Flags::ITALIC) || hl.italic) << 1);
                 let ascent = self.ascent;
                 for c in
                     std::iter::once(cell.c).chain(cell.zerowidth().unwrap_or(&[]).iter().copied().take(8))
@@ -382,7 +434,7 @@ impl Renderer {
                 }
             }
             let thin = (ch / 16).max(1);
-            if cell.flags.intersects(Flags::ALL_UNDERLINES) || cell.hyperlink().is_some() {
+            if cell.flags.intersects(Flags::ALL_UNDERLINES) || cell.hyperlink().is_some() || hl.underline {
                 let uc = cell.underline_color().map_or(fg, |c| self.rgb(c, t));
                 let y = (self.ascent as usize + 2).min(ch - 1);
                 fill(&mut px, width, (x0, y, w, thin), uc);

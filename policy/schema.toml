@@ -276,7 +276,67 @@ enforced = true
 recommended = true
 category = "Terminal"
 title = "Highlight keywords"
-description = "Colours words such as \"error\" and \"warning\", and addresses, in terminal output."
+description = "Colours words such as \"error\" and \"warning\", and addresses, in terminal output. Turned off by policy, no host or session can turn it on."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.highlight_profile"
+type = "string"
+default = "standard"
+enforced = true
+recommended = true
+show = false
+category = "Terminal"
+title = "Highlighting profile"
+description = "The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation's profile as managed:<id>, or a person's own. Set by policy, hosts and sessions can't choose another. An id that isn't a profile means standard."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.highlight_custom_profiles"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Terminal"
+title = "Highlighting profiles of one's own"
+description = "Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation's are used."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.highlight_import"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Terminal"
+title = "Import highlighting profiles"
+description = "Whether highlighting profiles may be imported from files."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.highlight_export"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Terminal"
+title = "Export highlighting profiles"
+description = "Whether highlighting profiles may be exported to files."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "terminal.highlight_managed_source"
+type = "string"
+default = ""
+enforced = true
+recommended = false
+show = false
+category = "Terminal"
+title = "Managed highlighting profiles"
+description = "Where the organisation's highlighting profiles are: an https:// address, a local path or a shared folder (never http://). It follows policy/highlight-profiles.schema.json; its profiles are offered read-only, with ids that start managed:. Fetched with the managed host directory; empty offers none."
 platforms = ["windows", "linux"]
 
 [[setting]]
