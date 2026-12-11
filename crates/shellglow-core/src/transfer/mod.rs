@@ -7,6 +7,7 @@ pub mod ftp;
 pub mod http;
 pub mod local;
 pub mod net;
+pub mod ops;
 pub mod pattern;
 pub mod policy;
 pub mod queue;
