@@ -54,7 +54,7 @@ written as recommended values, per-machine only).
    | `/S`, `/quiet` | No window and no questions |
    | `/passive` | Progress window only, no questions (the updater uses it) |
    | `/user`, `/machine` | Scope. Neither: ask on the page, or `/user` when silent |
-   | `/dir=<path>` | Install folder (per-machine only) |
+   | `/dir=<path>` | Install folder, under Program Files (per-machine only) |
    | `/UPDATES_CHECK=0\|1`, `/AI_ACCESS=0\|1`, `/LANGUAGE=<tag>` | Recommended policy defaults, per-machine only, the same values the MSI properties wrote; a per-user install ignores them and says so in the log (ADR 0004 M5) |
    | `/log=<file>` | Write a log |
    | `/force-close` | Close a running Shellglow instead of asking |
@@ -64,16 +64,18 @@ written as recommended values, per-machine only).
 
    An unknown flag, or a value that is not valid, stops the program with exit code 2 and a message. Flags are
    never ignored silently. **Exit codes:** 0 done, 2 bad flags, 1602 cancelled by the person, 1603 failed,
-   1638 a newer version is already installed; these are the MSI's numbers, so deployment tools' existing
+   1638 a newer version is already installed, 3010 done but Windows must restart to finish; these are the MSI's numbers, so deployment tools' existing
    handling keeps working. A silent install shows nothing and does not require any acceptance flag.
+   A folder outside Program Files is refused (exit code 2): the application tells the kind of install from its
+   folder, and anywhere else it would not know it was installed for everyone.
 6. **How it installs.** Files go to `%ProgramFiles%\Shellglow` (everyone) or `%LOCALAPPDATA%\Programs\Shellglow`
    (just you), the same folders as the MSIs, so the updater's detection of the install kind is unchanged. The
    setup stages the new files beside the target, verifies them, moves the old ones to a backup folder, moves the
    new ones in, writes the shortcut and registry entries, and only then deletes the backup. Any failure puts the
    backup back (rollback). A journal in the temporary folder lets a crashed run be undone by the next one.
    A running Shellglow (or a `shellglow-mcp` bridge an assistant started) is asked to close, or closed by
-   `/force-close`; a file still held is replaced at the next restart and reported as a notice, as ADR 0019 now
-   does for the MSI.
+   `/force-close`; a file still held is replaced at the next restart, the setup exits with 3010, and the updater
+   reports it as a notice, as ADR 0019 now does for the MSI.
 7. **Registration.** An uninstall entry under `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall`
    (everyone) or `HKCU\...` (just you) named `Shellglow`, with the display name, version, publisher, install
    folder, size, help link, `UninstallString` and `QuietUninstallString`. An existing install of the same scope
@@ -85,13 +87,13 @@ written as recommended values, per-machine only).
    files, shortcut and registry entries (including recommended policy the setup wrote) and then itself, after
    the process ends. Terminal logs in a folder chosen with `terminal.log_folder` are not deleted, and the page
    says so.
-9. **The updater (ADR 0019 item 4, Windows).** It downloads `-x64-setup.exe` or `-arm64-setup.exe` instead of
-   the MSI, verifies it against the signed hash list as before, and the `--finish-update` copy runs
-   `<file> /passive /<scope> /force-close` (scope from where Shellglow is installed), waits, reopens
-   Shellglow, and reads the exit code as it reads `msiexec`'s today. `Install::Msi` and `Install::MsiUser`
-   become `Install::Setup` and `Install::SetupUser`; the install kind is still taken from the install
-   folder. ADR 0004 M6 and ADR 0019's rule that a per-machine install with `updates.check` off disables the
-   updater are unchanged, with "per-machine install" replacing "per-machine MSI".
+9. **The updater (ADR 0019 item 4, Windows).** A per-user install downloads `-x64-setup.exe` or
+   `-arm64-setup.exe` instead of the `-user.msi`, verifies it against the signed hash list as before, and the
+   `--finish-update` copy runs `<file> /passive /user /force-close`, waits, reopens Shellglow, and reads the
+   exit code as it reads `msiexec`'s today. `Install::Msi` and `Install::MsiUser` become `Install::Setup` and
+   `Install::SetupUser`; the install kind is still taken from the install folder. As today, a per-machine
+   install never runs the built-in updater (the organisation updates it), and a policy that turns
+   `updates.check` off stops it for every install.
 10. **Winget and Intune.** The winget manifests become `InstallerType: exe` with `InstallerSwitches` of
     `/S` (silent) and `/passive` (silent with progress), one installer per scope and architecture, and the
     uninstall entry name as the product code. Intune guidance in the policy help is rewritten for a Win32 app:
@@ -104,9 +106,9 @@ written as recommended values, per-machine only).
     failure, and uninstalls through the EXE, silently, in both scopes; the screenshot job renders every page in
     the Slint testing backend. ADR 0007 R3 ("signed Windows MSI/exe") is unchanged in intent: nothing here adds
     signing, and the SHA-256 and Ed25519 checks of ADR 0019 are what vouch for the file.
-12. **Transition.** Shellglow 0.1.0's updater looks for `-x64.msi` and `-arm64.msi` assets and cannot use a
-    setup. The first release with the setup therefore ships **both** the MSIs and the setup, and from the
-    release after that MSIs are no longer built. A 0.1.0 install that misses that release is still told of a
+12. **Transition.** The updater of a 0.1.0 per-user install looks for `-x64-user.msi` and `-arm64-user.msi`
+    assets and cannot use a setup (per-machine installs do not self-update). The first release with the setup therefore ships **both** the MSIs and the setup, and from the
+    release after that MSIs are no longer built. A 0.1.0 per-user install that misses that release is still told of a
     newer version but finds no file to download; its person runs the setup by hand, and the release notes say
     so. For that reason every later setup, not only the first, handles an MSI-installed Shellglow:
     - It stages and verifies all its files before it touches the MSI install, so a damaged setup or a full disk
