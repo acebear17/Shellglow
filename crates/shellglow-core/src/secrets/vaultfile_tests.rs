@@ -4,6 +4,7 @@
 
 use super::*;
 use crate::access::clock::ManualClock;
+use crate::error::VaultError;
 use shellglow_osbind::{MemoryBinding, NoBinding, OneBinding, UserBinding};
 
 const MASTER: &str = "correct horse battery";
@@ -69,7 +70,10 @@ fn a_vault_keeps_its_secrets_across_a_restart_and_only_the_master_password_opens
     assert_eq!(v.status(), VaultStatus::Missing);
     assert_eq!(v.get("x").unwrap(), None, "no vault: nothing kept");
     assert!(v.set("x", &s("one")).is_err(), "a value needs a vault first");
-    assert!(matches!(v.create(&s("too short"), true), Err(Error::Invalid(_))));
+    assert!(matches!(
+        v.create(&s("too short"), true),
+        Err(Error::Vault(VaultError::PasswordTooShort { .. }))
+    ));
     let code = v.create(&s(MASTER), true).unwrap().expect("a recovery code");
     assert_eq!(code.expose().len(), 52 + 12, "{}", code.expose());
     v.set("vault/a", &s("alpha")).unwrap();
@@ -83,7 +87,9 @@ fn a_vault_keeps_its_secrets_across_a_restart_and_only_the_master_password_opens
     let again = w.start();
     assert_eq!(again.status(), VaultStatus::Locked);
     assert_eq!(again.check(), VaultStatus::Locked);
-    assert!(matches!(again.unlock(&s("wrong password!")), Err(Error::Auth(_))));
+    let wrong = again.unlock(&s("wrong password!")).unwrap_err();
+    assert!(matches!(wrong, Error::Vault(VaultError::WrongPassword)), "{wrong}");
+    assert_eq!(wrong.to_string(), "sign-in failed: that password isn't right");
     assert!(!again.is_open());
     again.unlock(&s(MASTER)).unwrap();
     assert_eq!(again.get("vault/a").unwrap(), Some(s("alpha")));
@@ -172,10 +178,16 @@ fn the_recovery_code_opens_the_vault_for_a_new_account_and_ties_it_to_that_one()
     let new_binding = Arc::new(MemoryBinding::new("2000", "m9"));
     let there = w.start_as(Arc::new(OneBinding(new_binding.clone())));
     assert_eq!(there.check(), VaultStatus::OtherAccount);
-    assert!(matches!(there.restore(&s("AAAA-AAAA"), &s("a new master pw")), Err(Error::Invalid(_))));
+    assert!(matches!(
+        there.restore(&s("AAAA-AAAA"), &s("a new master pw")),
+        Err(Error::Vault(VaultError::NotACode))
+    ));
     let mut wrong = code.expose().to_string();
     wrong.replace_range(0..1, if wrong.starts_with('A') { "B" } else { "A" });
-    assert!(matches!(there.restore(&s(&wrong), &s("a new master pw")), Err(Error::Auth(_))));
+    assert!(matches!(
+        there.restore(&s(&wrong), &s("a new master pw")),
+        Err(Error::Vault(VaultError::WrongCode))
+    ));
     // Any case, spaces for dashes.
     let typed = code.expose().to_lowercase().replace('-', " ");
     there.restore(&s(&typed), &s("a new master pw")).unwrap();
@@ -194,7 +206,7 @@ fn policy_can_forbid_recovery_codes() {
     let rules = VaultRules { allow_recovery: false, ..VaultRules::default() };
     let v = w.start_with(rules);
     assert_eq!(v.create(&s(MASTER), true).unwrap(), None);
-    assert!(matches!(v.restore(&s("AAAA"), &s(MASTER)), Err(Error::Denied(_))));
+    assert!(matches!(v.restore(&s("AAAA"), &s(MASTER)), Err(Error::Vault(VaultError::CodesNotAllowed))));
 }
 
 #[test]
@@ -205,7 +217,7 @@ fn without_a_binding_a_vault_is_refused_unless_policy_allows_an_unbound_one() {
     let v = VaultFile::new(VaultPlace::testing(&w.folder, none()), w.clock.clone(), VaultRules::default());
     assert!(!v.can_make(), "said before any password is asked");
     let e = v.create(&s(MASTER), false).unwrap_err();
-    assert_eq!(e.to_string(), format!("not supported: {NO_BINDING}"));
+    assert_eq!(e.to_string(), "not supported: this computer has no way to tie the vault to your account");
     let loose = VaultRules { require_binding: false, ..VaultRules::default() };
     let v = VaultFile::new(VaultPlace::testing(&w.folder, none()), w.clock.clone(), loose);
     assert!(v.can_make());
@@ -266,9 +278,15 @@ fn a_new_or_changed_master_password_needs_ten_characters_whatever_the_rules_say(
     let w = World::new("least");
     // Rules asking for less (a damaged setting) don't lower it.
     let v = w.start_with(VaultRules { min_password: 8, ..VaultRules::default() });
-    assert!(matches!(v.create(&s("123456789"), false), Err(Error::Invalid(_))), "nine is too few");
+    assert!(
+        matches!(v.create(&s("123456789"), false), Err(Error::Vault(VaultError::PasswordTooShort { .. }))),
+        "nine is too few"
+    );
     v.create(&s("1234567890"), false).unwrap();
-    assert!(matches!(v.change_password(&s("1234567890"), &s("abcdefghi")), Err(Error::Invalid(_))));
+    assert!(matches!(
+        v.change_password(&s("1234567890"), &s("abcdefghi")),
+        Err(Error::Vault(VaultError::PasswordTooShort { .. }))
+    ));
     v.change_password(&s("1234567890"), &s("abcdefghij")).unwrap();
     // An organisation may ask for more.
     let more = World::new("least-more");
@@ -290,7 +308,10 @@ fn a_vault_made_with_a_shorter_master_password_still_opens() {
     let again = w.start();
     again.unlock(&s("eight888")).unwrap();
     assert_eq!(again.get("vault/a").unwrap(), Some(s("alpha")));
-    assert!(matches!(again.change_password(&s("eight888"), &s("nine99999")), Err(Error::Invalid(_))));
+    assert!(matches!(
+        again.change_password(&s("eight888"), &s("nine99999")),
+        Err(Error::Vault(VaultError::PasswordTooShort { .. }))
+    ));
     again.change_password(&s("eight888"), &s("ten1234567")).unwrap();
 }
 
@@ -300,7 +321,10 @@ fn a_new_master_password_rewraps_the_key_only_and_the_recovery_code_still_works(
     let v = w.start();
     let code = v.create(&s(MASTER), true).unwrap().unwrap();
     v.set("vault/a", &s("alpha")).unwrap();
-    assert!(matches!(v.change_password(&s("not the master"), &s("brand new master")), Err(Error::Auth(_))));
+    assert!(matches!(
+        v.change_password(&s("not the master"), &s("brand new master")),
+        Err(Error::Vault(VaultError::WrongPassword))
+    ));
     v.change_password(&s(MASTER), &s("brand new master")).unwrap();
     let again = w.start();
     assert!(again.unlock(&s(MASTER)).is_err());
@@ -315,17 +339,26 @@ fn a_new_recovery_code_needs_the_master_password_and_the_old_code_stops_working(
     let v = w.start();
     let old = v.create(&s(MASTER), true).unwrap().unwrap();
     v.set("vault/a", &s("alpha")).unwrap();
-    assert!(matches!(v.new_recovery_code(&s("not the master")), Err(Error::Auth(_))));
+    assert!(matches!(
+        v.new_recovery_code(&s("not the master")),
+        Err(Error::Vault(VaultError::WrongPassword))
+    ));
     let new = v.new_recovery_code(&s(MASTER)).unwrap();
     assert!(looks_like_recovery_code(&new));
     assert!(!looks_like_recovery_code(&s("not a code")));
-    assert!(matches!(w.start().restore(&old, &s("a new master pw")), Err(Error::Auth(_))));
+    assert!(matches!(
+        w.start().restore(&old, &s("a new master pw")),
+        Err(Error::Vault(VaultError::WrongCode))
+    ));
     let there = w.start();
     there.restore(&new, &s("a new master pw")).unwrap();
     assert_eq!(there.get("vault/a").unwrap(), Some(s("alpha")));
     let forbidden = w.start_with(VaultRules { allow_recovery: false, ..VaultRules::default() });
     forbidden.unlock(&s("a new master pw")).unwrap();
-    assert!(matches!(forbidden.new_recovery_code(&s("a new master pw")), Err(Error::Denied(_))));
+    assert!(matches!(
+        forbidden.new_recovery_code(&s("a new master pw")),
+        Err(Error::Vault(VaultError::CodesNotAllowed))
+    ));
 }
 
 #[test]
@@ -355,7 +388,10 @@ fn wrong_passwords_wait_longer_and_longer() {
     v.create(&s(MASTER), false).unwrap();
     v.lock();
     for _ in 0..FREE {
-        assert!(matches!(v.unlock(&s("wrong password!")), Err(Error::Auth(_))));
+        assert!(matches!(
+            v.unlock(&s("wrong password!")),
+            Err(Error::Vault(VaultError::WrongPassword | VaultError::TooManyTries { .. }))
+        ));
     }
     // Now even the right one waits.
     let e = v.unlock(&s(MASTER)).unwrap_err();
@@ -390,7 +426,7 @@ fn after_an_auto_lock_the_right_pin_opens_without_the_master_password() {
     v.lock();
     assert_eq!(v.status(), VaultStatus::PinReady);
     assert!(v.get("vault/a").is_err());
-    assert!(matches!(v.unlock_pin(&s("135790")), Err(Error::Auth(_))));
+    assert!(matches!(v.unlock_pin(&s("135790")), Err(Error::Vault(VaultError::WrongPin))));
     v.unlock_pin(&s("246810")).unwrap();
     assert_eq!(v.get("vault/a").unwrap(), Some(s("alpha")));
     // And again after the next lock.
@@ -411,7 +447,7 @@ fn five_wrong_pins_leave_only_the_master_password() {
     for n in 1..=5 {
         w.clock.advance(15 * 60); // past any back-off
         let e = v.unlock_pin(&s("000000")).unwrap_err();
-        assert!(matches!(e, Error::Auth(_)), "{n}: {e}");
+        assert!(matches!(e, Error::Vault(VaultError::WrongPin | VaultError::PinGone)), "{n}: {e}");
     }
     assert_eq!(v.status(), VaultStatus::Locked);
     w.clock.advance(15 * 60);
@@ -480,7 +516,7 @@ fn turning_the_pin_off_needs_the_vault_open_and_policy_forbidding_it_needs_the_m
     v.unlock(&s(MASTER)).unwrap();
     assert!(!v.has_pin());
     assert!(v.read().unwrap().header.slots.iter().all(|s| s.kind != PIN_KEPT), "pruned from the vault");
-    assert!(matches!(v.set_pin(&s("246810")), Err(Error::Denied(_))));
+    assert!(matches!(v.set_pin(&s("246810")), Err(Error::Vault(VaultError::PinNotAllowed))));
 }
 
 #[test]
@@ -488,16 +524,16 @@ fn a_pin_is_at_least_four_characters_or_what_policy_asks_and_never_the_master_pa
     let w = World::new("pin-rules");
     let v = w.start();
     v.create(&s(MASTER), false).unwrap();
-    assert!(matches!(v.set_pin(&s("123")), Err(Error::Invalid(_))));
-    assert!(matches!(v.set_pin(&s(MASTER)), Err(Error::Invalid(_))));
+    assert!(matches!(v.set_pin(&s("123")), Err(Error::Vault(VaultError::PinTooShort { .. }))));
+    assert!(matches!(v.set_pin(&s(MASTER)), Err(Error::Vault(VaultError::PinIsMaster))));
     v.set_pin(&s("1234")).unwrap();
     // Policy asks for more.
     v.set_rules(VaultRules { pin_min: 8, ..VaultRules::default() });
-    assert!(matches!(v.set_pin(&s("1234567")), Err(Error::Invalid(_))));
+    assert!(matches!(v.set_pin(&s("1234567")), Err(Error::Vault(VaultError::PinTooShort { .. }))));
     v.set_pin(&s("12345678")).unwrap();
     // Rules below 4 or above 12 are held to that range in the core, whatever set them.
     v.set_rules(VaultRules { pin_min: 1, ..VaultRules::default() });
-    assert!(matches!(v.set_pin(&s("123")), Err(Error::Invalid(_))));
+    assert!(matches!(v.set_pin(&s("123")), Err(Error::Vault(VaultError::PinTooShort { .. }))));
     v.set_rules(VaultRules { pin_min: 40, ..VaultRules::default() });
     v.set_pin(&s("123456789012")).unwrap();
 }
@@ -530,7 +566,7 @@ fn the_pin_works_again_in_a_later_run_once_the_master_password_opened_it() {
     let again = w.start();
     assert_eq!(again.check(), VaultStatus::Locked, "the first unlock of a run needs the master password");
     assert!(!again.has_pin());
-    assert!(matches!(again.unlock_pin(&s("246810")), Err(Error::Denied(_))));
+    assert!(matches!(again.unlock_pin(&s("246810")), Err(Error::Vault(VaultError::PasswordNeeded))));
     again.unlock(&s(MASTER)).unwrap();
     assert!(again.has_pin(), "chosen once, kept in the vault");
     again.lock();
@@ -583,7 +619,7 @@ fn without_the_master_password_first_the_pin_opens_shellglow_at_start() {
     let v = w.start_with(no_master_first());
     assert_eq!(v.check(), VaultStatus::PinReady);
     assert!(v.has_pin());
-    assert!(matches!(v.unlock_pin(&s("135790")), Err(Error::Auth(_))));
+    assert!(matches!(v.unlock_pin(&s("135790")), Err(Error::Vault(VaultError::WrongPin))));
     v.unlock_pin(&s("246810")).unwrap();
     assert_eq!(v.get("vault/a").unwrap(), Some(s("alpha")));
     // The same account's vault elsewhere, without B: the file is never believed.
@@ -604,16 +640,19 @@ fn wrong_pins_at_start_are_counted_on_disk_so_quitting_gives_no_more_tries() {
     assert_eq!(v.check(), VaultStatus::PinReady);
     for _ in 0..3 {
         w.clock.advance(15 * 60);
-        assert!(matches!(v.unlock_pin(&s("000000")), Err(Error::Auth(_))));
+        assert!(matches!(v.unlock_pin(&s("000000")), Err(Error::Vault(VaultError::WrongPin))));
     }
     drop(v);
     let v = w.start_with(no_master_first());
     assert_eq!(v.check(), VaultStatus::PinReady);
     w.clock.advance(15 * 60);
-    assert!(matches!(v.unlock_pin(&s("000000")), Err(Error::Auth(_))));
+    assert!(matches!(
+        v.unlock_pin(&s("000000")),
+        Err(Error::Vault(VaultError::PinGone | VaultError::WrongPin))
+    ));
     w.clock.advance(15 * 60);
     let e = v.unlock_pin(&s("000000")).unwrap_err();
-    assert!(matches!(&e, Error::Auth(m) if m.starts_with("too many")), "{e}");
+    assert!(matches!(&e, Error::Vault(VaultError::PinGone)), "{e}");
     assert!(!w.folder.join(START_PIN).exists(), "the DEK under the PIN is gone");
     assert_eq!(v.status(), VaultStatus::Locked);
     w.clock.advance(15 * 60);
@@ -674,7 +713,7 @@ fn the_pin_at_start_stops_after_its_hours_and_its_file_goes() {
     assert_eq!(v.status(), VaultStatus::Locked);
     v.forget_stale_pin();
     assert!(!w.folder.join(START_PIN).exists(), "dropped once its hours are up");
-    assert!(matches!(v.unlock_pin(&s("246810")), Err(Error::Denied(_))));
+    assert!(matches!(v.unlock_pin(&s("246810")), Err(Error::Vault(VaultError::PasswordNeeded))));
     v.unlock(&s(MASTER)).unwrap();
     assert!(w.folder.join(START_PIN).exists(), "back with the master password");
     // A clock set back counts as past the hours.
@@ -818,7 +857,10 @@ fn an_older_copy_put_back_is_refused_and_a_newer_one_is_never_written_over() {
     let second = w2.start();
     second.unlock(&s(MASTER)).unwrap();
     second.set("vault/b", &s("from the second")).unwrap();
-    assert!(matches!(first.set("vault/c", &s("from the first")), Err(Error::Store(_))));
+    assert!(matches!(
+        first.set("vault/c", &s("from the first")),
+        Err(Error::Vault(VaultError::ChangedElsewhere))
+    ));
     let again = w2.start();
     again.unlock(&s(MASTER)).unwrap();
     assert_eq!(again.get("vault/b").unwrap(), Some(s("from the second")));
@@ -831,7 +873,7 @@ fn a_vault_set_aside_by_mistake_comes_back_with_its_recovery_code() {
     let code = v.create(&s(MASTER), true).unwrap().unwrap();
     v.set("vault/a", &s("alpha")).unwrap();
     // Never the vault this run has open.
-    assert!(matches!(v.set_aside(), Err(Error::Denied(_))));
+    assert!(matches!(v.set_aside(), Err(Error::Vault(VaultError::NotTheSame))));
     w.start().set_aside().unwrap();
     assert!(v.has_set_aside());
     let again = w.start();
@@ -864,7 +906,10 @@ fn the_master_password_can_never_become_the_pin() {
     let v = w.start();
     v.create(&s(MASTER), false).unwrap();
     v.set_pin(&s("a pin of twenty chars")).unwrap();
-    assert!(matches!(v.change_password(&s(MASTER), &s("a pin of twenty chars")), Err(Error::Invalid(_))));
+    assert!(matches!(
+        v.change_password(&s(MASTER), &s("a pin of twenty chars")),
+        Err(Error::Vault(VaultError::MasterIsPin))
+    ));
     v.change_password(&s(MASTER), &s("another master pw")).unwrap();
 }
 
@@ -962,7 +1007,7 @@ fn a_vault_from_a_newer_shellglow_is_never_called_damaged_or_replaced() {
     std::fs::write(w.folder.join(FILE), &changed).unwrap();
     let v = w.start();
     assert_eq!(v.check(), VaultStatus::Newer);
-    assert!(matches!(v.replace(&s(MASTER), false), Err(Error::Unsupported(_))));
+    assert!(matches!(v.replace(&s(MASTER), false), Err(Error::Vault(VaultError::Newer))));
     assert_eq!(w.bytes(), changed, "never set aside or written over");
     // A header this version can't parse at all is still damaged.
     let mut broken = newer;
@@ -1035,7 +1080,7 @@ fn a_pin_opens_nothing_once_the_vault_was_restored_elsewhere() {
     // Another copy restores the vault with its recovery code: a new binding secret.
     let other = w.start();
     other.restore(&code, &s("a new master pw")).unwrap();
-    assert!(matches!(v.unlock_pin(&s("246810")), Err(Error::Denied(_))));
+    assert!(matches!(v.unlock_pin(&s("246810")), Err(Error::Vault(VaultError::PasswordNeeded))));
     assert_eq!(v.status(), VaultStatus::Locked, "only the master password is left");
     v.unlock(&s("a new master pw")).unwrap();
 }
@@ -1046,7 +1091,10 @@ fn a_vault_never_grows_past_what_it_can_read_back() {
     let v = w.start();
     v.create(&s(MASTER), false).unwrap();
     let huge = "x".repeat(usize::try_from(MOST_BYTES).unwrap() + 1);
-    assert!(matches!(v.set("vault/huge", &s(&huge)), Err(Error::Store(_))));
+    assert!(matches!(
+        v.set("vault/huge", &s(&huge)),
+        Err(Error::Vault(VaultError::TooLarge | VaultError::SecretTooLong))
+    ));
     v.set("vault/small", &s("fine")).unwrap();
     let again = w.start();
     again.unlock(&s(MASTER)).unwrap();
@@ -1128,7 +1176,7 @@ fn another_vault_put_in_its_place_never_lifts_the_lock() {
     }
     let theirs = w.start().create(&s("their own password"), true).unwrap().unwrap();
     let e = v.unlock(&s("their own password")).unwrap_err();
-    assert!(e.to_string().contains(NOT_THE_SAME), "{e}");
+    assert!(matches!(e, Error::Vault(VaultError::NotTheSame)), "{e}");
     assert!(v.is_locked(), "their vault opens nothing here");
     assert!(v.restore(&theirs, &s("their new password")).is_err());
     assert!(v.is_locked());
@@ -1136,7 +1184,7 @@ fn another_vault_put_in_its_place_never_lifts_the_lock() {
     for name in [FILE, BIND] {
         std::fs::remove_file(w.folder.join(name)).unwrap();
     }
-    assert!(matches!(v.create(&s("their own password"), false), Err(Error::Denied(_))));
+    assert!(matches!(v.create(&s("their own password"), false), Err(Error::Vault(VaultError::NotTheSame))));
     assert!(v.is_locked());
     // The person's own vault, put back, opens as before; and its recovery code still works.
     for name in [FILE, BIND] {
@@ -1212,7 +1260,7 @@ fn a_new_recovery_code_waits_while_the_account_can_t_be_asked() {
     // The binding lost what it sealed (or can't be asked just now).
     w.binding.forget_all();
     let e = v.new_recovery_code(&s(MASTER)).unwrap_err();
-    assert!(e.to_string().contains(ACCOUNT_NOT_CARRIED), "{e}");
+    assert!(matches!(e, Error::Vault(VaultError::AccountNotCarried)), "{e}");
     assert_eq!(w.bytes(), before, "nothing changed");
     v.lock();
     w.start().check_recovery_code(&first).unwrap();
@@ -1246,7 +1294,7 @@ fn a_recovery_code_is_checked_before_a_new_master_password_is_chosen() {
     let mut wrong = code.expose().to_string();
     wrong.replace_range(0..1, if wrong.starts_with('A') { "B" } else { "A" });
     let e = v.check_recovery_code(&s(&wrong)).unwrap_err();
-    assert_eq!(e.to_string(), Error::Auth(WRONG_CODE.into()).to_string());
+    assert!(matches!(e, Error::Vault(VaultError::WrongCode)), "{e}");
     assert!(v.is_locked());
     assert_eq!(w.snapshot(), before, "checking changes nothing");
     assert!(!v.went_without());
@@ -1265,7 +1313,7 @@ fn a_vault_copying_the_id_of_the_one_open_never_lifts_the_lock() {
     // The id and the counter are plain text: a vault of someone else's may copy them. Its key gives it away.
     let header = v.read().unwrap().header;
     let theirs: Key = Zeroizing::new([7; KEY]);
-    assert!(matches!(v.same_key(&header, &theirs), Err(Error::Denied(m)) if m == NOT_THE_SAME));
+    assert!(matches!(v.same_key(&header, &theirs), Err(Error::Vault(VaultError::NotTheSame))));
     v.same_key(&header, &dek).unwrap();
     v.unlock(&s(MASTER)).unwrap();
 }

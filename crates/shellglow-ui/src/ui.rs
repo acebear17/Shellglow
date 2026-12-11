@@ -754,6 +754,9 @@ impl Ui {
         if let Some((id, a)) = crate::outside::words(e) {
             return self.say(id, a, "");
         }
+        if let shellglow_core::Error::Vault(v) = e {
+            return self.vault_words(v);
+        }
         let t = e.to_string();
         let rest = |p: &str| t.strip_prefix(p).unwrap_or(&t).to_string();
         match e {

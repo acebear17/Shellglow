@@ -79,6 +79,7 @@ pub fn error(e: &Error) -> String {
     let (kind, why) = match e {
         Error::Io(e) => return e.to_string(),
         Error::Cancelled => return say("cancelled"),
+        Error::Vault(v) => return error(&v.plain()),
         Error::Connect(m) => ("could not connect: {}", m),
         Error::Auth(m) => ("sign-in failed: {}", m),
         Error::HostKey(m) => ("the server's identity is not trusted: {}", m),

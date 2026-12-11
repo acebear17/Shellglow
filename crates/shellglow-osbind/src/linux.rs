@@ -287,16 +287,16 @@ fn keyring_within<T: Send + 'static>(
         let _ = tx.send(work());
     });
     rx.recv_timeout(SLOW)
-        .unwrap_or_else(|_| Err(BindingError::System("the login keyring didn't answer in time".into())))
+        .unwrap_or_else(|_| Err(BindingError::Keyring("the login keyring didn't answer in time".into())))
 }
 
 fn keyring_said(e: &keyring::Error) -> BindingError {
     match e {
         keyring::Error::NoEntry => BindingError::OtherAccount,
-        keyring::Error::NoStorageAccess(_) => BindingError::System("the login keyring is locked".into()),
+        keyring::Error::NoStorageAccess(_) => BindingError::Keyring("the login keyring is locked".into()),
         // The Secret Service isn't running: that blocks for now, it never means another account.
-        keyring::Error::PlatformFailure(_) => BindingError::System("the login keyring isn't running".into()),
-        _ => BindingError::System("the login keyring didn't answer as expected".into()),
+        keyring::Error::PlatformFailure(_) => BindingError::Keyring("the login keyring isn't running".into()),
+        _ => BindingError::Keyring("the login keyring didn't answer as expected".into()),
     }
 }
 
