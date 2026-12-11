@@ -10,7 +10,8 @@
 //! - On Windows, [`ProgramGroup`]: programs that end together, so what a password manager's program starts
 //!   is stopped with it (ADR 0015).
 //! - On Linux and macOS, [`own_session`] (or [`own_session_outliving`]) and [`stop_group`]: the same for a
-//!   program started in a session of its own (ADR 0015); [`effective_uid`]: the user this process runs as, to check a socket's other end (ADR 0031).
+//!   program started in a session of its own (ADR 0015); [`effective_uid`]: the user this process runs as, to check a socket's other end (ADR 0031);
+//!   [`rename_no_replace`]: another name for a file or folder only while nothing has that name.
 //! - On Windows, [`PipeAccess`]: makes the AI pipe with an access list that lets in this account only (ADR 0018);
 //!   [`pipe_server_is_mine`]: whether a pipe opened was made by a program of this account (ADR 0031).
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
@@ -21,6 +22,8 @@ mod files;
 mod linux;
 #[cfg(unix)]
 mod unix_group;
+#[cfg(unix)]
+mod unix_rename;
 #[cfg(windows)]
 mod windows;
 
@@ -30,6 +33,8 @@ pub use binding::{
 pub use files::{Access, SystemBindings, access, make_private, memory_bytes, vault_folder};
 #[cfg(unix)]
 pub use unix_group::{effective_uid, own_session, own_session_outliving, stop_group};
+#[cfg(unix)]
+pub use unix_rename::rename_no_replace;
 #[cfg(windows)]
 pub use windows::job::{ProgramGroup, START_PAUSED};
 #[cfg(windows)]
