@@ -152,6 +152,26 @@ async fn a_failed_copy_continues_where_it_stopped() {
 }
 
 #[tokio::test]
+async fn a_retry_does_not_continue_a_file_someone_else_wrote_since() {
+    let f = fixture(1);
+    let big: Vec<u8> = (0..CHUNK * 3 + 5).map(|i| (i % 251) as u8).collect();
+    f.a.put("/big", &big, 1);
+    f.b.fail_writes_after(Some(CHUNK * 2 + 10));
+    let status = f.copy("/big", "/big", Ask).await;
+    assert_eq!(status.state, JobState::Failed);
+    assert_eq!(f.b.get("/big").unwrap().len(), CHUNK * 2);
+    // The failed job let the file go; another writer put as many bytes of its own there.
+    f.b.put("/big", &vec![9; CHUNK * 2], 2);
+    f.b.fail_writes_after(None);
+    f.queue.retry(status.id).unwrap();
+    let status = f.over(status.id).await;
+    assert_eq!(status.state, JobState::Done);
+    // Written afresh: none of the other writer's bytes are under this file's end.
+    assert_eq!(f.b.get("/big").unwrap(), big);
+    assert_eq!(status.bytes, status.total_bytes);
+}
+
+#[tokio::test]
 async fn retrying_never_mixes_old_and_new_contents() {
     let f = fixture(1);
     f.a.put("/f", b"new contents", 1);
