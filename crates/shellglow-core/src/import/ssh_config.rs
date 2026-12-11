@@ -293,6 +293,8 @@ fn make_host(b: &mut Builder, settings: &Resolved, name: &str) -> Option<Host> {
     host.options.username = word(settings, "user").filter(|u| check_user(u).is_ok());
     host.options.agent_forwarding = yes(settings, "forwardagent");
     host.options.x11_forwarding = yes(settings, "forwardx11");
+    // OpenSSH's untrusted default is not Shellglow's: only an explicit "no" asks for it.
+    host.options.x11_untrusted = (yes(settings, "forwardx11trusted") == Some(false)).then_some(true);
     host.options.compression = yes(settings, "compression");
     host.options.keepalive_secs = word(settings, "serveraliveinterval").and_then(|s| s.parse().ok());
     host.options.command =
@@ -443,6 +445,9 @@ fn write_host(out: &mut String, bundle: &Bundle, host: &Host, aliases: &str, nam
         ("Compression", o.compression),
     ] {
         line(key, value.map_or("", |v| if v { "yes" } else { "no" }));
+    }
+    if o.x11_untrusted == Some(true) {
+        line("ForwardX11Trusted", "no");
     }
     line("ServerAliveInterval", &o.keepalive_secs.map(|s| s.to_string()).unwrap_or_default());
     let term = o.term.map(|t| ("TERM".to_string(), t));

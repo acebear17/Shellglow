@@ -38,6 +38,7 @@ Eine Verbindung, die sich nicht öffnen lässt, zeigt eine Meldung, die mit eine
 - "the SOCKS proxy ...", "the proxy answered ...", "the proxy command didn't start": Das Problem liegt beim Proxy des Hosts. Prüfen Sie seine Adresse, seinen Port und seine Anmeldung.
 - "... through (ein Jump-Host) ...": Der Jump-Host wurde erreicht, konnte aber den nächsten Host nicht erreichen.
 - "no X server is running": Beim Host ist X11-Weiterleitung eingeschaltet, aber auf diesem Computer läuft kein X-Server. Starten Sie einen, oder schalten Sie die X11-Weiterleitung für den Host aus.
+- Die nicht vertrauenswürdige Weiterleitung konnte nicht eingerichtet werden oder braucht xauth oder einen X-Server: Es wurde nichts weitergeleitet. Installieren Sie xauth, verwenden Sie einen X-Server mit der Erweiterung SECURITY, oder schalten Sie **Nicht vertrauenswürdige X11-Weiterleitung** für den Host aus, wenn Sie dem Server Bildschirm und Tastatur anvertrauen.
 
 Eine Verbindung, die funktioniert hat und später abgebrochen ist, ist etwas anderes: Siehe [Wenn eine Sitzung endet](#trouble-ended).
 

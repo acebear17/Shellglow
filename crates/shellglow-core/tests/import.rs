@@ -165,6 +165,22 @@ fn ssh_config_survives_loops_and_odd_lines() {
 }
 
 #[test]
+fn ssh_config_keeps_x11_untrusted_both_ways() {
+    let read = |line: &str| {
+        let i = import_ssh_config(&format!("Host web\n  ForwardX11 yes\n{line}"));
+        (i.hosts[0].options.x11_untrusted, i)
+    };
+    // Only an explicit "no" says anything: Shellglow forwards as trusted unless told otherwise.
+    assert_eq!(read("  ForwardX11Trusted yes\n").0, None);
+    assert_eq!(read("").0, None);
+    let (untrusted, i) = read("  ForwardX11Trusted no\n");
+    assert_eq!(untrusted, Some(true));
+    let mut bundle = Bundle::default();
+    merge(&mut bundle, i);
+    assert!(export_ssh_config(&bundle).contains("ForwardX11Trusted no"));
+}
+
+#[test]
 fn ssh_config_export_reads_back_the_same() {
     let mut bundle = Bundle::default();
     merge(&mut bundle, import_ssh_config(fixture!("ssh_config")));

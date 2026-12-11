@@ -123,6 +123,7 @@ Como são feitas as ligações SSH. A maioria é o ponto de partida para todos o
 - **Agente SSH**: **Agente do sistema** (o predefinido) usa o agente SSH do seu sistema para as chaves; **Desligado** não o usa.
 - **Reencaminhar o agente SSH**: permite que o servidor remoto use as chaves do seu agente local. Desligado por predefinição.
 - **Reencaminhamento X11**: mostra programas gráficos remotos num servidor X instalado neste computador. Desligado por predefinição.
+- **Reencaminhamento X11 não fidedigno**: o servidor X limita os programas reencaminhados, que assim não conseguem ler outras janelas, as teclas premidas nem a área de transferência dos programas deste computador; alguns programas deixam de funcionar. Precisa do programa xauth e de um servidor X com a extensão SECURITY (no Windows, o xauth é procurado na pasta do VcXsrv ou do Xming e no PATH). Se não for possível configurá-lo, nada é reencaminhado e uma mensagem diz porquê. Desligado por predefinição; um servidor pode ligá-lo para si com **Reencaminhamento X11 não fidedigno** no seu editor.
 - **Compressão**: comprime o tráfego, o que ajuda em ligações lentas. Desligado por predefinição.
 - **Monitorização remota**: mostra o uso de processador, memória, disco e rede do servidor ligado. Ligado por predefinição.
 - **Intervalo de monitorização (segundos)**: deixado como está, os valores atualizam-se pouco mais de uma vez por segundo; quando define um número, atualizam-se a cada tantos segundos.

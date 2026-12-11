@@ -11,6 +11,7 @@ use shellglow_core::fs::FileSystem;
 use shellglow_core::hosts::{self, Arrange, Filter};
 use shellglow_core::model::{Host, Id, Protocol};
 use shellglow_core::secret::Secret;
+use shellglow_core::session::x11::NoUntrusted;
 use shellglow_core::session::{Answer, Question};
 use shellglow_core::{Error, Result};
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
@@ -1668,6 +1669,17 @@ impl Ui {
             }
             Event::Forwards => self.refresh_forwards(),
             Event::Monitor(id) => self.within(self.win_of(&id), || self.refresh_load()),
+            Event::X11Refused(id, why) => self.within(self.win_of(&id), || {
+                let (words, said) = match why {
+                    NoUntrusted::NoServer => ("x11-no-server", String::new()),
+                    NoUntrusted::NoXauth => ("x11-no-xauth", String::new()),
+                    NoUntrusted::Failed(said) => ("x11-failed", said),
+                };
+                let text = self.say(words, &said, "");
+                self.connection_log(&id, &text);
+                // The pane's note goes once the shell is there; this stays long enough to be read.
+                self.toast(&text, 1);
+            }),
             Event::Log(id, line) => self.connection_log(&id, &line),
             Event::Toast(Toast::Done(t)) => self.toast(&t, 0),
             Event::Toast(Toast::Warning(t)) => self.toast(&t, 1),

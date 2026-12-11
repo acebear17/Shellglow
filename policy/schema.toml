@@ -518,6 +518,17 @@ description = "Shows remote graphical programs on an X server installed on this 
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "ssh.x11_untrusted"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "SSH"
+title = "Untrusted X11 forwarding"
+description = "Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "ssh.compression"
 type = "bool"
 default = false

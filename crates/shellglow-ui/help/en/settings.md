@@ -123,6 +123,7 @@ How SSH connections are made. Most of these are the starting point for every hos
 - **SSH agent**: **System agent** (the default) uses your system's SSH agent for keys; **Off** doesn't.
 - **Forward the SSH agent**: lets the remote host use the keys of your local agent. Off by default.
 - **X11 forwarding**: shows remote graphical programs on an X server installed on this computer. Off by default.
+- **Untrusted X11 forwarding**: has the X server limit forwarded programs, so they can't read other windows, keystrokes or the clipboard of programs on this computer; some programs then don't work. It needs the xauth program and an X server with the SECURITY extension (on Windows, xauth is looked for in the VcXsrv or Xming folder and on the PATH). When it can't be set up, nothing is forwarded and a message says why. Off by default; a host can turn it on for itself with **Untrusted X11 forwarding** in its editor.
 - **Compression**: compresses the traffic, which helps on slow links. Off by default.
 - **Remote monitoring**: shows the processor, memory, disk and network use of the connected host. On by default.
 - **Monitoring interval (seconds)**: left as it is, the figures refresh a little more than once a second; once you set a number, they refresh every that many seconds.

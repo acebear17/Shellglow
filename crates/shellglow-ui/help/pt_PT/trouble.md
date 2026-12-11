@@ -38,6 +38,7 @@ Uma ligação que não consegue abrir mostra uma mensagem que começa por uma de
 - "the SOCKS proxy ...", "the proxy answered ...", "the proxy command didn't start": o problema está no proxy do servidor. Verifique o endereço, a porta e o início de sessão do proxy.
 - "... through (um servidor de salto) ...": chegou-se ao servidor de salto, mas ele não conseguiu chegar ao servidor seguinte.
 - "no X server is running": o servidor tem o reencaminhamento X11 ligado, mas não há nenhum servidor X a correr neste computador. Inicie um, ou desligue o reencaminhamento X11 nesse servidor.
+- O reencaminhamento não fidedigno não pôde ser configurado, ou precisa do xauth ou de um servidor X: nada foi reencaminhado. Instale o xauth, use um servidor X com a extensão SECURITY, ou desligue **Reencaminhamento X11 não fidedigno** nesse servidor se lhe confia o ecrã e o teclado.
 
 Uma ligação que funcionou e depois caiu é diferente: consulte [Quando uma sessão termina](#trouble-ended).
 

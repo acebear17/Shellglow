@@ -337,7 +337,7 @@ impl Prompter for Asked {
 }
 
 fn env(dialer: Arc<dyn Dialer>, known: Arc<dyn KnownHosts>, asked: Arc<Asked>) -> Env {
-    Env { dialer, known, prompter: asked }
+    Env { dialer, known, prompter: asked, x11: Arc::new(shellglow_core::session::x11::ThisComputer) }
 }
 
 fn plain_env() -> Env {

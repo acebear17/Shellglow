@@ -480,6 +480,12 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="ssh_x11_untrusted" class="Both" displayName="$(string.ssh_x11_untrusted)" explainText="$(string.ssh_x11_untrusted_help)" presentation="$(presentation.ssh_x11_untrusted)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.x11_untrusted">
+      <parentCategory ref="Cat_SSH" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
     <policy name="ssh_compression" class="Both" displayName="$(string.ssh_compression)" explainText="$(string.ssh_compression_help)" presentation="$(presentation.ssh_compression)" key="SOFTWARE\Policies\Shellglow" valueName="ssh.compression">
       <parentCategory ref="Cat_SSH" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -1619,6 +1625,12 @@
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
     <policy name="ssh_x11_forwarding_recommended" class="Both" displayName="$(string.ssh_x11_forwarding_recommended)" explainText="$(string.ssh_x11_forwarding_recommended_help)" presentation="$(presentation.ssh_x11_forwarding_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.x11_forwarding">
+      <parentCategory ref="Cat_SSH_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ssh_x11_untrusted_recommended" class="Both" displayName="$(string.ssh_x11_untrusted_recommended)" explainText="$(string.ssh_x11_untrusted_recommended_help)" presentation="$(presentation.ssh_x11_untrusted_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ssh.x11_untrusted">
       <parentCategory ref="Cat_SSH_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <enabledValue><decimal value="1" /></enabledValue>

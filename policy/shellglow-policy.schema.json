@@ -896,6 +896,12 @@
       "title": "X11 forwarding",
       "type": "boolean"
     },
+    "ssh.x11_untrusted": {
+      "default": false,
+      "description": "Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up.",
+      "title": "Untrusted X11 forwarding",
+      "type": "boolean"
+    },
     "terminal.activity_marker": {
       "default": true,
       "description": "Shows a marker on background tabs that have new output.",

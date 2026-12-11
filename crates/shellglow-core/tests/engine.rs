@@ -575,3 +575,18 @@ async fn logs_are_kept_before_they_are_deleted_and_deleted_before_they_stop() {
     let left: Vec<String> = w.core.store.logs().unwrap().into_iter().map(|l| l.id).collect();
     assert_eq!(left, ["young"]);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn x11_is_trusted_unless_the_host_or_the_setting_says_otherwise() {
+    use shellglow_policy::Value;
+    let w = world().await;
+    let mut h = w.core.host(&w.host).unwrap();
+    assert!(!w.core.target(&h, 0).await.unwrap().x11_untrusted);
+    h.options.x11_untrusted = Some(true);
+    assert!(w.core.target(&h, 0).await.unwrap().x11_untrusted);
+    w.core.settings.set("ssh.x11_untrusted", Value::Bool(true)).unwrap();
+    h.options.x11_untrusted = None;
+    assert!(w.core.target(&h, 0).await.unwrap().x11_untrusted);
+    h.options.x11_untrusted = Some(false);
+    assert!(!w.core.target(&h, 0).await.unwrap().x11_untrusted);
+}

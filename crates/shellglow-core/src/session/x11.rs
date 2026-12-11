@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Graphical programs over SSH: finds an X server on this computer and guards it with a fresh cookie.
 
+use crate::fs::BoxFuture;
 use crate::{Error, Result};
+use std::ffi::OsString;
+use std::future::Future;
+use std::process::Stdio;
 
 /// Where the X server is.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -121,8 +125,20 @@ fn is_for(d: &Display, family: u16, address: &[u8], host: Option<&[u8]>) -> bool
 /// Entries of family, address, display number, kind and data; each but the first with its length before it.
 /// The first entry for this display, on this host, with a cookie of our kind counts.
 fn cookie_in(all: &[u8], d: &Display, host: Option<&[u8]>) -> Option<zeroize::Zeroizing<Vec<u8>>> {
-    let mut rest = all;
     let number = d.number.to_string();
+    entry_where(all, |family, address, n| {
+        (n.is_empty() || n == number.as_bytes()) && is_for(d, family, address, host)
+    })
+}
+
+/// The cookie of a file that holds only the one just made, however xauth wrote its display.
+fn only_cookie(all: &[u8]) -> Option<zeroize::Zeroizing<Vec<u8>>> {
+    entry_where(all, |_, _, _| true)
+}
+
+/// The data of the first cookie entry that `fits` its family, address and display number.
+fn entry_where(all: &[u8], fits: impl Fn(u16, &[u8], &[u8]) -> bool) -> Option<zeroize::Zeroizing<Vec<u8>>> {
+    let mut rest = all;
     while !rest.is_empty() {
         let family = u16::from_be_bytes([*rest.first()?, *rest.get(1)?]);
         rest = rest.get(2..)?;
@@ -133,14 +149,139 @@ fn cookie_in(all: &[u8], d: &Display, host: Option<&[u8]>) -> Option<zeroize::Ze
             rest = rest.get(2 + len..)?;
         }
         let [address, n, kind, data] = parts;
-        if kind == COOKIE.as_bytes()
-            && (n.is_empty() || n == number.as_bytes())
-            && is_for(d, family, address, host)
-        {
+        if kind == COOKIE.as_bytes() && fits(family, address, n) {
             return Some(zeroize::Zeroizing::new(data.to_vec()));
         }
     }
     None
+}
+
+/// Why untrusted forwarding can't be set up. Nothing is forwarded then: never as trusted instead.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NoUntrusted {
+    /// No X server answers on this computer.
+    NoServer,
+    /// This computer has no xauth program.
+    NoXauth,
+    /// xauth didn't make a cookie, with what it said: an X server without the SECURITY extension, mostly.
+    Failed(String),
+}
+
+impl std::fmt::Display for NoUntrusted {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let why = "untrusted forwarding can't be set up";
+        match self {
+            Self::NoServer => write!(f, "{why}: no X server is running on this computer"),
+            Self::NoXauth => write!(f, "{why}: this computer has no xauth program"),
+            Self::Failed(said) => write!(f, "{why}: xauth made no cookie ({said})"),
+        }
+    }
+}
+
+/// The X side of this computer, injected so tests need neither an X server nor xauth.
+pub trait Local: Send + Sync {
+    fn display(&self) -> Display;
+    /// A cookie the X server treats as untrusted (its SECURITY extension), made now.
+    fn untrusted_cookie<'a>(
+        &'a self,
+        d: &'a Display,
+    ) -> BoxFuture<'a, std::result::Result<zeroize::Zeroizing<Vec<u8>>, NoUntrusted>>;
+}
+
+/// This computer's own X server and xauth.
+pub struct ThisComputer;
+
+impl Local for ThisComputer {
+    fn display(&self) -> Display {
+        from_env()
+    }
+    fn untrusted_cookie<'a>(
+        &'a self,
+        d: &'a Display,
+    ) -> BoxFuture<'a, std::result::Result<zeroize::Zeroizing<Vec<u8>>, NoUntrusted>> {
+        Box::pin(async move {
+            let xauth = find_xauth().ok_or(NoUntrusted::NoXauth)?;
+            generate(d, |args| run(xauth, args)).await
+        })
+    }
+}
+
+/// Where xauth is. The Windows X servers bring their own, and don't put it on the PATH.
+fn find_xauth() -> Option<std::path::PathBuf> {
+    #[cfg(windows)]
+    for (root, within) in [("ProgramFiles", r"VcXsrv\xauth.exe"), ("ProgramFiles(x86)", r"Xming\xauth.exe")] {
+        let at = std::env::var_os(root).map(|r| std::path::PathBuf::from(r).join(within));
+        if let Some(at) = at.filter(|p| p.is_absolute() && p.is_file()) {
+            return Some(at);
+        }
+    }
+    crate::secrets::runner::find_program("xauth")
+}
+
+/// How long xauth has to answer.
+const XAUTH_TIME: std::time::Duration = std::time::Duration::from_secs(10);
+
+async fn run(program: std::path::PathBuf, args: Vec<OsString>) -> std::io::Result<(bool, String)> {
+    let mut c = tokio::process::Command::new(program);
+    c.args(args).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped()).kill_on_drop(true);
+    // No console window.
+    #[cfg(windows)]
+    c.creation_flags(0x0800_0000);
+    let out = tokio::time::timeout(XAUTH_TIME, c.output())
+        .await
+        .map_err(|_| std::io::Error::other("xauth did not answer"))??;
+    Ok((out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned()))
+}
+
+/// A folder only this account can read, gone with all it holds when dropped.
+struct Private(std::path::PathBuf);
+impl Private {
+    fn new() -> std::io::Result<Self> {
+        let name = new_cookie().map_err(std::io::Error::other)?;
+        let at = std::env::temp_dir().join(format!("shellglow-x11-{name}"));
+        #[cfg_attr(not(unix), allow(unused_mut))]
+        let mut made = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        std::os::unix::fs::DirBuilderExt::mode(&mut made, 0o700);
+        made.create(&at)?;
+        Ok(Self(at))
+    }
+}
+impl Drop for Private {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Have xauth make an untrusted cookie for `d`, in a file of its own. The X server forgets it a minute after
+/// no program uses it, so each is used as soon as it is made.
+async fn generate<F: Future<Output = std::io::Result<(bool, String)>>>(
+    d: &Display,
+    xauth: impl FnOnce(Vec<OsString>) -> F,
+) -> std::result::Result<zeroize::Zeroizing<Vec<u8>>, NoUntrusted> {
+    let failed = |e: std::io::Error| NoUntrusted::Failed(last_line(&e.to_string()));
+    let folder = Private::new().map_err(failed)?;
+    let file = folder.0.join("authority");
+    let name = match d.socket {
+        Some(_) => format!(":{}", d.number),
+        None => format!("{}:{}", d.host, d.number),
+    };
+    let mut args: Vec<OsString> = vec!["-q".into(), "-f".into(), file.clone().into()];
+    args.extend(["generate", &name, COOKIE, "untrusted", "timeout", "60"].map(OsString::from));
+    let (ok, said) = xauth(args).await.map_err(failed)?;
+    // Only a cookie that xauth both reported and wrote counts: a failure must never leave the person's own,
+    // trusted, one to be used.
+    let cookie = std::fs::read(&file).ok().map(zeroize::Zeroizing::new).and_then(|all| only_cookie(&all));
+    match cookie {
+        Some(cookie) if ok => Ok(cookie),
+        _ => Err(NoUntrusted::Failed(last_line(&said))),
+    }
+}
+
+/// The last line a program printed, without control characters and no longer than a message should be.
+fn last_line(said: &str) -> String {
+    let line = said.lines().rev().find(|l| !l.trim().is_empty()).unwrap_or_default();
+    line.trim().chars().filter(|c| !c.is_control()).take(200).collect()
 }
 
 /// Read a client's first message and swap our made-up cookie for the real one.
@@ -241,6 +382,56 @@ mod tests {
         let wild = entry(65535, b"", "7", &[6; 16]);
         assert_eq!(cookie_in(&wild, &parse(":7").unwrap(), None).map(|c| c.to_vec()), Some(vec![6; 16]));
     }
+    /// xauth that writes `entry` to the file it is given and ends as told.
+    fn fake_xauth(
+        entry: Vec<u8>,
+        ok: bool,
+        said: &'static str,
+    ) -> impl FnOnce(Vec<std::ffi::OsString>) -> std::future::Ready<std::io::Result<(bool, String)>> {
+        move |args| {
+            let words: Vec<_> = args.iter().map(|a| a.to_string_lossy().into_owned()).collect();
+            assert_eq!(&words[..2], ["-q", "-f"]);
+            assert_eq!(&words[3..], ["generate", ":0", COOKIE, "untrusted", "timeout", "60"]);
+            if !entry.is_empty() {
+                std::fs::write(&args[2], &entry).unwrap();
+            }
+            std::future::ready(Ok((ok, said.to_string())))
+        }
+    }
+    fn local() -> Display {
+        Display { host: "127.0.0.1".into(), number: 0, socket: Some("/tmp/.X11-unix/X0".into()) }
+    }
+
+    #[tokio::test]
+    async fn an_untrusted_cookie_is_the_one_xauth_wrote() {
+        let wrote = entry(256, b"mybox", "0", &[9; 16]);
+        let got = generate(&local(), fake_xauth(wrote, true, "")).await.unwrap();
+        assert_eq!(got.to_vec(), vec![9; 16]);
+    }
+
+    #[tokio::test]
+    async fn a_cookie_xauth_could_not_make_is_never_made_up() {
+        // The X server lacks the SECURITY extension.
+        let said = "xauth: (argv):1:  couldn't query Security extension on display \":0\"\n";
+        for wrote in [Vec::new(), entry(256, b"mybox", "0", &[9; 16])] {
+            let why = generate(&local(), fake_xauth(wrote, false, said)).await.unwrap_err();
+            assert!(matches!(&why, NoUntrusted::Failed(t) if t.contains("Security extension")), "{why:?}");
+        }
+        // It says it went well but wrote nothing.
+        let why = generate(&local(), fake_xauth(Vec::new(), true, "")).await.unwrap_err();
+        assert!(matches!(why, NoUntrusted::Failed(_)), "{why:?}");
+        // It couldn't be started.
+        let why =
+            generate(&local(), |_| std::future::ready(Err(std::io::Error::other("gone")))).await.unwrap_err();
+        assert!(matches!(&why, NoUntrusted::Failed(t) if t.contains("gone")), "{why:?}");
+    }
+
+    #[test]
+    fn what_xauth_says_is_shown_as_one_plain_line() {
+        assert_eq!(last_line("one\n two\u{1b}[31m \n\n"), "two[31m");
+        assert_eq!(last_line(&"x".repeat(500)).len(), 200);
+    }
+
     #[test]
     fn display_numbers_past_the_ports_are_refused() {
         assert_eq!(port_of(&parse(":10").unwrap()), Some(6010));

@@ -230,6 +230,10 @@ impl Ui {
                     || (o.agent_auth.is_none() && set.text("ssh.agent") != "off"),
                 agent_forward: flag(o.agent_forwarding, "ssh.agent_forwarding"),
                 x11: flag(o.x11_forwarding, "ssh.x11_forwarding"),
+                // As the connection decides it: a host or an organisation that asks for it wins.
+                x11_untrusted: o.x11_untrusted == Some(true)
+                    || (set.get("ssh.x11_untrusted").locked && set.bool("ssh.x11_untrusted"))
+                    || flag(o.x11_untrusted, "ssh.x11_untrusted"),
                 compression: flag(o.compression, "ssh.compression"),
                 legacy: flag(o.legacy_algorithms, "ssh.allow_legacy_algorithms"),
                 monitor: flag(o.monitoring, "ssh.monitoring"),
@@ -304,6 +308,10 @@ impl Ui {
         o.agent_auth = if o.agent_auth.is_some() || f.agent != agent_on { Some(f.agent) } else { None };
         o.agent_forwarding = keep(f.agent_forward, o.agent_forwarding, "ssh.agent_forwarding");
         o.x11_forwarding = keep(f.x11, o.x11_forwarding, "ssh.x11_forwarding");
+        // What an organisation holds on isn't written down as the host's own choice.
+        if !set.get("ssh.x11_untrusted").locked {
+            o.x11_untrusted = keep(f.x11_untrusted, o.x11_untrusted, "ssh.x11_untrusted");
+        }
         o.compression = keep(f.compression, o.compression, "ssh.compression");
         o.legacy_algorithms = keep(f.legacy, o.legacy_algorithms, "ssh.allow_legacy_algorithms");
         o.monitoring = keep(f.monitor, o.monitoring, "ssh.monitoring");

@@ -123,6 +123,7 @@ La façon dont les connexions SSH sont établies. La plupart de ces paramètres 
 - **Agent SSH** : **Agent du système** (par défaut) utilise l'agent SSH de votre système pour les clés ; **Désactivé** ne l'utilise pas.
 - **Transférer l'agent SSH** : permet à l'hôte distant d'utiliser les clés de votre agent local. Désactivé par défaut.
 - **Transfert X11** : affiche les programmes graphiques distants sur un serveur X installé sur cet ordinateur. Désactivé par défaut.
+- **Transfert X11 non fiable** : le serveur X limite les programmes transférés, qui ne peuvent alors pas lire les autres fenêtres, les frappes ni le presse-papiers des programmes de cet ordinateur ; certains programmes ne fonctionnent plus. Il faut le programme xauth et un serveur X avec l'extension SECURITY (sous Windows, xauth est cherché dans le dossier de VcXsrv ou de Xming et dans le PATH). Si la mise en place est impossible, rien n'est transféré et un message dit pourquoi. Désactivé par défaut ; un hôte peut l'activer pour lui avec **Transfert X11 non fiable** dans son éditeur.
 - **Compression** : compresse le trafic, ce qui aide sur les liaisons lentes. Désactivé par défaut.
 - **Surveillance à distance** : affiche l'utilisation du processeur, de la mémoire, du disque et du réseau de l'hôte connecté. Activé par défaut.
 - **Intervalle de surveillance (secondes)** : laissés tels quels, les chiffres se rafraîchissent un peu plus d'une fois par seconde ; dès que vous indiquez un nombre, ils se rafraîchissent toutes les tant de secondes.

@@ -35,7 +35,7 @@ Les champs courants viennent en premier :
 Plus bas se trouvent des sections que vous ouvrez en cliquant sur leur nom :
 
 - **Accès** : hôtes de rebond, proxys, **Maintenir la connexion toutes les (secondes)** et une **Référence du gestionnaire de mots de passe** (voir [Hôtes de rebond et proxys](#hosts-jump)).
-- **SSH** : **Utiliser l'agent SSH**, **Transférer l'agent**, **Transférer X11**, **Compression**, **Autoriser les anciens algorithmes** (seulement pour les vieux équipements ; ces algorithmes sont faibles), **Afficher la charge du serveur**, **Exécuter à la place du shell** et **Environnement (NOM=valeur)**.
+- **SSH** : **Utiliser l'agent SSH**, **Transférer l'agent**, **Transférer X11**, **Transfert X11 non fiable** (affiché quand X11 est transféré), **Compression**, **Autoriser les anciens algorithmes** (seulement pour les vieux équipements ; ces algorithmes sont faibles), **Afficher la charge du serveur**, **Exécuter à la place du shell** et **Environnement (NOM=valeur)**.
 - **Terminal** : **Couleurs**, **Surlignage**, **Exécuter à la connexion** (un extrait), **Type de terminal**, **Se reconnecter quand la liaison est coupée**, **Enregistrer la sortie** et **Lecture seule**.
 - **Notes et couleur** : une **Couleur de l'onglet** et vos propres **Notes**.
 

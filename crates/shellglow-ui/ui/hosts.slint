@@ -427,6 +427,7 @@ export component HostSheet inherits Rectangle {
                         Toggle { text: @tr("Use the SSH agent"); value: Api.form.agent; changed(v) => { Api.form.agent = v; } }
                         Toggle { text: @tr("Forward the agent"); note: @tr("The server can use your keys while you are connected."); value: Api.form.agent-forward; changed(v) => { Api.form.agent-forward = v; } }
                         Toggle { text: @tr("Forward X11"); value: Api.form.x11; changed(v) => { Api.form.x11 = v; } }
+                        if Api.form.x11 : Toggle { text: @tr("Untrusted X11 forwarding"); note: @tr("Remote programs get less access to your screen and keyboard. Some may not work."); value: Api.form.x11-untrusted; changed(v) => { Api.form.x11-untrusted = v; } }
                         Toggle { text: @tr("Compression"); value: Api.form.compression; changed(v) => { Api.form.compression = v; } }
                         Toggle { text: @tr("Allow old algorithms"); note: @tr("Only for old devices. They are weak."); value: Api.form.legacy; changed(v) => { Api.form.legacy = v; } }
                         Toggle { text: @tr("Show server load"); value: Api.form.monitor; changed(v) => { Api.form.monitor = v; } }

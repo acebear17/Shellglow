@@ -38,6 +38,7 @@ A connection that can't open shows a message that starts with one of these:
 - "the SOCKS proxy ...", "the proxy answered ...", "the proxy command didn't start": the problem is in the host's proxy. Check its address, port and sign-in.
 - "... through (a jump host) ...": the jump host was reached, but it couldn't reach the next host.
 - "no X server is running": the host has X11 forwarding on, but no X server is running on this computer. Start one, or turn X11 forwarding off for the host.
+- "untrusted forwarding couldn't be set up", or needs xauth or an X server: nothing was forwarded. Install xauth, use an X server that has the SECURITY extension, or turn **Untrusted X11 forwarding** off for the host if you trust the server with your screen and keyboard.
 
 A connection that worked and later dropped is different: see [When a session ends](#trouble-ended).
 

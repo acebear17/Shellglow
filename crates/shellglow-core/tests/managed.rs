@@ -62,6 +62,10 @@ impl shellglow_policy::Source for Org {
 
 fn core(profile: &Path, source: Option<&str>, web: Arc<Intranet>) -> Arc<Core> {
     let policy = source.map_or_else(Default::default, |s| shellglow_policy::Policy::load(&Org(s.into())));
+    core_under(profile, policy, web)
+}
+
+fn core_under(profile: &Path, policy: shellglow_policy::Policy, web: Arc<Intranet>) -> Arc<Core> {
     Core::new(Parts {
         store: Store::memory().unwrap(),
         policy,
@@ -159,4 +163,33 @@ async fn managed_hosts_and_groups_refuse_edit_and_delete() {
     let copy = c.duplicate_host("managed:web1").unwrap();
     let copy = c.host(&copy).unwrap();
     assert!(copy.group.is_none() && !copy.id.starts_with("managed"));
+}
+
+struct X11(bool);
+impl shellglow_policy::Source for X11 {
+    fn read(
+        &self,
+        layer: shellglow_policy::Layer,
+    ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+        if layer != shellglow_policy::Layer::MachineManaged {
+            return Default::default();
+        }
+        [("ssh.x11_untrusted".to_string(), shellglow_policy::RawValue::Bool(self.0))].into()
+    }
+}
+
+/// An organisation can require untrusted X11 forwarding of every host; ruling it out never turns a host
+/// that asks for it into a trusted one.
+#[tokio::test(flavor = "multi_thread")]
+async fn policy_can_require_untrusted_x11_and_never_forces_a_host_to_trusted() {
+    for (locked, host, expected) in
+        [(true, Some(false), true), (false, Some(true), true), (false, None, false)]
+    {
+        let policy = shellglow_policy::Policy::load(&X11(locked));
+        let core = core_under(&profile(), policy, Arc::new(Intranet::default()));
+        let mut h = Host { label: "a".into(), address: "127.0.0.1".into(), ..Host::default() };
+        h.options.x11_untrusted = host;
+        h.options.agent_auth = Some(false);
+        assert_eq!(core.target(&h, 0).await.unwrap().x11_untrusted, expected, "{locked} {host:?}");
+    }
 }

@@ -6470,3 +6470,31 @@ msgstr "{}%"
 msgctxt "ServersPage"
 msgid "{}  ×{}"
 msgstr "{}  ×{}"
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding needs an X server running on this computer."
+msgstr "O reencaminhamento X11 está desligado: o reencaminhamento não fidedigno precisa de um servidor X a correr neste computador."
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."
+msgstr "O reencaminhamento X11 está desligado: o reencaminhamento não fidedigno precisa do programa xauth, que não foi encontrado neste computador."
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
+msgstr "O reencaminhamento X11 está desligado: não foi possível configurar o reencaminhamento não fidedigno. O servidor X pode não ter a extensão SECURITY (xauth: {})."
+
+msgctxt "HostSheet"
+msgid "Untrusted X11 forwarding"
+msgstr "Reencaminhamento X11 não fidedigno"
+
+msgctxt "HostSheet"
+msgid "Remote programs get less access to your screen and keyboard. Some may not work."
+msgstr "Os programas remotos têm menos acesso ao ecrã e ao teclado. Alguns podem não funcionar."
+
+msgctxt "SettingWords"
+msgid "Untrusted X11 forwarding"
+msgstr "Reencaminhamento X11 não fidedigno"
+
+msgctxt "SettingWords"
+msgid "Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up."
+msgstr "Limita o que os programas gráficos reencaminhados podem fazer neste computador. Nada é reencaminhado se o limite não puder ser configurado."

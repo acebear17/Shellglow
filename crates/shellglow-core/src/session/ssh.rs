@@ -59,6 +59,9 @@ pub struct Target {
     pub post_quantum: bool,
     pub agent_forwarding: bool,
     pub x11: bool,
+    /// X11 programs get only what the X server's SECURITY extension allows them; without it, nothing is
+    /// forwarded (ADR 0036).
+    pub x11_untrusted: bool,
     /// How unknown keys are treated: ask, accept new ones, or refuse.
     pub host_keys: HostKeyPolicy,
     /// The algorithms the organisation allows (ADR 0004 M3); none means every one Shellglow offers.
@@ -153,6 +156,7 @@ pub struct Env {
     pub dialer: Arc<dyn Dialer>,
     pub known: Arc<dyn KnownHosts>,
     pub prompter: Arc<dyn Prompter>,
+    pub x11: Arc<dyn x11::Local>,
 }
 
 /// The SHA-256 fingerprint of a base64 key body.
@@ -202,6 +206,8 @@ struct Shared {
     /// Ports forwarded from the server, and where each goes.
     routes: Mutex<HashMap<u32, (Route, watch::Receiver<bool>)>>,
     x11_cookie: Mutex<Option<String>>,
+    /// X11 programs are shown to the X server with an untrusted cookie only.
+    x11_untrusted: std::sync::atomic::AtomicBool,
     agent_ok: std::sync::atomic::AtomicBool,
     refused: Mutex<Option<String>>,
     /// The person was asked about the server's identity, which can take longer than a server waits.
@@ -429,6 +435,8 @@ impl client::Handler for Client {
             reply.reject(ChannelOpenFailure::ResourceShortage).await;
             return Ok(());
         };
+        let env = self.env.clone();
+        let untrusted = self.shared.x11_untrusted.load(std::sync::atomic::Ordering::SeqCst);
         tokio::spawn(async move {
             let _slot = slot;
             reply.accept().await;
@@ -438,10 +446,18 @@ impl client::Handler for Client {
             else {
                 return;
             };
-            let display = x11::from_env();
-            // Reading a file: not on a thread that runs other tasks.
-            let shown = display.clone();
-            let real = tokio::task::spawn_blocking(move || x11::real_cookie(&shown)).await.ok().flatten();
+            let display = env.x11.display();
+            let real = if untrusted {
+                // Without an untrusted cookie the program is let go: never shown the person's own.
+                match env.x11.untrusted_cookie(&display).await {
+                    Ok(cookie) => Some(cookie),
+                    Err(why) => return env.prompter.x11_refused(why),
+                }
+            } else {
+                // Reading a file: not on a thread that runs other tasks.
+                let shown = display.clone();
+                tokio::task::spawn_blocking(move || x11::real_cookie(&shown)).await.ok().flatten()
+            };
             let Ok(Some(msg)) = x11::swap_cookie(&first, &cookie, real.as_ref().map(|r| r.as_slice())) else {
                 return;
             };
@@ -1105,8 +1121,19 @@ impl Ssh {
             let _ = ch.agent_forward(false).await;
         }
         if self.target.x11 {
-            let display = x11::from_env();
-            if x11::available(&display).await {
+            let display = self.env.x11.display();
+            let untrusted = self.target.x11_untrusted;
+            let there = x11::available(&display).await;
+            // Whether an untrusted cookie can be made is found out before the server is offered anything.
+            let refused = match (untrusted, there) {
+                (false, _) => None,
+                (true, false) => Some(x11::NoUntrusted::NoServer),
+                (true, true) => self.env.x11.untrusted_cookie(&display).await.err(),
+            };
+            if let Some(why) = refused {
+                self.env.prompter.x11_refused(why);
+            } else if there {
+                self.shared.x11_untrusted.store(untrusted, std::sync::atomic::Ordering::SeqCst);
                 // One cookie per connection: the server's X11 channels don't say which shell they came from, so
                 // a new cookie for each shell would lock out X programs started in the shells before it.
                 let kept = self.shared.x11_cookie.lock().ok().and_then(|c| c.clone());
@@ -1528,6 +1555,7 @@ mod tests {
             dialer: Arc::new(net::Tcp::default()),
             known: Arc::new(super::super::MemoryKnownHosts::default()),
             prompter: Arc::new(Quiet),
+            x11: Arc::new(x11::ThisComputer),
         };
         (connect(&target, &env).await.unwrap(), delayed)
     }
@@ -1734,6 +1762,7 @@ mod tests {
             dialer: Arc::new(net::Tcp::default()),
             known: Arc::new(super::super::MemoryKnownHosts::default()),
             prompter: Arc::new(Quiet),
+            x11: Arc::new(x11::ThisComputer),
         };
         let target = |ciphers: &[&str]| Target {
             host: "127.0.0.1".into(),
@@ -1806,6 +1835,7 @@ mod tests {
             dialer: Arc::new(net::Tcp::default()),
             known: Arc::new(super::super::MemoryKnownHosts::default()),
             prompter: Arc::new(Quiet),
+            x11: Arc::new(x11::ThisComputer),
         };
         let ssh = connect(&target, &env).await.unwrap();
         // Still connected: nothing to tell yet.
@@ -1833,6 +1863,201 @@ mod tests {
         // Silence is given up on by the caller's clock; a closed channel at once.
         drop(b);
         assert_eq!(x11_hello(&mut a, &fake).await, None);
+    }
+
+    /// An SSH server that notes each X11 request and, asked for a shell, opens one X11 channel back showing
+    /// the cookie it was given.
+    struct WantsX11 {
+        asked: tokio::sync::mpsc::UnboundedSender<String>,
+        cookie: Vec<u8>,
+    }
+    fn x11_hello_bytes(cookie: &[u8]) -> Vec<u8> {
+        let mut v = vec![b'l', 0, 11, 0, 0, 0, 18, 0, 16, 0, 0, 0];
+        v.extend_from_slice(x11::COOKIE.as_bytes());
+        v.extend_from_slice(&[0, 0]);
+        v.extend_from_slice(cookie);
+        v
+    }
+    impl russh::server::Handler for WantsX11 {
+        type Error = russh::Error;
+        async fn auth_password(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<russh::server::Auth, Self::Error> {
+            Ok(russh::server::Auth::Accept)
+        }
+        async fn channel_open_session(
+            &mut self,
+            _: Channel<russh::server::Msg>,
+            reply: russh::server::ChannelOpenHandle,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            reply.accept().await;
+            Ok(())
+        }
+        async fn x11_request(
+            &mut self,
+            _: russh::ChannelId,
+            _: bool,
+            _: &str,
+            cookie: &str,
+            _: u32,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            self.cookie =
+                (0..16).filter_map(|i| u8::from_str_radix(cookie.get(2 * i..2 * i + 2)?, 16).ok()).collect();
+            let _ = self.asked.send(cookie.to_string());
+            Ok(())
+        }
+        async fn shell_request(
+            &mut self,
+            _: russh::ChannelId,
+            session: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            if self.cookie.is_empty() {
+                return Ok(());
+            }
+            let handle = session.handle();
+            let hello = x11_hello_bytes(&self.cookie);
+            tokio::spawn(async move {
+                if let Ok(channel) = handle.channel_open_x11("127.0.0.1", 1).await {
+                    let mut c = channel.into_stream();
+                    let _ = c.write_all(&hello).await;
+                    // Kept open until the other side is done with it.
+                    let _ = c.read(&mut [0u8; 1]).await;
+                }
+            });
+            Ok(())
+        }
+    }
+
+    /// An X server on a port of this computer, with an xauth that answers as told.
+    struct FakeX {
+        port: u16,
+        cookie: std::result::Result<[u8; 16], x11::NoUntrusted>,
+        made: std::sync::atomic::AtomicUsize,
+    }
+    impl x11::Local for FakeX {
+        fn display(&self) -> x11::Display {
+            x11::Display { host: "127.0.0.1".into(), number: self.port - 6000, socket: None }
+        }
+        fn untrusted_cookie<'a>(
+            &'a self,
+            _: &'a x11::Display,
+        ) -> crate::fs::BoxFuture<'a, std::result::Result<zeroize::Zeroizing<Vec<u8>>, x11::NoUntrusted>>
+        {
+            self.made.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let cookie = self.cookie.clone().map(|c| zeroize::Zeroizing::new(c.to_vec()));
+            Box::pin(async move { cookie })
+        }
+    }
+
+    #[derive(Default)]
+    struct Refused(Mutex<Vec<x11::NoUntrusted>>);
+    impl Prompter for Refused {
+        fn ask(&self, _: Question) -> crate::fs::BoxFuture<'_, Answer> {
+            Box::pin(async { Answer::Cancel })
+        }
+        fn log(&self, _: String) {}
+        fn x11_refused(&self, why: x11::NoUntrusted) {
+            self.0.lock().unwrap().push(why);
+        }
+    }
+
+    /// Open a shell with X11 forwarding on. Gives what the server was asked, and the X server's connections.
+    async fn x11_shell(
+        untrusted: bool,
+        cookie: std::result::Result<[u8; 16], x11::NoUntrusted>,
+    ) -> (Option<String>, Option<Vec<u8>>, Vec<x11::NoUntrusted>, usize) {
+        use russh::keys::ssh_key::private::Ed25519Keypair;
+        // A display needs a port from 6000 up: any the system gives is.
+        let screen = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let xport = screen.local_addr().unwrap().port();
+        let (seen, mut programs) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            while let Ok((mut socket, _)) = screen.accept().await {
+                let seen = seen.clone();
+                tokio::spawn(async move {
+                    // 48 bytes with a cookie, 12 when this computer's own X server needs none.
+                    let mut first = vec![0; 1024];
+                    if let Ok(n @ 1..) = socket.read(&mut first).await {
+                        first.truncate(n);
+                        let _ = seen.send(first);
+                    }
+                });
+            }
+        });
+        let config = Arc::new(russh::server::Config {
+            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[9; 32]))],
+            ..Default::default()
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let (asked, mut requests) = tokio::sync::mpsc::unbounded_channel();
+        tokio::spawn(async move {
+            let (socket, _) = listener.accept().await.unwrap();
+            let handler = WantsX11 { asked, cookie: Vec::new() };
+            let session = russh::server::run_stream(config, socket, handler).await.unwrap();
+            let _ = session.await;
+        });
+        let target = Target {
+            host: "127.0.0.1".into(),
+            port,
+            user: "user".into(),
+            password: Some(Secret::new("password")),
+            host_keys: HostKeyPolicy::AcceptNew,
+            x11: true,
+            x11_untrusted: untrusted,
+            ..Target::default()
+        };
+        let refused = Arc::new(Refused::default());
+        let local = Arc::new(FakeX { port: xport, cookie, made: Default::default() });
+        let env = Env {
+            dialer: Arc::new(net::Tcp::default()),
+            known: Arc::new(super::super::MemoryKnownHosts::default()),
+            prompter: refused.clone(),
+            x11: local.clone(),
+        };
+        let ssh = connect(&target, &env).await.unwrap();
+        let shell = ShellRequest { term: "xterm".into(), cols: 80, rows: 24, env: Vec::new(), command: None };
+        let _link = ssh.shell(&shell).await.unwrap();
+        let wait = Duration::from_millis(700);
+        let program = tokio::time::timeout(wait, programs.recv()).await.ok().flatten();
+        let request = requests.try_recv().ok();
+        let why = refused.0.lock().unwrap().clone();
+        let made = local.made.load(std::sync::atomic::Ordering::SeqCst);
+        ssh.close().await;
+        (request, program, why, made)
+    }
+
+    #[tokio::test]
+    async fn untrusted_forwarding_reaches_the_x_server_with_the_untrusted_cookie_only() {
+        let (request, program, why, made) = x11_shell(true, Ok([5; 16])).await;
+        assert!(
+            request.is_some_and(|c| c.len() == 32 && c != "05".repeat(16)),
+            "the server sees a made-up one"
+        );
+        assert!(program.unwrap().ends_with(&[5; 16]));
+        assert!(why.is_empty(), "{why:?}");
+        // Once to know it can be done, once for the program: a cookie left unused is forgotten by the X server.
+        assert_eq!(made, 2);
+    }
+
+    #[tokio::test]
+    async fn untrusted_forwarding_that_cannot_be_set_up_forwards_nothing_and_says_why() {
+        for why in [x11::NoUntrusted::NoXauth, x11::NoUntrusted::Failed("no SECURITY".into())] {
+            let (request, program, said, _) = x11_shell(true, Err(why.clone())).await;
+            assert_eq!((request, program), (None, None), "never as trusted instead");
+            assert_eq!(said, [why]);
+        }
+    }
+
+    #[tokio::test]
+    async fn trusted_forwarding_asks_xauth_for_nothing() {
+        let (request, program, why, made) = x11_shell(false, Err(x11::NoUntrusted::NoXauth)).await;
+        assert!(request.is_some() && program.is_some());
+        assert_eq!((why.len(), made), (0, 0));
     }
 
     #[test]

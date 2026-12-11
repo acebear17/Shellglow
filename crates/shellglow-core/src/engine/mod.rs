@@ -65,6 +65,8 @@ pub enum Event {
     Forwards,
     Monitor(Id),
     Log(Id, String),
+    /// A session asked for untrusted X11 forwarding, which couldn't be set up: nothing is forwarded.
+    X11Refused(Id, crate::session::x11::NoUntrusted),
     Toast(Toast),
     Locked,
     /// Something about a new version changed: [`Core::update_view`] should be read again.
@@ -516,6 +518,7 @@ impl Core {
             dialer: self.dialer.clone(),
             known: Arc::new(self.store.clone()),
             prompter: self.prompter(session),
+            x11: Arc::new(crate::session::x11::ThisComputer),
         }
     }
 
@@ -866,6 +869,8 @@ impl Core {
                 post_quantum: flag(o.post_quantum, "ssh.post_quantum"),
                 agent_forwarding: flag(o.agent_forwarding, "ssh.agent_forwarding"),
                 x11: flag(o.x11_forwarding, "ssh.x11_forwarding"),
+                // A host that asks for it keeps it whatever else says: it only narrows what the server gets.
+                x11_untrusted: o.x11_untrusted == Some(true) || flag(o.x11_untrusted, "ssh.x11_untrusted"),
                 host_keys: match s.text("ssh.strict_host_keys").as_str() {
                     "strict" => HostKeyPolicy::Strict,
                     "accept_new" => HostKeyPolicy::AcceptNew,
@@ -1651,6 +1656,11 @@ impl Prompter for Asker {
     fn log(&self, line: String) {
         if let Some(core) = self.core.upgrade() {
             core.tell(Event::Log(self.session.clone(), line));
+        }
+    }
+    fn x11_refused(&self, why: crate::session::x11::NoUntrusted) {
+        if let Some(core) = self.core.upgrade() {
+            core.tell(Event::X11Refused(self.session.clone(), why));
         }
     }
 }
