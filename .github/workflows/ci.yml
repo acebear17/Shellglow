@@ -21,7 +21,7 @@ env:
   # On Windows, Rust's own linker: far quicker than Microsoft's for the dozens of test programs.
   CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
 jobs:
-  # What the run must check. A change to documentation alone (the guides at the top, the ADRs, the issue
+  # What the run must check. A change to documentation alone (the guides at the top, the ADRs, the privacy pages, the issue
   # forms) builds nothing, so the jobs that build are skipped; a skipped job counts as passed.
   # Also the newest successful run on main, whose budget results a pull request is compared with (ADR 0004 #1).
   baseline:
@@ -38,7 +38,7 @@ jobs:
         env:
           BASE: "${{ github.event.pull_request.base.sha || github.event.before }}"
         run: |
-          docs='^([^/]+\.md|LICENSE|docs/adr/.*|docs/design-principles\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$'
+          docs='^([^/]+\.md|LICENSE|docs/adr/.*|docs/privacy/.*|docs/design-principles\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$'
           if ! files=$(git diff --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           elif printf '%s\n' "$files" | grep -Evq "$docs"; then
