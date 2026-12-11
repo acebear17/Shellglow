@@ -185,7 +185,7 @@ Lá dentro:
 - **crashes**: os relatórios de falha.
 - **audit.jsonl**: o registo do que os programas de IA fizeram (consulte [O registo da IA](#ai-record)).
 
-As palavras-passe e as chaves nunca ficam lá em texto simples. Estão no ficheiro cifrado do cofre, **vault.sgv**, que fica sempre na pasta da sua própria conta: **%APPDATA%\Shellglow** no Windows, **~/.local/share/shellglow** no Linux (ou **$XDG_DATA_HOME/shellglow** se for uma pasta dentro da sua pasta pessoal). Os cofres mais recentes estão na pasta **v2** dentro dela. Uma cópia portátil não leva o cofre.
+As palavras-passe e as chaves nunca ficam lá em texto simples. Estão no ficheiro cifrado do cofre, **vault.sgv**, que fica sempre na pasta da sua própria conta: **%APPDATA%\Shellglow** no Windows, **~/.local/share/shellglow** no Linux (ou **$XDG_DATA_HOME/shellglow** se for uma pasta absoluta dentro da sua pasta pessoal cujo caminho não tenha **..**). Os cofres mais recentes estão na pasta **v2** dentro dela. Uma cópia portátil não leva o cofre.
 
 As políticas definidas pela sua organização ficam noutro sítio (consulte [Políticas](#policies)).
 

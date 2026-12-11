@@ -658,10 +658,13 @@ fn a_link_where_the_new_folder_belongs_is_never_written_through() {
 /// This computer's own bindings, forgetting at the end what the test had them keep (login-keyring items).
 #[derive(Default)]
 struct Tidy {
-    sealed: Arc<Mutex<Vec<Vec<u8>>>>,
+    /// Each item with the kind of binding that sealed it.
+    sealed: Sealed,
 }
 
-struct Noted(Arc<dyn UserBinding>, Arc<Mutex<Vec<Vec<u8>>>>);
+type Sealed = Arc<Mutex<Vec<(BindingKind, Vec<u8>)>>>;
+
+struct Noted(Arc<dyn UserBinding>, Sealed);
 
 impl UserBinding for Noted {
     fn kind(&self) -> BindingKind {
@@ -675,7 +678,7 @@ impl UserBinding for Noted {
     }
     fn seal(&self, secret: &[u8]) -> std::result::Result<Vec<u8>, BindingError> {
         let sealed = self.0.seal(secret)?;
-        self.1.lock().unwrap().push(sealed.clone());
+        self.1.lock().unwrap().push((self.0.kind(), sealed.clone()));
         Ok(sealed)
     }
     fn open(&self, sealed: &[u8]) -> std::result::Result<Zeroizing<Vec<u8>>, BindingError> {
@@ -703,9 +706,11 @@ impl shellglow_osbind::BindingSource for Tidy {
 
 impl Drop for Tidy {
     fn drop(&mut self) {
-        let Ok(binding) = shellglow_osbind::SystemBindings.best() else { return };
-        for sealed in self.sealed.lock().map(|s| s.clone()).unwrap_or_default() {
-            let _ = binding.forget(&sealed);
+        for (kind, sealed) in self.sealed.lock().map(|s| s.clone()).unwrap_or_default() {
+            // Through the binding that sealed it, whatever `best` would pick now.
+            if let Ok(binding) = shellglow_osbind::SystemBindings.of(kind) {
+                let _ = binding.forget(&sealed);
+            }
         }
     }
 }

@@ -5,7 +5,7 @@ O cofre é onde o Shellglow guarda os seus segredos: as palavras-passe que decid
 O cofre é um único ficheiro, guardado na pasta de dados da sua própria conta:
 
 - No Windows: **%APPDATA%\Shellglow\v2\vault.sgv**.
-- No Linux: **~/.local/share/shellglow/v2/vault.sgv**, ou **$XDG_DATA_HOME/shellglow/v2/vault.sgv** se essa variável apontar para uma pasta dentro da sua pasta pessoal.
+- No Linux: **~/.local/share/shellglow/v2/vault.sgv**, ou **$XDG_DATA_HOME/shellglow/v2/vault.sgv** se essa variável apontar para uma pasta absoluta dentro da sua pasta pessoal cujo caminho não tenha **..**; caso contrário, usa-se a primeira.
 
 Um cofre criado pelo Shellglow 0.1.0 fica uma pasta acima, sem **v2**, até escolher uma nova palavra-passe mestra ou um novo PIN.
 
@@ -25,7 +25,7 @@ As letras acentuadas de uma nova palavra-passe mestra ou de um novo PIN contam c
 
 #### Um cofre criado pelo Shellglow 0.1.0
 
-Escolher uma nova palavra-passe mestra ou um novo PIN, ou restaurar com o código de recuperação, muda um cofre assim para a pasta **v2**. Feche primeiro todas as outras instâncias do Shellglow, incluindo as da área de notificação: o que uma cópia antiga guardar depois não aparece aqui. Depois da mudança, o Shellglow 0.1.0 não consegue abrir o cofre. Enquanto não for avisado de que o antigo desapareceu, não use uma versão anterior: o que ela guardar não aparece aqui. Se parte do cofre antigo não puder ser removida, é avisado, e é feita nova tentativa no próximo arranque.
+Escolher uma nova palavra-passe mestra ou um novo PIN, ou restaurar com o código de recuperação, muda um cofre assim para a pasta **v2**. Feche primeiro todas as outras instâncias do Shellglow, incluindo as da área de notificação: o que uma cópia antiga guardar depois não aparece aqui. Depois da mudança, o Shellglow 0.1.0 não consegue abrir o cofre. Não use uma versão anterior do Shellglow depois da mudança: o que ela guardar não aparece aqui. Se parte do cofre antigo não puder ser removida, é avisado, e é feita nova tentativa no próximo arranque.
 
 @index: cofre; palavra-passe mestra; cifrado; segredos; vault.sgv; ligado à sua conta; cópia de segurança
 
