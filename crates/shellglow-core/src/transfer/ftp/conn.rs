@@ -140,7 +140,10 @@ impl Conn {
     async fn sign_in(&mut self) -> Result<()> {
         let mut reply = self.command(&format!("USER {}", self.config.user.clone())).await?;
         if reply.code == 331 {
-            let line = Zeroizing::new(format!("PASS {}", self.config.password.expose()));
+            // Sized at once, so no copy of the password is left behind while it grows.
+            let password = self.config.password.expose();
+            let mut line = Zeroizing::new(String::with_capacity("PASS ".len() + password.len()));
+            line.extend(["PASS ", password]);
             reply = self.command(&line).await?;
         }
         if !matches!(reply.code, 202 | 230 | 232) {
