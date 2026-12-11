@@ -10,7 +10,8 @@ The complete, code-based list of outbound flows is in [docs/privacy/data-flows.m
 
 - Hosts, settings, the encrypted vault, logs, audit records and crash reports are stored in your user profile.
 - A crash report is written to the `crashes` folder in the profile. Shellglow redacts it and never sends it anywhere. You can attach it to an issue yourself if you choose.
-- Secrets live only in the encrypted vault, bound to your operating-system user. Hosts store references, not secret values.
+- Passwords and keys that you save in Shellglow are kept in the encrypted vault, bound to your operating-system user. Hosts store references, not secret values.
+- Terminal logging is off by default. If you turn it on, logs hold what the terminal shows, unencrypted and unredacted, including any secret a remote program prints.
 
 ## Data transfers
 
@@ -32,11 +33,18 @@ Programs that you run inside Shellglow, and file paths on network drives, make t
 
 ## Install-time disclosure
 
-The Windows installers (MSI) currently show no data-transfer notice during installation. [ADR 0034](docs/adr/0034-themed-windows-setup-program.md) proposes a themed setup program that replaces them. Its **What leaves your computer** page would say, before anything is copied, that Shellglow checks GitHub for updates and checks whether saved hosts answer, that nothing else is sent unless you use a feature that connects, and where each is switched off. Silent installs by administrators show nothing. Until that setup exists, this policy and the README are the disclosure.
+The Windows installers (MSI) currently show no data-transfer notice during installation. [ADR 0034](docs/adr/0034-themed-windows-setup-program.md) proposes a themed setup program that replaces them. Its **What leaves your computer** page would say, before anything is copied, that Shellglow checks GitHub for updates and checks whether saved hosts answer, that an organisation's administrator can set a host list or branding images that are fetched in the background, that nothing else is sent unless you use a feature that connects, and where each is switched off. Silent installs by administrators show nothing. Until that setup exists, this policy and the README are the disclosure.
 
 ## Uninstalling
 
-Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. Your profile (hosts, settings, vault, logs) is not removed by the current MSI; delete it yourself to remove all data.
+Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. The current MSI does not remove your data. To remove all of it, delete:
+
+- the profile folder: `%APPDATA%\Shellglow` on Windows, `~/.config/Shellglow` on Linux (or `Shellglow` under `$XDG_CONFIG_HOME`);
+- on Linux, the vault folder `~/.local/share/shellglow`;
+- the folder you chose as **Terminal log folder**, if you chose one.
+
+A portable copy keeps its profile in `Shellglow-Data` next to the program.
+
 ## Changes
 
 Changes to this policy are made in this repository and are visible in its history.

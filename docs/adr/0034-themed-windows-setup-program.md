@@ -41,8 +41,9 @@ written as recommended values, per-machine only).
    "Start Shellglow" choice. Motion follows restraint: only the page change and the progress bar animate, using
    the named motion tokens, and reduced-motion and reduced-transparency settings are honoured.
 4. **The disclosure** is short and links to `PRIVACY.md`: Shellglow checks GitHub for updates (once a day, with
-   its version as the only identifying text) and checks whether saved hosts answer; nothing else is sent unless
-   the person uses a feature that connects; AI features are off until turned on. It names where each is
+   its version as the only identifying text) and checks whether saved hosts answer; an organisation's
+   administrator can also set a host list or branding images that are fetched in the background; nothing else is
+   sent unless the person uses a feature that connects; AI features are off until turned on. It names where each is
    switched off (**Settings**, **Updates**; **Settings**, **Hosts**). It is informational: the setup does not
    change settings, because a per-user install cannot write policy (ADR 0004 M5) and the person's own choices
    belong in the application. A test compares the flows named on the page with `docs/privacy/data-flows.md`.
@@ -82,7 +83,8 @@ written as recommended values, per-machine only).
    (hosts, settings, vault, logs). **Keep is the default**; deleting the vault shows a second confirmation.
    Silent uninstall (`/uninstall /S`) keeps the profile unless `/purge-profile` is given. It removes the program
    files, shortcut and registry entries (including recommended policy the setup wrote) and then itself, after
-   the process ends.
+   the process ends. Terminal logs in a folder chosen with `terminal.log_folder` are not deleted, and the page
+   says so.
 9. **The updater (ADR 0019 item 4, Windows).** It downloads `-x64-setup.exe` or `-arm64-setup.exe` instead of
    the MSI, verifies it against the signed hash list as before, and the `--finish-update` copy runs
    `<file> /passive /<scope> /force-close` (scope from where Shellglow is installed), waits, reopens
@@ -103,10 +105,17 @@ written as recommended values, per-machine only).
     the Slint testing backend. ADR 0007 R3 ("signed Windows MSI/exe") is unchanged in intent: nothing here adds
     signing, and the SHA-256 and Ed25519 checks of ADR 0019 are what vouch for the file.
 12. **Transition.** Shellglow 0.1.0's updater looks for `-x64.msi` and `-arm64.msi` assets and cannot use a
-    setup. The first release with the setup therefore ships **both** the MSIs and the setup. Its updater uses the
-    setup, which finds an MSI-installed Shellglow of the old product code, removes it with `msiexec /x` (same
-    scope, profile untouched) and installs in its place. From the release after that, MSIs are no longer built.
-    A person still on 0.1.0 can reach that release through the MSI it ships.
+    setup. The first release with the setup therefore ships **both** the MSIs and the setup, and from the
+    release after that MSIs are no longer built. A 0.1.0 install that misses that release is still told of a
+    newer version but finds no file to download; its person runs the setup by hand, and the release notes say
+    so. For that reason every later setup, not only the first, handles an MSI-installed Shellglow:
+    - It stages and verifies all its files before it touches the MSI install, so a damaged setup or a full disk
+      changes nothing.
+    - It reads the recommended policy values the per-machine MSI wrote, removes the MSI with `msiexec /x` (same
+      scope, profile untouched) and writes those values back. A policy flag given to the setup wins over the
+      value read.
+    - The removed Windows Installer registration is not restored. If the install fails after the removal, the
+      setup keeps the staged files, the values read and its journal, and the next run finishes the install.
 
 ## Why
 One themed program gives the disclosure a place at install time, matches the application's look, and gives
