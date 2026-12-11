@@ -2713,6 +2713,8 @@ fn settings_end_with_what_this_program_is() {
 fn the_meter_bar_gives_up_its_bars_before_any_word_is_cut_off() {
     let w = world();
     let ui = &w.ui;
+    // The widths below were chosen for the smallest text size.
+    ui.set_setting("ui.text_scale_percent", "100");
     three_tabs(&w);
     ui.pick_tab(0);
     assert_eq!(ui.api().get_page(), "terminal");
