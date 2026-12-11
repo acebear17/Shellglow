@@ -45,6 +45,24 @@ Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD; 
 The Windows installers are not code-signed, so SmartScreen may warn: choose **More info**, then **Run anyway**.
 To check a download, compare its SHA-256 with its line in `SHA256SUMS`.
 
+To uninstall an MSI, open Windows **Settings > Apps > Installed apps**, select **Shellglow**, and choose **Uninstall**.
+
+## Code signing policy
+
+GitHub Actions builds official release binaries only from tagged commits in this repository. Every release requires manual approval in the protected GitHub release environment. Every future Windows signing request also requires manual approval.
+
+| Role | Member | Responsibility |
+| --- | --- | --- |
+| Authors | [acebear17](https://github.com/acebear17) | Maintains the source and build scripts. |
+| Reviewers | [acebear17](https://github.com/acebear17) | Reviews changes from other contributors before merge, including changes to release automation. |
+| Approvers | [acebear17](https://github.com/acebear17) | Verifies the release source and artifacts and approves each release and signing request. |
+
+Shellglow is preparing for the SignPath Foundation program. Attribution for future Foundation-signed releases:
+
+Free code signing provided by [SignPath.io](https://about.signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
+
+See the [privacy policy](PRIVACY.md) for what leaves your device and how to control it.
+
 ## Build
 ```
 cargo build --release

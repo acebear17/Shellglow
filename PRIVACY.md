@@ -1,0 +1,47 @@
+# Privacy policy
+
+Shellglow is an open-source SSH and terminal workspace. This policy covers the Shellglow application for Windows and Linux. It has no accounts, no analytics, no advertising and no automatic crash uploads. The project does not run a server that receives data from the application.
+
+Contact: **TODO: the owner adds a contact address here.**
+
+The complete, code-based list of outbound flows is in [docs/privacy/data-flows.md](docs/privacy/data-flows.md). That file is the reference; this page summarises it.
+
+## What stays on your computer
+
+- Hosts, settings, the encrypted vault, logs, audit records and crash reports are stored in your user profile.
+- A crash report is written to the `crashes` folder in the profile. Shellglow redacts it and never sends it anywhere. You can attach it to an issue yourself if you choose.
+- Secrets live only in the encrypted vault, bound to your operating-system user. Hosts store references, not secret values.
+
+## Data transfers
+
+Shellglow sends data off your computer only in the cases below. Every network peer can also see your IP address and the time of the connection.
+
+| Transfer | What is sent, to whom | When | How to turn it off |
+| --- | --- | --- | --- |
+| Update check | An HTTPS request for the latest release to `api.github.com`, with the user agent `Shellglow/<version>`. Downloads come from GitHub release hosts. | About 20 seconds after start, then daily; on a manual check | **Settings > Updates > Check for updates**. An administrator can disable updates by policy. |
+| Reachability checks | A DNS lookup and a TCP connection to the service port of saved hosts. No login or application data is sent. | Startup, periodically, and after a connection fails. On by default. | `hosts.check_reachability` in **Settings > Hosts**. |
+| Organisation-managed sources | A request to the HTTPS server or network share your administrator configured, for branding images and the host list. | In the background, only when an administrator has set a source | Administrator only: clear `hosts.managed_source` and the branding paths. There is no end-user switch for enforced sources. |
+| Connections you open | Your input, commands, files and credentials, to the host, proxy, jump host or forwarded destination you choose. | While you use the connection | Disconnect, or do not connect. |
+| Network tools and servers you run | Probe packets from the scanners, ping, DNS, WHOIS (to `whois.iana.org` and its referrals), HTTP timing and Wake-on-LAN; replies from built-in servers to clients that reach them. | Only when you start the tool or server | Do not start it, or stop it. Policy can restrict the scanners and Wake-on-LAN. |
+| Password managers | Shellglow runs the local `op`, `pass-cli` or `bw` program, or talks to a Passbolt server you configured. Those programs contact their own service. | Only for managers you enabled and hosts that use them | **Settings > Password managers**: turn off the manager. |
+| AI Assist | Recent terminal output, folder, system, prompt, typed text and, for failures, the command and exit status, with recognised secrets masked, passed to the AI program you picked (Claude Code, Codex, Gemini CLI or a local Ollama). That program may send it to its provider. | Only when AI Assist is configured and enabled | Turn off **AI Assist**; choose a local Ollama model to keep inference on your machine. |
+| AI access (MCP) | Results of tools an AI program you authorised calls, which can include host details, command output and file contents. | Only when you turn AI access on and permit the program. Off by default. | Turn off AI access, or revoke the program's permissions. **Assistants on the web** is a separate switch and is off by default; a tunnel you open relays traffic through its operator. |
+| Installation help | A browser request to a password manager's download site, or, if you confirm **Install it for me** for Proton Pass, a download from `proton.me`. | Only when you ask for it | Do not press the button or open the link. |
+
+Programs that you run inside Shellglow, and file paths on network drives, make their own connections. Shellglow cannot switch those off for you.
+
+## Install-time disclosure plan
+
+The Windows installers (MSI) currently show no data-transfer notice during installation. The plan, which needs the owner's approval and an ADR before it is built:
+
+1. Show a short notice in the installer, before files are copied, linking to this policy. It will say that the application checks GitHub for updates and checks the reachability of saved hosts, and that nothing else is sent unless you use a feature that connects.
+2. Offer the per-machine MSI properties `SHELLGLOW_UPDATES_CHECK`, `SHELLGLOW_AI_ACCESS` and `SHELLGLOW_LANGUAGE` so administrators can set recommended values at install.
+3. Until the notice exists, the README and this policy are the disclosure. The README links here.
+
+## Uninstalling
+
+Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. Your profile (hosts, settings, vault, logs) is yours and is not removed by the MSI; delete it yourself to remove all data.
+
+## Changes
+
+Changes to this policy are made in this repository and are visible in its history.
