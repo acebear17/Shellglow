@@ -615,25 +615,40 @@ fn still_at(file: &std::fs::File, path: &std::path::Path) -> bool {
     let (Ok(open), Ok(named)) = (file.metadata(), std::fs::symlink_metadata(path)) else { return false };
     (open.dev(), open.ino()) == (named.dev(), named.ino())
 }
-/// Removes `path` while it still names `file`. The system has no way to do both at once, so the file is first
-/// moved to a name nobody else knows and looked at again there: one that took the name in between is put back,
-/// or left under that other name where it can't be, but never removed. `between` runs after the first look.
+/// Removes `path` while it still names `file`. The system has no way to do both at once, so what has the name
+/// is first moved beside it and looked at again there: one that took the name in between is put back, or stays
+/// beside it where it can't be, but never removed. `between` runs after the first look.
 #[cfg(unix)]
 fn remove_if_ours(file: &std::fs::File, path: &std::path::Path, between: impl FnOnce()) {
     if !still_at(file, path) {
         return;
     }
     between();
-    let Some(name) = random_hex(16) else { return };
-    let aside = path.with_file_name(format!(".shellglow-removing-{name}"));
-    if std::fs::rename(path, &aside).is_err() {
-        return;
-    }
+    let Some(aside) = move_aside(path, || random_hex(4)) else { return };
     if still_at(file, &aside) {
         let _ = std::fs::remove_file(&aside);
     } else {
-        put_back(&aside, path, || random_hex(4));
+        put_back(&aside, path);
     }
+}
+/// Moves what `path` names to a name beside it that nothing has, and says which: `report` becomes
+/// `report.displaced-` and a tag from `tags`. Never a hidden name, and one that says what it was called: should
+/// this process end before it is removed or put back, its owner finds it right where it was. Nothing already
+/// under such a name is replaced: another tag is asked for. With no name to be had, nothing is moved.
+#[cfg(unix)]
+fn move_aside(
+    path: &std::path::Path,
+    mut tags: impl FnMut() -> Option<String>,
+) -> Option<std::path::PathBuf> {
+    let was = path.file_name()?.to_string_lossy().into_owned();
+    for _ in 0..DISPLACED_TRIES {
+        let aside = path.with_file_name(displaced_name(&was, &tags()?));
+        // A rename replaces what is there, so only to a name nothing has.
+        if std::fs::symlink_metadata(&aside).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
+            return std::fs::rename(path, &aside).ok().map(|()| aside);
+        }
+    }
+    None
 }
 /// That many random bytes, written as hexadecimal digits.
 #[cfg(unix)]
@@ -642,34 +657,21 @@ fn random_hex(bytes: usize) -> Option<String> {
     getrandom::fill(&mut random).ok()?;
     Some(random.iter().map(|b| format!("{b:02x}")).collect())
 }
-/// How many other names are tried for what can't go back, when the one made for it is taken.
+/// How many names are tried for what is moved aside, when the one made for it is taken.
 #[cfg(unix)]
 const DISPLACED_TRIES: usize = 16;
 /// Gives back what took the name while it was looked at, never over what has the name by now. What can't go
-/// back is left beside the name under one that is not hidden and says what it was called, where its owner
-/// can find it: `report` becomes `report.displaced-` and a tag from `tags`. Nothing already under such a name
-/// is replaced either: another tag is asked for. What can go nowhere stays where it was moved aside, and the
-/// log says where that is.
+/// back stays beside the name where it was moved aside, which is not hidden and says what it was called, and
+/// the log says where that is.
 #[cfg(unix)]
-fn put_back(aside: &std::path::Path, path: &std::path::Path, mut tags: impl FnMut() -> Option<String>) {
+fn put_back(aside: &std::path::Path, path: &std::path::Path) {
     let folder = std::fs::symlink_metadata(aside).is_ok_and(|m| m.is_dir());
-    if move_to_free_name(aside, path, folder).is_ok() {
-        return;
+    if let Err(why) = move_to_free_name(aside, path, folder) {
+        log::warn!(
+            "what took the place of a cancelled download couldn't go back to its name, and stays at {}: {why}",
+            aside.display()
+        );
     }
-    let was = path.file_name().unwrap_or_default().to_string_lossy().into_owned();
-    let mut problem = None;
-    for _ in 0..DISPLACED_TRIES {
-        let Some(tag) = tags() else { break };
-        match move_to_free_name(aside, &path.with_file_name(displaced_name(&was, &tag)), folder) {
-            Ok(()) => return,
-            Err(e) => problem = Some(e),
-        }
-    }
-    let why = problem.map_or_else(|| "no name could be made for it".to_string(), |e| e.to_string());
-    log::warn!(
-        "what took the place of a cancelled download couldn't be given a name beside it, and stays at {}: {why}",
-        aside.display()
-    );
 }
 /// Moves `from` to `to` only while nothing has that name. A file goes by a link, which the system refuses
 /// over anything. A folder can't be linked, and a rename would replace an empty folder made there meanwhile,
@@ -789,75 +791,104 @@ mod tests {
     }
     #[cfg(unix)]
     #[test]
-    fn what_cannot_be_put_back_is_left_beside_the_name_where_it_can_be_found() {
+    fn ending_right_after_the_move_aside_leaves_it_in_plain_sight_beside_its_name() {
         let dir = profile();
         let path = dir.join("report");
-        // Each was moved aside by the cleanup, and the name was taken again before it could go back.
         for folder in [false, true] {
-            let aside = dir.join(".shellglow-removing-0123456789abcdef");
+            // What took the name of the download, as the cleanup finds it.
             if folder {
-                std::fs::create_dir(&aside).unwrap();
-                std::fs::write(aside.join("inside"), "displaced").unwrap();
+                std::fs::create_dir(&path).unwrap();
+                std::fs::write(path.join("inside"), "another").unwrap();
             } else {
-                std::fs::write(&aside, "displaced").unwrap();
+                std::fs::write(&path, "another").unwrap();
             }
-            std::fs::write(&path, "newer").unwrap();
-            put_back(&aside, &path, || Some("01234567".into()));
-            assert_eq!(std::fs::read_to_string(&path).unwrap(), "newer");
-            let kept = dir.join("report.displaced-01234567");
-            let found = if folder { kept.join("inside") } else { kept.clone() };
-            assert_eq!(std::fs::read_to_string(found).unwrap(), "displaced");
+            // All that is done if the process ends here: nothing is hidden, and the name says whose it was.
+            let aside = move_aside(&path, || Some("01234567".into())).unwrap();
+            assert_eq!(aside, dir.join("report.displaced-01234567"));
+            let names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+            assert_eq!(names, ["report.displaced-01234567"]);
+            let found = if folder { aside.join("inside") } else { aside.clone() };
+            assert_eq!(std::fs::read_to_string(found).unwrap(), "another");
+            // And when it goes on, it is given back.
+            put_back(&aside, &path);
+            let back = if folder { path.join("inside") } else { path.clone() };
+            assert_eq!(std::fs::read_to_string(back).unwrap(), "another");
             assert!(!aside.exists());
             if folder {
-                std::fs::remove_dir_all(&kept).unwrap();
+                std::fs::remove_dir_all(&path).unwrap();
             } else {
-                std::fs::remove_file(&kept).unwrap();
+                std::fs::remove_file(&path).unwrap();
             }
         }
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[cfg(unix)]
     #[test]
-    fn what_is_left_beside_the_name_never_replaces_what_is_already_called_that() {
+    fn what_cannot_be_put_back_stays_beside_the_name_where_it_can_be_found() {
         let dir = profile();
         let path = dir.join("report");
+        // Each was moved aside by the cleanup, and the name was taken again before it could go back.
         for folder in [false, true] {
-            let aside = dir.join(".shellglow-removing-0123456789abcdef");
-            // Something is already called what the first tag gives: a file, or a folder with nothing in it.
-            let taken = dir.join("report.displaced-01234567");
+            let aside = dir.join("report.displaced-01234567");
             if folder {
                 std::fs::create_dir(&aside).unwrap();
                 std::fs::write(aside.join("inside"), "displaced").unwrap();
-                std::fs::create_dir(&taken).unwrap();
             } else {
                 std::fs::write(&aside, "displaced").unwrap();
+            }
+            std::fs::write(&path, "newer").unwrap();
+            put_back(&aside, &path);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "newer");
+            let found = if folder { aside.join("inside") } else { aside.clone() };
+            assert_eq!(std::fs::read_to_string(found).unwrap(), "displaced");
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+            if folder {
+                std::fs::remove_dir_all(&aside).unwrap();
+            } else {
+                std::fs::remove_file(&aside).unwrap();
+            }
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[cfg(unix)]
+    #[test]
+    fn what_is_moved_aside_never_replaces_what_is_already_called_that() {
+        let dir = profile();
+        let path = dir.join("report");
+        for folder in [false, true] {
+            // Something is already called what the first tag gives: a file, or a folder with nothing in it.
+            let taken = dir.join("report.displaced-01234567");
+            if folder {
+                std::fs::create_dir(&path).unwrap();
+                std::fs::write(path.join("inside"), "another").unwrap();
+                std::fs::create_dir(&taken).unwrap();
+            } else {
+                std::fs::write(&path, "another").unwrap();
                 std::fs::write(&taken, "earlier").unwrap();
             }
             let was = std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&taken).unwrap());
-            std::fs::write(&path, "newer").unwrap();
             let mut tags = ["01234567", "89abcdef"].into_iter();
-            put_back(&aside, &path, || tags.next().map(String::from));
+            let aside = move_aside(&path, || tags.next().map(String::from)).unwrap();
+            assert_eq!(aside, dir.join("report.displaced-89abcdef"));
             assert_eq!(std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&taken).unwrap()), was);
-            let kept = dir.join("report.displaced-89abcdef");
             if folder {
                 assert_eq!(std::fs::read_dir(&taken).unwrap().count(), 0);
-                assert_eq!(std::fs::read_to_string(kept.join("inside")).unwrap(), "displaced");
-                std::fs::remove_dir_all(&kept).unwrap();
+                assert_eq!(std::fs::read_to_string(aside.join("inside")).unwrap(), "another");
+                std::fs::remove_dir_all(&aside).unwrap();
                 std::fs::remove_dir(&taken).unwrap();
             } else {
                 assert_eq!(std::fs::read_to_string(&taken).unwrap(), "earlier");
-                assert_eq!(std::fs::read_to_string(&kept).unwrap(), "displaced");
-                std::fs::remove_file(&kept).unwrap();
+                assert_eq!(std::fs::read_to_string(&aside).unwrap(), "another");
+                std::fs::remove_file(&aside).unwrap();
                 std::fs::remove_file(&taken).unwrap();
             }
-            assert!(!aside.exists());
+            assert!(!path.exists());
         }
-        // With every name taken it stays where it was moved aside, and nothing is lost.
-        let aside = dir.join(".shellglow-removing-0123456789abcdef");
-        std::fs::write(&aside, "displaced").unwrap();
+        // With every name taken nothing is moved at all, not even the download itself, and nothing is lost.
+        let file = std::fs::File::create(&path).unwrap();
         std::fs::write(dir.join("report.displaced-01234567"), "earlier").unwrap();
-        put_back(&aside, &path, || Some("01234567".into()));
-        assert_eq!(std::fs::read_to_string(&aside).unwrap(), "displaced");
+        assert!(move_aside(&path, || Some("01234567".into())).is_none());
+        assert!(still_at(&file, &path));
         assert_eq!(std::fs::read_to_string(dir.join("report.displaced-01234567")).unwrap(), "earlier");
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -865,7 +896,7 @@ mod tests {
     #[test]
     fn a_folder_is_never_moved_over_an_empty_one_made_there_meanwhile() {
         let dir = profile();
-        let (aside, path) = (dir.join("aside"), dir.join("report"));
+        let (aside, path) = (dir.join("report.displaced-01234567"), dir.join("report"));
         std::fs::create_dir(&aside).unwrap();
         std::fs::write(aside.join("inside"), "older").unwrap();
         // Made after the name was last seen free. A rename alone would replace it, empty as it is.
@@ -875,26 +906,29 @@ mod tests {
         assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
         assert_eq!(std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap()), newer);
         assert_eq!(std::fs::read_to_string(aside.join("inside")).unwrap(), "older");
-        // So what was moved aside goes beside it instead.
-        put_back(&aside, &path, || Some("01234567".into()));
+        // So what was moved aside stays beside it instead.
+        put_back(&aside, &path);
         assert_eq!(std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap()), newer);
-        let kept = dir.join("report.displaced-01234567").join("inside");
-        assert_eq!(std::fs::read_to_string(kept).unwrap(), "older");
+        assert_eq!(std::fs::read_dir(&path).unwrap().count(), 0);
+        assert_eq!(std::fs::read_to_string(aside.join("inside")).unwrap(), "older");
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[cfg(unix)]
     #[test]
-    fn a_long_name_in_another_script_is_still_left_beside_itself() {
+    fn a_long_name_in_another_script_is_still_moved_beside_itself() {
         let dir = profile();
         // 240 bytes: a name the system takes, with no room left for the tag.
         let name = "界".repeat(80);
-        let (aside, path) = (dir.join(".shellglow-removing-0123456789abcdef"), dir.join(&name));
-        std::fs::write(&aside, "displaced").unwrap();
-        std::fs::write(&path, "newer").unwrap();
-        put_back(&aside, &path, || Some("01234567".into()));
+        let path = dir.join(&name);
+        std::fs::write(&path, "another").unwrap();
+        let aside = move_aside(&path, || Some("01234567".into())).unwrap();
+        assert_eq!(aside, dir.join(displaced_name(&name, "01234567")));
+        assert_eq!(std::fs::read_to_string(&aside).unwrap(), "another");
+        assert!(!path.exists());
+        // And goes back under the whole name.
+        put_back(&aside, &path);
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "another");
         assert!(!aside.exists());
-        let kept = dir.join(displaced_name(&name, "01234567"));
-        assert_eq!(std::fs::read_to_string(kept).unwrap(), "displaced");
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
