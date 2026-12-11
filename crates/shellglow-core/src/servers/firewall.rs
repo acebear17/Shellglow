@@ -1574,21 +1574,40 @@ fn names_of(list: &[Opening], public: bool) -> String {
     list.iter().map(Opening::rule_name).chain(public).map(|n| format!("'{n}'")).collect::<Vec<_>>().join(",")
 }
 
-/// Rules that block this program on private and work networks would win over its own: they go (Windows makes them
-/// when its own question is answered "Cancel"); one that also covered Public still blocks, there. A blocking rule
-/// set by an administrator's policy can't be taken away from here.
-const UNBLOCK: &str = "$gone = @($mine | Where-Object { $_.Action -eq 'Block' -and [string]$_.Profile -match \
-     'Any|Private|Domain' }); $gone | Remove-NetFirewallRule; if (@($gone | Where-Object { [string]$_.Profile -match \
-     'Any|Public' }).Count -gt 0) { New-NetFirewallRule -DisplayName 'Shellglow' -Direction Inbound -Action Block \
-     -Program $p -Profile Public | Out-Null };";
+/// Take away the rules that would win over Shellglow's own for `new`: those that block this program on private
+/// and work networks, for a protocol and port being opened, from any address (Windows makes such when its own
+/// question is answered "Cancel"). Any other blocking rule is left as it is. One that also covered Public is
+/// narrowed to Public, so it still blocks there what it blocked, and no more. A blocking rule set by an
+/// administrator's policy can't be taken away from here.
+fn unblock(new: &[Opening]) -> String {
+    let wanted: Vec<String> = new
+        .iter()
+        .map(|o| format!("@{{ t = '{}'; a = {}; b = {} }}", o.protocol.name(), o.first, o.last))
+        .collect();
+    format!(
+        "$want = @({}); \
+         $wins = {{ param($r) if ([string]($r | Get-NetFirewallAddressFilter).RemoteAddress -ne 'Any') \
+         {{ return $false }}; $f = $r | Get-NetFirewallPortFilter; foreach ($w in $want) {{ \
+         if (@('Any', $w.t) -notcontains [string]$f.Protocol) {{ continue }}; \
+         foreach ($l in @($f.LocalPort)) {{ $e = ([string]$l).Split('-'); if ([string]$l -eq 'Any' -or \
+         ($e[0] -match '^[0-9]+$' -and [int]$e[0] -le $w.b -and [int]$e[-1] -ge $w.a)) {{ return $true }} }} }}; \
+         return $false }}; \
+         $gone = @($mine | Where-Object {{ $_.Action -eq 'Block' -and [string]$_.Profile -match \
+         'Any|Private|Domain' -and (& $wins $_) }}); \
+         $gone | Where-Object {{ [string]$_.Profile -match 'Any|Public' }} | Set-NetFirewallRule -Profile Public; \
+         $gone | Where-Object {{ [string]$_.Profile -notmatch 'Any|Public' }} | Remove-NetFirewallRule;",
+        wanted.join(",")
+    )
+}
 
 /// Let in exactly these ports and protocols, for this program, on private and work networks. A rule of the same
 /// name there from before is replaced, never doubled.
 fn open_script(program: &Path, new: &[Opening]) -> String {
     let mut s = format!(
-        "$ErrorActionPreference = 'Stop'; {} {UNBLOCK} @($mine | Where-Object {{ $_.Group -eq $g -and \
+        "$ErrorActionPreference = 'Stop'; {} {} @($mine | Where-Object {{ $_.Group -eq $g -and \
          $_.DisplayName -in @({}) }}) | Remove-NetFirewallRule;",
         rules_of(&decoded_path(program), "PersistentStore"),
+        unblock(new),
         names_of(new, true)
     );
     s.push_str(&format!(

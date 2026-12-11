@@ -176,9 +176,55 @@ fn the_windows_rule_is_for_this_program_this_port_and_private_networks() {
          Block -Program $p -Profile Public | Out-Null;"
     ));
     assert!(s.contains("$g = 'Shellglow servers';") && s.contains("-PolicyStore PersistentStore"), "{s}");
-    // Blocking rules on private networks would win over it; one that covered Public still blocks there.
+    // Blocking rules on private networks would win over it; one that covered Public still blocks there, as
+    // the rule it was: never a new one, which would block every port of the program for good.
     assert!(
-        s.contains("-match 'Any|Private|Domain'") && s.contains("-Action Block -Program $p -Profile Public")
+        s.contains("-match 'Any|Private|Domain'") && s.contains("| Set-NetFirewallRule -Profile Public;")
+    );
+    assert!(!s.contains("-DisplayName 'Shellglow' "), "{s}");
+}
+
+/// The part that takes away blocking rules, run by Windows' own PowerShell on made-up rules: the firewall's
+/// commands are replaced by functions of the same names, so this computer's rules are never read or changed.
+#[cfg(windows)]
+#[test]
+fn only_blocking_rules_that_would_win_are_taken_away() {
+    let mut script = String::from(
+        "$ErrorActionPreference = 'Stop'; \
+         function Get-NetFirewallPortFilter { process { $_.Ports } }; \
+         function Get-NetFirewallAddressFilter { process { $_.Addresses } }; \
+         function Remove-NetFirewallRule { process { \"removed $($_.Name)\" } }; \
+         function Set-NetFirewallRule { param([Parameter(ValueFromPipeline)]$r, $Profile) \
+         process { \"set $($r.Name) $Profile\" } }; \
+         function New-NetFirewallRule { 'new' }; \
+         function Fake-Rule($n, $a, $on, $proto, $port, $from) { [pscustomobject]@{ Name = $n; Action = $a; \
+         Profile = $on; Ports = [pscustomobject]@{ Protocol = $proto; LocalPort = $port }; \
+         Addresses = [pscustomobject]@{ RemoteAddress = $from } } }; $mine = @(",
+    );
+    let rules = [
+        // What Windows' own "Cancel" leaves.
+        "(Fake-Rule 'cancel-tcp' 'Block' 'Private' 'TCP' 'Any' 'Any')",
+        "(Fake-Rule 'everything' 'Block' 'Private, Public' 'Any' 'Any' 'Any')",
+        "(Fake-Rule 'any-profile' 'Block' 'Any' 'TCP' '21' 'Any')",
+        "(Fake-Rule 'in-range' 'Block' 'Domain' 'TCP' @('80','50150-50300') 'Any')",
+        // None of these keeps anyone from the ports being opened.
+        "(Fake-Rule 'other-protocol' 'Block' 'Private' 'UDP' 'Any' 'Any')",
+        "(Fake-Rule 'other-port' 'Block' 'Private' 'TCP' '8080' 'Any')",
+        "(Fake-Rule 'one-address' 'Block' 'Private' 'TCP' 'Any' '10.0.0.9')",
+        "(Fake-Rule 'public-only' 'Block' 'Public' 'Any' 'Any' 'Any')",
+        "(Fake-Rule 'allowing' 'Allow' 'Private' 'TCP' '21' 'Any')",
+    ];
+    script.push_str(&rules.join(","));
+    script.push_str("); ");
+    script.push_str(&unblock(&openings(ServerKind::Ftp, 21)));
+    let out = powershell(&script, Path::new(r"C:\x.exe")).output().unwrap();
+    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    let said = String::from_utf8_lossy(&out.stdout);
+    let mut said: Vec<&str> = said.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    said.sort_unstable();
+    assert_eq!(
+        said,
+        ["removed cancel-tcp", "removed in-range", "set any-profile Public", "set everything Public"]
     );
 }
 
