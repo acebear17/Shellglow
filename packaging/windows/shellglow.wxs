@@ -12,6 +12,9 @@
   <Package Name="Shellglow" Manufacturer="Shellglow contributors" Version="$(var.Version)" UpgradeCode="3f1e9b52-8c47-4f0a-b2d6-6a9e0c1d4b85" Scope="perUser" Compressed="yes">
     <MajorUpgrade DowngradeErrorMessage="A newer Shellglow is installed." />
     <MediaTemplate EmbedCab="yes" />
+    <!-- The shortcut's and Add or Remove Programs' icon, taken from the one built into shellglow.exe. -->
+    <Icon Id="Shellglow.exe" SourceFile="../../target/release/shellglow.exe" />
+    <Property Id="ARPPRODUCTICON" Value="Shellglow.exe" />
     <StandardDirectory Id="LocalAppDataFolder">
       <Directory Id="ProgramsFolder" Name="Programs">
         <Directory Id="INSTALLFOLDER" Name="Shellglow">
@@ -26,7 +29,7 @@
     <ComponentGroup Id="Files" Directory="INSTALLFOLDER">
       <Component Id="App" Guid="b5814501-aac1-412f-806d-f37f04e3c985">
         <File Id="App" Source="../../target/release/shellglow.exe" />
-        <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Shellglow" Target="[#App]" WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Shellglow" Target="[#App]" WorkingDirectory="INSTALLFOLDER" Icon="Shellglow.exe" />
         <RemoveFolder Id="RemoveInstall" On="uninstall" />
         <RemoveFolder Id="RemovePrograms" Directory="ProgramsFolder" On="uninstall" />
         <RegistryValue Root="HKCU" Key="Software\Shellglow\Installed" Name="App" Type="integer" Value="1" KeyPath="yes" />
@@ -66,6 +69,10 @@
     <Property Id="SHELLGLOW_UPDATES_CHECK" Secure="yes" />
     <Property Id="SHELLGLOW_AI_ACCESS" Secure="yes" />
     <Property Id="SHELLGLOW_LANGUAGE" Secure="yes" />
+    <!-- An advertised shortcut shows only the icon named here, never the program's own; the same icon goes to
+         Add or Remove Programs. Both are taken from the icon built into shellglow.exe. -->
+    <Icon Id="Shellglow.exe" SourceFile="../../target/release/shellglow.exe" />
+    <Property Id="ARPPRODUCTICON" Value="Shellglow.exe" />
     <StandardDirectory Id="ProgramFiles64Folder">
       <Directory Id="INSTALLFOLDER" Name="Shellglow" />
     </StandardDirectory>
@@ -73,7 +80,7 @@
     <ComponentGroup Id="Files" Directory="INSTALLFOLDER">
       <Component>
         <File Id="App" Source="../../target/release/shellglow.exe" KeyPath="yes">
-          <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Shellglow" Advertise="yes" WorkingDirectory="INSTALLFOLDER" />
+          <Shortcut Id="Menu" Directory="ProgramMenuFolder" Name="Shellglow" Advertise="yes" WorkingDirectory="INSTALLFOLDER" Icon="Shellglow.exe" />
         </File>
       </Component>
       <Component><File Source="../../target/release/shellglow-mcp.exe" /></Component>
