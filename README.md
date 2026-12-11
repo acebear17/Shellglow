@@ -47,6 +47,8 @@ To check a download, compare its SHA-256 with its line in `SHA256SUMS`.
 
 To uninstall, open Windows **Settings > Apps > Installed apps**, select **Shellglow**, and choose **Uninstall**.
 
+Shellglow checks GitHub for updates and checks whether saved hosts answer, and an organisation can set sources it fetches in the background. Nothing else is sent unless you use a feature that connects. The [privacy policy](PRIVACY.md) lists each transfer and how to turn it off.
+
 ## Build
 ```
 cargo build --release

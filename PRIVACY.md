@@ -10,7 +10,7 @@ The complete, code-based list of outbound flows is in [docs/privacy/data-flows.m
 
 - Hosts, settings, the encrypted vault, logs, audit records and crash reports are stored in your user profile.
 - A crash report is written to the `crashes` folder in the profile. Shellglow redacts it and never sends it anywhere. You can attach it to an issue yourself if you choose.
-- Passwords and keys that you save in Shellglow are kept in the encrypted vault, bound to your operating-system user. Hosts store references, not secret values.
+- Passwords and keys that you save in Shellglow are kept in the encrypted vault. The vault is bound to your operating-system user, unless an organisation has turned that requirement off for a computer that cannot do it. Hosts store references, not secret values.
 - Terminal logging is off by default. If you turn it on, logs hold what the terminal shows, unencrypted and unredacted, including any secret a remote program prints.
 
 ## Data transfers
@@ -40,7 +40,8 @@ The Windows installers (MSI) currently show no data-transfer notice during insta
 Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. The current MSI does not remove your data. To remove all of it, delete:
 
 - the profile folder: `%APPDATA%\Shellglow` on Windows, `~/.config/Shellglow` on Linux (or `Shellglow` under `$XDG_CONFIG_HOME`);
-- on Linux, the vault folder `~/.local/share/shellglow`;
+- on Linux, the vault folder `~/.local/share/shellglow` (or `shellglow` under `$XDG_DATA_HOME`, when that is inside your home folder);
+- any other profile folder you chose with `SHELLGLOW_PROFILE` or `--profile`;
 - the folder you chose as **Terminal log folder**, if you chose one.
 
 A portable copy keeps its profile in `Shellglow-Data` next to the program.

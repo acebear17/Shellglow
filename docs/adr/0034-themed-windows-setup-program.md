@@ -43,8 +43,9 @@ written as recommended values, per-machine only).
 4. **The disclosure** is short and links to `PRIVACY.md`: Shellglow checks GitHub for updates (once a day, with
    its version as the only identifying text) and checks whether saved hosts answer; an organisation's
    administrator can also set a host list or branding images that are fetched in the background; nothing else is
-   sent unless the person uses a feature that connects; AI features are off until turned on. It names where each is
-   switched off (**Settings**, **Updates**; **Settings**, **Hosts**). It is informational: the setup does not
+   sent unless the person uses a feature that connects; AI features are off until turned on. It names where the update and
+   host checks are switched off (**Settings**, **Updates**; **Settings**, **Hosts**) and says that only the
+   administrator can stop an enforced managed source. It is informational: the setup does not
    change settings, because a per-user install cannot write policy (ADR 0004 M5) and the person's own choices
    belong in the application. A test compares the flows named on the page with `docs/privacy/data-flows.md`.
 5. **Flags** (case-insensitive, `/` or `--`; documented in `docs/` and shown by `/?`):
@@ -67,7 +68,9 @@ written as recommended values, per-machine only).
    1638 a newer version is already installed, 3010 done but Windows must restart to finish; these are the MSI's numbers, so deployment tools' existing
    handling keeps working. A silent install shows nothing and does not require any acceptance flag.
    A folder outside Program Files is refused (exit code 2): the application tells the kind of install from its
-   folder, and anywhere else it would not know it was installed for everyone.
+   folder, and anywhere else it would not know it was installed for everyone. A folder that holds anything is
+   also refused unless it is already a Shellglow install: install, rollback and uninstall never move or delete
+   another program's files.
 6. **How it installs.** Files go to `%ProgramFiles%\Shellglow` (everyone) or `%LOCALAPPDATA%\Programs\Shellglow`
    (just you), the same folders as the MSIs, so the updater's detection of the install kind is unchanged. The
    setup stages the new files beside the target, verifies them, moves the old ones to a backup folder, moves the
