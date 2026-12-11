@@ -302,6 +302,14 @@ impl Renderer {
             list.extend(self.last_cursor.filter(|r| *r < rows));
             list.extend(cursor_row);
         }
+        // New text can finish a word that began on the row above, or change one that goes on below: the rows of
+        // one wrapped line are drawn together.
+        if self.highlighter.is_some() && !t.alt_screen() && list.len() < rows {
+            let changed = std::mem::take(&mut list);
+            for r in changed {
+                list.extend(t.wrapped_rows(r, super::highlight::MAX_LINE));
+            }
+        }
         list.sort_unstable();
         list.dedup();
         self.last_cursor = cursor_row;
@@ -695,5 +703,126 @@ mod tests {
         let (mut t, mut r) = setup(20, 4);
         r.paint(&mut t, ON);
         assert_eq!(r.paint(&mut t, Overlay { focused: false, ..ON }).len(), 1);
+    }
+
+    // ---- highlighting (ADR 0038) ----
+
+    use super::super::highlight::{Rule, built_in};
+    const DULL: Overlay = Overlay { focused: true, cursor_on: false, bold_is_bright: false };
+    fn dressed(cols: usize, rows: usize, rules: &[Rule]) -> (Terminal, Renderer) {
+        let (t, mut r) = setup(cols, rows);
+        r.set_highlighter(Some(Highlighter::new(rules).0));
+        (t, r)
+    }
+    /// One cell's pixels.
+    fn cell(r: &Renderer, rows: &[RowImage], row: usize, col: usize) -> Vec<[u8; 3]> {
+        let (w, _) = r.cell();
+        let img = rows.iter().find(|x| x.row == row).unwrap();
+        img.rgb
+            .chunks_exact(img.width as usize * 3)
+            .flat_map(|l| l[col * w * 3..(col + 1) * w * 3].as_chunks::<3>().0.to_vec())
+            .collect()
+    }
+    fn red(name: &str, pattern: &str) -> Rule {
+        Rule { color: Some(Colour::Rgb(255, 0, 0)), ..Rule::new(name, pattern, 1) }
+    }
+    const RED: [u8; 3] = [255, 0, 0];
+
+    #[test]
+    fn a_rule_draws_its_colours_and_formatting() {
+        let back = Colour::Rgb(1, 2, 250);
+        let rule = Rule { background: Some(back), underline: true, ..red("x", "X") };
+        let (mut t, mut r) = dressed(10, 2, std::slice::from_ref(&rule));
+        t.feed(b"aXa");
+        let rows = r.paint(&mut t, DULL);
+        let x = cell(&r, &rows, 0, 1);
+        assert!(x.contains(&RED) && x.contains(&[1, 2, 250]));
+        assert!(!cell(&r, &rows, 0, 0).contains(&[1, 2, 250]) && !cell(&r, &rows, 0, 2).contains(&RED));
+        // The underline goes all the way across the cell.
+        let (w, _) = r.cell();
+        assert!(x.chunks(w).any(|l| l.iter().all(|p| *p == RED)));
+        // Bold and italic are other glyphs than plain.
+        let glyph = |rule: &Rule| {
+            let (mut t, mut r) = dressed(10, 2, std::slice::from_ref(rule));
+            t.feed(b"aXa");
+            let rows = r.paint(&mut t, DULL);
+            cell(&r, &rows, 0, 1)
+        };
+        let plain = glyph(&red("x", "X"));
+        assert_ne!(glyph(&Rule { bold: true, ..red("x", "X") }), plain);
+        assert_ne!(glyph(&Rule { italic: true, ..red("x", "X") }), plain);
+    }
+    #[test]
+    fn text_a_program_coloured_hid_or_reversed_is_left_alone() {
+        let line = b"\x1b[32mX\x1b[0m \x1b[8mX\x1b[0m \x1b[7mX\x1b[0m \x1b[44mX\x1b[0m";
+        let keep = Rule { background: Some(Colour::Rgb(1, 2, 250)), ..red("x", "X") };
+        let (mut t, mut r) = dressed(10, 2, std::slice::from_ref(&keep));
+        t.feed(line);
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&RED), "its own colour stays");
+        assert!(!cell(&r, &rows, 0, 2).contains(&RED), "hidden text stays hidden");
+        assert!(!cell(&r, &rows, 0, 4).contains(&RED), "reversed text stays");
+        assert!(!cell(&r, &rows, 0, 6).contains(&[1, 2, 250]), "its own background stays");
+        let over = Rule { keep_program_colours: false, background: None, ..keep };
+        let (mut t, mut r) = dressed(10, 2, &[over]);
+        t.feed(line);
+        let rows = r.paint(&mut t, DULL);
+        assert!(cell(&r, &rows, 0, 0).contains(&RED), "unless the rule colours over it");
+        assert!(!cell(&r, &rows, 0, 2).contains(&RED) && !cell(&r, &rows, 0, 4).contains(&RED));
+    }
+    #[test]
+    fn a_word_cut_by_the_edge_is_coloured_on_both_rows() {
+        let (mut t, mut r) = dressed(10, 4, &[red("e", "ERROR")]);
+        t.feed("漢字abERRORxy".as_bytes());
+        assert_eq!((t.row_text(0), t.row_text(1)), ("漢字abERRO".into(), "Rxy".into()));
+        let rows = r.paint(&mut t, DULL);
+        let on = |row, col| cell(&r, &rows, row, col).iter().any(|p| p[0] > 150 && p[1] < 60 && p[2] < 60);
+        assert!(!on(0, 5) && on(0, 6) && on(0, 9) && on(1, 0) && !on(1, 1));
+        // Two lines that only follow each other are not one.
+        let (mut t, mut r) = dressed(10, 4, &[red("e", "ERROR")]);
+        t.feed(b"ERR\r\nOR");
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&RED));
+        // Typing the rest of a word that wrapped colours the row it began on, too.
+        let (mut t, mut r) = dressed(10, 4, &[red("e", "ERROR")]);
+        t.feed(b"abcdefERRO");
+        r.paint(&mut t, DULL);
+        t.feed(b"R");
+        let rows = r.paint(&mut t, DULL);
+        assert!(cell(&r, &rows, 0, 6).contains(&RED) && cell(&r, &rows, 1, 0).contains(&RED));
+    }
+    #[test]
+    fn highlighting_changes_nothing_but_the_drawing() {
+        let text = "ERROR 10.0.0.1 漢字 \x1b[31mred\x1b[0m warning é\r\nok";
+        let (mut plain, mut p) = setup(60, 4);
+        let (mut t, mut r) = dressed(60, 4, &built_in("log"));
+        for (t, r) in [(&mut plain, &mut p), (&mut t, &mut r)] {
+            t.feed(text.as_bytes());
+            r.paint(t, DULL);
+        }
+        // What is copied, kept, searched, and where the cursor is.
+        assert_eq!(t.all_text(), plain.all_text());
+        assert_eq!(t.cursor(), plain.cursor());
+        assert_eq!(t.search("warning", false, false).unwrap(), 1);
+        plain.select_all();
+        t.select_all();
+        assert!(t.selected_text().is_some());
+        assert_eq!(t.selected_text(), plain.selected_text());
+        // Selected and found text look like they do without highlighting's background.
+        let loud = Rule { background: Some(Colour::Rgb(1, 2, 250)), ..red("x", "ERROR") };
+        let (mut t, mut r) = dressed(60, 4, &[loud]);
+        t.feed(text.as_bytes());
+        t.select_all();
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&[1, 2, 250]));
+        t.select_clear();
+        t.search("ERROR", false, false).unwrap();
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&[1, 2, 250]));
+        // Full-screen programs draw for themselves.
+        t.search_clear();
+        t.feed(b"\x1b[?1049hERROR");
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&RED));
     }
 }

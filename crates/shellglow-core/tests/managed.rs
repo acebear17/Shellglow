@@ -56,7 +56,12 @@ impl shellglow_policy::Source for Org {
         if layer != shellglow_policy::Layer::MachineManaged {
             return Default::default();
         }
-        [("hosts.managed_source".to_string(), shellglow_policy::RawValue::Str(self.0.clone()))].into()
+        let key = if self.0.contains("highlight") {
+            "terminal.highlight_managed_source"
+        } else {
+            "hosts.managed_source"
+        };
+        [(key.to_string(), shellglow_policy::RawValue::Str(self.0.clone()))].into()
     }
 }
 
@@ -159,4 +164,30 @@ async fn managed_hosts_and_groups_refuse_edit_and_delete() {
     let copy = c.duplicate_host("managed:web1").unwrap();
     let copy = c.host(&copy).unwrap();
     assert!(copy.group.is_none() && !copy.id.starts_with("managed"));
+}
+
+/// The organisation's highlighting profiles come the same way its hosts do (ADR 0038 §7).
+#[tokio::test(flavor = "multi_thread")]
+async fn highlighting_profiles_are_fetched_offered_and_kept() {
+    use shellglow_core::terminal::highlight::profiles::{Origin, find};
+    let profile = profile();
+    let file = profile.join("highlight.json");
+    let text = r#"{"format":"shellglow-highlighting","version":1,"profiles":[{"id":"noc","name":"NOC",
+        "rules":[{"name":"t","pattern":"INC\\d+","color":14}]}]}"#;
+    std::fs::write(&file, text).unwrap();
+    let source = file.to_string_lossy().into_owned();
+    let c = core(&profile, Some(&source), Arc::default());
+    assert!(find(&c.highlight_profiles(), "managed:noc").is_none(), "start-up never waits for it");
+    c.fetch_managed();
+    for _ in 0..200 {
+        if find(&c.highlight_profiles(), "managed:noc").is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(20)).await;
+    }
+    assert_eq!(find(&c.highlight_profiles(), "managed:noc").unwrap().origin, Origin::Managed);
+    // Gone, and started again: the last good copy.
+    std::fs::remove_file(&file).unwrap();
+    let again = core(&profile, Some(&source), Arc::default());
+    assert!(find(&again.highlight_profiles(), "managed:noc").is_some());
 }

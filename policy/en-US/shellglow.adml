@@ -152,12 +152,42 @@ Default: off
 
 When set, users cannot change it.</string>
       <string id="terminal_ligatures">Font ligatures</string>
-      <string id="terminal_keyword_highlighting_help">Colours words such as &quot;error&quot; and &quot;warning&quot;, and addresses, in terminal output.
+      <string id="terminal_keyword_highlighting_help">Colours words such as &quot;error&quot; and &quot;warning&quot;, and addresses, in terminal output. Turned off by policy, no host or session can turn it on.
 
 Default: on
 
 When set, users cannot change it.</string>
       <string id="terminal_keyword_highlighting">Highlight keywords</string>
+      <string id="terminal_highlight_profile_help">The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation&apos;s profile as managed:&lt;id&gt;, or a person&apos;s own. Set by policy, hosts and sessions can&apos;t choose another. An id that isn&apos;t a profile means standard.
+
+Default: standard
+
+When set, users cannot change it.</string>
+      <string id="terminal_highlight_profile">Highlighting profile</string>
+      <string id="terminal_highlight_custom_profiles_help">Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation&apos;s are used.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="terminal_highlight_custom_profiles">Highlighting profiles of one&apos;s own</string>
+      <string id="terminal_highlight_import_help">Whether highlighting profiles may be imported from files.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="terminal_highlight_import">Import highlighting profiles</string>
+      <string id="terminal_highlight_export_help">Whether highlighting profiles may be exported to files.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="terminal_highlight_export">Export highlighting profiles</string>
+      <string id="terminal_highlight_managed_source_help">Where the organisation&apos;s highlighting profiles are: an https:// address, a local path or a shared folder (never http://). It follows policy/highlight-profiles.schema.json; its profiles are offered read-only, with ids that start managed:. Fetched with the managed host directory; empty offers none.
+
+Default: empty
+
+When set, users cannot change it.</string>
+      <string id="terminal_highlight_managed_source">Managed highlighting profiles</string>
       <string id="terminal_osc52_clipboard_help">Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.
 
 Default: write
@@ -1210,12 +1240,36 @@ Default: off
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_ligatures_recommended">Font ligatures</string>
-      <string id="terminal_keyword_highlighting_recommended_help">Colours words such as &quot;error&quot; and &quot;warning&quot;, and addresses, in terminal output.
+      <string id="terminal_keyword_highlighting_recommended_help">Colours words such as &quot;error&quot; and &quot;warning&quot;, and addresses, in terminal output. Turned off by policy, no host or session can turn it on.
 
 Default: on
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_keyword_highlighting_recommended">Highlight keywords</string>
+      <string id="terminal_highlight_profile_recommended_help">The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation&apos;s profile as managed:&lt;id&gt;, or a person&apos;s own. Set by policy, hosts and sessions can&apos;t choose another. An id that isn&apos;t a profile means standard.
+
+Default: standard
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="terminal_highlight_profile_recommended">Highlighting profile</string>
+      <string id="terminal_highlight_custom_profiles_recommended_help">Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation&apos;s are used.
+
+Default: on
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="terminal_highlight_custom_profiles_recommended">Highlighting profiles of one&apos;s own</string>
+      <string id="terminal_highlight_import_recommended_help">Whether highlighting profiles may be imported from files.
+
+Default: on
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="terminal_highlight_import_recommended">Import highlighting profiles</string>
+      <string id="terminal_highlight_export_recommended_help">Whether highlighting profiles may be exported to files.
+
+Default: on
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="terminal_highlight_export_recommended">Export highlighting profiles</string>
       <string id="terminal_osc52_clipboard_recommended_help">Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.
 
 Default: write
@@ -2075,6 +2129,20 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="terminal_bold_is_bright" />
       <presentation id="terminal_ligatures" />
       <presentation id="terminal_keyword_highlighting" />
+      <presentation id="terminal_highlight_profile">
+        <textBox refId="terminal_highlight_profile_value">
+          <label>Highlighting profile:</label>
+          <defaultValue>standard</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="terminal_highlight_custom_profiles" />
+      <presentation id="terminal_highlight_import" />
+      <presentation id="terminal_highlight_export" />
+      <presentation id="terminal_highlight_managed_source">
+        <textBox refId="terminal_highlight_managed_source_value">
+          <label>Managed highlighting profiles:</label>
+        </textBox>
+      </presentation>
       <presentation id="terminal_osc52_clipboard">
         <dropdownList refId="terminal_osc52_clipboard_value" noSort="true" defaultItem="1">Clipboard access by remote programs:</dropdownList>
       </presentation>
@@ -2472,6 +2540,15 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="terminal_bold_is_bright_recommended" />
       <presentation id="terminal_ligatures_recommended" />
       <presentation id="terminal_keyword_highlighting_recommended" />
+      <presentation id="terminal_highlight_profile_recommended">
+        <textBox refId="terminal_highlight_profile_recommended_value">
+          <label>Highlighting profile:</label>
+          <defaultValue>standard</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="terminal_highlight_custom_profiles_recommended" />
+      <presentation id="terminal_highlight_import_recommended" />
+      <presentation id="terminal_highlight_export_recommended" />
       <presentation id="terminal_osc52_clipboard_recommended">
         <dropdownList refId="terminal_osc52_clipboard_recommended_value" noSort="true" defaultItem="1">Clipboard access by remote programs:</dropdownList>
       </presentation>

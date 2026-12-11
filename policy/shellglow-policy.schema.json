@@ -975,6 +975,38 @@
       "title": "Terminal font size",
       "type": "integer"
     },
+    "terminal.highlight_custom_profiles": {
+      "default": true,
+      "description": "Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation's are used.",
+      "title": "Highlighting profiles of one's own",
+      "type": "boolean"
+    },
+    "terminal.highlight_export": {
+      "default": true,
+      "description": "Whether highlighting profiles may be exported to files.",
+      "title": "Export highlighting profiles",
+      "type": "boolean"
+    },
+    "terminal.highlight_import": {
+      "default": true,
+      "description": "Whether highlighting profiles may be imported from files.",
+      "title": "Import highlighting profiles",
+      "type": "boolean"
+    },
+    "terminal.highlight_managed_source": {
+      "default": "",
+      "description": "Where the organisation's highlighting profiles are: an https:// address, a local path or a shared folder (never http://). It follows policy/highlight-profiles.schema.json; its profiles are offered read-only, with ids that start managed:. Fetched with the managed host directory; empty offers none.",
+      "maxLength": 4096,
+      "title": "Managed highlighting profiles",
+      "type": "string"
+    },
+    "terminal.highlight_profile": {
+      "default": "standard",
+      "description": "The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation's profile as managed:<id>, or a person's own. Set by policy, hosts and sessions can't choose another. An id that isn't a profile means standard.",
+      "maxLength": 4096,
+      "title": "Highlighting profile",
+      "type": "string"
+    },
     "terminal.hyperlinks": {
       "default": true,
       "description": "Makes links in terminal output clickable.",
@@ -983,7 +1015,7 @@
     },
     "terminal.keyword_highlighting": {
       "default": true,
-      "description": "Colours words such as \"error\" and \"warning\", and addresses, in terminal output.",
+      "description": "Colours words such as \"error\" and \"warning\", and addresses, in terminal output. Turned off by policy, no host or session can turn it on.",
       "title": "Highlight keywords",
       "type": "boolean"
     },

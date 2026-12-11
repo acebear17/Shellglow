@@ -940,6 +940,20 @@ impl Terminal {
             }
         }
     }
+    /// The visible rows of the line a row is part of, as far as `most` characters either way.
+    pub fn wrapped_rows(&self, row: usize, most: usize) -> std::ops::RangeInclusive<usize> {
+        let offset = self.offset() as i32;
+        let goes_on = |r: usize| self.wraps(Line(r as i32 - offset));
+        let far = most / self.size.cols.max(1) + 1;
+        let (mut first, mut last) = (row, row);
+        while first > 0 && row - first < far && goes_on(first - 1) {
+            first -= 1;
+        }
+        while last + 1 < self.size.rows && last - row < far && goes_on(last) {
+            last += 1;
+        }
+        first..=last
+    }
     /// The whole line a visible row is part of, the rows it wraps over included, for highlighting a word cut by
     /// the edge of the window: where the line starts (as a row number, which may be above the view), its text,
     /// and how many characters into it the row begins. Reads at most `most` bytes, and a few rows up.

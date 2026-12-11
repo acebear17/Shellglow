@@ -339,3 +339,31 @@ fn the_organisations_profiles_are_read_only_under_ids_of_their_own() {
     assert!(save(&store, &settings, got[0].clone()).is_err());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn the_published_schema_names_every_field_the_reader_takes() {
+    let schema: serde_json::Value =
+        serde_json::from_str(include_str!("../../../../../../policy/highlight-profiles.schema.json"))
+            .unwrap();
+    let example = schema.pointer("/examples/0").unwrap().to_string();
+    assert_eq!(parse(example.as_bytes()).unwrap().len(), 1);
+    // A rule with every field set says which fields there are.
+    let mut r = Rule::new("r", "(x)", 1);
+    (r.description, r.mode, r.whole_word, r.case_sensitive) =
+        ("d".into(), super::super::Mode::Literal, true, false);
+    (r.group, r.background, r.bold, r.italic, r.underline) = (1, r.color, true, true, true);
+    (r.enabled, r.keep_program_colours) = (false, false);
+    let p = Profile { id: "x".into(), description: "d".into(), based_on: Some("log".into()), ..mine("X") };
+    for (at, value) in [
+        ("/$defs/rule/properties", serde_json::to_value(r).unwrap()),
+        ("/$defs/profile/properties", serde_json::to_value(p).unwrap()),
+    ] {
+        let (mut want, mut got): (Vec<_>, Vec<_>) = (
+            value.as_object().unwrap().keys().cloned().collect(),
+            schema.pointer(at).unwrap().as_object().unwrap().keys().cloned().collect(),
+        );
+        want.sort();
+        got.sort();
+        assert_eq!(got, want, "{at}");
+    }
+}
