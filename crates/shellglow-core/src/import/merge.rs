@@ -137,11 +137,10 @@ pub fn merge(existing: &mut Bundle, mut imported: Imported) -> MergeReport {
     };
     // A folder of the file that is merged into one of the person's own leaves its settings behind: what it asked
     // of its hosts, untrusted X11, goes with each new host instead.
-    let restricted: HashSet<Id> = imported
+    let restricted: Vec<bool> = imported
         .hosts
         .iter()
-        .filter(|h| crate::hosts::effective(h, &imported.groups).x11_untrusted == Some(true))
-        .map(|h| h.id.clone())
+        .map(|h| crate::hosts::effective(h, &imported.groups).x11_untrusted == Some(true))
         .collect();
     let groups = merge_groups(existing, std::mem::take(&mut imported.groups), &mut ids, &mut report);
     add!(existing.keys, imported.keys, ids, report, |k: &Key| {
@@ -392,7 +391,7 @@ fn merge_hosts(
     ids: &mut Ids,
     guarded: &Guarded,
     report: &mut MergeReport,
-    restricted: &HashSet<Id>,
+    restricted: &[bool],
 ) {
     // Where each host is in the list; hosts are only ever added at the end.
     let mut at: HashMap<Id, usize> = HashMap::new();
@@ -405,19 +404,26 @@ fn merge_hosts(
     let mut added: HashMap<Place, Vec<Id>> = HashMap::new();
     let mut new: HashSet<Id> = HashSet::new();
     let mut matched: Vec<(Id, Host)> = Vec::new();
-    for mut host in incoming {
+    for (n, mut host) in incoming.into_iter().enumerate() {
         let old = host.id.clone();
+        let untrusted = restricted.get(n).copied().unwrap_or(false);
         let Some(spot) = places.get(&old).cloned() else { continue };
         host.group = host.group.and_then(|g| ids.0.get(&g).cloned());
-        let same = same_place(existing, &at, here.get(&spot), &host)
-            .or_else(|| twin(existing, &at, added.get(&spot), &host));
+        let same = same_place(existing, &at, here.get(&spot), &host).or_else(|| {
+            // Hosts added from this file carry the folder's choice: so does what they are compared with.
+            let mut probe = host.clone();
+            if untrusted {
+                probe.options.x11_untrusted = Some(true);
+            }
+            twin(existing, &at, added.get(&spot), &probe)
+        });
         if let Some(id) = same {
             ids.0.insert(old, id.clone());
             matched.push((id, host));
             continue;
         }
         host.id = fresh(&old, at.contains_key(&old));
-        if restricted.contains(&old) {
+        if untrusted {
             host.options.x11_untrusted = Some(true);
         }
         ids.0.insert(old, host.id.clone());

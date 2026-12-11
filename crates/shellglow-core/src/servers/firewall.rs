@@ -455,6 +455,12 @@ impl Keeper {
         mine().next().is_some() && !mine().any(|h| h.blocked)
     }
 
+    /// Whether Shellglow holds a way in for this server, open or kept out by a rule of the person's own: either way
+    /// stopping the server must close it.
+    pub fn holds(&self, kind: ServerKind) -> bool {
+        self.is_open(kind) || self.is_blocked(kind)
+    }
+
     /// Whether a rule of the person's own keeps others out of one of this server's ports ([`Reach::Blocked`]).
     pub fn is_blocked(&self, kind: ServerKind) -> bool {
         self.state().held.iter().any(|h| h.opening.kind == kind && h.blocked)

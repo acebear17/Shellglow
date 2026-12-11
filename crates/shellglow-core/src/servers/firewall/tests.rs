@@ -233,6 +233,12 @@ fn only_blocking_rules_that_would_win_are_taken_away() {
 
 #[test]
 fn a_block_for_some_addresses_is_kept_and_told_to_the_caller() {
+    // Held as Shellglow's own, so stopping the server must ask to close it.
+    let held = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &held);
+    held.answer(Ok(said(3, "", "")));
+    k.open(ServerKind::Http, 8080).unwrap();
+    assert!(k.holds(ServerKind::Http) && !k.holds(ServerKind::Ftp));
     let s = open_script(Path::new(r"C:\x.exe"), &openings(ServerKind::Http, 8080));
     assert!(s.ends_with(KEPT_ENDS_WITH_3), "{s}");
     assert!(elevate_script("x").contains("if ($p -and $p.ExitCode -eq 3) { exit 3 };"));

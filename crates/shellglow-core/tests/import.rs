@@ -983,3 +983,38 @@ fn an_imported_folder_s_untrusted_x11_follows_its_hosts_into_a_folder_already_th
         }
     }
 }
+
+#[test]
+fn untrusted_x11_from_a_folder_is_decided_per_host_and_does_not_split_twins() {
+    let lab = Group {
+        id: "theirs".into(),
+        name: "Lab".into(),
+        options: Options { x11_untrusted: Some(true), ..Options::default() },
+        ..Group::default()
+    };
+    let host = |id: &str, address: &str, untrusted: Option<bool>| {
+        let mut h = Host { id: id.into(), label: address.into(), address: address.into(), ..Host::default() };
+        h.group = Some("theirs".into());
+        h.options.x11_untrusted = untrusted;
+        h
+    };
+    // Two hosts with one id: each keeps its own answer.
+    let mut b = Bundle::default();
+    let i = Imported {
+        hosts: vec![host("same", "a.example.com", None), host("same", "b.example.com", Some(false))],
+        groups: vec![lab.clone()],
+        ..Imported::default()
+    };
+    merge(&mut b, i);
+    let got: Vec<_> = b.hosts.iter().map(|h| (h.address.as_str(), h.options.x11_untrusted)).collect();
+    assert_eq!(got, [("a.example.com", Some(true)), ("b.example.com", Some(false))]);
+    // The same host twice, with different ids, is still one host.
+    let mut b = Bundle::default();
+    let i = Imported {
+        hosts: vec![host("one", "c.example.com", None), host("two", "c.example.com", None)],
+        groups: vec![lab],
+        ..Imported::default()
+    };
+    merge(&mut b, i);
+    assert_eq!(b.hosts.len(), 1, "{:?}", b.hosts.iter().map(|h| &h.id).collect::<Vec<_>>());
+}

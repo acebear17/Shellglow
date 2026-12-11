@@ -6067,8 +6067,8 @@ msgid "Limits what forwarded graphical programs can do on this computer. Nothing
 msgstr "Schränkt ein, was weitergeleitete grafische Programme auf diesem Computer tun können. Lässt sich die Einschränkung nicht einrichten, wird nichts weitergeleitet."
 
 msgctxt "Words"
-msgid "An X11 program was turned away: no X server answers on this computer any more. Programs already connected carry on."
-msgstr "Ein X11-Programm wurde abgewiesen: Auf diesem Computer antwortet kein X-Server mehr. Bereits verbundene Programme laufen weiter."
+msgid "An X11 program was turned away: no X server answers on this computer any more."
+msgstr "Ein X11-Programm wurde abgewiesen: Auf diesem Computer antwortet kein X-Server mehr."
 
 msgctxt "Words"
 msgid "An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}"

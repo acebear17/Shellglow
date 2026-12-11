@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-11 17:26+0000\n"
+"POT-Creation-Date: 2026-12-11 19:18+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -699,7 +699,7 @@ msgstr ""
 msgctxt "Words"
 msgid ""
 "An X11 program was turned away: no X server answers on this computer any "
-"more. Programs already connected carry on."
+"more."
 msgstr ""
 
 #: ui/api.slint:832

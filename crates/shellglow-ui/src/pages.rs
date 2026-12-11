@@ -1109,7 +1109,7 @@ impl Ui {
     /// Close the firewall for these servers, off this thread. Nothing is asked when none of them opened it.
     fn close_firewall(&self, kinds: Vec<ServerKind>) {
         let keeper = self.core.firewall.clone();
-        if !kinds.iter().any(|k| keeper.is_open(*k)) {
+        if !kinds.iter().any(|k| keeper.holds(*k)) {
             return;
         }
         let work = async move { tokio::task::spawn_blocking(move || keeper.close(&kinds)).await.ok() };
