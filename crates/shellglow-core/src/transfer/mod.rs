@@ -2,6 +2,7 @@
 //! Moving files: the places they can live, and the queue that copies between them.
 
 pub mod capability;
+pub mod diff;
 pub mod ftp;
 pub mod http;
 pub mod local;
