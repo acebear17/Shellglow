@@ -34,6 +34,7 @@ struct State {
     staging: bool,
     caps: Option<Capabilities>,
     read_budget: Option<usize>,
+    ignore_case: bool,
 }
 
 /// Files and folders that live in memory. Failures and slowness can be switched on.
@@ -141,6 +142,10 @@ impl MemFs {
     pub fn fail_reads_after(&self, bytes: Option<usize>) {
         self.state().read_budget = bytes;
     }
+    /// Says `README` and `readme` are one file there.
+    pub fn ignore_case(&self) {
+        self.state().ignore_case = true;
+    }
     /// Whether anything waits beside `path` to be put in place.
     pub fn has_partial(&self, path: &str) -> bool {
         self.state().nodes.contains_key(&partial_path(&clean(path)))
@@ -167,6 +172,9 @@ impl MemFs {
 impl FileSystem for MemFs {
     fn label(&self) -> String {
         self.label.clone()
+    }
+    fn ignores_case(&self) -> bool {
+        self.state().ignore_case
     }
     fn identity(&self) -> String {
         self.server.clone()
