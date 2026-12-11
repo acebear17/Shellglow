@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Files on an SSH server.
 
-use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem};
+use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, Space, Support};
 use crate::session::net::Proxy;
 use crate::session::ssh::{Ssh, Target};
 use crate::transfer::local::{partial_path as partial, unfinished_name};
@@ -14,7 +14,7 @@ use russh_sftp::protocol::{OpenFlags, StatusCode};
 use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::sync::{Mutex, Notify};
@@ -32,6 +32,10 @@ pub struct Sftp {
     /// Bytes that came in, and those of them that were parts of files.
     received: Arc<Arrivals>,
     given: AtomicU64,
+    /// Whether the server puts a finished file in place in one step, and whether it tells free space: found
+    /// out the first time each is tried ([`UNKNOWN`], [`YES`] or [`NO`]).
+    atomic: AtomicU8,
+    statvfs: AtomicU8,
 }
 
 /// The most bytes a folder may take to list.
@@ -229,8 +233,14 @@ impl Sftp {
         // It keeps the old one's permissions.
         let m = Metadata { permissions: old.permissions.map(|p| p & 0o7777), ..Metadata::empty() };
         let _ = self.session.set_metadata(place, m).await;
-        if self.session.posix_rename(place, path).await.is_ok_and(|done| done) {
-            return Ok(());
+        match self.session.posix_rename(place, path).await {
+            Ok(true) => {
+                self.atomic.store(YES, Ordering::Relaxed);
+                return Ok(());
+            }
+            // The server has no posix-rename@openssh.com.
+            Ok(false) => self.atomic.store(NO, Ordering::Relaxed),
+            Err(_) => {}
         }
         // Servers that can't swap: the old one steps aside, and comes back when something goes wrong.
         let aside = format!("{place}-old");
@@ -286,6 +296,8 @@ impl Sftp {
             writing: Mutex::default(),
             received,
             given: AtomicU64::new(0),
+            atomic: AtomicU8::new(UNKNOWN),
+            statvfs: AtomicU8::new(UNKNOWN),
         })
     }
 }
@@ -473,6 +485,54 @@ impl FileSystem for Sftp {
             let m = Metadata { atime: Some(t), mtime: Some(t), ..Metadata::empty() };
             self.session.set_metadata(path, m).await.map_err(oops)
         })
+    }
+    fn capabilities(&self) -> Capabilities {
+        // SFTP version 3 has no copy, no checksum and no conditional write; the extensions for them
+        // (copy-data, check-file) are not used, so none of the three is claimed.
+        Capabilities::basic()
+            .with([
+                Capability::Resume,
+                Capability::RandomAccess,
+                Capability::Permissions,
+                Capability::Ownership,
+                Capability::PreserveTimestamps,
+                Capability::SymbolicLinks,
+            ])
+            .set(Capability::AtomicReplace, support(&self.atomic))
+            .set(Capability::AvailableSpace, support(&self.statvfs))
+    }
+    fn read_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move { Ok(self.session.read_link(path).await.map_err(oops)?.to_string()) })
+    }
+    fn space<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Space>> {
+        Box::pin(async move {
+            match self.session.fs_info(path).await.map_err(oops)? {
+                Some(s) => {
+                    self.statvfs.store(YES, Ordering::Relaxed);
+                    let unit = if s.fragment_size > 0 { s.fragment_size } else { s.block_size };
+                    Ok(Space {
+                        total: s.blocks.saturating_mul(unit),
+                        available: s.blocks_avail.saturating_mul(unit),
+                    })
+                }
+                None => {
+                    self.statvfs.store(NO, Ordering::Relaxed);
+                    Err(self.unavailable(Capability::AvailableSpace))
+                }
+            }
+        })
+    }
+}
+
+const UNKNOWN: u8 = 0;
+const YES: u8 = 1;
+const NO: u8 = 2;
+
+fn support(found: &AtomicU8) -> Support {
+    match found.load(Ordering::Relaxed) {
+        YES => Support::Yes,
+        NO => Support::No,
+        _ => Support::Unknown,
     }
 }
 

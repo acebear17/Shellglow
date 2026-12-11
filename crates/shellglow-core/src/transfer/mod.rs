@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Moving files: the places they can live, and the queue that copies between them.
 
+pub mod capability;
 pub mod ftp;
 pub mod http;
 pub mod local;
@@ -11,3 +12,4 @@ pub mod sftp;
 #[cfg(test)]
 pub(crate) mod testing;
 mod tree;
+pub mod version;

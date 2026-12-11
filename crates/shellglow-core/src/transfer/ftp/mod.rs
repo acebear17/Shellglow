@@ -8,7 +8,7 @@ mod tests;
 
 use super::local::{partial_path, unfinished_name};
 use super::net::{BoxStream, Clock, Dial, Tls, in_time};
-use crate::fs::{BoxFuture, Entry, FileSystem, join, parent};
+use crate::fs::{BoxFuture, Capabilities, Capability, Entry, FileSystem, join, parent};
 use crate::secret::Secret;
 use crate::{Error, Result};
 use conn::{Conn, Slot, read_some};
@@ -601,5 +601,15 @@ impl FileSystem for FtpFs {
             let time = format!("{:02}{:02}{:02}", t.hour(), t.minute(), t.second());
             self.simple(format!("MFMT {day}{time} {path}")).await
         })
+    }
+    fn capabilities(&self) -> Capabilities {
+        // REST continues an upload or a download where the server's copy ends. Renaming over a file is up to each
+        // server, so replacing is never claimed to be atomic. MFMT and SITE CHMOD are extensions that only
+        // trying shows; the owner is in some listings and not in others.
+        Capabilities::basic().with([Capability::Resume, Capability::RandomAccess]).maybe([
+            Capability::PreserveTimestamps,
+            Capability::Permissions,
+            Capability::Ownership,
+        ])
     }
 }

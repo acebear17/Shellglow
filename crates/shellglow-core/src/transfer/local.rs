@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! This computer's files. On Windows `/` lists the drives and paths look like `C:/Users`.
 
-use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem};
+use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, Strength, VersionToken};
 use crate::{Error, Result};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -506,6 +506,94 @@ impl FileSystem for LocalFs {
             .await
         })
     }
+    fn capabilities(&self) -> Capabilities {
+        // Free space would need statvfs or GetDiskFreeSpaceExW, both unsafe calls, which core does not make.
+        let caps = Capabilities::basic().with([
+            Capability::Resume,
+            Capability::RandomAccess,
+            Capability::AtomicReplace,
+            Capability::ServerSideCopy,
+            Capability::PreserveTimestamps,
+            Capability::SymbolicLinks,
+        ]);
+        if cfg!(unix) { caps.with([Capability::Permissions, Capability::Ownership]) } else { caps }
+    }
+    fn version<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<VersionToken>> {
+        Box::pin(async move {
+            let p = file_path(path)?;
+            blocking(move || {
+                let m = fs::metadata(&p).map_err(|e| explain(e, &p))?;
+                let e = entry(String::new(), &m);
+                let nanos = m
+                    .modified()
+                    .ok()
+                    .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
+                    .map(|d| d.subsec_nanos());
+                let file_id = file_id(&m);
+                let strength =
+                    if file_id.is_some() && nanos.is_some() { Strength::Moderate } else { Strength::Weak };
+                Ok(VersionToken { nanos, file_id, strength, ..VersionToken::from_entry(&e) })
+            })
+            .await
+        })
+    }
+    fn copy_within<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let (a, b) = (file_path(from)?, changeable(to)?);
+            self.forget(&[&b]);
+            blocking(move || {
+                if !fs::metadata(&a).map_err(|e| explain(e, &a))?.is_file() {
+                    return Err(Error::Invalid(format!("{} is not a plain file", a.display())));
+                }
+                if fs::symlink_metadata(&b).is_ok() {
+                    return Err(Error::Invalid(format!("{} already exists", b.display())));
+                }
+                // Copied privately beside it, then given its name by a link, which refuses to replace anything.
+                let partial = partial_of(&b);
+                let _ = fs::remove_file(&partial);
+                fs::copy(&a, &partial).map_err(|e| explain(e, &a))?;
+                match fs::hard_link(&partial, &b) {
+                    Ok(()) => {
+                        let _ = fs::remove_file(&partial);
+                        Ok(())
+                    }
+                    Err(e) if e.kind() == ErrorKind::AlreadyExists => {
+                        let _ = fs::remove_file(&partial);
+                        Err(Error::Invalid(format!("{} already exists", b.display())))
+                    }
+                    // File systems without hard links (FAT, some shares): the name is checked, then taken.
+                    Err(_) if fs::symlink_metadata(&b).is_err() => {
+                        fs::rename(&partial, &b).map_err(|e| explain(e, &b))
+                    }
+                    Err(e) => {
+                        let _ = fs::remove_file(&partial);
+                        Err(explain(e, &b))
+                    }
+                }
+            })
+            .await
+        })
+    }
+    fn read_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            let p = file_path(path)?;
+            blocking(move || {
+                Ok(fs::read_link(&p).map_err(|e| explain(e, &p))?.to_string_lossy().replace('\\', "/"))
+            })
+            .await
+        })
+    }
+}
+
+/// The file's own number: device and inode on Unix. Windows keeps it behind an interface that is not stable yet.
+#[cfg(unix)]
+fn file_id(m: &fs::Metadata) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    Some(format!("{}:{}", m.dev(), m.ino()))
+}
+#[cfg(not(unix))]
+fn file_id(_: &fs::Metadata) -> Option<String> {
+    None
 }
 
 #[cfg(unix)]

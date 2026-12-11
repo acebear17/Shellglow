@@ -2,20 +2,22 @@
 //! One file-system interface over every place files can live: this computer, SFTP, FTP, S3.
 
 use crate::Result;
+pub use crate::transfer::capability::{Capabilities, Capability, Space, Support, Unavailable};
+pub use crate::transfer::version::{Sameness, Strength, VersionToken};
 use std::future::Future;
 use std::pin::Pin;
 use std::sync::Arc;
 
 pub type BoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + Send + 'a>>;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, serde::Serialize, serde::Deserialize)]
 pub enum EntryKind {
     Folder,
     File,
     Link,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Entry {
     pub name: String,
     pub kind: EntryKind,
@@ -86,6 +88,34 @@ pub trait FileSystem: Send + Sync {
     fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>>;
     /// Set the modified time, where supported.
     fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>>;
+    /// What this place can do, as far as is known now (ADR 0045). The default is only what every place does.
+    fn capabilities(&self) -> Capabilities {
+        Capabilities::basic()
+    }
+    /// The strongest identity of the version of the file at `path` this place can give. The default is the
+    /// size and date of [`FileSystem::stat`].
+    fn version<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<VersionToken>> {
+        Box::pin(async move { Ok(VersionToken::from_entry(&self.stat(path).await?)) })
+    }
+    /// Copies a file to another path of this same place without the bytes passing through here
+    /// ([`Capability::ServerSideCopy`]). The copy appears whole or not at all. It is refused when something is at
+    /// `to` already; where the place has no copy that itself refuses to replace, that is a look just before.
+    fn copy_within<'a>(&'a self, _from: &'a str, _to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { Err(self.unavailable(Capability::ServerSideCopy)) })
+    }
+    /// Where a symbolic link points, as written in it ([`Capability::SymbolicLinks`]).
+    fn read_link<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move { Err(self.unavailable(Capability::SymbolicLinks)) })
+    }
+    /// The space on the file system that holds `path` ([`Capability::AvailableSpace`]).
+    fn space<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<Space>> {
+        Box::pin(async move { Err(self.unavailable(Capability::AvailableSpace)) })
+    }
+    /// The structured refusal for a capability this place does not have.
+    fn unavailable(&self, capability: Capability) -> crate::Error {
+        Unavailable { capability, place: self.label(), support: self.capabilities().support(capability) }
+            .into()
+    }
 }
 
 /// [`FileSystem::finish`] on a task of its own. Putting a file in place may move the one it replaces out of the

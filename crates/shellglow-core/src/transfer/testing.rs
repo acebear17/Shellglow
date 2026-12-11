@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! An in-memory file system for tests.
 
-use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem, parent};
+use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, parent};
+use crate::transfer::local::{partial_path, unfinished_name};
 use crate::{Error, Result};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -29,6 +30,10 @@ struct State {
     endless: bool,
     /// The files left open for their next piece, as a server keeps a handle: read, but not to the end.
     readers: BTreeSet<String>,
+    /// Writes go to a hidden file beside the real one, which `finish` puts in place, as the real places do.
+    staging: bool,
+    caps: Option<Capabilities>,
+    read_budget: Option<usize>,
 }
 
 /// Files and folders that live in memory. Failures and slowness can be switched on.
@@ -124,6 +129,22 @@ impl MemFs {
         self.state().readers.iter().cloned().collect()
     }
     /// The most reads that were running at the same time.
+    /// Makes writes go beside the file until `finish` puts them in place, as every real place does.
+    pub fn stage_writes(&self) {
+        self.state().staging = true;
+    }
+    /// Says it can do exactly these; `None` goes back to what it really does.
+    pub fn set_capabilities(&self, caps: Option<Capabilities>) {
+        self.state().caps = caps;
+    }
+    /// After this many more bytes, reads fail as a lost connection does. `None` heals it.
+    pub fn fail_reads_after(&self, bytes: Option<usize>) {
+        self.state().read_budget = bytes;
+    }
+    /// Whether anything waits beside `path` to be put in place.
+    pub fn has_partial(&self, path: &str) -> bool {
+        self.state().nodes.contains_key(&partial_path(&clean(path)))
+    }
     pub fn most_active_reads(&self) -> usize {
         self.state().most_active
     }
@@ -164,9 +185,11 @@ impl FileSystem for MemFs {
                 return Err(Self::missing(&path));
             }
             let listed = s.listed_size;
+            let staging = s.staging;
+            let unfinished = |p: &str| unfinished_name(p.rsplit('/').next().unwrap_or_default()).is_some();
             Ok(s.nodes
                 .iter()
-                .filter(|(p, _)| parent(p) == path)
+                .filter(|(p, _)| parent(p) == path && !(staging && unfinished(p)))
                 .map(|(p, n)| Self::entry(p, n, listed))
                 .collect())
         })
@@ -198,6 +221,7 @@ impl FileSystem for MemFs {
             }
             let mut s = self.state();
             s.active -= 1;
+            let budget = s.read_budget;
             let node = s.nodes.get(&clean(path)).ok_or_else(|| Self::missing(path))?;
             if s.endless {
                 return Ok(vec![b'x'; len]);
@@ -205,6 +229,12 @@ impl FileSystem for MemFs {
             let from = usize::try_from(offset).unwrap_or(usize::MAX).min(node.data.len());
             let to = from.saturating_add(len).min(node.data.len());
             let found = node.data.get(from..to).unwrap_or_default().to_vec();
+            if let Some(budget) = budget {
+                if found.len() > budget {
+                    return Err(Error::Connect("the connection was lost".into()));
+                }
+                s.read_budget = Some(budget - found.len());
+            }
             // All that was asked for came, so the file stays open for the next piece; the end closes it.
             if found.len() == len && len > 0 {
                 s.readers.insert(clean(path));
@@ -221,7 +251,7 @@ impl FileSystem for MemFs {
     }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let path = clean(path);
+            let path = if self.state().staging { partial_path(&clean(path)) } else { clean(path) };
             let mut s = self.state();
             if let Some(budget) = s.write_budget {
                 if data.len() > budget {
@@ -256,7 +286,20 @@ impl FileSystem for MemFs {
                 started.notify_one();
                 release.notified().await;
             }
-            self.state().finished.push(clean(path));
+            let mut s = self.state();
+            if s.staging {
+                let path = clean(path);
+                if let Some(mut node) = s.nodes.remove(&partial_path(&path)) {
+                    // It keeps the permissions of the one it replaces.
+                    if let Some(old) = s.nodes.get(&path) {
+                        node.mode = old.mode;
+                    }
+                    s.nodes.insert(path, node);
+                } else if !s.nodes.contains_key(&path) {
+                    return Err(Self::missing(&path));
+                }
+            }
+            s.finished.push(clean(path));
             Ok(())
         })
     }
@@ -313,6 +356,38 @@ impl FileSystem for MemFs {
         Box::pin(async move {
             let mut s = self.state();
             s.nodes.get_mut(&clean(path)).ok_or_else(|| Self::missing(path))?.modified = seconds;
+            Ok(())
+        })
+    }
+    fn capabilities(&self) -> Capabilities {
+        let s = self.state();
+        s.caps.unwrap_or_else(|| {
+            let caps = Capabilities::basic().with([
+                Capability::Resume,
+                Capability::RandomAccess,
+                Capability::Permissions,
+                Capability::PreserveTimestamps,
+            ]);
+            if s.staging { caps.with([Capability::AtomicReplace]) } else { caps }
+        })
+    }
+    fn copy_within<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            if !self.capabilities().has(Capability::ServerSideCopy) {
+                return Err(self.unavailable(Capability::ServerSideCopy));
+            }
+            let mut s = self.state();
+            let node = s
+                .nodes
+                .get(&clean(from))
+                .filter(|n| !n.folder)
+                .cloned()
+                .ok_or_else(|| Self::missing(from))?;
+            if s.nodes.contains_key(&clean(to)) {
+                return Err(Error::Invalid(format!("{to} already exists")));
+            }
+            s.nodes.insert(clean(to), node);
+            s.finished.push(clean(to));
             Ok(())
         })
     }

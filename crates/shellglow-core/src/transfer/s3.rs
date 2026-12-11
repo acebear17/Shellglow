@@ -4,7 +4,9 @@
 use super::http::{Endpoint, HttpClient, Request, Response};
 use super::local::unfinished_name;
 use super::net::{Clock, Dial, Tls, hex};
-use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem, join, parent};
+use crate::fs::{
+    BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, Strength, VersionToken, join, parent,
+};
 use crate::secret::Secret;
 use crate::{Error, Result};
 use hmac::{Hmac, Mac};
@@ -929,6 +931,52 @@ impl FileSystem for S3Fs {
     }
     fn set_modified<'a>(&'a self, _: &'a str, _: i64) -> BoxFuture<'a, Result<()>> {
         Box::pin(async { Err(Error::Unsupported("object storage sets its own dates".into())) })
+    }
+    fn capabilities(&self) -> Capabilities {
+        // An object appears whole when its upload completes, and the server copies objects itself. An upload is
+        // continued only within one connection's life (its parts are kept in memory), so Resume is not claimed.
+        // ETags are not checksums, and conditional writes (If-Match) are not sent, so neither is claimed.
+        Capabilities::basic().with([
+            Capability::RandomAccess,
+            Capability::AtomicReplace,
+            Capability::ServerSideCopy,
+            Capability::Multipart,
+        ])
+    }
+    fn version<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<VersionToken>> {
+        Box::pin(async move {
+            let at = object_path(path)?;
+            let response = self.call("HEAD", at, &[], &[], &[]).await?;
+            if response.status != 200 {
+                return Err(failure(response.status, &Xml::default(), path));
+            }
+            let entry = Entry {
+                kind: EntryKind::File,
+                size: response.header("content-length").and_then(|v| v.parse().ok()).unwrap_or(0),
+                modified: response
+                    .header("last-modified")
+                    .and_then(|v| OffsetDateTime::parse(v, &Rfc2822).ok())
+                    .map(OffsetDateTime::unix_timestamp),
+                ..folder(last_part(at.1))
+            };
+            let tag = response.header("etag").map(str::to_string).filter(|t| !t.is_empty());
+            let strength =
+                if tag.is_some() { Strength::Strong } else { VersionToken::from_entry(&entry).strength };
+            Ok(VersionToken { tag, strength, ..VersionToken::from_entry(&entry) })
+        })
+    }
+    fn copy_within<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let (source, target) = (object_path(from)?, object_path(to)?);
+            let size = self.find(from).await?.size;
+            // Looked at first; S3 has no copy that refuses to replace, so one written in between is replaced.
+            match self.find(to).await {
+                Err(Error::NotFound(_)) => {}
+                Ok(_) => return Err(Error::Invalid(format!("{to} already exists"))),
+                Err(e) => return Err(e),
+            }
+            self.copy(source, target, size).await
+        })
     }
 }
 
