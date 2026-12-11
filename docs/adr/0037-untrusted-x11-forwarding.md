@@ -18,9 +18,12 @@ trusted stays the default. A host that asks for it keeps it, and an organisation
 
 For an untrusted connection Shellglow runs `xauth generate <display> MIT-MAGIC-COOKIE-1 untrusted timeout 60`
 into a new file in a folder only this account can read (mode 0700 on Linux; on Windows an access list of this
-account, the system and administrators, inheriting nothing), reads the cookie and removes the folder. It does this
-once before asking the server to forward, and again for each X11 program that connects, so a cookie is never
-used after the X server has forgotten it. The server still sees only Shellglow's made-up cookie.
+account, the system and administrators, inheriting nothing), reads the cookie and takes that file away at once: it
+is removed, or emptied if it can't be removed, and a cookie whose file can be neither is not used. The folder,
+empty by then, is removed afterwards as far as the system allows; one that can't be removed is left behind with
+no cookie in it. It does this once before asking the server to forward, and again for each X11 program that
+connects, so a cookie is never used after the X server has forgotten it. The server still sees only Shellglow's
+made-up cookie.
 
 If this fails for any reason (no xauth, no X server, no SECURITY extension), nothing is forwarded and the person
 is told why. Shellglow never falls back to the trusted cookie or to a connection without one.

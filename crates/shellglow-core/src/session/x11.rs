@@ -233,8 +233,9 @@ async fn run(program: std::path::PathBuf, args: Vec<OsString>) -> std::io::Resul
     Ok((out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned()))
 }
 
-/// A folder only this account can read (the system and administrators aside), gone with all it holds when
-/// dropped.
+/// A folder only this account can read (the system and administrators aside), taken away with all it holds when
+/// dropped, as far as the system lets it: a folder that can't be removed is left, so nothing secret may still be
+/// in it by then ([`generate`] removes the cookie's file itself).
 struct Private(std::path::PathBuf);
 impl Private {
     fn new() -> std::io::Result<Self> {
@@ -278,10 +279,23 @@ async fn generate<F: Future<Output = std::io::Result<(bool, String)>>>(
     let (ok, said) = xauth(args).await.map_err(failed)?;
     // Only a cookie that xauth both reported and wrote counts: a failure must never leave the person's own,
     // trusted, one to be used.
-    let cookie = std::fs::read(&file).ok().map(zeroize::Zeroizing::new).and_then(|all| only_cookie(&all));
-    match cookie {
-        Some(cookie) if ok => Ok(cookie),
+    let read = std::fs::read(&file).ok().map(zeroize::Zeroizing::new);
+    // Read or not, the file goes now, by itself: taking the folder away afterwards is only tidying, and may fail
+    // without leaving a cookie behind.
+    let gone = forget(&file);
+    match (read.and_then(|all| only_cookie(&all)), gone) {
+        // A cookie that would stay in a file is never used.
+        (Some(_), Err(e)) if ok => Err(failed(e)),
+        (Some(cookie), Ok(())) if ok => Ok(cookie),
         _ => Err(NoUntrusted::Failed(last_line(&said))),
+    }
+}
+
+/// Take the cookie's file away, or empty it when it can't be removed. A file that isn't there is gone already.
+fn forget(file: &std::path::Path) -> std::io::Result<()> {
+    match std::fs::remove_file(file) {
+        Err(e) if e.kind() != std::io::ErrorKind::NotFound => std::fs::write(file, b""),
+        _ => Ok(()),
     }
 }
 
@@ -431,6 +445,57 @@ mod tests {
         let why =
             generate(&local(), |_| std::future::ready(Err(std::io::Error::other("gone")))).await.unwrap_err();
         assert!(matches!(&why, NoUntrusted::Failed(t) if t.contains("gone")), "{why:?}");
+    }
+
+    #[tokio::test]
+    async fn the_cookie_s_file_is_gone_even_when_its_folder_can_t_be_removed() {
+        let wrote = entry(256, b"mybox", "0", &[9; 16]);
+        let (place, held) = (std::sync::Mutex::new(None), std::sync::Mutex::new(None));
+        // xauth leaves something in the folder that can't be removed, so the folder can't be either.
+        let xauth = |args: Vec<std::ffi::OsString>| {
+            let file = std::path::PathBuf::from(&args[2]);
+            let stuck = file.with_file_name("0-stuck");
+            #[cfg(windows)]
+            {
+                // Open and shared with no one: Windows removes nothing that is.
+                use std::os::windows::fs::OpenOptionsExt;
+                let mut how = std::fs::OpenOptions::new();
+                how.write(true).create(true).truncate(true).share_mode(0);
+                *held.lock().unwrap() = Some(how.open(&stuck).unwrap());
+            }
+            #[cfg(unix)]
+            {
+                // A folder that may not be read or changed (the administrator aside) keeps what is in it.
+                use std::os::unix::fs::PermissionsExt;
+                std::fs::create_dir(&stuck).unwrap();
+                std::fs::write(stuck.join("kept"), b"").unwrap();
+                std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0)).unwrap();
+                *held.lock().unwrap() = Some(stuck);
+            }
+            std::fs::write(&file, &wrote).unwrap();
+            *place.lock().unwrap() = Some(file);
+            std::future::ready(Ok((true, String::new())))
+        };
+        let got = generate(&local(), xauth).await.unwrap();
+        assert_eq!(got.to_vec(), vec![9; 16]);
+        let file = place.lock().unwrap().take().unwrap();
+        let folder = file.parent().unwrap().to_path_buf();
+        let (left, file_left) = (folder.exists(), file.exists());
+        // Tidied before anything is said, so a failure leaves nothing behind either.
+        let stuck = held.lock().unwrap().take();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let _ = std::fs::set_permissions(stuck.unwrap(), std::fs::Permissions::from_mode(0o700));
+        }
+        #[cfg(not(unix))]
+        drop(stuck);
+        let _ = std::fs::remove_dir_all(&folder);
+        assert!(!file_left, "the cookie stayed in its file");
+        // The folder itself did stay (unless whoever runs this may remove anything): that is all that may.
+        #[cfg(windows)]
+        assert!(left);
+        let _ = left;
     }
 
     #[test]
