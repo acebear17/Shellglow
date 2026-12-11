@@ -5,6 +5,7 @@
 //! Everything here blocks. Call it from `tokio::task::spawn_blocking`.
 
 pub mod bitwarden;
+mod credtext;
 pub(crate) mod crypto;
 pub mod external;
 pub mod installer;
@@ -16,6 +17,9 @@ pub mod passbolt;
 pub mod registry;
 pub mod runner;
 pub mod vault;
+/// Shellglow 0.1.0's own vault code, for tests that run it beside this one (ADR 0036).
+#[cfg(test)]
+mod vault_0_1_0;
 pub mod vaultfile;
 
 pub use crate::access::clock::{Clock, ManualClock, SystemClock};

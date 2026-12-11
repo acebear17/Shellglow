@@ -10,6 +10,8 @@
 //! On disk: `SGVAULT1`, the header's length, the header (JSON), its check under B, the commitment under the DEK,
 //! the body's nonce, then the body (the secrets, XChaCha20-Poly1305 under a key from the DEK).
 
+pub use super::credtext::new_credential;
+use super::credtext::{ruled, spellings};
 use super::crypto::{self, KEY, Kdf, Key, MAC, NONCE};
 use super::keychain::Keychain;
 use crate::access::clock::Clock;
@@ -25,7 +27,6 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
-use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 use zeroize::Zeroizing;
 
 #[path = "vaultmove.rs"]
@@ -111,7 +112,34 @@ pub struct VaultPlace {
     /// The shortest new master password, whatever the rules say: [`PASSWORD_LEAST`]. Only a test lowers it, to make
     /// a vault the way one with a shorter password would have been made.
     pub(crate) least_password: usize,
+    /// Where a test steps in (see [`Point`]).
+    #[cfg(test)]
+    pub(crate) seam: Option<Seam>,
 }
+
+/// Moments in the vault's work where a test can step in: to have something else happen right then, as another
+/// copy of Shellglow would do it, or to have this computer answer as one that can't do something. Outside
+/// tests nothing ever steps in.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Point {
+    /// A folder's lock was taken: true makes it one that doesn't lock (a network folder without a lock service).
+    NoLocks,
+    /// The new folder's owner is asked: true answers another account.
+    NotMine,
+    /// A new vault is in its folder and not yet the open one.
+    Installed,
+    /// Retirement is about to add to its record: true makes that write fail.
+    RecordFails,
+    /// Setting a vault aside has picked the folder it is in and not yet asked for that folder's lock.
+    AsidePicked,
+    /// An unlock holds the lock of the folder its vault was read from, which is still the vault's home.
+    HomeHeld,
+    /// A PIN is in the vault's file and not yet the open vault's.
+    PinWritten,
+}
+
+#[cfg(test)]
+pub(crate) type Seam = Arc<dyn Fn(Point) -> bool + Send + Sync>;
 
 impl VaultPlace {
     /// This account's folder (ADR 0020 D1) and this computer's bindings.
@@ -122,6 +150,8 @@ impl VaultPlace {
             floor: Kdf::SECOND,
             fixed: None,
             least_password: PASSWORD_LEAST,
+            #[cfg(test)]
+            seam: None,
         })
     }
     /// A vault in `folder` with cheap hardening, for tests.
@@ -133,6 +163,8 @@ impl VaultPlace {
             floor: cheap,
             fixed: Some(cheap),
             least_password: PASSWORD_LEAST,
+            #[cfg(test)]
+            seam: None,
         }
     }
     /// A vault in `folder` tied to a pretend account that lasts as long as this run: for tests and pictures,
@@ -196,37 +228,6 @@ struct Header {
     /// the exact bytes typed.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     password_nfc: bool,
-}
-
-/// A newly chosen master password or PIN as it is used: Unicode NFC (ADR 0035), nothing else changed.
-#[must_use]
-pub fn new_credential(typed: &Secret) -> Secret {
-    let text = typed.expose();
-    if is_nfc_quick(text.chars()) == IsNormalized::Yes {
-        return typed.clone();
-    }
-    // NFC is at most three times as long in UTF-8: never grown, so no part-copy is left behind.
-    let mut out = Zeroizing::new(String::with_capacity(text.len().saturating_mul(3)));
-    out.extend(text.nfc());
-    Secret::new(std::mem::take(&mut *out))
-}
-
-/// What is typed, under the input rule of the credential it is tried against.
-fn ruled(typed: &Secret, nfc: bool) -> Secret {
-    if nfc { new_credential(typed) } else { typed.clone() }
-}
-
-/// The ways the same text may have been typed: for telling a PIN and a master password kept exactly apart.
-fn forms(typed: &Secret) -> Vec<Secret> {
-    let mut out = vec![typed.clone()];
-    let mut nfd = Zeroizing::new(String::with_capacity(typed.expose().len().saturating_mul(4)));
-    nfd.extend(typed.expose().nfd());
-    for form in [new_credential(typed), Secret::new(std::mem::take(&mut *nfd))] {
-        if !out.contains(&form) {
-            out.push(form);
-        }
-    }
-    out
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -598,6 +599,8 @@ struct StartPin {
 
 /// Larger isn't a file Shellglow wrote.
 const MOST_START_BYTES: u64 = 16 * 1024;
+/// Nor is a larger header, sealed B or record.
+const MOST_SMALL_BYTES: u64 = 1024 * 1024;
 
 /// A vault file that passed every check before a prompt (D5).
 struct Ready {
@@ -741,6 +744,17 @@ impl VaultFile {
         self.dir().join(FILE)
     }
 
+    /// What a test has happen at `point`, or answers there (see [`Point`]).
+    #[cfg(test)]
+    fn at(&self, point: Point) -> bool {
+        self.place.seam.as_ref().is_some_and(|step| step(point))
+    }
+    #[cfg(not(test))]
+    #[allow(clippy::unused_self)] // The same call as in tests, where it asks the place.
+    fn at(&self, _: Point) -> bool {
+        false
+    }
+
     fn now(&self) -> (i64, Duration) {
         (self.clock.unix(), self.clock.monotonic())
     }
@@ -881,9 +895,9 @@ impl VaultFile {
     }
 
     /// Whether restoring now moves a version 1 vault, as [`Self::moves_on_new_credential`], set aside or not.
+    /// Only the file's header is read; even so it is the disk, and is asked off the window's thread.
     pub fn moves_on_restore(&self) -> bool {
-        !self.moved()
-            && self.recovery_source().is_some_and(|p| read_file(&p).is_ok_and(|v| v.header.version == LEGACY))
+        !self.moved() && self.recovery_source().is_some_and(|p| version_of(&p) == Some(LEGACY))
     }
 
     /// The newest vault set aside, in either folder: one replaced before the move stays in the old one.
@@ -913,6 +927,8 @@ impl VaultFile {
             let Ok((_old, locked)) = self.hold_files(&self.place.folder) else { return };
             if locked {
                 self.clear_staging();
+                // What the marker was written through.
+                sweep(&self.place.folder, &[FILE]);
             }
             self.retire();
         }
@@ -922,18 +938,8 @@ impl VaultFile {
             self.clear_staging();
         }
         let _start = guard(&self.start_writing);
-        let Ok(entries) = std::fs::read_dir(&dir) else { return };
         // Where files can't be locked, another copy may be writing a start-up PIN: those are left alone.
-        let swept: &[&str] = if locked { &[FILE, BIND, START_PIN] } else { &[FILE, BIND] };
-        let prefixes: Vec<_> = swept.iter().map(|n| format!("{n}.")).collect();
-        for e in entries.filter_map(|e| e.ok()) {
-            let name = e.file_name();
-            let name = name.to_string_lossy();
-            let ours = prefixes.iter().any(|p| name.starts_with(p.as_str()));
-            if ours && name.ends_with(".tmp") && e.file_type().is_ok_and(|t| t.is_file()) {
-                let _ = std::fs::remove_file(e.path());
-            }
-        }
+        sweep(&dir, if locked { &[FILE, BIND, START_PIN] } else { &[FILE, BIND] });
     }
 
     /// Refuses another vault than the one open earlier in this run (someone put theirs in its place), and a file
@@ -1055,7 +1061,7 @@ impl VaultFile {
         } else {
             let kind = BindingKind::from_name(&h.binding).ok_or(VaultStatus::OtherAccount)?;
             let binding = self.place.bindings.of(kind).map_err(|e| binding_error(&e))?;
-            let sealed = match std::fs::read(dir.join(BIND)) {
+            let sealed = match read_small(&dir.join(BIND)) {
                 Ok(b) => b,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(VaultStatus::OtherAccount),
                 Err(e) => return Err(VaultStatus::Blocked(e.to_string().into())),
@@ -1084,15 +1090,76 @@ impl VaultFile {
     }
 }
 
+/// Removes the temporary files `names` were being written through in `dir`.
+fn sweep(dir: &Path, names: &[&str]) {
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let prefixes: Vec<_> = names.iter().map(|n| format!("{n}.")).collect();
+    for e in entries.filter_map(|e| e.ok()) {
+        let name = e.file_name();
+        let name = name.to_string_lossy();
+        let ours = prefixes.iter().any(|p| name.starts_with(p.as_str()));
+        if ours && name.ends_with(".tmp") && e.file_type().is_ok_and(|t| t.is_file()) {
+            let _ = std::fs::remove_file(e.path());
+        }
+    }
+}
+
+/// Opens a file of the vault's for reading, and only a plain file: a pipe put at its name would keep Shellglow
+/// waiting for ever, and a link could lead anywhere.
+fn open_plain(path: &Path) -> std::io::Result<std::fs::File> {
+    if !std::fs::symlink_metadata(path)?.is_file() {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "not a plain file"));
+    }
+    std::fs::File::open(path)
+}
+
+/// A small file of the vault's, whole: the sealed B, a record. Larger isn't one Shellglow wrote.
+fn read_small(path: &Path) -> std::io::Result<Vec<u8>> {
+    let file = open_plain(path)?;
+    let mut bytes = Vec::new();
+    std::io::Read::read_to_end(&mut std::io::Read::take(file, MOST_SMALL_BYTES + 1), &mut bytes)?;
+    if u64::try_from(bytes.len()).map_or(true, |n| n > MOST_SMALL_BYTES) {
+        return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "too large"));
+    }
+    Ok(bytes)
+}
+
+/// The binding file in `dir`, if there is one. That it can't be read is an error, never taken for its absence:
+/// what it names would be left behind with nothing to forget it by.
+fn bind_there(dir: &Path) -> Result<Option<Vec<u8>>> {
+    match read_small(&dir.join(BIND)) {
+        Ok(sealed) => Ok(Some(sealed)),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(e) => Err(e.into()),
+    }
+}
+
 /// Reads and parses a vault file, refusing one too large to be ours.
 fn read_file(path: &Path) -> Result<Parsed> {
-    let file = std::fs::File::open(path)?;
+    let file = open_plain(path)?;
     if file.metadata()?.len() > MOST_BYTES {
         return Err(crypto::changed());
     }
     let mut bytes = Vec::new();
     std::io::Read::read_to_end(&mut std::io::Read::take(file, MOST_BYTES + 1), &mut bytes)?;
     parse(&bytes)
+}
+
+/// The version a vault file says it is, from its header alone: nothing of its body is read.
+fn version_of(path: &Path) -> Option<u32> {
+    use std::io::Read;
+    let mut file = open_plain(path).ok()?;
+    let mut start = [0u8; 12];
+    file.read_exact(&mut start).ok()?;
+    let (magic, len) = start.split_first_chunk::<8>()?;
+    let len = u64::from(u32::from_le_bytes(<[u8; 4]>::try_from(len).ok()?));
+    if magic != MAGIC || len > MOST_SMALL_BYTES {
+        return None;
+    }
+    let mut raw = Vec::new();
+    file.take(len).read_to_end(&mut raw).ok()?;
+    let header = serde_json::from_slice::<serde_json::Value>(&raw).ok()?;
+    header.get("version")?.as_u64().and_then(|v| u32::try_from(v).ok())
 }
 
 impl VaultFile {
@@ -1233,7 +1300,7 @@ impl VaultFile {
         let _w = guard(&self.writing);
         let _old = self.hold_files(&self.place.folder)?;
         // A new vault always has its own folder: written there when there is one, installed whole when not.
-        let there = self.moved();
+        let there = self.new_folder_there();
         let target = self.new_folder();
         let _held = if there { Some(self.hold_files(&target)?) } else { None };
         // Another copy of Shellglow may have made one meanwhile: its recovery code must keep opening it.
@@ -1267,6 +1334,9 @@ impl VaultFile {
         })();
         // Locked while the password was hardened: the new vault isn't opened behind the lock. Checked and opened
         // under one hold of the state, so no lock comes in between.
+        if written.is_ok() {
+            let _ = self.at(Point::Installed);
+        }
         let mut s = guard(&self.state);
         let installed = !there && written.is_ok();
         let written = written.and_then(|()| {
@@ -1382,6 +1452,7 @@ impl VaultFile {
             return Err(e);
         }
         self.guessed(true);
+        let held = self.hold_home(&self.home(h.version))?;
         let entries = read_body(&dek, &ready.parsed)?;
         self.saw(h, &dek)?;
         let pin = self.kept(&dek, h);
@@ -1398,6 +1469,7 @@ impl VaultFile {
             s.inner = Inner::Open(Box::new(opened));
             s.refused = None;
         }
+        drop(held);
         self.prune();
         // The master password starts the PIN's hours again.
         self.sync_start();
@@ -1497,10 +1569,10 @@ impl VaultFile {
         // The new vault is written beside the old one first; the binding changes only once it is ready, and goes
         // back if the vault can't take the old one's place, so the old pair keeps opening with the password.
         let _w = guard(&self.writing);
-        let there = self.moved();
-        let home = self.dir();
+        let there = self.new_folder_there();
+        let home = self.files_home();
         let held = self.hold_files(&home)?;
-        if there != self.moved() {
+        if there != self.new_folder_there() {
             return Err(Error::Vault(VaultError::ChangedElsewhere));
         }
         // Another copy of Shellglow wrote meanwhile, or put another vault in its place: never written over.
@@ -1528,11 +1600,7 @@ impl VaultFile {
         if there {
             let staged = Staged::new(&home, FILE, &bytes)?;
             let bind = home.join(BIND);
-            let old_bind = match std::fs::read(&bind) {
-                Ok(b) => Some(b),
-                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-                Err(e) => return Err(e.into()),
-            };
+            let old_bind = bind_there(&home)?;
             match &fresh.sealed {
                 Some(sealed) => write_atomic(&home, BIND, sealed)?,
                 None => remove_if_there(&bind)?,
@@ -1552,7 +1620,7 @@ impl VaultFile {
             // What retirement has to forget and mark is recorded with the folder, so it is retried until done.
             let (kind, items) = if current.is_some() {
                 let mut items = old_items.clone();
-                items.extend(std::fs::read(home.join(BIND)).ok());
+                items.extend(bind_there(&home)?);
                 (old_kind.clone(), items)
             } else {
                 (opened.header.binding.clone(), Vec::new())
@@ -1595,10 +1663,13 @@ impl VaultFile {
         }
         {
             let _w = guard(&self.writing);
-            let home = self.dir();
+            // Never through a link where the new folder belongs, nor in a folder of another account's.
+            self.check_new_folder()?;
+            let home = self.files_home();
+            let _ = self.at(Point::AsidePicked);
             let _held = self.hold_files(&home)?;
             // Waiting for the lock, another copy may have installed the new folder: not set aside from here.
-            if self.dir() != home {
+            if self.files_home() != home {
                 return Err(Error::Vault(VaultError::ChangedElsewhere));
             }
             self.put_aside(&home)?;
@@ -1635,6 +1706,10 @@ impl VaultFile {
     fn hold_files(&self, dir: &Path) -> Result<(std::fs::File, bool)> {
         let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(LOCK))?;
         match f.lock() {
+            Ok(()) if self.at(Point::NoLocks) => {
+                let _ = f.unlock();
+                Ok((f, false))
+            }
             Ok(()) => Ok((f, true)),
             // Some network home folders (NFS without a lock service) can't lock files at all. Writing still
             // never lands on another copy's vault: the id and write counter on disk are checked first.
@@ -1747,10 +1822,15 @@ impl VaultFile {
         self.check_password(new)?;
         let chosen = new_credential(new);
         let (mut header, bound, dek, pin) = self.master_again(old)?;
-        // The PIN can't become the master password this way either. A PIN kept exactly is only known by its
-        // hardened form: a spelling of it that mixes composed and decomposed letters isn't told apart.
+        // The PIN can't become the master password this way either. A PIN chosen with 0.1.0 is known only by
+        // the hardened form of the bytes typed then: every way of writing the new password is tried against it
+        // (ADR 0039), and one with too many ways waits until the PIN is chosen again.
         if let Some(pin) = &pin {
-            let tried = if pin.nfc { vec![chosen.clone()] } else { forms(new) };
+            let tried = if pin.nfc {
+                vec![chosen.clone()]
+            } else {
+                spellings(&chosen).ok_or(Error::Vault(VaultError::RenewPinFirst))?
+            };
             for form in tried {
                 let as_pin = crypto::stretch(form.expose().as_bytes(), &pin.salt, pin.kdf)?;
                 if crypto::same(as_pin.as_ref(), pin.stretched.as_ref()) {
@@ -1855,6 +1935,7 @@ impl VaultFile {
         let kek = self.account_key(h, os)?;
         let dek = open_slot(&kek, os, h)?.ok_or_else(crypto::changed)?;
         self.same_key(h, &dek)?;
+        let held = self.hold_home(&self.home(h.version))?;
         let entries = read_body(&dek, &ready.parsed)?;
         self.saw(h, &dek)?;
         let pin = self.kept(&dek, h);
@@ -1871,9 +1952,42 @@ impl VaultFile {
             s.inner = Inner::Open(Box::new(opened));
             s.refused = None;
         }
+        drop(held);
         self.prune();
         self.sync_start();
         Ok(())
+    }
+
+    /// The lock of the folder a vault was read from, taken once the slow work is done and kept until the vault
+    /// is open here, with that folder still the vault's home. A move by another copy of Shellglow needs the
+    /// same lock: it comes before, and is seen here, or after this copy has opened the vault, as when it was
+    /// open all along. Where the folder can't be locked just now (one that can't be written to) the vault
+    /// still opens: nothing moves out of such a folder either.
+    fn hold_home(&self, home: &Path) -> Result<Option<std::fs::File>> {
+        let held = self.hold_files(home).ok().map(|(file, _)| file);
+        if home != self.dir() {
+            return Err(Error::Vault(VaultError::ChangedElsewhere));
+        }
+        let _ = self.at(Point::HomeHeld);
+        Ok(held)
+    }
+
+    /// The open vault's PIN from now on, as its file already says. False when the vault isn't open any more:
+    /// if it locked in between, it locked with the PIN there was before, which the file no longer knows. That
+    /// one is dropped; the master password opens the vault, and the PIN is read from it then.
+    fn adopt_pin(&self, pin: Option<PinKey>) -> bool {
+        let mut s = guard(&self.state);
+        match &mut s.inner {
+            Inner::Open(o) => {
+                o.pin = pin;
+                true
+            }
+            Inner::Wrapped(_) => {
+                s.inner = Inner::Locked;
+                false
+            }
+            Inner::Locked | Inner::Missing => false,
+        }
     }
 
     /// The key of the OS-unlock slot, opened by the binding that sealed it. Can take seconds (a TPM).
@@ -1907,9 +2021,14 @@ impl VaultFile {
         if chosen.expose().chars().count() < min {
             return Err(Error::Vault(VaultError::PinTooShort { least: min }));
         }
-        // Never the master password: tried as one, it mustn't open the vault.
+        // Never the master password: tried as one, it mustn't open the vault. Against a master password chosen
+        // with 0.1.0, in every way the PIN can be written (ADR 0039).
         let password_slot = slot(&header, PASSWORD).ok_or_else(crypto::changed)?;
-        let tried = if header.password_nfc { vec![chosen.clone()] } else { forms(pin) };
+        let tried = if header.password_nfc {
+            vec![chosen.clone()]
+        } else {
+            spellings(&chosen).ok_or(Error::Vault(VaultError::RenewMasterFirst))?
+        };
         for form in tried {
             let as_master = crypto::stretch(form.expose().as_bytes(), &salt, kdf)?;
             if open_slot(&password_key(&as_master, &bound, &header)?, password_slot, &header)?.is_some() {
@@ -1932,11 +2051,17 @@ impl VaultFile {
             // The open vault takes the PIN with the header that holds it.
             self.move_with(put, Some(&chosen))?;
         } else {
-            self.update(|h, _, o| put(h, &o.dek))?;
-            // Locked meanwhile: the PIN is in the vault all the same, and is read from it at the next unlock.
-            if let Inner::Open(o) = &mut guard(&self.state).inner {
-                o.pin = Some(chosen);
+            // Nothing the PIN there was opens at start is left while the new one goes in: locked in between,
+            // neither is on disk. If the new one can't be written the old one's file is made again.
+            self.forget_start();
+            let put_in = self.update(|h, _, o| put(h, &o.dek));
+            if put_in.is_err() {
+                self.sync_start();
             }
+            put_in?;
+            let _ = self.at(Point::PinWritten);
+            // Locked meanwhile: the PIN is in the vault all the same, and is read from it at the next unlock.
+            self.adopt_pin(Some(chosen));
         }
         // The PIN at start as the rules want it now: they may have changed while the PIN was hardened or the
         // vault moved.
@@ -1955,9 +2080,8 @@ impl VaultFile {
             h.slots.retain(|s| s.kind != PIN_KEPT);
             Ok(())
         })?;
-        if let Inner::Open(o) = &mut guard(&self.state).inner {
-            o.pin = None;
-        }
+        let _ = self.at(Point::PinWritten);
+        self.adopt_pin(None);
         self.forget_start();
         Ok(())
     }
@@ -2091,8 +2215,7 @@ impl VaultFile {
 
     /// The PIN-at-start file, believed only when its check under B holds and it is this vault's.
     fn read_start(&self, home: &Path, bound: &[u8], id: &str) -> Option<StartPin> {
-        let path = home.join(START_PIN);
-        let file = std::fs::File::open(path).ok()?;
+        let file = open_plain(&home.join(START_PIN)).ok()?;
         let mut bytes = Vec::new();
         std::io::Read::read_to_end(&mut std::io::Read::take(file, MOST_START_BYTES + 1), &mut bytes).ok()?;
         if u64::try_from(bytes.len()).map_or(true, |n| n > MOST_START_BYTES) {
@@ -2220,11 +2343,12 @@ impl VaultFile {
         );
         let bound = Zeroizing::new(plain.get(KEY..).ok_or_else(crypto::changed)?.to_vec());
         // Another copy moved the vault while the PIN was hardened: this PIN is of the old one, and the moved
-        // vault keeps its key and B, so nothing below would tell them apart.
-        if home != self.dir() {
+        // vault keeps its key and B, so nothing below would tell them apart. Nor does it move from here on,
+        // until it is open: its folder's lock is held.
+        let Ok(held) = self.hold_home(&home) else {
             guard(&self.state).inner = Inner::Locked;
             return Err(Error::Vault(VaultError::PasswordNeeded));
-        }
+        };
         let parsed = self.read_in(&home)?;
         // The file must still be the one this B was for: one restored meanwhile by another copy has a new B,
         // and writing over it with the old one would leave a file the next start can't open.
@@ -2254,6 +2378,7 @@ impl VaultFile {
         s.inner =
             Inner::Open(Box::new(Opened { dek, bound, header: parsed.header, entries, master_at, pin }));
         drop(s);
+        drop(held);
         self.prune();
         Ok(())
     }
@@ -2318,12 +2443,15 @@ impl VaultFile {
         let master_at = (file.since, now_steady.saturating_sub(Duration::from_secs(ago)));
         // Policy, or the PIN being turned off, may have changed while the PIN was being hardened.
         // (This try is already counted: the last one allowed may still be the right one.)
-        // Nor does it open a vault another copy moved meanwhile: that one has a PIN of its own.
-        let still = {
+        // Nor does it open a vault another copy moved meanwhile: that one has a PIN of its own. From this
+        // look until the vault is open its folder's lock is held, so it doesn't move in between either.
+        let held = self.hold_home(&home);
+        let still = held.is_ok() && {
             let s = guard(&self.state);
             s.start.is_some_and(|i| self.start_alive(&s, StartInfo { since: file.since, wrong: 0, ..i }))
-        } && home == self.dir();
+        };
         if !still {
+            drop(held);
             self.forget_start_in(&home);
             return Err(needed());
         }
@@ -2340,6 +2468,7 @@ impl VaultFile {
             s.inner = Inner::Open(Box::new(opened));
             s.refused = None;
         }
+        drop(held);
         self.prune();
         // The count of wrong PINs starts again.
         self.sync_start();

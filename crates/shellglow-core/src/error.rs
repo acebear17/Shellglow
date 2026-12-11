@@ -51,6 +51,11 @@ pub enum VaultError {
     },
     PinIsMaster,
     MasterIsPin,
+    /// The PIN was chosen with Shellglow 0.1.0, and the new master password can be written in too many ways
+    /// to be told apart from it: the PIN is chosen again, or turned off, first (ADR 0039).
+    RenewPinFirst,
+    /// As [`Self::RenewPinFirst`], for a new PIN and a master password chosen with Shellglow 0.1.0.
+    RenewMasterFirst,
     NoRecoveryCode,
     CodesNotAllowed,
     PinNotAllowed,
@@ -83,6 +88,8 @@ impl VaultError {
             | V::PinTooShort { .. }
             | V::PinIsMaster
             | V::MasterIsPin
+            | V::RenewPinFirst
+            | V::RenewMasterFirst
             | V::NoRecoveryCode => Error::Invalid,
             V::TooManyTries { .. }
             | V::PasswordNeeded
@@ -114,6 +121,8 @@ impl VaultError {
             V::PinTooShort { least } => format!("a PIN needs at least {least} characters"),
             V::PinIsMaster => "the PIN can't be the master password".into(),
             V::MasterIsPin => "the master password can't be the PIN".into(),
+            V::RenewPinFirst => "choose your PIN again, or turn it off, before a master password with this many accented letters: the PIN was chosen with Shellglow 0.1.0".into(),
+            V::RenewMasterFirst => "choose a new master password before a PIN with this many accented letters: yours was chosen with Shellglow 0.1.0".into(),
             V::NoRecoveryCode => "this vault has no recovery code".into(),
             V::CodesNotAllowed => "your organisation doesn't allow recovery codes".into(),
             V::PinNotAllowed => "your organisation doesn't allow a PIN".into(),

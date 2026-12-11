@@ -9,7 +9,8 @@
 use super::*;
 use crate::access::clock::ManualClock;
 use shellglow_osbind::{OneBinding, UserBinding};
-use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering::SeqCst};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::SeqCst};
+use std::sync::{OnceLock, Weak};
 use vaultmove::{NEW, RETIRE};
 
 const OLD_PASSWORD: &str = "legacy cafe\u{301} master";
@@ -37,7 +38,7 @@ struct Fixture {
     mode: AtomicU8,
     forgotten: Mutex<Vec<Vec<u8>>>,
     /// Nothing kept can be forgotten, as with a locked keyring.
-    locked: std::sync::atomic::AtomicBool,
+    locked: AtomicBool,
     /// Done once, when something is next sealed or forgotten: what else happens while a vault is at work.
     on_seal: Then,
     on_forget: Then,
@@ -138,6 +139,14 @@ impl Old {
     }
     fn start(&self) -> VaultFile {
         self.start_with(at_start())
+    }
+    /// As [`Self::start_with`], with the test stepping in at the moments it names.
+    fn start_at(&self, rules: VaultRules, step: impl Fn(Point) -> bool + Send + Sync + 'static) -> VaultFile {
+        let mut place = VaultPlace::testing(&self.folder, Arc::new(OneBinding(self.binding.clone())));
+        place.seam = Some(Arc::new(step));
+        let vault = VaultFile::new(place, self.clock.clone(), rules);
+        vault.check();
+        vault
     }
     fn open(&self) -> VaultFile {
         let v = self.start();
@@ -618,16 +627,21 @@ fn a_set_aside_old_vault_is_still_found_after_a_new_one_replaced_it() {
 #[test]
 fn a_set_aside_that_waited_for_the_lock_leaves_a_vault_installed_meanwhile_alone() {
     let old = Old::new("aside-race");
-    let (a, b) = (old.start(), old.start());
-    let held = b.hold_files(&old.folder).unwrap();
     let (tx, rx) = std::sync::mpsc::channel();
+    let tx = Mutex::new(tx);
+    // Said once it has picked the old place, before it asks for the lock: from then on it can only find out
+    // under the lock.
+    let a = old.start_at(at_start(), move |point| {
+        if point == Point::AsidePicked {
+            tx.lock().unwrap().send(()).unwrap();
+        }
+        false
+    });
+    let b = old.start();
+    let held = b.hold_files(&old.folder).unwrap();
     std::thread::scope(|sc| {
-        let waiting = sc.spawn(|| {
-            tx.send(()).unwrap();
-            a.set_aside()
-        });
+        let waiting = sc.spawn(|| a.set_aside());
         rx.recv().unwrap();
-        std::thread::sleep(Duration::from_millis(400));
         std::fs::create_dir(old.new_dir()).unwrap();
         std::fs::write(old.new_dir().join(FILE), b"installed meanwhile").unwrap();
         std::fs::write(old.new_dir().join(BIND), b"its binding").unwrap();
@@ -705,7 +719,17 @@ fn the_old_pin_opens_nothing_once_another_copy_moved_the_vault(at_start: bool, r
             then: Mutex::new(None),
         });
         let rules = if at_start { self::at_start() } else { VaultRules::default() };
-        let place = VaultPlace::testing(&old.folder, Arc::new(OneBinding(old.binding.clone())));
+        // Whether this copy holds its vault's folder, as it does from its last look at where the vault lives
+        // until the vault is open.
+        let holding = Arc::new(AtomicBool::new(false));
+        let mut place = VaultPlace::testing(&old.folder, Arc::new(OneBinding(old.binding.clone())));
+        let held = holding.clone();
+        place.seam = Some(Arc::new(move |point| {
+            if point == Point::HomeHeld {
+                held.store(true, SeqCst);
+            }
+            false
+        }));
         let a = VaultFile::new(place, clock.clone(), rules);
         a.check();
         if !at_start {
@@ -713,12 +737,33 @@ fn the_old_pin_opens_nothing_once_another_copy_moved_the_vault(at_start: bool, r
             a.lock();
         }
         assert!(a.has_pin());
+        holding.store(false, SeqCst);
         let b = old.open();
-        *clock.then.lock().unwrap() = Some(Box::new(move || b.set_pin(&s("a new PIN 77")).unwrap()));
+        let waiting = Arc::new(Mutex::new(None));
+        let (held, waits) = (holding.clone(), waiting.clone());
+        *clock.then.lock().unwrap() = Some(Box::new(move || {
+            let moves = move || b.set_pin(&s("a new PIN 77")).unwrap();
+            // While this copy holds the folder the other one waits for it, as another process would.
+            if held.load(SeqCst) {
+                *waits.lock().unwrap() = Some(std::thread::spawn(moves));
+            } else {
+                moves();
+            }
+        }));
         clock.left.store(reading, SeqCst);
         let opened = a.unlock_pin(&s(OLD_PIN));
         assert!(clock.then.lock().unwrap().is_none(), "the vault moved at reading {reading}");
-        assert!(opened.is_err() && !a.is_open(), "at reading {reading}");
+        let waited = waiting.lock().unwrap().take();
+        match waited {
+            // The move came after: the PIN opened the vault there was, and nothing is saved to it from here.
+            Some(moving) => {
+                moving.join().unwrap();
+                assert!(opened.is_ok() && a.is_open(), "at reading {reading}: {opened:?}");
+                let e = a.set("vault/late", &s("late")).unwrap_err();
+                assert!(matches!(e, Error::Vault(VaultError::ChangedElsewhere)), "{e}");
+            }
+            None => assert!(opened.is_err() && !a.is_open(), "at reading {reading}"),
+        }
         assert_eq!(old.header(&old.new_dir()).version, VERSION);
     }
 }
@@ -821,6 +866,7 @@ fn a_new_vault_not_opened_behind_a_lock_is_taken_back_whole() {
     let w = Old::empty("take-back");
     let v = Arc::new(w.start());
     v.create(&s("a new master password"), false).unwrap();
+    // As if there had never been one.
     std::fs::remove_dir_all(w.new_dir()).unwrap();
     std::fs::remove_file(w.folder.join(FILE)).unwrap();
     let again = v.clone();
@@ -875,16 +921,36 @@ fn a_set_aside_old_vault_is_found_when_the_whole_new_folder_is_gone() {
     old.start().unlock(&s("another master password")).unwrap();
 }
 
-#[cfg(unix)]
+/// A link to a folder, as each system lets anyone make one: a symbolic link, or on Windows a junction.
+fn link_folder(to: &Path, at: &Path) {
+    #[cfg(unix)]
+    std::os::unix::fs::symlink(to, at).unwrap();
+    #[cfg(windows)]
+    {
+        let made = std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(at).arg(to).output();
+        let made = made.unwrap();
+        assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    }
+}
+
 #[test]
 fn a_link_where_the_new_folder_belongs_is_never_written_through() {
     let old = Old::new("link");
     let elsewhere = old.folder.join("elsewhere");
     std::fs::create_dir(&elsewhere).unwrap();
-    std::os::unix::fs::symlink(&elsewhere, old.new_dir()).unwrap();
+    link_folder(&elsewhere, &old.new_dir());
+    assert!(std::fs::symlink_metadata(old.new_dir()).is_ok_and(|m| !m.is_dir()), "a link, not a folder");
     assert!(old.start().replace(&s("a new master password"), false).is_err());
     assert!(old.start().restore(&s(CODE.trim()), &s("a new master password")).is_err());
+    // Nor is anything set aside through it, or a lock file made there.
+    assert!(old.start().set_aside().is_err());
     assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0);
+    assert!(!old.names().iter().any(|n| n.contains(".set-aside-")), "{:?}", old.names());
+    // Shellglow never removes it either: taken away by hand, as a link.
+    #[cfg(windows)]
+    std::fs::remove_dir(old.new_dir()).unwrap();
+    #[cfg(unix)]
+    std::fs::remove_file(old.new_dir()).unwrap();
 }
 
 /// This computer's own bindings, forgetting at the end what the test had them keep (login-keyring items).
@@ -947,42 +1013,324 @@ impl Drop for Tidy {
     }
 }
 
-/// The real binding of this computer: DPAPI on Windows; on Linux `systemd-creds --user`, or the Secret Service,
-/// which the test machine has to offer.
-#[test]
-#[cfg_attr(not(windows), ignore = "needs systemd-creds --user or a Secret Service")]
-fn an_old_vault_tied_by_this_computer_s_binding_moves() {
-    let old = Old::new("system");
-    let system: Arc<dyn shellglow_osbind::BindingSource> = Arc::new(Tidy::default());
-    let real = system.best().unwrap();
-    println!("binding in use: {}", real.kind().name());
-    // The fixture's B, sealed for this account, as 0.1.0 on this computer would have kept it.
-    let b = old.binding.open(FIXTURES[1].1).unwrap();
-    let (dek, entries) = {
-        let v = old.open();
-        let state = guard(&v.state);
-        let Inner::Open(o) = &state.inner else { unreachable!("just opened") };
-        (o.dek.clone(), o.entries.clone())
-    };
-    let mut header = old.header(&old.folder);
-    header.binding = real.kind().name().into();
-    let (account, machine) = (system.account().unwrap(), system.machine().unwrap());
-    header.owner = B64.encode(owner_tag(&b, &account, &machine).unwrap());
-    std::fs::write(old.folder.join(FILE), encode_file(&dek, &b, &header, &entries).unwrap()).unwrap();
-    std::fs::write(old.folder.join(BIND), real.seal(&b).unwrap()).unwrap();
-    std::fs::remove_file(old.folder.join(START_PIN)).unwrap();
+// ---- the moments a test steps in at ----
 
-    let start = || {
-        let place = VaultPlace::testing(&old.folder, system.clone());
-        let v = VaultFile::new(place, old.clock.clone(), at_start());
-        assert!(matches!(v.check(), VaultStatus::Locked | VaultStatus::PinReady));
-        v
-    };
-    let v = start();
+/// From its last look at where the vault lives until it has opened it, a copy holds that folder's lock: a move
+/// by another copy comes before, and is seen, or after, as when the vault was open here all along. The other
+/// copy is started at that very moment and given time: it hasn't moved the vault when this one goes on.
+#[test]
+fn a_move_by_another_copy_waits_until_a_vault_being_opened_here_is_open() {
+    for way in ["the PIN in memory", "the PIN at start", "the master password"] {
+        let old = Old::new("unlock-held");
+        let other = Mutex::new(Some(old.open()));
+        let armed = Arc::new(AtomicBool::new(false));
+        let started = Arc::new(Mutex::new(None));
+        let (new_dir, now, begun) = (old.new_dir(), armed.clone(), started.clone());
+        let step = move |point| {
+            let other = if point == Point::HomeHeld && now.load(SeqCst) {
+                other.lock().unwrap().take()
+            } else {
+                None
+            };
+            if let Some(b) = other {
+                let moving = std::thread::spawn(move || {
+                    b.change_password(&s(OLD_PASSWORD), &s("a new master password"))
+                });
+                std::thread::sleep(Duration::from_millis(400));
+                *begun.lock().unwrap() = Some((moving, new_dir.exists()));
+            }
+            false
+        };
+        let rules = if way == "the PIN at start" { at_start() } else { VaultRules::default() };
+        let a = old.start_at(rules, step);
+        if way == "the PIN in memory" {
+            a.unlock(&s(OLD_PASSWORD)).unwrap();
+            a.lock();
+        }
+        armed.store(true, SeqCst);
+        let opened =
+            if way == "the master password" { a.unlock(&s(OLD_PASSWORD)) } else { a.unlock_pin(&s(OLD_PIN)) };
+        opened.unwrap();
+        let (moving, moved_meanwhile) = started.lock().unwrap().take().expect("the other copy was started");
+        assert!(!moved_meanwhile, "{way}: the vault moved while it was being opened");
+        moving.join().unwrap().unwrap();
+        assert!(a.is_open() && old.new_dir().exists());
+        let e = a.set("vault/late", &s("late")).unwrap_err();
+        assert!(matches!(e, Error::Vault(VaultError::ChangedElsewhere)), "{way}: {e}");
+    }
+}
+
+/// On a file system without file locks nothing keeps another copy from saving to the old vault while it moves:
+/// it isn't moved, by a new master password, a new PIN or the recovery code, and goes on working as it is.
+#[test]
+fn where_files_can_t_be_locked_a_vault_isn_t_moved() {
+    let old = Old::new("no-locks");
+    let v = old.start_at(at_start(), |point| point == Point::NoLocks);
     v.unlock(&s(OLD_PASSWORD)).unwrap();
+    let before = old.snapshot();
+    for e in [
+        v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap_err(),
+        v.set_pin(&s("a new PIN 77")).unwrap_err(),
+        v.restore(&s(CODE.trim()), &s("a new master password")).unwrap_err(),
+    ] {
+        assert!(matches!(e, Error::Vault(VaultError::CannotMove)), "{e}");
+    }
+    assert_eq!(old.snapshot(), before);
+    v.set("vault/still", &s("still")).unwrap();
+    old.start().unlock(&s(OLD_PASSWORD)).unwrap();
+}
+
+/// A folder where the new vault belongs that is another account's: no vault is made or recovered into it,
+/// nothing in it is set aside, and not even a lock file is put there.
+#[test]
+fn a_new_folder_of_another_account_s_is_never_written_into() {
+    let old = Old::new("not-mine");
+    old.start().set_aside().unwrap();
+    std::fs::create_dir(old.new_dir()).unwrap();
+    let v = old.start_at(at_start(), |point| point == Point::NotMine);
+    for e in [
+        v.create(&s("a new master password"), false).unwrap_err(),
+        v.replace(&s("a new master password"), false).unwrap_err(),
+        v.restore(&s(CODE.trim()), &s("a new master password")).unwrap_err(),
+        v.set_aside().unwrap_err(),
+    ] {
+        assert!(matches!(e, Error::Vault(VaultError::OtherAccount)), "{e}");
+    }
+    assert_eq!(std::fs::read_dir(old.new_dir()).unwrap().count(), 0);
+    assert!(!v.is_open());
+    // This account's own, it is used.
+    old.start().create(&s("a new master password"), false).unwrap();
+}
+
+/// A new vault is in its folder, and before this copy can open it, it is locked here and another copy opens
+/// the new vault and saves to it: the vault stays, with what ties it to the account, and isn't opened here.
+#[test]
+fn a_new_vault_another_copy_saved_to_before_it_was_opened_here_is_kept() {
+    let w = Old::empty("kept-meanwhile");
+    let armed = Arc::new(AtomicBool::new(false));
+    let (folder, binding, clock, now) = (w.folder.clone(), w.binding.clone(), w.clock.clone(), armed.clone());
+    let v = Arc::new(w.start_at(at_start(), move |point| {
+        if point == Point::Installed && now.load(SeqCst) {
+            let place = VaultPlace::testing(&folder, Arc::new(OneBinding(binding.clone())));
+            let other = VaultFile::new(place, clock.clone(), at_start());
+            other.unlock(&s("another master password")).unwrap();
+            other.set("vault/kept", &s("kept")).unwrap();
+        }
+        false
+    }));
+    // This copy had a vault open before, as the lock needs; that one is gone without a trace.
+    v.create(&s("a new master password"), false).unwrap();
+    std::fs::remove_dir_all(w.new_dir()).unwrap();
+    std::fs::remove_file(w.folder.join(FILE)).unwrap();
+    let again = v.clone();
+    *w.binding.on_seal.lock().unwrap() = Some(Box::new(move || again.lock()));
+    armed.store(true, SeqCst);
+    let e = v.create(&s("another master password"), false).unwrap_err();
+    assert!(matches!(e, Error::Vault(VaultError::NotTheSame)), "{e}");
+    assert!(!v.is_open());
+    w.assert_moved();
+    let tied = std::fs::read(w.new_dir().join(BIND)).unwrap();
+    assert!(!w.binding.forgotten.lock().unwrap().contains(&tied), "what ties it to the account is kept");
+    let other = w.start();
+    other.unlock(&s("another master password")).unwrap();
+    assert_eq!(other.get("vault/kept").unwrap(), Some(s("kept")));
+}
+
+/// Retiring found more to forget than its record holds, and the record can't be written: it stops there.
+/// Nothing that names an item is removed, and it is done at a later start.
+#[test]
+fn retiring_stops_when_what_it_has_to_forget_can_t_be_written_down() {
+    let old = Old::new("record-fails");
+    old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    // As if stopped right after the rename, with a record that names no item yet.
+    old.write_old_files();
+    std::fs::write(old.new_dir().join(RETIRE), old.header(&old.folder).id).unwrap();
+    let (before, forgotten) = (old.snapshot(), old.binding.forgotten.lock().unwrap().len());
+    let v = old.start_at(at_start(), |point| point == Point::RecordFails);
+    assert!(v.move_unfinished());
+    assert_eq!(old.snapshot(), before, "the old vault and its binding file are still there");
+    assert_eq!(old.binding.forgotten.lock().unwrap().len(), forgotten);
+    assert!(!old.start().move_unfinished());
+    assert!(is_marker(&old.folder.join(FILE)) && !old.folder.join(BIND).exists());
+    assert!(old.binding.forgotten.lock().unwrap().contains(&FIXTURES[1].1.to_vec()));
+}
+
+/// What the binding sealed for a move that stopped before the rename (a login-keyring item) is forgotten with
+/// the folder left behind; while the keyring can't be asked, the folder waits.
+#[test]
+fn what_was_sealed_for_a_move_that_stopped_halfway_is_forgotten_with_its_folder() {
+    // A folder as a move makes it, taken from a move that was made.
+    let made = Old::new("staged-from");
+    let v = made.open();
     v.enable_os_unlock().unwrap();
     v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
-    assert!(is_marker(&old.folder.join(FILE)) && !old.folder.join(BIND).exists());
-    start().unlock(&s("a new master password")).unwrap();
-    start().unlock_with_account().unwrap();
+    let os = slot(&made.header(&made.new_dir()), OS).unwrap().sealed.clone().unwrap();
+    let items = [B64.decode(os).unwrap(), std::fs::read(made.new_dir().join(BIND)).unwrap()];
+
+    let old = Old::new("staged");
+    let staging = old.folder.join("v2.new-0011223344556677");
+    std::fs::create_dir_all(&staging).unwrap();
+    for name in [FILE, BIND] {
+        std::fs::copy(made.new_dir().join(name), staging.join(name)).unwrap();
+    }
+    old.binding.locked.store(true, SeqCst);
+    old.start();
+    assert!(staging.exists(), "kept until its items can be forgotten");
+    old.binding.locked.store(false, SeqCst);
+    let v = old.start();
+    assert!(!staging.exists());
+    assert_eq!(*old.binding.forgotten.lock().unwrap(), items);
+    v.unlock(&s(OLD_PASSWORD)).unwrap();
 }
+
+/// A binding file that is there and can't be read is never taken for none: what it names would be left in the
+/// keyring with nothing to forget it by.
+#[test]
+fn a_binding_file_that_can_t_be_read_is_never_taken_for_none() {
+    let unreadable = |old: &Old| {
+        std::fs::remove_file(old.folder.join(BIND)).unwrap();
+        std::fs::create_dir(old.folder.join(BIND)).unwrap();
+    };
+    // Recovering with the code: nothing moves.
+    let old = Old::new("bind-unreadable");
+    unreadable(&old);
+    let before = old.snapshot();
+    assert!(old.start().restore(&s(CODE.trim()), &s("a new master password")).is_err());
+    assert_eq!(old.snapshot(), before);
+    assert!(!old.new_dir().exists());
+
+    // Retiring: the old place is closed to 0.1.0 all the same, and the file waits until it can be read.
+    let old = Old::new("bind-unreadable-retire");
+    old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    old.write_old_files();
+    unreadable(&old);
+    std::fs::write(old.new_dir().join(RETIRE), old.header(&old.folder).id).unwrap();
+    let forgotten = old.binding.forgotten.lock().unwrap().len();
+    let v = old.start();
+    assert!(v.move_unfinished() && is_marker(&old.folder.join(FILE)) && old.folder.join(BIND).is_dir());
+    assert_eq!(old.binding.forgotten.lock().unwrap().len(), forgotten);
+    std::fs::remove_dir(old.folder.join(BIND)).unwrap();
+    std::fs::write(old.folder.join(BIND), FIXTURES[1].1).unwrap();
+    assert!(!old.start().move_unfinished() && !old.folder.join(BIND).exists());
+    assert!(old.binding.forgotten.lock().unwrap().contains(&FIXTURES[1].1.to_vec()));
+}
+
+/// Shellglow locks between a new PIN's writing and its taking, or a PIN's turning off: nothing of the PIN
+/// there was before opens it, in memory or at start. The master password does, and then the vault's PIN.
+#[test]
+fn a_lock_between_a_pin_s_writing_and_its_taking_leaves_nothing_of_the_pin_before() {
+    for rules in [at_start(), VaultRules::default()] {
+        let w = Old::empty("pin-between");
+        let me: Arc<OnceLock<Weak<VaultFile>>> = Arc::default();
+        let armed = Arc::new(AtomicBool::new(false));
+        let (this, now) = (me.clone(), armed.clone());
+        let v = Arc::new(w.start_at(rules, move |point| {
+            if point == Point::PinWritten && now.swap(false, SeqCst) {
+                this.get().and_then(Weak::upgrade).unwrap().lock();
+            }
+            false
+        }));
+        me.set(Arc::downgrade(&v)).unwrap();
+        v.create(&s("a new master password"), false).unwrap();
+        v.set_pin(&s("first PIN 11")).unwrap();
+
+        armed.store(true, SeqCst);
+        v.set_pin(&s("second PIN 22")).unwrap();
+        assert_eq!(v.status(), VaultStatus::Locked, "neither PIN opens it now");
+        let e = v.unlock_pin(&s("first PIN 11")).unwrap_err();
+        assert!(matches!(e, Error::Vault(VaultError::PasswordNeeded)), "{e}");
+        assert!(!w.new_dir().join(START_PIN).exists());
+        assert_eq!(w.start_with(rules).status(), VaultStatus::Locked);
+        v.unlock(&s("a new master password")).unwrap();
+        v.lock();
+        let e = v.unlock_pin(&s("first PIN 11")).unwrap_err();
+        assert!(matches!(e, Error::Vault(VaultError::WrongPin)), "{e}");
+        v.unlock_pin(&s("second PIN 22")).unwrap();
+
+        armed.store(true, SeqCst);
+        v.clear_pin().unwrap();
+        assert_eq!(v.status(), VaultStatus::Locked, "the PIN is off");
+        assert!(v.unlock_pin(&s("second PIN 22")).is_err() && !v.is_open());
+        assert!(!w.new_dir().join(START_PIN).exists());
+        v.unlock(&s("a new master password")).unwrap();
+        assert!(!v.has_pin());
+    }
+}
+
+/// A new PIN that can't be written leaves the PIN there was, at start too.
+#[test]
+fn a_new_pin_that_can_t_be_written_leaves_the_pin_at_start_as_it_was() {
+    let w = Old::empty("pin-kept");
+    let v = w.start();
+    v.create(&s("a new master password"), false).unwrap();
+    v.set_pin(&s("first PIN 11")).unwrap();
+    // Another copy saves: this one's next write is refused.
+    let other = w.start();
+    other.unlock(&s("a new master password")).unwrap();
+    other.set("vault/elsewhere", &s("elsewhere")).unwrap();
+    let e = v.set_pin(&s("second PIN 22")).unwrap_err();
+    assert!(matches!(e, Error::Vault(VaultError::ChangedElsewhere)), "{e}");
+    assert!(w.new_dir().join(START_PIN).exists());
+    w.start().unlock_pin(&s("first PIN 11")).unwrap();
+}
+
+/// Whether recovering moves the vault is read from the file's header alone, and only from a plain file.
+#[test]
+fn whether_recovering_moves_the_vault_is_read_from_its_header_alone() {
+    let old = Old::new("header-only");
+    let whole = FIXTURES[0].1;
+    let header = usize::try_from(u32::from_le_bytes(whole[8..12].try_into().unwrap())).unwrap();
+    // Cut off after the header: nothing of the body is there to be read.
+    std::fs::write(old.folder.join(FILE), &whole[..12 + header]).unwrap();
+    assert_eq!(version_of(&old.folder.join(FILE)), Some(LEGACY));
+    assert!(old.start().moves_on_restore());
+    std::fs::write(old.folder.join(FILE), &whole[..12 + header - 1]).unwrap();
+    assert_eq!(version_of(&old.folder.join(FILE)), None);
+    assert!(!old.start().moves_on_restore());
+    std::fs::remove_file(old.folder.join(FILE)).unwrap();
+    std::fs::create_dir(old.folder.join(FILE)).unwrap();
+    assert!(!old.start().moves_on_restore());
+}
+
+/// A pipe put where a file of the vault's belongs would keep whatever opens it waiting for ever: none is
+/// opened, at start, while retiring, or when the recovery code is used.
+#[cfg(unix)]
+#[test]
+fn a_pipe_where_a_file_of_the_vault_s_belongs_never_keeps_shellglow_waiting() {
+    fn pipe(at: &Path) {
+        let _ = std::fs::remove_file(at);
+        assert!(std::process::Command::new("mkfifo").arg(at).status().unwrap().success());
+    }
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::spawn(move || {
+        // Where the old vault was, with its retirement still to finish.
+        let old = Old::new("pipe-retire");
+        old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+        std::fs::write(old.new_dir().join(RETIRE), old.header(&old.new_dir()).id).unwrap();
+        pipe(&old.folder.join(FILE));
+        old.start().unlock(&s("a new master password")).unwrap();
+        assert!(is_marker(&old.folder.join(FILE)));
+
+        // As the vault, and so as what the recovery code would be tried on.
+        let old = Old::new("pipe-vault");
+        pipe(&old.folder.join(FILE));
+        let v = old.start();
+        assert!(!v.moves_on_restore());
+        assert!(v.unlock(&s(OLD_PASSWORD)).is_err());
+        assert!(v.restore(&s(CODE.trim()), &s("a new master password")).is_err());
+
+        // As the PIN at start, then as the sealed B.
+        let old = Old::new("pipe-pin");
+        pipe(&old.folder.join(START_PIN));
+        let v = old.start();
+        assert_eq!(v.status(), VaultStatus::Locked);
+        v.unlock(&s(OLD_PASSWORD)).unwrap();
+        pipe(&old.folder.join(BIND));
+        assert!(matches!(old.start().status(), VaultStatus::Blocked(_)));
+        tx.send(()).unwrap();
+    });
+    rx.recv_timeout(Duration::from_secs(120)).expect("still waiting on a pipe, or a check failed");
+}
+
+#[path = "vault_0_1_0_tests.rs"]
+mod against_0_1_0;

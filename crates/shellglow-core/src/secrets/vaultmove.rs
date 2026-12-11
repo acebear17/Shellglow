@@ -59,23 +59,36 @@ impl VaultFile {
 
     /// Whether the version 2 folder is there. Anything at its name counts, even what can't be looked at: an
     /// older copy is never opened instead of it.
+    pub(super) fn new_folder_there(&self) -> bool {
+        there(&self.new_folder())
+    }
+
+    /// Whether this account's vault has moved to the version 2 folder. From then on nothing at the old place
+    /// is the vault, whatever is written there.
     pub(super) fn moved(&self) -> bool {
-        !matches!(std::fs::symlink_metadata(self.new_folder()),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+        self.new_folder_there()
+    }
+
+    /// Where the vault's files are, or would be put: the version 2 folder when it is there, else the old
+    /// place.
+    pub(super) fn files_home(&self) -> PathBuf {
+        if self.new_folder_there() { self.new_folder() } else { self.place.folder.clone() }
     }
 
     /// The version 2 folder, if it is there, is a folder of its own: never a link, which could lead anywhere.
     /// And this account's own, kept from the others, as the checks at start want it: a vault is never made
     /// where the next start would refuse it.
     pub(super) fn check_new_folder(&self) -> Result<()> {
-        if !self.moved() {
+        if !self.new_folder_there() {
             return Ok(());
         }
         let new = self.new_folder();
         if !std::fs::symlink_metadata(&new).is_ok_and(|m| m.is_dir()) {
             return Err(refusal(&VaultStatus::OtherAccount));
         }
-        match shellglow_osbind::access(&new) {
+        let access =
+            if self.at(Point::NotMine) { Ok(Access::NotMine) } else { shellglow_osbind::access(&new) };
+        match access {
             Ok(Access::Private) => Ok(()),
             Ok(Access::Wider) => Ok(shellglow_osbind::make_private(&new, true)?),
             Ok(Access::NotMine) => Err(refusal(&VaultStatus::OtherAccount)),
@@ -121,7 +134,8 @@ impl VaultFile {
         verify: impl FnOnce(&Path) -> Result<()>,
     ) -> Result<()> {
         let tag: String = crypto::random::<8>()?.iter().map(|b| format!("{b:02x}")).collect();
-        let staging = self.place.folder.join(format!("{STAGING}{tag}"));
+        let name = format!("{STAGING}{tag}");
+        let staging = self.place.folder.join(&name);
         let builder = std::fs::DirBuilder::new();
         // Never readable by others, not even for a moment.
         #[cfg(unix)]
@@ -137,15 +151,15 @@ impl VaultFile {
                 write_atomic(&staging, name, bytes)?;
             }
             verify(&staging)?;
-            if self.moved() {
+            if self.new_folder_there() {
                 return Err(Error::Vault(VaultError::ChangedElsewhere));
             }
             rename_over(&staging, &self.new_folder())?;
             Ok(())
         })();
-        if done.is_err() {
+        if let Err(e) = done {
             let _ = std::fs::remove_dir_all(&staging);
-            return done;
+            return Err(e);
         }
         #[cfg(unix)]
         if let Ok(dir) = std::fs::File::open(&self.place.folder) {
@@ -172,7 +186,7 @@ impl VaultFile {
         if h.binding != UNBOUND {
             let kind = BindingKind::from_name(&h.binding).ok_or_else(crypto::changed)?;
             let binding = self.place.bindings.of(kind).map_err(failed)?;
-            let sealed = std::fs::read(dir.join(BIND))?;
+            let sealed = read_small(&dir.join(BIND))?;
             good &= crypto::same(&binding.open(&sealed).map_err(failed)?, bound);
         }
         let account = self.place.bindings.account().map_err(failed)?;
@@ -254,7 +268,7 @@ impl VaultFile {
                 }
                 Ok((item, new))
             };
-            let (item, new) = reseal(&bound, &std::fs::read(legacy.join(BIND))?)?;
+            let (item, new) = reseal(&bound, &read_small(&legacy.join(BIND))?)?;
             (b_item, sealed_b) = (Some(item), Some(new));
             if let Some(os) = slot(&header, OS) {
                 // The account unlock stays, or nothing moves.
@@ -281,7 +295,7 @@ impl VaultFile {
             .filter(|s| s.kind == OS)
             .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()))
             .collect();
-        items.extend(std::fs::read(legacy.join(BIND)).ok());
+        items.extend(bind_there(&legacy)?);
         let record = retire_record(&header.id, &old.header.binding, &items);
         let mut files: Vec<(&str, &[u8])> = vec![(FILE, &bytes), (RETIRE, record.as_bytes())];
         if let Some(sealed) = &sealed_b {
@@ -348,7 +362,10 @@ impl VaultFile {
             .flat_map(|p| p.header.slots.iter())
             .filter(|s| s.kind == OS)
             .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()));
-        for item in named.chain(std::fs::read(folder.join(BIND)).ok()) {
+        // A binding file that can't be read stays, and with it the record: removed unread, what it names
+        // could never be forgotten. The old place is closed to 0.1.0 all the same.
+        let bind = bind_there(folder);
+        for item in named.chain(bind.as_ref().ok().into_iter().flatten().cloned()) {
             if !items.contains(&item) {
                 items.push(item);
             }
@@ -358,15 +375,18 @@ impl VaultFile {
         // never left with nothing to forget it by. Then the marker: the old vault is closed to 0.1.0 before
         // anything else that can fail.
         if items.len() > recorded
-            && write_atomic(&new, RETIRE, retire_record(id, &kind, &items).as_bytes()).is_err()
+            && (self.at(Point::RecordFails)
+                || write_atomic(&new, RETIRE, retire_record(id, &kind, &items).as_bytes()).is_err())
         {
             return;
         }
-        let done = marker()
+        let closed = marker()
             .and_then(|m| write_atomic(folder, FILE, &m))
-            .and_then(|()| remove_if_there(&folder.join(START_PIN)))
-            .and_then(|()| remove_if_there(&folder.join(BIND)));
-        if done.is_ok() && self.forget_raw(&kind, &items) {
+            .and_then(|()| remove_if_there(&folder.join(START_PIN)));
+        if closed.is_err() || bind.is_err() {
+            return;
+        }
+        if remove_if_there(&folder.join(BIND)).is_ok() && self.forget_raw(&kind, &items) {
             let _ = std::fs::remove_file(&flag);
         }
     }
@@ -376,14 +396,40 @@ impl VaultFile {
         self.new_folder().join(RETIRE).exists()
     }
 
-    /// Folders a move left halfway. The caller holds the old folder's lock, so none is being made.
+    /// Folders a move left halfway. The caller holds the old folder's lock, so none is being made. What the
+    /// binding sealed for the vault in one (a login-keyring item) is forgotten first; a folder whose items
+    /// can't be forgotten yet stays until they can.
     pub(super) fn clear_staging(&self) {
         let Ok(entries) = std::fs::read_dir(&self.place.folder) else { return };
         for e in entries.filter_map(|e| e.ok()) {
             let ours = e.file_name().to_string_lossy().starts_with(STAGING);
-            if ours && e.file_type().is_ok_and(|t| t.is_dir()) {
+            if ours && e.file_type().is_ok_and(|t| t.is_dir()) && self.forget_staged(&e.path()) {
                 let _ = std::fs::remove_dir_all(e.path());
             }
         }
     }
+
+    /// Asks the binding to drop what it sealed for the vault staged in `dir`: its B, and the key of its
+    /// account unlock. Nothing else names them: a move seals new ones for the folder it makes. False when one
+    /// couldn't be dropped. A folder without a vault that can be read holds nothing that says what was sealed.
+    fn forget_staged(&self, dir: &Path) -> bool {
+        let Ok(staged) = read_file(&dir.join(FILE)) else { return true };
+        let mut items: Vec<Vec<u8>> = staged
+            .header
+            .slots
+            .iter()
+            .filter(|s| s.kind == OS)
+            .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()))
+            .collect();
+        match bind_there(dir) {
+            Ok(bind) => items.extend(bind),
+            Err(_) => return false,
+        }
+        self.forget_raw(&staged.header.binding, &items)
+    }
+}
+
+/// Whether anything is at `path`, even something that can't be looked at.
+fn there(path: &Path) -> bool {
+    !matches!(std::fs::symlink_metadata(path), Err(e) if e.kind() == std::io::ErrorKind::NotFound)
 }
