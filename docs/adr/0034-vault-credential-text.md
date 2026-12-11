@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0034 — Unicode input for vault passwords and PINs
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-11)
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0020, ADR 0027, issue #4
 
@@ -9,7 +9,7 @@
 
 Shellglow 0.1.0 derives keys from the UTF-8 bytes entered by the person. A keyboard can produce an accented letter as one code point or as a letter followed by a combining mark. Changing input processing globally would leave some people unable to open an existing vault. Shellglow also stores passwords for external systems whose input rules it does not control.
 
-## Proposed decision
+## Decision
 
 Use Unicode NFC for newly chosen vault master passwords and PINs. Keep case, whitespace and compatibility distinctions. Apply NFC before length checks, password/PIN equivalence checks and key derivation. Use the existing locked version of the unicode-normalization crate as a direct dependency. Keep temporary credential buffers zeroising and scoped to the operation.
 
