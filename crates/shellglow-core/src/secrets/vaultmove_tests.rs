@@ -501,6 +501,7 @@ fn an_old_vault_tied_by_this_computer_s_binding_moves() {
     let old = Old::new("system");
     let system = Arc::new(shellglow_osbind::SystemBindings);
     let real = system.best().unwrap();
+    println!("binding in use: {}", real.kind().name());
     // The fixture's B, sealed for this account, as 0.1.0 on this computer would have kept it.
     let b = old.binding.open(FIXTURES[1].1).unwrap();
     let (dek, entries) = {
