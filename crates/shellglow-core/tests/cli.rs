@@ -232,8 +232,9 @@ fn quick_connect_understands_ssh_options() {
 fn quick_connect_can_ask_for_untrusted_x11() {
     let o = parse_quick_connect("ssh -X -o ForwardX11Trusted=no ana@web").unwrap().host.options;
     assert_eq!((o.x11_forwarding, o.x11_untrusted), (Some(true), Some(true)));
+    // An explicit yes stays, so it wins over a setting that asks for untrusted.
     let o = parse_quick_connect("ssh -X -o ForwardX11Trusted=yes ana@web").unwrap().host.options;
-    assert_eq!(o.x11_untrusted, None);
+    assert_eq!(o.x11_untrusted, Some(false));
 }
 
 #[test]

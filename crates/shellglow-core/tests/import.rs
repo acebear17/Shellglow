@@ -170,9 +170,13 @@ fn ssh_config_keeps_x11_untrusted_both_ways() {
         let i = import_ssh_config(&format!("Host web\n  ForwardX11 yes\n{line}"));
         (i.hosts[0].options.x11_untrusted, i)
     };
-    // Only an explicit "no" says anything: Shellglow forwards as trusted unless told otherwise.
-    assert_eq!(read("  ForwardX11Trusted yes\n").0, None);
+    // Both explicit answers stay, so a setting that asks for untrusted doesn't decide for a host that said yes.
+    assert_eq!(read("  ForwardX11Trusted yes\n").0, Some(false));
     assert_eq!(read("").0, None);
+    let (_, i) = read("  ForwardX11Trusted yes\n");
+    let mut bundle = Bundle::default();
+    merge(&mut bundle, i);
+    assert!(export_ssh_config(&bundle).contains("ForwardX11Trusted yes"));
     let (untrusted, i) = read("  ForwardX11Trusted no\n");
     assert_eq!(untrusted, Some(true));
     let mut bundle = Bundle::default();
@@ -942,4 +946,40 @@ fn decoding_covers_the_usual_encodings() {
     }
     assert_eq!(decode_text(&[0xFE, 0xFF, 0, b'a']).as_str(), "a");
     assert_eq!(decode_text(&[0x80, 0xFF]).as_str(), "€ÿ");
+}
+
+#[test]
+fn an_imported_folder_s_untrusted_x11_follows_its_hosts_into_a_folder_already_there() {
+    let folder =
+        |id: &str, options: Options| Group { id: id.into(), name: "Lab".into(), options, ..Group::default() };
+    let imported = || {
+        let lab = Options { x11_untrusted: Some(true), ..Options::default() };
+        let mut h =
+            Host { id: "h".into(), label: "h".into(), address: "h.example.com".into(), ..Host::default() };
+        h.group = Some("theirs".into());
+        h.options.x11_forwarding = Some(true);
+        let mut free = h.clone();
+        free.id = "free".into();
+        free.label = "free".into();
+        free.address = "free.example.com".into();
+        free.options.x11_untrusted = Some(false);
+        Imported { hosts: vec![h, free], groups: vec![folder("theirs", lab)], ..Imported::default() }
+    };
+    // Into nothing, and into a person's own folder of the same name, which keeps its own settings.
+    for mut b in
+        [Bundle::default(), Bundle { groups: vec![folder("mine", Options::default())], ..Bundle::default() }]
+    {
+        let before = b.groups.len();
+        merge(&mut b, imported());
+        let get = |label: &str| b.hosts.iter().find(|h| h.label == label).unwrap();
+        let o = shellglow_core::hosts::effective(get("h"), &b.groups);
+        assert_eq!((o.x11_forwarding, o.x11_untrusted), (Some(true), Some(true)));
+        // What the file said for one host itself is kept.
+        assert_eq!(get("free").options.x11_untrusted, Some(false));
+        // A folder of the person's own is never changed to match.
+        if before == 1 {
+            assert_eq!(b.groups.len(), 1);
+            assert_eq!(b.groups.first().map(|g| g.options.x11_untrusted), Some(None));
+        }
+    }
 }

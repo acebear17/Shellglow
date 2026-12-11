@@ -135,6 +135,14 @@ pub fn merge(existing: &mut Bundle, mut imported: Imported) -> MergeReport {
             .collect(),
         mine: existing.groups.iter().map(|g| g.id.clone()).collect(),
     };
+    // A folder of the file that is merged into one of the person's own leaves its settings behind: what it asked
+    // of its hosts, untrusted X11, goes with each new host instead.
+    let restricted: HashSet<Id> = imported
+        .hosts
+        .iter()
+        .filter(|h| crate::hosts::effective(h, &imported.groups).x11_untrusted == Some(true))
+        .map(|h| h.id.clone())
+        .collect();
     let groups = merge_groups(existing, std::mem::take(&mut imported.groups), &mut ids, &mut report);
     add!(existing.keys, imported.keys, ids, report, |k: &Key| {
         let mut ways = vec![format!("{:?}", ("id", &k.id, &k.label))];
@@ -157,7 +165,8 @@ pub fn merge(existing: &mut Bundle, mut imported: Imported) -> MergeReport {
     let snippets = add!(existing.snippets, imported.snippets, ids, report, |s: &Snippet| {
         [format!("{:?}", (&s.label, &s.script))]
     });
-    merge_hosts(existing, std::mem::take(&mut imported.hosts), &places, &mut ids, &guarded, &mut report);
+    let hosts = std::mem::take(&mut imported.hosts);
+    merge_hosts(existing, hosts, &places, &mut ids, &guarded, &mut report, &restricted);
 
     // Everything has its final id now, so what is new can point at it.
     for group in existing.groups.iter_mut().filter(|g| groups.contains(&g.id)) {
@@ -383,6 +392,7 @@ fn merge_hosts(
     ids: &mut Ids,
     guarded: &Guarded,
     report: &mut MergeReport,
+    restricted: &HashSet<Id>,
 ) {
     // Where each host is in the list; hosts are only ever added at the end.
     let mut at: HashMap<Id, usize> = HashMap::new();
@@ -407,6 +417,9 @@ fn merge_hosts(
             continue;
         }
         host.id = fresh(&old, at.contains_key(&old));
+        if restricted.contains(&old) {
+            host.options.x11_untrusted = Some(true);
+        }
         ids.0.insert(old, host.id.clone());
         report.added.push(MergedHost { id: host.id.clone(), label: host.label.clone() });
         added.entry(spot).or_default().push(host.id.clone());

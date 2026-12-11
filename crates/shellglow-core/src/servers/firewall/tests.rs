@@ -2,6 +2,7 @@
 //! Nothing here touches this computer's firewall: every command goes to a fake runner, which says what it was told.
 
 use super::*;
+const KEPT_ENDS_WITH_3: &str = " if (@($kept).Count -gt 0) { exit 3 };";
 use std::collections::{HashMap, VecDeque};
 
 #[derive(Clone, Debug)]
@@ -217,8 +218,10 @@ fn only_blocking_rules_that_would_win_are_taken_away() {
     script.push_str(&rules.join(","));
     script.push_str("); ");
     script.push_str(&unblock(&openings(ServerKind::Ftp, 21)));
+    script.push_str(KEPT_ENDS_WITH_3);
     let out = powershell(&script, Path::new(r"C:\x.exe")).output().unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    // A block for one address stays: some computers are kept out, which the caller is told by the code 3.
+    assert_eq!(out.status.code(), Some(3), "{}", String::from_utf8_lossy(&out.stderr));
     let said = String::from_utf8_lossy(&out.stdout);
     let mut said: Vec<&str> = said.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
     said.sort_unstable();
@@ -226,6 +229,23 @@ fn only_blocking_rules_that_would_win_are_taken_away() {
         said,
         ["removed cancel-tcp", "removed in-range", "set any-profile Public", "set everything Public"]
     );
+}
+
+#[test]
+fn a_block_for_some_addresses_is_kept_and_told_to_the_caller() {
+    let s = open_script(Path::new(r"C:\x.exe"), &openings(ServerKind::Http, 8080));
+    assert!(s.ends_with(KEPT_ENDS_WITH_3), "{s}");
+    assert!(elevate_script("x").contains("if ($p -and $p.ExitCode -eq 3) { exit 3 };"));
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    fake.answer(Ok(said(3, "", "")));
+    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Blocked));
+    assert!(k.is_blocked(ServerKind::Http) && !k.is_open(ServerKind::Http));
+    // Still Shellglow's own rule: stopping the server takes it away.
+    fake.forget_calls();
+    assert_eq!(k.close(&[ServerKind::Http]), Ok(()));
+    assert_eq!(fake.calls().len(), 1);
+    assert!(!k.is_blocked(ServerKind::Http));
 }
 
 #[test]

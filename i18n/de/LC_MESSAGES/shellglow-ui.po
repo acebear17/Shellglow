@@ -1637,8 +1637,8 @@ msgid "Other computers can't reach it: its port isn't open in the firewall."
 msgstr "Andere Computer erreichen ihn nicht: Sein Port ist in der Firewall nicht offen."
 
 msgctxt "Words"
-msgid "Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server."
-msgstr "Durch eine Firewall-Regel blockiert, die Sie bereits für {} haben. Shellglow lässt Ihre Regel unverändert: Ändern Sie sie in ufw, wenn andere Computer diesen Server erreichen sollen."
+msgid "Blocked by a firewall rule you already have for {}. Some or all other computers are kept out. Shellglow leaves your rule as it is: change it in your firewall if they should reach this server."
+msgstr "Durch eine Firewall-Regel blockiert, die Sie bereits für {} haben. Einige oder alle anderen Computer bleiben draußen. Shellglow lässt Ihre Regel unverändert: Ändern Sie sie in Ihrer Firewall, wenn diese Computer den Server erreichen sollen."
 
 msgctxt "Words"
 msgid "Only this computer can reach it."
@@ -6065,3 +6065,11 @@ msgstr "Nicht vertrauenswürdige X11-Weiterleitung"
 msgctxt "SettingWords"
 msgid "Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up."
 msgstr "Schränkt ein, was weitergeleitete grafische Programme auf diesem Computer tun können. Lässt sich die Einschränkung nicht einrichten, wird nichts weitergeleitet."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no X server answers on this computer any more. Programs already connected carry on."
+msgstr "Ein X11-Programm wurde abgewiesen: Auf diesem Computer antwortet kein X-Server mehr. Bereits verbundene Programme laufen weiter."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}"
+msgstr "Ein X11-Programm wurde abgewiesen: Für es konnte kein nicht vertrauenswürdiges Cookie erzeugt werden. Bereits verbundene Programme laufen weiter. {}"

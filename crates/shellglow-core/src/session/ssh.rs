@@ -451,7 +451,7 @@ impl client::Handler for Client {
                 // Without an untrusted cookie the program is let go: never shown the person's own.
                 match env.x11.untrusted_cookie(&display).await {
                     Ok(cookie) => Some(cookie),
-                    Err(why) => return env.prompter.x11_refused(why),
+                    Err(why) => return env.prompter.x11_program_refused(why),
                 }
             } else {
                 // Reading a file: not on a thread that runs other tasks.
@@ -461,7 +461,13 @@ impl client::Handler for Client {
             let Ok(Some(msg)) = x11::swap_cookie(&first, &cookie, real.as_ref().map(|r| r.as_slice())) else {
                 return;
             };
-            let Ok(mut s) = x11::connect(&display).await else { return };
+            let Ok(mut s) = x11::connect(&display).await else {
+                // Not retried with another cookie: the program is let go, and the person is told.
+                if untrusted {
+                    env.prompter.x11_program_refused(x11::NoUntrusted::NoServer);
+                }
+                return;
+            };
             if s.write_all(&msg).await.is_ok() {
                 let _ = tokio::io::copy_bidirectional(&mut c, &mut s).await;
             }
@@ -1937,6 +1943,8 @@ mod tests {
         port: u16,
         cookie: std::result::Result<[u8; 16], x11::NoUntrusted>,
         made: std::sync::atomic::AtomicUsize,
+        later: Later,
+        screen: tokio::task::AbortHandle,
     }
     impl x11::Local for FakeX {
         fn display(&self) -> x11::Display {
@@ -1947,14 +1955,33 @@ mod tests {
             _: &'a x11::Display,
         ) -> crate::fs::BoxFuture<'a, std::result::Result<zeroize::Zeroizing<Vec<u8>>, x11::NoUntrusted>>
         {
-            self.made.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-            let cookie = self.cookie.clone().map(|c| zeroize::Zeroizing::new(c.to_vec()));
-            Box::pin(async move { cookie })
+            let n = self.made.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let mut cookie = self.cookie.clone().map(|c| zeroize::Zeroizing::new(c.to_vec()));
+            if n >= 1 {
+                match self.later {
+                    Later::NoCookie => cookie = Err(x11::NoUntrusted::Failed("expired".into())),
+                    // The X server goes away just after the cookie is made.
+                    Later::ScreenGone => self.screen.abort(),
+                    Later::Same => {}
+                }
+            }
+            Box::pin(async move {
+                tokio::time::sleep(Duration::from_millis(20)).await;
+                cookie
+            })
         }
     }
 
+    /// What goes wrong for the next X11 program, after the one that showed it could be done.
+    #[derive(Clone, Copy, PartialEq)]
+    enum Later {
+        Same,
+        NoCookie,
+        ScreenGone,
+    }
+
     #[derive(Default)]
-    struct Refused(Mutex<Vec<x11::NoUntrusted>>);
+    struct Refused(Mutex<Vec<x11::NoUntrusted>>, Mutex<Vec<x11::NoUntrusted>>);
     impl Prompter for Refused {
         fn ask(&self, _: Question) -> crate::fs::BoxFuture<'_, Answer> {
             Box::pin(async { Answer::Cancel })
@@ -1963,19 +1990,23 @@ mod tests {
         fn x11_refused(&self, why: x11::NoUntrusted) {
             self.0.lock().unwrap().push(why);
         }
+        fn x11_program_refused(&self, why: x11::NoUntrusted) {
+            self.1.lock().unwrap().push(why);
+        }
     }
 
     /// Open a shell with X11 forwarding on. Gives what the server was asked, and the X server's connections.
     async fn x11_shell(
         untrusted: bool,
         cookie: std::result::Result<[u8; 16], x11::NoUntrusted>,
-    ) -> (Option<String>, Option<Vec<u8>>, Vec<x11::NoUntrusted>, usize) {
+        later: Later,
+    ) -> (Option<String>, Option<Vec<u8>>, Vec<x11::NoUntrusted>, Vec<x11::NoUntrusted>, usize) {
         use russh::keys::ssh_key::private::Ed25519Keypair;
         // A display needs a port from 6000 up: any the system gives is.
         let screen = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let xport = screen.local_addr().unwrap().port();
         let (seen, mut programs) = tokio::sync::mpsc::unbounded_channel();
-        tokio::spawn(async move {
+        let screen = tokio::spawn(async move {
             while let Ok((mut socket, _)) = screen.accept().await {
                 let seen = seen.clone();
                 tokio::spawn(async move {
@@ -2012,7 +2043,13 @@ mod tests {
             ..Target::default()
         };
         let refused = Arc::new(Refused::default());
-        let local = Arc::new(FakeX { port: xport, cookie, made: Default::default() });
+        let local = Arc::new(FakeX {
+            port: xport,
+            cookie,
+            made: Default::default(),
+            later,
+            screen: screen.abort_handle(),
+        });
         let env = Env {
             dialer: Arc::new(net::Tcp::default()),
             known: Arc::new(super::super::MemoryKnownHosts::default()),
@@ -2024,16 +2061,24 @@ mod tests {
         let _link = ssh.shell(&shell).await.unwrap();
         let wait = Duration::from_millis(700);
         let program = tokio::time::timeout(wait, programs.recv()).await.ok().flatten();
+        // Windows takes a while to say no to a port nobody listens on.
+        for _ in 0..80 {
+            if later == Later::Same || !refused.1.lock().unwrap().is_empty() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(50)).await;
+        }
         let request = requests.try_recv().ok();
         let why = refused.0.lock().unwrap().clone();
+        let program_why = refused.1.lock().unwrap().clone();
         let made = local.made.load(std::sync::atomic::Ordering::SeqCst);
         ssh.close().await;
-        (request, program, why, made)
+        (request, program, why, program_why, made)
     }
 
     #[tokio::test]
     async fn untrusted_forwarding_reaches_the_x_server_with_the_untrusted_cookie_only() {
-        let (request, program, why, made) = x11_shell(true, Ok([5; 16])).await;
+        let (request, program, why, _, made) = x11_shell(true, Ok([5; 16]), Later::Same).await;
         assert!(
             request.is_some_and(|c| c.len() == 32 && c != "05".repeat(16)),
             "the server sees a made-up one"
@@ -2047,15 +2092,31 @@ mod tests {
     #[tokio::test]
     async fn untrusted_forwarding_that_cannot_be_set_up_forwards_nothing_and_says_why() {
         for why in [x11::NoUntrusted::NoXauth, x11::NoUntrusted::Failed("no SECURITY".into())] {
-            let (request, program, said, _) = x11_shell(true, Err(why.clone())).await;
+            let (request, program, said, program_said, _) =
+                x11_shell(true, Err(why.clone()), Later::Same).await;
             assert_eq!((request, program), (None, None), "never as trusted instead");
-            assert_eq!(said, [why]);
+            assert_eq!((said, program_said.len()), (vec![why], 0));
+        }
+    }
+
+    #[tokio::test]
+    async fn one_x11_program_turned_away_is_told_as_that_program_not_as_forwarding_off() {
+        // The cookie can't be made for the program, or the X server went away since: its channel closes, nothing
+        // is shown to the X server, and it isn't said that forwarding is off.
+        for (later, why) in [
+            (Later::NoCookie, x11::NoUntrusted::Failed("expired".into())),
+            (Later::ScreenGone, x11::NoUntrusted::NoServer),
+        ] {
+            let (request, program, said, program_said, _) = x11_shell(true, Ok([5; 16]), later).await;
+            assert!(request.is_some() && program.is_none());
+            assert_eq!((said.len(), program_said), (0, vec![why]));
         }
     }
 
     #[tokio::test]
     async fn trusted_forwarding_asks_xauth_for_nothing() {
-        let (request, program, why, made) = x11_shell(false, Err(x11::NoUntrusted::NoXauth)).await;
+        let (request, program, why, _, made) =
+            x11_shell(false, Err(x11::NoUntrusted::NoXauth), Later::Same).await;
         assert!(request.is_some() && program.is_some());
         assert_eq!((why.len(), made), (0, 0));
     }

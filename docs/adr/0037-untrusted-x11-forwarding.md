@@ -24,6 +24,13 @@ used after the X server has forgotten it. The server still sees only Shellglow's
 If this fails for any reason (no xauth, no X server, no SECURITY extension), nothing is forwarded and the person
 is told why. Shellglow never falls back to the trusted cookie or to a connection without one.
 
+That is the rule for setting up. Once forwarding is on, one later X11 program can still be turned away on its own:
+no cookie can be made for it, or the X server has gone. Only that program's channel closes, and the person is told
+so (not that forwarding is off); programs already connected carry on under the cookies they have, and the next
+program is tried again. A folder's choice is part of what a host inherits, and an explicit choice on a host,
+either way, beats a setting. Importing a file keeps a folder's untrusted choice with each host it adds, also when
+the file's folder is merged into one of the person's own, whose settings are left as they are.
+
 xauth is a program already on the computer, found on the PATH or, on Windows, in the VcXsrv or Xming folder.
 Nothing is bundled and no dependency is added.
 

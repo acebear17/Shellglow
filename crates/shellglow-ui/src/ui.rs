@@ -1669,6 +1669,16 @@ impl Ui {
             }
             Event::Forwards => self.refresh_forwards(),
             Event::Monitor(id) => self.within(self.win_of(&id), || self.refresh_load()),
+            Event::X11ProgramRefused(id, why) => self.within(self.win_of(&id), || {
+                let (words, said) = match why {
+                    NoUntrusted::NoServer => ("x11-program-no-server", String::new()),
+                    NoUntrusted::NoXauth => ("x11-program", String::new()),
+                    NoUntrusted::Failed(said) => ("x11-program", said),
+                };
+                let text = self.say(words, &said, "");
+                self.connection_log(&id, &text);
+                self.toast(&text, 1);
+            }),
             Event::X11Refused(id, why) => self.within(self.win_of(&id), || {
                 let (words, said) = match why {
                     NoUntrusted::NoServer => ("x11-no-server", String::new()),

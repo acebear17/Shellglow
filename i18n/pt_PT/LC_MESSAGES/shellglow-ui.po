@@ -4886,8 +4886,8 @@ msgstr "Continua ligado, com uma chave nova"
 
 #: ui\api.slint:971
 msgctxt "Words"
-msgid "Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server."
-msgstr "Bloqueado por uma regra da firewall que já tem para {}. O Shellglow deixa a sua regra como está: altere-a no ufw se outros computadores devem chegar a este servidor."
+msgid "Blocked by a firewall rule you already have for {}. Some or all other computers are kept out. Shellglow leaves your rule as it is: change it in your firewall if they should reach this server."
+msgstr "Bloqueado por uma regra da firewall que já tem para {}. Alguns ou todos os outros computadores ficam de fora. O Shellglow deixa a sua regra como está: altere-a na sua firewall se esses computadores devem chegar a este servidor."
 
 #: ui\pages.slint
 msgctxt "ToolsPage"
@@ -6498,3 +6498,11 @@ msgstr "Reencaminhamento X11 não fidedigno"
 msgctxt "SettingWords"
 msgid "Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up."
 msgstr "Limita o que os programas gráficos reencaminhados podem fazer neste computador. Nada é reencaminhado se o limite não puder ser configurado."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no X server answers on this computer any more. Programs already connected carry on."
+msgstr "Um programa X11 foi recusado: já não há nenhum servidor X a responder neste computador. Os programas já ligados continuam."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}"
+msgstr "Um programa X11 foi recusado: não foi possível criar um cookie não fidedigno para ele. Os programas já ligados continuam. {}"

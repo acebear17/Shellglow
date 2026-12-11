@@ -1637,8 +1637,8 @@ msgid "Other computers can't reach it: its port isn't open in the firewall."
 msgstr "Les autres ordinateurs ne peuvent pas l'atteindre : son port n'est pas ouvert dans le pare-feu."
 
 msgctxt "Words"
-msgid "Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server."
-msgstr "Bloqué par une règle de pare-feu que vous avez déjà pour {}. Shellglow laisse votre règle telle quelle : modifiez-la dans ufw si d'autres ordinateurs doivent atteindre ce serveur."
+msgid "Blocked by a firewall rule you already have for {}. Some or all other computers are kept out. Shellglow leaves your rule as it is: change it in your firewall if they should reach this server."
+msgstr "Bloqué par une règle de pare-feu que vous avez déjà pour {}. Certains ou tous les autres ordinateurs sont tenus à l'écart. Shellglow laisse votre règle telle quelle : modifiez-la dans votre pare-feu si ces ordinateurs doivent atteindre ce serveur."
 
 msgctxt "Words"
 msgid "Only this computer can reach it."
@@ -6065,3 +6065,11 @@ msgstr "Transfert X11 non fiable"
 msgctxt "SettingWords"
 msgid "Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up."
 msgstr "Limite ce que les programmes graphiques transférés peuvent faire sur cet ordinateur. Rien n'est transféré si la limite ne peut pas être mise en place."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no X server answers on this computer any more. Programs already connected carry on."
+msgstr "Un programme X11 a été refusé : plus aucun serveur X ne répond sur cet ordinateur. Les programmes déjà connectés continuent."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}"
+msgstr "Un programme X11 a été refusé : aucun cookie non fiable n'a pu être créé pour lui. Les programmes déjà connectés continuent. {}"

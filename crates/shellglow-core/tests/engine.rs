@@ -590,3 +590,30 @@ async fn x11_is_trusted_unless_the_host_or_the_setting_says_otherwise() {
     h.options.x11_untrusted = Some(false);
     assert!(!w.core.target(&h, 0).await.unwrap().x11_untrusted);
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_x11_mode_shown_and_saved_is_the_one_the_connection_uses() {
+    use shellglow_core::model::Group;
+    use shellglow_policy::Value;
+    let w = world().await;
+    w.core.settings.set("ssh.x11_untrusted", Value::Bool(true)).unwrap();
+    // A folder that says trusted, under a setting that says untrusted.
+    let g = w
+        .core
+        .save_group(Group {
+            name: "lab".into(),
+            options: Options { x11_untrusted: Some(false), ..Options::default() },
+            ..Group::default()
+        })
+        .unwrap();
+    let mut h = w.core.host(&w.host).unwrap();
+    h.group = Some(g.clone());
+    assert!(!w.core.x11_untrusted(&h), "the folder decides what is shown");
+    assert!(!w.core.target(&h, 0).await.unwrap().x11_untrusted);
+    // Untouched, nothing is written down; asked for, it is, even where it matches the setting.
+    assert_eq!(w.core.x11_untrusted_to_save(&h, false), None);
+    assert_eq!(w.core.x11_untrusted_to_save(&h, true), Some(true));
+    h.options.x11_untrusted = Some(true);
+    assert_eq!(w.core.x11_untrusted_to_save(&h, true), Some(true));
+    assert_eq!(w.core.x11_untrusted_to_save(&h, false), Some(false));
+}

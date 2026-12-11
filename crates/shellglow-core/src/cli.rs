@@ -520,7 +520,8 @@ fn ssh_option(q: &mut QuickConnect, text: &str, port: &mut Option<u16>, user: &m
         }
         "forwardagent" => q.host.options.agent_forwarding = yes,
         "forwardx11" => q.host.options.x11_forwarding = yes,
-        "forwardx11trusted" => q.host.options.x11_untrusted = (yes == Some(false)).then_some(true),
+        // Either answer is kept: a yes must win over a setting that asks for untrusted.
+        "forwardx11trusted" => q.host.options.x11_untrusted = yes.map(|trusted| !trusted),
         "compression" => q.host.options.compression = yes,
         "serveraliveinterval" => {
             let seconds = value.parse().map_err(|_| "ServerAliveInterval must be a number".to_string())?;

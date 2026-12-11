@@ -531,7 +531,9 @@ impl Keeper {
             return Ok(if blocked { Reach::Blocked } else { Reach::Opened });
         }
         let done = match system {
-            System::Windows => self.windows_open(&new).map(|()| Reach::Opened),
+            System::Windows => {
+                self.windows_open(&new).map(|blocked| if blocked { Reach::Blocked } else { Reach::Opened })
+            }
             System::Firewalld => self.firewalld_change(true, &new).map(|()| Reach::Opened),
             System::Ufw => self.ufw_open(&new),
             System::Nftables => self.nft_open(&new).map(|()| Reach::Opened),
@@ -736,12 +738,18 @@ impl Keeper {
         command
     }
 
-    fn windows_open(&self, new: &[Opening]) -> Result<(), Trouble> {
+    /// Whether a block of the person's own, for some addresses, is left over these ports ([`Reach::Blocked`]).
+    fn windows_open(&self, new: &[Opening]) -> Result<bool, Trouble> {
         // The rules carry the group's name: if Shellglow ends before it hears back, the next start finds them.
         self.save(new);
-        windows_outcome(self.runner.run(self.windows(&open_script(&self.program, new)), None))?;
-        self.hold(new.iter().map(|o| Held::whole(*o, true)));
-        Ok(())
+        let ran = self.runner.run(self.windows(&open_script(&self.program, new)), None);
+        let blocked = matches!(&ran, Ok(r) if r.code == Some(3));
+        if !blocked {
+            windows_outcome(ran)?;
+        }
+        // Still Shellglow's own rules: closing takes them away.
+        self.hold(new.iter().map(|o| Held { blocked, ..Held::whole(*o, true) }));
+        Ok(blocked)
     }
 
     fn windows_close(&self, ours: &[Opening]) -> Result<(), Trouble> {
@@ -1586,19 +1594,26 @@ fn unblock(new: &[Opening]) -> String {
         .collect();
     format!(
         "$want = @({}); \
-         $wins = {{ param($r) if ([string]($r | Get-NetFirewallAddressFilter).RemoteAddress -ne 'Any') \
-         {{ return $false }}; $f = $r | Get-NetFirewallPortFilter; foreach ($w in $want) {{ \
+         $overlaps = {{ param($r) $f = $r | Get-NetFirewallPortFilter; foreach ($w in $want) {{ \
          if (@('Any', $w.t) -notcontains [string]$f.Protocol) {{ continue }}; \
          foreach ($l in @($f.LocalPort)) {{ $e = ([string]$l).Split('-'); if ([string]$l -eq 'Any' -or \
          ($e[0] -match '^[0-9]+$' -and [int]$e[0] -le $w.b -and [int]$e[-1] -ge $w.a)) {{ return $true }} }} }}; \
          return $false }}; \
-         $gone = @($mine | Where-Object {{ $_.Action -eq 'Block' -and [string]$_.Profile -match \
-         'Any|Private|Domain' -and (& $wins $_) }}); \
+         $wins = {{ param($r) [string]($r | Get-NetFirewallAddressFilter).RemoteAddress -eq 'Any' -and \
+         (& $overlaps $r) }}; \
+         $blocks = @($mine | Where-Object {{ $_.Action -eq 'Block' -and [string]$_.Profile -match \
+         'Any|Private|Domain' -and (& $overlaps $_) }}); \
+         $gone = @($blocks | Where-Object {{ & $wins $_ }}); \
+         $kept = @($blocks | Where-Object {{ -not (& $wins $_) }}); \
          $gone | Where-Object {{ [string]$_.Profile -match 'Any|Public' }} | Set-NetFirewallRule -Profile Public; \
          $gone | Where-Object {{ [string]$_.Profile -notmatch 'Any|Public' }} | Remove-NetFirewallRule;",
         wanted.join(",")
     )
 }
+
+/// Ends the administrator's script with 3 when a block for only some addresses was left, which keeps those
+/// computers out of a port just let in.
+const EXIT_IF_KEPT: &str = " if (@($kept).Count -gt 0) { exit 3 };";
 
 /// Let in exactly these ports and protocols, for this program, on private and work networks. A rule of the same
 /// name there from before is replaced, never doubled.
@@ -1624,6 +1639,7 @@ fn open_script(program: &Path, new: &[Opening]) -> String {
             o.ports("-")
         ));
     }
+    s.push_str(EXIT_IF_KEPT);
     s
 }
 
@@ -1683,7 +1699,7 @@ fn elevate_script(inner: &str) -> String {
          -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','{}' }} \
          catch {{ $c = $_.Exception; while ($c) {{ if ($c.NativeErrorCode -eq 1223) {{ exit 2 }}; \
          $c = $c.InnerException }}; exit 1 }}; \
-         if (-not $p -or $p.ExitCode -ne 0) {{ exit 1 }}; exit 0",
+         if ($p -and $p.ExitCode -eq 3) {{ exit 3 }}; if (-not $p -or $p.ExitCode -ne 0) {{ exit 1 }}; exit 0",
         encoded(inner)
     )
 }
