@@ -72,8 +72,11 @@ fn said(e: &keyring::Error) -> Error {
     {
         return Error::Unsupported("this system has no keychain service".into());
     }
+    if let keyring::Error::NoStorageAccess(_) = e {
+        let said = "the system keychain is locked or not available";
+        return Error::Vault(crate::error::VaultError::KeyringLocked(said.into()));
+    }
     let text = match e {
-        keyring::Error::NoStorageAccess(_) => "the system keychain is locked or not available",
         keyring::Error::TooLong(..) => "the secret is too long for the system keychain",
         keyring::Error::BadEncoding(_) => "the stored secret is not text",
         keyring::Error::Ambiguous(_) => "the system keychain has two entries with the same name",
@@ -183,6 +186,6 @@ mod tests {
         }
         assert!(matches!(said(&failure("zbus error: timed out")), Error::Store(_)));
         let locked = keyring::Error::NoStorageAccess(Box::new(std::io::Error::other("locked")));
-        assert!(matches!(said(&locked), Error::Store(_)));
+        assert!(matches!(said(&locked), Error::Vault(crate::error::VaultError::KeyringLocked(_))));
     }
 }

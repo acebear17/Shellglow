@@ -16,9 +16,6 @@ const STAGING: &str = "v2.new-";
 /// In the new folder while the files it was moved from are still to be retired: the moved vault's id.
 pub(super) const RETIRE: &str = "retire";
 
-pub(super) const CHANGED: &str = "another copy of Shellglow changed the vault; lock it and open it again";
-pub const CANNOT_MOVE: &str = "this computer can't keep the old and the new vault apart: nothing was changed";
-
 /// What a 0.1.0 reader refuses as made by a newer Shellglow, at the old vault's place: a version 2 header and
 /// nothing else.
 fn marker() -> Result<Vec<u8>> {
@@ -127,7 +124,7 @@ impl VaultFile {
             }
             verify(&staging)?;
             if self.moved() {
-                return Err(Error::Store(CHANGED.into()));
+                return Err(Error::Vault(VaultError::ChangedElsewhere));
             }
             rename_over(&staging, &self.new_folder())?;
             Ok(())
@@ -204,10 +201,10 @@ impl VaultFile {
         // Without the lock nothing keeps another copy from saving to the old vault until the new one is in
         // place: that save would be lost.
         if !held.1 {
-            return Err(Error::Store(CANNOT_MOVE.into()));
+            return Err(Error::Vault(VaultError::CannotMove));
         }
         if self.moved() {
-            return Err(Error::Store(CHANGED.into()));
+            return Err(Error::Vault(VaultError::ChangedElsewhere));
         }
         // The complete state as it is on disk, and only if it is the one open here.
         let old = self.read_in(&legacy)?;
@@ -216,7 +213,7 @@ impl VaultFile {
             || old.header.counter != header.counter
             || !crypto::same(&header_check(&bound, &id, &old.raw)?, &old.header_mac)
         {
-            return Err(Error::Store(CHANGED.into()));
+            return Err(Error::Vault(VaultError::ChangedElsewhere));
         }
         let entries = read_body(&dek, &old)?;
         change(&mut header, &dek)?;
@@ -232,12 +229,12 @@ impl VaultFile {
             let reseal = |secret: &[u8], old: &[u8]| -> Result<(Unused<'_>, Vec<u8>)> {
                 let new = binding.seal(secret).map_err(|e| Error::Store(e.to_string()))?;
                 if new == old {
-                    return Err(Error::Store(CANNOT_MOVE.into()));
+                    return Err(Error::Vault(VaultError::CannotMove));
                 }
                 let item = Unused { file: self, binding: name.clone(), sealed: Some(new.clone()) };
                 let back = binding.open(&new).map_err(|e| Error::Store(e.to_string()))?;
                 if !crypto::same(&back, secret) {
-                    return Err(Error::Store(CANNOT_MOVE.into()));
+                    return Err(Error::Vault(VaultError::CannotMove));
                 }
                 Ok((item, new))
             };
@@ -245,7 +242,7 @@ impl VaultFile {
             (b_item, sealed_b) = (Some(item), Some(new));
             if let Some(os) = slot(&header, OS) {
                 // The account unlock stays, or nothing moves.
-                let carried = || Error::Store(ACCOUNT_NOT_CARRIED.into());
+                let carried = || Error::Vault(VaultError::AccountNotCarried);
                 let kek = self.account_key(&header, os).map_err(|_| carried())?;
                 if open_slot(&kek, os, &header)?.is_none() {
                     return Err(carried());

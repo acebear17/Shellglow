@@ -51,6 +51,9 @@ pub enum BindingError {
     /// The operating system refused, with its own words.
     #[error("{0}")]
     System(String),
+    /// The login keyring is locked or not answering: for now, like `System`.
+    #[error("{0}")]
+    Keyring(String),
 }
 
 /// Keeps a small secret so that only the signed-in account can read it back.

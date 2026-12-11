@@ -7,11 +7,9 @@ use crate::ui::{OTHER, Ui};
 use shellglow_core::Error;
 use shellglow_core::cli::Action;
 use shellglow_core::engine::Core;
+use shellglow_core::error::VaultError;
 use shellglow_core::secret::Secret;
-use shellglow_core::secrets::vaultfile::{
-    ACCOUNT_NOT_CARRIED, CANNOT_MOVE, NEWER, NO_BINDING, NOT_THE_SAME, TOO_MANY, WRONG_CODE,
-    looks_like_recovery_code,
-};
+use shellglow_core::secrets::vaultfile::looks_like_recovery_code;
 use shellglow_core::secrets::{VaultStatus, new_credential};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
@@ -49,7 +47,7 @@ impl Restoring {
 
 /// A recovery code that opens nothing (not one that isn't a code at all).
 fn wrong_code(e: &Error) -> bool {
-    matches!(e, Error::Auth(m) if m == WRONG_CODE)
+    matches!(e, Error::Vault(VaultError::WrongCode))
 }
 
 /// How long a new master password or PIN is, and whether two typings are the same, are judged on the form that
@@ -684,57 +682,41 @@ impl Ui {
         self.lock_screen(self.lock_mode(), false, &problem);
     }
 
-    /// A vault error in the person's language: every refusal the vault gives has its own words.
+    /// A vault error in the person's language; any other error as `explain` words it.
     pub fn vault_problem(&self, e: &Error) -> String {
-        let m = match e {
-            Error::Auth(m)
-            | Error::Denied(m)
-            | Error::Invalid(m)
-            | Error::Store(m)
-            | Error::Unsupported(m)
-            | Error::NotFound(m) => m.as_str(),
-            _ => return self.explain(e),
-        };
-        if let Some(rest) = m.strip_prefix(TOO_MANY) {
-            return self.say("wait-seconds", rest.split(' ').next().unwrap_or_default(), "");
+        match e {
+            Error::Vault(v) => self.vault_words(v),
+            _ => self.explain(e),
         }
-        let number = |p: &str| m.strip_prefix(p).and_then(|r| r.split(' ').next()).map(str::to_string);
-        if let Some(n) = number("the master password needs at least ") {
-            return self.say("vault-short", &n, "");
-        }
-        if let Some(n) = number("a PIN needs at least ") {
-            return self.say("pin-short", &n, "");
-        }
-        let word = match m {
-            "that password isn't right" => "wrong-password",
-            "that PIN isn't right" => "wrong-pin",
-            m if m == WRONG_CODE => "wrong-code",
-            m if m == NOT_THE_SAME => "vault-not-same",
-            "that isn't a recovery code" => "not-a-code",
-            "too many wrong PINs: use the master password" => "pin-gone",
-            "the master password is needed" => "pin-expired",
-            "the PIN can't be the master password" | "the master password can't be the PIN" => {
-                "pin-is-master"
-            }
-            "this vault has no recovery code" => "vault-no-code",
-            "your organisation doesn't allow recovery codes" => "vault-no-codes-allowed",
-            "your organisation doesn't allow a PIN" => "pin-not-allowed",
-            "this vault belongs to a different account"
-            | "the vault's folder belongs to a different account" => "vault-other",
-            "there is no vault to restore" => "vault-gone",
-            "a secret is too long"
-            | "the vault holds too much"
-            | "the vault would be larger than it can read back"
-            | "the vault would hold more passwords than it can read back" => "vault-full",
-            m if m.starts_with("another copy of Shellglow changed the vault") => "vault-other-copy",
-            m if m.contains("the login keyring") || m.starts_with("the system keychain is locked") => {
-                "keyring-locked"
-            }
-            m if m == NEWER => "vault-newer",
-            m if m == NO_BINDING => "vault-no-binding",
-            m if m == ACCOUNT_NOT_CARRIED => "vault-account-not-carried",
-            m if m == CANNOT_MOVE => "vault-move-refused",
-            _ => return self.explain(e),
+    }
+
+    /// Every refusal the vault gives has its own words.
+    pub fn vault_words(&self, refusal: &VaultError) -> String {
+        use VaultError as V;
+        let word = match refusal {
+            V::TooManyTries { seconds } => return self.say("wait-seconds", &seconds.to_string(), ""),
+            V::PasswordTooShort { least } => return self.say("vault-short", &least.to_string(), ""),
+            V::PinTooShort { least } => return self.say("pin-short", &least.to_string(), ""),
+            V::WrongPassword => "wrong-password",
+            V::WrongPin => "wrong-pin",
+            V::PinGone => "pin-gone",
+            V::WrongCode => "wrong-code",
+            V::NotACode => "not-a-code",
+            V::PasswordNeeded => "pin-expired",
+            V::NoRecoveryCode => "vault-no-code",
+            V::CodesNotAllowed => "vault-no-codes-allowed",
+            V::PinNotAllowed => "pin-not-allowed",
+            V::NothingToRestore => "vault-gone",
+            V::ChangedElsewhere => "vault-other-copy",
+            V::AccountNotCarried => "vault-account-not-carried",
+            V::CannotMove => "vault-move-refused",
+            V::Newer => "vault-newer",
+            V::NoBinding => "vault-no-binding",
+            V::NotTheSame => "vault-not-same",
+            V::PinIsMaster | V::MasterIsPin => "pin-is-master",
+            V::OtherAccount | V::FolderOfOtherAccount => "vault-other",
+            V::SecretTooLong | V::HoldsTooMuch | V::TooLarge | V::TooManyPasswords => "vault-full",
+            V::KeyringLocked(_) => "keyring-locked",
         };
         self.say(word, "", "")
     }
@@ -962,7 +944,9 @@ impl Ui {
             move |c| c.change_vault_password(&old, &new),
             move |ui, r| match r {
                 Ok(()) => ui.say_changed("vault-password-done"),
-                Err(e @ Error::Auth(_)) => ui.change_master(Some(ui.vault_problem(&e)), Some(keep)),
+                Err(e @ Error::Vault(VaultError::WrongPassword)) => {
+                    ui.change_master(Some(ui.vault_problem(&e)), Some(keep))
+                }
                 Err(e) => ui.toast(&ui.vault_problem(&e), 2),
             },
         );
@@ -982,7 +966,9 @@ impl Ui {
                 move |c| c.new_recovery_code(&password),
                 |ui, r| match r {
                     Ok(code) => ui.show_code(&code, After::Nothing, None),
-                    Err(e @ Error::Auth(_)) => ui.new_code(Some(ui.vault_problem(&e))),
+                    Err(e @ Error::Vault(VaultError::WrongPassword)) => {
+                        ui.new_code(Some(ui.vault_problem(&e)))
+                    }
                     Err(e) => ui.toast(&ui.vault_problem(&e), 2),
                 },
             );

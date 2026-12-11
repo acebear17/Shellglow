@@ -10,7 +10,7 @@ use super::*;
 use crate::access::clock::ManualClock;
 use shellglow_osbind::{OneBinding, UserBinding};
 use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering::SeqCst};
-use vaultmove::{CHANGED, NEW, RETIRE};
+use vaultmove::{NEW, RETIRE};
 
 const OLD_PASSWORD: &str = "legacy cafe\u{301} master";
 const OLD_PASSWORD_NFC: &str = "legacy caf\u{e9} master";
@@ -175,12 +175,18 @@ fn a_0_1_0_vault_keeps_its_exact_password_and_pin_and_is_left_where_it_is() {
     let old = Old::new("exact");
     let v = old.start();
     assert_eq!(v.status(), VaultStatus::PinReady);
-    assert!(matches!(v.unlock_pin(&s(OLD_PIN_NFC)), Err(Error::Auth(_))), "never normalised");
+    assert!(
+        matches!(v.unlock_pin(&s(OLD_PIN_NFC)), Err(Error::Vault(VaultError::WrongPin))),
+        "never normalised"
+    );
     v.unlock_pin(&s(OLD_PIN)).unwrap();
     assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
     drop(v);
     let v = old.start();
-    assert!(matches!(v.unlock(&s(OLD_PASSWORD_NFC)), Err(Error::Auth(_))), "never normalised");
+    assert!(
+        matches!(v.unlock(&s(OLD_PASSWORD_NFC)), Err(Error::Vault(VaultError::WrongPassword))),
+        "never normalised"
+    );
     v.unlock(&s(OLD_PASSWORD)).unwrap();
     // Saving and a new recovery code leave it a version 1 vault under the same rules.
     v.set("vault/more", &s("more")).unwrap();
@@ -196,7 +202,10 @@ fn newly_chosen_credentials_are_the_same_however_they_are_typed() {
     let w = Old::empty("nfc");
     let v = w.start();
     // Ten code points typed, nine characters: the length is counted after NFC.
-    assert!(matches!(v.create(&s("cafe\u{301} 1234"), false), Err(Error::Invalid(_))));
+    assert!(matches!(
+        v.create(&s("cafe\u{301} 1234"), false),
+        Err(Error::Vault(VaultError::PasswordTooShort { .. }))
+    ));
     v.create(&s("cafe\u{301} 12345"), false).unwrap();
     assert!(w.header(&w.new_dir()).password_nfc);
     for typed in ["caf\u{e9} 12345", "cafe\u{301} 12345"] {
@@ -205,11 +214,14 @@ fn newly_chosen_credentials_are_the_same_however_they_are_typed() {
     // Case, spaces and compatibility forms stay apart.
     for typed in ["Caf\u{e9} 12345", "caf\u{e9} 12345 ", "caf\u{e9} \u{ff11}2345", "cafe 12345"] {
         let again = w.start();
-        assert!(matches!(again.unlock(&s(typed)), Err(Error::Auth(_))), "{typed:?}");
+        assert!(matches!(again.unlock(&s(typed)), Err(Error::Vault(VaultError::WrongPassword))), "{typed:?}");
     }
     // Four code points, but three characters once composed: too short for a PIN.
-    assert!(matches!(v.set_pin(&s("e\u{301}12")), Err(Error::Invalid(_))));
-    assert!(matches!(v.set_pin(&s("cafe\u{301} 12345")), Err(Error::Invalid(_))), "the master password");
+    assert!(matches!(v.set_pin(&s("e\u{301}12")), Err(Error::Vault(VaultError::PinTooShort { .. }))));
+    assert!(
+        matches!(v.set_pin(&s("cafe\u{301} 12345")), Err(Error::Vault(VaultError::PinIsMaster))),
+        "the master password"
+    );
     v.set_pin(&s(OLD_PIN)).unwrap();
     let again = w.start();
     again.unlock_pin(&s(OLD_PIN_NFC)).unwrap();
@@ -230,13 +242,13 @@ fn a_legacy_password_typed_either_way_can_t_become_the_pin() {
     let v = old.open();
     let before = old.snapshot();
     for typed in [OLD_PASSWORD, OLD_PASSWORD_NFC] {
-        assert!(matches!(v.set_pin(&s(typed)), Err(Error::Invalid(_))), "{typed:?}");
+        assert!(matches!(v.set_pin(&s(typed)), Err(Error::Vault(VaultError::PinIsMaster))), "{typed:?}");
     }
     assert_eq!(old.snapshot(), before, "a refusal moves nothing");
     // Nor a PIN the new master password, however it is typed.
     v.set_pin(&s("long pin \u{e9} here")).unwrap();
     let again = v.change_password(&s(OLD_PASSWORD), &s("long pin e\u{301} here"));
-    assert!(matches!(again, Err(Error::Invalid(_))));
+    assert!(matches!(again, Err(Error::Vault(VaultError::MasterIsPin))));
 }
 
 // ---- ADR 0036 ----
@@ -259,11 +271,14 @@ fn a_new_pin_moves_the_vault_and_leaves_the_password_exactly_as_it_was() {
     v.set("vault/after", &s("after")).unwrap();
 
     let v = old.start();
-    assert!(matches!(v.unlock_pin(&s(OLD_PIN)), Err(Error::Auth(_))), "the old PIN is gone");
+    assert!(
+        matches!(v.unlock_pin(&s(OLD_PIN)), Err(Error::Vault(VaultError::WrongPin))),
+        "the old PIN is gone"
+    );
     v.unlock_pin(&s("\u{f1}\u{e9}w pin")).unwrap();
     assert_eq!(v.get("vault/after").unwrap(), Some(s("after")));
     let v = old.start();
-    assert!(matches!(v.unlock(&s(OLD_PASSWORD_NFC)), Err(Error::Auth(_))));
+    assert!(matches!(v.unlock(&s(OLD_PASSWORD_NFC)), Err(Error::Vault(VaultError::WrongPassword))));
     v.unlock(&s(OLD_PASSWORD)).unwrap();
     v.check_recovery_code(&s(CODE)).unwrap();
 }
@@ -279,7 +294,10 @@ fn a_new_master_password_moves_the_vault_and_the_legacy_pin_stays_exact() {
         ["v2/vault.bind", "v2/vault.pin", "v2/vault.sgv", "vault.sgv"].map(String::from).to_vec()
     );
     let v = old.start();
-    assert!(matches!(v.unlock_pin(&s(OLD_PIN_NFC)), Err(Error::Auth(_))), "still the exact bytes");
+    assert!(
+        matches!(v.unlock_pin(&s(OLD_PIN_NFC)), Err(Error::Vault(VaultError::WrongPin))),
+        "still the exact bytes"
+    );
     v.unlock_pin(&s(OLD_PIN)).unwrap();
     assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
     let v = old.start();
@@ -363,7 +381,7 @@ fn an_instance_that_had_the_old_vault_open_never_writes_after_another_moved_it()
         b.set("vault/b", &s("b")).unwrap_err(),
         b.clear_pin().unwrap_err(),
     ] {
-        assert_eq!(e.to_string(), Error::Store(CHANGED.into()).to_string());
+        assert!(matches!(e, Error::Vault(VaultError::ChangedElsewhere)), "{e}");
     }
     b.set_rules(at_start());
     assert_eq!(old.snapshot(), after);

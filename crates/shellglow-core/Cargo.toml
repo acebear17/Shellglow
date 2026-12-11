@@ -24,6 +24,8 @@ portable-pty.workspace = true
 swash.workspace = true
 serialport.workspace = true
 keyring.workspace = true
+# The system's language, for words said outside the window.
+sys-locale.workspace = true
 # Shellglow's own files (ADR 0004 #3).
 toml.workspace = true
 regex.workspace = true

@@ -4,6 +4,7 @@
 use crate::endpoint::{HELLO, NO, OK, YES, read_line};
 use crate::private;
 use serde_json::{Value, json};
+use shellglow_core::words;
 use std::path::Path;
 use std::time::Duration;
 use tokio::io::{AsyncBufReadExt, AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt, BufReader};
@@ -11,16 +12,19 @@ use zeroize::Zeroizing;
 
 #[derive(Debug, thiserror::Error)]
 pub enum BridgeError {
-    #[error("Shellglow isn't running, or AI access isn't set up. Start Shellglow and try again.")]
+    #[error(
+        "{}",
+        words::say("Shellglow isn't running, or AI access isn't set up. Start Shellglow and try again.")
+    )]
     NotRunning,
     /// The app answered no, for this reason.
-    #[error("Shellglow said no: {0}.")]
+    #[error("{}", words::fill("Shellglow said no: {}.", &[.0]))]
     Refused(String),
-    #[error("the connection to Shellglow broke: {0}")]
+    #[error("{}", words::fill("the connection to Shellglow broke: {}", &[&.0.to_string()]))]
     Io(#[from] std::io::Error),
 }
 
-const STRANGER: &str = "no what answered isn't this Shellglow; start the assistant's connection again";
+const STRANGER: &str = "what answered isn't this Shellglow; start the assistant's connection again";
 const ANSWER_TIME: Duration = Duration::from_secs(5);
 
 /// A connection to the running app.
@@ -37,7 +41,9 @@ fn sendable(key: &str) -> bool {
 /// Find the running app, connect and show the token, and the key of this program when it has one.
 pub async fn connect(profile: &Path, key: Option<&str>) -> Result<Box<dyn Stream>, BridgeError> {
     let key = match key {
-        Some(k) if !sendable(k) => return Err(BridgeError::Refused("this program's key isn't valid".into())),
+        Some(k) if !sendable(k) => {
+            return Err(BridgeError::Refused(words::say("this program's key isn't valid")));
+        }
         k => k,
     };
     let door = private::read(profile).map_err(|e| match e.kind() {
@@ -54,7 +60,7 @@ pub async fn connect(profile: &Path, key: Option<&str>) -> Result<Box<dyn Stream
             private::same(proof, &private::proof(&door.token, "app", &ours, theirs))
         });
         // Something else listens there: it gets nothing that could be used against the app.
-        let Some((theirs, _)) = known else { return Ok(STRANGER.to_string()) };
+        let Some((theirs, _)) = known else { return Ok(format!("{NO}{}", words::say(STRANGER))) };
         let answer = private::proof(&door.token, "bridge", &ours, theirs);
         // It holds the program's key: wiped when it is let go.
         let line = Zeroizing::new(match key {
@@ -67,12 +73,12 @@ pub async fn connect(profile: &Path, key: Option<&str>) -> Result<Box<dyn Stream
     };
     let answer = match tokio::time::timeout(ANSWER_TIME, talk).await {
         Ok(a) => a?,
-        Err(_) => return Err(BridgeError::Refused("it didn't answer in time".into())),
+        Err(_) => return Err(BridgeError::Refused(words::say("it didn't answer in time"))),
     };
     match answer.strip_prefix(NO) {
         Some(why) => Err(BridgeError::Refused(why.trim().into())),
         None if answer == OK => Ok(stream),
-        None => Err(BridgeError::Refused("it answered something unexpected".into())),
+        None => Err(BridgeError::Refused(words::say("it answered something unexpected"))),
     }
 }
 
@@ -91,7 +97,7 @@ async fn open(address: &str) -> Result<Box<dyn Stream>, BridgeError> {
             Err(e) => return Err(e.into()),
         }
     }
-    Err(BridgeError::Refused("too many assistants are connected".into()))
+    Err(BridgeError::Refused(words::say("too many assistants are connected")))
 }
 
 #[cfg(not(windows))]

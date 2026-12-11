@@ -1672,14 +1672,14 @@ fn a_password_manager_s_dialog_waits_for_what_is_typed_in_a_terminal() {
 
 #[test]
 fn a_new_recovery_code_that_can_t_carry_the_account_says_so_in_the_person_s_words() {
-    use shellglow_core::error::Error;
-    use shellglow_core::secrets::vaultfile::ACCOUNT_NOT_CARRIED;
+    use shellglow_core::error::{Error, VaultError};
     let w = world();
     let ui = &w.ui;
-    let e = Error::Store(ACCOUNT_NOT_CARRIED.into());
+    let e = Error::Vault(VaultError::AccountNotCarried);
     let said = ui.vault_problem(&e);
     assert_eq!(said, ui.say("vault-account-not-carried", "", ""));
-    assert_ne!(said, ui.explain(&e));
+    // Said the same wherever it ends up.
+    assert_eq!(said, ui.explain(&e));
     assert!(said.contains("recovery code"), "{said}");
 }
 

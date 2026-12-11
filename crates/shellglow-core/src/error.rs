@@ -26,6 +26,115 @@ pub enum Error {
     Unsupported(String),
     #[error("cancelled")]
     Cancelled,
+    /// A refusal of the vault that the window words for itself.
+    #[error("{}", .0.plain())]
+    Vault(VaultError),
+}
+
+/// Why the vault refused. Typed, so that nothing reads the words to tell one refusal from another.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum VaultError {
+    WrongPassword,
+    WrongPin,
+    PinGone,
+    WrongCode,
+    NotACode,
+    TooManyTries {
+        seconds: u64,
+    },
+    PasswordNeeded,
+    PasswordTooShort {
+        least: usize,
+    },
+    PinTooShort {
+        least: usize,
+    },
+    PinIsMaster,
+    MasterIsPin,
+    NoRecoveryCode,
+    CodesNotAllowed,
+    PinNotAllowed,
+    OtherAccount,
+    FolderOfOtherAccount,
+    NotTheSame,
+    NothingToRestore,
+    SecretTooLong,
+    HoldsTooMuch,
+    TooLarge,
+    TooManyPasswords,
+    ChangedElsewhere,
+    AccountNotCarried,
+    /// A version 1 vault can't be moved to its own folder here: nothing keeps the old and the new apart.
+    CannotMove,
+    /// The system's keyring is locked or not answering; what was found.
+    KeyringLocked(String),
+    Newer,
+    NoBinding,
+}
+
+impl VaultError {
+    /// The same refusal as a plain error: its kind, and its words in English.
+    pub fn plain(&self) -> Error {
+        use VaultError as V;
+        let of: fn(String) -> Error = match self {
+            V::WrongPassword | V::WrongPin | V::PinGone | V::WrongCode => Error::Auth,
+            V::NotACode
+            | V::PasswordTooShort { .. }
+            | V::PinTooShort { .. }
+            | V::PinIsMaster
+            | V::MasterIsPin
+            | V::NoRecoveryCode => Error::Invalid,
+            V::TooManyTries { .. }
+            | V::PasswordNeeded
+            | V::CodesNotAllowed
+            | V::PinNotAllowed
+            | V::OtherAccount
+            | V::FolderOfOtherAccount
+            | V::NotTheSame => Error::Denied,
+            V::NothingToRestore => Error::NotFound,
+            V::SecretTooLong
+            | V::HoldsTooMuch
+            | V::TooLarge
+            | V::TooManyPasswords
+            | V::ChangedElsewhere
+            | V::AccountNotCarried
+            | V::CannotMove
+            | V::KeyringLocked(_) => Error::Store,
+            V::Newer | V::NoBinding => Error::Unsupported,
+        };
+        of(match self {
+            V::WrongPassword => "that password isn't right".into(),
+            V::WrongPin => "that PIN isn't right".into(),
+            V::PinGone => "too many wrong PINs: use the master password".into(),
+            V::WrongCode => "that recovery code isn't right".into(),
+            V::NotACode => "that isn't a recovery code".into(),
+            V::TooManyTries { seconds } => format!("too many wrong tries; try again in {seconds} seconds"),
+            V::PasswordNeeded => "the master password is needed".into(),
+            V::PasswordTooShort { least } => format!("the master password needs at least {least} characters"),
+            V::PinTooShort { least } => format!("a PIN needs at least {least} characters"),
+            V::PinIsMaster => "the PIN can't be the master password".into(),
+            V::MasterIsPin => "the master password can't be the PIN".into(),
+            V::NoRecoveryCode => "this vault has no recovery code".into(),
+            V::CodesNotAllowed => "your organisation doesn't allow recovery codes".into(),
+            V::PinNotAllowed => "your organisation doesn't allow a PIN".into(),
+            V::OtherAccount => "this vault belongs to a different account".into(),
+            V::FolderOfOtherAccount => "the vault's folder belongs to a different account".into(),
+            V::NotTheSame => "this isn't the vault Shellglow had open; quit Shellglow to use another one".into(),
+            V::NothingToRestore => "there is no vault to restore".into(),
+            V::SecretTooLong => "a secret is too long".into(),
+            V::HoldsTooMuch => "the vault holds too much".into(),
+            V::TooLarge => "the vault would be larger than it can read back".into(),
+            V::TooManyPasswords => "the vault would hold more passwords than it can read back".into(),
+            V::ChangedElsewhere => "another copy of Shellglow changed the vault; lock it and open it again".into(),
+            V::AccountNotCarried => "unlocking with your account couldn't be carried over to the new recovery code just now: try again, or turn it off first".into(),
+            V::CannotMove => {
+                "this computer can't keep the old and the new vault apart: nothing was changed".into()
+            }
+            V::KeyringLocked(said) => said.clone(),
+            V::Newer => "this vault was made by a newer Shellglow".into(),
+            V::NoBinding => "this computer has no way to tie the vault to your account".into(),
+        })
+    }
 }
 
 pub type Result<T> = std::result::Result<T, Error>;
@@ -47,7 +156,8 @@ impl Error {
             // What the system said can't be wiped where it is (its type is the standard library's own): it is let
             // go of, keeping only what kind of failure it was.
             Error::Io(e) => *e = std::io::Error::from(e.kind()),
-            Error::Cancelled => {}
+            // The only words it holds are Shellglow's own and the keyring's name for its state.
+            Error::Cancelled | Error::Vault(_) => {}
         }
     }
 
