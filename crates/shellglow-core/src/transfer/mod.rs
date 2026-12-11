@@ -3,6 +3,8 @@
 
 pub mod capability;
 pub mod diff;
+pub mod dnd;
+pub mod document;
 pub mod ftp;
 pub mod http;
 pub mod local;
