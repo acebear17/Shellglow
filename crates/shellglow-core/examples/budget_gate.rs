@@ -61,6 +61,15 @@ fn read(path: &str) -> Result<Results, String> {
     serde_json::from_slice(&bytes).map_err(|e| format!("{path}: {e}"))
 }
 
+fn startup_budget(runs: &[Results]) -> Result<(), &'static str> {
+    let [a, b, c] = runs else { return Err("cold start requires three runs") };
+    let sample = |run: &Results| run.get("cold_start_ms").copied().ok_or("missing cold start measurement");
+    let mut samples = [sample(a)?, sample(b)?, sample(c)?];
+    samples.sort_by(f64::total_cmp);
+    let [_, median, _] = samples;
+    if median < 300.0 { Ok(()) } else { Err("median cold start reached the 300 ms limit") }
+}
+
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let (mut base, mut write, mut runs) = (None, None, Vec::new());
@@ -88,6 +97,10 @@ fn main() -> ExitCode {
     let now = median(&results);
     for (k, v) in &now {
         println!("{k}: {v:.3}");
+    }
+    if let Err(reason) = startup_budget(&results) {
+        eprintln!("{reason}");
+        return ExitCode::FAILURE;
     }
     if let Some(w) = write {
         let written = serde_json::to_vec_pretty(&now)
@@ -122,6 +135,14 @@ mod tests {
 
     fn results(pairs: &[(&str, f64)]) -> Results {
         pairs.iter().map(|(k, v)| ((*k).to_string(), *v)).collect()
+    }
+
+    #[test]
+    fn startup_needs_three_samples_and_a_median_below_300_ms() {
+        let run = |ms| results(&[("cold_start_ms", ms)]);
+        assert!(startup_budget(&[run(50.0), run(900.0), run(80.0)]).is_ok());
+        assert!(startup_budget(&[run(50.0), run(300.0), run(900.0)]).is_err());
+        assert!(startup_budget(&[run(50.0), Results::new(), run(80.0)]).is_err());
     }
 
     #[test]

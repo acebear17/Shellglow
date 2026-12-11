@@ -9,7 +9,7 @@ root=$GITHUB_WORKSPACE
 for i in 1 2 3; do
   export SHELLGLOW_BUDGET_DIR="$root/target/budgets/run-$i"
   (cd "$root/crates/shellglow-core" && "$budgets" --nocapture)
-  (cd "$root/crates/shellglow-ui" && "$startup" --nocapture)
+  (cd "$root/crates/shellglow-ui" && SHELLGLOW_STARTUP_SAMPLE=1 "$startup" --nocapture)
 done
 # The idle measurements take 30 s each and count only their own process's time: the three run at once. Everything
 # timed above ran alone.
