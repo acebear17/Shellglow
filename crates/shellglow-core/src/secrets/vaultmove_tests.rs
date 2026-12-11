@@ -580,6 +580,81 @@ fn a_set_aside_old_vault_is_still_found_after_a_new_one_replaced_it() {
     assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
 }
 
+/// Waiting for the old folder's lock while another copy installs the new one: nothing of it is set aside.
+#[test]
+fn a_set_aside_that_waited_for_the_lock_leaves_a_vault_installed_meanwhile_alone() {
+    let old = Old::new("aside-race");
+    let (a, b) = (old.start(), old.start());
+    let held = b.hold_files(&old.folder).unwrap();
+    let (tx, rx) = std::sync::mpsc::channel();
+    std::thread::scope(|sc| {
+        let waiting = sc.spawn(|| {
+            tx.send(()).unwrap();
+            a.set_aside()
+        });
+        rx.recv().unwrap();
+        std::thread::sleep(Duration::from_millis(400));
+        std::fs::create_dir(old.new_dir()).unwrap();
+        std::fs::write(old.new_dir().join(FILE), b"installed meanwhile").unwrap();
+        std::fs::write(old.new_dir().join(BIND), b"its binding").unwrap();
+        drop(held);
+        assert!(waiting.join().unwrap().is_err());
+    });
+    assert!(old.new_dir().join(FILE).exists() && old.new_dir().join(BIND).exists());
+    assert!(old.folder.join(FILE).exists(), "nothing of the old one set aside either");
+}
+
+/// A copy that checked the old home writes or removes only there, whatever has moved since.
+#[test]
+fn a_pin_at_start_operation_stays_in_the_home_it_checked() {
+    let old = Old::new("home");
+    let stale = old.start();
+    old.open().set_pin(&s("a new PIN 77")).unwrap();
+    let kept = std::fs::read(old.new_dir().join(START_PIN)).unwrap();
+    let file: StartPin = serde_json::from_slice(FIXTURES[2].1).unwrap();
+    assert!(stale.write_start_in(&file, &old.folder).is_err());
+    stale.forget_start_in(&old.folder);
+    assert_eq!(std::fs::read(old.new_dir().join(START_PIN)).unwrap(), kept);
+}
+
+/// Retirement stopped early and the new folder lost: the old vault is never what opens instead.
+#[test]
+fn a_lost_new_folder_never_brings_back_the_old_vault() {
+    let old = Old::new("lost-new");
+    let v = old.open();
+    std::fs::remove_file(old.folder.join(START_PIN)).unwrap();
+    std::fs::create_dir(old.folder.join(START_PIN)).unwrap();
+    v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    std::fs::remove_dir_all(old.new_dir()).unwrap();
+    let w = old.start();
+    assert!(!matches!(w.status(), VaultStatus::Locked | VaultStatus::PinReady), "{:?}", w.status());
+    assert!(w.unlock(&s(OLD_PASSWORD)).is_err() && w.unlock(&s("a new master password")).is_err());
+}
+
+#[test]
+fn a_set_aside_old_vault_is_found_when_the_whole_new_folder_is_gone() {
+    let old = Old::new("gone");
+    old.start().replace(&s("a new master password"), false).unwrap();
+    std::fs::remove_dir_all(old.new_dir()).unwrap();
+    let v = old.start();
+    assert!(v.has_set_aside());
+    v.restore(&s(CODE.trim()), &s("another master password")).unwrap();
+    assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
+    old.start().unlock(&s("another master password")).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_where_the_new_folder_belongs_is_never_written_through() {
+    let old = Old::new("link");
+    let elsewhere = old.folder.join("elsewhere");
+    std::fs::create_dir(&elsewhere).unwrap();
+    std::os::unix::fs::symlink(&elsewhere, old.new_dir()).unwrap();
+    assert!(old.start().replace(&s("a new master password"), false).is_err());
+    assert!(old.start().restore(&s(CODE.trim()), &s("a new master password")).is_err());
+    assert_eq!(std::fs::read_dir(&elsewhere).unwrap().count(), 0);
+}
+
 /// This computer's own bindings, forgetting at the end what the test had them keep (login-keyring items).
 #[derive(Default)]
 struct Tidy {

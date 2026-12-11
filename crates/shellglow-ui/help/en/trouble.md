@@ -185,7 +185,7 @@ Inside it:
 - **crashes**: crash reports.
 - **audit.jsonl**: the record of what AI programs did (see [The AI record](#ai-record)).
 
-Passwords and keys are never stored there in plain text. They are in the encrypted vault file, **vault.sgv**, which is always in your own account's folder: **%APPDATA%\Shellglow** on Windows, **~/.local/share/shellglow** on Linux. Newer vaults are in the **v2** folder inside it. A portable copy doesn't carry the vault.
+Passwords and keys are never stored there in plain text. They are in the encrypted vault file, **vault.sgv**, which is always in your own account's folder: **%APPDATA%\Shellglow** on Windows, **~/.local/share/shellglow** on Linux (or **$XDG_DATA_HOME/shellglow** if that is a folder inside your home folder). Newer vaults are in the **v2** folder inside it. A portable copy doesn't carry the vault.
 
 Policies set by your organisation are kept elsewhere (see [Policies](#policies)).
 

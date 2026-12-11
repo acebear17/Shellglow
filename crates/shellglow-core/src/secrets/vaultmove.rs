@@ -31,7 +31,28 @@ fn marker() -> Result<Vec<u8>> {
 }
 
 pub(super) fn is_marker(path: &Path) -> bool {
-    marker().is_ok_and(|m| std::fs::read(path).is_ok_and(|b| b == m))
+    let Ok(marker) = marker() else { return false };
+    // Only a plain file of that size is read, and no more of it than that.
+    let Ok(meta) = std::fs::symlink_metadata(path) else { return false };
+    if !meta.is_file() || Some(meta.len()) != u64::try_from(marker.len()).ok() {
+        return false;
+    }
+    let Ok(file) = std::fs::File::open(path) else { return false };
+    let mut bytes = Vec::new();
+    let read =
+        std::io::Read::read_to_end(&mut std::io::Read::take(file, meta.len().saturating_add(1)), &mut bytes);
+    read.is_ok() && bytes == marker
+}
+
+/// What retirement keeps in [`RETIRE`]: the moved vault's id, the binding and then, a line each, the items it
+/// has to forget.
+pub(super) fn retire_record(id: &str, binding: &str, items: &[Vec<u8>]) -> String {
+    let mut record = format!("{id}\n{binding}");
+    for item in items {
+        record.push('\n');
+        record.push_str(&B64.encode(item));
+    }
+    record
 }
 
 impl VaultFile {
@@ -44,6 +65,14 @@ impl VaultFile {
     pub(super) fn moved(&self) -> bool {
         !matches!(std::fs::symlink_metadata(self.new_folder()),
             Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+    }
+
+    /// The version 2 folder, if it is there, is a folder of its own: never a link, which could lead anywhere.
+    pub(super) fn check_new_folder(&self) -> Result<()> {
+        if self.moved() && !std::fs::symlink_metadata(self.new_folder()).is_ok_and(|m| m.is_dir()) {
+            return Err(refusal(&VaultStatus::OtherAccount));
+        }
+        Ok(())
     }
 
     /// The folder of the vault in use.
@@ -154,7 +183,7 @@ impl VaultFile {
         pin: Option<&PinKey>,
     ) -> Result<()> {
         let _w = guard(&self.writing);
-        let (mut header, dek, bound, start) = {
+        let (mut header, dek, bound, start, since) = {
             let s = guard(&self.state);
             if let Some(r) = &s.refused {
                 return Err(refusal(r));
@@ -168,10 +197,15 @@ impl VaultFile {
                 }
                 _ => None,
             };
-            (o.header.clone(), o.dek.clone(), o.bound.clone(), start)
+            (o.header.clone(), o.dek.clone(), o.bound.clone(), start, o.master_at.0)
         };
         let legacy = self.place.folder.clone();
-        let _held = self.hold_files(&legacy)?;
+        let held = self.hold_files(&legacy)?;
+        // Without the lock nothing keeps another copy from saving to the old vault until the new one is in
+        // place: that save would be lost.
+        if !held.1 {
+            return Err(Error::Store(CANNOT_MOVE.into()));
+        }
         if self.moved() {
             return Err(Error::Store(CHANGED.into()));
         }
@@ -226,7 +260,17 @@ impl VaultFile {
         }
 
         let bytes = encode_file(&dek, &bound, &header, &entries)?;
-        let mut files: Vec<(&str, &[u8])> = vec![(FILE, &bytes), (RETIRE, header.id.as_bytes())];
+        // What retirement has to forget, recorded with the folder: it is retried until it is done.
+        let mut items: Vec<Vec<u8>> = old
+            .header
+            .slots
+            .iter()
+            .filter(|s| s.kind == OS)
+            .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()))
+            .collect();
+        items.extend(std::fs::read(legacy.join(BIND)).ok());
+        let record = retire_record(&header.id, &old.header.binding, &items);
+        let mut files: Vec<(&str, &[u8])> = vec![(FILE, &bytes), (RETIRE, record.as_bytes())];
         if let Some(sealed) = &sealed_b {
             files.push((BIND, sealed));
         }
@@ -240,6 +284,9 @@ impl VaultFile {
             let mut s = guard(&self.state);
             if let Some(seen) = &mut s.seen {
                 seen.counter = header.counter;
+            }
+            if start.is_some() {
+                s.start = Some(StartInfo { since, wrong: 0, moved: true });
             }
             if let Inner::Open(o) = &mut s.inner
                 && o.header.id == header.id
@@ -266,6 +313,7 @@ impl VaultFile {
         let Some(id) = lines.next() else { return };
         let mut kind = lines.next().map(str::to_string);
         let mut items: Vec<Vec<u8>> = lines.filter_map(|l| B64.decode(l).ok()).collect();
+        let recorded = items.len();
         let folder = &self.place.folder;
         let live = folder.join(FILE);
         let old = read_file(&live).ok().filter(|p| p.header.version == LEGACY);
@@ -290,13 +338,12 @@ impl VaultFile {
             }
         }
         let Some(kind) = kind else { return };
-        let mut record = format!("{id}\n{kind}");
-        for item in &items {
-            record.push('\n');
-            record.push_str(&B64.encode(item));
+        // The marker first: the old vault is closed to 0.1.0 before anything that can fail. What the record
+        // doesn't have yet is added to it.
+        if items.len() > recorded {
+            let _ = write_atomic(&new, RETIRE, retire_record(id, &kind, &items).as_bytes());
         }
-        let done = write_atomic(&new, RETIRE, record.as_bytes())
-            .and_then(|()| marker())
+        let done = marker()
             .and_then(|m| write_atomic(folder, FILE, &m))
             .and_then(|()| remove_if_there(&folder.join(START_PIN)))
             .and_then(|()| remove_if_there(&folder.join(BIND)));
@@ -308,15 +355,6 @@ impl VaultFile {
     /// Whether the files the vault was moved from are still there to be retired (tried again at each start).
     pub fn move_unfinished(&self) -> bool {
         self.new_folder().join(RETIRE).exists()
-    }
-
-    /// For a new vault with nothing at the old place: the marker, so a 0.1.0 started later refuses it instead
-    /// of making a vault of its own. A PIN-at-start file of a vault set aside from there goes too. Best effort.
-    pub(super) fn mark_old_place(&self) {
-        if !self.place.folder.join(FILE).exists() {
-            let _ = remove_if_there(&self.place.folder.join(START_PIN));
-            let _ = marker().and_then(|m| write_atomic(&self.place.folder, FILE, &m));
-        }
     }
 
     /// Folders a move left halfway. The caller holds the old folder's lock, so none is being made.

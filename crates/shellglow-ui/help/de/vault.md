@@ -5,7 +5,7 @@ Im Tresor bewahrt Shellglow Ihre Geheimnisse auf: die Passwörter, die Sie sich 
 Der Tresor ist eine einzige Datei im Datenordner Ihres eigenen Kontos:
 
 - Unter Windows: **%APPDATA%\Shellglow\v2\vault.sgv**.
-- Unter Linux: **~/.local/share/shellglow/v2/vault.sgv** (oder der Ordner shellglow in Ihrem XDG-Datenordner).
+- Unter Linux: **~/.local/share/shellglow/v2/vault.sgv** oder **$XDG_DATA_HOME/shellglow/v2/vault.sgv**, wenn diese Variable auf einen Ordner in Ihrem Home-Ordner zeigt.
 
 Ein mit Shellglow 0.1.0 erstellter Tresor bleibt eine Ordnerebene höher, ohne **v2**, bis Sie ein neues Master-Passwort oder eine neue PIN wählen.
 
@@ -25,7 +25,7 @@ Buchstaben mit Akzenten in einem neuen Master-Passwort oder einer neuen PIN gelt
 
 #### Ein Tresor aus Shellglow 0.1.0
 
-Wenn Sie ein neues Master-Passwort oder eine neue PIN wählen oder mit dem Wiederherstellungscode wiederherstellen, zieht ein solcher Tresor in den Ordner **v2** um. Beenden Sie vorher alle anderen Shellglow-Instanzen, auch die im Infobereich: Was eine ältere Kopie danach speichert, ist hier nicht zu sehen. Nach dem Umzug kann Shellglow 0.1.0 den Tresor nicht mehr öffnen. Lässt sich ein Teil des alten Tresors nicht entfernen, erfahren Sie es, und beim nächsten Start wird es erneut versucht.
+Wenn Sie ein neues Master-Passwort oder eine neue PIN wählen oder mit dem Wiederherstellungscode wiederherstellen, zieht ein solcher Tresor in den Ordner **v2** um. Beenden Sie vorher alle anderen Shellglow-Instanzen, auch die im Infobereich: Was eine ältere Kopie danach speichert, ist hier nicht zu sehen. Nach dem Umzug kann Shellglow 0.1.0 den Tresor nicht mehr öffnen. Benutzen Sie keine ältere Version, solange Ihnen nicht gemeldet wurde, dass der alte Tresor entfernt ist: Was sie speichert, ist hier nicht zu sehen. Lässt sich ein Teil des alten Tresors nicht entfernen, erfahren Sie es, und beim nächsten Start wird es erneut versucht.
 
 @index: Tresor; Master-Passwort; verschlüsselt; Geheimnisse; vault.sgv; an Ihr Konto gebunden; Sicherung; Backup; Passwortspeicher
 

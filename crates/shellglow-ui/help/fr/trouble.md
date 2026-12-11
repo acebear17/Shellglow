@@ -185,7 +185,7 @@ Une copie portable utilise un dossier nommé **Shellglow-Data** à côté du pro
 - **crashes** : les rapports de plantage.
 - **audit.jsonl** : le registre de ce qu'ont fait les programmes d'IA (voir [Le registre de l'IA](#ai-record)).
 
-Les mots de passe et les clés n'y sont jamais stockés en clair. Ils se trouvent dans le fichier chiffré du coffre, **vault.sgv**, qui est toujours dans le dossier de votre propre compte : **%APPDATA%\Shellglow** sous Windows, **~/.local/share/shellglow** sous Linux. Les coffres récents sont dans son sous-dossier **v2**. Une copie portable n'emporte pas le coffre.
+Les mots de passe et les clés n'y sont jamais stockés en clair. Ils se trouvent dans le fichier chiffré du coffre, **vault.sgv**, qui est toujours dans le dossier de votre propre compte : **%APPDATA%\Shellglow** sous Windows, **~/.local/share/shellglow** sous Linux (ou **$XDG_DATA_HOME/shellglow** si c'est un dossier de votre dossier personnel). Les coffres récents sont dans son sous-dossier **v2**. Une copie portable n'emporte pas le coffre.
 
 Les stratégies définies par votre organisation sont conservées ailleurs (voir [Stratégies](#policies)).
 

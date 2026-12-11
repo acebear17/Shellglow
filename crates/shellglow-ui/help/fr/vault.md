@@ -5,7 +5,7 @@ Le coffre est l'endroit où Shellglow garde vos secrets : les mots de passe que 
 Le coffre est un seul fichier, conservé dans le dossier de données de votre propre compte :
 
 - Sous Windows : **%APPDATA%\Shellglow\v2\vault.sgv**.
-- Sous Linux : **~/.local/share/shellglow/v2/vault.sgv** (ou le dossier shellglow de votre dossier de données XDG).
+- Sous Linux : **~/.local/share/shellglow/v2/vault.sgv**, ou **$XDG_DATA_HOME/shellglow/v2/vault.sgv** si cette variable désigne un dossier de votre dossier personnel.
 
 Un coffre créé par Shellglow 0.1.0 reste un dossier plus haut, sans **v2**, tant que vous ne choisissez pas un nouveau mot de passe principal ou un nouveau code PIN.
 
@@ -25,7 +25,7 @@ Les lettres accentuées d'un nouveau mot de passe principal ou code PIN comptent
 
 #### Un coffre créé par Shellglow 0.1.0
 
-Choisir un nouveau mot de passe principal ou un nouveau code PIN, ou restaurer avec le code de récupération, déplace un tel coffre dans le dossier **v2**. Quittez d'abord toutes les autres instances de Shellglow, y compris celles de la zone de notification : ce qu'une ancienne copie enregistre ensuite n'apparaît pas ici. Après le déplacement, Shellglow 0.1.0 ne peut plus ouvrir le coffre. Si une partie de l'ancien coffre ne peut pas être supprimée, vous en êtes informé et une nouvelle tentative a lieu au prochain démarrage.
+Choisir un nouveau mot de passe principal ou un nouveau code PIN, ou restaurer avec le code de récupération, déplace un tel coffre dans le dossier **v2**. Quittez d'abord toutes les autres instances de Shellglow, y compris celles de la zone de notification : ce qu'une ancienne copie enregistre ensuite n'apparaît pas ici. Après le déplacement, Shellglow 0.1.0 ne peut plus ouvrir le coffre. Tant qu'on ne vous a pas dit que l'ancien a disparu, n'utilisez pas une version plus ancienne : ce qu'elle enregistre n'apparaît pas ici. Si une partie de l'ancien coffre ne peut pas être supprimée, vous en êtes informé et une nouvelle tentative a lieu au prochain démarrage.
 
 @index: coffre; mot de passe principal; chiffré; chiffrement; secrets; vault.sgv; lié à votre compte; sauvegarde
 

@@ -556,7 +556,10 @@ fn pin_writers_hold_the_same_process_lock_as_temporary_cleanup() {
     // Stop the writer just past the lock it must take, and look at that lock from here.
     let writing = guard(&vault.start_writing);
     let copy = vault.clone();
-    let writer = std::thread::spawn(move || copy.write_start(&pin));
+    let writer = std::thread::spawn(move || {
+        let home = copy.dir();
+        copy.write_start_in(&pin, &home)
+    });
     let probe = std::fs::OpenOptions::new().write(true).open(w.dir().join(LOCK)).unwrap();
     let until = std::time::Instant::now() + Duration::from_secs(10);
     while probe.try_lock().is_ok() {
