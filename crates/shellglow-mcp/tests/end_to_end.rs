@@ -585,6 +585,8 @@ mod end_to_end {
     async fn program(place: &Place) -> (bool, String, String) {
         use tokio::process::Command;
         let mut child = Command::new(env!("CARGO_BIN_EXE_shellglow-mcp"))
+            // English, whatever the system speaks: the answers are read as text.
+            .env("LC_ALL", "C")
             .arg("--profile")
             .arg(&place.profile)
             .stdin(std::process::Stdio::piped())
