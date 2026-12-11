@@ -101,7 +101,7 @@ The nearest rule wins: a host's rule comes before its group's, and a group's bef
 **Settings**, **AI access** holds limits over every rule:
 
 - **Highest AI permission**: the most any rule may give. It starts at **Ask each time**, so a rule set to **Allow** is still asked about until you raise it.
-- **Hosts AI may reach**, **AI tools allowed** and **Kinds of AI tools allowed**.
+- **AI programs allowed**, **Hosts AI may reach**, **AI tools allowed** and **Kinds of AI tools allowed**. A program your organisation leaves out isn't offered under **Add an AI program**, and its calls are refused.
 - **Commands AI may never run**: an asterisk stands for any text. A command is checked whole and piece by piece, so it can't be hidden inside another.
 - **Folders on this computer AI may send from and fetch to**: empty means none.
 - **Turn AI access off after (minutes)**: AI access turns itself off after this long.

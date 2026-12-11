@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# ADR 0037 — Untrusted X11 forwarding as a choice
+# ADR 0038 — Untrusted X11 forwarding as a choice
 
 - **Status:** Accepted (2026-12-11)
 - **Date:** 2026-12-11

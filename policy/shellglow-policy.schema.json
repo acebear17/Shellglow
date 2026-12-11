@@ -19,6 +19,36 @@
       "title": "Hosts AI may reach",
       "type": "array"
     },
+    "ai_access.allowed_programs": {
+      "default": [
+        "claude-code",
+        "claude",
+        "codex",
+        "cursor",
+        "gemini",
+        "lmstudio",
+        "vscode",
+        "windsurf",
+        "other"
+      ],
+      "description": "The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.",
+      "items": {
+        "enum": [
+          "claude-code",
+          "claude",
+          "codex",
+          "cursor",
+          "gemini",
+          "lmstudio",
+          "vscode",
+          "windsurf",
+          "other"
+        ],
+        "type": "string"
+      },
+      "title": "AI programs allowed",
+      "type": "array"
+    },
     "ai_access.allowed_tiers": {
       "default": [
         "read",

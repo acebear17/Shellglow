@@ -223,6 +223,7 @@ setting stricter.
 | `ai_access.max_mode` | choice | `ask` | off, read, ask, ask_once, allow | tightens only | The most an AI tool may ever be given. |
 | `ai_access.allowed_tools` | list | \* |  | tightens only | What AI tools may use. \* means everything. Empty means nothing. |
 | `ai_access.allowed_tiers` | list | read, act, transfer | read, act, transfer | tightens only | read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files. |
+| `ai_access.allowed_programs` | list | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | tightens only | The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting. |
 | `ai_access.local_folders` | list | empty |  | tightens only | Uploads must come from, and downloads go into, one of these folders. Empty means none. |
 | `ai_access.allowed_hosts` | list | \* |  | tightens only | Hosts AI tools may reach. \* means every host. Empty means none. |
 | `ai_access.denied_commands` | list | empty |  | tightens only | Commands AI tools may never run. \* matches any text. |

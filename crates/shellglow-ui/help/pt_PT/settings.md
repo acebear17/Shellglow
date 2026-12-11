@@ -253,6 +253,7 @@ O que os programas de IA podem fazer com o Shellglow. Consulte também [Acesso d
 - **Permitir acesso de IA**: permite que ferramentas de IA usem o Shellglow através de MCP. Desligado por predefinição.
 - **Permissão máxima de IA**: o máximo que alguma vez pode ser dado a uma ferramenta de IA: **Desligado**, **Só ver**, **Perguntar sempre** (o predefinido), **Perguntar uma vez por sessão** ou **Permitir**. Consulte [Aprovações](#ai-approvals).
 - **Ferramentas de IA permitidas**: que ferramentas a IA pode usar. Um asterisco (o predefinido) significa todas; vazio significa nenhuma.
+- **Programas de IA permitidos**: os programas de IA que podem usar o Shellglow. **Outros programas** são os configurados à mão com o comando. Todos por predefinição; os assistentes na web têm a sua própria definição abaixo.
 - **Tipos de ferramentas de IA permitidas**: escolha a lista e marque qualquer um de **Ler** (ferramentas que só veem), **Agir** (executar comandos, escrever em sessões, abrir e fechar sessões, iniciar e parar reencaminhamentos) e **Transferir** (escrever, enviar, buscar ou apagar ficheiros). O botão mostra o que está marcado. Os três por predefinição.
 - **Pastas deste computador de onde a IA pode enviar e para onde pode buscar**: os envios têm de vir de uma destas pastas, e o que é buscado vai para uma delas. Vazio (o predefinido) significa nenhuma.
 - **Servidores a que a IA pode chegar**: um asterisco (o predefinido) significa todos; vazio significa nenhum.

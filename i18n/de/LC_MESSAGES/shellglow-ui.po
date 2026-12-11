@@ -6438,3 +6438,51 @@ msgstr "die Token-Datei gehört jemand anderem auf diesem Computer"
 msgctxt "PlainWords"
 msgid "this profile was made by a newer Shellglow"
 msgstr "dieses Profil wurde von einem neueren Shellglow erstellt"
+
+msgctxt "SettingWords"
+msgid "AI programs allowed"
+msgstr "Erlaubte KI-Programme"
+
+msgctxt "SettingWords"
+msgid "The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting."
+msgstr "Die KI-Programme, die Shellglow verwenden dürfen. Andere Programme: solche, die von Hand mit dem Befehl eingerichtet wurden. Assistenten im Web haben eine eigene Einstellung."
+
+msgctxt "SettingWords"
+msgid "Claude Code"
+msgstr "Claude Code"
+
+msgctxt "SettingWords"
+msgid "Claude Desktop"
+msgstr "Claude Desktop"
+
+msgctxt "SettingWords"
+msgid "Codex"
+msgstr "Codex"
+
+msgctxt "SettingWords"
+msgid "Cursor"
+msgstr "Cursor"
+
+msgctxt "SettingWords"
+msgid "Gemini CLI"
+msgstr "Gemini CLI"
+
+msgctxt "SettingWords"
+msgid "LM Studio"
+msgstr "LM Studio"
+
+msgctxt "SettingWords"
+msgid "VS Code"
+msgstr "VS Code"
+
+msgctxt "SettingWords"
+msgid "Windsurf"
+msgstr "Windsurf"
+
+msgctxt "SettingWords"
+msgid "Other programs"
+msgstr "Andere Programme"
+
+msgctxt "App"
+msgid "Your organisation allows only some AI programs, so others aren't offered."
+msgstr "Ihre Organisation erlaubt nur bestimmte KI-Programme, daher werden andere nicht angeboten."

@@ -796,6 +796,13 @@ Allowed: read, act, transfer
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers">Kinds of AI tools allowed</string>
+      <string id="ai_access_allowed_programs_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
+
+Default: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
+Allowed: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_allowed_programs">AI programs allowed</string>
       <string id="ai_access_local_folders_help">Uploads must come from, and downloads go into, one of these folders. Empty means none.
 
 Default: empty
@@ -1806,6 +1813,13 @@ Allowed: read, act, transfer
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers_recommended">Kinds of AI tools allowed</string>
+      <string id="ai_access_allowed_programs_recommended_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
+
+Default: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
+Allowed: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_allowed_programs_recommended">AI programs allowed</string>
       <string id="ai_access_local_folders_recommended_help">Uploads must come from, and downloads go into, one of these folders. Empty means none.
 
 Default: empty
@@ -2279,6 +2293,10 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
         <text>Kinds of AI tools allowed, one on each line:</text>
         <multiTextBox refId="ai_access_allowed_tiers_value" defaultHeight="8" />
       </presentation>
+      <presentation id="ai_access_allowed_programs">
+        <text>AI programs allowed, one on each line:</text>
+        <multiTextBox refId="ai_access_allowed_programs_value" defaultHeight="8" />
+      </presentation>
       <presentation id="ai_access_local_folders">
         <text>Folders on this computer AI may send from and fetch to, one on each line:</text>
         <multiTextBox refId="ai_access_local_folders_value" defaultHeight="8" />
@@ -2667,6 +2685,10 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="ai_access_allowed_tiers_recommended">
         <text>Kinds of AI tools allowed, one on each line:</text>
         <multiTextBox refId="ai_access_allowed_tiers_recommended_value" defaultHeight="8" />
+      </presentation>
+      <presentation id="ai_access_allowed_programs_recommended">
+        <text>AI programs allowed, one on each line:</text>
+        <multiTextBox refId="ai_access_allowed_programs_recommended_value" defaultHeight="8" />
       </presentation>
       <presentation id="ai_access_local_folders_recommended">
         <text>Folders on this computer AI may send from and fetch to, one on each line:</text>

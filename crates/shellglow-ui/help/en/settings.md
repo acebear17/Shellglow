@@ -253,6 +253,7 @@ What AI programs may do with Shellglow. See also [AI access](#ai). A policy can 
 - **Allow AI access**: lets AI tools use Shellglow through MCP. Off by default.
 - **Highest AI permission**: the most an AI tool may ever be given: **Off**, **Look only**, **Ask each time** (the default), **Ask once per session** or **Allow**. See [Approvals](#ai-approvals).
 - **AI tools allowed**: which tools AI may use. An asterisk (the default) means all of them; empty means none.
+- **AI programs allowed**: which AI programs may use Shellglow. **Other programs** are those set up by hand with the command. All of them by default; assistants on the web have their own setting below.
 - **Kinds of AI tools allowed**: choose the list and tick any of **Read** (tools that only look), **Act** (run commands, type into sessions, open and close sessions, start and stop forwards) and **Transfer** (write, send, fetch or delete files). The button shows what is ticked. All three by default.
 - **Folders on this computer AI may send from and fetch to**: uploads must come from, and downloads go into, one of these folders. Empty (the default) means none.
 - **Hosts AI may reach**: an asterisk (the default) means every host; empty means none.

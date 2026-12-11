@@ -11,6 +11,8 @@ use zeroize::Zeroizing;
 
 /// The program that answers for assistants on the web.
 pub const WEB: &str = "web";
+/// How policy names a program that came in without a key: one set up by hand.
+pub const KEYLESS: &str = "other";
 /// Where a program finds its key: in its environment, set by its own settings.
 pub const KEY_VARIABLE: &str = "SHELLGLOW_KEY";
 

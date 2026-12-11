@@ -60,7 +60,7 @@ pub struct Target {
     pub agent_forwarding: bool,
     pub x11: bool,
     /// X11 programs get only what the X server's SECURITY extension allows them; without it, nothing is
-    /// forwarded (ADR 0037).
+    /// forwarded (ADR 0038).
     pub x11_untrusted: bool,
     /// How unknown keys are treated: ask, accept new ones, or refuse.
     pub host_keys: HostKeyPolicy,
