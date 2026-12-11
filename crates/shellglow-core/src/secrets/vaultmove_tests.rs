@@ -617,6 +617,20 @@ fn a_pin_at_start_operation_stays_in_the_home_it_checked() {
     assert_eq!(std::fs::read(old.new_dir().join(START_PIN)).unwrap(), kept);
 }
 
+/// A PIN kept in memory for the old vault doesn't open the one another copy moved with a new PIN.
+#[test]
+fn an_old_pin_held_in_memory_doesn_t_open_the_moved_vault() {
+    let old = Old::new("wrapped");
+    // The PIN only after the master password: it is held in memory, not on disk.
+    let a = old.start_with(VaultRules::default());
+    a.unlock(&s(OLD_PASSWORD)).unwrap();
+    a.lock();
+    assert!(a.has_pin());
+    old.open().set_pin(&s("a new PIN 77")).unwrap();
+    assert!(a.unlock_pin(&s(OLD_PIN)).is_err());
+    assert!(!a.is_open());
+}
+
 /// Retirement stopped early and the new folder lost: the old vault is never what opens instead.
 #[test]
 fn a_lost_new_folder_never_brings_back_the_old_vault() {

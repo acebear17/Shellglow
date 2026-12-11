@@ -530,6 +530,8 @@ impl PinKey {
 
 /// Locked after an auto-lock with a PIN: the DEK and B, wrapped in memory under a key from the PIN and R.
 struct Wrapped {
+    /// The version of the vault it was made for: which home that was.
+    version: u32,
     nfc: bool,
     salt: [u8; KEY],
     kdf: Kdf,
@@ -2140,7 +2142,9 @@ impl VaultFile {
                 Inner::Wrapped(w) => self.pin_alive(&s, w),
                 _ => return Err(Error::Denied("the master password is needed".into())),
             };
-            if !alive {
+            // Another copy moved the vault since: this PIN is of the old one.
+            let moved_on = matches!(&s.inner, Inner::Wrapped(w) if self.home(w.version) != self.dir());
+            if !alive || moved_on {
                 s.inner = Inner::Locked;
                 return Err(Error::Denied("the master password is needed".into()));
             }
@@ -2435,6 +2439,7 @@ fn wrap(pin: &PinKey, o: &Opened) -> Result<Wrapped> {
     let commit_key = crypto::derive(key.as_ref(), &pin.salt, "shellglow/vault/v1/pin-commit")?;
     let commit = crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?;
     Ok(Wrapped {
+        version: o.header.version,
         nfc: pin.nfc,
         salt: pin.salt,
         kdf: pin.kdf,
