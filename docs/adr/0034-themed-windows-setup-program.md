@@ -12,10 +12,10 @@ per-user. They have no user interface, so a person is told nothing about the app
 it. `docs/privacy/data-flows.md` lists what Shellglow sends and `PRIVACY.md` says so, but the installer itself
 discloses nothing, and it cannot look like Shellglow.
 
-The maintainer wants one setup program, themed like Shellglow, that offers a per-user or per-machine install,
-accepts flags for managed deployment and silent installs, and shows the data-transfer disclosure. The
-maintainer does not use Group Policy software installation, which is the one deployment path that only accepts
-MSI. Intune (as a Win32 app with a detection rule), winget (installer type `exe`), SCCM and scripts all accept
+Replacing them with one setup program, themed like Shellglow, offers a per-user or per-machine install,
+accepts flags for managed deployment and silent installs, and shows the data-transfer disclosure. Group Policy
+software installation is the one deployment path that only accepts MSI, so Shellglow would no longer support
+it. Intune (as a Win32 app with a detection rule), winget (installer type `exe`), SCCM and scripts all accept
 an EXE.
 
 What the MSI gives today and the EXE must therefore reproduce: file copy, Start menu shortcut, uninstall entry
@@ -117,8 +117,9 @@ policy keys and the updater's flow means little else changes.
 - Shellglow now owns install, upgrade, rollback and uninstall, which Windows Installer did before. These are
   covered by the checks in item 11; a defect here can leave a machine half installed, which is why the
   journal, backup and rollback are part of the decision and not later work.
-- No repair command and no native MSI deployment (Group Policy software installation). The maintainer does not
-  use it; the help for policies says so.
+- No repair command and no native MSI deployment: Group Policy software installation accepts only MSI packages,
+  so it is no longer supported. Deploy with Intune, SCCM, winget or a startup script instead; the help for
+  policies will say so.
 - A larger new crate and one more thing to keep in step with `data-flows.md` (item 4's test).
 - The setup, like the MSIs, is unsigned, so SmartScreen warns on first run (`ROADMAP.md`, "Code signing").
 
