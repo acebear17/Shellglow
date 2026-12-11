@@ -45,7 +45,7 @@ When set, users cannot change it.</string>
       <string id="ui_reduced_transparency">Reduce transparency</string>
       <string id="ui_text_scale_percent_help">Size of interface text. An organisation may set any size from 80 to 200 percent.
 
-Default: 100
+Default: 110
 Allowed: 80 to 200
 
 When set, users cannot change it.</string>
@@ -1103,7 +1103,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="ui_reduced_transparency_recommended">Reduce transparency</string>
       <string id="ui_text_scale_percent_recommended_help">Size of interface text. An organisation may set any size from 80 to 200 percent.
 
-Default: 100
+Default: 110
 Allowed: 80 to 200
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
@@ -2032,7 +2032,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       </presentation>
       <presentation id="ui_reduced_transparency" />
       <presentation id="ui_text_scale_percent">
-        <decimalTextBox refId="ui_text_scale_percent_value" defaultValue="100">Text size:</decimalTextBox>
+        <decimalTextBox refId="ui_text_scale_percent_value" defaultValue="110">Text size:</decimalTextBox>
       </presentation>
       <presentation id="terminal_font_family">
         <textBox refId="terminal_font_family_value">
@@ -2429,7 +2429,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       </presentation>
       <presentation id="ui_reduced_transparency_recommended" />
       <presentation id="ui_text_scale_percent_recommended">
-        <decimalTextBox refId="ui_text_scale_percent_recommended_value" defaultValue="100">Text size:</decimalTextBox>
+        <decimalTextBox refId="ui_text_scale_percent_recommended_value" defaultValue="110">Text size:</decimalTextBox>
       </presentation>
       <presentation id="terminal_font_family_recommended">
         <textBox refId="terminal_font_family_recommended_value">

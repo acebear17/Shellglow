@@ -48,7 +48,7 @@ How the window looks.
 - **Colour theme**: the window's colours. **Auto** (the default) follows the system's light or dark mode; you can also choose **Dark**, **Light** or **High contrast**.
 - **Reduce motion**: turns off interface animations. Off by default. If your operating system asks for less motion, Shellglow does so anyway.
 - **When the window is closed** (Windows only): what the close button does. The first time you close it, Shellglow asks and remembers your answer. **Ask** asks every time; **Keep running in the tray** keeps Shellglow in the system tray, so connections, forwarding and servers stay on; **Quit** closes Shellglow.
-- **Text size**: the size of the interface text. **Default** (100%), **Large** (125%) or **Extra large** (150%). If your organisation sets another size, it is shown as its percentage.
+- **Text size**: the size of the interface text. **Small** (100%), **Medium** (110%, the default), **Large** (125%) or **Extra large** (150%). If your organisation sets another size, it is shown as its percentage.
 
 The size of the text in terminals is set on the [Terminal](#settings-terminal) page instead.
 

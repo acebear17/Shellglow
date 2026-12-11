@@ -40,7 +40,7 @@ setting stricter.
 | `ui.reduced_motion` | on/off | off |  | managed, recommended | Turns off interface animations. The operating system setting is always honoured as well. |
 | `ui.close_to_tray` | choice | `ask` | ask, tray, quit | managed, recommended | Shellglow can keep running in the system tray, so connections, forwarding and servers stay on. |
 | `ui.reduced_transparency` | on/off | off |  | managed, recommended | Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well. |
-| `ui.text_scale_percent` | number | 100 | 80 to 200 | managed, recommended | Size of interface text. An organisation may set any size from 80 to 200 percent. |
+| `ui.text_scale_percent` | number | 110 | 80 to 200 | managed, recommended | Size of interface text. An organisation may set any size from 80 to 200 percent. |
 
 ## Terminal
 

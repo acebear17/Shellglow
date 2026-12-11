@@ -48,7 +48,7 @@ O aspeto da janela.
 - **Tema de cores**: as cores da janela. **Automático** (o predefinido) segue o modo claro ou escuro do sistema; também pode escolher **Escuro**, **Claro** ou **Alto contraste**.
 - **Reduzir movimento**: desliga as animações da interface. Desligado por predefinição. Se o sistema operativo pedir menos movimento, o Shellglow obedece na mesma.
 - **Ao fechar a janela** (só no Windows): o que faz o botão de fechar. Da primeira vez que a fecha, o Shellglow pergunta e lembra-se da resposta. **Perguntar** pergunta sempre; **Continuar na área de notificação** mantém o Shellglow na área de notificação, para que as ligações, os reencaminhamentos e os servidores continuem ativos; **Sair** fecha o Shellglow.
-- **Tamanho do texto**: o tamanho do texto da interface. **Predefinido** (100%), **Grande** (125%) ou **Muito grande** (150%). Se a sua organização definir outro tamanho, este aparece como percentagem.
+- **Tamanho do texto**: o tamanho do texto da interface. **Pequeno** (100%), **Médio** (110%, o predefinido), **Grande** (125%) ou **Muito grande** (150%). Se a sua organização definir outro tamanho, este aparece como percentagem.
 
 O tamanho do texto nos terminais define-se antes na página [Terminal](#settings-terminal).
 

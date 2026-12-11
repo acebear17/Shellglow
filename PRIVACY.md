@@ -1,0 +1,51 @@
+# Privacy policy
+
+Shellglow is an open-source SSH and terminal workspace. This policy covers the Shellglow application for Windows and Linux. It has no accounts, no analytics, no advertising and no automatic crash uploads. The project does not run a server that receives data from the application.
+
+Contact: open an issue at <https://github.com/acebear17/Shellglow/issues>. For a privacy matter you would rather not post publicly, use a [private security advisory](https://github.com/acebear17/Shellglow/security/advisories/new) in the same repository.
+
+The complete, code-based list of outbound flows is in [docs/privacy/data-flows.md](docs/privacy/data-flows.md). That file is the reference; this page summarises it.
+
+## What stays on your computer
+
+- Hosts, settings, the encrypted vault, logs, audit records and crash reports are stored in your user profile.
+- A crash report is written to the `crashes` folder in the profile. Shellglow redacts it and never sends it anywhere. You can attach it to an issue yourself if you choose.
+- Passwords and keys that you save in Shellglow are kept in the encrypted vault. The vault is bound to your operating-system user, unless an organisation has turned that requirement off for a computer that cannot do it. Hosts store references, not secret values.
+- Terminal logging is off by default. If you turn it on, logs hold what the terminal shows, unencrypted and unredacted, including any secret a remote program prints.
+
+## Data transfers
+
+Shellglow sends data off your computer only in the cases below. Every network peer can also see your IP address and the time of the connection.
+
+| Transfer | What is sent, to whom | When | How to turn it off |
+| --- | --- | --- | --- |
+| Update check | An HTTPS request for the latest release to `api.github.com`, with the user agent `Shellglow/<version>`. Downloads come from GitHub release hosts. | About 20 seconds after start, then daily; on a manual check | **Settings > Updates > Check for updates**. An administrator can disable updates by policy. |
+| Reachability checks | A DNS lookup and a TCP connection to the service port of saved hosts. No login or application data is sent. | Startup, periodically, and after a connection fails. On by default. | `hosts.check_reachability` in **Settings > Hosts**. |
+| Organisation-managed sources | A request to the HTTPS server or network share your administrator configured, for branding images and the host list. | In the background, only when an administrator has set a source | Administrator only: clear `hosts.managed_source` and the branding paths. There is no end-user switch for enforced sources. |
+| Connections you open | Your input, commands, files and credentials, to the host, proxy, jump host or forwarded destination you choose. | While you use the connection | Disconnect, or do not connect. |
+| Network tools and servers you run | Probe packets from the scanners, ping, DNS, WHOIS (to `whois.iana.org` and its referrals), HTTP timing and Wake-on-LAN; replies from built-in servers to clients that reach them. | Only when you start the tool or server | Do not start it, or stop it. Policy can restrict the scanners and Wake-on-LAN. |
+| Password managers | Shellglow runs the local `op`, `pass-cli` or `bw` program, or talks to a Passbolt server you configured. Those programs contact their own service. | Only for managers you enabled and hosts that use them | **Settings > Password managers**: turn off the manager. |
+| AI Assist | Recent terminal output, folder, system, prompt, typed text and, for failures, the command and exit status, with recognised secrets masked, passed to the AI program you picked (Claude Code, Codex, Gemini CLI or a local Ollama). That program may send it to its provider. | Only when AI Assist is configured and enabled | Turn off **AI Assist**; choose a local Ollama model to keep inference on your machine. |
+| AI access (MCP) | Results of tools an AI program you authorised calls, which can include host details, command output and file contents. | Only when you turn AI access on and permit the program. Off by default. | Turn off AI access, or revoke the program's permissions. **Assistants on the web** is a separate switch and is off by default; a tunnel you open relays traffic through its operator. |
+| Installation help | A browser request to a password manager's download site, or, if you confirm **Install it for me** for Proton Pass, a download from `proton.me`. | Only when you ask for it | Do not press the button or open the link. |
+
+Programs that you run inside Shellglow, and file paths on network drives, make their own connections. Shellglow cannot switch those off for you.
+
+## Install-time disclosure
+
+The Windows installers (MSI) currently show no data-transfer notice during installation. [ADR 0034](docs/adr/0034-themed-windows-setup-program.md) proposes a themed setup program that replaces them. Its **What leaves your computer** page would say, before anything is copied, that Shellglow checks GitHub for updates and checks whether saved hosts answer, that an organisation's administrator can set a host list or branding images that are fetched in the background, that nothing else is sent unless you use a feature that connects, and where each is switched off. Silent installs by administrators show nothing. Until that setup exists, this policy and the README are the disclosure.
+
+## Uninstalling
+
+Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. The current MSI does not remove your data. To remove all of it, delete:
+
+- the profile folder: `%APPDATA%\Shellglow` on Windows, `~/.config/Shellglow` on Linux (or `Shellglow` under `$XDG_CONFIG_HOME`);
+- on Linux, the vault folder `~/.local/share/shellglow` (or `shellglow` under `$XDG_DATA_HOME`, when that is inside your home folder);
+- any other profile folder you chose with `SHELLGLOW_PROFILE` or `--profile`;
+- the folder you chose as **Terminal log folder**, if you chose one.
+
+A portable copy keeps its profile in `Shellglow-Data` next to the program.
+
+## Changes
+
+Changes to this policy are made in this repository and are visible in its history.

@@ -68,7 +68,7 @@ platforms = ["windows", "linux"]
 [[setting]]
 key = "ui.text_scale_percent"
 type = "int"
-default = 100
+default = 110
 min = 80
 max = 200
 enforced = true
@@ -76,8 +76,8 @@ recommended = true
 category = "Interface"
 title = "Text size"
 description = "Size of interface text. An organisation may set any size from 80 to 200 percent."
-# Offered on the settings screen as 100, 125 and 150 percent; any other size is shown as its percentage.
-labels = ["Default", "Large", "Extra large"]
+# Offered on the settings screen as 100, 110, 125 and 150 percent; any other size is shown as its percentage.
+labels = ["Small", "Medium", "Large", "Extra large"]
 platforms = ["windows", "linux"]
 
 [[setting]]

@@ -48,7 +48,7 @@ Wie das Fenster aussieht.
 - **Farbschema**: die Farben des Fensters. **Automatisch** (der Standard) folgt dem hellen oder dunklen Modus des Systems; Sie können auch **Dunkel**, **Hell** oder **Hoher Kontrast** wählen.
 - **Bewegung reduzieren**: schaltet Animationen der Oberfläche aus. Standardmäßig aus. Verlangt Ihr Betriebssystem weniger Bewegung, tut Shellglow das ohnehin.
 - **Beim Schließen des Fensters** (nur Windows): was die Schließen-Schaltfläche tut. Beim ersten Schließen fragt Shellglow und merkt sich Ihre Antwort. **Fragen** fragt jedes Mal; **Im Infobereich weiterlaufen** hält Shellglow im Infobereich, sodass Verbindungen, Weiterleitungen und Server weiterlaufen; **Beenden** schließt Shellglow.
-- **Textgröße**: die Größe des Oberflächentexts. **Standard** (100 %), **Groß** (125 %) oder **Sehr groß** (150 %). Legt Ihre Organisation eine andere Größe fest, wird sie als Prozentwert angezeigt.
+- **Textgröße**: die Größe des Oberflächentexts. **Klein** (100 %), **Mittel** (110 %, die Vorgabe), **Groß** (125 %) oder **Sehr groß** (150 %). Legt Ihre Organisation eine andere Größe fest, wird sie als Prozentwert angezeigt.
 
 Die Größe des Texts in Terminals wird stattdessen auf der Seite [Terminal](#settings-terminal) festgelegt.
 

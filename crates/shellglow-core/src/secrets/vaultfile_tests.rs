@@ -933,6 +933,22 @@ fn breaking_the_files_once_it_was_open_never_lets_anyone_past_the_lock() {
 }
 
 #[test]
+fn an_open_writer_preserves_an_unsupported_vault_and_its_start_pin() {
+    let w = start_pin_world("writer-format", no_master_first());
+    let writer = w.start_with(no_master_first());
+    writer.unlock(&s(MASTER)).unwrap();
+    let mut newer = w.bytes();
+    let at = newer.windows(11).position(|x| x == b"\"version\":1").unwrap();
+    newer[at + 10] = b'2';
+    std::fs::write(w.folder.join(FILE), newer).unwrap();
+    let before = w.snapshot();
+    assert_eq!(w.start_with(no_master_first()).check(), VaultStatus::Newer);
+    assert_eq!(w.snapshot(), before, "a fresh reader must leave the startup PIN alone");
+    assert!(writer.set("vault/example", &s("example")).is_err());
+    assert_eq!(w.snapshot(), before, "a writer opened before the change must also leave every file alone");
+}
+
+#[test]
 fn a_vault_from_a_newer_shellglow_is_never_called_damaged_or_replaced() {
     let w = World::new("newer");
     w.start().create(&s(MASTER), true).unwrap();
