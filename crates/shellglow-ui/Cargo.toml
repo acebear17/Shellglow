@@ -25,7 +25,6 @@ serde_json.workspace = true
 time.workspace = true
 arboard.workspace = true
 webbrowser.workspace = true
-sys-locale.workspace = true
 rfd.workspace = true
 notify-rust.workspace = true
 

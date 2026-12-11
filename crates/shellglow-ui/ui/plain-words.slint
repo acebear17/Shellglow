@@ -1,0 +1,94 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Words said outside the window (command-line mistakes, a start that fails, the AI bridge). Nothing imports this
+// file: it lists their English for the translators, and `shellglow_core::words` reads the translations.
+
+export global PlainWords {
+    pure public function say(i: int) -> string {
+        if (i == 0) { return @tr("Shellglow - SSH and terminal workspace\n\nUsage:\n  shellglow [options]\n  shellglow <script file>            run a saved script\n  shellglow <host.shellglow>         import a shared host\n  shellglow ssh user@host -p port    connect (also sftp, ftp, telnet, rlogin, mosh, vnc, rdp, serial)\n  shellglow ssh://user@host:port     connect\n\nWhat to do (one at a time):\n  --exec <command>                   run a command in a local tab\n  --new-tab <command>                open a tab running a command\n  --open <host label>                open a saved host\n  --connect <address>                connect without saving\n  --run-macro <name>                 run a macro\n  --open-folder <folder>             open a local tab in a folder\n  --edit <file>                      edit a file\n  --view <image>                     view a picture\n  --compare-files <a> <b>            compare two files\n  --compare-folders <a> <b>          compare two folders\n  --import <file>                    import hosts\n  --export <file>                    export hosts\n  --help, --version\n\nOptions:\n  --hidden                           start without showing the window\n  --profile <folder>                 keep settings in this folder\n  --dpi <96-240>                     screen density\n  --screenshot <file.png>            save a picture of the window, then quit\n  --startup-probe                    print how long starting took, then quit\n"); }
+        if (i == 1) { return @tr("Connects an AI assistant to the running Shellglow app over standard input and output.\n\nUsage: shellglow-mcp [--profile FOLDER]\n\nTurn AI access on in Shellglow first. FOLDER is Shellglow's own folder, when it isn't the usual one."); }
+        if (i == 2) { return @tr("could not connect: {}", ""); }
+        if (i == 3) { return @tr("sign-in failed: {}", ""); }
+        if (i == 4) { return @tr("the server's identity is not trusted: {}", ""); }
+        if (i == 5) { return @tr("not found: {}", ""); }
+        if (i == 6) { return @tr("not allowed: {}", ""); }
+        if (i == 7) { return @tr("invalid input: {}", ""); }
+        if (i == 8) { return @tr("storage problem: {}", ""); }
+        if (i == 9) { return @tr("protocol problem: {}", ""); }
+        if (i == 10) { return @tr("not supported: {}", ""); }
+        if (i == 11) { return @tr("cancelled"); }
+        if (i == 12) { return @tr("Shellglow could not start: {}", ""); }
+        if (i == 13) { return @tr("could not save the picture: {}", ""); }
+        if (i == 14) { return @tr("{} does not take a value", ""); }
+        if (i == 15) { return @tr("{} needs {}", "", ""); }
+        if (i == 16) { return @tr("a folder"); }
+        if (i == 17) { return @tr("a number from 96 to 240"); }
+        if (i == 18) { return @tr("a .png file"); }
+        if (i == 19) { return @tr("a command"); }
+        if (i == 20) { return @tr("the name of a host"); }
+        if (i == 21) { return @tr("an address"); }
+        if (i == 22) { return @tr("the name of a macro"); }
+        if (i == 23) { return @tr("a file"); }
+        if (i == 24) { return @tr("a picture"); }
+        if (i == 25) { return @tr("two files"); }
+        if (i == 26) { return @tr("two folders"); }
+        if (i == 27) { return @tr("--dpi must be a number from 96 to 240"); }
+        if (i == 28) { return @tr("--screenshot needs a file that ends in .png"); }
+        if (i == 29) { return @tr("give {} only once", ""); }
+        if (i == 30) { return @tr("use {} or {}, not both", "", ""); }
+        if (i == 31) { return @tr("there is no option {}; did you mean {}?", "", ""); }
+        if (i == 32) { return @tr("there is no option {}; see --help", ""); }
+        if (i == 33) { return @tr("that is neither a script file nor a place to connect to"); }
+        if (i == 34) { return @tr("type where to connect to"); }
+        if (i == 35) { return @tr("nothing may follow a link"); }
+        if (i == 36) { return @tr("start with the host, or with ssh"); }
+        if (i == 37) { return @tr("ssh has no option -{}", ""); }
+        if (i == 38) { return @tr("-{} needs a value", ""); }
+        if (i == 39) { return @tr("the host is missing"); }
+        if (i == 40) { return @tr("-o needs Name=value"); }
+        if (i == 41) { return @tr("ServerAliveInterval must be a number"); }
+        if (i == 42) { return @tr("-l needs a user name"); }
+        if (i == 43) { return @tr("{} does not take options here", ""); }
+        if (i == 44) { return @tr("expected a host and a port"); }
+        if (i == 45) { return @tr("--ssh: an option needs a value"); }
+        if (i == 46) { return @tr("-p needs a port"); }
+        if (i == 47) { return @tr("write -- before the command"); }
+        if (i == 48) { return @tr("the serial port is missing"); }
+        if (i == 49) { return @tr("the serial port's name is not valid"); }
+        if (i == 50) { return @tr("expected a port, a speed and settings such as 8N1"); }
+        if (i == 51) { return @tr("the speed must be a number, such as 115200"); }
+        if (i == 52) { return @tr("the settings must look like 8N1"); }
+        if (i == 53) { return @tr("links of this kind are not supported"); }
+        if (i == 54) { return @tr("a quote is never closed"); }
+        if (i == 55) { return @tr("the address has '[' but no ']'"); }
+        if (i == 56) { return @tr("only ':port' may follow ']'"); }
+        if (i == 57) { return @tr("the port must be a number from 1 to 65535"); }
+        if (i == 58) { return @tr("a host cannot start with '-'"); }
+        if (i == 59) { return @tr("a host cannot contain spaces"); }
+        if (i == 60) { return @tr("the host has a character that isn't allowed"); }
+        if (i == 61) { return @tr("a user name cannot start with '-'"); }
+        if (i == 62) { return @tr("a user name cannot contain control characters"); }
+        if (i == 63) { return @tr("the user name has a character that isn't allowed"); }
+        if (i == 64) { return @tr("forwards to a socket file are not supported"); }
+        if (i == 65) { return @tr("a remote forward needs a target host and port"); }
+        if (i == 66) { return @tr("expected [address:]port:host:port"); }
+        if (i == 67) { return @tr("Shellglow isn't running, or AI access isn't set up. Start Shellglow and try again."); }
+        if (i == 68) { return @tr("Shellglow said no: {}.", ""); }
+        if (i == 69) { return @tr("the connection to Shellglow broke: {}", ""); }
+        if (i == 70) { return @tr("what answered isn't this Shellglow; start the assistant's connection again"); }
+        if (i == 71) { return @tr("this program's key isn't valid"); }
+        if (i == 72) { return @tr("it didn't answer in time"); }
+        if (i == 73) { return @tr("it answered something unexpected"); }
+        if (i == 74) { return @tr("too many assistants are connected"); }
+        if (i == 75) { return @tr("Shellglow is already running"); }
+        if (i == 76) { return @tr("AI access can't listen: {}", ""); }
+        if (i == 77) { return @tr("Shellglow doesn't know this connection; start the assistant's connection again"); }
+        if (i == 78) { return @tr("this program isn't connected to Shellglow any more; connect it again on the AI access page"); }
+        if (i == 79) { return @tr("{}; turn it on in Shellglow's settings", ""); }
+        if (i == 80) { return @tr("Shellglow is locked"); }
+        if (i == 81) { return @tr("AI access is off"); }
+        if (i == 82) { return @tr("AI access was stopped with the kill switch"); }
+        if (i == 83) { return @tr("AI access is turned off by your organisation"); }
+        if (i == 84) { return @tr("AI access has been on for as long as your organisation allows"); }
+        return "";
+    }
+}

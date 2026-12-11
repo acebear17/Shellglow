@@ -760,7 +760,7 @@ impl Ui {
             Error::Auth(_) => self.say("fail-auth", &rest("sign-in failed: "), ""),
             Error::Connect(_) => self.say("fail-connect", &rest("could not connect: "), ""),
             Error::Denied(_) => self.say("fail-denied", &rest("not allowed: "), ""),
-            _ => self.say("fail", &t, ""),
+            _ => self.say("fail", &shellglow_core::words::error(e), ""),
         }
     }
 
@@ -1112,7 +1112,9 @@ impl Ui {
                 t.set_has_brand(true);
             }
         }
-        let _ = slint::select_bundled_translation(&language(&s.text("ui.language")));
+        let spoken = language(&s.text("ui.language"));
+        shellglow_core::words::use_language(&spoken);
+        let _ = slint::select_bundled_translation(&spoken);
         let Some(a) = api else { return };
         a.set_company(s.text("branding.company_name").into());
         a.set_company_logo(self.picture("branding.logo_path"));
@@ -2340,18 +2342,11 @@ pub(crate) fn language(setting: &str) -> String {
 }
 /// The system's language, as a translation folder name: English when Shellglow has no translation for it.
 fn os_language() -> String {
-    folder_for(&crate::outside::language())
+    folder_for(&shellglow_core::words::system_locale())
 }
 /// The translation folder for a system language such as "de-AT" or "fr_CA".
 pub(crate) fn folder_for(system: &str) -> String {
-    let l = system.to_lowercase();
-    let main = l.split(['-', '_', '.']).next().unwrap_or("");
-    match main {
-        "pt" => "pt_PT".into(),
-        "de" => "de".into(),
-        "fr" => "fr".into(),
-        _ => String::new(),
-    }
+    shellglow_core::words::folder_for(system).into()
 }
 
 /// Policy text shown on one line: no line breaks or control characters, and not too long.

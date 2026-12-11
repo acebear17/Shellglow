@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The program an assistant starts to reach the running Shellglow.
 
+use shellglow_core::words;
 use shellglow_mcp::bridge;
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -14,12 +15,13 @@ Usage: shellglow-mcp [--profile FOLDER]
 Turn AI access on in Shellglow first. FOLDER is Shellglow's own folder, when it isn't the usual one.";
 
 fn main() -> ExitCode {
+    words::use_system_language();
     let mut profile = shellglow_core::engine::default_profile();
     let mut args = std::env::args_os().skip(1);
     while let Some(a) = args.next() {
         match a.to_str() {
             Some("--help" | "-h") => {
-                println!("{USAGE}");
+                println!("{}", words::say(USAGE));
                 return ExitCode::SUCCESS;
             }
             Some("--version" | "-V") => {
@@ -28,7 +30,7 @@ fn main() -> ExitCode {
             }
             Some("--profile") if profile_from(&mut args, &mut profile) => {}
             _ => {
-                eprintln!("{USAGE}");
+                eprintln!("{}", words::say(USAGE));
                 return ExitCode::from(64);
             }
         }

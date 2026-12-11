@@ -7,7 +7,7 @@ use crate::import::{
     percent_decode, set_port, split_host_port, split_user, to_proxy_command, tokens,
 };
 use crate::model::{Forward, ForwardKind, Host, Key, Protocol, Proxy, Serial, new_id};
-use crate::{Error, Result};
+use crate::{Error, Result, words};
 use std::path::PathBuf;
 
 pub const HELP: &str = "\
@@ -112,7 +112,7 @@ const COMMANDS: [&str; 10] =
     ["ssh", "sftp", "ftp", "ftps", "telnet", "rlogin", "mosh", "vnc", "rdp", "serial"];
 
 fn invalid(text: impl Into<String>) -> Error {
-    Error::Invalid(text.into())
+    Error::Invalid(words::say(&text.into()))
 }
 
 impl Cli {
@@ -139,7 +139,7 @@ impl Cli {
                 other => other,
             };
             if FLAGS.contains(&name) && inline.is_some() {
-                return Err(invalid(format!("{name} does not take a value")));
+                return Err(invalid(words::fill("{} does not take a value", &[name])));
             }
             let mut inline = inline;
             let mut value = |what: &str| -> Result<String> {
@@ -148,7 +148,9 @@ impl Cli {
                     // A missing value must not swallow the next option.
                     None => args.next_if(|a| !is_option(a)),
                 };
-                given.filter(|v| !v.is_empty()).ok_or_else(|| invalid(format!("{name} needs {what}")))
+                given
+                    .filter(|v| !v.is_empty())
+                    .ok_or_else(|| invalid(words::fill("{} needs {}", &[name, &words::say(what)])))
             };
             let chosen = match name {
                 "--hidden" => {
@@ -252,8 +254,10 @@ fn choose(slot: &mut Option<(String, Action)>, name: &str, action: Action) -> Re
     let wins = |a: &Action| matches!(a, Action::Help | Action::Version);
     match slot {
         Some((_, old)) if wins(old) => Ok(()),
-        Some((old, _)) if old == name && !wins(&action) => Err(invalid(format!("give {name} only once"))),
-        Some((old, _)) if !wins(&action) => Err(invalid(format!("use {old} or {name}, not both"))),
+        Some((old, _)) if old == name && !wins(&action) => {
+            Err(invalid(words::fill("give {} only once", &[name])))
+        }
+        Some((old, _)) if !wins(&action) => Err(invalid(words::fill("use {} or {}, not both", &[old, name]))),
         _ => {
             *slot = Some((name.to_string(), action));
             Ok(())
@@ -265,8 +269,8 @@ fn unknown(name: &str) -> String {
     let all = FLAGS.iter().chain(&WITH_VALUE);
     let near = all.map(|known| (distance(name, known), known)).min_by_key(|(d, _)| *d);
     match near {
-        Some((d, known)) if d <= 3 => format!("there is no option {name}; did you mean {known}?"),
-        _ => format!("there is no option {name}; see --help"),
+        Some((d, known)) if d <= 3 => words::fill("there is no option {}; did you mean {}?", &[name, known]),
+        _ => words::fill("there is no option {}; see --help", &[name]),
     }
 }
 
@@ -460,7 +464,7 @@ fn secure_shell(q: &mut QuickConnect, words: &[String]) -> Done {
                     'x' if !sftp => q.host.options.x11_forwarding = Some(false),
                     '4' | '6' | 'f' | 'G' | 'g' | 'K' | 'k' | 'M' | 'N' | 'n' | 'q' | 's' | 'T' | 't'
                     | 'V' | 'v' | 'y' | 'a' | 'A' | 'p' | 'r' => {}
-                    other => return Err(format!("ssh has no option -{other}")),
+                    other => return Err(words::fill("ssh has no option -{}", &[&other.to_string()])),
                 }
                 continue;
             }
@@ -470,7 +474,7 @@ fn secure_shell(q: &mut QuickConnect, words: &[String]) -> Done {
                 value => value,
             };
             if value.is_empty() {
-                return Err(format!("-{letter} needs a value"));
+                return Err(words::fill("-{} needs a value", &[&letter.to_string()]));
             }
             match (letter, sftp) {
                 ('p', false) | ('P', true) => port = Some(parse_port(value)?),
@@ -539,7 +543,7 @@ fn plain(q: &mut QuickConnect, words: &[String]) -> Done {
         match word.as_str() {
             "-l" => user = Some(words.next().ok_or("-l needs a user name")?),
             w if w.starts_with('-') => {
-                return Err(format!("{} does not take options here", q.host.protocol.id()));
+                return Err(words::fill("{} does not take options here", &[q.host.protocol.id()]));
             }
             w => places.push(w),
         }

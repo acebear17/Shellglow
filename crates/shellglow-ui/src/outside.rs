@@ -50,19 +50,6 @@ pub fn clipboard() -> Option<String> {
     with_clipboard(arboard::Clipboard::get_text).filter(|t| !t.is_empty())
 }
 
-/// The language the system uses, such as `pt-PT`.
-pub fn language() -> String {
-    for v in ["LC_ALL", "LC_MESSAGES", "LANG"] {
-        if let Ok(l) = std::env::var(v)
-            && !l.is_empty()
-            && l != "C"
-        {
-            return l;
-        }
-    }
-    sys_locale::get_locale().unwrap_or_default()
-}
-
 /// A file picker that is open. While it is, another isn't opened (on Linux it isn't held to the window, so a
 /// second press would open a second one): that one is answered as if nothing was picked.
 pub(crate) struct Picking;
