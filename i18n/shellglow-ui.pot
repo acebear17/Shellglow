@@ -6577,7 +6577,12 @@ msgstr ""
 
 #: ui/setting-words.slint:29
 msgctxt "SettingWords"
-msgid "Default"
+msgid "Small"
+msgstr ""
+
+#: ui/setting-words.slint:29
+msgctxt "SettingWords"
+msgid "Medium"
 msgstr ""
 
 #: ui/setting-words.slint:30

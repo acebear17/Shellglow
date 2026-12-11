@@ -2505,7 +2505,7 @@ fn a_session_s_end_says_why_rather_than_that_it_ended() {
 }
 
 #[test]
-fn text_size_is_picked_as_default_large_or_extra_large() {
+fn text_size_is_picked_as_small_medium_large_or_extra_large() {
     let w = world();
     let ui = &w.ui;
     let row = || {
@@ -2515,19 +2515,19 @@ fn text_size_is_picked_as_default_large_or_extra_large() {
     let r = row();
     assert_eq!(r.kind, 3, "a list to pick from");
     let names: Vec<String> = r.options.iter().map(|o| o.to_string()).collect();
-    assert_eq!(names, ["Default", "Large", "Extra large"]);
-    assert_eq!(r.index, 0);
-    ui.pick_setting("ui.text_scale_percent", 2);
+    assert_eq!(names, ["Small", "Medium", "Large", "Extra large"]);
+    assert_eq!(r.index, 1, "Medium is the default");
+    ui.pick_setting("ui.text_scale_percent", 3);
     assert_eq!(ui.core.settings.int("ui.text_scale_percent"), 150);
-    assert_eq!(row().index, 2);
-    ui.pick_setting("ui.text_scale_percent", 1);
+    assert_eq!(row().index, 3);
+    ui.pick_setting("ui.text_scale_percent", 2);
     assert_eq!(ui.core.settings.int("ui.text_scale_percent"), 125);
     // Another size, set before: shown as its percentage, and still picked.
-    ui.set_setting("ui.text_scale_percent", "110");
+    ui.set_setting("ui.text_scale_percent", "115");
     let r = row();
     let names: Vec<String> = r.options.iter().map(|o| o.to_string()).collect();
-    assert_eq!(names, ["Default", "Large", "Extra large", "110%"]);
-    assert_eq!(r.index, 3);
+    assert_eq!(names, ["Small", "Medium", "Large", "Extra large", "115%"]);
+    assert_eq!(r.index, 4);
     ui.pick_setting("ui.text_scale_percent", 0);
     assert_eq!(ui.core.settings.int("ui.text_scale_percent"), 100);
 }
