@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0034 — A themed Windows setup program in place of the MSI
 
-- **Status:** Proposed (2026-12-11)
+- **Status:** Accepted (2026-12-11)
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity), ADR 0019 (updates, item 4), ADR 0020/0021 (unsafe code only in `shellglow-osbind`), `docs/design-principles.md`, AGENTS.md "UI", "Dependencies", "Policy"
 - **Amends if accepted:** ADR 0004 M5 and M6, ADR 0007 R3, ADR 0019 item 4
