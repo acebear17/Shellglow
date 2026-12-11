@@ -754,6 +754,7 @@ export global Words {
         if (id == "not-a-code") { return @tr("That isn't a recovery code: it has 52 letters and digits."); }
         if (id == "pin-expired") { return @tr("The PIN can't be used any more: type the master password."); }
         if (id == "pin-is-master") { return @tr("The PIN can't be the master password."); }
+        if (id == "vault-made-locked") { return @tr("The new vault was made, but Shellglow locked before it was opened, so its recovery code wasn't shown. Open the vault with the master password, then press New code in Settings, Vault."); }
         if (id == "vault-renew-pin-first") { return @tr("This master password has too many accented letters to be compared with your PIN, which was chosen with an older version of Shellglow. Choose your PIN again or turn it off first, or choose another master password."); }
         if (id == "vault-renew-master-first") { return @tr("This PIN has too many accented letters to be compared with your master password, which was chosen with an older version of Shellglow. Change the master password first, or choose another PIN."); }
         if (id == "vault-no-code") { return @tr("This vault has no recovery code."); }
@@ -809,7 +810,7 @@ export global Words {
         if (id == "vault-mismatch") { return @tr("The two passwords aren't the same."); }
         if (id == "vault-move") { return @tr("Quit all other Shellglow instances first, including those in the system tray. After this, older versions of Shellglow can't open the vault."); }
         if (id == "vault-move-refused") { return @tr("This computer can't keep the old and the new vault apart. Nothing was changed."); }
-        if (id == "vault-move-unfinished") { return @tr("The vault moved, but some of the old one couldn't be removed yet. Quit older versions of Shellglow; it is tried again at the next start."); }
+        if (id == "vault-move-unfinished") { return @tr("The vault moved, but some of the old one couldn't be removed yet, so an older version of Shellglow may still open the old copy. Quit older versions of Shellglow; it is tried again at the next start."); }
         if (id == "vault-making") { return @tr("Securing the vault…"); }
         if (id == "vault-code") { return @tr("Your recovery code"); }
         if (id == "vault-code-note") { return @tr("It opens this vault on any computer if the master password or this account is lost. It is shown only this once: save it somewhere safe, on paper or in a password manager."); }

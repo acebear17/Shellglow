@@ -134,6 +134,8 @@ pub(crate) enum Point {
     AsidePicked,
     /// An unlock holds the lock of the folder its vault was read from, which is still the vault's home.
     HomeHeld,
+    /// A move is made and its locks are let go; the PIN at start is still to be looked at.
+    MoveDone,
     /// A PIN is in the vault's file and not yet the open vault's.
     PinWritten,
 }
@@ -734,7 +736,7 @@ impl VaultFile {
             start_writing: Mutex::new(()),
         };
         // A moved vault that is gone is still there to be reported.
-        if vault.path().exists() || vault.moved() && !vault.has_set_aside() {
+        if vault.path().exists() || vault.moved() && !vault.set_aside_at_home() {
             vault.state.get_mut().unwrap_or_else(PoisonError::into_inner).inner = Inner::Locked;
         }
         vault
@@ -900,22 +902,24 @@ impl VaultFile {
         !self.moved() && self.recovery_source().is_some_and(|p| version_of(&p) == Some(LEGACY))
     }
 
-    /// The newest vault set aside, in either folder: one replaced before the move stays in the old one.
+    /// The newest vault set aside, in either folder: one replaced before the move stays in the old one. The
+    /// version 2 folder is looked into only when it is a folder of its own: a link there is never followed,
+    /// here as when a vault is recovered into it.
     fn newest_set_aside(&self) -> Option<PathBuf> {
-        let prefix = format!("{FILE}.set-aside-");
-        [self.place.folder.clone(), self.new_folder()]
-            .iter()
-            .filter_map(|dir| std::fs::read_dir(dir).ok())
-            .flatten()
-            .filter_map(|e| e.ok())
-            .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
-            .filter_map(|e| {
-                let name = e.file_name().into_string().ok()?;
-                let stamp: i64 = name.strip_prefix(&prefix)?.split('-').next()?.parse().ok()?;
-                Some((stamp, name, e.path()))
-            })
+        let new = Some(self.new_folder()).filter(|dir| own_folder(dir));
+        std::iter::once(self.place.folder.clone())
+            .chain(new)
+            .flat_map(|dir| set_asides(&dir))
             .max_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)))
             .map(|(_, _, p)| p)
+    }
+
+    /// Whether a vault was set aside in the moved vault's own folder: put there on purpose, when the person
+    /// chose a new vault in its place. Only then is a moved vault that isn't there "missing". One set aside at
+    /// the old place, before the move or by it, says nothing of the vault that moved: that one is damaged.
+    fn set_aside_at_home(&self) -> bool {
+        let home = self.dir();
+        own_folder(&home) && !set_asides(&home).is_empty()
     }
 
     /// Temporary files a crash left behind: whole copies of the encrypted vault, its sealed B or its PIN-at-start
@@ -931,7 +935,12 @@ impl VaultFile {
                 // What the marker and the record of the move were written through.
                 sweep(&self.place.folder, &[FILE, vaultmove::MOVED]);
             }
-            self.retire();
+            // Retiring writes at the old place: under its lock (ADR 0036), or where no vault of 0.1.0's is
+            // left there for a save to be lost to.
+            let live = self.place.folder.join(FILE);
+            if locked || !live.exists() || is_marker(&live) {
+                self.retire();
+            }
         }
         let dir = self.dir();
         let Ok((_held, locked)) = self.hold_files(&dir) else { return };
@@ -1012,7 +1021,7 @@ impl VaultFile {
             Ok(m) => m,
             // A moved vault that is gone is reported, never made up for with an older copy (ADR 0036).
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
-                return Err(if moved && !self.has_set_aside() {
+                return Err(if moved && !self.set_aside_at_home() {
                     VaultStatus::Damaged
                 } else {
                     VaultStatus::Missing
@@ -1146,8 +1155,41 @@ fn read_file(path: &Path) -> Result<Parsed> {
     parse(&bytes)
 }
 
+/// A folder itself, not a link to one.
+fn own_folder(dir: &Path) -> bool {
+    std::fs::symlink_metadata(dir).is_ok_and(|m| m.is_dir())
+}
+
+/// The vaults set aside in `dir`: when (the number in the name), the name, and where.
+fn set_asides(dir: &Path) -> Vec<(i64, String, PathBuf)> {
+    let prefix = format!("{FILE}.set-aside-");
+    let Ok(entries) = std::fs::read_dir(dir) else { return Vec::new() };
+    entries
+        .filter_map(|e| e.ok())
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
+        .filter_map(|e| {
+            let name = e.file_name().into_string().ok()?;
+            let stamp: i64 = name.strip_prefix(&prefix)?.split('-').next()?.parse().ok()?;
+            Some((stamp, name, e.path()))
+        })
+        .collect()
+}
+
 /// The version a vault file says it is, from its header alone: nothing of its body is read.
 fn version_of(path: &Path) -> Option<u32> {
+    let version = head_of(path)?.get("version")?.as_u64()?;
+    u32::try_from(version).ok()
+}
+
+/// Which vault a file is and how many times it was written, from its header alone. Plain text anyone can
+/// copy: good for telling that another copy of Shellglow saved since, never for trusting a file.
+fn generation(path: &Path) -> Option<(String, u64)> {
+    let head = head_of(path)?;
+    Some((head.get("id")?.as_str()?.to_string(), head.get("counter")?.as_u64()?))
+}
+
+/// A vault file's header as it is written, nothing of its body read.
+fn head_of(path: &Path) -> Option<serde_json::Value> {
     use std::io::Read;
     let mut file = open_plain(path).ok()?;
     let mut start = [0u8; 12];
@@ -1159,8 +1201,7 @@ fn version_of(path: &Path) -> Option<u32> {
     }
     let mut raw = Vec::new();
     file.take(len).read_to_end(&mut raw).ok()?;
-    let header = serde_json::from_slice::<serde_json::Value>(&raw).ok()?;
-    header.get("version")?.as_u64().and_then(|v| u32::try_from(v).ok())
+    serde_json::from_slice::<serde_json::Value>(&raw).ok()
 }
 
 impl VaultFile {
@@ -1299,7 +1340,12 @@ impl VaultFile {
         let bytes = encode_file(&opened.dek, &opened.bound, &opened.header, &opened.entries)?;
         let print = key_print(&opened.dek, &opened.header.id)?;
         let _w = guard(&self.writing);
-        let _old = self.hold_files(&self.place.folder)?;
+        let (_old, old_locked) = self.hold_files(&self.place.folder)?;
+        // A vault of 0.1.0's gives its place up only under its folder's lock (ADR 0036): without it a save
+        // by another copy could come in between, and be lost with the files set aside.
+        if !old_locked && self.moves_on_new_credential() {
+            return Err(Error::Vault(VaultError::CannotMove));
+        }
         // A new vault always has its own folder: written there when there is one, installed whole when not.
         let there = self.new_folder_there();
         let target = self.new_folder();
@@ -1358,7 +1404,8 @@ impl VaultFile {
                     // is tied to the account by.
                     fresh.keep();
                     self.retire();
-                    return Err(e);
+                    // Its recovery code was never shown, and isn't now: said, so a new one is made.
+                    return Err(Error::Vault(VaultError::MadeWhileLocked));
                 }
             } else if there {
                 let _ = remove_if_there(&target.join(FILE));
@@ -1382,11 +1429,13 @@ impl VaultFile {
     }
 
     /// The home in use and the vault there, when it can be read: what "Create a new vault" takes the place of.
-    fn in_place(&self) -> (PathBuf, Option<String>) {
+    /// With how many times it was written: a save by another copy since is a vault nobody agreed to replace.
+    fn in_place(&self) -> (PathBuf, Option<(String, u64)>) {
         let home = self.dir();
         let plain = std::fs::symlink_metadata(home.join(FILE)).is_ok_and(|m| m.is_file());
-        let id = if plain { self.read_in(&home).ok().map(|p| p.header.id) } else { None };
-        (home, id)
+        let vault =
+            if plain { self.read_in(&home).ok().map(|p| (p.header.id, p.header.counter)) } else { None };
+        (home, vault)
     }
 
     /// Takes back the folder of a vault just installed, as `bytes`, that isn't to be opened after all. Never
@@ -1396,14 +1445,18 @@ impl VaultFile {
     /// it would say a vault was lost.
     fn take_back(&self, target: &Path, bytes: &[u8], recorded: bool) -> bool {
         {
-            let _held = self.hold_files(target);
-            if std::fs::read(target.join(FILE)).is_ok_and(|now| now != bytes) {
+            // Only what is known: the lock held, the vault read and the same, and then gone. Anything less
+            // and it may be one another copy saved to, which stays.
+            let Ok((_held, true)) = self.hold_files(target) else { return false };
+            if !std::fs::read(target.join(FILE)).is_ok_and(|now| now == bytes) {
+                return false;
+            }
+            if std::fs::remove_file(target.join(FILE)).is_err() {
                 return false;
             }
             if recorded {
                 let _ = remove_if_there(&self.place.folder.join(vaultmove::MOVED));
             }
-            let _ = remove_if_there(&target.join(FILE));
         }
         let _ = std::fs::remove_dir_all(target);
         true
@@ -1865,15 +1918,14 @@ impl VaultFile {
             h.slots.insert(0, slot);
         };
         if version == LEGACY {
-            self.move_with(
+            let staged = self.move_with(
                 |h, _| {
                     put(h);
                     Ok(())
                 },
                 None,
             )?;
-            // Its PIN at start went in with the new folder, as the rules were then: as they are now.
-            self.sync_start();
+            self.sync_start_after_move(staged);
             Ok(())
         } else {
             self.update(|h, _, _| {
@@ -2064,8 +2116,15 @@ impl VaultFile {
         };
         if header.version == LEGACY {
             // The open vault takes the PIN with the header that holds it.
-            self.move_with(put, Some(&chosen))?;
+            let staged = self.move_with(put, Some(&chosen))?;
+            self.sync_start_after_move(staged);
+            return Ok(());
         } else {
+            // Another copy of Shellglow saved since: the write below would be refused, and the PIN at start
+            // could no longer be told to be this copy's to put back. Refused before anything of it goes.
+            if !self.is_current() {
+                return Err(Error::Vault(VaultError::ChangedElsewhere));
+            }
             // Nothing the PIN there was opens at start is left while the new one goes in: locked in between,
             // neither is on disk. If the new one can't be written the old one's file is made again.
             self.forget_start();
@@ -2163,7 +2222,7 @@ impl VaultFile {
     /// password first, a vault tied to the account, within its hours), and removes it otherwise. Quick: the
     /// PIN's hardened form is already in memory.
     fn sync_start(&self) {
-        let (home, made) = {
+        let (home, made, open) = {
             let s = guard(&self.state);
             let Inner::Open(o) = &s.inner else { return };
             // Another copy of Shellglow moved the vault: its files aren't this one's to write.
@@ -2176,15 +2235,45 @@ impl VaultFile {
                 (Some(pin), true) => seal_start(pin, &o.bound, &o.dek, &o.header.id, o.master_at.0).ok(),
                 _ => None,
             };
-            (home, made)
+            (home, made, (o.header.id.clone(), o.header.counter))
         };
+        // The same process lock as temporary-file cleanup, always before the instance lock.
+        let Ok(_held) = self.hold_files(&home) else { return self.forget_start_in(&home) };
+        // Another copy of Shellglow saved to the vault since this one last did: its PIN at start is the
+        // newer one, and is left as it is, neither written over nor removed.
+        if generation(&home.join(FILE)).is_none_or(|on_disk| on_disk != open) {
+            return;
+        }
         match made {
             Some(file) => {
-                if self.write_start_in(&file, &home).is_err() {
+                if self.put_start(&file, &home).is_err() {
                     self.forget_start_in(&home);
                 }
             }
             None => self.forget_start_in(&home),
+        }
+    }
+
+    /// Whether the vault on disk is the open one as this copy last read or wrote it.
+    fn is_current(&self) -> bool {
+        let s = guard(&self.state);
+        let Inner::Open(o) = &s.inner else { return false };
+        let on_disk = generation(&self.home(o.header.version).join(FILE));
+        on_disk.is_some_and(|(id, counter)| id == o.header.id && counter == o.header.counter)
+    }
+
+    /// After a move. The PIN at start went in with the new folder, as the rules were then, so it is written
+    /// again only where the rules now want something else. Another copy may have counted a wrong try in that
+    /// file since, or used the last one up: written again, the count would start over.
+    fn sync_start_after_move(&self, staged: bool) {
+        let _ = self.at(Point::MoveDone);
+        let wanted = {
+            let s = guard(&self.state);
+            let Inner::Open(o) = &s.inner else { return };
+            o.pin.is_some() && self.start_wanted(&s, &o.header.binding, o.master_at)
+        };
+        if staged != wanted {
+            self.sync_start();
         }
     }
 
@@ -2201,6 +2290,11 @@ impl VaultFile {
     fn write_start_in(&self, file: &StartPin, home: &Path) -> Result<()> {
         // The same process lock as temporary-file cleanup, always before the instance lock.
         let _held = self.hold_files(home)?;
+        self.put_start(file, home)
+    }
+
+    /// As [`Self::write_start_in`], for a caller that holds the folder's lock.
+    fn put_start(&self, file: &StartPin, home: &Path) -> Result<()> {
         let _w = guard(&self.start_writing);
         if self.dir() != home {
             return Err(Error::Vault(VaultError::ChangedElsewhere));
@@ -2451,7 +2545,6 @@ impl VaultFile {
         let dek = Zeroizing::new(<[u8; KEY]>::try_from(plain.as_slice()).map_err(|_| crypto::changed())?);
         self.same_key(h, &dek)?;
         let entries = read_body(&dek, &ready.parsed)?;
-        self.saw(h, &dek)?;
         // The hours still count from the master password, by the steady clock too from now on.
         let (now_wall, now_steady) = self.now();
         let ago = u64::try_from(now_wall.saturating_sub(file.since)).unwrap_or(0);
@@ -2470,6 +2563,8 @@ impl VaultFile {
             self.forget_start_in(&home);
             return Err(needed());
         }
+        // Only now is it the vault this run opened: a try that opened nothing leaves no vault to be held to.
+        self.saw(h, &dek)?;
         let opened = Opened {
             dek,
             bound: ready.bound,

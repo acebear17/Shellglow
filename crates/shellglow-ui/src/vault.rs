@@ -720,6 +720,7 @@ impl Ui {
             V::Newer => "vault-newer",
             V::NoBinding => "vault-no-binding",
             V::NotTheSame => "vault-not-same",
+            V::MadeWhileLocked => "vault-made-locked",
             V::PinIsMaster | V::MasterIsPin => "pin-is-master",
             V::RenewPinFirst => "vault-renew-pin-first",
             V::RenewMasterFirst => "vault-renew-master-first",

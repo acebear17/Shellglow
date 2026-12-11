@@ -5211,6 +5211,24 @@ fn a_credential_that_can_t_be_compared_with_one_of_0_1_0_s_is_refused_in_plain_w
     assert!(master.contains("Change the master password first"), "{master}");
 }
 
+/// A new vault that is kept but couldn't be opened, because Shellglow locked meanwhile, says that its recovery
+/// code was never shown and how to get one.
+#[test]
+fn a_vault_made_while_shellglow_locked_says_its_recovery_code_wasn_t_shown() {
+    let w = world();
+    let said = w.ui.vault_words(&shellglow_core::error::VaultError::MadeWhileLocked);
+    assert!(said.contains("its recovery code wasn't shown") && said.contains("New code"), "{said}");
+}
+
+/// A move whose old files aren't all gone yet says what that means: an older Shellglow may still open them.
+#[test]
+fn an_unfinished_move_says_an_older_shellglow_may_still_open_the_old_copy() {
+    let w = world();
+    let said = w.ui.say("vault-move-unfinished", "", "");
+    assert!(said.contains("an older version of Shellglow may still open the old copy"), "{said}");
+    assert!(said.contains("Quit older versions of Shellglow"), "{said}");
+}
+
 /// A test's window leaves nothing in the temporary folder: its vault and its profile go with it.
 #[test]
 fn a_test_s_window_takes_its_folders_with_it() {

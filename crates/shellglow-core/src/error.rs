@@ -62,6 +62,9 @@ pub enum VaultError {
     OtherAccount,
     FolderOfOtherAccount,
     NotTheSame,
+    /// A new vault was made and is kept, but Shellglow locked before it was opened: its recovery code was
+    /// never shown.
+    MadeWhileLocked,
     NothingToRestore,
     SecretTooLong,
     HoldsTooMuch,
@@ -97,7 +100,8 @@ impl VaultError {
             | V::PinNotAllowed
             | V::OtherAccount
             | V::FolderOfOtherAccount
-            | V::NotTheSame => Error::Denied,
+            | V::NotTheSame
+            | V::MadeWhileLocked => Error::Denied,
             V::NothingToRestore => Error::NotFound,
             V::SecretTooLong
             | V::HoldsTooMuch
@@ -129,6 +133,7 @@ impl VaultError {
             V::OtherAccount => "this vault belongs to a different account".into(),
             V::FolderOfOtherAccount => "the vault's folder belongs to a different account".into(),
             V::NotTheSame => "this isn't the vault Shellglow had open; quit Shellglow to use another one".into(),
+            V::MadeWhileLocked => "the new vault was made, but Shellglow locked before it was opened, so its recovery code wasn't shown; open it with the master password and make a new recovery code".into(),
             V::NothingToRestore => "there is no vault to restore".into(),
             V::SecretTooLong => "a secret is too long".into(),
             V::HoldsTooMuch => "the vault holds too much".into(),

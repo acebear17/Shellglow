@@ -209,6 +209,10 @@ msgid "The PIN can't be the master password."
 msgstr "Die PIN darf nicht das Master-Passwort sein."
 
 msgctxt "Words"
+msgid "The new vault was made, but Shellglow locked before it was opened, so its recovery code wasn't shown. Open the vault with the master password, then press New code in Settings, Vault."
+msgstr "Der neue Tresor wurde erstellt, aber Shellglow wurde gesperrt, bevor er geöffnet war; sein Wiederherstellungscode wurde deshalb nicht angezeigt. Öffnen Sie den Tresor mit dem Master-Passwort und klicken Sie dann unter Einstellungen, Tresor auf Neuer Code."
+
+msgctxt "Words"
 msgid "This master password has too many accented letters to be compared with your PIN, which was chosen with an older version of Shellglow. Choose your PIN again or turn it off first, or choose another master password."
 msgstr "Dieses Master-Passwort hat zu viele Buchstaben mit Akzent, um es mit Ihrer PIN zu vergleichen, die mit einer älteren Version von Shellglow gewählt wurde. Wählen Sie zuerst Ihre PIN neu oder schalten Sie sie aus, oder wählen Sie ein anderes Master-Passwort."
 
@@ -429,8 +433,8 @@ msgid "This computer can't keep the old and the new vault apart. Nothing was cha
 msgstr "Dieser Computer kann den alten und den neuen Tresor nicht getrennt halten. Es wurde nichts geändert."
 
 msgctxt "Words"
-msgid "The vault moved, but some of the old one couldn't be removed yet. Quit older versions of Shellglow; it is tried again at the next start."
-msgstr "Der Tresor ist umgezogen, aber Teile des alten konnten noch nicht entfernt werden. Beenden Sie ältere Versionen von Shellglow; beim nächsten Start wird es erneut versucht."
+msgid "The vault moved, but some of the old one couldn't be removed yet, so an older version of Shellglow may still open the old copy. Quit older versions of Shellglow; it is tried again at the next start."
+msgstr "Der Tresor ist umgezogen, aber Teile des alten konnten noch nicht entfernt werden; eine ältere Version von Shellglow kann die alte Kopie deshalb vielleicht noch öffnen. Beenden Sie ältere Versionen von Shellglow; beim nächsten Start wird es erneut versucht."
 
 msgctxt "Words"
 msgid "Securing the vault…"

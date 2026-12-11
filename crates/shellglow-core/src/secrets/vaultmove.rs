@@ -255,12 +255,12 @@ impl VaultFile {
     /// Every other slot stays as it was, over the same B and DEK, with new binding items of its own. Until the
     /// folder is renamed into place nothing of the old vault changes; after it, the old files are retired.
     /// A new `pin` becomes the open vault's with the header that holds it, in one step: a lock in between
-    /// keeps either the old pair or the new one.
+    /// keeps either the old pair or the new one. Says whether a PIN at start went in with the folder.
     pub(super) fn move_with(
         &self,
         change: impl FnOnce(&mut Header, &Key) -> Result<()>,
         pin: Option<&PinKey>,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let _w = guard(&self.writing);
         let (mut header, dek, bound, start, since) = {
             let s = guard(&self.state);
@@ -367,18 +367,26 @@ impl VaultFile {
             // The PIN at start is the one that went in with the folder, or none: the old folder's file is
             // retired, whatever was written there since this move looked.
             s.start = start.is_some().then_some(StartInfo { since, wrong: 0, moved: true });
-            if let Inner::Open(o) = &mut s.inner
-                && o.header.id == header.id
-            {
-                o.header = header;
-                o.entries = entries;
-                if let Some(pin) = pin {
-                    o.pin = Some(pin.copy());
+            let same = s.seen.as_ref().is_some_and(|seen| seen.id == header.id);
+            match &mut s.inner {
+                Inner::Open(o) if o.header.id == header.id => {
+                    o.header = header;
+                    o.entries = entries;
+                    if let Some(pin) = pin {
+                        o.pin = Some(pin.copy());
+                    }
                 }
+                // Locked while it moved, with the PIN there was then in memory. That PIN is the moved
+                // vault's too when only the master password changed: it goes on opening it, in its new
+                // home. A new PIN took its place in the file: the one in memory opens nothing any more, and
+                // isn't said to.
+                Inner::Wrapped(w) if same && pin.is_none() => w.version = VERSION,
+                Inner::Wrapped(_) if same => s.inner = Inner::Locked,
+                _ => {}
             }
         }
         self.retire();
-        Ok(())
+        Ok(start.is_some())
     }
 
     /// Retires the files a vault was moved from: the old vault's place gets the [`marker`], its binding file,

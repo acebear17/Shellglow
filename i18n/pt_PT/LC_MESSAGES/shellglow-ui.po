@@ -653,6 +653,10 @@ msgid "The PIN can't be the master password."
 msgstr "O PIN não pode ser a palavra-passe mestra."
 
 msgctxt "Words"
+msgid "The new vault was made, but Shellglow locked before it was opened, so its recovery code wasn't shown. Open the vault with the master password, then press New code in Settings, Vault."
+msgstr "O novo cofre foi criado, mas o Shellglow bloqueou antes de o abrir, pelo que o código de recuperação não foi mostrado. Abra o cofre com a palavra-passe mestra e, em seguida, prima Novo código em Definições, Cofre."
+
+msgctxt "Words"
 msgid "This master password has too many accented letters to be compared with your PIN, which was chosen with an older version of Shellglow. Choose your PIN again or turn it off first, or choose another master password."
 msgstr "Esta palavra-passe mestra tem demasiadas letras acentuadas para ser comparada com o seu PIN, que foi escolhido com uma versão anterior do Shellglow. Escolha primeiro o PIN de novo ou desative-o, ou escolha outra palavra-passe mestra."
 
@@ -845,8 +849,8 @@ msgid "This computer can't keep the old and the new vault apart. Nothing was cha
 msgstr "Este computador não consegue manter o cofre antigo separado do novo. Nada foi alterado."
 
 msgctxt "Words"
-msgid "The vault moved, but some of the old one couldn't be removed yet. Quit older versions of Shellglow; it is tried again at the next start."
-msgstr "O cofre foi movido, mas parte do antigo ainda não pôde ser removida. Saia das versões anteriores do Shellglow; é feita nova tentativa no próximo arranque."
+msgid "The vault moved, but some of the old one couldn't be removed yet, so an older version of Shellglow may still open the old copy. Quit older versions of Shellglow; it is tried again at the next start."
+msgstr "O cofre foi movido, mas parte do antigo ainda não pôde ser removida, pelo que uma versão anterior do Shellglow pode ainda abrir a cópia antiga. Saia das versões anteriores do Shellglow; é feita nova tentativa no próximo arranque."
 
 msgctxt "Words"
 msgid "Securing the vault…"
