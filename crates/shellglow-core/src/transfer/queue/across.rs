@@ -35,7 +35,7 @@ fn hold_with(
     let hash = Sha256::new().chain_update(identity).chain_update([0]).chain_update(path).finalize();
     let name: String = hash.iter().map(|b| format!("{b:02x}")).collect();
     let at = folder.join(name);
-    if std::fs::create_dir_all(folder).is_err() {
+    if !prepared(folder) {
         return Ok(None);
     }
     for _ in 0..TRIES {
@@ -49,6 +49,20 @@ fn hold_with(
         }
     }
     Ok(None)
+}
+
+/// The folder exists and is this account's alone, so no other account can hold a lock there. One that is not,
+/// or is a link, is not used.
+fn prepared(folder: &Path) -> bool {
+    use shellglow_osbind::Access;
+    if std::fs::create_dir_all(folder).is_err() {
+        return false;
+    }
+    match shellglow_osbind::access(folder) {
+        Ok(Access::Private) => true,
+        Ok(Access::Wider) => shellglow_osbind::make_private(folder, true).is_ok(),
+        Ok(Access::NotMine) | Err(_) => false,
+    }
 }
 
 fn open(path: &Path) -> io::Result<File> {
@@ -90,6 +104,26 @@ impl Drop for Held {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(unix)]
+    #[test]
+    fn the_folder_of_claims_is_made_private_or_not_used() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = crate::transfer::testing::TempDir::new();
+        let folder = PathBuf::from(dir.path()).join("claims");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        let held = hold(&folder, "place", "/f").ok().flatten();
+        assert!(held.is_some());
+        assert_eq!(std::fs::metadata(&folder).unwrap().permissions().mode() & 0o777, 0o700);
+        // A link in its place is not followed to somewhere else's folder.
+        let other = PathBuf::from(dir.path()).join("other");
+        std::fs::create_dir(&other).unwrap();
+        let link = PathBuf::from(dir.path()).join("link");
+        std::os::unix::fs::symlink(&other, &link).unwrap();
+        assert!(matches!(hold(&link, "place", "/f"), Ok(None)));
+        assert_eq!(std::fs::read_dir(&other).unwrap().count(), 0);
+    }
 
     #[test]
     fn a_lock_that_fails_for_another_reason_leaves_what_another_process_holds() {

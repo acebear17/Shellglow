@@ -210,6 +210,8 @@ struct Shared {
     asked: std::sync::atomic::AtomicBool,
     /// The fingerprint of the server's host key.
     host_key: std::sync::OnceLock<String>,
+    /// Requests for channels still waiting for the server's answer.
+    pending_opens: std::sync::atomic::AtomicUsize,
     /// The transport, which `close` takes away when it can't ask for the connection to end.
     wire: Arc<Wire>,
     /// Told when the connection ends: its other end lives as long as the connection does.
@@ -1032,7 +1034,7 @@ impl Ssh {
         late: Duration,
     ) -> Result<Channel<client::Msg>> {
         let through = &self.target.host;
-        let receive = self.open_channel(Some((host.to_owned(), port)), late);
+        let receive = self.open_channel(Some((host.to_owned(), port)), late)?;
         // A server that never answers would otherwise hold the caller, and the forward's place, for ever.
         let mut pending = tokio::time::timeout(limit, receive)
             .await
@@ -1045,18 +1047,21 @@ impl Ssh {
     }
 
     /// Asks for a channel (to `to`, else a session) in a task of its own: russh must receive even a late
-    /// reply, and the result owns cleanup until the caller accepts it.
+    /// reply, and the result owns cleanup until the caller accepts it. Refused while the server already owes
+    /// answers to as many requests as one connection may have waiting.
     fn open_channel(
         &self,
         to: Option<(String, u16)>,
         late: Duration,
-    ) -> tokio::sync::oneshot::Receiver<std::result::Result<PendingChannel, russh::Error>> {
+    ) -> Result<tokio::sync::oneshot::Receiver<std::result::Result<PendingChannel, russh::Error>>> {
+        let waiting = PendingOpen::claim(&self.shared)
+            .ok_or_else(|| Error::Connect(format!("{}: the server isn't answering", self.target.host)))?;
         let (send, receive) = tokio::sync::oneshot::channel();
-        let session = to.is_none();
         let users = Arc::downgrade(&self.users);
         // This copy is not a user: it only sees the request through.
         let ssh = Self { users: Arc::new(()), ..self.clone() };
         tokio::spawn(async move {
+            let _waiting = waiting;
             let open = async {
                 match to {
                     Some((host, port)) => {
@@ -1069,23 +1074,32 @@ impl Ssh {
             let result = loop {
                 match tokio::time::timeout(late, &mut open).await {
                     Ok(result) => break result,
-                    // A session is asked for by a terminal, a command or files, which share the connection with
-                    // others: it is ended only when nothing else uses it.
-                    Err(_) if session && users.strong_count() > 0 => {}
+                    // Whoever asked shares the connection with terminals, commands, files and forwards: it is
+                    // ended only when nothing else uses it.
+                    Err(_) if users.strong_count() > 0 => {}
                     // russh keeps a channel confirmed after its request was dropped, with nothing left that
                     // could close it, so the request is never dropped while the connection goes on. A server
-                    // silent this long has its connection ended instead.
-                    Err(_) => return ssh.close().await,
+                    // silent this long, on a connection nobody uses, has it ended instead: the request is
+                    // listened to until the connection is gone, not only until it was asked to go.
+                    Err(_) => {
+                        let end = ssh.end();
+                        tokio::pin!(end);
+                        tokio::select! {
+                            biased;
+                            result = &mut open => break result,
+                            () = &mut end => return,
+                        }
+                    }
                 }
             };
             let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
         });
-        receive
+        Ok(receive)
     }
 
     /// A session channel; one confirmed after the caller gave up is closed.
     async fn session_channel(&self) -> Result<Channel<client::Msg>> {
-        let mut pending = self.open_channel(None, LATE_TIME).await.map_err(|_| Error::Cancelled)??;
+        let mut pending = self.open_channel(None, LATE_TIME)?.await.map_err(|_| Error::Cancelled)??;
         pending.0.take().ok_or(Error::Cancelled)
     }
 
@@ -1335,6 +1349,43 @@ impl Ssh {
         if tokio::time::timeout(CLOSE_TIME, goodbye).await.is_err() {
             self.shared.wire.cut();
         }
+    }
+
+    /// Ends the connection and waits until it is gone. Asking is not enough: a connection that was asked
+    /// and goes on is cut off from its transport.
+    async fn end(&self) {
+        self.close().await;
+        if tokio::time::timeout(CLOSE_TIME, self.closed()).await.is_err() {
+            self.shared.wire.cut();
+            let _ = tokio::time::timeout(CLOSE_TIME, self.closed()).await;
+        }
+    }
+}
+
+/// The most requests for channels one connection may have waiting for the server's answer. A server that
+/// keeps the connection but leaves requests unanswered is not asked without end: each one waiting is a task
+/// kept until the answer comes or the connection ends.
+const MAX_PENDING_OPENS: usize = 64;
+
+/// A request for a channel that is waiting for its answer.
+struct PendingOpen(Arc<Shared>);
+impl PendingOpen {
+    /// `None` when as many as may wait are waiting already.
+    fn claim(shared: &Arc<Shared>) -> Option<Self> {
+        use std::sync::atomic::Ordering::SeqCst;
+        let mut waiting = shared.pending_opens.load(SeqCst);
+        while waiting < MAX_PENDING_OPENS {
+            match shared.pending_opens.compare_exchange(waiting, waiting + 1, SeqCst, SeqCst) {
+                Ok(_) => return Some(Self(shared.clone())),
+                Err(now) => waiting = now,
+            }
+        }
+        None
+    }
+}
+impl Drop for PendingOpen {
+    fn drop(&mut self) {
+        self.0.pending_opens.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
@@ -1742,7 +1793,7 @@ mod tests {
         let (ssh, delayed) = delayed_server().await;
         delayed.slow_session.store(true, std::sync::atomic::Ordering::SeqCst);
         let short = Duration::from_millis(100);
-        let answer = ssh.open_channel(None, short);
+        let answer = ssh.open_channel(None, short).unwrap();
         delayed.started.notified().await;
         drop(answer);
         // Far longer than the wait: another user of the connection is still there.
@@ -1761,12 +1812,77 @@ mod tests {
         delayed.silent_session.store(true, std::sync::atomic::Ordering::SeqCst);
         let short = Duration::from_millis(100);
         for _ in 0..2 {
-            drop(ssh.open_channel(None, short));
+            drop(ssh.open_channel(None, short).unwrap());
             delayed.started.notified().await;
         }
         // Nothing but the two requests is left of it, so it is ended though the server never answers them.
         drop(ssh);
         tokio::time::timeout(Duration::from_secs(5), delayed.gone.notified()).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_channel_onwards_never_answered_does_not_end_a_connection_others_use() {
+        let (ssh, delayed) = delayed_server().await;
+        let short = Duration::from_millis(100);
+        assert!(ssh.direct_with_limit("example.com", 80, short, short).await.is_err());
+        // Far longer than the wait: this user of the connection is still there.
+        tokio::time::sleep(short * 5).await;
+        assert!(!ssh.is_closed());
+        // The late confirmation is still closed.
+        delayed.release.notify_one();
+        tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
+        assert!(!ssh.is_closed());
+        ssh.close().await;
+    }
+
+    #[tokio::test]
+    async fn a_request_given_up_on_is_listened_to_until_the_connection_is_gone() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let network = Arc::new(Stalls::default());
+        let (stalled, dropped) = (network.stalled.clone(), network.dropped.clone());
+        let (ssh, delayed) = delayed_server_through(network).await;
+        delayed.silent_session.store(true, SeqCst);
+        drop(ssh.open_channel(None, Duration::from_millis(100)).unwrap());
+        delayed.started.notified().await;
+        // The goodbye can be queued but never sent, so asking alone would leave the connection as it is.
+        stalled.store(true, SeqCst);
+        let shared = ssh.shared.clone();
+        drop(ssh);
+        let ended = async {
+            while !dropped.load(SeqCst) || shared.pending_opens.load(SeqCst) > 0 {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(CLOSE_TIME * 3, ended).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_server_that_leaves_requests_unanswered_is_asked_for_only_so_many() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let (ssh, delayed) = delayed_server().await;
+        delayed.silent_session.store(true, SeqCst);
+        for _ in 0..MAX_PENDING_OPENS {
+            drop(ssh.open_channel(None, LATE_TIME).unwrap());
+        }
+        // Neither kind of channel is asked for any more, and nobody is kept waiting to hear so.
+        let session = tokio::time::timeout(Duration::from_secs(2), ssh.session_channel()).await.unwrap();
+        assert!(matches!(session, Err(Error::Connect(_))));
+        let onwards =
+            tokio::time::timeout(Duration::from_secs(2), ssh.direct("example.com", 80)).await.unwrap();
+        assert!(matches!(onwards, Err(Error::Connect(_))));
+        assert!(!ssh.is_closed());
+        // An answer makes room for another request.
+        delayed.started.notified().await;
+        let reply = delayed.replies.lock().unwrap().pop().unwrap();
+        reply.reject(russh::ChannelOpenFailure::ConnectFailed).await;
+        let room = async {
+            while ssh.shared.pending_opens.load(SeqCst) == MAX_PENDING_OPENS {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), room).await.unwrap();
+        drop(ssh.open_channel(None, LATE_TIME).unwrap());
+        ssh.close().await;
     }
 
     /// A network that can stop taking anything, and says when its connection is let go.
@@ -1850,16 +1966,18 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_server_that_never_answers_a_channel_has_its_connection_ended() {
+    async fn a_server_that_never_answers_a_channel_has_its_connection_ended_once_nobody_uses_it() {
         let (ssh, _delayed) = delayed_server().await;
         let short = Duration::from_millis(100);
         assert!(ssh.direct_with_limit("example.com", 80, short, short * 3).await.is_err());
-        let ended = async {
-            while !ssh.is_closed() {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
+        let ended = ssh.shared.ended.lock().unwrap().clone().unwrap();
+        drop(ssh);
+        // Only ever an error: when the connection, which holds the other end, is gone.
+        let gone = async move {
+            let mut ended = ended;
+            while ended.changed().await.is_ok() {}
         };
-        tokio::time::timeout(Duration::from_secs(5), ended).await.unwrap();
+        tokio::time::timeout(Duration::from_secs(5), gone).await.unwrap();
     }
     #[tokio::test]
     async fn a_server_that_never_answers_a_listen_request_has_its_connection_ended() {

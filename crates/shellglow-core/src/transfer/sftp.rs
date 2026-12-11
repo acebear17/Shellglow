@@ -262,9 +262,10 @@ impl Sftp {
     }
     pub async fn open(ssh: &Ssh, label: &str) -> Result<Self> {
         let mut files = Self::over(ssh.subsystem("sftp").await?, label).await?;
-        files.route = Some(way_to(ssh.target()));
+        // Each login may be shown other files under the same paths, so both names carry it.
+        files.route = Some(format!("{} {}", way_to(ssh.target()), ssh.target().user));
         if let Some(key) = ssh.host_key() {
-            files.server = format!("sftp {key}");
+            files.server = format!("sftp {key} {}", ssh.target().user);
         }
         Ok(files)
     }
@@ -624,7 +625,9 @@ mod identity {
     async fn two_ways_to_one_server_are_one_place() {
         let (one, two, other) = (way_in(1).await, way_in(1).await, way_in(2).await);
         let first = identity(one, "ana").await;
-        assert_eq!(identity(two, "bo").await, first);
+        assert_eq!(identity(two, "ana").await, first);
+        // Another login may see other files, so it is not the same place by its key alone.
+        assert_ne!(identity(two, "bo").await, first);
         assert_ne!(identity(other, "ana").await, first);
     }
 
@@ -640,6 +643,8 @@ mod identity {
         assert!(shared(&old, &new));
         let elsewhere = files(way_in(1).await, "ana").await;
         assert!(!shared(&old, &elsewhere));
+        // Another login there may be shown other files, so it holds nothing of this one.
+        assert!(!shared(&new, &files(port, "bo").await));
     }
 
     #[test]

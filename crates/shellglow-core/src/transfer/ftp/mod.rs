@@ -513,6 +513,11 @@ impl FileSystem for FtpFs {
     fn label(&self) -> String {
         format!("{}@{}", self.config.user, self.config.host)
     }
+    /// The server's port is part of it: one host may run two.
+    fn identity(&self) -> String {
+        let c = &self.config;
+        format!("ftp {}@{}:{}", c.user, c.host.trim_matches(['[', ']']).to_lowercase(), c.port)
+    }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(self.run(|c| Box::pin(async move { Ok(c.home.clone()) })))
     }

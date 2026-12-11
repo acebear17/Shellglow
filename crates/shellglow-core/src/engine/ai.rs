@@ -633,10 +633,29 @@ fn remove_if_ours(file: &std::fs::File, path: &std::path::Path, between: impl Fn
     if std::fs::rename(path, &aside).is_err() {
         return;
     }
-    // A link, unlike a rename, never takes the place of a file that is there by now.
-    if still_at(file, &aside) || std::fs::hard_link(&aside, path).is_ok() {
+    if still_at(file, &aside) {
         let _ = std::fs::remove_file(&aside);
+    } else {
+        put_back(&aside, path, name.get(..8).unwrap_or(&name));
     }
+}
+/// Gives back what took the name while it was looked at, never over what has the name by now. A file goes
+/// back by a link, which replaces nothing; a folder can't be linked, so it goes back by a rename while the
+/// name is free. What can't go back is left beside the name under one that is not hidden and says what it
+/// was called, where its owner can find it: `report` becomes `report.displaced-` and `tag`.
+#[cfg(unix)]
+fn put_back(aside: &std::path::Path, path: &std::path::Path, tag: &str) {
+    if std::fs::symlink_metadata(aside).is_ok_and(|m| m.is_dir()) {
+        let free = std::fs::symlink_metadata(path).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound);
+        if free && std::fs::rename(aside, path).is_ok() {
+            return;
+        }
+    } else if std::fs::hard_link(aside, path).is_ok() {
+        let _ = std::fs::remove_file(aside);
+        return;
+    }
+    let was: String = path.file_name().unwrap_or_default().to_string_lossy().chars().take(100).collect();
+    let _ = std::fs::rename(aside, path.with_file_name(format!("{was}.displaced-{tag}")));
 }
 /// Elsewhere (Windows) the name can't be taken from an open download, which has just been closed.
 #[cfg(not(unix))]
@@ -708,6 +727,50 @@ mod tests {
         });
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "another");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_put_in_place_during_cleanup_is_put_back() {
+        let dir = profile();
+        let path = dir.join("report");
+        let file = std::fs::File::create(&path).unwrap();
+        remove_if_ours(&file, &path, || {
+            std::fs::rename(&path, dir.join("aside")).unwrap();
+            std::fs::create_dir(&path).unwrap();
+            std::fs::write(path.join("inside"), "kept").unwrap();
+        });
+        assert_eq!(std::fs::read_to_string(path.join("inside")).unwrap(), "kept");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[cfg(unix)]
+    #[test]
+    fn what_cannot_be_put_back_is_left_beside_the_name_where_it_can_be_found() {
+        let dir = profile();
+        let path = dir.join("report");
+        // Each was moved aside by the cleanup, and the name was taken again before it could go back.
+        for folder in [false, true] {
+            let aside = dir.join(".shellglow-removing-0123456789abcdef");
+            if folder {
+                std::fs::create_dir(&aside).unwrap();
+                std::fs::write(aside.join("inside"), "displaced").unwrap();
+            } else {
+                std::fs::write(&aside, "displaced").unwrap();
+            }
+            std::fs::write(&path, "newer").unwrap();
+            put_back(&aside, &path, "01234567");
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "newer");
+            let kept = dir.join("report.displaced-01234567");
+            let found = if folder { kept.join("inside") } else { kept.clone() };
+            assert_eq!(std::fs::read_to_string(found).unwrap(), "displaced");
+            assert!(!aside.exists());
+            if folder {
+                std::fs::remove_dir_all(&kept).unwrap();
+            } else {
+                std::fs::remove_file(&kept).unwrap();
+            }
+        }
         std::fs::remove_dir_all(dir).unwrap();
     }
     #[test]
