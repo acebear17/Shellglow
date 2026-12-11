@@ -3324,8 +3324,8 @@ fn mode_word(m: Mode) -> &'static str {
     }
 }
 
-/// The text sizes offered, in percent, named by the schema's labels for the setting (Default, Large, Extra large).
-const TEXT_SIZES: [&str; 3] = ["100", "125", "150"];
+/// The text sizes offered, in percent, named by the schema's labels for the setting (Small, Medium, Large, Extra large).
+const TEXT_SIZES: [&str; 4] = ["100", "110", "125", "150"];
 
 /// The values a setting offers, and what each is called. Empty when anything may be typed.
 fn choices(s: &shellglow_policy::Setting, now: &str) -> (Vec<String>, Vec<String>) {
