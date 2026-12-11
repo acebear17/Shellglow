@@ -24,7 +24,7 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0018](0018-owner-only-ai-pipe-on-windows.md) | The AI pipe on Windows lets in only its own account | Accepted |
 | [0019](0019-updates-from-github-releases.md) | Updates from the project's GitHub releases, in the app | Accepted |
 | [0020](0020-vault-file-cryptography-and-user-binding.md) | Vault file: post-quantum cryptography and binding to the signed-in user | Accepted |
-| [0021](0021-amendments-to-the-founding-adrs.md) | Amendments to ADRs 0002–0008: AI access, renderer, unsafe code and updates | Accepted |
+| [0021](0021-amendments-to-the-founding-adrs.md) | Amendments to ADRs 0002â€“0008: AI access, renderer, unsafe code and updates | Accepted |
 | [0022](0022-recovery-codes.md) | Recovery codes: a new vault key with each new code, and no saving to a file | Accepted |
 | [0023](0023-passbolt-without-its-command-line-program.md) | Passbolt without its command-line program | Accepted |
 | [0024](0024-firewall-rules-follow-the-servers.md) | Firewall rules follow the servers | Accepted |
@@ -37,3 +37,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0031](0031-password-manager-sdks-and-bundling.md) | Password managers through their SDKs, KeePassXC, and what Shellglow brings with it | Accepted |
 | [0032](0032-in-terminal-ai-assist.md) | In-terminal AI assist ("Assist") | Accepted |
 | [0033](0033-settings-menu-and-keyboard-shortcuts.md) | Settings in groups, and keyboard shortcuts a person can change | Accepted |
+| [0034](0034-themed-windows-setup-program.md) | A themed Windows setup program with the data-transfer disclosure | Proposed |

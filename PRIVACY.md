@@ -2,7 +2,7 @@
 
 Shellglow is an open-source SSH and terminal workspace. This policy covers the Shellglow application for Windows and Linux. It has no accounts, no analytics, no advertising and no automatic crash uploads. The project does not run a server that receives data from the application.
 
-Contact: **TODO: the owner adds a contact address here.**
+Contact: open an issue at <https://github.com/acebear17/Shellglow/issues>. For a privacy matter you would rather not post publicly, use a [private security advisory](https://github.com/acebear17/Shellglow/security/advisories/new) in the same repository.
 
 The complete, code-based list of outbound flows is in [docs/privacy/data-flows.md](docs/privacy/data-flows.md). That file is the reference; this page summarises it.
 
@@ -32,7 +32,7 @@ Programs that you run inside Shellglow, and file paths on network drives, make t
 
 ## Install-time disclosure plan
 
-The Windows installers (MSI) currently show no data-transfer notice during installation. The plan, which needs the owner's approval and an ADR before it is built:
+The Windows installers (MSI) currently show no data-transfer notice during installation. The plan is proposed in [ADR 0034](docs/adr/0034-themed-windows-setup-program.md), which needs the maintainer's decision before anything is built:
 
 1. Show a short notice in the installer, before files are copied, linking to this policy. It will say that the application checks GitHub for updates and checks the reachability of saved hosts, and that nothing else is sent unless you use a feature that connects.
 2. Offer the per-machine MSI properties `SHELLGLOW_UPDATES_CHECK`, `SHELLGLOW_AI_ACCESS` and `SHELLGLOW_LANGUAGE` so administrators can set recommended values at install.
