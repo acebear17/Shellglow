@@ -157,7 +157,7 @@ fn unknown_keys_resolve_to_off() {
 #[test]
 fn invalid_user_values_fall_back_to_the_default() {
     let resolved = Policy::default().resolve("ui.text_scale_percent", Some(&Value::Int(900)));
-    assert_eq!((resolved.as_int(), resolved.origin), (100, Origin::Default));
+    assert_eq!((resolved.as_int(), resolved.origin), (110, Origin::Default));
 }
 
 #[test]

@@ -4301,8 +4301,13 @@ msgstr "Tamanho do texto da interface. Uma organização pode definir qualquer t
 
 #: ui\setting-words.slint:25
 msgctxt "SettingWords"
-msgid "Default"
-msgstr "Predefinido"
+msgid "Small"
+msgstr "Pequeno"
+
+#: ui\setting-words.slint:25
+msgctxt "SettingWords"
+msgid "Medium"
+msgstr "Médio"
 
 #: ui\setting-words.slint:25
 msgctxt "SettingWords"

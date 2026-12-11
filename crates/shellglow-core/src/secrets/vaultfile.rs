@@ -1325,7 +1325,13 @@ impl VaultFile {
         let _w = guard(&self.writing);
         let _held = self.hold_files()?;
         // Another copy of Shellglow wrote meanwhile, or put another vault in its place: never written over.
-        if let Ok(on_disk) = self.read()
+        let current = match self.read() {
+            Ok(on_disk) => Some(on_disk),
+            // Recovery may use a set-aside copy when the live file is absent.
+            Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => None,
+            Err(e) => return Err(e),
+        };
+        if let Some(on_disk) = current
             && (on_disk.header.id != opened.header.id || on_disk.header.counter >= opened.header.counter)
         {
             return Err(Error::Store(
@@ -2082,9 +2088,8 @@ impl VaultFile {
         let _held = self.hold_files()?;
         // Another copy of Shellglow wrote a newer version meanwhile, or put another vault in its place: never
         // write over either.
-        if let Ok(on_disk) = self.read()
-            && (on_disk.header.id != header.id || on_disk.header.counter >= header.counter)
-        {
+        let on_disk = self.read()?;
+        if on_disk.header.id != header.id || on_disk.header.counter >= header.counter {
             return Err(Error::Store(
                 "another copy of Shellglow changed the vault; lock it and open it again".into(),
             ));

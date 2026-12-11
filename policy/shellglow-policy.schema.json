@@ -1120,7 +1120,7 @@
       "type": "boolean"
     },
     "ui.text_scale_percent": {
-      "default": 100,
+      "default": 110,
       "description": "Size of interface text. An organisation may set any size from 80 to 200 percent.",
       "maximum": 200,
       "minimum": 80,

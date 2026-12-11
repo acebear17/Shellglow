@@ -4993,8 +4993,12 @@ msgid "Size of interface text. An organisation may set any size from 80 to 200 p
 msgstr "Größe des Oberflächentexts. Eine Organisation kann jede Größe von 80 bis 200 Prozent festlegen."
 
 msgctxt "SettingWords"
-msgid "Default"
-msgstr "Standard"
+msgid "Small"
+msgstr "Klein"
+
+msgctxt "SettingWords"
+msgid "Medium"
+msgstr "Mittel"
 
 msgctxt "SettingWords"
 msgid "Large"

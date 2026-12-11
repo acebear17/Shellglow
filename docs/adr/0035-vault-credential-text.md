@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# ADR 0034 — Unicode input for vault passwords and PINs
+# ADR 0035 — Unicode input for vault passwords and PINs
 
 - **Status:** Accepted (2026-12-11)
 - **Date:** 2026-12-11
