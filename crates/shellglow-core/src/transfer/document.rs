@@ -1,0 +1,598 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! A file from any place, opened for an editor: read whole and bounded, saved back only over the version that
+//! was read (ADR 0045). This is what an editor builds on; it is not an editor.
+//!
+//! Each document keeps the [`VersionToken`] of the version it holds. Saving looks at the version there now and
+//! refuses ([`SaveOutcome::Conflict`]) when someone else changed or removed the file, unless the person decided to
+//! write over it ([`SaveOptions::overwrite_changed`]). Nothing is ever written over a changed file by default.
+//!
+//! What the check can prove depends on the place, and [`RemoteDocument::detection`] says how much:
+//! - S3 changes a file's ETag with every write, and this computer gives a fine date and the file's own number:
+//!   [`ConflictDetection::Reliable`].
+//! - SFTP and FTP give the size and a date to the second: an edit by someone else within the same second that
+//!   keeps the size can't be seen. [`ConflictDetection::Limited`].
+//! - A place with no dates: [`ConflictDetection::Unavailable`], and every save asks first.
+//!
+//! There is always a moment between the check and the replace in which another writer can still get in: no
+//! supported place offers a conditional replace ([`Capability::ConditionalReplace`]). Holding the destination
+//! with [`SaveOptions::claims`] keeps other Shellglow transfers and processes out of that moment; other programs
+//! are not kept out.
+
+use crate::fs::{Capability, FileSystem, Sameness, Strength, Support, VersionToken, finish_whole};
+use crate::transfer::local::partial_path;
+use crate::transfer::queue::{CHUNK, TransferQueue};
+use crate::{Error, Result};
+use std::fmt;
+use std::sync::Arc;
+
+/// How well changes made by others can be seen at a place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ConflictDetection {
+    /// Every write by someone else is seen (an ETag, or a fine date with the file's own number).
+    Reliable { strength: Strength },
+    /// Some writes by someone else can't be seen.
+    Limited { strength: Strength, reason: LimitReason },
+    /// The place gives nothing to compare: no change can be seen.
+    Unavailable,
+}
+
+/// Why changes by others can be missed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LimitReason {
+    /// Dates are to the second: a change within the same second that keeps the size is invisible.
+    SecondGranularity,
+}
+
+impl ConflictDetection {
+    fn of(strength: Strength) -> Self {
+        match strength {
+            Strength::Strong | Strength::Moderate => ConflictDetection::Reliable { strength },
+            Strength::Weak => ConflictDetection::Limited { strength, reason: LimitReason::SecondGranularity },
+            Strength::None => ConflictDetection::Unavailable,
+        }
+    }
+}
+
+/// Why a document could not be opened.
+#[derive(Debug)]
+pub enum OpenError {
+    /// The file holds more than the limit; nothing was cut short.
+    TooLarge {
+        size: u64,
+        limit: usize,
+    },
+    /// The file was written to while it was read, twice in a row.
+    ChangedWhileReading,
+    Failed(Error),
+}
+
+impl fmt::Display for OpenError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            OpenError::TooLarge { size, limit } => {
+                write!(f, "the file has {size} bytes, more than the {limit} that can be opened")
+            }
+            OpenError::ChangedWhileReading => f.write_str("the file kept changing while it was read"),
+            OpenError::Failed(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for OpenError {}
+
+impl From<Error> for OpenError {
+    fn from(e: Error) -> Self {
+        OpenError::Failed(e)
+    }
+}
+
+impl From<OpenError> for Error {
+    fn from(e: OpenError) -> Self {
+        match e {
+            OpenError::Failed(e) => e,
+            e => Error::Invalid(e.to_string()),
+        }
+    }
+}
+
+/// How the file there now compares with the version a document holds.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ChangeState {
+    Unchanged,
+    Changed {
+        current: VersionToken,
+    },
+    Deleted,
+    /// Nothing comparable: it may or may not have changed. Never taken for unchanged.
+    Unknown {
+        current: VersionToken,
+    },
+}
+
+/// Why a save did not write.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ConflictState {
+    /// Someone else wrote the file since it was read.
+    ModifiedElsewhere { current: VersionToken },
+    /// Someone else removed the file since it was read.
+    Deleted,
+    /// Save as: a file is already there and replacing it was not asked for.
+    AlreadyExists { current: VersionToken },
+    /// Whether it changed can't be told.
+    Unverifiable { reason: String },
+}
+
+/// What a save did.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SaveOutcome {
+    /// Written, and now this version. `atomic` says whether the place replaced the old file in one step.
+    Saved { version: VersionToken, atomic: Support },
+    /// Nothing was written.
+    Conflict(ConflictState),
+}
+
+/// What a save as did.
+pub enum SaveAsOutcome {
+    Saved { document: RemoteDocument, atomic: Support },
+    Conflict(ConflictState),
+}
+
+/// Choices for a save.
+#[derive(Clone, Default)]
+pub struct SaveOptions {
+    /// The person decided to write over a file that changed, was removed, or can't be checked. Never set
+    /// without asking them.
+    pub overwrite_changed: bool,
+    /// Holds the file against other transfers and Shellglow processes while it is checked and written.
+    pub claims: Option<TransferQueue>,
+}
+
+/// Where a save as goes.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum SaveAsTarget {
+    /// A file that is not there yet.
+    New,
+    /// Replace the file there, which must still be this version.
+    Replace { expected: VersionToken },
+}
+
+/// Whether two contents are the same, and where they first differ.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ContentComparison {
+    Same,
+    Different { first_difference: u64 },
+}
+
+/// Whether two versions of a file are the same, as far as their tokens can tell.
+pub fn compare_versions(a: &VersionToken, b: &VersionToken) -> Sameness {
+    a.compare(b)
+}
+
+/// One file opened for editing.
+pub struct RemoteDocument {
+    fs: Arc<dyn FileSystem>,
+    path: String,
+    bytes: Vec<u8>,
+    version: VersionToken,
+    /// Its Unix permissions when read, given back if it has to be made again.
+    mode: Option<u32>,
+    limit: usize,
+}
+
+impl RemoteDocument {
+    /// Reads the whole file at `path`, refusing one larger than `limit` bytes.
+    pub async fn open(
+        fs: Arc<dyn FileSystem>,
+        path: &str,
+        limit: usize,
+    ) -> std::result::Result<RemoteDocument, OpenError> {
+        // Read once more if it changed while it was read; a file that keeps changing is not opened.
+        for _ in 0..2 {
+            let before = fs.version(path).await?;
+            if before.size > limit as u64 {
+                return Err(OpenError::TooLarge { size: before.size, limit });
+            }
+            let bytes = read_all(fs.as_ref(), path, limit).await?;
+            let after = fs.version(path).await?;
+            if before.compare(&after) == Sameness::Changed || after.size != bytes.len() as u64 {
+                continue;
+            }
+            let mode = fs.stat(path).await?.mode;
+            return Ok(RemoteDocument { fs, path: path.to_string(), bytes, version: after, mode, limit });
+        }
+        Err(OpenError::ChangedWhileReading)
+    }
+
+    pub fn path(&self) -> &str {
+        &self.path
+    }
+    pub fn contents(&self) -> &[u8] {
+        &self.bytes
+    }
+    /// The version held: the one read, or the one last saved.
+    pub fn version(&self) -> &VersionToken {
+        &self.version
+    }
+    /// How well changes by others can be seen at this place.
+    pub fn detection(&self) -> ConflictDetection {
+        ConflictDetection::of(self.version.strength)
+    }
+    /// Unix permissions when read.
+    pub fn mode(&self) -> Option<u32> {
+        self.mode
+    }
+
+    /// How the file there now compares with the version held.
+    pub async fn changed(&self) -> Result<ChangeState> {
+        state(self.fs.as_ref(), &self.path, &self.version).await
+    }
+
+    /// Writes `bytes` over the file, only if it is still the version held (see the module's notes).
+    pub async fn save(&mut self, bytes: &[u8], options: SaveOptions) -> Result<SaveOutcome> {
+        let claim = match &options.claims {
+            Some(queue) => Some(queue.keep(self.fs.as_ref(), &self.path)?),
+            None => None,
+        };
+        let existed = match (self.changed().await?, options.overwrite_changed) {
+            (ChangeState::Unchanged, _) => true,
+            (ChangeState::Deleted, true) => false,
+            (_, true) => true,
+            (ChangeState::Changed { current }, false) => {
+                return Ok(SaveOutcome::Conflict(ConflictState::ModifiedElsewhere { current }));
+            }
+            (ChangeState::Deleted, false) => return Ok(SaveOutcome::Conflict(ConflictState::Deleted)),
+            (ChangeState::Unknown { .. }, false) => {
+                return Ok(SaveOutcome::Conflict(ConflictState::Unverifiable {
+                    reason: "this place gives nothing that shows whether the file changed".into(),
+                }));
+            }
+        };
+        let version = write_whole(&self.fs, &self.path, bytes, existed, self.mode, claim).await?;
+        self.bytes = bytes.to_vec();
+        self.version = version.clone();
+        Ok(SaveOutcome::Saved { version, atomic: self.fs.capabilities().support(Capability::AtomicReplace) })
+    }
+
+    /// Writes `bytes` as a file at `new_path` of `fs`. A file already there is replaced only when `target` says
+    /// which version it must be.
+    pub async fn save_as(
+        &self,
+        fs: Arc<dyn FileSystem>,
+        new_path: &str,
+        bytes: &[u8],
+        target: SaveAsTarget,
+        options: SaveOptions,
+    ) -> Result<SaveAsOutcome> {
+        let claim = match &options.claims {
+            Some(queue) => Some(queue.keep(fs.as_ref(), new_path)?),
+            None => None,
+        };
+        let there = match fs.version(new_path).await {
+            Ok(v) => Some(v),
+            Err(Error::NotFound(_)) => None,
+            Err(e) => return Err(e),
+        };
+        let existed = match (&target, there) {
+            (SaveAsTarget::New, None) => false,
+            (SaveAsTarget::New, Some(current)) => {
+                return Ok(SaveAsOutcome::Conflict(ConflictState::AlreadyExists { current }));
+            }
+            (SaveAsTarget::Replace { .. }, None) if options.overwrite_changed => false,
+            (SaveAsTarget::Replace { .. }, None) => {
+                return Ok(SaveAsOutcome::Conflict(ConflictState::Deleted));
+            }
+            (SaveAsTarget::Replace { expected }, Some(current)) => match expected.compare(&current) {
+                Sameness::Same => true,
+                _ if options.overwrite_changed => true,
+                Sameness::Changed => {
+                    return Ok(SaveAsOutcome::Conflict(ConflictState::ModifiedElsewhere { current }));
+                }
+                Sameness::Unknown => {
+                    return Ok(SaveAsOutcome::Conflict(ConflictState::Unverifiable {
+                        reason: "this place gives nothing that shows whether the file changed".into(),
+                    }));
+                }
+            },
+        };
+        let version = write_whole(&fs, new_path, bytes, existed, self.mode, claim).await?;
+        let atomic = fs.capabilities().support(Capability::AtomicReplace);
+        let mode = if existed { fs.stat(new_path).await.ok().and_then(|e| e.mode) } else { self.mode };
+        let document = RemoteDocument {
+            fs,
+            path: new_path.to_string(),
+            bytes: bytes.to_vec(),
+            version,
+            mode,
+            limit: self.limit,
+        };
+        Ok(SaveAsOutcome::Saved { document, atomic })
+    }
+
+    /// Reads the file again, dropping what is held.
+    pub async fn reload(&mut self) -> Result<()> {
+        *self = RemoteDocument::open(self.fs.clone(), &self.path, self.limit).await?;
+        Ok(())
+    }
+
+    /// Whether `other` is the same as the contents held, and where it first differs.
+    pub fn diff_summary(&self, other: &[u8]) -> ContentComparison {
+        let first = self.bytes.iter().zip(other).position(|(a, b)| a != b);
+        match first {
+            Some(at) => ContentComparison::Different { first_difference: at as u64 },
+            None if self.bytes.len() == other.len() => ContentComparison::Same,
+            None => {
+                ContentComparison::Different { first_difference: self.bytes.len().min(other.len()) as u64 }
+            }
+        }
+    }
+}
+
+async fn state(fs: &dyn FileSystem, path: &str, held: &VersionToken) -> Result<ChangeState> {
+    let current = match fs.version(path).await {
+        Ok(v) => v,
+        Err(Error::NotFound(_)) => return Ok(ChangeState::Deleted),
+        Err(e) => return Err(e),
+    };
+    Ok(match held.compare(&current) {
+        Sameness::Same => ChangeState::Unchanged,
+        Sameness::Changed => ChangeState::Changed { current },
+        Sameness::Unknown => ChangeState::Unknown { current },
+    })
+}
+
+/// The whole file, never more than `limit` bytes.
+async fn read_all(fs: &dyn FileSystem, path: &str, limit: usize) -> std::result::Result<Vec<u8>, OpenError> {
+    let mut bytes = Vec::new();
+    loop {
+        let data = fs.read(path, bytes.len() as u64, CHUNK).await?;
+        if data.is_empty() {
+            return Ok(bytes);
+        }
+        bytes.extend_from_slice(&data);
+        if bytes.len() > limit {
+            fs.done_reading(path).await;
+            return Err(OpenError::TooLarge { size: bytes.len() as u64, limit });
+        }
+    }
+}
+
+/// Writes a whole file and puts it in place; returns the version written. The place keeps the permissions of a
+/// file it replaces; one made anew gets `mode`.
+async fn write_whole<H: Send + 'static>(
+    fs: &Arc<dyn FileSystem>,
+    path: &str,
+    bytes: &[u8],
+    existed: bool,
+    mode: Option<u32>,
+    held: Option<H>,
+) -> Result<VersionToken> {
+    let mut at = 0usize;
+    let written = async {
+        loop {
+            let piece = bytes.get(at..bytes.len().min(at.saturating_add(CHUNK))).unwrap_or_default();
+            fs.write(path, at as u64, piece).await?;
+            at += piece.len();
+            if at >= bytes.len() {
+                return Ok::<_, Error>(());
+            }
+        }
+    }
+    .await;
+    if let Err(e) = written {
+        // What was written beside it is this save's own only while the file is held.
+        if held.is_some() {
+            let _ = fs.remove(&partial_path(path), false).await;
+        }
+        return Err(e);
+    }
+    if existed {
+        // Once begun it goes on to the end, so the old file is never left aside.
+        finish_whole(fs, path, held).await?;
+    } else {
+        fs.finish_new(path, mode.map(|m| m & 0o777)).await?;
+        drop(held);
+    }
+    fs.version(path).await
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::fs::EntryKind;
+    use crate::transfer::testing::MemFs;
+    use tokio::runtime::Handle;
+
+    fn place() -> (Arc<MemFs>, Arc<dyn FileSystem>) {
+        let memory = Arc::new(MemFs::new("server"));
+        memory.stage_writes();
+        let fs: Arc<dyn FileSystem> = memory.clone();
+        (memory, fs)
+    }
+
+    fn saved(outcome: SaveOutcome) -> VersionToken {
+        match outcome {
+            SaveOutcome::Saved { version, .. } => version,
+            SaveOutcome::Conflict(c) => panic!("not saved: {c:?}"),
+        }
+    }
+
+    #[tokio::test]
+    async fn a_document_opens_and_saves_back() {
+        let (memory, fs) = place();
+        memory.put("/etc/app.conf", b"port = 22\n", 100);
+        let mut doc = RemoteDocument::open(fs, "/etc/app.conf", 1024).await.unwrap();
+        assert_eq!(doc.contents(), b"port = 22\n");
+        assert_eq!(doc.version().kind, EntryKind::File);
+        assert_eq!(
+            doc.detection(),
+            ConflictDetection::Limited { strength: Strength::Weak, reason: LimitReason::SecondGranularity }
+        );
+        assert_eq!(doc.changed().await.unwrap(), ChangeState::Unchanged);
+        let version = saved(doc.save(b"port = 2222\n", SaveOptions::default()).await.unwrap());
+        assert_eq!(memory.get("/etc/app.conf").unwrap(), b"port = 2222\n");
+        assert_eq!(doc.version(), &version);
+        assert_eq!(doc.contents(), b"port = 2222\n");
+        assert!(!memory.has_partial("/etc/app.conf"));
+        // Saved again from the version it wrote.
+        saved(doc.save(b"x", SaveOptions::default()).await.unwrap());
+        assert_eq!(doc.diff_summary(b"x"), ContentComparison::Same);
+        assert_eq!(doc.diff_summary(b"xy"), ContentComparison::Different { first_difference: 1 });
+        assert_eq!(doc.diff_summary(b"y"), ContentComparison::Different { first_difference: 0 });
+    }
+
+    #[tokio::test]
+    async fn a_file_changed_or_removed_by_someone_else_is_not_written_over() {
+        let (memory, fs) = place();
+        memory.put("/a", b"mine", 100);
+        let mut doc = RemoteDocument::open(fs, "/a", 1024).await.unwrap();
+        memory.put("/a", b"theirs!", 160);
+        assert!(matches!(doc.changed().await.unwrap(), ChangeState::Changed { .. }));
+        let outcome = doc.save(b"mine, edited", SaveOptions::default()).await.unwrap();
+        assert!(matches!(outcome, SaveOutcome::Conflict(ConflictState::ModifiedElsewhere { .. })));
+        assert_eq!(memory.get("/a").unwrap(), b"theirs!");
+        // Only the person's own decision writes over it.
+        let options = SaveOptions { overwrite_changed: true, claims: None };
+        saved(doc.save(b"mine, edited", options).await.unwrap());
+        assert_eq!(memory.get("/a").unwrap(), b"mine, edited");
+
+        fs_remove(&memory, "/a").await;
+        assert_eq!(doc.changed().await.unwrap(), ChangeState::Deleted);
+        let outcome = doc.save(b"again", SaveOptions::default()).await.unwrap();
+        assert_eq!(outcome, SaveOutcome::Conflict(ConflictState::Deleted));
+        assert!(memory.get("/a").is_none());
+        let options = SaveOptions { overwrite_changed: true, claims: None };
+        saved(doc.save(b"again", options).await.unwrap());
+        assert_eq!(memory.get("/a").unwrap(), b"again");
+    }
+
+    async fn fs_remove(memory: &Arc<MemFs>, path: &str) {
+        memory.remove(path, false).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_edit_in_the_same_second_with_the_same_size_is_not_seen_and_that_is_said() {
+        let (memory, fs) = place();
+        memory.put("/a", b"aaaa", 100);
+        let mut doc = RemoteDocument::open(fs, "/a", 1024).await.unwrap();
+        // Someone else writes the same size within the same second: the place can't show it.
+        memory.put("/a", b"bbbb", 100);
+        assert_eq!(doc.changed().await.unwrap(), ChangeState::Unchanged);
+        assert!(matches!(doc.detection(), ConflictDetection::Limited { .. }));
+        // So the API never calls this place reliable.
+        assert!(!matches!(doc.detection(), ConflictDetection::Reliable { .. }));
+        saved(doc.save(b"cccc", SaveOptions::default()).await.unwrap());
+    }
+
+    #[test]
+    fn detection_follows_the_strength_of_the_place() {
+        assert_eq!(
+            ConflictDetection::of(Strength::Strong),
+            ConflictDetection::Reliable { strength: Strength::Strong }
+        );
+        assert_eq!(
+            ConflictDetection::of(Strength::Moderate),
+            ConflictDetection::Reliable { strength: Strength::Moderate }
+        );
+        assert_eq!(ConflictDetection::of(Strength::None), ConflictDetection::Unavailable);
+    }
+
+    #[tokio::test]
+    async fn a_file_too_large_is_refused_whole_not_cut_short() {
+        let (memory, fs) = place();
+        memory.put("/big", &[7u8; 5000], 100);
+        match RemoteDocument::open(fs.clone(), "/big", 4096).await {
+            Err(OpenError::TooLarge { size, limit }) => assert_eq!((size, limit), (5000, 4096)),
+            Err(e) => panic!("{e}"),
+            Ok(_) => panic!("opened"),
+        }
+        // A file that says it is small but holds more is refused too.
+        memory.set_listed_size(Some(10));
+        assert!(matches!(RemoteDocument::open(fs, "/big", 4096).await, Err(OpenError::TooLarge { .. })));
+        assert!(memory.open_readers().is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_file_that_changes_while_it_is_read_is_not_opened() {
+        let (memory, fs) = place();
+        memory.put("/a", b"short", 100);
+        // Every listing says ten bytes while five are there: what is read never matches what is said.
+        memory.set_listed_size(Some(10));
+        assert!(matches!(RemoteDocument::open(fs, "/a", 1024).await, Err(OpenError::ChangedWhileReading)));
+        let e: Error = OpenError::ChangedWhileReading.into();
+        assert!(matches!(e, Error::Invalid(_)));
+    }
+
+    #[tokio::test]
+    async fn save_as_makes_a_new_file_and_replaces_only_the_expected_version() {
+        let (memory, fs) = place();
+        memory.put("/a", b"one", 100);
+        memory.put("/b", b"other", 120);
+        let doc = RemoteDocument::open(fs.clone(), "/a", 1024).await.unwrap();
+        let new =
+            match doc.save_as(fs.clone(), "/c", b"copy", SaveAsTarget::New, SaveOptions::default()).await {
+                Ok(SaveAsOutcome::Saved { document, .. }) => document,
+                _ => panic!("not saved"),
+            };
+        assert_eq!((new.path(), new.contents()), ("/c", &b"copy"[..]));
+        assert_eq!(memory.get("/c").unwrap(), b"copy");
+        let refused = doc.save_as(fs.clone(), "/b", b"x", SaveAsTarget::New, SaveOptions::default()).await;
+        assert!(matches!(refused, Ok(SaveAsOutcome::Conflict(ConflictState::AlreadyExists { .. }))));
+        let expected = fs.version("/b").await.unwrap();
+        memory.put("/b", b"changed", 130);
+        let stale = SaveAsTarget::Replace { expected };
+        let refused = doc.save_as(fs.clone(), "/b", b"x", stale, SaveOptions::default()).await;
+        assert!(matches!(refused, Ok(SaveAsOutcome::Conflict(ConflictState::ModifiedElsewhere { .. }))));
+        assert_eq!(memory.get("/b").unwrap(), b"changed");
+        let expected = fs.version("/b").await.unwrap();
+        let fresh = SaveAsTarget::Replace { expected };
+        let done = doc.save_as(fs, "/b", b"x", fresh, SaveOptions::default()).await;
+        assert!(matches!(done, Ok(SaveAsOutcome::Saved { atomic: Support::Yes, .. })));
+        assert_eq!(memory.get("/b").unwrap(), b"x");
+    }
+
+    #[tokio::test]
+    async fn permissions_are_kept_and_a_reload_reads_again() {
+        let (memory, fs) = place();
+        memory.put("/run.sh", b"echo", 100);
+        memory.chmod("/run.sh", 0o750).await.unwrap();
+        let mut doc = RemoteDocument::open(fs.clone(), "/run.sh", 1024).await.unwrap();
+        assert_eq!(doc.mode(), Some(0o750));
+        saved(doc.save(b"echo hi", SaveOptions::default()).await.unwrap());
+        assert_eq!(fs.stat("/run.sh").await.unwrap().mode, Some(0o750));
+        memory.put("/run.sh", b"echo bye", 200);
+        doc.reload().await.unwrap();
+        assert_eq!(doc.contents(), b"echo bye");
+        assert_eq!(doc.changed().await.unwrap(), ChangeState::Unchanged);
+    }
+
+    #[tokio::test]
+    async fn a_file_a_transfer_is_writing_is_not_saved_meanwhile() {
+        let (memory, fs) = place();
+        memory.put("/a", b"one", 100);
+        let mut doc = RemoteDocument::open(fs.clone(), "/a", 1024).await.unwrap();
+        let queue = TransferQueue::new(2, Handle::current());
+        let held = queue.keep(fs.as_ref(), "/a").unwrap();
+        let options = SaveOptions { overwrite_changed: false, claims: Some(queue.clone()) };
+        assert!(doc.save(b"two", options.clone()).await.is_err());
+        assert_eq!(memory.get("/a").unwrap(), b"one");
+        drop(held);
+        saved(doc.save(b"two", options).await.unwrap());
+        // Let go again once saved.
+        assert!(queue.keep(fs.as_ref(), "/a").is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_lost_connection_fails_the_open_and_atomic_is_told_as_the_place_says() {
+        let (memory, fs) = place();
+        memory.put("/a", &[1; 600_000], 100);
+        memory.fail_reads_after(Some(300_000));
+        let lost = RemoteDocument::open(fs.clone(), "/a", 1 << 20).await;
+        assert!(matches!(lost, Err(OpenError::Failed(Error::Connect(_)))));
+        memory.fail_reads_after(None);
+        let mut doc = RemoteDocument::open(fs, "/a", 1 << 20).await.unwrap();
+        assert_eq!(doc.contents().len(), 600_000);
+        memory.set_capabilities(Some(crate::fs::Capabilities::basic().maybe([Capability::AtomicReplace])));
+        let outcome = doc.save(b"x", SaveOptions::default()).await.unwrap();
+        assert!(matches!(outcome, SaveOutcome::Saved { atomic: Support::Unknown, .. }));
+    }
+}
