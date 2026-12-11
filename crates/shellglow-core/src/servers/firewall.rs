@@ -69,6 +69,13 @@ impl Protocol {
             Self::Udp => "UDP",
         }
     }
+    /// Its number in an IP packet, which Windows may show in a rule in place of the name.
+    fn number(self) -> u8 {
+        match self {
+            Self::Tcp => 6,
+            Self::Udp => 17,
+        }
+    }
     fn lower(self) -> &'static str {
         match self {
             Self::Tcp => "tcp",
@@ -1596,12 +1603,15 @@ fn names_of(list: &[Opening], public: bool) -> String {
 fn unblock(new: &[Opening]) -> String {
     let wanted: Vec<String> = new
         .iter()
-        .map(|o| format!("@{{ t = '{}'; a = {}; b = {} }}", o.protocol.name(), o.first, o.last))
+        .map(|o| {
+            let (name, number) = (o.protocol.name(), o.protocol.number());
+            format!("@{{ t = '{name}'; n = '{number}'; a = {}; b = {} }}", o.first, o.last)
+        })
         .collect();
     format!(
         "$want = @({}); \
          $overlaps = {{ param($r) $f = $r | Get-NetFirewallPortFilter; foreach ($w in $want) {{ \
-         if (@('Any', $w.t) -notcontains [string]$f.Protocol) {{ continue }}; \
+         if (@('Any', $w.t, $w.n) -notcontains [string]$f.Protocol) {{ continue }}; \
          foreach ($l in @($f.LocalPort)) {{ $e = ([string]$l).Split('-'); if ([string]$l -eq 'Any' -or \
          ($e[0] -match '^[0-9]+$' -and [int]$e[0] -le $w.b -and [int]$e[-1] -ge $w.a)) {{ return $true }} }} }}; \
          return $false }}; \

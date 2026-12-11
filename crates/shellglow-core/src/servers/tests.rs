@@ -1425,3 +1425,47 @@ async fn a_client_that_fails_badly_still_gives_back_its_place() {
     assert!(task.await.is_err());
     assert!(shares.admit(far).is_some());
 }
+
+/// Says whether a port could be listened on anew each time the firewall is asked to change: only when nothing
+/// listens there any more.
+struct PortWatch {
+    at: SocketAddr,
+    free: Mutex<Vec<bool>>,
+}
+
+impl firewall::Runner for PortWatch {
+    fn run(&self, _: std::process::Command, _: Option<&str>) -> std::io::Result<firewall::Ran> {
+        self.free.lock().unwrap().push(std::net::TcpListener::bind(self.at).is_ok());
+        Ok(firewall::Ran { code: Some(0), out: String::new(), err: String::new() })
+    }
+    fn read(&self, _: &Path) -> std::io::Result<String> {
+        Err(std::io::ErrorKind::NotFound.into())
+    }
+    fn exists(&self, _: &Path) -> bool {
+        false
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn letting_no_one_connect_stops_the_servers_before_the_firewall_closes() {
+    let place = Place::new();
+    let server = Arc::new(run(place.config(ServerKind::Http)).await);
+    let at = server.addr();
+    let watch = Arc::new(PortWatch { at, free: Mutex::default() });
+    let ledger = place.0.join("firewall-openings.txt");
+    let keeper = Arc::new(firewall::Keeper::new(
+        watch.clone(),
+        firewall::Os::Windows,
+        PathBuf::from(r"C:\Apps\shellglow.exe"),
+        ledger,
+    ));
+    let k = keeper.clone();
+    let opened = tokio::task::spawn_blocking(move || k.open(ServerKind::Http, at.port())).await.unwrap();
+    assert_eq!(opened, Ok(firewall::Reach::Opened));
+    // The server listened while its rule was made.
+    assert_eq!(*watch.free.lock().unwrap(), [false]);
+    assert_eq!(stop_then_close(vec![server], keeper.clone()).await, Ok(()));
+    // By the time the rules (the Public networks' one among them) were taken away, nothing listened.
+    assert_eq!(*watch.free.lock().unwrap(), [false, true]);
+    assert!(!keeper.holds(ServerKind::Http));
+}

@@ -364,6 +364,23 @@ impl Drop for ServerHandle {
     }
 }
 
+/// Stop these servers, then close every way in the firewall holds for servers (when other computers may no longer
+/// connect). The order matters: the last close takes away the rule that keeps Public networks out, and a rule of
+/// the person's own may let a Public network reach a port, so nothing may still listen by then.
+///
+/// # Errors
+/// When the firewall wasn't closed. The servers are stopped all the same.
+pub async fn stop_then_close(
+    servers: Vec<Arc<ServerHandle>>,
+    keeper: Arc<firewall::Keeper>,
+) -> std::result::Result<(), firewall::Trouble> {
+    for server in &servers {
+        server.stop().await;
+    }
+    drop(servers);
+    tokio::task::spawn_blocking(move || keeper.close_all()).await.unwrap_or(Err(firewall::Trouble::Failed))
+}
+
 /// What a server knows of one client.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Peer {

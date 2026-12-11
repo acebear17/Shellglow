@@ -270,6 +270,10 @@ fn only_blocking_rules_that_would_win_are_taken_away() {
         "(Fake-Rule 'everything' 'Block' 'Private, Public' 'Any' 'Any' 'Any')",
         "(Fake-Rule 'any-profile' 'Block' 'Any' 'TCP' '21' 'Any')",
         "(Fake-Rule 'in-range' 'Block' 'Domain' 'TCP' @('80','50150-50300') 'Any')",
+        // The protocol by its number, as text or as a number: 6 is TCP.
+        "(Fake-Rule 'numbered' 'Block' 'Private' '6' '21' 'Any')",
+        "(Fake-Rule 'numbered-wide' 'Block' 'Private, Public' 6 'Any' 'Any')",
+        "(Fake-Rule 'numbered-udp' 'Block' 'Private' '17' 'Any' 'Any')",
         // None of these keeps anyone from the ports being opened.
         "(Fake-Rule 'other-protocol' 'Block' 'Private' 'UDP' 'Any' 'Any')",
         "(Fake-Rule 'other-port' 'Block' 'Private' 'TCP' '8080' 'Any')",
@@ -289,7 +293,14 @@ fn only_blocking_rules_that_would_win_are_taken_away() {
     said.sort_unstable();
     assert_eq!(
         said,
-        ["removed cancel-tcp", "removed in-range", "set any-profile Public", "set everything Public"]
+        [
+            "removed cancel-tcp",
+            "removed in-range",
+            "removed numbered",
+            "set any-profile Public",
+            "set everything Public",
+            "set numbered-wide Public"
+        ]
     );
 }
 

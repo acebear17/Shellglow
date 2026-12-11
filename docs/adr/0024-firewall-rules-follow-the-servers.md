@@ -42,7 +42,8 @@ Option 2, with the questions batched where one change can carry several rules.
   picks, but it speaks first, so the firewall's state tracking lets the replies in on every system here.
 - **When.** Opened as the server starts; closed when it stops (from the page, by its own timer, or by turning the
   server off), when "Let other computers connect" is turned off (which now also stops the servers listening for
-  other computers: they would otherwise stay reachable where no firewall is on), and when Shellglow quits.
+  other computers: they would otherwise stay reachable where no firewall is on; they stop first and the rules go
+  after, so nothing listens once the Public networks' rule is gone), and when Shellglow quits.
 - **Windows Firewall.** One rule per port, for this program only (`-Program`), Private and Domain profiles,
   group `Shellglow servers`, named `Shellglow servers: <server> <TCP|UDP> <port>`: fixed words and numbers, never
   anything typed. Public networks stay closed: while any server runs, a blocking rule for this program on the

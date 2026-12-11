@@ -1037,8 +1037,8 @@ impl Ui {
             self.toast_error(&e);
         }
         if !on {
-            // The servers listening for other computers stop, and the firewall closes behind them: one question for
-            // all of them (ADR 0024).
+            // The servers listening for other computers stop first, and only then does the firewall close behind
+            // them: one question for all of them (ADR 0024).
             let shared: Vec<Arc<ServerHandle>> = {
                 let mut st = self.state.borrow_mut();
                 let ids: Vec<String> = st
@@ -1050,15 +1050,9 @@ impl Ui {
                 ids.iter().filter_map(|id| st.servers.remove(id)).collect()
             };
             let keeper = self.core.firewall.clone();
-            let work = async move {
-                let closed = tokio::task::spawn_blocking(move || keeper.close_all()).await.ok();
-                for h in shared {
-                    h.stop().await;
-                }
-                closed
-            };
+            let work = shellglow_core::servers::stop_then_close(shared, keeper);
             self.spawn(work, |ui, closed| {
-                if !matches!(closed, Some(Ok(()))) {
+                if closed.is_err() {
                     ui.toast(&ui.say("fw-still-open", "", ""), 1);
                 }
                 ui.refresh_servers();
