@@ -645,7 +645,14 @@ async fn continues(job: &Job, from: &str, to: &str, offset: u64) -> bool {
     };
     let (ours, theirs) =
         tokio::join!(tail(r.from.as_ref(), from, at, len), tail(r.to.as_ref(), there, at, len));
-    ours.is_some() && ours == theirs
+    // The destination is only written from here on: what reading it left open would stay open for good.
+    r.to.done_reading(there).await;
+    let same = ours.is_some() && ours == theirs;
+    if !same {
+        // Read again from its start, so nothing is kept for a piece that is never asked for.
+        r.from.done_reading(from).await;
+    }
+    same
 }
 
 /// `len` bytes of a file from `at`; `None` when it has fewer or can't be read.

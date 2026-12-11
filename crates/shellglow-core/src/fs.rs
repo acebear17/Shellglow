@@ -58,6 +58,11 @@ pub trait FileSystem: Send + Sync {
     fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>>;
     /// Read up to `len` bytes from `offset`; an empty result means the end.
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>>;
+    /// Lets go of what [`FileSystem::read`] keeps open for the next piece of a file that is not read to its
+    /// end: a handle on the server, or a connection.
+    fn done_reading<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async {})
+    }
     /// Write at `offset`; offset 0 creates or truncates. Calls for one file arrive in order.
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>>;
     /// Called once after the last write (upload protocols finish here).

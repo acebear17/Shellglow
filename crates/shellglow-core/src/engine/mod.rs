@@ -974,7 +974,7 @@ impl Core {
             };
             last.jump.extend(hops);
             let via = self.connect_ssh(&forward_target(last), "", CONNECT_TIMEOUT).await?;
-            return Ok(Box::new(via.direct_stream(&h.address, port).await?));
+            return Ok(Box::new(via.direct(&h.address, port).await?));
         }
         let proxy = match &o.proxy {
             Some(p) => Some(self.net_proxy(p).await?),

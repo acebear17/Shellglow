@@ -746,7 +746,7 @@ async fn reach(
     }
     env.prompter.log(format!("Connecting to {host} port {port}"));
     let stream: AnyStream = match via {
-        Some(v) => Box::new(v.direct(host, port).await?.into_stream()),
+        Some(v) => v.direct(host, port).await?,
         None => net::open(&*env.dialer, t.proxy.as_ref(), host, port, &t.user).await?,
     };
     let secs = u64::from(t.keepalive_secs);
@@ -1021,9 +1021,11 @@ impl Ssh {
         while ended.changed().await.is_ok() {}
     }
 
-    /// Open a connection from the server to somewhere it can reach.
-    pub async fn direct(&self, host: &str, port: u16) -> Result<Channel<client::Msg>> {
-        self.direct_with_limit(host, port, DIRECT_TIME, LATE_TIME).await
+    /// Open a connection from the server to somewhere it can reach. The stream is a user of this connection
+    /// like any copy of it: while it lives, a request the server never answers doesn't end the connection.
+    pub async fn direct(&self, host: &str, port: u16) -> Result<AnyStream> {
+        let io = self.direct_with_limit(host, port, DIRECT_TIME, LATE_TIME).await?.into_stream();
+        Ok(Box::new(Holding { io, _keep: self.clone() }))
     }
 
     async fn direct_with_limit(
@@ -1055,7 +1057,7 @@ impl Ssh {
         late: Duration,
     ) -> Result<tokio::sync::oneshot::Receiver<std::result::Result<PendingChannel, russh::Error>>> {
         let waiting = PendingOpen::claim(&self.shared)
-            .ok_or_else(|| Error::Connect(format!("{}: the server isn't answering", self.target.host)))?;
+            .ok_or_else(|| Error::Connect(format!("{}{NOT_ANSWERING}", self.target.host)))?;
         let (send, receive) = tokio::sync::oneshot::channel();
         let users = Arc::downgrade(&self.users);
         // This copy is not a user: it only sees the request through.
@@ -1070,28 +1072,8 @@ impl Ssh {
                     None => ssh.handle.channel_open_session().await,
                 }
             };
-            tokio::pin!(open);
-            let result = loop {
-                match tokio::time::timeout(late, &mut open).await {
-                    Ok(result) => break result,
-                    // Whoever asked shares the connection with terminals, commands, files and forwards: it is
-                    // ended only when nothing else uses it.
-                    Err(_) if users.strong_count() > 0 => {}
-                    // russh keeps a channel confirmed after its request was dropped, with nothing left that
-                    // could close it, so the request is never dropped while the connection goes on. A server
-                    // silent this long, on a connection nobody uses, has it ended instead: the request is
-                    // listened to until the connection is gone, not only until it was asked to go.
-                    Err(_) => {
-                        let end = ssh.end();
-                        tokio::pin!(end);
-                        tokio::select! {
-                            biased;
-                            result = &mut open => break result,
-                            () = &mut end => return,
-                        }
-                    }
-                }
-            };
+            let used = || users.strong_count() > 0;
+            let Some(result) = answer_or_end(open, late, used, ssh.end()).await else { return };
             let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
         });
         Ok(receive)
@@ -1101,12 +1083,6 @@ impl Ssh {
     async fn session_channel(&self) -> Result<Channel<client::Msg>> {
         let mut pending = self.open_channel(None, LATE_TIME)?.await.map_err(|_| Error::Cancelled)??;
         pending.0.take().ok_or(Error::Cancelled)
-    }
-
-    /// The same, as a stream that keeps this connection open.
-    pub async fn direct_stream(&self, host: &str, port: u16) -> Result<AnyStream> {
-        let io = self.direct(host, port).await?.into_stream();
-        Ok(Box::new(Holding { io, _keep: self.clone() }))
     }
 
     /// Open a terminal (a login shell, or one command).
@@ -1360,6 +1336,41 @@ impl Ssh {
             let _ = tokio::time::timeout(CLOSE_TIME, self.closed()).await;
         }
     }
+}
+
+/// How [`Error::Connect`] ends, after the host, when the server already owes answers to as many requests as
+/// one connection may have waiting. The words are found by this, to be said in the person's language.
+pub const NOT_ANSWERING: &str = ": the server isn't answering";
+
+/// Waits for the server's answer to a request, however late it comes; `None` when the connection was ended
+/// instead. Whoever asked shares the connection with terminals, commands, files and forwards, so a server
+/// silent for `late` ends it only once nothing is `used` of it any more. russh keeps a channel confirmed after
+/// its request was dropped, with nothing left that could close it, so the request is never dropped while the
+/// connection goes on: it is listened to until `end` is done and the connection gone, not only until it was
+/// asked to go. An answer that comes while it is being ended doesn't stop that, or a connection whose goodbye
+/// can't be sent would stay as it is; the answer is kept, with the channel it may bring, until the end.
+async fn answer_or_end<T>(
+    open: impl Future<Output = T>,
+    late: Duration,
+    used: impl Fn() -> bool,
+    end: impl Future<Output = ()>,
+) -> Option<T> {
+    tokio::pin!(open);
+    loop {
+        match tokio::time::timeout(late, &mut open).await {
+            Ok(answer) => return Some(answer),
+            Err(_) if used() => {}
+            Err(_) => break,
+        }
+    }
+    tokio::pin!(end);
+    let _answer = tokio::select! {
+        biased;
+        answer = &mut open => answer,
+        () = &mut end => return None,
+    };
+    end.await;
+    None
 }
 
 /// The most requests for channels one connection may have waiting for the server's answer. A server that
@@ -1866,10 +1877,12 @@ mod tests {
         }
         // Neither kind of channel is asked for any more, and nobody is kept waiting to hear so.
         let session = tokio::time::timeout(Duration::from_secs(2), ssh.session_channel()).await.unwrap();
-        assert!(matches!(session, Err(Error::Connect(_))));
+        // Said in words the window knows, with the host before them, so they can be put in another language.
+        let words = format!("127.0.0.1{NOT_ANSWERING}");
+        assert!(matches!(session, Err(Error::Connect(said)) if said == words));
         let onwards =
             tokio::time::timeout(Duration::from_secs(2), ssh.direct("example.com", 80)).await.unwrap();
-        assert!(matches!(onwards, Err(Error::Connect(_))));
+        assert!(matches!(onwards, Err(Error::Connect(said)) if said == words));
         assert!(!ssh.is_closed());
         // An answer makes room for another request.
         delayed.started.notified().await;
@@ -1883,6 +1896,79 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(5), room).await.unwrap();
         drop(ssh.open_channel(None, LATE_TIME).unwrap());
         ssh.close().await;
+    }
+
+    #[tokio::test]
+    async fn an_answer_that_comes_while_the_connection_is_ended_does_not_stop_that() {
+        use std::sync::atomic::{AtomicBool, Ordering::SeqCst};
+        /// Notes, when it is let go, whether the connection had been ended by then.
+        struct Answer(Arc<AtomicBool>, Arc<AtomicBool>);
+        impl Drop for Answer {
+            fn drop(&mut self) {
+                self.1.store(self.0.load(SeqCst), SeqCst);
+            }
+        }
+        let (ended, kept_until_then) = (Arc::new(AtomicBool::new(false)), Arc::new(AtomicBool::new(false)));
+        let short = Duration::from_millis(50);
+        // The answer comes after the wait is over and the ending has begun, but before it is done.
+        let open = {
+            let answer = Answer(ended.clone(), kept_until_then.clone());
+            async move {
+                tokio::time::sleep(short * 2).await;
+                answer
+            }
+        };
+        let end = {
+            let ended = ended.clone();
+            async move {
+                tokio::time::sleep(short * 4).await;
+                ended.store(true, SeqCst);
+            }
+        };
+        assert!(answer_or_end(open, short, || false, end).await.is_none());
+        assert!(ended.load(SeqCst), "ending the connection went on to its end");
+        assert!(kept_until_then.load(SeqCst), "the channel was kept until the connection was gone");
+    }
+
+    #[tokio::test]
+    async fn an_answer_in_time_or_on_a_connection_still_used_is_given_to_whoever_asked() {
+        let short = Duration::from_millis(50);
+        let never = std::future::pending::<()>();
+        assert_eq!(answer_or_end(async { 1 }, short, || false, never).await, Some(1));
+        let late = async {
+            tokio::time::sleep(short * 3).await;
+            2
+        };
+        let end = async { panic!("a connection something uses is not ended") };
+        assert_eq!(answer_or_end(late, short, || true, end).await, Some(2));
+    }
+
+    #[tokio::test]
+    async fn a_stream_onwards_keeps_its_connection_from_being_ended() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let (ssh, delayed) = delayed_server().await;
+        let copy = ssh.clone();
+        let opening = tokio::spawn(async move { copy.direct("example.com", 80).await });
+        delayed.started.notified().await;
+        delayed.release.notify_one();
+        let stream = opening.await.unwrap().unwrap();
+        // A request the server never answers, and nothing left of the connection but the stream.
+        delayed.silent_session.store(true, SeqCst);
+        let short = Duration::from_millis(100);
+        drop(ssh.open_channel(None, short).unwrap());
+        delayed.started.notified().await;
+        let ended = ssh.shared.ended.lock().unwrap().clone().unwrap();
+        drop(ssh);
+        // Far longer than the wait.
+        tokio::time::sleep(short * 5).await;
+        assert!(ended.has_changed().is_ok(), "the stream still uses the connection");
+        drop(stream);
+        // Only ever an error: when the connection, which holds the other end, is gone.
+        let gone = async move {
+            let mut ended = ended;
+            while ended.changed().await.is_ok() {}
+        };
+        tokio::time::timeout(Duration::from_secs(5), gone).await.unwrap();
     }
 
     /// A network that can stop taking anything, and says when its connection is let go.

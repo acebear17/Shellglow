@@ -149,6 +149,8 @@ async fn a_failed_copy_continues_where_it_stopped() {
     assert_eq!((status.state, status.files_done), (JobState::Done, 2));
     assert_eq!(status.bytes, status.total_bytes);
     assert_eq!(f.b.get("/s/big").unwrap(), big);
+    // Looking at what was there left nothing open, at either end.
+    assert_eq!((f.a.open_readers(), f.b.open_readers()), (vec![], vec![]));
 }
 
 #[tokio::test]
@@ -169,6 +171,7 @@ async fn a_retry_does_not_continue_a_file_someone_else_wrote_since() {
     // Written afresh: none of the other writer's bytes are under this file's end.
     assert_eq!(f.b.get("/big").unwrap(), big);
     assert_eq!(status.bytes, status.total_bytes);
+    assert_eq!((f.a.open_readers(), f.b.open_readers()), (vec![], vec![]));
 }
 
 #[tokio::test]
@@ -274,6 +277,19 @@ async fn a_server_with_a_replaced_key_is_still_the_same_place() {
     assert!(f.queue.keep(&new, "/f").is_err());
     drop(held);
     drop(f.queue.keep(&new, "/f").unwrap());
+}
+
+#[tokio::test]
+async fn two_logins_on_one_way_to_a_server_do_not_write_one_file_at_once() {
+    let f = fixture(1);
+    // As SFTP names a place: by the server's key with the login, and by the way to it without.
+    let (ana, bo) = (f.b.rekeyed("key ana", "way"), f.b.rekeyed("key bo", "way"));
+    let held = f.queue.keep(&ana, "/shared/f").unwrap();
+    assert!(f.queue.keep(&bo, "/shared/f").is_err());
+    // The same key reached another way may show another login files of its own.
+    drop(f.queue.keep(&f.b.rekeyed("key bo", "another way"), "/shared/f").unwrap());
+    drop(held);
+    drop(f.queue.keep(&bo, "/shared/f").unwrap());
 }
 
 #[tokio::test]

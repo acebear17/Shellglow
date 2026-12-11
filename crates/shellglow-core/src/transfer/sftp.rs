@@ -262,8 +262,10 @@ impl Sftp {
     }
     pub async fn open(ssh: &Ssh, label: &str) -> Result<Self> {
         let mut files = Self::over(ssh.subsystem("sftp").await?, label).await?;
-        // Each login may be shown other files under the same paths, so both names carry it.
-        files.route = Some(format!("{} {}", way_to(ssh.target()), ssh.target().user));
+        // One way to a server is one place whoever signs in: two logins there may well write the same file,
+        // and nothing tells from here whether they do. The key is the same place only for the same login,
+        // because servers reached two ways that share a key may show each login other files.
+        files.route = Some(way_to(ssh.target()));
         if let Some(key) = ssh.host_key() {
             files.server = format!("sftp {key} {}", ssh.target().user);
         }
@@ -377,6 +379,14 @@ impl FileSystem for Sftp {
                 let _ = f.close().await;
             }
             Ok(buf)
+        })
+    }
+    fn done_reading<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let kept = self.reading.lock().await.remove(path);
+            if let Some((file, _)) = kept {
+                let _ = file.close().await;
+            }
         })
     }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
@@ -643,8 +653,79 @@ mod identity {
         assert!(shared(&old, &new));
         let elsewhere = files(way_in(1).await, "ana").await;
         assert!(!shared(&old, &elsewhere));
-        // Another login there may be shown other files, so it holds nothing of this one.
-        assert!(!shared(&new, &files(port, "bo").await));
+    }
+
+    #[tokio::test]
+    async fn another_login_shares_the_way_to_a_server_but_not_its_key() {
+        let (one, two) = (way_in(1).await, way_in(1).await);
+        let all = |f: &Sftp| [vec![f.identity()], f.other_identities()].concat();
+        let shared = |a: &Sftp, b: &Sftp| all(a).iter().any(|x| all(b).contains(x));
+        let ana = files(one, "ana").await;
+        // The same way in: both may write one file, so one holds it against the other.
+        assert!(shared(&ana, &files(one, "bo").await));
+        // Another way to the same key may show another login other files, so it holds nothing of this one.
+        assert!(!shared(&ana, &files(two, "bo").await));
+        assert!(shared(&ana, &files(two, "ana").await));
+    }
+
+    /// Serves one file of twelve bytes under every name, and counts the handles on it that are open.
+    struct OneFile(Arc<AtomicUsize>);
+    impl russh_sftp::server::Handler for OneFile {
+        type Error = StatusCode;
+        fn unimplemented(&self) -> StatusCode {
+            StatusCode::OpUnsupported
+        }
+        async fn open(
+            &mut self,
+            id: u32,
+            _: russh_sftp::protocol::SftpString,
+            _: OpenFlags,
+            _: russh_sftp::protocol::FileAttributes,
+        ) -> std::result::Result<russh_sftp::protocol::Handle, StatusCode> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(russh_sftp::protocol::Handle { id, handle: String::from("file").into() })
+        }
+        async fn read(
+            &mut self,
+            id: u32,
+            _: russh_sftp::protocol::SftpHandle,
+            offset: u64,
+            len: u32,
+        ) -> std::result::Result<russh_sftp::protocol::Data, StatusCode> {
+            let all = b"twelve bytes";
+            let from = usize::try_from(offset).unwrap_or(usize::MAX).min(all.len());
+            let to = from.saturating_add(len as usize).min(all.len());
+            match all.get(from..to) {
+                Some(data) if !data.is_empty() => Ok(russh_sftp::protocol::Data { id, data: data.to_vec() }),
+                _ => Err(StatusCode::Eof),
+            }
+        }
+        async fn close(
+            &mut self,
+            id: u32,
+            _: russh_sftp::protocol::SftpHandle,
+        ) -> std::result::Result<russh_sftp::protocol::Status, StatusCode> {
+            self.0.fetch_sub(1, Ordering::SeqCst);
+            Ok(russh_sftp::protocol::Status {
+                id,
+                status_code: StatusCode::Ok,
+                error_message: "Ok".into(),
+                language_tag: "en-US".into(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reader_kept_for_the_next_piece_is_closed_when_reading_is_done() {
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let open = Arc::new(AtomicUsize::new(0));
+        russh_sftp::server::run(far, OneFile(open.clone())).await;
+        let files = Sftp::over(Box::new(near), "web-01").await.unwrap();
+        // All that was asked for came, so the file stays open on the server for the next piece.
+        assert_eq!(files.read("/file", 0, 6).await.unwrap(), b"twelve");
+        assert_eq!(open.load(Ordering::SeqCst), 1);
+        files.done_reading("/file").await;
+        assert_eq!(open.load(Ordering::SeqCst), 0);
     }
 
     #[test]

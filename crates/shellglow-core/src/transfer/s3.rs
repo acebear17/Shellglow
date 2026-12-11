@@ -906,6 +906,9 @@ impl FileSystem for S3Fs {
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
         Box::pin(self.read_at(path, offset, len))
     }
+    fn done_reading<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async move { lock(&self.readers).retain(|r| r.path != path) })
+    }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.write_at(path, offset, data))
     }
