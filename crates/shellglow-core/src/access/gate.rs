@@ -587,11 +587,6 @@ impl Gate {
         lock(&self.permissions).closed(self.now()).or(self.workspace.locked().then_some(LOCKED))
     }
 
-    /// Whether policy lets this program use AI access at all (`None`: one without a key).
-    pub fn allows_program(&self, program: Option<&str>) -> bool {
-        lock(&self.permissions).policy_allows_program(program)
-    }
-
     /// Why nothing is allowed for this program right now, if so: also when policy shuts it out, as it can
     /// the program `web`, or any program it doesn't list.
     pub fn closed_for(&self, program: Option<&str>) -> Option<&'static str> {

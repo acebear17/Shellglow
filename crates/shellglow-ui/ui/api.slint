@@ -26,7 +26,8 @@ export struct SnippetRow { id: string, title: string, detail: string, package: s
 export struct KeyRow { id: string, title: string, detail: string, public: string }
 export struct PlainRow { id: string, title: string, detail: string, on: bool, icon: string }
 // An AI program on this computer. busy: connecting or disconnecting right now.
-export struct AssistantRow { id: string, title: string, detail: string, on: bool, busy: bool }
+// lasting: what it is busy with can't be taken back (disconnecting a program policy leaves out).
+export struct AssistantRow { id: string, title: string, detail: string, on: bool, busy: bool, lasting: bool }
 export struct ResultRow { host: string, text: string, ok: bool, running: bool }
 export struct PaletteRow { id: string, title: string, detail: string, icon: string }
 // A line of Settings' menu (ADR 0033): a group's heading, which is only words, or a page by its number.

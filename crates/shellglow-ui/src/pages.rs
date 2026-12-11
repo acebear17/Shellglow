@@ -1522,6 +1522,7 @@ impl Ui {
             detail: self.say(word, name, "").into(),
             on: connected,
             busy: working.is_some(),
+            lasting: matches!(working, Some((false, _))) && !self.core.program_allowed(Some(id)),
         }
     }
     /// Something the AI access page shows changed in the core (a program came in, the kill switch, a call on
@@ -1560,7 +1561,11 @@ impl Ui {
     /// pressed again meanwhile, it is taken back and the program is left as it was.
     pub fn ai_connect(&self, id: &str, on: bool) {
         let working = self.state.borrow().ai_working.get(id).cloned();
-        if let Some((_, cancel)) = working {
+        if let Some((connecting, cancel)) = working {
+            // Disconnecting a program policy leaves out can't be taken back: connecting it again is refused.
+            if !connecting && !self.core.program_allowed(Some(id)) {
+                return;
+            }
             cancel.store(true, Ordering::SeqCst);
             return self.mark_assistants();
         }

@@ -127,9 +127,13 @@ impl Core {
         }
     }
     /// Whether this program may use AI access at all (`None`: one without a key). What the AI access page offers
-    /// to connect follows it.
+    /// to connect follows it. Read from the settings by the gate's own rule, without building the gate, which
+    /// reads the whole record: the window asks this on its own thread.
     pub fn program_allowed(&self, id: Option<&str>) -> bool {
-        self.gate().is_ok_and(|g| g.allows_program(id))
+        let only = self.ai_policy().allowed_programs;
+        let mut p = PermissionSet::new();
+        drop(p.tighten(&AccessPolicy { allowed_programs: only, ..AccessPolicy::default() }));
+        p.policy_allows_program(id)
     }
     pub fn grants(&self) -> Vec<Grant> {
         self.store.setting("ai.grants").ok().flatten().unwrap_or_default()
@@ -785,6 +789,19 @@ mod tests {
         assert!(gate.closed_for(Some(WEB)).is_some());
         let r = gate.call_from("web", Some(WEB), "list_hosts", serde_json::json!({})).await;
         assert!(matches!(r, Err(Error::Denied(_))));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn asking_whether_a_program_is_allowed_does_not_open_the_record() {
+        let dir = profile();
+        let c = core(&dir);
+        let only = shellglow_policy::Value::List(vec!["codex".into()]);
+        c.settings.set("ai_access.allowed_programs", only).unwrap();
+        assert!(c.program_allowed(Some("codex")) && !c.program_allowed(Some("cursor")));
+        assert!(!c.program_allowed(None) && c.program_allowed(Some(WEB)));
+        // The gate reads the whole record when it is built: the window asks this on its own thread.
+        assert!(c.gate.get().is_none());
         let _ = std::fs::remove_dir_all(dir);
     }
 

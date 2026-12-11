@@ -2908,6 +2908,20 @@ fn programs_policy_leaves_out_are_not_offered_but_one_connected_can_still_be_dis
     assert_eq!(ids(ui.api().get_assistants()), ["windsurf"]);
     // Without `other`, the command for a program set up by hand isn't offered either.
     assert!(!ui.api().get_ai_keyless() && ui.api().get_ai_limited());
+    // Disconnecting one it leaves out can't be taken back, since connecting it again would be refused: Cancel is
+    // greyed out and pressing it changes nothing. Disconnecting one it allows still can be.
+    for (id, lasting) in [("windsurf", true), ("codex", false)] {
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        ui.state.borrow_mut().ai_working.insert(id.into(), (false, cancel.clone()));
+        ui.show_assistants(vec![row(id, true)]);
+        // The page works the row out again from what is under way.
+        ui.api().set_page("ai".into());
+        ui.ai_live();
+        assert_eq!(ui.api().get_assistants().row_data(0).map(|r| (r.busy, r.lasting)), Some((true, lasting)));
+        ui.ai_connect(id, false);
+        assert_eq!(cancel.load(std::sync::atomic::Ordering::SeqCst), !lasting, "{id}");
+        ui.state.borrow_mut().ai_working.remove(id);
+    }
 }
 
 #[test]
