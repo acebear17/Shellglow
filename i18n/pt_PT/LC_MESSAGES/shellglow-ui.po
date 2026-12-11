@@ -1889,6 +1889,10 @@ msgid "{} isn't answering: too many requests are still waiting for an answer"
 msgstr "{} não responde: demasiados pedidos ainda aguardam resposta"
 
 msgctxt "Words"
+msgid "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}"
+msgstr "Outro item ficou com o nome de uma transferência que um programa de IA cancelou e não pôde ser reposto nesse nome. Foi mantido e está em {}"
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Não permitido. {}"
 

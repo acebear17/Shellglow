@@ -100,6 +100,11 @@ pub enum Toast {
     Error(String),
 }
 
+/// How a [`Toast::Warning`] starts when something took the name of a download an AI program had cancelled,
+/// couldn't be given the name back, and was left beside it instead; where it was left follows. The words are
+/// found by this, to be said in the person's language.
+pub const LEFT_BESIDE: &str = "what took the name of a cancelled download couldn't go back to it, and is at ";
+
 type Tell = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// A question from a connection, waiting for the person.

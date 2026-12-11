@@ -2717,6 +2717,11 @@ msgctxt "Words"
 msgid "{} isn't answering: too many requests are still waiting for an answer"
 msgstr ""
 
+#: ui/api.slint:1220
+msgctxt "Words"
+msgid "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}"
+msgstr ""
+
 #: ui/api.slint:1217
 msgctxt "Words"
 msgid "Not allowed. {}"

@@ -772,6 +772,13 @@ impl Ui {
             _ => why.to_string(),
         }
     }
+    /// A warning from the engine, in the person's language where its words are known.
+    pub fn warning_words(&self, warning: &str) -> String {
+        match warning.strip_prefix(shellglow_core::engine::LEFT_BESIDE) {
+            Some(at) if !at.is_empty() => self.say("left-beside", at, ""),
+            _ => warning.to_string(),
+        }
+    }
 
     /// Begin a run of some kind of work; older ones don't count any more.
     pub fn begin_run(&self, kind: &'static str) -> u32 {
@@ -1679,7 +1686,7 @@ impl Ui {
             Event::Monitor(id) => self.within(self.win_of(&id), || self.refresh_load()),
             Event::Log(id, line) => self.connection_log(&id, &line),
             Event::Toast(Toast::Done(t)) => self.toast(&t, 0),
-            Event::Toast(Toast::Warning(t)) => self.toast(&t, 1),
+            Event::Toast(Toast::Warning(t)) => self.toast(&self.warning_words(&t), 1),
             Event::Toast(Toast::Error(t)) => self.toast(&t, 2),
             Event::Locked => {
                 // What the password managers listed goes with the lock.

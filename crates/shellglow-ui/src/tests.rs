@@ -2298,6 +2298,30 @@ fn a_server_that_owes_too_many_answers_is_said_by_the_window() {
 }
 
 #[test]
+fn what_was_left_beside_a_cancelled_download_is_said_by_the_window() {
+    let w = world();
+    let warning = format!("{}/home/ana/report.displaced-01234567", shellglow_core::engine::LEFT_BESIDE);
+    let said = "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at /home/ana/report.displaced-01234567";
+    assert_eq!(w.ui.warning_words(&warning), said);
+    // As the engine's own toast, it is shown in those words.
+    w.ui.event(shellglow_core::engine::Event::Toast(shellglow_core::engine::Toast::Warning(warning)));
+    assert!(w.ui.api().get_toasts().iter().any(|t| t.text == said));
+    // Other warnings are kept as they were said.
+    assert_eq!(w.ui.warning_words("web-01: it was refused"), "web-01: it was refused");
+    for language in ["de", "fr", "pt_PT"] {
+        let catalogue =
+            format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
+        let catalogue = std::fs::read_to_string(catalogue).unwrap().replace("\r\n", "\n");
+        let entry = "msgid \"Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}\"\nmsgstr \"";
+        let translated = catalogue.split_once(entry).expect(language).1;
+        assert!(
+            !translated.starts_with('"') && translated.lines().next().unwrap().contains("{}"),
+            "{language}"
+        );
+    }
+}
+
+#[test]
 fn a_pane_becomes_a_tab_and_a_tab_goes_back_beside_another() {
     let w = world();
     let ui = &w.ui;

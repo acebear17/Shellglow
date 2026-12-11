@@ -46,6 +46,20 @@ impl Core {
         });
         Ok(())
     }
+    /// Says that what took the name of a cancelled download couldn't be given the name back, and where it was
+    /// left: to the person, and in the record of AI access, which is kept. Nothing else would say it: the call
+    /// it happened in was cancelled or has failed for another reason, and nothing is written through `log`.
+    pub(crate) fn left_beside(&self, at: &std::path::Path) {
+        let at = at.display().to_string();
+        if let Some(gate) = self.gate.get() {
+            let _ = gate.audit().record(NewEntry {
+                detail: Some(at.clone()),
+                reason: Some("what took the name of a cancelled download couldn't go back to it".into()),
+                ..NewEntry::new(0, Event::Control, "download", "download_file")
+            });
+        }
+        self.tell(super::Event::Toast(super::Toast::Warning(format!("{}{at}", super::LEFT_BESIDE))));
+    }
     /// The one door for AI programs. Built on first use.
     pub fn gate(&self) -> Result<Arc<Gate>> {
         if let Some(g) = self.gate.get() {
@@ -527,7 +541,14 @@ impl Workspace for AiWorkspace {
             }
             // New, never replacing or following anything already there.
             let path = local.to_path_buf();
-            let mut file = tokio::task::spawn_blocking(move || Download::create(path))
+            // The cleanup may run after this call was cancelled, when nothing is answered any more.
+            let core = self.0.clone();
+            let left: Left = Box::new(move |at| {
+                if let Some(core) = core.upgrade() {
+                    core.left_beside(at);
+                }
+            });
+            let mut file = tokio::task::spawn_blocking(move || Download::create(path, left))
                 .await
                 .map_err(|e| Error::Store(e.to_string()))??;
             async {
@@ -585,21 +606,35 @@ const MAX_TRANSFER: u64 = 256 << 20;
 /// How much is moved at a time.
 const CHUNK: usize = 256 << 10;
 
+/// Told where something that took a download's name was left, when it couldn't be given the name back.
+type Left = Box<dyn Fn(&std::path::Path) + Send>;
+
 /// A newly created download is removed on errors and cancellation, including cancellation during creation.
 struct Download {
     file: Option<std::fs::File>,
     path: std::path::PathBuf,
     keep: bool,
+    #[cfg(unix)]
+    left: Left,
 }
 impl Download {
-    fn create(path: std::path::PathBuf) -> Result<Self> {
+    fn create(path: std::path::PathBuf, left: Left) -> Result<Self> {
         let mut options = std::fs::OpenOptions::new();
         options.write(true).create_new(true);
         // Shared for reading and writing but not deleting: nothing can move it or take its name while it is open.
         #[cfg(windows)]
         std::os::windows::fs::OpenOptionsExt::share_mode(&mut options, 0x1 | 0x2);
         let file = options.open(&path)?;
-        Ok(Self { file: Some(file), path, keep: false })
+        // Elsewhere (Windows) nothing can take an open download's name, so nothing is ever left beside it.
+        #[cfg(not(unix))]
+        drop(left);
+        Ok(Self {
+            file: Some(file),
+            path,
+            keep: false,
+            #[cfg(unix)]
+            left,
+        })
     }
     fn writer(&mut self) -> Result<&mut std::fs::File> {
         self.file.as_mut().ok_or(Error::Cancelled)
@@ -607,6 +642,23 @@ impl Download {
     fn keep(mut self) {
         self.keep = true;
     }
+    /// Removes the download while its name is still its own, and tells where anything else was left.
+    #[cfg(unix)]
+    fn remove(&mut self, steps: impl FnMut(Step)) {
+        let Some(file) = self.file.take() else { return };
+        if let Some(left) = remove_if_ours(&file, &self.path, steps) {
+            (self.left)(&left);
+        }
+    }
+}
+/// How far a removal has come, for what happens beside it just then.
+#[cfg(unix)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Step {
+    /// The name was seen to be the download's.
+    Looked,
+    /// What had the name was moved aside, and is not the download.
+    Aside,
 }
 /// Whether `path` names the open `file`, not another put there since.
 #[cfg(unix)]
@@ -617,24 +669,33 @@ fn still_at(file: &std::fs::File, path: &std::path::Path) -> bool {
 }
 /// Removes `path` while it still names `file`. The system has no way to do both at once, so what has the name
 /// is first moved beside it and looked at again there: one that took the name in between is put back, or stays
-/// beside it where it can't be, but never removed. `between` runs after the first look.
+/// beside it where it can't be, but never removed. Where it stays is given back, to be told. `steps` hears
+/// how far this has come.
 #[cfg(unix)]
-fn remove_if_ours(file: &std::fs::File, path: &std::path::Path, between: impl FnOnce()) {
+fn remove_if_ours(
+    file: &std::fs::File,
+    path: &std::path::Path,
+    mut steps: impl FnMut(Step),
+) -> Option<std::path::PathBuf> {
     if !still_at(file, path) {
-        return;
+        return None;
     }
-    between();
-    let Some(aside) = move_aside(path, || random_hex(4)) else { return };
+    steps(Step::Looked);
+    let aside = move_aside(path, || random_hex(4))?;
     if still_at(file, &aside) {
         let _ = std::fs::remove_file(&aside);
-    } else {
-        put_back(&aside, path);
+        return None;
     }
+    steps(Step::Aside);
+    put_back(&aside, path)
 }
 /// Moves what `path` names to a name beside it that nothing has, and says which: `report` becomes
 /// `report.displaced-` and a tag from `tags`. Never a hidden name, and one that says what it was called: should
 /// this process end before it is removed or put back, its owner finds it right where it was. Nothing already
-/// under such a name is replaced: another tag is asked for. With no name to be had, nothing is moved.
+/// under such a name is replaced: the move itself refuses a name that is taken, and another tag is asked for.
+/// On Linux that is one step, so not even something made there in the same instant is replaced
+/// (`shellglow_osbind::rename_no_replace` says what is done where the system can't). With no name to be had,
+/// nothing is moved.
 #[cfg(unix)]
 fn move_aside(
     path: &std::path::Path,
@@ -643,9 +704,10 @@ fn move_aside(
     let was = path.file_name()?.to_string_lossy().into_owned();
     for _ in 0..DISPLACED_TRIES {
         let aside = path.with_file_name(displaced_name(&was, &tags()?));
-        // A rename replaces what is there, so only to a name nothing has.
-        if std::fs::symlink_metadata(&aside).is_err_and(|e| e.kind() == std::io::ErrorKind::NotFound) {
-            return std::fs::rename(path, &aside).ok().map(|()| aside);
+        match shellglow_osbind::rename_no_replace(path, &aside) {
+            Ok(()) => return Some(aside),
+            Err(taken) if taken.kind() == std::io::ErrorKind::AlreadyExists => {}
+            Err(_) => return None,
         }
     }
     None
@@ -660,47 +722,31 @@ fn random_hex(bytes: usize) -> Option<String> {
 /// How many names are tried for what is moved aside, when the one made for it is taken.
 #[cfg(unix)]
 const DISPLACED_TRIES: usize = 16;
-/// Gives back what took the name while it was looked at, never over what has the name by now. What can't go
-/// back stays beside the name where it was moved aside, which is not hidden and says what it was called, and
-/// the log says where that is.
+/// Gives back what took the name while it was looked at, never over what has the name by now, whatever that
+/// is: the move refuses a name that is taken (`shellglow_osbind::rename_no_replace`, in one step on Linux).
+/// What can't go back stays beside the name where it was moved aside, which is not hidden and says what it was
+/// called, and that place is given back, to be told.
 #[cfg(unix)]
-fn put_back(aside: &std::path::Path, path: &std::path::Path) {
-    let folder = std::fs::symlink_metadata(aside).is_ok_and(|m| m.is_dir());
-    if let Err(why) = move_to_free_name(aside, path, folder) {
-        log::warn!(
-            "what took the place of a cancelled download couldn't go back to its name, and stays at {}: {why}",
-            aside.display()
-        );
-    }
-}
-/// Moves `from` to `to` only while nothing has that name. A file goes by a link, which the system refuses
-/// over anything. A folder can't be linked, and a rename would replace an empty folder made there meanwhile,
-/// so the name is first taken with an empty folder of our own, which fails when anything has it: that folder
-/// is all the rename then replaces.
-#[cfg(unix)]
-fn move_to_free_name(from: &std::path::Path, to: &std::path::Path, folder: bool) -> std::io::Result<()> {
-    if !folder {
-        std::fs::hard_link(from, to)?;
-        let _ = std::fs::remove_file(from);
-        return Ok(());
-    }
-    std::fs::create_dir(to)?;
-    std::fs::rename(from, to).inspect_err(|_| {
-        // Only while it is still empty: something put into it meanwhile stays.
-        let _ = std::fs::remove_dir(to);
-    })
+fn put_back(aside: &std::path::Path, path: &std::path::Path) -> Option<std::path::PathBuf> {
+    shellglow_osbind::rename_no_replace(aside, path).err().map(|_| aside.to_path_buf())
 }
 /// The most bytes one name may have on the file systems of Unix.
 #[cfg(any(unix, test))]
 const NAME_MAX: usize = 255;
-/// `was` with `.displaced-` and `tag` after it. The whole name fits in what a name may have, in bytes: a long
-/// one loses its end, at a whole character, so the tag always has room.
+/// What goes in front of a name that starts with a dot, which hides it.
+#[cfg(any(unix, test))]
+const SHOWN: &str = "hidden";
+/// `was` with `.displaced-` and `tag` after it, and `hidden` before it when it starts with a dot, so that it
+/// is never a hidden name: `.report` becomes `hidden.report.displaced-` and the tag. The whole name fits in what
+/// a name may have, in bytes: a long one loses its end, at a whole character, so what is put before and after
+/// it always has room.
 #[cfg(any(unix, test))]
 fn displaced_name(was: &str, tag: &str) -> String {
+    let prefix = if was.starts_with('.') { SHOWN } else { "" };
     let suffix = format!(".displaced-{tag}");
-    let room = NAME_MAX.saturating_sub(suffix.len()).min(was.len());
+    let room = NAME_MAX.saturating_sub(prefix.len() + suffix.len()).min(was.len());
     let end = (0..=room).rev().find(|at| was.is_char_boundary(*at)).unwrap_or(0);
-    format!("{}{suffix}", was.get(..end).unwrap_or_default())
+    format!("{prefix}{}{suffix}", was.get(..end).unwrap_or_default())
 }
 /// Elsewhere (Windows) the name can't be taken from an open download, which has just been closed.
 #[cfg(not(unix))]
@@ -710,14 +756,15 @@ fn remove_if_ours(file: std::fs::File, path: &std::path::Path) {
 }
 impl Drop for Download {
     fn drop(&mut self) {
-        let Some(file) = self.file.take() else { return };
         if self.keep {
             return;
         }
         #[cfg(unix)]
-        remove_if_ours(&file, &self.path, || {});
+        self.remove(|_| {});
         #[cfg(not(unix))]
-        remove_if_ours(file, &self.path);
+        if let Some(file) = self.file.take() {
+            remove_if_ours(file, &self.path);
+        }
     }
 }
 
@@ -742,7 +789,7 @@ mod tests {
         use std::io::Write;
         let dir = profile();
         let path = dir.join("partial");
-        let mut download = Download::create(path.clone()).unwrap();
+        let mut download = Download::create(path.clone(), Box::new(|_| {})).unwrap();
         download.writer().unwrap().write_all(b"partial").unwrap();
         let (ready, waiting) = tokio::sync::oneshot::channel();
         let task = tokio::spawn(async move {
@@ -755,7 +802,7 @@ mod tests {
         assert!(task.await.unwrap_err().is_cancelled());
         assert!(!path.exists());
         std::fs::write(&path, "existing").unwrap();
-        assert!(Download::create(path.clone()).is_err());
+        assert!(Download::create(path.clone(), Box::new(|_| {})).is_err());
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "existing");
         std::fs::remove_dir_all(dir).unwrap();
     }
@@ -766,10 +813,13 @@ mod tests {
         let path = dir.join("report");
         let file = std::fs::File::create(&path).unwrap();
         // Another file takes the name right after it was looked at.
-        remove_if_ours(&file, &path, || {
-            std::fs::rename(&path, dir.join("aside")).unwrap();
-            std::fs::write(&path, "another").unwrap();
+        let left = remove_if_ours(&file, &path, |step| {
+            if step == Step::Looked {
+                std::fs::rename(&path, dir.join("aside")).unwrap();
+                std::fs::write(&path, "another").unwrap();
+            }
         });
+        assert_eq!(left, None);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "another");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
         std::fs::remove_dir_all(dir).unwrap();
@@ -780,11 +830,14 @@ mod tests {
         let dir = profile();
         let path = dir.join("report");
         let file = std::fs::File::create(&path).unwrap();
-        remove_if_ours(&file, &path, || {
-            std::fs::rename(&path, dir.join("aside")).unwrap();
-            std::fs::create_dir(&path).unwrap();
-            std::fs::write(path.join("inside"), "kept").unwrap();
+        let left = remove_if_ours(&file, &path, |step| {
+            if step == Step::Looked {
+                std::fs::rename(&path, dir.join("aside")).unwrap();
+                std::fs::create_dir(&path).unwrap();
+                std::fs::write(path.join("inside"), "kept").unwrap();
+            }
         });
+        assert_eq!(left, None);
         assert_eq!(std::fs::read_to_string(path.join("inside")).unwrap(), "kept");
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 2);
         std::fs::remove_dir_all(dir).unwrap();
@@ -810,7 +863,7 @@ mod tests {
             let found = if folder { aside.join("inside") } else { aside.clone() };
             assert_eq!(std::fs::read_to_string(found).unwrap(), "another");
             // And when it goes on, it is given back.
-            put_back(&aside, &path);
+            assert_eq!(put_back(&aside, &path), None);
             let back = if folder { path.join("inside") } else { path.clone() };
             assert_eq!(std::fs::read_to_string(back).unwrap(), "another");
             assert!(!aside.exists());
@@ -837,7 +890,8 @@ mod tests {
                 std::fs::write(&aside, "displaced").unwrap();
             }
             std::fs::write(&path, "newer").unwrap();
-            put_back(&aside, &path);
+            // Where it stays is given back, to be told.
+            assert_eq!(put_back(&aside, &path), Some(aside.clone()));
             assert_eq!(std::fs::read_to_string(&path).unwrap(), "newer");
             let found = if folder { aside.join("inside") } else { aside.clone() };
             assert_eq!(std::fs::read_to_string(found).unwrap(), "displaced");
@@ -902,12 +956,12 @@ mod tests {
         // Made after the name was last seen free. A rename alone would replace it, empty as it is.
         std::fs::create_dir(&path).unwrap();
         let newer = std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap());
-        let refused = move_to_free_name(&aside, &path, true).unwrap_err();
+        let refused = shellglow_osbind::rename_no_replace(&aside, &path).unwrap_err();
         assert_eq!(refused.kind(), std::io::ErrorKind::AlreadyExists);
         assert_eq!(std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap()), newer);
         assert_eq!(std::fs::read_to_string(aside.join("inside")).unwrap(), "older");
         // So what was moved aside stays beside it instead.
-        put_back(&aside, &path);
+        assert_eq!(put_back(&aside, &path), Some(aside.clone()));
         assert_eq!(std::os::unix::fs::MetadataExt::ino(&std::fs::metadata(&path).unwrap()), newer);
         assert_eq!(std::fs::read_dir(&path).unwrap().count(), 0);
         assert_eq!(std::fs::read_to_string(aside.join("inside")).unwrap(), "older");
@@ -926,7 +980,7 @@ mod tests {
         assert_eq!(std::fs::read_to_string(&aside).unwrap(), "another");
         assert!(!path.exists());
         // And goes back under the whole name.
-        put_back(&aside, &path);
+        assert_eq!(put_back(&aside, &path), None);
         assert_eq!(std::fs::read_to_string(&path).unwrap(), "another");
         assert!(!aside.exists());
         std::fs::remove_dir_all(dir).unwrap();
@@ -944,10 +998,97 @@ mod tests {
         assert_eq!(displaced_name(&"x".repeat(300), "01234567").len(), NAME_MAX);
     }
     #[test]
+    fn a_hidden_name_is_left_beside_under_one_that_shows() {
+        assert_eq!(displaced_name(".report", "01234567"), "hidden.report.displaced-01234567");
+        assert_eq!(displaced_name("..", "01234567"), "hidden...displaced-01234567");
+        // What is put before it counts too: 240 bytes after the dot would otherwise make 264.
+        let long = displaced_name(&format!(".{}", "界".repeat(80)), "01234567");
+        assert_eq!(long, format!("hidden.{}.displaced-01234567", "界".repeat(76)));
+        assert!(long.len() <= NAME_MAX);
+        assert_eq!(displaced_name(&format!(".{}", "x".repeat(300)), "01234567").len(), NAME_MAX);
+    }
+    #[cfg(unix)]
+    #[test]
+    fn a_hidden_file_that_took_the_name_is_moved_to_a_name_that_shows() {
+        let dir = profile();
+        // The second is 241 bytes: a name the system takes, with room for neither end.
+        for name in [".report".to_string(), format!(".{}", "界".repeat(80))] {
+            let path = dir.join(&name);
+            std::fs::write(&path, "another").unwrap();
+            let aside = move_aside(&path, || Some("01234567".into())).unwrap();
+            let called = aside.file_name().unwrap().to_str().unwrap();
+            assert!(called.starts_with("hidden.") && called.ends_with(".displaced-01234567"), "{called}");
+            assert!(called.len() <= NAME_MAX);
+            let names: Vec<_> = std::fs::read_dir(&dir).unwrap().map(|e| e.unwrap().file_name()).collect();
+            assert_eq!(names, [called]);
+            assert_eq!(std::fs::read_to_string(&aside).unwrap(), "another");
+            // And goes back under its own name, dot and all.
+            assert_eq!(put_back(&aside, &path), None);
+            assert_eq!(std::fs::read_to_string(&path).unwrap(), "another");
+            std::fs::remove_file(&path).unwrap();
+        }
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[cfg(unix)]
+    #[test]
+    fn what_cannot_go_back_after_a_cancelled_download_is_told_with_where_it_stays() {
+        let dir = profile();
+        let path = dir.join("report");
+        let told = Arc::new(Mutex::new(Vec::new()));
+        let hears = told.clone();
+        let mut download =
+            Download::create(path.clone(), Box::new(move |at| hears.lock().unwrap().push(at.to_path_buf())))
+                .unwrap();
+        download.remove(|step| match step {
+            // Another file takes the name right after it was looked at,
+            Step::Looked => {
+                std::fs::rename(&path, dir.join("partial")).unwrap();
+                std::fs::write(&path, "another").unwrap();
+            }
+            // and a third takes it again while that one is beside it.
+            Step::Aside => std::fs::write(&path, "newer").unwrap(),
+        });
+        drop(download);
+        let told = told.lock().unwrap().clone();
+        let [left] = told.as_slice() else { panic!("told once: {told:?}") };
+        assert!(left.file_name().unwrap().to_str().unwrap().starts_with("report.displaced-"));
+        assert_eq!(left.parent(), Some(dir.as_path()));
+        assert_eq!(std::fs::read_to_string(left).unwrap(), "another");
+        assert_eq!(std::fs::read_to_string(&path).unwrap(), "newer");
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[tokio::test]
+    async fn what_was_left_beside_a_cancelled_download_reaches_the_person_and_the_record() {
+        let dir = profile();
+        let said = Arc::new(Mutex::new(Vec::new()));
+        let hears = said.clone();
+        let c = core_telling(&dir, Arc::new(move |e| hears.lock().unwrap().push(e)));
+        let gate = c.gate().unwrap();
+        let left = dir.join("report.displaced-01234567");
+        c.left_beside(&left);
+        let words = format!("{}{}", crate::engine::LEFT_BESIDE, left.display());
+        let toasts: Vec<_> = said
+            .lock()
+            .unwrap()
+            .iter()
+            .filter_map(|e| match e {
+                crate::engine::Event::Toast(t) => Some(t.clone()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(toasts, [crate::engine::Toast::Warning(words)]);
+        // Kept, for whoever wasn't looking just then.
+        let kept = gate.audit().query(&Default::default()).unwrap();
+        let entry = kept.iter().find(|e| e.tool == "download_file").expect("on record");
+        assert_eq!(entry.detail.as_deref(), Some(left.display().to_string().as_str()));
+        assert_eq!(entry.event, Event::Control);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+    #[test]
     fn a_cancelled_download_never_removes_a_file_put_in_its_place() {
         let dir = profile();
         let path = dir.join("report");
-        let download = Download::create(path.clone()).unwrap();
+        let download = Download::create(path.clone(), Box::new(|_| {})).unwrap();
         let aside = dir.join("report.partial");
         let moved = std::fs::rename(&path, &aside);
         if cfg!(windows) {
@@ -968,6 +1109,13 @@ mod tests {
     use crate::store::Store;
 
     fn core(profile: &std::path::Path) -> Arc<Core> {
+        core_telling(profile, Arc::new(|_| {}))
+    }
+
+    fn core_telling(
+        profile: &std::path::Path,
+        tell: Arc<dyn Fn(crate::engine::Event) + Send + Sync>,
+    ) -> Arc<Core> {
         Core::new(Parts {
             store: Store::memory().unwrap(),
             policy: Default::default(),
@@ -980,7 +1128,7 @@ mod tests {
             clock: Arc::new(SystemClock::new()),
             profile: profile.to_path_buf(),
             claims: None,
-            tell: Arc::new(|_| {}),
+            tell,
             runtime: tokio::runtime::Handle::current(),
             web: None,
             passbolt: None,

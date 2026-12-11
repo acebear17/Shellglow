@@ -1993,6 +1993,10 @@ msgid "{} isn't answering: too many requests are still waiting for an answer"
 msgstr "{} antwortet nicht: Zu viele Anfragen warten noch auf eine Antwort"
 
 msgctxt "Words"
+msgid "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}"
+msgstr "Etwas anderes hat den Namen eines Downloads übernommen, den ein KI-Programm abgebrochen hat, und konnte nicht dorthin zurückverschoben werden. Es wurde behalten und liegt unter {}"
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Nicht erlaubt. {}"
 

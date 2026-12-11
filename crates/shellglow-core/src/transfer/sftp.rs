@@ -265,6 +265,13 @@ impl Sftp {
         // One way to a server is one place whoever signs in: two logins there may well write the same file,
         // and nothing tells from here whether they do. The key is the same place only for the same login,
         // because servers reached two ways that share a key may show each login other files.
+        //
+        // So one case is not held: two logins that come by different ways (another address or other jump
+        // hosts) to one server and write the same file there. Their ways differ, and so do their logins under
+        // the key. Nothing SFTP gives tells that case from two servers sharing a key that keep each login's
+        // files apart: the real path is as the login sees it (inside its own root, if it has one), a file's
+        // attributes carry no identity of the file (no device, no inode), and `statvfs@openssh.com` names the
+        // file system, which two roots on one disk share and two cloned servers may too.
         files.route = Some(way_to(ssh.target()));
         if let Some(key) = ssh.host_key() {
             files.server = format!("sftp {key} {}", ssh.target().user);
