@@ -209,6 +209,14 @@ msgid "The PIN can't be the master password."
 msgstr "Die PIN darf nicht das Master-Passwort sein."
 
 msgctxt "Words"
+msgid "This master password has too many accented letters to be compared with your PIN, which was chosen with an older version of Shellglow. Choose your PIN again or turn it off first, or choose another master password."
+msgstr "Dieses Master-Passwort hat zu viele Buchstaben mit Akzent, um es mit Ihrer PIN zu vergleichen, die mit einer älteren Version von Shellglow gewählt wurde. Wählen Sie zuerst Ihre PIN neu oder schalten Sie sie aus, oder wählen Sie ein anderes Master-Passwort."
+
+msgctxt "Words"
+msgid "This PIN has too many accented letters to be compared with your master password, which was chosen with an older version of Shellglow. Change the master password first, or choose another PIN."
+msgstr "Diese PIN hat zu viele Buchstaben mit Akzent, um sie mit Ihrem Master-Passwort zu vergleichen, das mit einer älteren Version von Shellglow gewählt wurde. Ändern Sie zuerst das Master-Passwort, oder wählen Sie eine andere PIN."
+
+msgctxt "Words"
 msgid "This vault has no recovery code."
 msgstr "Dieser Tresor hat keinen Wiederherstellungscode."
 

@@ -5,7 +5,7 @@ Le coffre est l'endroit où Shellglow garde vos secrets : les mots de passe que 
 Le coffre est un seul fichier, conservé dans le dossier de données de votre propre compte :
 
 - Sous Windows : **%APPDATA%\Shellglow\v2\vault.sgv**.
-- Sous Linux : **~/.local/share/shellglow/v2/vault.sgv**, ou **$XDG_DATA_HOME/shellglow/v2/vault.sgv** si cette variable désigne un dossier absolu de votre dossier personnel dont le chemin ne contient pas **..** ; sinon, le premier est utilisé.
+- Sous Linux : **~/.local/share/shellglow/v2/vault.sgv**, ou **$XDG_DATA_HOME/shellglow/v2/vault.sgv** si cette variable désigne un dossier absolu dont le chemin ne contient pas **..** parmi ses éléments et qui se trouve dans votre dossier personnel une fois les liens suivis ; sinon, le premier est utilisé.
 
 Un coffre créé par Shellglow 0.1.0 reste un dossier plus haut, sans **v2**, tant que vous ne choisissez pas un nouveau mot de passe principal ou un nouveau code PIN.
 
@@ -21,11 +21,11 @@ Cela signifie aussi que copier le fichier du coffre ne suffit pas comme sauvegar
 
 Vous le choisissez à la création du coffre : au moins 10 caractères (votre organisation peut en exiger davantage). Un coffre dont le mot de passe principal est plus court s'ouvre toujours ; seul un mot de passe nouveau ou modifié doit en compter 10. Personne ne peut le récupérer pour vous : choisissez-en un dont vous vous souviendrez, ou gardez le code de récupération. Vous pouvez le modifier plus tard dans **Paramètres**, **Coffre** : voir [Paramètres du coffre](#vault-settings).
 
-Les lettres accentuées d'un nouveau mot de passe principal ou code PIN comptent comme identiques, quelle que soit la façon dont votre clavier les produit. Les majuscules, les espaces et les caractères qui se ressemblent comptent toujours. Un mot de passe principal ou un code PIN choisi avec Shellglow 0.1.0 est utilisé exactement tel qu'il a été saisi, jusqu'à ce que vous le changiez.
+Les lettres accentuées d'un nouveau mot de passe principal ou code PIN comptent comme identiques, quelle que soit la façon dont votre clavier les produit. Les majuscules, les espaces et les caractères qui se ressemblent comptent toujours. Un mot de passe principal ou un code PIN choisi avec Shellglow 0.1.0 est utilisé exactement tel qu'il a été saisi, jusqu'à ce que vous le changiez. Tant que l'un des deux provient encore de Shellglow 0.1.0, un nouveau comportant beaucoup de lettres accentuées peut être refusé, car les deux ne peuvent pas être distingués avec certitude : changez d'abord le plus ancien, ou choisissez-en un avec moins de lettres accentuées.
 
 #### Un coffre créé par Shellglow 0.1.0
 
-Choisir un nouveau mot de passe principal ou un nouveau code PIN, ou restaurer avec le code de récupération, déplace un tel coffre dans le dossier **v2**. Quittez d'abord toutes les autres instances de Shellglow, y compris celles de la zone de notification : ce qu'une ancienne copie enregistre ensuite n'apparaît pas ici. Après le déplacement, Shellglow 0.1.0 ne peut plus ouvrir le coffre. N'utilisez pas une version plus ancienne de Shellglow après le déplacement : ce qu'elle enregistre n'apparaît pas ici. Si une partie de l'ancien coffre ne peut pas être supprimée, vous en êtes informé et une nouvelle tentative a lieu au prochain démarrage.
+Choisir un nouveau mot de passe principal ou un nouveau code PIN, ou restaurer avec le code de récupération, déplace un tel coffre dans le dossier **v2**. Quittez d'abord toutes les autres instances de Shellglow, y compris celles de la zone de notification : ce qu'une ancienne copie enregistre ensuite n'apparaît pas ici. Après le déplacement, Shellglow 0.1.0 ne peut plus ouvrir le coffre. N'utilisez pas une version plus ancienne de Shellglow après le déplacement : ce qu'elle enregistre n'apparaît pas ici. Si une partie de l'ancien coffre ne peut pas être supprimée, vous en êtes informé et une nouvelle tentative a lieu au prochain démarrage ; d'ici là, Shellglow 0.1.0 peut encore parvenir à ouvrir l'ancienne copie.
 
 @index: coffre; mot de passe principal; chiffré; chiffrement; secrets; vault.sgv; lié à votre compte; sauvegarde
 

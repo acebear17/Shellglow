@@ -754,6 +754,8 @@ export global Words {
         if (id == "not-a-code") { return @tr("That isn't a recovery code: it has 52 letters and digits."); }
         if (id == "pin-expired") { return @tr("The PIN can't be used any more: type the master password."); }
         if (id == "pin-is-master") { return @tr("The PIN can't be the master password."); }
+        if (id == "vault-renew-pin-first") { return @tr("This master password has too many accented letters to be compared with your PIN, which was chosen with an older version of Shellglow. Choose your PIN again or turn it off first, or choose another master password."); }
+        if (id == "vault-renew-master-first") { return @tr("This PIN has too many accented letters to be compared with your master password, which was chosen with an older version of Shellglow. Change the master password first, or choose another PIN."); }
         if (id == "vault-no-code") { return @tr("This vault has no recovery code."); }
         if (id == "vault-no-codes-allowed") { return @tr("Your organisation doesn't allow recovery codes."); }
         if (id == "pin-not-allowed") { return @tr("Your organisation doesn't allow a PIN."); }

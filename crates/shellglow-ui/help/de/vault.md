@@ -5,7 +5,7 @@ Im Tresor bewahrt Shellglow Ihre Geheimnisse auf: die Passwörter, die Sie sich 
 Der Tresor ist eine einzige Datei im Datenordner Ihres eigenen Kontos:
 
 - Unter Windows: **%APPDATA%\Shellglow\v2\vault.sgv**.
-- Unter Linux: **~/.local/share/shellglow/v2/vault.sgv** oder **$XDG_DATA_HOME/shellglow/v2/vault.sgv**, wenn diese Variable auf einen absoluten Ordner in Ihrem Home-Ordner zeigt, dessen Pfad kein **..** enthält; sonst gilt der erste.
+- Unter Linux: **~/.local/share/shellglow/v2/vault.sgv** oder **$XDG_DATA_HOME/shellglow/v2/vault.sgv**, wenn diese Variable auf einen absoluten Ordner zeigt, dessen Pfad kein **..** als Bestandteil enthält und der nach dem Auflösen von Verknüpfungen in Ihrem Home-Ordner liegt; sonst gilt der erste.
 
 Ein mit Shellglow 0.1.0 erstellter Tresor bleibt eine Ordnerebene höher, ohne **v2**, bis Sie ein neues Master-Passwort oder eine neue PIN wählen.
 
@@ -21,11 +21,11 @@ Das bedeutet auch, dass eine Kopie der Tresordatei für sich allein keine Sicher
 
 Sie wählen es, wenn der Tresor erstellt wird: mindestens 10 Zeichen (Ihre Organisation kann mehr verlangen). Ein Tresor, dessen Master-Passwort kürzer ist, öffnet sich weiterhin; nur ein neues oder geändertes braucht 10. Niemand kann es für Sie wiederherstellen, wählen Sie also eines, das Sie sich merken, oder bewahren Sie den Wiederherstellungscode auf. Sie können es später unter **Einstellungen**, **Tresor** ändern: siehe [Tresor-Einstellungen](#vault-settings).
 
-Buchstaben mit Akzenten in einem neuen Master-Passwort oder einer neuen PIN gelten als gleich, egal wie Ihre Tastatur sie erzeugt. Großschreibung, Leerzeichen und ähnlich aussehende Zeichen zählen weiterhin. Ein mit Shellglow 0.1.0 gewähltes Master-Passwort oder eine PIN wird genau so verwendet, wie es eingegeben wurde, bis Sie es ändern.
+Buchstaben mit Akzenten in einem neuen Master-Passwort oder einer neuen PIN gelten als gleich, egal wie Ihre Tastatur sie erzeugt. Großschreibung, Leerzeichen und ähnlich aussehende Zeichen zählen weiterhin. Ein mit Shellglow 0.1.0 gewähltes Master-Passwort oder eine PIN wird genau so verwendet, wie es eingegeben wurde, bis Sie es ändern. Solange eines von beiden noch aus Shellglow 0.1.0 stammt, kann ein neues mit vielen Buchstaben mit Akzent abgelehnt werden, weil sich die beiden nicht sicher unterscheiden lassen: Ändern Sie zuerst das ältere, oder wählen Sie eines mit weniger Buchstaben mit Akzent.
 
 #### Ein Tresor aus Shellglow 0.1.0
 
-Wenn Sie ein neues Master-Passwort oder eine neue PIN wählen oder mit dem Wiederherstellungscode wiederherstellen, zieht ein solcher Tresor in den Ordner **v2** um. Beenden Sie vorher alle anderen Shellglow-Instanzen, auch die im Infobereich: Was eine ältere Kopie danach speichert, ist hier nicht zu sehen. Nach dem Umzug kann Shellglow 0.1.0 den Tresor nicht mehr öffnen. Benutzen Sie nach dem Umzug keine ältere Version von Shellglow: Was sie speichert, ist hier nicht zu sehen. Lässt sich ein Teil des alten Tresors nicht entfernen, erfahren Sie es, und beim nächsten Start wird es erneut versucht.
+Wenn Sie ein neues Master-Passwort oder eine neue PIN wählen oder mit dem Wiederherstellungscode wiederherstellen, zieht ein solcher Tresor in den Ordner **v2** um. Beenden Sie vorher alle anderen Shellglow-Instanzen, auch die im Infobereich: Was eine ältere Kopie danach speichert, ist hier nicht zu sehen. Nach dem Umzug kann Shellglow 0.1.0 den Tresor nicht mehr öffnen. Benutzen Sie nach dem Umzug keine ältere Version von Shellglow: Was sie speichert, ist hier nicht zu sehen. Lässt sich ein Teil des alten Tresors nicht entfernen, erfahren Sie es, und beim nächsten Start wird es erneut versucht; bis dahin kann Shellglow 0.1.0 die alte Kopie möglicherweise noch öffnen.
 
 @index: Tresor; Master-Passwort; verschlüsselt; Geheimnisse; vault.sgv; an Ihr Konto gebunden; Sicherung; Backup; Passwortspeicher
 

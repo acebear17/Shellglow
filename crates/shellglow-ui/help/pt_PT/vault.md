@@ -5,7 +5,7 @@ O cofre é onde o Shellglow guarda os seus segredos: as palavras-passe que decid
 O cofre é um único ficheiro, guardado na pasta de dados da sua própria conta:
 
 - No Windows: **%APPDATA%\Shellglow\v2\vault.sgv**.
-- No Linux: **~/.local/share/shellglow/v2/vault.sgv**, ou **$XDG_DATA_HOME/shellglow/v2/vault.sgv** se essa variável apontar para uma pasta absoluta dentro da sua pasta pessoal cujo caminho não tenha **..**; caso contrário, usa-se a primeira.
+- No Linux: **~/.local/share/shellglow/v2/vault.sgv**, ou **$XDG_DATA_HOME/shellglow/v2/vault.sgv** se essa variável apontar para uma pasta absoluta cujo caminho não tenha **..** como uma das suas partes e que fique dentro da sua pasta pessoal depois de seguidas as ligações; caso contrário, usa-se a primeira.
 
 Um cofre criado pelo Shellglow 0.1.0 fica uma pasta acima, sem **v2**, até escolher uma nova palavra-passe mestra ou um novo PIN.
 
@@ -21,11 +21,11 @@ Isto também significa que copiar o ficheiro do cofre não é, por si só, uma c
 
 Escolhe-a quando o cofre é criado: pelo menos 10 caracteres (a sua organização pode pedir mais). Um cofre cuja palavra-passe mestra seja mais curta continua a abrir; só uma nova ou alterada precisa de 10. Ninguém a pode recuperar por si, por isso escolha uma de que se vá lembrar, ou guarde o código de recuperação. Pode alterá-la mais tarde em **Definições**, **Cofre**: consulte [Definições do cofre](#vault-settings).
 
-As letras acentuadas de uma nova palavra-passe mestra ou de um novo PIN contam como iguais, seja qual for a forma como o teclado as produz. As maiúsculas, os espaços e os carateres parecidos continuam a contar. Uma palavra-passe mestra ou um PIN escolhido no Shellglow 0.1.0 é usado exatamente como foi escrito, até o alterar.
+As letras acentuadas de uma nova palavra-passe mestra ou de um novo PIN contam como iguais, seja qual for a forma como o teclado as produz. As maiúsculas, os espaços e os carateres parecidos continuam a contar. Uma palavra-passe mestra ou um PIN escolhido no Shellglow 0.1.0 é usado exatamente como foi escrito, até o alterar. Enquanto um dos dois ainda for do Shellglow 0.1.0, um novo com muitas letras acentuadas pode ser recusado, porque não é possível distinguir os dois com certeza: altere primeiro o mais antigo, ou escolha um com menos letras acentuadas.
 
 #### Um cofre criado pelo Shellglow 0.1.0
 
-Escolher uma nova palavra-passe mestra ou um novo PIN, ou restaurar com o código de recuperação, muda um cofre assim para a pasta **v2**. Feche primeiro todas as outras instâncias do Shellglow, incluindo as da área de notificação: o que uma cópia antiga guardar depois não aparece aqui. Depois da mudança, o Shellglow 0.1.0 não consegue abrir o cofre. Não use uma versão anterior do Shellglow depois da mudança: o que ela guardar não aparece aqui. Se parte do cofre antigo não puder ser removida, é avisado, e é feita nova tentativa no próximo arranque.
+Escolher uma nova palavra-passe mestra ou um novo PIN, ou restaurar com o código de recuperação, muda um cofre assim para a pasta **v2**. Saia primeiro de todas as outras instâncias do Shellglow, incluindo as da área de notificação: o que uma cópia antiga guardar depois não aparece aqui. Depois da mudança, o Shellglow 0.1.0 não consegue abrir o cofre. Não use uma versão anterior do Shellglow depois da mudança: o que ela guardar não aparece aqui. Se parte do cofre antigo não puder ser removida, é avisado, e é feita nova tentativa no próximo arranque; até lá, o Shellglow 0.1.0 pode ainda conseguir abrir a cópia antiga.
 
 @index: cofre; palavra-passe mestra; cifrado; segredos; vault.sgv; ligado à sua conta; cópia de segurança
 

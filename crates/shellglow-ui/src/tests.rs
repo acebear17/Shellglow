@@ -17,6 +17,16 @@ mod shortcuts;
 struct World {
     ui: Rc<Ui>,
     _rt: tokio::runtime::Runtime,
+    /// The vault's folder and the profile's, removed with the window: after it and the runtime (fields are
+    /// dropped in this order), and on a failed assertion too.
+    _folders: [Removed; 2],
+}
+
+struct Removed(std::path::PathBuf);
+impl Drop for Removed {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
 }
 
 fn world() -> World {
@@ -41,6 +51,8 @@ fn world_full(
     i_slint_backend_testing::init_no_event_loop();
     let rt = tokio::runtime::Runtime::new().unwrap();
     let _in = rt.enter();
+    let profile = std::env::temp_dir().join("shellglow-ui-test").join(shellglow_core::model::new_id());
+    let folders = [Removed(vault.folder.clone()), Removed(profile.clone())];
     let core = Core::new(Parts {
         store: Store::memory().unwrap(),
         policy,
@@ -50,7 +62,7 @@ fn world_full(
         dialer,
         clock,
         // Each window its own profile: one AI access record has one writer.
-        profile: std::env::temp_dir().join("shellglow-ui-test").join(shellglow_core::model::new_id()),
+        profile,
         tell: Arc::new(|_| {}),
         runtime: rt.handle().clone(),
         web: None,
@@ -67,7 +79,7 @@ fn world_full(
     ui.dress();
     ui.refresh_hosts();
     drop(_in);
-    World { ui, _rt: rt }
+    World { ui, _rt: rt, _folders: folders }
 }
 fn labelled(ui: &Ui, label: &str) -> Vec<ElementHandle> {
     ElementHandle::find_by_accessible_label(&ui.app, label).collect()
@@ -3313,6 +3325,7 @@ fn a_recovery_left_halfway_on_the_lock_screen_starts_again_from_the_code() {
     *ui.restoring.borrow_mut() = Some(crate::vault::Restoring {
         code: Some(shellglow_core::secret::Secret::new("typed")),
         password: None,
+        moves: false,
         since: std::time::Instant::now(),
     });
     a.set_lock_mode(4);
@@ -5097,16 +5110,7 @@ fn an_organisation_that_forbids_installers_gets_no_install_button() {
 /// ADR 0035: a new master password typed once composed and once not is the same password.
 #[test]
 fn a_new_master_password_typed_two_ways_is_the_same_one() {
-    // Declared first, so dropped last: after the window and the runtime, and on a failed assertion too.
-    struct Removed(std::path::PathBuf);
-    impl Drop for Removed {
-        fn drop(&mut self) {
-            let _ = std::fs::remove_dir_all(&self.0);
-        }
-    }
-    let _folder;
-    let (w, folder) = world_in_folder();
-    _folder = Removed(folder);
+    let (w, _folder) = world_in_folder();
     let ui = &w.ui;
     let a = ui.app.global::<Api>();
     ui.action("lock");
@@ -5116,4 +5120,103 @@ fn a_new_master_password_typed_two_ways_is_the_same_one() {
         ui.prompt_done(true);
     }
     assert_eq!(a.get_prompt_title(), "Your recovery code", "the vault was made");
+}
+
+const QUIT_OTHERS: &str = "Quit all other Shellglow instances first";
+
+/// ADR 0036: recovering a vault of Shellglow 0.1.0 moves it, so the question for the code says to quit the
+/// other copies first. The fixture is another account's here, as a vault carried to a new computer is.
+#[test]
+fn recovering_a_vault_of_0_1_0_says_to_quit_the_other_copies_first() {
+    let folder = std::env::temp_dir().join("shellglow-ui-vault").join(shellglow_core::model::new_id());
+    std::fs::create_dir_all(&folder).unwrap();
+    let old: [(&str, &[u8]); 2] = [
+        ("vault.sgv", include_bytes!("../../shellglow-core/tests/fixtures/vault-0.1.0/vault.sgv")),
+        ("vault.bind", include_bytes!("../../shellglow-core/tests/fixtures/vault-0.1.0/vault.bind")),
+    ];
+    for (name, bytes) in old {
+        std::fs::write(folder.join(name), bytes).unwrap();
+    }
+    let w = world_at(Default::default(), shellglow_core::secrets::VaultPlace::pretend(&folder));
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.start_vault(shellglow_core::cli::Action::Open);
+    assert_eq!(a.get_prompt_other(), "Restore from a recovery code");
+    ui.prompt_other();
+    assert_eq!(a.get_prompt_title(), "Restore from a recovery code");
+    assert!(a.get_prompt_note().contains(QUIT_OTHERS), "{}", a.get_prompt_note());
+}
+
+/// A vault of this Shellglow's moves nowhere: recovering it says nothing of other copies.
+#[test]
+fn recovering_a_vault_of_this_shellglow_s_says_nothing_of_other_copies() {
+    let folder = std::env::temp_dir().join("shellglow-ui-vault").join(shellglow_core::model::new_id());
+    let theirs = shellglow_core::secrets::VaultFile::new(
+        shellglow_core::secrets::VaultPlace::pretend(&folder),
+        Arc::new(SystemClock::new()),
+        Default::default(),
+    );
+    theirs.create(&shellglow_core::secret::Secret::new(MASTER), true).unwrap();
+    let w = world_at(Default::default(), shellglow_core::secrets::VaultPlace::pretend(&folder));
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.start_vault(shellglow_core::cli::Action::Open);
+    ui.prompt_other();
+    assert_eq!(a.get_prompt_title(), "Restore from a recovery code");
+    assert!(!a.get_prompt_note().contains(QUIT_OTHERS), "{}", a.get_prompt_note());
+}
+
+/// The lock screen is drawn on the window's thread, so whether recovering moves the vault isn't read from the
+/// disk there: it was read along with the code's check, and is kept with what the recovery has so far.
+#[test]
+fn the_lock_screen_s_recovery_draws_its_warning_from_what_was_read_with_the_code() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    ui.action("lock");
+    a.invoke_lock_use_recovery();
+    for moves in [true, false] {
+        // The disk says this vault moves nowhere; what was read with the code is what is shown.
+        assert!(!ui.core.vault_moves_on_restore());
+        *ui.restoring.borrow_mut() = Some(crate::vault::Restoring {
+            code: Some(shellglow_core::secret::Secret::new("typed")),
+            password: None,
+            moves,
+            since: std::time::Instant::now(),
+        });
+        a.set_lock_mode(4);
+        a.invoke_unlock("short".into());
+        assert_eq!(a.get_lock_mode(), 4);
+        assert_eq!(a.get_lock_note().contains(QUIT_OTHERS), moves, "{}", a.get_lock_note());
+        // Kept through a second typing that differs, which starts the new master password again.
+        a.invoke_unlock("a new master password".into());
+        a.invoke_unlock("another master password".into());
+        assert_eq!(a.get_lock_mode(), 4);
+        assert_eq!(a.get_lock_note().contains(QUIT_OTHERS), moves, "{}", a.get_lock_note());
+    }
+}
+
+/// ADR 0039: the two refusals have words of their own, which say what to do.
+#[test]
+fn a_credential_that_can_t_be_compared_with_one_of_0_1_0_s_is_refused_in_plain_words() {
+    use shellglow_core::error::VaultError;
+    let w = world();
+    let pin = w.ui.vault_words(&VaultError::RenewPinFirst);
+    let master = w.ui.vault_words(&VaultError::RenewMasterFirst);
+    assert!(pin.starts_with("This master password has too many accented letters"), "{pin}");
+    assert!(pin.contains("Choose your PIN again or turn it off first"), "{pin}");
+    assert!(master.starts_with("This PIN has too many accented letters"), "{master}");
+    assert!(master.contains("Change the master password first"), "{master}");
+}
+
+/// A test's window leaves nothing in the temporary folder: its vault and its profile go with it.
+#[test]
+fn a_test_s_window_takes_its_folders_with_it() {
+    let (w, folder) = world_in_folder();
+    w.ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    assert!(folder.join("v2").join("vault.sgv").exists());
+    drop(w);
+    assert!(!folder.exists());
 }

@@ -35,13 +35,16 @@ const AGAIN: i32 = 5;
 pub struct Restoring {
     pub code: Option<Secret>,
     pub password: Option<Secret>,
+    /// Whether it moves the vault out of an older Shellglow's reach (ADR 0036). Read from the disk once, off
+    /// the window's thread, along with the code's check: the lock screen is drawn from here.
+    pub moves: bool,
     pub since: Instant,
 }
 pub const RESTORE_FOR: Duration = Duration::from_secs(120);
 
 impl Restoring {
-    fn new(code: Option<Secret>, password: Option<Secret>) -> Self {
-        Self { code, password, since: Instant::now() }
+    fn new(code: Option<Secret>, password: Option<Secret>, moves: bool) -> Self {
+        Self { code, password, moves, since: Instant::now() }
     }
 }
 
@@ -122,7 +125,7 @@ impl Ui {
         let note = match (mode, &status) {
             (NEW, _) => {
                 let note = self.say("lock-new-note", &rules.min_password.to_string(), "");
-                self.and_move_note(note, self.core.vault_moves_on_restore())
+                self.and_move_note(note, self.restoring.borrow().as_ref().is_some_and(|r| r.moves))
             }
             (PASSWORD, VaultStatus::Newer) => self.say("lock-newer-note", "", ""),
             (PASSWORD, VaultStatus::Missing) => self.say("lock-gone-note", "", ""),
@@ -465,6 +468,19 @@ impl Ui {
     /// shown while typed, in letters that are told apart easily: it is long and read off paper.
     /// A code that opened nothing is asked for again, and the new master password chosen for it is kept.
     fn restore_vault(self: &Rc<Self>, problem: Option<String>, kept: Option<Secret>) {
+        match problem {
+            Some(problem) => self.ask_code(problem, true, kept),
+            // Whether it moves the vault is on the disk: asked off the window's thread.
+            None => self.slow(
+                |c| c.vault_moves_on_restore(),
+                move |ui, moves| {
+                    let note = ui.and_move_note(ui.say("vault-restore-note", "", ""), moves);
+                    ui.ask_code(note, false, kept);
+                },
+            ),
+        }
+    }
+    fn ask_code(self: &Rc<Self>, note: String, problem: bool, kept: Option<Secret>) {
         let (title, next) = (self.say("vault-restore", "", ""), self.say("vault-next", "", ""));
         let then: crate::ui::Then = Box::new(move |ui, yes, text| {
             let code = Secret::new(text);
@@ -493,16 +509,7 @@ impl Ui {
                 }
             }
         });
-        match problem {
-            Some(p) => self.prompt_code_entry(&title, &p, true, &next, then),
-            None => {
-                let note = self.and_move_note(
-                    self.say("vault-restore-note", "", ""),
-                    self.core.vault_moves_on_restore(),
-                );
-                self.prompt_code_entry(&title, &note, false, &next, then)
-            }
-        }
+        self.prompt_code_entry(&title, &note, problem, &next, then);
     }
     fn restore_with(self: &Rc<Self>, code: Secret, password: Secret) {
         self.toast(&self.say("vault-making", "", ""), 0);
@@ -714,6 +721,8 @@ impl Ui {
             V::NoBinding => "vault-no-binding",
             V::NotTheSame => "vault-not-same",
             V::PinIsMaster | V::MasterIsPin => "pin-is-master",
+            V::RenewPinFirst => "vault-renew-pin-first",
+            V::RenewMasterFirst => "vault-renew-master-first",
             V::OtherAccount | V::FolderOfOtherAccount => "vault-other",
             V::SecretTooLong | V::HoldsTooMuch | V::TooLarge | V::TooManyPasswords => "vault-full",
             V::KeyringLocked(_) => "keyring-locked",
@@ -747,18 +756,20 @@ impl Ui {
             }
             CODE => {
                 // The code was mistyped after a new master password was chosen: straight on with that one.
-                let kept = self.restoring.borrow_mut().take().and_then(|r| r.password);
-                match kept {
-                    Some(password) => self.restore_on_lock(typed, password),
+                let before = self.restoring.borrow_mut().take();
+                let moved = before.as_ref().is_some_and(|r| r.moves);
+                match before.and_then(|r| r.password) {
+                    Some(password) => self.restore_on_lock(typed, password, moved),
                     // Checked now, so a wrong code is said before a new master password is chosen twice.
                     None => {
                         self.lock_screen(CODE, true, "");
                         let check = typed.clone();
                         self.slow(
-                            move |c| c.check_recovery_code(&check),
+                            move |c| c.check_recovery_code(&check).map(|()| c.vault_moves_on_restore()),
                             move |ui, r| match r {
-                                Ok(()) => {
-                                    *ui.restoring.borrow_mut() = Some(Restoring::new(Some(typed), None));
+                                Ok(moves) => {
+                                    *ui.restoring.borrow_mut() =
+                                        Some(Restoring::new(Some(typed), None, moves));
                                     ui.lock_screen(NEW, false, "");
                                 }
                                 Err(e) if wrong_code(&e) => {
@@ -780,23 +791,23 @@ impl Ui {
                 self.lock_screen(AGAIN, false, "");
             }
             _ => {
-                let Some(Restoring { code: Some(code), password: Some(password), .. }) =
+                let Some(Restoring { code: Some(code), password: Some(password), moves, .. }) =
                     self.restoring.borrow_mut().take()
                 else {
                     return self.lock_screen(CODE, false, "");
                 };
                 if differ(&typed, &password) {
-                    *self.restoring.borrow_mut() = Some(Restoring::new(Some(code), None));
+                    *self.restoring.borrow_mut() = Some(Restoring::new(Some(code), None, moves));
                     return self.lock_screen(NEW, false, &self.say("vault-mismatch", "", ""));
                 }
-                self.restore_on_lock(code, password);
+                self.restore_on_lock(code, password, moves);
             }
         }
     }
 
     /// The vault opens with the code and the new master password; a code that opens nothing is asked for again,
     /// keeping the new master password.
-    fn restore_on_lock(self: &Rc<Self>, code: Secret, password: Secret) {
+    fn restore_on_lock(self: &Rc<Self>, code: Secret, password: Secret, moves: bool) {
         self.lock_screen(AGAIN, true, "");
         let keep = password.clone();
         self.slow(
@@ -807,7 +818,7 @@ impl Ui {
                     ui.say_changed("vault-restored");
                 }
                 Err(e) if wrong_code(&e) => {
-                    *ui.restoring.borrow_mut() = Some(Restoring::new(None, Some(keep)));
+                    *ui.restoring.borrow_mut() = Some(Restoring::new(None, Some(keep), moves));
                     ui.lock_screen(CODE, false, &ui.say("wrong-code-kept", "", ""));
                 }
                 Err(e) => ui.lock_screen(CODE, false, &ui.vault_problem(&e)),

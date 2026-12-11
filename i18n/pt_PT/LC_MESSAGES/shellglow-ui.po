@@ -653,6 +653,14 @@ msgid "The PIN can't be the master password."
 msgstr "O PIN não pode ser a palavra-passe mestra."
 
 msgctxt "Words"
+msgid "This master password has too many accented letters to be compared with your PIN, which was chosen with an older version of Shellglow. Choose your PIN again or turn it off first, or choose another master password."
+msgstr "Esta palavra-passe mestra tem demasiadas letras acentuadas para ser comparada com o seu PIN, que foi escolhido com uma versão anterior do Shellglow. Escolha primeiro o PIN de novo ou desative-o, ou escolha outra palavra-passe mestra."
+
+msgctxt "Words"
+msgid "This PIN has too many accented letters to be compared with your master password, which was chosen with an older version of Shellglow. Change the master password first, or choose another PIN."
+msgstr "Este PIN tem demasiadas letras acentuadas para ser comparado com a sua palavra-passe mestra, que foi escolhida com uma versão anterior do Shellglow. Altere primeiro a palavra-passe mestra, ou escolha outro PIN."
+
+msgctxt "Words"
 msgid "This vault has no recovery code."
 msgstr "Este cofre não tem código de recuperação."
 
@@ -830,7 +838,7 @@ msgstr "As duas palavras-passe não são iguais."
 
 msgctxt "Words"
 msgid "Quit all other Shellglow instances first, including those in the system tray. After this, older versions of Shellglow can't open the vault."
-msgstr "Feche primeiro todas as outras instâncias do Shellglow, incluindo as da área de notificação. Depois disto, as versões anteriores do Shellglow não conseguem abrir o cofre."
+msgstr "Saia primeiro de todas as outras instâncias do Shellglow, incluindo as da área de notificação. Depois disto, as versões anteriores do Shellglow não conseguem abrir o cofre."
 
 msgctxt "Words"
 msgid "This computer can't keep the old and the new vault apart. Nothing was changed."
@@ -838,7 +846,7 @@ msgstr "Este computador não consegue manter o cofre antigo separado do novo. Na
 
 msgctxt "Words"
 msgid "The vault moved, but some of the old one couldn't be removed yet. Quit older versions of Shellglow; it is tried again at the next start."
-msgstr "O cofre foi movido, mas parte do antigo ainda não pôde ser removida. Feche as versões anteriores do Shellglow; é feita nova tentativa no próximo arranque."
+msgstr "O cofre foi movido, mas parte do antigo ainda não pôde ser removida. Saia das versões anteriores do Shellglow; é feita nova tentativa no próximo arranque."
 
 msgctxt "Words"
 msgid "Securing the vault…"
