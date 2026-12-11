@@ -39,7 +39,7 @@ jobs:
           BASE: "${{ github.event.pull_request.base.sha || github.event.before }}"
         run: |
           docs='^([^/]+\.md|LICENSE|docs/adr/.*|docs/privacy/.*|docs/design-principles\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$'
-          if ! files=$(git diff --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
+          if ! files=$(git diff --no-renames --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           elif printf '%s\n' "$files" | grep -Evq "$docs"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
