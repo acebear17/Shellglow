@@ -285,8 +285,12 @@ async fn http_connect(
     let at = connect_target(host, port)?;
     let mut req = zeroize::Zeroizing::new(format!("CONNECT {at} HTTP/1.1\r\nHost: {at}\r\n"));
     if let Some(u) = user.filter(|u| !u.is_empty()) {
-        let pair = zeroize::Zeroizing::new(format!("{u}:{}", pass.map_or("", |p| p.expose())));
+        // Each buffer is as large as it will be from the start: one that grows leaves a copy of the password.
+        let pass = pass.map_or("", |p| p.expose());
+        let mut pair = zeroize::Zeroizing::new(String::with_capacity(u.len() + 1 + pass.len()));
+        pair.extend([u, ":", pass]);
         let enc = zeroize::Zeroizing::new(base64::engine::general_purpose::STANDARD.encode(pair.as_bytes()));
+        req.reserve(enc.len() + 64);
         req.push_str("Proxy-Authorization: Basic ");
         req.push_str(&enc);
         req.push_str("\r\n");

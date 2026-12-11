@@ -121,7 +121,10 @@ pub fn sign_v4(
     let scope = format!("{day}/{region}/{service}/aws4_request");
     let to_sign =
         format!("AWS4-HMAC-SHA256\n{amz_date}\n{scope}\n{}", hex(&Sha256::digest(canonical.as_bytes())));
-    let mut key = Zeroizing::new(format!("AWS4{}", secret_key.expose()).into_bytes());
+    // Sized at once, so no copy of the key is left behind while it grows.
+    let mut key = Zeroizing::new(Vec::with_capacity(4 + secret_key.expose().len()));
+    key.extend_from_slice(b"AWS4");
+    key.extend_from_slice(secret_key.expose().as_bytes());
     for part in [day, region, service, "aws4_request", &to_sign] {
         key = Zeroizing::new(hmac(&key, part.as_bytes()));
     }
