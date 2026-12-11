@@ -927,8 +927,9 @@ impl VaultFile {
             let Ok((_old, locked)) = self.hold_files(&self.place.folder) else { return };
             if locked {
                 self.clear_staging();
-                // What the marker was written through.
-                sweep(&self.place.folder, &[FILE]);
+                self.record_move();
+                // What the marker and the record of the move were written through.
+                sweep(&self.place.folder, &[FILE, vaultmove::MOVED]);
             }
             self.retire();
         }
@@ -939,7 +940,7 @@ impl VaultFile {
         }
         let _start = guard(&self.start_writing);
         // Where files can't be locked, another copy may be writing a start-up PIN: those are left alone.
-        sweep(&dir, if locked { &[FILE, BIND, START_PIN] } else { &[FILE, BIND] });
+        sweep(&dir, if locked { &[FILE, BIND, START_PIN, vaultmove::MOVED] } else { &[FILE, BIND] });
     }
 
     /// Refuses another vault than the one open earlier in this run (someone put theirs in its place), and a file
@@ -1317,13 +1318,14 @@ impl VaultFile {
         } else {
             Vec::new()
         };
-        let written = (|| -> Result<()> {
+        // Whether this is what made the record of the move, when the folder was installed.
+        let written = (|| -> Result<bool> {
             if there {
                 match &fresh.sealed {
                     Some(sealed) => write_atomic(&target, BIND, sealed)?,
                     None => remove_if_there(&target.join(BIND))?,
                 }
-                return write_atomic(&target, FILE, &bytes);
+                return write_atomic(&target, FILE, &bytes).map(|()| false);
             }
             let record = vaultmove::retire_record(&opened.header.id, &opened.header.binding, &[]);
             let mut files: Vec<(&str, &[u8])> = vec![(FILE, &bytes), (vaultmove::RETIRE, record.as_bytes())];
@@ -1339,7 +1341,8 @@ impl VaultFile {
         }
         let mut s = guard(&self.state);
         let installed = !there && written.is_ok();
-        let written = written.and_then(|()| {
+        let recorded = written.as_ref().is_ok_and(|recorded| *recorded);
+        let written = written.and_then(|_| {
             if s.seen.is_some() && !matches!(s.inner, Inner::Open(_)) {
                 Err(Error::Vault(VaultError::NotTheSame))
             } else {
@@ -1350,7 +1353,7 @@ impl VaultFile {
             drop(s);
             // The old files go back where they were; nothing of the new one is left.
             if installed {
-                if !self.take_back(&target, &bytes) {
+                if !self.take_back(&target, &bytes, recorded) {
                     // Another copy of Shellglow opened the new vault and saved to it: it stays, with what it
                     // is tied to the account by.
                     fresh.keep();
@@ -1388,12 +1391,17 @@ impl VaultFile {
 
     /// Takes back the folder of a vault just installed, as `bytes`, that isn't to be opened after all. Never
     /// one another copy of Shellglow has saved to since. Decided under the folder's lock, and the vault goes
-    /// first: a save came before and is kept, or finds no vault and fails. False when it is kept.
-    fn take_back(&self, target: &Path, bytes: &[u8]) -> bool {
+    /// first: a save came before and is kept, or finds no vault and fails. False when it is kept. `recorded`
+    /// says the record of the move is this vault's own: it goes before the folder does, as without the folder
+    /// it would say a vault was lost.
+    fn take_back(&self, target: &Path, bytes: &[u8], recorded: bool) -> bool {
         {
             let _held = self.hold_files(target);
             if std::fs::read(target.join(FILE)).is_ok_and(|now| now != bytes) {
                 return false;
+            }
+            if recorded {
+                let _ = remove_if_there(&self.place.folder.join(vaultmove::MOVED));
             }
             let _ = remove_if_there(&target.join(FILE));
         }
@@ -1575,9 +1583,12 @@ impl VaultFile {
         if there != self.new_folder_there() {
             return Err(Error::Vault(VaultError::ChangedElsewhere));
         }
+        // The vault moved and its folder is lost (ADR 0038): what is at the old place is no vault of this
+        // Shellglow's, but what a 0.1.0 still running wrote there since. Never read, and never written over.
+        let lost = !there && self.moved();
         // Another copy of Shellglow wrote meanwhile, or put another vault in its place: never written over.
         // The marker of a vault moved away is no vault.
-        let current = if is_marker(&home.join(FILE)) {
+        let current = if lost || is_marker(&home.join(FILE)) {
             None
         } else {
             match self.read_in(&home) {
@@ -1625,6 +1636,10 @@ impl VaultFile {
             } else {
                 (opened.header.binding.clone(), Vec::new())
             };
+            if lost {
+                // Set aside like any vault a new one takes the place of: retiring would write over it.
+                self.put_aside(&home)?;
+            }
             let record = vaultmove::retire_record(&opened.header.id, &kind, &items);
             files.push((vaultmove::RETIRE, record.as_bytes()));
             if let Some(sealed) = &fresh.sealed {

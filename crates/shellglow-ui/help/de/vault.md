@@ -27,6 +27,8 @@ Buchstaben mit Akzenten in einem neuen Master-Passwort oder einer neuen PIN gelt
 
 Wenn Sie ein neues Master-Passwort oder eine neue PIN wählen oder mit dem Wiederherstellungscode wiederherstellen, zieht ein solcher Tresor in den Ordner **v2** um. Beenden Sie vorher alle anderen Shellglow-Instanzen, auch die im Infobereich: Was eine ältere Kopie danach speichert, ist hier nicht zu sehen. Nach dem Umzug kann Shellglow 0.1.0 den Tresor nicht mehr öffnen. Benutzen Sie nach dem Umzug keine ältere Version von Shellglow: Was sie speichert, ist hier nicht zu sehen. Lässt sich ein Teil des alten Tresors nicht entfernen, erfahren Sie es, und beim nächsten Start wird es erneut versucht; bis dahin kann Shellglow 0.1.0 die alte Kopie möglicherweise noch öffnen.
 
+Nach dem Umzug ist der Tresor nur noch der im Ordner **v2**. Geht dieser Ordner verloren oder wird er gelöscht, meldet Shellglow den Tresor als beschädigt und greift nie auf eine ältere Kopie eine Ordnerebene höher zurück: Stellen Sie den Ordner aus einer Sicherung wieder her, oder erstellen Sie einen neuen Tresor.
+
 @index: Tresor; Master-Passwort; verschlüsselt; Geheimnisse; vault.sgv; an Ihr Konto gebunden; Sicherung; Backup; Passwortspeicher
 
 ## Den Tresor erstellen {#vault-create}

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Shellglow 0.1.0's vault, for the acceptance tests of ADR 0036 and ADR 0039: frozen, never part of a
-//! build that isn't a test.
+//! Shellglow 0.1.0's vault, for the acceptance tests of ADR 0036, ADR 0038 and ADR 0039: frozen, never part
+//! of a build that isn't a test.
 //!
 //! Everything below the line of dashes is `crates/shellglow-core/src/secrets/vaultfile.rs` as it is at the tag
 //! `v0.1.0` (commit fe2991175db24c51355b9bc220c5b61491b89a01), byte for byte, except:

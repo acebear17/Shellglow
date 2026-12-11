@@ -6,6 +6,9 @@
 //! [`NEW`], a folder of its own with its own vault, binding file, PIN-at-start file, temporary files and lock,
 //! so a 0.1.0 still running can't change it. It is made beside that name and renamed to it: from that rename on
 //! it is the vault, and the old files are never read again.
+//!
+//! That the vault moved is also written down beside the old files, in [`MOVED`] (ADR 0038), where 0.1.0 writes
+//! nothing: if the new folder is ever lost, what is at the old place is still never opened in its stead.
 
 use super::*;
 
@@ -15,6 +18,15 @@ pub(super) const NEW: &str = "v2";
 const STAGING: &str = "v2.new-";
 /// In the new folder while the files it was moved from are still to be retired: the moved vault's id.
 pub(super) const RETIRE: &str = "retire";
+/// Beside the old vault's files from the moment a version 2 folder is about to be renamed into place: the
+/// record that this account's vault moved (ADR 0038). Its first line is [`MOVED_FORMAT`], its second the name
+/// the folder was made under. While a folder of that name is still there, the move wasn't made.
+pub(super) const MOVED: &str = "vault.moved";
+const MOVED_FORMAT: &str = "shellglow-vault-moved 1";
+
+fn moved_record(staging: &str) -> String {
+    format!("{MOVED_FORMAT}\n{staging}\n")
+}
 
 /// What a 0.1.0 reader refuses as made by a newer Shellglow, at the old vault's place: a version 2 header and
 /// nothing else.
@@ -63,14 +75,40 @@ impl VaultFile {
         there(&self.new_folder())
     }
 
-    /// Whether this account's vault has moved to the version 2 folder. From then on nothing at the old place
-    /// is the vault, whatever is written there.
+    /// Whether this account's vault has moved to the version 2 folder: the folder is there, or the record
+    /// beside the old files says one was installed (ADR 0038). From then on nothing at the old place is the
+    /// vault, whatever is written there and whatever became of the folder.
     pub(super) fn moved(&self) -> bool {
-        self.new_folder_there()
+        self.new_folder_there() || self.move_recorded()
+    }
+
+    /// The folder being installed that the record names, while it is still there: a move that wasn't made.
+    fn recorded_staging(&self) -> Option<PathBuf> {
+        let record = read_small(&self.place.folder.join(MOVED)).ok()?;
+        let mut lines = std::str::from_utf8(&record).ok()?.lines();
+        let name = lines.next().filter(|format| *format == MOVED_FORMAT).and(lines.next())?;
+        let tag = name.strip_prefix(STAGING)?;
+        let ours = !tag.is_empty() && tag.bytes().all(|b| b.is_ascii_hexdigit());
+        Some(self.place.folder.join(name)).filter(|staging| ours && there(staging))
+    }
+
+    /// Whether the record says a version 2 folder was installed. Anything at the record's name counts, even
+    /// what can't be read, unless it names a folder still being installed.
+    fn move_recorded(&self) -> bool {
+        there(&self.place.folder.join(MOVED)) && self.recorded_staging().is_none()
+    }
+
+    /// Writes the record for a version 2 folder that is there without one (its record was removed, or never
+    /// reached the disk). The caller holds the old folder's lock.
+    pub(super) fn record_move(&self) {
+        if self.new_folder_there() && !there(&self.place.folder.join(MOVED)) {
+            let _ = write_atomic(&self.place.folder, MOVED, moved_record("").as_bytes());
+        }
     }
 
     /// Where the vault's files are, or would be put: the version 2 folder when it is there, else the old
-    /// place.
+    /// place. Not [`Self::dir`] when the vault moved and its folder is lost: then nothing is the vault, and
+    /// what is at the old place can only be set aside.
     pub(super) fn files_home(&self) -> PathBuf {
         if self.new_folder_there() { self.new_folder() } else { self.place.folder.clone() }
     }
@@ -128,14 +166,20 @@ impl VaultFile {
 
     /// Makes the version 2 folder with these files, checked by `verify`, then renames it into place. Nothing
     /// is changed if it fails. The caller holds the old folder's lock.
+    ///
+    /// Just before the rename the move is recorded beside the old files, under the name the folder still has:
+    /// stopped before the rename, that folder is still there and says the move wasn't made; after it, the
+    /// record says a vault moved, whatever becomes of the folder (ADR 0038). True when this is what recorded
+    /// it: a vault whose folder was lost keeps the record it has.
     pub(super) fn install(
         &self,
         files: &[(&str, &[u8])],
         verify: impl FnOnce(&Path) -> Result<()>,
-    ) -> Result<()> {
+    ) -> Result<bool> {
         let tag: String = crypto::random::<8>()?.iter().map(|b| format!("{b:02x}")).collect();
         let name = format!("{STAGING}{tag}");
         let staging = self.place.folder.join(&name);
+        let record = !self.moved();
         let builder = std::fs::DirBuilder::new();
         // Never readable by others, not even for a moment.
         #[cfg(unix)]
@@ -154,10 +198,18 @@ impl VaultFile {
             if self.new_folder_there() {
                 return Err(Error::Vault(VaultError::ChangedElsewhere));
             }
+            if record {
+                write_atomic(&self.place.folder, MOVED, moved_record(&name).as_bytes())?;
+            }
             rename_over(&staging, &self.new_folder())?;
             Ok(())
         })();
         if let Err(e) = done {
+            // The record first: without the folder it names it would say a vault moved. Not when another
+            // copy's folder is there after all: then it did.
+            if record && !self.new_folder_there() {
+                let _ = remove_if_there(&self.place.folder.join(MOVED));
+            }
             let _ = std::fs::remove_dir_all(&staging);
             return Err(e);
         }
@@ -165,7 +217,7 @@ impl VaultFile {
         if let Ok(dir) = std::fs::File::open(&self.place.folder) {
             let _ = dir.sync_all();
         }
-        Ok(())
+        Ok(record)
     }
 
     /// Reads a staged vault back and opens it with what the person has now.
@@ -400,6 +452,11 @@ impl VaultFile {
     /// binding sealed for the vault in one (a login-keyring item) is forgotten first; a folder whose items
     /// can't be forgotten yet stays until they can.
     pub(super) fn clear_staging(&self) {
+        // The record of a move that wasn't made goes before the folder it names: without that folder it
+        // would say the vault moved.
+        if self.recorded_staging().is_some() && !self.new_folder_there() {
+            let _ = remove_if_there(&self.place.folder.join(MOVED));
+        }
         let Ok(entries) = std::fs::read_dir(&self.place.folder) else { return };
         for e in entries.filter_map(|e| e.ok()) {
             let ours = e.file_name().to_string_lossy().starts_with(STAGING);

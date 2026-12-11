@@ -11,7 +11,7 @@ use crate::access::clock::ManualClock;
 use shellglow_osbind::{OneBinding, UserBinding};
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicUsize, Ordering::SeqCst};
 use std::sync::{OnceLock, Weak};
-use vaultmove::{NEW, RETIRE};
+use vaultmove::{MOVED, NEW, RETIRE};
 
 const OLD_PASSWORD: &str = "legacy cafe\u{301} master";
 const OLD_PASSWORD_NFC: &str = "legacy caf\u{e9} master";
@@ -181,7 +181,10 @@ impl Old {
     }
     /// The old place holds only the marker a 0.1.0 reader refuses; the vault is in its own folder.
     fn assert_moved(&self) {
-        assert_eq!(self.names(), ["v2/vault.bind", "v2/vault.sgv", "vault.sgv"].map(String::from).to_vec());
+        assert_eq!(
+            self.names(),
+            ["v2/vault.bind", "v2/vault.sgv", "vault.moved", "vault.sgv"].map(String::from).to_vec()
+        );
         assert!(is_marker(&self.folder.join(FILE)));
         assert_eq!(self.header(&self.new_dir()).version, VERSION);
     }
@@ -316,7 +319,9 @@ fn a_new_master_password_moves_the_vault_and_the_legacy_pin_stays_exact() {
     v.set("vault/after", &s("after")).unwrap();
     assert_eq!(
         old.names(),
-        ["v2/vault.bind", "v2/vault.pin", "v2/vault.sgv", "vault.sgv"].map(String::from).to_vec()
+        ["v2/vault.bind", "v2/vault.pin", "v2/vault.sgv", "vault.moved", "vault.sgv"]
+            .map(String::from)
+            .to_vec()
     );
     let v = old.start();
     assert!(
@@ -866,9 +871,10 @@ fn a_new_vault_not_opened_behind_a_lock_is_taken_back_whole() {
     let w = Old::empty("take-back");
     let v = Arc::new(w.start());
     v.create(&s("a new master password"), false).unwrap();
-    // As if there had never been one.
+    // As if there had never been one: the record that it was made goes too.
     std::fs::remove_dir_all(w.new_dir()).unwrap();
     std::fs::remove_file(w.folder.join(FILE)).unwrap();
+    std::fs::remove_file(w.folder.join(MOVED)).unwrap();
     let again = v.clone();
     *w.binding.on_seal.lock().unwrap() = Some(Box::new(move || again.lock()));
     let e = v.create(&s("another master password"), false).unwrap_err();
@@ -886,27 +892,96 @@ fn a_new_vault_another_copy_has_saved_to_is_never_taken_back() {
     let other = w.start();
     other.unlock(&s("a new master password")).unwrap();
     other.set("vault/kept", &s("kept")).unwrap();
-    assert!(!v.take_back(&w.new_dir(), &made));
+    assert!(!v.take_back(&w.new_dir(), &made, false));
     let again = w.start();
     again.unlock(&s("a new master password")).unwrap();
     assert_eq!(again.get("vault/kept").unwrap(), Some(s("kept")));
     // As it was made, it goes whole.
     let now = std::fs::read(w.new_dir().join(FILE)).unwrap();
-    assert!(v.take_back(&w.new_dir(), &now) && !w.new_dir().exists());
+    assert!(v.take_back(&w.new_dir(), &now, true) && !w.new_dir().exists());
 }
 
-/// Retirement stopped early and the new folder lost: the old vault is never what opens instead.
+/// The new folder lost, with the old vault's files all back at the old place: a 0.1.0 still running saved them
+/// over the marker, or the move stopped between the rename and the marker. The record beside them still says
+/// the vault moved (ADR 0038): it is reported as damaged, and nothing there opens in its stead or is touched.
 #[test]
 fn a_lost_new_folder_never_brings_back_the_old_vault() {
     let old = Old::new("lost-new");
-    let v = old.open();
-    std::fs::remove_file(old.folder.join(START_PIN)).unwrap();
-    std::fs::create_dir(old.folder.join(START_PIN)).unwrap();
-    v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    old.write_old_files();
     std::fs::remove_dir_all(old.new_dir()).unwrap();
-    let w = old.start();
-    assert!(!matches!(w.status(), VaultStatus::Locked | VaultStatus::PinReady), "{:?}", w.status());
-    assert!(w.unlock(&s(OLD_PASSWORD)).is_err() && w.unlock(&s("a new master password")).is_err());
+    let left = old.snapshot();
+    // The record as the move wrote it, then one that can't be read: either says the vault moved.
+    for unreadable in [false, true] {
+        if unreadable {
+            std::fs::write(old.folder.join(MOVED), b"\xff not a record").unwrap();
+        }
+        let v = old.start();
+        assert_eq!(v.status(), VaultStatus::Damaged);
+        assert!(!v.moves_on_new_credential() && !v.moves_on_restore());
+        assert!(v.unlock(&s(OLD_PASSWORD)).is_err() && v.unlock(&s("a new master password")).is_err());
+        assert!(v.unlock_pin(&s(OLD_PIN)).is_err() && v.unlock_with_account().is_err());
+        assert!(v.restore(&s(CODE.trim()), &s("another password")).is_err());
+        assert!(!v.is_open());
+    }
+    std::fs::write(old.folder.join(MOVED), &left.iter().find(|(n, _)| n == MOVED).unwrap().1).unwrap();
+    assert_eq!(old.snapshot(), left, "nothing at the old place was written over or removed");
+}
+
+/// A move stopped just before the rename wasn't made: the record names the folder that is still there, both
+/// are cleared away, and the old vault is the vault.
+#[test]
+fn a_move_stopped_just_before_the_rename_was_not_made() {
+    let old = Old::new("before-rename");
+    let staging = old.folder.join("v2.new-0011223344556677");
+    std::fs::create_dir_all(&staging).unwrap();
+    std::fs::write(staging.join(FILE), b"half written").unwrap();
+    std::fs::write(old.folder.join(MOVED), "shellglow-vault-moved 1\nv2.new-0011223344556677\n").unwrap();
+    let v = old.start();
+    assert_eq!(v.status(), VaultStatus::PinReady);
+    assert!(!staging.exists() && !old.folder.join(MOVED).exists() && !old.new_dir().exists());
+    v.unlock(&s(OLD_PASSWORD)).unwrap();
+    // A move that is made leaves the record in that same form, naming a folder that is no longer there.
+    v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    let record = std::fs::read_to_string(old.folder.join(MOVED)).unwrap();
+    let name = record.strip_prefix("shellglow-vault-moved 1\nv2.new-").unwrap().trim_end();
+    assert!(name.len() == 16 && !old.folder.join(format!("v2.new-{name}")).exists(), "{record:?}");
+    // And a folder whose record is gone gets one again at the next start.
+    std::fs::remove_file(old.folder.join(MOVED)).unwrap();
+    old.start();
+    assert_eq!(std::fs::read_to_string(old.folder.join(MOVED)).unwrap(), "shellglow-vault-moved 1\n\n");
+    std::fs::remove_dir_all(old.new_dir()).unwrap();
+    assert_eq!(old.start().status(), VaultStatus::Damaged);
+}
+
+/// A vault whose folder was lost stays moved while it is replaced or recovered: what a 0.1.0 left at the old
+/// place is set aside like any vault a new one takes the place of, never read and never written over.
+#[test]
+fn a_vault_whose_folder_was_lost_is_replaced_or_recovered_without_reading_the_old_place() {
+    let old = Old::new("lost-replace");
+    old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    old.write_old_files();
+    std::fs::remove_dir_all(old.new_dir()).unwrap();
+    let aside = |old: &Old| old.names().iter().filter(|n| n.contains(".set-aside-")).count();
+    let v = old.start();
+    assert_eq!(v.status(), VaultStatus::Damaged);
+    v.replace(&s("another master password"), false).unwrap();
+    assert_eq!(aside(&old), 2, "{:?}", old.names());
+    assert!(is_marker(&old.folder.join(FILE)) && old.folder.join(MOVED).exists());
+    old.start().unlock(&s("another master password")).unwrap();
+
+    // Lost again, and 0.1.0 writes once more: the recovery code brings back the copy set aside before.
+    old.write_old_files();
+    std::fs::remove_dir_all(old.new_dir()).unwrap();
+    old.clock.advance(60);
+    let v = old.start();
+    assert_eq!(v.status(), VaultStatus::Missing);
+    assert!(v.has_set_aside() && !v.moves_on_restore());
+    v.restore(&s(CODE.trim()), &s("a recovered password")).unwrap();
+    assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
+    assert_eq!(aside(&old), 4, "{:?}", old.names());
+    assert!(is_marker(&old.folder.join(FILE)) && old.folder.join(MOVED).exists());
+    old.start().unlock(&s("a recovered password")).unwrap();
 }
 
 #[test]
@@ -1097,7 +1172,7 @@ fn a_new_folder_of_another_account_s_is_never_written_into() {
         assert!(matches!(e, Error::Vault(VaultError::OtherAccount)), "{e}");
     }
     assert_eq!(std::fs::read_dir(old.new_dir()).unwrap().count(), 0);
-    assert!(!v.is_open());
+    assert!(!v.is_open() && !old.folder.join(MOVED).exists());
     // This account's own, it is used.
     old.start().create(&s("a new master password"), false).unwrap();
 }
@@ -1122,6 +1197,7 @@ fn a_new_vault_another_copy_saved_to_before_it_was_opened_here_is_kept() {
     v.create(&s("a new master password"), false).unwrap();
     std::fs::remove_dir_all(w.new_dir()).unwrap();
     std::fs::remove_file(w.folder.join(FILE)).unwrap();
+    std::fs::remove_file(w.folder.join(MOVED)).unwrap();
     let again = v.clone();
     *w.binding.on_seal.lock().unwrap() = Some(Box::new(move || again.lock()));
     armed.store(true, SeqCst);
@@ -1197,7 +1273,7 @@ fn a_binding_file_that_can_t_be_read_is_never_taken_for_none() {
     let before = old.snapshot();
     assert!(old.start().restore(&s(CODE.trim()), &s("a new master password")).is_err());
     assert_eq!(old.snapshot(), before);
-    assert!(!old.new_dir().exists());
+    assert!(!old.new_dir().exists() && !old.folder.join(MOVED).exists());
 
     // Retiring: the old place is closed to 0.1.0 all the same, and the file waits until it can be read.
     let old = Old::new("bind-unreadable-retire");

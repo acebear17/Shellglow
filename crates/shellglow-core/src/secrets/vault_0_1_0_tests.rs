@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! ADR 0036's acceptance against Shellglow 0.1.0 itself, and ADR 0039's.
+//! ADR 0036's acceptance against Shellglow 0.1.0 itself, and ADR 0038's and ADR 0039's.
 //!
 //! `vault_0_1_0` is that release's vault code, unchanged (see its first lines). Here it runs in the same
 //! process as the code that moves its vault away, on the same folder and through the same binding: it makes
@@ -127,7 +127,7 @@ fn a_0_1_0_started_after_the_move_refuses_what_is_left_and_makes_no_vault() {
 /// A 0.1.0 left running across the move saves afterwards, as ADR 0036 found: its vault comes back at the old
 /// place, over the marker. Whatever it then writes, changes or removes, files and binding items alike, nothing
 /// of the moved vault changes; this Shellglow goes on opening and saving the moved vault, and never what 0.1.0
-/// left.
+/// left, not even once the moved vault's folder is lost.
 #[test]
 fn a_0_1_0_left_running_changes_nothing_of_the_moved_vault_whatever_it_writes_or_removes() {
     let w = Old::empty("0.1.0-writer");
@@ -138,7 +138,7 @@ fn a_0_1_0_left_running_changes_nothing_of_the_moved_vault_whatever_it_writes_or
     v.change_password(&s(PASSWORD), &s("a new master password")).unwrap();
     v.set("vault/after", &s("after")).unwrap();
     drop(v);
-    let moved = moved_files(&w);
+    let (moved, record) = (moved_files(&w), std::fs::read(w.folder.join(MOVED)).unwrap());
 
     old.set("vault/stale", &s("stale")).unwrap();
     assert!(!is_marker(&w.folder.join(FILE)), "0.1.0 saved over the marker");
@@ -153,6 +153,7 @@ fn a_0_1_0_left_running_changes_nothing_of_the_moved_vault_whatever_it_writes_or
     let _ = old.unlock_pin(&s("a stale PIN 1"));
     let _ = old.unlock(&s("a stale master password"));
     assert_eq!(moved_files(&w), moved, "nothing in the moved vault's folder changed");
+    assert_eq!(std::fs::read(w.folder.join(MOVED)).unwrap(), record, "nor the record that it moved");
 
     let opens_the_moved_one = || {
         let v = w.start();
@@ -170,7 +171,7 @@ fn a_0_1_0_left_running_changes_nothing_of_the_moved_vault_whatever_it_writes_or
     assert_eq!(after, theirs, "what 0.1.0 wrote is left alone");
 
     // It takes its files away again, and a fresh 0.1.0 sets what is left aside and makes a vault of its own.
-    for (name, _) in &theirs {
+    for (name, _) in theirs.iter().filter(|(n, _)| n != MOVED) {
         std::fs::remove_file(w.folder.join(name)).unwrap();
     }
     opens_the_moved_one();
@@ -178,6 +179,16 @@ fn a_0_1_0_left_running_changes_nothing_of_the_moved_vault_whatever_it_writes_or
     fresh.create(&s("a 0.1.0 vault of its own"), false).unwrap();
     fresh.set("vault/theirs", &s("theirs")).unwrap();
     opens_the_moved_one();
+    assert_eq!(std::fs::read(w.folder.join(MOVED)).unwrap(), record);
+
+    // The moved vault's folder lost: 0.1.0's vault at the old place is never opened in its stead.
+    std::fs::remove_dir_all(w.new_dir()).unwrap();
+    let v = w.start();
+    assert_eq!(v.status(), VaultStatus::Damaged);
+    assert!(
+        v.unlock(&s("a 0.1.0 vault of its own")).is_err() && v.unlock(&s("a new master password")).is_err()
+    );
+    fresh.set("vault/still theirs", &s("still")).unwrap();
 }
 
 /// A new master password or PIN is told from the PIN or master password chosen with 0.1.0 however that one
