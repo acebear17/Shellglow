@@ -13,7 +13,7 @@ use shellglow_core::assistants::Restart;
 use shellglow_core::model::{Forward, ForwardKind, Identity, Key, KnownHost, Macro, Protocol, Snippet};
 use shellglow_core::secret::{Secret, SecretRef};
 use shellglow_core::secrets::{BitwardenAccount, PassboltAccount, ProviderStatus};
-use shellglow_core::servers::{ServerEvent, ServerHandle, ServerKind, firewall, setup};
+use shellglow_core::servers::{NotStarted, ServerEvent, ServerHandle, ServerKind, firewall, setup};
 use shellglow_core::snippets::asked;
 use shellglow_core::tools::{Cancel, keygen};
 use shellglow_core::{Error, hosts, logs, tools, tunnel};
@@ -1093,20 +1093,25 @@ impl Ui {
             None => (String::new(), false),
         }
     }
-    /// Stop a server, then close the firewall behind it.
+    /// Stop a server, then close the firewall behind it: what was open for it now, so one of its kind started
+    /// again before the close runs keeps its own (ADR 0024).
     fn stop_server(&self, h: Arc<ServerHandle>, kind: ServerKind) {
+        let opened = self.core.firewall.mark();
         self.spawn(async move { h.stop().await }, move |ui, ()| {
-            ui.close_firewall(vec![kind]);
+            ui.close_firewall(vec![kind], opened);
             ui.refresh_servers();
         });
     }
-    /// Close the firewall for these servers, off this thread. Nothing is asked when none of them opened it.
-    fn close_firewall(&self, kinds: Vec<ServerKind>) {
+    /// Close the firewall for these servers, off this thread: what was asked for them up to `opened`. Nothing is
+    /// asked when none of them opened it.
+    fn close_firewall(&self, kinds: Vec<ServerKind>, opened: firewall::Mark) {
         let keeper = self.core.firewall.clone();
         if !kinds.iter().any(|k| keeper.holds(*k)) {
             return;
         }
-        let work = async move { tokio::task::spawn_blocking(move || keeper.close(&kinds)).await.ok() };
+        let work = async move {
+            tokio::task::spawn_blocking(move || keeper.close_opened(&kinds, opened)).await.ok()
+        };
         self.spawn(work, |ui, closed| {
             if !matches!(closed, Some(Ok(()))) {
                 ui.toast(&ui.say("fw-still-open", "", ""), 1);
@@ -1233,11 +1238,9 @@ impl Ui {
         };
         let id = id.to_string();
         let keeper = self.core.firewall.clone();
-        let shared = !cfg.bind.to_canonical().is_loopback();
+        let bind = cfg.bind;
+        let shared = !bind.to_canonical().is_loopback();
         let port = cfg.port;
-        // Windows asks by itself when a program listens for other computers with no rule for it: the rule comes
-        // first there. Elsewhere the server listens first, so a port in use asks nothing (ADR 0024).
-        let first = shared && port != 0 && cfg!(windows);
         if shared
             && keeper.known_system().is_some_and(firewall::System::is_managed)
             && let Some(ports) = Some(firewall::openings(kind, port)).filter(|o| !o.is_empty())
@@ -1245,43 +1248,27 @@ impl Ui {
             let words: Vec<String> = ports.iter().map(firewall::Opening::words).collect();
             self.toast(&self.say("fw-asking", &words.join(", "), ""), 0);
         }
-        let work = async move {
-            let open = |port: u16| {
-                let keeper = keeper.clone();
-                async move {
-                    tokio::task::spawn_blocking(move || keeper.open(kind, port))
-                        .await
-                        .unwrap_or(Err(firewall::Trouble::Failed))
-                }
-            };
-            if first {
-                open(port).await.map_err(Starting::Firewall)?;
-            }
-            let h = match shellglow_core::servers::start(cfg, guard).await {
-                Ok(h) => h,
-                Err(e) => {
-                    if first {
-                        let keeper = keeper.clone();
-                        // Nothing listens there: what was opened for it closes (a No leaves it to the next start).
-                        let _ = tokio::task::spawn_blocking(move || keeper.close(&[kind])).await;
-                    }
-                    return Err(Starting::Server(e));
-                }
-            };
-            if shared
-                && !first
-                && let Err(t) = open(h.addr().port()).await
-            {
-                h.stop().await;
-                return Err(Starting::Firewall(t));
-            }
-            Ok(h)
-        };
+        // The firewall's question can wait long for its answer: whether other computers may still connect is read
+        // again at each step, never from what held when the start was asked for (ADR 0024).
+        let settings = self.core.settings.clone();
+        let work =
+            shellglow_core::servers::start_for_others(cfg, move || setup::guard(&settings), keeper.clone());
         self.state.borrow_mut().servers_starting.insert(id.clone());
         self.spawn(work, move |ui, r| {
             ui.state.borrow_mut().servers_starting.remove(&id);
+            // "Let other computers connect" may have been turned off since the start last looked, when this
+            // server wasn't in the list to be stopped with the others: it stops now, and its rules go after it.
+            let r = r.and_then(|h| match setup::guard(&ui.core.settings).allows(kind, bind) {
+                Ok(()) => Ok(h),
+                Err(e) => {
+                    ui.stop_server(Arc::new(h), kind);
+                    Err(NotStarted::Server(e))
+                }
+            });
+            // A close asked for from here on is for this server, not for one of its kind started after it.
+            let opened = keeper.mark();
             match r {
-                Err(Starting::Firewall(t)) => {
+                Err(NotStarted::Firewall(t)) => {
                     let word = match t {
                         firewall::Trouble::SaidNo => "fw-said-no",
                         firewall::Trouble::NotAllowed => "fw-not-allowed",
@@ -1289,7 +1276,7 @@ impl Ui {
                     };
                     ui.toast(&ui.say(word, &ui.server_title(kind), ""), 2);
                 }
-                Err(Starting::Server(e)) => ui.toast_error(&e),
+                Err(NotStarted::Server(e)) => ui.toast_error(&e),
                 Ok(h) => {
                     let mut events = h.subscribe();
                     ui.core.runtime.spawn(async move {
@@ -1310,7 +1297,7 @@ impl Ui {
                                     let _ = slint::invoke_from_event_loop(move || {
                                         crate::ui::with_ui(|ui| {
                                             if ui.state.borrow().servers.contains_key(id) {
-                                                ui.close_firewall(vec![kind]);
+                                                ui.close_firewall(vec![kind], opened);
                                             }
                                         });
                                     });
@@ -3380,13 +3367,6 @@ async fn store_key(
         ..Key::default()
     })?;
     Ok(())
-}
-
-/// Why a server didn't start.
-enum Starting {
-    /// The firewall couldn't be opened for it, so it doesn't listen.
-    Firewall(firewall::Trouble),
-    Server(Error),
 }
 
 /// Whether a running server listens for other computers (not on this computer alone, and somewhere at all).

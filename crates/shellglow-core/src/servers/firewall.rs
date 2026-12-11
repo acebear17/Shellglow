@@ -353,13 +353,21 @@ struct Held {
     half: Half,
     /// ufw: the person's own rule for it keeps others out (DENY, REJECT); never ours.
     blocked: bool,
+    /// The last [`Keeper::open`] that asked for it, by its number ([`State::opens`]): a close asked for before
+    /// then leaves it be ([`Keeper::close_opened`]).
+    since: u64,
 }
 
 impl Held {
     fn whole(opening: Opening, ours: bool) -> Self {
-        Self { opening, ours, half: Half::Both, blocked: false }
+        Self { opening, ours, half: Half::Both, blocked: false, since: 0 }
     }
 }
+
+/// A moment in the [`Keeper`]'s work ([`Keeper::mark`]): what was asked to be opened up to then, and nothing a
+/// server asks for afterwards.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Mark(u64);
 
 /// Of ufw's rule for any address, which part: it keeps one for IPv4 and one for IPv6.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -397,6 +405,8 @@ struct State {
     /// ufw: rules an earlier run left pending, which an inactive ufw couldn't show: kept written down for a
     /// later start.
     kept: Vec<Opening>,
+    /// How many times [`Keeper::open`] has been asked for a way in: each one's number.
+    opens: u64,
 }
 
 /// Opens and closes the firewall for the servers. Each change may wait for an administrator's answer: call it off
@@ -520,8 +530,21 @@ impl Keeper {
         self.runner.read(Path::new(BOOT_ID)).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
     }
 
+    /// This moment, for [`Keeper::close_opened`]: taken when servers are asked to stop, so the close that follows
+    /// them takes nothing a server asks for afterwards. Never waits.
+    pub fn mark(&self) -> Mark {
+        Mark(self.state().opens)
+    }
+
+    /// Whether the rule comes before the server listens: Windows asks by itself when a program listens for other
+    /// computers with no rule for it. Elsewhere the server listens first, so a port in use asks nothing.
+    pub fn opens_first(&self) -> bool {
+        self.os == Os::Windows
+    }
+
     /// Let other computers reach the server `kind` listening on `port`, for this program: one question for an
-    /// administrator's yes. A way in that is open already counts.
+    /// administrator's yes. A way in that is open already counts, and is this server's from now on: a close asked
+    /// for earlier ([`Keeper::close_opened`]) leaves it be.
     pub fn open(&self, kind: ServerKind, port: u16) -> Result<Reach, Trouble> {
         let wanted = openings(kind, port);
         if wanted.is_empty() {
@@ -534,6 +557,20 @@ impl Keeper {
             System::Unmanaged => return Ok(Reach::Unmanaged),
             _ => {}
         }
+        let now = {
+            let mut st = self.state();
+            st.opens = st.opens.saturating_add(1);
+            st.opens
+        };
+        let done = self.open_these(system, wanted.clone());
+        // Whatever of it is open now, already or newly, is held for the server that asked just now.
+        for h in self.state().held.iter_mut().filter(|h| wanted.contains(&h.opening)) {
+            h.since = now;
+        }
+        done
+    }
+
+    fn open_these(&self, system: System, wanted: Vec<Opening>) -> Result<Reach, Trouble> {
         let (new, blocked): (Vec<Opening>, bool) = {
             let st = self.state();
             let held = |o: &Opening| st.held.iter().find(|h| h.opening == *o);
@@ -562,12 +599,20 @@ impl Keeper {
     /// Close the ways in of these servers: one question for an administrator's yes for all of them. Ways in that
     /// were open before Shellglow opened them stay open.
     pub fn close(&self, kinds: &[ServerKind]) -> Result<(), Trouble> {
+        self.close_opened(kinds, Mark(u64::MAX))
+    }
+
+    /// Close the ways in of these servers that were asked for up to `upto` ([`Keeper::mark`], taken when the
+    /// servers were asked to stop). This may run long after: a server started since then has asked for its ways in
+    /// again, and keeps them. On Windows the Public networks' rule stays with it too, since it goes only with the
+    /// last way in.
+    pub fn close_opened(&self, kinds: &[ServerKind], upto: Mark) -> Result<(), Trouble> {
         let _one = self.one_at_a_time();
         let (ours, system) = {
             let mut st = self.state();
-            st.held.retain(|h| h.ours || !kinds.contains(&h.opening.kind));
-            let ours: Vec<Opening> =
-                st.held.iter().filter(|h| kinds.contains(&h.opening.kind)).map(|h| h.opening).collect();
+            let asked = |h: &Held| kinds.contains(&h.opening.kind) && h.since <= upto.0;
+            st.held.retain(|h| h.ours || !asked(h));
+            let ours: Vec<Opening> = st.held.iter().filter(|h| asked(h)).map(|h| h.opening).collect();
             (ours, st.system)
         };
         if ours.is_empty() {
@@ -837,12 +882,12 @@ impl Keeper {
             if said.held.contains(&n) {
                 let lets_in = ufw_has(&said.status, o).is_none_or(UfwAction::lets_in);
                 blocked |= !lets_in;
-                self.hold([Held { opening: *o, ours: false, half: Half::Both, blocked: !lets_in }]);
+                self.hold([Held { blocked: !lets_in, ..Held::whole(*o, false) }]);
             } else if let Some((_, out)) = said.added.iter().find(|(m, _)| *m == n) {
                 let added = ufw_added(out);
                 // "Rule updated" is never taken as Shellglow's, nor kept pending.
                 let half = added.unwrap_or(Half::Both);
-                self.hold([Held { opening: *o, ours: added.is_some(), half, blocked: false }]);
+                self.hold([Held { half, ..Held::whole(*o, added.is_some()) }]);
             }
         }
         if ran.code != Some(0) {

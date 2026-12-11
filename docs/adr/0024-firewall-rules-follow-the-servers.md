@@ -43,7 +43,12 @@ Option 2, with the questions batched where one change can carry several rules.
 - **When.** Opened as the server starts; closed when it stops (from the page, by its own timer, or by turning the
   server off), when "Let other computers connect" is turned off (which now also stops the servers listening for
   other computers: they would otherwise stay reachable where no firewall is on; they stop first and the rules go
-  after, so nothing listens once the Public networks' rule is gone), and when Shellglow quits.
+  after, so nothing listens once the Public networks' rule is gone), and when Shellglow quits. A close takes away
+  only what was asked for before it was requested: it can run long after (the servers stop first, and each change
+  waits for its answer), and a server started in between keeps its rules, the Public networks' rule with them. A
+  start still under way when "Let other computers connect" is turned off is turned away: the setting is read again
+  once the server listens and once the firewall has answered, and a server that may no longer listen for others
+  is stopped and its rules closed.
 - **Windows Firewall.** One rule per port, for this program only (`-Program`), Private and Domain profiles,
   group `Shellglow servers`, named `Shellglow servers: <server> <TCP|UDP> <port>`: fixed words and numbers, never
   anything typed. Public networks stay closed: while any server runs, a blocking rule for this program on the

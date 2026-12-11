@@ -270,17 +270,22 @@ impl ServerGuard {
     }
 
     pub fn check(&self, config: &ServerConfig) -> Result<()> {
+        self.allows(config.kind, config.bind)
+    }
+
+    /// Whether a server of this kind may listen on `bind`: asked before it starts, and again of one that started
+    /// while this was changing.
+    pub fn allows(&self, kind: ServerKind, bind: IpAddr) -> Result<()> {
         if !self.enabled {
             return Err(Error::Denied("embedded servers are turned off".into()));
         }
-        if !self.allowed.contains(&config.kind) {
-            return Err(Error::Denied(format!("the {} server is turned off", config.kind.name())));
+        if !self.allowed.contains(&kind) {
+            return Err(Error::Denied(format!("the {} server is turned off", kind.name())));
         }
         // DHCP is heard by the whole network, whatever address it is started on.
-        if !self.allow_non_loopback && (config.kind == ServerKind::Dhcp || !is_loopback(config.bind)) {
+        if !self.allow_non_loopback && (kind == ServerKind::Dhcp || !is_loopback(bind)) {
             return Err(Error::Denied(format!(
-                "servers may only listen on this computer (loopback), not on {}",
-                config.bind
+                "servers may only listen on this computer (loopback), not on {bind}"
             )));
         }
         Ok(())
@@ -364,21 +369,112 @@ impl Drop for ServerHandle {
     }
 }
 
-/// Stop these servers, then close every way in the firewall holds for servers (when other computers may no longer
-/// connect). The order matters: the last close takes away the rule that keeps Public networks out, and a rule of
-/// the person's own may let a Public network reach a port, so nothing may still listen by then.
+/// Stop these servers, then close every way in the firewall held for servers when this was called (when other
+/// computers may no longer connect). The order matters: the last close takes away the rule that keeps Public
+/// networks out, and a rule of the person's own may let a Public network reach a port, so nothing may still listen
+/// by then.
+///
+/// The close may run long after the call (the servers stop first, and a change waits its turn). A server started
+/// in between (other computers let connect again) has asked for its ways in since, and keeps them, the Public
+/// networks' rule with them: only what was asked for before the call goes ([`firewall::Keeper::close_opened`]). A
+/// start still under way at the call is turned away by [`start_for_others`].
 ///
 /// # Errors
 /// When the firewall wasn't closed. The servers are stopped all the same.
-pub async fn stop_then_close(
+pub fn stop_then_close(
     servers: Vec<Arc<ServerHandle>>,
     keeper: Arc<firewall::Keeper>,
-) -> std::result::Result<(), firewall::Trouble> {
-    for server in &servers {
-        server.stop().await;
+) -> impl Future<Output = std::result::Result<(), firewall::Trouble>> + Send {
+    // Taken now, not when the work first runs.
+    let upto = keeper.mark();
+    async move {
+        for server in &servers {
+            server.stop().await;
+        }
+        drop(servers);
+        tokio::task::spawn_blocking(move || keeper.close_opened(&ServerKind::ALL, upto))
+            .await
+            .unwrap_or(Err(firewall::Trouble::Failed))
     }
-    drop(servers);
-    tokio::task::spawn_blocking(move || keeper.close_all()).await.unwrap_or(Err(firewall::Trouble::Failed))
+}
+
+/// Why a server didn't start.
+#[derive(Debug)]
+pub enum NotStarted {
+    /// The firewall couldn't be opened for it, so it doesn't listen.
+    Firewall(firewall::Trouble),
+    Server(Error),
+}
+
+/// Start a server and, when it listens for other computers, let them through the firewall: the rule first where
+/// the system would otherwise ask by itself ([`firewall::Keeper::opens_first`]), the server first elsewhere.
+///
+/// `guard` is asked again at each step, not once: the firewall's question can wait a long time for its answer,
+/// and other computers may no longer be let connect by then. A server that may no longer listen where it does is
+/// stopped, and what was opened for it is closed, before this returns: it never ends up listening for others
+/// after they were shut out. Whoever keeps the handle asks once more where "may no longer connect" is decided
+/// ([`ServerGuard::allows`]), since that can still happen after this returns.
+///
+/// # Errors
+/// When the server can't start or may not (any longer), or the firewall wasn't opened for it. Nothing listens then.
+pub async fn start_for_others(
+    config: ServerConfig,
+    guard: impl Fn() -> ServerGuard + Send,
+    keeper: Arc<firewall::Keeper>,
+) -> std::result::Result<ServerHandle, NotStarted> {
+    let (kind, bind, port) = (config.kind, config.bind, config.port);
+    if is_loopback(bind) {
+        return start(config, guard()).await.map_err(NotStarted::Server);
+    }
+    let open = |port: u16| {
+        let keeper = keeper.clone();
+        async move {
+            let opened = tokio::task::spawn_blocking(move || keeper.open(kind, port).map(|_| keeper.mark()));
+            opened.await.unwrap_or(Err(firewall::Trouble::Failed)).map_err(NotStarted::Firewall)
+        }
+    };
+    // Only what this start asked for: a server of the same kind started later keeps its own.
+    let close = |upto: firewall::Mark| {
+        let keeper = keeper.clone();
+        async move {
+            let _ = tokio::task::spawn_blocking(move || keeper.close_opened(&[kind], upto)).await;
+        }
+    };
+    let opened = if keeper.opens_first() && port != 0 { Some(open(port).await?) } else { None };
+    let server = match start(config, guard()).await {
+        Ok(server) => server,
+        Err(e) => {
+            // Nothing listens there: what was opened for it closes (a No leaves it to the next start).
+            if let Some(upto) = opened {
+                close(upto).await;
+            }
+            return Err(NotStarted::Server(e));
+        }
+    };
+    let opened = match opened {
+        Some(upto) => upto,
+        None => {
+            // It listens already: asked again before the firewall's question, so nothing is asked for a server
+            // that stops anyway.
+            if let Err(e) = guard().allows(kind, bind) {
+                server.stop().await;
+                return Err(NotStarted::Server(e));
+            }
+            match open(server.addr().port()).await {
+                Ok(upto) => upto,
+                Err(e) => {
+                    server.stop().await;
+                    return Err(e);
+                }
+            }
+        }
+    };
+    if let Err(e) = guard().allows(kind, bind) {
+        server.stop().await;
+        close(opened).await;
+        return Err(NotStarted::Server(e));
+    }
+    Ok(server)
 }
 
 /// What a server knows of one client.

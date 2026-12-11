@@ -1681,3 +1681,64 @@ fn a_change_that_hangs_is_given_up() {
     c.args(["-c", "sleep 0.1; echo complete"]).env(WAIT_FOR_ADMIN, "1");
     assert_eq!(run_within(c, None, std::time::Duration::ZERO).unwrap().out.trim(), "complete");
 }
+
+#[test]
+fn a_close_asked_for_earlier_leaves_what_a_server_asked_for_since() {
+    let fake = Arc::new(Fake::default());
+    let (k, ledger) = keeper(Os::Windows, &fake);
+    k.open(ServerKind::Http, 8080).unwrap();
+    k.open(ServerKind::Tftp, 69).unwrap();
+    // Other computers may no longer connect: the servers stop, and the close waits its turn.
+    let stopped = k.mark();
+    // They are let connect again before it runs. HTTP starts again on its port, where the rule still is (nothing
+    // is asked), and DNS for the first time.
+    fake.forget_calls();
+    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened));
+    assert!(fake.calls().is_empty());
+    assert_eq!(k.open(ServerKind::Dns, 53), Ok(Reach::Opened));
+    fake.forget_calls();
+    assert_eq!(k.close_opened(&ServerKind::ALL, stopped), Ok(()));
+    // Only the rule no server has asked for since goes; the Public networks' one stays with the others.
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    let inner = inner_of(&calls[0]);
+    assert!(inner.contains("-in @('Shellglow servers: TFTP UDP 69') })"), "{inner}");
+    assert!(
+        !inner.contains("Public networks") && !inner.contains("HTTP") && !inner.contains("DNS"),
+        "{inner}"
+    );
+    assert!(k.is_open(ServerKind::Http) && k.is_open(ServerKind::Dns) && !k.holds(ServerKind::Tftp));
+    // What is still open stays written down, for after a crash.
+    let written = std::fs::read_to_string(&ledger).unwrap();
+    assert!(
+        written.contains("open http tcp 8080 8080") && written.contains("open dns udp 53 53"),
+        "{written}"
+    );
+    assert!(!written.contains("tftp"), "{written}");
+    // A close with nothing left to it asks nothing.
+    fake.forget_calls();
+    assert_eq!(k.close_opened(&ServerKind::ALL, stopped), Ok(()));
+    assert!(fake.calls().is_empty());
+    // Asked for now, it takes all of it, the Public networks' rule with the last.
+    assert_eq!(k.close_opened(&ServerKind::ALL, k.mark()), Ok(()));
+    let inner = inner_of(&fake.calls()[0]);
+    assert!(inner.contains("'Shellglow servers: Public networks'"), "{inner}");
+    assert!(!k.holds(ServerKind::Http) && !k.holds(ServerKind::Dns) && !ledger.exists());
+}
+
+#[test]
+fn a_close_asked_for_earlier_leaves_a_later_server_s_port_on_linux_too() {
+    let fake = firewalld();
+    let (k, _) = keeper(Os::Linux, &fake);
+    k.open(ServerKind::Http, 8080).unwrap();
+    k.open(ServerKind::Tftp, 6969).unwrap();
+    let stopped = k.mark();
+    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened));
+    fake.forget_calls();
+    assert_eq!(k.close_opened(&ServerKind::ALL, stopped), Ok(()));
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    assert!(calls[0].args.contains(&"--remove-port=6969/udp".to_string()), "{:?}", calls[0].args);
+    assert!(!calls[0].args.iter().any(|a| a.contains("8080")), "{:?}", calls[0].args);
+    assert!(k.is_open(ServerKind::Http) && !k.holds(ServerKind::Tftp));
+}
