@@ -148,15 +148,27 @@ impl VaultFile {
     /// Moves the open version 1 vault into its own folder with the new credential `change` puts in (ADR 0036).
     /// Every other slot stays as it was, over the same B and DEK, with new binding items of its own. Until the
     /// folder is renamed into place nothing of the old vault changes; after it, the old files are retired.
-    pub(super) fn move_with(&self, change: impl FnOnce(&mut Header, &Key) -> Result<()>) -> Result<()> {
+    pub(super) fn move_with(
+        &self,
+        change: impl FnOnce(&mut Header, &Key) -> Result<()>,
+        pin: Option<&PinKey>,
+    ) -> Result<()> {
         let _w = guard(&self.writing);
-        let (mut header, dek, bound) = {
+        let (mut header, dek, bound, start) = {
             let s = guard(&self.state);
             if let Some(r) = &s.refused {
                 return Err(refusal(r));
             }
             let Inner::Open(o) = &s.inner else { return Err(refusal(&VaultStatus::Locked)) };
-            (o.header.clone(), o.dek.clone(), o.bound.clone())
+            // The PIN at start goes in with the folder: stopped after the rename, it still opens.
+            let start = match pin.or(o.pin.as_ref()) {
+                Some(pin) if self.start_wanted(&s, &o.header.binding, o.master_at) => {
+                    let file = seal_start(pin, &o.bound, &o.dek, &o.header.id, o.master_at.0)?;
+                    Some(serde_json::to_vec(&file)?)
+                }
+                _ => None,
+            };
+            (o.header.clone(), o.dek.clone(), o.bound.clone(), start)
         };
         let legacy = self.place.folder.clone();
         let _held = self.hold_files(&legacy)?;
@@ -218,6 +230,9 @@ impl VaultFile {
         if let Some(sealed) = &sealed_b {
             files.push((BIND, sealed));
         }
+        if let Some(start) = &start {
+            files.push((START_PIN, start));
+        }
         self.install(&files, |dir| self.verify(dir, &dek, &bound, &entries))?;
         // Committed.
         b_item.into_iter().chain(os_item).for_each(Unused::keep);
@@ -240,39 +255,59 @@ impl VaultFile {
     /// Retires the files a vault was moved from: the old vault's place gets the [`marker`], its binding file,
     /// binding items and PIN-at-start file go. Done once, and again until it succeeds; what a 0.1.0 still
     /// running writes there afterwards is left alone. The caller holds the old folder's lock.
+    ///
+    /// [`RETIRE`] holds the moved vault's id, then the binding and the items it kept, a line each: written
+    /// before the marker takes the header that names them, and kept until the binding has dropped them.
     pub(super) fn retire(&self) {
         let new = self.new_folder();
         let flag = new.join(RETIRE);
-        let Ok(id) = std::fs::read_to_string(&flag) else { return };
+        let Ok(record) = std::fs::read_to_string(&flag) else { return };
+        let mut lines = record.lines();
+        let Some(id) = lines.next() else { return };
+        let mut kind = lines.next().map(str::to_string);
+        let mut items: Vec<Vec<u8>> = lines.filter_map(|l| B64.decode(l).ok()).collect();
         let folder = &self.place.folder;
         let live = folder.join(FILE);
         let old = read_file(&live).ok().filter(|p| p.header.version == LEGACY);
         // Another vault than the one moved: not ours to touch.
         if old.as_ref().is_some_and(|p| p.header.id != id) {
-            let _ = std::fs::remove_file(&flag);
+            if kind.is_none_or(|k| self.forget_raw(&k, &items)) {
+                let _ = std::fs::remove_file(&flag);
+            }
             return;
         }
-        let kind = old
-            .as_ref()
-            .map(|p| p.header.binding.clone())
+        kind = kind
+            .or_else(|| old.as_ref().map(|p| p.header.binding.clone()))
             .or_else(|| self.read_in(&new).ok().map(|p| p.header.binding));
-        let mut items: Vec<Vec<u8>> = old
+        let named = old
             .iter()
             .flat_map(|p| p.header.slots.iter())
             .filter(|s| s.kind == OS)
-            .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()))
-            .collect();
-        items.extend(std::fs::read(folder.join(BIND)).ok());
-        let done = marker()
+            .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()));
+        for item in named.chain(std::fs::read(folder.join(BIND)).ok()) {
+            if !items.contains(&item) {
+                items.push(item);
+            }
+        }
+        let Some(kind) = kind else { return };
+        let mut record = format!("{id}\n{kind}");
+        for item in &items {
+            record.push('\n');
+            record.push_str(&B64.encode(item));
+        }
+        let done = write_atomic(&new, RETIRE, record.as_bytes())
+            .and_then(|()| marker())
             .and_then(|m| write_atomic(folder, FILE, &m))
             .and_then(|()| remove_if_there(&folder.join(START_PIN)))
             .and_then(|()| remove_if_there(&folder.join(BIND)));
-        if done.is_ok() {
-            if let Some(kind) = kind {
-                self.forget_raw(&kind, &items);
-            }
+        if done.is_ok() && self.forget_raw(&kind, &items) {
             let _ = std::fs::remove_file(&flag);
         }
+    }
+
+    /// Whether the files the vault was moved from are still there to be retired (tried again at each start).
+    pub fn move_unfinished(&self) -> bool {
+        self.new_folder().join(RETIRE).exists()
     }
 
     /// For a new vault with nothing at the old place: the marker, so a 0.1.0 started later refuses it instead

@@ -90,12 +90,15 @@ impl Ui {
 
     /// What a question for a new master password or PIN says: where it would move the vault out of an older
     /// Shellglow's reach, to close other copies first (ADR 0036).
-    fn and_move_note(&self, note: String) -> String {
-        if self.core.vault_moves_on_new_credential() {
-            format!("{note}\n\n{}", self.say("vault-move", "", ""))
-        } else {
-            note
-        }
+    /// Says a credential change is done, or that the old vault it moved from is still partly there.
+    fn say_changed(&self, done: &str) {
+        let (done, kind) =
+            if self.core.vault_move_unfinished() { ("vault-move-unfinished", 2) } else { (done, 0) };
+        self.toast(&self.say(done, "", ""), kind);
+    }
+
+    fn and_move_note(&self, note: String, moves: bool) -> String {
+        if moves { format!("{note}\n\n{}", self.say("vault-move", "", "")) } else { note }
     }
 
     /// The lock screen of every window.
@@ -119,7 +122,10 @@ impl Ui {
                 || !matches!(status, VaultStatus::Locked | VaultStatus::PinReady | VaultStatus::Open));
         self.quit_armed.set(false);
         let note = match (mode, &status) {
-            (NEW, _) => self.and_move_note(self.say("lock-new-note", &rules.min_password.to_string(), "")),
+            (NEW, _) => {
+                let note = self.say("lock-new-note", &rules.min_password.to_string(), "");
+                self.and_move_note(note, self.core.vault_moves_on_restore())
+            }
             (PASSWORD, VaultStatus::Newer) => self.say("lock-newer-note", "", ""),
             (PASSWORD, VaultStatus::Missing) => self.say("lock-gone-note", "", ""),
             _ => String::new(),
@@ -492,7 +498,10 @@ impl Ui {
         match problem {
             Some(p) => self.prompt_code_entry(&title, &p, true, &next, then),
             None => {
-                let note = self.and_move_note(self.say("vault-restore-note", "", ""));
+                let note = self.and_move_note(
+                    self.say("vault-restore-note", "", ""),
+                    self.core.vault_moves_on_restore(),
+                );
                 self.prompt_code_entry(&title, &note, false, &next, then)
             }
         }
@@ -504,7 +513,7 @@ impl Ui {
             move |c| c.restore_vault(&code, &password),
             move |ui, r| match r {
                 Ok(()) => {
-                    ui.toast(&ui.say("vault-restored", "", ""), 0);
+                    ui.say_changed("vault-restored");
                     ui.after_open();
                 }
                 Err(e) if wrong_code(&e) => {
@@ -593,7 +602,7 @@ impl Ui {
                             ui.pin_pending.set(false);
                             match r {
                                 Ok(()) => {
-                                    ui.toast(&ui.say("pin-on", "", ""), 0);
+                                    ui.say_changed("pin-on");
                                     ui.refresh_settings();
                                     ui.then_after(after);
                                 }
@@ -611,7 +620,10 @@ impl Ui {
         match problem {
             Some(p) => self.prompt_again(&title, &p, true, &yes, then),
             None => {
-                let note = self.and_move_note(self.say("pin-note", &min.to_string(), ""));
+                let note = self.and_move_note(
+                    self.say("pin-note", &min.to_string(), ""),
+                    self.core.vault_moves_on_new_credential(),
+                );
                 self.prompt_secret(&title, &note, &yes, then)
             }
         }
@@ -810,7 +822,7 @@ impl Ui {
             move |ui, r| match r {
                 Ok(()) => {
                     ui.opened();
-                    ui.toast(&ui.say("vault-restored", "", ""), 0);
+                    ui.say_changed("vault-restored");
                 }
                 Err(e) if wrong_code(&e) => {
                     *ui.restoring.borrow_mut() = Some(Restoring::new(None, Some(keep)));
@@ -935,7 +947,10 @@ impl Ui {
         match problem {
             Some(p) => self.prompt_again(&title, &p, true, &next, then),
             None => {
-                let note = self.and_move_note(self.say("vault-password-note", "", ""));
+                let note = self.and_move_note(
+                    self.say("vault-password-note", "", ""),
+                    self.core.vault_moves_on_new_credential(),
+                );
                 self.prompt_secret(&title, &note, &next, then)
             }
         }
@@ -946,7 +961,7 @@ impl Ui {
         self.slow(
             move |c| c.change_vault_password(&old, &new),
             move |ui, r| match r {
-                Ok(()) => ui.toast(&ui.say("vault-password-done", "", ""), 0),
+                Ok(()) => ui.say_changed("vault-password-done"),
                 Err(e @ Error::Auth(_)) => ui.change_master(Some(ui.vault_problem(&e)), Some(keep)),
                 Err(e) => ui.toast(&ui.vault_problem(&e), 2),
             },

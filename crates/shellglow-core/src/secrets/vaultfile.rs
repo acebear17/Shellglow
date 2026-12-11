@@ -570,6 +570,8 @@ struct State {
 struct StartInfo {
     since: i64,
     wrong: u32,
+    /// Whether its file is the moved vault's: a copy still on the old one never removes that.
+    moved: bool,
 }
 
 /// The PIN that opens Shellglow at start, as written beside the vault (ADR 0027): the DEK under a key from the
@@ -867,10 +869,25 @@ impl VaultFile {
         self.newest_set_aside().is_some()
     }
 
+    /// The file the recovery code is tried on: the vault here, or else the newest set aside.
+    fn recovery_source(&self) -> Option<PathBuf> {
+        let live = self.path();
+        if live.exists() { Some(live) } else { self.newest_set_aside() }
+    }
+
+    /// Whether restoring now moves a version 1 vault, as [`Self::moves_on_new_credential`], set aside or not.
+    pub fn moves_on_restore(&self) -> bool {
+        !self.moved()
+            && self.recovery_source().is_some_and(|p| read_file(&p).is_ok_and(|v| v.header.version == LEGACY))
+    }
+
+    /// The newest vault set aside, in either folder: one replaced before the move stays in the old one.
     fn newest_set_aside(&self) -> Option<PathBuf> {
         let prefix = format!("{FILE}.set-aside-");
-        std::fs::read_dir(self.dir())
-            .ok()?
+        [self.place.folder.clone(), self.new_folder()]
+            .iter()
+            .filter_map(|dir| std::fs::read_dir(dir).ok())
+            .flatten()
             .filter_map(|e| e.ok())
             .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
             .filter_map(|e| {
@@ -1346,19 +1363,16 @@ impl VaultFile {
         }
         self.may_guess()?;
         let code = recovery_bytes(code)?;
-        let path = if self.path().exists() {
-            self.path()
-        } else {
-            self.newest_set_aside().ok_or_else(|| Error::NotFound("there is no vault to restore".into()))?
-        };
+        let path =
+            self.recovery_source().ok_or_else(|| Error::NotFound("there is no vault to restore".into()))?;
         // Only checks 2 and 3 apply: the old B is what is lost.
         if matches!(shellglow_osbind::access(&path)?, Access::NotMine) {
             return Err(refusal(&VaultStatus::OtherAccount));
         }
         let parsed = read_file(&path)?;
         let h = &parsed.header;
-        // The new folder only ever holds the new version.
-        if self.moved() && h.version != VERSION {
+        // The new folder's vault is only ever the new version; a set-aside copy may be an old one.
+        if path == self.new_folder().join(FILE) && h.version != VERSION {
             return Err(crypto::changed());
         }
         if !h.kdf.within(self.place.floor) {
@@ -1570,16 +1584,16 @@ impl VaultFile {
     }
 
     /// Asks the binding to drop what it sealed (a login-keyring item). Best effort, and nowhere to log a failure
-    /// (Shellglow logs nothing): an item left behind opens nothing without the vault that named it.
-    fn forget_raw(&self, binding: &str, sealed: &[Vec<u8>]) {
+    /// (Shellglow logs nothing): an item left behind opens nothing without the vault that named it. False when one
+    /// couldn't be dropped, for a caller that tries again.
+    fn forget_raw(&self, binding: &str, sealed: &[Vec<u8>]) -> bool {
         if sealed.is_empty() {
-            return;
+            return true;
         }
-        let Some(kind) = BindingKind::from_name(binding) else { return };
-        let Ok(b) = self.place.bindings.of(kind) else { return };
-        for s in sealed {
-            let _ = b.forget(s);
-        }
+        let Some(kind) = BindingKind::from_name(binding) else { return true };
+        let Ok(b) = self.place.bindings.of(kind) else { return false };
+        // Every one is tried, whatever the others answered.
+        sealed.iter().filter(|s| b.forget(s).is_err()).count() == 0
     }
 
     /// The master password of the open vault, checked again (it counts as a guess). Gives what the open vault
@@ -1667,8 +1681,9 @@ impl VaultFile {
         self.check_password(new)?;
         let chosen = new_credential(new);
         let (mut header, bound, dek, pin) = self.master_again(old)?;
-        // The PIN can't become the master password this way either.
-        if let Some(pin) = pin {
+        // The PIN can't become the master password this way either. A PIN kept exactly is only known by its
+        // hardened form: a spelling of it that mixes composed and decomposed letters isn't told apart.
+        if let Some(pin) = &pin {
             let tried = if pin.nfc { vec![chosen.clone()] } else { forms(new) };
             for form in tried {
                 let as_pin = crypto::stretch(form.expose().as_bytes(), &pin.salt, pin.kdf)?;
@@ -1689,10 +1704,13 @@ impl VaultFile {
             h.slots.insert(0, slot);
         };
         if version == LEGACY {
-            self.move_with(|h, _| {
-                put(h);
-                Ok(())
-            })?;
+            self.move_with(
+                |h, _| {
+                    put(h);
+                    Ok(())
+                },
+                None,
+            )?;
             self.sync_start();
             Ok(())
         } else {
@@ -1844,7 +1862,7 @@ impl VaultFile {
             Ok(())
         };
         if header.version == LEGACY {
-            self.move_with(put)?;
+            self.move_with(put, Some(&chosen))?;
         } else {
             self.update(|h, _, o| put(h, &o.dek))?;
         }
@@ -1886,10 +1904,13 @@ impl VaultFile {
             {
                 s.inner = Inner::Locked;
             }
-            s.start.is_some_and(|i| !self.start_alive(&s, i))
+            s.start.filter(|i| !self.start_alive(&s, *i))
         };
-        if stale_start {
-            self.forget_start();
+        match stale_start {
+            Some(i) if i.moved == self.moved() => self.forget_start(),
+            // Another copy moved the vault: only what is held here is dropped.
+            Some(_) => guard(&self.state).start = None,
+            None => {}
         }
     }
 
@@ -1943,11 +1964,7 @@ impl VaultFile {
             if self.home(o.header.version) != self.dir() {
                 return;
             }
-            let wanted = s.rules.allow_pin
-                && !s.rules.pin_first_open
-                // Without B a short PIN could be guessed from the file alone.
-                && o.header.binding != UNBOUND
-                && self.within_hours(s.rules, o.master_at);
+            let wanted = self.start_wanted(&s, &o.header.binding, o.master_at);
             match (&o.pin, wanted) {
                 (Some(pin), true) => seal_start(pin, &o.bound, &o.dek, &o.header.id, o.master_at.0).ok(),
                 _ => None,
@@ -1963,6 +1980,14 @@ impl VaultFile {
         }
     }
 
+    fn start_wanted(&self, s: &State, binding: &str, master_at: (i64, Duration)) -> bool {
+        s.rules.allow_pin
+            && !s.rules.pin_first_open
+            // Without B a short PIN could be guessed from the file alone.
+            && binding != UNBOUND
+            && self.within_hours(s.rules, master_at)
+    }
+
     fn write_start(&self, file: &StartPin) -> Result<()> {
         // The same process lock as temporary-file cleanup, always before the instance lock.
         let dir = self.dir();
@@ -1970,7 +1995,8 @@ impl VaultFile {
         let _w = guard(&self.start_writing);
         let bytes = serde_json::to_vec(file)?;
         write_atomic(&dir, START_PIN, &bytes)?;
-        guard(&self.state).start = Some(StartInfo { since: file.since, wrong: file.wrong });
+        guard(&self.state).start =
+            Some(StartInfo { since: file.since, wrong: file.wrong, moved: dir != self.place.folder });
         Ok(())
     }
 
@@ -2002,7 +2028,10 @@ impl VaultFile {
         let h = &ready.parsed.header;
         let found = if h.binding == UNBOUND { None } else { self.read_start(&ready.bound, &h.id) };
         match found {
-            Some(p) => guard(&self.state).start = Some(StartInfo { since: p.since, wrong: p.wrong }),
+            Some(p) => {
+                let moved = self.moved();
+                guard(&self.state).start = Some(StartInfo { since: p.since, wrong: p.wrong, moved });
+            }
             None => self.forget_start(),
         }
     }
@@ -2150,7 +2179,7 @@ impl VaultFile {
         let (alive, attempts) = {
             let s = guard(&self.state);
             (
-                self.start_alive(&s, StartInfo { since: file.since, wrong: file.wrong }),
+                self.start_alive(&s, StartInfo { since: file.since, wrong: file.wrong, moved: self.moved() }),
                 s.rules.pin_attempts.max(1),
             )
         };
@@ -2186,7 +2215,7 @@ impl VaultFile {
         // (This try is already counted: the last one allowed may still be the right one.)
         let still = {
             let s = guard(&self.state);
-            s.start.is_some() && self.start_alive(&s, StartInfo { since: file.since, wrong: 0 })
+            s.start.is_some_and(|i| self.start_alive(&s, StartInfo { since: file.since, wrong: 0, ..i }))
         };
         if !still {
             self.forget_start();

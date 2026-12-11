@@ -25,7 +25,7 @@ Les lettres accentuées d'un nouveau mot de passe principal ou code PIN comptent
 
 #### Un coffre créé par Shellglow 0.1.0
 
-Choisir un nouveau mot de passe principal ou un nouveau code PIN, ou restaurer avec le code de récupération, déplace un tel coffre dans le dossier **v2**. Fermez d'abord les autres fenêtres et copies de Shellglow : ce qu'une ancienne copie enregistre ensuite n'apparaît pas ici. Après le déplacement, Shellglow 0.1.0 ne peut plus ouvrir le coffre.
+Choisir un nouveau mot de passe principal ou un nouveau code PIN, ou restaurer avec le code de récupération, déplace un tel coffre dans le dossier **v2**. Quittez d'abord toutes les autres instances de Shellglow, y compris celles de la zone de notification : ce qu'une ancienne copie enregistre ensuite n'apparaît pas ici. Après le déplacement, Shellglow 0.1.0 ne peut plus ouvrir le coffre. Si une partie de l'ancien coffre ne peut pas être supprimée, vous en êtes informé et une nouvelle tentative a lieu au prochain démarrage.
 
 @index: coffre; mot de passe principal; chiffré; chiffrement; secrets; vault.sgv; lié à votre compte; sauvegarde
 

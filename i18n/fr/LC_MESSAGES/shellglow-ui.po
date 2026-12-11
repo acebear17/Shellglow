@@ -413,12 +413,16 @@ msgid "The two passwords aren't the same."
 msgstr "Les deux mots de passe ne sont pas identiques."
 
 msgctxt "Words"
-msgid "Close other Shellglow windows and copies first. After this, older versions of Shellglow can't open the vault."
-msgstr "Fermez d'abord les autres fenêtres et copies de Shellglow. Ensuite, les anciennes versions de Shellglow ne pourront plus ouvrir le coffre."
+msgid "Quit all other Shellglow instances first, including those in the system tray. After this, older versions of Shellglow can't open the vault."
+msgstr "Quittez d'abord toutes les autres instances de Shellglow, y compris celles de la zone de notification. Ensuite, les anciennes versions de Shellglow ne pourront plus ouvrir le coffre."
 
 msgctxt "Words"
 msgid "This computer can't keep the old and the new vault apart. Nothing was changed."
 msgstr "Cet ordinateur ne peut pas séparer l'ancien coffre du nouveau. Rien n'a été modifié."
+
+msgctxt "Words"
+msgid "The vault moved, but some of the old one couldn't be removed yet. Quit older versions of Shellglow; it is tried again at the next start."
+msgstr "Le coffre a été déplacé, mais une partie de l'ancien n'a pas encore pu être supprimée. Quittez les anciennes versions de Shellglow ; une nouvelle tentative aura lieu au prochain démarrage."
 
 msgctxt "Words"
 msgid "Securing the vault…"

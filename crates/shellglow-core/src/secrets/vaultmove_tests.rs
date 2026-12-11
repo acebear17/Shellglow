@@ -36,6 +36,8 @@ struct Fixture {
     seals: AtomicUsize,
     mode: AtomicU8,
     forgotten: Mutex<Vec<Vec<u8>>>,
+    /// Nothing kept can be forgotten, as with a locked keyring.
+    locked: std::sync::atomic::AtomicBool,
 }
 
 impl UserBinding for Fixture {
@@ -66,6 +68,9 @@ impl UserBinding for Fixture {
         Ok(Zeroizing::new(sealed[at + 1..].to_vec()))
     }
     fn forget(&self, sealed: &[u8]) -> std::result::Result<(), BindingError> {
+        if self.locked.load(SeqCst) {
+            return Err(BindingError::System("locked".into()));
+        }
         self.forgotten.lock().unwrap().push(sealed.to_vec());
         Ok(())
     }
@@ -493,13 +498,150 @@ fn replacing_an_old_vault_sets_it_aside_with_nothing_of_its_pin_left() {
     old.start().unlock(&s("a new master password")).unwrap();
 }
 
+/// A copy still holding the old vault's PIN state drops it without touching the moved vault's PIN-at-start file.
+#[test]
+fn an_old_copy_s_expired_pin_leaves_the_moved_vault_s_pin_alone() {
+    let old = Old::new("stale-pin");
+    let stale = old.start();
+    assert_eq!(stale.status(), VaultStatus::PinReady);
+    old.clock.advance(11 * 3600);
+    old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    old.clock.advance(2 * 3600);
+    stale.forget_stale_pin();
+    assert!(old.new_dir().join(START_PIN).exists());
+    assert!(!stale.has_pin());
+}
+
+/// Stopped right after the move committed: the PIN at start went in with the folder.
+#[test]
+fn a_move_stopped_after_committing_keeps_the_pin_at_start() {
+    let old = Old::new("pin-carried");
+    old.open().move_with(|_, _| Ok(()), None).unwrap();
+    let v = old.start();
+    assert_eq!(v.status(), VaultStatus::PinReady);
+    v.unlock_pin(&s(OLD_PIN)).unwrap();
+}
+
+#[test]
+fn an_unfinished_retirement_is_known_and_still_forgets_the_old_items_when_finished() {
+    let old = Old::new("unfinished");
+    let v = old.open();
+    v.enable_os_unlock().unwrap();
+    let os = slot(&old.header(&old.folder), OS).unwrap().sealed.clone().unwrap();
+    let items = [B64.decode(os).unwrap(), std::fs::read(old.folder.join(BIND)).unwrap()];
+    // Something that can't be removed as a file.
+    std::fs::remove_file(old.folder.join(START_PIN)).unwrap();
+    std::fs::create_dir(old.folder.join(START_PIN)).unwrap();
+    v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    assert!(v.move_unfinished());
+    std::fs::remove_dir(old.folder.join(START_PIN)).unwrap();
+    assert!(!old.start().move_unfinished());
+    let forgotten = old.binding.forgotten.lock().unwrap();
+    assert!(items.iter().all(|i| forgotten.contains(i)), "{forgotten:?}");
+}
+
+#[test]
+fn old_items_that_can_t_be_forgotten_yet_are_kept_until_they_can() {
+    let old = Old::new("locked-items");
+    let v = old.open();
+    v.enable_os_unlock().unwrap();
+    let os = slot(&old.header(&old.folder), OS).unwrap().sealed.clone().unwrap();
+    let items = [B64.decode(os).unwrap(), std::fs::read(old.folder.join(BIND)).unwrap()];
+    old.binding.locked.store(true, SeqCst);
+    v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    // The old place is closed to 0.1.0 all the same.
+    assert!(is_marker(&old.folder.join(FILE)) && v.move_unfinished());
+    old.binding.locked.store(false, SeqCst);
+    assert!(!old.start().move_unfinished());
+    let forgotten = old.binding.forgotten.lock().unwrap();
+    assert!(items.iter().all(|i| forgotten.contains(i)), "{forgotten:?}");
+}
+
+#[test]
+fn recovering_a_set_aside_old_vault_says_that_it_moves() {
+    let old = Old::new("aside");
+    old.start().set_aside().unwrap();
+    let v = old.start();
+    assert!(v.moves_on_restore() && !v.moves_on_new_credential());
+    v.restore(&s(CODE.trim()), &s("a new master password")).unwrap();
+    assert!(old.new_dir().join(FILE).exists() && !v.moves_on_restore());
+}
+
+/// The old vault set aside by "Create a new vault" stays recoverable when the new one's file is gone.
+#[test]
+fn a_set_aside_old_vault_is_still_found_after_a_new_one_replaced_it() {
+    let old = Old::new("found");
+    old.start().replace(&s("a new master password"), false).unwrap();
+    std::fs::remove_file(old.new_dir().join(FILE)).unwrap();
+    let v = old.start();
+    assert_eq!(v.status(), VaultStatus::Missing);
+    assert!(v.has_set_aside() && !v.moves_on_restore());
+    v.restore(&s(CODE.trim()), &s("another master password")).unwrap();
+    assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
+}
+
+/// This computer's own bindings, forgetting at the end what the test had them keep (login-keyring items).
+#[derive(Default)]
+struct Tidy {
+    sealed: Arc<Mutex<Vec<Vec<u8>>>>,
+}
+
+struct Noted(Arc<dyn UserBinding>, Arc<Mutex<Vec<Vec<u8>>>>);
+
+impl UserBinding for Noted {
+    fn kind(&self) -> BindingKind {
+        self.0.kind()
+    }
+    fn account(&self) -> std::result::Result<String, BindingError> {
+        self.0.account()
+    }
+    fn machine(&self) -> std::result::Result<String, BindingError> {
+        self.0.machine()
+    }
+    fn seal(&self, secret: &[u8]) -> std::result::Result<Vec<u8>, BindingError> {
+        let sealed = self.0.seal(secret)?;
+        self.1.lock().unwrap().push(sealed.clone());
+        Ok(sealed)
+    }
+    fn open(&self, sealed: &[u8]) -> std::result::Result<Zeroizing<Vec<u8>>, BindingError> {
+        self.0.open(sealed)
+    }
+    fn forget(&self, sealed: &[u8]) -> std::result::Result<(), BindingError> {
+        self.0.forget(sealed)
+    }
+}
+
+impl shellglow_osbind::BindingSource for Tidy {
+    fn account(&self) -> std::result::Result<String, BindingError> {
+        shellglow_osbind::SystemBindings.account()
+    }
+    fn machine(&self) -> std::result::Result<String, BindingError> {
+        shellglow_osbind::SystemBindings.machine()
+    }
+    fn best(&self) -> std::result::Result<Arc<dyn UserBinding>, BindingError> {
+        Ok(Arc::new(Noted(shellglow_osbind::SystemBindings.best()?, self.sealed.clone())))
+    }
+    fn of(&self, kind: BindingKind) -> std::result::Result<Arc<dyn UserBinding>, BindingError> {
+        Ok(Arc::new(Noted(shellglow_osbind::SystemBindings.of(kind)?, self.sealed.clone())))
+    }
+}
+
+impl Drop for Tidy {
+    fn drop(&mut self) {
+        let Ok(binding) = shellglow_osbind::SystemBindings.best() else { return };
+        for sealed in self.sealed.lock().map(|s| s.clone()).unwrap_or_default() {
+            let _ = binding.forget(&sealed);
+        }
+    }
+}
+
 /// The real binding of this computer: DPAPI on Windows; on Linux `systemd-creds --user`, or the Secret Service,
 /// which the test machine has to offer.
 #[test]
 #[cfg_attr(not(windows), ignore = "needs systemd-creds --user or a Secret Service")]
 fn an_old_vault_tied_by_this_computer_s_binding_moves() {
     let old = Old::new("system");
-    let system = Arc::new(shellglow_osbind::SystemBindings);
+    let system: Arc<dyn shellglow_osbind::BindingSource> = Arc::new(Tidy::default());
     let real = system.best().unwrap();
     println!("binding in use: {}", real.kind().name());
     // The fixture's B, sealed for this account, as 0.1.0 on this computer would have kept it.

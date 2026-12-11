@@ -5097,7 +5097,16 @@ fn an_organisation_that_forbids_installers_gets_no_install_button() {
 /// ADR 0035: a new master password typed once composed and once not is the same password.
 #[test]
 fn a_new_master_password_typed_two_ways_is_the_same_one() {
-    let w = world();
+    // Declared first, so dropped last: after the window and the runtime, and on a failed assertion too.
+    struct Removed(std::path::PathBuf);
+    impl Drop for Removed {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+    let _folder;
+    let (w, folder) = world_in_folder();
+    _folder = Removed(folder);
     let ui = &w.ui;
     let a = ui.app.global::<Api>();
     ui.action("lock");

@@ -25,7 +25,7 @@ As letras acentuadas de uma nova palavra-passe mestra ou de um novo PIN contam c
 
 #### Um cofre criado pelo Shellglow 0.1.0
 
-Escolher uma nova palavra-passe mestra ou um novo PIN, ou restaurar com o código de recuperação, muda um cofre assim para a pasta **v2**. Feche primeiro as outras janelas e cópias do Shellglow: o que uma cópia antiga guardar depois não aparece aqui. Depois da mudança, o Shellglow 0.1.0 não consegue abrir o cofre.
+Escolher uma nova palavra-passe mestra ou um novo PIN, ou restaurar com o código de recuperação, muda um cofre assim para a pasta **v2**. Feche primeiro todas as outras instâncias do Shellglow, incluindo as da área de notificação: o que uma cópia antiga guardar depois não aparece aqui. Depois da mudança, o Shellglow 0.1.0 não consegue abrir o cofre. Se parte do cofre antigo não puder ser removida, é avisado, e é feita nova tentativa no próximo arranque.
 
 @index: cofre; palavra-passe mestra; cifrado; segredos; vault.sgv; ligado à sua conta; cópia de segurança
 

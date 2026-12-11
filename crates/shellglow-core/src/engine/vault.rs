@@ -192,6 +192,16 @@ impl Core {
         self.secrets.vault().moves_on_new_credential()
     }
 
+    /// As [`Self::vault_moves_on_new_credential`], for restoring with the recovery code.
+    pub fn vault_moves_on_restore(&self) -> bool {
+        self.secrets.vault().moves_on_restore()
+    }
+
+    /// Whether some of the old vault a move left behind is still to be removed.
+    pub fn vault_move_unfinished(&self) -> bool {
+        self.secrets.vault().move_unfinished()
+    }
+
     /// Whether the open vault is tied to this account (ADR 0020 D4: one that isn't needs a warning).
     pub fn vault_bound(&self) -> bool {
         self.secrets.vault().is_bound()

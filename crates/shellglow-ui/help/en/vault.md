@@ -25,7 +25,7 @@ Accented letters in a new master password or PIN count as the same however your 
 
 #### A vault made by Shellglow 0.1.0
 
-Choosing a new master password or PIN, or restoring with the recovery code, moves such a vault into the **v2** folder. Close other Shellglow windows and copies first: what an older copy saves afterwards isn't seen here. After the move, Shellglow 0.1.0 can't open the vault.
+Choosing a new master password or PIN, or restoring with the recovery code, moves such a vault into the **v2** folder. Quit all other Shellglow instances first, including those in the system tray: what an older copy saves afterwards isn't seen here. After the move, Shellglow 0.1.0 can't open the vault. If part of the old vault can't be removed, you are told, and it is tried again at the next start.
 
 @index: vault; master password; encrypted; secrets; vault.sgv; tied to your account; backup
 
