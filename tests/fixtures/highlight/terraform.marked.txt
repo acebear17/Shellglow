@@ -1,0 +1,16 @@
+  # aws_instance.web ‹10:will be created›
+‹10:  + resource "aws_instance" "web" {›
+‹10:      + ami           = "ami-0abc"›
+‹10:      + arn           = (known after apply)›
+  # aws_s3_bucket.old ‹9:will be destroyed›
+‹9:  - resource "aws_s3_bucket" "old" {›
+  # aws_db_instance.main ‹11:will be updated in-place›
+‹11:  ~ resource "aws_db_instance" "main" {›
+‹11:      ~ size = 20 -> 40›
+‹11:-/+ resource "aws_ebs_volume" "data" {›
+Plan: ‹10:2 to add›, ‹11:1 to change›, 0 to destroy.
+aws_instance.web: ‹10:Creation complete› after ‹6:32s› [id=i-0abc]
+‹10:Apply complete›! Resources: ‹10:2 added›, ‹11:1 changed›, 0 destroyed.
+‹10:No changes.› Your infrastructure matches the configuration.
+‹9:│ Error: Unsupported argument›
+‹11:│ Warning: Argument is deprecated›

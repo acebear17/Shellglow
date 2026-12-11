@@ -1,0 +1,10 @@
+PS ‹12:C:\Users\ana›> ‹14:Get-Service› -Name Spooler
+‹10:Running›  Spooler            Print Spooler
+‹11:Stopped›  WSearch            Windows Search
+‹14:Get-Item› : Cannot find path '‹12:C:\Temp\none.txt›' because it does not exist.
+    ‹9:+ CategoryInfo›          : ObjectNotFound: (‹12:C:\Temp\none.txt›:String) [‹14:Get-Item›], ‹9:ItemNotFoundException›
+    ‹9:+ FullyQualifiedErrorId› : PathNotFound,Microsoft.PowerShell.Commands.GetItemCommand
+‹11:WARNING:› The names of some imported commands include unapproved verbs.
+foo : The term 'foo' ‹9:is not recognized as› the name of a cmdlet, function or script file.
+‹13:$result› = ‹14:Test-NetConnection› ‹13:192.0.2.10› -Port 443
+TcpTestSucceeded : True

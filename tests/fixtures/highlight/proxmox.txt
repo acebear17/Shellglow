@@ -1,0 +1,13 @@
+INFO: Starting Backup of VM 101 (qemu)
+INFO: Finished Backup of VM 101 (00:02:11)
+TASK OK
+TASK ERROR: command 'qm start 105' failed: exit code 255
+       101 web01                running    4096              32.00 4312
+       105 old-db               stopped    2048              16.00 0
+Quorate:          Yes
+  data        ONLINE       0     0     0
+  tank        DEGRADED     0     0     0
+  health: HEALTH_WARN
+scsi0: local-zfs:vm-101-disk-0,size=32G
+vmbr0: port 2(tap101i0) entered forwarding state
+local-lvm  lvmthin  active  141.23 GiB  136.40 GiB  96.58%

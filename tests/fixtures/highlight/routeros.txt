@@ -1,0 +1,10 @@
+[admin@edge] > /interface print
+ 0  R  ether1        ether    1500  1598  48:8F:5A:00:11:22
+ 1  X  sfp-sfpplus1  ether    1500  1598  48:8F:5A:00:11:23
+10:00:01 interface,info ether1 link up (speed 1G, full duplex)
+10:02:11 interface,info ether2 link down
+10:03:00 system,error,critical login failure for user admin from 198.51.100.7 via ssh
+10:04:00 firewall,info forward: in:ether1 out:bridge1, proto TCP (SYN), 192.0.2.5:51000->10.0.0.8:443, len 60
+10:05:00 wireless,warning wlan1: channel busy
+add address=10.0.0.1/24 disabled=yes interface=bridge1
+bad command name foo (line 1 column 1)

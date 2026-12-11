@@ -1,0 +1,8 @@
+date=2026-12-11 time=‹8:10:00:01› devname="fw1" type="traffic" level="‹12:notice›" srcip=‹13:10.0.0.5› srcintf="‹14:port2›" dstip=‹13:198.51.100.20› action="‹9:deny›" policyid=0
+date=2026-12-11 time=‹8:10:00:02› devname="fw1" type="traffic" level="‹12:notice›" srcip=‹13:10.0.0.6› srcintf="‹14:port2›" dstip=‹13:198.51.100.21› action="‹10:accept›" policyid=4
+date=2026-12-11 time=‹8:10:00:03› devname="fw1" type="event" level="‹11:warning›" msg="Disk usage high"
+== [ ‹14:port1› ]
+name: ‹14:port1›   mode: static    ip: ‹13:192.0.2.1› ‹13:255.255.255.0›   status: ‹10:up›    type: physical
+FGVM01(updated 2 seconds ago): ‹10:in-sync›
+FGVM02(updated 3 seconds ago): ‹9:out-of-sync›
+‹9:Command fail. Return code -61›

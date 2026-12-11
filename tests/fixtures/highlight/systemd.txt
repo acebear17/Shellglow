@@ -1,0 +1,13 @@
+● nginx.service - A high performance web server
+     Loaded: loaded (/usr/lib/systemd/system/nginx.service; enabled; preset: enabled)
+     Active: active (running) since Fri 2026-12-11 10:00:01 UTC; 2h ago
+● backup.service - Nightly backup
+     Active: failed (Result: exit-code) since Fri 2026-12-11 03:00:09 UTC
+    Process: 911 ExecStart=/usr/local/bin/backup (code=exited, status=1/FAILURE)
+    Process: 912 ExecStart=/usr/bin/true (code=exited, status=0/SUCCESS)
+○ cups.service - CUPS Scheduler
+     Active: inactive (dead)
+     Active: active (exited) since Fri 2026-12-11 09:00:00 UTC
+Dec 11 10:00:01 web01 systemd[1]: Started nginx.service - A high performance web server.
+Dec 11 10:00:03 web01 systemd[1]: backup.service: Failed with result 'exit-code'.
+Dec 11 10:00:04 web01 systemd[1]: Dependency failed for data.mount - /data.

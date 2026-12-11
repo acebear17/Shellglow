@@ -1,0 +1,10 @@
+PS C:\Users\ana> Get-Service -Name Spooler
+Running  Spooler            Print Spooler
+Stopped  WSearch            Windows Search
+Get-Item : Cannot find path 'C:\Temp\none.txt' because it does not exist.
+    + CategoryInfo          : ObjectNotFound: (C:\Temp\none.txt:String) [Get-Item], ItemNotFoundException
+    + FullyQualifiedErrorId : PathNotFound,Microsoft.PowerShell.Commands.GetItemCommand
+WARNING: The names of some imported commands include unapproved verbs.
+foo : The term 'foo' is not recognized as the name of a cmdlet, function or script file.
+$result = Test-NetConnection 192.0.2.10 -Port 443
+TcpTestSucceeded : True
