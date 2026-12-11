@@ -1018,3 +1018,73 @@ fn untrusted_x11_from_a_folder_is_decided_per_host_and_does_not_split_twins() {
     merge(&mut b, i);
     assert_eq!(b.hosts.len(), 1, "{:?}", b.hosts.iter().map(|h| &h.id).collect::<Vec<_>>());
 }
+
+#[test]
+fn untrusted_x11_comes_from_the_nearest_folder_however_deep_the_folders_go() {
+    let folder = |id: &str, parent: Option<&str>, untrusted: Option<bool>| Group {
+        id: id.into(),
+        name: id.into(),
+        parent: parent.map(Into::into),
+        options: Options { x11_untrusted: untrusted, ..Options::default() },
+    };
+    let host = |label: &str, group: Option<&str>, untrusted: Option<bool>| {
+        let mut h = Host {
+            id: label.into(),
+            label: label.into(),
+            address: format!("{label}.example.com"),
+            ..Host::default()
+        };
+        h.group = group.map(Into::into);
+        h.options.x11_untrusted = untrusted;
+        h
+    };
+    let mut groups = vec![
+        // Asked for at the top, and nothing said below.
+        folder("top", None, Some(true)),
+        folder("mid", Some("top"), None),
+        folder("leaf", Some("mid"), None),
+        // A nearer folder says no.
+        folder("free", Some("top"), Some(false)),
+        folder("under-free", Some("free"), None),
+        // Folders inside each other, and one inside a folder the file doesn't have: no one asked.
+        folder("loop-a", Some("loop-b"), None),
+        folder("loop-b", Some("loop-a"), None),
+        folder("orphan", Some("nowhere"), None),
+        // A second folder of an id is never the one looked at.
+        folder("top", None, Some(false)),
+    ];
+    // A long chain under the top: every folder of it is asked about more than once.
+    for n in 0..300 {
+        let parent = if n == 0 { "leaf".to_string() } else { format!("deep-{}", n - 1) };
+        groups.push(folder(&format!("deep-{n}"), Some(&parent), None));
+    }
+    let hosts = vec![
+        host("a", Some("leaf"), None),
+        host("b", Some("mid"), None),
+        host("c", Some("leaf"), Some(false)),
+        host("d", Some("under-free"), None),
+        host("e", Some("under-free"), Some(true)),
+        host("f", Some("loop-a"), None),
+        host("g", Some("loop-b"), None),
+        host("h", Some("orphan"), None),
+        host("i", None, None),
+        host("j", Some("deep-299"), None),
+        host("k", Some("deep-150"), None),
+        host("l", Some("top"), None),
+    ];
+    // What each host would get from its folders, by the rule every other part of Shellglow uses.
+    let wanted: Vec<(String, Option<bool>)> = hosts
+        .iter()
+        .map(|h| {
+            let asked = shellglow_core::hosts::effective(h, &groups).x11_untrusted == Some(true);
+            (h.label.clone(), if asked { Some(true) } else { h.options.x11_untrusted })
+        })
+        .collect();
+    let asked: Vec<&str> = wanted.iter().filter(|(_, u)| *u == Some(true)).map(|(l, _)| l.as_str()).collect();
+    assert_eq!(asked, ["a", "b", "e", "j", "k", "l"]);
+    let mut b = Bundle::default();
+    merge(&mut b, Imported { hosts, groups, ..Imported::default() });
+    let got: Vec<(String, Option<bool>)> =
+        b.hosts.iter().map(|h| (h.label.clone(), h.options.x11_untrusted)).collect();
+    assert_eq!(got, wanted);
+}

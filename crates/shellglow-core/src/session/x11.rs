@@ -233,7 +233,8 @@ async fn run(program: std::path::PathBuf, args: Vec<OsString>) -> std::io::Resul
     Ok((out.status.success(), String::from_utf8_lossy(&out.stderr).into_owned()))
 }
 
-/// A folder only this account can read, gone with all it holds when dropped.
+/// A folder only this account can read (the system and administrators aside), gone with all it holds when
+/// dropped.
 struct Private(std::path::PathBuf);
 impl Private {
     fn new() -> std::io::Result<Self> {
@@ -244,7 +245,13 @@ impl Private {
         #[cfg(unix)]
         std::os::unix::fs::DirBuilderExt::mode(&mut made, 0o700);
         made.create(&at)?;
-        Ok(Self(at))
+        // From here on dropping it takes the folder away, also when the next step fails.
+        let folder = Self(at);
+        // Windows gives a new folder what the temporary folder passes down, which need not be this account's
+        // alone: it is made so before anything is written into it.
+        #[cfg(windows)]
+        shellglow_osbind::make_private(&folder.0, true)?;
+        Ok(folder)
     }
 }
 impl Drop for Private {
@@ -424,6 +431,20 @@ mod tests {
         let why =
             generate(&local(), |_| std::future::ready(Err(std::io::Error::other("gone")))).await.unwrap_err();
         assert!(matches!(&why, NoUntrusted::Failed(t) if t.contains("gone")), "{why:?}");
+    }
+
+    #[test]
+    fn the_cookie_s_folder_is_this_account_s_alone_and_goes_when_dropped() {
+        let folder = Private::new().unwrap();
+        let at = folder.0.clone();
+        assert_eq!(shellglow_osbind::access(&at).unwrap(), shellglow_osbind::Access::Private);
+        // What is written into it is no wider than the folder.
+        let file = at.join("authority");
+        std::fs::write(&file, b"x").unwrap();
+        #[cfg(windows)]
+        assert_eq!(shellglow_osbind::access(&file).unwrap(), shellglow_osbind::Access::Private);
+        drop(folder);
+        assert!(!at.exists());
     }
 
     #[test]

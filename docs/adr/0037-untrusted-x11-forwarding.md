@@ -17,7 +17,8 @@ A host, a folder or the `ssh.x11_untrusted` setting can ask for untrusted forwar
 trusted stays the default. A host that asks for it keeps it, and an organisation can require it.
 
 For an untrusted connection Shellglow runs `xauth generate <display> MIT-MAGIC-COOKIE-1 untrusted timeout 60`
-into a new file in a folder only this account can read, reads the cookie and removes the folder. It does this
+into a new file in a folder only this account can read (mode 0700 on Linux; on Windows an access list of this
+account, the system and administrators, inheriting nothing), reads the cookie and removes the folder. It does this
 once before asking the server to forward, and again for each X11 program that connects, so a cookie is never
 used after the X server has forgotten it. The server still sees only Shellglow's made-up cookie.
 
