@@ -42,10 +42,9 @@ pub fn database(profile: &Path) -> crate::Result<PathBuf> {
         return Ok(new);
     }
     if ["-wal", "-shm", "-journal"].iter().any(|end| profile.join(format!("shellglow.db{end}")).exists()) {
-        return Err(crate::Error::Store(
-            "an interrupted database migration needs recovery; the database and journals have been preserved"
-                .into(),
-        ));
+        return Err(crate::Error::Store(crate::words::say(
+            "an interrupted database migration needs recovery; the database and journals have been preserved",
+        )));
     }
     Ok(old)
 }

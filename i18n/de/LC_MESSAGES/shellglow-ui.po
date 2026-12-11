@@ -6037,3 +6037,368 @@ msgstr "{}%"
 msgctxt "ServersPage"
 msgid "{}  ×{}"
 msgstr "{}  ×{}"
+
+msgctxt "PlainWords"
+msgid "Shellglow - SSH and terminal workspace\n\nUsage:\n  shellglow [options]\n  shellglow <script file>            run a saved script\n  shellglow <host.shellglow>         import a shared host\n  shellglow ssh user@host -p port    connect (also sftp, ftp, telnet, rlogin, mosh, vnc, rdp, serial)\n  shellglow ssh://user@host:port     connect\n\nWhat to do (one at a time):\n  --exec <command>                   run a command in a local tab\n  --new-tab <command>                open a tab running a command\n  --open <host label>                open a saved host\n  --connect <address>                connect without saving\n  --run-macro <name>                 run a macro\n  --open-folder <folder>             open a local tab in a folder\n  --edit <file>                      edit a file\n  --view <image>                     view a picture\n  --compare-files <a> <b>            compare two files\n  --compare-folders <a> <b>          compare two folders\n  --import <file>                    import hosts\n  --export <file>                    export hosts\n  --help, --version\n\nOptions:\n  --hidden                           start without showing the window\n  --profile <folder>                 keep settings in this folder\n  --dpi <96-240>                     screen density\n  --screenshot <file.png>            save a picture of the window, then quit\n  --startup-probe                    print how long starting took, then quit\n"
+msgstr "Shellglow - Arbeitsplatz für SSH und Terminals\n\nAufruf:\n  shellglow [Optionen]\n  shellglow <Skriptdatei>            ein gespeichertes Skript ausführen\n  shellglow <host.shellglow>         einen geteilten Host importieren\n  shellglow ssh user@host -p port    verbinden (sftp, ftp, telnet, rlogin, mosh, vnc, rdp, serial)\n  shellglow ssh://user@host:port     verbinden\n\nWas zu tun ist (jeweils eines):\n  --exec <Befehl>                    einen Befehl in einem lokalen Tab ausführen\n  --new-tab <Befehl>                 einen Tab mit einem Befehl öffnen\n  --open <Hostname>                  einen gespeicherten Host öffnen\n  --connect <Adresse>                verbinden, ohne zu speichern\n  --run-macro <Name>                 ein Makro ausführen\n  --open-folder <Ordner>             einen lokalen Tab in einem Ordner öffnen\n  --edit <Datei>                     eine Datei bearbeiten\n  --view <Bild>                      ein Bild ansehen\n  --compare-files <a> <b>            zwei Dateien vergleichen\n  --compare-folders <a> <b>          zwei Ordner vergleichen\n  --import <Datei>                   Hosts importieren\n  --export <Datei>                   Hosts exportieren\n  --help, --version\n\nOptionen:\n  --hidden                           starten, ohne das Fenster zu zeigen\n  --profile <Ordner>\n                                     die Einstellungen in diesem Ordner halten\n  --dpi <96-240>                     Bildschirmdichte\n  --screenshot <Datei.png>\n                                     ein Bild des Fensters speichern, dann beenden\n  --startup-probe                    ausgeben, wie lange der Start gedauert hat, dann beenden\n"
+
+msgctxt "PlainWords"
+msgid "Connects an AI assistant to the running Shellglow app over standard input and output.\n\nUsage: shellglow-mcp [--profile FOLDER]\n\nTurn AI access on in Shellglow first. FOLDER is Shellglow's own folder, when it isn't the usual one."
+msgstr "Verbindet einen KI-Assistenten über Standardeingabe und -ausgabe mit der laufenden Shellglow-App.\n\nAufruf: shellglow-mcp [--profile ORDNER]\n\nSchalten Sie zuerst den KI-Zugriff in Shellglow ein. ORDNER ist Shellglows eigener Ordner, wenn es nicht der übliche ist."
+
+msgctxt "PlainWords"
+msgid "could not connect: {}"
+msgstr "Verbindung nicht möglich: {}"
+
+msgctxt "PlainWords"
+msgid "sign-in failed: {}"
+msgstr "Anmeldung fehlgeschlagen: {}"
+
+msgctxt "PlainWords"
+msgid "the server's identity is not trusted: {}"
+msgstr "der Identität des Servers wird nicht vertraut: {}"
+
+msgctxt "PlainWords"
+msgid "not found: {}"
+msgstr "nicht gefunden: {}"
+
+msgctxt "PlainWords"
+msgid "not allowed: {}"
+msgstr "nicht erlaubt: {}"
+
+msgctxt "PlainWords"
+msgid "invalid input: {}"
+msgstr "ungültige Eingabe: {}"
+
+msgctxt "PlainWords"
+msgid "storage problem: {}"
+msgstr "Speicherproblem: {}"
+
+msgctxt "PlainWords"
+msgid "protocol problem: {}"
+msgstr "Protokollproblem: {}"
+
+msgctxt "PlainWords"
+msgid "not supported: {}"
+msgstr "nicht unterstützt: {}"
+
+msgctxt "PlainWords"
+msgid "cancelled"
+msgstr "abgebrochen"
+
+msgctxt "PlainWords"
+msgid "Shellglow could not start: {}"
+msgstr "Shellglow konnte nicht starten: {}"
+
+msgctxt "PlainWords"
+msgid "could not save the picture: {}"
+msgstr "das Bild konnte nicht gespeichert werden: {}"
+
+msgctxt "PlainWords"
+msgid "{} does not take a value"
+msgstr "{} nimmt keinen Wert an"
+
+msgctxt "PlainWords"
+msgid "{} needs {}"
+msgstr "{} braucht {}"
+
+msgctxt "PlainWords"
+msgid "a folder"
+msgstr "einen Ordner"
+
+msgctxt "PlainWords"
+msgid "a number from 96 to 240"
+msgstr "eine Zahl von 96 bis 240"
+
+msgctxt "PlainWords"
+msgid "a .png file"
+msgstr "eine .png-Datei"
+
+msgctxt "PlainWords"
+msgid "a command"
+msgstr "einen Befehl"
+
+msgctxt "PlainWords"
+msgid "the name of a host"
+msgstr "den Namen eines Hosts"
+
+msgctxt "PlainWords"
+msgid "an address"
+msgstr "eine Adresse"
+
+msgctxt "PlainWords"
+msgid "the name of a macro"
+msgstr "den Namen eines Makros"
+
+msgctxt "PlainWords"
+msgid "a file"
+msgstr "eine Datei"
+
+msgctxt "PlainWords"
+msgid "a picture"
+msgstr "ein Bild"
+
+msgctxt "PlainWords"
+msgid "two files"
+msgstr "zwei Dateien"
+
+msgctxt "PlainWords"
+msgid "two folders"
+msgstr "zwei Ordner"
+
+msgctxt "PlainWords"
+msgid "--dpi must be a number from 96 to 240"
+msgstr "--dpi muss eine Zahl von 96 bis 240 sein"
+
+msgctxt "PlainWords"
+msgid "--screenshot needs a file that ends in .png"
+msgstr "--screenshot braucht eine Datei, die auf .png endet"
+
+msgctxt "PlainWords"
+msgid "give {} only once"
+msgstr "{} nur einmal angeben"
+
+msgctxt "PlainWords"
+msgid "use {} or {}, not both"
+msgstr "entweder {} oder {} verwenden, nicht beides"
+
+msgctxt "PlainWords"
+msgid "there is no option {}; did you mean {}?"
+msgstr "es gibt keine Option {}; meinten Sie {}?"
+
+msgctxt "PlainWords"
+msgid "there is no option {}; see --help"
+msgstr "es gibt keine Option {}; siehe --help"
+
+msgctxt "PlainWords"
+msgid "that is neither a script file nor a place to connect to"
+msgstr "das ist weder eine Skriptdatei noch ein Ziel zum Verbinden"
+
+msgctxt "PlainWords"
+msgid "type where to connect to"
+msgstr "geben Sie ein, wohin verbunden werden soll"
+
+msgctxt "PlainWords"
+msgid "nothing may follow a link"
+msgstr "nach einem Link darf nichts folgen"
+
+msgctxt "PlainWords"
+msgid "start with the host, or with ssh"
+msgstr "beginnen Sie mit dem Host oder mit ssh"
+
+msgctxt "PlainWords"
+msgid "ssh has no option -{}"
+msgstr "ssh hat keine Option -{}"
+
+msgctxt "PlainWords"
+msgid "-{} needs a value"
+msgstr "-{} braucht einen Wert"
+
+msgctxt "PlainWords"
+msgid "the host is missing"
+msgstr "der Host fehlt"
+
+msgctxt "PlainWords"
+msgid "-o needs Name=value"
+msgstr "-o braucht Name=Wert"
+
+msgctxt "PlainWords"
+msgid "ServerAliveInterval must be a number"
+msgstr "ServerAliveInterval muss eine Zahl sein"
+
+msgctxt "PlainWords"
+msgid "-l needs a user name"
+msgstr "-l braucht einen Benutzernamen"
+
+msgctxt "PlainWords"
+msgid "{} does not take options here"
+msgstr "{} nimmt hier keine Optionen an"
+
+msgctxt "PlainWords"
+msgid "expected a host and a port"
+msgstr "Host und Port erwartet"
+
+msgctxt "PlainWords"
+msgid "--ssh: an option needs a value"
+msgstr "--ssh: eine Option braucht einen Wert"
+
+msgctxt "PlainWords"
+msgid "-p needs a port"
+msgstr "-p braucht einen Port"
+
+msgctxt "PlainWords"
+msgid "write -- before the command"
+msgstr "schreiben Sie -- vor den Befehl"
+
+msgctxt "PlainWords"
+msgid "the serial port is missing"
+msgstr "der serielle Anschluss fehlt"
+
+msgctxt "PlainWords"
+msgid "the serial port's name is not valid"
+msgstr "der Name des seriellen Anschlusses ist ungültig"
+
+msgctxt "PlainWords"
+msgid "expected a port, a speed and settings such as 8N1"
+msgstr "Anschluss, Geschwindigkeit und Einstellungen wie 8N1 erwartet"
+
+msgctxt "PlainWords"
+msgid "the speed must be a number, such as 115200"
+msgstr "die Geschwindigkeit muss eine Zahl sein, etwa 115200"
+
+msgctxt "PlainWords"
+msgid "the settings must look like 8N1"
+msgstr "die Einstellungen müssen wie 8N1 aussehen"
+
+msgctxt "PlainWords"
+msgid "links of this kind are not supported"
+msgstr "Links dieser Art werden nicht unterstützt"
+
+msgctxt "PlainWords"
+msgid "a quote is never closed"
+msgstr "ein Anführungszeichen wird nie geschlossen"
+
+msgctxt "PlainWords"
+msgid "the address has '[' but no ']'"
+msgstr "die Adresse enthält '[', aber kein ']'"
+
+msgctxt "PlainWords"
+msgid "only ':port' may follow ']'"
+msgstr "nach ']' darf nur ':port' folgen"
+
+msgctxt "PlainWords"
+msgid "the port must be a number from 1 to 65535"
+msgstr "der Port muss eine Zahl von 1 bis 65535 sein"
+
+msgctxt "PlainWords"
+msgid "a host cannot start with '-'"
+msgstr "ein Host darf nicht mit '-' beginnen"
+
+msgctxt "PlainWords"
+msgid "a host cannot contain spaces"
+msgstr "ein Host darf keine Leerzeichen enthalten"
+
+msgctxt "PlainWords"
+msgid "the host has a character that isn't allowed"
+msgstr "der Host enthält ein unzulässiges Zeichen"
+
+msgctxt "PlainWords"
+msgid "a user name cannot start with '-'"
+msgstr "ein Benutzername darf nicht mit '-' beginnen"
+
+msgctxt "PlainWords"
+msgid "a user name cannot contain control characters"
+msgstr "ein Benutzername darf keine Steuerzeichen enthalten"
+
+msgctxt "PlainWords"
+msgid "the user name has a character that isn't allowed"
+msgstr "der Benutzername enthält ein unzulässiges Zeichen"
+
+msgctxt "PlainWords"
+msgid "forwards to a socket file are not supported"
+msgstr "Weiterleitungen zu einer Socket-Datei werden nicht unterstützt"
+
+msgctxt "PlainWords"
+msgid "a remote forward needs a target host and port"
+msgstr "eine entfernte Weiterleitung braucht Zielhost und -port"
+
+msgctxt "PlainWords"
+msgid "expected [address:]port:host:port"
+msgstr "[Adresse:]Port:Host:Port erwartet"
+
+msgctxt "PlainWords"
+msgid "Shellglow isn't running, or AI access isn't set up. Start Shellglow and try again."
+msgstr "Shellglow läuft nicht, oder der KI-Zugriff ist nicht eingerichtet. Starten Sie Shellglow und versuchen Sie es erneut."
+
+msgctxt "PlainWords"
+msgid "Shellglow said no: {}."
+msgstr "Shellglow hat abgelehnt: {}."
+
+msgctxt "PlainWords"
+msgid "the connection to Shellglow broke: {}"
+msgstr "die Verbindung zu Shellglow ist abgebrochen: {}"
+
+msgctxt "PlainWords"
+msgid "what answered isn't this Shellglow; start the assistant's connection again"
+msgstr "die Gegenstelle ist nicht dieses Shellglow; starten Sie die Verbindung des Assistenten neu"
+
+msgctxt "PlainWords"
+msgid "this program's key isn't valid"
+msgstr "der Schlüssel dieses Programms ist ungültig"
+
+msgctxt "PlainWords"
+msgid "it didn't answer in time"
+msgstr "es hat nicht rechtzeitig geantwortet"
+
+msgctxt "PlainWords"
+msgid "it answered something unexpected"
+msgstr "die Antwort war unerwartet"
+
+msgctxt "PlainWords"
+msgid "too many assistants are connected"
+msgstr "zu viele Assistenten sind verbunden"
+
+msgctxt "PlainWords"
+msgid "Shellglow is already running"
+msgstr "Shellglow läuft bereits"
+
+msgctxt "PlainWords"
+msgid "AI access can't listen: {}"
+msgstr "der KI-Zugriff kann nicht lauschen: {}"
+
+msgctxt "PlainWords"
+msgid "Shellglow doesn't know this connection; start the assistant's connection again"
+msgstr "Shellglow kennt diese Verbindung nicht; starten Sie die Verbindung des Assistenten neu"
+
+msgctxt "PlainWords"
+msgid "this program isn't connected to Shellglow any more; connect it again on the AI access page"
+msgstr "dieses Programm ist nicht mehr mit Shellglow verbunden; verbinden Sie es auf der Seite „KI-Zugriff“ erneut"
+
+msgctxt "PlainWords"
+msgid "{}; turn it on in Shellglow's settings"
+msgstr "{}; schalten Sie ihn in den Einstellungen von Shellglow ein"
+
+msgctxt "PlainWords"
+msgid "Shellglow is locked"
+msgstr "Shellglow ist gesperrt"
+
+msgctxt "PlainWords"
+msgid "AI access is off"
+msgstr "der KI-Zugriff ist ausgeschaltet"
+
+msgctxt "PlainWords"
+msgid "AI access was stopped with the kill switch"
+msgstr "der KI-Zugriff wurde mit dem Not-Aus gestoppt"
+
+msgctxt "PlainWords"
+msgid "AI access is turned off by your organisation"
+msgstr "der KI-Zugriff wurde von Ihrer Organisation ausgeschaltet"
+
+msgctxt "PlainWords"
+msgid "AI access has been on for as long as your organisation allows"
+msgstr "der KI-Zugriff war so lange eingeschaltet, wie Ihre Organisation erlaubt"
+
+#: ui/plain-words.slint:92
+msgctxt "PlainWords"
+msgid "a file or address"
+msgstr "eine Datei oder Adresse"
+
+#: ui/plain-words.slint:93
+msgctxt "PlainWords"
+msgid "an interrupted database migration needs recovery; the database and journals have been preserved"
+msgstr "eine unterbrochene Datenbankumstellung muss wiederhergestellt werden; die Datenbank und die Journaldateien bleiben erhalten"
+
+#: ui/plain-words.slint:94
+msgctxt "PlainWords"
+msgid "other people on this computer can read the token file"
+msgstr "andere Personen an diesem Computer können die Token-Datei lesen"
+
+#: ui/plain-words.slint:95
+msgctxt "PlainWords"
+msgid "the token file belongs to someone else on this computer"
+msgstr "die Token-Datei gehört jemand anderem auf diesem Computer"
+
+#: ui/plain-words.slint:96
+msgctxt "PlainWords"
+msgid "this profile was made by a newer Shellglow"
+msgstr "dieses Profil wurde von einem neueren Shellglow erstellt"
