@@ -469,7 +469,7 @@ mod tests {
                 use std::os::unix::fs::PermissionsExt;
                 std::fs::create_dir(&stuck).unwrap();
                 std::fs::write(stuck.join("kept"), b"").unwrap();
-                std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0)).unwrap();
+                std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o000)).unwrap();
                 *held.lock().unwrap() = Some(stuck);
             }
             std::fs::write(&file, &wrote).unwrap();
