@@ -417,6 +417,55 @@ async fn clearing_a_failed_job_removes_what_it_left_half_written() {
     .unwrap();
 }
 
+/// A job that failed half-way through writing to a folder on this computer.
+async fn left_half_written(f: &Fixture, dir: &TempDir) -> (JobId, String, Arc<LocalFs>) {
+    let local = Arc::new(LocalFs::new());
+    f.a.put("/f", &vec![3; CHUNK * 30], 1);
+    f.a.set_delay(Duration::from_millis(10));
+    let path = format!("{}/f", dir.path());
+    let id =
+        f.queue.add(TransferRequest { to: local.clone(), to_path: path.clone(), ..f.request("/f", "", Ask) });
+    f.until(id, |s| s.bytes > 0).await;
+    f.a.remove("/f", false).await.unwrap();
+    assert_eq!(f.over(id).await.state, JobState::Failed);
+    (id, path, local)
+}
+
+#[tokio::test]
+async fn clearing_a_failed_job_leaves_what_another_writer_holds() {
+    let f = fixture(1);
+    let dir = TempDir::new();
+    let (_, path, local) = left_half_written(&f, &dir).await;
+    let left = || std::fs::read_dir(&dir.0).unwrap().count();
+    assert_eq!(left(), 1);
+    // Someone else has the file by now.
+    let held = f.queue.keep(&*local, &path).unwrap();
+    f.queue.clear_finished();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(left(), 1, "not removed from under its holder");
+    // And what the job kept to clean up with is gone, so nothing is removed later either.
+    drop(held);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(left(), 1);
+}
+
+#[tokio::test]
+async fn a_retry_the_lock_refuses_leaves_nothing_to_clean_up_after() {
+    let f = fixture(1);
+    let dir = TempDir::new();
+    let (id, path, local) = left_half_written(&f, &dir).await;
+    let left = || std::fs::read_dir(&dir.0).unwrap().count();
+    f.a.put("/f", &vec![3; CHUNK], 1);
+    let held = f.queue.keep(&*local, &path).unwrap();
+    f.queue.retry(id).unwrap();
+    assert_eq!(f.over(id).await.state, JobState::Failed);
+    // The other writer finishes its file, and the stale job is cleared.
+    drop(held);
+    f.queue.clear_finished();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(left(), 1, "what is there is not this job's to remove");
+}
+
 #[tokio::test]
 async fn downloads_to_this_computer_resume_from_their_unfinished_file() {
     let f = fixture(2);

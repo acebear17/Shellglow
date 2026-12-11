@@ -481,9 +481,10 @@ impl TransferQueue {
                 d.items.iter().enumerate().filter(|(_, i)| half(i)).map(|(n, _)| n).collect()
             };
             if !unfinished.is_empty() {
+                let inner = self.inner.clone();
                 self.inner.runtime.spawn(async move {
                     for index in unfinished {
-                        work::clean_up(&job, index).await;
+                        work::clean_up(&inner, &job, index).await;
                     }
                 });
             }

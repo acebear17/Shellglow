@@ -100,7 +100,7 @@ async fn work(inner: Arc<Inner>, job: Arc<Job>) -> Result<()> {
             }
         };
         if matches!(result, Err(Error::Cancelled)) {
-            clean_up(&job, index).await;
+            clean_up(&inner, &job, index).await;
             return Err(Error::Cancelled);
         }
         {
@@ -128,25 +128,29 @@ async fn work(inner: Arc<Inner>, job: Arc<Job>) -> Result<()> {
     }
 }
 
-pub(super) async fn clean_up(job: &Job, index: usize) {
-    let target = {
+/// Removes what an item left half-written, and forgets it. Only while this process holds the file: one a failed
+/// job let go may be someone else's by now, and then it is left alone.
+pub(super) async fn clean_up(inner: &Inner, job: &Job, index: usize) {
+    let (target, held) = {
         let mut d = job.data();
         let Some(item) = d.items.get_mut(index) else { return };
         let counted = std::mem::take(&mut item.counted);
         let target = item.target.take();
+        let held = item.claim.take();
         d.bytes = d.bytes.saturating_sub(counted);
-        target
+        (target, held)
     };
+    let to = &job.request.to;
     if let Some(target) = target {
-        let to = &job.request.to;
-        let _ = to.remove(&partial_path(&target.path), false).await;
-        if !target.existed {
-            let _ = to.remove(&target.path, false).await;
+        let held = held.or_else(|| claim(inner, to.as_ref(), &target.path));
+        if held.is_some() {
+            let _ = to.remove(&partial_path(&target.path), false).await;
+            if !target.existed {
+                let _ = to.remove(&target.path, false).await;
+            }
         }
-    }
-    // Only now may another job write there.
-    if let Some(item) = job.data().items.get_mut(index) {
-        item.claim = None;
+        // Only now may another job write there.
+        drop(held);
     }
 }
 
@@ -571,7 +575,13 @@ async fn decide(inner: &Inner, job: &Job, index: usize) -> Result<Option<Start>>
         let existing = find(r.to.as_ref(), &target.path).await?;
         let offset =
             if same { resume_offset(job, &target.path, existing.as_ref(), source.size).await } else { 0 };
-        return start(target.path, offset, target.existed);
+        let path = target.path.clone();
+        return start(path.clone(), offset, target.existed).inspect_err(|_| {
+            // Held by someone else now: what was left there is no longer this job's to clean up.
+            if let Some(item) = job.data().items.get_mut(index) {
+                item.target = None;
+            }
+        });
     }
     let existing = if fresh { None } else { find(r.to.as_ref(), &to).await? };
     let standing = job.data().standing.unwrap_or(r.policy);
