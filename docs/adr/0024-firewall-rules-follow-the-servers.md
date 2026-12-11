@@ -47,7 +47,8 @@ Option 2, with the questions batched where one change can carry several rules.
   group `Shellglow servers`, named `Shellglow servers: <server> <TCP|UDP> <port>`: fixed words and numbers, never
   anything typed. Public networks stay closed: while any server runs, a blocking rule for this program on the
   Public profile (`Shellglow servers: Public networks`, same group) keeps Windows' own question from appearing on
-  a computer that is on a Public network as well as a Private one (its "Allow" there would open every port); it goes
+  a computer that is on a Public network as well as a Private one (its "Allow" there would open every port); it is made when
+  missing, stays as it is when another server starts, and goes
   with the last server. On Public-only networks the page says to make the network Private. Blocking rules for this program on Private and Domain networks (Windows makes them when its own
   question is answered "Cancel") would win over Shellglow's, so they go when a server opens, as the old button
   did; one that also covered Public is replaced by a Public-only one. Only the rules that would win go (a protocol

@@ -168,14 +168,17 @@ fn the_windows_rule_is_for_this_program_this_port_and_private_networks() {
     // Rules of the same name go first, so asking twice doesn't double them.
     assert!(s.contains(
         "@($mine | Where-Object { $_.Group -eq $g -and $_.DisplayName -in @('Shellglow servers: FTP TCP 21',\
-         'Shellglow servers: FTP TCP 50100-50199','Shellglow servers: Public networks') }) | Remove-NetFirewallRule;"
+         'Shellglow servers: FTP TCP 50100-50199') }) | Remove-NetFirewallRule;"
     ));
     // Public networks stay closed while it runs, so Windows' own question (whose "Allow" opens every port) never
-    // comes on a computer that is on a Public network too.
+    // comes on a computer that is on a Public network too. The rule is made when it isn't there, before anything
+    // else changes, and never taken away to be made again: another server may be listening behind it.
     assert!(s.contains(
-        "New-NetFirewallRule -DisplayName 'Shellglow servers: Public networks' -Group $g -Direction Inbound -Action \
-         Block -Program $p -Profile Public | Out-Null;"
+        ".Count -eq 0) { New-NetFirewallRule -DisplayName 'Shellglow servers: Public networks' -Group $g -Direction \
+         Inbound -Action Block -Program $p -Profile Public | Out-Null };"
     ));
+    assert_eq!(s.matches("-Action Block").count(), 1, "{s}");
+    assert!(s.find("-Action Block") < s.find("Remove-NetFirewallRule"), "{s}");
     assert!(s.contains("$g = 'Shellglow servers';") && s.contains("-PolicyStore PersistentStore"), "{s}");
     // Blocking rules on private networks would win over it; one that covered Public still blocks there, as
     // the rule it was: never a new one, which would block every port of the program for good.
@@ -183,6 +186,65 @@ fn the_windows_rule_is_for_this_program_this_port_and_private_networks() {
         s.contains("-match 'Any|Private|Domain'") && s.contains("| Set-NetFirewallRule -Profile Public;")
     );
     assert!(!s.contains("-DisplayName 'Shellglow' "), "{s}");
+}
+
+/// The whole administrator's script, run by Windows' own PowerShell on made-up rules (the firewall's commands are
+/// replaced by functions of the same names, so this computer's rules are never read or changed): what it says it
+/// did, in order.
+#[cfg(windows)]
+fn opening_over(rules: &[&str]) -> Vec<String> {
+    let program = Path::new(r"C:\x.exe");
+    let script = format!(
+        "function Fake-Rule($n, $a, $on) {{ [pscustomobject]@{{ DisplayName = $n; Group = 'Shellglow servers'; \
+         Enabled = 'True'; Direction = 'Inbound'; Action = $a; Profile = $on; \
+         Ports = [pscustomobject]@{{ Protocol = 'Any'; LocalPort = 'Any' }}; \
+         Addresses = [pscustomobject]@{{ RemoteAddress = 'Any' }} }} }}; \
+         $rules = @({}); \
+         function Get-NetFirewallApplicationFilter {{ $rules | ForEach-Object {{ [pscustomobject]@{{ \
+         Program = 'C:\\x.exe'; Rule = $_ }} }} }}; \
+         function Get-NetFirewallRule {{ process {{ $_.Rule }} }}; \
+         function Get-NetFirewallPortFilter {{ process {{ $_.Ports }} }}; \
+         function Get-NetFirewallAddressFilter {{ process {{ $_.Addresses }} }}; \
+         function Remove-NetFirewallRule {{ process {{ [Console]::WriteLine(\"removed $($_.DisplayName)\") }} }}; \
+         function Set-NetFirewallRule {{ process {{ [Console]::WriteLine(\"set $($_.DisplayName)\") }} }}; \
+         function New-NetFirewallRule {{ param($DisplayName) [Console]::WriteLine(\"new $DisplayName\") }}; {}",
+        rules.join(","),
+        open_script(program, &openings(ServerKind::Http, 8080))
+    );
+    let out = powershell(&script, program).output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+#[cfg(windows)]
+#[test]
+fn the_public_networks_rule_is_kept_across_starts_and_made_only_when_missing() {
+    // The first server: the Public networks' rule is made before anything else.
+    assert_eq!(
+        opening_over(&[]),
+        ["new Shellglow servers: Public networks", "new Shellglow servers: HTTP TCP 8080"]
+    );
+    // Another server runs: its Public networks' rule is never taken away, so nothing that goes wrong later in the
+    // script can leave that server without it. Only the rule being opened again is replaced.
+    let running = [
+        "(Fake-Rule 'Shellglow servers: Public networks' 'Block' 'Public')",
+        "(Fake-Rule 'Shellglow servers: TFTP UDP 69' 'Allow' 'Private, Domain')",
+        "(Fake-Rule 'Shellglow servers: HTTP TCP 8080' 'Allow' 'Private, Domain')",
+    ];
+    assert_eq!(
+        opening_over(&running),
+        ["removed Shellglow servers: HTTP TCP 8080", "new Shellglow servers: HTTP TCP 8080"]
+    );
+    // A rule of that name that no longer blocks Public networks doesn't count as one.
+    let allowing = ["(Fake-Rule 'Shellglow servers: Public networks' 'Allow' 'Public')"];
+    assert_eq!(
+        opening_over(&allowing).first().map(String::as_str),
+        Some("new Shellglow servers: Public networks")
+    );
 }
 
 /// The part that takes away blocking rules, run by Windows' own PowerShell on made-up rules: the firewall's

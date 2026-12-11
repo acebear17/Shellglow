@@ -1621,21 +1621,29 @@ fn unblock(new: &[Opening]) -> String {
 /// computers out of a port just let in.
 const EXIT_IF_KEPT: &str = " if (@($kept).Count -gt 0) { exit 3 };";
 
+/// Make the Public networks' rule only when it isn't there. A server started while another runs never takes it
+/// away to make it again: if the script stopped in between, the one already listening would be left without it.
+fn keep_public() -> String {
+    format!(
+        "if (@($mine | Where-Object {{ $_.Group -eq $g -and $_.DisplayName -eq '{0}' -and $_.Action -eq 'Block' \
+         -and [string]$_.Profile -match 'Any|Public' }}).Count -eq 0) {{ New-NetFirewallRule -DisplayName '{0}' \
+         -Group $g -Direction Inbound -Action Block -Program $p -Profile Public | Out-Null }};",
+        public_block()
+    )
+}
+
 /// Let in exactly these ports and protocols, for this program, on private and work networks. A rule of the same
-/// name there from before is replaced, never doubled.
+/// name there from before is replaced, never doubled. The Public networks' rule comes first, and one there
+/// already stays ([`keep_public`]).
 fn open_script(program: &Path, new: &[Opening]) -> String {
     let mut s = format!(
-        "$ErrorActionPreference = 'Stop'; {} {} @($mine | Where-Object {{ $_.Group -eq $g -and \
+        "$ErrorActionPreference = 'Stop'; {} {} {} @($mine | Where-Object {{ $_.Group -eq $g -and \
          $_.DisplayName -in @({}) }}) | Remove-NetFirewallRule;",
         rules_of(&decoded_path(program), "PersistentStore"),
+        keep_public(),
         unblock(new),
-        names_of(new, true)
+        names_of(new, false)
     );
-    s.push_str(&format!(
-        " New-NetFirewallRule -DisplayName '{}' -Group $g -Direction Inbound -Action Block -Program $p -Profile \
-         Public | Out-Null;",
-        public_block()
-    ));
     for o in new {
         s.push_str(&format!(
             " New-NetFirewallRule -DisplayName '{}' -Group $g -Direction Inbound -Action Allow -Program $p \
