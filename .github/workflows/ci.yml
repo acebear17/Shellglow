@@ -154,10 +154,17 @@ jobs:
           build "$PWD" "$RUNNER_TEMP/programs"
           if [ -d base ]; then
             # Beside the checkout, not inside it, so that it takes no settings from the change. It starts from a
-            # copy of what was just built, which spares building every dependency again.
+            # copy of what was just built, which spares building every dependency again. The workspace's own
+            # crates are removed from the copy: the base's sources are older than they are, so cargo would take
+            # them as up to date and measure the change against itself.
             mv base ../base
             cp -a target ../base/target
+            (cd ../base && cargo clean --release --workspace)
             build "$(cd ../base && pwd)" "$RUNNER_TEMP/programs-base"
+            own=$(grep '"reason":"compiler-artifact"' "$RUNNER_TEMP/programs-base.json" | grep '"package_id":"path+file' || true)
+            if [ -z "$own" ] || printf '%s\n' "$own" | grep '"fresh":true' > /dev/null; then
+              echo "the base was not built from its own sources"; exit 1
+            fi
           fi
       - name: budgets, in turns with the base
         run: |
