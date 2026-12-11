@@ -48,7 +48,7 @@ L'apparence de la fenêtre.
 - **Thème de couleurs** : les couleurs de la fenêtre. **Automatique** (par défaut) suit le mode clair ou sombre du système ; vous pouvez aussi choisir **Sombre**, **Clair** ou **Contraste élevé**.
 - **Réduire les animations** : désactive les animations de l'interface. Désactivé par défaut. Si votre système d'exploitation demande moins de mouvement, Shellglow le fait de toute façon.
 - **Quand la fenêtre est fermée** (Windows uniquement) : ce que fait le bouton de fermeture. La première fois que vous la fermez, Shellglow pose la question et retient votre réponse. **Demander** pose la question à chaque fois ; **Continuer dans la zone de notification** garde Shellglow dans la zone de notification, de sorte que les connexions, les redirections et les serveurs restent actifs ; **Quitter** ferme Shellglow.
-- **Taille du texte** : la taille du texte de l'interface. **Par défaut** (100 %), **Grande** (125 %) ou **Très grande** (150 %). Si votre organisation définit une autre taille, elle est affichée en pourcentage.
+- **Taille du texte** : la taille du texte de l'interface. **Petite** (100 %), **Moyenne** (110 %, par défaut), **Grande** (125 %) ou **Très grande** (150 %). Si votre organisation définit une autre taille, elle est affichée en pourcentage.
 
 La taille du texte des terminaux se règle plutôt sur la page [Terminal](#settings-terminal).
 

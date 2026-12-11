@@ -37,5 +37,6 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0031](0031-password-manager-sdks-and-bundling.md) | Password managers through their SDKs, KeePassXC, and what Shellglow brings with it | Accepted |
 | [0032](0032-in-terminal-ai-assist.md) | In-terminal AI assist ("Assist") | Accepted |
 | [0033](0033-settings-menu-and-keyboard-shortcuts.md) | Settings in groups, and keyboard shortcuts a person can change | Accepted |
-| [0034](0034-vault-credential-text.md) | Unicode input for vault passwords and PINs | Accepted |
-| [0035](0035-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Proposed |
+| [0034](0034-themed-windows-setup-program.md) | A themed Windows setup program in place of the MSI | Accepted |
+| [0035](0035-vault-credential-text.md) | Unicode input for vault passwords and PINs | Accepted |
+| [0036](0036-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Accepted |

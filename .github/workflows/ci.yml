@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: GPL-3.0-only
 name: ci
-# A pull request is checked once, as a pull request; main is checked again after each merge, which is also the
-# run whose budget results the next pull requests are compared with.
+# A pull request is checked once, as a pull request; main is checked again after each merge.
 on:
   push: { branches: [main] }
   pull_request:
@@ -21,15 +20,12 @@ env:
   # On Windows, Rust's own linker: far quicker than Microsoft's for the dozens of test programs.
   CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
 jobs:
-  # What the run must check. A change to documentation alone (the guides at the top, the ADRs, the issue
-  # forms) builds nothing, so the jobs that build are skipped; a skipped job counts as passed.
-  # Also the newest successful run on main, whose budget results a pull request is compared with (ADR 0004 #1).
+  # What the run must check. A change to documentation alone (the guides at the top, the ADRs, the privacy pages, the issue
+  # forms) builds nothing, so the jobs that build are skipped; a skipped job counts as passed (see check-skipped).
   baseline:
     timeout-minutes: 40
     runs-on: ubuntu-latest
-    permissions: { actions: read, contents: read }
     outputs:
-      run-id: "${{ steps.find.outputs.id }}"
       code: "${{ steps.changes.outputs.code }}"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -38,8 +34,8 @@ jobs:
         env:
           BASE: "${{ github.event.pull_request.base.sha || github.event.before }}"
         run: |
-          docs='^([^/]+\.md|LICENSE|docs/adr/.*|docs/design-principles\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$'
-          if ! files=$(git diff --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
+          docs='^([^/]+\.md|LICENSE|docs/adr/.*|docs/privacy/.*|docs/design-principles\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$'
+          if ! files=$(git diff --no-renames --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           elif printf '%s\n' "$files" | grep -Evq "$docs"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
@@ -47,19 +43,6 @@ jobs:
             echo "documentation only: nothing to build"
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
-      - id: find
-        if: github.event_name == 'pull_request'
-        env: { GH_TOKEN: "${{ github.token }}" }
-        # A merge of documentation alone measures nothing: the newest of the last 20 that kept its budget results.
-        run: |
-          id=""
-          for run in $(gh run list -R "$GITHUB_REPOSITORY" --workflow ci.yml --branch main --event push --status success -L 20 --json databaseId -q '.[].databaseId' || true); do
-            kept=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run/artifacts?per_page=100" \
-              -q '[.artifacts[] | select((.name | startswith("budgets-main-")) and (.expired | not))] | length' || echo 0)
-            if [ "${kept:-0}" -gt 0 ]; then id=$run; break; fi
-          done
-          [ -n "$id" ] || echo "::warning::no run on main has budget results: the budgets are only reported"
-          echo "id=$id" >> "$GITHUB_OUTPUT"
   # Formatting, lints and every test, on each platform.
   check:
     needs: baseline
@@ -104,12 +87,24 @@ jobs:
       - if: matrix.name == 'windows' || matrix.name == 'debian'
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+  # The merge rules require a check from each platform by name. A matrix job skipped as a whole never takes those
+  # names, so when there is nothing to build this reports them instead.
+  check-skipped:
+    needs: baseline
+    if: needs.baseline.outputs.code == 'false'
+    strategy:
+      matrix:
+        name: [windows, arch, debian, fedora]
+    name: ${{ matrix.name }}
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "documentation only, nothing to check"
   # The budgets and the renderer measurement need a release build, which shares nothing with the test build:
   # on their own machines, at the same time as the tests.
   performance:
     needs: baseline
     if: needs.baseline.outputs.code == 'true'
-    permissions: { actions: read, contents: read }
     strategy:
       fail-fast: false
       matrix:
@@ -134,46 +129,60 @@ jobs:
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { key: "${{ matrix.name }}-performance", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
-      # Budgets (ADR 0004 #1): three runs, their median compared with main's; more than 5 % worse fails.
+      # Budgets (ADR 0004 #1): a pull request is compared with the commit it starts from, both built and measured
+      # on this machine; more than 5 % worse fails. Hosted machines differ too much to compare across them.
+      - if: github.event_name == 'pull_request'
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: "${{ github.event.pull_request.base.sha }}", path: base, persist-credentials: false }
       # One build of everything measured. Without LTO: a little slower code than the release, so a budget
-      # met here is met there too, and main is measured the same way. Each test runs from its own crate's
+      # met here is met there too, and the base is built the same way. Each test runs from its own crate's
       # folder, as under cargo, and writes its results to an absolute path.
       - name: build what is measured
         run: |
-          cargo test --locked --release -p shellglow-core -p shellglow-ui --test budgets --test startup --test idle \
-            --test renderer --no-run --message-format=json > "$RUNNER_TEMP/built.json"
-          for t in budgets startup idle renderer; do
-            path=$(grep -o "\"executable\":\"[^\"]*[/\\\\]$t-[^\"]*\"" "$RUNNER_TEMP/built.json" | head -1 | cut -d'"' -f4 | sed 's#\\\\#/#g')
-            [ -n "$path" ] || { echo "no test program for $t"; exit 1; }
-            # Read back as shell: quoted, so a path with spaces stays one word.
-            printf "%s='%s'\n" "$t" "$(printf '%s' "$path" | sed "s/'/'\\\\''/g")" >> "$RUNNER_TEMP/programs"
-          done
-          cat "$RUNNER_TEMP/programs"
-      # Budgets (ADR 0004 #1): three runs, their median compared with main's; more than 5 % worse fails. Then the
-      # renderer evaluation (ADR 0021 R4).
-      - name: budgets, three runs
+          build() { # source folder, list of programs to write
+            (cd "$1" && cargo test --locked --release -p shellglow-core -p shellglow-ui --test budgets --test startup \
+              --test idle --test renderer --no-run --message-format=json > "$2.json")
+            printf "src='%s'\n" "$1" > "$2"
+            for t in budgets startup idle renderer; do
+              path=$(grep -o "\"executable\":\"[^\"]*[/\\\\]$t-[^\"]*\"" "$2.json" | head -1 | cut -d'"' -f4 | sed 's#\\\\#/#g')
+              [ -n "$path" ] || { echo "no test program for $t"; exit 1; }
+              # Read back as shell: quoted, so a path with spaces stays one word.
+              printf "%s='%s'\n" "$t" "$(printf '%s' "$path" | sed "s/'/'\\\\''/g")" >> "$2"
+            done
+            cat "$2"
+          }
+          build "$PWD" "$RUNNER_TEMP/programs"
+          if [ -d base ]; then
+            # Beside the checkout, not inside it, so that it takes no settings from the change. It starts from a
+            # copy of what was just built, which spares building every dependency again. The workspace's own
+            # crates are removed from the copy: the base's sources are older than they are, so cargo would take
+            # them as up to date and measure the change against itself.
+            mv base ../base
+            # Time both application binaries with the same startup probe harness. The gate checks
+            # the absolute limit after all five samples, including when the base predates sampling.
+            cp crates/shellglow-ui/tests/startup.rs ../base/crates/shellglow-ui/tests/startup.rs
+            cp -a target ../base/target
+            (cd ../base && cargo clean --release --workspace)
+            build "$(cd ../base && pwd)" "$RUNNER_TEMP/programs-base"
+            own=$(grep '"reason":"compiler-artifact"' "$RUNNER_TEMP/programs-base.json" | grep '"package_id":"path+file' || true)
+            if [ -z "$own" ] || printf '%s\n' "$own" | grep '"fresh":true' > /dev/null; then
+              echo "the base was not built from its own sources"; exit 1
+            fi
+          fi
+      - name: budgets, in turns with the base
         run: |
           if [ "$SHELLGLOW_BUDGET_NAME" = windows ]; then sh scripts/ci-performance.sh
           else xvfb-run -a sh scripts/ci-performance.sh; fi
-      - if: github.event_name == 'pull_request' && needs.baseline.outputs.run-id != ''
-        continue-on-error: true
-        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
-        with:
-          name: budgets-main-${{ matrix.name }}
-          path: target/budgets/base
-          run-id: ${{ needs.baseline.outputs.run-id }}
-          github-token: ${{ github.token }}
       - name: budget gate
-        run: >-
-          cargo run --locked --release -p shellglow-core --example budget_gate --
-          --write "target/budgets/$SHELLGLOW_BUDGET_NAME.json" --base "target/budgets/base/$SHELLGLOW_BUDGET_NAME.json"
-          target/budgets/run-1/$SHELLGLOW_BUDGET_NAME.json target/budgets/run-2/$SHELLGLOW_BUDGET_NAME.json
-          target/budgets/run-3/$SHELLGLOW_BUDGET_NAME.json
-      - if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
-        with:
-          name: budgets-main-${{ matrix.name }}
-          path: target/budgets/${{ matrix.name }}.json
+        run: |
+          args=""
+          for f in target/budgets/base/run-*/"$SHELLGLOW_BUDGET_NAME.json"; do
+            if [ -f "$f" ]; then args="$args --base $f"; fi
+          done
+          if [ -d ../base ] && [ -z "$args" ]; then echo "the base gave no results"; exit 1; fi
+          # shellcheck disable=SC2086 # one word per argument
+          cargo run --locked --release -p shellglow-core --example budget_gate -- $args \
+            target/budgets/head/run-*/"$SHELLGLOW_BUDGET_NAME.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: renderer-${{ matrix.name }}

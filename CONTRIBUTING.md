@@ -65,7 +65,7 @@ Write the failing test first, through the core interface, then make it pass.
 | Performance budgets | `crates/shellglow-core/tests/budgets.rs` | `cargo test --release -p shellglow-core --test budgets` |
 | A real OpenSSH server | `tests/openssh/` | in CI |
 
-The performance budgets are in ADR 0004 #1. A change may not make them more than 5% worse than `main`.
+The performance budgets are in ADR 0004 #1. A change may not make them more than 5% worse than `main`. CI builds the pull request and the commit it starts from on one machine, measures them in turns and compares the two; differences too small to measure are listed in `budget_gate.rs`.
 
 ## Before you send a change
 

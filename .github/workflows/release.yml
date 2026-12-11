@@ -102,7 +102,14 @@ jobs:
           cargo cyclonedx --format json
           Get-ChildItem crates/*/*.cdx.json | ForEach-Object { Copy-Item $_ "dist/windows-$env:ARCH-$($_.Name)" }
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with: { name: "windows-${{ matrix.arch }}", path: dist/* }
+        with:
+          name: "windows-${{ matrix.arch }}"
+          path: |
+            dist/*.msi
+            dist/*.zip
+            dist/*.cdx.json
+            dist/shellglow.admx
+            dist/en-US/*.adml
   # The winget manifests list both architectures' installers, with their real SHA-256; sending them to
   # winget-pkgs is the maintainer's step.
   winget:

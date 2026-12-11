@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# ADR 0035 — Isolate a migrated vault from 0.1.0 writers
+# ADR 0036 — Isolate a migrated vault from 0.1.0 writers
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
-- **Relates to:** ADR 0020, ADR 0027, ADR 0034, issue #4
+- **Relates to:** ADR 0020, ADR 0027, ADR 0035, issue #4
 
 ## Context
 
