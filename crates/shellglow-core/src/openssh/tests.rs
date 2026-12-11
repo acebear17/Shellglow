@@ -1,0 +1,622 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The parts of OpenSSH configuration handling, one by one. Fixtures on disk are tested in
+//! `tests/openssh_config.rs`.
+
+use super::directives::{self, Support, Tokens};
+use super::expand::{self, TokenValues, Unexpanded};
+use super::lexer::{LexError, argv_split, quote, split};
+use super::pattern;
+use super::system::{self, Authorisation, Refusal};
+use super::*;
+use std::time::{Duration, Instant};
+
+fn cx() -> Context {
+    Context {
+        local_user: Some("me".into()),
+        home: Some(std::path::PathBuf::from("/home/me")),
+        local_host: Some("laptop.example.org".into()),
+        uid: Some(1000),
+        env: [("PROJECT".to_string(), "atlas".to_string())].into_iter().collect(),
+    }
+}
+
+fn effective(text: &str, host: &str) -> Effective {
+    resolve(&Config::parse_text(text, "config"), &Request::host(host), &cx(), Mode::OpenSsh)
+}
+
+fn all(e: &Effective, key: &str) -> Vec<String> {
+    e.values(key).iter().map(|v| v.args.join(" ")).collect()
+}
+
+// ---- lexer ----
+
+#[test]
+fn lines_split_like_openssh() {
+    let l = split("  HostName   example.org  ").unwrap().unwrap();
+    assert_eq!((l.key.as_str(), l.name.as_str()), ("hostname", "HostName"));
+    assert_eq!(l.args, ["example.org"]);
+    for line in ["Port=22", "Port = 22", "Port =22", "Port\t22", "PORT 22"] {
+        let l = split(line).unwrap().unwrap();
+        assert_eq!((l.key.as_str(), l.args.as_slice()), ("port", &["22".to_string()][..]), "{line}");
+    }
+    assert_eq!(split("   # a comment").unwrap(), None);
+    assert_eq!(split("").unwrap(), None);
+    assert_eq!(split("\r").unwrap(), None);
+    assert_eq!(split("Port").unwrap_err(), LexError::NoArgument);
+    assert_eq!(split("Port # nothing").unwrap_err(), LexError::NoArgument);
+    assert_eq!(split("User \"unclosed").unwrap_err(), LexError::Quotes);
+}
+
+#[test]
+fn arguments_honour_quotes_escapes_and_comments() {
+    let args = |t: &str| argv_split(t).unwrap();
+    assert_eq!(args(r#""a b" 'c d' e"#), ["a b", "c d", "e"]);
+    assert_eq!(args(r#"a\ b c\"d"#), ["a b", "c\"d"]);
+    assert_eq!(args(r"C:\Users\me\.ssh\id"), [r"C:\Users\me\.ssh\id"]);
+    assert_eq!(args(r#""C:\\Program Files\\x""#), [r"C:\Program Files\x"]);
+    assert_eq!(args("a #comment b"), ["a"]);
+    assert_eq!(args("a#notcomment"), ["a#notcomment"]);
+    assert_eq!(args("\"#quoted\" x"), ["#quoted", "x"]);
+    assert_eq!(args("\"\" x"), ["", "x"]);
+    let l = split("SetEnv \"A=x y\" B=z # done").unwrap().unwrap();
+    assert_eq!(l.raw, "\"A=x y\" B=z");
+}
+
+#[test]
+fn quoting_reads_back_unchanged() {
+    for arg in ["plain", "with space", r"C:\path\x", "quote\"in", "it's", "#hash", "", "ünïcødé"] {
+        assert_eq!(argv_split(&quote(arg)).unwrap(), [arg], "{arg}");
+    }
+    assert!(!quote("a\nProxyCommand evil").contains('\n'));
+}
+
+// ---- patterns ----
+
+#[test]
+fn host_lines_follow_openssh() {
+    let p = |list: &[&str]| list.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    assert!(pattern::host_line(&p(&["*.example.net", "!skip.example.net"]), "a.example.net"));
+    assert!(!pattern::host_line(&p(&["*.example.net", "!skip.example.net"]), "skip.example.net"));
+    assert!(!pattern::host_line(&p(&["!only.negated"]), "anything"));
+    assert!(pattern::host_line(&p(&["web", "web?"]), "web1"));
+    // As written: OpenSSH does not fold case for Host lines.
+    assert!(!pattern::host_line(&p(&["web"]), "WEB"));
+    assert!(pattern::list("db1.example.org", "*.org,!secret*", true));
+    assert!(!pattern::list("secret.org", "*.org,!secret*", true));
+    assert!(pattern::list("web", "WEB", true));
+    assert!(!pattern::list("web", "WEB", false));
+}
+
+#[test]
+fn file_names_match_like_glob() {
+    assert!(pattern::file_name("*.conf", "10-team.conf"));
+    assert!(!pattern::file_name("*.conf", ".hidden.conf"));
+    assert!(pattern::file_name(".*.conf", ".hidden.conf"));
+    assert!(pattern::file_name("[0-9]*", "10-team.conf"));
+    assert!(!pattern::file_name("[!0-9]*", "10-team.conf"));
+    assert!(pattern::file_name("a[", "a["));
+    assert!(pattern::file_name("?b", "ab"));
+    // Built to be slow; still quick.
+    let slow = "*a".repeat(200);
+    assert!(!pattern::file_name(&format!("{slow}b"), &"a".repeat(900)));
+}
+
+// ---- directives ----
+
+#[test]
+fn the_catalogue_names_every_requested_directive_and_never_overclaims() {
+    for name in [
+        "Host",
+        "HostName",
+        "User",
+        "Port",
+        "Include",
+        "Match",
+        "IdentityFile",
+        "CertificateFile",
+        "IdentitiesOnly",
+        "IdentityAgent",
+        "AddKeysToAgent",
+        "ForwardAgent",
+        "ProxyJump",
+        "ProxyCommand",
+        "LocalForward",
+        "RemoteForward",
+        "DynamicForward",
+        "ServerAliveInterval",
+        "ServerAliveCountMax",
+        "TCPKeepAlive",
+        "ConnectTimeout",
+        "ConnectionAttempts",
+        "Compression",
+        "RequestTTY",
+        "AddressFamily",
+        "BindAddress",
+        "BindInterface",
+        "HostKeyAlias",
+        "UserKnownHostsFile",
+        "GlobalKnownHostsFile",
+        "StrictHostKeyChecking",
+        "UpdateHostKeys",
+        "HashKnownHosts",
+        "PreferredAuthentications",
+        "PubkeyAuthentication",
+        "PasswordAuthentication",
+        "KbdInteractiveAuthentication",
+        "BatchMode",
+        "CanonicalizeHostname",
+        "CanonicalDomains",
+        "SendEnv",
+        "SetEnv",
+        "RemoteCommand",
+        "LocalCommand",
+        "PermitLocalCommand",
+        "ControlMaster",
+        "ControlPath",
+        "ControlPersist",
+        "LogLevel",
+        "VisualHostKey",
+        "Ciphers",
+        "MACs",
+        "KexAlgorithms",
+        "HostKeyAlgorithms",
+        "PubkeyAcceptedAlgorithms",
+        "CASignatureAlgorithms",
+    ] {
+        assert!(directives::lookup(name).is_some(), "{name}");
+    }
+    for name in ["LocalCommand", "ProxyCommand", "KnownHostsCommand", "PKCS11Provider", "SecurityKeyProvider"]
+    {
+        assert!(directives::lookup(name).unwrap().executable, "{name}");
+    }
+    // Parsed is not supported: these are only kept.
+    for name in ["ControlMaster", "ServerAliveCountMax", "ConnectTimeout", "RequestTTY", "LocalCommand"] {
+        assert_ne!(directives::lookup(name).unwrap().support, Support::Native, "{name}");
+    }
+    assert_eq!(directives::key_of("PubkeyAcceptedKeyTypes"), "pubkeyacceptedalgorithms");
+    assert_eq!(directives::key_of("ChallengeResponseAuthentication"), "kbdinteractiveauthentication");
+    assert_eq!(directives::lookup("hOsTnAmE").unwrap().name, "Hostname");
+    let names: std::collections::BTreeSet<_> =
+        directives::CATALOGUE.iter().map(|d| d.name.to_lowercase()).collect();
+    assert_eq!(names.len(), directives::CATALOGUE.len(), "no directive twice");
+}
+
+// ---- expansion ----
+
+#[test]
+fn tokens_variables_and_tilde_expand() {
+    let v = TokenValues {
+        host: Some("10.0.0.1".into()),
+        original: Some("web".into()),
+        port: Some("22".into()),
+        remote_user: Some("ops".into()),
+        local_user: Some("me".into()),
+        home: Some("/home/me".into()),
+        local_host: Some("laptop.example.org".into()),
+        local_short: Some("laptop".into()),
+        jump: Some(String::new()),
+        ..TokenValues::default()
+    };
+    assert_eq!(expand::percent("%r@%h:%p %% %n", Tokens::Full, &v).unwrap(), "ops@10.0.0.1:22 % web");
+    assert_eq!(expand::percent("%h.example", Tokens::Host, &v).unwrap(), "10.0.0.1.example");
+    assert_eq!(expand::percent("%u", Tokens::Host, &v), Err(Unexpanded::UnknownToken('u')));
+    assert_eq!(expand::percent("50%", Tokens::Full, &v), Err(Unexpanded::Dangling));
+    assert_eq!(expand::percent("%T", Tokens::LocalCommand, &v), Err(Unexpanded::NoValue('T')));
+    assert_eq!(expand::percent("%C", Tokens::Full, &v).unwrap().len(), 40);
+    let env = [("A".to_string(), "x".to_string())].into_iter().collect();
+    assert_eq!(expand::variables("${A}/b/$c", &env).unwrap(), "x/b/$c");
+    assert_eq!(expand::variables("${B}", &env), Err(Unexpanded::NoVariable("B".into())));
+    assert_eq!(expand::variables("${A", &env), Err(Unexpanded::Unclosed));
+    let home = std::path::Path::new("/home/me");
+    assert_eq!(expand::tilde("~/.ssh/id", Some(home), Some("me")).unwrap(), "/home/me/.ssh/id");
+    assert_eq!(expand::tilde("~me/.ssh/id", Some(home), Some("me")).unwrap(), "/home/me/.ssh/id");
+    assert_eq!(expand::tilde("~other/x", Some(home), Some("me")), Err(Unexpanded::Tilde));
+    let windows = std::path::Path::new(r"C:\Users\me");
+    assert_eq!(expand::tilde(r"~\.ssh\id", Some(windows), None).unwrap(), r"C:\Users\me\.ssh\id");
+}
+
+// ---- resolution ----
+
+#[test]
+fn the_first_value_wins_and_lists_add_up() {
+    let e = effective(
+        "Host web\n User first\n IdentityFile ~/.ssh/a\n LocalForward 1 h:1\n\
+         Host *\n User second\n IdentityFile ~/.ssh/b\n IdentityFile ~/.ssh/a\n LocalForward 2 h:2\n",
+        "web",
+    );
+    assert_eq!(e.user(), Some("first"));
+    let user = e.get("user").unwrap();
+    assert!(user.is_overridden() && !user.is_inherited());
+    assert_eq!(user.overridden[0].args, ["second"]);
+    assert_eq!(all(&e, "identityfile"), ["~/.ssh/a", "~/.ssh/b"]);
+    assert_eq!(e.values("identityfile")[0].expanded, ["/home/me/.ssh/a"]);
+    assert_eq!(all(&e, "localforward"), ["1 h:1", "2 h:2"]);
+    assert!(e.get("localforward").unwrap().values[1].origin.place().unwrap().inherited);
+    assert_eq!(e.conflicts().len(), 1);
+}
+
+#[test]
+fn proxy_jump_and_proxy_command_rule_each_other_out() {
+    let e = effective("Host a\n ProxyCommand none\n ProxyJump b\n", "a");
+    assert_eq!(e.value("proxycommand"), Some("none"));
+    assert_eq!(e.value("proxyjump"), None);
+    assert_eq!(e.conflicts()[0].key, "proxyjump");
+    let e = effective("Host a\n ProxyJump b\nHost *\n ProxyCommand nc %h %p\n", "a");
+    assert_eq!((e.value("proxyjump"), e.value("proxycommand")), (Some("b"), None));
+}
+
+#[test]
+fn send_env_adds_up_and_takes_away() {
+    let e = effective("Host *\n SendEnv LANG LC_* XYZ\n SendEnv -LC_*\n SendEnv EDITOR\n", "x");
+    let names: Vec<String> = e.values("sendenv").iter().flat_map(|v| v.args.clone()).collect();
+    assert_eq!(names, ["LANG", "XYZ", "EDITOR"]);
+}
+
+#[test]
+fn hostname_tokens_and_case() {
+    let e = effective("Host beta\n HostName %h.example.org\n Port 2200\n", "beta");
+    assert_eq!((e.hostname(), e.port()), ("beta.example.org", 2200));
+    assert_eq!(e.origin("port").unwrap().place().unwrap().line, 3);
+    // Host lines are compared as written.
+    let e = effective("Host beta\n HostName x\n", "Beta");
+    assert_eq!(e.hostname(), "Beta");
+    assert!(e.get("hostname").unwrap().is_default());
+}
+
+#[test]
+fn match_conditions_are_decided_safely() {
+    let text = "Host db1\n User dba\n HostName 10.1.2.3\n\
+        Match originalhost db* user dba\n Port 5022\n\
+        Match host 10.1.*\n Compression yes\n\
+        Match localuser me\n ForwardAgent no\n\
+        Match exec \"rm -rf /\"\n Port 1\n\
+        Match !localuser me\n User never\n\
+        Match localnetwork 10.0.0.0/8\n BatchMode yes\n\
+        Match all\n LogLevel ERROR\n";
+    let e = effective(text, "db1");
+    assert_eq!(e.port(), 5022);
+    assert_eq!(e.value("compression"), Some("yes"));
+    assert_eq!(e.value("forwardagent"), Some("no"));
+    assert_eq!(e.value("batchmode"), None);
+    assert_eq!(e.value("loglevel"), Some("ERROR"));
+    let blocks: Vec<&str> = e.unevaluated.iter().map(|u| u.block.header.as_str()).collect();
+    assert_eq!(blocks, ["exec \"rm -rf /\"", "localnetwork 10.0.0.0/8"]);
+    // Without a local user, a condition on it is not guessed.
+    let config = Config::parse_text("Match localuser me\n Port 9\n", "c");
+    let e = resolve(&config, &Request::host("x"), &Context::detached(), Mode::OpenSsh);
+    assert_eq!(e.port(), 22);
+    assert_eq!(e.unevaluated.len(), 1);
+}
+
+#[test]
+fn match_user_sees_the_user_set_so_far_and_the_request() {
+    let text = "Match user root\n Port 2\nHost a\n User root\nMatch user root\n Port 3\n";
+    assert_eq!(effective(text, "a").port(), 3);
+    let config = Config::parse_text(text, "c");
+    let request = Request { user: Some("root".into()), ..Request::host("b") };
+    let e = resolve(&config, &request, &cx(), Mode::OpenSsh);
+    assert_eq!((e.port(), e.origin("user")), (2, Some(&Origin::Request)));
+}
+
+#[test]
+fn a_final_pass_matches_the_host_name_after_substitution() {
+    let text = "Host short\n HostName long.example.org\nHost long.example.org\n User late\n\
+        Match final host long.example.org\n Port 2202\n";
+    let e = effective(text, "short");
+    assert!(e.final_pass);
+    assert_eq!((e.user(), e.port()), (Some("late"), 2202));
+    assert_eq!(e.get("user").unwrap().values[0].origin.place().unwrap().pass, Pass::Final);
+    // Without `final`, no second reading.
+    let e = effective("Host short\n HostName long.example.org\nHost long.example.org\n User late\n", "short");
+    assert!(!e.final_pass);
+    assert_eq!(e.user(), Some("me"));
+}
+
+#[test]
+fn bad_lines_are_reported_and_read_on() {
+    let config = Config::parse_text(
+        "Port\nUser \"x\nBogusOption yes\nProtocol 2\nMatch nonsense x\nMatch all host x\n\
+         IgnoreUnknown Foo*\nFooBar 1\nHost a\n Port 70000\n",
+        "c",
+    );
+    let codes: Vec<Code> = config.diagnostics.iter().map(|d| d.code).collect();
+    assert_eq!(
+        codes,
+        [
+            Code::MissingArgument,
+            Code::Quotes,
+            Code::UnknownDirective,
+            Code::DeprecatedDirective,
+            Code::BadMatch,
+            Code::BadMatch,
+            Code::UnknownDirective
+        ]
+    );
+    assert_eq!(config.diagnostics[6].severity, Severity::Info, "IgnoreUnknown names it");
+    assert_eq!(config.diagnostics[0].line, Some(1));
+    assert!(config.has_errors());
+    let e = resolve(&config, &Request::host("a"), &cx(), Mode::OpenSsh);
+    assert!(e.diagnostics.iter().any(|d| d.code == Code::BadValue));
+}
+
+#[test]
+fn crlf_and_unicode_read_the_same() {
+    let lf = "Host café\n HostName ünï.example\n IdentityFile ~/.ssh/clé\n";
+    let crlf = lf.replace('\n', "\r\n");
+    let (a, b) = (effective(lf, "café"), effective(&crlf, "café"));
+    assert_eq!(a.lines(), b.lines());
+    assert_eq!(a.hostname(), "ünï.example");
+    assert_eq!(a.values("identityfile")[0].expanded, ["/home/me/.ssh/clé"]);
+}
+
+#[test]
+fn windows_paths_stay_whole() {
+    let e = effective(
+        r#"Host w
+ IdentityFile C:\Users\me\.ssh\id_ed25519
+ UserKnownHostsFile "C:\\Users\\me\\known hosts"
+"#,
+        "w",
+    );
+    assert_eq!(e.values("identityfile")[0].expanded, [r"C:\Users\me\.ssh\id_ed25519"]);
+    assert_eq!(e.values("userknownhostsfile")[0].expanded, [r"C:\Users\me\known hosts"]);
+}
+
+#[test]
+fn expansion_problems_are_reported_not_fatal() {
+    let e = effective(
+        "Host a\n IdentityFile ${MISSING}/id\n ControlPath ~/.ssh/%C\n UserKnownHostsFile ${PROJECT}/known\n",
+        "a",
+    );
+    let id = &e.values("identityfile")[0];
+    assert_eq!(id.expanded, ["${MISSING}/id"]);
+    assert!(id.unexpanded.as_deref().unwrap().contains("MISSING"));
+    assert_eq!(e.values("userknownhostsfile")[0].expanded, ["atlas/known"]);
+    assert!(e.value("controlpath").unwrap().starts_with("/home/me/.ssh/"));
+    assert!(e.diagnostics.iter().any(|d| d.code == Code::Expansion));
+}
+
+#[test]
+fn known_hosts_files_and_lookup_name() {
+    let e = effective("Host a\n HostName A.example\n Port 2222\n", "a");
+    assert_eq!(e.known_hosts_name(), "[a.example]:2222");
+    assert!(e.known_hosts_files(&cx())[0].ends_with("/home/me/.ssh/known_hosts"));
+    let e = effective(
+        "Host a\n HostKeyAlias shared\n UserKnownHostsFile ~/k1 ~/k2\n GlobalKnownHostsFile none\n",
+        "a",
+    );
+    assert_eq!(e.known_hosts_name(), "shared");
+    assert_eq!(e.known_hosts_files(&cx()), ["/home/me/k1", "/home/me/k2"]);
+}
+
+#[test]
+fn the_ignore_mark_only_matters_to_imports() {
+    let config = Config::parse_text("# shellglow:ignore\nHost *.x\n User marked\nHost a.x\n Port 2\n", "c");
+    let open = resolve(&config, &Request::host("a.x"), &cx(), Mode::OpenSsh);
+    let import = resolve(&config, &Request::host("a.x"), &cx(), Mode::Import);
+    assert_eq!((open.user(), import.user()), (Some("marked"), Some("me")));
+}
+
+#[test]
+fn unresolved_directives_are_named() {
+    let mut e = effective("Host a\n ControlMaster auto\n ProxyCommand nc %h %p\n Bogus 1\n Port 22\n", "a");
+    e.apply_policy(&Restrictions::default());
+    let unresolved = e.unresolved();
+    let names: Vec<&str> = unresolved.iter().map(|u| u.name.as_str()).collect();
+    assert!(names.contains(&"ControlMaster") && names.contains(&"ProxyCommand") && names.contains(&"Bogus"));
+    assert!(!names.contains(&"Port"));
+}
+
+// ---- policy ----
+
+#[test]
+fn policy_only_tightens() {
+    let mut e = effective(
+        "Host a\n ForwardAgent yes\n Compression no\n Ciphers aes128-ctr,3des-cbc\n LocalForward 0.0.0.0:80 h:80\n\
+         LocalForward 81 h:81\n ProxyCommand nc %h %p\n StrictHostKeyChecking no\n ServerAliveInterval 5\n",
+        "a",
+    );
+    let r = Restrictions {
+        agent_forwarding: Some(false),
+        compression: Some(true),
+        ciphers: Some(vec!["aes128-ctr".into()]),
+        non_loopback_bind: Some(false),
+        strict_host_keys: Some("strict".into()),
+        keepalive_secs: Some(30),
+        ..Restrictions::default()
+    };
+    e.apply_policy(&r);
+    let effect = |k: &str| e.get(k).unwrap().restriction.as_ref().map(|r| r.effect.clone());
+    assert_eq!(effect("forwardagent"), Some(Effect::Blocked));
+    assert_eq!(effect("compression"), Some(Effect::Replaced("yes".into())));
+    assert_eq!(effect("ciphers"), Some(Effect::Narrowed(vec!["3des-cbc".into()])));
+    assert_eq!(effect("localforward"), Some(Effect::Narrowed(vec!["0.0.0.0:80".into()])));
+    assert_eq!(effect("stricthostkeychecking"), Some(Effect::Replaced("yes".into())));
+    assert_eq!(effect("serveraliveinterval"), Some(Effect::Replaced("30".into())));
+    assert!(e.get("proxycommand").unwrap().needs_confirmation);
+    e.apply_policy(&Restrictions { local_commands: CommandRule::Off, ..Restrictions::default() });
+    let proxy = e.get("proxycommand").unwrap();
+    assert!(!proxy.needs_confirmation);
+    assert_eq!(proxy.restriction.as_ref().unwrap().policy, "ssh_config.local_commands");
+}
+
+#[test]
+fn local_command_needs_permit_local_command() {
+    let mut e = effective("Host a\n LocalCommand echo hi\n", "a");
+    e.apply_policy(&Restrictions::default());
+    assert!(e.needing_confirmation().is_empty());
+    let mut e = effective("Host a\n LocalCommand echo hi\n PermitLocalCommand yes\n", "a");
+    e.apply_policy(&Restrictions::default());
+    assert_eq!(e.needing_confirmation()[0].name, "LocalCommand");
+}
+
+#[test]
+fn restrictions_come_from_locked_policy_only() {
+    let policy = shellglow_policy::Policy::default();
+    let r = Restrictions::read(|k| policy.resolve(k, None));
+    assert_eq!(r.agent_forwarding, None);
+    assert_eq!(r.local_commands, CommandRule::Ask);
+    assert!(!r.system_client);
+}
+
+// ---- system client ----
+
+fn system_ready() -> Restrictions {
+    Restrictions { system_client: true, ..Restrictions::default() }
+}
+
+#[test]
+fn the_system_client_is_never_chosen_without_policy() {
+    let e = effective("Host a\n HostName a.example\n", "a");
+    let none = Authorisation::default();
+    assert_eq!(system::plan(&e, &[], &Restrictions::default(), none, None), Err(Refusal::NotAllowed));
+    let e = effective("Host *\n User x\n", "-oProxyCommand=evil");
+    assert_eq!(system::plan(&e, &[], &system_ready(), none, None), Err(Refusal::BadHost));
+}
+
+#[test]
+fn the_system_client_gets_policy_as_options_and_no_secrets() {
+    let e = effective(
+        "Host a\n HostName a.example\n User ops\n ControlMaster auto\n ForwardAgent yes\n LocalCommand echo hi\n\
+         Bogus 1\n IdentityFile \"~/.ssh/my key\"\n",
+        "a",
+    );
+    let kex = Some(vec!["curve25519-sha256".into(), "made-up".into()]);
+    let r = Restrictions { agent_forwarding: Some(false), kex, ..system_ready() };
+    let caps = system::Capabilities { kex: vec!["curve25519-sha256".into()], ..Default::default() };
+    let plan = system::plan(&e, &[], &r, Authorisation::default(), Some(&caps)).unwrap();
+    assert!(!plan.config.contains("ControlMaster"), "{}", plan.config);
+    assert!(plan.config.contains("IdentityFile \"~/.ssh/my key\""));
+    assert!(!plan.config.contains("ForwardAgent yes"), "{}", plan.config);
+    assert!(!plan.config.contains("echo hi") && !plan.config.contains("Bogus"));
+    let options: Vec<String> = plan.options.iter().map(|(k, v)| format!("{k}={v}")).collect();
+    for o in [
+        "ForwardAgent=no",
+        "KexAlgorithms=curve25519-sha256",
+        "PermitLocalCommand=no",
+        "KnownHostsCommand=none",
+    ] {
+        assert!(options.contains(&o.to_string()), "{o}: {options:?}");
+        assert!(plan.config.lines().any(|l| l.trim() == o.replacen('=', " ", 1)), "{}", plan.config);
+    }
+    let args = plan.args(std::path::Path::new("/tmp/c.conf"));
+    let last: Vec<String> = args.iter().rev().take(2).map(|a| a.to_string_lossy().into_owned()).collect();
+    assert_eq!(last, ["a", "--"]);
+    assert!(!args.iter().any(|a| a.to_string_lossy().to_lowercase().contains("password")));
+}
+
+#[test]
+fn jump_hosts_get_their_own_block_and_the_same_policy() {
+    let text = "Host web\n HostName web.internal\n ProxyJump ops@edge:2222\n Ciphers aes256-ctr\n\
+                Host edge\n HostName edge.example\n ProxyJump [::1]:22\n Ciphers +aes128-cbc\n";
+    let web = effective(text, "web");
+    assert_eq!(system::jump_names(&web), ["edge"]);
+    let r = Restrictions {
+        ciphers: Some(vec!["aes256-gcm@openssh.com".into(), "aes256-ctr".into()]),
+        strict_host_keys: Some("strict".into()),
+        ..system_ready()
+    };
+    let auth = Authorisation::default();
+    assert_eq!(system::plan(&web, &[], &r, auth, None), Err(Refusal::UnknownJump("edge".into())));
+    let jumps = system::jumps(&web, |name| effective(text, name));
+    assert_eq!(jumps.iter().map(|j| j.host.as_str()).collect::<Vec<_>>(), ["edge", "::1"]);
+    let plan = system::plan(&web, &jumps, &r, auth, None).unwrap();
+    let blocks: Vec<&str> = plan.config.split("\nHost ").collect();
+    assert_eq!(blocks.len(), 4, "{}", plan.config);
+    assert!(blocks[0].contains("StrictHostKeyChecking yes") && !blocks[0].contains("HostName"));
+    assert!(blocks[1].starts_with("web\n") && blocks[1].contains("Ciphers aes256-ctr\n"));
+    assert!(blocks[2].starts_with("edge\n") && blocks[2].contains("edge.example"));
+    assert!(blocks[2].contains("Ciphers aes256-gcm@openssh.com,aes256-ctr\n"), "{}", blocks[2]);
+    assert!(!plan.config.contains("cbc"));
+}
+
+#[test]
+fn a_list_policy_empties_is_refused_not_left_to_the_client() {
+    let e = effective("Host a\n Ciphers aes128-cbc\n", "a");
+    let r = Restrictions { ciphers: Some(vec!["aes256-ctr".into()]), ..system_ready() };
+    let got = system::plan(&e, &[], &r, Authorisation::default(), None);
+    assert_eq!(got, Err(Refusal::Blocked(vec!["Ciphers".into()])));
+}
+
+#[test]
+fn forbidding_older_algorithms_bounds_every_list() {
+    use shellglow_policy::{Resolved, Value as Setting};
+    let policy = shellglow_policy::Policy::default();
+    let read = |allow: bool| {
+        Restrictions::read(|k| match k {
+            "ssh.allow_legacy_algorithms" => {
+                Resolved { value: Setting::Bool(allow), locked: true, ..policy.resolve(k, None) }
+            }
+            _ => policy.resolve(k, None),
+        })
+    };
+    let r = read(false);
+    for list in [&r.kex, &r.ciphers, &r.macs, &r.host_key_algorithms] {
+        let list = list.as_ref().unwrap();
+        assert!(!list.is_empty());
+        assert!(
+            !list.iter().any(|n| n.ends_with("-sha1") || n.ends_with("-cbc") || n == "ssh-rsa"),
+            "{list:?}"
+        );
+    }
+    assert_eq!(read(true).kex, None);
+}
+
+#[test]
+fn turning_forwarding_off_also_closes_the_ways_round_it() {
+    let e = effective("Host a\n Tunnel yes\n EscapeChar ~\n LocalForward 1 b:2\n", "a");
+    let r = Restrictions { forwarding: Some(false), ..system_ready() };
+    let plan = system::plan(&e, &[], &r, Authorisation::default(), None).unwrap();
+    let top = plan.config.split("\nHost ").next().unwrap();
+    for line in ["ClearAllForwardings yes", "Tunnel no", "EscapeChar none"] {
+        assert!(top.contains(line), "{top}");
+    }
+    assert!(!plan.config.contains("LocalForward"));
+}
+
+#[test]
+fn programs_a_configuration_runs_need_confirmation_for_the_system_client() {
+    let e = effective("Host a\n ProxyCommand nc %h %p\n", "a");
+    assert_eq!(
+        system::plan(&e, &[], &system_ready(), Authorisation::default(), None),
+        Err(Refusal::NeedsConfirmation(vec!["ProxyCommand".into()]))
+    );
+    let yes = Authorisation { run_local_commands: true };
+    let plan = system::plan(&e, &[], &system_ready(), yes, None).unwrap();
+    assert!(plan.config.contains("ProxyCommand nc %h %p"));
+    let off = Restrictions { local_commands: CommandRule::Off, ..system_ready() };
+    assert_eq!(system::plan(&e, &[], &off, yes, None), Err(Refusal::Blocked(vec!["ProxyCommand".into()])));
+}
+
+#[test]
+fn the_written_configuration_file_is_removed_afterwards() {
+    let e = effective("Host a\n User x\n", "a");
+    let plan = system::plan(&e, &[], &system_ready(), Authorisation::default(), None).unwrap();
+    let file = plan.write_config(&std::env::temp_dir()).unwrap();
+    let path = file.path().to_path_buf();
+    assert_eq!(std::fs::read_to_string(&path).unwrap(), plan.config);
+    drop(file);
+    assert!(!path.exists());
+}
+
+#[test]
+fn locating_ssh_skips_relative_folders() {
+    let found = system::locate(Some(std::ffi::OsStr::new(".")));
+    assert!(found.is_none_or(|c| c.program.is_absolute()));
+}
+
+// ---- watching ----
+
+#[test]
+fn the_watcher_waits_for_files_to_settle() {
+    let base = Probe::default();
+    let mut w = Watcher::new(Duration::from_millis(500));
+    let t0 = Instant::now();
+    let mut other = Config::default();
+    other.watched.insert(load::Watched::File("x".into()));
+    let changed = other.probe();
+    assert!(!w.observe(&base, Probe::default(), t0));
+    assert!(!w.observe(&base, changed.clone(), t0));
+    assert!(!w.observe(&base, changed.clone(), t0 + Duration::from_millis(200)));
+    assert!(w.observe(&base, changed, t0 + Duration::from_millis(700)));
+}

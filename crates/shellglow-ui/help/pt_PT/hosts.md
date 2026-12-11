@@ -242,6 +242,8 @@ O Shellglow lê o ficheiro e mostra **Foi isto que se encontrou** antes de acres
 
 **As palavras-passe nunca são importadas.** Escreve-as da primeira vez que se liga.
 
+Uma configuração OpenSSH é lida com os ficheiros que inclui da sua pasta .ssh e da pasta SSH do sistema. Nada do que contém é executado durante a leitura. Se um servidor iniciar um programa neste computador ao ligar (ProxyCommand), o comando é mostrado antes de importar. A sua organização pode impedir esses programas. O Shellglow nunca altera os seus ficheiros SSH.
+
 #### Exportar
 
 Em **Definições** › **Servidores**, escolha **Exportar servidores** › **Exportar** para guardar os seus servidores e grupos num ficheiro, para os levar para outro computador ou partilhar. O ficheiro não tem palavras-passe nem referências ao sítio onde as guarda.

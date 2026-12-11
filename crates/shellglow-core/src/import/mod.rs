@@ -25,7 +25,10 @@ pub use mremoteng::import_mremoteng;
 pub use mxtsessions::import_mxtsessions;
 pub use putty::{import_putty_registry, import_putty_session};
 pub use securecrt::import_securecrt;
-pub use ssh_config::{export_ssh_config, import_ssh_config};
+pub use ssh_config::{
+    COMMENTS, ExportNote, ExportNoteKind, Exported, INACTIVE, PRESERVED, export_ssh_config,
+    export_ssh_config_with_notes, import_ssh_config, import_ssh_config_from,
+};
 pub use superputty::import_superputty;
 pub use vet::{is_elsewhere, vet};
 pub use wsl::import_wsl;

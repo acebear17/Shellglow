@@ -242,6 +242,8 @@ Shellglow liest die Datei und zeigt **Das wurde gefunden**, bevor etwas hinzugef
 
 **Passwörter werden nie importiert.** Sie geben sie beim ersten Verbinden ein.
 
+Eine OpenSSH-Konfiguration wird mit den Dateien gelesen, die sie aus Ihrem .ssh-Ordner und dem SSH-Ordner des Systems einbindet. Beim Lesen wird nichts daraus ausgeführt. Startet ein Host beim Verbinden ein Programm auf diesem Computer (ProxyCommand), wird der Befehl vor dem Importieren angezeigt. Ihre Organisation kann solche Programme verhindern. Shellglow ändert Ihre SSH-Dateien nie.
+
 #### Exportieren
 
 Wählen Sie in **Einstellungen** › **Hosts** **Hosts exportieren** › **Exportieren**, um Ihre Hosts und Gruppen in einer Datei zu speichern, um sie auf einen anderen Computer zu bringen oder weiterzugeben. Die Datei enthält keine Passwörter und keine Verweise darauf, wo Sie sie aufbewahren.

@@ -1294,6 +1294,15 @@
       "title": "Unknown host keys",
       "type": "string"
     },
+    "ssh.system_client": {
+      "default": false,
+      "description": "Lets a host that is set to use it connect through this computer's own ssh program, with Shellglow's policy passed on and no password given to it. No session uses it yet; turning it off now keeps it off.",
+      "examples": [
+        true
+      ],
+      "title": "Allow the system OpenSSH client",
+      "type": "boolean"
+    },
     "ssh.x11_forwarding": {
       "default": false,
       "description": "Shows remote graphical programs on an X server installed on this computer.",
@@ -1302,6 +1311,33 @@
       ],
       "title": "X11 forwarding",
       "type": "boolean"
+    },
+    "ssh_config.local_commands": {
+      "default": "ask",
+      "description": "ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec.",
+      "enum": [
+        "off",
+        "ask"
+      ],
+      "examples": [
+        "off"
+      ],
+      "title": "Programs an OpenSSH config runs",
+      "type": "string"
+    },
+    "ssh_config.local_source": {
+      "default": "off",
+      "description": "Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files.",
+      "enum": [
+        "off",
+        "manual",
+        "watch"
+      ],
+      "examples": [
+        "manual"
+      ],
+      "title": "Use the OpenSSH config as a host list",
+      "type": "string"
     },
     "terminal.activity_marker": {
       "default": true,

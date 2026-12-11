@@ -561,6 +561,46 @@ description = "How often remote monitoring figures are refreshed. Left alone, a 
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "ssh.system_client"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "SSH"
+title = "Allow the system OpenSSH client"
+description = "Lets a host that is set to use it connect through this computer's own ssh program, with Shellglow's policy passed on and no password given to it. No session uses it yet; turning it off now keeps it off."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh_config.local_source"
+type = "enum"
+default = "off"
+values = ["off", "manual", "watch"]
+labels = ["Off", "Read when asked", "Read and watch for changes"]
+enforced = true
+recommended = true
+show = false
+category = "SSH"
+title = "Use the OpenSSH config as a host list"
+description = "Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "ssh_config.local_commands"
+type = "enum"
+default = "ask"
+values = ["off", "ask"]
+labels = ["Never", "Only once confirmed"]
+enforced = true
+recommended = true
+show = false
+category = "SSH"
+title = "Programs an OpenSSH config runs"
+description = "ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "sessions.allowed_protocols"
 type = "string_list"
 default = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "rdp", "vnc", "browser"]

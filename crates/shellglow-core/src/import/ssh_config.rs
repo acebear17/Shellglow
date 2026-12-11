@@ -1,5 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! OpenSSH client configuration, read and written.
+//! OpenSSH client configuration, read into hosts and written back. Reading goes through
+//! [`crate::openssh`], so an import resolves every host exactly as the inspector and the live inventory do.
+//! What the host model has no field for is kept with the host and written back on export; what runs a
+//! program is kept as inactive text.
 
 use super::common::{
     Builder, bracket, check_host, check_user, clean, parse_forward, parse_hops, parse_port, set_port,
@@ -8,300 +11,230 @@ use super::common::{
 use super::{ALIASES, HIDDEN, Imported, is_hidden};
 use crate::export::Bundle;
 use crate::model::{ForwardKind, Host, Id, Protocol, Proxy, new_id};
+use crate::openssh::source::{FROM_FILE, FROM_LINE, FROM_NAME};
+use crate::openssh::{
+    Code, Config, Context, Declared, Effective, Mode, Origin, Request, Setting, Support, directives, lexer,
+    resolve,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
-const IGNORE: &str = "shellglow:ignore";
-const KNOWN: [&str; 17] = [
+/// `Host::extra` key: directives the host model has no field for, one per line, written back on export.
+pub const PRESERVED: &str = "ssh_config.preserved";
+/// `Host::extra` key: directives that run a local program, one per line. Never used; written back on export
+/// as comments.
+pub const INACTIVE: &str = "ssh_config.inactive";
+/// `Host::extra` key: the comment lines above the host's `Host` line.
+pub const COMMENTS: &str = "ssh_config.comments";
+
+/// Directives the host model holds itself (the first `IdentityFile` and `CertificateFile`, and forwards on
+/// TCP ports, too).
+const MAPPED: [&str; 11] = [
     "hostname",
     "port",
     "user",
-    "identityfile",
-    "certificatefile",
     "proxyjump",
     "proxycommand",
     "forwardagent",
     "forwardx11",
-    "forwardx11trusted",
     "compression",
     "serveraliveinterval",
     "setenv",
-    "localforward",
-    "remoteforward",
-    "dynamicforward",
     "remotecommand",
 ];
-/// Settings that add up instead of the first one winning.
-const LISTS: [&str; 6] =
-    ["identityfile", "certificatefile", "setenv", "localforward", "remoteforward", "dynamicforward"];
 
-struct Block {
-    patterns: Vec<String>,
-    /// A `Host` block, whose plain names become hosts. (`Match` blocks only add settings.)
-    names_hosts: bool,
-    ignored: bool,
-    settings: Vec<(String, String)>,
+/// How many names times settings an import resolves: each name is looked up in every block.
+const MOST_WORK: usize = 20_000_000;
+
+/// Read an SSH config given as text. `Include` lines are reported, not followed. `# shellglow:ignore` inside a
+/// block, at the end of its `Host` line or right above it keeps that block out.
+pub fn import_ssh_config(text: &str) -> Imported {
+    import_config(&Config::parse_text(text, "config"), &Context::detached(), false)
 }
 
-/// The most blocks, and the most names, one file may have.
-const MOST_BLOCKS: usize = 3000;
+/// Read a configuration loaded from files (with what it includes), resolved with what is known of this
+/// computer. Each host records the file and line it came from.
+pub fn import_ssh_config_from(config: &Config, cx: &Context) -> Imported {
+    import_config(config, cx, true)
+}
 
-/// The settings that apply to one name: for lists all of them, else the first.
-type Resolved = BTreeMap<String, Vec<String>>;
-
-/// Read an SSH config. `# shellglow:ignore` inside a block, at the end of its `Host` line or right above
-/// it keeps that block out.
-pub fn import_ssh_config(text: &str) -> Imported {
+fn import_config(config: &Config, cx: &Context, provenance: bool) -> Imported {
     let mut b = Builder::default();
-    let mut blocks = parse(&mut b, text);
-    // Every name is looked up in every block.
-    if blocks.len() > MOST_BLOCKS {
-        b.warn(format!("Only the first {MOST_BLOCKS} parts were read."));
-        blocks.truncate(MOST_BLOCKS);
-    }
-    let mut names = 0;
-    let mut made: BTreeSet<String> = BTreeSet::new();
-    for block in blocks.iter().filter(|block| block.names_hosts && !block.ignored) {
-        // Names of one line that lead to the same place become one host with other names.
-        let mut line: Vec<(Resolved, usize)> = Vec::new();
-        for name in block.patterns.iter().filter(|p| !p.contains(['*', '?', '!'])) {
-            names += 1;
-            if names > MOST_BLOCKS || !made.insert(name.to_lowercase()) {
-                continue;
-            }
-            let settings = resolve(&blocks, name);
-            let twin = line.iter().find(|(s, _)| *s == settings && points_elsewhere(&settings));
-            if let Some((_, index)) = twin
-                && let Some(host) = b.out.hosts.get_mut(*index)
-            {
-                let aliases = host.extra.entry(ALIASES.to_string()).or_default();
-                if !aliases.is_empty() {
-                    aliases.push(' ');
-                }
-                aliases.push_str(name);
-                continue;
-            }
-            if let Some(host) = make_host(&mut b, &settings, name) {
-                connect(&mut b, &blocks, &settings, &host);
-                let at = b.out.hosts.len();
-                if b.host(host) {
-                    line.push((settings, at));
-                }
-            }
+    for d in &config.diagnostics {
+        if matches!(d.code, Code::UnknownDirective | Code::DeprecatedDirective) {
+            continue;
         }
+        let message = match (d.code, d.line) {
+            (Code::IncludeNotFollowed, _) | (_, None) => d.message.clone(),
+            (_, Some(line)) if provenance => {
+                let file = d.file.as_deref().map(|f| f.display().to_string()).unwrap_or_default();
+                format!("{file} line {line}: {}", d.message)
+            }
+            (_, Some(line)) => format!("Line {line}: {}", d.message),
+        };
+        b.warn(message);
+    }
+    let names: Vec<Declared> = config.declared().into_iter().filter(|d| !d.ignored).collect();
+    let most = (MOST_WORK / config.items.len().max(1)).max(1);
+    if names.len() > most {
+        b.warn(format!("Only the first {most} hosts were read."));
+    }
+    let mut kept: BTreeSet<String> = BTreeSet::new();
+    let mut unknown: BTreeSet<String> = BTreeSet::new();
+    let mut matches: BTreeMap<usize, String> = BTreeMap::new();
+    // Names of one line that lead to the same place become one host with other names.
+    let mut line: Vec<(usize, Vec<String>, usize)> = Vec::new();
+    for declared in names.iter().take(most) {
+        let name = declared.name.as_str();
+        let e = resolve(config, &Request::host(name), cx, Mode::Import);
+        for u in &e.unevaluated {
+            matches.entry(u.block.id).or_insert_with(|| {
+                format!("\"Match {}\" was left out, with its settings: {}.", clean(&u.block.header), u.reason)
+            });
+        }
+        let settings = as_written(&e);
+        let twin = line
+            .iter()
+            .find(|(block, s, _)| *block == declared.block && *s == settings && points_elsewhere(&e));
+        if let Some((_, _, index)) = twin
+            && let Some(host) = b.out.hosts.get_mut(*index)
+        {
+            let aliases = host.extra.entry(ALIASES.to_string()).or_default();
+            if !aliases.is_empty() {
+                aliases.push(' ');
+            }
+            aliases.push_str(name);
+            continue;
+        }
+        let Some(mut host) = make_host(&mut b, &e, name) else { continue };
+        keep(&mut b, &e, &mut host, &mut kept, &mut unknown);
+        if let Some(block) = config.blocks.get(declared.block)
+            && !block.comments.is_empty()
+        {
+            host.extra.insert(COMMENTS.to_string(), block.comments.join("\n"));
+        }
+        if provenance {
+            let file =
+                config.path(declared.at.file).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+            host.extra.insert(FROM_FILE.to_string(), file);
+            host.extra.insert(FROM_LINE.to_string(), declared.at.line.to_string());
+            host.extra.insert(FROM_NAME.to_string(), name.to_string());
+        }
+        connect(&mut b, config, cx, &e, &host);
+        let at = b.out.hosts.len();
+        if b.host(host) {
+            line.push((declared.block, settings, at));
+        }
+    }
+    for warning in matches.into_values() {
+        b.warn(warning);
+    }
+    if !kept.is_empty() {
+        let list: Vec<String> = kept.into_iter().collect();
+        b.warn(format!(
+            "These settings are kept with the hosts and written back on export, but Shellglow does not use them itself: {}.",
+            list.join(", ")
+        ));
+    }
+    if !unknown.is_empty() {
+        let list: Vec<String> = unknown.into_iter().collect();
+        b.warn(format!(
+            "These are not settings Shellglow knows; they are kept as they are: {}.",
+            list.join(", ")
+        ));
     }
     b.finish()
 }
 
-/// True when the address does not depend on the name.
-fn points_elsewhere(settings: &Resolved) -> bool {
-    first(settings, "hostname").is_some_and(|h| !h.contains('%'))
-}
-
-fn first<'a>(settings: &'a Resolved, key: &str) -> Option<&'a str> {
-    settings.get(key).and_then(|v| v.first()).map(String::as_str)
-}
-
-fn parse(b: &mut Builder, text: &str) -> Vec<Block> {
-    let new = |patterns, names_hosts, ignored| Block { patterns, names_hosts, ignored, settings: Vec::new() };
-    let mut blocks = Vec::new();
-    // What comes before the first block applies to everything.
-    let mut current = new(vec!["*".to_string()], false, false);
-    let mut unsupported: BTreeSet<String> = BTreeSet::new();
-    let mut ignore_next = false;
-    let lines: Vec<&str> = text.lines().map(str::trim).collect();
-    // For each line, the first line after it that isn't a comment: worked out once, from the end.
-    let mut after: Vec<Option<&str>> = vec![None; lines.len()];
-    let mut next = None;
-    for (slot, line) in after.iter_mut().zip(&lines).rev() {
-        *slot = next;
-        if !line.starts_with('#') {
-            next = Some(*line);
-        }
-    }
-    for (number, line) in lines.iter().enumerate() {
-        if let Some(comment) = line.strip_prefix('#') {
-            if comment.contains(IGNORE) {
-                let after = after.get(number).copied().flatten();
-                if after.is_some_and(|l| matches!(split_line(l).0.as_str(), "host" | "match")) {
-                    ignore_next = true;
-                } else {
-                    current.ignored = true;
-                }
-            }
-            continue;
-        }
-        let (key, value) = split_line(line);
-        match key.as_str() {
-            "" => {}
-            "host" => {
-                let ignored = std::mem::take(&mut ignore_next) || value.contains(IGNORE);
-                blocks.push(std::mem::replace(&mut current, new(words(&value), true, ignored)));
-            }
-            "match" => {
-                let ignored = std::mem::take(&mut ignore_next) || value.contains(IGNORE);
-                let patterns = match words(&value).as_slice() {
-                    [all] if all.eq_ignore_ascii_case("all") => vec!["*".to_string()],
-                    [what, list]
-                        if what.eq_ignore_ascii_case("host") || what.eq_ignore_ascii_case("originalhost") =>
-                    {
-                        list.split(',').map(str::to_string).collect()
-                    }
-                    _ => {
-                        b.warn(format!("\"Match {}\" was left out, with its settings.", clean(&value)));
-                        Vec::new()
-                    }
-                };
-                blocks.push(std::mem::replace(&mut current, new(patterns, false, ignored)));
-            }
-            "include" => b.warn(format!("The included file {} was not read. Import it too.", clean(&value))),
-            _ => {
-                if !KNOWN.contains(&key.as_str()) && !current.ignored {
-                    unsupported.insert(key.clone());
-                }
-                current.settings.push((key, value));
-            }
-        }
-    }
-    blocks.push(current);
-    if !unsupported.is_empty() {
-        let list: Vec<String> = unsupported.into_iter().collect();
-        b.warn(format!("These settings have no match here and were left out: {}.", list.join(", ")));
-    }
-    blocks
-}
-
-/// `Key value` or `Key=value`, the key in lower case.
-fn split_line(line: &str) -> (String, String) {
-    let line = line.trim();
-    let end = line.find(|c: char| c.is_whitespace() || c == '=').unwrap_or(line.len());
-    let (key, rest) = line.split_at_checked(end).unwrap_or((line, ""));
-    let rest = rest.trim_start();
-    let rest = rest.strip_prefix('=').unwrap_or(rest);
-    (key.to_lowercase(), rest.trim().to_string())
-}
-
-/// Words up to a trailing comment. Each name is matched against every pattern, so their number and length
-/// are kept to what any real file has.
-fn words(value: &str) -> Vec<String> {
-    const MOST_WORDS: usize = 256;
-    const LONGEST: usize = 1024;
-    let list = tokens(value).unwrap_or_else(|_| value.split_whitespace().map(str::to_string).collect());
-    list.into_iter()
-        .take_while(|w| !w.starts_with('#'))
-        .filter(|w| w.len() <= LONGEST)
-        .take(MOST_WORDS)
-        .collect()
-}
-
-/// `*` and `?` patterns, remembering only the last star so it stays quick on any input.
-fn glob(pattern: &str, text: &str) -> bool {
-    let (pattern, text): (Vec<char>, Vec<char>) = (pattern.chars().collect(), text.chars().collect());
-    let (mut p, mut t) = (0, 0);
-    let mut star: Option<(usize, usize)> = None;
-    while t < text.len() {
-        match pattern.get(p) {
-            Some('*') => {
-                star = Some((p, t));
-                p += 1;
-            }
-            Some(c) if *c == '?' || Some(c) == text.get(t) => {
-                p += 1;
-                t += 1;
-            }
-            _ => match star {
-                Some((at, from)) => {
-                    p = at + 1;
-                    t = from + 1;
-                    star = Some((at, t));
-                }
-                None => return false,
-            },
-        }
-    }
-    pattern.iter().skip(p).all(|c| *c == '*')
-}
-
-fn applies(block: &Block, name: &str) -> bool {
-    let name = name.to_lowercase();
-    let fits = |p: &str| glob(&p.to_lowercase(), &name);
-    let refused = block.patterns.iter().filter_map(|p| p.strip_prefix('!')).any(fits);
-    !refused && block.patterns.iter().filter(|p| !p.starts_with('!')).any(|p| fits(p))
-}
-
-fn resolve(blocks: &[Block], name: &str) -> Resolved {
-    let mut out = Resolved::new();
-    // An ignored block's own names still resolve, so a jump through one finds its address.
-    let usable = |block: &&Block| {
-        let named = || block.names_hosts && block.patterns.iter().any(|p| p.eq_ignore_ascii_case(name));
-        applies(block, name) && (!block.ignored || named())
-    };
-    for (key, value) in blocks.iter().filter(usable).flat_map(|block| &block.settings) {
-        // Whichever kind of proxy comes first rules out the other.
-        let ruled_out = match key.as_str() {
-            "proxyjump" => out.contains_key("proxycommand"),
-            "proxycommand" => out.contains_key("proxyjump"),
-            _ => false,
-        };
-        if ruled_out || (out.contains_key(key) && !LISTS.contains(&key.as_str())) {
-            continue;
-        }
-        let entry = out.entry(key.clone()).or_default();
-        // More than any host needs; it also keeps looking for doubles quick.
-        if entry.len() < 64 && !entry.contains(value) {
-            entry.push(value.clone());
+/// Every value the files gave, as written: names of one line whose values are the same are one host, even
+/// where a token would expand differently for each.
+fn as_written(e: &Effective) -> Vec<String> {
+    let mut out = Vec::new();
+    for s in &e.settings {
+        for v in s.values.iter().filter(|v| matches!(v.origin, Origin::Config(_))) {
+            out.push(format!("{} {}", s.key, v.args.join(" ")));
         }
     }
     out
 }
 
-/// The first word of a setting.
-fn word(settings: &Resolved, key: &str) -> Option<String> {
-    words(first(settings, key)?).into_iter().next()
+/// True when the address does not depend on the name.
+fn points_elsewhere(e: &Effective) -> bool {
+    e.get("hostname")
+        .and_then(|s| s.values.first())
+        .is_some_and(|v| !v.origin.is_default() && !v.args.first().is_some_and(|h| h.contains('%')))
 }
 
-fn yes(settings: &Resolved, key: &str) -> Option<bool> {
+/// The setting, when the files set it.
+fn written<'a>(e: &'a Effective, key: &str) -> Option<&'a Setting> {
+    e.get(key).filter(|s| s.values.iter().any(|v| matches!(v.origin, Origin::Config(_))))
+}
+
+/// The first word of a setting, as written.
+fn word<'a>(e: &'a Effective, key: &str) -> Option<&'a str> {
+    written(e, key)?.values.first()?.args.first().map(String::as_str)
+}
+
+/// A setting's whole value as written.
+fn raw<'a>(e: &'a Effective, key: &str) -> Option<&'a str> {
+    written(e, key)?.values.first().map(|v| v.raw.as_str())
+}
+
+fn yes(e: &Effective, key: &str) -> Option<bool> {
     // `ForwardAgent` may also name a socket, which still means yes.
-    word(settings, key).map(|w| !matches!(w.to_lowercase().as_str(), "no" | "false"))
+    word(e, key).map(|w| !matches!(w.to_lowercase().as_str(), "no" | "false"))
+}
+
+/// The first argument of every line of a setting that adds up, `none` left out.
+fn files(e: &Effective, key: &str) -> Vec<String> {
+    let Some(s) = written(e, key) else { return Vec::new() };
+    s.values
+        .iter()
+        .filter_map(|v| v.args.first())
+        .filter(|p| !p.eq_ignore_ascii_case("none"))
+        .cloned()
+        .collect()
 }
 
 /// Everything except the hops and forwards.
-fn make_host(b: &mut Builder, settings: &Resolved, name: &str) -> Option<Host> {
-    let address = match word(settings, "hostname") {
-        Some(h) => h.replace("%h", name).replace("%%", "%"),
-        None => name.to_string(),
-    };
-    if let Err(e) = check_host(&address) {
-        b.warn(format!("{name} was left out: {e}."));
+fn make_host(b: &mut Builder, e: &Effective, name: &str) -> Option<Host> {
+    let address = if written(e, "hostname").is_some() { e.hostname().to_string() } else { name.to_string() };
+    if let Err(why) = check_host(&address) {
+        b.warn(format!("{name} was left out: {why}."));
         return None;
     }
     let mut host = Host { id: new_id(), label: name.to_string(), address, ..Host::default() };
-    match word(settings, "port").map(|p| parse_port(&p)) {
+    match word(e, "port").map(parse_port) {
         Some(Ok(port)) => set_port(&mut host, Some(port)),
-        Some(Err(e)) => b.warn(format!("{name}: {e}.")),
+        Some(Err(why)) => b.warn(format!("{name}: {why}.")),
         None => {}
     }
-    let files = |key: &str| -> Vec<String> {
-        let all = settings.get(key).into_iter().flatten().filter_map(|v| words(v).into_iter().next());
-        all.filter(|p| !p.eq_ignore_ascii_case("none")).collect()
-    };
-    let (keys, certificates) = (files("identityfile"), files("certificatefile"));
+    let (keys, certificates) = (files(e, "identityfile"), files(e, "certificatefile"));
     if keys.len() > 1 {
-        b.warn(format!("{name}: only the first of its {} keys was kept.", keys.len()));
+        b.warn(format!(
+            "{name}: only the first of its {} keys is used to sign in; the others are kept and written back on export.",
+            keys.len()
+        ));
     }
-    let key = keys.first().map(String::as_str);
-    host.options.key = b.key(name, key, certificates.first().map(String::as_str));
-    host.options.username = word(settings, "user").filter(|u| check_user(u).is_ok());
-    host.options.agent_forwarding = yes(settings, "forwardagent");
-    host.options.x11_forwarding = yes(settings, "forwardx11");
-    host.options.compression = yes(settings, "compression");
-    host.options.keepalive_secs = word(settings, "serveraliveinterval").and_then(|s| s.parse().ok());
+    host.options.key =
+        b.key(name, keys.first().map(String::as_str), certificates.first().map(String::as_str));
+    host.options.username = word(e, "user").filter(|u| check_user(u).is_ok()).map(str::to_string);
+    host.options.agent_forwarding = yes(e, "forwardagent");
+    host.options.x11_forwarding = yes(e, "forwardx11");
+    host.options.compression = yes(e, "compression");
+    host.options.keepalive_secs = word(e, "serveraliveinterval").and_then(|s| s.parse().ok());
+    let no_agent = word(e, "identityagent").is_some_and(|a| a.eq_ignore_ascii_case("none"))
+        || (yes(e, "identitiesonly") == Some(true) && !keys.is_empty());
+    if no_agent {
+        host.options.agent_auth = Some(false);
+    }
     host.options.command =
-        first(settings, "remotecommand").filter(|c| !c.eq_ignore_ascii_case("none")).map(str::to_string);
-    host.options.proxy = first(settings, "proxycommand")
+        raw(e, "remotecommand").filter(|c| !c.eq_ignore_ascii_case("none")).map(str::to_string);
+    host.options.proxy = raw(e, "proxycommand")
         .filter(|c| !c.eq_ignore_ascii_case("none") && old_style_jump(c).is_none())
         .map(|c| Proxy::Command { command: to_proxy_command(c) });
     let mut env = BTreeMap::new();
-    for pair in settings.get("setenv").into_iter().flatten().flat_map(|v| words(v)) {
+    let pairs = written(e, "setenv").and_then(|s| s.values.first()).map(|v| v.args.as_slice());
+    for pair in pairs.unwrap_or_default() {
         match pair.split_once('=') {
             Some(("TERM", value)) => host.options.term = Some(value.to_string()),
             Some((k, value)) => {
@@ -314,41 +247,111 @@ fn make_host(b: &mut Builder, settings: &Resolved, name: &str) -> Option<Host> {
     Some(host)
 }
 
+const FORWARDS: [&str; 3] = ["localforward", "remoteforward", "dynamicforward"];
+
+/// Keep what the host model has no field for: as text to write back, or, for what runs a program, as
+/// inactive text.
+fn keep(
+    b: &mut Builder,
+    e: &Effective,
+    host: &mut Host,
+    kept: &mut BTreeSet<String>,
+    unknown: &mut BTreeSet<String>,
+) {
+    let (mut preserved, mut inactive) = (Vec::new(), Vec::new());
+    for s in &e.settings {
+        if MAPPED.contains(&s.key.as_str()) || s.support() == Support::Deprecated {
+            continue;
+        }
+        let values: Vec<_> = s.values.iter().filter(|v| matches!(v.origin, Origin::Config(_))).collect();
+        // The first key and certificate are the host's own; forwards on ports are forwards.
+        let skip = usize::from(matches!(s.key.as_str(), "identityfile" | "certificatefile"));
+        let is_forward = FORWARDS.contains(&s.key.as_str());
+        let mut any = false;
+        for v in values.iter().skip(skip) {
+            if is_forward && forward(s, v).is_ok() {
+                continue;
+            }
+            any = true;
+            let args: Vec<String> = v.args.iter().map(|a| lexer::quote(a)).collect();
+            let text = format!("{} {}", s.name, args.join(" "));
+            if s.is_executable() {
+                inactive.push(text);
+            } else {
+                preserved.push(text);
+            }
+        }
+        if !any {
+            continue;
+        }
+        if s.is_executable() {
+            b.warn(format!(
+                "{}: {} runs a program on this computer; it is kept as inactive text and never run.",
+                host.label, s.name
+            ));
+            continue;
+        }
+        let ours = is_forward || matches!(s.key.as_str(), "identityfile" | "certificatefile");
+        match s.support() {
+            Support::Unknown => {
+                unknown.insert(clean(&s.key));
+            }
+            Support::Native => {}
+            _ if ours => {}
+            _ => {
+                kept.insert(s.key.clone());
+            }
+        }
+    }
+    if !preserved.is_empty() {
+        host.extra.insert(PRESERVED.to_string(), preserved.join("\n"));
+    }
+    if !inactive.is_empty() {
+        host.extra.insert(INACTIVE.to_string(), inactive.join("\n"));
+    }
+}
+
+fn forward(s: &Setting, v: &crate::openssh::Value) -> Result<crate::model::Forward, String> {
+    let kind = match s.key.as_str() {
+        "localforward" => ForwardKind::Local,
+        "remoteforward" => ForwardKind::Remote,
+        _ => ForwardKind::Dynamic,
+    };
+    parse_forward(kind, &v.args.join(":"))
+}
+
 /// Hops and forwards.
-fn connect(b: &mut Builder, blocks: &[Block], settings: &Resolved, host: &Host) {
+fn connect(b: &mut Builder, config: &Config, cx: &Context, e: &Effective, host: &Host) {
     let name = &host.label;
-    for (key, kind) in [
-        ("localforward", ForwardKind::Local),
-        ("remoteforward", ForwardKind::Remote),
-        ("dynamicforward", ForwardKind::Dynamic),
-    ] {
-        for value in settings.get(key).into_iter().flatten() {
-            match parse_forward(kind, &words(value).join(":")) {
+    for key in FORWARDS {
+        let Some(s) = written(e, key) else { continue };
+        for v in &s.values {
+            match forward(s, v) {
                 Ok(mut f) => {
                     f.host.clone_from(&host.id);
                     b.out.forwards.push(f);
                 }
-                Err(e) => b.warn(format!("{name}: a port forward was left out: {e}.")),
+                Err(why) => b.warn(format!("{name}: a port forward was kept but is not used: {why}.")),
             }
         }
     }
-    let Some(list) = jump_list(settings) else { return };
+    let Some(list) = jump_list(e) else { return };
     match parse_hops(&list) {
         Ok(hops) => {
             // Each hop is looked up in every block; no real list is this long.
-            let hops = hops.into_iter().take(16).map(|hop| hop_host(b, blocks, hop)).collect();
+            let hops = hops.into_iter().take(16).map(|hop| hop_host(b, config, cx, hop)).collect();
             b.via_hosts(&host.id, hops);
         }
-        Err(e) => b.warn(format!("{name}: its jump host was left out: {e}.")),
+        Err(why) => b.warn(format!("{name}: its jump host was left out: {why}.")),
     }
 }
 
 /// `ProxyJump`, or the older `ProxyCommand ssh -W %h:%p jump` that means the same.
-fn jump_list(settings: &Resolved) -> Option<String> {
-    if let Some(list) = word(settings, "proxyjump") {
-        return Some(list).filter(|l| !l.eq_ignore_ascii_case("none"));
+fn jump_list(e: &Effective) -> Option<String> {
+    if let Some(list) = word(e, "proxyjump") {
+        return Some(list.to_string()).filter(|l| !l.eq_ignore_ascii_case("none"));
     }
-    old_style_jump(first(settings, "proxycommand")?)
+    old_style_jump(raw(e, "proxycommand")?)
 }
 
 fn old_style_jump(command: &str) -> Option<String> {
@@ -365,9 +368,9 @@ fn old_style_jump(command: &str) -> Option<String> {
 }
 
 /// A hop gets the settings its name has in the file, under what the hop itself says.
-fn hop_host(b: &mut Builder, blocks: &[Block], hop: Host) -> Host {
-    let settings = resolve(blocks, &hop.address);
-    let Some(mut host) = make_host(b, &settings, &hop.address) else { return hop };
+fn hop_host(b: &mut Builder, config: &Config, cx: &Context, hop: Host) -> Host {
+    let e = resolve(config, &Request::host(&hop.address), cx, Mode::Import);
+    let Some(mut host) = make_host(b, &e, &hop.address) else { return hop };
     host.id = hop.id;
     host.options.port = hop.options.port.or(host.options.port);
     host.options.username = hop.options.username.or(host.options.username);
@@ -375,18 +378,68 @@ fn hop_host(b: &mut Builder, blocks: &[Block], hop: Host) -> Host {
     host
 }
 
+/// What an export could not write as it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExportNote {
+    /// The host's label.
+    pub host: String,
+    pub kind: ExportNoteKind,
+    pub detail: String,
+}
+
+/// How an export differs from what Shellglow holds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExportNoteKind {
+    /// Not written at all.
+    Omitted,
+    /// Written, but not all of it, or in a form that means less.
+    Lossy,
+    /// Written under another name.
+    Renamed,
+    /// Written as a comment: it runs a program and was kept inactive.
+    Inactive,
+}
+
+/// An SSH config and what it could not hold.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Exported {
+    pub text: String,
+    pub notes: Vec<ExportNote>,
+}
+
 /// Write SSH, SFTP and Mosh hosts as an SSH config.
 pub fn export_ssh_config(bundle: &Bundle) -> String {
+    export_ssh_config_with_notes(bundle).text
+}
+
+/// Write SSH, SFTP and Mosh hosts as an SSH config, saying what could not be written as it is. The result
+/// is only text: nothing is ever written to a person's own configuration.
+pub fn export_ssh_config_with_notes(bundle: &Bundle) -> Exported {
     let exported = |h: &&Host| matches!(h.protocol, Protocol::Ssh | Protocol::Sftp | Protocol::Mosh);
+    let mut notes = Vec::new();
+    let mut note =
+        |host: &Host, kind, detail: String| notes.push(ExportNote { host: host.label.clone(), kind, detail });
     let mut names: BTreeMap<Id, String> = BTreeMap::new();
     let mut taken: BTreeSet<String> = BTreeSet::new();
-    for host in bundle.hosts.iter().filter(exported) {
-        let wanted = plain_name(if is_hidden(host) { &host.address } else { &host.label });
+    for host in &bundle.hosts {
+        if !exported(&host) {
+            note(
+                host,
+                ExportNoteKind::Omitted,
+                format!("{} hosts have no place in an SSH config", host.protocol.id()),
+            );
+            continue;
+        }
+        let shown = if is_hidden(host) { &host.address } else { &host.label };
+        let wanted = plain_name(shown);
         let mut name = wanted.clone();
         let mut n = 2;
         while !taken.insert(name.to_lowercase()) {
             name = format!("{wanted}-{n}");
             n += 1;
+        }
+        if name != *shown {
+            note(host, ExportNoteKind::Renamed, format!("written as {name}"));
         }
         names.insert(host.id.clone(), name);
     }
@@ -395,29 +448,53 @@ pub fn export_ssh_config(bundle: &Bundle) -> String {
         let mut aliases = vec![names.get(&host.id).cloned().unwrap_or_default()];
         let others = host.extra.get(ALIASES).map(String::as_str).unwrap_or_default();
         aliases.extend(others.split_whitespace().map(plain_name).filter(|a| taken.insert(a.to_lowercase())));
-        write_host(&mut out, bundle, host, &aliases.join(" "), &names);
+        write_host(&mut out, bundle, host, &aliases.join(" "), &names, &mut note);
     }
-    out
+    Exported { text: out, notes }
 }
 
-fn write_host(out: &mut String, bundle: &Bundle, host: &Host, aliases: &str, names: &BTreeMap<Id, String>) {
+fn write_host(
+    out: &mut String,
+    bundle: &Bundle,
+    host: &Host,
+    aliases: &str,
+    names: &BTreeMap<Id, String>,
+    note: &mut impl FnMut(&Host, ExportNoteKind, String),
+) {
     let o = bundle.effective_options(host);
-    out.push_str(&format!("\nHost {aliases}\n"));
+    out.push('\n');
+    for comment in host.extra.get(COMMENTS).map(String::as_str).unwrap_or_default().lines() {
+        out.push_str(&format!("# {}\n", clean(comment)));
+    }
+    out.push_str(&format!("Host {aliases}\n"));
     // Cleaned, so a value can never add a setting of its own.
+    let mut body = String::new();
     let mut line = |key: &str, value: &str| {
         let value = clean(value);
         if !value.is_empty() {
-            out.push_str(&format!("    {key} {value}\n"));
+            body.push_str(&format!("    {key} {value}\n"));
         }
     };
     line("HostName", &quoted(&host.address.replace('%', "%%")));
     line("Port", &o.port.map(|p| p.to_string()).unwrap_or_default());
     line("User", &quoted(o.username.as_deref().unwrap_or_default()));
+    if o.password.is_some() {
+        note(host, ExportNoteKind::Omitted, "its saved password is never written".into());
+    }
     if let Some(key) = bundle.keys.iter().find(|k| Some(&k.id) == o.key.as_ref()) {
-        line("IdentityFile", &quoted(key.path.as_deref().unwrap_or_default()));
+        match key.path.as_deref() {
+            Some(path) => line("IdentityFile", &quoted(path)),
+            None => note(
+                host,
+                ExportNoteKind::Omitted,
+                format!("its key {} is kept in Shellglow, not in a file", key.label),
+            ),
+        }
         // A certificate kept as text, not as a file, cannot be named here.
         let certificate = key.certificate.as_deref().unwrap_or_default();
-        if !certificate.contains("-cert-v01@") {
+        if certificate.contains("-cert-v01@") {
+            note(host, ExportNoteKind::Omitted, "its certificate is kept as text, not as a file".into());
+        } else {
             line("CertificateFile", &quoted(certificate));
         }
     }
@@ -429,11 +506,13 @@ fn write_host(out: &mut String, bundle: &Bundle, host: &Host, aliases: &str, nam
             let command = words.iter().fold(command.clone(), |c, (ours, theirs)| c.replace(ours, theirs));
             line("ProxyCommand", &command);
         }
-        Some(Proxy::Socks5 { host, port, .. }) => {
-            line("# SOCKS proxy to set up by hand:", &format!("{host}:{port}"))
+        Some(Proxy::Socks5 { host: h, port, .. }) => {
+            line("# SOCKS proxy to set up by hand:", &format!("{h}:{port}"));
+            note(host, ExportNoteKind::Lossy, "its SOCKS proxy is written as a comment".into());
         }
-        Some(Proxy::Http { host, port, .. }) => {
-            line("# HTTP proxy to set up by hand:", &format!("{host}:{port}"))
+        Some(Proxy::Http { host: h, port, .. }) => {
+            line("# HTTP proxy to set up by hand:", &format!("{h}:{port}"));
+            note(host, ExportNoteKind::Lossy, "its HTTP proxy is written as a comment".into());
         }
         _ => {}
     }
@@ -462,6 +541,40 @@ fn write_host(out: &mut String, bundle: &Bundle, host: &Host, aliases: &str, nam
         }
     }
     line("RemoteCommand", o.command.as_deref().unwrap_or_default());
+    out.push_str(&body);
+    for text in host.extra.get(PRESERVED).map(String::as_str).unwrap_or_default().lines() {
+        match safe_line(text) {
+            Ok(text) => out.push_str(&format!("    {text}\n")),
+            Err(why) => note(host, ExportNoteKind::Omitted, format!("{}: {why}", clean(text))),
+        }
+    }
+    for text in host.extra.get(INACTIVE).map(String::as_str).unwrap_or_default().lines() {
+        let text = clean(text);
+        if text.is_empty() {
+            continue;
+        }
+        out.push_str(&format!("    # Inactive, kept by Shellglow and never run: {text}\n"));
+        note(host, ExportNoteKind::Inactive, format!("{text} is written as a comment"));
+    }
+}
+
+/// A kept line, read again and written in a form that is exactly one setting. Lines that open a block,
+/// include a file or run a program are refused: a host from someone else's file can never bring those in.
+fn safe_line(text: &str) -> Result<String, &'static str> {
+    let line = lexer::split(text).ok().flatten().ok_or("it is not a setting")?;
+    if matches!(line.key.as_str(), "host" | "match" | "include") {
+        return Err("it would open a block or include a file");
+    }
+    let name = match directives::lookup(&line.key) {
+        Some(d) if d.executable => return Err("it runs a program"),
+        Some(d) => d.name.to_string(),
+        None => line.name.clone(),
+    };
+    if name.is_empty() || name.contains(|c: char| !c.is_ascii_alphanumeric()) {
+        return Err("its name is not one OpenSSH reads");
+    }
+    let args: Vec<String> = line.args.iter().map(|a| lexer::quote(a)).collect();
+    Ok(format!("{name} {}", args.join(" ")))
 }
 
 /// A name that means only itself in a config: no spaces, patterns or quotes.

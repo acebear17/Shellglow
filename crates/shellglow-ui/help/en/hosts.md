@@ -242,6 +242,8 @@ Shellglow reads the file and shows **This is what was found** before anything is
 
 **Passwords are never imported.** You type them the first time you connect.
 
+An OpenSSH config is read with the files it includes from your .ssh folder and the system SSH folder. Nothing in it runs while it is read. If a host starts a program on this computer when you connect (ProxyCommand), the command is shown before you import it. Your organisation can stop such programs. Shellglow never changes your SSH files.
+
 #### Exporting
 
 In **Settings** › **Hosts**, choose **Export hosts** › **Export** to save your hosts and groups to a file, to move them to another computer or share them. The file holds no passwords, and no references to where you keep them.
