@@ -210,6 +210,8 @@ struct Shared {
     asked: std::sync::atomic::AtomicBool,
     /// The fingerprint of the server's host key.
     host_key: std::sync::OnceLock<String>,
+    /// Requests for channels that tasks are still waiting on; each holds a clone of the connection.
+    openers: std::sync::atomic::AtomicUsize,
     /// The transport, which `close` takes away when it can't ask for the connection to end.
     wire: Arc<Wire>,
     /// Told when the connection ends: its other end lives as long as the connection does.
@@ -1041,9 +1043,11 @@ impl Ssh {
         late: Duration,
     ) -> tokio::sync::oneshot::Receiver<std::result::Result<PendingChannel, russh::Error>> {
         let (send, receive) = tokio::sync::oneshot::channel();
-        let ssh = self.clone();
         let session = to.is_none();
+        let opening = Opening::new(&self.shared);
+        let ssh = self.clone();
         tokio::spawn(async move {
+            let _opening = opening;
             let open = async {
                 match to {
                     Some((host, port)) => {
@@ -1057,8 +1061,11 @@ impl Ssh {
                 match tokio::time::timeout(late, &mut open).await {
                     Ok(result) => break result,
                     // A session is asked for by a terminal, a command or files, which share the connection with
-                    // others: it is ended only when this request is all that still holds it.
-                    Err(_) if session && Arc::strong_count(&ssh.handle) > 1 => {}
+                    // others: it is ended only when requests are all that still hold it.
+                    Err(_)
+                        if session
+                            && Arc::strong_count(&ssh.handle)
+                                > ssh.shared.openers.load(std::sync::atomic::Ordering::SeqCst) => {}
                     // russh keeps a channel confirmed after its request was dropped, with nothing left that
                     // could close it, so the request is never dropped while the connection goes on. A server
                     // silent this long has its connection ended instead.
@@ -1325,6 +1332,20 @@ impl Ssh {
     }
 }
 
+/// A request for a channel that is being waited on; counted while it lasts.
+struct Opening(Arc<Shared>);
+impl Opening {
+    fn new(shared: &Arc<Shared>) -> Self {
+        shared.openers.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Self(shared.clone())
+    }
+}
+impl Drop for Opening {
+    fn drop(&mut self) {
+        self.0.openers.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
+    }
+}
+
 /// The transport under a connection, held where it can be taken from the protocol driver.
 #[derive(Default)]
 struct Wire(Mutex<WireState>);
@@ -1568,12 +1589,19 @@ mod tests {
         release: tokio::sync::Notify,
         closed: tokio::sync::Notify,
         refuse: std::sync::atomic::AtomicBool,
+        /// The server's end of the connection was dropped.
+        gone: tokio::sync::Notify,
         /// Hold the confirmation of a session channel until released.
         slow_session: std::sync::atomic::AtomicBool,
         /// Open a connection back before answering a request to listen.
         early: std::sync::atomic::AtomicBool,
     }
     struct DelayedServer(Arc<Delayed>, Vec<Channel<russh::server::Msg>>);
+    impl Drop for DelayedServer {
+        fn drop(&mut self) {
+            self.0.gone.notify_one();
+        }
+    }
     impl russh::server::Handler for DelayedServer {
         type Error = russh::Error;
         async fn auth_password(
@@ -1725,6 +1753,28 @@ mod tests {
         tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
         assert!(!ssh.is_closed());
         ssh.close().await;
+    }
+
+    #[tokio::test]
+    async fn session_requests_nobody_waits_for_do_not_keep_a_connection_open() {
+        let (ssh, delayed) = delayed_server().await;
+        delayed.slow_session.store(true, std::sync::atomic::Ordering::SeqCst);
+        let short = Duration::from_millis(100);
+        drop(ssh.open_channel(None, short));
+        // The server holds the first, and is not asked about the second until it answers that.
+        delayed.started.notified().await;
+        drop(ssh.open_channel(None, short));
+        // Nothing but the two requests is left of it, so it is ended though the server never answers them.
+        let shared = ssh.shared.clone();
+        drop(ssh);
+        let ended = async {
+            while shared.wire.state().stream.is_some() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        };
+        tokio::time::timeout(Duration::from_secs(5), ended).await.unwrap();
+        delayed.release.notify_one();
+        tokio::time::timeout(Duration::from_secs(5), delayed.gone.notified()).await.unwrap();
     }
 
     /// A network that can stop taking anything, and says when its connection is let go.

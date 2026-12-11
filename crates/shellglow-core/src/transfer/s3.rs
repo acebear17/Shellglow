@@ -862,6 +862,11 @@ impl FileSystem for S3Fs {
     fn label(&self) -> String {
         self.config.bucket.clone().unwrap_or_else(|| self.endpoint.host.clone())
     }
+    /// The server, not the bucket's name, which another server may have too.
+    fn identity(&self) -> String {
+        let e = &self.endpoint;
+        format!("s3 {}://{}:{}", if e.https { "https" } else { "http" }, e.host.to_lowercase(), e.port)
+    }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async move { Ok(self.config.bucket.as_ref().map_or("/".into(), |b| format!("/{b}"))) })
     }
@@ -930,6 +935,14 @@ mod tests {
     use crate::transfer::net::{direct_dial, system_clock};
     use crate::transfer::testing::test_tls;
     use std::collections::BTreeMap;
+
+    #[test]
+    fn a_bucket_name_alone_does_not_make_two_servers_one() {
+        let at = |url: &str, bucket: &str| Server::elsewhere(url, bucket).identity();
+        assert_ne!(at("http://127.0.0.1:9000", "backups"), at("http://127.0.0.1:9001", "backups"));
+        assert_ne!(at("http://127.0.0.1:9000", "backups"), at("https://127.0.0.1:9000", "backups"));
+        assert_eq!(at("http://Localhost:9000", "backups"), at("http://localhost:9000", "other"));
+    }
     use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
     const EMPTY: &str = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
@@ -1041,6 +1054,13 @@ mod tests {
         }
         fn client(&self) -> S3Fs {
             self.client_with("AKID", 10)
+        }
+        fn elsewhere(url: &str, bucket: &str) -> S3Fs {
+            let config = S3Config {
+                bucket: Some(bucket.into()),
+                ..S3Config::custom(url, "us-east-1", "AKID", Secret::new("secret"))
+            };
+            S3Fs::new(config, direct_dial(), test_tls(false), system_clock()).unwrap()
         }
         fn client_with(&self, access_key: &str, part_size: usize) -> S3Fs {
             let url = format!("http://127.0.0.1:{}", self.port);
