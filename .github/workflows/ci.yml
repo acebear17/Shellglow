@@ -21,7 +21,7 @@ env:
   CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
 jobs:
   # What the run must check. A change to documentation alone (the guides at the top, the ADRs, the privacy pages, the issue
-  # forms) builds nothing, so the jobs that build are skipped; a skipped job counts as passed.
+  # forms) builds nothing, so the jobs that build are skipped; a skipped job counts as passed (see check-skipped).
   baseline:
     timeout-minutes: 40
     runs-on: ubuntu-latest
@@ -35,7 +35,7 @@ jobs:
           BASE: "${{ github.event.pull_request.base.sha || github.event.before }}"
         run: |
           docs='^([^/]+\.md|LICENSE|docs/adr/.*|docs/privacy/.*|docs/design-principles\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$'
-          if ! files=$(git diff --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
+          if ! files=$(git diff --no-renames --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           elif printf '%s\n' "$files" | grep -Evq "$docs"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
@@ -87,6 +87,19 @@ jobs:
       - if: matrix.name == 'windows' || matrix.name == 'debian'
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+  # The merge rules require a check from each platform by name. A matrix job skipped as a whole never takes those
+  # names, so when there is nothing to build this reports them instead.
+  check-skipped:
+    needs: baseline
+    if: needs.baseline.outputs.code == 'false'
+    strategy:
+      matrix:
+        name: [windows, arch, debian, fedora]
+    name: ${{ matrix.name }}
+    timeout-minutes: 5
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "documentation only, nothing to check"
   # The budgets and the renderer measurement need a release build, which shares nothing with the test build:
   # on their own machines, at the same time as the tests.
   performance:
