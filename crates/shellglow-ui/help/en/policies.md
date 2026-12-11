@@ -28,7 +28,7 @@ Shellglow uses the first of these that is set:
 
 #### AI access is different
 
-For AI access, every policy that is set applies at once, and each can only make things stricter than your own setting: a smaller **Highest AI permission**, fewer hosts, tools or folders, more commands AI may never run, or a shorter time before AI access turns itself off. Policy can turn AI access off, but never on: only you can turn it on. A rule that can't be read turns AI access off. See [Rules](#ai-rules).
+For AI access, every policy that is set applies at once, and each can only make things stricter than your own setting: a smaller **Highest AI permission**, fewer AI programs, hosts, tools or folders, more commands AI may never run, or a shorter time before AI access turns itself off. Policy can turn AI access off, but never on: only you can turn it on. A rule that can't be read turns AI access off. See [Rules](#ai-rules).
 
 Some security lists work the same way, such as the SSH algorithms Shellglow may offer: policy can only remove from them.
 
