@@ -116,7 +116,7 @@ export component Hit inherits Rectangle {
         moved => { if (self.pressed) { root.move-to(self.mouse-x, self.mouse-y); } }
     }
     if focus.has-focus : Rectangle {
-        border-width: 2px;
+        border-width: Theme.edge-strong;
         border-color: Theme.accent;
         border-radius: root.border-radius;
     }
@@ -240,7 +240,7 @@ export component TipLayer inherits Rectangle {
         height: 24px * Theme.scale;
         border-radius: Theme.r1;
         background: Theme.raised;
-        border-width: 1px;
+        border-width: Theme.edge;
         border-color: Theme.line;
         words := Label { width: 100%; height: 100%; text: Tip.text; font-size: Theme.t-small; horizontal-alignment: center; overflow: clip; }
     }
@@ -323,7 +323,7 @@ export component Field inherits Rectangle {
         border-color: problem != "" ? Theme.bad : input.has-focus ? Theme.accent : Theme.line;
         clip: true;
         TouchArea { mouse-cursor: MouseCursor.text; clicked => { input.focus(); } }
-        if root.icon.width > 0 : Icon { x: 10px; source: root.icon; tone: Theme.faint; size: 15px * Theme.scale; }
+        if root.icon.width > 0 : Icon { x: Theme.s-wide; source: root.icon; tone: Theme.faint; size: 15px * Theme.scale; }
         input := TextInput {
             accessible-role: none;
             x: root.icon.width > 0 ? 32px * Theme.scale : 10px;
@@ -354,8 +354,8 @@ export component Field inherits Rectangle {
         if root.secret : Rectangle {
             x: parent.width - self.width - 4px * Theme.scale;
             y: (parent.height - self.height) / 2;
-            width: 28px * Theme.scale;
-            height: 28px * Theme.scale;
+            width: Theme.h1;
+            height: Theme.h1;
             border-radius: Theme.r1;
             background: peek.pressed ? Theme.press : peek.has-hover && root.enabled ? Theme.hover : transparent;
             accessible-role: button;
@@ -422,13 +422,13 @@ export component Stepper inherits Rectangle {
     }
     Rectangle {
         x: parent.width - 26px * Theme.scale;
-        y: 2px;
+        y: Theme.s-hair;
         width: 24px * Theme.scale;
         height: parent.height - 4px;
         Hit {
             y: 0;
             height: parent.height / 2;
-            border-radius: 3px;
+            border-radius: Theme.r0;
             enabled: root.enabled;
             name: @tr("More: {}", root.label);
             background: self.down ? Theme.press : self.hot ? Theme.hover : transparent;
@@ -438,7 +438,7 @@ export component Stepper inherits Rectangle {
         Hit {
             y: parent.height / 2;
             height: parent.height / 2;
-            border-radius: 3px;
+            border-radius: Theme.r0;
             enabled: root.enabled;
             name: @tr("Less: {}", root.label);
             background: self.down ? Theme.press : self.hot ? Theme.hover : transparent;
@@ -470,7 +470,7 @@ export component Area inherits Rectangle {
         border-color: input.has-focus ? Theme.accent : Theme.line;
         clip: true;
         flick := Flickable {
-            x: 10px; y: 8px;
+            x: Theme.s-wide; y: Theme.s2;
             width: parent.width - 20px;
             height: parent.height - 16px;
             content-width: self.width;
@@ -495,7 +495,7 @@ export component Area inherits Rectangle {
                 }
             }
         }
-        if root.text == "" : Label { x: 10px; y: 8px; text: root.placeholder; color: Theme.faint; }
+        if root.text == "" : Label { x: Theme.s-wide; y: Theme.s2; text: root.placeholder; color: Theme.faint; }
     }
 }
 
@@ -514,8 +514,8 @@ export component Toggle inherits Hit {
     background: root.hot ? Theme.hover.with-alpha(0.5) : transparent;
     clicked => { self.changed(!self.value); }
     HorizontalLayout {
-        padding-left: 2px;
-        padding-right: 2px;
+        padding-left: Theme.s-hair;
+        padding-right: Theme.s-hair;
         spacing: Theme.s3;
         col := VerticalLayout {
             horizontal-stretch: 1;
@@ -526,7 +526,7 @@ export component Toggle inherits Hit {
         VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 36px * Theme.scale;
+                width: Theme.h3;
                 height: 20px * Theme.scale;
                 border-radius: self.height / 2;
                 background: root.value ? Theme.accent : Theme.press;
@@ -566,7 +566,7 @@ export component Choice inherits Rectangle {
         enabled: root.enabled;
         border-radius: Theme.r1;
         background: self.hot ? Theme.hover : Theme.ground;
-        border-width: 1px;
+        border-width: Theme.edge;
         border-color: Theme.line;
         opacity: root.enabled ? 1 : 0.5;
         name: (root.label != "" ? root.label : root.hint) + " " + (root.index >= 0 && root.index < root.options.length ? root.options[root.index] : "");
@@ -582,7 +582,7 @@ export component Choice inherits Rectangle {
             false
         }
         Label {
-            x: 10px;
+            x: Theme.s-wide;
             width: max(0px, parent.width - 20px - 14px * Theme.scale);
             text: root.index >= 0 && root.index < root.options.length ? root.options[root.index] : "";
         }
@@ -596,11 +596,11 @@ export component Choice inherits Rectangle {
         Rectangle {
             background: Theme.raised;
             border-radius: Theme.r2;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             clip: true;
             Flickable {
-                y: 4px;
+                y: Theme.s1;
                 height: parent.height - 8px;
                 content-height: root.options.length * Theme.control;
                 VerticalLayout {
@@ -609,7 +609,7 @@ export component Choice inherits Rectangle {
                         name: o;
                         background: self.hot ? Theme.hover : i == root.index ? Theme.tint : transparent;
                         clicked => { root.index = i; root.picked(i); }
-                        Label { x: 10px; width: parent.width - 20px; text: o; color: i == root.index ? Theme.accent : Theme.text; }
+                        Label { x: Theme.s-wide; width: parent.width - 20px; text: o; color: i == root.index ? Theme.accent : Theme.text; }
                     }
                 }
             }
@@ -638,7 +638,7 @@ export component MultiSelect inherits Rectangle {
         enabled: root.enabled;
         border-radius: Theme.r1;
         background: self.hot ? Theme.hover : Theme.ground;
-        border-width: 1px;
+        border-width: Theme.edge;
         border-color: Theme.line;
         opacity: root.enabled ? 1 : 0.5;
         name: root.hint;
@@ -651,7 +651,7 @@ export component MultiSelect inherits Rectangle {
             false
         }
         Label {
-            x: 10px;
+            x: Theme.s-wide;
             width: max(0px, parent.width - 20px - 14px * Theme.scale);
             text: root.summary;
         }
@@ -666,7 +666,7 @@ export component MultiSelect inherits Rectangle {
         Rectangle {
             background: Theme.raised;
             border-radius: Theme.r2;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             clip: true;
             // Keeps the line the keys are on in sight.
@@ -696,7 +696,7 @@ export component MultiSelect inherits Rectangle {
                 }
             }
             list := Flickable {
-                y: 4px;
+                y: Theme.s1;
                 height: parent.height - 8px;
                 content-height: root.options.length * Theme.control;
                 VerticalLayout {
@@ -710,19 +710,19 @@ export component MultiSelect inherits Rectangle {
                         accessible-action-default => { root.toggled(i, !root.picked[i]); }
                         area := TouchArea { clicked => { root.cursor = i; root.toggled(i, !root.picked[i]); keys.focus(); } }
                         // Where the keys are.
-                        if keys.has-focus && i == root.cursor : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r1; }
+                        if keys.has-focus && i == root.cursor : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
                         HorizontalLayout {
-                            padding-left: 10px;
-                            padding-right: 10px;
+                            padding-left: Theme.s-wide;
+                            padding-right: Theme.s-wide;
                             spacing: Theme.s2;
                             VerticalLayout {
                                 alignment: center;
                                 Rectangle {
                                     width: 16px * Theme.scale;
                                     height: self.width;
-                                    border-radius: 3px;
+                                    border-radius: Theme.r0;
                                     background: root.picked[i] ? Theme.accent : Theme.ground;
-                                    border-width: 1px;
+                                    border-width: Theme.edge;
                                     border-color: root.picked[i] ? Theme.accent : Theme.line;
                                     if root.picked[i] : Icon { source: Icons.check; tone: Theme.on-accent; size: 12px * Theme.scale; }
                                 }
@@ -832,9 +832,9 @@ export component Line inherits Hit {
     border-radius: Theme.r2;
     background: selected ? Theme.tint : root.down ? Theme.press : root.hot ? Theme.hover : transparent;
     Rectangle {
-        x: 10px;
-        width: 32px * Theme.scale;
-        height: 32px * Theme.scale;
+        x: Theme.s-wide;
+        width: Theme.h2;
+        height: Theme.h2;
         border-radius: Theme.r1;
         background: Theme.raised;
         visible: root.icon.width > 0;
@@ -993,7 +993,7 @@ export component Dialog inherits Rectangle {
             height: min(body.preferred-height, root.height - root.margin);
             border-radius: Theme.r3;
             background: Theme.panel;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             // The keyboard stays in the card, as in a window of its own: Tab past its last control comes round
             // to the first, Shift+Tab past the first to the last. These two stops are only passed through.

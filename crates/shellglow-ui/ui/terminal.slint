@@ -47,7 +47,7 @@ component Pane inherits Rectangle {
                 }
             }
         }
-        Rectangle { x: 10px * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state == 1 ? Theme.good : root.data.state == 3 ? Theme.bad : Theme.warn; }
+        Rectangle { x: Theme.s-wide * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state == 1 ? Theme.good : root.data.state == 3 ? Theme.bad : Theme.warn; }
         Label { x: 26px * Theme.scale; width: max(0px, parent.width - (Api.broadcast ? 96px : 68px) * Theme.scale); text: root.data.title; font-size: Theme.t-small; color: root.data.active ? Theme.text : Theme.soft; }
         if Api.broadcast : IconButton { x: parent.width - 58px * Theme.scale; size: 24px * Theme.scale; icon: Icons.broadcast; on: root.data.chosen; tip: @tr("Type here too"); clicked => { Api.toggle-pane(root.data.id); } }
         IconButton { x: parent.width - 30px * Theme.scale; size: 24px * Theme.scale; icon: Icons.close; tip: @tr("Close"); clicked => { Api.close-pane(root.data.id); } }
@@ -167,11 +167,11 @@ component Pane inherits Rectangle {
         height: max(46px * Theme.scale, words.preferred-height + 18px);
         border-radius: Theme.r2;
         background: Theme.raised;
-        border-width: 1px;
+        border-width: Theme.edge;
         border-color: root.data.state == 3 ? Theme.bad.with-alpha(0.6) : Theme.line;
         note := HorizontalLayout {
             padding-left: Theme.s3;
-            padding-right: 6px;
+            padding-right: Theme.s-snug;
             spacing: Theme.s3;
             VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: root.data.state == 3 ? Theme.bad : Theme.warn; } }
             words := Label { text: root.data.state-text; max-width: 520px; wrap: word-wrap; overflow: clip; }
@@ -181,7 +181,7 @@ component Pane inherits Rectangle {
     }
     if root.under : Rectangle {
         border-radius: root.border-radius;
-        border-width: 2px;
+        border-width: Theme.edge-strong;
         border-color: Theme.accent;
         background: Theme.tint;
     }
@@ -197,8 +197,8 @@ export component TerminalPage inherits Rectangle {
         HorizontalLayout {
             padding-left: Theme.s2;
             padding-right: Theme.s2;
-            padding-top: 5px;
-            spacing: 2px;
+            padding-top: Theme.s-narrow;
+            spacing: Theme.s-hair;
             IconButton { size: 32px * Theme.scale; icon: Icons.splitv; tip: @tr("Split right"); clicked => { Api.split(true); } }
             IconButton { size: 32px * Theme.scale; icon: Icons.splith; tip: @tr("Split down"); clicked => { Api.split(false); } }
             IconButton { size: 32px * Theme.scale; icon: Icons.grid; tip: @tr("Four panes"); clicked => { Api.split-grid(); } }
@@ -211,7 +211,7 @@ export component TerminalPage inherits Rectangle {
             // Shown while the terminal with the keyboard is scrolled back. Up here it covers no output.
             if Api.back-pane != "" : Rectangle {
                 width: jump.min-width + 10px * Theme.scale;
-                jump := Button { x: 10px * Theme.scale; width: self.min-width; height: 32px * Theme.scale; text: @tr("Back to now"); icon: Icons.down; clicked => { Api.scroll-to(Api.back-pane, 0); } }
+                jump := Button { x: Theme.s-wide * Theme.scale; width: self.min-width; height: Theme.h2; text: @tr("Back to now"); icon: Icons.down; clicked => { Api.scroll-to(Api.back-pane, 0); } }
             }
             Rectangle { horizontal-stretch: 1; }
             if Api.find-open : Rectangle {
@@ -219,11 +219,11 @@ export component TerminalPage inherits Rectangle {
                 horizontal-stretch: 100;
                 min-width: 200px * Theme.scale;
                 max-width: 300px * Theme.scale;
-                height: 28px * Theme.scale;
+                height: Theme.h1;
                 HorizontalLayout {
-                    spacing: 4px;
+                    spacing: Theme.s1;
                     find := Field {
-                        height: 28px * Theme.scale;
+                        height: Theme.h1;
                         icon: Icons.search;
                         placeholder: @tr("Find in this terminal");
                         text <=> Api.find-text;
@@ -294,7 +294,7 @@ export component TerminalPage inherits Rectangle {
             width: area.iw;
             height: area.ih;
             border-radius: Theme.r2;
-            border-width: 2px;
+            border-width: Theme.edge-strong;
             border-color: Theme.accent;
             background: Theme.tint;
             Label { text: @tr("Let go to show it beside these"); font-weight: 600; horizontal-alignment: center; }
@@ -307,16 +307,16 @@ export component TerminalPage inherits Rectangle {
             Button { text: @tr("Local terminal"); clicked => { Api.local-shell(); } }
         }
         if Api.suggestions.length > 0 : Rectangle {
-            x: 24px;
+            x: Theme.s5;
             y: parent.height - self.height - 24px;
             width: min(560px, parent.width - 48px);
             height: Api.suggestions.length * 30px * Theme.scale + 10px;
             border-radius: Theme.r2;
             background: Theme.raised;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             VerticalLayout {
-                padding: 5px;
+                padding: Theme.s-narrow;
                 for s[i] in Api.suggestions : Rectangle {
                     height: 30px * Theme.scale;
                     border-radius: Theme.r1;
@@ -328,7 +328,7 @@ export component TerminalPage inherits Rectangle {
                     accessible-item-selectable: true;
                     accessible-action-default => { Api.take-suggestion(s); }
                     t := TouchArea { clicked => { Api.take-suggestion(s); } }
-                    Label { x: 10px; width: parent.width - 20px; text: s; font-family: Theme.mono; color: i == Api.suggestion ? Theme.accent : Theme.text; }
+                    Label { x: Theme.s-wide; width: parent.width - 20px; text: s; font-family: Theme.mono; color: i == Api.suggestion ? Theme.accent : Theme.text; }
                 }
             }
         }
@@ -355,17 +355,17 @@ export component TerminalPage inherits Rectangle {
             if Api.jobs.length > 0 : Rectangle {
                 height: min(3, Api.jobs.length) * 44px * Theme.scale + 8px;
                 clip: true;
-                Rectangle { y: 0; height: 1px; background: Theme.line; }
+                Rectangle { y: 0; height: Theme.edge; background: Theme.line; }
                 Flickable {
-                    y: 4px;
+                    y: Theme.s1;
                     height: parent.height - 8px;
                     content-height: Api.jobs.length * 44px * Theme.scale;
                     for j[i] in Api.jobs : Rectangle {
                         y: i * 44px * Theme.scale;
-                        height: 44px * Theme.scale;
-                        Label { x: 12px * Theme.scale; y: 4px * Theme.scale; height: 18px * Theme.scale; width: max(0px, acts.x - self.x - 8px * Theme.scale); text: j.title; font-size: Theme.t-small; }
+                        height: Theme.h4;
+                        Label { x: Theme.s3 * Theme.scale; y: Theme.s1 * Theme.scale; height: 18px * Theme.scale; width: max(0px, acts.x - self.x - 8px * Theme.scale); text: j.title; font-size: Theme.t-small; }
                         Rectangle {
-                            x: 12px * Theme.scale;
+                            x: Theme.s3 * Theme.scale;
                             y: 28px * Theme.scale;
                             width: max(0px, acts.x - self.x - 8px * Theme.scale);
                             height: 6px * Theme.scale;
@@ -390,16 +390,16 @@ export component TerminalPage inherits Rectangle {
                 }
             }
             Rectangle {
-                height: 44px * Theme.scale;
-                Rectangle { y: 0; height: 1px; background: Theme.line; }
+                height: Theme.h4;
+                Rectangle { y: 0; height: Theme.edge; background: Theme.line; }
                 HorizontalLayout {
-                    padding-left: 10px;
-                    padding-right: 10px;
+                    padding-left: Theme.s-wide;
+                    padding-right: Theme.s-wide;
                     Toggle { text: @tr("Follow terminal folder"); value: Api.follow; changed(v) => { Api.set-follow(v); } }
                 }
             }
         }
-        Rectangle { x: 0; width: 1px; background: Theme.line; }
+        Rectangle { x: 0; width: Theme.edge; background: Theme.line; }
         if Api.dock-open : TouchArea {
             x: 0;
             width: 6px;
@@ -408,11 +408,11 @@ export component TerminalPage inherits Rectangle {
         }
     }
     if Api.dropping && Api.page == "terminal" : Rectangle {
-        x: Api.dock-open ? dock.x : 8px;
+        x: Api.dock-open ? dock.x : Theme.s2;
         y: dock.y + (Api.dock-open ? 0px : 8px);
         width: Api.dock-open ? dock.width : root.width - 16px;
         height: dock.height - (Api.dock-open ? 0px : 16px);
-        border-width: 2px;
+        border-width: Theme.edge-strong;
         border-color: Theme.accent;
         border-radius: Theme.r2;
         background: Theme.ground.with-alpha(0.8);
@@ -443,7 +443,7 @@ export component TerminalPage inherits Rectangle {
             padding-right: Theme.s3;
             spacing: Theme.s4;
             for m in Api.meters : HorizontalLayout {
-                spacing: 7px;
+                spacing: Theme.s-close;
                 if m.system != "" : Rectangle { width: 18px * Theme.scale; }
                 Label { accessible-role: none; min-width: ceil(self.preferred-width / 10px) * 10px; text: m.text; font-size: meters.text-size; overflow: clip; }
             }
@@ -460,7 +460,7 @@ export component TerminalPage inherits Rectangle {
                 spacing: Theme.s4;
                 alignment: space-between;
                 for m in Api.meters : HorizontalLayout {
-                    spacing: 7px;
+                    spacing: Theme.s-close;
                     if m.system != "" : VerticalLayout { alignment: center; Icon { source: Icons.system(m.system); tone: Theme.accent; size: 18px * Theme.scale; } }
                     if m.value >= 0 && meters.bars : VerticalLayout {
                         alignment: center;
