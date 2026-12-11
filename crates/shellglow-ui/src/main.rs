@@ -442,13 +442,33 @@ fn watch_window(window: &slint::Window, win: u32) {
     });
 }
 
-/// Windows draws its shadow around a window without its own title bar only when asked.
+/// Windows draws its shadow around a window without its own title bar only when asked. The taskbar's icon is
+/// given here too, since Slint gives the window only its small one.
 #[cfg(windows)]
 fn frameless(
     a: slint::winit_030::winit::window::WindowAttributes,
 ) -> slint::winit_030::winit::window::WindowAttributes {
     use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
-    a.with_undecorated_shadow(true)
+    a.with_undecorated_shadow(true).with_taskbar_icon(taskbar_icon())
+}
+
+/// The logo as the window's big icon, which the taskbar and Alt+Tab show. The window's `icon` only gives the
+/// small one (the title bar's), and without a big one Windows falls back to a blank program icon.
+#[cfg(windows)]
+fn taskbar_icon() -> Option<slint::winit_030::winit::window::Icon> {
+    thread_local! {
+        static ICON: std::cell::OnceCell<Option<slint::winit_030::winit::window::Icon>> =
+            const { std::cell::OnceCell::new() };
+    }
+    ICON.with(|icon| {
+        icon.get_or_init(|| {
+            let picture =
+                slint::Image::load_from_svg_data(include_bytes!("../ui/icons/logo.svg")).ok()?.to_rgba8()?;
+            let (width, height) = (picture.width(), picture.height());
+            slint::winit_030::winit::window::Icon::from_rgba(picture.as_bytes().to_vec(), width, height).ok()
+        })
+        .clone()
+    })
 }
 #[cfg(not(windows))]
 fn frameless(
