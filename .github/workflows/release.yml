@@ -108,6 +108,8 @@ jobs:
             dist/*.msi
             dist/*.zip
             dist/*.cdx.json
+            dist/shellglow.admx
+            dist/en-US/*.adml
   # The winget manifests list both architectures' installers, with their real SHA-256; sending them to
   # winget-pkgs is the maintainer's step.
   winget:
