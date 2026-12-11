@@ -5,8 +5,8 @@
 //!
 //! The runs are of the change; each `--base` is a run of the commit it starts from, measured on the same machine
 //! and in turns with it (`scripts/ci-performance.sh`): hosted machines differ far more than 5 % from each other.
-//! Takes the best value of each metric on each side, as a busy machine only ever makes a run worse. A metric
-//! more than 5 % worse than the base fails the gate, unless the difference is below what the measurement can
+//! Takes the best time of each metric on each side, as a busy machine only ever makes a run slower, and the
+//! median of the memory readings. A metric more than 5 % worse than the base fails the gate, unless the difference is below what the measurement can
 //! tell apart (`noise`). Without `--base` it only reports.
 
 use std::collections::BTreeMap;
@@ -32,13 +32,21 @@ fn noise(metric: &str) -> f64 {
     }
 }
 
-/// The best (lowest) value of each metric over the runs that have it.
+/// One value for each metric from the runs that have it: the best (lowest) for times, the median for memory,
+/// which a run can read too low as well as too high.
 fn best(runs: &[Results]) -> Results {
-    let mut all = Results::new();
+    let mut values: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
     for (k, v) in runs.iter().flatten() {
-        all.entry(k.clone()).and_modify(|b| *b = b.min(*v)).or_insert(*v);
+        values.entry(k).or_default().push(*v);
     }
-    all
+    values
+        .into_iter()
+        .filter_map(|(k, mut v)| {
+            v.sort_by(f64::total_cmp);
+            let n = if k.ends_with("_mb") { v.len() / 2 } else { 0 };
+            v.get(n).map(|v| (k.to_string(), *v))
+        })
+        .collect()
 }
 
 /// The metrics that got worse than allowed, as lines to print.
@@ -160,6 +168,15 @@ mod tests {
             ("idle_cpu_ms", 62.5),
             ("cold_start_ms", 59.0),
         ]);
+        assert!(regressions(&base, &now).is_empty(), "{:?}", regressions(&base, &now));
+    }
+
+    // Seen on Windows: the first process of a job read 5.4 MB, the nine after it 7.0 MB.
+    #[test]
+    fn one_low_memory_reading_does_not_set_the_base() {
+        let run = |mb| results(&[("idle_tab_mb", mb)]);
+        let base = best(&[run(5.4), run(7.0), run(7.0), run(7.0), run(7.0)]);
+        let now = best(&[run(7.0), run(7.0), run(7.0), run(7.0), run(7.0)]);
         assert!(regressions(&base, &now).is_empty(), "{:?}", regressions(&base, &now));
     }
 }
