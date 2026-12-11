@@ -277,7 +277,6 @@ jobs:
       - run: |
           pre=""
           case "$GITHUB_REF_NAME" in *-*) pre="--prerelease";; esac
-          policy="[Code signing policy](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/README.md#code-signing-policy)"
-          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes --notes "Shellglow is an SSH and terminal workspace for Windows and Linux. $policy" $pre --title "Shellglow ${GITHUB_REF_NAME#v}"
+          gh release create "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes $pre --title "Shellglow ${GITHUB_REF_NAME#v}"
         env:
           GH_TOKEN: ${{ github.token }}

@@ -30,18 +30,13 @@ Shellglow sends data off your computer only in the cases below. Every network pe
 
 Programs that you run inside Shellglow, and file paths on network drives, make their own connections. Shellglow cannot switch those off for you.
 
-## Install-time disclosure plan
+## Install-time disclosure
 
-The Windows installers (MSI) currently show no data-transfer notice during installation. The plan is proposed in [ADR 0034](docs/adr/0034-themed-windows-setup-program.md), which needs the maintainer's decision before anything is built:
-
-1. Show a short notice in the installer, before files are copied, linking to this policy. It will say that the application checks GitHub for updates and checks the reachability of saved hosts, and that nothing else is sent unless you use a feature that connects.
-2. Offer the per-machine MSI properties `SHELLGLOW_UPDATES_CHECK`, `SHELLGLOW_AI_ACCESS` and `SHELLGLOW_LANGUAGE` so administrators can set recommended values at install.
-3. Until the notice exists, the README and this policy are the disclosure. The README links here.
+The Windows installers (MSI) currently show no data-transfer notice during installation. [ADR 0034](docs/adr/0034-themed-windows-setup-program.md) proposes a themed setup program that replaces them. Its **What leaves your computer** page would say, before anything is copied, that Shellglow checks GitHub for updates and checks whether saved hosts answer, that nothing else is sent unless you use a feature that connects, and where each is switched off. Silent installs by administrators show nothing. Until that setup exists, this policy and the README are the disclosure.
 
 ## Uninstalling
 
-Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. Your profile (hosts, settings, vault, logs) is yours and is not removed by the MSI; delete it yourself to remove all data.
-
+Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choose **Uninstall**. Your profile (hosts, settings, vault, logs) is not removed by the current MSI; delete it yourself to remove all data.
 ## Changes
 
 Changes to this policy are made in this repository and are visible in its history.
