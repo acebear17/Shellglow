@@ -210,8 +210,6 @@ struct Shared {
     asked: std::sync::atomic::AtomicBool,
     /// The fingerprint of the server's host key.
     host_key: std::sync::OnceLock<String>,
-    /// Requests for channels that tasks are still waiting on; each holds a clone of the connection.
-    openers: std::sync::atomic::AtomicUsize,
     /// The transport, which `close` takes away when it can't ask for the connection to end.
     wire: Arc<Wire>,
     /// Told when the connection ends: its other end lives as long as the connection does.
@@ -595,6 +593,9 @@ pub struct Ssh {
     typed: Option<(String, Secret, bool)>,
     /// Keeps the servers we go through connected.
     _via: Option<Arc<Ssh>>,
+    /// Held by every copy that something uses, but not by the copies that only finish requests nobody waits for
+    /// any more: when it is gone, nothing uses the connection.
+    users: Arc<()>,
 }
 
 /// The result of running one command.
@@ -716,7 +717,15 @@ async fn connect_one(t: &Target, env: &Env, via: Option<Arc<Ssh>>) -> Result<Ssh
                 ..t.clone()
             };
             let target = Arc::new(target);
-            return Ok(Ssh { handle: Arc::new(handle), shared, env: env.clone(), target, typed, _via: via });
+            return Ok(Ssh {
+                handle: Arc::new(handle),
+                shared,
+                env: env.clone(),
+                target,
+                typed,
+                _via: via,
+                users: Arc::new(()),
+            });
         }
     }
 }
@@ -1044,10 +1053,10 @@ impl Ssh {
     ) -> tokio::sync::oneshot::Receiver<std::result::Result<PendingChannel, russh::Error>> {
         let (send, receive) = tokio::sync::oneshot::channel();
         let session = to.is_none();
-        let opening = Opening::new(&self.shared);
-        let ssh = self.clone();
+        let users = Arc::downgrade(&self.users);
+        // This copy is not a user: it only sees the request through.
+        let ssh = Self { users: Arc::new(()), ..self.clone() };
         tokio::spawn(async move {
-            let _opening = opening;
             let open = async {
                 match to {
                     Some((host, port)) => {
@@ -1061,11 +1070,8 @@ impl Ssh {
                 match tokio::time::timeout(late, &mut open).await {
                     Ok(result) => break result,
                     // A session is asked for by a terminal, a command or files, which share the connection with
-                    // others: it is ended only when requests are all that still hold it.
-                    Err(_)
-                        if session
-                            && Arc::strong_count(&ssh.handle)
-                                > ssh.shared.openers.load(std::sync::atomic::Ordering::SeqCst) => {}
+                    // others: it is ended only when nothing else uses it.
+                    Err(_) if session && users.strong_count() > 0 => {}
                     // russh keeps a channel confirmed after its request was dropped, with nothing left that
                     // could close it, so the request is never dropped while the connection goes on. A server
                     // silent this long has its connection ended instead.
@@ -1329,20 +1335,6 @@ impl Ssh {
         if tokio::time::timeout(CLOSE_TIME, goodbye).await.is_err() {
             self.shared.wire.cut();
         }
-    }
-}
-
-/// A request for a channel that is being waited on; counted while it lasts.
-struct Opening(Arc<Shared>);
-impl Opening {
-    fn new(shared: &Arc<Shared>) -> Self {
-        shared.openers.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
-        Self(shared.clone())
-    }
-}
-impl Drop for Opening {
-    fn drop(&mut self) {
-        self.0.openers.fetch_sub(1, std::sync::atomic::Ordering::SeqCst);
     }
 }
 
