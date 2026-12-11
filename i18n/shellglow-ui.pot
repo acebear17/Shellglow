@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-11 19:18+0000\n"
+"POT-Creation-Date: 2026-12-11 20:43+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -6511,6 +6511,489 @@ msgstr ""
 #: ui/pages.slint:1192
 msgctxt "SettingsPage"
 msgid "Settings"
+msgstr ""
+
+#: ui/plain-words.slint:7
+msgctxt "PlainWords"
+msgid ""
+"Shellglow - SSH and terminal workspace\n\nUsage:\n  shellglow [options]\n  "
+"shellglow <script file>            run a saved script\n  shellglow "
+"<host.shellglow>         import a shared host\n  shellglow ssh user@host -p "
+"port    connect (also sftp, ftp, telnet, rlogin, mosh, vnc, rdp, serial)\n  "
+"shellglow ssh://user@host:port     connect\n\nWhat to do (one at a time):\n  "
+"--exec <command>                   run a command in a local tab\n  --new-tab "
+"<command>                open a tab running a command\n  --open <host "
+"label>                open a saved host\n  --connect "
+"<address>                connect without saving\n  --run-macro "
+"<name>                 run a macro\n  --open-folder <folder>             "
+"open a local tab in a folder\n  --edit <file>                      edit a "
+"file\n  --view <image>                     view a picture\n  --compare-files "
+"<a> <b>            compare two files\n  --compare-folders <a> <b>          "
+"compare two folders\n  --import <file>                    import hosts\n  --"
+"export <file>                    export hosts\n  --help, --"
+"version\n\nOptions:\n  --hidden                           start without "
+"showing the window\n  --profile <folder>                 keep settings in "
+"this folder\n  --dpi <96-240>                     screen density\n  --"
+"screenshot <file.png>            save a picture of the window, then quit\n  "
+"--startup-probe                    print how long starting took, then quit\n"
+msgstr ""
+
+#: ui/plain-words.slint:8
+msgctxt "PlainWords"
+msgid ""
+"Connects an AI assistant to the running Shellglow app over standard input "
+"and output.\n\nUsage: shellglow-mcp [--profile FOLDER]\n\nTurn AI access on "
+"in Shellglow first. FOLDER is Shellglow's own folder, when it isn't the "
+"usual one."
+msgstr ""
+
+#: ui/plain-words.slint:9
+msgctxt "PlainWords"
+msgid "could not connect: {}"
+msgstr ""
+
+#: ui/plain-words.slint:10
+msgctxt "PlainWords"
+msgid "sign-in failed: {}"
+msgstr ""
+
+#: ui/plain-words.slint:11
+msgctxt "PlainWords"
+msgid "the server's identity is not trusted: {}"
+msgstr ""
+
+#: ui/plain-words.slint:12
+msgctxt "PlainWords"
+msgid "not found: {}"
+msgstr ""
+
+#: ui/plain-words.slint:13
+msgctxt "PlainWords"
+msgid "not allowed: {}"
+msgstr ""
+
+#: ui/plain-words.slint:14
+msgctxt "PlainWords"
+msgid "invalid input: {}"
+msgstr ""
+
+#: ui/plain-words.slint:15
+msgctxt "PlainWords"
+msgid "storage problem: {}"
+msgstr ""
+
+#: ui/plain-words.slint:16
+msgctxt "PlainWords"
+msgid "protocol problem: {}"
+msgstr ""
+
+#: ui/plain-words.slint:17
+msgctxt "PlainWords"
+msgid "not supported: {}"
+msgstr ""
+
+#: ui/plain-words.slint:18
+msgctxt "PlainWords"
+msgid "cancelled"
+msgstr ""
+
+#: ui/plain-words.slint:19
+msgctxt "PlainWords"
+msgid "Shellglow could not start: {}"
+msgstr ""
+
+#: ui/plain-words.slint:20
+msgctxt "PlainWords"
+msgid "could not save the picture: {}"
+msgstr ""
+
+#: ui/plain-words.slint:21
+msgctxt "PlainWords"
+msgid "{} does not take a value"
+msgstr ""
+
+#: ui/plain-words.slint:22
+msgctxt "PlainWords"
+msgid "{} needs {}"
+msgstr ""
+
+#: ui/plain-words.slint:23
+msgctxt "PlainWords"
+msgid "a folder"
+msgstr ""
+
+#: ui/plain-words.slint:24
+msgctxt "PlainWords"
+msgid "a number from 96 to 240"
+msgstr ""
+
+#: ui/plain-words.slint:25
+msgctxt "PlainWords"
+msgid "a .png file"
+msgstr ""
+
+#: ui/plain-words.slint:26
+msgctxt "PlainWords"
+msgid "a command"
+msgstr ""
+
+#: ui/plain-words.slint:27
+msgctxt "PlainWords"
+msgid "the name of a host"
+msgstr ""
+
+#: ui/plain-words.slint:28
+msgctxt "PlainWords"
+msgid "an address"
+msgstr ""
+
+#: ui/plain-words.slint:29
+msgctxt "PlainWords"
+msgid "the name of a macro"
+msgstr ""
+
+#: ui/plain-words.slint:30
+msgctxt "PlainWords"
+msgid "a file"
+msgstr ""
+
+#: ui/plain-words.slint:31
+msgctxt "PlainWords"
+msgid "a picture"
+msgstr ""
+
+#: ui/plain-words.slint:32
+msgctxt "PlainWords"
+msgid "two files"
+msgstr ""
+
+#: ui/plain-words.slint:33
+msgctxt "PlainWords"
+msgid "two folders"
+msgstr ""
+
+#: ui/plain-words.slint:34
+msgctxt "PlainWords"
+msgid "--dpi must be a number from 96 to 240"
+msgstr ""
+
+#: ui/plain-words.slint:35
+msgctxt "PlainWords"
+msgid "--screenshot needs a file that ends in .png"
+msgstr ""
+
+#: ui/plain-words.slint:36
+msgctxt "PlainWords"
+msgid "give {} only once"
+msgstr ""
+
+#: ui/plain-words.slint:37
+msgctxt "PlainWords"
+msgid "use {} or {}, not both"
+msgstr ""
+
+#: ui/plain-words.slint:38
+msgctxt "PlainWords"
+msgid "there is no option {}; did you mean {}?"
+msgstr ""
+
+#: ui/plain-words.slint:39
+msgctxt "PlainWords"
+msgid "there is no option {}; see --help"
+msgstr ""
+
+#: ui/plain-words.slint:40
+msgctxt "PlainWords"
+msgid "that is neither a script file nor a place to connect to"
+msgstr ""
+
+#: ui/plain-words.slint:41
+msgctxt "PlainWords"
+msgid "type where to connect to"
+msgstr ""
+
+#: ui/plain-words.slint:42
+msgctxt "PlainWords"
+msgid "nothing may follow a link"
+msgstr ""
+
+#: ui/plain-words.slint:43
+msgctxt "PlainWords"
+msgid "start with the host, or with ssh"
+msgstr ""
+
+#: ui/plain-words.slint:44
+msgctxt "PlainWords"
+msgid "ssh has no option -{}"
+msgstr ""
+
+#: ui/plain-words.slint:45
+msgctxt "PlainWords"
+msgid "-{} needs a value"
+msgstr ""
+
+#: ui/plain-words.slint:46
+msgctxt "PlainWords"
+msgid "the host is missing"
+msgstr ""
+
+#: ui/plain-words.slint:47
+msgctxt "PlainWords"
+msgid "-o needs Name=value"
+msgstr ""
+
+#: ui/plain-words.slint:48
+msgctxt "PlainWords"
+msgid "ServerAliveInterval must be a number"
+msgstr ""
+
+#: ui/plain-words.slint:49
+msgctxt "PlainWords"
+msgid "-l needs a user name"
+msgstr ""
+
+#: ui/plain-words.slint:50
+msgctxt "PlainWords"
+msgid "{} does not take options here"
+msgstr ""
+
+#: ui/plain-words.slint:51
+msgctxt "PlainWords"
+msgid "expected a host and a port"
+msgstr ""
+
+#: ui/plain-words.slint:52
+msgctxt "PlainWords"
+msgid "--ssh: an option needs a value"
+msgstr ""
+
+#: ui/plain-words.slint:53
+msgctxt "PlainWords"
+msgid "-p needs a port"
+msgstr ""
+
+#: ui/plain-words.slint:54
+msgctxt "PlainWords"
+msgid "write -- before the command"
+msgstr ""
+
+#: ui/plain-words.slint:55
+msgctxt "PlainWords"
+msgid "the serial port is missing"
+msgstr ""
+
+#: ui/plain-words.slint:56
+msgctxt "PlainWords"
+msgid "the serial port's name is not valid"
+msgstr ""
+
+#: ui/plain-words.slint:57
+msgctxt "PlainWords"
+msgid "expected a port, a speed and settings such as 8N1"
+msgstr ""
+
+#: ui/plain-words.slint:58
+msgctxt "PlainWords"
+msgid "the speed must be a number, such as 115200"
+msgstr ""
+
+#: ui/plain-words.slint:59
+msgctxt "PlainWords"
+msgid "the settings must look like 8N1"
+msgstr ""
+
+#: ui/plain-words.slint:60
+msgctxt "PlainWords"
+msgid "links of this kind are not supported"
+msgstr ""
+
+#: ui/plain-words.slint:61
+msgctxt "PlainWords"
+msgid "a quote is never closed"
+msgstr ""
+
+#: ui/plain-words.slint:62
+msgctxt "PlainWords"
+msgid "the address has '[' but no ']'"
+msgstr ""
+
+#: ui/plain-words.slint:63
+msgctxt "PlainWords"
+msgid "only ':port' may follow ']'"
+msgstr ""
+
+#: ui/plain-words.slint:64
+msgctxt "PlainWords"
+msgid "the port must be a number from 1 to 65535"
+msgstr ""
+
+#: ui/plain-words.slint:65
+msgctxt "PlainWords"
+msgid "a host cannot start with '-'"
+msgstr ""
+
+#: ui/plain-words.slint:66
+msgctxt "PlainWords"
+msgid "a host cannot contain spaces"
+msgstr ""
+
+#: ui/plain-words.slint:67
+msgctxt "PlainWords"
+msgid "the host has a character that isn't allowed"
+msgstr ""
+
+#: ui/plain-words.slint:68
+msgctxt "PlainWords"
+msgid "a user name cannot start with '-'"
+msgstr ""
+
+#: ui/plain-words.slint:69
+msgctxt "PlainWords"
+msgid "a user name cannot contain control characters"
+msgstr ""
+
+#: ui/plain-words.slint:70
+msgctxt "PlainWords"
+msgid "the user name has a character that isn't allowed"
+msgstr ""
+
+#: ui/plain-words.slint:71
+msgctxt "PlainWords"
+msgid "forwards to a socket file are not supported"
+msgstr ""
+
+#: ui/plain-words.slint:72
+msgctxt "PlainWords"
+msgid "a remote forward needs a target host and port"
+msgstr ""
+
+#: ui/plain-words.slint:73
+msgctxt "PlainWords"
+msgid "expected [address:]port:host:port"
+msgstr ""
+
+#: ui/plain-words.slint:74
+msgctxt "PlainWords"
+msgid ""
+"Shellglow isn't running, or AI access isn't set up. Start Shellglow and try "
+"again."
+msgstr ""
+
+#: ui/plain-words.slint:75
+msgctxt "PlainWords"
+msgid "Shellglow said no: {}."
+msgstr ""
+
+#: ui/plain-words.slint:76
+msgctxt "PlainWords"
+msgid "the connection to Shellglow broke: {}"
+msgstr ""
+
+#: ui/plain-words.slint:77
+msgctxt "PlainWords"
+msgid ""
+"what answered isn't this Shellglow; start the assistant's connection again"
+msgstr ""
+
+#: ui/plain-words.slint:78
+msgctxt "PlainWords"
+msgid "this program's key isn't valid"
+msgstr ""
+
+#: ui/plain-words.slint:79
+msgctxt "PlainWords"
+msgid "it didn't answer in time"
+msgstr ""
+
+#: ui/plain-words.slint:80
+msgctxt "PlainWords"
+msgid "it answered something unexpected"
+msgstr ""
+
+#: ui/plain-words.slint:81
+msgctxt "PlainWords"
+msgid "too many assistants are connected"
+msgstr ""
+
+#: ui/plain-words.slint:82
+msgctxt "PlainWords"
+msgid "Shellglow is already running"
+msgstr ""
+
+#: ui/plain-words.slint:83
+msgctxt "PlainWords"
+msgid "AI access can't listen: {}"
+msgstr ""
+
+#: ui/plain-words.slint:84
+msgctxt "PlainWords"
+msgid ""
+"Shellglow doesn't know this connection; start the assistant's connection "
+"again"
+msgstr ""
+
+#: ui/plain-words.slint:85
+msgctxt "PlainWords"
+msgid ""
+"this program isn't connected to Shellglow any more; connect it again on the "
+"AI access page"
+msgstr ""
+
+#: ui/plain-words.slint:86
+msgctxt "PlainWords"
+msgid "{}; turn it on in Shellglow's settings"
+msgstr ""
+
+#: ui/plain-words.slint:87
+msgctxt "PlainWords"
+msgid "Shellglow is locked"
+msgstr ""
+
+#: ui/plain-words.slint:88
+msgctxt "PlainWords"
+msgid "AI access is off"
+msgstr ""
+
+#: ui/plain-words.slint:89
+msgctxt "PlainWords"
+msgid "AI access was stopped with the kill switch"
+msgstr ""
+
+#: ui/plain-words.slint:90
+msgctxt "PlainWords"
+msgid "AI access is turned off by your organisation"
+msgstr ""
+
+#: ui/plain-words.slint:91
+msgctxt "PlainWords"
+msgid "AI access has been on for as long as your organisation allows"
+msgstr ""
+
+#: ui/plain-words.slint:92
+msgctxt "PlainWords"
+msgid "a file or address"
+msgstr ""
+
+#: ui/plain-words.slint:93
+msgctxt "PlainWords"
+msgid ""
+"an interrupted database migration needs recovery; the database and journals "
+"have been preserved"
+msgstr ""
+
+#: ui/plain-words.slint:94
+msgctxt "PlainWords"
+msgid "other people on this computer can read the token file"
+msgstr ""
+
+#: ui/plain-words.slint:95
+msgctxt "PlainWords"
+msgid "the token file belongs to someone else on this computer"
+msgstr ""
+
+#: ui/plain-words.slint:96
+msgctxt "PlainWords"
+msgid "this profile was made by a newer Shellglow"
 msgstr ""
 
 #: ui/setting-words.slint:7

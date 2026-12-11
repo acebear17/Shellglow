@@ -21,6 +21,8 @@ struct Fake {
     gone: AtomicBool,
     /// Snippets are turned off.
     no_snippets: AtomicBool,
+    /// Listing snippets is refused by the vault, with this refusal.
+    vault_refuses: Mutex<Option<crate::error::VaultError>>,
     /// The host `web` runs Windows.
     windows: AtomicBool,
 }
@@ -166,6 +168,9 @@ impl Workspace for Fake {
     fn list_snippets(&self) -> BoxFuture<'_, Result<Vec<SnippetInfo>>> {
         if self.no_snippets.load(Ordering::SeqCst) {
             return Box::pin(async { Err(Error::Denied("snippets are off".into())) });
+        }
+        if let Some(why) = self.vault_refuses.lock().unwrap().clone() {
+            return Box::pin(async { Err(Error::Vault(why)) });
         }
         let s = |id: &str, script: &str, targets: &[&str]| SnippetInfo {
             id: id.into(),
@@ -1299,6 +1304,27 @@ async fn snippets_turned_off_are_neither_listed_nor_run() {
     assert!(denied(&w.call("list_snippets", json!({})).await));
     assert!(denied(&w.call("run_snippet", json!({"host": "web", "snippet": "ok"})).await));
     assert_eq!(w.fake.did().iter().filter(|d| d.starts_with("run")).count(), 0);
+}
+
+#[tokio::test]
+async fn a_vault_refusal_reaches_the_client_as_the_kind_of_error_it_always_was() {
+    use crate::error::VaultError;
+    let w = world(vec![grant(Scope::All, Mode::Allow)]);
+    let asked = |why: VaultError| {
+        *w.fake.vault_refuses.lock().unwrap() = Some(why);
+        w.call("list_snippets", json!({}))
+    };
+    // Another account's vault: a denial with its words, not a protocol failure.
+    let r = asked(VaultError::OtherAccount).await;
+    assert!(matches!(&r, Err(Error::Denied(m)) if m == "this vault belongs to a different account"), "{r:?}");
+    // A vault from a newer Shellglow: not supported, with its words.
+    let r = asked(VaultError::Newer).await;
+    assert!(
+        matches!(&r, Err(Error::Unsupported(m)) if m == "this vault was made by a newer Shellglow"),
+        "{r:?}"
+    );
+    // What was never a denial stays what it was.
+    assert!(matches!(asked(VaultError::WrongPassword).await, Err(Error::Protocol(_))));
 }
 
 #[tokio::test]
