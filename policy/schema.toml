@@ -1471,6 +1471,20 @@ description = "read: tools that only look. act: tools that run commands, type in
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "ai_access.allowed_programs"
+type = "string_list"
+default = ["claude-code", "claude", "codex", "cursor", "gemini", "lmstudio", "vscode", "windsurf", "other"]
+values = ["claude-code", "claude", "codex", "cursor", "gemini", "lmstudio", "vscode", "windsurf", "other"]
+labels = ["Claude Code", "Claude Desktop", "Codex", "Cursor", "Gemini CLI", "LM Studio", "VS Code", "Windsurf", "Other programs"]
+tighten = "lower"
+enforced = true
+recommended = true
+category = "AI access"
+title = "AI programs allowed"
+description = "The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "ai_access.local_folders"
 type = "string_list"
 default = []

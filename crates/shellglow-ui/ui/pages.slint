@@ -858,6 +858,7 @@ export component AiPage inherits Rectangle {
                                 primary: !p.on && !p.busy;
                                 // While it works, pressing it again takes that back.
                                 busy: p.busy;
+                                enabled: !(p.busy && p.lasting);
                                 text: p.busy ? @tr("Cancel") : p.on ? @tr("Disconnect") : @tr("Connect");
                                 clicked => { Api.ai-connect(p.id, !p.on); }
                             }
