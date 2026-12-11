@@ -148,6 +148,10 @@ pub struct Setting {
     pub title: String,
     pub description: String,
     pub platforms: Vec<Platform>,
+    /// A value as an administrator would write it, shown with the policy's explanation. Text and lists whose
+    /// entries aren't fixed need one; the others get one made from their type (see `generate::example`).
+    #[serde(default)]
+    pub example: Option<Value>,
 }
 
 impl Setting {
@@ -256,6 +260,8 @@ pub enum SchemaError {
     Duplicate { key: String },
     #[error("{key} has a bad default: {reason}")]
     Default { key: String, reason: String },
+    #[error("{key} has a bad example: {reason}")]
+    Example { key: String, reason: String },
     #[error("{key} needs {needs}, which isn't a setting")]
     Needs { key: String, needs: String },
 }
@@ -287,6 +293,12 @@ impl Schema {
             setting
                 .check(&setting.default)
                 .map_err(|reason| SchemaError::Default { key: setting.key.clone(), reason })?;
+            // An example teaches the syntax, so it must be one the policy would take.
+            if let Some(example) = &setting.example {
+                setting
+                    .check(example)
+                    .map_err(|reason| SchemaError::Example { key: setting.key.clone(), reason })?;
+            }
         }
         let mut by_key = HashMap::new();
         for (at, setting) in settings.iter().enumerate() {
