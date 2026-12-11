@@ -6815,3 +6815,18 @@ msgstr "o acesso de IA já esteve ativo durante o tempo que a sua organização 
 msgctxt "PlainWords"
 msgid "a file or address"
 msgstr "um ficheiro ou endereço"
+
+#: ui/plain-words.slint:93
+msgctxt "PlainWords"
+msgid "an interrupted database migration needs recovery; the database and journals have been preserved"
+msgstr "uma migração da base de dados interrompida precisa de recuperação; a base de dados e os registos foram preservados"
+
+#: ui/plain-words.slint:94
+msgctxt "PlainWords"
+msgid "other people on this computer can read the token file"
+msgstr "outras pessoas neste computador podem ler o ficheiro do token"
+
+#: ui/plain-words.slint:95
+msgctxt "PlainWords"
+msgid "the token file belongs to someone else on this computer"
+msgstr "o ficheiro do token pertence a outra pessoa neste computador"

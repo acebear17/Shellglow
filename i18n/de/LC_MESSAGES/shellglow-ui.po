@@ -6382,3 +6382,18 @@ msgstr "der KI-Zugriff war so lange eingeschaltet, wie Ihre Organisation erlaubt
 msgctxt "PlainWords"
 msgid "a file or address"
 msgstr "eine Datei oder Adresse"
+
+#: ui/plain-words.slint:93
+msgctxt "PlainWords"
+msgid "an interrupted database migration needs recovery; the database and journals have been preserved"
+msgstr "eine unterbrochene Datenbankumstellung muss wiederhergestellt werden; die Datenbank und die Journaldateien bleiben erhalten"
+
+#: ui/plain-words.slint:94
+msgctxt "PlainWords"
+msgid "other people on this computer can read the token file"
+msgstr "andere Personen an diesem Computer können die Token-Datei lesen"
+
+#: ui/plain-words.slint:95
+msgctxt "PlainWords"
+msgid "the token file belongs to someone else on this computer"
+msgstr "die Token-Datei gehört jemand anderem auf diesem Computer"

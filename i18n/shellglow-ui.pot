@@ -8379,3 +8379,18 @@ msgstr ""
 msgctxt "PlainWords"
 msgid "a file or address"
 msgstr ""
+
+#: ui/plain-words.slint:93
+msgctxt "PlainWords"
+msgid "an interrupted database migration needs recovery; the database and journals have been preserved"
+msgstr ""
+
+#: ui/plain-words.slint:94
+msgctxt "PlainWords"
+msgid "other people on this computer can read the token file"
+msgstr ""
+
+#: ui/plain-words.slint:95
+msgctxt "PlainWords"
+msgid "the token file belongs to someone else on this computer"
+msgstr ""
