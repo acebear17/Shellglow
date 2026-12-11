@@ -1591,6 +1591,9 @@ mod tests {
         refuse: std::sync::atomic::AtomicBool,
         /// The server's end of the connection was dropped.
         gone: tokio::sync::Notify,
+        /// Never answer a request for a session channel, but go on serving the connection.
+        silent_session: std::sync::atomic::AtomicBool,
+        replies: Mutex<Vec<russh::server::ChannelOpenHandle>>,
         /// Hold the confirmation of a session channel until released.
         slow_session: std::sync::atomic::AtomicBool,
         /// Open a connection back before answering a request to listen.
@@ -1633,6 +1636,11 @@ mod tests {
             reply: russh::server::ChannelOpenHandle,
             _: &mut russh::server::Session,
         ) -> std::result::Result<(), Self::Error> {
+            if self.0.silent_session.load(std::sync::atomic::Ordering::SeqCst) {
+                self.0.started.notify_one();
+                self.0.replies.lock().unwrap().push(reply);
+                return Ok(());
+            }
             if self.0.slow_session.load(std::sync::atomic::Ordering::SeqCst) {
                 self.0.started.notify_one();
                 self.0.release.notified().await;
@@ -1758,22 +1766,14 @@ mod tests {
     #[tokio::test]
     async fn session_requests_nobody_waits_for_do_not_keep_a_connection_open() {
         let (ssh, delayed) = delayed_server().await;
-        delayed.slow_session.store(true, std::sync::atomic::Ordering::SeqCst);
+        delayed.silent_session.store(true, std::sync::atomic::Ordering::SeqCst);
         let short = Duration::from_millis(100);
-        drop(ssh.open_channel(None, short));
-        // The server holds the first, and is not asked about the second until it answers that.
-        delayed.started.notified().await;
-        drop(ssh.open_channel(None, short));
+        for _ in 0..2 {
+            drop(ssh.open_channel(None, short));
+            delayed.started.notified().await;
+        }
         // Nothing but the two requests is left of it, so it is ended though the server never answers them.
-        let shared = ssh.shared.clone();
         drop(ssh);
-        let ended = async {
-            while shared.wire.state().stream.is_some() {
-                tokio::time::sleep(Duration::from_millis(10)).await;
-            }
-        };
-        tokio::time::timeout(Duration::from_secs(5), ended).await.unwrap();
-        delayed.release.notify_one();
         tokio::time::timeout(Duration::from_secs(5), delayed.gone.notified()).await.unwrap();
     }
 
