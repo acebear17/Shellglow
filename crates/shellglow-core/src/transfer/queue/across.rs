@@ -22,6 +22,15 @@ pub(super) struct Elsewhere;
 
 /// Holds `path` of the place `identity`; `None` when that can't be done here.
 pub(super) fn hold(folder: &Path, identity: &str, path: &str) -> Result<Option<Held>, Elsewhere> {
+    hold_with(folder, identity, path, File::try_lock)
+}
+
+fn hold_with(
+    folder: &Path,
+    identity: &str,
+    path: &str,
+    lock: impl Fn(&File) -> Result<(), TryLockError>,
+) -> Result<Option<Held>, Elsewhere> {
     // A zero byte is in neither part, so no two pairs give one name.
     let hash = Sha256::new().chain_update(identity).chain_update([0]).chain_update(path).finalize();
     let name: String = hash.iter().map(|b| format!("{b:02x}")).collect();
@@ -31,14 +40,12 @@ pub(super) fn hold(folder: &Path, identity: &str, path: &str) -> Result<Option<H
     }
     for _ in 0..TRIES {
         let Ok(file) = open(&at) else { continue };
-        match file.try_lock() {
+        match lock(&file) {
             Ok(()) if still_named(&file, &at) => return Ok(Some(Held { file: Some(file), path: at })),
             Ok(()) => {}
             Err(TryLockError::WouldBlock) => return Err(Elsewhere),
-            Err(TryLockError::Error(_)) => {
-                drop(Held { file: Some(file), path: at });
-                return Ok(None);
-            }
+            // Not held, so nothing of whoever holds the name is removed: this one just goes without.
+            Err(TryLockError::Error(_)) => return Ok(None),
         }
     }
     Ok(None)
@@ -67,14 +74,35 @@ fn still_named(_: &File, _: &Path) -> bool {
 
 impl Drop for Held {
     fn drop(&mut self) {
-        // Unix: removed while still locked, so whoever opened it meanwhile sees the name is gone. Windows:
-        // removed once closed, which fails while anyone else has it open.
-        if cfg!(unix) {
+        // Unix: removed while still locked, so whoever opened it meanwhile sees the name is gone, and only
+        // while the name is still this file's. Windows: removed once closed, which fails while anyone else has
+        // it open.
+        if cfg!(unix) && self.file.as_ref().is_some_and(|f| still_named(f, &self.path)) {
             let _ = std::fs::remove_file(&self.path);
         }
         drop(self.file.take());
         if cfg!(not(unix)) {
             let _ = std::fs::remove_file(&self.path);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_lock_that_fails_for_another_reason_leaves_what_another_process_holds() {
+        let dir = crate::transfer::testing::TempDir::new();
+        let folder = PathBuf::from(dir.path());
+        let held = hold(&folder, "place", "/f").ok().flatten().unwrap();
+        let broken = |_: &File| Err(TryLockError::Error(io::Error::other("no locks here")));
+        // Not held by this one, so nothing of it is removed, and it goes on in this process alone.
+        assert!(matches!(hold_with(&folder, "place", "/f", broken), Ok(None)));
+        assert!(still_named(held.file.as_ref().unwrap(), &held.path) && held.path.exists());
+        // And another that does lock finds it taken.
+        assert!(hold(&folder, "place", "/f").is_err());
+        drop(held);
+        assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
     }
 }

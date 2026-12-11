@@ -247,6 +247,16 @@ async fn a_destination_kept_by_another_process_is_not_written() {
 }
 
 #[tokio::test]
+async fn a_server_with_a_replaced_key_is_still_the_same_place() {
+    let f = fixture(1);
+    let (old, new) = (f.b.rekeyed("key-1", "way"), f.b.rekeyed("key-2", "way"));
+    let held = f.queue.keep(&old, "/f").unwrap();
+    assert!(f.queue.keep(&new, "/f").is_err());
+    drop(held);
+    drop(f.queue.keep(&new, "/f").unwrap());
+}
+
+#[tokio::test]
 async fn a_claim_folder_that_cannot_be_used_does_not_stop_transfers() {
     let dir = TempDir::new();
     let file = std::path::PathBuf::from(dir.path()).join("not-a-folder");

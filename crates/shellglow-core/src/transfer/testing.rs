@@ -33,6 +33,7 @@ struct State {
 pub struct MemFs {
     label: String,
     server: String,
+    routes: Vec<String>,
     state: Arc<Mutex<State>>,
 }
 
@@ -43,11 +44,26 @@ fn clean(path: &str) -> String {
 
 impl MemFs {
     pub fn new(label: &str) -> Self {
-        Self { label: label.into(), server: label.into(), state: Arc::default() }
+        Self { label: label.into(), server: label.into(), routes: Vec::new(), state: Arc::default() }
+    }
+    /// The same files, known by another key but still reached by the way `route`, as after a server's host
+    /// key is replaced.
+    pub fn rekeyed(&self, key: &str, route: &str) -> Self {
+        Self {
+            label: self.label.clone(),
+            server: key.into(),
+            routes: vec![route.into()],
+            state: self.state.clone(),
+        }
     }
     /// The same files under another name, as when one server is reached twice.
     pub fn same_files_as(&self, label: &str) -> Self {
-        Self { label: label.into(), server: self.server.clone(), state: self.state.clone() }
+        Self {
+            label: label.into(),
+            server: self.server.clone(),
+            routes: self.routes.clone(),
+            state: self.state.clone(),
+        }
     }
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -127,6 +143,9 @@ impl FileSystem for MemFs {
     }
     fn identity(&self) -> String {
         self.server.clone()
+    }
+    fn other_identities(&self) -> Vec<String> {
+        self.routes.clone()
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok("/".into()) })

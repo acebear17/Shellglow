@@ -35,6 +35,11 @@ pub trait FileSystem: Send + Sync {
     fn identity(&self) -> String {
         self.label()
     }
+    /// Other names the same place also goes by, each of which holds a destination too: a way to a server that
+    /// stays the same when the server's key does not.
+    fn other_identities(&self) -> Vec<String> {
+        Vec::new()
+    }
     /// Where a path really leads, with every link followed; its last part may not exist yet. Only where the
     /// server can tell for certain.
     fn real_path<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<String>> {

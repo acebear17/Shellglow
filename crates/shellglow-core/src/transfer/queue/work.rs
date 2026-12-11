@@ -186,33 +186,61 @@ fn same_place(job: &Job) -> bool {
 /// A file one job is writing. Another job may not write it at the same time; it is let go when dropped.
 pub(crate) struct Claim {
     busy: Arc<Mutex<HashSet<(String, String)>>>,
-    key: (String, String),
+    /// One for each name the place goes by.
+    keys: Vec<(String, String)>,
     /// The same against other processes, where that can be done.
-    across: Option<across::Held>,
+    across: Vec<across::Held>,
 }
 
 impl Drop for Claim {
     fn drop(&mut self) {
         // Before the file is free here, so the next writer in this process never finds it still locked.
-        self.across = None;
-        lock(&self.busy).remove(&self.key);
+        self.across.clear();
+        let mut busy = lock(&self.busy);
+        for key in &self.keys {
+            busy.remove(key);
+        }
     }
 }
 
 fn claim(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Option<Claim> {
     let path = if fs.ignores_case() { path.to_lowercase() } else { path.to_string() };
-    let key = (fs.identity(), path);
-    if !lock(&inner.busy).insert(key.clone()) {
-        return None;
-    }
-    let held = inner.claims.get().map_or(Ok(None), |folder| across::hold(folder, &key.0, &key.1));
-    match held {
-        Ok(across) => Some(Claim { busy: inner.busy.clone(), key, across }),
-        Err(across::Elsewhere) => {
-            lock(&inner.busy).remove(&key);
-            None
+    // Every name the place goes by holds the file, so one reached two ways, or by a key that was replaced
+    // meanwhile, is still one place.
+    let mut keys: Vec<(String, String)> = Vec::new();
+    for name in std::iter::once(fs.identity()).chain(fs.other_identities()) {
+        if !keys.iter().any(|(n, _)| *n == name) {
+            keys.push((name, path.clone()));
         }
     }
+    let taken = |keys: &[(String, String)]| {
+        let mut busy = lock(&inner.busy);
+        for key in keys {
+            busy.remove(key);
+        }
+    };
+    {
+        let mut busy = lock(&inner.busy);
+        if keys.iter().any(|k| busy.contains(k)) {
+            return None;
+        }
+        busy.extend(keys.iter().cloned());
+    }
+    let mut across = Vec::new();
+    if let Some(folder) = inner.claims.get() {
+        for (name, path) in &keys {
+            match across::hold(folder, name, path) {
+                Ok(held) => across.extend(held),
+                Err(across::Elsewhere) => {
+                    // Let go in this order, so what was taken here is free before it is looked for again.
+                    across.clear();
+                    taken(&keys);
+                    return None;
+                }
+            }
+        }
+    }
+    Some(Claim { busy: inner.busy.clone(), keys, across })
 }
 
 pub(super) fn keep(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Result<Claim> {

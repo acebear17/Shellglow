@@ -1042,6 +1042,7 @@ impl Ssh {
     ) -> tokio::sync::oneshot::Receiver<std::result::Result<PendingChannel, russh::Error>> {
         let (send, receive) = tokio::sync::oneshot::channel();
         let ssh = self.clone();
+        let session = to.is_none();
         tokio::spawn(async move {
             let open = async {
                 match to {
@@ -1051,14 +1052,20 @@ impl Ssh {
                     None => ssh.handle.channel_open_session().await,
                 }
             };
-            match tokio::time::timeout(late, open).await {
-                Ok(result) => {
-                    let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
+            tokio::pin!(open);
+            let result = loop {
+                match tokio::time::timeout(late, &mut open).await {
+                    Ok(result) => break result,
+                    // A session is asked for by a terminal, a command or files, which share the connection with
+                    // others: it is ended only when this request is all that still holds it.
+                    Err(_) if session && Arc::strong_count(&ssh.handle) > 1 => {}
+                    // russh keeps a channel confirmed after its request was dropped, with nothing left that
+                    // could close it, so the request is never dropped while the connection goes on. A server
+                    // silent this long has its connection ended instead.
+                    Err(_) => return ssh.close().await,
                 }
-                // russh keeps a channel confirmed after its request was dropped, with nothing left that
-                // could close it. A server silent this long has its connection ended instead.
-                Err(_) => ssh.close().await,
-            }
+            };
+            let _ = send.send(result.map(|channel| PendingChannel(Some(channel), ssh.clone())));
         });
         receive
     }
@@ -1699,6 +1706,24 @@ mod tests {
         assert!(call.await.unwrap().is_err());
         delayed.release.notify_one();
         tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
+        ssh.close().await;
+    }
+
+    #[tokio::test]
+    async fn a_session_never_confirmed_does_not_end_a_connection_others_use() {
+        let (ssh, delayed) = delayed_server().await;
+        delayed.slow_session.store(true, std::sync::atomic::Ordering::SeqCst);
+        let short = Duration::from_millis(100);
+        let answer = ssh.open_channel(None, short);
+        delayed.started.notified().await;
+        drop(answer);
+        // Far longer than the wait: another user of the connection is still there.
+        tokio::time::sleep(short * 5).await;
+        assert!(!ssh.is_closed());
+        // The late confirmation is still closed.
+        delayed.release.notify_one();
+        tokio::time::timeout(Duration::from_secs(5), delayed.closed.notified()).await.unwrap();
+        assert!(!ssh.is_closed());
         ssh.close().await;
     }
 
