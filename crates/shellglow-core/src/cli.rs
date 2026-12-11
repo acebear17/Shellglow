@@ -255,9 +255,11 @@ fn choose(slot: &mut Option<(String, Action)>, name: &str, action: Action) -> Re
     match slot {
         Some((_, old)) if wins(old) => Ok(()),
         Some((old, _)) if old == name && !wins(&action) => {
-            Err(invalid(words::fill("give {} only once", &[name])))
+            Err(invalid(words::fill("give {} only once", &[&words::say(name)])))
         }
-        Some((old, _)) if !wins(&action) => Err(invalid(words::fill("use {} or {}, not both", &[old, name]))),
+        Some((old, _)) if !wins(&action) => {
+            Err(invalid(words::fill("use {} or {}, not both", &[&words::say(old), &words::say(name)])))
+        }
         _ => {
             *slot = Some((name.to_string(), action));
             Ok(())

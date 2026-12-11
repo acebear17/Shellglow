@@ -6377,3 +6377,8 @@ msgstr "l'accès IA est désactivé par votre organisation"
 msgctxt "PlainWords"
 msgid "AI access has been on for as long as your organisation allows"
 msgstr "l'accès IA a été actif aussi longtemps que votre organisation le permet"
+
+#: ui/plain-words.slint:92
+msgctxt "PlainWords"
+msgid "a file or address"
+msgstr "un fichier ou une adresse"

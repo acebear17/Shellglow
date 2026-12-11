@@ -23,7 +23,6 @@ pub fn system_locale() -> String {
     for v in ["LC_ALL", "LC_MESSAGES", "LANG"] {
         if let Ok(l) = std::env::var(v)
             && !l.is_empty()
-            && l != "C"
         {
             return l;
         }
