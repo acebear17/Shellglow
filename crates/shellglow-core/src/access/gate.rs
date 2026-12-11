@@ -899,7 +899,13 @@ impl Gate {
             Ok(v) => return Ok(v),
             Err(e) => e,
         };
-        let cleaned = match &e {
+        // A refusal of the vault goes back in the category it had before it was typed: a denial stays a denial.
+        let plain = match &e {
+            Error::Vault(v) => v.plain(),
+            _ => Error::Cancelled,
+        };
+        let seen = if matches!(e, Error::Vault(_)) { &plain } else { &e };
+        let cleaned = match seen {
             Error::Denied(m) => Error::Denied(self.clean(m)),
             Error::Invalid(m) => Error::Invalid(self.clean(m)),
             Error::NotFound(m) => Error::NotFound(self.clean(m)),
