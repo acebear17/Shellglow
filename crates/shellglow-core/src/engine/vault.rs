@@ -187,6 +187,11 @@ impl Core {
         self.secrets.vault().has_set_aside()
     }
 
+    /// Whether a new master password or PIN would move the vault out of Shellglow 0.1.0's reach (ADR 0036).
+    pub fn vault_moves_on_new_credential(&self) -> bool {
+        self.secrets.vault().moves_on_new_credential()
+    }
+
     /// Whether the open vault is tied to this account (ADR 0020 D4: one that isn't needs a warning).
     pub fn vault_bound(&self) -> bool {
         self.secrets.vault().is_bound()

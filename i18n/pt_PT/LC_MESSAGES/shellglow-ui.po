@@ -829,6 +829,14 @@ msgid "The two passwords aren't the same."
 msgstr "As duas palavras-passe não são iguais."
 
 msgctxt "Words"
+msgid "Close other Shellglow windows and copies first. After this, older versions of Shellglow can't open the vault."
+msgstr "Feche primeiro as outras janelas e cópias do Shellglow. Depois disto, as versões anteriores do Shellglow não conseguem abrir o cofre."
+
+msgctxt "Words"
+msgid "This computer can't keep the old and the new vault apart. Nothing was changed."
+msgstr "Este computador não consegue manter o cofre antigo separado do novo. Nada foi alterado."
+
+msgctxt "Words"
 msgid "Securing the vault…"
 msgstr "A proteger o cofre…"
 

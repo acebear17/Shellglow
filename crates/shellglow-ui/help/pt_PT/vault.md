@@ -4,8 +4,10 @@ O cofre é onde o Shellglow guarda os seus segredos: as palavras-passe que decid
 
 O cofre é um único ficheiro, guardado na pasta de dados da sua própria conta:
 
-- No Windows: **%APPDATA%\Shellglow\vault.sgv**.
-- No Linux: **~/.local/share/shellglow/vault.sgv** (ou a pasta shellglow na sua pasta de dados XDG).
+- No Windows: **%APPDATA%\Shellglow\v2\vault.sgv**.
+- No Linux: **~/.local/share/shellglow/v2/vault.sgv** (ou a pasta shellglow na sua pasta de dados XDG).
+
+Um cofre criado pelo Shellglow 0.1.0 fica uma pasta acima, sem **v2**, até escolher uma nova palavra-passe mestra ou um novo PIN.
 
 Não há forma de apontar o Shellglow para outro ficheiro de cofre, e uma cópia portátil do Shellglow guarda a seu lado apenas as definições, nunca os seus segredos.
 
@@ -18,6 +20,12 @@ Isto também significa que copiar o ficheiro do cofre não é, por si só, uma c
 #### A palavra-passe mestra
 
 Escolhe-a quando o cofre é criado: pelo menos 10 caracteres (a sua organização pode pedir mais). Um cofre cuja palavra-passe mestra seja mais curta continua a abrir; só uma nova ou alterada precisa de 10. Ninguém a pode recuperar por si, por isso escolha uma de que se vá lembrar, ou guarde o código de recuperação. Pode alterá-la mais tarde em **Definições**, **Cofre**: consulte [Definições do cofre](#vault-settings).
+
+As letras acentuadas de uma nova palavra-passe mestra ou de um novo PIN contam como iguais, seja qual for a forma como o teclado as produz. As maiúsculas, os espaços e os carateres parecidos continuam a contar. Uma palavra-passe mestra ou um PIN escolhido no Shellglow 0.1.0 é usado exatamente como foi escrito, até o alterar.
+
+#### Um cofre criado pelo Shellglow 0.1.0
+
+Escolher uma nova palavra-passe mestra ou um novo PIN, ou restaurar com o código de recuperação, muda um cofre assim para a pasta **v2**. Feche primeiro as outras janelas e cópias do Shellglow: o que uma cópia antiga guardar depois não aparece aqui. Depois da mudança, o Shellglow 0.1.0 não consegue abrir o cofre.
 
 @index: cofre; palavra-passe mestra; cifrado; segredos; vault.sgv; ligado à sua conta; cópia de segurança
 

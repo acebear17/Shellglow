@@ -4,8 +4,10 @@ Le coffre est l'endroit où Shellglow garde vos secrets : les mots de passe que 
 
 Le coffre est un seul fichier, conservé dans le dossier de données de votre propre compte :
 
-- Sous Windows : **%APPDATA%\Shellglow\vault.sgv**.
-- Sous Linux : **~/.local/share/shellglow/vault.sgv** (ou le dossier shellglow de votre dossier de données XDG).
+- Sous Windows : **%APPDATA%\Shellglow\v2\vault.sgv**.
+- Sous Linux : **~/.local/share/shellglow/v2/vault.sgv** (ou le dossier shellglow de votre dossier de données XDG).
+
+Un coffre créé par Shellglow 0.1.0 reste un dossier plus haut, sans **v2**, tant que vous ne choisissez pas un nouveau mot de passe principal ou un nouveau code PIN.
 
 Il n'est pas possible d'indiquer à Shellglow un autre fichier de coffre, et une copie portable de Shellglow ne garde à côté d'elle que ses paramètres, jamais vos secrets.
 
@@ -18,6 +20,12 @@ Cela signifie aussi que copier le fichier du coffre ne suffit pas comme sauvegar
 #### Le mot de passe principal
 
 Vous le choisissez à la création du coffre : au moins 10 caractères (votre organisation peut en exiger davantage). Un coffre dont le mot de passe principal est plus court s'ouvre toujours ; seul un mot de passe nouveau ou modifié doit en compter 10. Personne ne peut le récupérer pour vous : choisissez-en un dont vous vous souviendrez, ou gardez le code de récupération. Vous pouvez le modifier plus tard dans **Paramètres**, **Coffre** : voir [Paramètres du coffre](#vault-settings).
+
+Les lettres accentuées d'un nouveau mot de passe principal ou code PIN comptent comme identiques, quelle que soit la façon dont votre clavier les produit. Les majuscules, les espaces et les caractères qui se ressemblent comptent toujours. Un mot de passe principal ou un code PIN choisi avec Shellglow 0.1.0 est utilisé exactement tel qu'il a été saisi, jusqu'à ce que vous le changiez.
+
+#### Un coffre créé par Shellglow 0.1.0
+
+Choisir un nouveau mot de passe principal ou un nouveau code PIN, ou restaurer avec le code de récupération, déplace un tel coffre dans le dossier **v2**. Fermez d'abord les autres fenêtres et copies de Shellglow : ce qu'une ancienne copie enregistre ensuite n'apparaît pas ici. Après le déplacement, Shellglow 0.1.0 ne peut plus ouvrir le coffre.
 
 @index: coffre; mot de passe principal; chiffré; chiffrement; secrets; vault.sgv; lié à votre compte; sauvegarde
 

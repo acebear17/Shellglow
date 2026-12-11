@@ -4,8 +4,10 @@ The vault is where Shellglow keeps your secrets: the passwords you choose to rem
 
 The vault is one file, kept in your own account's data folder:
 
-- On Windows: **%APPDATA%\Shellglow\vault.sgv**.
-- On Linux: **~/.local/share/shellglow/vault.sgv** (or the shellglow folder in your XDG data folder).
+- On Windows: **%APPDATA%\Shellglow\v2\vault.sgv**.
+- On Linux: **~/.local/share/shellglow/v2/vault.sgv** (or the shellglow folder in your XDG data folder).
+
+A vault made by Shellglow 0.1.0 stays one folder up, without **v2**, until you choose a new master password or PIN.
 
 There is no way to point Shellglow at another vault file, and a portable copy of Shellglow keeps only its settings beside it, never your secrets.
 
@@ -18,6 +20,12 @@ This also means that copying the vault file is not a backup on its own. Keep the
 #### The master password
 
 Choose it when the vault is made: at least 10 characters (your organisation may ask for more). A vault whose master password is shorter still opens; only a new or changed one needs 10. No one can recover it for you, so pick one you will remember, or keep the recovery code. You can change it later in **Settings**, **Vault**: see [Vault settings](#vault-settings).
+
+Accented letters in a new master password or PIN count as the same however your keyboard produces them. Capitals, spaces and look-alike characters still count. A master password or PIN chosen with Shellglow 0.1.0 is used exactly as it was typed, until you change it.
+
+#### A vault made by Shellglow 0.1.0
+
+Choosing a new master password or PIN, or restoring with the recovery code, moves such a vault into the **v2** folder. Close other Shellglow windows and copies first: what an older copy saves afterwards isn't seen here. After the move, Shellglow 0.1.0 can't open the vault.
 
 @index: vault; master password; encrypted; secrets; vault.sgv; tied to your account; backup
 

@@ -35,12 +35,17 @@ impl World {
     fn start_as(&self, other: Arc<dyn BindingSource>) -> VaultFile {
         VaultFile::new(VaultPlace::testing(&self.folder, other), self.clock.clone(), VaultRules::default())
     }
+    /// Where the vault in use is.
+    fn dir(&self) -> PathBuf {
+        let new = self.folder.join("v2");
+        if new.exists() { new } else { self.folder.clone() }
+    }
     fn bytes(&self) -> Vec<u8> {
-        std::fs::read(self.folder.join(FILE)).unwrap()
+        std::fs::read(self.dir().join(FILE)).unwrap()
     }
     /// Every file in the folder and what it holds.
     fn snapshot(&self) -> Vec<(String, Vec<u8>)> {
-        let mut all: Vec<_> = std::fs::read_dir(&self.folder)
+        let mut all: Vec<_> = std::fs::read_dir(self.dir())
             .unwrap()
             .map(|e| {
                 let e = e.unwrap();
@@ -101,7 +106,7 @@ fn any_changed_byte_is_refused_and_header_changes_before_anything_is_decrypted()
     for at in 0..good.len() {
         let mut bad = good.clone();
         bad[at] ^= 0x01;
-        std::fs::write(w.folder.join(FILE), &bad).unwrap();
+        std::fs::write(w.dir().join(FILE), &bad).unwrap();
         let again = w.start();
         if at < header_end + MAC {
             // The magic, the length, any header byte (slots included) or the header's check: refused by the
@@ -113,7 +118,7 @@ fn any_changed_byte_is_refused_and_header_changes_before_anything_is_decrypted()
         }
         assert!(!again.is_open());
     }
-    std::fs::write(w.folder.join(FILE), &good).unwrap();
+    std::fs::write(w.dir().join(FILE), &good).unwrap();
     w.start().unlock(&s(MASTER)).unwrap();
 }
 
@@ -227,7 +232,7 @@ fn a_crash_while_saving_leaves_the_previous_vault_that_opens() {
     v.set("vault/a", &s("alpha")).unwrap();
     // A save that stopped halfway: its new file was being written and never renamed over the vault.
     let before = w.bytes();
-    std::fs::write(w.folder.join(format!("{FILE}.0011223344556677.tmp")), &before[..before.len() / 2])
+    std::fs::write(w.dir().join(format!("{FILE}.0011223344556677.tmp")), &before[..before.len() / 2])
         .unwrap();
     // And one whose folder can't take the new file: the save fails, the old vault stays, nothing changes.
     let again = w.start();
@@ -239,7 +244,7 @@ fn a_crash_while_saving_leaves_the_previous_vault_that_opens() {
 fn a_wider_access_on_its_own_file_is_put_right_before_the_prompt() {
     let w = World::new("access");
     w.start().create(&s(MASTER), false).unwrap();
-    let file = w.folder.join(FILE);
+    let file = w.dir().join(FILE);
     widen(&file);
     assert_eq!(shellglow_osbind::access(&file).unwrap(), Access::Wider);
     assert_eq!(w.start().check(), VaultStatus::Locked);
@@ -517,10 +522,10 @@ fn with_the_master_password_first_nothing_that_opens_with_the_pin_is_on_disk() {
     v.unlock_pin(&s("246810")).unwrap();
     v.lock();
     assert_eq!(w.snapshot(), after_set, "using the PIN writes nothing");
-    assert!(!w.folder.join(START_PIN).exists());
+    assert!(!w.dir().join(START_PIN).exists());
     v.unlock(&s(MASTER)).unwrap();
     v.clear_pin().unwrap();
-    assert!(!w.folder.join(START_PIN).exists());
+    assert!(!w.dir().join(START_PIN).exists());
 }
 
 #[test]
@@ -547,12 +552,12 @@ fn no_master_first() -> VaultRules {
 fn pin_writers_hold_the_same_process_lock_as_temporary_cleanup() {
     let w = start_pin_world("pin-writer-lock", no_master_first());
     let vault = Arc::new(w.start_with(no_master_first()));
-    let pin: StartPin = serde_json::from_slice(&std::fs::read(w.folder.join(START_PIN)).unwrap()).unwrap();
+    let pin: StartPin = serde_json::from_slice(&std::fs::read(w.dir().join(START_PIN)).unwrap()).unwrap();
     // Stop the writer just past the lock it must take, and look at that lock from here.
     let writing = guard(&vault.start_writing);
     let copy = vault.clone();
     let writer = std::thread::spawn(move || copy.write_start(&pin));
-    let probe = std::fs::OpenOptions::new().write(true).open(w.folder.join(LOCK)).unwrap();
+    let probe = std::fs::OpenOptions::new().write(true).open(w.dir().join(LOCK)).unwrap();
     let until = std::time::Instant::now() + Duration::from_secs(10);
     while probe.try_lock().is_ok() {
         probe.unlock().unwrap();
@@ -570,7 +575,7 @@ fn start_pin_world(name: &str, rules: VaultRules) -> World {
     v.create(&s(MASTER), false).unwrap();
     v.set("vault/a", &s("alpha")).unwrap();
     v.set_pin(&s("246810")).unwrap();
-    assert!(w.folder.join(START_PIN).exists());
+    assert!(w.dir().join(START_PIN).exists());
     v.lock();
     w
 }
@@ -578,7 +583,7 @@ fn start_pin_world(name: &str, rules: VaultRules) -> World {
 #[test]
 fn without_the_master_password_first_the_pin_opens_shellglow_at_start() {
     let w = start_pin_world("pin-start", no_master_first());
-    let bytes = std::fs::read(w.folder.join(START_PIN)).unwrap();
+    let bytes = std::fs::read(w.dir().join(START_PIN)).unwrap();
     assert!(!bytes.windows(6).any(|x| x == b"246810"), "the PIN itself is never written");
     let v = w.start_with(no_master_first());
     assert_eq!(v.check(), VaultStatus::PinReady);
@@ -591,7 +596,7 @@ fn without_the_master_password_first_the_pin_opens_shellglow_at_start() {
     assert_eq!(other.check(), VaultStatus::OtherAccount);
     // Asking for the master password first again removes the file at once.
     v.set_rules(VaultRules::default());
-    assert!(!w.folder.join(START_PIN).exists());
+    assert!(!w.dir().join(START_PIN).exists());
     v.lock();
     let back = w.start();
     assert_eq!(back.check(), VaultStatus::Locked);
@@ -614,13 +619,13 @@ fn wrong_pins_at_start_are_counted_on_disk_so_quitting_gives_no_more_tries() {
     w.clock.advance(15 * 60);
     let e = v.unlock_pin(&s("000000")).unwrap_err();
     assert!(matches!(&e, Error::Auth(m) if m.starts_with("too many")), "{e}");
-    assert!(!w.folder.join(START_PIN).exists(), "the DEK under the PIN is gone");
+    assert!(!w.dir().join(START_PIN).exists(), "the DEK under the PIN is gone");
     assert_eq!(v.status(), VaultStatus::Locked);
     w.clock.advance(15 * 60);
     assert!(v.unlock_pin(&s("246810")).is_err(), "the right PIN no longer works");
     v.unlock(&s(MASTER)).unwrap();
     assert!(v.has_pin(), "the master password brings it back");
-    assert!(w.folder.join(START_PIN).exists());
+    assert!(w.dir().join(START_PIN).exists());
 }
 
 #[test]
@@ -673,10 +678,10 @@ fn the_pin_at_start_stops_after_its_hours_and_its_file_goes() {
     w.clock.advance(2 * 3600);
     assert_eq!(v.status(), VaultStatus::Locked);
     v.forget_stale_pin();
-    assert!(!w.folder.join(START_PIN).exists(), "dropped once its hours are up");
+    assert!(!w.dir().join(START_PIN).exists(), "dropped once its hours are up");
     assert!(matches!(v.unlock_pin(&s("246810")), Err(Error::Denied(_))));
     v.unlock(&s(MASTER)).unwrap();
-    assert!(w.folder.join(START_PIN).exists(), "back with the master password");
+    assert!(w.dir().join(START_PIN).exists(), "back with the master password");
     // A clock set back counts as past the hours.
     v.lock();
     w.clock.set_unix(1_700_000_000);
@@ -693,7 +698,7 @@ fn the_pin_at_start_stops_after_its_hours_and_its_file_goes() {
 #[test]
 fn a_changed_pin_at_start_file_is_never_believed() {
     let w = start_pin_world("pin-start-changed", no_master_first());
-    let path = w.folder.join(START_PIN);
+    let path = w.dir().join(START_PIN);
     let text = std::fs::read_to_string(&path).unwrap();
     // Someone sets the count of wrong PINs back, or the time of the master password forward.
     let changed = text.replace("\"wrong\":0", "\"wrong\":1").replace("\"since\":18", "\"since\":19");
@@ -716,7 +721,7 @@ fn a_vault_not_tied_to_the_account_never_gets_a_pin_at_start() {
     );
     v.create(&s(MASTER), false).unwrap();
     v.set_pin(&s("246810")).unwrap();
-    assert!(!w.folder.join(START_PIN).exists(), "a short PIN alone would be guessed from the file");
+    assert!(!w.dir().join(START_PIN).exists(), "a short PIN alone would be guessed from the file");
 }
 
 #[test]
@@ -809,7 +814,7 @@ fn an_older_copy_put_back_is_refused_and_a_newer_one_is_never_written_over() {
     let older = w.bytes();
     v.set("vault/a", &s("new")).unwrap();
     v.lock();
-    std::fs::write(w.folder.join(FILE), &older).unwrap();
+    std::fs::write(w.dir().join(FILE), &older).unwrap();
     assert!(matches!(v.unlock(&s(MASTER)), Err(Error::Store(_))), "an earlier copy put back");
     // Two copies of Shellglow: the second writes, the first must not write over it.
     let w2 = World::new("two-copies");
@@ -872,10 +877,10 @@ fn the_master_password_can_never_become_the_pin() {
 fn a_crash_s_leftover_copies_are_cleared_when_the_vault_is_checked() {
     let w = World::new("leftovers");
     w.start().create(&s(MASTER), false).unwrap();
-    std::fs::write(w.folder.join(format!("{FILE}.0011223344556677.tmp")), w.bytes()).unwrap();
-    std::fs::write(w.folder.join(format!("{BIND}.0011223344556677.tmp")), b"sealed").unwrap();
-    std::fs::write(w.folder.join(format!("{START_PIN}.0011223344556677.tmp")), b"{}").unwrap();
-    std::fs::write(w.folder.join("notes.tmp"), b"not ours").unwrap();
+    std::fs::write(w.dir().join(format!("{FILE}.0011223344556677.tmp")), w.bytes()).unwrap();
+    std::fs::write(w.dir().join(format!("{BIND}.0011223344556677.tmp")), b"sealed").unwrap();
+    std::fs::write(w.dir().join(format!("{START_PIN}.0011223344556677.tmp")), b"{}").unwrap();
+    std::fs::write(w.dir().join("notes.tmp"), b"not ours").unwrap();
     assert_eq!(w.start().check(), VaultStatus::Locked);
     let names: Vec<String> = w.snapshot().into_iter().map(|(n, _)| n).collect();
     assert!(!names.iter().any(|n| n.starts_with("vault.") && n.ends_with(".tmp")), "{names:?}");
@@ -886,13 +891,16 @@ fn a_crash_s_leftover_copies_are_cleared_when_the_vault_is_checked() {
 fn another_account_s_folder_is_left_untouched_when_its_vault_is_refused() {
     let w = World::new("leftovers-other");
     w.start().create(&s(MASTER), false).unwrap();
+    // A new vault's folder has no lock file until something is written in it.
+    let _ = std::fs::remove_file(w.dir().join(LOCK));
     std::fs::remove_file(w.folder.join(LOCK)).unwrap();
-    let leftover = w.folder.join(format!("{FILE}.0011223344556677.tmp"));
+    let leftover = w.dir().join(format!("{FILE}.0011223344556677.tmp"));
     std::fs::write(&leftover, w.bytes()).unwrap();
     let other = w.start_as(Arc::new(OneBinding(Arc::new(MemoryBinding::new("1001", "m1")))));
     assert_eq!(other.check(), VaultStatus::OtherAccount);
     assert!(leftover.exists(), "nothing removed before the checks pass");
-    assert!(!w.folder.join(LOCK).exists(), "no lock file made before the checks pass");
+    assert!(!w.dir().join(LOCK).exists(), "no lock file made before the checks pass");
+    assert!(!w.folder.join(LOCK).exists());
 }
 
 #[test]
@@ -915,21 +923,24 @@ fn breaking_the_files_once_it_was_open_never_lets_anyone_past_the_lock() {
     v.create(&s(MASTER), true).unwrap();
     v.lock();
     // Someone at the desk, while Shellglow is locked: the binding goes, or the file is damaged.
-    std::fs::remove_file(w.folder.join(BIND)).unwrap();
+    std::fs::remove_file(w.dir().join(BIND)).unwrap();
     assert!(v.unlock(&s("anything at all")).is_err());
     assert_eq!(v.status(), VaultStatus::OtherAccount);
     assert!(v.is_locked(), "the lock holds: only opening the vault again lifts it");
     let mut bytes = w.bytes();
     let last = bytes.len() - 1;
     bytes[last] ^= 1;
-    std::fs::write(w.folder.join(FILE), bytes).unwrap();
+    std::fs::write(w.dir().join(FILE), bytes).unwrap();
     assert!(v.unlock(&s(MASTER)).is_err());
     assert!(v.is_locked());
-    std::fs::remove_file(w.folder.join(FILE)).unwrap();
+    std::fs::remove_file(w.dir().join(FILE)).unwrap();
     assert!(v.unlock(&s(MASTER)).is_err());
     assert!(v.is_locked(), "a deleted vault doesn't unlock either");
-    // At start, before anything was opened, a refused vault locks nothing: there is nothing of theirs in it.
-    assert!(!w.start().is_locked());
+    // At start, before anything was opened, a refused vault locks nothing: there is nothing of theirs in it. The
+    // vault's own folder with the vault gone is reported as damaged (ADR 0036).
+    let fresh = w.start();
+    assert_eq!(fresh.check(), VaultStatus::Damaged);
+    assert!(!fresh.is_locked());
 }
 
 #[test]
@@ -938,9 +949,9 @@ fn an_open_writer_preserves_an_unsupported_vault_and_its_start_pin() {
     let writer = w.start_with(no_master_first());
     writer.unlock(&s(MASTER)).unwrap();
     let mut newer = w.bytes();
-    let at = newer.windows(11).position(|x| x == b"\"version\":1").unwrap();
-    newer[at + 10] = b'2';
-    std::fs::write(w.folder.join(FILE), newer).unwrap();
+    let at = newer.windows(11).position(|x| x == b"\"version\":2").unwrap();
+    newer[at + 10] = b'3';
+    std::fs::write(w.dir().join(FILE), newer).unwrap();
     let before = w.snapshot();
     assert_eq!(w.start_with(no_master_first()).check(), VaultStatus::Newer);
     assert_eq!(w.snapshot(), before, "a fresh reader must leave the startup PIN alone");
@@ -953,13 +964,13 @@ fn a_vault_from_a_newer_shellglow_is_never_called_damaged_or_replaced() {
     let w = World::new("newer");
     w.start().create(&s(MASTER), true).unwrap();
     let text = String::from_utf8_lossy(&w.bytes()).into_owned();
-    assert!(text.contains("\"version\":1"));
+    assert!(text.contains("\"version\":2"));
     // A newer header: another version and a field this one doesn't know.
     let newer = w.bytes();
-    let at = newer.windows(11).position(|x| x == b"\"version\":1").unwrap();
+    let at = newer.windows(11).position(|x| x == b"\"version\":2").unwrap();
     let mut changed = newer.clone();
-    changed[at + 10] = b'2';
-    std::fs::write(w.folder.join(FILE), &changed).unwrap();
+    changed[at + 10] = b'3';
+    std::fs::write(w.dir().join(FILE), &changed).unwrap();
     let v = w.start();
     assert_eq!(v.check(), VaultStatus::Newer);
     assert!(matches!(v.replace(&s(MASTER), false), Err(Error::Unsupported(_))));
@@ -967,7 +978,7 @@ fn a_vault_from_a_newer_shellglow_is_never_called_damaged_or_replaced() {
     // A header this version can't parse at all is still damaged.
     let mut broken = newer;
     broken[at + 10] = b'x';
-    std::fs::write(w.folder.join(FILE), &broken).unwrap();
+    std::fs::write(w.dir().join(FILE), &broken).unwrap();
     assert_eq!(w.start().check(), VaultStatus::Damaged);
 }
 
@@ -1098,10 +1109,11 @@ fn no_binding_item_is_left_behind_by_a_replaced_slot_a_restore_or_a_failed_write
     let forgot = Arc::new(std::sync::atomic::AtomicUsize::new(0));
     let binding = Arc::new(OneBinding(Arc::new(Forgetful(w.binding.clone(), forgot.clone()))));
     // A vault that can't be written (its sealed B has nowhere to go): the B sealed for it is forgotten.
-    std::fs::create_dir_all(w.folder.join(BIND)).unwrap();
+    let new = w.folder.join("v2");
+    std::fs::create_dir_all(new.join(BIND)).unwrap();
     assert!(w.start_as(binding.clone()).create(&s(MASTER), true).is_err());
     assert_eq!(forgot.load(SeqCst), 1, "the new B of a vault never written");
-    std::fs::remove_dir(w.folder.join(BIND)).unwrap();
+    std::fs::remove_dir(new.join(BIND)).unwrap();
     let v = w.start_as(binding.clone());
     let code = v.create(&s(MASTER), true).unwrap().unwrap();
     assert_eq!(forgot.load(SeqCst), 1);
@@ -1122,9 +1134,9 @@ fn another_vault_put_in_its_place_never_lifts_the_lock() {
     v.lock();
     // Someone at the desk while Shellglow is locked moves the vault aside and makes their own with a second copy
     // of Shellglow, for the same account: a password and a recovery code they know.
-    let aside = |name: &str| w.folder.join(format!("{name}.mine"));
+    let aside = |name: &str| w.dir().join(format!("{name}.mine"));
     for name in [FILE, BIND] {
-        std::fs::rename(w.folder.join(name), aside(name)).unwrap();
+        std::fs::rename(w.dir().join(name), aside(name)).unwrap();
     }
     let theirs = w.start().create(&s("their own password"), true).unwrap().unwrap();
     let e = v.unlock(&s("their own password")).unwrap_err();
@@ -1134,13 +1146,13 @@ fn another_vault_put_in_its_place_never_lifts_the_lock() {
     assert!(v.is_locked());
     // Nor can a new vault be made behind the lock.
     for name in [FILE, BIND] {
-        std::fs::remove_file(w.folder.join(name)).unwrap();
+        std::fs::remove_file(w.dir().join(name)).unwrap();
     }
     assert!(matches!(v.create(&s("their own password"), false), Err(Error::Denied(_))));
     assert!(v.is_locked());
     // The person's own vault, put back, opens as before; and its recovery code still works.
     for name in [FILE, BIND] {
-        std::fs::rename(aside(name), w.folder.join(name)).unwrap();
+        std::fs::rename(aside(name), w.dir().join(name)).unwrap();
     }
     v.unlock(&s(MASTER)).unwrap();
     assert_eq!(v.get("vault/a").unwrap(), Some(s("alpha")));
@@ -1155,11 +1167,11 @@ fn the_pin_clears_an_earlier_refusal_once_it_opens_the_vault() {
     let v = open_with_pin(&w);
     v.lock();
     // The binding is gone for a moment: the master password is refused, and so is the vault.
-    let bind = std::fs::read(w.folder.join(BIND)).unwrap();
-    std::fs::remove_file(w.folder.join(BIND)).unwrap();
+    let bind = std::fs::read(w.dir().join(BIND)).unwrap();
+    std::fs::remove_file(w.dir().join(BIND)).unwrap();
     assert!(v.unlock(&s(MASTER)).is_err());
     assert_eq!(v.status(), VaultStatus::OtherAccount);
-    std::fs::write(w.folder.join(BIND), bind).unwrap();
+    std::fs::write(w.dir().join(BIND), bind).unwrap();
     v.unlock_pin(&s("246810")).unwrap();
     assert_eq!(v.status(), VaultStatus::Open, "open, and said so");
     assert!(!v.is_locked());
@@ -1228,7 +1240,7 @@ fn a_replaced_recovery_code_never_opens_an_older_copy_put_back() {
     let old = w.bytes();
     v.new_recovery_code(&s(MASTER)).unwrap();
     v.lock();
-    std::fs::write(w.folder.join(FILE), &old).unwrap();
+    std::fs::write(w.dir().join(FILE), &old).unwrap();
     assert!(v.check_recovery_code(&first).is_err());
     assert!(v.restore(&first, &s("their own password")).is_err());
     assert!(v.is_locked(), "the old code opens nothing while Shellglow runs");

@@ -1,0 +1,533 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The acceptance tests of ADR 0035 (Unicode input) and ADR 0036 (the move away from 0.1.0's files).
+//!
+//! `tests/fixtures/vault-0.1.0/` was written by the v0.1.0 code itself: a master password and a PIN typed
+//! decomposed (a letter and a combining mark), a recovery code, one entry and a PIN-at-start file. All of it is
+//! made up. Its binding keeps B in the sealed bytes, after `fixture:`.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing)] // Tests: a failure is the finding.
+
+use super::*;
+use crate::access::clock::ManualClock;
+use shellglow_osbind::{OneBinding, UserBinding};
+use std::sync::atomic::{AtomicU8, AtomicUsize, Ordering::SeqCst};
+use vaultmove::{CHANGED, NEW, RETIRE};
+
+const OLD_PASSWORD: &str = "legacy cafe\u{301} master";
+const OLD_PASSWORD_NFC: &str = "legacy caf\u{e9} master";
+const OLD_PIN: &str = "e\u{301}246";
+const OLD_PIN_NFC: &str = "\u{e9}246";
+
+const FIXTURES: [(&str, &[u8]); 3] = [
+    (FILE, include_bytes!("../../tests/fixtures/vault-0.1.0/vault.sgv")),
+    (BIND, include_bytes!("../../tests/fixtures/vault-0.1.0/vault.bind")),
+    (START_PIN, include_bytes!("../../tests/fixtures/vault-0.1.0/vault.pin")),
+];
+const CODE: &str = include_str!("../../tests/fixtures/vault-0.1.0/recovery-code.txt");
+
+/// What the binding does when asked to seal.
+const FRESH: u8 = 0;
+/// The same bytes every time, as an item both vaults would share.
+const SHARED: u8 = 1;
+/// Nothing can be sealed.
+const REFUSES: u8 = 2;
+
+#[derive(Default)]
+struct Fixture {
+    seals: AtomicUsize,
+    mode: AtomicU8,
+    forgotten: Mutex<Vec<Vec<u8>>>,
+}
+
+impl UserBinding for Fixture {
+    fn kind(&self) -> BindingKind {
+        BindingKind::Memory
+    }
+    fn account(&self) -> std::result::Result<String, BindingError> {
+        Ok("1000".into())
+    }
+    fn machine(&self) -> std::result::Result<String, BindingError> {
+        Ok("m1".into())
+    }
+    fn seal(&self, secret: &[u8]) -> std::result::Result<Vec<u8>, BindingError> {
+        let n = self.seals.fetch_add(1, SeqCst);
+        let mark = match self.mode.load(SeqCst) {
+            REFUSES => return Err(BindingError::System("refused".into())),
+            SHARED => "fixture:".to_string(),
+            FRESH => format!("fixture-{n}:"),
+            _ => return Err(BindingError::Unavailable),
+        };
+        Ok([mark.as_bytes(), secret].concat())
+    }
+    fn open(&self, sealed: &[u8]) -> std::result::Result<Zeroizing<Vec<u8>>, BindingError> {
+        let at = sealed.iter().position(|b| *b == b':').ok_or(BindingError::OtherAccount)?;
+        if !sealed.starts_with(b"fixture") {
+            return Err(BindingError::OtherAccount);
+        }
+        Ok(Zeroizing::new(sealed[at + 1..].to_vec()))
+    }
+    fn forget(&self, sealed: &[u8]) -> std::result::Result<(), BindingError> {
+        self.forgotten.lock().unwrap().push(sealed.to_vec());
+        Ok(())
+    }
+}
+
+struct Old {
+    folder: PathBuf,
+    clock: Arc<ManualClock>,
+    binding: Arc<Fixture>,
+}
+
+impl Drop for Old {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.folder);
+    }
+}
+
+fn s(v: &str) -> Secret {
+    Secret::new(v)
+}
+
+fn at_start() -> VaultRules {
+    VaultRules { pin_first_open: false, ..VaultRules::default() }
+}
+
+impl Old {
+    /// A folder as 0.1.0 left it.
+    fn new(name: &str) -> Self {
+        let old = Self::empty(name);
+        std::fs::create_dir_all(&old.folder).unwrap();
+        old.write_old_files();
+        old
+    }
+    fn empty(name: &str) -> Self {
+        Self {
+            folder: std::env::temp_dir().join(format!("shellglow-move-{name}-{}", crate::model::new_id())),
+            clock: Arc::new(ManualClock::new(1_800_000_000)),
+            binding: Arc::new(Fixture::default()),
+        }
+    }
+    fn write_old_files(&self) {
+        for (name, bytes) in FIXTURES {
+            std::fs::write(self.folder.join(name), bytes).unwrap();
+        }
+    }
+    fn start_with(&self, rules: VaultRules) -> VaultFile {
+        let place = VaultPlace::testing(&self.folder, Arc::new(OneBinding(self.binding.clone())));
+        let vault = VaultFile::new(place, self.clock.clone(), rules);
+        vault.check();
+        vault
+    }
+    fn start(&self) -> VaultFile {
+        self.start_with(at_start())
+    }
+    fn open(&self) -> VaultFile {
+        let v = self.start();
+        v.unlock(&s(OLD_PASSWORD)).unwrap();
+        v
+    }
+    fn new_dir(&self) -> PathBuf {
+        self.folder.join(NEW)
+    }
+    /// Every file under the folder, lock files aside.
+    fn snapshot(&self) -> Vec<(String, Vec<u8>)> {
+        fn walk(root: &Path, at: &Path, all: &mut Vec<(String, Vec<u8>)>) {
+            for e in std::fs::read_dir(at).unwrap().map(|e| e.unwrap()) {
+                if e.path().is_dir() {
+                    walk(root, &e.path(), all);
+                } else if e.file_name() != LOCK {
+                    let name = e.path().strip_prefix(root).unwrap().to_string_lossy().replace('\\', "/");
+                    all.push((name, std::fs::read(e.path()).unwrap()));
+                }
+            }
+        }
+        let mut all = Vec::new();
+        walk(&self.folder, &self.folder, &mut all);
+        all.sort();
+        all
+    }
+    fn names(&self) -> Vec<String> {
+        self.snapshot().into_iter().map(|(n, _)| n).collect()
+    }
+    fn header(&self, dir: &Path) -> Header {
+        read_file(&dir.join(FILE)).unwrap().header
+    }
+    /// The old place holds only the marker a 0.1.0 reader refuses; the vault is in its own folder.
+    fn assert_moved(&self) {
+        assert_eq!(self.names(), ["v2/vault.bind", "v2/vault.sgv", "vault.sgv"].map(String::from).to_vec());
+        assert!(is_marker(&self.folder.join(FILE)));
+        assert_eq!(self.header(&self.new_dir()).version, VERSION);
+    }
+}
+
+fn slots_json(h: &Header, kind: &str) -> String {
+    serde_json::to_string(slot(h, kind).unwrap()).unwrap()
+}
+
+// ---- ADR 0035 ----
+
+#[test]
+fn a_0_1_0_vault_keeps_its_exact_password_and_pin_and_is_left_where_it_is() {
+    let old = Old::new("exact");
+    let v = old.start();
+    assert_eq!(v.status(), VaultStatus::PinReady);
+    assert!(matches!(v.unlock_pin(&s(OLD_PIN_NFC)), Err(Error::Auth(_))), "never normalised");
+    v.unlock_pin(&s(OLD_PIN)).unwrap();
+    assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
+    drop(v);
+    let v = old.start();
+    assert!(matches!(v.unlock(&s(OLD_PASSWORD_NFC)), Err(Error::Auth(_))), "never normalised");
+    v.unlock(&s(OLD_PASSWORD)).unwrap();
+    // Saving and a new recovery code leave it a version 1 vault under the same rules.
+    v.set("vault/more", &s("more")).unwrap();
+    v.new_recovery_code(&s(OLD_PASSWORD)).unwrap();
+    assert_eq!(old.header(&old.folder).version, LEGACY);
+    assert!(!old.new_dir().exists());
+    assert!(!String::from_utf8_lossy(&std::fs::read(old.folder.join(FILE)).unwrap()).contains("nfc"));
+    old.start().unlock_pin(&s(OLD_PIN)).unwrap();
+}
+
+#[test]
+fn newly_chosen_credentials_are_the_same_however_they_are_typed() {
+    let w = Old::empty("nfc");
+    let v = w.start();
+    // Ten code points typed, nine characters: the length is counted after NFC.
+    assert!(matches!(v.create(&s("cafe\u{301} 1234"), false), Err(Error::Invalid(_))));
+    v.create(&s("cafe\u{301} 12345"), false).unwrap();
+    assert!(w.header(&w.new_dir()).password_nfc);
+    for typed in ["caf\u{e9} 12345", "cafe\u{301} 12345"] {
+        w.start().unlock(&s(typed)).unwrap();
+    }
+    // Case, spaces and compatibility forms stay apart.
+    for typed in ["Caf\u{e9} 12345", "caf\u{e9} 12345 ", "caf\u{e9} \u{ff11}2345", "cafe 12345"] {
+        let again = w.start();
+        assert!(matches!(again.unlock(&s(typed)), Err(Error::Auth(_))), "{typed:?}");
+    }
+    // Four code points, but three characters once composed: too short for a PIN.
+    assert!(matches!(v.set_pin(&s("e\u{301}12")), Err(Error::Invalid(_))));
+    assert!(matches!(v.set_pin(&s("cafe\u{301} 12345")), Err(Error::Invalid(_))), "the master password");
+    v.set_pin(&s(OLD_PIN)).unwrap();
+    let again = w.start();
+    again.unlock_pin(&s(OLD_PIN_NFC)).unwrap();
+    again.lock();
+    again.unlock_pin(&s(OLD_PIN)).unwrap();
+    // After a lock in memory too (the master password first).
+    let first = w.start_with(VaultRules::default());
+    first.unlock(&s("caf\u{e9} 12345")).unwrap();
+    first.lock();
+    first.unlock_pin(&s(OLD_PIN_NFC)).unwrap();
+    first.lock();
+    first.unlock_pin(&s(OLD_PIN)).unwrap();
+}
+
+#[test]
+fn a_legacy_password_typed_either_way_can_t_become_the_pin() {
+    let old = Old::new("pin-is-password");
+    let v = old.open();
+    let before = old.snapshot();
+    for typed in [OLD_PASSWORD, OLD_PASSWORD_NFC] {
+        assert!(matches!(v.set_pin(&s(typed)), Err(Error::Invalid(_))), "{typed:?}");
+    }
+    assert_eq!(old.snapshot(), before, "a refusal moves nothing");
+    // Nor a PIN the new master password, however it is typed.
+    v.set_pin(&s("long pin \u{e9} here")).unwrap();
+    let again = v.change_password(&s(OLD_PASSWORD), &s("long pin e\u{301} here"));
+    assert!(matches!(again, Err(Error::Invalid(_))));
+}
+
+// ---- ADR 0036 ----
+
+#[test]
+fn a_new_pin_moves_the_vault_and_leaves_the_password_exactly_as_it_was() {
+    let old = Old::new("pin-change");
+    let v = old.open();
+    let was = old.header(&old.folder);
+    assert!(v.moves_on_new_credential());
+    v.set_pin(&s("n\u{303}e\u{301}w pin")).unwrap();
+    assert!(!v.moves_on_new_credential());
+    let now = old.header(&old.new_dir());
+    assert_eq!(slots_json(&now, PASSWORD), slots_json(&was, PASSWORD));
+    assert_eq!(slots_json(&now, RECOVERY), slots_json(&was, RECOVERY));
+    assert_eq!((&now.id, now.password_nfc), (&was.id, false));
+    assert!(old.new_dir().join(START_PIN).exists());
+    assert!(!old.folder.join(START_PIN).exists() && !old.folder.join(BIND).exists());
+    assert!(!old.new_dir().join(RETIRE).exists());
+    v.set("vault/after", &s("after")).unwrap();
+
+    let v = old.start();
+    assert!(matches!(v.unlock_pin(&s(OLD_PIN)), Err(Error::Auth(_))), "the old PIN is gone");
+    v.unlock_pin(&s("\u{f1}\u{e9}w pin")).unwrap();
+    assert_eq!(v.get("vault/after").unwrap(), Some(s("after")));
+    let v = old.start();
+    assert!(matches!(v.unlock(&s(OLD_PASSWORD_NFC)), Err(Error::Auth(_))));
+    v.unlock(&s(OLD_PASSWORD)).unwrap();
+    v.check_recovery_code(&s(CODE)).unwrap();
+}
+
+#[test]
+fn a_new_master_password_moves_the_vault_and_the_legacy_pin_stays_exact() {
+    let old = Old::new("password-change");
+    let v = old.open();
+    v.change_password(&s(OLD_PASSWORD), &s("a brand ne\u{301}w master")).unwrap();
+    v.set("vault/after", &s("after")).unwrap();
+    assert_eq!(
+        old.names(),
+        ["v2/vault.bind", "v2/vault.pin", "v2/vault.sgv", "vault.sgv"].map(String::from).to_vec()
+    );
+    let v = old.start();
+    assert!(matches!(v.unlock_pin(&s(OLD_PIN_NFC)), Err(Error::Auth(_))), "still the exact bytes");
+    v.unlock_pin(&s(OLD_PIN)).unwrap();
+    assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
+    let v = old.start();
+    assert!(v.unlock(&s(OLD_PASSWORD)).is_err());
+    v.unlock(&s("a brand n\u{e9}w master")).unwrap();
+    assert_eq!(v.get("vault/after").unwrap(), Some(s("after")));
+    // And after a lock in memory.
+    let v = old.start_with(VaultRules::default());
+    v.unlock(&s("a brand n\u{e9}w master")).unwrap();
+    v.lock();
+    assert!(v.unlock_pin(&s(OLD_PIN_NFC)).is_err());
+    v.unlock_pin(&s(OLD_PIN)).unwrap();
+}
+
+#[test]
+fn a_recovery_code_moves_an_old_vault_and_goes_on_working() {
+    let old = Old::new("recovery");
+    let v = old.start();
+    v.restore(&s(CODE), &s("recovered cafe\u{301}")).unwrap();
+    assert_eq!(v.get("vault/example").unwrap(), Some(s("example value")));
+    old.assert_moved();
+    let v = old.start();
+    v.unlock(&s("recovered caf\u{e9}")).unwrap();
+    v.check_recovery_code(&s(CODE)).unwrap();
+}
+
+#[test]
+fn what_0_1_0_writes_or_removes_after_the_move_changes_nothing_here() {
+    let old = Old::new("old-writer");
+    let v = old.open();
+    v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    // A 0.1.0 still running saves again: its vault, binding file and PIN at the old place.
+    old.write_old_files();
+    let outside = |all: Vec<(String, Vec<u8>)>| {
+        all.into_iter().filter(|(n, _)| !n.starts_with("v2/")).collect::<Vec<_>>()
+    };
+    let theirs = outside(old.snapshot());
+    let again = old.start();
+    again.unlock(&s("a new master password")).unwrap();
+    again.set("vault/new", &s("new")).unwrap();
+    assert_eq!(outside(old.snapshot()), theirs, "left alone");
+    // Or removes them.
+    for (name, _) in FIXTURES {
+        std::fs::remove_file(old.folder.join(name)).unwrap();
+    }
+    let again = old.start();
+    again.unlock(&s("a new master password")).unwrap();
+    again.set("vault/newer", &s("newer")).unwrap();
+    assert_eq!(again.get("vault/new").unwrap(), Some(s("new")));
+}
+
+#[test]
+fn a_moved_vault_that_is_damaged_or_gone_is_reported_and_no_older_copy_opens() {
+    let old = Old::new("damaged");
+    old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    old.write_old_files();
+    let file = old.new_dir().join(FILE);
+    std::fs::write(&file, b"damaged").unwrap();
+    for gone in [false, true] {
+        if gone {
+            std::fs::remove_file(&file).unwrap();
+        }
+        let v = old.start();
+        assert_eq!(v.status(), VaultStatus::Damaged);
+        assert!(v.unlock(&s(OLD_PASSWORD)).is_err());
+        assert!(v.unlock_pin(&s(OLD_PIN)).is_err());
+        assert!(v.restore(&s(CODE), &s("another password")).is_err());
+        assert!(!v.is_open());
+    }
+}
+
+#[test]
+fn an_instance_that_had_the_old_vault_open_never_writes_after_another_moved_it() {
+    let old = Old::new("two");
+    let (a, b) = (old.open(), old.open());
+    a.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    let after = old.snapshot();
+    for e in [
+        b.change_password(&s(OLD_PASSWORD), &s("b's master password")).unwrap_err(),
+        b.set_pin(&s("b's pin")).unwrap_err(),
+        b.set("vault/b", &s("b")).unwrap_err(),
+        b.clear_pin().unwrap_err(),
+    ] {
+        assert_eq!(e.to_string(), Error::Store(CHANGED.into()).to_string());
+    }
+    b.set_rules(at_start());
+    assert_eq!(old.snapshot(), after);
+}
+
+#[test]
+fn of_two_moves_at_once_only_one_happens() {
+    for _ in 0..8 {
+        let old = Old::new("race");
+        let (a, b) = (old.open(), old.open());
+        let (one, two) = std::thread::scope(|t| {
+            let one = t.spawn(|| a.change_password(&s(OLD_PASSWORD), &s("first master password")));
+            let two = t.spawn(|| b.change_password(&s(OLD_PASSWORD), &s("second master password")));
+            (one.join().unwrap(), two.join().unwrap())
+        });
+        assert!(one.is_ok() != two.is_ok(), "{one:?} {two:?}");
+        let winner = if one.is_ok() { "first master password" } else { "second master password" };
+        old.start().unlock(&s(winner)).unwrap();
+        assert!(!old.names().iter().any(|n| n.starts_with("v2.new-")));
+    }
+}
+
+#[test]
+fn a_move_that_can_t_be_made_changes_nothing() {
+    for mode in [SHARED, REFUSES] {
+        let old = Old::new("cannot");
+        let v = old.open();
+        let before = old.snapshot();
+        old.binding.mode.store(mode, SeqCst);
+        assert!(v.change_password(&s(OLD_PASSWORD), &s("a new master password")).is_err());
+        assert!(v.set_pin(&s("new pin")).is_err());
+        if mode == REFUSES {
+            assert!(v.restore(&s(CODE), &s("a new master password")).is_err());
+        }
+        assert_eq!(old.snapshot(), before);
+        assert!(!old.new_dir().exists());
+        v.set("vault/still", &s("still")).unwrap();
+        old.start().unlock(&s(OLD_PASSWORD)).unwrap();
+    }
+}
+
+#[test]
+fn a_move_stopped_before_it_is_made_leaves_the_old_vault_and_is_cleared_away() {
+    let old = Old::new("before");
+    let staging = old.folder.join("v2.new-0011223344556677");
+    std::fs::create_dir_all(&staging).unwrap();
+    std::fs::write(staging.join(FILE), b"half written").unwrap();
+    let v = old.start();
+    assert!(!staging.exists() && !old.new_dir().exists());
+    v.unlock(&s(OLD_PASSWORD)).unwrap();
+}
+
+#[test]
+fn a_move_stopped_after_it_is_made_finishes_retiring_the_old_files() {
+    let old = Old::new("after");
+    old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    // As if stopped right after the rename: the old files still there, still to be retired.
+    old.write_old_files();
+    let id = old.header(&old.folder).id;
+    std::fs::write(old.new_dir().join(RETIRE), id).unwrap();
+    let v = old.start();
+    assert!(!old.folder.join(START_PIN).exists() && !old.folder.join(BIND).exists());
+    assert!(is_marker(&old.folder.join(FILE)));
+    assert!(!old.new_dir().join(RETIRE).exists());
+    v.unlock(&s("a new master password")).unwrap();
+    // Another vault's files there are not this one's to retire.
+    old.write_old_files();
+    std::fs::write(old.new_dir().join(RETIRE), "another vault").unwrap();
+    old.start();
+    assert_eq!(std::fs::read(old.folder.join(FILE)).unwrap(), FIXTURES[0].1);
+    assert!(old.folder.join(BIND).exists());
+}
+
+#[test]
+fn account_unlock_moves_with_items_of_its_own() {
+    let old = Old::new("account");
+    old.open().enable_os_unlock().unwrap();
+    let v = old.start();
+    v.unlock_with_account().unwrap();
+    let sealed = |h: &Header| B64.decode(slot(h, OS).unwrap().sealed.as_deref().unwrap()).unwrap();
+    let old_os = sealed(&old.header(&old.folder));
+    let old_b = std::fs::read(old.folder.join(BIND)).unwrap();
+    v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    assert_ne!(sealed(&old.header(&old.new_dir())), old_os);
+    assert_ne!(std::fs::read(old.new_dir().join(BIND)).unwrap(), old_b);
+    assert_eq!(*old.binding.forgotten.lock().unwrap(), [old_os, old_b], "only the old vault's items");
+    old.start().unlock_with_account().unwrap();
+}
+
+#[test]
+fn a_moved_vault_is_this_account_s_alone() {
+    let old = Old::new("private");
+    old.open().change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    let new = old.new_dir();
+    for p in [new.clone(), new.join(FILE), new.join(BIND), new.join(START_PIN), old.folder.join(FILE)] {
+        assert_eq!(shellglow_osbind::access(&p).unwrap(), Access::Private, "{p:?}");
+    }
+}
+
+#[test]
+fn wrong_pins_are_counted_in_the_moved_vault_s_own_file() {
+    let old = Old::new("count");
+    old.open().set_pin(&s("new pin")).unwrap();
+    // A start each time, so the in-app wait doesn't come between.
+    for _ in 0..3 {
+        assert!(old.start().unlock_pin(&s("wrong pin")).is_err());
+    }
+    let file: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(old.new_dir().join(START_PIN)).unwrap()).unwrap();
+    assert_eq!((file["wrong"].as_u64(), file["nfc"].as_bool()), (Some(3), Some(true)));
+    for _ in 0..2 {
+        assert!(old.start().unlock_pin(&s("wrong pin")).is_err());
+    }
+    assert!(!old.new_dir().join(START_PIN).exists());
+}
+
+#[test]
+fn a_new_vault_is_made_in_its_own_folder_with_the_marker_at_the_old_place() {
+    let w = Old::empty("fresh");
+    w.start().create(&s("a new master password"), true).unwrap();
+    w.assert_moved();
+    assert_eq!(w.start().status(), VaultStatus::Locked);
+}
+
+#[test]
+fn replacing_an_old_vault_sets_it_aside_with_nothing_of_its_pin_left() {
+    let old = Old::new("replace");
+    old.start().replace(&s("a new master password"), false).unwrap();
+    let names = old.names();
+    assert_eq!(names.iter().filter(|n| n.contains(".set-aside-")).count(), 2, "{names:?}");
+    assert!(!old.folder.join(START_PIN).exists() && is_marker(&old.folder.join(FILE)), "{names:?}");
+    old.start().unlock(&s("a new master password")).unwrap();
+}
+
+/// The real binding of this computer: DPAPI on Windows; on Linux `systemd-creds --user`, or the Secret Service,
+/// which the test machine has to offer.
+#[test]
+#[cfg_attr(not(windows), ignore = "needs systemd-creds --user or a Secret Service")]
+fn an_old_vault_tied_by_this_computer_s_binding_moves() {
+    let old = Old::new("system");
+    let system = Arc::new(shellglow_osbind::SystemBindings);
+    let real = system.best().unwrap();
+    // The fixture's B, sealed for this account, as 0.1.0 on this computer would have kept it.
+    let b = old.binding.open(FIXTURES[1].1).unwrap();
+    let (dek, entries) = {
+        let v = old.open();
+        let state = guard(&v.state);
+        let Inner::Open(o) = &state.inner else { unreachable!("just opened") };
+        (o.dek.clone(), o.entries.clone())
+    };
+    let mut header = old.header(&old.folder);
+    header.binding = real.kind().name().into();
+    let (account, machine) = (system.account().unwrap(), system.machine().unwrap());
+    header.owner = B64.encode(owner_tag(&b, &account, &machine).unwrap());
+    std::fs::write(old.folder.join(FILE), encode_file(&dek, &b, &header, &entries).unwrap()).unwrap();
+    std::fs::write(old.folder.join(BIND), real.seal(&b).unwrap()).unwrap();
+    std::fs::remove_file(old.folder.join(START_PIN)).unwrap();
+
+    let start = || {
+        let place = VaultPlace::testing(&old.folder, system.clone());
+        let v = VaultFile::new(place, old.clock.clone(), at_start());
+        assert!(matches!(v.check(), VaultStatus::Locked | VaultStatus::PinReady));
+        v
+    };
+    let v = start();
+    v.unlock(&s(OLD_PASSWORD)).unwrap();
+    v.enable_os_unlock().unwrap();
+    v.change_password(&s(OLD_PASSWORD), &s("a new master password")).unwrap();
+    assert!(is_marker(&old.folder.join(FILE)) && !old.folder.join(BIND).exists());
+    start().unlock(&s("a new master password")).unwrap();
+    start().unlock_with_account().unwrap();
+}

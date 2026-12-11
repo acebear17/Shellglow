@@ -24,7 +24,13 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
+use unicode_normalization::{IsNormalized, UnicodeNormalization, is_nfc_quick};
 use zeroize::Zeroizing;
+
+#[path = "vaultmove.rs"]
+mod vaultmove;
+pub use vaultmove::CANNOT_MOVE;
+use vaultmove::{CHANGED, is_marker};
 
 /// The vault, in the account's own folder.
 pub const FILE: &str = "vault.sgv";
@@ -33,7 +39,9 @@ pub const BIND: &str = "vault.bind";
 /// Held while the vault's files are replaced, so two copies of Shellglow never write at once.
 const LOCK: &str = "vault.lock";
 const MAGIC: &[u8; 8] = b"SGVAULT1";
-const VERSION: u32 = 1;
+/// The version Shellglow 0.1.0 writes, kept where it is until a credential is chosen anew (ADR 0035, 0036).
+const LEGACY: u32 = 1;
+const VERSION: u32 = 2;
 /// Larger isn't a vault Shellglow wrote.
 const MOST_BYTES: u64 = 64 * 1024 * 1024;
 const MOST_ENTRIES: u32 = 100_000;
@@ -186,6 +194,41 @@ struct Header {
     binding: String,
     owner: String,
     slots: Vec<Slot>,
+    /// The master password is used in its NFC form (ADR 0035). Never in a version 1 file, whose password is
+    /// the exact bytes typed.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    password_nfc: bool,
+}
+
+/// A newly chosen master password or PIN as it is used: Unicode NFC (ADR 0035), nothing else changed.
+#[must_use]
+pub fn new_credential(typed: &Secret) -> Secret {
+    let text = typed.expose();
+    if is_nfc_quick(text.chars()) == IsNormalized::Yes {
+        return typed.clone();
+    }
+    // NFC is at most three times as long in UTF-8: never grown, so no part-copy is left behind.
+    let mut out = Zeroizing::new(String::with_capacity(text.len().saturating_mul(3)));
+    out.extend(text.nfc());
+    Secret::new(std::mem::take(&mut *out))
+}
+
+/// What is typed, under the input rule of the credential it is tried against.
+fn ruled(typed: &Secret, nfc: bool) -> Secret {
+    if nfc { new_credential(typed) } else { typed.clone() }
+}
+
+/// The ways the same text may have been typed: for telling a PIN and a master password kept exactly apart.
+fn forms(typed: &Secret) -> Vec<Secret> {
+    let mut out = vec![typed.clone()];
+    let mut nfd = Zeroizing::new(String::with_capacity(typed.expose().len().saturating_mul(4)));
+    nfd.extend(typed.expose().nfd());
+    for form in [new_credential(typed), Secret::new(std::mem::take(&mut *nfd))] {
+        if !out.contains(&form) {
+            out.push(form);
+        }
+    }
+    out
 }
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -234,10 +277,13 @@ fn parse(bytes: &[u8]) -> Result<Parsed> {
         .and_then(|v| v.get("version").and_then(serde_json::Value::as_u64));
     match version {
         Some(v) if v > u64::from(VERSION) => return Err(Error::Unsupported(NEWER.into())),
-        Some(v) if v == u64::from(VERSION) => {}
+        Some(v) if v == u64::from(LEGACY) || v == u64::from(VERSION) => {}
         _ => return Err(crypto::changed()),
     }
     let header: Header = serde_json::from_slice(raw).map_err(|_| crypto::changed())?;
+    if header.version == LEGACY && header.password_nfc {
+        return Err(crypto::changed());
+    }
     Ok(Parsed {
         raw: raw.to_vec(),
         header,
@@ -472,10 +518,19 @@ struct PinKey {
     salt: [u8; KEY],
     kdf: Kdf,
     stretched: Key,
+    /// The PIN is used in its NFC form (ADR 0035).
+    nfc: bool,
+}
+
+impl PinKey {
+    fn copy(&self) -> Self {
+        Self { salt: self.salt, kdf: self.kdf, stretched: self.stretched.clone(), nfc: self.nfc }
+    }
 }
 
 /// Locked after an auto-lock with a PIN: the DEK and B, wrapped in memory under a key from the PIN and R.
 struct Wrapped {
+    nfc: bool,
     salt: [u8; KEY],
     kdf: Kdf,
     r: Key,
@@ -534,6 +589,9 @@ struct StartPin {
     sealed: String,
     commit: String,
     check: String,
+    /// The PIN is used in its NFC form (ADR 0035).
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    nfc: bool,
 }
 
 /// Larger isn't a file Shellglow wrote.
@@ -558,7 +616,7 @@ fn wait_after(wrong: u32) -> u64 {
 
 /// A new binding: its kind's name, B, and B sealed by it (none for a vault without one).
 /// What the open vault holds for wrapping its key anew: header, B, the DEK and the PIN's hardened form.
-type Rewrap = (Header, Zeroizing<Vec<u8>>, Key, Option<([u8; KEY], Kdf, Key)>);
+type Rewrap = (Header, Zeroizing<Vec<u8>>, Key, Option<PinKey>);
 
 type NewBinding = (String, Zeroizing<Vec<u8>>, Option<Vec<u8>>);
 
@@ -648,12 +706,11 @@ fn refusal(status: &VaultStatus) -> Error {
 
 impl VaultFile {
     pub fn new(place: VaultPlace, clock: Arc<dyn Clock>, rules: VaultRules) -> Self {
-        let inner = if place.folder.join(FILE).exists() { Inner::Locked } else { Inner::Missing };
-        Self {
+        let mut vault = Self {
             place,
             clock,
             state: Mutex::new(State {
-                inner,
+                inner: Inner::Missing,
                 refused: None,
                 rules,
                 wrong: 0,
@@ -665,11 +722,16 @@ impl VaultFile {
             slow: Mutex::new(()),
             writing: Mutex::new(()),
             start_writing: Mutex::new(()),
+        };
+        // A moved vault that is gone is still there to be reported.
+        if vault.path().exists() || vault.moved() && !vault.has_set_aside() {
+            vault.state.get_mut().unwrap_or_else(PoisonError::into_inner).inner = Inner::Locked;
         }
+        vault
     }
 
     fn path(&self) -> PathBuf {
-        self.place.folder.join(FILE)
+        self.dir().join(FILE)
     }
 
     fn now(&self) -> (i64, Duration) {
@@ -807,7 +869,7 @@ impl VaultFile {
 
     fn newest_set_aside(&self) -> Option<PathBuf> {
         let prefix = format!("{FILE}.set-aside-");
-        std::fs::read_dir(&self.place.folder)
+        std::fs::read_dir(self.dir())
             .ok()?
             .filter_map(|e| e.ok())
             .filter(|e| e.file_type().is_ok_and(|t| t.is_file()))
@@ -825,9 +887,20 @@ impl VaultFile {
     fn clear_leftovers(&self) {
         let _w = guard(&self.writing);
         // Another copy of Shellglow may be writing one of them right now.
-        let Ok((_held, locked)) = self.hold_files() else { return };
+        if self.moved() {
+            let Ok((_old, locked)) = self.hold_files(&self.place.folder) else { return };
+            if locked {
+                self.clear_staging();
+            }
+            self.retire();
+        }
+        let dir = self.dir();
+        let Ok((_held, locked)) = self.hold_files(&dir) else { return };
+        if locked && dir == self.place.folder {
+            self.clear_staging();
+        }
         let _start = guard(&self.start_writing);
-        let Ok(entries) = std::fs::read_dir(&self.place.folder) else { return };
+        let Ok(entries) = std::fs::read_dir(&dir) else { return };
         // Where files can't be locked, another copy may be writing a start-up PIN: those are left alone.
         let swept: &[&str] = if locked { &[FILE, BIND, START_PIN] } else { &[FILE, BIND] };
         let prefixes: Vec<_> = swept.iter().map(|n| format!("{n}.")).collect();
@@ -903,10 +976,19 @@ impl VaultFile {
 
     /// Check 1 is where the folder came from: [`VaultPlace::system`] is this account's own (ADR 0020 D1).
     fn inspect(&self) -> std::result::Result<Ready, VaultStatus> {
-        let path = self.path();
+        let dir = self.dir();
+        let moved = dir != self.place.folder;
+        let path = dir.join(FILE);
         let meta = match std::fs::symlink_metadata(&path) {
             Ok(m) => m,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(VaultStatus::Missing),
+            // A moved vault that is gone is reported, never made up for with an older copy (ADR 0036).
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                return Err(if moved && !self.has_set_aside() {
+                    VaultStatus::Damaged
+                } else {
+                    VaultStatus::Missing
+                });
+            }
             // Kept from this account: another one's (a profile copied with its owner and access list).
             Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
                 return Err(VaultStatus::OtherAccount);
@@ -917,7 +999,11 @@ impl VaultFile {
         if !meta.is_file() {
             return Err(VaultStatus::OtherAccount);
         }
-        for (p, folder) in [(self.place.folder.as_path(), true), (path.as_path(), false)] {
+        if moved && !std::fs::symlink_metadata(&dir).is_ok_and(|m| m.is_dir()) {
+            return Err(VaultStatus::OtherAccount);
+        }
+        let places = [(self.place.folder.as_path(), true), (dir.as_path(), true), (path.as_path(), false)];
+        for (p, folder) in places {
             match shellglow_osbind::access(p) {
                 Ok(Access::Private) => {}
                 Ok(Access::Wider) => {
@@ -931,7 +1017,7 @@ impl VaultFile {
                 Err(e) => return Err(VaultStatus::Blocked(e.to_string())),
             }
         }
-        let parsed = self.read().map_err(|e| match e {
+        let parsed = self.read_in(&dir).map_err(|e| match e {
             Error::Io(e) if e.kind() == std::io::ErrorKind::PermissionDenied => VaultStatus::OtherAccount,
             Error::Io(e) => VaultStatus::Blocked(e.to_string()),
             Error::Unsupported(_) => VaultStatus::Newer,
@@ -947,7 +1033,7 @@ impl VaultFile {
         } else {
             let kind = BindingKind::from_name(&h.binding).ok_or(VaultStatus::OtherAccount)?;
             let binding = self.place.bindings.of(kind).map_err(|e| binding_error(&e))?;
-            let sealed = match std::fs::read(self.place.folder.join(BIND)) {
+            let sealed = match std::fs::read(dir.join(BIND)) {
                 Ok(b) => b,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(VaultStatus::OtherAccount),
                 Err(e) => return Err(VaultStatus::Blocked(e.to_string())),
@@ -972,7 +1058,7 @@ impl VaultFile {
     }
 
     fn read(&self) -> Result<Parsed> {
-        read_file(&self.path())
+        self.read_in(&self.dir())
     }
 }
 
@@ -1024,7 +1110,7 @@ impl VaultFile {
 
     fn check_password(&self, password: &Secret) -> Result<()> {
         let min = guard(&self.state).rules.min_password.max(self.place.least_password);
-        if password.expose().chars().count() < min {
+        if new_credential(password).expose().chars().count() < min {
             return Err(Error::Invalid(format!("the master password needs at least {min} characters")));
         }
         Ok(())
@@ -1046,7 +1132,8 @@ impl VaultFile {
         }
     }
 
-    /// A header for a new password over `dek`, keeping the other slots given.
+    /// A header for a password over `dek`, keeping the other slots given. `password` is already in the form
+    /// the header's input rule says.
     fn with_password(&self, h: &mut Header, password: &Secret, bound: &[u8], dek: &Key) -> Result<()> {
         h.kdf = self.profile();
         h.salt = B64.encode(*crypto::random::<KEY>()?);
@@ -1100,8 +1187,9 @@ impl VaultFile {
             binding,
             owner: B64.encode(owner_tag(&bound, &account, &machine)?),
             slots: Vec::new(),
+            password_nfc: true,
         };
-        self.with_password(&mut h, password, &bound, &dek)?;
+        self.with_password(&mut h, &new_credential(password), &bound, &dek)?;
         let code = if recovery && guard(&self.state).rules.allow_recovery {
             let code = crypto::random::<KEY>()?;
             let kek = crypto::derive(code.as_ref(), &fixed::<KEY>(&h.id)?, "shellglow/vault/v1/recovery")?;
@@ -1117,22 +1205,34 @@ impl VaultFile {
         let bytes = encode_file(&opened.dek, &opened.bound, &opened.header, &opened.entries)?;
         let print = key_print(&opened.dek, &opened.header.id)?;
         let _w = guard(&self.writing);
-        let _held = self.hold_files()?;
+        let _old = self.hold_files(&self.place.folder)?;
+        // A new vault always has its own folder: written there when there is one, installed whole when not.
+        let there = self.moved();
+        let target = self.new_folder();
+        let _held = if there { Some(self.hold_files(&target)?) } else { None };
         // Another copy of Shellglow may have made one meanwhile: its recovery code must keep opening it.
         if !replacing && self.path().exists() {
             return Err(Error::Invalid("there already is a vault".into()));
         }
         let moved = if replacing { self.put_aside()? } else { Vec::new() };
         let written = (|| -> Result<()> {
-            match &fresh.sealed {
-                Some(sealed) => write_atomic(&self.place.folder, BIND, sealed)?,
-                None => remove_if_there(&self.place.folder.join(BIND))?,
+            if there {
+                match &fresh.sealed {
+                    Some(sealed) => write_atomic(&target, BIND, sealed)?,
+                    None => remove_if_there(&target.join(BIND))?,
+                }
+                return write_atomic(&target, FILE, &bytes);
             }
-            write_atomic(&self.place.folder, FILE, &bytes)
+            let mut files: Vec<(&str, &[u8])> = vec![(FILE, &bytes)];
+            if let Some(sealed) = &fresh.sealed {
+                files.push((BIND, sealed));
+            }
+            self.install(&files, |dir| self.verify(dir, &opened.dek, &opened.bound, &opened.entries))
         })();
         // Locked while the password was hardened: the new vault isn't opened behind the lock. Checked and opened
         // under one hold of the state, so no lock comes in between.
         let mut s = guard(&self.state);
+        let installed = !there && written.is_ok();
         let written = written.and_then(|()| {
             if s.seen.is_some() && !matches!(s.inner, Inner::Open(_)) {
                 Err(Error::Denied(NOT_THE_SAME.into()))
@@ -1143,8 +1243,12 @@ impl VaultFile {
         if let Err(e) = written {
             drop(s);
             // The old files go back where they were; nothing of the new one is left.
-            let _ = remove_if_there(&self.path());
-            let _ = remove_if_there(&self.place.folder.join(BIND));
+            if installed {
+                let _ = std::fs::remove_dir_all(&target);
+            } else if there {
+                let _ = remove_if_there(&target.join(FILE));
+                let _ = remove_if_there(&target.join(BIND));
+            }
             for (from, to) in moved.iter().rev() {
                 let _ = std::fs::rename(to, from);
             }
@@ -1155,6 +1259,7 @@ impl VaultFile {
         s.refused = None;
         drop(s);
         fresh.keep();
+        self.mark_old_place();
         // A PIN of a vault set aside opens nothing here.
         self.forget_start();
         Ok(code)
@@ -1199,7 +1304,8 @@ impl VaultFile {
         let h = &ready.parsed.header;
         self.same_vault(h)?;
         let password_slot = slot(h, PASSWORD).ok_or_else(crypto::changed)?;
-        let stretched = crypto::stretch(password.expose().as_bytes(), &fixed::<KEY>(&h.salt)?, h.kdf)?;
+        let typed = ruled(password, h.password_nfc);
+        let stretched = crypto::stretch(typed.expose().as_bytes(), &fixed::<KEY>(&h.salt)?, h.kdf)?;
         let kek = password_key(&stretched, &ready.bound, h)?;
         let Some(dek) = open_slot(&kek, password_slot, h)? else {
             self.guessed(false);
@@ -1251,6 +1357,10 @@ impl VaultFile {
         }
         let parsed = read_file(&path)?;
         let h = &parsed.header;
+        // The new folder only ever holds the new version.
+        if self.moved() && h.version != VERSION {
+            return Err(crypto::changed());
+        }
         if !h.kdf.within(self.place.floor) {
             return Err(crypto::changed());
         }
@@ -1316,52 +1426,77 @@ impl VaultFile {
             .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()))
             .collect();
         header.slots.retain(|s| s.kind == RECOVERY);
-        self.with_password(&mut header, password, &bound, &dek)?;
+        header.version = VERSION;
+        header.password_nfc = true;
+        self.with_password(&mut header, &new_credential(password), &bound, &dek)?;
         self.prepare_folder()?;
         let mut opened = Opened { dek, bound, header, entries, master_at: self.now(), pin: None };
         opened.header.counter = opened.header.counter.saturating_add(1);
         // The new vault is written beside the old one first; the binding changes only once it is ready, and goes
         // back if the vault can't take the old one's place, so the old pair keeps opening with the password.
         let _w = guard(&self.writing);
-        let _held = self.hold_files()?;
+        let there = self.moved();
+        let home = self.dir();
+        let _held = self.hold_files(&home)?;
+        if there != self.moved() {
+            return Err(Error::Store(CHANGED.into()));
+        }
         // Another copy of Shellglow wrote meanwhile, or put another vault in its place: never written over.
-        let current = match self.read() {
+        let current = match self.read_in(&home) {
             Ok(on_disk) => Some(on_disk),
             // Recovery may use a set-aside copy when the live file is absent.
             Err(Error::Io(e)) if e.kind() == std::io::ErrorKind::NotFound => None,
             Err(e) => return Err(e),
         };
-        if let Some(on_disk) = current
+        if let Some(on_disk) = &current
             && (on_disk.header.id != opened.header.id || on_disk.header.counter >= opened.header.counter)
         {
-            return Err(Error::Store(
-                "another copy of Shellglow changed the vault; lock it and open it again".into(),
-            ));
+            return Err(Error::Store(CHANGED.into()));
         }
         let bytes = encode_file(&opened.dek, &opened.bound, &opened.header, &opened.entries)?;
-        let staged = Staged::new(&self.place.folder, FILE, &bytes)?;
-        let bind = self.place.folder.join(BIND);
-        let old_bind = match std::fs::read(&bind) {
-            Ok(b) => Some(b),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
-            Err(e) => return Err(e.into()),
-        };
-        match &fresh.sealed {
-            Some(sealed) => write_atomic(&self.place.folder, BIND, sealed)?,
-            None => remove_if_there(&bind)?,
-        }
-        if let Err(e) = staged.commit() {
-            let _ = match &old_bind {
-                Some(b) => write_atomic(&self.place.folder, BIND, b),
-                None => remove_if_there(&bind),
+        if there {
+            let staged = Staged::new(&home, FILE, &bytes)?;
+            let bind = home.join(BIND);
+            let old_bind = match std::fs::read(&bind) {
+                Ok(b) => Some(b),
+                Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+                Err(e) => return Err(e.into()),
             };
-            return Err(e);
+            match &fresh.sealed {
+                Some(sealed) => write_atomic(&home, BIND, sealed)?,
+                None => remove_if_there(&bind)?,
+            }
+            if let Err(e) = staged.commit() {
+                let _ = match &old_bind {
+                    Some(b) => write_atomic(&home, BIND, b),
+                    None => remove_if_there(&bind),
+                };
+                return Err(e);
+            }
+            fresh.keep();
+            old_items.extend(old_bind);
+        } else {
+            // A version 1 vault: installed in its own folder, the old files retired only once it is there.
+            let mut files: Vec<(&str, &[u8])> = vec![(FILE, &bytes)];
+            if current.is_some() {
+                files.push((vaultmove::RETIRE, opened.header.id.as_bytes()));
+            }
+            if let Some(sealed) = &fresh.sealed {
+                files.push((BIND, sealed));
+            }
+            self.install(&files, |dir| self.verify(dir, &opened.dek, &opened.bound, &opened.entries))?;
+            fresh.keep();
+            if current.is_some() {
+                // Retiring forgets the old binding's items itself.
+                old_items.clear();
+                self.retire();
+            } else {
+                self.mark_old_place();
+            }
         }
-        fresh.keep();
         drop(_held);
         drop(_w);
         // The old binding's items (login-keyring entries): B and the OS-unlock key have nothing left to open.
-        old_items.extend(old_bind);
         self.forget_raw(&old_kind, &old_items);
         self.saw(&opened.header, &opened.dek)?;
         {
@@ -1384,7 +1519,7 @@ impl VaultFile {
         }
         {
             let _w = guard(&self.writing);
-            let _held = self.hold_files()?;
+            let _held = self.hold_files(&self.dir())?;
             self.put_aside()?;
         }
         let mut s = guard(&self.state);
@@ -1398,10 +1533,12 @@ impl VaultFile {
         let stamp = self.clock.unix();
         let tag: String = crypto::random::<4>()?.iter().map(|b| format!("{b:02x}")).collect();
         let mut moved = Vec::new();
+        let dir = self.dir();
         for name in [FILE, BIND] {
-            let from = self.place.folder.join(name);
-            if from.exists() {
-                let to = self.place.folder.join(format!("{name}.set-aside-{stamp}-{tag}"));
+            let from = dir.join(name);
+            // The marker is no vault.
+            if from.exists() && !is_marker(&from) {
+                let to = dir.join(format!("{name}.set-aside-{stamp}-{tag}"));
                 if to.exists() {
                     return Err(Error::Store("a vault set aside earlier has the same name".into()));
                 }
@@ -1415,12 +1552,8 @@ impl VaultFile {
     /// Held while the vault's files are read, checked and replaced, so another copy of Shellglow (another
     /// profile, or a portable copy) waits instead of writing at the same moment. Released when dropped.
     /// The second value says whether it is really locked.
-    fn hold_files(&self) -> Result<(std::fs::File, bool)> {
-        let f = std::fs::OpenOptions::new()
-            .create(true)
-            .truncate(false)
-            .write(true)
-            .open(self.place.folder.join(LOCK))?;
+    fn hold_files(&self, dir: &Path) -> Result<(std::fs::File, bool)> {
+        let f = std::fs::OpenOptions::new().create(true).truncate(false).write(true).open(dir.join(LOCK))?;
         match f.lock() {
             Ok(()) => Ok((f, true)),
             // Some network home folders (NFS without a lock service) can't lock files at all. Writing still
@@ -1456,12 +1589,12 @@ impl VaultFile {
         let (header, bound, dek, pin) = {
             let s = guard(&self.state);
             let Inner::Open(o) = &s.inner else { return Err(refusal(&VaultStatus::Locked)) };
-            let pin = o.pin.as_ref().map(|p| (p.salt, p.kdf, p.stretched.clone()));
+            let pin = o.pin.as_ref().map(PinKey::copy);
             (o.header.clone(), o.bound.clone(), o.dek.clone(), pin)
         };
         let password_slot = slot(&header, PASSWORD).ok_or_else(crypto::changed)?;
-        let stretched =
-            crypto::stretch(password.expose().as_bytes(), &fixed::<KEY>(&header.salt)?, header.kdf)?;
+        let typed = ruled(password, header.password_nfc);
+        let stretched = crypto::stretch(typed.expose().as_bytes(), &fixed::<KEY>(&header.salt)?, header.kdf)?;
         if open_slot(&password_key(&stretched, &bound, &header)?, password_slot, &header)?.is_none() {
             self.guessed(false);
             return Err(Error::Auth("that password isn't right".into()));
@@ -1480,7 +1613,6 @@ impl VaultFile {
             return Err(Error::Denied("your organisation doesn't allow recovery codes".into()));
         }
         let (mut header, bound, old, pin) = self.master_again(password)?;
-        let pin = pin.map(|(salt, kdf, stretched)| PinKey { salt, kdf, stretched });
         // Unlocking with the account is carried over: its key is asked of the binding, and must open the slot.
         let account = match slot(&header, OS) {
             Some(os) => {
@@ -1495,7 +1627,9 @@ impl VaultFile {
             None => None,
         };
         let dek = crypto::random::<KEY>()?;
-        self.with_password(&mut header, password, &bound, &dek)?;
+        // The same password, so under the rule it already has.
+        let same = ruled(password, header.password_nfc);
+        self.with_password(&mut header, &same, &bound, &dek)?;
         let (kdf, salt) = (header.kdf, header.salt.clone());
         let password_slot =
             header.slots.into_iter().find(|s| s.kind == PASSWORD).ok_or_else(crypto::changed)?;
@@ -1526,28 +1660,47 @@ impl VaultFile {
     }
 
     /// A new master password; the contents aren't encrypted again, only the DEK is wrapped anew (ADR 0020 D2).
+    /// It is used in its NFC form from then on (ADR 0035); the PIN keeps the rule it was chosen under. A
+    /// version 1 vault moves to its own folder with it (ADR 0036).
     pub fn change_password(&self, old: &Secret, new: &Secret) -> Result<()> {
         let _one = guard(&self.slow);
         self.check_password(new)?;
+        let chosen = new_credential(new);
         let (mut header, bound, dek, pin) = self.master_again(old)?;
         // The PIN can't become the master password this way either.
-        if let Some((salt, kdf, stretched)) = pin {
-            let as_pin = crypto::stretch(new.expose().as_bytes(), &salt, kdf)?;
-            if crypto::same(as_pin.as_ref(), stretched.as_ref()) {
-                return Err(Error::Invalid("the master password can't be the PIN".into()));
+        if let Some(pin) = pin {
+            let tried = if pin.nfc { vec![chosen.clone()] } else { forms(new) };
+            for form in tried {
+                let as_pin = crypto::stretch(form.expose().as_bytes(), &pin.salt, pin.kdf)?;
+                if crypto::same(as_pin.as_ref(), pin.stretched.as_ref()) {
+                    return Err(Error::Invalid("the master password can't be the PIN".into()));
+                }
             }
         }
-        self.with_password(&mut header, new, &bound, &dek)?;
-        let (kdf, salt) = (header.kdf, header.salt.clone());
+        self.with_password(&mut header, &chosen, &bound, &dek)?;
+        let (version, kdf, salt) = (header.version, header.kdf, header.salt.clone());
         let slot = header.slots.into_iter().find(|s| s.kind == PASSWORD).ok_or_else(crypto::changed)?;
         // Into the header as it is now: what changed meanwhile stays.
-        self.update(move |h, _, _| {
+        let put = move |h: &mut Header| {
             h.kdf = kdf;
             h.salt = salt;
+            h.password_nfc = true;
             h.slots.retain(|s| s.kind != PASSWORD);
             h.slots.insert(0, slot);
+        };
+        if version == LEGACY {
+            self.move_with(|h, _| {
+                put(h);
+                Ok(())
+            })?;
+            self.sync_start();
             Ok(())
-        })
+        } else {
+            self.update(|h, _, _| {
+                put(h);
+                Ok(())
+            })
+        }
     }
 
     /// Adds the OS-unlock slot (ADR 0020 D2): a random key sealed by the same binding as B.
@@ -1660,31 +1813,41 @@ impl VaultFile {
             let Inner::Open(o) = &s.inner else { return Err(refusal(&VaultStatus::Locked)) };
             (s.rules, fixed::<KEY>(&o.header.salt)?, o.header.kdf, o.bound.clone(), o.header.clone())
         };
+        let chosen = new_credential(pin);
         if !rules.allow_pin {
             return Err(Error::Denied("your organisation doesn't allow a PIN".into()));
         }
         // Never below the least anyone may choose, whatever the rules say.
         let min = pin_min(rules);
-        if pin.expose().chars().count() < min {
+        if chosen.expose().chars().count() < min {
             return Err(Error::Invalid(format!("a PIN needs at least {min} characters")));
         }
         // Never the master password: tried as one, it mustn't open the vault.
         let password_slot = slot(&header, PASSWORD).ok_or_else(crypto::changed)?;
-        let as_master = crypto::stretch(pin.expose().as_bytes(), &salt, kdf)?;
-        if open_slot(&password_key(&as_master, &bound, &header)?, password_slot, &header)?.is_some() {
-            return Err(Error::Invalid("the PIN can't be the master password".into()));
+        let tried = if header.password_nfc { vec![chosen.clone()] } else { forms(pin) };
+        for form in tried {
+            let as_master = crypto::stretch(form.expose().as_bytes(), &salt, kdf)?;
+            if open_slot(&password_key(&as_master, &bound, &header)?, password_slot, &header)?.is_some() {
+                return Err(Error::Invalid("the PIN can't be the master password".into()));
+            }
         }
         let pin_salt = *crypto::random::<KEY>()?;
         let pin_kdf = self.profile();
-        let stretched = crypto::stretch(pin.expose().as_bytes(), &pin_salt, pin_kdf)?;
-        let chosen = PinKey { salt: pin_salt, kdf: pin_kdf, stretched };
-        // Kept in the vault first: if that can't be written, nothing changes.
-        self.update(|h, _, o| {
-            let kept = keep_pin_slot(&o.dek, h, &chosen)?;
+        let stretched = crypto::stretch(chosen.expose().as_bytes(), &pin_salt, pin_kdf)?;
+        let chosen = PinKey { salt: pin_salt, kdf: pin_kdf, stretched, nfc: true };
+        // Kept in the vault first: if that can't be written, nothing changes. A version 1 vault moves to its own
+        // folder with it, its password slot as it was (ADR 0036).
+        let put = |h: &mut Header, dek: &Key| -> Result<()> {
+            let kept = keep_pin_slot(dek, h, &chosen)?;
             h.slots.retain(|s| s.kind != PIN_KEPT);
             h.slots.push(kept);
             Ok(())
-        })?;
+        };
+        if header.version == LEGACY {
+            self.move_with(put)?;
+        } else {
+            self.update(|h, _, o| put(h, &o.dek))?;
+        }
         {
             let mut s = guard(&self.state);
             let Inner::Open(o) = &mut s.inner else { return Err(refusal(&VaultStatus::Locked)) };
@@ -1776,6 +1939,10 @@ impl VaultFile {
         let made = {
             let s = guard(&self.state);
             let Inner::Open(o) = &s.inner else { return };
+            // Another copy of Shellglow moved the vault: its files aren't this one's to write.
+            if self.home(o.header.version) != self.dir() {
+                return;
+            }
             let wanted = s.rules.allow_pin
                 && !s.rules.pin_first_open
                 // Without B a short PIN could be guessed from the file alone.
@@ -1798,10 +1965,11 @@ impl VaultFile {
 
     fn write_start(&self, file: &StartPin) -> Result<()> {
         // The same process lock as temporary-file cleanup, always before the instance lock.
-        let _held = self.hold_files()?;
+        let dir = self.dir();
+        let _held = self.hold_files(&dir)?;
         let _w = guard(&self.start_writing);
         let bytes = serde_json::to_vec(file)?;
-        write_atomic(&self.place.folder, START_PIN, &bytes)?;
+        write_atomic(&dir, START_PIN, &bytes)?;
         guard(&self.state).start = Some(StartInfo { since: file.since, wrong: file.wrong });
         Ok(())
     }
@@ -1809,13 +1977,13 @@ impl VaultFile {
     /// Removes the PIN-at-start file: from then on the master password opens Shellglow at start.
     fn forget_start(&self) {
         let _w = guard(&self.start_writing);
-        let _ = remove_if_there(&self.place.folder.join(START_PIN));
+        let _ = remove_if_there(&self.dir().join(START_PIN));
         guard(&self.state).start = None;
     }
 
     /// The PIN-at-start file, believed only when its check under B holds and it is this vault's.
     fn read_start(&self, bound: &[u8], id: &str) -> Option<StartPin> {
-        let path = self.place.folder.join(START_PIN);
+        let path = self.dir().join(START_PIN);
         let file = std::fs::File::open(path).ok()?;
         let mut bytes = Vec::new();
         std::io::Read::read_to_end(&mut std::io::Read::take(file, MOST_START_BYTES + 1), &mut bytes).ok()?;
@@ -1895,7 +2063,7 @@ impl VaultFile {
 
     /// The PIN in memory, after a lock in this run.
     fn unlock_wrapped(&self, pin: &Secret) -> Result<()> {
-        let (salt, kdf, r, nonce, sealed, commit, master_at) = {
+        let (salt, kdf, r, nonce, sealed, commit, master_at, nfc) = {
             let mut s = guard(&self.state);
             let alive = match &s.inner {
                 Inner::Wrapped(w) => self.pin_alive(&s, w),
@@ -1908,9 +2076,9 @@ impl VaultFile {
             let Inner::Wrapped(w) = &s.inner else {
                 return Err(Error::Denied("the master password is needed".into()));
             };
-            (w.salt, w.kdf, w.r.clone(), w.nonce, w.sealed.clone(), w.commit, w.master_at)
+            (w.salt, w.kdf, w.r.clone(), w.nonce, w.sealed.clone(), w.commit, w.master_at, w.nfc)
         };
-        let stretched = crypto::stretch(pin.expose().as_bytes(), &salt, kdf)?;
+        let stretched = crypto::stretch(ruled(pin, nfc).expose().as_bytes(), &salt, kdf)?;
         let key = pin_key(&stretched, &r, &salt)?;
         let commit_key = crypto::derive(key.as_ref(), &salt, "shellglow/vault/v1/pin-commit")?;
         let expected = crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?;
@@ -1954,7 +2122,7 @@ impl VaultFile {
             }
             return Err(Error::Denied("the master password is needed".into()));
         }
-        let pin = s.rules.allow_pin.then_some(PinKey { salt, kdf, stretched });
+        let pin = s.rules.allow_pin.then_some(PinKey { salt, kdf, stretched, nfc });
         if let Some(seen) = &mut s.seen {
             seen.counter = seen.counter.max(parsed.header.counter);
         }
@@ -1997,7 +2165,7 @@ impl VaultFile {
         let nonce = fixed::<NONCE>(&file.nonce)?;
         let sealed = B64.decode(&file.sealed).map_err(|_| crypto::changed())?;
         let commit = fixed::<MAC>(&file.commit)?;
-        let stretched = crypto::stretch(pin.expose().as_bytes(), &salt, file.kdf)?;
+        let stretched = crypto::stretch(ruled(pin, file.nfc).expose().as_bytes(), &salt, file.kdf)?;
         let key = start_key(&stretched, &ready.bound, &salt)?;
         let commit_key = crypto::derive(key.as_ref(), &salt, "shellglow/vault/v1/pin-start-commit")?;
         if !crypto::same(&crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?, &commit) {
@@ -2035,7 +2203,7 @@ impl VaultFile {
             header: ready.parsed.header,
             entries,
             master_at,
-            pin: Some(PinKey { salt, kdf: file.kdf, stretched }),
+            pin: Some(PinKey { salt, kdf: file.kdf, stretched, nfc: file.nfc }),
         };
         {
             let mut s = guard(&self.state);
@@ -2085,16 +2253,18 @@ impl VaultFile {
             let print = rekey.map(|k| key_print(k, &header.id)).transpose()?;
             (header, entries, bytes, print)
         };
-        let _held = self.hold_files()?;
-        // Another copy of Shellglow wrote a newer version meanwhile, or put another vault in its place: never
-        // write over either.
-        let on_disk = self.read()?;
-        if on_disk.header.id != header.id || on_disk.header.counter >= header.counter {
-            return Err(Error::Store(
-                "another copy of Shellglow changed the vault; lock it and open it again".into(),
-            ));
+        let home = self.home(header.version);
+        let _held = self.hold_files(&home)?;
+        // Another copy of Shellglow wrote a newer version meanwhile, put another vault in its place, or moved
+        // this one to the new folder: never write over any of those.
+        if home != self.dir() {
+            return Err(Error::Store(CHANGED.into()));
         }
-        write_atomic(&self.place.folder, FILE, &bytes)?;
+        let on_disk = self.read_in(&home)?;
+        if on_disk.header.id != header.id || on_disk.header.counter >= header.counter {
+            return Err(Error::Store(CHANGED.into()));
+        }
+        write_atomic(&home, FILE, &bytes)?;
         let mut s = guard(&self.state);
         if let Some(seen) = &mut s.seen
             && seen.id == header.id
@@ -2191,7 +2361,17 @@ fn wrap(pin: &PinKey, o: &Opened) -> Result<Wrapped> {
     let sealed = crypto::seal(&key, &nonce, &pin.salt, &plain)?;
     let commit_key = crypto::derive(key.as_ref(), &pin.salt, "shellglow/vault/v1/pin-commit")?;
     let commit = crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?;
-    Ok(Wrapped { salt: pin.salt, kdf: pin.kdf, r, nonce, sealed, commit, wrong: 0, master_at: o.master_at })
+    Ok(Wrapped {
+        nfc: pin.nfc,
+        salt: pin.salt,
+        kdf: pin.kdf,
+        r,
+        nonce,
+        sealed,
+        commit,
+        wrong: 0,
+        master_at: o.master_at,
+    })
 }
 
 /// The shortest PIN the rules allow, never below [`PIN_MIN`] nor above [`PIN_MOST_MIN`] (ADR 0027).
@@ -2206,12 +2386,16 @@ fn keep_pin_slot(dek: &Key, h: &Header, pin: &PinKey) -> Result<Slot> {
     let id = fixed::<KEY>(&h.id)?;
     let key = crypto::derive(dek.as_ref(), &id, "shellglow/vault/v1/pin-kept")?;
     let nonce = *crypto::random::<NONCE>()?;
-    let mut plain = Zeroizing::new(Vec::with_capacity(2 * KEY + 12));
+    let mut plain = Zeroizing::new(Vec::with_capacity(2 * KEY + 13));
     plain.extend_from_slice(&pin.salt);
     for n in [pin.kdf.m, pin.kdf.t, pin.kdf.p] {
         plain.extend_from_slice(&n.to_le_bytes());
     }
     plain.extend_from_slice(pin.stretched.as_ref());
+    // Only a PIN used in its NFC form says so: one kept by 0.1.0 reads back as the exact bytes typed.
+    if pin.nfc {
+        plain.push(1);
+    }
     let wrapped = crypto::seal(&key, &nonce, &[PIN_KEPT.as_bytes(), &id].concat(), &plain)?;
     let commit_key = crypto::derive(dek.as_ref(), &id, "shellglow/vault/v1/pin-kept-commit")?;
     let commit = crypto::mac(commit_key.as_ref(), &[PIN_KEPT.as_bytes(), &id, &nonce, &wrapped])?;
@@ -2243,8 +2427,13 @@ fn kept_pin(dek: &Key, h: &Header, floor: Kdf) -> Option<PinKey> {
         Some(u32::from_le_bytes(<[u8; 4]>::try_from(plain.get(KEY + at * 4..KEY + at * 4 + 4)?).ok()?))
     };
     let kdf = Kdf { m: word(0)?, t: word(1)?, p: word(2)? };
-    let stretched = Zeroizing::new(<[u8; KEY]>::try_from(plain.get(KEY + 12..)?).ok()?);
-    kdf.within(floor).then_some(PinKey { salt, kdf, stretched })
+    let stretched = Zeroizing::new(<[u8; KEY]>::try_from(plain.get(KEY + 12..2 * KEY + 12)?).ok()?);
+    let nfc = match plain.get(2 * KEY + 12..)? {
+        [] => false,
+        [1] => true,
+        _ => return None,
+    };
+    kdf.within(floor).then_some(PinKey { salt, kdf, stretched, nfc })
 }
 
 /// `K = HKDF-SHA-512(Argon2id(PIN) ‖ B)`: the key of the PIN-at-start file (ADR 0027).
@@ -2258,7 +2447,10 @@ fn start_key(stretched: &Key, bound: &[u8], salt: &[u8]) -> Result<Key> {
 /// The PIN-at-start file's check under B, over everything in it.
 fn start_check(bound: &[u8], p: &StartPin) -> Result<[u8; MAC]> {
     let id = fixed::<KEY>(&p.id)?;
-    let key = crypto::derive(bound, &id, "shellglow/vault/v1/pin-start-file")?;
+    // The input rule is part of the check, through the key it is made under.
+    let purpose =
+        if p.nfc { "shellglow/vault/v2/pin-start-file-nfc" } else { "shellglow/vault/v1/pin-start-file" };
+    let key = crypto::derive(bound, &id, purpose)?;
     let salt = fixed::<KEY>(&p.salt)?;
     let nonce = fixed::<NONCE>(&p.nonce)?;
     let commit = fixed::<MAC>(&p.commit)?;
@@ -2298,6 +2490,7 @@ fn seal_start(pin: &PinKey, bound: &[u8], dek: &Key, id: &str, since: i64) -> Re
         sealed: B64.encode(sealed),
         commit: B64.encode(commit),
         check: String::new(),
+        nfc: pin.nfc,
     };
     file.check = B64.encode(start_check(bound, &file)?);
     Ok(file)
@@ -2426,3 +2619,7 @@ impl Keychain for VaultFile {
 #[cfg(test)]
 #[path = "vaultfile_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "vaultmove_tests.rs"]
+mod move_tests;

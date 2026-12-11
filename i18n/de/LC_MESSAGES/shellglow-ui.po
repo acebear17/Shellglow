@@ -413,6 +413,14 @@ msgid "The two passwords aren't the same."
 msgstr "Die beiden Passwörter stimmen nicht überein."
 
 msgctxt "Words"
+msgid "Close other Shellglow windows and copies first. After this, older versions of Shellglow can't open the vault."
+msgstr "Schließen Sie zuerst andere Shellglow-Fenster und -Kopien. Danach können ältere Versionen von Shellglow den Tresor nicht mehr öffnen."
+
+msgctxt "Words"
+msgid "This computer can't keep the old and the new vault apart. Nothing was changed."
+msgstr "Dieser Computer kann den alten und den neuen Tresor nicht getrennt halten. Es wurde nichts geändert."
+
+msgctxt "Words"
 msgid "Securing the vault…"
 msgstr "Tresor wird gesichert…"
 

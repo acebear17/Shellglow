@@ -8,10 +8,11 @@ use shellglow_core::Error;
 use shellglow_core::cli::Action;
 use shellglow_core::engine::Core;
 use shellglow_core::secret::Secret;
-use shellglow_core::secrets::VaultStatus;
 use shellglow_core::secrets::vaultfile::{
-    ACCOUNT_NOT_CARRIED, NEWER, NO_BINDING, NOT_THE_SAME, TOO_MANY, WRONG_CODE, looks_like_recovery_code,
+    ACCOUNT_NOT_CARRIED, CANNOT_MOVE, NEWER, NO_BINDING, NOT_THE_SAME, TOO_MANY, WRONG_CODE,
+    looks_like_recovery_code,
 };
+use shellglow_core::secrets::{VaultStatus, new_credential};
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
@@ -51,6 +52,15 @@ fn wrong_code(e: &Error) -> bool {
     matches!(e, Error::Auth(m) if m == WRONG_CODE)
 }
 
+/// How long a new master password or PIN is, and whether two typings are the same, are judged on the form that
+/// is used (ADR 0035). What was typed is what goes on to the vault.
+fn length(typed: &Secret) -> usize {
+    new_credential(typed).expose().chars().count()
+}
+fn differ(a: &Secret, b: &Secret) -> bool {
+    new_credential(a) != new_credential(b)
+}
+
 impl Ui {
     /// Run slow vault work on a thread of its own, then come back here with the result. Tests have no event
     /// loop to come back through, so there it runs in place.
@@ -78,6 +88,16 @@ impl Ui {
         }
     }
 
+    /// What a question for a new master password or PIN says: where it would move the vault out of an older
+    /// Shellglow's reach, to close other copies first (ADR 0036).
+    fn and_move_note(&self, note: String) -> String {
+        if self.core.vault_moves_on_new_credential() {
+            format!("{note}\n\n{}", self.say("vault-move", "", ""))
+        } else {
+            note
+        }
+    }
+
     /// The lock screen of every window.
     fn lock_screen(&self, mode: i32, busy: bool, problem: &str) {
         let status = self.core.vault_status();
@@ -99,7 +119,7 @@ impl Ui {
                 || !matches!(status, VaultStatus::Locked | VaultStatus::PinReady | VaultStatus::Open));
         self.quit_armed.set(false);
         let note = match (mode, &status) {
-            (NEW, _) => self.say("lock-new-note", &rules.min_password.to_string(), ""),
+            (NEW, _) => self.and_move_note(self.say("lock-new-note", &rules.min_password.to_string(), "")),
             (PASSWORD, VaultStatus::Newer) => self.say("lock-newer-note", "", ""),
             (PASSWORD, VaultStatus::Missing) => self.say("lock-gone-note", "", ""),
             _ => String::new(),
@@ -312,7 +332,7 @@ impl Ui {
             if !yes {
                 return;
             }
-            if first.expose().chars().count() < min {
+            if length(&first) < min {
                 return ui.ask_master(Some(ui.say("vault-short", &min.to_string(), "")), then);
             }
             ui.prompt_secret(
@@ -324,7 +344,7 @@ impl Ui {
                     if !yes {
                         return;
                     }
-                    if again != first {
+                    if differ(&again, &first) {
                         return ui.ask_master(Some(ui.say("vault-mismatch", "", "")), then);
                     }
                     then(ui, first);
@@ -472,7 +492,8 @@ impl Ui {
         match problem {
             Some(p) => self.prompt_code_entry(&title, &p, true, &next, then),
             None => {
-                self.prompt_code_entry(&title, &self.say("vault-restore-note", "", ""), false, &next, then)
+                let note = self.and_move_note(self.say("vault-restore-note", "", ""));
+                self.prompt_code_entry(&title, &note, false, &next, then)
             }
         }
     }
@@ -547,7 +568,7 @@ impl Ui {
             if !yes || pin.expose().is_empty() {
                 return ui.then_after(after);
             }
-            if pin.expose().chars().count() < min {
+            if length(&pin) < min {
                 return ui.offer_pin(Some(ui.say("pin-short", &min.to_string(), "")), after);
             }
             ui.pin_pending.set(true);
@@ -561,7 +582,7 @@ impl Ui {
                     if !yes {
                         return ui.then_after(after);
                     }
-                    if again != pin {
+                    if differ(&again, &pin) {
                         return ui.offer_pin(Some(ui.say("pin-mismatch", "", "")), after);
                     }
                     // Still pending while it is set: a lock now means no PIN was set, so it is offered again.
@@ -589,7 +610,10 @@ impl Ui {
         });
         match problem {
             Some(p) => self.prompt_again(&title, &p, true, &yes, then),
-            None => self.prompt_secret(&title, &self.say("pin-note", &min.to_string(), ""), &yes, then),
+            None => {
+                let note = self.and_move_note(self.say("pin-note", &min.to_string(), ""));
+                self.prompt_secret(&title, &note, &yes, then)
+            }
         }
     }
 
@@ -697,6 +721,7 @@ impl Ui {
             m if m == NEWER => "vault-newer",
             m if m == NO_BINDING => "vault-no-binding",
             m if m == ACCOUNT_NOT_CARRIED => "vault-account-not-carried",
+            m if m == CANNOT_MOVE => "vault-move-refused",
             _ => return self.explain(e),
         };
         self.say(word, "", "")
@@ -751,7 +776,7 @@ impl Ui {
                     }
                 }
             }
-            NEW if typed.expose().chars().count() < min => {
+            NEW if length(&typed) < min => {
                 self.lock_screen(NEW, false, &self.say("vault-short", &min.to_string(), ""));
             }
             NEW => {
@@ -766,7 +791,7 @@ impl Ui {
                 else {
                     return self.lock_screen(CODE, false, "");
                 };
-                if typed != password {
+                if differ(&typed, &password) {
                     *self.restoring.borrow_mut() = Some(Restoring::new(Some(code), None));
                     return self.lock_screen(NEW, false, &self.say("vault-mismatch", "", ""));
                 }
@@ -909,7 +934,10 @@ impl Ui {
         });
         match problem {
             Some(p) => self.prompt_again(&title, &p, true, &next, then),
-            None => self.prompt_secret(&title, &self.say("vault-password-note", "", ""), &next, then),
+            None => {
+                let note = self.and_move_note(self.say("vault-password-note", "", ""));
+                self.prompt_secret(&title, &note, &next, then)
+            }
         }
     }
     fn change_master_to(self: &Rc<Self>, old: Secret, new: Secret) {

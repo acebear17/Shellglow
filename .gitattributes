@@ -7,3 +7,5 @@
 # Test data is kept byte for byte: recorded terminal output holds real CR LF.
 tests/fixtures/** -text
 *.bin binary
+# Binary fixtures made by Shellglow 0.1.0: never converted.
+crates/shellglow-core/tests/fixtures/vault-0.1.0/* -text

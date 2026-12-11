@@ -4,8 +4,10 @@ Im Tresor bewahrt Shellglow Ihre Geheimnisse auf: die Passwörter, die Sie sich 
 
 Der Tresor ist eine einzige Datei im Datenordner Ihres eigenen Kontos:
 
-- Unter Windows: **%APPDATA%\Shellglow\vault.sgv**.
-- Unter Linux: **~/.local/share/shellglow/vault.sgv** (oder der Ordner shellglow in Ihrem XDG-Datenordner).
+- Unter Windows: **%APPDATA%\Shellglow\v2\vault.sgv**.
+- Unter Linux: **~/.local/share/shellglow/v2/vault.sgv** (oder der Ordner shellglow in Ihrem XDG-Datenordner).
+
+Ein mit Shellglow 0.1.0 erstellter Tresor bleibt eine Ordnerebene höher, ohne **v2**, bis Sie ein neues Master-Passwort oder eine neue PIN wählen.
 
 Shellglow lässt sich nicht auf eine andere Tresordatei umstellen, und eine portable Kopie von Shellglow bewahrt neben sich nur ihre Einstellungen auf, nie Ihre Geheimnisse.
 
@@ -18,6 +20,12 @@ Das bedeutet auch, dass eine Kopie der Tresordatei für sich allein keine Sicher
 #### Das Master-Passwort
 
 Sie wählen es, wenn der Tresor erstellt wird: mindestens 10 Zeichen (Ihre Organisation kann mehr verlangen). Ein Tresor, dessen Master-Passwort kürzer ist, öffnet sich weiterhin; nur ein neues oder geändertes braucht 10. Niemand kann es für Sie wiederherstellen, wählen Sie also eines, das Sie sich merken, oder bewahren Sie den Wiederherstellungscode auf. Sie können es später unter **Einstellungen**, **Tresor** ändern: siehe [Tresor-Einstellungen](#vault-settings).
+
+Buchstaben mit Akzenten in einem neuen Master-Passwort oder einer neuen PIN gelten als gleich, egal wie Ihre Tastatur sie erzeugt. Großschreibung, Leerzeichen und ähnlich aussehende Zeichen zählen weiterhin. Ein mit Shellglow 0.1.0 gewähltes Master-Passwort oder eine PIN wird genau so verwendet, wie es eingegeben wurde, bis Sie es ändern.
+
+#### Ein Tresor aus Shellglow 0.1.0
+
+Wenn Sie ein neues Master-Passwort oder eine neue PIN wählen oder mit dem Wiederherstellungscode wiederherstellen, zieht ein solcher Tresor in den Ordner **v2** um. Schließen Sie vorher andere Shellglow-Fenster und -Kopien: Was eine ältere Kopie danach speichert, ist hier nicht zu sehen. Nach dem Umzug kann Shellglow 0.1.0 den Tresor nicht mehr öffnen.
 
 @index: Tresor; Master-Passwort; verschlüsselt; Geheimnisse; vault.sgv; an Ihr Konto gebunden; Sicherung; Backup; Passwortspeicher
 

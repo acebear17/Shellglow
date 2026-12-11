@@ -28,7 +28,7 @@ pub use passbolt::{HttpsWeb, NoWeb, Passbolt, PassboltAccount, PassboltWeb, WebA
 pub use registry::{AtHost, Secrets, SecretsOptions};
 pub use runner::{CommandRunner, NoRunner, Output, SystemRunner};
 pub use vault::KeychainVault;
-pub use vaultfile::{PASSWORD_LEAST, VaultFile, VaultPlace, VaultRules, VaultStatus};
+pub use vaultfile::{PASSWORD_LEAST, VaultFile, VaultPlace, VaultRules, VaultStatus, new_credential};
 
 use crate::Result;
 use crate::secret::{Secret, SecretRef};

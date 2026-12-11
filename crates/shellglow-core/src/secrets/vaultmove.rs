@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The new vault format's own folder, and the move into it from the files Shellglow 0.1.0 writes (ADR 0035,
+//! ADR 0036).
+//!
+//! A version 1 vault stays where 0.1.0 put it until a new master password or PIN is chosen. Version 2 lives in
+//! [`NEW`], a folder of its own with its own vault, binding file, PIN-at-start file, temporary files and lock,
+//! so a 0.1.0 still running can't change it. It is made beside that name and renamed to it: from that rename on
+//! it is the vault, and the old files are never read again.
+
+use super::*;
+
+/// The version 2 vault's folder, inside the account's vault folder.
+pub(super) const NEW: &str = "v2";
+/// A version 2 folder not yet renamed into place.
+const STAGING: &str = "v2.new-";
+/// In the new folder while the files it was moved from are still to be retired: the moved vault's id.
+pub(super) const RETIRE: &str = "retire";
+
+pub(super) const CHANGED: &str = "another copy of Shellglow changed the vault; lock it and open it again";
+pub const CANNOT_MOVE: &str = "this computer can't keep the old and the new vault apart: nothing was changed";
+
+/// What a 0.1.0 reader refuses as made by a newer Shellglow, at the old vault's place: a version 2 header and
+/// nothing else.
+fn marker() -> Result<Vec<u8>> {
+    let raw = br#"{"version":2}"#;
+    let mut out = MAGIC.to_vec();
+    out.extend_from_slice(&length(raw)?);
+    out.extend_from_slice(raw);
+    out.resize(out.len() + 2 * MAC + NONCE, 0);
+    Ok(out)
+}
+
+pub(super) fn is_marker(path: &Path) -> bool {
+    marker().is_ok_and(|m| std::fs::read(path).is_ok_and(|b| b == m))
+}
+
+impl VaultFile {
+    pub(super) fn new_folder(&self) -> PathBuf {
+        self.place.folder.join(NEW)
+    }
+
+    /// Whether the version 2 folder is there. Anything at its name counts, even what can't be looked at: an
+    /// older copy is never opened instead of it.
+    pub(super) fn moved(&self) -> bool {
+        !matches!(std::fs::symlink_metadata(self.new_folder()),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound)
+    }
+
+    /// The folder of the vault in use.
+    pub(super) fn dir(&self) -> PathBuf {
+        if self.moved() { self.new_folder() } else { self.place.folder.clone() }
+    }
+
+    /// Where a vault of this version belongs.
+    pub(super) fn home(&self, version: u32) -> PathBuf {
+        if version == LEGACY { self.place.folder.clone() } else { self.new_folder() }
+    }
+
+    /// Reads the vault of this folder: its version must be the one that folder holds.
+    pub(super) fn read_in(&self, dir: &Path) -> Result<Parsed> {
+        let parsed = read_file(&dir.join(FILE))?;
+        let expected = if dir == self.place.folder { LEGACY } else { VERSION };
+        if parsed.header.version != expected {
+            return Err(crypto::changed());
+        }
+        Ok(parsed)
+    }
+
+    /// Whether choosing a new master password or PIN now moves a version 1 vault, after which Shellglow 0.1.0
+    /// can't open it: the person is asked to close other copies first.
+    pub fn moves_on_new_credential(&self) -> bool {
+        let live = self.place.folder.join(FILE);
+        !self.moved() && live.exists() && !is_marker(&live)
+    }
+
+    /// Makes the version 2 folder with these files, checked by `verify`, then renames it into place. Nothing
+    /// is changed if it fails. The caller holds the old folder's lock.
+    pub(super) fn install(
+        &self,
+        files: &[(&str, &[u8])],
+        verify: impl FnOnce(&Path) -> Result<()>,
+    ) -> Result<()> {
+        let tag: String = crypto::random::<8>()?.iter().map(|b| format!("{b:02x}")).collect();
+        let staging = self.place.folder.join(format!("{STAGING}{tag}"));
+        let builder = std::fs::DirBuilder::new();
+        // Never readable by others, not even for a moment.
+        #[cfg(unix)]
+        let builder = {
+            let mut private = builder;
+            std::os::unix::fs::DirBuilderExt::mode(&mut private, 0o700);
+            private
+        };
+        builder.create(&staging)?;
+        let done = (|| -> Result<()> {
+            shellglow_osbind::make_private(&staging, true)?;
+            for (name, bytes) in files {
+                write_atomic(&staging, name, bytes)?;
+            }
+            verify(&staging)?;
+            if self.moved() {
+                return Err(Error::Store(CHANGED.into()));
+            }
+            rename_over(&staging, &self.new_folder())?;
+            Ok(())
+        })();
+        if done.is_err() {
+            let _ = std::fs::remove_dir_all(&staging);
+            return done;
+        }
+        #[cfg(unix)]
+        if let Ok(dir) = std::fs::File::open(&self.place.folder) {
+            let _ = dir.sync_all();
+        }
+        Ok(())
+    }
+
+    /// Reads a staged vault back and opens it with what the person has now.
+    pub(super) fn verify(
+        &self,
+        dir: &Path,
+        dek: &Key,
+        bound: &[u8],
+        entries: &BTreeMap<String, Secret>,
+    ) -> Result<()> {
+        let parsed = read_file(&dir.join(FILE))?;
+        let h = &parsed.header;
+        let id = fixed::<KEY>(&h.id)?;
+        let mut good = h.version == VERSION
+            && crypto::same(&header_check(bound, &id, &parsed.raw)?, &parsed.header_mac)
+            && read_body(dek, &parsed)? == *entries;
+        let failed = |e: BindingError| Error::Store(e.to_string());
+        if h.binding != UNBOUND {
+            let kind = BindingKind::from_name(&h.binding).ok_or_else(crypto::changed)?;
+            let binding = self.place.bindings.of(kind).map_err(failed)?;
+            let sealed = std::fs::read(dir.join(BIND))?;
+            good &= crypto::same(&binding.open(&sealed).map_err(failed)?, bound);
+        }
+        let account = self.place.bindings.account().map_err(failed)?;
+        let machine = self.place.bindings.machine().map_err(failed)?;
+        good &= crypto::same(&owner_tag(bound, &account, &machine)?, &fixed::<MAC>(&h.owner)?);
+        if let Some(os) = slot(h, OS) {
+            let kek = self.account_key(h, os)?;
+            good &= open_slot(&kek, os, h)?.is_some_and(|d| crypto::same(d.as_ref(), dek.as_ref()));
+        }
+        if good { Ok(()) } else { Err(crypto::changed()) }
+    }
+
+    /// Moves the open version 1 vault into its own folder with the new credential `change` puts in (ADR 0036).
+    /// Every other slot stays as it was, over the same B and DEK, with new binding items of its own. Until the
+    /// folder is renamed into place nothing of the old vault changes; after it, the old files are retired.
+    pub(super) fn move_with(&self, change: impl FnOnce(&mut Header, &Key) -> Result<()>) -> Result<()> {
+        let _w = guard(&self.writing);
+        let (mut header, dek, bound) = {
+            let s = guard(&self.state);
+            if let Some(r) = &s.refused {
+                return Err(refusal(r));
+            }
+            let Inner::Open(o) = &s.inner else { return Err(refusal(&VaultStatus::Locked)) };
+            (o.header.clone(), o.dek.clone(), o.bound.clone())
+        };
+        let legacy = self.place.folder.clone();
+        let _held = self.hold_files(&legacy)?;
+        if self.moved() {
+            return Err(Error::Store(CHANGED.into()));
+        }
+        // The complete state as it is on disk, and only if it is the one open here.
+        let old = self.read_in(&legacy)?;
+        let id = fixed::<KEY>(&header.id)?;
+        if old.header.id != header.id
+            || old.header.counter != header.counter
+            || !crypto::same(&header_check(&bound, &id, &old.raw)?, &old.header_mac)
+        {
+            return Err(Error::Store(CHANGED.into()));
+        }
+        let entries = read_body(&dek, &old)?;
+        change(&mut header, &dek)?;
+        header.version = VERSION;
+        header.counter = header.counter.saturating_add(1);
+
+        // New binding items for the same B and OS-unlock key: nothing the old vault names serves the new one.
+        let (mut b_item, mut os_item, mut sealed_b) = (None, None, None);
+        if header.binding != UNBOUND {
+            let name = header.binding.clone();
+            let kind = BindingKind::from_name(&name).ok_or_else(crypto::changed)?;
+            let binding = self.place.bindings.of(kind).map_err(|e| refusal(&binding_error(&e)))?;
+            let reseal = |secret: &[u8], old: &[u8]| -> Result<(Unused<'_>, Vec<u8>)> {
+                let new = binding.seal(secret).map_err(|e| Error::Store(e.to_string()))?;
+                if new == old {
+                    return Err(Error::Store(CANNOT_MOVE.into()));
+                }
+                let item = Unused { file: self, binding: name.clone(), sealed: Some(new.clone()) };
+                let back = binding.open(&new).map_err(|e| Error::Store(e.to_string()))?;
+                if !crypto::same(&back, secret) {
+                    return Err(Error::Store(CANNOT_MOVE.into()));
+                }
+                Ok((item, new))
+            };
+            let (item, new) = reseal(&bound, &std::fs::read(legacy.join(BIND))?)?;
+            (b_item, sealed_b) = (Some(item), Some(new));
+            if let Some(os) = slot(&header, OS) {
+                // The account unlock stays, or nothing moves.
+                let carried = || Error::Store(ACCOUNT_NOT_CARRIED.into());
+                let kek = self.account_key(&header, os).map_err(|_| carried())?;
+                if open_slot(&kek, os, &header)?.is_none() {
+                    return Err(carried());
+                }
+                let was = B64.decode(os.sealed.as_deref().unwrap_or_default());
+                let (item, new) = reseal(kek.as_ref(), &was.map_err(|_| crypto::changed())?)?;
+                os_item = Some(item);
+                if let Some(os) = header.slots.iter_mut().find(|s| s.kind == OS) {
+                    os.sealed = Some(B64.encode(new));
+                }
+            }
+        }
+
+        let bytes = encode_file(&dek, &bound, &header, &entries)?;
+        let mut files: Vec<(&str, &[u8])> = vec![(FILE, &bytes), (RETIRE, header.id.as_bytes())];
+        if let Some(sealed) = &sealed_b {
+            files.push((BIND, sealed));
+        }
+        self.install(&files, |dir| self.verify(dir, &dek, &bound, &entries))?;
+        // Committed.
+        b_item.into_iter().chain(os_item).for_each(Unused::keep);
+        {
+            let mut s = guard(&self.state);
+            if let Some(seen) = &mut s.seen {
+                seen.counter = header.counter;
+            }
+            if let Inner::Open(o) = &mut s.inner
+                && o.header.id == header.id
+            {
+                o.header = header;
+                o.entries = entries;
+            }
+        }
+        self.retire();
+        Ok(())
+    }
+
+    /// Retires the files a vault was moved from: the old vault's place gets the [`marker`], its binding file,
+    /// binding items and PIN-at-start file go. Done once, and again until it succeeds; what a 0.1.0 still
+    /// running writes there afterwards is left alone. The caller holds the old folder's lock.
+    pub(super) fn retire(&self) {
+        let new = self.new_folder();
+        let flag = new.join(RETIRE);
+        let Ok(id) = std::fs::read_to_string(&flag) else { return };
+        let folder = &self.place.folder;
+        let live = folder.join(FILE);
+        let old = read_file(&live).ok().filter(|p| p.header.version == LEGACY);
+        // Another vault than the one moved: not ours to touch.
+        if old.as_ref().is_some_and(|p| p.header.id != id) {
+            let _ = std::fs::remove_file(&flag);
+            return;
+        }
+        let kind = old
+            .as_ref()
+            .map(|p| p.header.binding.clone())
+            .or_else(|| self.read_in(&new).ok().map(|p| p.header.binding));
+        let mut items: Vec<Vec<u8>> = old
+            .iter()
+            .flat_map(|p| p.header.slots.iter())
+            .filter(|s| s.kind == OS)
+            .filter_map(|s| s.sealed.as_ref().and_then(|v| B64.decode(v).ok()))
+            .collect();
+        items.extend(std::fs::read(folder.join(BIND)).ok());
+        let done = marker()
+            .and_then(|m| write_atomic(folder, FILE, &m))
+            .and_then(|()| remove_if_there(&folder.join(START_PIN)))
+            .and_then(|()| remove_if_there(&folder.join(BIND)));
+        if done.is_ok() {
+            if let Some(kind) = kind {
+                self.forget_raw(&kind, &items);
+            }
+            let _ = std::fs::remove_file(&flag);
+        }
+    }
+
+    /// For a new vault with nothing at the old place: the marker, so a 0.1.0 started later refuses it instead
+    /// of making a vault of its own. A PIN-at-start file of a vault set aside from there goes too. Best effort.
+    pub(super) fn mark_old_place(&self) {
+        if !self.place.folder.join(FILE).exists() {
+            let _ = remove_if_there(&self.place.folder.join(START_PIN));
+            let _ = marker().and_then(|m| write_atomic(&self.place.folder, FILE, &m));
+        }
+    }
+
+    /// Folders a move left halfway. The caller holds the old folder's lock, so none is being made.
+    pub(super) fn clear_staging(&self) {
+        let Ok(entries) = std::fs::read_dir(&self.place.folder) else { return };
+        for e in entries.filter_map(|e| e.ok()) {
+            let ours = e.file_name().to_string_lossy().starts_with(STAGING);
+            if ours && e.file_type().is_ok_and(|t| t.is_dir()) {
+                let _ = std::fs::remove_dir_all(e.path());
+            }
+        }
+    }
+}

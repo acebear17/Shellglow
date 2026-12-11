@@ -3031,8 +3031,10 @@ fn another_account_s_vault_is_never_asked_a_password_for() {
     assert!(!a.get_prompt_secret() && !a.get_prompt_field());
     assert_eq!(a.get_prompt_yes(), "Create a new vault");
     assert_eq!(a.get_prompt_other(), "Restore from a recovery code");
+    // A new vault's own folder (ADR 0036).
+    let own = folder.join("v2");
     let names = || -> Vec<String> {
-        let mut n: Vec<String> = std::fs::read_dir(&folder)
+        let mut n: Vec<String> = std::fs::read_dir(&own)
             .unwrap()
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             // Held while the files are written; it holds nothing.
@@ -3421,7 +3423,7 @@ fn breaking_the_vault_while_locked_keeps_every_window_covered() {
     ui.action("lock");
     assert!(a.get_locked());
     // Someone at the desk takes away what ties the vault to the account.
-    std::fs::remove_file(folder.join("vault.bind")).unwrap();
+    std::fs::remove_file(folder.join("v2").join("vault.bind")).unwrap();
     a.invoke_unlock(MASTER.into());
     assert!(a.get_locked(), "never uncovered by breaking the vault");
     assert!(ui.is_locked());
@@ -3454,10 +3456,10 @@ fn a_vault_from_a_newer_shellglow_is_only_explained() {
     )
     .create(&shellglow_core::secret::Secret::new(MASTER), false)
     .unwrap();
-    let file = folder.join("vault.sgv");
+    let file = folder.join("v2").join("vault.sgv");
     let mut bytes = std::fs::read(&file).unwrap();
-    let at = bytes.windows(11).position(|x| x == b"\"version\":1").unwrap();
-    bytes[at + 10] = b'2';
+    let at = bytes.windows(11).position(|x| x == b"\"version\":2").unwrap();
+    bytes[at + 10] = b'3';
     std::fs::write(&file, &bytes).unwrap();
     let w = world_at(Default::default(), shellglow_core::secrets::VaultPlace::pretend(&folder));
     let ui = &w.ui;
@@ -5090,4 +5092,19 @@ fn an_organisation_that_forbids_installers_gets_no_install_button() {
     // Asked for all the same (a stale button): nothing is asked, nothing runs.
     ui.pass_install_do("install");
     assert!(!a.get_prompt_open());
+}
+
+/// ADR 0035: a new master password typed once composed and once not is the same password.
+#[test]
+fn a_new_master_password_typed_two_ways_is_the_same_one() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.action("lock");
+    for typed in ["cafe\u{301} au lait", "caf\u{e9} au lait"] {
+        assert!(a.get_prompt_open(), "{typed:?}");
+        a.set_prompt_text(typed.into());
+        ui.prompt_done(true);
+    }
+    assert_eq!(a.get_prompt_title(), "Your recovery code", "the vault was made");
 }
