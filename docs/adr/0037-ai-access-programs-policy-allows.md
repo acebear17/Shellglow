@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0037 — Policy can choose which AI programs may use AI access
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-11)
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0016 §1 (a key per program) and §4 (assistants on the web); ADR 0032 §5
   (`ai_assist.allowed_providers`); ADR 0004 #2 and AGENTS.md (policy can only tighten).
