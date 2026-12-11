@@ -1541,10 +1541,20 @@ impl Ui {
         self.show_assistants(rows);
     }
     /// Connected programs on the page, and those that could be in the list for adding.
-    fn show_assistants(&self, rows: Vec<AssistantRow>) {
+    pub(crate) fn show_assistants(&self, rows: Vec<AssistantRow>) {
+        // A connected program stays shown, so it can be disconnected; one policy leaves out isn't offered.
         let (shown, addable): (Vec<_>, Vec<_>) = rows.into_iter().partition(|r| r.on || r.busy);
+        let addable: Vec<_> =
+            addable.into_iter().filter(|r| self.core.program_allowed(Some(&r.id))).collect();
+        let keyless = self.core.program_allowed(None);
+        let limited = !keyless
+            || shellglow_core::assistants::names()
+                .into_iter()
+                .any(|(id, _)| !self.core.program_allowed(Some(id)));
         self.api().set_assistants(model(shown));
         self.api().set_ai_addable(model(addable));
+        self.api().set_ai_keyless(keyless);
+        self.api().set_ai_limited(limited);
     }
     /// Connect an AI program to Shellglow, or disconnect it. It takes a moment, which the button shows;
     /// pressed again meanwhile, it is taken back and the program is left as it was.
@@ -1616,6 +1626,9 @@ impl Ui {
         );
     }
     pub fn ai_copy(&self) {
+        if !self.core.program_allowed(None) {
+            return;
+        }
         if crate::outside::set_clipboard(&format!("\"{}\"", ai_program().to_string_lossy())) {
             self.toast(&self.say("copied", "", ""), 0);
         }

@@ -4,7 +4,7 @@
 
 use super::command::{self, Analysis, Part, Shell};
 use super::paths;
-use super::programs::WEB;
+use super::programs::{KEYLESS, WEB};
 use crate::model::Id;
 use crate::{Error, Result};
 use regex::{Regex, RegexBuilder};
@@ -309,6 +309,9 @@ pub struct AccessPolicy {
     pub max_session_minutes: Option<u32>,
     /// `false` shuts out assistants on the web (the program `web`). `true` changes nothing.
     pub web_allowed: Option<bool>,
+    /// The programs that may use AI access, by id; `other` stands for a program without a key. Assistants on the
+    /// web are left to `web_allowed`.
+    pub allowed_programs: Option<BTreeSet<String>>,
 }
 
 /// Every limit policy has set so far. Never saved, so it can't be edited away: it is applied on each start.
@@ -316,6 +319,8 @@ pub struct AccessPolicy {
 struct Ceiling {
     off: bool,
     no_web: bool,
+    /// The programs every layer's list holds.
+    programs: Option<BTreeSet<String>>,
     max_mode: Option<Mode>,
     tools: Option<BTreeSet<Tool>>,
     tiers: Option<BTreeSet<Tier>>,
@@ -432,6 +437,7 @@ const STOPPED: &str = "AI access was stopped with the kill switch";
 const NOT_SHARED: &str = "this isn't shared with AI access";
 const SENSITIVE: &str = "it touches a place that holds passwords or keys";
 const NO_WEB: &str = "your organisation doesn't allow assistants on the web";
+const NO_PROGRAM: &str = "your organisation doesn't allow this program to use AI access";
 const MAX_COMMAND: usize = 16 * 1024;
 
 fn deny(why: &str) -> Decision {
@@ -541,6 +547,11 @@ impl PermissionSet {
         let c = &mut self.ceiling;
         c.off |= policy.enabled == Some(false);
         c.no_web |= policy.web_allowed == Some(false);
+        if let Some(p) = &policy.allowed_programs {
+            c.programs = Some(
+                c.programs.take().map_or_else(|| p.clone(), |old| old.intersection(p).cloned().collect()),
+            );
+        }
         if let Some(m) = policy.max_mode {
             c.max_mode = Some(c.max_mode.map_or(m, |old| old.min(m)));
         }
@@ -599,7 +610,16 @@ impl PermissionSet {
 
     /// Why nothing at all is allowed for this program right now, if so.
     pub fn closed_for(&self, program: Option<&str>, now: i64) -> Option<&'static str> {
-        self.closed(now).or((self.ceiling.no_web && program == Some(WEB)).then_some(NO_WEB))
+        self.closed(now)
+            .or((self.ceiling.no_web && program == Some(WEB)).then_some(NO_WEB))
+            .or((!self.policy_allows_program(program)).then_some(NO_PROGRAM))
+    }
+
+    /// Whether policy lets this program use AI access at all (`None`: a program without a key). Assistants on the
+    /// web answer to their own setting instead.
+    pub fn policy_allows_program(&self, program: Option<&str>) -> bool {
+        program == Some(WEB)
+            || self.ceiling.programs.as_ref().is_none_or(|list| list.contains(program.unwrap_or(KEYLESS)))
     }
 
     fn capped(&self, mode: Mode) -> Mode {
@@ -1815,6 +1835,45 @@ mod tests {
         assert!(p.closed_for(Some("codex"), NOW).is_none() && p.closed_for(None, NOW).is_none());
         assert_eq!(from(&p, Some("codex"), Tool::RunCommand, "uptime"), Decision::Allow);
         assert_eq!(on(vec![grant(Scope::All, Mode::Allow)]).closed_for(Some(WEB), NOW), None);
+    }
+
+    #[test]
+    fn policy_can_keep_ai_access_to_some_programs() {
+        let mut p = on(vec![grant(Scope::All, Mode::Allow)]);
+        let only = |ids: &[&str]| AccessPolicy {
+            allowed_programs: Some(ids.iter().map(ToString::to_string).collect()),
+            ..AccessPolicy::default()
+        };
+        p.tighten(&only(&["claude-code", "codex"]));
+        assert!(p.closed_for(Some("claude-code"), NOW).is_none());
+        assert_eq!(from(&p, Some("codex"), Tool::RunCommand, "uptime"), Decision::Allow);
+        for left_out in [Some("cursor"), Some("gemini"), None] {
+            assert!(p.closed_for(left_out, NOW).is_some(), "{left_out:?}");
+            assert!(denied(&from(&p, left_out, Tool::RunCommand, "uptime")));
+            assert!(denied(&from(&p, left_out, Tool::ListHosts, "")));
+            assert!(p.permitted_tools(left_out, NOW).is_empty());
+            assert!(!p.shares(Tool::ListHosts, host("a").as_ref(), left_out, NOW));
+            assert!(!p.policy_allows_program(left_out));
+        }
+        // Assistants on the web keep their own setting.
+        assert!(p.closed_for(Some(WEB), NOW).is_none());
+        // Another layer can only take more away: a program it adds stays out.
+        p.tighten(&only(&["codex", "cursor"]));
+        assert!(p.closed_for(Some("claude-code"), NOW).is_some());
+        assert!(p.closed_for(Some("cursor"), NOW).is_some());
+        assert!(p.closed_for(Some("codex"), NOW).is_none());
+        // A program without a key is named `other`.
+        let mut keyless = on(vec![grant(Scope::All, Mode::Allow)]);
+        keyless.tighten(&only(&[KEYLESS]));
+        assert!(keyless.closed_for(None, NOW).is_none());
+        assert!(keyless.closed_for(Some("codex"), NOW).is_some());
+        // Empty means none.
+        let mut none = on(vec![grant(Scope::All, Mode::Allow)]);
+        none.tighten(&only(&[]));
+        assert!(none.closed_for(None, NOW).is_some() && none.closed_for(Some("codex"), NOW).is_some());
+        // Without the setting, every program is as it was.
+        let all = on(vec![grant(Scope::All, Mode::Allow)]);
+        assert!(all.closed_for(None, NOW).is_none() && all.policy_allows_program(Some("windsurf")));
     }
 
     #[test]

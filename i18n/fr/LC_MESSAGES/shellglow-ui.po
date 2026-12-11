@@ -6402,3 +6402,51 @@ msgstr "le fichier du jeton appartient à une autre personne sur cet ordinateur"
 msgctxt "PlainWords"
 msgid "this profile was made by a newer Shellglow"
 msgstr "ce profil a été créé par une version plus récente de Shellglow"
+
+msgctxt "SettingWords"
+msgid "AI programs allowed"
+msgstr "Programmes d'IA autorisés"
+
+msgctxt "SettingWords"
+msgid "The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting."
+msgstr "Les programmes d'IA qui peuvent utiliser Shellglow. Autres programmes : ceux configurés à la main avec la commande. Les assistants sur le web ont leur propre réglage."
+
+msgctxt "SettingWords"
+msgid "Claude Code"
+msgstr "Claude Code"
+
+msgctxt "SettingWords"
+msgid "Claude Desktop"
+msgstr "Claude Desktop"
+
+msgctxt "SettingWords"
+msgid "Codex"
+msgstr "Codex"
+
+msgctxt "SettingWords"
+msgid "Cursor"
+msgstr "Cursor"
+
+msgctxt "SettingWords"
+msgid "Gemini CLI"
+msgstr "Gemini CLI"
+
+msgctxt "SettingWords"
+msgid "LM Studio"
+msgstr "LM Studio"
+
+msgctxt "SettingWords"
+msgid "VS Code"
+msgstr "VS Code"
+
+msgctxt "SettingWords"
+msgid "Windsurf"
+msgstr "Windsurf"
+
+msgctxt "SettingWords"
+msgid "Other programs"
+msgstr "Autres programmes"
+
+msgctxt "App"
+msgid "Your organisation allows only some AI programs, so others aren't offered."
+msgstr "Votre organisation n'autorise que certains programmes d'IA, les autres ne sont donc pas proposés."

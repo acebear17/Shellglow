@@ -484,6 +484,9 @@ export global Api {
     in property <[AssistantRow]> assistants;
     in property <[AssistantRow]> ai-addable;
     in-out property <bool> ai-add-open;
+    // Policy allows programs set up by hand, with the command; and whether it leaves out any program at all.
+    in property <bool> ai-keyless: true;
+    in property <bool> ai-limited;
     // Whom a rule is for: every program, then each one.
     in property <[string]> program-names;
     // Commands allowed for good.
