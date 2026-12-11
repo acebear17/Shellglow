@@ -38,3 +38,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0032](0032-in-terminal-ai-assist.md) | In-terminal AI assist ("Assist") | Accepted |
 | [0033](0033-settings-menu-and-keyboard-shortcuts.md) | Settings in groups, and keyboard shortcuts a person can change | Accepted |
 | [0034](0034-vault-credential-text.md) | Unicode input for vault passwords and PINs | Accepted |
+| [0035](0035-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Proposed |
