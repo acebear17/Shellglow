@@ -64,7 +64,7 @@ async fn a_folder_is_copied_with_its_dates() {
     f.a.put("/src/deep/er/small", b"x", 222);
     f.a.put("/src/empty", b"", 333);
     let status = f.copy("/src", "/dst", Ask).await;
-    assert_eq!((status.state, status.files_done, status.files_total), (JobState::Done, 3, 3));
+    assert_eq!((status.state, status.files_done, status.files_total), (JobState::Completed, 3, 3));
     assert_eq!((status.bytes, status.total_bytes), (600_001, 600_001));
     assert_eq!(f.b.get("/dst/big").unwrap(), big);
     assert_eq!(f.b.get("/dst/empty").unwrap(), b"");
@@ -83,16 +83,16 @@ async fn every_conflict_policy_does_what_it_says() {
     reset(b"old", 50);
     assert_eq!(f.copy("/n.txt", "/n.txt", Skip).await.state, JobState::Skipped);
     assert_eq!(f.b.get("/n.txt").unwrap(), b"old");
-    assert_eq!(f.copy("/n.txt", "/n.txt", Rename).await.state, JobState::Done);
-    assert_eq!(f.copy("/n.txt", "/n.txt", Rename).await.state, JobState::Done);
+    assert_eq!(f.copy("/n.txt", "/n.txt", Rename).await.state, JobState::Completed);
+    assert_eq!(f.copy("/n.txt", "/n.txt", Rename).await.state, JobState::Completed);
     assert_eq!(f.b.get("/n (2).txt").unwrap(), b"new content");
     assert_eq!(f.b.get("/n.txt").unwrap(), b"old");
-    assert_eq!(f.copy("/n.txt", "/n.txt", OnlyNewer).await.state, JobState::Done);
+    assert_eq!(f.copy("/n.txt", "/n.txt", OnlyNewer).await.state, JobState::Completed);
     assert_eq!(f.b.get("/n.txt").unwrap(), b"new content");
     reset(b"later", 500);
     assert_eq!(f.copy("/n.txt", "/n.txt", OnlyNewer).await.state, JobState::Skipped);
     reset(b"new co", 10);
-    assert_eq!(f.copy("/n.txt", "/n.txt", Resume).await.state, JobState::Done);
+    assert_eq!(f.copy("/n.txt", "/n.txt", Resume).await.state, JobState::Completed);
     assert_eq!(f.b.get("/n.txt").unwrap(), b"new content");
     reset(b"much longer than the source", 10);
     f.copy("/n.txt", "/n.txt", Resume).await;
@@ -119,9 +119,9 @@ async fn one_answer_can_settle_all_conflicts() {
         }
     };
     assert_eq!((conflict.new.modified, conflict.existing.modified), (Some(9), Some(5)));
-    assert_eq!(f.queue.status(id).unwrap().state, JobState::Waiting);
+    assert_eq!(f.queue.status(id).unwrap().state, JobState::AwaitingConflictResolution);
     f.queue.answer(id, ConflictAnswer { policy: Overwrite, for_all: true }).unwrap();
-    assert_eq!(f.over(id).await.state, JobState::Done);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
     assert!(["/s/1", "/s/2", "/s/3"].iter().all(|n| f.b.get(n).unwrap() == b"new"));
     let mut asked = 0;
     while let Ok(event) = events.try_recv() {
@@ -146,7 +146,7 @@ async fn a_failed_copy_continues_where_it_stopped() {
     f.b.fail_writes_after(Some(CHUNK + 5));
     f.queue.retry(status.id).unwrap();
     let status = f.over(status.id).await;
-    assert_eq!((status.state, status.files_done), (JobState::Done, 2));
+    assert_eq!((status.state, status.files_done), (JobState::Completed, 2));
     assert_eq!(status.bytes, status.total_bytes);
     assert_eq!(f.b.get("/s/big").unwrap(), big);
     // Looking at what was there left nothing open, at either end.
@@ -167,7 +167,7 @@ async fn a_retry_does_not_continue_a_file_someone_else_wrote_since() {
     f.b.fail_writes_after(None);
     f.queue.retry(status.id).unwrap();
     let status = f.over(status.id).await;
-    assert_eq!(status.state, JobState::Done);
+    assert_eq!(status.state, JobState::Completed);
     // Written afresh: none of the other writer's bytes are under this file's end.
     assert_eq!(f.b.get("/big").unwrap(), big);
     assert_eq!(status.bytes, status.total_bytes);
@@ -185,7 +185,7 @@ async fn retrying_never_mixes_old_and_new_contents() {
     assert_eq!(f.b.get("/f").unwrap(), b"old");
     f.b.fail_writes_after(None);
     f.queue.retry(status.id).unwrap();
-    assert_eq!(f.over(status.id).await.state, JobState::Done);
+    assert_eq!(f.over(status.id).await.state, JobState::Completed);
     assert_eq!(f.b.get("/f").unwrap(), b"new contents");
 }
 
@@ -200,11 +200,11 @@ async fn pausing_keeps_the_place_and_cancelling_cleans_up() {
     f.queue.pause(id).unwrap();
     assert_eq!(f.queue.status(id).unwrap().state, JobState::Paused);
     // A paused job gives its place to the next one.
-    assert_eq!(f.copy("/other", "/other", Ask).await.state, JobState::Done);
+    assert_eq!(f.copy("/other", "/other", Ask).await.state, JobState::Completed);
     let kept = f.b.get("/big").unwrap().len();
     assert!(kept > 0 && kept < CHUNK * 20);
     f.queue.resume(id).unwrap();
-    assert_eq!(f.over(id).await.state, JobState::Done);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
     assert_eq!(f.b.get("/big").unwrap().len(), CHUNK * 20);
 
     let id = f.add("/big", "/copy", Ask);
@@ -214,7 +214,7 @@ async fn pausing_keeps_the_place_and_cancelling_cleans_up() {
     assert_eq!((status.state, status.bytes), (JobState::Cancelled, 0));
     assert_eq!(f.b.get("/copy"), None);
     f.queue.retry(id).unwrap();
-    assert_eq!(f.over(id).await.state, JobState::Done);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
 }
 
 #[tokio::test]
@@ -242,10 +242,10 @@ async fn a_destination_kept_from_outside_the_queue_is_not_written_by_it() {
     // Under the host's name, while the queue reaches the same server under a terminal's title.
     let held = f.queue.keep(&f.b.same_files_as("web-01"), "/f").unwrap();
     assert!(f.queue.keep(&*f.b, "/f").is_err());
-    assert_ne!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_ne!(f.copy("/f", "/f", Overwrite).await.state, JobState::Completed);
     assert_eq!(f.b.get("/f"), None);
     drop(held);
-    assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Completed);
 }
 
 #[tokio::test]
@@ -259,13 +259,13 @@ async fn a_destination_kept_by_another_process_is_not_written() {
     second.a.put("/f", b"new", 1);
     let held = first.queue.keep(&*second.b, "/f").unwrap();
     assert!(second.queue.keep(&*second.b, "/f").is_err());
-    assert_ne!(second.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_ne!(second.copy("/f", "/f", Overwrite).await.state, JobState::Completed);
     assert_eq!(second.b.get("/f"), None);
     // Other files, and the same path somewhere else, are free.
     drop(second.queue.keep(&*second.b, "/g").unwrap());
     drop(second.queue.keep(&*second.a, "/f").unwrap());
     drop(held);
-    assert_eq!(second.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(second.copy("/f", "/f", Overwrite).await.state, JobState::Completed);
     assert_eq!(std::fs::read_dir(&claims).unwrap().count(), 0, "nothing is left behind");
 }
 
@@ -300,7 +300,7 @@ async fn a_claim_folder_that_cannot_be_used_does_not_stop_transfers() {
     let f = fixture(1);
     f.queue.claim_across(file);
     f.a.put("/f", b"new", 1);
-    assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Completed);
 }
 
 #[tokio::test]
@@ -366,7 +366,7 @@ async fn two_jobs_never_write_one_file_at_once() {
     let second = f.add("/two", "/t", Overwrite);
     let (first, second) = (f.over(first).await, f.over(second).await);
     let states = [first.state, second.state];
-    assert!(states.contains(&JobState::Done) && states.contains(&JobState::Failed), "{states:?}");
+    assert!(states.contains(&JobState::Completed) && states.contains(&JobState::Failed), "{states:?}");
     let failed = if first.state == JobState::Failed { first } else { second };
     assert!(failed.error.unwrap().contains("another transfer is writing"));
     let t = f.b.get("/t").unwrap();
@@ -374,10 +374,13 @@ async fn two_jobs_never_write_one_file_at_once() {
     // Keeping both picks two different names.
     f.b.put("/k", b"old", 1);
     let (one, two) = (f.add("/one", "/k", Rename), f.add("/two", "/k", Rename));
-    assert_eq!((f.over(one).await.state, f.over(two).await.state), (JobState::Done, JobState::Done));
+    assert_eq!(
+        (f.over(one).await.state, f.over(two).await.state),
+        (JobState::Completed, JobState::Completed)
+    );
     assert_eq!(f.b.get("/k (1)").unwrap().len() + f.b.get("/k (2)").unwrap().len(), CHUNK * 12);
     // Once a job is over, the file may be written again.
-    assert_eq!(f.copy("/one", "/t", Overwrite).await.state, JobState::Done);
+    assert_eq!(f.copy("/one", "/t", Overwrite).await.state, JobState::Completed);
 }
 
 #[tokio::test]
@@ -388,7 +391,7 @@ async fn a_folder_copied_into_itself_through_another_connection_stays_finite() {
     // The same server reached a second time looks like another place.
     let again = Arc::new(f.a.same_files_as("again"));
     let id = f.queue.add(TransferRequest { to: again, ..f.request("/s", "/s/inside", Ask) });
-    assert_eq!(f.over(id).await.state, JobState::Done);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
     let mut paths = f.a.paths();
     paths.sort();
     assert_eq!(
@@ -418,12 +421,12 @@ async fn a_question_nobody_heard_can_still_be_found() {
     f.b.put("/q", b"old", 5);
     // Nobody listens while the question is asked.
     let id = f.add("/q", "/q", Ask);
-    f.until(id, |s| s.state == JobState::Waiting).await;
+    f.until(id, |s| s.state == JobState::AwaitingConflictResolution).await;
     let open = f.queue.conflicts();
     assert_eq!(open.len(), 1);
     assert_eq!((open[0].job, open[0].to.as_str()), (id, "/q"));
     f.queue.answer(id, ConflictAnswer { policy: Overwrite, for_all: false }).unwrap();
-    assert_eq!(f.over(id).await.state, JobState::Done);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
     assert!(f.queue.conflicts().is_empty());
 }
 
@@ -515,7 +518,7 @@ async fn downloads_to_this_computer_resume_from_their_unfinished_file() {
         to_path: path.clone(),
         ..f.request("/f.txt", "", Resume)
     });
-    assert_eq!(f.over(id).await.state, JobState::Done);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
     assert_eq!(local.read(&path, 0, 99).await.unwrap(), b"HELLO world");
     assert_eq!(local.stat(&path).await.unwrap().modified, Some(1_000_000_000));
     assert_eq!(local.list(&dir.path()).await.unwrap().len(), 1);
@@ -645,7 +648,7 @@ async fn files_from_elsewhere_are_marked_as_such_on_windows() {
         to_path: path.clone(),
         ..f.request("/doc.docx", "", Ask)
     });
-    assert_eq!(f.over(id).await.state, JobState::Done);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
     let downloaded = dir.0.join("doc.docx");
     assert_eq!(zone(&downloaded).as_deref(), Some("[ZoneTransfer]\r\nZoneId=3\r\n"));
     assert_eq!(local.stat(&path).await.unwrap().modified, Some(1), "the date is still the source's");
@@ -660,7 +663,7 @@ async fn files_from_elsewhere_are_marked_as_such_on_windows() {
         policy: Ask,
         preserve_dates: true,
     });
-    assert_eq!(f.over(id).await.state, JobState::Done);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
     assert_eq!(zone(&dir.0.join("copy.docx")), None);
     // A file opened for editing is marked too, without looking like an unsent save.
     let mut edit = EditSession::open(f.a.clone(), "/doc.docx", &dir.0, &Cancel::new()).await.unwrap();
@@ -678,7 +681,7 @@ async fn sizes_a_server_makes_up_do_not_overflow() {
     }
     f.a.set_listed_size(Some(u64::MAX / 2 + 1));
     let status = f.copy("/huge", "/out", Ask).await;
-    assert_eq!(status.state, JobState::Done, "{:?}", status.error);
+    assert_eq!(status.state, JobState::Completed, "{:?}", status.error);
     assert_eq!(f.b.get("/out/c").unwrap(), b"tiny");
 }
 

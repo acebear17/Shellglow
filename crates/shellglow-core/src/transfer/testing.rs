@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! An in-memory file system for tests.
 
-use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, parent};
+use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, Space, parent};
 use crate::transfer::local::{partial_path, unfinished_name};
 use crate::{Error, Result};
 use std::collections::{BTreeMap, BTreeSet};
@@ -34,6 +34,7 @@ struct State {
     staging: bool,
     caps: Option<Capabilities>,
     read_budget: Option<usize>,
+    space: Option<u64>,
 }
 
 /// Files and folders that live in memory. Failures and slowness can be switched on.
@@ -116,6 +117,14 @@ impl MemFs {
         self.state().finish_hold = Some(hold.clone());
         hold
     }
+    /// Lets `finish` end at once again.
+    pub fn release_finish(&self) {
+        self.state().finish_hold = None;
+    }
+    /// Says this many bytes are free.
+    pub fn set_space(&self, available: Option<u64>) {
+        self.state().space = available;
+    }
     /// Makes every file say it has this many bytes, whatever it holds.
     pub fn set_listed_size(&self, size: Option<u64>) {
         self.state().listed_size = size;
@@ -128,7 +137,6 @@ impl MemFs {
     pub fn open_readers(&self) -> Vec<String> {
         self.state().readers.iter().cloned().collect()
     }
-    /// The most reads that were running at the same time.
     /// Makes writes go beside the file until `finish` puts them in place, as every real place does.
     pub fn stage_writes(&self) {
         self.state().staging = true;
@@ -145,6 +153,7 @@ impl MemFs {
     pub fn has_partial(&self, path: &str) -> bool {
         self.state().nodes.contains_key(&partial_path(&clean(path)))
     }
+    /// The most reads that were running at the same time.
     pub fn most_active_reads(&self) -> usize {
         self.state().most_active
     }
@@ -173,6 +182,9 @@ impl FileSystem for MemFs {
     }
     fn other_identities(&self) -> Vec<String> {
         self.routes.clone()
+    }
+    fn writes_beside(&self) -> bool {
+        self.state().staging
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok("/".into()) })
@@ -368,7 +380,14 @@ impl FileSystem for MemFs {
                 Capability::Permissions,
                 Capability::PreserveTimestamps,
             ]);
-            if s.staging { caps.with([Capability::AtomicReplace]) } else { caps }
+            let caps = if s.staging { caps.with([Capability::AtomicReplace]) } else { caps };
+            if s.space.is_some() { caps.with([Capability::AvailableSpace]) } else { caps }
+        })
+    }
+    fn space<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<Space>> {
+        Box::pin(async move {
+            let available = self.state().space.ok_or_else(|| self.unavailable(Capability::AvailableSpace))?;
+            Ok(Space { total: u64::MAX, available })
         })
     }
     fn copy_within<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {

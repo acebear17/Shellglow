@@ -318,6 +318,9 @@ impl FileSystem for LocalFs {
     fn label(&self) -> String {
         "This computer".into()
     }
+    fn protocol(&self) -> &'static str {
+        "local"
+    }
     fn ignores_case(&self) -> bool {
         cfg!(windows)
     }

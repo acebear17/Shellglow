@@ -513,6 +513,9 @@ impl FileSystem for FtpFs {
     fn label(&self) -> String {
         format!("{}@{}", self.config.user, self.config.host)
     }
+    fn protocol(&self) -> &'static str {
+        if self.config.security == FtpSecurity::Plain { "ftp" } else { "ftps" }
+    }
     /// The server's port is part of it: one host may run two.
     fn identity(&self) -> String {
         let c = &self.config;

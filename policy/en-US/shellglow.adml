@@ -438,6 +438,116 @@ Default: on
 
 When set, users cannot change it.</string>
       <string id="sftp_follow_terminal">Follow the terminal folder</string>
+      <string id="transfer_allow_upload_help">Allows copying files from this computer to servers.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_allow_upload">Allow uploads</string>
+      <string id="transfer_allow_download_help">Allows copying files from servers to this computer.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_allow_download">Allow downloads</string>
+      <string id="transfer_allow_remote_to_remote_help">Allows copying files from one server to another through this computer. Uploads and downloads must be allowed too.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_allow_remote_to_remote">Allow transfers between servers</string>
+      <string id="transfer_allow_remote_modify_help">Allows renaming, creating folders and saving edited files on servers. Uploads have their own setting.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_allow_remote_modify">Allow changing files on servers</string>
+      <string id="transfer_allow_remote_delete_help">Allows removing files and folders from servers, including the source of a move.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_allow_remote_delete">Allow deleting files on servers</string>
+      <string id="transfer_allow_permission_edit_help">Allows changing the permissions of files on servers.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_allow_permission_edit">Allow changing permissions on servers</string>
+      <string id="transfer_keep_queue_help">Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_keep_queue">Keep transfers across restarts</string>
+      <string id="transfer_history_days_help">How long finished transfers stay in the history. 0 keeps none.
+
+Default: 30
+Allowed: 0 to 3650
+
+When set, users cannot change it.</string>
+      <string id="transfer_history_days">Days to keep the transfer history</string>
+      <string id="transfer_allow_scheduled_help">Allows transfers that start later or after another one. They run only while Shellglow is open.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_allow_scheduled">Allow scheduled transfers</string>
+      <string id="transfer_allow_external_drag_help">Allows files to be dragged between Shellglow and programs such as Explorer or a file manager.
+
+Default: on
+
+When set, users cannot change it.</string>
+      <string id="transfer_allow_external_drag">Allow dragging files to and from other programs</string>
+      <string id="transfer_max_per_host_help">How many files are transferred at the same time with one server. 0 means no limit of its own.
+
+Default: 0
+Allowed: 0 to 32
+
+When set, users cannot change it.</string>
+      <string id="transfer_max_per_host">Parallel transfers for each server</string>
+      <string id="transfer_bandwidth_kib_help">The most all transfers together may use. 0 means no limit.
+
+Default: 0
+Allowed: 0 to 1048576
+
+When set, users cannot change it.</string>
+      <string id="transfer_bandwidth_kib">Speed limit for all transfers (KiB/s)</string>
+      <string id="transfer_upload_kib_help">The most all uploads together may use. 0 means no limit.
+
+Default: 0
+Allowed: 0 to 1048576
+
+When set, users cannot change it.</string>
+      <string id="transfer_upload_kib">Speed limit for uploads (KiB/s)</string>
+      <string id="transfer_download_kib_help">The most all downloads together may use. 0 means no limit.
+
+Default: 0
+Allowed: 0 to 1048576
+
+When set, users cannot change it.</string>
+      <string id="transfer_download_kib">Speed limit for downloads (KiB/s)</string>
+      <string id="transfer_host_bandwidth_kib_help">The most the transfers with one server may use together. 0 means no limit.
+
+Default: 0
+Allowed: 0 to 1048576
+
+When set, users cannot change it.</string>
+      <string id="transfer_host_bandwidth_kib">Speed limit for each server (KiB/s)</string>
+      <string id="transfer_minimum_verification_help">The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed.
+
+Default: never
+Allowed: never, when_supported, always
+
+When set, users cannot change it.</string>
+      <string id="transfer_minimum_verification">Check copied files</string>
+      <string id="transfer_retries_help">How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries.
+
+Default: 3
+Allowed: 0 to 20
+
+When set, users cannot change it.</string>
+      <string id="transfer_retries">Automatic retries</string>
       <string id="Cat_Port_forwarding">Port forwarding</string>
       <string id="forwarding_enabled_help">Allows local, remote and dynamic SSH port forwarding.
 
@@ -1442,6 +1552,68 @@ Default: on
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sftp_follow_terminal_recommended">Follow the terminal folder</string>
+      <string id="transfer_keep_queue_recommended_help">Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept.
+
+Default: on
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_keep_queue_recommended">Keep transfers across restarts</string>
+      <string id="transfer_history_days_recommended_help">How long finished transfers stay in the history. 0 keeps none.
+
+Default: 30
+Allowed: 0 to 3650
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_history_days_recommended">Days to keep the transfer history</string>
+      <string id="transfer_max_per_host_recommended_help">How many files are transferred at the same time with one server. 0 means no limit of its own.
+
+Default: 0
+Allowed: 0 to 32
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_max_per_host_recommended">Parallel transfers for each server</string>
+      <string id="transfer_bandwidth_kib_recommended_help">The most all transfers together may use. 0 means no limit.
+
+Default: 0
+Allowed: 0 to 1048576
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_bandwidth_kib_recommended">Speed limit for all transfers (KiB/s)</string>
+      <string id="transfer_upload_kib_recommended_help">The most all uploads together may use. 0 means no limit.
+
+Default: 0
+Allowed: 0 to 1048576
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_upload_kib_recommended">Speed limit for uploads (KiB/s)</string>
+      <string id="transfer_download_kib_recommended_help">The most all downloads together may use. 0 means no limit.
+
+Default: 0
+Allowed: 0 to 1048576
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_download_kib_recommended">Speed limit for downloads (KiB/s)</string>
+      <string id="transfer_host_bandwidth_kib_recommended_help">The most the transfers with one server may use together. 0 means no limit.
+
+Default: 0
+Allowed: 0 to 1048576
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_host_bandwidth_kib_recommended">Speed limit for each server (KiB/s)</string>
+      <string id="transfer_minimum_verification_recommended_help">The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed.
+
+Default: never
+Allowed: never, when_supported, always
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_minimum_verification_recommended">Check copied files</string>
+      <string id="transfer_retries_recommended_help">How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries.
+
+Default: 3
+Allowed: 0 to 20
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_retries_recommended">Automatic retries</string>
       <string id="Cat_Port_forwarding_recommended">Port forwarding</string>
       <string id="forwarding_enabled_recommended_help">Allows local, remote and dynamic SSH port forwarding.
 
@@ -1989,6 +2161,9 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="ssh_strict_host_keys_item2">strict</string>
       <string id="ssh_agent_item0">off</string>
       <string id="ssh_agent_item1">system</string>
+      <string id="transfer_minimum_verification_item0">never</string>
+      <string id="transfer_minimum_verification_item1">when_supported</string>
+      <string id="transfer_minimum_verification_item2">always</string>
       <string id="logs_when_full_item0">delete_oldest</string>
       <string id="logs_when_full_item1">stop</string>
       <string id="vault_kdf_profile_item0">rfc9106-first</string>
@@ -2160,6 +2335,39 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="sftp_confirm_overwrite" />
       <presentation id="sftp_show_hidden" />
       <presentation id="sftp_follow_terminal" />
+      <presentation id="transfer_allow_upload" />
+      <presentation id="transfer_allow_download" />
+      <presentation id="transfer_allow_remote_to_remote" />
+      <presentation id="transfer_allow_remote_modify" />
+      <presentation id="transfer_allow_remote_delete" />
+      <presentation id="transfer_allow_permission_edit" />
+      <presentation id="transfer_keep_queue" />
+      <presentation id="transfer_history_days">
+        <decimalTextBox refId="transfer_history_days_value" defaultValue="30">Days to keep the transfer history:</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_allow_scheduled" />
+      <presentation id="transfer_allow_external_drag" />
+      <presentation id="transfer_max_per_host">
+        <decimalTextBox refId="transfer_max_per_host_value" defaultValue="0">Parallel transfers for each server:</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_bandwidth_kib">
+        <decimalTextBox refId="transfer_bandwidth_kib_value" defaultValue="0">Speed limit for all transfers (KiB/s):</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_upload_kib">
+        <decimalTextBox refId="transfer_upload_kib_value" defaultValue="0">Speed limit for uploads (KiB/s):</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_download_kib">
+        <decimalTextBox refId="transfer_download_kib_value" defaultValue="0">Speed limit for downloads (KiB/s):</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_host_bandwidth_kib">
+        <decimalTextBox refId="transfer_host_bandwidth_kib_value" defaultValue="0">Speed limit for each server (KiB/s):</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_minimum_verification">
+        <dropdownList refId="transfer_minimum_verification_value" noSort="true" defaultItem="0">Check copied files:</dropdownList>
+      </presentation>
+      <presentation id="transfer_retries">
+        <decimalTextBox refId="transfer_retries_value" defaultValue="3">Automatic retries:</decimalTextBox>
+      </presentation>
       <presentation id="forwarding_enabled" />
       <presentation id="forwarding_allow_non_loopback_bind" />
       <presentation id="forwarding_auto_start" />
@@ -2548,6 +2756,31 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="sftp_confirm_overwrite_recommended" />
       <presentation id="sftp_show_hidden_recommended" />
       <presentation id="sftp_follow_terminal_recommended" />
+      <presentation id="transfer_keep_queue_recommended" />
+      <presentation id="transfer_history_days_recommended">
+        <decimalTextBox refId="transfer_history_days_recommended_value" defaultValue="30">Days to keep the transfer history:</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_max_per_host_recommended">
+        <decimalTextBox refId="transfer_max_per_host_recommended_value" defaultValue="0">Parallel transfers for each server:</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_bandwidth_kib_recommended">
+        <decimalTextBox refId="transfer_bandwidth_kib_recommended_value" defaultValue="0">Speed limit for all transfers (KiB/s):</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_upload_kib_recommended">
+        <decimalTextBox refId="transfer_upload_kib_recommended_value" defaultValue="0">Speed limit for uploads (KiB/s):</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_download_kib_recommended">
+        <decimalTextBox refId="transfer_download_kib_recommended_value" defaultValue="0">Speed limit for downloads (KiB/s):</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_host_bandwidth_kib_recommended">
+        <decimalTextBox refId="transfer_host_bandwidth_kib_recommended_value" defaultValue="0">Speed limit for each server (KiB/s):</decimalTextBox>
+      </presentation>
+      <presentation id="transfer_minimum_verification_recommended">
+        <dropdownList refId="transfer_minimum_verification_recommended_value" noSort="true" defaultItem="0">Check copied files:</dropdownList>
+      </presentation>
+      <presentation id="transfer_retries_recommended">
+        <decimalTextBox refId="transfer_retries_recommended_value" defaultValue="3">Automatic retries:</decimalTextBox>
+      </presentation>
       <presentation id="forwarding_enabled_recommended" />
       <presentation id="forwarding_allow_non_loopback_bind_recommended" />
       <presentation id="forwarding_auto_start_recommended" />

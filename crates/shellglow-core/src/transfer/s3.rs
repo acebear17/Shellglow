@@ -864,6 +864,9 @@ impl FileSystem for S3Fs {
     fn label(&self) -> String {
         self.config.bucket.clone().unwrap_or_else(|| self.endpoint.host.clone())
     }
+    fn protocol(&self) -> &'static str {
+        "s3"
+    }
     /// The server, not the bucket's name, which another server may have too.
     fn identity(&self) -> String {
         let e = &self.endpoint;

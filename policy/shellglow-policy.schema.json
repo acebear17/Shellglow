@@ -1083,6 +1083,127 @@
       "title": "Allow Wake-on-LAN",
       "type": "boolean"
     },
+    "transfer.allow_download": {
+      "default": true,
+      "description": "Allows copying files from servers to this computer.",
+      "title": "Allow downloads",
+      "type": "boolean"
+    },
+    "transfer.allow_external_drag": {
+      "default": true,
+      "description": "Allows files to be dragged between Shellglow and programs such as Explorer or a file manager.",
+      "title": "Allow dragging files to and from other programs",
+      "type": "boolean"
+    },
+    "transfer.allow_permission_edit": {
+      "default": true,
+      "description": "Allows changing the permissions of files on servers.",
+      "title": "Allow changing permissions on servers",
+      "type": "boolean"
+    },
+    "transfer.allow_remote_delete": {
+      "default": true,
+      "description": "Allows removing files and folders from servers, including the source of a move.",
+      "title": "Allow deleting files on servers",
+      "type": "boolean"
+    },
+    "transfer.allow_remote_modify": {
+      "default": true,
+      "description": "Allows renaming, creating folders and saving edited files on servers. Uploads have their own setting.",
+      "title": "Allow changing files on servers",
+      "type": "boolean"
+    },
+    "transfer.allow_remote_to_remote": {
+      "default": true,
+      "description": "Allows copying files from one server to another through this computer. Uploads and downloads must be allowed too.",
+      "title": "Allow transfers between servers",
+      "type": "boolean"
+    },
+    "transfer.allow_scheduled": {
+      "default": true,
+      "description": "Allows transfers that start later or after another one. They run only while Shellglow is open.",
+      "title": "Allow scheduled transfers",
+      "type": "boolean"
+    },
+    "transfer.allow_upload": {
+      "default": true,
+      "description": "Allows copying files from this computer to servers.",
+      "title": "Allow uploads",
+      "type": "boolean"
+    },
+    "transfer.bandwidth_kib": {
+      "default": 0,
+      "description": "The most all transfers together may use. 0 means no limit.",
+      "maximum": 1048576,
+      "minimum": 0,
+      "title": "Speed limit for all transfers (KiB/s)",
+      "type": "integer"
+    },
+    "transfer.download_kib": {
+      "default": 0,
+      "description": "The most all downloads together may use. 0 means no limit.",
+      "maximum": 1048576,
+      "minimum": 0,
+      "title": "Speed limit for downloads (KiB/s)",
+      "type": "integer"
+    },
+    "transfer.history_days": {
+      "default": 30,
+      "description": "How long finished transfers stay in the history. 0 keeps none.",
+      "maximum": 3650,
+      "minimum": 0,
+      "title": "Days to keep the transfer history",
+      "type": "integer"
+    },
+    "transfer.host_bandwidth_kib": {
+      "default": 0,
+      "description": "The most the transfers with one server may use together. 0 means no limit.",
+      "maximum": 1048576,
+      "minimum": 0,
+      "title": "Speed limit for each server (KiB/s)",
+      "type": "integer"
+    },
+    "transfer.keep_queue": {
+      "default": true,
+      "description": "Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept.",
+      "title": "Keep transfers across restarts",
+      "type": "boolean"
+    },
+    "transfer.max_per_host": {
+      "default": 0,
+      "description": "How many files are transferred at the same time with one server. 0 means no limit of its own.",
+      "maximum": 32,
+      "minimum": 0,
+      "title": "Parallel transfers for each server",
+      "type": "integer"
+    },
+    "transfer.minimum_verification": {
+      "default": "never",
+      "description": "The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed.",
+      "enum": [
+        "never",
+        "when_supported",
+        "always"
+      ],
+      "title": "Check copied files",
+      "type": "string"
+    },
+    "transfer.retries": {
+      "default": 3,
+      "description": "How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries.",
+      "maximum": 20,
+      "minimum": 0,
+      "title": "Automatic retries",
+      "type": "integer"
+    },
+    "transfer.upload_kib": {
+      "default": 0,
+      "description": "The most all uploads together may use. 0 means no limit.",
+      "maximum": 1048576,
+      "minimum": 0,
+      "title": "Speed limit for uploads (KiB/s)",
+      "type": "integer"
+    },
     "ui.close_to_tray": {
       "default": "ask",
       "description": "Shellglow can keep running in the system tray, so connections, forwarding and servers stay on.",

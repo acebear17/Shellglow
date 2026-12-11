@@ -7,7 +7,8 @@ use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
 use shellglow_core::model::{Id, Protocol};
 use shellglow_core::monitor::human;
 use shellglow_core::transfer::queue::{
-    ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobState, TransferEvent, TransferRequest,
+    ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobState, ResumeChoice, TransferEvent,
+    TransferRequest,
 };
 use slint::Model;
 use std::rc::Rc;
@@ -885,7 +886,7 @@ impl Ui {
     pub fn transfer_event(self: &Rc<Self>, e: &TransferEvent) {
         // Progress comes many times a second: the list is drawn at most ten times a second, a change of state
         // at once.
-        let settled = matches!(e, TransferEvent::Changed(s) if s.state != JobState::Running);
+        let settled = matches!(e, TransferEvent::Changed(s) if !s.state.is_moving());
         if settled {
             self.refresh_jobs();
         } else if !self.jobs_soon.replace(true) {
@@ -897,7 +898,7 @@ impl Ui {
             });
         }
         if let TransferEvent::Changed(s) = e
-            && s.state == JobState::Done
+            && s.state == JobState::Completed
         {
             let all: Vec<i32> = self.state.borrow().sides.keys().copied().collect();
             for which in all {
@@ -919,14 +920,20 @@ impl Ui {
             .map(|j| {
                 let part = if j.total_bytes == 0 { 0.0 } else { j.bytes as f32 / j.total_bytes as f32 };
                 let state = match j.state {
-                    JobState::Queued | JobState::Running => 0,
-                    JobState::Done | JobState::Skipped => 1,
+                    JobState::Queued
+                    | JobState::Preparing
+                    | JobState::Running
+                    | JobState::Verifying
+                    | JobState::Finalising
+                    | JobState::AwaitingPolicyApproval => 0,
+                    JobState::Completed | JobState::Skipped => 1,
                     JobState::Failed | JobState::Cancelled => 2,
-                    JobState::Paused => 3,
-                    JobState::Waiting => 4,
+                    JobState::Paused | JobState::Interrupted | JobState::AwaitingAuthentication => 3,
+                    JobState::AwaitingConflictResolution => 4,
                 };
                 let detail = match (&j.error, state) {
-                    (Some(e), 2) => e.clone(),
+                    (Some(e), 2 | 3) => e.clone(),
+                    (Some(e), 0) if j.state == JobState::AwaitingPolicyApproval => e.clone(),
                     (_, 0) => {
                         let eta = j.eta.map(|e| format!("  ·  {} s", e.as_secs())).unwrap_or_default();
                         format!(
@@ -954,7 +961,13 @@ impl Ui {
     pub fn job(&self, id: i32, what: &str) {
         let q = &self.core.transfers;
         let Some(id) = crate::ui::big(id) else { return };
-        let answer = |policy, for_all| q.answer(id, ConflictAnswer { policy, for_all });
+        // The same buttons answer a file in the way and a half-copied one that can't go on; only the one that
+        // was asked is open.
+        let answer = |policy, for_all| {
+            let restart = policy == ConflictPolicy::Overwrite;
+            q.answer_resume(id, if restart { ResumeChoice::Restart } else { ResumeChoice::Skip })?;
+            q.answer(id, ConflictAnswer { policy, for_all })
+        };
         let over = q.status(id).is_ok_and(|s| s.state.is_over());
         let r = match what {
             "pause" => q.pause(id),

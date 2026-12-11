@@ -47,6 +47,14 @@ pub trait FileSystem: Send + Sync {
     fn real_path<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<String>> {
         Box::pin(async { Err(crate::Error::Unsupported("this place can't say where a path leads".into())) })
     }
+    /// How files there are reached: `local`, `sftp`, `ftp`, `ftps`, `s3`, or `other`.
+    fn protocol(&self) -> &'static str {
+        "other"
+    }
+    /// Whether `write` leaves the file itself alone until `finish`. Every real place does.
+    fn writes_beside(&self) -> bool {
+        true
+    }
     /// Whether `README` and `readme` are the same file there.
     fn ignores_case(&self) -> bool {
         false

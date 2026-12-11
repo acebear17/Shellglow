@@ -7,10 +7,12 @@ pub mod http;
 pub mod local;
 pub mod net;
 pub mod pattern;
+pub mod policy;
 pub mod queue;
 pub mod s3;
 pub mod sftp;
 #[cfg(test)]
 pub(crate) mod testing;
 mod tree;
+pub mod verify;
 pub mod version;

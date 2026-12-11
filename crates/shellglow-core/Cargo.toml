@@ -66,5 +66,7 @@ name = "budget_gate"
 test = true
 
 [dev-dependencies]
+# The paused clock, so tests of limits and waits take no time.
+tokio = { workspace = true, features = ["test-util"] }
 # Making keys for the stand-in Passbolt server (ADR 0023): the version rPGP itself uses.
 rand = "=0.8.8"

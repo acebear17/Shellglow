@@ -306,6 +306,9 @@ impl FileSystem for Sftp {
     fn label(&self) -> String {
         self.label.clone()
     }
+    fn protocol(&self) -> &'static str {
+        "sftp"
+    }
     fn identity(&self) -> String {
         self.server.clone()
     }
