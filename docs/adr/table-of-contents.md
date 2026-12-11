@@ -39,4 +39,5 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0033](0033-settings-menu-and-keyboard-shortcuts.md) | Settings in groups, and keyboard shortcuts a person can change | Accepted |
 | [0034](0034-themed-windows-setup-program.md) | A themed Windows setup program in place of the MSI | Accepted |
 | [0035](0035-vault-credential-text.md) | Unicode input for vault passwords and PINs | Accepted |
+| [0036](0036-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Accepted |
 | [0037](0037-untrusted-x11-forwarding.md) | Untrusted X11 forwarding as a choice | Accepted |
