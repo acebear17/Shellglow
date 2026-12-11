@@ -6397,3 +6397,8 @@ msgstr "d'autres personnes sur cet ordinateur peuvent lire le fichier du jeton"
 msgctxt "PlainWords"
 msgid "the token file belongs to someone else on this computer"
 msgstr "le fichier du jeton appartient à une autre personne sur cet ordinateur"
+
+#: ui/plain-words.slint:96
+msgctxt "PlainWords"
+msgid "this profile was made by a newer Shellglow"
+msgstr "ce profil a été créé par une version plus récente de Shellglow"

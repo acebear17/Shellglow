@@ -8394,3 +8394,8 @@ msgstr ""
 msgctxt "PlainWords"
 msgid "the token file belongs to someone else on this computer"
 msgstr ""
+
+#: ui/plain-words.slint:96
+msgctxt "PlainWords"
+msgid "this profile was made by a newer Shellglow"
+msgstr ""

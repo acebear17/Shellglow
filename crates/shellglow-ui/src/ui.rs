@@ -1116,6 +1116,9 @@ impl Ui {
             }
         }
         let spoken = language(&s.text("ui.language"));
+        // Tests each have a window of their own, and run side by side: the words said outside the window are
+        // one language for the whole process, so they are left alone there.
+        #[cfg(not(test))]
         shellglow_core::words::use_language(&spoken);
         let _ = slint::select_bundled_translation(&spoken);
         let Some(a) = api else { return };

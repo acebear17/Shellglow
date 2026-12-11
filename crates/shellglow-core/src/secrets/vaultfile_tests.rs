@@ -388,10 +388,7 @@ fn wrong_passwords_wait_longer_and_longer() {
     v.create(&s(MASTER), false).unwrap();
     v.lock();
     for _ in 0..FREE {
-        assert!(matches!(
-            v.unlock(&s("wrong password!")),
-            Err(Error::Vault(VaultError::WrongPassword | VaultError::TooManyTries { .. }))
-        ));
+        assert!(matches!(v.unlock(&s("wrong password!")), Err(Error::Vault(VaultError::WrongPassword))));
     }
     // Now even the right one waits.
     let e = v.unlock(&s(MASTER)).unwrap_err();
