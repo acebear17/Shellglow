@@ -140,6 +140,8 @@ pub struct Options {
     pub agent_auth: Option<bool>,
     pub agent_forwarding: Option<bool>,
     pub x11_forwarding: Option<bool>,
+    /// Forwarded X11 programs are untrusted (ADR 0041).
+    pub x11_untrusted: Option<bool>,
     pub legacy_algorithms: Option<bool>,
     pub post_quantum: Option<bool>,
     pub monitoring: Option<bool>,

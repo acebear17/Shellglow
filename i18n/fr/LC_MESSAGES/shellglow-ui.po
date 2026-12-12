@@ -1637,8 +1637,8 @@ msgid "Other computers can't reach it: its port isn't open in the firewall."
 msgstr "Les autres ordinateurs ne peuvent pas l'atteindre : son port n'est pas ouvert dans le pare-feu."
 
 msgctxt "Words"
-msgid "Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server."
-msgstr "Bloqué par une règle de pare-feu que vous avez déjà pour {}. Shellglow laisse votre règle telle quelle : modifiez-la dans ufw si d'autres ordinateurs doivent atteindre ce serveur."
+msgid "Blocked by a firewall rule you already have for {}. Some or all other computers are kept out. Shellglow leaves your rule as it is: change it in your firewall if they should reach this server."
+msgstr "Bloqué par une règle de pare-feu que vous avez déjà pour {}. Certains ou tous les autres ordinateurs sont tenus à l'écart. Shellglow laisse votre règle telle quelle : modifiez-la dans votre pare-feu si ces ordinateurs doivent atteindre ce serveur."
 
 msgctxt "Words"
 msgid "Only this computer can reach it."
@@ -6037,6 +6037,42 @@ msgstr "{} %"
 msgctxt "ServersPage"
 msgid "{}  ×{}"
 msgstr "{}  ×{}"
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding needs an X server running on this computer."
+msgstr "Le transfert X11 est désactivé : le transfert non fiable nécessite un serveur X en cours d'exécution sur cet ordinateur."
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."
+msgstr "Le transfert X11 est désactivé : le transfert non fiable nécessite le programme xauth, introuvable sur cet ordinateur."
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
+msgstr "Le transfert X11 est désactivé : le transfert non fiable n'a pas pu être mis en place. Le serveur X n'a peut-être pas l'extension SECURITY (xauth : {})."
+
+msgctxt "HostSheet"
+msgid "Untrusted X11 forwarding"
+msgstr "Transfert X11 non fiable"
+
+msgctxt "HostSheet"
+msgid "Remote programs get less access to your screen and keyboard. Some may not work."
+msgstr "Les programmes distants ont moins accès à votre écran et à votre clavier. Certains peuvent ne pas fonctionner."
+
+msgctxt "SettingWords"
+msgid "Untrusted X11 forwarding"
+msgstr "Transfert X11 non fiable"
+
+msgctxt "SettingWords"
+msgid "Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up."
+msgstr "Limite ce que les programmes graphiques transférés peuvent faire sur cet ordinateur. C'est le réglage par défaut des hôtes et des dossiers qui n'ont pas fait leur propre choix : un hôte réglé sur le transfert fiable, par exemple importé avec ForwardX11Trusted yes, reste fiable tant qu'une organisation n'impose pas ce réglage. Rien n'est transféré si la limite ne peut pas être mise en place."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no X server answers on this computer any more."
+msgstr "Un programme X11 a été refusé : plus aucun serveur X ne répond sur cet ordinateur."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}"
+msgstr "Un programme X11 a été refusé : aucun cookie non fiable n'a pu être créé pour lui. Les programmes déjà connectés continuent. {}"
 
 msgctxt "PlainWords"
 msgid "Shellglow - SSH and terminal workspace\n\nUsage:\n  shellglow [options]\n  shellglow <script file>            run a saved script\n  shellglow <host.shellglow>         import a shared host\n  shellglow ssh user@host -p port    connect (also sftp, ftp, telnet, rlogin, mosh, vnc, rdp, serial)\n  shellglow ssh://user@host:port     connect\n\nWhat to do (one at a time):\n  --exec <command>                   run a command in a local tab\n  --new-tab <command>                open a tab running a command\n  --open <host label>                open a saved host\n  --connect <address>                connect without saving\n  --run-macro <name>                 run a macro\n  --open-folder <folder>             open a local tab in a folder\n  --edit <file>                      edit a file\n  --view <image>                     view a picture\n  --compare-files <a> <b>            compare two files\n  --compare-folders <a> <b>          compare two folders\n  --import <file>                    import hosts\n  --export <file>                    export hosts\n  --help, --version\n\nOptions:\n  --hidden                           start without showing the window\n  --profile <folder>                 keep settings in this folder\n  --dpi <96-240>                     screen density\n  --screenshot <file.png>            save a picture of the window, then quit\n  --startup-probe                    print how long starting took, then quit\n"

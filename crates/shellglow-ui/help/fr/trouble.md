@@ -38,6 +38,7 @@ Une connexion qui ne peut pas s'ouvrir affiche un message qui commence par l'un 
 - "the SOCKS proxy ...", "the proxy answered ...", "the proxy command didn't start" : le problème vient du proxy de l'hôte. Vérifiez son adresse, son port et son identification.
 - "... through (un hôte de rebond) ..." : l'hôte de rebond a été atteint, mais il n'a pas pu atteindre l'hôte suivant.
 - "no X server is running" : l'hôte a le transfert X11 activé, mais aucun serveur X ne fonctionne sur cet ordinateur. Démarrez-en un, ou désactivez le transfert X11 pour cet hôte.
+- Le transfert non fiable n'a pas pu être mis en place, ou nécessite xauth ou un serveur X : rien n'a été transféré. Installez xauth, utilisez un serveur X doté de l'extension SECURITY, ou désactivez **Transfert X11 non fiable** pour cet hôte si vous confiez votre écran et votre clavier au serveur. Un seul programme X11 peut aussi être refusé à part (aucun cookie n'a pu être créé, ou le serveur X a disparu) : il ne s'ouvre pas, et les programmes déjà connectés continuent tant que le serveur X fonctionne.
 
 Une connexion qui a fonctionné puis s'est coupée, c'est autre chose : voir [Quand une session se termine](#trouble-ended).
 

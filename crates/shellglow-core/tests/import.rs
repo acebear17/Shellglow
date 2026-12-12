@@ -165,6 +165,26 @@ fn ssh_config_survives_loops_and_odd_lines() {
 }
 
 #[test]
+fn ssh_config_keeps_x11_untrusted_both_ways() {
+    let read = |line: &str| {
+        let i = import_ssh_config(&format!("Host web\n  ForwardX11 yes\n{line}"));
+        (i.hosts[0].options.x11_untrusted, i)
+    };
+    // Both explicit answers stay, so a setting that asks for untrusted doesn't decide for a host that said yes.
+    assert_eq!(read("  ForwardX11Trusted yes\n").0, Some(false));
+    assert_eq!(read("").0, None);
+    let (_, i) = read("  ForwardX11Trusted yes\n");
+    let mut bundle = Bundle::default();
+    merge(&mut bundle, i);
+    assert!(export_ssh_config(&bundle).contains("ForwardX11Trusted yes"));
+    let (untrusted, i) = read("  ForwardX11Trusted no\n");
+    assert_eq!(untrusted, Some(true));
+    let mut bundle = Bundle::default();
+    merge(&mut bundle, i);
+    assert!(export_ssh_config(&bundle).contains("ForwardX11Trusted no"));
+}
+
+#[test]
 fn ssh_config_export_reads_back_the_same() {
     let mut bundle = Bundle::default();
     merge(&mut bundle, import_ssh_config(fixture!("ssh_config")));
@@ -926,4 +946,145 @@ fn decoding_covers_the_usual_encodings() {
     }
     assert_eq!(decode_text(&[0xFE, 0xFF, 0, b'a']).as_str(), "a");
     assert_eq!(decode_text(&[0x80, 0xFF]).as_str(), "€ÿ");
+}
+
+#[test]
+fn an_imported_folder_s_untrusted_x11_follows_its_hosts_into_a_folder_already_there() {
+    let folder =
+        |id: &str, options: Options| Group { id: id.into(), name: "Lab".into(), options, ..Group::default() };
+    let imported = || {
+        let lab = Options { x11_untrusted: Some(true), ..Options::default() };
+        let mut h =
+            Host { id: "h".into(), label: "h".into(), address: "h.example.com".into(), ..Host::default() };
+        h.group = Some("theirs".into());
+        h.options.x11_forwarding = Some(true);
+        let mut free = h.clone();
+        free.id = "free".into();
+        free.label = "free".into();
+        free.address = "free.example.com".into();
+        free.options.x11_untrusted = Some(false);
+        Imported { hosts: vec![h, free], groups: vec![folder("theirs", lab)], ..Imported::default() }
+    };
+    // Into nothing, and into a person's own folder of the same name, which keeps its own settings.
+    for mut b in
+        [Bundle::default(), Bundle { groups: vec![folder("mine", Options::default())], ..Bundle::default() }]
+    {
+        let before = b.groups.len();
+        merge(&mut b, imported());
+        let get = |label: &str| b.hosts.iter().find(|h| h.label == label).unwrap();
+        let o = shellglow_core::hosts::effective(get("h"), &b.groups);
+        assert_eq!((o.x11_forwarding, o.x11_untrusted), (Some(true), Some(true)));
+        // What the file said for one host itself is kept.
+        assert_eq!(get("free").options.x11_untrusted, Some(false));
+        // A folder of the person's own is never changed to match.
+        if before == 1 {
+            assert_eq!(b.groups.len(), 1);
+            assert_eq!(b.groups.first().map(|g| g.options.x11_untrusted), Some(None));
+        }
+    }
+}
+
+#[test]
+fn untrusted_x11_from_a_folder_is_decided_per_host_and_does_not_split_twins() {
+    let lab = Group {
+        id: "theirs".into(),
+        name: "Lab".into(),
+        options: Options { x11_untrusted: Some(true), ..Options::default() },
+        ..Group::default()
+    };
+    let host = |id: &str, address: &str, untrusted: Option<bool>| {
+        let mut h = Host { id: id.into(), label: address.into(), address: address.into(), ..Host::default() };
+        h.group = Some("theirs".into());
+        h.options.x11_untrusted = untrusted;
+        h
+    };
+    // Two hosts with one id: each keeps its own answer.
+    let mut b = Bundle::default();
+    let i = Imported {
+        hosts: vec![host("same", "a.example.com", None), host("same", "b.example.com", Some(false))],
+        groups: vec![lab.clone()],
+        ..Imported::default()
+    };
+    merge(&mut b, i);
+    let got: Vec<_> = b.hosts.iter().map(|h| (h.address.as_str(), h.options.x11_untrusted)).collect();
+    assert_eq!(got, [("a.example.com", Some(true)), ("b.example.com", Some(false))]);
+    // The same host twice, with different ids, is still one host.
+    let mut b = Bundle::default();
+    let i = Imported {
+        hosts: vec![host("one", "c.example.com", None), host("two", "c.example.com", None)],
+        groups: vec![lab],
+        ..Imported::default()
+    };
+    merge(&mut b, i);
+    assert_eq!(b.hosts.len(), 1, "{:?}", b.hosts.iter().map(|h| &h.id).collect::<Vec<_>>());
+}
+
+#[test]
+fn untrusted_x11_comes_from_the_nearest_folder_however_deep_the_folders_go() {
+    let folder = |id: &str, parent: Option<&str>, untrusted: Option<bool>| Group {
+        id: id.into(),
+        name: id.into(),
+        parent: parent.map(Into::into),
+        options: Options { x11_untrusted: untrusted, ..Options::default() },
+    };
+    let host = |label: &str, group: Option<&str>, untrusted: Option<bool>| {
+        let mut h = Host {
+            id: label.into(),
+            label: label.into(),
+            address: format!("{label}.example.com"),
+            ..Host::default()
+        };
+        h.group = group.map(Into::into);
+        h.options.x11_untrusted = untrusted;
+        h
+    };
+    let mut groups = vec![
+        // Asked for at the top, and nothing said below.
+        folder("top", None, Some(true)),
+        folder("mid", Some("top"), None),
+        folder("leaf", Some("mid"), None),
+        // A nearer folder says no.
+        folder("free", Some("top"), Some(false)),
+        folder("under-free", Some("free"), None),
+        // Folders inside each other, and one inside a folder the file doesn't have: no one asked.
+        folder("loop-a", Some("loop-b"), None),
+        folder("loop-b", Some("loop-a"), None),
+        folder("orphan", Some("nowhere"), None),
+        // A second folder of an id is never the one looked at.
+        folder("top", None, Some(false)),
+    ];
+    // A long chain under the top: every folder of it is asked about more than once.
+    for n in 0..300 {
+        let parent = if n == 0 { "leaf".to_string() } else { format!("deep-{}", n - 1) };
+        groups.push(folder(&format!("deep-{n}"), Some(&parent), None));
+    }
+    let hosts = vec![
+        host("a", Some("leaf"), None),
+        host("b", Some("mid"), None),
+        host("c", Some("leaf"), Some(false)),
+        host("d", Some("under-free"), None),
+        host("e", Some("under-free"), Some(true)),
+        host("f", Some("loop-a"), None),
+        host("g", Some("loop-b"), None),
+        host("h", Some("orphan"), None),
+        host("i", None, None),
+        host("j", Some("deep-299"), None),
+        host("k", Some("deep-150"), None),
+        host("l", Some("top"), None),
+    ];
+    // What each host would get from its folders, by the rule every other part of Shellglow uses.
+    let wanted: Vec<(String, Option<bool>)> = hosts
+        .iter()
+        .map(|h| {
+            let asked = shellglow_core::hosts::effective(h, &groups).x11_untrusted == Some(true);
+            (h.label.clone(), if asked { Some(true) } else { h.options.x11_untrusted })
+        })
+        .collect();
+    let asked: Vec<&str> = wanted.iter().filter(|(_, u)| *u == Some(true)).map(|(l, _)| l.as_str()).collect();
+    assert_eq!(asked, ["a", "b", "e", "j", "k", "l"]);
+    let mut b = Bundle::default();
+    merge(&mut b, Imported { hosts, groups, ..Imported::default() });
+    let got: Vec<(String, Option<bool>)> =
+        b.hosts.iter().map(|h| (h.label.clone(), h.options.x11_untrusted)).collect();
+    assert_eq!(got, wanted);
 }
