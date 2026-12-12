@@ -1295,6 +1295,12 @@ impl Ui {
                             let text = match e {
                                 ServerEvent::Client { peer, what } => format!("{peer}  {what}"),
                                 ServerEvent::Warning(t) | ServerEvent::Error(t) => t,
+                                ServerEvent::Reach => {
+                                    let _ = slint::invoke_from_event_loop(|| {
+                                        crate::ui::with_ui(|ui| ui.refresh_servers());
+                                    });
+                                    continue;
+                                }
                                 // Stopped by itself (its time was up): its lease is given back, and the firewall
                                 // closes behind it. One stopped from the page has left the list already, and
                                 // gives its lease back there.

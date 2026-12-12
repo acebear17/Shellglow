@@ -126,6 +126,10 @@ pub trait Prompter: Send + Sync {
     fn x11_program_refused(&self, why: x11::NoUntrusted) {
         self.log(format!("An X11 program was turned away: {why}"));
     }
+    /// The server turned down the request to forward X11, so this terminal has none.
+    fn x11_server_refused(&self) {
+        self.log("This terminal has no X11 forwarding: the server refused it".into());
+    }
     /// Untrusted X11 forwarding was chosen and couldn't be set up, so this shell has none. Shells started before it
     /// on the same connection keep theirs.
     fn x11_refused(&self, why: x11::NoUntrusted) {

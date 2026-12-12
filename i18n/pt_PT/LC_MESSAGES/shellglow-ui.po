@@ -6912,6 +6912,10 @@ msgid "{}  ×{}"
 msgstr "{}  ×{}"
 
 msgctxt "Words"
+msgid "This terminal has no X11 forwarding: the server refused it."
+msgstr "Este terminal não tem reencaminhamento X11: o servidor recusou-o."
+
+msgctxt "Words"
 msgid "This terminal has no X11 forwarding: untrusted forwarding needs an X server running on this computer."
 msgstr "Este terminal não tem reencaminhamento X11: o reencaminhamento não fidedigno precisa de um servidor X a correr neste computador."
 

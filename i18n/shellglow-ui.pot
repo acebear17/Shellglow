@@ -676,6 +676,11 @@ msgstr ""
 
 #: ui/api.slint:860
 msgctxt "Words"
+msgid "This terminal has no X11 forwarding: the server refused it."
+msgstr ""
+
+#: ui/api.slint:860
+msgctxt "Words"
 msgid ""
 "This terminal has no X11 forwarding: untrusted forwarding needs an X server "
 "running on this computer."

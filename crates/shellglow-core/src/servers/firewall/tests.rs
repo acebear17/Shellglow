@@ -468,6 +468,103 @@ fn the_check_is_read_strictly() {
     assert_eq!(read(""), None);
 }
 
+/// What the read of the blocking rules answers: the places, among those asked about, that are blocked.
+fn blocked(which: &str) -> Ran {
+    said(0, &format!("shellglow-blocked {which}\r\n"), "")
+}
+
+#[test]
+fn only_the_openings_a_block_covers_are_marked_blocked() {
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    // FTP asks for its control port and its passive range; the person's block covers the range only.
+    fake.answer(Ok(said(3, "", "")));
+    fake.answer(Ok(blocked("1")));
+    assert_eq!(k.open_for(ServerKind::Ftp, 2121), Ok(Reach::Blocked));
+    let ways = openings(ServerKind::Ftp, 2121);
+    let flags: Vec<bool> = ways.iter().map(|o| k.state().rule(o).unwrap().blocked).collect();
+    assert_eq!(flags, [false, true]);
+}
+
+#[test]
+fn a_server_that_takes_a_port_over_reads_the_block_again() {
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    fake.answer(Ok(said(3, "", "")));
+    fake.answer(Ok(blocked("0")));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Blocked));
+    // The person took their block away while the first server still holds the rule.
+    fake.answer(Ok(blocked("")));
+    fake.forget_calls();
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Opened));
+    assert!(!k.is_blocked(ServerKind::Http));
+    // Read without asking for an administrator.
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    assert!(calls[0].env.iter().all(|(name, _)| name != WAIT_FOR_ADMIN), "{:?}", calls[0].env);
+}
+
+#[test]
+fn a_block_is_read_again_while_the_server_runs() {
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    fake.answer(Ok(said(3, "", "")));
+    fake.answer(Ok(blocked("0")));
+    let lease = k.lease(ServerKind::Http, 8080);
+    // Still there, then a read that fails: neither changes anything.
+    fake.answer(Ok(blocked("0")));
+    assert!(!k.refresh(lease));
+    fake.answer(Ok(said(1, "", "denied")));
+    assert!(!k.refresh(lease));
+    assert!(k.is_blocked(ServerKind::Http));
+    // Gone: the server is reachable, and Shellglow's rule is still held for it.
+    fake.answer(Ok(blocked("")));
+    assert!(k.refresh(lease));
+    assert!(k.is_open(ServerKind::Http) && !k.is_blocked(ServerKind::Http));
+    // Nothing blocked: nothing more is read.
+    fake.forget_calls();
+    assert!(!k.refresh(lease));
+    assert!(fake.calls().is_empty());
+}
+
+#[tokio::test]
+async fn a_running_server_hears_that_its_block_went_until_it_stops() {
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    let k = Arc::new(k);
+    fake.answer(Ok(said(3, "", "")));
+    fake.answer(Ok(blocked("0")));
+    let lease = k.lease(ServerKind::Http, 8080);
+    fake.answer(Ok(blocked("")));
+    let (tell, mut heard) = tokio::sync::mpsc::unbounded_channel();
+    let changed = move || {
+        let _ = tell.send(());
+    };
+    let watching = tokio::spawn(k.clone().watch(lease, std::time::Duration::from_millis(10), changed));
+    let wait = std::time::Duration::from_secs(20);
+    tokio::time::timeout(wait, heard.recv()).await.unwrap().unwrap();
+    assert!(k.is_open(ServerKind::Http));
+    k.release(&[lease]).unwrap();
+    tokio::time::timeout(wait, watching).await.unwrap().unwrap();
+}
+
+#[cfg(windows)]
+#[test]
+fn windows_reads_which_openings_a_block_covers() {
+    let program = Path::new(r"C:\x.exe");
+    let script = format!(
+        "function Get-NetFirewallApplicationFilter {{ [pscustomobject]@{{ Program = 'C:\\x.exe' }} }}; \
+         function Get-NetFirewallRule {{ process {{ [pscustomobject]@{{ Enabled = 'True'; Direction = 'Inbound'; \
+         Action = 'Block'; Profile = 'Private' }} }} }}; \
+         function Get-NetFirewallPortFilter {{ process {{ [pscustomobject]@{{ Protocol = 'TCP'; \
+         LocalPort = '50110' }} }} }}; {}",
+        blocked_script(&openings(ServerKind::Ftp, 2121))
+    );
+    let out = powershell(&script, program).output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "shellglow-blocked 1");
+}
+
 #[test]
 fn windows_opens_on_start_and_closes_on_stop_with_one_question_each() {
     let fake = Arc::new(Fake::default());

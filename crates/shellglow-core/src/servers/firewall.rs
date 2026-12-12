@@ -708,15 +708,28 @@ impl Keeper {
     /// Make what of `wanted` isn't in the firewall yet. Each rule made is known from then on, with no claim on it
     /// until [`Keeper::open`] gives its lease.
     fn open_these(&self, system: System, wanted: &[Opening]) -> Result<Reach, Trouble> {
-        let new: Vec<Opening> = {
+        let (new, stale) = {
             let st = self.state();
-            wanted.iter().filter(|o| st.rule(o).is_none()).copied().collect()
+            let new: Vec<Opening> = wanted.iter().filter(|o| st.rule(o).is_none()).copied().collect();
+            // A block found over a way in that is there already may be gone since: it is looked at again
+            // rather than passed on to the server that shares it (only Windows' can be read without asking).
+            let stale =
+                system == System::Windows && wanted.iter().any(|o| st.rule(o).is_some_and(|r| r.blocked));
+            (new, stale)
         };
         if new.is_empty() {
+            if stale {
+                self.reread_blocks(wanted, &[]);
+            }
             return Ok(Reach::Opened);
         }
         let done = match system {
-            System::Windows => self.windows_open(&new).map(|()| Reach::Opened),
+            System::Windows => self.windows_open(&new).map(|kept| {
+                if kept || stale {
+                    self.reread_blocks(wanted, if kept { &new } else { &[] });
+                }
+                Reach::Opened
+            }),
             System::Firewalld => self.firewalld_change(true, &new).map(|()| Reach::Opened),
             System::Ufw => self.ufw_open(&new),
             System::Nftables => self.nft_open(&new).map(|()| Reach::Opened),
@@ -1016,9 +1029,75 @@ impl Keeper {
         command
     }
 
+    /// Which of these a blocking rule of this program keeps some or all computers out of, read without an
+    /// administrator. None when it can't be read.
+    fn blocked_openings(&self, list: &[Opening]) -> Option<Vec<bool>> {
+        let ran = self.runner.run(powershell(&blocked_script(list), &self.program), None).ok()?;
+        if ran.code != Some(0) {
+            return None;
+        }
+        let said = ran.out.lines().find_map(|l| l.trim().strip_prefix("shellglow-blocked"))?;
+        let places: Vec<usize> = said.split_whitespace().map(str::parse).collect::<Result<_, _>>().ok()?;
+        Some((0..list.len()).map(|at| places.contains(&at)).collect())
+    }
+
+    /// Look again at what blocks `list`, and mark its rules so. `suspects` are those the administrator's script
+    /// said a block was left over: should the read find none of them blocked, its word stands.
+    fn reread_blocks(&self, list: &[Opening], suspects: &[Opening]) {
+        let Some(hits) = self.blocked_openings(list) else { return };
+        let found = list.iter().zip(&hits).any(|(o, hit)| *hit && suspects.contains(o));
+        if !suspects.is_empty() && !found {
+            return;
+        }
+        let mut st = self.state();
+        for (o, hit) in list.iter().zip(hits) {
+            for rule in st.rules.iter_mut().filter(|r| r.opening.same_way_in(o)) {
+                rule.blocked = hit;
+            }
+        }
+    }
+
+    /// Look again at a block over a running server's ways in, without asking anyone: the rules stay Shellglow's
+    /// and the lease's, whatever is found. True when what is blocked has changed. Reads nothing unless something
+    /// of this lease's was blocked. Takes a few seconds: call it off the window's thread.
+    pub fn refresh(&self, lease: Lease) -> bool {
+        let _one = self.one_at_a_time();
+        let held: Vec<(Opening, bool)> = {
+            let st = self.state();
+            if st.system != Some(System::Windows) {
+                return false;
+            }
+            let held = st.rules.iter().filter(|r| r.leases.contains(&lease.0));
+            held.map(|r| (r.opening, r.blocked)).collect()
+        };
+        if !held.iter().any(|(_, blocked)| *blocked) {
+            return false;
+        }
+        let list: Vec<Opening> = held.iter().map(|(o, _)| *o).collect();
+        self.reread_blocks(&list, &[]);
+        let st = self.state();
+        held.iter().any(|(o, was)| st.rule(o).is_some_and(|r| r.blocked != *was))
+    }
+
+    /// [`Keeper::refresh`] each time `every` has passed, for as long as the lease is honoured: a block the person
+    /// takes away, or narrows, while the server runs is then no longer said to keep others out. `changed` hears
+    /// each time it did.
+    pub async fn watch(self: Arc<Self>, lease: Lease, every: std::time::Duration, changed: impl Fn() + Send) {
+        loop {
+            tokio::time::sleep(every).await;
+            if !self.honours(lease) {
+                return;
+            }
+            let keeper = self.clone();
+            if tokio::task::spawn_blocking(move || keeper.refresh(lease)).await.unwrap_or(false) {
+                changed();
+            }
+        }
+    }
+
     /// Make the rules for `new`, and the Public networks' one when it isn't there whole. A block of the person's
-    /// own left over these ports marks them blocked ([`Reach::Blocked`]).
-    fn windows_open(&self, new: &[Opening]) -> Result<(), Trouble> {
+    /// own left over these ports marks them blocked ([`Reach::Blocked`]) and is said with `true`.
+    fn windows_open(&self, new: &[Opening]) -> Result<bool, Trouble> {
         // Written down before Windows is asked, the Public networks' rule too: if Shellglow ends before it hears
         // back, or the change fails part-way, the next close or the next start still knows of them.
         let before = {
@@ -1042,7 +1121,7 @@ impl Keeper {
                 st.doubt.retain(|d| !new.iter().any(|o| o.rule_name() == d.rule_name()));
                 // Still Shellglow's own rules when blocked: closing takes them away.
                 st.rules.extend(new.iter().map(|o| Rule { blocked, ..Rule::new(*o, true) }));
-                Ok(())
+                Ok(blocked)
             }
             // Answered No: the administrator's script never ran, so no more may be there than before.
             Err(Trouble::SaidNo) => {
@@ -1917,21 +1996,9 @@ fn names_of(list: &[Opening], public: bool) -> String {
 /// (a rule of the person's own: taking it away, or narrowing it, would let in more than was asked for). Only
 /// reads: nothing is changed before everything has been read.
 fn find_blocks(new: &[Opening]) -> String {
-    let wanted: Vec<String> = new
-        .iter()
-        .map(|o| {
-            let (name, number) = (o.protocol.name(), o.protocol.number());
-            format!("@{{ t = '{name}'; n = '{number}'; a = {}; b = {} }}", o.first, o.last)
-        })
-        .collect();
     format!(
-        "$want = @({}); \
-         $overlaps = {{ param($f) foreach ($w in $want) {{ \
-         if (@('Any', $w.t, $w.n) -notcontains [string]$f.Protocol) {{ continue }}; \
-         foreach ($l in @($f.LocalPort)) {{ $e = ([string]$l).Split('-'); if ([string]$l -eq 'Any' -or \
-         ($e[0] -match '^[0-9]+$' -and [int]$e[0] -le $w.b -and [int]$e[-1] -ge $w.a)) {{ return $true }} }} }}; \
-         return $false }}; \
-         $more = {{ param($f) foreach ($l in @($f.LocalPort)) {{ if ([string]$l -eq 'Any') {{ continue }}; \
+        "$want = @({}); {OVERLAPS} \
+         $more ={{ param($f) foreach ($l in @($f.LocalPort)) {{ if ([string]$l -eq 'Any') {{ continue }}; \
          $e = ([string]$l).Split('-'); $in = $false; foreach ($w in $want) {{ \
          if (@($w.t, $w.n) -contains [string]$f.Protocol -and $e[0] -match '^[0-9]+$' -and [int]$e[0] -ge $w.a \
          -and [int]$e[-1] -le $w.b) {{ $in = $true }} }}; if (-not $in) {{ return $true }} }}; return $false }}; \
@@ -1941,7 +2008,42 @@ fn find_blocks(new: &[Opening]) -> String {
          ([string]($_ | Get-NetFirewallAddressFilter).RemoteAddress -eq 'Any') -and -not (& $more $f) }} }} }}); \
          $gone = @($blocks | Where-Object {{ $_.wins }} | ForEach-Object {{ $_.r }}); \
          $kept = @($blocks | Where-Object {{ -not $_.wins }});",
-        wanted.join(",")
+        wanted_list(new)
+    )
+}
+
+/// The openings as a PowerShell list's items: fixed words and numbers alone.
+fn wanted_list(list: &[Opening]) -> String {
+    let items: Vec<String> = list
+        .iter()
+        .map(|o| {
+            let (name, number) = (o.protocol.name(), o.protocol.number());
+            format!("@{{ t = '{name}'; n = '{number}'; a = {}; b = {} }}", o.first, o.last)
+        })
+        .collect();
+    items.join(",")
+}
+
+/// `$overlaps`: whether a rule's port filter takes in any port of any of the openings in `$want`.
+const OVERLAPS: &str = "$overlaps = { param($f) foreach ($w in $want) { \
+     if (@('Any', $w.t, $w.n) -notcontains [string]$f.Protocol) { continue }; \
+     foreach ($l in @($f.LocalPort)) { $e = ([string]$l).Split('-'); if ([string]$l -eq 'Any' -or \
+     ($e[0] -match '^[0-9]+$' -and [int]$e[0] -le $w.b -and [int]$e[-1] -ge $w.a)) { return $true } } }; \
+     return $false };";
+
+/// Say, after `shellglow-blocked`, the places in `list` that a blocking rule of this program on private or work
+/// networks takes in. Read from what Windows does (the ActiveStore), which needs no administrator. A reading that
+/// fails ends the script, so it is never taken as "nothing blocks". The path comes from the environment.
+fn blocked_script(list: &[Opening]) -> String {
+    format!(
+        "$ErrorActionPreference = 'Stop'; {} $all = @({}); {OVERLAPS} \
+         $blocks = @($mine | Where-Object {{ $_.Action -eq 'Block' -and [string]$_.Profile -match \
+         'Any|Private|Domain' }} | ForEach-Object {{ $_ | Get-NetFirewallPortFilter }}); \
+         $hit = @(for ($i = 0; $i -lt $all.Count; $i++) {{ $want = @($all[$i]); \
+         if (@($blocks | Where-Object {{ & $overlaps $_ }}).Count -gt 0) {{ $i }} }}); \
+         \"shellglow-blocked $hit\"",
+        rules_of(&format!("$env:{PROGRAM_VAR}"), "ActiveStore"),
+        wanted_list(list)
     )
 }
 

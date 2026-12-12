@@ -290,6 +290,9 @@ impl ServerGuard {
     }
 }
 
+/// How often a block over a running server's way in is looked at again. Nothing is read while there is none.
+const BLOCK_LOOK: std::time::Duration = std::time::Duration::from_secs(60);
+
 /// Whether a server started for other computers may still listen for them: asked by whoever keeps its handle, once
 /// the start has come back, since other computers can be turned away at any moment until then. The setting must
 /// still allow it, and its lease must still be honoured ([`firewall::Keeper::honours`]): a start from before other
@@ -329,6 +332,8 @@ pub enum ServerEvent {
     },
     Warning(String),
     Error(String),
+    /// Whether other computers can reach it is no longer what it was: a block over its port went, or came.
+    Reach,
     Stopped,
 }
 
@@ -552,6 +557,11 @@ pub fn start_for_others(
             return Err(NotStarted::Server(e));
         }
         server.lease = Some(lease);
+        let events = server.sender.clone();
+        let changed = move || {
+            let _ = events.send(ServerEvent::Reach);
+        };
+        tokio::spawn(keeper.clone().watch(lease, BLOCK_LOOK, changed));
         Ok(server)
     }
 }
