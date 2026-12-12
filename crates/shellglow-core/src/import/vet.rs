@@ -10,6 +10,8 @@ use crate::model::{Host, Options, Protocol, Proxy};
 /// send something is named in the warnings.
 pub fn vet(mut i: Imported) -> Imported {
     let mut warnings = std::mem::take(&mut i.warnings);
+    // What would run on this computer comes first and is never cut short: accepting the import allows it.
+    let mut runs = Vec::new();
     for (what, left) in [
         ("hosts", cap(&mut i.hosts)),
         ("groups", cap(&mut i.groups)),
@@ -62,6 +64,7 @@ pub fn vet(mut i: Imported) -> Imported {
         g.name = clean(&g.name);
         no_secrets(&mut g.options);
         // A group's settings reach every host in it.
+        command(&g.name, &g.options, &mut runs);
         starts(&g.name, &g.options, &mut warnings);
     }
     for x in &mut i.identities {
@@ -84,10 +87,14 @@ pub fn vet(mut i: Imported) -> Imported {
         m.shortcut.clear();
     }
     for h in &i.hosts {
-        program(h, &mut warnings);
+        program(h, &mut runs);
+        command(&h.label, &h.options, &mut runs);
         starts(&h.label, &h.options, &mut warnings);
     }
-    i.warnings = tidy(warnings);
+    let mut seen = std::collections::HashSet::new();
+    runs.retain(|w| seen.insert(w.clone()));
+    runs.extend(tidy(warnings));
+    i.warnings = runs;
     i
 }
 
@@ -201,10 +208,13 @@ fn program(h: &Host, out: &mut Vec<String>) {
     }
 }
 
-fn starts(name: &str, o: &Options, out: &mut Vec<String>) {
+fn command(name: &str, o: &Options, out: &mut Vec<String>) {
     if let Some(Proxy::Command { command }) = &o.proxy {
         out.push(format!("{name}: connecting runs this on your computer: {command}"));
     }
+}
+
+fn starts(name: &str, o: &Options, out: &mut Vec<String>) {
     if let Some(Proxy::Socks5 { host, port, .. } | Proxy::Http { host, port, .. }) = &o.proxy {
         out.push(format!("{name}: connecting goes through {host}:{port}."));
     }

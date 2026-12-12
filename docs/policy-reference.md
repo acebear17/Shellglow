@@ -137,6 +137,9 @@ setting stricter.
 | `ssh.compression` | on/off | off |  | managed, recommended | Compresses SSH traffic. Useful on slow links. |
 | `ssh.monitoring` | on/off | on |  | managed, recommended | Shows processor, memory, disk and network use of the connected host. |
 | `ssh.monitoring_interval_secs` | number | 5 | 1 to 3600 | managed, recommended | How often remote monitoring figures are refreshed. Left alone, a little over once a second. Example: `5` |
+| `ssh.system_client` | on/off | off |  | managed, recommended | Lets a host that is set to use it connect through this computer's own ssh program, with Shellglow's policy passed on and no password given to it. No session uses it yet; turning it off now keeps it off. |
+| `ssh_config.local_source` | choice | `off` | off, manual, watch | managed, recommended | Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files. Example: `manual` |
+| `ssh_config.local_commands` | choice | `ask` | off, ask | managed, recommended | ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec. Example: `off` |
 
 ## Sessions
 

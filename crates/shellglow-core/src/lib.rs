@@ -24,6 +24,7 @@ pub mod managed;
 pub mod model;
 pub mod monitor;
 pub mod online;
+pub mod openssh;
 pub mod palette;
 pub mod reach;
 pub mod secret;

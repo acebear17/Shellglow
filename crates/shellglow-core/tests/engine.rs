@@ -578,6 +578,17 @@ async fn logs_are_kept_before_they_are_deleted_and_deleted_before_they_stop() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_proxy_command_never_runs_where_it_is_forbidden() {
+    let w = world().await;
+    let mut h = Host { label: "p".into(), address: "example".into(), ..Host::default() };
+    h.options.proxy = Some(shellglow_core::model::Proxy::Command { command: "no-such-program".into() });
+    assert!(w.core.target(&h, 0).await.is_ok());
+    w.core.settings.set("ssh_config.local_commands", shellglow_policy::Value::Str("off".into())).unwrap();
+    let e = w.core.target(&h, 0).await.err().unwrap();
+    assert!(e.to_string().contains("proxy command"), "{e}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn x11_is_trusted_unless_the_host_or_the_setting_says_otherwise() {
     use shellglow_policy::Value;
     let w = world().await;

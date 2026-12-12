@@ -8,6 +8,7 @@ mod files;
 mod keys;
 mod logins;
 mod online;
+mod openssh;
 mod update;
 mod vault;
 mod work;
@@ -15,6 +16,7 @@ mod work;
 pub use assist::LOCAL as ASSIST_LOCAL;
 pub use keys::ShortcutChange;
 pub use online::{CHECK as CHECK_HOSTS, HIDE_OFFLINE};
+pub use openssh::SOURCE as OPENSSH_SOURCE;
 pub use update::{UpdateStep, UpdateView, reopen_after_update};
 pub use work::Preview;
 
@@ -859,6 +861,9 @@ impl Core {
             Proxy::Http { host, port, user, password } => {
                 let password = self.secret_opt(password.as_ref()).await?;
                 NetProxy::Http { host, port, user, password }
+            }
+            Proxy::Command { .. } if self.settings.text("ssh_config.local_commands") == "off" => {
+                return Err(Error::Denied("your settings do not allow a proxy command to run".into()));
             }
             Proxy::Command { command } => NetProxy::Command { command },
         })

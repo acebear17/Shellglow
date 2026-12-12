@@ -281,6 +281,8 @@ Shellglow lit le fichier et affiche **Voici ce qui a été trouvé** avant d'ajo
 
 **Les mots de passe ne sont jamais importés.** Vous les tapez la première fois que vous vous connectez.
 
+**Lire depuis cet ordinateur** lit aussi les fichiers que votre configuration OpenSSH inclut depuis votre dossier .ssh et le dossier SSH du système. Si vous choisissez plutôt un fichier de configuration, les fichiers qu'il inclut sont indiqués, mais pas lus. Rien de ce qu'elle contient n'est exécuté pendant la lecture. Si un hôte lance un programme sur cet ordinateur à la connexion (ProxyCommand), la commande est affichée avant l'importation. Votre organisation peut empêcher ces programmes. Shellglow ne modifie jamais vos fichiers SSH.
+
 #### Exporter
 
 Dans **Paramètres** › **Hôtes**, choisissez **Exporter les hôtes** › **Exporter** pour enregistrer vos hôtes et groupes dans un fichier, afin de les déplacer vers un autre ordinateur ou de les partager. Le fichier ne contient aucun mot de passe, ni aucune référence à l'endroit où vous les conservez.
