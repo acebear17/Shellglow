@@ -73,6 +73,9 @@
     <category name="Cat_Updates" displayName="$(string.Cat_Updates)">
       <parentCategory ref="Shellglow" />
     </category>
+    <category name="Cat_Scripting" displayName="$(string.Cat_Scripting)">
+      <parentCategory ref="Shellglow" />
+    </category>
     <category name="Shellglow_recommended" displayName="$(string.Shellglow_recommended)">
       <parentCategory ref="Shellglow" />
     </category>
@@ -131,6 +134,9 @@
       <parentCategory ref="Shellglow_recommended" />
     </category>
     <category name="Cat_Updates_recommended" displayName="$(string.Cat_Updates_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Scripting_recommended" displayName="$(string.Cat_Scripting_recommended)">
       <parentCategory ref="Shellglow_recommended" />
     </category>
   </categories>
@@ -1479,6 +1485,133 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="scripts_enabled" class="Both" displayName="$(string.scripts_enabled)" explainText="$(string.scripts_enabled_help)" presentation="$(presentation.scripts_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.enabled">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_create" class="Both" displayName="$(string.scripts_allow_create)" explainText="$(string.scripts_allow_create_help)" presentation="$(presentation.scripts_allow_create)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_create">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_edit" class="Both" displayName="$(string.scripts_allow_edit)" explainText="$(string.scripts_allow_edit_help)" presentation="$(presentation.scripts_allow_edit)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_edit">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_import" class="Both" displayName="$(string.scripts_allow_import)" explainText="$(string.scripts_allow_import_help)" presentation="$(presentation.scripts_allow_import)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_import">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_export" class="Both" displayName="$(string.scripts_allow_export)" explainText="$(string.scripts_allow_export_help)" presentation="$(presentation.scripts_allow_export)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_export">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_scheduled" class="Both" displayName="$(string.scripts_allow_scheduled)" explainText="$(string.scripts_allow_scheduled_help)" presentation="$(presentation.scripts_allow_scheduled)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_scheduled">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_remote_execution" class="Both" displayName="$(string.scripts_allow_remote_execution)" explainText="$(string.scripts_allow_remote_execution_help)" presentation="$(presentation.scripts_allow_remote_execution)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_remote_execution">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_terminal_control" class="Both" displayName="$(string.scripts_allow_terminal_control)" explainText="$(string.scripts_allow_terminal_control_help)" presentation="$(presentation.scripts_allow_terminal_control)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_terminal_control">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_remote_files" class="Both" displayName="$(string.scripts_allow_remote_files)" explainText="$(string.scripts_allow_remote_files_help)" presentation="$(presentation.scripts_allow_remote_files)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_remote_files">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_local_files" class="Both" displayName="$(string.scripts_allow_local_files)" explainText="$(string.scripts_allow_local_files_help)" presentation="$(presentation.scripts_allow_local_files)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_local_files">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_persistent_approvals" class="Both" displayName="$(string.scripts_allow_persistent_approvals)" explainText="$(string.scripts_allow_persistent_approvals_help)" presentation="$(presentation.scripts_allow_persistent_approvals)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.allow_persistent_approvals">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_require_signed" class="Both" displayName="$(string.scripts_require_signed)" explainText="$(string.scripts_require_signed_help)" presentation="$(presentation.scripts_require_signed)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.require_signed">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_trusted_signers" class="Both" displayName="$(string.scripts_trusted_signers)" explainText="$(string.scripts_trusted_signers_help)" presentation="$(presentation.scripts_trusted_signers)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="scripts_trusted_signers_value" valueName="scripts.trusted_signers" />
+      </elements>
+    </policy>
+    <policy name="scripts_require_process_isolation" class="Both" displayName="$(string.scripts_require_process_isolation)" explainText="$(string.scripts_require_process_isolation_help)" presentation="$(presentation.scripts_require_process_isolation)" key="SOFTWARE\Policies\Shellglow" valueName="scripts.require_process_isolation">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_max_duration_secs" class="Both" displayName="$(string.scripts_max_duration_secs)" explainText="$(string.scripts_max_duration_secs_help)" presentation="$(presentation.scripts_max_duration_secs)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_duration_secs_value" valueName="scripts.max_duration_secs" required="true" minValue="1" maxValue="86400" />
+      </elements>
+    </policy>
+    <policy name="scripts_max_memory_mb" class="Both" displayName="$(string.scripts_max_memory_mb)" explainText="$(string.scripts_max_memory_mb_help)" presentation="$(presentation.scripts_max_memory_mb)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_memory_mb_value" valueName="scripts.max_memory_mb" required="true" minValue="8" maxValue="2048" />
+      </elements>
+    </policy>
+    <policy name="scripts_max_concurrency" class="Both" displayName="$(string.scripts_max_concurrency)" explainText="$(string.scripts_max_concurrency_help)" presentation="$(presentation.scripts_max_concurrency)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_concurrency_value" valueName="scripts.max_concurrency" required="true" minValue="1" maxValue="64" />
+      </elements>
+    </policy>
+    <policy name="scripts_max_targets" class="Both" displayName="$(string.scripts_max_targets)" explainText="$(string.scripts_max_targets_help)" presentation="$(presentation.scripts_max_targets)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_targets_value" valueName="scripts.max_targets" required="true" minValue="1" maxValue="10000" />
+      </elements>
+    </policy>
+    <policy name="scripts_max_output_kb" class="Both" displayName="$(string.scripts_max_output_kb)" explainText="$(string.scripts_max_output_kb_help)" presentation="$(presentation.scripts_max_output_kb)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_output_kb_value" valueName="scripts.max_output_kb" required="true" minValue="1" maxValue="65536" />
+      </elements>
+    </policy>
+    <policy name="scripts_history_days" class="Both" displayName="$(string.scripts_history_days)" explainText="$(string.scripts_history_days_help)" presentation="$(presentation.scripts_history_days)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Scripting" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_history_days_value" valueName="scripts.history_days" required="true" minValue="0" maxValue="3650" />
+      </elements>
+    </policy>
     <policy name="ui_language_recommended" class="Both" displayName="$(string.ui_language_recommended)" explainText="$(string.ui_language_recommended_help)" presentation="$(presentation.ui_language_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_Interface_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -2620,6 +2753,126 @@
       <supportedOn ref="SUPPORTED_Shellglow" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_enabled_recommended" class="Both" displayName="$(string.scripts_enabled_recommended)" explainText="$(string.scripts_enabled_recommended_help)" presentation="$(presentation.scripts_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.enabled">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_create_recommended" class="Both" displayName="$(string.scripts_allow_create_recommended)" explainText="$(string.scripts_allow_create_recommended_help)" presentation="$(presentation.scripts_allow_create_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_create">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_edit_recommended" class="Both" displayName="$(string.scripts_allow_edit_recommended)" explainText="$(string.scripts_allow_edit_recommended_help)" presentation="$(presentation.scripts_allow_edit_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_edit">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_import_recommended" class="Both" displayName="$(string.scripts_allow_import_recommended)" explainText="$(string.scripts_allow_import_recommended_help)" presentation="$(presentation.scripts_allow_import_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_import">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_export_recommended" class="Both" displayName="$(string.scripts_allow_export_recommended)" explainText="$(string.scripts_allow_export_recommended_help)" presentation="$(presentation.scripts_allow_export_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_export">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_scheduled_recommended" class="Both" displayName="$(string.scripts_allow_scheduled_recommended)" explainText="$(string.scripts_allow_scheduled_recommended_help)" presentation="$(presentation.scripts_allow_scheduled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_scheduled">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_remote_execution_recommended" class="Both" displayName="$(string.scripts_allow_remote_execution_recommended)" explainText="$(string.scripts_allow_remote_execution_recommended_help)" presentation="$(presentation.scripts_allow_remote_execution_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_remote_execution">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_terminal_control_recommended" class="Both" displayName="$(string.scripts_allow_terminal_control_recommended)" explainText="$(string.scripts_allow_terminal_control_recommended_help)" presentation="$(presentation.scripts_allow_terminal_control_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_terminal_control">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_remote_files_recommended" class="Both" displayName="$(string.scripts_allow_remote_files_recommended)" explainText="$(string.scripts_allow_remote_files_recommended_help)" presentation="$(presentation.scripts_allow_remote_files_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_remote_files">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_local_files_recommended" class="Both" displayName="$(string.scripts_allow_local_files_recommended)" explainText="$(string.scripts_allow_local_files_recommended_help)" presentation="$(presentation.scripts_allow_local_files_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_local_files">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_allow_persistent_approvals_recommended" class="Both" displayName="$(string.scripts_allow_persistent_approvals_recommended)" explainText="$(string.scripts_allow_persistent_approvals_recommended_help)" presentation="$(presentation.scripts_allow_persistent_approvals_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.allow_persistent_approvals">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_require_signed_recommended" class="Both" displayName="$(string.scripts_require_signed_recommended)" explainText="$(string.scripts_require_signed_recommended_help)" presentation="$(presentation.scripts_require_signed_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.require_signed">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_require_process_isolation_recommended" class="Both" displayName="$(string.scripts_require_process_isolation_recommended)" explainText="$(string.scripts_require_process_isolation_recommended_help)" presentation="$(presentation.scripts_require_process_isolation_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="scripts.require_process_isolation">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="scripts_max_duration_secs_recommended" class="Both" displayName="$(string.scripts_max_duration_secs_recommended)" explainText="$(string.scripts_max_duration_secs_recommended_help)" presentation="$(presentation.scripts_max_duration_secs_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_duration_secs_recommended_value" valueName="scripts.max_duration_secs" required="true" minValue="1" maxValue="86400" />
+      </elements>
+    </policy>
+    <policy name="scripts_max_memory_mb_recommended" class="Both" displayName="$(string.scripts_max_memory_mb_recommended)" explainText="$(string.scripts_max_memory_mb_recommended_help)" presentation="$(presentation.scripts_max_memory_mb_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_memory_mb_recommended_value" valueName="scripts.max_memory_mb" required="true" minValue="8" maxValue="2048" />
+      </elements>
+    </policy>
+    <policy name="scripts_max_concurrency_recommended" class="Both" displayName="$(string.scripts_max_concurrency_recommended)" explainText="$(string.scripts_max_concurrency_recommended_help)" presentation="$(presentation.scripts_max_concurrency_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_concurrency_recommended_value" valueName="scripts.max_concurrency" required="true" minValue="1" maxValue="64" />
+      </elements>
+    </policy>
+    <policy name="scripts_max_targets_recommended" class="Both" displayName="$(string.scripts_max_targets_recommended)" explainText="$(string.scripts_max_targets_recommended_help)" presentation="$(presentation.scripts_max_targets_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_targets_recommended_value" valueName="scripts.max_targets" required="true" minValue="1" maxValue="10000" />
+      </elements>
+    </policy>
+    <policy name="scripts_max_output_kb_recommended" class="Both" displayName="$(string.scripts_max_output_kb_recommended)" explainText="$(string.scripts_max_output_kb_recommended_help)" presentation="$(presentation.scripts_max_output_kb_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_max_output_kb_recommended_value" valueName="scripts.max_output_kb" required="true" minValue="1" maxValue="65536" />
+      </elements>
+    </policy>
+    <policy name="scripts_history_days_recommended" class="Both" displayName="$(string.scripts_history_days_recommended)" explainText="$(string.scripts_history_days_recommended_help)" presentation="$(presentation.scripts_history_days_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Scripting_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="scripts_history_days_recommended_value" valueName="scripts.history_days" required="true" minValue="0" maxValue="3650" />
+      </elements>
     </policy>
   </policies>
 </policyDefinitions>

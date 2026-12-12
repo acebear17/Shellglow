@@ -47,3 +47,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0041](0041-untrusted-x11-forwarding.md) | Untrusted X11 forwarding as a choice | Accepted |
 | [0045](0045-openssh-configuration.md) | Reading and resolving OpenSSH configurations | Accepted |
 | [0046](0046-system-openssh-transport.md) | An optional transport through the system's OpenSSH client | Accepted |
+| [0049](0049-lua-automation-engine.md) | Lua automation engine | Accepted |
