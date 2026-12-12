@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-12 01:13+0000\n"
+"POT-Creation-Date: 2026-12-12 02:43+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2933,36 +2933,55 @@ msgstr ""
 
 #: ui/api.slint:1288
 msgctxt "Words"
-msgid "Not allowed. {}"
+msgid "{} isn't answering: too many requests are still waiting for an answer"
 msgstr ""
 
 #: ui/api.slint:1289
 msgctxt "Words"
-msgid "That didn't work. {}"
+msgid ""
+"Something else took the name of a download an AI program cancelled, and "
+"couldn't be moved back to it. It was kept, and is at {}"
 msgstr ""
 
 #: ui/api.slint:1290
+msgctxt "Words"
+msgid ""
+"A download an AI program started didn't finish, and what it had fetched "
+"couldn't be removed. It is at {}"
+msgstr ""
+
+#: ui/api.slint:1291
+msgctxt "Words"
+msgid "Not allowed. {}"
+msgstr ""
+
+#: ui/api.slint:1292
+msgctxt "Words"
+msgid "That didn't work. {}"
+msgstr ""
+
+#: ui/api.slint:1293
 msgctxt "Words"
 msgid ""
 "Shellglow was updated. Restart Windows to finish replacing the files that "
 "were in use."
 msgstr ""
 
-#: ui/api.slint:1291
+#: ui/api.slint:1294
 msgctxt "Words"
 msgid ""
 "The update didn't install: another installation was running. Try again once "
 "it has finished."
 msgstr ""
 
-#: ui/api.slint:1292
+#: ui/api.slint:1295
 msgctxt "Words"
 msgid ""
 "The update didn't install (the Windows installer stopped with code {}). You "
 "still have the version you had."
 msgstr ""
 
-#: ui/api.slint:1293
+#: ui/api.slint:1296
 msgctxt "Words"
 msgid ""
 "Shellglow {} is installed. It opens as the new version the next time you "
@@ -6890,27 +6909,27 @@ msgctxt "ShortcutsPage"
 msgid "No action has those words or keys."
 msgstr ""
 
-#: ui/pages.slint:1142 ui/pages.slint:1149
+#: ui/pages.slint:1143 ui/pages.slint:1151
 msgctxt "ShortcutsPage"
 msgid "None"
 msgstr ""
 
-#: ui/pages.slint:1149
+#: ui/pages.slint:1151
 msgctxt "ShortcutsPage"
 msgid "Change"
 msgstr ""
 
-#: ui/pages.slint:1150
+#: ui/pages.slint:1152
 msgctxt "ShortcutsPage"
 msgid "Remove"
 msgstr ""
 
-#: ui/pages.slint:1151
+#: ui/pages.slint:1153
 msgctxt "ShortcutsPage"
 msgid "Reset"
 msgstr ""
 
-#: ui/pages.slint:1193
+#: ui/pages.slint:1195
 msgctxt "SettingsPage"
 msgid "Settings"
 msgstr ""
@@ -7406,6 +7425,11 @@ msgstr ""
 #: ui/plain-words.slint:96
 msgctxt "PlainWords"
 msgid "this profile was made by a newer Shellglow"
+msgstr ""
+
+#: ui/plain-words.slint:97
+msgctxt "PlainWords"
+msgid "your organisation doesn't allow this program to use AI access"
 msgstr ""
 
 #: ui/setting-words.slint:7
@@ -9216,9 +9240,4 @@ msgstr ""
 #: ui/widgets.slint:443
 msgctxt "Stepper"
 msgid "Less: {}"
-msgstr ""
-
-#: ui/plain-words.slint:97
-msgctxt "PlainWords"
-msgid "your organisation doesn't allow this program to use AI access"
 msgstr ""
