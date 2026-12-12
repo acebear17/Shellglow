@@ -64,7 +64,7 @@ fn ipv4() -> Rule {
 fn ipv6() -> Rule {
     let h = "[0-9A-Fa-f]{1,4}";
     let p = format!(
-        r"(?:^|[^\w:.])((?:::[Ff]{{4}}:{OCTET}(?:\.{OCTET}){{3}}|(?:{h}:){{7}}{h}|(?:{h}:){{1,7}}(?::{h}){{1,6}}|::{h}(?::{h}){{0,6}})\b(?:%[\w.-]+)?(?:/\d{{1,3}}\b)?|(?:{h}:){{1,7}}:/\d{{1,3}}\b|::/0\b)"
+        r"(?:^|[^\w:.])((?:::[Ff]{{4}}:{OCTET}(?:\.{OCTET}){{3}}|(?:{h}:){{7}}{h}|(?:{h}:){{1,7}}(?::{h}){{1,6}}|::{h}(?::{h}){{0,6}})\b(?:%[\w.-]+)?(?:/\d{{1,3}}\b)?|(?:{h}:){{1,7}}:(?:/\d{{1,3}}\b|\b{{end-half}})|::/0\b)"
     );
     part("ipv6", &p, MAGENTA)
 }
@@ -567,7 +567,7 @@ fn git() -> Vec<Rule> {
         rule("file header", r"^(?:diff --git|index [0-9a-f]+\.\.|\+\+\+ |--- ).*", BLUE),
         rule("place", r"^@@ .+? @@", CYAN),
         rule("added", r"^\+.*|^\s+(?:new file|renamed):.*", GREEN),
-        rule("removed", r"^-(?:[^-].*)?$|^\s+deleted:.*", RED),
+        rule("removed", r"^-.*|^\s+deleted:.*", RED),
         rule("changed", r"^\s+modified:.*", YELLOW),
         part("commit", r"^(?:commit |\* |\| )*([0-9a-f]{7,40})\b", YELLOW),
         rule("branch", r"\b(?:origin|upstream)/[\w./-]+|\bHEAD\b", CYAN),
@@ -899,6 +899,13 @@ mod tests {
                     ("::ffff:192.0.2.1", 13),
                 ],
             ),
+            (
+                "standard",
+                "net 2001:db8:: via 2001:db8:: fe80::, a :: b, abc::def_x",
+                &[("2001:db8::", 13), ("2001:db8::", 13), ("fe80::", 13)],
+            ),
+            ("git", "--enable-feature", &[("--enable-feature", 9)]),
+            ("git", "--- a/src/main.rs", &[("--- a/src/main.rs", 12)]),
             ("standard", "std::vec at 10:00:01 in std::chrono::seconds", &[]),
             // Words: good news isn't red, and phrases with "up" say nothing.
             ("standard", "0 errors, no warnings, 0 failed", &[]),

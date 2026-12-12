@@ -51,8 +51,12 @@ fn compiled(entries: &[Entry], id: &str) -> Highlighter {
 pub struct Page {
     /// Profiles on offer when last looked, to notice a change made elsewhere (Undo, the organisation's file).
     entries: Vec<Entry>,
+    /// Profiles as terminals were last coloured with: the page may have looked since.
+    applied: Vec<Entry>,
     /// The profile shown, as being edited: what is typed is here before it is kept.
     shown: Option<Profile>,
+    /// The same as it was when read: what is typed is only kept over this, never over a change made elsewhere.
+    base: Option<Profile>,
     rules: Rc<VecModel<HlRule>>,
     /// The rule being edited.
     rule: Option<usize>,
@@ -61,9 +65,25 @@ pub struct Page {
     turn: u32,
     /// Profiles from a file, waiting for what to do with each.
     incoming: Vec<Planned>,
+    /// Counts the files asked for, and leaving the page: one read since is no longer waited for.
+    pub reading: u32,
+    /// The message that offers to undo what was last done here, gone once something else is kept.
+    undo: Option<i32>,
     sample: Option<String>,
     renderer: Option<Renderer>,
+    /// The rules the renderer has, to compile them only when they change.
+    previewed: Option<Vec<Rule>>,
     width: f32,
+}
+
+impl Page {
+    /// Show a profile as it is kept.
+    fn load(&mut self, p: Option<Profile>) {
+        self.base.clone_from(&p);
+        self.shown = p;
+        self.dirty = false;
+        self.turn = self.turn.wrapping_add(1);
+    }
 }
 
 impl Ui {
@@ -130,18 +150,44 @@ impl Ui {
             s.with(|t| t.mark_all_changed());
             self.paint(&s.id);
         }
+        self.state.borrow_mut().highlight.applied = entries;
     }
     /// Profiles may have changed elsewhere: terminals and the page follow, when they did.
     pub fn highlight_changed(&self) {
         let now = self.core.highlight_profiles();
+        if self.state.borrow().highlight.applied != now {
+            self.rehighlight();
+        }
         if self.state.borrow().highlight.entries == now {
             return;
         }
         self.state.borrow_mut().highlight.entries = now;
-        self.rehighlight();
-        if self.hl().get_shown() && !self.state.borrow().highlight.dirty {
+        if !self.hl().get_shown() {
+            return;
+        }
+        if !self.state.borrow().highlight.dirty {
             let p = self.hl_reread();
-            self.state.borrow_mut().highlight.shown = p;
+            self.state.borrow_mut().highlight.load(p);
+            self.show_highlight();
+        } else if self.hl_overtaken() {
+            self.hl_let_go();
+        } else {
+            self.hl_head();
+        }
+    }
+    /// Whether the profile being edited was changed elsewhere, by an undo for one, since it was read.
+    fn hl_overtaken(&self) -> bool {
+        let st = self.state.borrow();
+        let p = &st.highlight;
+        let id = p.shown.as_ref().map_or("", |s| s.id.as_str());
+        find(&p.entries, id).map(|e| &e.profile) != p.base.as_ref()
+    }
+    /// What was typed is not kept over a change made elsewhere: that one is shown, and this is said.
+    fn hl_let_go(&self) {
+        let p = self.hl_reread();
+        self.state.borrow_mut().highlight.load(p);
+        self.toast(&self.hl_say("overtaken", ""), 1);
+        if self.hl().get_shown() {
             self.show_highlight();
         }
     }
@@ -216,6 +262,7 @@ impl Ui {
                 self.hl().set_imports(model(Vec::new()));
                 let mut st = self.state.borrow_mut();
                 st.highlight.incoming.clear();
+                st.highlight.reading = st.highlight.reading.wrapping_add(1);
                 st.highlight.renderer = None;
             }
             return;
@@ -225,10 +272,13 @@ impl Ui {
         }
         let entries = self.core.highlight_profiles();
         self.state.borrow_mut().highlight.entries = entries;
-        let p = self.hl_reread();
+        // What couldn't be kept is still here, to try again.
+        if !self.state.borrow().highlight.dirty {
+            let p = self.hl_reread();
+            self.state.borrow_mut().highlight.load(p);
+        }
         {
             let mut st = self.state.borrow_mut();
-            st.highlight.shown = p;
             // Made again: the terminal's font, size or colours may have changed.
             st.highlight.renderer = None;
         }
@@ -324,6 +374,8 @@ impl Ui {
         } else {
             list.set_vec(rows);
         }
+        self.hl().set_rules_full(rules.len() >= profiles::MAX_RULES);
+        self.hl().set_most_rules(profiles::MAX_RULES as i32);
         self.hl().set_rules(list.into());
     }
 
@@ -375,20 +427,31 @@ impl Ui {
         let made = self.state.borrow().highlight.renderer.is_some();
         if !made {
             let r = self.renderer_of(&Options::default());
-            self.state.borrow_mut().highlight.renderer = r;
+            let mut st = self.state.borrow_mut();
+            (st.highlight.renderer, st.highlight.previewed) = (r, None);
         }
         let mut st = self.state.borrow_mut();
         let p = &mut st.highlight;
         let Some(r) = p.renderer.as_mut() else { return };
-        r.set_highlighter(p.shown.as_ref().map(|s| s.highlighter().0));
+        let rules = p.shown.as_ref().map(|s| &s.rules);
+        if p.previewed.as_ref() != rules || rules.is_none() {
+            r.set_highlighter(rules.map(|r| Highlighter::new(r).0));
+            p.previewed = rules.cloned();
+        }
         let cols = ((p.width * scale) as usize / r.cell().0.max(1)).clamp(20, 400);
         let text: String = p.sample.as_deref().unwrap_or(SAMPLE).chars().take(MOST_TEXT).collect();
         let lines: Vec<&str> = text.lines().take(MOST_ROWS).collect();
-        let rows = lines.iter().map(|l| l.chars().count().div_ceil(cols).max(1)).sum::<usize>();
-        let mut t = Terminal::new(cols, rows.clamp(1, MOST_ROWS), TermOptions::default());
         // No cursor: nobody types there.
-        t.feed(b"\x1b[?25l");
-        t.feed(lines.join("\r\n").as_bytes());
+        let text = format!("\x1b[?25l{}", lines.join("\r\n"));
+        // As many rows as the terminal itself makes of it, wide characters and all.
+        let mut t = Terminal::new(cols, MOST_ROWS, TermOptions::default());
+        t.feed(text.as_bytes());
+        if t.history() == 0 {
+            let written = (0..MOST_ROWS).rev().find(|r| !t.row_text(*r).is_empty()).unwrap_or(0);
+            let rows = written.max(t.cursor().1) + 1;
+            t = Terminal::new(cols, rows, TermOptions::default());
+            t.feed(text.as_bytes());
+        }
         t.scroll_to_top();
         let on = Overlay {
             focused: false,
@@ -431,22 +494,54 @@ impl Ui {
 
     // ---- changes ----
 
-    /// Keep what was changed on the page, and colour terminals with it.
-    pub fn highlight_keep(&self) {
+    /// Keep what was changed on the page, and colour terminals with it. False when it couldn't be, and what was
+    /// about to happen to the profile shouldn't.
+    pub fn highlight_keep(&self) -> bool {
         let p = {
-            let mut st = self.state.borrow_mut();
-            if !std::mem::take(&mut st.highlight.dirty) {
-                return;
+            let st = self.state.borrow();
+            if !st.highlight.dirty {
+                return true;
             }
             st.highlight.shown.clone()
         };
-        let Some(p) = p else { return };
-        if let Err(e) = profiles::save(&self.core.store, &self.core.settings, p) {
-            self.toast_error(&e);
-        }
+        let Some(p) = p else { return true };
         let entries = self.core.highlight_profiles();
         self.state.borrow_mut().highlight.entries = entries;
+        if self.hl_overtaken() {
+            self.hl_let_go();
+            return false;
+        }
+        let id = p.id.clone();
+        if let Err(e) = profiles::save(&self.core.store, &self.core.settings, p) {
+            self.toast_error(&e);
+            // Refused, it never will be kept. Otherwise it stays, to try again.
+            let refused = matches!(e, Error::Denied(_) | Error::Invalid(_));
+            if refused {
+                self.state.borrow_mut().highlight.dirty = false;
+            }
+            return refused;
+        }
+        let entries = self.core.highlight_profiles();
+        let undo = {
+            let mut st = self.state.borrow_mut();
+            let p = &mut st.highlight;
+            p.dirty = false;
+            p.base = find(&entries, &id).map(|e| e.profile.clone());
+            p.entries = entries;
+            p.undo.take()
+        };
+        // Undoing what was done before this would take this away with it.
+        if let Some(n) = undo {
+            self.close_toast(n);
+        }
         self.rehighlight();
+        true
+    }
+    /// Say what was done, and offer to undo it until something else is kept.
+    fn hl_toast_undo(&self, text: &str) {
+        self.toast_undo(text);
+        let mut st = self.state.borrow_mut();
+        st.highlight.undo = Some(st.next);
     }
     /// The rules on the page changed: shown at once, kept when `now` or once typing stops.
     fn hl_edit(&self, now: bool, change: impl FnOnce(&mut Vec<Rule>, &mut Option<usize>)) {
@@ -494,7 +589,10 @@ impl Ui {
     }
     pub fn highlight_pick(&self, i: i32) {
         let id = self.hl_id(i);
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            // The profile shown stays the one picked.
+            return self.hl_head();
+        }
         if let Some(id) = id {
             self.hl_show(&id);
         }
@@ -505,13 +603,13 @@ impl Ui {
         {
             let mut st = self.state.borrow_mut();
             let p = &mut st.highlight;
-            p.shown = find(&entries, id).map(|e| e.profile.clone());
+            p.load(find(&entries, id).map(|e| e.profile.clone()));
             p.entries = entries;
             p.rule = None;
         }
         // Gone: the default instead.
         let p = self.hl_reread();
-        self.state.borrow_mut().highlight.shown = p;
+        self.state.borrow_mut().highlight.load(p);
         self.show_highlight();
     }
     /// A profile was kept, or wasn't: show it, or say why.
@@ -540,7 +638,9 @@ impl Ui {
         );
     }
     pub fn highlight_new(&self) {
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            return;
+        }
         let name = profiles::free_name(&self.hl_say("new-name", ""), &self.core.highlight_profiles());
         self.hl_ask_name(&name, |ui, name| {
             let name = profiles::free_name(&name, &ui.core.highlight_profiles());
@@ -549,7 +649,9 @@ impl Ui {
         });
     }
     pub fn highlight_duplicate(&self) {
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            return;
+        }
         let entries = self.core.highlight_profiles();
         let Some(id) = self.state.borrow().highlight.shown.as_ref().map(|p| p.id.clone()) else { return };
         let Some(name) = find(&entries, &id).map(|e| self.hl_name(e)) else { return };
@@ -562,30 +664,40 @@ impl Ui {
         });
     }
     pub fn highlight_rename(&self) {
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            return;
+        }
         let Some(p) = self.state.borrow().highlight.shown.clone() else { return };
         let was = p.name.clone();
         self.hl_ask_name(&was, move |ui, name| {
-            let others: Vec<Entry> =
-                ui.core.highlight_profiles().into_iter().filter(|e| e.profile.id != p.id).collect();
-            let p = Profile { name: profiles::free_name(&name, &others), ..p };
+            // As it is kept now: an undo may have changed it since the question was asked.
+            let (this, others): (Vec<Entry>, Vec<Entry>) =
+                ui.core.highlight_profiles().into_iter().partition(|e| e.profile.id == p.id);
+            let Some(now) = this.into_iter().next() else {
+                return ui.hl_done(Err(Error::NotFound(p.name)));
+            };
+            let p = Profile { name: profiles::free_name(&name, &others), ..now.profile };
             ui.hl_done(profiles::save(&ui.core.store, &ui.core.settings, p));
         });
     }
     pub fn highlight_remove(&self) {
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            return;
+        }
         let Some(p) = self.state.borrow().highlight.shown.clone() else { return };
         match profiles::remove(&self.core.store, &self.core.settings, &p.id) {
             Ok(()) => {
                 self.hl_show("");
                 self.rehighlight();
-                self.toast_undo(&self.hl_say("deleted", &p.name));
+                self.hl_toast_undo(&self.hl_say("deleted", &p.name));
             }
             Err(e) => self.toast_error(&e),
         }
     }
     pub fn highlight_restore(&self) {
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            return;
+        }
         let (id, name) = {
             let st = self.state.borrow();
             let Some(p) = &st.highlight.shown else { return };
@@ -609,7 +721,9 @@ impl Ui {
     // ---- rules ----
 
     pub fn highlight_rule_pick(&self, i: i32) {
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            return;
+        }
         self.state.borrow_mut().highlight.rule = usize::try_from(i).ok();
         self.show_highlight();
     }
@@ -669,11 +783,15 @@ impl Ui {
         let Some(i) = at else { return };
         let cut = |t: &str, most: usize| t.chars().take(most).collect::<String>();
         let literal = f.mode == 1;
+        // Too long, it isn't cut to another pattern: the rule keeps the one it had.
+        let too_long = f.pattern.chars().count() > MAX_PATTERN;
         self.hl_edit(false, |rules, _| {
             let Some(r) = rules.get_mut(i) else { return };
             r.name = cut(&f.name, profiles::MAX_NAME);
             r.description = cut(&f.description, profiles::MAX_DESCRIPTION);
-            r.pattern = cut(&f.pattern, MAX_PATTERN);
+            if !too_long {
+                r.pattern = f.pattern.to_string();
+            }
             r.mode = if literal { Mode::Literal } else { Mode::Regex };
             r.whole_word = f.whole;
             r.case_sensitive = f.case;
@@ -684,7 +802,7 @@ impl Ui {
             r.keep_program_colours = f.keep;
         });
         let r = self.state.borrow().highlight.shown.as_ref().and_then(|p| p.rules.get(i).cloned());
-        let problem = if f.pattern.chars().count() > MAX_PATTERN {
+        let problem = if too_long {
             self.hl_say("too-long", &MAX_PATTERN.to_string())
         } else if group.is_none() && !literal {
             self.hl_say("bad-group", "")
@@ -697,7 +815,14 @@ impl Ui {
     // ---- import and export ----
 
     pub fn highlight_import(&self) {
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            return;
+        }
+        let n = {
+            let mut st = self.state.borrow_mut();
+            st.highlight.reading = st.highlight.reading.wrapping_add(1);
+            st.highlight.reading
+        };
         self.attempt(
             async move {
                 use tokio::io::AsyncReadExt;
@@ -706,8 +831,14 @@ impl Ui {
                 tokio::fs::File::open(&p).await?.take(MOST_FILE).read_to_end(&mut bytes).await?;
                 profiles::parse(&bytes)
             },
-            |ui, found| ui.highlight_look_over(found),
+            move |ui, found| ui.highlight_read(n, found),
         );
+    }
+    /// A file was read: looked over, unless the page was left or another file picked meanwhile.
+    pub fn highlight_read(&self, n: u32, found: Vec<Profile>) {
+        if self.state.borrow().highlight.reading == n {
+            self.highlight_look_over(found);
+        }
     }
     /// What a file holds and what it would replace, before anything changes.
     pub fn highlight_look_over(&self, found: Vec<Profile>) {
@@ -767,7 +898,7 @@ impl Ui {
                     if let Some(id) = ids.first() {
                         self.hl_show(id);
                         self.rehighlight();
-                        self.toast_undo(&self.hl_say("imported", &ids.len().to_string()));
+                        self.hl_toast_undo(&self.hl_say("imported", &ids.len().to_string()));
                     }
                 }
                 // The file stays on the page, to choose otherwise.
@@ -778,7 +909,9 @@ impl Ui {
         self.hl().set_imports(model(Vec::new()));
     }
     pub fn highlight_export(&self) {
-        self.highlight_keep();
+        if !self.highlight_keep() {
+            return;
+        }
         let Some(p) = self.state.borrow().highlight.shown.clone() else { return };
         let text = match profiles::export(&self.core.settings, &[exported(&p)]) {
             Ok(t) => t,

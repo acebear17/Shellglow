@@ -12,7 +12,6 @@ pub use builtin::built_in;
 
 use regex::RegexSet;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
-use std::sync::OnceLock;
 
 /// A colour a rule gives: one of the terminal theme's 256 (0-15 follow the theme), or an exact one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -168,11 +167,9 @@ impl Rule {
             keep: self.keep_program_colours,
         }
     }
-    /// The pattern as compiled: the text escaped, the word edges and the case added. A literal's word edges
-    /// are checked on each match instead (see [`Highlighter::spans`]), so `-v` or `C++` can be whole words.
+    /// The pattern as compiled, before its word edges: the text escaped, and the case added.
     fn compiled_pattern(&self) -> String {
         let p = match self.mode {
-            Mode::Regex if self.whole_word => format!(r"\b(?:{})\b", self.pattern),
             Mode::Regex => self.pattern.clone(),
             Mode::Literal => regex::escape(&self.pattern),
         };
@@ -200,21 +197,32 @@ fn compile(r: &Rule) -> Result<Compiled, String> {
     if r.pattern.chars().count() > MAX_PATTERN {
         return Err(format!("the pattern is longer than {MAX_PATTERN} characters"));
     }
-    let rx = regex::RegexBuilder::new(&r.compiled_pattern())
-        .size_limit(SIZE_LIMIT)
-        .nest_limit(NEST_LIMIT)
-        .build()
-        .map_err(|e| match e {
-            regex::Error::CompiledTooBig(_) => "the pattern is too large".to_string(),
-            regex::Error::Syntax(s) => s
-                .lines()
-                .last()
-                .unwrap_or("the pattern can't be read")
-                .trim()
-                .trim_start_matches("error: ")
-                .to_string(),
-            _ => "the pattern can't be read".to_string(),
-        })?;
+    let build = |p: &str| regex::RegexBuilder::new(p).size_limit(SIZE_LIMIT).nest_limit(NEST_LIMIT).build();
+    let pattern = r.compiled_pattern();
+    // On its own first, so a pattern that can't be read is said to be one, whatever is put around it.
+    let plain = build(&pattern);
+    let rx = match &plain {
+        // No word character just before or after, whatever the match itself ends with: `C\+\+` is a word too. A
+        // literal's edges are checked on each match instead (see [`Highlighter::spans`]).
+        Ok(_) if r.whole_word && r.mode == Mode::Regex => {
+            let (a, z) = (r"\b{start-half}(?:", r")\b{end-half}");
+            // A pattern with `(?x)` can end in a comment, which would take in what closes the group.
+            build(&format!("{a}{pattern}{z}"))
+                .or_else(|e| build(&format!("{a}{pattern}\n{z}")).map_err(|_| e))
+        }
+        _ => plain,
+    }
+    .map_err(|e| match e {
+        regex::Error::CompiledTooBig(_) => "the pattern is too large".to_string(),
+        regex::Error::Syntax(s) => s
+            .lines()
+            .last()
+            .unwrap_or("the pattern can't be read")
+            .trim()
+            .trim_start_matches("error: ")
+            .to_string(),
+        _ => "the pattern can't be read".to_string(),
+    })?;
     let group = usize::from(r.group);
     if group >= rx.captures_len() {
         return Err(format!("the pattern has no group {}", r.group));
@@ -290,17 +298,18 @@ fn whole_unless(pattern: &str) -> Option<&str> {
                     return None;
                 }
                 if depth == 0 && !inside.starts_with('?') {
-                    open = Some(i);
+                    (open, close) = (Some(i), None);
                 }
                 depth += 1;
             }
             ')' => {
                 depth = depth.checked_sub(1)?;
-                if depth == 0 {
+                // The group's own end, not that of something after it.
+                if depth == 0 && open.is_some() && close.is_none() {
                     close = Some(i);
                 }
             }
-            '|' if depth == 0 => (branch, open) = (i + 1, None),
+            '|' if depth == 0 => (branch, open, close) = (i + 1, None, None),
             _ => {}
         }
     }
@@ -315,7 +324,16 @@ fn without_edges(pattern: &str) -> String {
     let mut chars = pattern.chars();
     while let Some(c) = chars.next() {
         match (c, if c == '\\' { chars.next() } else { None }) {
-            ('\\', Some('b' | 'B')) => out.push_str("(?:)"),
+            ('\\', Some('b' | 'B')) => {
+                out.push_str("(?:)");
+                // `\b{end-half}` and its like, but not a count.
+                let rest = chars.as_str();
+                if rest.strip_prefix('{').is_some_and(|r| r.starts_with(|c: char| c.is_ascii_lowercase()))
+                    && let Some((_, after)) = rest.split_once('}')
+                {
+                    chars = after.chars();
+                }
+            }
             (c, after) => {
                 out.push(c);
                 out.extend(after);
@@ -344,6 +362,22 @@ fn set(patterns: &[String]) -> Option<RegexSet> {
     regex::RegexSetBuilder::new(patterns).size_limit(limit).nest_limit(NEST_LIMIT).build().ok()
 }
 
+/// The places an exact text is a whole word: one that isn't may overlap one that is, so the search goes on just
+/// after where it began.
+fn whole_words(rx: &regex::Regex, line: &str, mut add: impl FnMut(std::ops::Range<usize>)) {
+    let mut from = 0;
+    while let Some(m) = rx.find_at(line, from) {
+        let before = line.get(..m.start()).and_then(|s| s.chars().next_back());
+        let after = line.get(m.end()..).and_then(|s| s.chars().next());
+        if word_char(before) || word_char(after) {
+            from = m.start() + m.as_str().chars().next().map_or(1, char::len_utf8);
+        } else {
+            add(m.range());
+            from = m.end();
+        }
+    }
+}
+
 #[derive(Clone)]
 pub struct Highlighter {
     rules: Vec<Compiled>,
@@ -351,8 +385,8 @@ pub struct Highlighter {
     /// is tried on its own instead.
     any: Option<RegexSet>,
     /// The same for lines that aren't all ASCII, where `\b` would keep the engine from its fast way: without word
-    /// edges it lets a few more rules through, and each still decides for itself. Built for the first such line.
-    loose: OnceLock<Option<RegexSet>>,
+    /// edges it lets a few more rules through, and each still decides for itself.
+    loose: Option<RegexSet>,
 }
 
 impl Highlighter {
@@ -378,20 +412,16 @@ impl Highlighter {
                 pats.push(other.clone());
             }
         }
-        (Self { rules: ok, any: set(&pats), loose: OnceLock::new() }, bad)
+        let any = set(&pats);
+        // Both now: nothing is compiled while painting.
+        let loose = any.as_ref().map(|any| {
+            let easy: Vec<String> = pats.iter().map(|p| without_edges(p)).collect();
+            if easy == pats { any.clone() } else { set(&easy).unwrap_or_else(|| any.clone()) }
+        });
+        (Self { rules: ok, any, loose }, bad)
     }
     pub fn is_empty(&self) -> bool {
         self.rules.is_empty()
-    }
-    fn set_for(&self, line: &str) -> Option<&RegexSet> {
-        if line.is_ascii() {
-            return self.any.as_ref();
-        }
-        let loosen = |any: &RegexSet| {
-            let patterns: Vec<String> = any.patterns().iter().map(|p| without_edges(p)).collect();
-            set(&patterns).unwrap_or_else(|| any.clone())
-        };
-        self.loose.get_or_init(|| self.any.as_ref().map(loosen)).as_ref()
     }
     /// Character spans of a line and how each is drawn, from left to right and never over each other: where two
     /// rules' matches overlap, the earlier rule wins.
@@ -400,7 +430,7 @@ impl Highlighter {
         if self.rules.is_empty() || line.is_empty() || line.len() > MAX_LINE {
             return out;
         }
-        let any = self.set_for(line);
+        let any = if line.is_ascii() { &self.any } else { &self.loose }.as_ref();
         // Most lines have nothing to colour, and that is quicker to say than which rules match.
         if any.is_some_and(|any| !any.is_match(line)) {
             return out;
@@ -408,17 +438,9 @@ impl Highlighter {
         let hits = any.map(|any| any.matches(line));
         let may = |i: usize| hits.as_ref().is_none_or(|h| h.matched(i));
         for (_, c) in self.rules.iter().enumerate().filter(|(i, _)| may(*i)) {
-            let mut add = |m: regex::Match<'_>| {
-                let r = m.range();
-                if r.is_empty()
-                    || (c.edges
-                        && (word_char(line.get(..r.start).and_then(|s| s.chars().next_back()))
-                            || word_char(line.get(r.end..).and_then(|s| s.chars().next()))))
-                {
-                    return;
-                }
+            let mut add = |r: std::ops::Range<usize>| {
                 let at = out.partition_point(|(o, _)| o.end <= r.start);
-                if out.get(at).is_none_or(|(o, _)| r.end <= o.start) {
+                if !r.is_empty() && out.get(at).is_none_or(|(o, _)| r.end <= o.start) {
                     out.insert(at, (r, c.style));
                 }
             };
@@ -428,8 +450,9 @@ impl Highlighter {
                 Part::WholeUnless { at, .. } => may(at).then_some(1),
             };
             match group {
-                None => c.rx.find_iter(line).for_each(add),
-                Some(g) => c.rx.captures_iter(line).filter_map(|x| x.get(g)).for_each(&mut add),
+                _ if c.edges => whole_words(&c.rx, line, add),
+                None => c.rx.find_iter(line).for_each(|m| add(m.range())),
+                Some(g) => c.rx.captures_iter(line).filter_map(|x| x.get(g)).for_each(|m| add(m.range())),
             }
         }
         // Found in bytes, drawn in characters: counted on from one end to the next.
@@ -477,7 +500,7 @@ mod tests {
     fn without_the_set_each_rule_is_tried_on_its_own() {
         let (h, _) = Highlighter::new(&built_in("standard"));
         assert!(h.any.is_some());
-        let alone = Highlighter { any: None, ..h.clone() };
+        let alone = Highlighter { any: None, loose: None, ..h.clone() };
         for line in ["é ERROR at 10.0.0.1:22", "nothing here", "warning: x failed"] {
             assert_eq!(alone.spans(line), h.spans(line), "{line}");
         }
@@ -499,7 +522,7 @@ mod tests {
         }
         for b in builtin::ALL {
             let quick = Highlighter::new(&b.rules()).0;
-            let mut plain = Highlighter { any: None, ..quick.clone() };
+            let mut plain = Highlighter { any: None, loose: None, ..quick.clone() };
             for (c, r) in plain.rules.iter_mut().zip(b.rules()) {
                 c.part = Part::Group(usize::from(r.group));
             }
@@ -520,6 +543,9 @@ mod tests {
             (r"(a)x", None),
             (r"(a)|b", None),
             (r"(a)+", None),
+            (r"(a)(?:b)", None),
+            (r"(?:b)(a)", None),
+            (r"x|(a)(?:b)", None),
             (r"(?:x|(a))", None),
             (r"(?i)x|(a)", None),
             (r"(?x) # (a)|\n (b)", None),
@@ -527,6 +553,7 @@ mod tests {
         ] {
             assert_eq!(whole_unless(pattern), want, "{pattern}");
         }
+        assert_eq!(without_edges(r"\b{end-half}x\b{start}"), "(?:)x(?:)");
         assert_eq!(without_edges(r"\bé\\b\B\d\b{2}"), r"(?:)é\\b(?:)\d(?:){2}");
     }
     #[test]
@@ -582,6 +609,27 @@ mod tests {
         let mut w = Rule::new("w", "up|down", 2);
         w.whole_word = true;
         assert_eq!(colours(&Highlighter::new(&[w]).0, "up upper down"), [(0..2, 2), (9..13, 2)]);
+    }
+    #[test]
+    fn a_whole_word_is_one_by_what_is_around_it() {
+        let whole = |pattern: &str, mode| Rule { whole_word: true, mode, ..Rule::new("w", pattern, 1) };
+        let find = |r: Rule, line: &str| {
+            assert_eq!(r.check(), Ok(()), "{}", r.pattern);
+            let spans = Highlighter::new(&[r]).0.spans(line);
+            spans.into_iter().map(|(r, _)| (r.start, r.end)).collect::<Vec<_>>()
+        };
+        assert_eq!(find(whole(r"C\+\+", Mode::Regex), "C++ C++x"), [(0, 3)]);
+        assert_eq!(find(whole("up|down", Mode::Regex), "é up upé down"), [(2, 4), (9, 13)]);
+        // A comment at the end of the pattern doesn't take in what is put after it.
+        assert_eq!(find(whole("(?x)foo # comment", Mode::Regex), "foo food"), [(0, 3)]);
+        // What is put around a pattern doesn't make one that can't be read into one that can.
+        assert!(whole("a)|(b", Mode::Regex).check().is_err());
+        // One that isn't a whole word may overlap one that is.
+        assert_eq!(find(whole("a-a", Mode::Literal), "xa-a-a"), [(3, 6)]);
+        assert_eq!(find(whole("é-é", Mode::Literal), "xé-é-é é-é"), [(3, 6), (7, 10)]);
+        // The group ends where it does, whatever comes after it.
+        let part = Rule { group: 1, ..Rule::new("g", "(a)(?:b)", 1) };
+        assert_eq!(find(part, "ab"), [(0, 1)]);
     }
     #[test]
     fn only_the_capture_group_is_coloured() {

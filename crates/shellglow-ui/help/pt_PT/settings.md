@@ -105,14 +105,14 @@ As teclas do **Assistente IA** (aceitar uma sugestão ou uma palavra, fechar uma
 
 As palavras que os terminais colorem. Só muda o que vê: o que copia, procura ou grava fica exatamente como o programa o escreveu, e os programas de ecrã inteiro mantêm as suas cores. Consulte também [Terminais](#terminal).
 
-- **Realçar palavras-chave**: liga ou desliga o realce. Ligado por predefinição.
+- **Realçar palavras-chave**: liga ou desliga o realce. Ligado por predefinição. Desligado, um servidor ou uma sessão com um perfil próprio continua a usá-lo: escolha aí **Nenhum** para não colorir nada.
 - **Perfil para os terminais**: o conjunto de regras que os terminais usam. Por predefinição, **Padrão**.
 
 Um perfil é uma lista de regras. O Shellglow traz perfis para shells, registos, SQL e muitos sistemas e ferramentas, como Cisco IOS, MikroTik RouterOS, Proxmox, Docker, Kubernetes e Terraform.
 
 #### Que perfil usa um terminal
 
-1. O escolhido para essa sessão: clique com o botão direito no terminal e escolha **Realce…**. Dura até a sessão fechar.
+1. O escolhido para essa sessão: clique com o botão direito no terminal (Ctrl+botão direito enquanto **Colar com o botão direito** estiver ligado) e escolha **Realce…**. Dura até a sessão fechar.
 2. O escolhido para o servidor, no editor do servidor, em **Terminal**.
 3. O de **Perfil para os terminais**, enquanto **Realçar palavras-chave** estiver ligado.
 
@@ -135,7 +135,7 @@ Quando duas regras correspondem ao mesmo texto, a de cima é que o colore: use a
 - **Cor do texto** e **Fundo**: uma das dezasseis cores do esquema de cores do terminal, um número até 255, ou uma cor exata como #ff8800.
 - **Manter as cores dos programas**: o texto que um programa já coloriu fica como está.
 
-A **Pré-visualização** mostra as regras a funcionar, desenhadas como num terminal. Cole o seu próprio texto na caixa por baixo para as experimentar.
+A **Pré-visualização** mostra as regras a funcionar, desenhadas como num terminal. Cole o seu próprio texto na caixa por cima para as experimentar.
 
 #### Partilhar perfis
 

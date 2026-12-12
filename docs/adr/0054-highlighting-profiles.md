@@ -79,7 +79,7 @@ compiled patterns.
 | `terminal.highlight_profile` | The default profile. Set by policy, every terminal uses it. |
 | `terminal.highlight_custom_profiles` | Whether people may have profiles of their own or change built-in ones. |
 | `terminal.highlight_import`, `terminal.highlight_export` | Whether profiles may come from, or go to, files. |
-| `terminal.highlight_managed_source` | Where the organisation's profiles are: a file, a share or an https address. |
+| `terminal.highlight_managed_source` | Where the organisation's profiles are: a file, a share or an https address. Only policy sets it. |
 
 Managed profiles are fetched, checked and kept for offline use as managed hosts are, with ids that start with
 `managed:`. They are read-only here; a person may duplicate one where profiles of their own are allowed. Turning

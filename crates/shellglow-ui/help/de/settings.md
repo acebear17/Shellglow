@@ -105,14 +105,14 @@ Die Tasten unter **KI-Assistent** (einen Vorschlag oder ein Wort übernehmen, ei
 
 Die Wörter, die Terminals einfärben. Nur die Anzeige ändert sich: Was Sie kopieren, suchen oder aufzeichnen, bleibt genau so, wie das Programm es geschrieben hat, und Vollbildprogramme behalten ihre eigenen Farben. Siehe auch [Terminals](#terminal).
 
-- **Schlüsselwörter hervorheben**: schaltet die Hervorhebung ein oder aus. Standardmäßig eingeschaltet.
+- **Schlüsselwörter hervorheben**: schaltet die Hervorhebung ein oder aus. Standardmäßig eingeschaltet. Ausgeschaltet verwendet ein Host oder eine Sitzung mit eigenem Profil dieses weiterhin: Wählen Sie dort **Keine**, um nichts einzufärben.
 - **Profil für Terminals**: die Regeln, die Terminals verwenden. Standardmäßig **Standard**.
 
 Ein Profil ist eine Liste von Regeln. Shellglow enthält Profile für Shells, Protokolle, SQL und viele Systeme und Werkzeuge, etwa Cisco IOS, MikroTik RouterOS, Proxmox, Docker, Kubernetes und Terraform.
 
 #### Welches Profil ein Terminal verwendet
 
-1. Das für diese Sitzung gewählte: Klicken Sie mit der rechten Maustaste auf das Terminal und wählen Sie **Hervorhebung…**. Es gilt, bis die Sitzung geschlossen wird.
+1. Das für diese Sitzung gewählte: Klicken Sie mit der rechten Maustaste auf das Terminal (mit Strg, solange **Mit Rechtsklick einfügen** eingeschaltet ist) und wählen Sie **Hervorhebung…**. Es gilt, bis die Sitzung geschlossen wird.
 2. Das für den Host gewählte, im Editor des Hosts unter **Terminal**.
 3. Das unter **Profil für Terminals**, solange **Schlüsselwörter hervorheben** eingeschaltet ist.
 
@@ -135,7 +135,7 @@ Passen zwei Regeln auf denselben Text, färbt ihn die obere ein: Mit den Pfeilen
 - **Textfarbe** und **Hintergrund**: eine der sechzehn Farben des Farbschemas des Terminals, eine Zahl bis 255 oder eine genaue Farbe wie #ff8800.
 - **Farben von Programmen behalten**: Text, den ein Programm selbst eingefärbt hat, bleibt, wie er ist.
 
-Die **Vorschau** zeigt die Regeln bei der Arbeit, gezeichnet wie in einem Terminal. Fügen Sie eigene Ausgaben in das Feld darunter ein, um sie auszuprobieren.
+Die **Vorschau** zeigt die Regeln bei der Arbeit, gezeichnet wie in einem Terminal. Fügen Sie eigene Ausgaben in das Feld darüber ein, um sie auszuprobieren.
 
 #### Profile weitergeben
 

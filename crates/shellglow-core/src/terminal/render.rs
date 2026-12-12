@@ -124,6 +124,8 @@ pub struct Renderer {
     last_overlay: Overlay,
     last_offset: usize,
     last_history: usize,
+    /// Which rows went on in the one below them when last painted.
+    last_joined: Vec<bool>,
 }
 
 impl Renderer {
@@ -168,6 +170,7 @@ impl Renderer {
             last_overlay: Overlay::default(),
             last_offset: 0,
             last_history: 0,
+            last_joined: Vec::new(),
         })
     }
     /// A cell's width and height in pixels.
@@ -302,16 +305,29 @@ impl Renderer {
             list.extend(self.last_cursor.filter(|r| *r < rows));
             list.extend(cursor_row);
         }
-        // New text can finish a word that began on the row above, or change one that goes on below: the rows of
-        // one wrapped line are drawn together.
-        if self.highlighter.is_some() && !t.alt_screen() && list.len() < rows {
-            let changed = std::mem::take(&mut list);
-            for r in changed {
-                list.extend(t.wrapped_rows(r, super::highlight::MAX_LINE));
-            }
-        }
         list.sort_unstable();
         list.dedup();
+        // New text can finish a word that began on the row above, or change one that goes on below: the rows of
+        // one wrapped line are drawn together, those that were part of it until now included.
+        let joined: Vec<bool> = if self.highlighter.is_some() && !t.alt_screen() {
+            (0..rows).map(|r| t.goes_on(r)).collect()
+        } else {
+            Vec::new()
+        };
+        if !joined.is_empty() && list.len() < rows {
+            let on = |r: usize| [&joined, &self.last_joined].into_iter().any(|j| j.get(r) == Some(&true));
+            let far = super::highlight::MAX_LINE / t.size().cols.max(1) + 1;
+            let mut all = Vec::new();
+            for r in list {
+                let first = (r.saturating_sub(far)..r).rev().take_while(|a| on(*a)).last().unwrap_or(r);
+                let last = (r..rows - 1).take(far).take_while(|a| on(*a)).last().map_or(r, |a| a + 1);
+                all.extend(first..=last);
+            }
+            list = all;
+            list.sort_unstable();
+            list.dedup();
+        }
+        self.last_joined = joined;
         self.last_cursor = cursor_row;
         self.last_overlay = overlay;
         self.last_offset = offset;
@@ -790,6 +806,20 @@ mod tests {
         t.feed(b"R");
         let rows = r.paint(&mut t, DULL);
         assert!(cell(&r, &rows, 0, 6).contains(&RED) && cell(&r, &rows, 1, 0).contains(&RED));
+        // So does changing its end, when the same row is also drawn again for the cursor.
+        let (mut t, mut r) = dressed(10, 3, &[red("e", "ERROR")]);
+        t.feed(b"abcdefERROX\x1b[2;1H");
+        r.paint(&mut t, DULL);
+        t.feed(b"R\x1b[2;1H");
+        let rows = r.paint(&mut t, Overlay { cursor_on: true, ..DULL });
+        assert!(cell(&r, &rows, 0, 6).contains(&RED));
+        // And where the line stops going on, what was its next row is drawn without it.
+        let (mut t, mut r) = dressed(10, 3, &[red("e", "ERROR")]);
+        t.feed(b"abcdefERROR\x1b[1;10H");
+        r.paint(&mut t, DULL);
+        t.feed(b"\x1b[K");
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 6).contains(&RED) && !cell(&r, &rows, 1, 0).contains(&RED));
     }
     #[test]
     fn highlighting_changes_nothing_but_the_drawing() {

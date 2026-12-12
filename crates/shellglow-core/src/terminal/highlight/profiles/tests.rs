@@ -367,3 +367,50 @@ fn the_published_schema_names_every_field_the_reader_takes() {
         assert_eq!(got, want, "{at}");
     }
 }
+
+#[test]
+fn a_generated_name_is_never_too_long() {
+    let (store, settings) = plain();
+    let long = "é".repeat(MAX_NAME);
+    let id = save(&store, &settings, mine(&long)).unwrap();
+    let e = offered(&store, &settings);
+    let free = free_name(&long, &e);
+    assert_eq!(free, format!("{} (2)", "é".repeat(MAX_NAME - 4)));
+    let copy = duplicate(&store, &settings, &e, &id, &long).unwrap();
+    assert_eq!(store.get::<Profile>(&copy).unwrap().unwrap().name, free);
+}
+
+#[test]
+fn two_profiles_of_a_file_can_t_replace_the_same_one() {
+    let (store, settings) = plain();
+    let id = save(&store, &settings, mine("Tickets")).unwrap();
+    let file = ["a", "b"].map(|i| Profile { id: i.into(), ..mine("Tickets") }).to_vec();
+    let e = offered(&store, &settings);
+    let plans = plan(file, &e);
+    let as_chosen = |second| plans.iter().cloned().zip([Resolution::Replace, second]).collect::<Vec<_>>();
+    let r = import(&store, &settings, &e, &as_chosen(Resolution::Replace));
+    assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
+    assert_eq!(offered(&store, &settings), e, "nothing was kept");
+    let ids = import(&store, &settings, &e, &as_chosen(Resolution::KeepBoth)).unwrap();
+    assert!(ids.len() == 2 && ids.first() == Some(&id) && ids.last() != Some(&id));
+}
+
+#[test]
+fn what_is_exported_can_be_imported() {
+    let (_, settings) = plain();
+    let mut p = Profile { id: "x".into(), ..mine("Draft") };
+    assert!(export(&settings, &[p.clone()]).is_ok());
+    p.rules.push(Rule::new("half", "(", 1));
+    let why = export(&settings, &[p]).unwrap_err().to_string();
+    assert!(why.contains("Draft") && why.contains("half"), "{why}");
+}
+
+#[test]
+fn only_policy_says_where_the_organisation_s_profiles_are() {
+    let (_store, settings) = plain();
+    // As a person might put it in the database themselves.
+    settings.set(SOURCE, shellglow_policy::Value::Str("C:/mine.json".into())).unwrap();
+    assert_eq!(source(&settings), "");
+    let (_, settings) = managed(vec![(SOURCE, RawValue::Str("C:/theirs.json".into()))]);
+    assert_eq!(source(&settings), "C:/theirs.json");
+}

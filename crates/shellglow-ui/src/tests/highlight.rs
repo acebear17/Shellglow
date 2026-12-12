@@ -456,6 +456,7 @@ fn a_recording_keeps_what_came_not_how_it_was_coloured() {
     let s = ui.core.open_link("t", l, (40, 5));
     ui.show_session(&s);
     ui.highlight_session(&s.id, &pink);
+    ui.core.settings.set("terminal.log_timestamps", shellglow_policy::Value::Bool(false)).unwrap();
     ui.core.record(&s.id, true).unwrap();
     let came = "a word, \x1b[32mgreen\x1b[0m, 日本 word\r\n";
     let data = shellglow_core::session::FromRemote::Data(came.into());
@@ -465,5 +466,181 @@ fn a_recording_keeps_what_came_not_how_it_was_coloured() {
     ui.core.record(&s.id, false).unwrap();
     let log = ui.core.store.logs().unwrap().remove(0);
     let file = std::fs::read(&log.path).unwrap();
-    assert!(file.windows(came.len()).any(|b| b == came.as_bytes()), "{}", String::from_utf8_lossy(&file));
+    assert_eq!(String::from_utf8_lossy(&file), came);
+}
+
+/// Profiles from a file, with one that replaces a profile that is there, taken as they come.
+fn replace_by_import(ui: &Ui, name: &str, word: &str) {
+    let mut theirs = kept(ui, name).profile;
+    theirs.rules[0].pattern = word.into();
+    ui.highlight_look_over(vec![theirs]);
+    page(ui).invoke_import_how(0, 0);
+    page(ui).invoke_import_done(true);
+    assert_eq!(kept(ui, name).profile.rules[0].pattern, word);
+}
+
+#[test]
+fn an_undo_is_not_undone_by_what_was_being_typed() {
+    let w = world();
+    let ui = &w.ui;
+    marks(ui, "Pink", "word", PINK);
+    open(ui);
+    replace_by_import(ui, "Pink", "theirs");
+    page(ui).invoke_rule_pick(0);
+    fill(ui, |f| f.pattern = "half typed".into());
+    ui.toast_action(last_toast(ui).id);
+    // Whether the engine's word of it comes first or the typing settles first.
+    for event_first in [true, false] {
+        if event_first {
+            ui.event(Event::Saved);
+        }
+        ui.highlight_keep();
+        assert_eq!(kept(ui, "Pink").profile.rules[0].pattern, "word");
+        assert_eq!(rules(ui)[0].pattern, "word");
+        assert!(last_toast(ui).text.contains("changed meanwhile"));
+        replace_by_import(ui, "Pink", "theirs");
+        page(ui).invoke_rule_pick(0);
+        fill(ui, |f| f.pattern = "half typed".into());
+        ui.toast_action(last_toast(ui).id);
+    }
+    // A change that was kept isn't taken away by undoing what came before it: that is no longer offered.
+    ui.highlight_keep();
+    replace_by_import(ui, "Pink", "theirs");
+    let offered = last_toast(ui).id;
+    page(ui).invoke_rule_turn(0, false);
+    assert!(ui.api().get_toasts().iter().all(|t| t.id != offered));
+}
+
+#[test]
+fn renaming_keeps_the_rules_as_they_are_when_the_name_is_given() {
+    let w = world();
+    let ui = &w.ui;
+    marks(ui, "Pink", "word", PINK);
+    open(ui);
+    replace_by_import(ui, "Pink", "theirs");
+    let undo = last_toast(ui).id;
+    press(ui, "Rename");
+    ui.toast_action(undo);
+    ui.event(Event::Saved);
+    name_it(ui, "Rose");
+    assert_eq!(kept(ui, "Rose").profile.rules[0].pattern, "word");
+}
+
+#[test]
+fn terminals_follow_a_change_the_page_saw_first() {
+    let w = world();
+    let ui = &w.ui;
+    let pink = marks(ui, "Pink", "other", PINK);
+    let s = session(&w, "a word here");
+    ui.highlight_session(&s.id, &pink);
+    assert!(!has(&drawn(ui, &s), PINK));
+    // Changed in the engine; the page opens before the engine's word of it comes.
+    let mut p = kept(ui, "Pink").profile;
+    p.rules[0].pattern = "word".into();
+    ui.core.store.put(&p).unwrap();
+    open(ui);
+    ui.event(Event::Highlighting);
+    assert!(has(&drawn(ui, &s), PINK));
+}
+
+#[test]
+fn a_pattern_too_long_is_said_and_not_cut() {
+    let w = world();
+    let ui = &w.ui;
+    marks(ui, "Pink", "word", PINK);
+    open(ui);
+    pick(ui, "Pink");
+    page(ui).invoke_rule_pick(0);
+    fill(ui, |f| {
+        f.pattern = format!("{}b", "a".repeat(1000)).into();
+        f.bold = true;
+    });
+    assert_eq!(page(ui).get_problem(), "The pattern is longer than 1000 characters.");
+    ui.highlight_keep();
+    let r = kept(ui, "Pink").profile.rules.remove(0);
+    assert_eq!((r.pattern.as_str(), r.bold), ("word", true));
+}
+
+#[test]
+fn a_file_read_after_the_page_was_left_is_let_go() {
+    let w = world();
+    let ui = &w.ui;
+    open(ui);
+    let now = ui.state.borrow().highlight.reading;
+    let found = || vec![Profile { id: "x".into(), name: "X".into(), ..Default::default() }];
+    ui.go("hosts");
+    ui.highlight_read(now, found());
+    open(ui);
+    assert_eq!(page(ui).get_imports().row_count(), 0);
+    let now = ui.state.borrow().highlight.reading;
+    ui.highlight_read(now, found());
+    assert_eq!(page(ui).get_imports().row_count(), 1);
+}
+
+#[test]
+fn a_full_profile_takes_no_more_rules() {
+    let w = world();
+    let ui = &w.ui;
+    let rules = (1..profiles::MAX_RULES).map(|i| Rule::new(&format!("r{i}"), "x", 1)).collect();
+    let p = Profile { name: "Many".into(), rules, ..Default::default() };
+    profiles::save(&ui.core.store, &ui.core.settings, p).unwrap();
+    open(ui);
+    pick(ui, "Many");
+    assert!(!page(ui).get_rules_full());
+    page(ui).invoke_rule_add();
+    assert!(page(ui).get_rules_full());
+    page(ui).invoke_rule_remove(0);
+    assert!(!page(ui).get_rules_full());
+}
+
+#[test]
+fn the_preview_is_as_tall_as_its_text_wraps() {
+    let w = world();
+    let ui = &w.ui;
+    marks(ui, "Pink", "終", PINK);
+    open(ui);
+    pick(ui, "Pink");
+    // The narrowest there is, 20 columns: wide characters fill ten to a row.
+    page(ui).invoke_room(10.0);
+    page(ui).set_sample("日本日本日本日本日本終".into());
+    page(ui).invoke_sample_changed();
+    let tall = page(ui).get_preview().size().height;
+    assert!(has(&page(ui).get_preview(), PINK), "the last one, on the second row");
+    page(ui).set_sample("one".into());
+    page(ui).invoke_sample_changed();
+    assert_eq!(page(ui).get_preview().size().height * 2, tall);
+}
+
+#[test]
+fn a_host_s_profile_comes_before_the_default_and_after_the_session_s() {
+    const BLUE: (u8, u8, u8) = (0, 85, 255);
+    let w = world();
+    let ui = &w.ui;
+    let pink = marks(ui, "Pink", "word", PINK);
+    let lime = marks(ui, "Lime", "word", LIME);
+    let blue = marks(ui, "Blue", "word", BLUE);
+    ui.core.settings.set(profiles::DEFAULT, shellglow_policy::Value::Str(pink)).unwrap();
+    let mut host = shellglow_core::model::Host {
+        label: "web".into(),
+        address: "127.0.0.1".into(),
+        ..Default::default()
+    };
+    host.options.highlight = Some(lime);
+    host.options.port = Some(1);
+    let h = ui.core.store.put(&host).unwrap();
+    ui.refresh_hosts();
+    let _in = w._rt.enter();
+    ui.connect_host(&h);
+    let s = ui.core.sessions().into_iter().find(|s| s.host.as_deref() == Some(h.as_str())).unwrap();
+    s.with(|t| t.feed(b"\x1b[2J\x1b[Ha word here"));
+    let seen = || {
+        let image = drawn(ui, &s);
+        [PINK, LIME, BLUE].map(|c| has(&image, c))
+    };
+    ui.rehighlight();
+    assert_eq!(seen(), [false, true, false]);
+    ui.highlight_session(&s.id, &blue);
+    assert_eq!(seen(), [false, false, true]);
+    ui.highlight_session(&s.id, "");
+    assert_eq!(seen(), [false, true, false]);
 }

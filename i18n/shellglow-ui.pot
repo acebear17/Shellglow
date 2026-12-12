@@ -4150,6 +4150,12 @@ msgctxt "Highlight"
 msgid "Profiles imported: {}"
 msgstr ""
 
+#: ui/highlight.slint:128
+msgctxt "Highlight"
+msgid ""
+"This profile was changed meanwhile, so your last change to it wasn't kept."
+msgstr ""
+
 #: ui/highlight.slint:125
 msgctxt "Highlight"
 msgid "Rules: {}"
@@ -4397,6 +4403,11 @@ msgstr ""
 #: ui/highlight.slint:316
 msgctxt "HighlightPage"
 msgid "Add rule"
+msgstr ""
+
+#: ui/highlight.slint:324
+msgctxt "HighlightPage"
+msgid "A profile can have up to {} rules."
 msgstr ""
 
 #: ui/highlight.slint:321 ui/highlight.slint:329

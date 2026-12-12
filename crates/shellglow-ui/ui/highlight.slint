@@ -29,6 +29,9 @@ export global Highlight {
     in property <bool> can-remove;
     in property <bool> can-restore;
     in property <[HlRule]> rules;
+    // Whether the profile has as many rules as one can.
+    in property <bool> rules-full;
+    in property <int> most-rules;
     // The rule being edited, -1 for none.
     in property <int> rule: -1;
     in-out property <HlForm> form;
@@ -122,6 +125,7 @@ export global Highlight {
         if (id == "restore") { return @tr("Restore defaults"); }
         if (id == "deleted") { return @tr("Deleted {}", a); }
         if (id == "imported") { return @tr("Profiles imported: {}", a); }
+        if (id == "overtaken") { return @tr("This profile was changed meanwhile, so your last change to it wasn't kept."); }
         if (id == "rules") { return @tr("Rules: {}", a); }
         if (id == "conflict") { return @tr("There is a profile {} already.", a); }
         if (id == "gone") { return @tr("Deleted profile"); }
@@ -159,8 +163,8 @@ component ColourPick inherits VerticalLayout {
         spacing: Theme.s1;
         for n in 8 : Hit {
             property <int> i: base + n;
-            width: 24px * Theme.scale;
-            height: 24px * Theme.scale;
+            width: Theme.chip;
+            height: Theme.chip;
             enabled: root.enabled;
             opacity: root.enabled ? 1 : 0.5;
             name: root.label + ": " + self.i;
@@ -290,8 +294,9 @@ export component HighlightPage inherits VerticalLayout {
                                 height: 24px * Theme.scale;
                                 border-radius: Theme.r0;
                                 background: r.has-bg ? r.bg : Highlight.palette.length > 16 ? Highlight.palette[16] : Theme.ground;
-                                Text { text: "Aa"; color: r.has-fg ? r.fg : Highlight.palette.length > 17 ? Highlight.palette[17] : Theme.text; font-family: Theme.mono; font-size: Theme.t-small; font-weight: r.bold ? 700 : 400; font-italic: r.italic; accessible-role: none; }
-                                if r.underline : Rectangle { y: parent.height - 5px; width: 60%; height: 1px; background: r.has-fg ? r.fg : Theme.text; }
+                                property <color> ink: r.has-fg ? r.fg : Highlight.palette.length > 17 ? Highlight.palette[17] : Theme.text;
+                                Text { text: "Aa"; color: parent.ink; font-family: Theme.mono; font-size: Theme.t-small; font-weight: r.bold ? 700 : 400; font-italic: r.italic; accessible-role: none; }
+                                if r.underline : Rectangle { y: parent.height - 5px; width: 60%; height: 1px; background: parent.ink; }
                             }
                         }
                         VerticalLayout {
@@ -315,7 +320,8 @@ export component HighlightPage inherits VerticalLayout {
                     }
                     if Highlight.rule == i : RuleEditor { background: Theme.ground; }
                 }
-                HorizontalLayout { alignment: start; Button { text: @tr("Add rule"); icon: Icons.plus; enabled: Highlight.can-edit; clicked => { Highlight.rule-add(); } } }
+                HorizontalLayout { alignment: start; Button { text: @tr("Add rule"); icon: Icons.plus; enabled: Highlight.can-edit && !Highlight.rules-full; clicked => { Highlight.rule-add(); } } }
+                if Highlight.rules-full : Label { text: @tr("A profile can have up to {} rules.", Highlight.most-rules); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
             }
             if Highlight.imports.length == 0 : Card {
                 Area { height: 150px * Theme.scale; label: @tr("Text to try the rules on. Paste your own."); text <=> Highlight.sample; edited => { Highlight.sample-changed(); } }

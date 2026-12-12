@@ -315,7 +315,7 @@ impl Core {
         let web = p.web.clone();
         // Start-up reads only the kept copy: never the network or a share.
         let managed = crate::managed::kept(&p.profile, &settings.text(MANAGED_SOURCE));
-        let highlighting = profiles::kept(&p.profile, &settings.text(profiles::SOURCE));
+        let highlighting = profiles::kept(&p.profile, &profiles::source(&settings));
         let updates = update::Updates::new(p.web.and_then(update::real), &p.store);
         let shortcuts = crate::shortcuts::from_settings(&settings, shellglow_policy::Platform::current());
         Ok(Arc::new_cyclic(|me: &Weak<Core>| {
@@ -461,21 +461,17 @@ impl Core {
     }
     /// The organisation's highlighting profiles, fetched with its hosts and kept the same way.
     fn fetch_highlighting(&self, core: &Arc<Core>) {
-        let source = self.settings.text(profiles::SOURCE);
-        if source.trim().is_empty() {
+        let source = profiles::source(&self.settings);
+        if source.is_empty() {
             lock(&self.branding).remove(profiles::SOURCE);
-            return;
+            return self.offer_highlighting(Vec::new());
         }
         let core = core.clone();
         self.runtime.spawn(async move {
             match profiles::fetch(&core.profile, core.web.as_deref(), &source).await {
                 Ok(p) => {
                     lock(&core.branding).remove(profiles::SOURCE);
-                    let changed = **lock(&core.highlighting) != p;
-                    *lock(&core.highlighting) = Arc::new(p);
-                    if changed {
-                        core.tell(Event::Highlighting);
-                    }
+                    core.offer_highlighting(p);
                 }
                 Err(e) => {
                     crate::crash::note(&format!("{}: {e}", profiles::SOURCE));
@@ -484,6 +480,15 @@ impl Core {
             }
             core.tell(Event::Branding);
         });
+    }
+    /// Take these as the organisation's highlighting profiles, and say so when they are others than before.
+    fn offer_highlighting(&self, p: Vec<profiles::Profile>) {
+        let new = Arc::new(p);
+        // Looked at and replaced in one go: two fetches at once can't each miss the other's change.
+        let was = std::mem::replace(&mut *lock(&self.highlighting), new.clone());
+        if was != new {
+            self.tell(Event::Highlighting);
+        }
     }
     /// Every highlighting profile on offer (ADR 0054): built-in, the organisation's and the person's own.
     #[must_use]

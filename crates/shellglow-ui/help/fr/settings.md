@@ -105,14 +105,14 @@ Les touches de l'**Assistant IA** (accepter une suggestion ou un mot, fermer une
 
 Les mots que les terminaux colorent. Seul l'affichage change : ce que vous copiez, cherchez ou enregistrez reste exactement tel que le programme l'a écrit, et les programmes en plein écran gardent leurs couleurs. Voir aussi [Terminaux](#terminal).
 
-- **Surligner les mots-clés** : active ou désactive le surlignage. Activé par défaut.
+- **Surligner les mots-clés** : active ou désactive le surlignage. Activé par défaut. Désactivé, un hôte ou une session qui a son propre profil l'utilise toujours : choisissez-y **Aucun** pour ne rien colorer.
 - **Profil des terminaux** : les règles que les terminaux utilisent. Par défaut, **Standard**.
 
 Un profil est une liste de règles. Shellglow en fournit pour les shells, les journaux, SQL et de nombreux systèmes et outils, comme Cisco IOS, MikroTik RouterOS, Proxmox, Docker, Kubernetes et Terraform.
 
 #### Quel profil utilise un terminal
 
-1. Celui choisi pour cette session : faites un clic droit dans le terminal et choisissez **Surlignage…**. Il dure jusqu'à la fermeture de la session.
+1. Celui choisi pour cette session : faites un clic droit dans le terminal (Ctrl+clic droit tant que **Coller avec le clic droit** est activé) et choisissez **Surlignage…**. Il dure jusqu'à la fermeture de la session.
 2. Celui choisi pour son hôte, dans l'éditeur de l'hôte, sous **Terminal**.
 3. Celui de **Profil des terminaux**, tant que **Surligner les mots-clés** est activé.
 
@@ -135,7 +135,7 @@ Quand deux règles correspondent au même texte, celle du haut le colore : utili
 - **Couleur du texte** et **Arrière-plan** : une des seize couleurs du jeu de couleurs du terminal, un nombre jusqu'à 255, ou une couleur exacte comme #ff8800.
 - **Garder les couleurs des programmes** : le texte qu'un programme a coloré lui-même reste tel quel.
 
-L'**Aperçu** montre les règles à l'œuvre, dessinées comme dans un terminal. Collez votre propre texte dans la zone dessous pour les essayer.
+L'**Aperçu** montre les règles à l'œuvre, dessinées comme dans un terminal. Collez votre propre texte dans la zone au-dessus pour les essayer.
 
 #### Partager des profils
 

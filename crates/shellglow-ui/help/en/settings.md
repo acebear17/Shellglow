@@ -105,14 +105,14 @@ The keys of **AI Assist** (taking a suggestion or a word, closing a remark) only
 
 The words terminals colour. Only what you see changes: what you copy, search or record stays exactly as the program wrote it, and full-screen programs keep their own colours. See also [Terminals](#terminal).
 
-- **Highlight keywords**: turns highlighting on or off. On by default.
+- **Highlight keywords**: turns highlighting on or off. On by default. Off, a host or a session that has a profile of its own still uses it: choose **None** there to colour nothing.
 - **Profile for terminals**: the set of rules terminals use. **Standard** by default.
 
 A profile is a list of rules. Shellglow comes with profiles for shells, logs, SQL, and many systems and tools, such as Cisco IOS, MikroTik RouterOS, Proxmox, Docker, Kubernetes and Terraform.
 
 #### Which profile a terminal uses
 
-1. The one picked for that session: right-click the terminal and choose **Highlighting…**. It lasts until the session closes.
+1. The one picked for that session: right-click the terminal (Ctrl+right-click while **Paste with right click** is on) and choose **Highlighting…**. It lasts until the session closes.
 2. The one picked for its host, in the host's editor under **Terminal**.
 3. The one in **Profile for terminals**, while **Highlight keywords** is on.
 
@@ -135,7 +135,7 @@ Where two rules match the same text, the higher one colours it: use the arrows t
 - **Text colour** and **Background**: one of the sixteen colours of the terminal's colour scheme, a number up to 255, or an exact colour such as #ff8800.
 - **Keep colours programs give**: text a program coloured itself is left alone.
 
-**Preview** shows the rules at work, drawn as a terminal draws them. Paste output of your own in the box under it to try them.
+**Preview** shows the rules at work, drawn as a terminal draws them. Paste output of your own in the box above it to try them.
 
 #### Sharing profiles
 

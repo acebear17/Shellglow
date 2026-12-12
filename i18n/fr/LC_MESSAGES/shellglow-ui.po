@@ -3093,6 +3093,10 @@ msgid "Profiles imported: {}"
 msgstr "Profils importés : {}"
 
 msgctxt "Highlight"
+msgid "This profile was changed meanwhile, so your last change to it wasn't kept."
+msgstr "Ce profil a été modifié entre-temps : votre dernière modification n'a pas été gardée."
+
+msgctxt "Highlight"
 msgid "Rules: {}"
 msgstr "Règles : {}"
 
@@ -3287,6 +3291,10 @@ msgstr "Afficher"
 msgctxt "HighlightPage"
 msgid "Add rule"
 msgstr "Ajouter une règle"
+
+msgctxt "HighlightPage"
+msgid "A profile can have up to {} rules."
+msgstr "Un profil peut avoir jusqu'à {} règles."
 
 msgctxt "HighlightPage"
 msgid "Preview"

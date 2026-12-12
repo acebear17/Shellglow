@@ -223,8 +223,8 @@ pub fn check_shape(p: &Profile) -> Result<()> {
     Ok(())
 }
 
-/// Checks everything, every pattern included: for profiles from a file.
-pub fn check_strict(p: &Profile) -> Result<()> {
+/// Checks everything but that each pattern can be used.
+fn check_sound(p: &Profile) -> Result<()> {
     if !valid_id(&p.id) {
         return Err(Error::Invalid(format!(
             "profile {}: the id must be 1 to {MAX_ID} lower-case letters, digits, - or _",
@@ -232,10 +232,16 @@ pub fn check_strict(p: &Profile) -> Result<()> {
         )));
     }
     check_shape(p)?;
+    if p.rules.iter().any(|r| r.name.trim().is_empty()) {
+        return Err(Error::Invalid(format!("profile {}: a rule needs a name", p.name)));
+    }
+    Ok(())
+}
+
+/// Checks everything, every pattern included: for profiles from a file.
+pub fn check_strict(p: &Profile) -> Result<()> {
+    check_sound(p)?;
     for r in &p.rules {
-        if r.name.trim().is_empty() {
-            return Err(Error::Invalid(format!("profile {}: a rule needs a name", p.name)));
-        }
         r.check().map_err(|why| Error::Invalid(format!("profile {}, rule {}: {why}", p.name, r.name)))?;
     }
     Ok(())
@@ -250,10 +256,13 @@ struct File {
     profiles: Vec<Profile>,
 }
 
-/// Profiles as a file, when the organisation allows exporting them.
+/// Profiles as a file, when the organisation allows exporting them. One that an import would refuse, for a rule
+/// whose pattern can't be used, is refused here, where it can still be put right.
 pub fn export(settings: &Settings, profiles: &[Profile]) -> Result<String> {
     allowed(settings, EXPORT, "exporting profiles")?;
-    to_file(profiles)
+    let text = to_file(profiles)?;
+    parse(text.as_bytes())?;
+    Ok(text)
 }
 
 fn to_file(profiles: &[Profile]) -> Result<String> {
@@ -264,6 +273,10 @@ fn to_file(profiles: &[Profile]) -> Result<String> {
 
 /// Reads a profile file. Anything in it that isn't right refuses the whole file, with the first reason.
 pub fn parse(bytes: &[u8]) -> Result<Vec<Profile>> {
+    read(bytes, check_strict)
+}
+
+fn read(bytes: &[u8], check: fn(&Profile) -> Result<()>) -> Result<Vec<Profile>> {
     if bytes.len() > MAX_FILE {
         return Err(Error::Invalid(format!("the file is bigger than {} KB", MAX_FILE / 1024)));
     }
@@ -282,7 +295,7 @@ pub fn parse(bytes: &[u8]) -> Result<Vec<Profile>> {
         return Err(Error::Invalid(format!("a file holds 1 to {MAX_PROFILES} profiles")));
     }
     for (i, p) in f.profiles.iter().enumerate() {
-        check_strict(p)?;
+        check(p)?;
         if f.profiles.iter().take(i).any(|o| o.id == p.id) {
             return Err(Error::Invalid(format!("profile id {} is in the file twice", p.id)));
         }
@@ -325,14 +338,19 @@ pub fn plan(incoming: Vec<Profile>, entries: &[Entry]) -> Vec<Planned> {
         .collect()
 }
 
-/// A name no profile on offer has: the name itself, or with (2), (3)... after it.
+/// A name no profile on offer has: the name itself, or with (2), (3)... after it, cut where it would be too long.
 #[must_use]
 pub fn free_name(name: &str, entries: &[Entry]) -> String {
     let taken = |n: &str| entries.iter().any(|e| e.profile.name.trim().eq_ignore_ascii_case(n.trim()));
-    if !taken(name) {
-        return name.to_string();
+    let with = |end: &str| {
+        let start: String = name.chars().take(MAX_NAME - count(end)).collect();
+        format!("{}{end}", start.trim_end())
+    };
+    let name = with("");
+    if !taken(&name) {
+        return name;
     }
-    (2..).map(|n| format!("{name} ({n})")).find(|n| !taken(n)).unwrap_or_else(|| name.to_string())
+    (2..).map(|n| with(&format!(" ({n})"))).find(|n| !taken(n)).unwrap_or(name)
 }
 
 /// The organisation's rules on what a person may do with profiles.
@@ -422,6 +440,12 @@ pub fn import(
                 return Err(Error::Denied("your organisation manages this profile".into()));
             }
             (Resolution::Replace, Some((id, _))) => {
+                if let Some(other) = keep.iter().find(|k: &&Profile| k.id == *id) {
+                    return Err(Error::Invalid(format!(
+                        "{} and {} would replace the same profile: keep both or skip one of them",
+                        other.name, p.name
+                    )));
+                }
                 p.id.clone_from(id);
                 if let Some(b) = builtin::find(id) {
                     p.name = b.name.into();
@@ -446,12 +470,22 @@ pub fn import(
     store.batch("Import highlighting profiles", |b| b.put_all(&keep))
 }
 
+/// Where the organisation says its profiles are. Only policy says so: a place a person set would pass their own
+/// profiles off as the organisation's, even where it allows none of their own.
+#[must_use]
+pub fn source(settings: &Settings) -> String {
+    let set = settings.get(SOURCE);
+    if set.locked { set.as_str().trim().to_string() } else { String::new() }
+}
+
 /// The organisation's profiles from a file: checked as an import is, read-only, under ids of their own.
 pub fn parse_managed(bytes: &[u8]) -> Result<Vec<Profile>> {
-    Ok(parse(bytes)?
-        .into_iter()
-        .map(|p| Profile { id: format!("{MANAGED_PREFIX}{}", p.id), based_on: None, ..p })
-        .collect())
+    Ok(managed(parse(bytes)?))
+}
+
+fn managed(profiles: Vec<Profile>) -> Vec<Profile> {
+    let ours = |p: Profile| Profile { id: format!("{MANAGED_PREFIX}{}", p.id), based_on: None, ..p };
+    profiles.into_iter().map(ours).collect()
 }
 
 /// Where the last good copy of the organisation's profiles is kept.
@@ -460,13 +494,19 @@ fn kept_name(profile: &Path, source: &str) -> PathBuf {
     profile.join(crate::assets::FOLDER).join(format!("highlighting-{}.json", key.get(..32).unwrap_or(&key)))
 }
 
-/// The last good copy of the organisation's profiles. Instant: start-up never waits for a network or a share.
+/// The last good copy of the organisation's profiles. Quick: start-up never waits for a network or a share, nor
+/// for thousands of patterns to be tried again. They were when the copy was kept, and one that can't be used is
+/// skipped when drawing.
 #[must_use]
 pub fn kept(profile: &Path, source: &str) -> Vec<Profile> {
     if source.trim().is_empty() {
         return Vec::new();
     }
-    std::fs::read(kept_name(profile, source)).ok().and_then(|b| parse_managed(&b).ok()).unwrap_or_default()
+    std::fs::read(kept_name(profile, source))
+        .ok()
+        .and_then(|b| read(&b, check_sound).ok())
+        .map(managed)
+        .unwrap_or_default()
 }
 
 /// Gets the organisation's profiles, checks them and keeps them. A refused or unreachable file leaves the kept
