@@ -256,6 +256,7 @@ impl Ui {
         };
         let turn = {
             let mut st = self.state.borrow_mut();
+            st.form_shown_group.clone_from(&h.group);
             st.form_host = h;
             st.form_turn = st.form_turn.wrapping_add(1);
             st.form_turn
@@ -267,12 +268,36 @@ impl Ui {
         a.set_sheet_turn(turn);
     }
 
+    /// Another folder was picked in the form: the X11 choices that still are what the old one gave show what the
+    /// new one gives. One the person changed stays.
+    pub fn form_group_picked(&self, group: i32) {
+        let a = self.api();
+        let mut f = a.get_form();
+        let (was, now) = {
+            let mut st = self.state.borrow_mut();
+            let was = Host { group: st.form_shown_group.clone(), ..st.form_host.clone() };
+            st.form_shown_group = pick(&st.form_groups, group);
+            let now = Host { group: st.form_shown_group.clone(), ..was.clone() };
+            (was, now)
+        };
+        if f.x11 == self.core.x11_forwarding(&was) {
+            f.x11 = self.core.x11_forwarding(&now);
+        }
+        if f.x11_untrusted == self.core.x11_untrusted(&was) {
+            f.x11_untrusted = self.core.x11_untrusted(&now);
+        }
+        f.group = group;
+        a.set_form(f);
+    }
+
     pub fn save_form(self: &Rc<Self>) {
         let a = self.api();
         let f = a.get_form();
-        let mut h = self.state.borrow().form_host.clone();
-        // As the form showed it, before the folder or anything else is changed in it.
-        let shown = h.clone();
+        let (mut h, shown) = {
+            let st = self.state.borrow();
+            // As the form shows it, with the folder its choices are shown for.
+            (st.form_host.clone(), Host { group: st.form_shown_group.clone(), ..st.form_host.clone() })
+        };
         let set = &self.core.settings;
         h.label = f.label.trim().into();
         let port = f.port.trim();

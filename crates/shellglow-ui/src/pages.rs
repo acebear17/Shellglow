@@ -1256,7 +1256,8 @@ impl Ui {
         let work =
             shellglow_core::servers::start_for_others(cfg, move || setup::guard(&settings), keeper.clone());
         self.state.borrow_mut().servers_starting.insert(id.clone());
-        self.spawn(work, move |ui, r| {
+        // Also when the window that asked has closed by then: the server listens, with its way in open.
+        self.spawn_kept(work, move |ui, r| {
             ui.state.borrow_mut().servers_starting.remove(&id);
             // "Let other computers connect" may have been turned off since the start last looked, when this
             // server wasn't in the list to be stopped with the others: its lease is no longer honoured, also if

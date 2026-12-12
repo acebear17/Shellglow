@@ -786,6 +786,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_new_host => |ui, p| ui.new_host(p);
         on_new_group => |ui| ui.new_group();
         on_save_form => |ui| ui.save_form();
+        on_form_group_picked => |ui, i| ui.form_group_picked(i);
         on_form_find_logins => |ui, words| ui.form_find_logins(&words);
         on_form_use_login => |ui, i| ui.form_use_login(i);
         on_pick_tab => |ui, id| { if let Some(i) = ui.tab_index(&id) { ui.pick_tab(i) } };

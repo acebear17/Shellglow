@@ -49,8 +49,9 @@ Option 2, with the questions batched where one change can carry several rules.
   requested"):
 - **Ownership.**
   - *A rule is a port.* What is counted is the thing in the firewall: a protocol and its ports, whatever server
-    it was made for. A server that starts on a port another server's rule still covers shares that rule (nothing
-    is asked), under the name it was made with.
+    it was made for. A server that starts on exactly the ports another server's rule is for shares that rule
+    (nothing is asked), under the name it was made with. A port inside another rule's range (FTP's 50100-50199,
+    say) is a rule of its own.
   - *A start owns a lease.* Each start gets a lease on the rules it needs. A rule goes only when its last lease is
     given back, and a lease is given back only by whoever started the server, once it no longer listens: a start
     that can't listen gives back its own and nothing else; a server stopped on its own, or one that has started
@@ -68,7 +69,10 @@ Option 2, with the questions batched where one change can carry several rules.
     asked and leaves it only once it is known gone: a Windows change that ran and failed part-way (its rules and
     the Public networks' one may be there), a close answered No, and what an earlier run left and this one
     couldn't close, all stay written down, also once this run writes the ledger for itself. On Windows they go
-    with this run's next close, in the same question; elsewhere at the next start.
+    with this run's next close, in the same question; elsewhere at the next start. Two exceptions: firewalld's
+    ports from before a restart of Linux are forgotten, since the restart closed them; and what is left in one
+    Linux firewall is forgotten when this run opens a port in another one (the person changed firewalls), since
+    the ledger is for one firewall.
 - **Windows Firewall.** One rule per port, for this program only (`-Program`), Private and Domain profiles,
   group `Shellglow servers`, named `Shellglow servers: <server> <TCP|UDP> <port>`: fixed words and numbers, never
   anything typed. Public networks stay closed: while any server runs, a blocking rule for this program on the
@@ -76,8 +80,8 @@ Option 2, with the questions batched where one change can carry several rules.
   a computer that is on a Public network as well as a Private one (its "Allow" there would open every port); it is made when
   missing, stays as it is when another server starts, and goes
   with the last server. Its name alone doesn't make it that rule (amended 2026-12-12): it counts as there only
-  when it blocks everything of the program on Public networks (every protocol, port, address and kind of
-  connection); beside one that was narrowed, a whole one is made, and the narrowed one is never taken away first.
+  when it blocks everything of the program on Public networks (every protocol, port, address, network card,
+  Windows service, user and kind of connection); beside one that was narrowed, a whole one is made, and the narrowed one is never taken away first.
   Everything the administrator's script needs to know is read before it changes anything, so a reading that
   fails leaves nothing half-made. On Public-only networks the page says to make the network Private. Blocking rules for this program on Private and Domain networks (Windows makes them when its own
   question is answered "Cancel") would win over Shellglow's, so they go when a server opens, as the old button

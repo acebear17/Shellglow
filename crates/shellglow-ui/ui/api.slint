@@ -183,6 +183,7 @@ export global Api {
     callback new-host(int);
     callback new-group();
     callback save-form();
+    callback form-group-picked(int);
     // Logins from password managers for the host being edited (ADR 0025): those for its address, or by name.
     in-out property <bool> form-logins-open;
     in property <[string]> form-logins;

@@ -223,7 +223,8 @@ fn the_windows_rule_is_for_this_program_this_port_and_private_networks() {
 fn opening_over(rules: &[&str]) -> Vec<String> {
     let program = Path::new(r"C:\x.exe");
     let script = format!(
-        "function Fake-Rule($n, $a, $on, $proto = 'Any') {{ [pscustomobject]@{{ DisplayName = $n; \
+        "function Fake-Rule($n, $a, $on, $proto = 'Any', $alias = 'Any', $service = 'Any', $user = 'Any') {{ \
+         [pscustomobject]@{{ DisplayName = $n; Alias = $alias; Service = $service; User = $user; \
          Group = 'Shellglow servers'; \
          Enabled = 'True'; Direction = 'Inbound'; Action = $a; Profile = $on; \
          Ports = [pscustomobject]@{{ Protocol = $proto; LocalPort = 'Any'; RemotePort = 'Any' }}; \
@@ -235,6 +236,10 @@ fn opening_over(rules: &[&str]) -> Vec<String> {
          function Get-NetFirewallPortFilter {{ process {{ $_.Ports }} }}; \
          function Get-NetFirewallAddressFilter {{ process {{ $_.Addresses }} }}; \
          function Get-NetFirewallInterfaceTypeFilter {{ process {{ [pscustomobject]@{{ InterfaceType = 'Any' }} }} }}; \
+         function Get-NetFirewallInterfaceFilter {{ process {{ [pscustomobject]@{{ InterfaceAlias = $_.Alias }} }} }}; \
+         function Get-NetFirewallServiceFilter {{ process {{ [pscustomobject]@{{ Service = $_.Service }} }} }}; \
+         function Get-NetFirewallSecurityFilter {{ process {{ [pscustomobject]@{{ Authentication = 'NotRequired'; \
+         Encryption = 'NotRequired'; LocalUser = 'Any'; RemoteUser = $_.User; RemoteMachine = 'Any' }} }} }}; \
          function Remove-NetFirewallRule {{ process {{ [Console]::WriteLine(\"removed $($_.DisplayName)\") }} }}; \
          function Set-NetFirewallRule {{ process {{ [Console]::WriteLine(\"set $($_.DisplayName)\") }} }}; \
          function New-NetFirewallRule {{ param($DisplayName) [Console]::WriteLine(\"new $DisplayName\") }}; {}",
@@ -277,12 +282,18 @@ fn the_public_networks_rule_is_kept_across_starts_and_made_only_when_missing() {
     );
     // Nor does one that blocks only part of what reaches the program (narrowed to TCP by an administrator, say):
     // a UDP server behind it would be left to whatever else allows it on Public networks. A whole one is made
-    // beside it, and the narrowed one is never taken away first.
-    let narrowed = ["(Fake-Rule 'Shellglow servers: Public networks' 'Block' 'Public' 'TCP')"];
-    assert_eq!(
-        opening_over(&narrowed),
-        ["new Shellglow servers: Public networks", "new Shellglow servers: HTTP TCP 8080"]
-    );
+    // beside it, and the narrowed one is never taken away first. The same for one network card, one Windows
+    // service or some users.
+    for only in
+        ["'TCP'", "'Any' 'Ethernet'", "'Any' 'Any' 'Spooler'", "'Any' 'Any' 'Any' 'O:LSD:(A;;CC;;;WD)'"]
+    {
+        let narrowed = format!("(Fake-Rule 'Shellglow servers: Public networks' 'Block' 'Public' {only})");
+        assert_eq!(
+            opening_over(&[narrowed.as_str()]),
+            ["new Shellglow servers: Public networks", "new Shellglow servers: HTTP TCP 8080"],
+            "{only}"
+        );
+    }
 }
 
 /// The part that takes away blocking rules, run by Windows' own PowerShell on made-up rules: the firewall's
@@ -2009,9 +2020,14 @@ fn everything_windows_is_asked_for_is_read_before_anything_is_changed() {
     let last_read = s.rfind("Get-NetFirewall").unwrap();
     assert!(last_read < first_change, "{s}");
     // Every filter the script asks for is asked for by then.
-    for read in
-        ["Get-NetFirewallPortFilter", "Get-NetFirewallAddressFilter", "Get-NetFirewallInterfaceTypeFilter"]
-    {
+    for read in [
+        "Get-NetFirewallPortFilter",
+        "Get-NetFirewallAddressFilter",
+        "Get-NetFirewallInterfaceTypeFilter",
+        "Get-NetFirewallInterfaceFilter",
+        "Get-NetFirewallServiceFilter",
+        "Get-NetFirewallSecurityFilter",
+    ] {
         assert!(s.contains(read), "{read}");
     }
 }
@@ -2084,6 +2100,27 @@ fn a_windows_change_that_failed_part_way_stays_written_down_until_it_is_closed()
     assert_eq!(k.release(&[http]), Ok(()));
     assert_eq!(fake.calls().len(), 1);
     assert!(!ledger.exists());
+}
+
+#[test]
+fn what_firewalld_had_open_before_a_restart_is_not_written_down_as_this_start_s() {
+    for before in ["boot 1111\n", ""] {
+        let fake = Arc::new(Fake::with(
+            &["/usr/bin/firewall-cmd", "/usr/bin/pkexec"],
+            &[(BOOT_ID, "0c8a7c2e-2d4f-4a63-9b61-2d0a52c2a0f1")],
+        ));
+        let (k, ledger) = keeper(Os::Linux, &fake);
+        std::fs::write(
+            &ledger,
+            format!("shellglow-firewall 1\nsystem firewalld\n{before}open http tcp 8080 8080\n"),
+        )
+        .unwrap();
+        // A server starts before the clean-up at start has its turn.
+        fake.answer(Ok(said(0, "running\n", "")));
+        k.lease(ServerKind::Tftp, 69);
+        let written = std::fs::read_to_string(&ledger).unwrap();
+        assert!(written.contains("open tftp udp 69 69\n") && !written.contains("http"), "{written}");
+    }
 }
 
 #[test]

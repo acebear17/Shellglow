@@ -381,7 +381,7 @@ export component HostSheet inherits Rectangle {
                         Choice { label: @tr("Stop bits"); options: ["1", "2"]; index <=> Api.form.stop-bits; }
                         Choice { label: @tr("Flow control"); options: [@tr("None"), @tr("Software"), @tr("Hardware")]; index <=> Api.form.flow; }
                     }
-                    Choice { label: @tr("Group"); options: Api.group-names; index <=> Api.form.group; }
+                    Choice { label: @tr("Group"); options: Api.group-names; index <=> Api.form.group; picked(i) => { Api.form-group-picked(i); } }
                     if root.net || root.p == 6 || Api.form.is-group : Field { label: root.p == 9 ? @tr("Access key") : @tr("Username"); text <=> Api.form.username; accepted => { Api.save-form(); } }
                     if (root.net || Api.form.is-group) && Api.form-can-keep : Field {
                         label: root.p == 9 ? @tr("Secret key") : @tr("Password");

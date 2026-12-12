@@ -128,6 +128,8 @@ pub struct State {
     pub form_speeds: Vec<u32>,
     pub form_wsl: Vec<String>,
     pub form_host: Host,
+    /// The folder the form's inherited choices are shown for.
+    pub form_shown_group: Option<String>,
     /// A form is on its way to the vault.
     pub saving: bool,
     pub forward_hosts: Vec<Id>,
@@ -828,6 +830,23 @@ impl Ui {
         work: impl Future<Output = T> + Send + 'static,
         then: impl FnOnce(&Rc<Ui>, T) + Send + 'static,
     ) {
+        self.spawn_for(work, false, then);
+    }
+    /// The same for work whose result someone must take (a server that listens now): when the window that asked
+    /// has closed meanwhile, the main one takes it.
+    pub fn spawn_kept<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+        then: impl FnOnce(&Rc<Ui>, T) + Send + 'static,
+    ) {
+        self.spawn_for(work, true, then);
+    }
+    fn spawn_for<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+        kept: bool,
+        then: impl FnOnce(&Rc<Ui>, T) + Send + 'static,
+    ) {
         // The answer belongs to the window that asked.
         let win = self.win.get();
         self.core.runtime.spawn(async move {
@@ -835,15 +854,16 @@ impl Ui {
             let _ = slint::invoke_from_event_loop(move || {
                 with_ui(|ui| {
                     // A window that closed meanwhile has no one to tell: its answer would land in the main one.
-                    if win != 0 && !ui.wins.borrow().contains_key(&win) {
+                    let gone = win != 0 && !ui.wins.borrow().contains_key(&win);
+                    if gone && !kept {
                         return;
                     }
-                    ui.within(win, || then(ui, r));
+                    ui.within(if gone { 0 } else { win }, || then(ui, r));
                 })
             });
         });
     }
-    /// The same, showing a failure as a toast.
+    /// [`Ui::spawn`], showing a failure as a toast.
     pub fn attempt<T: Send + 'static>(
         &self,
         work: impl Future<Output = Result<T>> + Send + 'static,

@@ -805,8 +805,13 @@ impl Keeper {
     }
 
     /// Keep what an earlier run left and nothing has closed. On Windows its rules, and the Public networks' one,
-    /// may be there: they go with this run's next close. Elsewhere they stay written down for the next start.
+    /// may be there: they go with this run's next close. Elsewhere they stay written down for the next start, but
+    /// not firewalld's from another start of Linux: those are gone, and written down again as this start's they
+    /// would take away a port the person has opened since.
     fn keep_left(&self, left: Ledger) {
+        if left.system == System::Firewalld && (left.boot.is_none() || left.boot != self.boot_id()) {
+            return;
+        }
         let mut st = self.state();
         if left.system == System::Windows {
             if self.os == Os::Windows {
@@ -1953,15 +1958,20 @@ const EXIT_IF_KEPT: &str = " if (@($kept).Count -gt 0) { exit 3 };";
 
 /// Find whether the Public networks' rule is there and does what it is for, kept in `$guarded`: a rule of that
 /// name in the group counts only when it blocks everything of this program on Public networks (every protocol,
-/// port, address and kind of connection). Its name alone proves nothing: one an administrator narrowed (to TCP,
-/// say) would leave the rest to whatever else allows it. Only reads.
+/// port, address, interface, service and kind of connection). Its name alone proves nothing: one an administrator
+/// narrowed (to TCP, say) would leave the rest to whatever else allows it. Only reads.
 fn find_public() -> String {
     format!(
         "$whole = {{ param($r) $f = $r | Get-NetFirewallPortFilter; $a = $r | Get-NetFirewallAddressFilter; \
-         $i = $r | Get-NetFirewallInterfaceTypeFilter; \
+         $i = $r | Get-NetFirewallInterfaceTypeFilter; $n = $r | Get-NetFirewallInterfaceFilter; \
+         $v = $r | Get-NetFirewallServiceFilter; $s = $r | Get-NetFirewallSecurityFilter; \
          ([string]$f.Protocol -eq 'Any') -and ([string]$f.LocalPort -eq 'Any') -and \
          ([string]$f.RemotePort -eq 'Any') -and ([string]$a.LocalAddress -eq 'Any') -and \
-         ([string]$a.RemoteAddress -eq 'Any') -and ([string]$i.InterfaceType -eq 'Any') }}; \
+         ([string]$a.RemoteAddress -eq 'Any') -and ([string]$i.InterfaceType -eq 'Any') -and \
+         ([string]$n.InterfaceAlias -eq 'Any') -and ([string]$v.Service -eq 'Any') -and \
+         ([string]$s.Authentication -eq 'NotRequired') -and ([string]$s.Encryption -eq 'NotRequired') -and \
+         ([string]$s.LocalUser -eq 'Any') -and ([string]$s.RemoteUser -eq 'Any') -and \
+         ([string]$s.RemoteMachine -eq 'Any') }}; \
          $guarded = @($mine | Where-Object {{ $_.Group -eq $g -and $_.DisplayName -eq '{}' -and \
          $_.Action -eq 'Block' -and [string]$_.Profile -match 'Any|Public' -and (& $whole $_) }}).Count -gt 0;",
         public_block()
