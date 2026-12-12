@@ -57,7 +57,7 @@ La liste **Type** de l'éditeur d'hôte propose ces types de connexion. Les cham
 - Port série : un équipement sur un port COM ou un adaptateur USB, avec **Port série**, **Vitesse**, **Bits de données**, **Parité**, **Bits d'arrêt** et **Contrôle de flux**. Laissez le port sur **Choisir au démarrage** pour le choisir à chaque fois.
 - Shell local : un terminal sur cet ordinateur. **Programme** est le shell à lancer (vide pour le **Shell par défaut**).
 - **WSL** : une distribution Linux installée dans Windows, choisie sous **Distribution**.
-- **SFTP**, **FTP** et **S3** : stockage de fichiers, ouvert sur la page [Fichiers](#files). FTP a un choix de **Chiffrement** ; S3 a **Clé d'accès**, **Clé secrète**, **Région** et **Compartiment**.
+- **SFTP**, **FTP** et **S3** : stockage de fichiers, ouvert sur la page [Fichiers](#files). FTP a un choix de **Chiffrement** ; S3 a **Clé d'accès**, **Clé secrète**, **Région** et **Compartiment**. Un serveur dont l'adresse commence par http:// n'est pas chiffré.
 - **VNC** et **RDP** : l'écran d'un autre ordinateur, dans un onglet ou un volet à côté de vos terminaux. Voir [Bureaux à distance](#hosts-desktops).
 - **XDMCP** : un bureau X distant, ouvert avec un serveur X installé sur votre ordinateur.
 - Page web, et fichier, dossier ou lien : ouverts avec votre navigateur ou le programme qu'utilise votre système.
@@ -87,7 +87,7 @@ La barre au-dessus de l'image indique comment la connexion est protégée et con
 
 La première fois que vous vous connectez à un serveur RDP dont votre ordinateur ne reconnaît pas encore le certificat, Shellglow affiche l'empreinte du certificat et demande avant de s'authentifier. Si ce certificat change plus tard, Shellglow vous avertit avant d'envoyer quoi que ce soit, comme pour une clé SSH qui a changé. Ne l'acceptez que si vous savez pourquoi il a changé.
 
-Une connexion VNC est **Chiffré**, **Par un tunnel SSH** ou **Non chiffré**, et la barre d'outils dit toujours lequel. Avant d'afficher un écran non chiffré, Shellglow demande. Pour le protéger, donnez à l'hôte un hôte de rebond (voir [Hôtes de rebond et proxys](#hosts-jump)).
+Une connexion VNC est **Chiffré**, **Par un tunnel SSH** ou **Non chiffré**, et la barre d'outils dit toujours lequel. Avant d'afficher un écran non chiffré, Shellglow demande. La connexion au serveur est alors déjà faite : si celui-ci demande un mot de passe, quelqu'un sur le réseau pourrait le découvrir. N'utilisez ce mot de passe nulle part ailleurs. Pour le protéger, donnez à l'hôte un hôte de rebond (voir [Hôtes de rebond et proxys](#hosts-jump)).
 
 Quand Shellglow se verrouille, les bureaux à distance restent connectés, mais rien d'eux n'est affiché et rien ne leur est envoyé jusqu'à votre retour.
 
@@ -233,7 +233,7 @@ Le choix de tri propose aussi **Par dernière utilisation**, et **Par adresse**,
 
 En bas de la page **Hôtes**, **Historique** liste les sessions que vous avez ouvertes récemment, y compris les connexions rapides que vous n'avez jamais enregistrées. Cliquez sur l'une d'elles pour la rouvrir.
 
-Faites un clic droit sur une entrée pour **Se connecter** et **Retirer de l'historique**. **Effacer l'historique** vide toute la liste.
+Faites un clic droit sur une entrée pour **Se connecter** et **Retirer de l'historique**. **Effacer l'historique** vide toute la liste et oublie aussi les commandes que vous avez tapées.
 
 #### Garder une connexion rapide
 
@@ -241,7 +241,7 @@ Une connexion rapide peut être enregistrée comme hôte pendant qu'elle est ouv
 
 #### Commandes que vous avez tapées
 
-Shellglow retient aussi les commandes que vous tapez, pour pouvoir vous les suggérer : dans un terminal, appuyez sur **Ctrl+Espace** pour obtenir une liste, puis utilisez les flèches et **Entrée**. Les mots de passe et autres secrets ne sont jamais conservés dans cet historique.
+Shellglow retient aussi les commandes que vous tapez, pour pouvoir vous les suggérer : dans un terminal, appuyez sur **Ctrl+Espace** pour obtenir une liste, puis utilisez les flèches et **Entrée**. Les mots de passe et autres secrets ne sont jamais conservés dans cet historique. Il contient les 5 000 commandes les plus récentes ; **Effacer l'historique**, ici ou dans **Paramètres** › **Historique**, les oublie toutes.
 
 Votre organisation peut désactiver l'historique. La section **Historique** n'apparaît alors pas.
 

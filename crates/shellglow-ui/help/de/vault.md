@@ -68,6 +68,7 @@ Wenn Shellglow gesperrt ist, ist jedes Fenster vom Sperrbildschirm verdeckt, auf
 
 - Shellglow sperrt sich nach einer Zeit ohne Benutzung selbst: **Tresor sperren nach (Minuten)** unter **Einstellungen**, **Tresor** (anfangs 15, oder **Nie**). Nur was Sie tun, zählt: Verbindungen, die ein Passwort lesen, halten ihn nicht offen.
 - Um sofort zu sperren, wählen Sie **Sperren** in **Gehe zu oder ausführen…** (**Strg+K**) oder unter Windows **Sperren** im Menü des Infobereichs.
+- Wenn Sie Ihren Computer sperren, wird Shellglow nicht gesperrt: Seine eigene Zeit läuft weiter. Damit beides gesperrt ist, sperren Sie zuerst Shellglow oder wählen Sie eine kürzere Zeit.
 
 Das Sperren löscht den geöffneten Tresor und die aus Passwort-Managern gelesenen Passwörter aus dem Speicher.
 

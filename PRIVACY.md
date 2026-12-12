@@ -13,6 +13,26 @@ The complete, code-based list of outbound flows is in [docs/privacy/data-flows.m
 - Passwords and keys that you save in Shellglow are kept in the encrypted vault. The vault is bound to your operating-system user, unless an organisation has turned that requirement off for a computer that cannot do it. Hosts store references, not secret values.
 - Terminal logging is off by default. If you turn it on, logs hold what the terminal shows, unencrypted and unredacted, including any secret a remote program prints.
 
+### What is kept, for how long, and how to remove it
+
+Everything here is in your profile folder unless the table says otherwise. None of it is encrypted except the vault.
+
+| What | How long it is kept | How to remove it |
+| --- | --- | --- |
+| Hosts, groups, sign-ins (without their passwords), keys' names, snippets, macros, forwards, settings, known server keys (`shellglow.db`) | Until you delete them | Delete the item in Shellglow |
+| Saved passwords, keys and the PIN (`vault.sgv`, encrypted) | Until you delete them | Delete the host's saved password, or the vault file |
+| Sessions you opened (`shellglow.db`) | The 40 newest | **Clear history** |
+| Commands you typed (`shellglow.db`). Lines that look like they hold a secret, and lines that start with a space, are not kept. | The 5,000 newest | **Clear history**; turn the history off in **Settings > History** |
+| Session and terminal logs (`logs`, or the folder you chose) | 90 days and 2 GB at first; both can be changed. Logs you marked to keep, and each host's newest, stay. | **Remove** beside the log |
+| Transfer queue and finished transfers: places, paths, sizes and results (`transfers`) | Finished ones 30 days at first (`transfer.history_days`) | Clear them on the Files page |
+| Transfer record (`transfer-audit.jsonl`). Off by default. | No limit | Close Shellglow and delete the file |
+| What AI programs did (`audit.jsonl`): program, tool, host, commands and paths. Text typed into a session is kept as its length only. | No limit: it is there to be checked later | Close Shellglow and delete the file |
+| Copies of remote files you are editing (`editing`) | Until the editing ends. After a crash, unchanged copies are removed at the next start; one with changes the server never got stays. | Delete the folder while Shellglow is closed |
+| Crash reports (`crashes`) | The 10 newest | Delete the files |
+| An organisation's pictures and host list (`assets`) | Until replaced | Delete the folder; it is fetched again while the organisation sets a source |
+
+Deleting something in Shellglow removes it from its files, but does not overwrite the disk: parts can be recovered with special tools until the space is used again. Use disk encryption if that matters to you. An export (**Settings > Hosts > Export hosts**) holds hosts, addresses and user names, and no passwords; where you save it is up to you and your organisation.
+
 ## Data transfers
 
 Shellglow sends data off your computer only in the cases below. Every network peer can also see your IP address and the time of the connection.

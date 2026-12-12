@@ -63,6 +63,8 @@ Shellglow récupère une copie et l'ouvre dans un programme de votre ordinateur.
 
 Si quelqu'un a modifié le fichier sur le serveur pendant que vous le modifiiez, votre enregistrement n'est pas envoyé, pour que ses modifications ne soient pas perdues. Shellglow vous le signale, et vous pouvez rouvrir le fichier pour repartir de la nouvelle version.
 
+La copie est supprimée à la fin de la modification. Si Shellglow a été arrêté brusquement, il supprime les copies inchangées au démarrage suivant. Une copie dont les modifications n'ont jamais atteint le serveur est conservée, dans le dossier **editing** du [dossier de données de Shellglow](#trouble-data).
+
 #### Quel programme l'ouvre
 
 - Les fichiers ordinaires s'ouvrent dans le programme que votre système utilise pour eux.

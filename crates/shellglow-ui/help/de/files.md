@@ -63,6 +63,8 @@ Shellglow holt eine Kopie und öffnet sie in einem Programm auf Ihrem Computer. 
 
 Hat jemand die Datei auf dem Server geändert, während Sie sie bearbeitet haben, wird Ihr Speichern nicht gesendet, damit dessen Änderungen nicht verloren gehen. Shellglow teilt es Ihnen mit, und Sie können die Datei erneut öffnen, um mit der neuen Version zu beginnen.
 
+Die Kopie wird entfernt, wenn die Bearbeitung endet. Wurde Shellglow abrupt beendet, entfernt es unveränderte Kopien beim nächsten Start. Eine Kopie mit Änderungen, die den Server nie erreicht haben, bleibt im Ordner **editing** im [Datenordner von Shellglow](#trouble-data) erhalten.
+
 #### Welches Programm sie öffnet
 
 - Gewöhnliche Dateien öffnen sich in dem Programm, das Ihr System für sie verwendet.

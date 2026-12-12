@@ -9,6 +9,8 @@ mod keys;
 mod logins;
 mod online;
 mod openssh;
+#[cfg(test)]
+mod policy_tests;
 mod transfers;
 mod update;
 mod vault;
@@ -417,11 +419,18 @@ impl Core {
         if let Err(e) = recorded {
             crate::crash::note(&format!("transfers: {e}"));
         }
+        let left = core.editing_folder();
+        core.runtime.spawn_blocking(move || crate::transfer::queue::clear_left_edits(&left));
         Ok(core)
     }
 
     pub fn profile(&self) -> &Path {
         &self.profile
+    }
+    /// Where copies of remote files are kept while they are edited.
+    #[must_use]
+    pub fn editing_folder(&self) -> PathBuf {
+        self.profile.join("editing")
     }
     pub fn now(&self) -> i64 {
         self.clock.unix()
@@ -872,6 +881,12 @@ impl Core {
         self.store.remove::<Visit>(&ids, "")?;
         self.tell(Event::Saved);
         Ok(())
+    }
+
+    /// Forget every session that was opened and every command that was typed.
+    pub fn clear_history(&self) -> Result<()> {
+        self.store.clear_history()?;
+        self.forget_visits(None)
     }
 
     async fn net_proxy(&self, p: &Proxy) -> Result<NetProxy> {

@@ -17,7 +17,8 @@ use std::sync::Arc;
 impl Ui {
     fn side<T>(&self, which: i32, f: impl FnOnce(&mut Side) -> T) -> Option<T> {
         let mut st = self.state.borrow_mut();
-        (which >= 0).then(|| f(st.sides.entry(which).or_default()))
+        let new = || Side { hidden: self.core.settings.bool("sftp.show_hidden"), ..Side::default() };
+        (which >= 0).then(|| f(st.sides.entry(which).or_insert_with(new)))
     }
 
     // ---- places ----
@@ -865,7 +866,7 @@ impl Ui {
             let p = if cfg!(windows) { native } else { path };
             return self.open_file(std::path::Path::new(&p));
         }
-        let temp = self.core.profile().join("editing");
+        let temp = self.core.editing_folder();
         let allowed = self.core.may_download();
         self.attempt(
             async move {

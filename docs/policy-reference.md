@@ -88,10 +88,10 @@ setting stricter.
 | `terminal.detect_dangerous_paste` | on/off | on |  | managed, recommended | Asks for confirmation before pasting text that looks like a destructive command or hides control characters. |
 | `terminal.paste_delay_ms` | number | 0 | 0 to 5000 | managed, recommended | Wait after each pasted line, in milliseconds. Helps slow serial devices keep up. Example: `0` |
 | `terminal.bracketed_paste` | on/off | on |  | managed, recommended | Marks pasted text so that programs supporting it do not run it as typed input. |
-| `terminal.bell` | choice | `visual` | none, visual, sound | managed, recommended | What happens when a program rings the terminal bell. Example: `sound` |
+| `terminal.bell` | choice | `visual` | none, visual, sound | managed, recommended | What happens when a program rings the terminal bell. Reserved: it has no effect yet. Example: `sound` |
 | `terminal.word_delimiters` | text | ` \t()[]{}<>'",;\|` |  | managed, recommended | Characters that end a word when double-clicking to select. Example: ` ()[]{}<>",;\|:` |
 | `terminal.bold_is_bright` | on/off | off |  | managed, recommended | Uses the bright variant of a colour for bold text. |
-| `terminal.ligatures` | on/off | off |  | managed, recommended | Joins character sequences into ligatures when the font has them. |
+| `terminal.ligatures` | on/off | off |  | managed, recommended | Joins character sequences into ligatures when the font has them. Reserved: it has no effect yet. |
 | `terminal.keyword_highlighting` | on/off | on |  | managed, recommended | Colours words such as "error" and "warning", and addresses, in terminal output. Turned off by policy, no host or session can turn it on. |
 | `terminal.highlight_profile` | text | `standard` |  | managed, recommended | The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation's profile as managed:&lt;id>, or a person's own. Set by policy, hosts and sessions can't choose another. An id that isn't a profile means standard. Example: `cisco_ios` |
 | `terminal.highlight_custom_profiles` | on/off | on |  | managed, recommended | Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation's are used. |
@@ -365,8 +365,8 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `sharing.enabled` | on/off | on |  | managed, recommended | Allows saving hosts and snippets to shared folders. Secrets are never included. |
-| `sharing.locations` | list | empty |  | managed, recommended | Folders that may be used for sharing. Empty allows any folder. Example: `\\fileserver\shared\shellglow`, `/srv/shared` |
+| `sharing.enabled` | on/off | on |  | managed, recommended | Allows exporting hosts, snippets and what belongs to them to a file. Secrets are never included. |
+| `sharing.locations` | list | empty |  | managed, recommended | Folders hosts may be exported to, including the folders inside them. Empty allows any folder. Example: `\\fileserver\shared\shellglow`, `/srv/shared` |
 
 ## Updates
 

@@ -68,6 +68,7 @@ Quand Shellglow est verrouillé, chaque fenêtre est recouverte par l'écran de 
 
 - Shellglow se verrouille de lui-même après un certain temps sans utilisation : **Verrouiller le coffre après (minutes)** dans **Paramètres**, **Coffre** (15 au départ, ou **Jamais**). Seules vos propres actions comptent : des connexions qui lisent un mot de passe ne le maintiennent pas ouvert.
 - Pour verrouiller tout de suite, choisissez **Verrouiller** dans **Aller à ou exécuter…** (**Ctrl+K**), ou **Verrouiller** dans le menu de la zone de notification sous Windows.
+- Verrouiller votre ordinateur ne verrouille pas Shellglow : son propre délai continue de courir. Pour verrouiller les deux, verrouillez d'abord Shellglow ou choisissez un délai plus court.
 
 Le verrouillage efface de la mémoire le coffre ouvert, ainsi que les mots de passe lus dans les gestionnaires de mots de passe.
 

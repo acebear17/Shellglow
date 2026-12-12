@@ -57,7 +57,7 @@ Die Liste **Typ** im Host-Editor bietet diese Verbindungsarten an. Die Felder de
 - Serieller Port: ein Gerät an einem COM-Port oder USB-Adapter, mit **Serieller Port**, **Geschwindigkeit**, **Datenbits**, **Parität**, **Stoppbits** und **Flusssteuerung**. Lassen Sie den Port auf **Beim Start auswählen**, um ihn jedes Mal zu wählen.
 - Lokale Shell: ein Terminal auf diesem Computer. **Programm** ist die Shell, die ausgeführt wird (leer für die **Standard-Shell**).
 - **WSL**: eine in Windows installierte Linux-Distribution, ausgewählt unter **Distribution**.
-- **SFTP**, **FTP** und **S3**: Dateispeicher, geöffnet auf der Seite [Dateien](#files). FTP hat eine Auswahl **Verschlüsselung**; S3 hat **Zugriffsschlüssel**, **Geheimer Schlüssel**, **Region** und **Bucket**.
+- **SFTP**, **FTP** und **S3**: Dateispeicher, geöffnet auf der Seite [Dateien](#files). FTP hat eine Auswahl **Verschlüsselung**; S3 hat **Zugriffsschlüssel**, **Geheimer Schlüssel**, **Region** und **Bucket**. Ein Server, dessen Adresse mit http:// beginnt, ist nicht verschlüsselt.
 - **VNC** und **RDP**: der Bildschirm eines anderen Computers, in einem Tab oder einem Bereich neben Ihren Terminals. Siehe [Remotedesktops](#hosts-desktops).
 - **XDMCP**: ein entfernter X-Desktop, geöffnet mit einem auf Ihrem Computer installierten X-Server.
 - Webseite, sowie Datei, Ordner oder Link: geöffnet mit Ihrem Browser oder dem Programm, das Ihr System dafür verwendet.
@@ -87,7 +87,7 @@ Die Leiste über dem Bild sagt, wie die Verbindung geschützt ist, und enthält 
 
 Wenn Sie sich zum ersten Mal mit einem RDP-Server verbinden, dessen Zertifikat Ihr Computer noch nicht als vertrauenswürdig kennt, zeigt Shellglow den Fingerabdruck des Zertifikats und fragt, bevor es sich anmeldet. Ändert sich dieses Zertifikat später, warnt Shellglow, bevor irgendetwas gesendet wird, wie bei einem geänderten SSH-Schlüssel. Akzeptieren Sie es nur, wenn Sie wissen, warum es sich geändert hat.
 
-Eine VNC-Verbindung ist **Verschlüsselt**, **Durch einen SSH-Tunnel** oder **Nicht verschlüsselt**, und die Symbolleiste sagt immer, was davon zutrifft. Bevor ein unverschlüsselter Bildschirm gezeigt wird, fragt Shellglow. Um ihn zu schützen, geben Sie dem Host einen Jump-Host (siehe [Jump-Hosts und Proxys](#hosts-jump)).
+Eine VNC-Verbindung ist **Verschlüsselt**, **Durch einen SSH-Tunnel** oder **Nicht verschlüsselt**, und die Symbolleiste sagt immer, was davon zutrifft. Bevor ein unverschlüsselter Bildschirm gezeigt wird, fragt Shellglow. Die Anmeldung ist dann schon geschehen: Verlangt der Server ein Passwort, könnte jemand im Netzwerk es herausfinden. Verwenden Sie dieses Passwort nirgendwo sonst. Um ihn zu schützen, geben Sie dem Host einen Jump-Host (siehe [Jump-Hosts und Proxys](#hosts-jump)).
 
 Wenn Shellglow sich sperrt, bleiben Remotedesktops verbunden, aber nichts von ihnen wird gezeigt und nichts an sie gesendet, bis Sie zurück sind.
 
@@ -233,7 +233,7 @@ Die Sortierung bietet außerdem **Nach letzter Nutzung** und **Nach Adresse**, d
 
 Unten auf der Seite **Hosts** listet **Verlauf** die Sitzungen, die Sie kürzlich geöffnet haben, auch Schnellverbindungen, die Sie nie gespeichert haben. Klicken Sie auf eine, um sie erneut zu öffnen.
 
-Ein Rechtsklick auf einen Eintrag bietet **Verbinden** und **Aus dem Verlauf entfernen**. **Verlauf löschen** leert die ganze Liste.
+Ein Rechtsklick auf einen Eintrag bietet **Verbinden** und **Aus dem Verlauf entfernen**. **Verlauf löschen** leert die ganze Liste und vergisst auch die Befehle, die Sie getippt haben.
 
 #### Eine Schnellverbindung behalten
 
@@ -241,7 +241,7 @@ Eine Schnellverbindung lässt sich als Host speichern, solange sie offen ist: Kl
 
 #### Befehle, die Sie getippt haben
 
-Shellglow merkt sich auch die Befehle, die Sie tippen, um sie vorschlagen zu können: Drücken Sie in einem Terminal **Strg+Leertaste** für eine Liste, dann die Pfeiltasten und die **Eingabetaste**. Passwörter und andere Geheimnisse werden in diesem Verlauf nie gespeichert.
+Shellglow merkt sich auch die Befehle, die Sie tippen, um sie vorschlagen zu können: Drücken Sie in einem Terminal **Strg+Leertaste** für eine Liste, dann die Pfeiltasten und die **Eingabetaste**. Passwörter und andere Geheimnisse werden in diesem Verlauf nie gespeichert. Er enthält die 5.000 neuesten Befehle; **Verlauf löschen**, hier oder unter **Einstellungen** › **Verlauf**, vergisst sie alle.
 
 Ihre Organisation kann den Verlauf ausschalten. Dann erscheint der Abschnitt **Verlauf** nicht.
 

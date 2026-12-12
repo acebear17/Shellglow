@@ -1468,7 +1468,7 @@
     },
     "sharing.enabled": {
       "default": true,
-      "description": "Allows saving hosts and snippets to shared folders. Secrets are never included.",
+      "description": "Allows exporting hosts, snippets and what belongs to them to a file. Secrets are never included.",
       "examples": [
         true
       ],
@@ -1477,7 +1477,7 @@
     },
     "sharing.locations": {
       "default": [],
-      "description": "Folders that may be used for sharing. Empty allows any folder.",
+      "description": "Folders hosts may be exported to, including the folders inside them. Empty allows any folder.",
       "examples": [
         [
           "\\\\fileserver\\shared\\shellglow",
@@ -1778,7 +1778,7 @@
     },
     "terminal.bell": {
       "default": "visual",
-      "description": "What happens when a program rings the terminal bell.",
+      "description": "What happens when a program rings the terminal bell. Reserved: it has no effect yet.",
       "enum": [
         "none",
         "visual",
@@ -1946,7 +1946,7 @@
     },
     "terminal.ligatures": {
       "default": false,
-      "description": "Joins character sequences into ligatures when the font has them.",
+      "description": "Joins character sequences into ligatures when the font has them. Reserved: it has no effect yet.",
       "examples": [
         true
       ],

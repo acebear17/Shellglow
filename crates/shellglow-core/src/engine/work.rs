@@ -335,7 +335,31 @@ impl Core {
         self.tell(Event::Saved);
         Ok(report)
     }
+    /// Whether the organisation lets hosts be saved to a file at all.
+    pub fn may_export(&self) -> Result<()> {
+        if self.settings.bool("sharing.enabled") {
+            return Ok(());
+        }
+        Err(Error::Denied("your organisation turned exporting hosts off".into()))
+    }
+    /// Saves everything but the secrets to a file, where the organisation allows one.
     pub fn export(&self, path: &Path, strip: export::Strip) -> Result<()> {
+        self.may_export()?;
+        let folders = self.settings.list("sharing.locations");
+        if !folders.is_empty() {
+            // Links are followed on both sides, so one can't lead out of a folder that is allowed.
+            let to = path.parent().and_then(|p| std::fs::canonicalize(p).ok());
+            let inside = |f: &String| {
+                let allowed = std::fs::canonicalize(f).ok().filter(|_| Path::new(f).is_absolute());
+                allowed.zip(to.as_ref()).is_some_and(|(allowed, to)| to.starts_with(allowed))
+            };
+            if !folders.iter().any(inside) {
+                let folders = folders.join(", ");
+                return Err(Error::Denied(format!(
+                    "your organisation allows hosts to be exported only to {folders}"
+                )));
+            }
+        }
         let mut b = self.bundle()?;
         b.strip_personal(strip);
         crate::store::write_private(path, export::to_toml(&b)?.as_bytes())

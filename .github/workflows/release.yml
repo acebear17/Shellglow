@@ -10,6 +10,9 @@ permissions:
 # The public half of the release key (ADR 0019), built into the app so it only installs signed updates.
 env:
   SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
+  # The rustup that installs the Rust rust-toolchain.toml pins. Its SHA-256 is checked where it is fetched, so
+  # update those with it (https://static.rust-lang.org/rustup/archive/<version>/<target>/rustup-init.sha256).
+  RUSTUP_VERSION: "1.29.3"
 jobs:
   # Nothing is built unless the tag is a release tag the project's rules allow (CONTRIBUTING.md "Releases"):
   # annotated, on main, SemVer, newer than every release already published, and naming the same version as
@@ -70,7 +73,13 @@ jobs:
         run: |
           if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
             $target = if ($env:ARCH -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
-            Invoke-WebRequest "https://static.rust-lang.org/rustup/dist/$target/rustup-init.exe" -OutFile "$env:RUNNER_TEMP\rustup-init.exe"
+            $expected = @{
+              'aarch64-pc-windows-msvc' = '407e0d72f81d26a01f9d032b8317908cbb2917ba22765474b682b41390792ad9'
+              'x86_64-pc-windows-msvc' = '38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db'
+            }[$target]
+            Invoke-WebRequest "https://static.rust-lang.org/rustup/archive/$env:RUSTUP_VERSION/$target/rustup-init.exe" -OutFile "$env:RUNNER_TEMP\rustup-init.exe"
+            $sha = (Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP\rustup-init.exe").Hash
+            if ($sha -ne $expected) { throw "unexpected rustup-init $sha" }
             & "$env:RUNNER_TEMP\rustup-init.exe" -y --default-toolchain none --profile minimal
             if ($LASTEXITCODE -ne 0) { throw 'rustup-init failed' }
             "$env:USERPROFILE\.cargo\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
@@ -141,12 +150,25 @@ jobs:
         os: [ubuntu-24.04, ubuntu-24.04-arm]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    container: almalinux:8
+    # By digest, so every release is built on the same system until this line is changed: almalinux:8.
+    container: almalinux@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
     defaults: { run: { shell: bash } }
     steps:
       - run: dnf install -y git gcc gcc-c++ make pkgconf fontconfig-devel libxkbcommon-devel rpm-build
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - run: curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y && echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Rust
+        run: |
+          target="$(uname -m)-unknown-linux-gnu"
+          case "$target" in
+            x86_64-*) sha=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55 ;;
+            aarch64-*) sha=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282 ;;
+            *) echo "no checksum for $target"; exit 1 ;;
+          esac
+          curl -sSf "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$target/rustup-init" -o /tmp/rustup-init
+          echo "$sha  /tmp/rustup-init" | sha256sum -c -
+          chmod +x /tmp/rustup-init
+          /tmp/rustup-init -y --default-toolchain none --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1 cargo-cyclonedx@0.5.10
       - run: cargo test --locked --workspace
       - run: cargo build --locked --release
@@ -271,6 +293,9 @@ jobs:
     environment: release
     permissions:
       contents: write
+      # To sign the record of how the files were built.
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { sparse-checkout: scripts }
@@ -280,6 +305,10 @@ jobs:
       - name: The version is still newer than every published release
         env: { GH_TOKEN: "${{ github.token }}" }
         run: bash scripts/check-release-version.sh "$GITHUB_REF_NAME"
+      # A signed record that this workflow, at this commit, built these files: `gh attestation verify`. It adds to
+      # the release key's signature, which is what the app checks (ADR 0019).
+      - uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with: { subject-path: "dist/*" }
       # A pre-release (v1.2.0-rc.1) is marked as one, so the app's updater never offers it.
       - run: |
           pre=""

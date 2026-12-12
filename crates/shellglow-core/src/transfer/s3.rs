@@ -47,6 +47,12 @@ pub struct S3Config {
     pub timeout: Duration,
 }
 
+/// Whether what is typed as a server's address means a connection without encryption.
+#[must_use]
+pub fn is_plain(address: &str) -> bool {
+    Endpoint::parse(address).is_ok_and(|e| !e.https)
+}
+
 impl S3Config {
     pub fn new(region: &str, access_key: &str, secret_key: Secret) -> Self {
         Self {
@@ -1020,6 +1026,8 @@ mod tests {
     #[test]
     fn a_bucket_name_alone_does_not_make_two_servers_one() {
         let at = |url: &str, bucket: &str| Server::elsewhere(url, bucket).identity();
+        assert!(is_plain(" http://nas:9000/"));
+        assert!(!is_plain("https://nas") && !is_plain("nas:9000") && !is_plain(""));
         assert_ne!(at("http://127.0.0.1:9000", "backups"), at("http://127.0.0.1:9001", "backups"));
         assert_ne!(at("http://127.0.0.1:9000", "backups"), at("https://127.0.0.1:9000", "backups"));
         assert_eq!(at("http://Localhost:9000", "backups"), at("http://localhost:9000", "other"));

@@ -250,6 +250,7 @@ Dann folgt ein Schalter pro Server, alle standardmäßig aus. Ein Server lässt 
 ## Verlauf {#settings-history}
 
 - **Verbindungs- und Befehlsverlauf speichern**: führt einen lokalen Verlauf Ihrer Verbindungen und der Befehle, die Sie tippen, den Shellglow verwendet, um sie erneut vorzuschlagen. Standardmäßig an. Der Verlauf verlässt diesen Computer nie.
+- **Verlauf löschen**: Wählen Sie **Löschen**, um die geöffneten Sitzungen und die getippten Befehle zu vergessen.
 
 @index: Verlauf; Befehlsverlauf; Verbindungsverlauf
 

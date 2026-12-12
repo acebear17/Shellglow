@@ -63,6 +63,8 @@ O Shellglow vai buscar uma cópia e abre-a num programa do seu computador. Sempr
 
 Se alguém alterou o ficheiro no servidor enquanto o editava, a sua gravação não é enviada, para não perder as alterações dessa pessoa. O Shellglow avisa-o, e pode abrir o ficheiro de novo para partir da versão nova.
 
+A cópia é removida quando a edição termina. Se o Shellglow foi interrompido de repente, remove as cópias sem alterações no arranque seguinte. Uma cópia com alterações que nunca chegaram ao servidor é mantida, na pasta **editing** da [pasta de dados do Shellglow](#trouble-data).
+
 #### Que programa o abre
 
 - Os ficheiros simples abrem no programa que o sistema usa para eles.
