@@ -70,13 +70,19 @@ async fn main() {
     if let Some(peak) = peak_memory() {
         println!("{name}: peak memory {peak:.0} MiB");
     }
-    bench.core.transfers.close();
-    let _ = std::fs::remove_dir_all(&bench.root);
 }
 
 struct Bench {
     root: PathBuf,
     core: Arc<Core>,
+}
+
+/// Gigabytes are not left behind, also when a scenario fails.
+impl Drop for Bench {
+    fn drop(&mut self) {
+        self.core.transfers.close();
+        let _ = std::fs::remove_dir_all(&self.root);
+    }
 }
 
 impl Bench {
