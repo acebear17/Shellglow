@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The profiles Shellglow comes with (ADR 0038 §4), in the order they are offered. Their ids are kept in hosts'
+//! The profiles Shellglow comes with (ADR 0054 §4), in the order they are offered. Their ids are kept in hosts'
 //! options and in policy, so an id is never renamed or reused.
 //!
 //! The colours mean the same in every profile: red for what is broken, yellow for what needs a look, green for
@@ -830,7 +830,7 @@ mod tests {
         assert!(built_in("no-such").is_empty() && built_in("none").is_empty());
     }
 
-    // What the six first profiles did before ADR 0038, line by line: a change here must be meant.
+    // What the six first profiles did before ADR 0054, line by line: a change here must be meant.
     #[test]
     fn the_first_profiles_still_mark_what_they_marked() {
         let cases: &[Case] = &[
@@ -877,7 +877,7 @@ mod tests {
         }
     }
 
-    /// Every case here was wrong, or not found, before ADR 0038.
+    /// Every case here was wrong, or not found, before ADR 0054.
     #[test]
     fn common_formats_are_found_and_lookalikes_left_alone() {
         let cases: &[Case] = &[
@@ -970,7 +970,7 @@ mod tests {
         }
     }
 
-    /// Made-up output for each profile added by ADR 0038, against a copy with what is coloured in it: `‹9:text›`.
+    /// Made-up output for each profile added by ADR 0054, against a copy with what is coloured in it: `‹9:text›`.
     /// After a change that is meant, run with `SHELLGLOW_UPDATE_FIXTURES=1` and read the difference.
     #[test]
     fn each_profile_marks_its_fixture_as_reviewed() {

@@ -115,7 +115,7 @@ pub struct State {
     pub form_snippets: Vec<Option<Id>>,
     /// Highlighting profiles, by their place in the host editor's choice.
     pub form_highlights: Vec<Option<Id>>,
-    /// Highlighting chosen for a session, until it closes, and Settings' Highlighting page (ADR 0038).
+    /// Highlighting chosen for a session, until it closes, and Settings' Highlighting page (ADR 0054).
     pub highlight_sessions: HashMap<Id, Id>,
     pub highlight: crate::highlight::Page,
     /// Where hosts are being imported from, and what was found.

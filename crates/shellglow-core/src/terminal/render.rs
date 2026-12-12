@@ -705,7 +705,7 @@ mod tests {
         assert_eq!(r.paint(&mut t, Overlay { focused: false, ..ON }).len(), 1);
     }
 
-    // ---- highlighting (ADR 0038) ----
+    // ---- highlighting (ADR 0054) ----
 
     use super::super::highlight::{Rule, built_in};
     const DULL: Overlay = Overlay { focused: true, cursor_on: false, bold_is_bright: false };

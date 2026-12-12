@@ -859,6 +859,7 @@ export component AiPage inherits Rectangle {
                                 primary: !p.on && !p.busy;
                                 // While it works, pressing it again takes that back.
                                 busy: p.busy;
+                                enabled: !(p.busy && p.lasting);
                                 text: p.busy ? @tr("Cancel") : p.on ? @tr("Disconnect") : @tr("Connect");
                                 clicked => { Api.ai-connect(p.id, !p.on); }
                             }
@@ -1131,9 +1132,10 @@ component ShortcutsPage inherits VerticalLayout {
                             Label { text: r.state != "" ? r.detail + " · " + r.state : r.detail; font-size: Theme.t-small; color: r.managed ? Theme.warn : Theme.soft; wrap: word-wrap; }
                         }
                         VerticalLayout {
+                            width: Theme.shortcut-keys;
                             alignment: center;
                             Rectangle {
-                                min-width: 110px * Theme.scale;
+                                width: Theme.shortcut-keys;
                                 height: Theme.control;
                                 border-radius: Theme.r1;
                                 background: Theme.ground;
@@ -1143,6 +1145,7 @@ component ShortcutsPage inherits VerticalLayout {
                             }
                         }
                         buttons := VerticalLayout {
+                            horizontal-stretch: 0;
                             alignment: center;
                             HorizontalLayout {
                                 spacing: Theme.s2;

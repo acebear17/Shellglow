@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Colours words a person looks for in output: errors, warnings, addresses (ADR 0038).
+//! Colours words a person looks for in output: errors, warnings, addresses (ADR 0054).
 //!
 //! Only how rows are drawn changes: the terminal's text, what is copied, what is recorded and what search finds
 //! stay as the program wrote them. Rules are compiled when a profile is chosen, never per frame; a [`RegexSet`] finds
@@ -100,7 +100,7 @@ fn is_regex(m: &Mode) -> bool {
 }
 
 /// A rule: what to look for and how its matches are drawn. Only `name`, `pattern` and `color` were kept before
-/// ADR 0038; every field added since has a default that reads such a rule the way it always worked.
+/// ADR 0054; every field added since has a default that reads such a rule the way it always worked.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {

@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# ADR 0038 — Highlighting profiles a person and an organisation can change
+# ADR 0054 — Highlighting profiles a person and an organisation can change
 
 - **Status:** Proposed
 - **Date:** 2026-12-11

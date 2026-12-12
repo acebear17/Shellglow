@@ -166,7 +166,7 @@ async fn managed_hosts_and_groups_refuse_edit_and_delete() {
     assert!(copy.group.is_none() && !copy.id.starts_with("managed"));
 }
 
-/// The organisation's highlighting profiles come the same way its hosts do (ADR 0038 §7).
+/// The organisation's highlighting profiles come the same way its hosts do (ADR 0054 §7).
 #[tokio::test(flavor = "multi_thread")]
 async fn highlighting_profiles_are_fetched_offered_and_kept() {
     use shellglow_core::terminal::highlight::profiles::{Origin, find};

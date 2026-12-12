@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Settings › Highlighting, and the profile each terminal gets (ADR 0038), driven as a person would. What
+//! Settings › Highlighting, and the profile each terminal gets (ADR 0054), driven as a person would. What
 //! profiles and rules are is tested in the core.
 
 use super::{World, labelled, press, world, world_with};

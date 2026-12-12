@@ -78,7 +78,7 @@ pub enum Event {
     Branding,
     /// Whether saved hosts answer changed, or was checked again: [`Core::host_reach`] (ADR 0028).
     Reach,
-    /// The organisation's highlighting profiles changed: [`Core::highlight_profiles`] (ADR 0038).
+    /// The organisation's highlighting profiles changed: [`Core::highlight_profiles`] (ADR 0054).
     Highlighting,
 }
 
@@ -244,7 +244,7 @@ pub struct Core {
     branding: Mutex<BTreeMap<&'static str, String>>,
     /// The organisation's host directory, as last read well (ADR 0004 M4).
     managed: Mutex<Arc<crate::managed::Directory>>,
-    /// The organisation's highlighting profiles (ADR 0038 §7), as last read well.
+    /// The organisation's highlighting profiles (ADR 0054 §7), as last read well.
     highlighting: Mutex<Arc<Vec<profiles::Profile>>>,
     /// When the directory is next fetched; none until the first fetch is asked for.
     managed_due: Mutex<Option<Instant>>,
@@ -485,7 +485,7 @@ impl Core {
             core.tell(Event::Branding);
         });
     }
-    /// Every highlighting profile on offer (ADR 0038): built-in, the organisation's and the person's own.
+    /// Every highlighting profile on offer (ADR 0054): built-in, the organisation's and the person's own.
     #[must_use]
     pub fn highlight_profiles(&self) -> Vec<profiles::Entry> {
         let managed = lock(&self.highlighting).clone();

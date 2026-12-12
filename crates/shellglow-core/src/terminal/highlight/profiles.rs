@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Highlighting profiles (ADR 0038): the built-in ones, a person's own, and the organisation's, and which one a
+//! Highlighting profiles (ADR 0054): the built-in ones, a person's own, and the organisation's, and which one a
 //! terminal uses.
 //!
 //! - A person's profiles are kept in the store as items of their own kind. A profile kept under a built-in id

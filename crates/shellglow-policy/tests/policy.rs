@@ -70,7 +70,7 @@ fn every_setting_is_described_and_has_a_valid_default() {
 fn every_ai_key_can_only_be_tightened() {
     let ai: Vec<_> =
         Schema::embedded().settings().iter().filter(|s| s.key.starts_with("ai_access.")).collect();
-    assert_eq!(ai.len(), 9);
+    assert_eq!(ai.len(), 10);
     assert!(ai.iter().all(|setting| setting.tighten != Tighten::None));
 }
 
@@ -109,6 +109,30 @@ fn layers_win_in_order() {
         assert_eq!(resolved.as_int(), i64::from(seconds));
         assert_eq!(resolved.origin, origin);
         assert!(resolved.locked, "the user's choice cannot take effect");
+    }
+}
+
+#[test]
+fn one_wrong_entry_in_a_fixed_list_ignores_that_whole_policy_as_its_explanation_says() {
+    // Intended, and explained to administrators by `generate::help`, the reference and the help window.
+    let list = |items: &[&str]| RawValue::List(items.iter().map(ToString::to_string).collect());
+    for (key, right, wrong) in [
+        ("ai_access.allowed_programs", "claude-code", "claude_code"),
+        ("ai_access.allowed_programs", "claude", "Claude"),
+        ("ai_assist.allowed_providers", "claude_code", "claude-code"),
+    ] {
+        let everything = Policy::default().resolve(key, None).value;
+        let good = Policy::load(&Fake::default().with(Layer::MachineManaged, key, list(&[right])));
+        assert_eq!(good.resolve(key, None).value, Value::List(vec![right.into()]));
+        let bad = Fake::default().with(Layer::MachineManaged, key, list(&["codex", wrong]));
+        let policy = Policy::load(&bad);
+        assert_eq!(policy.resolve(key, None).value, everything, "{wrong}");
+        assert!(
+            matches!(policy.entries().first().map(|e| &e.status), Some(Status::Ignored(why)) if why.contains(wrong))
+        );
+        // Another policy still limits it.
+        let policy = Policy::load(&bad.with(Layer::UserManaged, key, list(&["codex"])));
+        assert_eq!(policy.resolve(key, None).value, Value::List(vec!["codex".into()]));
     }
 }
 

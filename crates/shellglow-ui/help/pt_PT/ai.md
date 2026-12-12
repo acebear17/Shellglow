@@ -101,7 +101,7 @@ Ganha a regra mais próxima: a de um servidor vem antes da do seu grupo, e a de 
 **Definições**, **Acesso de IA** tem limites que valem acima de todas as regras:
 
 - **Permissão máxima de IA**: o máximo que uma regra pode dar. Começa em **Perguntar sempre**, por isso uma regra definida como **Permitir** continua a ser perguntada até a subir.
-- **Servidores a que a IA pode chegar**, **Ferramentas de IA permitidas** e **Tipos de ferramentas de IA permitidas**.
+- **Programas de IA permitidos**, **Servidores a que a IA pode chegar**, **Ferramentas de IA permitidas** e **Tipos de ferramentas de IA permitidas**. Um programa que a sua organização exclui não é oferecido em **Adicionar um programa de IA**, e as suas chamadas são recusadas.
 - **Comandos que a IA nunca pode executar**: um asterisco representa qualquer texto. Um comando é verificado inteiro e parte a parte, para não poder ser escondido dentro de outro.
 - **Pastas deste computador de onde a IA pode enviar e para onde pode buscar**: vazio quer dizer nenhuma.
 - **Desligar o acesso de IA ao fim de (minutos)**: o acesso de IA desliga-se sozinho ao fim deste tempo.

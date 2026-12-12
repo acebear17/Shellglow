@@ -293,6 +293,7 @@ Ce que les programmes d'IA peuvent faire avec Shellglow. Voir aussi [Accès IA](
 - **Autoriser l'accès IA** : permet aux outils d'IA d'utiliser Shellglow via MCP. Désactivé par défaut.
 - **Permission IA maximale** : le maximum qui puisse jamais être accordé à un outil d'IA : **Désactivé**, **Consulter seulement**, **Demander à chaque fois** (par défaut), **Demander une fois par session** ou **Autoriser**. Voir [Approbations](#ai-approvals).
 - **Outils d'IA autorisés** : les outils que l'IA peut utiliser. Un astérisque (par défaut) signifie tous ; vide signifie aucun.
+- **Programmes d'IA autorisés** : les programmes d'IA qui peuvent utiliser Shellglow. Les **Autres programmes** sont ceux configurés à la main avec la commande. Tous par défaut ; les assistants sur le web ont leur propre réglage plus bas.
 - **Types d'outils d'IA autorisés** : ouvrez la liste et cochez parmi **Lecture** (outils qui ne font que regarder), **Action** (exécuter des commandes, taper dans des sessions, ouvrir et fermer des sessions, démarrer et arrêter des redirections) et **Transfert** (écrire, envoyer, récupérer ou supprimer des fichiers). Le bouton affiche ce qui est coché. Les trois par défaut.
 - **Dossiers de cet ordinateur depuis et vers lesquels l'IA peut transférer** : les envois doivent venir de l'un de ces dossiers, et les téléchargements y aller. Vide (par défaut) signifie aucun.
 - **Hôtes que l'IA peut atteindre** : un astérisque (par défaut) signifie tous les hôtes ; vide signifie aucun.

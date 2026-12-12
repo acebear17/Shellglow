@@ -29,7 +29,7 @@ pub const MANAGERS: &str = "Password managers";
 pub const ABOUT: &str = "About";
 /// Keyboard shortcuts, which lists actions rather than settings.
 pub const SHORTCUTS: &str = "Keyboard shortcuts";
-/// Highlighting, which has profiles and their rules (ADR 0038).
+/// Highlighting, which has profiles and their rules (ADR 0054).
 pub const HIGHLIGHTING: &str = "Highlighting";
 
 /// The menu.

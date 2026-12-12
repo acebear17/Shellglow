@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Keyword highlighting in the window (ADR 0038): the profile each terminal gets, the Highlighting page of
+//! Keyword highlighting in the window (ADR 0054): the profile each terminal gets, the Highlighting page of
 //! Settings, and its preview, drawn by the terminal's own renderer. What profiles are and who may change them is
 //! the core's: `shellglow_core::terminal::highlight`.
 

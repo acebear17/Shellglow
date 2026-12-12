@@ -274,6 +274,7 @@ fn g_j_a_conflict_names_its_owner_replace_unbinds_it_and_resets_bring_defaults_b
     ui.api().set_sheet_open(false);
     settings_at(ui, "Keyboard shortcuts");
     // (j) Reset New tab: New host has its keys by now, so it asks before leaving it with none.
+    find(ui, "New tab");
     press(ui, "New tab: Reset");
     assert!(ui.api().get_prompt_open());
     assert!(ui.api().get_prompt_note().contains("New host"));

@@ -992,6 +992,13 @@
         <multiText id="ai_access_allowed_tiers_value" valueName="ai_access.allowed_tiers" />
       </elements>
     </policy>
+    <policy name="ai_access_allowed_programs" class="Both" displayName="$(string.ai_access_allowed_programs)" explainText="$(string.ai_access_allowed_programs_help)" presentation="$(presentation.ai_access_allowed_programs)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_AI_access" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_allowed_programs_value" valueName="ai_access.allowed_programs" />
+      </elements>
+    </policy>
     <policy name="ai_access_local_folders" class="Both" displayName="$(string.ai_access_local_folders)" explainText="$(string.ai_access_local_folders_help)" presentation="$(presentation.ai_access_local_folders)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_AI_access" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -2105,6 +2112,13 @@
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
         <multiText id="ai_access_allowed_tiers_recommended_value" valueName="ai_access.allowed_tiers" />
+      </elements>
+    </policy>
+    <policy name="ai_access_allowed_programs_recommended" class="Both" displayName="$(string.ai_access_allowed_programs_recommended)" explainText="$(string.ai_access_allowed_programs_recommended_help)" presentation="$(presentation.ai_access_allowed_programs_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_AI_access_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <multiText id="ai_access_allowed_programs_recommended_value" valueName="ai_access.allowed_programs" />
       </elements>
     </policy>
     <policy name="ai_access_local_folders_recommended" class="Both" displayName="$(string.ai_access_local_folders_recommended)" explainText="$(string.ai_access_local_folders_recommended_help)" presentation="$(presentation.ai_access_local_folders_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">

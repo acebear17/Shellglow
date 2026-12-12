@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! What keyword highlighting costs (ADR 0038 §6): the same frames painted with highlighting off, with the
+//! What keyword highlighting costs (ADR 0054 §6): the same frames painted with highlighting off, with the
 //! built-in profiles, and with 10, 50 and 100 rules of a person's own. Release builds only report and record;
 //! the budget is the frame of ADR 0004 #1.
 // A test fails by panicking.

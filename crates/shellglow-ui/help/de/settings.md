@@ -293,6 +293,7 @@ Was KI-Programme mit Shellglow tun dürfen. Siehe auch [KI-Zugriff](#ai). Eine R
 - **KI-Zugriff erlauben**: lässt KI-Werkzeuge Shellglow über MCP verwenden. Standardmäßig aus.
 - **Höchste KI-Berechtigung**: das Höchste, was einem KI-Werkzeug je gewährt werden darf: **Aus**, **Nur ansehen**, **Jedes Mal fragen** (der Standard), **Einmal pro Sitzung fragen** oder **Erlauben**. Siehe [Freigaben](#ai-approvals).
 - **Erlaubte KI-Werkzeuge**: welche Werkzeuge die KI verwenden darf. Ein Sternchen (der Standard) bedeutet alle; leer bedeutet keine.
+- **Erlaubte KI-Programme**: welche KI-Programme Shellglow verwenden dürfen. **Andere Programme** sind solche, die von Hand mit dem Befehl eingerichtet wurden. Standardmäßig alle; Assistenten im Web haben unten eine eigene Einstellung.
 - **Erlaubte Arten von KI-Werkzeugen**: Wählen Sie die Liste und kreuzen Sie beliebige an von **Lesen** (Werkzeuge, die nur ansehen), **Handeln** (Befehle ausführen, in Sitzungen tippen, Sitzungen öffnen und schließen, Weiterleitungen starten und stoppen) und **Übertragen** (Dateien schreiben, senden, holen oder löschen). Die Schaltfläche zeigt, was angekreuzt ist. Standardmäßig alle drei.
 - **Ordner auf diesem Computer, aus denen die KI senden und in die sie holen darf**: Uploads müssen aus einem dieser Ordner kommen, und Downloads gehen in einen davon. Leer (der Standard) bedeutet keiner.
 - **Hosts, die die KI erreichen darf**: Ein Sternchen (der Standard) bedeutet jeden Host; leer bedeutet keinen.

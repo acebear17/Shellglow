@@ -8944,3 +8944,68 @@ msgstr ""
 msgctxt "PlainWords"
 msgid "this profile was made by a newer Shellglow"
 msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "AI programs allowed"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting."
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "Claude Code"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "Claude Desktop"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "Codex"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "Cursor"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "Gemini CLI"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "LM Studio"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "VS Code"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "Windsurf"
+msgstr ""
+
+#: ui/setting-words.slint
+msgctxt "SettingWords"
+msgid "Other programs"
+msgstr ""
+
+#: ui/app.slint
+msgctxt "App"
+msgid "Your organisation allows only some AI programs, so others aren't offered."
+msgstr ""
+
+#: ui/plain-words.slint:97
+msgctxt "PlainWords"
+msgid "your organisation doesn't allow this program to use AI access"
+msgstr ""

@@ -28,11 +28,24 @@ Shellglow uses the first of these that is set:
 
 #### AI access is different
 
-For AI access, every policy that is set applies at once, and each can only make things stricter than your own setting: a smaller **Highest AI permission**, fewer hosts, tools or folders, more commands AI may never run, or a shorter time before AI access turns itself off. Policy can turn AI access off, but never on: only you can turn it on. A rule that can't be read turns AI access off. See [Rules](#ai-rules).
+For AI access, every policy that is set applies at once, and each can only make things stricter than your own setting: a smaller **Highest AI permission**, fewer AI programs, hosts, tools or folders, more commands AI may never run, or a shorter time before AI access turns itself off. Policy can turn AI access off, but never on: only you can turn it on. A rule that can't be read turns AI access off. See [Rules](#ai-rules).
 
 Some security lists work the same way, such as the SSH algorithms Shellglow may offer: policy can only remove from them.
 
-@index: precedence; which value applies; machine policy; user policy; AI access policy; tightens only
+#### Values must be exact
+
+Values must be written exactly as the policy's explanation shows them: spelling, hyphens, underscores and upper or lower case all count. In a list with fixed values, one wrong entry makes Shellglow ignore the whole policy, not only that entry. The policy then has no effect, so what it was meant to limit is not limited by it. Other policies and your own settings still apply, and Shellglow still starts.
+
+Claude is where this is easiest to get wrong:
+
+- **AI programs allowed** (ai_access.allowed_programs): **claude-code** is Claude Code, and **claude** is Claude Desktop.
+- **AI apps that AI Assist may use** (ai_assist.allowed_providers): **claude_code** is Claude Code. Claude Desktop isn't available there.
+
+For example, to let only Claude Code and Codex reach Shellglow through MCP, set **AI programs allowed** to **claude-code** and **codex**, each on its own line, and turn **Allow assistants on the web** (ai_access.web_allowed) off: the list doesn't limit assistants on the web. Then check that both policies are **In effect**, not **Ignored**: see [Seeing the policies in effect](#policies-see).
+
+That doesn't limit AI Assist, which has its own list (ai_assist.allowed_providers) and can be turned off (ai_assist.enabled). Programs are told apart by a key in their own settings, which other software you run can read: the list keeps out programs that aren't approved, but is no protection against hostile software.
+
+@index: precedence; which value applies; machine policy; user policy; AI access policy; tightens only; exact values; misspelt policy; claude-code; claude_code
 
 ## On Windows {#policies-windows}
 

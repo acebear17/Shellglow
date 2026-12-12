@@ -14,6 +14,7 @@
 
 Default: auto
 Allowed: auto, en, pt-PT, de, fr
+Example: en (English (UK))
 
 When set, users cannot change it.</string>
       <string id="ui_language">Display language</string>
@@ -21,12 +22,14 @@ When set, users cannot change it.</string>
 
 Default: auto
 Allowed: auto, dark, light, high_contrast
+Example: dark (Dark)
 
 When set, users cannot change it.</string>
       <string id="ui_theme">Colour theme</string>
       <string id="ui_reduced_motion_help">Turns off interface animations. The operating system setting is always honoured as well.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ui_reduced_motion">Reduce motion</string>
@@ -34,12 +37,14 @@ When set, users cannot change it.</string>
 
 Default: ask
 Allowed: ask, tray, quit
+Example: tray (Keep running in the tray)
 
 When set, users cannot change it.</string>
       <string id="ui_close_to_tray">When the window is closed</string>
       <string id="ui_reduced_transparency_help">Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ui_reduced_transparency">Reduce transparency</string>
@@ -47,6 +52,7 @@ When set, users cannot change it.</string>
 
 Default: 110
 Allowed: 80 to 200
+Example: 110
 
 When set, users cannot change it.</string>
       <string id="ui_text_scale_percent">Text size</string>
@@ -54,6 +60,7 @@ When set, users cannot change it.</string>
       <string id="terminal_font_family_help">Font used in terminals.
 
 Default: JetBrains Mono
+Example: Cascadia Mono
 
 When set, users cannot change it.</string>
       <string id="terminal_font_family">Terminal font</string>
@@ -61,6 +68,7 @@ When set, users cannot change it.</string>
 
 Default: 13
 Allowed: 6 to 72
+Example: 13
 
 When set, users cannot change it.</string>
       <string id="terminal_font_size">Terminal font size</string>
@@ -68,6 +76,7 @@ When set, users cannot change it.</string>
 
 Default: 100000
 Allowed: 0 to 1000000
+Example: 100000
 
 When set, users cannot change it.</string>
       <string id="terminal_scrollback_lines">Scrollback lines</string>
@@ -75,42 +84,49 @@ When set, users cannot change it.</string>
 
 Default: block
 Allowed: block, bar, underline
+Example: bar (Bar)
 
 When set, users cannot change it.</string>
       <string id="terminal_cursor_shape">Cursor shape</string>
       <string id="terminal_cursor_blink_help">Makes the terminal cursor blink.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_cursor_blink">Blinking cursor</string>
       <string id="terminal_theme_help">Colours used in terminals. Auto matches the interface theme.
 
 Default: auto
+Example: Yard Night
 
 When set, users cannot change it.</string>
       <string id="terminal_theme">Terminal colour scheme</string>
       <string id="terminal_copy_on_select_help">Copies text to the clipboard as soon as it is selected.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_copy_on_select">Copy on select</string>
       <string id="terminal_right_click_paste_help">Pastes the clipboard when the right mouse button is pressed, instead of opening a menu.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_right_click_paste">Paste with right click</string>
       <string id="terminal_warn_multiline_paste_help">Asks for confirmation before pasting text that has more than one line.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_warn_multiline_paste">Warn before pasting several lines</string>
       <string id="terminal_detect_dangerous_paste_help">Asks for confirmation before pasting text that looks like a destructive command or hides control characters.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_detect_dangerous_paste">Warn about dangerous pastes</string>
@@ -118,12 +134,14 @@ When set, users cannot change it.</string>
 
 Default: 0
 Allowed: 0 to 5000
+Example: 0
 
 When set, users cannot change it.</string>
       <string id="terminal_paste_delay_ms">Delay between pasted lines (ms)</string>
       <string id="terminal_bracketed_paste_help">Marks pasted text so that programs supporting it do not run it as typed input.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_bracketed_paste">Bracketed paste</string>
@@ -131,60 +149,70 @@ When set, users cannot change it.</string>
 
 Default: visual
 Allowed: none, visual, sound
+Example: sound (Sound)
 
 When set, users cannot change it.</string>
       <string id="terminal_bell">Terminal bell</string>
       <string id="terminal_word_delimiters_help">Characters that end a word when double-clicking to select.
 
 Default:  \t()[]{}&lt;&gt;&apos;&quot;,;|
+Example:  ()[]{}&lt;&gt;&quot;,;|:
 
 When set, users cannot change it.</string>
       <string id="terminal_word_delimiters">Word delimiters</string>
       <string id="terminal_bold_is_bright_help">Uses the bright variant of a colour for bold text.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_bold_is_bright">Show bold text in bright colours</string>
       <string id="terminal_ligatures_help">Joins character sequences into ligatures when the font has them.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_ligatures">Font ligatures</string>
       <string id="terminal_keyword_highlighting_help">Colours words such as &quot;error&quot; and &quot;warning&quot;, and addresses, in terminal output. Turned off by policy, no host or session can turn it on.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_keyword_highlighting">Highlight keywords</string>
       <string id="terminal_highlight_profile_help">The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation&apos;s profile as managed:&lt;id&gt;, or a person&apos;s own. Set by policy, hosts and sessions can&apos;t choose another. An id that isn&apos;t a profile means standard.
 
 Default: standard
+Example: cisco_ios
 
 When set, users cannot change it.</string>
       <string id="terminal_highlight_profile">Highlighting profile</string>
       <string id="terminal_highlight_custom_profiles_help">Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation&apos;s are used.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_highlight_custom_profiles">Highlighting profiles of one&apos;s own</string>
       <string id="terminal_highlight_import_help">Whether highlighting profiles may be imported from files.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_highlight_import">Import highlighting profiles</string>
       <string id="terminal_highlight_export_help">Whether highlighting profiles may be exported to files.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_highlight_export">Export highlighting profiles</string>
       <string id="terminal_highlight_managed_source_help">Where the organisation&apos;s highlighting profiles are: an https:// address, a local path or a shared folder (never http://). It follows policy/highlight-profiles.schema.json; its profiles are offered read-only, with ids that start managed:. Fetched with the managed host directory; empty offers none.
 
 Default: empty
+Example: https://it.example.com/shellglow/highlighting.json
 
 When set, users cannot change it.</string>
       <string id="terminal_highlight_managed_source">Managed highlighting profiles</string>
@@ -192,24 +220,28 @@ When set, users cannot change it.</string>
 
 Default: write
 Allowed: off, write, read_write
+Example: read_write (Copy and paste)
 
 When set, users cannot change it.</string>
       <string id="terminal_osc52_clipboard">Clipboard access by remote programs</string>
       <string id="terminal_hyperlinks_help">Makes links in terminal output clickable.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_hyperlinks">Clickable links</string>
       <string id="terminal_activity_marker_help">Shows a marker on background tabs that have new output.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_activity_marker">Mark tabs with new output</string>
       <string id="terminal_confirm_close_running_help">Asks before closing a tab whose session is still running.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_confirm_close_running">Confirm before closing a running session</string>
@@ -217,24 +249,28 @@ When set, users cannot change it.</string>
       <string id="terminal_log_output_help">Saves the output of every terminal to a file.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_log_output">Log terminal output</string>
       <string id="terminal_log_folder_help">Folder for terminal logs. Empty uses the Shellglow data folder.
 
 Default: empty
+Example: D:\Shellglow\Logs
 
 When set, users cannot change it.</string>
       <string id="terminal_log_folder">Terminal log folder</string>
       <string id="terminal_log_timestamps_help">Adds the time to each logged line.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_log_timestamps">Timestamps in terminal logs</string>
       <string id="logs_sessions_enabled_help">Keeps a local list of the sessions that were opened, for History.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="logs_sessions_enabled">Keep session logs</string>
@@ -242,6 +278,7 @@ When set, users cannot change it.</string>
 
 Default: 90
 Allowed: 0 to 3650
+Example: 90
 
 When set, users cannot change it.</string>
       <string id="logs_retention_days">Delete logs after (days)</string>
@@ -249,6 +286,7 @@ When set, users cannot change it.</string>
 
 Default: 0
 Allowed: 0 to 3650
+Example: 0
 
 When set, users cannot change it.</string>
       <string id="logs_min_keep_days">Keep logs at least (days)</string>
@@ -256,6 +294,7 @@ When set, users cannot change it.</string>
 
 Default: 2048
 Allowed: 0 to 1000000
+Example: 2048
 
 When set, users cannot change it.</string>
       <string id="logs_space_mb">Space for all logs (MB)</string>
@@ -263,6 +302,7 @@ When set, users cannot change it.</string>
 
 Default: delete_oldest
 Allowed: delete_oldest, stop
+Example: stop (Stop recording)
 
 When set, users cannot change it.</string>
       <string id="logs_when_full">When the space is full</string>
@@ -271,12 +311,14 @@ When set, users cannot change it.</string>
 
 Default: 60
 Allowed: 0 to 86400
+Example: 60
 
 When set, users cannot change it.</string>
       <string id="ssh_keepalive_secs">Keep-alive interval (seconds)</string>
       <string id="ssh_auto_reconnect_help">Reconnects when a connection drops.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_auto_reconnect">Reconnect automatically</string>
@@ -284,42 +326,57 @@ When set, users cannot change it.</string>
 
 Default: 60
 Allowed: 1 to 3600
+Example: 60
 
 When set, users cannot change it.</string>
       <string id="ssh_reconnect_max_delay_secs">Longest wait between reconnects (seconds)</string>
       <string id="ssh_post_quantum_help">Prefers key exchange methods that resist future quantum computers.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_post_quantum">Post-quantum key exchange</string>
       <string id="ssh_kex_help">SSH key exchange methods Shellglow may offer. Policy can only remove methods. The SHA-1 ones are offered only to hosts that allow older algorithms.
 
 Default: mlkem768x25519-sha256, curve25519-sha256, curve25519-sha256@libssh.org, diffie-hellman-group-exchange-sha256, diffie-hellman-group18-sha512, diffie-hellman-group17-sha512, diffie-hellman-group16-sha512, diffie-hellman-group15-sha512, diffie-hellman-group14-sha256, diffie-hellman-group-exchange-sha1, diffie-hellman-group14-sha1, diffie-hellman-group1-sha1
+Enter each entry on its own line. Example:
+mlkem768x25519-sha256
+curve25519-sha256
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ssh_kex">Key exchange methods allowed</string>
       <string id="ssh_ciphers_help">SSH ciphers Shellglow may offer. Policy can only remove ciphers. The CBC ones are offered only to hosts that allow older algorithms.
 
 Default: chacha20-poly1305@openssh.com, aes256-gcm@openssh.com, aes256-ctr, aes192-ctr, aes128-ctr, aes256-cbc, aes128-cbc
+Enter each entry on its own line. Example:
+chacha20-poly1305@openssh.com
+aes256-gcm@openssh.com
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ssh_ciphers">Ciphers allowed</string>
       <string id="ssh_host_key_algorithms_help">Kinds of server key Shellglow may accept. Policy can only remove kinds. ssh-rsa (RSA with SHA-1) is offered only to hosts that allow older algorithms.
 
 Default: ssh-ed25519, ecdsa-sha2-nistp256, ecdsa-sha2-nistp384, ecdsa-sha2-nistp521, rsa-sha2-512, rsa-sha2-256, ssh-rsa
+Enter each entry on its own line. Example:
+ssh-ed25519
+rsa-sha2-512
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ssh_host_key_algorithms">Host key types allowed</string>
       <string id="ssh_macs_help">SSH message authentication codes Shellglow may offer. Policy can only remove them. hmac-sha1 is offered only to hosts that allow older algorithms.
 
 Default: hmac-sha2-512-etm@openssh.com, hmac-sha2-256-etm@openssh.com, hmac-sha2-512, hmac-sha2-256, hmac-sha1
+Enter each entry on its own line. Example:
+hmac-sha2-512-etm@openssh.com
+hmac-sha2-256-etm@openssh.com
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ssh_macs">Message checks (MACs) allowed</string>
       <string id="ssh_allow_legacy_algorithms_help">Lets users turn on old, weaker algorithms for hosts that need them.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_allow_legacy_algorithms">Allow legacy algorithms</string>
@@ -327,6 +384,7 @@ When set, users cannot change it.</string>
 
 Default: ask
 Allowed: ask, accept_new, strict
+Example: accept_new (Trust new servers)
 
 When set, users cannot change it.</string>
       <string id="ssh_strict_host_keys">Unknown host keys</string>
@@ -334,30 +392,35 @@ When set, users cannot change it.</string>
 
 Default: system
 Allowed: off, system
+Example: off (Off)
 
 When set, users cannot change it.</string>
       <string id="ssh_agent">SSH agent</string>
       <string id="ssh_agent_forwarding_help">Lets remote hosts use keys from the local agent.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_agent_forwarding">Forward the SSH agent</string>
       <string id="ssh_x11_forwarding_help">Shows remote graphical programs on an X server installed on this computer.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_x11_forwarding">X11 forwarding</string>
       <string id="ssh_compression_help">Compresses SSH traffic. Useful on slow links.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_compression">Compression</string>
       <string id="ssh_monitoring_help">Shows processor, memory, disk and network use of the connected host.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_monitoring">Remote monitoring</string>
@@ -365,6 +428,7 @@ When set, users cannot change it.</string>
 
 Default: 5
 Allowed: 1 to 3600
+Example: 5
 
 When set, users cannot change it.</string>
       <string id="ssh_monitoring_interval_secs">Monitoring interval (seconds)</string>
@@ -372,61 +436,88 @@ When set, users cannot change it.</string>
       <string id="sessions_allowed_protocols_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
 Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser
-Allowed: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser
+Allowed, each written exactly as shown:
+ssh
+sftp
+local_shell
+wsl
+telnet
+rlogin
+serial
+mosh
+ftp
+s3
+rdp
+vnc
+browser
+Enter each entry on its own line. Example:
+ssh
+sftp
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, users cannot change it.</string>
       <string id="sessions_allowed_protocols">Allowed session types</string>
       <string id="sessions_disable_local_shell_help">Blocks terminals that run on this computer.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_local_shell">Disable local terminals</string>
       <string id="sessions_disable_serial_help">Blocks serial port sessions.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_serial">Disable serial sessions</string>
       <string id="sessions_disable_browser_help">Blocks browser sessions.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_browser">Disable browser sessions</string>
       <string id="sessions_disable_telnet_rlogin_help">Blocks Telnet and rlogin sessions, which are not encrypted.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_telnet_rlogin">Disable Telnet and rlogin</string>
       <string id="sessions_disable_ftp_help">Blocks FTP sessions.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_ftp">Disable FTP sessions</string>
       <string id="sessions_disable_s3_help">Blocks sessions to S3 storage.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_s3">Disable S3 sessions</string>
       <string id="sessions_disable_mosh_help">Blocks Mosh sessions.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_mosh">Disable Mosh sessions</string>
       <string id="sessions_disable_vnc_help">Blocks VNC sessions.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_vnc">Disable VNC sessions</string>
       <string id="sessions_disable_rdp_help">Blocks RDP sessions.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_rdp">Disable RDP sessions</string>
@@ -434,6 +525,7 @@ When set, users cannot change it.</string>
       <string id="sftp_enabled_help">Allows the file browser and SFTP transfers.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sftp_enabled">Allow SFTP</string>
@@ -441,30 +533,35 @@ When set, users cannot change it.</string>
 
 Default: 4
 Allowed: 1 to 32
+Example: 4
 
 When set, users cannot change it.</string>
       <string id="sftp_max_parallel">Parallel transfers</string>
       <string id="sftp_preserve_dates_help">Keeps modification dates when transferring files.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sftp_preserve_dates">Keep file dates</string>
       <string id="sftp_confirm_overwrite_help">Asks before replacing a file that already exists.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sftp_confirm_overwrite">Confirm before overwriting</string>
       <string id="sftp_show_hidden_help">Shows hidden files in the file browser.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sftp_show_hidden">Show hidden files</string>
       <string id="sftp_follow_terminal_help">Moves the file browser to the folder the terminal is in.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sftp_follow_terminal">Follow the terminal folder</string>
@@ -472,18 +569,21 @@ When set, users cannot change it.</string>
       <string id="forwarding_enabled_help">Allows local, remote and dynamic SSH port forwarding.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="forwarding_enabled">Allow port forwarding</string>
       <string id="forwarding_allow_non_loopback_bind_help">Allows forwarded ports to listen on addresses other computers can reach.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="forwarding_allow_non_loopback_bind">Allow forwards reachable from the network</string>
       <string id="forwarding_auto_start_help">Starts saved port forwards that are marked to start with the application.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="forwarding_auto_start">Start saved forwards automatically</string>
@@ -491,12 +591,14 @@ When set, users cannot change it.</string>
       <string id="snippets_enabled_help">Allows saved commands.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="snippets_enabled">Allow snippets</string>
       <string id="macros_enabled_help">Allows recording and replaying of keystrokes.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="macros_enabled">Allow macros</string>
@@ -504,6 +606,7 @@ When set, users cannot change it.</string>
       <string id="history_enabled_help">Keeps a local history of connections and commands.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="history_enabled">Keep connection and command history</string>
@@ -511,18 +614,21 @@ When set, users cannot change it.</string>
       <string id="tools_port_scanner_help">Allows scanning a host for open ports.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="tools_port_scanner">Allow the port scanner</string>
       <string id="tools_network_scanner_help">Allows scanning a network for hosts.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="tools_network_scanner">Allow the network scanner</string>
       <string id="tools_wake_on_lan_help">Allows sending Wake-on-LAN packets.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="tools_wake_on_lan">Allow Wake-on-LAN</string>
@@ -530,78 +636,91 @@ When set, users cannot change it.</string>
       <string id="servers_enabled_help">Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_enabled">Enable local servers</string>
       <string id="servers_allow_non_loopback_help">When off, only programs on this computer can reach your servers.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_allow_non_loopback">Let other computers connect</string>
       <string id="servers_http_help">Lets you start it from Local Servers. It shares a folder as a web page.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_http">Enable the HTTP server</string>
       <string id="servers_tftp_help">Lets you start it from Local Servers. It sends files to network devices.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_tftp">Enable the TFTP server</string>
       <string id="servers_ftp_help">Lets you start it from Local Servers. It shares a folder over FTP.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_ftp">Enable the FTP server</string>
       <string id="servers_ssh_help">Lets you start it from Local Servers. It shares a folder over SFTP.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_ssh">Enable the SSH server</string>
       <string id="servers_telnet_help">Lets you start it from Local Servers. It opens a terminal on this computer, unencrypted.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_telnet">Enable the Telnet server</string>
       <string id="servers_cron_help">Lets you start it from Local Servers. It runs commands at set times.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_cron">Enable the scheduler</string>
       <string id="servers_dhcp_help">Lets you start it from Local Servers. It hands addresses to devices on your network.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_dhcp">Enable the DHCP server</string>
       <string id="servers_dns_help">Lets you start it from Local Servers. It answers names from a list.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_dns">Enable the DNS server</string>
       <string id="servers_iperf_help">Lets you start it from Local Servers. Another Shellglow can measure the network with it.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_iperf">Enable the speed test server</string>
       <string id="servers_ntp_help">Lets you start it from Local Servers. It tells devices this computer&apos;s time.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_ntp">Enable the NTP server</string>
       <string id="servers_syslog_help">Lets you start it from Local Servers. Devices send it their log lines, which are kept in a file.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="servers_syslog">Enable the syslog server</string>
@@ -610,12 +729,14 @@ When set, users cannot change it.</string>
 
 Default: 15
 Allowed: 0 to 1440
+Example: 15
 
 When set, users cannot change it.</string>
       <string id="vault_auto_lock_minutes">Lock the vault after (minutes)</string>
       <string id="vault_pin_first_open_help">Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_pin_first_open">Ask for the master password the first time Shellglow opens</string>
@@ -623,30 +744,35 @@ When set, users cannot change it.</string>
 
 Default: 12
 Allowed: 1 to 720
+Example: 12
 
 When set, users cannot change it.</string>
       <string id="vault_pin_max_hours">Ask for the master password again after (hours)</string>
       <string id="vault_pin_never_expires_help">The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_pin_never_expires">Never expire</string>
       <string id="vault_require_user_binding_help">Refuses to create or open a vault that isn&apos;t tied to the signed-in account. Turn off only where the computer has no way to tie it.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_require_user_binding">Tie the vault to the signed-in account</string>
       <string id="vault_allow_os_unlock_help">Allows opening the vault with the signed-in account alone, without the master password.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_allow_os_unlock">Allow unlocking with the account</string>
       <string id="vault_allow_recovery_code_help">Offers a recovery code when a vault is made. It opens the vault on any computer, for when the password or the account is lost.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_allow_recovery_code">Allow a recovery code</string>
@@ -654,6 +780,7 @@ When set, users cannot change it.</string>
 
 Default: rfc9106-first
 Allowed: rfc9106-first, rfc9106-second
+Example: rfc9106-second (RFC 9106 second option (64 MiB))
 
 When set, users cannot change it.</string>
       <string id="vault_kdf_profile">Master password hardening</string>
@@ -661,12 +788,14 @@ When set, users cannot change it.</string>
 
 Default: 10
 Allowed: 10 to 128
+Example: 10
 
 When set, users cannot change it.</string>
       <string id="vault_min_password_length">Shortest master password</string>
       <string id="vault_allow_pin_help">Allows a PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault, and beside it, encrypted, when it may open Shellglow at start.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_allow_pin">Allow a PIN</string>
@@ -674,6 +803,7 @@ When set, users cannot change it.</string>
 
 Default: 4
 Allowed: 4 to 12
+Example: 4
 
 When set, users cannot change it.</string>
       <string id="vault_pin_min_length">Shortest PIN</string>
@@ -681,62 +811,96 @@ When set, users cannot change it.</string>
 
 Default: 5
 Allowed: 1 to 10
+Example: 5
 
 When set, users cannot change it.</string>
       <string id="vault_pin_attempts">Wrong PINs allowed</string>
       <string id="vault_app_lock_help">Hides the whole application, not only the secrets, while the vault is locked.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_app_lock">Lock the application with the vault</string>
       <string id="vault_providers_help">Where passwords may be read from.
 
 Default: vault
-Allowed: vault, onepassword, protonpass, passbolt, bitwarden, keepassxc
+Allowed, each written exactly as shown:
+vault
+onepassword
+protonpass
+passbolt
+bitwarden
+keepassxc
+Enter each entry on its own line. Example:
+vault
+onepassword
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, users cannot change it.</string>
       <string id="vault_providers">Password managers</string>
       <string id="vault_require_external_provider_help">Passwords are never kept in Shellglow&apos;s own vault: hosts read them from a password manager, or ask each time.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_require_external_provider">Require a password manager</string>
       <string id="vault_required_providers_help">Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed.
 
 Default: empty
-Allowed: vault, onepassword, protonpass, passbolt, bitwarden, keepassxc
+Allowed, each written exactly as shown:
+vault
+onepassword
+protonpass
+passbolt
+bitwarden
+keepassxc
+Enter each entry on its own line. Example:
+vault
+onepassword
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, users cannot change it.</string>
       <string id="vault_required_providers">Password sources hosts must use</string>
       <string id="vault_onepassword_accounts_help">Sign-in addresses (acme.1password.com) or account ids. Empty allows every account.
 
 Default: empty
+Enter each entry on its own line. Example:
+acme.1password.com
 
 When set, users cannot change it.</string>
       <string id="vault_onepassword_accounts">Allowed 1Password accounts</string>
       <string id="vault_onepassword_vaults_help">Vault ids or names. A name allows any vault of that name, also one a person renames to it: list ids for a strict limit. A reference is checked as written, so list both when hosts use either. Empty allows every vault.
 
 Default: empty
+Enter each entry on its own line. Example:
+Engineering
+ckq3x7v2m5n8p4r6t9w1y0z2ab
 
 When set, users cannot change it.</string>
       <string id="vault_onepassword_vaults">Allowed 1Password vaults</string>
       <string id="vault_protonpass_vaults_help">Share ids, as in pass://share/item/field. Empty allows every vault.
 
 Default: empty
+Enter each entry on its own line. Example:
+Lq6vT1pK0b8xYwZ2rN4mJ7sQ9cE3hF5g
 
 When set, users cannot change it.</string>
       <string id="vault_protonpass_vaults">Allowed Proton Pass vaults</string>
       <string id="vault_passbolt_address_help">The https address of the Passbolt server passwords are read from. The account&apos;s key and passphrase are kept in the built-in vault, never here.
 
 Default: empty
+Example: https://passbolt.example.com
 
 When set, users cannot change it.</string>
       <string id="vault_passbolt_address">Passbolt address</string>
       <string id="secrets_allow_installers_help">When a password manager&apos;s program is missing (Proton Pass&apos;s pass-cli), offers to run its maker&apos;s official installer in a terminal tab the person watches, after asking. Off hides that offer; the installation page and the command are still shown.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="secrets_allow_installers">Offer to install a password manager&apos;s program</string>
@@ -744,6 +908,7 @@ When set, users cannot change it.</string>
 
 Default: 0
 Allowed: 0 to 86400
+Example: 0
 
 When set, users cannot change it.</string>
       <string id="vault_provider_cache_seconds">Keep passwords from password managers</string>
@@ -751,6 +916,7 @@ When set, users cannot change it.</string>
 
 Default: 3600
 Allowed: 0 to 86400
+Example: 3600
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="vault_max_cache_seconds">Longest time passwords from password managers are kept</string>
@@ -758,6 +924,7 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: ask
 Allowed: ask, always, never
+Example: always (Always)
 
 When set, users cannot change it.</string>
       <string id="vault_save_passwords">Save passwords</string>
@@ -765,6 +932,7 @@ When set, users cannot change it.</string>
       <string id="hosts_managed_source_help">Where the organisation&apos;s host list is: an https:// address, a local path or a shared folder (never http://). It follows policy/managed-hosts.schema.json and shows read-only under Managed by your organisation. Empty shows none.
 
 Default: empty
+Example: https://intranet.example.com/shellglow/hosts.json
 
 When set, users cannot change it.</string>
       <string id="hosts_managed_source">Managed host directory</string>
@@ -772,24 +940,28 @@ When set, users cannot change it.</string>
 
 Default: 60
 Allowed: 5 to 10080
+Example: 60
 
 When set, users cannot change it.</string>
       <string id="hosts_managed_refresh_minutes">Managed host directory refresh</string>
       <string id="hosts_check_reachability_help">Now and then, Shellglow opens one connection to each saved host&apos;s port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer&apos;s shells are never checked.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="hosts_check_reachability">Show which hosts are offline</string>
       <string id="hosts_hide_offline_help">Leaves hosts that don&apos;t answer out of the Hosts page. Set with Hide offline on that page.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="hosts_hide_offline">Hide offline hosts</string>
       <string id="hosts_hide_grouped_help">Hosts in a group show only inside their group, also while searching or filtering by tag. Set with Hide grouped on the Hosts page.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="hosts_hide_grouped">Hide grouped hosts</string>
@@ -797,6 +969,7 @@ When set, users cannot change it.</string>
       <string id="ai_access_enabled_help">Lets AI tools use Shellglow through MCP.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_enabled">Allow AI access</string>
@@ -804,37 +977,83 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: ask
 Allowed: off, read, ask, ask_once, allow
+Example: ask_once (Ask once per session)
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_max_mode">Highest AI permission</string>
       <string id="ai_access_allowed_tools_help">What AI tools may use. * means everything. Empty means nothing.
 
 Default: *
+Enter each entry on its own line. Example:
+list_hosts
+read_terminal
+run_command
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tools">AI tools allowed</string>
       <string id="ai_access_allowed_tiers_help">read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files.
 
 Default: read, act, transfer
-Allowed: read, act, transfer
+Allowed, each written exactly as shown before the = sign:
+read = Read
+act = Act
+transfer = Transfer
+Enter each entry on its own line. Example:
+read
+act
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers">Kinds of AI tools allowed</string>
+      <string id="ai_access_allowed_programs_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
+
+Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in &apos;AI apps that AI Assist may use&apos; it is written with an underscore (claude_code). This list doesn&apos;t limit assistants on the web: to allow only the programs listed, also set &apos;Allow assistants on the web&apos; (ai_access.web_allowed) to Disabled. AI Assist has its own list, &apos;AI apps that AI Assist may use&apos;. Programs are told apart by a key in their own settings, which other software run by the same user can read: the list keeps out programs that aren&apos;t approved, but is no protection against hostile software.
+
+Default: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
+Allowed, each written exactly as shown before the = sign:
+claude-code = Claude Code
+claude = Claude Desktop
+codex = Codex
+cursor = Cursor
+gemini = Gemini CLI
+lmstudio = LM Studio
+vscode = VS Code
+windsurf = Windsurf
+other = Other programs
+Enter each entry on its own line. Example:
+claude-code
+claude
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_allowed_programs">AI programs allowed</string>
       <string id="ai_access_local_folders_help">Uploads must come from, and downloads go into, one of these folders. Empty means none.
 
 Default: empty
+Enter each entry on its own line. Example:
+C:\AI transfers
+/srv/ai-transfers
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_local_folders">Folders on this computer AI may send from and fetch to</string>
       <string id="ai_access_allowed_hosts_help">Hosts AI tools may reach. * means every host. Empty means none.
 
 Default: *
+Enter each entry on its own line. Example:
+*.prod.example.com
+10.20.0.*
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_hosts">Hosts AI may reach</string>
       <string id="ai_access_denied_commands_help">Commands AI tools may never run. * matches any text.
 
 Default: empty
+Enter each entry on its own line. Example:
+rm -rf *
+shutdown
+reboot
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_denied_commands">Commands AI may never run</string>
@@ -842,18 +1061,21 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: 525600
 Allowed: 1 to 525600
+Example: 525600
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_max_session_minutes">Turn AI access off after (minutes)</string>
       <string id="notices_ai_questions_help">Shows a notification of the system when an AI program asks for something and Shellglow isn&apos;t in front. The question is answered in Shellglow.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="notices_ai_questions">Tell me when an AI program is waiting</string>
       <string id="ai_access_web_allowed_help">Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_web_allowed">Allow assistants on the web</string>
@@ -861,6 +1083,7 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: 47821
 Allowed: 1024 to 65535
+Example: 47821
 
 When set, users cannot change it.</string>
       <string id="ai_web_port">Port for assistants on the web</string>
@@ -868,31 +1091,49 @@ When set, users cannot change it.</string>
       <string id="ai_assist_enabled_help">Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_enabled">AI Assist in the terminal</string>
       <string id="ai_assist_allowed_providers_help">The AI apps that AI Assist may send to. Policy can only remove apps.
 
+Here Claude Code is written with an underscore (claude_code); in &apos;AI programs allowed&apos; it is written with a hyphen (claude-code). Claude Desktop has no value here, because AI Assist can&apos;t use it.
+
 Default: claude_code, codex, gemini, ollama, ollama_cloud
-Allowed: claude_code, codex, gemini, ollama, ollama_cloud
+Allowed, each written exactly as shown before the = sign:
+claude_code = Claude Code
+codex = Codex
+gemini = Gemini CLI
+ollama = Ollama on this computer
+ollama_cloud = Ollama cloud models
+Enter each entry on its own line. Example:
+claude_code
+codex
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_allowed_providers">AI apps that AI Assist may use</string>
       <string id="ai_assist_allowed_models_help">Models as app:model, for example ollama:qwen2.5-coder. * matches any text. Empty means none.
 
 Default: *
+Enter each entry on its own line. Example:
+ollama:qwen2.5-coder
+claude_code:*
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_allowed_models">Models AI Assist may use</string>
       <string id="ai_assist_autocomplete_help">Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_autocomplete">Suggestions as you type</string>
       <string id="ai_assist_remarks_help">Shows a short note under the line when a command looks wrong or failed.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_remarks">Remarks under the line</string>
@@ -900,18 +1141,21 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: 10
 Allowed: 0 to 200
+Example: 10
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_context_lines">Lines of output sent with a request</string>
       <string id="ai_assist_per_host_opt_in_help">AI Assist works only on the hosts you pick below. The robot button in a terminal&apos;s toolbar adds or removes that terminal&apos;s host. The local terminal counts as one.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_per_host_opt_in">Only on hosts I choose</string>
       <string id="ai_assist_log_content_help">Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_log_content">Keep what was sent in the AI record</string>
@@ -919,18 +1163,21 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: none
 Allowed: none, claude_code, codex, gemini, ollama, ollama_cloud
+Example: claude_code (Claude Code)
 
 When set, users cannot change it.</string>
       <string id="ai_assist_provider">AI app</string>
       <string id="ai_assist_model_help">The model the AI app uses. Empty uses the app&apos;s own choice.
 
 Default: empty
+Example: qwen2.5-coder
 
 When set, users cannot change it.</string>
       <string id="ai_assist_model">Model</string>
       <string id="ai_assist_effort_help">How hard the model thinks, where the app and model let it be chosen. Empty uses the app&apos;s own choice.
 
 Default: empty
+Example: high
 
 When set, users cannot change it.</string>
       <string id="ai_assist_effort">Reasoning effort</string>
@@ -938,6 +1185,9 @@ When set, users cannot change it.</string>
       <string id="keyboard_shortcuts_help">Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can&apos;t be changed. Settings, Keyboard shortcuts lists the actions.
 
 Default: empty
+Enter each entry on its own line. Example:
+app.palette=Ctrl+Shift+P
+app.hosts=
 
 When set, users cannot change it.</string>
       <string id="keyboard_shortcuts">Changed keyboard shortcuts</string>
@@ -945,6 +1195,7 @@ When set, users cannot change it.</string>
 
 Default: right
 Allowed: right, end, alt_right
+Example: end (End)
 
 When set, users cannot change it.</string>
       <string id="ai_assist_accept_key">Key that takes a suggestion</string>
@@ -952,6 +1203,7 @@ When set, users cannot change it.</string>
 
 Default: ctrl_right
 Allowed: ctrl_right, alt_f, none
+Example: alt_f (Alt+F)
 
 When set, users cannot change it.</string>
       <string id="ai_assist_accept_word_key">Key that takes one word</string>
@@ -959,6 +1211,7 @@ When set, users cannot change it.</string>
 
 Default: escape
 Allowed: escape, none
+Example: none (None)
 
 When set, users cannot change it.</string>
       <string id="ai_assist_dismiss_key">Key that closes a remark</string>
@@ -966,6 +1219,7 @@ When set, users cannot change it.</string>
 
 Default: ctrl_shift_i
 Allowed: ctrl_shift_i, ctrl_alt_i, none
+Example: ctrl_alt_i (Ctrl+Alt+I)
 
 When set, users cannot change it.</string>
       <string id="ai_assist_toggle_shortcut">Shortcut that turns AI Assist on or off</string>
@@ -973,6 +1227,7 @@ When set, users cannot change it.</string>
       <string id="branding_company_name_help">Name shown in the application.
 
 Default: empty
+Example: Acme
 
 When set, users cannot change it.</string>
       <string id="branding_company_name">Company name</string>
@@ -980,12 +1235,14 @@ When set, users cannot change it.</string>
 
 Default: empty
 Allowed: #RRGGBB or empty
+Example: #1E6FD9
 
 When set, users cannot change it.</string>
       <string id="branding_accent">Accent colour</string>
       <string id="branding_logo_path_help">Where the company logo is: an https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it.
 
 Default: empty
+Example: https://intranet.example.com/branding/logo.svg
 
 When set, users cannot change it.</string>
       <string id="branding_logo_path">Logo file</string>
@@ -993,12 +1250,14 @@ When set, users cannot change it.</string>
 
 Default: empty
 Allowed: 64 hexadecimal characters or empty
+Example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
 
 When set, users cannot change it.</string>
       <string id="branding_logo_sha256">Logo file SHA-256</string>
       <string id="branding_splash_logo_path_help">Logo shown for a moment while Shellglow opens. Same rules as the logo file.
 
 Default: empty
+Example: \\fileserver\branding\splash.png
 
 When set, users cannot change it.</string>
       <string id="branding_splash_logo_path">Start-up logo</string>
@@ -1006,12 +1265,14 @@ When set, users cannot change it.</string>
 
 Default: empty
 Allowed: 64 hexadecimal characters or empty
+Example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
 
 When set, users cannot change it.</string>
       <string id="branding_splash_logo_sha256">Start-up logo SHA-256</string>
       <string id="branding_about_logo_path_help">Logo shown on the About page, above Powered by Shellglow. Same rules as the logo file.
 
 Default: empty
+Example: C:\ProgramData\Acme\about-logo.png
 
 When set, users cannot change it.</string>
       <string id="branding_about_logo_path">About logo</string>
@@ -1019,54 +1280,65 @@ When set, users cannot change it.</string>
 
 Default: empty
 Allowed: 64 hexadecimal characters or empty
+Example: 9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
 
 When set, users cannot change it.</string>
       <string id="branding_about_logo_sha256">About logo SHA-256</string>
       <string id="branding_window_title_suffix_help">Added to the window title after a dot, for example Shellglow · Acme.
 
 Default: empty
+Example: Acme
 
 When set, users cannot change it.</string>
       <string id="branding_window_title_suffix">Window title suffix</string>
       <string id="branding_helpdesk_name_help">Who helps people here; shown on the About page with the contact details below.
 
 Default: empty
+Example: Acme IT Service Desk
 
 When set, users cannot change it.</string>
       <string id="branding_helpdesk_name">Helpdesk name</string>
       <string id="branding_helpdesk_email_help">Helpdesk email address, shown on the About page.
 
 Default: empty
+Example: servicedesk@example.com
 
 When set, users cannot change it.</string>
       <string id="branding_helpdesk_email">Helpdesk email</string>
       <string id="branding_helpdesk_phone_help">Helpdesk phone number, shown on the About page.
 
 Default: empty
+Example: +44 20 7946 0000
 
 When set, users cannot change it.</string>
       <string id="branding_helpdesk_phone">Helpdesk phone</string>
       <string id="branding_notice_must_accept_help">When on, the start-up notice must be accepted; declining it closes Shellglow.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="branding_notice_must_accept">Notice must be accepted</string>
       <string id="branding_welcome_message_help">A message shown once each time Shellglow starts, and on the About page.
 
 Default: empty
+Example: Welcome to Shellglow. Production hosts are under Managed by your organisation.
 
 When set, users cannot change it.</string>
       <string id="branding_welcome_message">Welcome message</string>
       <string id="branding_docs_links_help">Links shown on the About page, each written as Label|https://address. Entries that aren&apos;t https:// are left out.
 
 Default: empty
+Enter each entry on its own line. Example:
+IT handbook|https://intranet.example.com/it
+Request access|https://servicedesk.example.com/ssh
 
 When set, users cannot change it.</string>
       <string id="branding_docs_links">Internal documentation links</string>
       <string id="branding_login_banner_help">Text that users must acknowledge when the application starts.
 
 Default: empty
+Example: Authorised use only. Activity may be monitored and recorded.
 
 When set, users cannot change it.</string>
       <string id="branding_login_banner">Start-up notice</string>
@@ -1074,6 +1346,7 @@ When set, users cannot change it.</string>
 
 Default: empty
 Allowed: an https:// address or empty
+Example: https://help.example.com/shellglow
 
 When set, users cannot change it.</string>
       <string id="branding_support_url">Support address</string>
@@ -1081,12 +1354,16 @@ When set, users cannot change it.</string>
       <string id="sharing_enabled_help">Allows saving hosts and snippets to shared folders. Secrets are never included.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sharing_enabled">Allow sharing</string>
       <string id="sharing_locations_help">Folders that may be used for sharing. Empty allows any folder.
 
 Default: empty
+Enter each entry on its own line. Example:
+\\fileserver\shared\shellglow
+/srv/shared
 
 When set, users cannot change it.</string>
       <string id="sharing_locations">Shared folders</string>
@@ -1094,6 +1371,7 @@ When set, users cannot change it.</string>
       <string id="updates_check_help">Looks for a new version on the project&apos;s GitHub page once a day, and offers it in the title bar.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="updates_check">Check for updates</string>
@@ -1102,6 +1380,7 @@ When set, users cannot change it.</string>
 
 Default: auto
 Allowed: auto, en, pt-PT, de, fr
+Example: en (English (UK))
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ui_language_recommended">Display language</string>
@@ -1109,12 +1388,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: auto
 Allowed: auto, dark, light, high_contrast
+Example: dark (Dark)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ui_theme_recommended">Colour theme</string>
       <string id="ui_reduced_motion_recommended_help">Turns off interface animations. The operating system setting is always honoured as well.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ui_reduced_motion_recommended">Reduce motion</string>
@@ -1122,12 +1403,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: ask
 Allowed: ask, tray, quit
+Example: tray (Keep running in the tray)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ui_close_to_tray_recommended">When the window is closed</string>
       <string id="ui_reduced_transparency_recommended_help">Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ui_reduced_transparency_recommended">Reduce transparency</string>
@@ -1135,6 +1418,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 110
 Allowed: 80 to 200
+Example: 110
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ui_text_scale_percent_recommended">Text size</string>
@@ -1142,6 +1426,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="terminal_font_family_recommended_help">Font used in terminals.
 
 Default: JetBrains Mono
+Example: Cascadia Mono
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_font_family_recommended">Terminal font</string>
@@ -1149,6 +1434,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 13
 Allowed: 6 to 72
+Example: 13
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_font_size_recommended">Terminal font size</string>
@@ -1156,6 +1442,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 100000
 Allowed: 0 to 1000000
+Example: 100000
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_scrollback_lines_recommended">Scrollback lines</string>
@@ -1163,42 +1450,49 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: block
 Allowed: block, bar, underline
+Example: bar (Bar)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_cursor_shape_recommended">Cursor shape</string>
       <string id="terminal_cursor_blink_recommended_help">Makes the terminal cursor blink.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_cursor_blink_recommended">Blinking cursor</string>
       <string id="terminal_theme_recommended_help">Colours used in terminals. Auto matches the interface theme.
 
 Default: auto
+Example: Yard Night
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_theme_recommended">Terminal colour scheme</string>
       <string id="terminal_copy_on_select_recommended_help">Copies text to the clipboard as soon as it is selected.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_copy_on_select_recommended">Copy on select</string>
       <string id="terminal_right_click_paste_recommended_help">Pastes the clipboard when the right mouse button is pressed, instead of opening a menu.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_right_click_paste_recommended">Paste with right click</string>
       <string id="terminal_warn_multiline_paste_recommended_help">Asks for confirmation before pasting text that has more than one line.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_warn_multiline_paste_recommended">Warn before pasting several lines</string>
       <string id="terminal_detect_dangerous_paste_recommended_help">Asks for confirmation before pasting text that looks like a destructive command or hides control characters.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_detect_dangerous_paste_recommended">Warn about dangerous pastes</string>
@@ -1206,12 +1500,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 0
 Allowed: 0 to 5000
+Example: 0
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_paste_delay_ms_recommended">Delay between pasted lines (ms)</string>
       <string id="terminal_bracketed_paste_recommended_help">Marks pasted text so that programs supporting it do not run it as typed input.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_bracketed_paste_recommended">Bracketed paste</string>
@@ -1219,54 +1515,63 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: visual
 Allowed: none, visual, sound
+Example: sound (Sound)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_bell_recommended">Terminal bell</string>
       <string id="terminal_word_delimiters_recommended_help">Characters that end a word when double-clicking to select.
 
 Default:  \t()[]{}&lt;&gt;&apos;&quot;,;|
+Example:  ()[]{}&lt;&gt;&quot;,;|:
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_word_delimiters_recommended">Word delimiters</string>
       <string id="terminal_bold_is_bright_recommended_help">Uses the bright variant of a colour for bold text.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_bold_is_bright_recommended">Show bold text in bright colours</string>
       <string id="terminal_ligatures_recommended_help">Joins character sequences into ligatures when the font has them.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_ligatures_recommended">Font ligatures</string>
       <string id="terminal_keyword_highlighting_recommended_help">Colours words such as &quot;error&quot; and &quot;warning&quot;, and addresses, in terminal output. Turned off by policy, no host or session can turn it on.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_keyword_highlighting_recommended">Highlight keywords</string>
       <string id="terminal_highlight_profile_recommended_help">The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation&apos;s profile as managed:&lt;id&gt;, or a person&apos;s own. Set by policy, hosts and sessions can&apos;t choose another. An id that isn&apos;t a profile means standard.
 
 Default: standard
+Example: cisco_ios
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_highlight_profile_recommended">Highlighting profile</string>
       <string id="terminal_highlight_custom_profiles_recommended_help">Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation&apos;s are used.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_highlight_custom_profiles_recommended">Highlighting profiles of one&apos;s own</string>
       <string id="terminal_highlight_import_recommended_help">Whether highlighting profiles may be imported from files.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_highlight_import_recommended">Import highlighting profiles</string>
       <string id="terminal_highlight_export_recommended_help">Whether highlighting profiles may be exported to files.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_highlight_export_recommended">Export highlighting profiles</string>
@@ -1274,24 +1579,28 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: write
 Allowed: off, write, read_write
+Example: read_write (Copy and paste)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_osc52_clipboard_recommended">Clipboard access by remote programs</string>
       <string id="terminal_hyperlinks_recommended_help">Makes links in terminal output clickable.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_hyperlinks_recommended">Clickable links</string>
       <string id="terminal_activity_marker_recommended_help">Shows a marker on background tabs that have new output.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_activity_marker_recommended">Mark tabs with new output</string>
       <string id="terminal_confirm_close_running_recommended_help">Asks before closing a tab whose session is still running.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_confirm_close_running_recommended">Confirm before closing a running session</string>
@@ -1299,24 +1608,28 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="terminal_log_output_recommended_help">Saves the output of every terminal to a file.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_log_output_recommended">Log terminal output</string>
       <string id="terminal_log_folder_recommended_help">Folder for terminal logs. Empty uses the Shellglow data folder.
 
 Default: empty
+Example: D:\Shellglow\Logs
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_log_folder_recommended">Terminal log folder</string>
       <string id="terminal_log_timestamps_recommended_help">Adds the time to each logged line.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_log_timestamps_recommended">Timestamps in terminal logs</string>
       <string id="logs_sessions_enabled_recommended_help">Keeps a local list of the sessions that were opened, for History.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="logs_sessions_enabled_recommended">Keep session logs</string>
@@ -1324,6 +1637,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 90
 Allowed: 0 to 3650
+Example: 90
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="logs_retention_days_recommended">Delete logs after (days)</string>
@@ -1331,6 +1645,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 0
 Allowed: 0 to 3650
+Example: 0
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="logs_min_keep_days_recommended">Keep logs at least (days)</string>
@@ -1338,6 +1653,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 2048
 Allowed: 0 to 1000000
+Example: 2048
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="logs_space_mb_recommended">Space for all logs (MB)</string>
@@ -1345,6 +1661,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: delete_oldest
 Allowed: delete_oldest, stop
+Example: stop (Stop recording)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="logs_when_full_recommended">When the space is full</string>
@@ -1353,12 +1670,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 60
 Allowed: 0 to 86400
+Example: 60
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_keepalive_secs_recommended">Keep-alive interval (seconds)</string>
       <string id="ssh_auto_reconnect_recommended_help">Reconnects when a connection drops.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_auto_reconnect_recommended">Reconnect automatically</string>
@@ -1366,42 +1685,57 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 60
 Allowed: 1 to 3600
+Example: 60
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_reconnect_max_delay_secs_recommended">Longest wait between reconnects (seconds)</string>
       <string id="ssh_post_quantum_recommended_help">Prefers key exchange methods that resist future quantum computers.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_post_quantum_recommended">Post-quantum key exchange</string>
       <string id="ssh_kex_recommended_help">SSH key exchange methods Shellglow may offer. Policy can only remove methods. The SHA-1 ones are offered only to hosts that allow older algorithms.
 
 Default: mlkem768x25519-sha256, curve25519-sha256, curve25519-sha256@libssh.org, diffie-hellman-group-exchange-sha256, diffie-hellman-group18-sha512, diffie-hellman-group17-sha512, diffie-hellman-group16-sha512, diffie-hellman-group15-sha512, diffie-hellman-group14-sha256, diffie-hellman-group-exchange-sha1, diffie-hellman-group14-sha1, diffie-hellman-group1-sha1
+Enter each entry on its own line. Example:
+mlkem768x25519-sha256
+curve25519-sha256
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ssh_kex_recommended">Key exchange methods allowed</string>
       <string id="ssh_ciphers_recommended_help">SSH ciphers Shellglow may offer. Policy can only remove ciphers. The CBC ones are offered only to hosts that allow older algorithms.
 
 Default: chacha20-poly1305@openssh.com, aes256-gcm@openssh.com, aes256-ctr, aes192-ctr, aes128-ctr, aes256-cbc, aes128-cbc
+Enter each entry on its own line. Example:
+chacha20-poly1305@openssh.com
+aes256-gcm@openssh.com
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ssh_ciphers_recommended">Ciphers allowed</string>
       <string id="ssh_host_key_algorithms_recommended_help">Kinds of server key Shellglow may accept. Policy can only remove kinds. ssh-rsa (RSA with SHA-1) is offered only to hosts that allow older algorithms.
 
 Default: ssh-ed25519, ecdsa-sha2-nistp256, ecdsa-sha2-nistp384, ecdsa-sha2-nistp521, rsa-sha2-512, rsa-sha2-256, ssh-rsa
+Enter each entry on its own line. Example:
+ssh-ed25519
+rsa-sha2-512
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ssh_host_key_algorithms_recommended">Host key types allowed</string>
       <string id="ssh_macs_recommended_help">SSH message authentication codes Shellglow may offer. Policy can only remove them. hmac-sha1 is offered only to hosts that allow older algorithms.
 
 Default: hmac-sha2-512-etm@openssh.com, hmac-sha2-256-etm@openssh.com, hmac-sha2-512, hmac-sha2-256, hmac-sha1
+Enter each entry on its own line. Example:
+hmac-sha2-512-etm@openssh.com
+hmac-sha2-256-etm@openssh.com
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ssh_macs_recommended">Message checks (MACs) allowed</string>
       <string id="ssh_allow_legacy_algorithms_recommended_help">Lets users turn on old, weaker algorithms for hosts that need them.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_allow_legacy_algorithms_recommended">Allow legacy algorithms</string>
@@ -1409,6 +1743,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: ask
 Allowed: ask, accept_new, strict
+Example: accept_new (Trust new servers)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_strict_host_keys_recommended">Unknown host keys</string>
@@ -1416,30 +1751,35 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: system
 Allowed: off, system
+Example: off (Off)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_agent_recommended">SSH agent</string>
       <string id="ssh_agent_forwarding_recommended_help">Lets remote hosts use keys from the local agent.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_agent_forwarding_recommended">Forward the SSH agent</string>
       <string id="ssh_x11_forwarding_recommended_help">Shows remote graphical programs on an X server installed on this computer.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_x11_forwarding_recommended">X11 forwarding</string>
       <string id="ssh_compression_recommended_help">Compresses SSH traffic. Useful on slow links.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_compression_recommended">Compression</string>
       <string id="ssh_monitoring_recommended_help">Shows processor, memory, disk and network use of the connected host.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_monitoring_recommended">Remote monitoring</string>
@@ -1447,6 +1787,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 5
 Allowed: 1 to 3600
+Example: 5
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_monitoring_interval_secs_recommended">Monitoring interval (seconds)</string>
@@ -1454,7 +1795,25 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="sessions_allowed_protocols_recommended_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
 Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser
-Allowed: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser
+Allowed, each written exactly as shown:
+ssh
+sftp
+local_shell
+wsl
+telnet
+rlogin
+serial
+mosh
+ftp
+s3
+rdp
+vnc
+browser
+Enter each entry on its own line. Example:
+ssh
+sftp
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sessions_allowed_protocols_recommended">Allowed session types</string>
@@ -1462,6 +1821,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="sftp_enabled_recommended_help">Allows the file browser and SFTP transfers.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sftp_enabled_recommended">Allow SFTP</string>
@@ -1469,30 +1829,35 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 4
 Allowed: 1 to 32
+Example: 4
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sftp_max_parallel_recommended">Parallel transfers</string>
       <string id="sftp_preserve_dates_recommended_help">Keeps modification dates when transferring files.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sftp_preserve_dates_recommended">Keep file dates</string>
       <string id="sftp_confirm_overwrite_recommended_help">Asks before replacing a file that already exists.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sftp_confirm_overwrite_recommended">Confirm before overwriting</string>
       <string id="sftp_show_hidden_recommended_help">Shows hidden files in the file browser.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sftp_show_hidden_recommended">Show hidden files</string>
       <string id="sftp_follow_terminal_recommended_help">Moves the file browser to the folder the terminal is in.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sftp_follow_terminal_recommended">Follow the terminal folder</string>
@@ -1500,18 +1865,21 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="forwarding_enabled_recommended_help">Allows local, remote and dynamic SSH port forwarding.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="forwarding_enabled_recommended">Allow port forwarding</string>
       <string id="forwarding_allow_non_loopback_bind_recommended_help">Allows forwarded ports to listen on addresses other computers can reach.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="forwarding_allow_non_loopback_bind_recommended">Allow forwards reachable from the network</string>
       <string id="forwarding_auto_start_recommended_help">Starts saved port forwards that are marked to start with the application.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="forwarding_auto_start_recommended">Start saved forwards automatically</string>
@@ -1519,12 +1887,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="snippets_enabled_recommended_help">Allows saved commands.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="snippets_enabled_recommended">Allow snippets</string>
       <string id="macros_enabled_recommended_help">Allows recording and replaying of keystrokes.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="macros_enabled_recommended">Allow macros</string>
@@ -1532,6 +1902,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="history_enabled_recommended_help">Keeps a local history of connections and commands.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="history_enabled_recommended">Keep connection and command history</string>
@@ -1539,18 +1910,21 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="tools_port_scanner_recommended_help">Allows scanning a host for open ports.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="tools_port_scanner_recommended">Allow the port scanner</string>
       <string id="tools_network_scanner_recommended_help">Allows scanning a network for hosts.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="tools_network_scanner_recommended">Allow the network scanner</string>
       <string id="tools_wake_on_lan_recommended_help">Allows sending Wake-on-LAN packets.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="tools_wake_on_lan_recommended">Allow Wake-on-LAN</string>
@@ -1558,78 +1932,91 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="servers_enabled_recommended_help">Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_enabled_recommended">Enable local servers</string>
       <string id="servers_allow_non_loopback_recommended_help">When off, only programs on this computer can reach your servers.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_allow_non_loopback_recommended">Let other computers connect</string>
       <string id="servers_http_recommended_help">Lets you start it from Local Servers. It shares a folder as a web page.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_http_recommended">Enable the HTTP server</string>
       <string id="servers_tftp_recommended_help">Lets you start it from Local Servers. It sends files to network devices.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_tftp_recommended">Enable the TFTP server</string>
       <string id="servers_ftp_recommended_help">Lets you start it from Local Servers. It shares a folder over FTP.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_ftp_recommended">Enable the FTP server</string>
       <string id="servers_ssh_recommended_help">Lets you start it from Local Servers. It shares a folder over SFTP.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_ssh_recommended">Enable the SSH server</string>
       <string id="servers_telnet_recommended_help">Lets you start it from Local Servers. It opens a terminal on this computer, unencrypted.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_telnet_recommended">Enable the Telnet server</string>
       <string id="servers_cron_recommended_help">Lets you start it from Local Servers. It runs commands at set times.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_cron_recommended">Enable the scheduler</string>
       <string id="servers_dhcp_recommended_help">Lets you start it from Local Servers. It hands addresses to devices on your network.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_dhcp_recommended">Enable the DHCP server</string>
       <string id="servers_dns_recommended_help">Lets you start it from Local Servers. It answers names from a list.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_dns_recommended">Enable the DNS server</string>
       <string id="servers_iperf_recommended_help">Lets you start it from Local Servers. Another Shellglow can measure the network with it.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_iperf_recommended">Enable the speed test server</string>
       <string id="servers_ntp_recommended_help">Lets you start it from Local Servers. It tells devices this computer&apos;s time.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_ntp_recommended">Enable the NTP server</string>
       <string id="servers_syslog_recommended_help">Lets you start it from Local Servers. Devices send it their log lines, which are kept in a file.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="servers_syslog_recommended">Enable the syslog server</string>
@@ -1638,12 +2025,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 15
 Allowed: 0 to 1440
+Example: 15
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_auto_lock_minutes_recommended">Lock the vault after (minutes)</string>
       <string id="vault_pin_first_open_recommended_help">Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_pin_first_open_recommended">Ask for the master password the first time Shellglow opens</string>
@@ -1651,30 +2040,35 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 12
 Allowed: 1 to 720
+Example: 12
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_pin_max_hours_recommended">Ask for the master password again after (hours)</string>
       <string id="vault_pin_never_expires_recommended_help">The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_pin_never_expires_recommended">Never expire</string>
       <string id="vault_require_user_binding_recommended_help">Refuses to create or open a vault that isn&apos;t tied to the signed-in account. Turn off only where the computer has no way to tie it.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_require_user_binding_recommended">Tie the vault to the signed-in account</string>
       <string id="vault_allow_os_unlock_recommended_help">Allows opening the vault with the signed-in account alone, without the master password.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_allow_os_unlock_recommended">Allow unlocking with the account</string>
       <string id="vault_allow_recovery_code_recommended_help">Offers a recovery code when a vault is made. It opens the vault on any computer, for when the password or the account is lost.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_allow_recovery_code_recommended">Allow a recovery code</string>
@@ -1682,6 +2076,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: rfc9106-first
 Allowed: rfc9106-first, rfc9106-second
+Example: rfc9106-second (RFC 9106 second option (64 MiB))
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_kdf_profile_recommended">Master password hardening</string>
@@ -1689,12 +2084,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 10
 Allowed: 10 to 128
+Example: 10
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_min_password_length_recommended">Shortest master password</string>
       <string id="vault_allow_pin_recommended_help">Allows a PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault, and beside it, encrypted, when it may open Shellglow at start.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_allow_pin_recommended">Allow a PIN</string>
@@ -1702,6 +2099,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 4
 Allowed: 4 to 12
+Example: 4
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_pin_min_length_recommended">Shortest PIN</string>
@@ -1709,62 +2107,96 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 5
 Allowed: 1 to 10
+Example: 5
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_pin_attempts_recommended">Wrong PINs allowed</string>
       <string id="vault_app_lock_recommended_help">Hides the whole application, not only the secrets, while the vault is locked.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_app_lock_recommended">Lock the application with the vault</string>
       <string id="vault_providers_recommended_help">Where passwords may be read from.
 
 Default: vault
-Allowed: vault, onepassword, protonpass, passbolt, bitwarden, keepassxc
+Allowed, each written exactly as shown:
+vault
+onepassword
+protonpass
+passbolt
+bitwarden
+keepassxc
+Enter each entry on its own line. Example:
+vault
+onepassword
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_providers_recommended">Password managers</string>
       <string id="vault_require_external_provider_recommended_help">Passwords are never kept in Shellglow&apos;s own vault: hosts read them from a password manager, or ask each time.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_require_external_provider_recommended">Require a password manager</string>
       <string id="vault_required_providers_recommended_help">Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed.
 
 Default: empty
-Allowed: vault, onepassword, protonpass, passbolt, bitwarden, keepassxc
+Allowed, each written exactly as shown:
+vault
+onepassword
+protonpass
+passbolt
+bitwarden
+keepassxc
+Enter each entry on its own line. Example:
+vault
+onepassword
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_required_providers_recommended">Password sources hosts must use</string>
       <string id="vault_onepassword_accounts_recommended_help">Sign-in addresses (acme.1password.com) or account ids. Empty allows every account.
 
 Default: empty
+Enter each entry on its own line. Example:
+acme.1password.com
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_onepassword_accounts_recommended">Allowed 1Password accounts</string>
       <string id="vault_onepassword_vaults_recommended_help">Vault ids or names. A name allows any vault of that name, also one a person renames to it: list ids for a strict limit. A reference is checked as written, so list both when hosts use either. Empty allows every vault.
 
 Default: empty
+Enter each entry on its own line. Example:
+Engineering
+ckq3x7v2m5n8p4r6t9w1y0z2ab
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_onepassword_vaults_recommended">Allowed 1Password vaults</string>
       <string id="vault_protonpass_vaults_recommended_help">Share ids, as in pass://share/item/field. Empty allows every vault.
 
 Default: empty
+Enter each entry on its own line. Example:
+Lq6vT1pK0b8xYwZ2rN4mJ7sQ9cE3hF5g
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_protonpass_vaults_recommended">Allowed Proton Pass vaults</string>
       <string id="vault_passbolt_address_recommended_help">The https address of the Passbolt server passwords are read from. The account&apos;s key and passphrase are kept in the built-in vault, never here.
 
 Default: empty
+Example: https://passbolt.example.com
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_passbolt_address_recommended">Passbolt address</string>
       <string id="secrets_allow_installers_recommended_help">When a password manager&apos;s program is missing (Proton Pass&apos;s pass-cli), offers to run its maker&apos;s official installer in a terminal tab the person watches, after asking. Off hides that offer; the installation page and the command are still shown.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="secrets_allow_installers_recommended">Offer to install a password manager&apos;s program</string>
@@ -1772,6 +2204,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 0
 Allowed: 0 to 86400
+Example: 0
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_provider_cache_seconds_recommended">Keep passwords from password managers</string>
@@ -1779,6 +2212,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 3600
 Allowed: 0 to 86400
+Example: 3600
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="vault_max_cache_seconds_recommended">Longest time passwords from password managers are kept</string>
@@ -1786,6 +2220,7 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: ask
 Allowed: ask, always, never
+Example: always (Always)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_save_passwords_recommended">Save passwords</string>
@@ -1793,6 +2228,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="hosts_managed_source_recommended_help">Where the organisation&apos;s host list is: an https:// address, a local path or a shared folder (never http://). It follows policy/managed-hosts.schema.json and shows read-only under Managed by your organisation. Empty shows none.
 
 Default: empty
+Example: https://intranet.example.com/shellglow/hosts.json
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="hosts_managed_source_recommended">Managed host directory</string>
@@ -1800,24 +2236,28 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 60
 Allowed: 5 to 10080
+Example: 60
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="hosts_managed_refresh_minutes_recommended">Managed host directory refresh</string>
       <string id="hosts_check_reachability_recommended_help">Now and then, Shellglow opens one connection to each saved host&apos;s port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer&apos;s shells are never checked.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="hosts_check_reachability_recommended">Show which hosts are offline</string>
       <string id="hosts_hide_offline_recommended_help">Leaves hosts that don&apos;t answer out of the Hosts page. Set with Hide offline on that page.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="hosts_hide_offline_recommended">Hide offline hosts</string>
       <string id="hosts_hide_grouped_recommended_help">Hosts in a group show only inside their group, also while searching or filtering by tag. Set with Hide grouped on the Hosts page.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="hosts_hide_grouped_recommended">Hide grouped hosts</string>
@@ -1825,6 +2265,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="ai_access_enabled_recommended_help">Lets AI tools use Shellglow through MCP.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_enabled_recommended">Allow AI access</string>
@@ -1832,37 +2273,83 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: ask
 Allowed: off, read, ask, ask_once, allow
+Example: ask_once (Ask once per session)
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_max_mode_recommended">Highest AI permission</string>
       <string id="ai_access_allowed_tools_recommended_help">What AI tools may use. * means everything. Empty means nothing.
 
 Default: *
+Enter each entry on its own line. Example:
+list_hosts
+read_terminal
+run_command
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tools_recommended">AI tools allowed</string>
       <string id="ai_access_allowed_tiers_recommended_help">read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files.
 
 Default: read, act, transfer
-Allowed: read, act, transfer
+Allowed, each written exactly as shown before the = sign:
+read = Read
+act = Act
+transfer = Transfer
+Enter each entry on its own line. Example:
+read
+act
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers_recommended">Kinds of AI tools allowed</string>
+      <string id="ai_access_allowed_programs_recommended_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
+
+Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in &apos;AI apps that AI Assist may use&apos; it is written with an underscore (claude_code). This list doesn&apos;t limit assistants on the web: to allow only the programs listed, also set &apos;Allow assistants on the web&apos; (ai_access.web_allowed) to Disabled. AI Assist has its own list, &apos;AI apps that AI Assist may use&apos;. Programs are told apart by a key in their own settings, which other software run by the same user can read: the list keeps out programs that aren&apos;t approved, but is no protection against hostile software.
+
+Default: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
+Allowed, each written exactly as shown before the = sign:
+claude-code = Claude Code
+claude = Claude Desktop
+codex = Codex
+cursor = Cursor
+gemini = Gemini CLI
+lmstudio = LM Studio
+vscode = VS Code
+windsurf = Windsurf
+other = Other programs
+Enter each entry on its own line. Example:
+claude-code
+claude
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
+
+It can only make the user&apos;s own choice stricter.</string>
+      <string id="ai_access_allowed_programs_recommended">AI programs allowed</string>
       <string id="ai_access_local_folders_recommended_help">Uploads must come from, and downloads go into, one of these folders. Empty means none.
 
 Default: empty
+Enter each entry on its own line. Example:
+C:\AI transfers
+/srv/ai-transfers
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_local_folders_recommended">Folders on this computer AI may send from and fetch to</string>
       <string id="ai_access_allowed_hosts_recommended_help">Hosts AI tools may reach. * means every host. Empty means none.
 
 Default: *
+Enter each entry on its own line. Example:
+*.prod.example.com
+10.20.0.*
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_hosts_recommended">Hosts AI may reach</string>
       <string id="ai_access_denied_commands_recommended_help">Commands AI tools may never run. * matches any text.
 
 Default: empty
+Enter each entry on its own line. Example:
+rm -rf *
+shutdown
+reboot
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_denied_commands_recommended">Commands AI may never run</string>
@@ -1870,18 +2357,21 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: 525600
 Allowed: 1 to 525600
+Example: 525600
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_max_session_minutes_recommended">Turn AI access off after (minutes)</string>
       <string id="notices_ai_questions_recommended_help">Shows a notification of the system when an AI program asks for something and Shellglow isn&apos;t in front. The question is answered in Shellglow.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="notices_ai_questions_recommended">Tell me when an AI program is waiting</string>
       <string id="ai_access_web_allowed_recommended_help">Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_web_allowed_recommended">Allow assistants on the web</string>
@@ -1889,6 +2379,7 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: 47821
 Allowed: 1024 to 65535
+Example: 47821
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_web_port_recommended">Port for assistants on the web</string>
@@ -1896,31 +2387,49 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="ai_assist_enabled_recommended_help">Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_enabled_recommended">AI Assist in the terminal</string>
       <string id="ai_assist_allowed_providers_recommended_help">The AI apps that AI Assist may send to. Policy can only remove apps.
 
+Here Claude Code is written with an underscore (claude_code); in &apos;AI programs allowed&apos; it is written with a hyphen (claude-code). Claude Desktop has no value here, because AI Assist can&apos;t use it.
+
 Default: claude_code, codex, gemini, ollama, ollama_cloud
-Allowed: claude_code, codex, gemini, ollama, ollama_cloud
+Allowed, each written exactly as shown before the = sign:
+claude_code = Claude Code
+codex = Codex
+gemini = Gemini CLI
+ollama = Ollama on this computer
+ollama_cloud = Ollama cloud models
+Enter each entry on its own line. Example:
+claude_code
+codex
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_allowed_providers_recommended">AI apps that AI Assist may use</string>
       <string id="ai_assist_allowed_models_recommended_help">Models as app:model, for example ollama:qwen2.5-coder. * matches any text. Empty means none.
 
 Default: *
+Enter each entry on its own line. Example:
+ollama:qwen2.5-coder
+claude_code:*
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_allowed_models_recommended">Models AI Assist may use</string>
       <string id="ai_assist_autocomplete_recommended_help">Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_autocomplete_recommended">Suggestions as you type</string>
       <string id="ai_assist_remarks_recommended_help">Shows a short note under the line when a command looks wrong or failed.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_remarks_recommended">Remarks under the line</string>
@@ -1928,18 +2437,21 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: 10
 Allowed: 0 to 200
+Example: 10
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_context_lines_recommended">Lines of output sent with a request</string>
       <string id="ai_assist_per_host_opt_in_recommended_help">AI Assist works only on the hosts you pick below. The robot button in a terminal&apos;s toolbar adds or removes that terminal&apos;s host. The local terminal counts as one.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_per_host_opt_in_recommended">Only on hosts I choose</string>
       <string id="ai_assist_log_content_recommended_help">Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_log_content_recommended">Keep what was sent in the AI record</string>
@@ -1947,18 +2459,21 @@ It can only make the user&apos;s own choice stricter.</string>
 
 Default: none
 Allowed: none, claude_code, codex, gemini, ollama, ollama_cloud
+Example: claude_code (Claude Code)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_provider_recommended">AI app</string>
       <string id="ai_assist_model_recommended_help">The model the AI app uses. Empty uses the app&apos;s own choice.
 
 Default: empty
+Example: qwen2.5-coder
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_model_recommended">Model</string>
       <string id="ai_assist_effort_recommended_help">How hard the model thinks, where the app and model let it be chosen. Empty uses the app&apos;s own choice.
 
 Default: empty
+Example: high
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_effort_recommended">Reasoning effort</string>
@@ -1966,6 +2481,9 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="keyboard_shortcuts_recommended_help">Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can&apos;t be changed. Settings, Keyboard shortcuts lists the actions.
 
 Default: empty
+Enter each entry on its own line. Example:
+app.palette=Ctrl+Shift+P
+app.hosts=
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="keyboard_shortcuts_recommended">Changed keyboard shortcuts</string>
@@ -1973,6 +2491,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: right
 Allowed: right, end, alt_right
+Example: end (End)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_accept_key_recommended">Key that takes a suggestion</string>
@@ -1980,6 +2499,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: ctrl_right
 Allowed: ctrl_right, alt_f, none
+Example: alt_f (Alt+F)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_accept_word_key_recommended">Key that takes one word</string>
@@ -1987,6 +2507,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: escape
 Allowed: escape, none
+Example: none (None)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_dismiss_key_recommended">Key that closes a remark</string>
@@ -1994,6 +2515,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: ctrl_shift_i
 Allowed: ctrl_shift_i, ctrl_alt_i, none
+Example: ctrl_alt_i (Ctrl+Alt+I)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_toggle_shortcut_recommended">Shortcut that turns AI Assist on or off</string>
@@ -2001,12 +2523,16 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="sharing_enabled_recommended_help">Allows saving hosts and snippets to shared folders. Secrets are never included.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sharing_enabled_recommended">Allow sharing</string>
       <string id="sharing_locations_recommended_help">Folders that may be used for sharing. Empty allows any folder.
 
 Default: empty
+Enter each entry on its own line. Example:
+\\fileserver\shared\shellglow
+/srv/shared
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sharing_locations_recommended">Shared folders</string>
@@ -2014,6 +2540,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="updates_check_recommended_help">Looks for a new version on the project&apos;s GitHub page once a day, and offers it in the title bar.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="updates_check_recommended">Check for updates</string>
@@ -2333,6 +2860,10 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="ai_access_allowed_tiers">
         <text>Kinds of AI tools allowed, one on each line:</text>
         <multiTextBox refId="ai_access_allowed_tiers_value" defaultHeight="8" />
+      </presentation>
+      <presentation id="ai_access_allowed_programs">
+        <text>AI programs allowed, one on each line:</text>
+        <multiTextBox refId="ai_access_allowed_programs_value" defaultHeight="8" />
       </presentation>
       <presentation id="ai_access_local_folders">
         <text>Folders on this computer AI may send from and fetch to, one on each line:</text>
@@ -2730,6 +3261,10 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="ai_access_allowed_tiers_recommended">
         <text>Kinds of AI tools allowed, one on each line:</text>
         <multiTextBox refId="ai_access_allowed_tiers_recommended_value" defaultHeight="8" />
+      </presentation>
+      <presentation id="ai_access_allowed_programs_recommended">
+        <text>AI programs allowed, one on each line:</text>
+        <multiTextBox refId="ai_access_allowed_programs_recommended_value" defaultHeight="8" />
       </presentation>
       <presentation id="ai_access_local_folders_recommended">
         <text>Folders on this computer AI may send from and fetch to, one on each line:</text>

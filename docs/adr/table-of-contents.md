@@ -40,4 +40,5 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0034](0034-themed-windows-setup-program.md) | A themed Windows setup program in place of the MSI | Accepted |
 | [0035](0035-vault-credential-text.md) | Unicode input for vault passwords and PINs | Accepted |
 | [0036](0036-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Accepted |
-| [0038](0038-highlighting-profiles.md) | Highlighting profiles a person and an organisation can change | Proposed |
+| [0037](0037-ai-access-programs-policy-allows.md) | Policy can choose which AI programs may use AI access | Accepted |
+| [0054](0054-highlighting-profiles.md) | Highlighting profiles a person and an organisation can change | Proposed |
