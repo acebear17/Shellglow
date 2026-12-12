@@ -14,6 +14,8 @@ Darunter listet die Seite Ihre **Gruppen**, Ihre **Hosts**, die Shells von **Die
 
 Klicken Sie auf einen Host, um sich zu verbinden. Der Punkt an einem Host ist derselbe wie der Punkt an seinem Tab: grün, wenn er gerade verbunden ist, gelb, während er sich verbindet oder es erneut versucht, und rot, wenn seine Sitzung keine Verbindung herstellen konnte oder die Verbindung abgebrochen ist. Ein ausgegrautes Symbol bedeutet, dass der Host nicht antwortet (siehe [Nicht erreichbare Hosts](#hosts-offline)), und ein Stern bedeutet, dass er ein Favorit ist. Die Stift-Schaltfläche öffnet den Host-Editor, und die Schaltfläche **Mehr** (oder ein Rechtsklick) öffnet ein Menü mit **Verbinden**, **Dateien auf diesem Host**, **Bearbeiten**, **Duplizieren**, **Favorit**, **Link kopieren** und **Löschen**. Ein gelöschter Host lässt sich einige Sekunden lang mit **Rückgängig** zurückholen.
 
+Mit der Tastatur geht **Tab** zu einer Liste von Karten, und die Pfeiltasten bewegen sich zwischen ihnen. **Eingabe** verbindet, und die **Menü**-Taste oder **Umschalt+F10** öffnet das Menü.
+
 Sie können auch von überall **Strg+Umschalt+H** drücken, um zu dieser Seite zurückzukehren.
 
 @index: Hosts; Hostliste; Adressbuch; Server; Verbindungen; Strg+Umschalt+H

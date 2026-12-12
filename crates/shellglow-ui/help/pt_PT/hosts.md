@@ -14,6 +14,8 @@ Mais abaixo, a página mostra os seus **Grupos**, os seus **Servidores**, as lin
 
 Clique num servidor para se ligar. O ponto num servidor é o mesmo do ponto no seu separador: verde quando está ligado agora, âmbar enquanto se liga ou tenta de novo, e vermelho quando a sessão não se conseguiu ligar ou a ligação caiu. Um ícone a cinzento significa que o servidor não responde (consulte [Servidores inacessíveis](#hosts-offline)), e uma estrela significa que é um favorito. O botão do lápis abre o editor do servidor, e o botão **Mais** (ou o botão direito do rato) abre um menu com **Ligar**, **Ficheiros neste servidor**, **Editar**, **Duplicar**, **Favorito**, **Copiar ligação** e **Eliminar**. Um servidor eliminado pode ser recuperado com **Anular** durante alguns segundos.
 
+Com o teclado, **Tab** vai para uma lista de cartões e as setas passam de um para outro. **Enter** liga, e a tecla **Menu** ou **Shift+F10** abre o menu.
+
 Também pode premir **Ctrl+Shift+H** em qualquer lado para voltar a esta página.
 
 @index: servidores; lista de servidores; livro de endereços; anfitriões; Ctrl+Shift+H

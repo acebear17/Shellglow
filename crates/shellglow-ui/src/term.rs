@@ -994,6 +994,19 @@ impl Ui {
             self.refresh_panes();
         });
     }
+    /// The menu of the tab in front, under it.
+    pub fn front_tab_menu(&self) {
+        let found = {
+            let st = self.state.borrow();
+            let at = st.at(self.win.get());
+            st.tabs.get(at).map(|t| (t.id.clone(), at))
+        };
+        let Some((id, at)) = found else { return };
+        let a = self.api();
+        // The strip is the title bar, so its foot is about where the bar ends.
+        self.pointer.set((a.get_strip_x() + a.get_slot() * at as f32, 40.0));
+        self.tab_menu(&id);
+    }
     pub fn tab_menu(&self, id: &str) {
         let mut items = Vec::new();
         let (session, title) = {

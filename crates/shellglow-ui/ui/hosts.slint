@@ -2,7 +2,7 @@
 import { Theme } from "theme.slint";
 import { Api, HostForm } from "api.slint";
 import { Icons } from "icons.slint";
-import { Button, IconButton, Field, Area, Toggle, Choice, Chip, Line, PageHead, Empty, Label, Icon, Dot } from "widgets.slint";
+import { Button, IconButton, Field, Area, Toggle, Choice, Chip, Line, PageHead, Empty, Label, Icon, Dot, Roving } from "widgets.slint";
 
 export global Tone {
     pure public function named(n: string) -> color {
@@ -143,6 +143,15 @@ export component HostsPage inherits Rectangle {
             property <length> hosts-y: Api.groups.length == 0 ? 0px : 30px * Theme.scale + group-rows * (tall + Theme.s2) + Theme.s3;
             property <length> local-y: hosts-y + (Api.hosts.length == 0 ? 0px : 30px * Theme.scale + ceil(Api.hosts.length / columns) * (tall + Theme.s2) + Theme.s3);
             property <length> history-y: local-y + (Api.local-hosts.length == 0 ? 0px : 30px * Theme.scale + ceil(Api.local-hosts.length / columns) * (tall + Theme.s2) + Theme.s3);
+            // Each grid is one stop for the keyboard; the arrows move between its cards (`Roving`).
+            property <int> group-at;
+            property <int> host-at;
+            property <int> local-at;
+            property <int> history-at;
+            function reveal(y: length, height: length) {
+                if (y + self.content-y < 0px) { self.content-y = min(0px, -y + Theme.s2); }
+                else if (y + height + self.content-y > self.height) { self.content-y = self.height - y - height - Theme.s2; }
+            }
             content-height: history-y + (Api.history-shown ? 30px * Theme.scale + max(1, ceil(Api.history.length / columns)) * (tall + Theme.s2) : 0px) + Theme.s5;
             if Api.groups.length > 0 : Label { x: Theme.s5; y: 0; height: 24px; text: @tr("Groups"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
             for g[i] in Api.groups : Rectangle {
@@ -157,9 +166,20 @@ export component HostsPage inherits Rectangle {
                 background: self.under ? Theme.tint : Theme.panel;
                 border-width: self.under ? 2px : 1px;
                 border-color: self.under ? Theme.accent : Theme.line;
-                Line {
+                group := Line {
                     width: 100%;
                     height: 100%;
+                    property <int> stop: clamp(flick.group-at, 0, Api.groups.length - 1);
+                    skipped: i != self.stop;
+                    covered: Api.menu-open || Api.prompt-open;
+                    property <bool> wanted: flick.group-at == i;
+                    changed wanted => { if (self.wanted) { self.take-focus(); } }
+                    changed focused => { if (self.focused) { flick.group-at = i; flick.reveal(parent.y, parent.height); } }
+                    key(e) => {
+                        if (Roving.to(e.text, i, Api.groups.length, flick.columns, 3) < 0) { return false; }
+                        flick.group-at = Roving.to(e.text, i, Api.groups.length, flick.columns, 3);
+                        true
+                    }
                     icon: Icons.folder;
                     title: g.name;
                     detail: g.count == 1 ? @tr("1 host") : @tr("{} hosts", g.count);
@@ -172,8 +192,8 @@ export component HostsPage inherits Rectangle {
                         alignment: end;
                         padding-top: (parent.height - 28px * Theme.scale) / 2;
                         spacing: Theme.s-hair;
-                        IconButton { icon: Icons.play; tip: @tr("Connect to all"); clicked => { Api.connect-group(g.id); } }
-                        IconButton { icon: Icons.edit; tip: @tr("Edit group"); clicked => { Api.edit-group(g.id); } }
+                        IconButton { skipped: i != group.stop; icon: Icons.play; tip: @tr("Connect to all"); clicked => { Api.connect-group(g.id); } }
+                        IconButton { skipped: i != group.stop; icon: Icons.edit; tip: @tr("Edit group"); clicked => { Api.edit-group(g.id); } }
                     }
                 }
             }
@@ -192,6 +212,17 @@ export component HostsPage inherits Rectangle {
                 card := Line {
                     width: 100%;
                     height: 100%;
+                    property <int> stop: clamp(flick.host-at, 0, Api.hosts.length - 1);
+                    skipped: i != self.stop;
+                    covered: Api.menu-open || Api.prompt-open;
+                    property <bool> wanted: flick.host-at == i;
+                    changed wanted => { if (self.wanted) { self.take-focus(); } }
+                    changed focused => { if (self.focused) { flick.host-at = i; flick.reveal(parent.y, parent.height); } }
+                    key(e) => {
+                        if (Roving.to(e.text, i, Api.hosts.length, flick.columns, 3) < 0) { return false; }
+                        flick.host-at = Roving.to(e.text, i, Api.hosts.length, flick.columns, 3);
+                        true
+                    }
                     // Carried onto a group (or a crumb above) and let go there, it goes into it; Escape takes it back.
                     // The editor's Group does the same from the keyboard.
                     carries: true;
@@ -224,11 +255,12 @@ export component HostsPage inherits Rectangle {
                     status: h.reach-note;
                     title: h.title;
                     detail: h.tags != "" ? h.detail + "  ·  " + h.tags : h.detail;
-                    dot: h.state < 0 ? transparent : Dot.tone(h.state);
+                    state: h.state < 0 ? -2 : h.state;
+                    state-name: Dot.name(h.state);
                     room: 70px * Theme.scale;
                     if h.favorite : Icon { x: parent.width - 96px * Theme.scale; source: Icons.star; tone: Theme.accent; size: 14px * Theme.scale; }
                     clicked => { Api.connect-host(h.id); }
-                    menu => { Api.host-menu(h.id); }
+                    menu(x, y) => { Api.point(self.absolute-position.x + x, self.absolute-position.y + y); Api.host-menu(h.id); }
                     HorizontalLayout {
                         x: parent.width - 72px * Theme.scale;
                         width: 64px * Theme.scale;
@@ -236,8 +268,8 @@ export component HostsPage inherits Rectangle {
                         padding-top: (parent.height - 28px * Theme.scale) / 2;
                         spacing: Theme.s-hair;
                         
-                        IconButton { icon: Icons.edit; tip: @tr("Edit"); clicked => { Api.edit-host(h.id); } }
-                        IconButton { icon: Icons.more; tip: @tr("More"); clicked => { Api.host-menu(h.id); } }
+                        IconButton { skipped: i != card.stop; icon: Icons.edit; tip: @tr("Edit"); clicked => { Api.edit-host(h.id); } }
+                        IconButton { skipped: i != card.stop; icon: Icons.more; tip: @tr("More"); clicked => { Api.host-menu(h.id); } }
                     }
                 }
             }
@@ -254,13 +286,25 @@ export component HostsPage inherits Rectangle {
                 Line {
                     width: 100%;
                     height: 100%;
+                    property <int> stop: clamp(flick.local-at, 0, Api.local-hosts.length - 1);
+                    skipped: i != self.stop;
+                    covered: Api.menu-open || Api.prompt-open;
+                    property <bool> wanted: flick.local-at == i;
+                    changed wanted => { if (self.wanted) { self.take-focus(); } }
+                    changed focused => { if (self.focused) { flick.local-at = i; flick.reveal(parent.y, parent.height); } }
+                    key(e) => {
+                        if (Roving.to(e.text, i, Api.local-hosts.length, flick.columns, 3) < 0) { return false; }
+                        flick.local-at = Roving.to(e.text, i, Api.local-hosts.length, flick.columns, 3);
+                        true
+                    }
                     icon: Icons.named(h.icon);
                     // Found on this computer: available, lit as an online host is (ADR 0028).
                     icon-tone: h.reach == 2 ? Theme.faint : h.reach == 1 ? Tone.named(h.tone) : Theme.soft;
                     status: h.reach-note;
                     title: h.title;
                     detail: h.detail;
-                    dot: h.state < 0 ? transparent : Dot.tone(h.state);
+                    state: h.state < 0 ? -2 : h.state;
+                    state-name: Dot.name(h.state);
                     clicked => { Api.connect-host(h.id); }
                 }
             }
@@ -279,12 +323,23 @@ export component HostsPage inherits Rectangle {
                 Line {
                     width: 100%;
                     height: 100%;
+                    property <int> stop: clamp(flick.history-at, 0, Api.history.length - 1);
+                    skipped: i != self.stop;
+                    covered: Api.menu-open || Api.prompt-open;
+                    property <bool> wanted: flick.history-at == i;
+                    changed wanted => { if (self.wanted) { self.take-focus(); } }
+                    changed focused => { if (self.focused) { flick.history-at = i; flick.reveal(parent.y, parent.height); } }
+                    key(e) => {
+                        if (Roving.to(e.text, i, Api.history.length, flick.columns, 3) < 0) { return false; }
+                        flick.history-at = Roving.to(e.text, i, Api.history.length, flick.columns, 3);
+                        true
+                    }
                     icon: Icons.named(h.icon);
                     icon-tone: Theme.soft;
                     title: h.title;
                     detail: h.detail;
                     clicked => { Api.connect-host(h.id); }
-                    menu => { Api.host-menu(h.id); }
+                    menu(x, y) => { Api.point(self.absolute-position.x + x, self.absolute-position.y + y); Api.host-menu(h.id); }
                 }
             }
         }

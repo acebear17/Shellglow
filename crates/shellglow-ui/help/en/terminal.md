@@ -25,6 +25,8 @@ You can change the font, colours, cursor and scrollback in [Settings](#settings)
 
 Every session opens in a tab along the title bar. A dot on the tab shows its state: green when connected, amber while connecting or trying again, red when it has ended. A tab with new output you haven't seen is shown in bold, with a small dot.
 
+A tab's mark has a shape as well as a colour: a full dot when connected, a ring while connecting or trying again, and a cross when it has ended. From the keyboard, **Tab** reaches the tab in front; **Left** and **Right** move along the tabs, **Enter** opens one, **F2** renames it, **Delete** closes it and **Shift+F10** opens its menu. In a terminal, which keeps those keys, find **Rename tab** and **Tab menu** with **Ctrl+K**, or give them keys in [Keyboard shortcuts](#shortcuts).
+
 #### Opening and closing
 
 - **Ctrl+T** or the **+** button (**New tab**) opens a new tab with your hosts, ready for you to pick one or type an address.
