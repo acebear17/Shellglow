@@ -1450,3 +1450,285 @@ async fn a_client_that_fails_badly_still_gives_back_its_place() {
     assert!(task.await.is_err());
     assert!(shares.admit(far).is_some());
 }
+
+/// Says whether a port could be listened on anew each time the firewall is asked to change: only when nothing
+/// listens there any more.
+struct PortWatch {
+    at: SocketAddr,
+    free: Mutex<Vec<bool>>,
+}
+
+impl firewall::Runner for PortWatch {
+    fn run(&self, _: std::process::Command, _: Option<&str>) -> std::io::Result<firewall::Ran> {
+        self.free.lock().unwrap().push(std::net::TcpListener::bind(self.at).is_ok());
+        Ok(firewall::Ran { code: Some(0), out: String::new(), err: String::new() })
+    }
+    fn read(&self, _: &Path) -> std::io::Result<String> {
+        Err(std::io::ErrorKind::NotFound.into())
+    }
+    fn exists(&self, _: &Path) -> bool {
+        false
+    }
+}
+
+/// A keeper for Windows' ways whose firewall is `runner`.
+fn windows_keeper(runner: Arc<dyn firewall::Runner>, place: &Place) -> Arc<firewall::Keeper> {
+    Arc::new(firewall::Keeper::new(
+        runner,
+        firewall::Os::Windows,
+        PathBuf::from(r"C:\Apps\shellglow.exe"),
+        place.0.join("firewall-openings.txt"),
+    ))
+}
+
+/// What a start for other computers leaves: the firewall asked for `port`, and the lease given.
+async fn leased(keeper: &Arc<firewall::Keeper>, kind: ServerKind, port: u16) -> firewall::Lease {
+    let (k, epoch) = (keeper.clone(), keeper.epoch());
+    let opened = tokio::task::spawn_blocking(move || k.open(kind, port, epoch)).await.unwrap().unwrap();
+    assert_eq!(opened.reach, firewall::Reach::Opened);
+    opened.lease
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn letting_no_one_connect_stops_the_servers_before_the_firewall_closes() {
+    let place = Place::new();
+    let mut server = run(place.config(ServerKind::Http)).await;
+    let at = server.addr();
+    let watch = Arc::new(PortWatch { at, free: Mutex::default() });
+    let keeper = windows_keeper(watch.clone(), &place);
+    server.lease = Some(leased(&keeper, ServerKind::Http, at.port()).await);
+    // The server listened while its rule was made.
+    assert_eq!(*watch.free.lock().unwrap(), [false]);
+    assert_eq!(stop_then_close(vec![Arc::new(server)], keeper.clone()).await, Ok(()));
+    // By the time the rules (the Public networks' one among them) were taken away, nothing listened.
+    assert_eq!(*watch.free.lock().unwrap(), [false, true]);
+    assert!(!keeper.holds(ServerKind::Http));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_server_started_again_before_the_firewall_closes_keeps_its_way_in() {
+    let place = Place::new();
+    let mut server = run(place.config(ServerKind::Http)).await;
+    let at = server.addr();
+    let watch = Arc::new(PortWatch { at, free: Mutex::default() });
+    let keeper = windows_keeper(watch.clone(), &place);
+    server.lease = Some(leased(&keeper, ServerKind::Http, at.port()).await);
+    let tftp = leased(&keeper, ServerKind::Tftp, 69).await;
+    // Other computers may no longer connect: asked for now, done later (the servers stop first, and a change
+    // waits its turn).
+    let closing = stop_then_close(vec![Arc::new(server)], keeper.clone());
+    assert!(!keeper.honours(tftp));
+    // They are let connect again before that, and the HTTP server starts again on its port: the rule is there
+    // still, so nothing is asked, and the new start has a lease of its own on it.
+    let again = leased(&keeper, ServerKind::Http, at.port()).await;
+    assert_eq!(watch.free.lock().unwrap().len(), 2);
+    assert_eq!(closing.await, Ok(()));
+    // The old lease went and the new one stands: nothing was closed, and the Public networks' rule stays.
+    assert!(keeper.honours(again) && keeper.is_open(ServerKind::Http));
+    assert_eq!(watch.free.lock().unwrap().len(), 2);
+    // The TFTP server wasn't among those stopped together: it gives its own lease back once it has stopped.
+    let k = keeper.clone();
+    assert_eq!(tokio::task::spawn_blocking(move || k.release(&[tftp])).await.unwrap(), Ok(()));
+    assert!(keeper.is_open(ServerKind::Http) && !keeper.holds(ServerKind::Tftp));
+    assert_eq!(watch.free.lock().unwrap().len(), 3);
+    // When the new server stops in its turn, everything goes.
+    let k = keeper.clone();
+    assert_eq!(tokio::task::spawn_blocking(move || k.release(&[again])).await.unwrap(), Ok(()));
+    assert!(!keeper.holds(ServerKind::Http));
+    assert_eq!(watch.free.lock().unwrap().len(), 4);
+}
+
+/// Counts the firewall's changes, and does something once while the first one waits for its answer.
+#[derive(Default)]
+struct Changes {
+    count: std::sync::atomic::AtomicUsize,
+    meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+impl Changes {
+    fn count(&self) -> usize {
+        self.count.load(std::sync::atomic::Ordering::SeqCst)
+    }
+}
+
+impl firewall::Runner for Changes {
+    fn run(&self, command: std::process::Command, _: Option<&str>) -> std::io::Result<firewall::Ran> {
+        // firewalld, asked whether it runs: no change yet.
+        if command.get_args().any(|a| a == "--state") {
+            return Ok(firewall::Ran { code: Some(0), out: "running\n".into(), err: String::new() });
+        }
+        self.count.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        if let Some(meanwhile) = self.meanwhile.lock().unwrap().take() {
+            meanwhile();
+        }
+        Ok(firewall::Ran { code: Some(0), out: String::new(), err: String::new() })
+    }
+    fn read(&self, _: &Path) -> std::io::Result<String> {
+        Err(std::io::ErrorKind::NotFound.into())
+    }
+    fn exists(&self, path: &Path) -> bool {
+        path.ends_with("firewall-cmd")
+    }
+}
+
+/// Everyone may connect, whatever happened meanwhile.
+fn for_others() -> ServerGuard {
+    ServerGuard { allow_non_loopback: true, ..ServerGuard::loopback_only() }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_that_can_t_listen_leaves_the_running_server_its_way_in() {
+    let place = Place::new();
+    let changes = Arc::new(Changes::default());
+    let keeper = windows_keeper(changes.clone(), &place);
+    // HTTP runs on one port, for other computers.
+    let running = leased(&keeper, ServerKind::Http, 8080).await;
+    // A second HTTP start gets its rule, and then can't listen: this computer has no such address.
+    let mut config = place.config(ServerKind::Http);
+    (config.bind, config.port) = ("192.0.2.1".parse().unwrap(), 8081);
+    let started = start_for_others(config, for_others, keeper.clone()).await;
+    assert!(matches!(started, Err(NotStarted::Server(_))));
+    // Its own rule was made and taken away again; the running server's is still there, and its lease stands.
+    assert_eq!(changes.count(), 3);
+    assert!(keeper.honours(running) && keeper.is_open(ServerKind::Http));
+    let k = keeper.clone();
+    assert_eq!(tokio::task::spawn_blocking(move || k.release(&[running])).await.unwrap(), Ok(()));
+    assert_eq!(changes.count(), 4);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_from_before_others_were_turned_away_is_turned_away_when_they_may_connect_again() {
+    // The rule first (Windows) and the server first (elsewhere). On Windows only the first is tried: the other
+    // listens for other computers for a moment, which makes Windows ask about the test itself.
+    let orders: &[firewall::Os] =
+        if cfg!(windows) { &[firewall::Os::Windows] } else { &[firewall::Os::Windows, firewall::Os::Linux] };
+    for os in orders {
+        let place = Place::new();
+        let changes = Arc::new(Changes::default());
+        let keeper = Arc::new(firewall::Keeper::new(
+            changes.clone(),
+            *os,
+            PathBuf::from(r"C:\Apps\shellglow.exe"),
+            place.0.join("firewall-openings.txt"),
+        ));
+        // While the firewall's question waits, "Let other computers connect" goes off and on again: the setting
+        // says yes at every step of the start.
+        let k = keeper.clone();
+        *changes.meanwhile.lock().unwrap() = Some(Box::new(move || k.turn_away()));
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let everywhere = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
+        let mut config = place.config(ServerKind::Http);
+        (config.bind, config.port) = (everywhere, port);
+        let started = start_for_others(config, for_others, keeper.clone()).await;
+        assert!(matches!(started, Err(NotStarted::Server(Error::Denied(_)))), "{os:?}");
+        // Nothing listens there, and no server counts as reachable.
+        assert!(std::net::TcpListener::bind((everywhere, port)).is_ok(), "{os:?}");
+        assert!(!keeper.holds(ServerKind::Http), "{os:?}");
+        // The close that the turning away brings takes what was made for it: one change each way.
+        assert_eq!(stop_then_close(Vec::new(), keeper.clone()).await, Ok(()));
+        assert_eq!(changes.count(), 2, "{os:?}");
+        assert!(!place.0.join("firewall-openings.txt").exists(), "{os:?}");
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn turning_others_away_closes_nothing_under_a_server_that_isn_t_listed_yet() {
+    let place = Place::new();
+    let changes = Arc::new(Changes::default());
+    let keeper = windows_keeper(changes.clone(), &place);
+    // A start has finished, and its server listens; whoever asked for it hasn't put it in a list yet.
+    let unlisted = leased(&keeper, ServerKind::Http, 8080).await;
+    // Off, with no server listed: nothing is stopped, and nothing closes under the one that listens.
+    assert_eq!(stop_then_close(Vec::new(), keeper.clone()).await, Ok(()));
+    assert_eq!(changes.count(), 1);
+    assert!(keeper.holds(ServerKind::Http));
+    // Its lease is no longer honoured: whoever has it stops the server, and only then gives it back.
+    assert!(!keeper.honours(unlisted));
+    let k = keeper.clone();
+    assert_eq!(tokio::task::spawn_blocking(move || k.release(&[unlisted])).await.unwrap(), Ok(()));
+    assert_eq!(changes.count(), 2);
+    assert!(!keeper.holds(ServerKind::Http));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn quitting_closes_every_way_in_and_starts_nothing_more() {
+    let place = Place::new();
+    let changes = Arc::new(Changes::default());
+    let keeper = windows_keeper(changes.clone(), &place);
+    // Asked for before quitting; it gets to run only afterwards.
+    let mut config = place.config(ServerKind::Http);
+    (config.bind, config.port) = (IpAddr::V4(Ipv4Addr::UNSPECIFIED), 8081);
+    let late = start_for_others(config, for_others, keeper.clone());
+    // A start whose server no list holds has its rule already.
+    let _unlisted = leased(&keeper, ServerKind::Tftp, 69).await;
+    assert_eq!(stop_then_close_all(Vec::new(), keeper.clone()).await, Ok(()));
+    // That rule went too, with one question.
+    assert_eq!(changes.count(), 2);
+    assert!(!keeper.holds(ServerKind::Tftp));
+    assert!(!place.0.join("firewall-openings.txt").exists());
+    // The late start asks the firewall nothing, and never listens.
+    assert!(matches!(late.await, Err(NotStarted::Server(Error::Denied(_)))));
+    assert_eq!(changes.count(), 2);
+}
+
+/// A firewall whose question is answered only after "Let other computers connect" was turned off.
+struct AnsweredLate {
+    allowed: Arc<std::sync::atomic::AtomicBool>,
+    changes: std::sync::atomic::AtomicUsize,
+}
+
+impl firewall::Runner for AnsweredLate {
+    fn run(&self, command: std::process::Command, _: Option<&str>) -> std::io::Result<firewall::Ran> {
+        use std::sync::atomic::Ordering;
+        // firewalld, asked whether it runs: no change yet.
+        if command.get_args().any(|a| a == "--state") {
+            return Ok(firewall::Ran { code: Some(0), out: "running\n".into(), err: String::new() });
+        }
+        self.allowed.store(false, Ordering::SeqCst);
+        self.changes.fetch_add(1, Ordering::SeqCst);
+        Ok(firewall::Ran { code: Some(0), out: String::new(), err: String::new() })
+    }
+    fn read(&self, _: &Path) -> std::io::Result<String> {
+        Err(std::io::ErrorKind::NotFound.into())
+    }
+    fn exists(&self, path: &Path) -> bool {
+        path.ends_with("firewall-cmd")
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_under_way_when_others_may_no_longer_connect_never_listens_for_them() {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    // The rule first (Windows) and the server first (elsewhere). On Windows only the first is tried: the other
+    // listens for other computers for a moment, which makes Windows ask about the test itself.
+    let orders: &[firewall::Os] =
+        if cfg!(windows) { &[firewall::Os::Windows] } else { &[firewall::Os::Windows, firewall::Os::Linux] };
+    for os in orders {
+        let place = Place::new();
+        let allowed = Arc::new(AtomicBool::new(true));
+        let runner = Arc::new(AnsweredLate { allowed: allowed.clone(), changes: AtomicUsize::new(0) });
+        let keeper = Arc::new(firewall::Keeper::new(
+            runner.clone(),
+            *os,
+            PathBuf::from(r"C:\Apps\shellglow.exe"),
+            place.0.join("firewall-openings.txt"),
+        ));
+        assert!(keeper.system().is_managed(), "{os:?}");
+        // A port that is free now.
+        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let everywhere = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
+        let mut config = place.config(ServerKind::Http);
+        (config.bind, config.port) = (everywhere, port);
+        let guard = move || ServerGuard {
+            allow_non_loopback: allowed.load(Ordering::SeqCst),
+            ..ServerGuard::loopback_only()
+        };
+        // No server was listed when the switch went off, so nothing was there to stop and nothing to close.
+        let started = start_for_others(config, guard, keeper.clone()).await;
+        assert!(matches!(started, Err(NotStarted::Server(Error::Denied(_)))), "{os:?}");
+        // Nothing listens there, and what was opened for it is closed again: one change each way.
+        assert!(std::net::TcpListener::bind((everywhere, port)).is_ok(), "{os:?}");
+        assert!(!keeper.holds(ServerKind::Http), "{os:?}");
+        assert_eq!(runner.changes.load(Ordering::SeqCst), 2, "{os:?}");
+    }
+}

@@ -381,7 +381,7 @@ export component HostSheet inherits Rectangle {
                         Choice { label: @tr("Stop bits"); options: ["1", "2"]; index <=> Api.form.stop-bits; }
                         Choice { label: @tr("Flow control"); options: [@tr("None"), @tr("Software"), @tr("Hardware")]; index <=> Api.form.flow; }
                     }
-                    Choice { label: @tr("Group"); options: Api.group-names; index <=> Api.form.group; }
+                    Choice { label: @tr("Group"); options: Api.group-names; index <=> Api.form.group; picked(i) => { Api.form-group-picked(i); } }
                     if root.net || root.p == 6 || Api.form.is-group : Field { label: root.p == 9 ? @tr("Access key") : @tr("Username"); text <=> Api.form.username; accepted => { Api.save-form(); } }
                     if (root.net || Api.form.is-group) && Api.form-can-keep : Field {
                         label: root.p == 9 ? @tr("Secret key") : @tr("Password");
@@ -447,6 +447,7 @@ export component HostSheet inherits Rectangle {
                         Toggle { text: @tr("Use the SSH agent"); value: Api.form.agent; changed(v) => { Api.form.agent = v; } }
                         Toggle { text: @tr("Forward the agent"); note: @tr("The server can use your keys while you are connected."); value: Api.form.agent-forward; changed(v) => { Api.form.agent-forward = v; } }
                         Toggle { text: @tr("Forward X11"); value: Api.form.x11; changed(v) => { Api.form.x11 = v; } }
+                        if Api.form.x11 : Toggle { text: @tr("Untrusted X11 forwarding"); note: @tr("Remote programs get less access to your screen and keyboard. Some may not work."); value: Api.form.x11-untrusted; changed(v) => { Api.form.x11-untrusted = v; } }
                         Toggle { text: @tr("Compression"); value: Api.form.compression; changed(v) => { Api.form.compression = v; } }
                         Toggle { text: @tr("Allow old algorithms"); note: @tr("Only for old devices. They are weak."); value: Api.form.legacy; changed(v) => { Api.form.legacy = v; } }
                         Toggle { text: @tr("Show server load"); value: Api.form.monitor; changed(v) => { Api.form.monitor = v; } }
