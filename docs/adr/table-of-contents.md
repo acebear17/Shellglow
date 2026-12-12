@@ -41,3 +41,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0035](0035-vault-credential-text.md) | Unicode input for vault passwords and PINs | Accepted |
 | [0036](0036-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Accepted |
 | [0037](0037-ai-access-programs-policy-allows.md) | Policy can choose which AI programs may use AI access | Accepted |
+| [0045](0045-native-text-editor-and-diff-viewer.md) | A native text editor, diff viewer and hex viewer, as crates of their own | Proposed |
