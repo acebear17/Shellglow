@@ -59,8 +59,8 @@ written as recommended values, per-machine only).
    | `/dir=<path>` | Install folder, under Program Files (per-machine only) |
    | `/UPDATES_CHECK=0\|1`, `/AI_ACCESS=0\|1`, `/LANGUAGE=<tag>` | Recommended policy defaults, per-machine only, the same values the MSI properties wrote; a per-user install ignores them and says so in the log (ADR 0004 M5) |
    | `/log=<file>` | Write a log |
-   | `/force-close` | Close a running Shellglow instead of asking |
-   | `/no-start` | Do not start Shellglow at the end |
+   | `/force-close` | Close an open Shellglow first, instead of asking at the end (item 6) |
+   | `/no-start` | Do not start Shellglow at the end, nor ask to restart an open one |
    | `/restart` | Restart Windows when the install needs it to finish (per-machine only). Without it the setup never restarts Windows |
    | `/uninstall` | Remove (item 8) |
    | `/purge-profile` | With `/uninstall`: also delete the profile |
@@ -77,7 +77,7 @@ written as recommended values, per-machine only).
    | 1707 | Success | This version was already installed whole, so nothing had to change |
    | 3010 | Soft reboot | Done, but Windows must restart to finish (per-machine only, item 6) |
    | 1641 | Hard reboot | Done, and the setup has started the restart, because `/restart` was given |
-   | 1618 | Retry | Not now, and nothing was changed: another setup is running (Shellglow's or Windows Installer's), or a silent install found Shellglow open and `/force-close` wasn't given |
+   | 1618 | Retry | Not now, and nothing was changed: another setup is running (Shellglow's or Windows Installer's) |
    | 2 | | A flag that is unknown or not valid |
    | 1602 | | Cancelled by the person |
    | 1603 | | Failed; what was there before is back |
@@ -99,9 +99,21 @@ written as recommended values, per-machine only).
    all. An install for everyone is updated in place too, but Program Files needs an administrator (or the
    organisation's deployment tool), as item 9 says.
    Only one setup runs at a time on a computer; a second one ends with 1618.
-   A running Shellglow has to close first: the setup asks, or closes it with `/force-close`. Left open, nothing is
-   installed (1602 when the person says no, 1618 when the install is silent), so an old and a new Shellglow never
-   run side by side. Another program may still hold a file, such as a `shellglow-mcp` bridge an assistant started:
+   **An older Shellglow that is open doesn't stop the install, and the setup never opens a second one beside it.**
+   When the files are in place, the last page asks to restart it:
+   - "Restart Shellglow" asks the open one to close, as its own close button does (so it still warns about open
+     sessions and transfers), waits for it, and starts the new version.
+   - "Later" leaves it open and starts nothing. The next start of Shellglow after it is closed is the new version.
+     Until then, starting Shellglow brings the open one to the front, which says it must restart to finish the
+     update. It doesn't use the helper programs beside it (the script worker), which are already the new version.
+   - A silent install asks nothing, starts nothing beside the open one, and ends with 0.
+   - `/force-close` closes it before anything is replaced. The built-in updater uses this, because the person has
+     already agreed to the restart there, and opens the new version afterwards.
+
+   Only one Shellglow runs for each account (a rule of the application itself, not of the setup). An install for
+   everyone can meet open ones of other people who are signed in: it leaves those alone, and they say the same.
+
+   Files still in use, by Shellglow or by a `shellglow-mcp` bridge an assistant started, are replaced like this:
    - **Just you.** Replacing a file at the next restart needs an administrator, which this install doesn't have.
      Windows does let a running program's file be renamed on the same drive, so it is moved to the backup folder
      like every other file and the new one takes its place. What can't be deleted from the backup yet goes at the
@@ -145,7 +157,7 @@ written as recommended values, per-machine only).
     signed list. `packaging/windows/check.ps1` installs, upgrades, downgrades (refused), rolls back a forced
     failure, and uninstalls through the EXE, silently, in both scopes; it also checks every exit
     code of item 5 but 1641, that each winget entry's switches install in the scope it names, and an update in
-    place from a standard account with a program file still running; the screenshot job renders every page in the
+    place from a standard account with Shellglow open, which must not start a second one; the screenshot job renders every page in the
     Slint testing backend. ADR 0007 R3 ("signed Windows MSI/exe") is unchanged in intent: nothing here adds
     signing, and the SHA-256 and Ed25519 checks of ADR 0019 are what vouch for the file.
 12. **Transition.** The updater of a 0.1.0 per-user install looks for `-x64-user.msi` and `-arm64-user.msi`
