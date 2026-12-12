@@ -15,6 +15,8 @@ const MAX_TEXT: usize = 64 << 20;
 struct Budget {
     items: usize,
     text: usize,
+    /// Something had more text than was left.
+    full: bool,
 }
 
 impl Budget {
@@ -23,15 +25,18 @@ impl Budget {
         Ok(())
     }
     fn text(&mut self, s: &mlua::LuaString) -> Result<String, String> {
-        let left = self.text.checked_sub(s.as_bytes().len());
-        self.text = left.ok_or_else(|| format!("the value has more than {MAX_TEXT} bytes of text"))?;
+        let Some(left) = self.text.checked_sub(s.as_bytes().len()) else {
+            self.full = true;
+            return Err(format!("the value has more than {MAX_TEXT} bytes of text"));
+        };
+        self.text = left;
         Ok(s.to_string_lossy())
     }
 }
 
 /// A Lua value as JSON. Functions, coroutines and userdata can't be converted.
 pub fn to_json(v: &Lua_) -> Result<Value, String> {
-    convert(v, 0, &mut Budget { items: MAX_ITEMS, text: MAX_TEXT })
+    convert(v, 0, &mut Budget { items: MAX_ITEMS, text: MAX_TEXT, full: false })
 }
 
 fn number(f: f64) -> Result<Value, String> {
@@ -135,9 +140,23 @@ pub fn to_lua(lua: &Lua, v: &Value) -> mlua::Result<Lua_> {
     })
 }
 
-/// A value for a report cell or CSV field: scalars stay, anything else becomes its JSON text.
-pub fn to_cell(v: &Lua_) -> Result<Value, String> {
-    let j = to_json(v)?;
+/// Why a value is no report cell.
+pub enum NoCell {
+    /// It has more text than there was room for.
+    TooLong,
+    Other(String),
+}
+
+/// A value for a report cell: scalars stay, anything else becomes its JSON text. No more than `room` bytes of
+/// text are copied for it.
+pub fn to_cell(v: &Lua_, room: usize) -> Result<Value, NoCell> {
+    let most = room.min(MAX_TEXT);
+    let mut left = Budget { items: MAX_ITEMS, text: most, full: false };
+    let j = match convert(v, 0, &mut left) {
+        Ok(j) => j,
+        Err(_) if left.full => return Err(NoCell::TooLong),
+        Err(e) => return Err(NoCell::Other(e)),
+    };
     Ok(match j {
         Value::Array(_) | Value::Object(_) => Value::String(j.to_string()),
         other => other,
