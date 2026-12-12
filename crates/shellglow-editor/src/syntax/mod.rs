@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Syntax highlighting: a small, data-driven, incremental highlighter (no tree-sitter, no syntect; ADR 0045).
+//! Syntax highlighting: a small, data-driven, incremental highlighter (no tree-sitter, no syntect; ADR 0055).
 //!
 //! Each [`Language`] is a plain value: its file names, editing hints and a [`Lexical`] spec. One generic line
 //! scanner ([`lex_line`]) reads that spec and turns a line into [`Span`]s; a compact [`State`] carried from the

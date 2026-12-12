@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# ADR 0045 — A native text editor, diff viewer and hex viewer, as crates of their own
+# ADR 0055 — A native text editor, diff viewer and hex viewer, as crates of their own
 
 - **Status:** Proposed
 - **Date:** 2026-12-12

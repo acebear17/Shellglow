@@ -925,16 +925,55 @@ impl Terminal {
         self.line_text(self.term.grid().cursor.point.line)
     }
     fn line_text(&self, line: Line) -> String {
-        let r = &self.term.grid()[line];
         let mut s = String::with_capacity(self.size.cols);
+        self.push_row(line, &mut s);
+        s.truncate(s.trim_end().len());
+        s
+    }
+    /// A row's characters, one for each cell a character starts in (as the renderer counts them).
+    fn push_row(&self, line: Line, s: &mut String) {
+        let r = &self.term.grid()[line];
         for c in 0..self.size.cols {
             let cell = &r[Column(c)];
             if !cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
                 s.push(cell.c);
             }
         }
-        s.truncate(s.trim_end().len());
-        s
+    }
+    /// Whether a visible row's text goes on in the row below it.
+    pub fn goes_on(&self, row: usize) -> bool {
+        self.wraps(Line(row as i32 - self.offset() as i32))
+    }
+    /// The whole line a visible row is part of, the rows it wraps over included, for highlighting a word cut by
+    /// the edge of the window: where the line starts (as a row number, which may be above the view), its text,
+    /// and how many characters into it the row begins. Reads at most `most` bytes, and a few rows up.
+    pub fn wrapped_row_text(&self, row: usize, most: usize) -> (i32, String, usize) {
+        let rows = self.size.rows;
+        let line = Line(row.min(rows - 1) as i32 - self.offset() as i32);
+        let oldest = Line(-(self.history() as i32));
+        let mut start = line;
+        for _ in 0..(most / self.size.cols.max(1) + 1) {
+            if start <= oldest || !self.wraps(start - 1) {
+                break;
+            }
+            start -= 1;
+        }
+        let mut text = String::with_capacity(self.size.cols * 2);
+        let mut at = 0;
+        let mut l = start;
+        loop {
+            if l == line {
+                at = text.chars().count();
+            }
+            self.push_row(l, &mut text);
+            let last = Line(rows as i32 - 1);
+            if !self.wraps(l) || l >= last || (l >= line && text.len() > most) {
+                break;
+            }
+            l += 1;
+        }
+        text.truncate(text.trim_end().len());
+        (start.0, text, at)
     }
     /// Cursor column and row on the screen.
     pub fn cursor(&self) -> (usize, usize) {

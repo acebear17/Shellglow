@@ -92,7 +92,12 @@ setting stricter.
 | `terminal.word_delimiters` | text | ` \t()[]{}<>'",;\|` |  | managed, recommended | Characters that end a word when double-clicking to select. Example: ` ()[]{}<>",;\|:` |
 | `terminal.bold_is_bright` | on/off | off |  | managed, recommended | Uses the bright variant of a colour for bold text. |
 | `terminal.ligatures` | on/off | off |  | managed, recommended | Joins character sequences into ligatures when the font has them. |
-| `terminal.keyword_highlighting` | on/off | on |  | managed, recommended | Colours words such as "error" and "warning", and addresses, in terminal output. |
+| `terminal.keyword_highlighting` | on/off | on |  | managed, recommended | Colours words such as "error" and "warning", and addresses, in terminal output. Turned off by policy, no host or session can turn it on. |
+| `terminal.highlight_profile` | text | `standard` |  | managed, recommended | The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation's profile as managed:&lt;id>, or a person's own. Set by policy, hosts and sessions can't choose another. An id that isn't a profile means standard. Example: `cisco_ios` |
+| `terminal.highlight_custom_profiles` | on/off | on |  | managed, recommended | Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation's are used. |
+| `terminal.highlight_import` | on/off | on |  | managed, recommended | Whether highlighting profiles may be imported from files. |
+| `terminal.highlight_export` | on/off | on |  | managed, recommended | Whether highlighting profiles may be exported to files. |
+| `terminal.highlight_managed_source` | text | empty |  | managed | Where the organisation's highlighting profiles are: an https:// address, a local path or a shared folder (never http://). It follows policy/highlight-profiles.schema.json; its profiles are offered read-only, with ids that start managed:. Fetched with the managed host directory; empty offers none. Example: `https://it.example.com/shellglow/highlighting.json` |
 | `terminal.osc52_clipboard` | choice | `write` | off, write, read_write | managed, recommended | Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard. Example: `read_write` |
 | `terminal.hyperlinks` | on/off | on |  | managed, recommended | Makes links in terminal output clickable. |
 | `terminal.activity_marker` | on/off | on |  | managed, recommended | Shows a marker on background tabs that have new output. |
@@ -132,6 +137,9 @@ setting stricter.
 | `ssh.compression` | on/off | off |  | managed, recommended | Compresses SSH traffic. Useful on slow links. |
 | `ssh.monitoring` | on/off | on |  | managed, recommended | Shows processor, memory, disk and network use of the connected host. |
 | `ssh.monitoring_interval_secs` | number | 5 | 1 to 3600 | managed, recommended | How often remote monitoring figures are refreshed. Left alone, a little over once a second. Example: `5` |
+| `ssh.system_client` | on/off | off |  | managed, recommended | Lets a host that is set to use it connect through this computer's own ssh program, with Shellglow's policy passed on and no password given to it. No session uses it yet; turning it off now keeps it off. |
+| `ssh_config.local_source` | choice | `off` | off, manual, watch | managed, recommended | Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files. Example: `manual` |
+| `ssh_config.local_commands` | choice | `ask` | off, ask | managed, recommended | ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec. Example: `off` |
 
 ## Sessions
 

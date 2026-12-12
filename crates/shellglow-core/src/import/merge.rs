@@ -578,6 +578,12 @@ fn fill(target: &mut Host, host: Host) -> bool {
             target.tags.push(tag);
         }
     }
+    // Settings kept only to be written back: nothing here uses them.
+    for key in [super::ssh_config::PRESERVED, super::ssh_config::INACTIVE] {
+        if let Some(kept) = host.extra.get(key).filter(|_| !target.extra.contains_key(key)) {
+            target.extra.insert(key.to_string(), kept.clone());
+        }
+    }
     let (t, h) = (&mut target.options, host.options);
     let signs_in = has_sign_in(t);
     macro_rules! take {

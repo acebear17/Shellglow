@@ -20,7 +20,7 @@ serde_json.workspace = true
 thiserror.workspace = true
 zeroize.workspace = true
 
-# Keeping a file's access list when it is replaced (ADR 0045).
+# Keeping a file's access list when it is replaced (ADR 0055).
 [target.'cfg(windows)'.dependencies]
 shellglow-osbind.workspace = true
 

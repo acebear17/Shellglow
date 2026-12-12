@@ -1,0 +1,10 @@
+‹14:[admin@edge]› > /interface print
+ 0  R  ‹14:ether1›        ether    1500  1598  ‹13:48:8F:5A:00:11:22›
+ 1  X  ‹14:sfp-sfpplus1›  ether    1500  1598  ‹13:48:8F:5A:00:11:23›
+‹8:10:00:01› interface,‹12:info› ‹14:ether1› ‹10:link up› (speed 1G, full duplex)
+‹8:10:02:11› interface,‹12:info› ‹14:ether2› ‹9:link down›
+‹8:10:03:00› ‹9:system,error,critical› login ‹9:failure› for user admin from ‹13:198.51.100.7› via ssh
+‹8:10:04:00› firewall,‹12:info› forward: in:‹14:ether1› out:‹14:bridge1›, proto TCP (SYN), ‹13:192.0.2.5:51000›->‹13:10.0.0.8:443›, len 60
+‹8:10:05:00› ‹11:wireless,warning› ‹14:wlan1›: channel busy
+add address=‹13:10.0.0.1/24› ‹11:disabled=yes› interface=‹14:bridge1›
+‹9:bad command name foo (line 1 column 1)›

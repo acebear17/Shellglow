@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Shellglow's text editor, diff and hex viewers as window components (ADR 0045).
+//! Shellglow's text editor, diff and hex viewers as window components (ADR 0055).
 #![forbid(unsafe_code)]
 
 pub mod clipboard;

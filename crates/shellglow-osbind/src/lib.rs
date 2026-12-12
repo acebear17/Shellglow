@@ -8,7 +8,7 @@
 //!   in-memory stand-in for tests. [`SystemBindings`] picks the best one.
 //! - The vault's folder and its files' owner and access ([`vault_folder`], [`access`], [`make_private`]).
 //!   [`claims_folder`]: where the account's processes hold what they write to against each other.
-//! - On Windows, [`copy_access`]: a file that replaces another keeps the other's access list (ADR 0045).
+//! - On Windows, [`copy_access`]: a file that replaces another keeps the other's access list (ADR 0055).
 //! - On Windows, [`ProgramGroup`]: programs that end together, so what a password manager's program starts
 //!   is stopped with it (ADR 0015).
 //! - On Linux and macOS, [`own_session`] (or [`own_session_outliving`]) and [`stop_group`]: the same for a

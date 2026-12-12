@@ -8,6 +8,7 @@ mod files;
 mod keys;
 mod logins;
 mod online;
+mod openssh;
 mod update;
 mod vault;
 mod work;
@@ -15,6 +16,7 @@ mod work;
 pub use assist::LOCAL as ASSIST_LOCAL;
 pub use keys::ShortcutChange;
 pub use online::{CHECK as CHECK_HOSTS, HIDE_OFFLINE};
+pub use openssh::SOURCE as OPENSSH_SOURCE;
 pub use update::{UpdateStep, UpdateView, reopen_after_update};
 pub use work::Preview;
 
@@ -36,6 +38,7 @@ use crate::session::ssh::{self, Agent, Env, HostKeyPolicy, KeyMaterial, ShellReq
 use crate::session::{Answer, Link, Prompter, Question, backoff, plain, serial};
 use crate::settings::Settings;
 use crate::store::Store;
+use crate::terminal::highlight::profiles;
 use crate::terminal::{Cursor, TermOptions};
 use crate::transfer::queue::TransferQueue;
 use crate::tunnel::Running;
@@ -84,6 +87,8 @@ pub enum Event {
     Branding,
     /// Whether saved hosts answer changed, or was checked again: [`Core::host_reach`] (ADR 0028).
     Reach,
+    /// The organisation's highlighting profiles changed: [`Core::highlight_profiles`] (ADR 0054).
+    Highlighting,
 }
 
 /// How long a password manager's value is kept: the person's choice, within the organisation's limit.
@@ -264,6 +269,8 @@ pub struct Core {
     branding: Mutex<BTreeMap<&'static str, String>>,
     /// The organisation's host directory, as last read well (ADR 0004 M4).
     managed: Mutex<Arc<crate::managed::Directory>>,
+    /// The organisation's highlighting profiles (ADR 0054 §7), as last read well.
+    highlighting: Mutex<Arc<Vec<profiles::Profile>>>,
     /// When the directory is next fetched; none until the first fetch is asked for.
     managed_due: Mutex<Option<Instant>>,
     /// How saved hosts are checked, and what the checks found (ADR 0028).
@@ -336,6 +343,7 @@ impl Core {
         let web = p.web.clone();
         // Start-up reads only the kept copy: never the network or a share.
         let managed = crate::managed::kept(&p.profile, &settings.text(MANAGED_SOURCE));
+        let highlighting = profiles::kept(&p.profile, &profiles::source(&settings));
         let updates = update::Updates::new(p.web.and_then(update::real), &p.store);
         let shortcuts = crate::shortcuts::from_settings(&settings, shellglow_policy::Platform::current());
         Ok(Arc::new_cyclic(|me: &Weak<Core>| {
@@ -385,6 +393,7 @@ impl Core {
                 branding: Mutex::default(),
                 managed: Mutex::new(Arc::new(managed)),
                 managed_due: Mutex::default(),
+                highlighting: Mutex::new(Arc::new(highlighting)),
                 knock: p.knock,
                 checks: online::Checks::default(),
                 assist: crate::assist::Assist::default(),
@@ -456,6 +465,7 @@ impl Core {
         let every = u64::try_from(self.settings.int("hosts.managed_refresh_minutes")).unwrap_or(60).max(5);
         *lock(&self.managed_due) = Some(Instant::now() + Duration::from_secs(every * 60));
         let Ok(core) = self.arc() else { return };
+        self.fetch_highlighting(&core);
         if source.trim().is_empty() {
             lock(&self.branding).remove(MANAGED_SOURCE);
             return;
@@ -477,6 +487,44 @@ impl Core {
             }
             core.tell(Event::Branding);
         });
+    }
+    /// The organisation's highlighting profiles, fetched with its hosts and kept the same way.
+    fn fetch_highlighting(&self, core: &Arc<Core>) {
+        let source = profiles::source(&self.settings);
+        if source.is_empty() {
+            lock(&self.branding).remove(profiles::SOURCE);
+            return self.offer_highlighting(Vec::new());
+        }
+        let core = core.clone();
+        self.runtime.spawn(async move {
+            match profiles::fetch(&core.profile, core.web.as_deref(), &source).await {
+                Ok(p) => {
+                    lock(&core.branding).remove(profiles::SOURCE);
+                    core.offer_highlighting(p);
+                }
+                Err(e) => {
+                    crate::crash::note(&format!("{}: {e}", profiles::SOURCE));
+                    lock(&core.branding).insert(profiles::SOURCE, e.to_string());
+                }
+            }
+            core.tell(Event::Branding);
+        });
+    }
+    /// Take these as the organisation's highlighting profiles, and say so when they are others than before.
+    fn offer_highlighting(&self, p: Vec<profiles::Profile>) {
+        let new = Arc::new(p);
+        // Looked at and replaced in one go: two fetches at once can't each miss the other's change.
+        let was = std::mem::replace(&mut *lock(&self.highlighting), new.clone());
+        if was != new {
+            self.tell(Event::Highlighting);
+        }
+    }
+    /// Every highlighting profile on offer (ADR 0054): built-in, the organisation's and the person's own.
+    #[must_use]
+    pub fn highlight_profiles(&self) -> Vec<profiles::Entry> {
+        let managed = lock(&self.highlighting).clone();
+        let own = profiles::own(&self.store).unwrap_or_default();
+        profiles::catalogue(&own, &managed, self.settings.bool(profiles::CUSTOM))
     }
     /// The organisation's host directory, as last read well.
     #[must_use]
@@ -813,6 +861,9 @@ impl Core {
             Proxy::Http { host, port, user, password } => {
                 let password = self.secret_opt(password.as_ref()).await?;
                 NetProxy::Http { host, port, user, password }
+            }
+            Proxy::Command { .. } if self.settings.text("ssh_config.local_commands") == "off" => {
+                return Err(Error::Denied("your settings do not allow a proxy command to run".into()));
             }
             Proxy::Command { command } => NetProxy::Command { command },
         })

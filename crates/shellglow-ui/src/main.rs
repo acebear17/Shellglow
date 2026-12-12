@@ -22,6 +22,7 @@ mod dots;
 const LEGACY_FILE: &str = shellglow_core::legacy::FILE_MARK;
 mod forms;
 mod help;
+mod highlight;
 mod keys;
 mod logins;
 mod nav;
@@ -200,6 +201,7 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
     let ui = Ui::start(core.clone(), app.clone_strong());
     ui.dress();
     wire(app.global::<Api>(), 0);
+    wire_highlight(app.global::<Highlight>());
     wire_keys(&app);
     ui.refresh_hosts();
     // Whether saved hosts answer: started now, never waited for (ADR 0028); nothing while locked.
@@ -334,6 +336,8 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
     }
     // A window kept in the tray is hidden, and the program goes on: only Quit ends it.
     slint::run_event_loop_until_quit()?;
+    // A highlighting rule typed in the last moment.
+    ui.highlight_keep();
     ui.remember_open();
     drop(guard);
     // The servers' ports close with Shellglow: one question, and only if one is open (ADR 0024). Not answered in
@@ -712,6 +716,38 @@ fn tab(w: &slint::Window, back: bool) {
     let key: slint::SharedString = if back { Key::Backtab.into() } else { Key::Tab.into() };
     w.dispatch_event(WindowEvent::KeyPressed { text: key.clone() });
     w.dispatch_event(WindowEvent::KeyReleased { text: key });
+}
+
+/// The callbacks of Settings' Highlighting page, which only the main window has.
+fn wire_highlight(a: Highlight<'_>) {
+    macro_rules! on {
+        ($($m:ident => |$ui:ident $(, $x:ident)*| $body:expr;)*) => {$(
+            a.$m(move |$($x),*| { with_ui(|$ui| if !$ui.is_locked() { $ui.within(0, || { $body; }) }); });
+        )*};
+    }
+    on! {
+        on_turn => |ui, on| ui.highlight_turn(on);
+        on_pick_default => |ui, i| ui.highlight_default(i);
+        on_pick => |ui, i| ui.highlight_pick(i);
+        on_add => |ui| ui.highlight_new();
+        on_duplicate => |ui| ui.highlight_duplicate();
+        on_rename => |ui| ui.highlight_rename();
+        on_remove => |ui| ui.highlight_remove();
+        on_restore => |ui| ui.highlight_restore();
+        on_import_file => |ui| ui.highlight_import();
+        on_export_file => |ui| ui.highlight_export();
+        on_rule_pick => |ui, i| ui.highlight_rule_pick(i);
+        on_rule_add => |ui| ui.highlight_rule_add();
+        on_rule_remove => |ui, i| ui.highlight_rule_remove(i);
+        on_rule_move => |ui, i, by| ui.highlight_rule_move(i, by);
+        on_rule_turn => |ui, i, on| ui.highlight_rule_turn(i, on);
+        on_form_changed => |ui| ui.highlight_form();
+        on_sample_changed => |ui| ui.highlight_sample();
+        on_sample_back => |ui| ui.highlight_sample_back();
+        on_room => |ui, w| ui.highlight_room(w);
+        on_import_how => |ui, i, how| ui.highlight_import_how(i, how);
+        on_import_done => |ui, yes| ui.highlight_import_done(yes);
+    }
 }
 
 /// Every callback of the window, each a message to the adapter.

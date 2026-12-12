@@ -281,7 +281,12 @@ impl Core {
     pub fn read_here(&self, program: &str) -> Result<Preview> {
         let none = || Error::NotFound("nothing to import on this computer".into());
         match program {
-            "openssh" => self.read_import(&ssh_config_file().ok_or_else(none)?),
+            // With what it includes from ~/.ssh and the system SSH folder, resolved for this computer.
+            "openssh" => {
+                let config = self.openssh_user_config()?;
+                let cx = crate::openssh::Context::from_system();
+                self.preview(crate::import::import_ssh_config_from(&config, &cx))
+            }
             "putty" => {
                 let text = crate::session::local::putty_sessions().ok_or_else(none)?;
                 self.preview(crate::import::import_putty_registry(text.as_bytes()))

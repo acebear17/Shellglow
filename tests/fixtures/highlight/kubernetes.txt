@@ -1,0 +1,12 @@
+NAME                       READY   STATUS             RESTARTS      AGE
+web-7c9d8b6f5-abcde        1/1     Running            0             3d
+api-5f6d7c8b9-xyz12        0/1     CrashLoopBackOff   12 (2m ago)   40m
+job-28391-kk2lp            0/1     ImagePullBackOff   0             5m
+db-0                       0/1     Pending            0             10s
+node-2   NotReady   <none>   90d   v1.31.2
+node-1   Ready      worker   90d   v1.31.2
+deployment.apps/web created
+2m    Warning   FailedScheduling   pod/db-0   0/3 nodes are available: 3 Insufficient memory.
+E1211 10:00:01.123456       1 reflector.go:150] Failed to watch *v1.Pod
+W1211 10:00:02.123456       1 warnings.go:70] policy/v1beta1 is deprecated
+Error from server (NotFound): pods "nope" not found

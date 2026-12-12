@@ -388,6 +388,12 @@ pub(crate) enum Hop {
     Named(String),
 }
 
+/// Whether text given where a file's path belongs is the private key itself.
+pub fn pasted(text: &str) -> bool {
+    ["PRIVATE KEY", "PuTTY-User-Key-File", "BEGIN "].iter().any(|w| text.contains(w))
+        || text.contains(['\n', '\r'])
+}
+
 impl Builder {
     pub fn warn(&mut self, text: impl Into<String>) {
         let text = text.into();
@@ -434,10 +440,6 @@ impl Builder {
     pub fn key(&mut self, host: &str, path: Option<&str>, certificate: Option<&str>) -> Option<Id> {
         let path = path.map(str::trim).filter(|p| !p.is_empty());
         let certificate = certificate.map(str::trim).filter(|c| !c.is_empty());
-        let pasted = |p: &str| {
-            ["PRIVATE KEY", "PuTTY-User-Key-File", "BEGIN "].iter().any(|w| p.contains(w))
-                || p.contains(['\n', '\r'])
-        };
         if path.is_some_and(pasted) || certificate.is_some_and(pasted) {
             self.warn(format!("{host}: the private key itself was in the file and was left out."));
             return None;

@@ -1,0 +1,35 @@
+# Compared with `ssh -G` where OpenSSH is installed. No Include, no Match exec, nothing that runs.
+Host alpha
+    HostName alpha.example.com
+    Port 2200
+    User alice
+
+Host beta beta-alias
+    HostName %h.example.org
+    User bob
+    ProxyJump alpha
+
+Host *.lab !gamma.lab
+    Port 2022
+    User labuser
+
+Host gamma.lab
+    HostName 192.0.2.7
+
+Match originalhost delta
+    HostName delta.example.net
+    User dan
+
+Match host *.example.net
+    Port 2201
+
+Match final host epsilon
+    Port 2202
+
+Host Upper
+    HostName upper.example.com
+
+Host *
+    User fallback
+    LocalForward 127.0.0.1:15432 db.internal:5432
+    LocalForward 8080 localhost:80

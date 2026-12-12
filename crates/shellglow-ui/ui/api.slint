@@ -182,6 +182,9 @@ export global Api {
     in property <[string]> jump-names;
     in property <[string]> snippet-names;
     in property <[string]> theme-names;
+    in property <[string]> highlight-names;
+    // The organisation decides the highlighting: a host's own isn't used.
+    in property <bool> highlight-decided;
     in property <[string]> serial-ports;
     in property <[string]> speeds;
     in property <[string]> wsl-names;
@@ -1138,6 +1141,7 @@ export global Words {
         if (id == "clear") { return @tr("Clear scrollback"); }
         if (id == "save-text") { return @tr("Save text to a file"); }
         if (id == "read-only") { return @tr("Read only"); }
+        if (id == "highlighting") { return @tr("Highlighting…"); }
         if (id == "split-right") { return @tr("Split right"); }
         if (id == "split-down") { return @tr("Split down"); }
         if (id == "files-here") { return @tr("Files on this host"); }

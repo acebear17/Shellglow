@@ -101,7 +101,7 @@ pgp = { version = "=0.21.1", default-features = false }
 # KeePassXC's browser protocol (ADR 0031): NaCl's crypto_box (X25519 + XSalsa20-Poly1305), pure Rust.
 # Pre-1.0: every update is reviewed by hand.
 crypto_box = { version = "=0.9.1", default-features = false, features = ["alloc", "salsa20"] }
-# The text editor and diff viewer (ADR 0045): a rope for the text, grapheme and display-width rules, and the
+# The text editor and diff viewer (ADR 0055): a rope for the text, grapheme and display-width rules, and the
 # diff algorithms. Only LF, CR and CRLF end a line (no Unicode line separators), as in the files people edit.
 ropey = { version = "1.6", default-features = false, features = ["simd", "cr_lines"] }
 unicode-segmentation = "1.12"

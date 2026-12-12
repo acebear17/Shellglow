@@ -1,0 +1,13 @@
+Interface              IP-Address      OK? Method Status                Protocol
+GigabitEthernet0/1     10.1.1.1        YES NVRAM  up                    up
+GigabitEthernet0/2     unassigned      YES NVRAM  administratively down down
+Vlan10                 10.1.10.1       YES manual up                    up
+*Dec 11 10:00:01.123: %LINEPROTO-5-UPDOWN: Line protocol on Interface GigabitEthernet0/1, changed state to up
+*Dec 11 10:00:05.001: %SYS-2-MALLOCFAIL: Memory allocation of 65536 bytes failed from 0x60
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+     27 input errors, 12 CRC, 0 frame
+10.1.1.2          1   FULL/DR         00:00:33    10.1.1.2        GigabitEthernet0/1
+192.0.2.9       4        65010     120     118        0    0    0 00:10:02 Idle
+ no shutdown
+% Invalid input detected at '^' marker.
+   1    0011.2233.4455    DYNAMIC     Gi0/3

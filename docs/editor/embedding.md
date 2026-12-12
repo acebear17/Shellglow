@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Putting the editor in a window
 
-How an application takes in the text editor, the diff viewer and the hex viewer. `crates/shellglow-editor-demo` does all of it in one file (`src/main.rs`): run it with `cargo run -p shellglow-editor-demo [files]`. Why it is built this way is in [ADR 0045](../adr/0045-native-text-editor-and-diff-viewer.md).
+How an application takes in the text editor, the diff viewer and the hex viewer. `crates/shellglow-editor-demo` does all of it in one file (`src/main.rs`): run it with `cargo run -p shellglow-editor-demo [files]`. Why it is built this way is in [ADR 0055](../adr/0055-native-text-editor-and-diff-viewer.md).
 
 ## The pieces
 
