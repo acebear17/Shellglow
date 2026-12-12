@@ -16,16 +16,20 @@ use russh_sftp::protocol::{
 use std::collections::{HashMap, HashSet};
 use std::io::ErrorKind;
 use std::net::SocketAddr;
+use std::pin::Pin;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::task::{Context, Poll};
 use std::time::{Duration, SystemTime};
-use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
+use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::net::TcpStream;
 
 const SIGN_IN_TIME: Duration = Duration::from_secs(60);
 const MAX_CHANNELS: usize = 16;
 const MAX_HANDLES: usize = 256;
 const MAX_READ: usize = 256 * 1024;
+/// How much of a client's requests are kept while it has yet to make room for an answer.
+const MAX_AHEAD: usize = 16 * 1024 * 1024;
 
 /// The server's identity for this run.
 #[derive(Clone)]
@@ -317,8 +321,85 @@ impl russh::server::Handler for Client {
             next: 0,
             budget: self.handles.clone(),
         };
-        russh_sftp::server::run(waiting.channel.into_stream(), files).await;
+        russh_sftp::server::run(ReadAhead::new(waiting.channel.into_stream()), files).await;
         Ok(())
+    }
+}
+
+/// A stream that goes on taking in what arrives while something waits to be sent.
+///
+/// The SFTP loop answers one request before it reads the next. The SSH session hands over what arrives through a
+/// queue, and waits when it is full: it then never gets to the client's word that there is room for the answer,
+/// and both sides wait for good. Past [`MAX_AHEAD`] this stops taking in, so only a client asking for more than
+/// that at once, which harms only itself, is left waiting.
+struct ReadAhead<S> {
+    inner: S,
+    /// What has arrived and hasn't been read, from `at` on.
+    ahead: Vec<u8>,
+    at: usize,
+}
+
+impl<S: AsyncRead + Unpin> ReadAhead<S> {
+    fn new(inner: S) -> Self {
+        Self { inner, ahead: Vec::new(), at: 0 }
+    }
+
+    /// Takes in everything that is there now, and has the task woken when more arrives. An end or an error is
+    /// left for the next read or write to find.
+    fn take_in(&mut self, cx: &mut Context<'_>) {
+        let mut piece = [0u8; 4096];
+        while self.ahead.len() - self.at < MAX_AHEAD {
+            let mut buf = ReadBuf::new(&mut piece);
+            match Pin::new(&mut self.inner).poll_read(cx, &mut buf) {
+                Poll::Ready(Ok(())) if !buf.filled().is_empty() => self.ahead.extend_from_slice(buf.filled()),
+                _ => break,
+            }
+        }
+    }
+}
+
+impl<S: AsyncRead + Unpin> AsyncRead for ReadAhead<S> {
+    fn poll_read(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<std::io::Result<()>> {
+        let this = &mut *self;
+        let Some(waiting) = this.ahead.get(this.at..).filter(|w| !w.is_empty()) else {
+            return Pin::new(&mut this.inner).poll_read(cx, buf);
+        };
+        let n = waiting.len().min(buf.remaining());
+        buf.put_slice(waiting.get(..n).unwrap_or_default());
+        this.at += n;
+        if this.at == this.ahead.len() {
+            this.ahead = Vec::new();
+            this.at = 0;
+        } else if this.at > MAX_READ && this.at * 2 > this.ahead.len() {
+            // What was read is let go now and then, for a client that always stays ahead.
+            this.ahead.drain(..this.at);
+            this.at = 0;
+        }
+        Poll::Ready(Ok(()))
+    }
+}
+
+impl<S: AsyncRead + AsyncWrite + Unpin> AsyncWrite for ReadAhead<S> {
+    fn poll_write(
+        mut self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        data: &[u8],
+    ) -> Poll<std::io::Result<usize>> {
+        let sent = Pin::new(&mut self.inner).poll_write(cx, data);
+        if sent.is_pending() {
+            self.take_in(cx);
+        }
+        sent
+    }
+    fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_flush(cx)
+    }
+    fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+        Pin::new(&mut self.inner).poll_shutdown(cx)
     }
 }
 
