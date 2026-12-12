@@ -1571,6 +1571,18 @@ impl firewall::Runner for Changes {
     }
 }
 
+/// A port that is free now and that no other test is given meanwhile: below those the system hands out by itself.
+fn port_of_its_own() -> u16 {
+    static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(21_000);
+    loop {
+        let port = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        assert!(port < 30_000, "no port is free");
+        if std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok() {
+            return port;
+        }
+    }
+}
+
 /// Everyone may connect, whatever happened meanwhile.
 fn for_others() -> ServerGuard {
     ServerGuard { allow_non_loopback: true, ..ServerGuard::loopback_only() }
@@ -1615,7 +1627,7 @@ async fn a_start_from_before_others_were_turned_away_is_turned_away_when_they_ma
         // says yes at every step of the start.
         let k = keeper.clone();
         *changes.meanwhile.lock().unwrap() = Some(Box::new(move || k.turn_away()));
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = port_of_its_own();
         let everywhere = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
         let mut config = place.config(ServerKind::Http);
         (config.bind, config.port) = (everywhere, port);
@@ -1715,7 +1727,7 @@ async fn a_start_under_way_when_others_may_no_longer_connect_never_listens_for_t
         ));
         assert!(keeper.system().is_managed(), "{os:?}");
         // A port that is free now.
-        let port = std::net::TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap().port();
+        let port = port_of_its_own();
         let everywhere = IpAddr::V4(Ipv4Addr::UNSPECIFIED);
         let mut config = place.config(ServerKind::Http);
         (config.bind, config.port) = (everywhere, port);
