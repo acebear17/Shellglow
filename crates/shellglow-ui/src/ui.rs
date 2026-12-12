@@ -259,8 +259,8 @@ pub struct Ui {
     pub held: Cell<bool>,
     /// A window being carried by its tab.
     pub carry: RefCell<Option<Carry>>,
-    /// Windows that show remote screens.
-    pub screens: RefCell<BTreeMap<u32, crate::screen::Screen>>,
+    /// What panes show that isn't a terminal, and the kinds of it that exist (see `content.rs`).
+    pub contents: RefCell<crate::content::Contents>,
     /// What the command line asked for, until the person has unlocked.
     pub waiting: RefCell<Option<shellglow_core::cli::Action>>,
     /// A PIN was offered this run (ADR 0020 D12): it is offered once.
@@ -398,7 +398,7 @@ impl Ui {
             screen: Cell::new((0, 0)),
             held: Cell::new(false),
             carry: RefCell::default(),
-            screens: RefCell::default(),
+            contents: RefCell::default(),
             waiting: RefCell::default(),
             pin_offered: Cell::default(),
             pin_pending: Cell::default(),
@@ -424,6 +424,8 @@ impl Ui {
             help: RefCell::default(),
         });
         ui.api().set_tabs(ModelRc::from(ui.tab_rows.clone()));
+        // The kinds of content panes can show besides terminals.
+        ui.register_desktops();
         let dock =
             ui.core.store.settings().ok().and_then(|s| s.into_iter().find(|(k, _)| k == "window.dock"));
         ui.api().set_dock_open(dock.is_some_and(|(_, v)| v == serde_json::Value::Bool(true)));
@@ -573,9 +575,10 @@ impl Ui {
             // Nor does a password manager's dialog open by itself once the person is back.
             self.state.borrow_mut().manager_waiting = None;
         }
-        for s in self.screens.borrow().values() {
-            s.window.set_locked(on);
-            s.settle(on);
+        // What isn't a terminal lets go of what it shows, and its pane's row of the picture it had.
+        for c in self.contents_open() {
+            c.locked(self, on);
+            self.touch_pane(c.id());
         }
         // Covered now: each is kept out of the window until it is uncovered, or waits behind one that is.
         for (win, asked) in requeue {
@@ -1140,9 +1143,6 @@ impl Ui {
         for w in self.wins.borrow().values() {
             self.dress_one(w.global::<Theme>(), Some(w.global::<Api>()), dark);
         }
-        for s in self.screens.borrow().values() {
-            self.dress_one(s.window.global::<Theme>(), None, dark);
-        }
         self.dress_help(dark);
         self.show_key_hints();
         if let Some(t) = self.tray.borrow().as_ref() {
@@ -1622,9 +1622,15 @@ impl Ui {
         use Protocol as P;
         match h.protocol {
             P::Sftp | P::Ftp | P::S3 => self.open_files(id),
-            P::Vnc => self.open_screen(id),
+            // A remote desktop: in a pane here or in the system's own program, as the host, the settings
+            // and policy say (ADR 0038).
+            P::Vnc | P::Rdp => match self.core.desktop_client(&h) {
+                Ok(shellglow_core::engine::Client::Embedded) => self.open_desktop(id),
+                Ok(shellglow_core::engine::Client::System) => self.open_outside(&h),
+                Err(e) => self.toast_error(&e),
+            },
             P::Serial if h.serial.as_ref().is_none_or(|s| s.port.is_empty()) => self.choose_port(id),
-            P::Rdp | P::Xdmcp | P::Browser | P::File => self.open_outside(&h),
+            P::Xdmcp | P::Browser | P::File => self.open_outside(&h),
             _ => self.open_in_tab(id),
         }
     }
@@ -2161,6 +2167,12 @@ impl Ui {
         ] {
             items.push((format!("do:{id}"), word(id), self.keys_of(action), icon, None));
         }
+        // What the pane in front offers of its own, when it isn't a terminal.
+        if let Some(c) = self.active().and_then(|id| self.content(&id)) {
+            for a in c.actions(self) {
+                items.push((format!("content:{}:{}", c.id(), a.id), a.title, c.title(self), a.icon, None));
+            }
+        }
         for s in self.core.store.all::<shellglow_core::model::Snippet>().unwrap_or_default() {
             items.push((format!("snippet:{}", s.id), s.label, s.package, "snippets", None));
         }
@@ -2206,6 +2218,13 @@ impl Ui {
             "macro" => self.macro_play(rest),
             "space" => self.workspace_open(rest),
             "do" => self.action(rest),
+            "content" => {
+                if let Some((pane, what)) = rest.split_once(':')
+                    && let Some(c) = self.content(pane)
+                {
+                    c.act(self, what);
+                }
+            }
             _ => {}
         }
     }
@@ -2296,6 +2315,11 @@ impl Ui {
                 _ => {}
             },
             "term" => self.term_action(id),
+            "content" => {
+                if let Some(c) = self.content(rest) {
+                    c.act(self, id);
+                }
+            }
             "side" => self.side_action(rest.parse().unwrap_or(-1), id),
             "shell" => self.new_shell(id),
             "port" => self.open_port(rest, id),

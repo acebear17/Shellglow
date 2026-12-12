@@ -7,15 +7,11 @@ use crate::model::{Host, Protocol};
 use crate::secret::Secret;
 use crate::session::{Answer, Question};
 use crate::transfer::{ftp, local::LocalFs, net as tnet, s3, sftp::Sftp};
-use crate::vnc::{VncEvent, VncOptions, VncSession};
 use crate::{Error, Result, hosts};
 use std::sync::{Arc, OnceLock};
 
 /// The terminal's shell has the same parent as this command, and a terminal for input.
 const FOLDER: &str = "for p in $(ps -o pid= --ppid \"$PPID\" 2>/dev/null || pgrep -P \"$PPID\" 2>/dev/null); do case \"$(readlink /proc/$p/fd/0 2>/dev/null)\" in /dev/pts/*) readlink /proc/$p/cwd 2>/dev/null;; esac; done";
-
-/// Marks a remote screen that has offered encryption.
-const ENCRYPTED: &str = "vnc_encrypted";
 
 impl Core {
     /// This computer's files. Always the same one, so a transfer can tell when both ends are here.
@@ -134,33 +130,5 @@ impl Core {
             Answer::Text(v) => v.into_iter().next().ok_or(Error::Cancelled),
             _ => Err(Error::Cancelled),
         }
-    }
-
-    /// Open a remote screen.
-    pub async fn open_vnc(&self, host: &str) -> Result<(VncSession, tokio::sync::mpsc::Receiver<VncEvent>)> {
-        self.allowed(Protocol::Vnc)?;
-        let h = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?;
-        let o = hosts::effective(&h, &self.groups());
-        // Like a terminal's connection: not waiting for ever on a silent server, a jump host or a proxy,
-        // except while the person is being asked something.
-        let reaching = self.reach(&h, &o, o.port.unwrap_or(5900));
-        let stream = self.in_time(reaching, "", &h.address, super::CONNECT_TIMEOUT).await?;
-        let mut v = VncOptions::new(&h.address);
-        v.username.clone_from(&o.username);
-        v.password = self.secret_opt(o.password.as_ref()).await?;
-        v.view_only = o.read_only.unwrap_or(false);
-        v.tls = tnet::Tls::new(None).ok();
-        // Once a server has offered encryption, doing without it would mean someone took it away.
-        v.require_encryption = h.extra.get(ENCRYPTED).is_some_and(|x| x == "true");
-        let required = v.require_encryption;
-        let (session, events) = VncSession::connect(Box::new(stream), v).await?;
-        if session.is_encrypted()
-            && !required
-            && let Some(mut kept) = self.store.get::<Host>(host)?
-        {
-            kept.extra.insert(ENCRYPTED.into(), "true".into());
-            self.store.put(&kept)?;
-        }
-        Ok((session, events))
     }
 }

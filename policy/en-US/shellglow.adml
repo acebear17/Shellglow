@@ -486,6 +486,155 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_rdp">Disable RDP sessions</string>
+      <string id="Cat_Remote_desktops">Remote desktops</string>
+      <string id="desktop_client_help">Where remote desktops open: in a tab, with Shellglow&apos;s own client, or in the system&apos;s program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself.
+
+Default: embedded
+Allowed: embedded, system
+Example: system (The system&apos;s program)
+
+When set, users cannot change it.</string>
+      <string id="desktop_client">Open RDP and VNC in</string>
+      <string id="desktop_allow_embedded_rdp_help">Allows Shellglow&apos;s own RDP client. When off, RDP hosts open in the system&apos;s program, if that is allowed.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_allow_embedded_rdp">Allow RDP in a tab</string>
+      <string id="desktop_allow_embedded_vnc_help">Allows Shellglow&apos;s own VNC client. When off, VNC hosts open in the system&apos;s program, if that is allowed.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_allow_embedded_vnc">Allow VNC in a tab</string>
+      <string id="desktop_allow_external_clients_help">Allows starting the system&apos;s own program for a remote desktop. Shellglow can&apos;t apply its remote desktop rules inside another program.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_allow_external_clients">Allow the system&apos;s RDP and VNC programs</string>
+      <string id="desktop_require_encryption_help">Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_require_encryption">Require encryption</string>
+      <string id="desktop_rdp_require_nla_help">Refuses RDP servers that only sign in on their own screen, after the session has started.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_rdp_require_nla">Require sign-in before the session (NLA)</string>
+      <string id="desktop_require_certificate_verification_help">Refuses an RDP server whose certificate the system doesn&apos;t trust, instead of asking whether to accept it.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_require_certificate_verification">Only certificates this computer trusts</string>
+      <string id="desktop_allow_clipboard_help">Allows clipboard text to be shared with a remote desktop at all. When off, nothing is copied either way.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_allow_clipboard">Allow the clipboard with remote desktops</string>
+      <string id="desktop_clipboard_help">Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures.
+
+Default: off
+Allowed: off, to_remote, from_remote, both
+Example: to_remote (To the remote computer)
+
+When set, users cannot change it.</string>
+      <string id="desktop_clipboard">Clipboard with remote desktops</string>
+      <string id="desktop_allow_saved_passwords_help">Allows a remote desktop to sign in with a host&apos;s saved password. When off, the password is asked for each time and is not kept.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_allow_saved_passwords">Allow saved passwords for remote desktops</string>
+      <string id="desktop_scaling_help">How a remote screen is shown when it isn&apos;t the size of its pane.
+
+Default: fit
+Allowed: fit, original, stretch
+Example: original (Actual size)
+
+When set, users cannot change it.</string>
+      <string id="desktop_scaling">Show the remote screen</string>
+      <string id="desktop_resolution_help">window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080.
+
+Default: window
+Example: 1920x1080
+
+When set, users cannot change it.</string>
+      <string id="desktop_resolution">Remote screen size</string>
+      <string id="desktop_auto_reconnect_help">Connects again when a remote desktop&apos;s connection drops, waiting longer after each try.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_auto_reconnect">Reconnect remote desktops automatically</string>
+      <string id="desktop_connect_timeout_seconds_help">How many seconds each step of connecting to a remote desktop may take.
+
+Default: 20
+Allowed: 5 to 120
+Example: 20
+
+When set, users cannot change it.</string>
+      <string id="desktop_connect_timeout_seconds">Remote desktop connection timeout</string>
+      <string id="desktop_confirm_close_help">Asks before a tab or pane with a connected remote desktop is closed.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_confirm_close">Ask before closing a connected desktop</string>
+      <string id="desktop_keep_windows_key_local_help">The Windows (or Super) key acts on this computer instead of being sent to the remote desktop.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="desktop_keep_windows_key_local">Keep the Windows key on this computer</string>
+      <string id="desktop_rdp_color_depth_help">How many colours an RDP server is asked for. Fewer needs less of the network.
+
+Default: 32
+Allowed: 32, 24, 16
+Example: 24 (24-bit)
+
+When set, users cannot change it.</string>
+      <string id="desktop_rdp_color_depth">RDP colours</string>
+      <string id="desktop_rdp_quality_help">What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth.
+
+Default: balanced
+Allowed: best, balanced, low
+Example: low (Low bandwidth)
+
+When set, users cannot change it.</string>
+      <string id="desktop_rdp_quality">RDP quality</string>
+      <string id="desktop_vnc_color_depth_help">How many colours a VNC server is asked for. Fewer needs less of the network.
+
+Default: true
+Allowed: true, high, low
+Example: high (Thousands of colours)
+
+When set, users cannot change it.</string>
+      <string id="desktop_vnc_color_depth">VNC colours</string>
+      <string id="desktop_vnc_encoding_help">The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network.
+
+Default: auto
+Allowed: auto, zrle, trle, hextile, zlib, raw
+Example: zrle (ZRLE)
+
+When set, users cannot change it.</string>
+      <string id="desktop_vnc_encoding">VNC encoding</string>
       <string id="Cat_File_transfer">File transfer</string>
       <string id="sftp_enabled_help">Allows the file browser and SFTP transfers.
 
@@ -1888,6 +2037,120 @@ If any entry is misspelt, in the wrong case or not one of the allowed values, Sh
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sessions_allowed_protocols_recommended">Allowed session types</string>
+      <string id="Cat_Remote_desktops_recommended">Remote desktops</string>
+      <string id="desktop_client_recommended_help">Where remote desktops open: in a tab, with Shellglow&apos;s own client, or in the system&apos;s program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself.
+
+Default: embedded
+Allowed: embedded, system
+Example: system (The system&apos;s program)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_client_recommended">Open RDP and VNC in</string>
+      <string id="desktop_require_encryption_recommended_help">Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_require_encryption_recommended">Require encryption</string>
+      <string id="desktop_rdp_require_nla_recommended_help">Refuses RDP servers that only sign in on their own screen, after the session has started.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_rdp_require_nla_recommended">Require sign-in before the session (NLA)</string>
+      <string id="desktop_require_certificate_verification_recommended_help">Refuses an RDP server whose certificate the system doesn&apos;t trust, instead of asking whether to accept it.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_require_certificate_verification_recommended">Only certificates this computer trusts</string>
+      <string id="desktop_clipboard_recommended_help">Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures.
+
+Default: off
+Allowed: off, to_remote, from_remote, both
+Example: to_remote (To the remote computer)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_clipboard_recommended">Clipboard with remote desktops</string>
+      <string id="desktop_scaling_recommended_help">How a remote screen is shown when it isn&apos;t the size of its pane.
+
+Default: fit
+Allowed: fit, original, stretch
+Example: original (Actual size)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_scaling_recommended">Show the remote screen</string>
+      <string id="desktop_resolution_recommended_help">window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080.
+
+Default: window
+Example: 1920x1080
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_resolution_recommended">Remote screen size</string>
+      <string id="desktop_auto_reconnect_recommended_help">Connects again when a remote desktop&apos;s connection drops, waiting longer after each try.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_auto_reconnect_recommended">Reconnect remote desktops automatically</string>
+      <string id="desktop_connect_timeout_seconds_recommended_help">How many seconds each step of connecting to a remote desktop may take.
+
+Default: 20
+Allowed: 5 to 120
+Example: 20
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_connect_timeout_seconds_recommended">Remote desktop connection timeout</string>
+      <string id="desktop_confirm_close_recommended_help">Asks before a tab or pane with a connected remote desktop is closed.
+
+Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_confirm_close_recommended">Ask before closing a connected desktop</string>
+      <string id="desktop_keep_windows_key_local_recommended_help">The Windows (or Super) key acts on this computer instead of being sent to the remote desktop.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_keep_windows_key_local_recommended">Keep the Windows key on this computer</string>
+      <string id="desktop_rdp_color_depth_recommended_help">How many colours an RDP server is asked for. Fewer needs less of the network.
+
+Default: 32
+Allowed: 32, 24, 16
+Example: 24 (24-bit)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_rdp_color_depth_recommended">RDP colours</string>
+      <string id="desktop_rdp_quality_recommended_help">What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth.
+
+Default: balanced
+Allowed: best, balanced, low
+Example: low (Low bandwidth)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_rdp_quality_recommended">RDP quality</string>
+      <string id="desktop_vnc_color_depth_recommended_help">How many colours a VNC server is asked for. Fewer needs less of the network.
+
+Default: true
+Allowed: true, high, low
+Example: high (Thousands of colours)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_vnc_color_depth_recommended">VNC colours</string>
+      <string id="desktop_vnc_encoding_recommended_help">The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network.
+
+Default: auto
+Allowed: auto, zrle, trle, hextile, zlib, raw
+Example: zrle (ZRLE)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="desktop_vnc_encoding_recommended">VNC encoding</string>
       <string id="Cat_File_transfer_recommended">File transfer</string>
       <string id="sftp_enabled_recommended_help">Allows the file browser and SFTP transfers.
 
@@ -2719,6 +2982,30 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="ssh_strict_host_keys_item2">strict</string>
       <string id="ssh_agent_item0">off</string>
       <string id="ssh_agent_item1">system</string>
+      <string id="desktop_client_item0">embedded</string>
+      <string id="desktop_client_item1">system</string>
+      <string id="desktop_clipboard_item0">off</string>
+      <string id="desktop_clipboard_item1">to_remote</string>
+      <string id="desktop_clipboard_item2">from_remote</string>
+      <string id="desktop_clipboard_item3">both</string>
+      <string id="desktop_scaling_item0">fit</string>
+      <string id="desktop_scaling_item1">original</string>
+      <string id="desktop_scaling_item2">stretch</string>
+      <string id="desktop_rdp_color_depth_item0">32</string>
+      <string id="desktop_rdp_color_depth_item1">24</string>
+      <string id="desktop_rdp_color_depth_item2">16</string>
+      <string id="desktop_rdp_quality_item0">best</string>
+      <string id="desktop_rdp_quality_item1">balanced</string>
+      <string id="desktop_rdp_quality_item2">low</string>
+      <string id="desktop_vnc_color_depth_item0">true</string>
+      <string id="desktop_vnc_color_depth_item1">high</string>
+      <string id="desktop_vnc_color_depth_item2">low</string>
+      <string id="desktop_vnc_encoding_item0">auto</string>
+      <string id="desktop_vnc_encoding_item1">zrle</string>
+      <string id="desktop_vnc_encoding_item2">trle</string>
+      <string id="desktop_vnc_encoding_item3">hextile</string>
+      <string id="desktop_vnc_encoding_item4">zlib</string>
+      <string id="desktop_vnc_encoding_item5">raw</string>
       <string id="transfer_minimum_verification_item0">never</string>
       <string id="transfer_minimum_verification_item1">when_supported</string>
       <string id="transfer_minimum_verification_item2">always</string>
@@ -2885,6 +3172,47 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="sessions_disable_mosh" />
       <presentation id="sessions_disable_vnc" />
       <presentation id="sessions_disable_rdp" />
+      <presentation id="desktop_client">
+        <dropdownList refId="desktop_client_value" noSort="true" defaultItem="0">Open RDP and VNC in:</dropdownList>
+      </presentation>
+      <presentation id="desktop_allow_embedded_rdp" />
+      <presentation id="desktop_allow_embedded_vnc" />
+      <presentation id="desktop_allow_external_clients" />
+      <presentation id="desktop_require_encryption" />
+      <presentation id="desktop_rdp_require_nla" />
+      <presentation id="desktop_require_certificate_verification" />
+      <presentation id="desktop_allow_clipboard" />
+      <presentation id="desktop_clipboard">
+        <dropdownList refId="desktop_clipboard_value" noSort="true" defaultItem="0">Clipboard with remote desktops:</dropdownList>
+      </presentation>
+      <presentation id="desktop_allow_saved_passwords" />
+      <presentation id="desktop_scaling">
+        <dropdownList refId="desktop_scaling_value" noSort="true" defaultItem="0">Show the remote screen:</dropdownList>
+      </presentation>
+      <presentation id="desktop_resolution">
+        <textBox refId="desktop_resolution_value">
+          <label>Remote screen size:</label>
+          <defaultValue>window</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="desktop_auto_reconnect" />
+      <presentation id="desktop_connect_timeout_seconds">
+        <decimalTextBox refId="desktop_connect_timeout_seconds_value" defaultValue="20">Remote desktop connection timeout:</decimalTextBox>
+      </presentation>
+      <presentation id="desktop_confirm_close" />
+      <presentation id="desktop_keep_windows_key_local" />
+      <presentation id="desktop_rdp_color_depth">
+        <dropdownList refId="desktop_rdp_color_depth_value" noSort="true" defaultItem="0">RDP colours:</dropdownList>
+      </presentation>
+      <presentation id="desktop_rdp_quality">
+        <dropdownList refId="desktop_rdp_quality_value" noSort="true" defaultItem="1">RDP quality:</dropdownList>
+      </presentation>
+      <presentation id="desktop_vnc_color_depth">
+        <dropdownList refId="desktop_vnc_color_depth_value" noSort="true" defaultItem="0">VNC colours:</dropdownList>
+      </presentation>
+      <presentation id="desktop_vnc_encoding">
+        <dropdownList refId="desktop_vnc_encoding_value" noSort="true" defaultItem="0">VNC encoding:</dropdownList>
+      </presentation>
       <presentation id="sftp_enabled" />
       <presentation id="sftp_max_parallel">
         <decimalTextBox refId="sftp_max_parallel_value" defaultValue="4">Parallel transfers:</decimalTextBox>
@@ -3310,6 +3638,42 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="sessions_allowed_protocols_recommended">
         <text>Allowed session types, one on each line:</text>
         <multiTextBox refId="sessions_allowed_protocols_recommended_value" defaultHeight="8" />
+      </presentation>
+      <presentation id="desktop_client_recommended">
+        <dropdownList refId="desktop_client_recommended_value" noSort="true" defaultItem="0">Open RDP and VNC in:</dropdownList>
+      </presentation>
+      <presentation id="desktop_require_encryption_recommended" />
+      <presentation id="desktop_rdp_require_nla_recommended" />
+      <presentation id="desktop_require_certificate_verification_recommended" />
+      <presentation id="desktop_clipboard_recommended">
+        <dropdownList refId="desktop_clipboard_recommended_value" noSort="true" defaultItem="0">Clipboard with remote desktops:</dropdownList>
+      </presentation>
+      <presentation id="desktop_scaling_recommended">
+        <dropdownList refId="desktop_scaling_recommended_value" noSort="true" defaultItem="0">Show the remote screen:</dropdownList>
+      </presentation>
+      <presentation id="desktop_resolution_recommended">
+        <textBox refId="desktop_resolution_recommended_value">
+          <label>Remote screen size:</label>
+          <defaultValue>window</defaultValue>
+        </textBox>
+      </presentation>
+      <presentation id="desktop_auto_reconnect_recommended" />
+      <presentation id="desktop_connect_timeout_seconds_recommended">
+        <decimalTextBox refId="desktop_connect_timeout_seconds_recommended_value" defaultValue="20">Remote desktop connection timeout:</decimalTextBox>
+      </presentation>
+      <presentation id="desktop_confirm_close_recommended" />
+      <presentation id="desktop_keep_windows_key_local_recommended" />
+      <presentation id="desktop_rdp_color_depth_recommended">
+        <dropdownList refId="desktop_rdp_color_depth_recommended_value" noSort="true" defaultItem="0">RDP colours:</dropdownList>
+      </presentation>
+      <presentation id="desktop_rdp_quality_recommended">
+        <dropdownList refId="desktop_rdp_quality_recommended_value" noSort="true" defaultItem="1">RDP quality:</dropdownList>
+      </presentation>
+      <presentation id="desktop_vnc_color_depth_recommended">
+        <dropdownList refId="desktop_vnc_color_depth_recommended_value" noSort="true" defaultItem="0">VNC colours:</dropdownList>
+      </presentation>
+      <presentation id="desktop_vnc_encoding_recommended">
+        <dropdownList refId="desktop_vnc_encoding_recommended_value" noSort="true" defaultItem="0">VNC encoding:</dropdownList>
       </presentation>
       <presentation id="sftp_enabled_recommended" />
       <presentation id="sftp_max_parallel_recommended">

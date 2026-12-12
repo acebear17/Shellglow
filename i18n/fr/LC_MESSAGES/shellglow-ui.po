@@ -2232,18 +2232,6 @@ msgctxt "TabWindow"
 msgid "Show the main window"
 msgstr "Afficher la fenêtre principale"
 
-msgctxt "ScreenWindow"
-msgid "Screen of {}"
-msgstr "Écran de {}"
-
-msgctxt "ScreenWindow"
-msgid "Shellglow is locked"
-msgstr "Shellglow est verrouillé"
-
-msgctxt "ScreenWindow"
-msgid "Show the main window"
-msgstr "Afficher la fenêtre principale"
-
 msgctxt "App"
 msgid "Shellglow for {}"
 msgstr "Shellglow pour {}"
@@ -6671,3 +6659,729 @@ msgstr "les transferts précédents ne peuvent pas être affichés et les nouvea
 msgctxt "PlainWords"
 msgid "left out: it is a link"
 msgstr "omis : c'est un lien"
+
+#: ui/api.slint:895
+msgctxt "Words"
+msgid "Encrypted ({})"
+msgstr "Chiffré ({})"
+
+#: ui/api.slint:896
+msgctxt "Words"
+msgid "Through an SSH tunnel"
+msgstr "Par un tunnel SSH"
+
+#: ui/api.slint:897
+msgctxt "Words"
+msgid "Not encrypted"
+msgstr "Non chiffré"
+
+#: ui/api.slint:898
+msgctxt "Words"
+msgid "About this connection"
+msgstr "À propos de cette connexion"
+
+#: ui/api.slint:899
+msgctxt "Words"
+msgid "Protocol: {}"
+msgstr "Protocole : {}"
+
+#: ui/api.slint:900
+msgctxt "Words"
+msgid "Not connected."
+msgstr "Non connecté."
+
+#: ui/api.slint:901
+msgctxt "Words"
+msgid "You signed in before the remote computer showed anything (Network Level Authentication)."
+msgstr "Vous vous êtes authentifié avant que l'ordinateur distant n'affiche quoi que ce soit (authentification au niveau du réseau)."
+
+#: ui/api.slint:902
+msgctxt "Words"
+msgid "The remote computer showed its own sign-in screen: Network Level Authentication was not used."
+msgstr "L'ordinateur distant a affiché son propre écran de connexion : l'authentification au niveau du réseau n'a pas été utilisée."
+
+#: ui/api.slint:903
+msgctxt "Words"
+msgid "Certificate fingerprint (SHA-256): {}"
+msgstr "Empreinte du certificat (SHA-256) : {}"
+
+#: ui/api.slint:904
+msgctxt "Words"
+msgid "You accepted this certificate yourself. Shellglow warns you if it ever changes."
+msgstr "Vous avez accepté ce certificat vous-même. Shellglow vous avertit s'il change un jour."
+
+#: ui/api.slint:905
+msgctxt "Words"
+msgid "An authority this computer trusts vouches for this certificate."
+msgstr "Une autorité à laquelle cet ordinateur fait confiance se porte garante de ce certificat."
+
+#: ui/api.slint:906
+msgctxt "Words"
+msgid "Remote screen: {}"
+msgstr "Écran distant : {}"
+
+#: ui/api.slint:907
+msgctxt "Words"
+msgid "Remote computer calls itself: {}"
+msgstr "L'ordinateur distant se nomme : {}"
+
+#: ui/api.slint:908
+msgctxt "Words"
+msgid "Connected for {}"
+msgstr "Connecté depuis {}"
+
+#: ui/api.slint:909
+msgctxt "Words"
+msgid "Clipboard: not shared"
+msgstr "Presse-papiers : non partagé"
+
+#: ui/api.slint:910
+msgctxt "Words"
+msgid "Clipboard: from here to the remote computer"
+msgstr "Presse-papiers : d'ici vers l'ordinateur distant"
+
+#: ui/api.slint:911
+msgctxt "Words"
+msgid "Clipboard: from the remote computer to here"
+msgstr "Presse-papiers : de l'ordinateur distant vers ici"
+
+#: ui/api.slint:912
+msgctxt "Words"
+msgid "Clipboard: both ways"
+msgstr "Presse-papiers : dans les deux sens"
+
+#: ui/api.slint:913
+msgctxt "Words"
+msgid "Send Ctrl+Alt+Del"
+msgstr "Envoyer Ctrl+Alt+Suppr"
+
+#: ui/api.slint:914
+msgctxt "Words"
+msgid "Send the Windows key"
+msgstr "Envoyer la touche Windows"
+
+#: ui/api.slint:915
+msgctxt "Words"
+msgid "Send Alt+Tab"
+msgstr "Envoyer Alt+Tab"
+
+#: ui/api.slint:916
+msgctxt "Words"
+msgid "Send Alt+F4"
+msgstr "Envoyer Alt+F4"
+
+#: ui/api.slint:917
+msgctxt "Words"
+msgid "Send Ctrl+Esc"
+msgstr "Envoyer Ctrl+Échap"
+
+#: ui/api.slint:918
+msgctxt "Words"
+msgid "Send Ctrl+Shift+Esc"
+msgstr "Envoyer Ctrl+Maj+Échap"
+
+#: ui/api.slint:919
+msgctxt "Words"
+msgid "Send Print Screen"
+msgstr "Envoyer Impr. écran"
+
+#: ui/api.slint:920
+msgctxt "Words"
+msgid "Keep the Windows key for this computer"
+msgstr "Garder la touche Windows pour cet ordinateur"
+
+#: ui/api.slint:921
+msgctxt "Words"
+msgid "Remote desktop: full screen"
+msgstr "Bureau à distance : plein écran"
+
+#: ui/api.slint:922
+msgctxt "Words"
+msgid "Remote desktop: fit the pane"
+msgstr "Bureau à distance : ajuster au volet"
+
+#: ui/api.slint:923
+msgctxt "Words"
+msgid "Remote desktop: actual size"
+msgstr "Bureau à distance : taille réelle"
+
+#: ui/api.slint:924
+msgctxt "Words"
+msgid "Remote desktop: stretch to the pane"
+msgstr "Bureau à distance : étirer au volet"
+
+#: ui/api.slint:925
+msgctxt "Words"
+msgid "Remote desktop: only look"
+msgstr "Bureau à distance : regarder seulement"
+
+#: ui/api.slint:926
+msgctxt "Words"
+msgid "Remote desktop: about this connection"
+msgstr "Bureau à distance : à propos de cette connexion"
+
+#: ui/api.slint:927
+msgctxt "Words"
+msgid "Remote desktop: connect again"
+msgstr "Bureau à distance : se reconnecter"
+
+#: ui/api.slint:928
+msgctxt "Words"
+msgid "Remote desktop: disconnect"
+msgstr "Bureau à distance : déconnecter"
+
+#: ui/api.slint:929
+msgctxt "Words"
+msgid "Remote desktop: send Ctrl+Alt+Del"
+msgstr "Bureau à distance : envoyer Ctrl+Alt+Suppr"
+
+#: ui/api.slint:930
+msgctxt "Words"
+msgid "Remote desktop: send the clipboard"
+msgstr "Bureau à distance : envoyer le presse-papiers"
+
+#: ui/api.slint:931
+msgctxt "Words"
+msgid "Remote screen as large as the pane"
+msgstr "Écran distant de la taille du volet"
+
+#: ui/api.slint:932
+msgctxt "Words"
+msgid "Save this host first: a fixed screen size is kept with it."
+msgstr "Enregistrez d'abord cet hôte : une taille d'écran fixe est conservée avec lui."
+
+#: ui/api.slint:933
+msgctxt "Words"
+msgid "A screen size is two numbers, such as 1920x1080, or nothing."
+msgstr "Une taille d'écran, c'est deux nombres, comme 1920x1080, ou rien."
+
+#: ui/api.slint:934
+msgctxt "Words"
+msgid "Disconnect from {}?"
+msgstr "Se déconnecter de {} ?"
+
+#: ui/api.slint:935
+msgctxt "Words"
+msgid "The remote desktop session ends. What is open on the remote computer stays as the server decides."
+msgstr "La session de bureau à distance se termine. Ce qui est ouvert sur l'ordinateur distant reste comme le serveur en décide."
+
+#: ui/desktop.slint:41
+msgctxt "DeskPane"
+msgid "About this connection"
+msgstr "À propos de cette connexion"
+
+#: ui/desktop.slint:45
+msgctxt "DeskPane"
+msgid "Keys go to the remote computer · {} gives them back"
+msgstr "Les touches vont à l'ordinateur distant · {} les rend"
+
+#: ui/desktop.slint:45
+msgctxt "DeskPane"
+msgid "Keys go to the remote computer"
+msgstr "Les touches vont à l'ordinateur distant"
+
+#: ui/desktop.slint:49
+msgctxt "DeskPane"
+msgid "Only looking"
+msgstr "Lecture seule"
+
+#: ui/desktop.slint:54
+msgctxt "DeskPane"
+msgid "Give the keyboard back"
+msgstr "Rendre le clavier"
+
+#: ui/desktop.slint:54
+msgctxt "DeskPane"
+msgid "Send keys to the remote computer"
+msgstr "Envoyer les touches à l'ordinateur distant"
+
+#: ui/desktop.slint:57
+msgctxt "DeskPane"
+msgid "Send special keys"
+msgstr "Envoyer des touches spéciales"
+
+#: ui/desktop.slint:58
+msgctxt "DeskPane"
+msgid "Clipboard: turned off by your organisation"
+msgstr "Presse-papiers : désactivé par votre organisation"
+
+#: ui/desktop.slint:58
+msgctxt "DeskPane"
+msgid "Clipboard"
+msgstr "Presse-papiers"
+
+#: ui/desktop.slint:59
+msgctxt "DeskPane"
+msgid "Only look: send nothing"
+msgstr "Regarder seulement : ne rien envoyer"
+
+#: ui/desktop.slint:61
+msgctxt "DeskPane"
+msgid "Fit the pane"
+msgstr "Ajuster au volet"
+
+#: ui/desktop.slint:62
+msgctxt "DeskPane"
+msgid "Actual size"
+msgstr "Taille réelle"
+
+#: ui/desktop.slint:63
+msgctxt "DeskPane"
+msgid "Scaling and resolution ({})"
+msgstr "Échelle et résolution ({})"
+
+#: ui/desktop.slint:64
+msgctxt "DeskPane"
+msgid "Leave full screen"
+msgstr "Quitter le plein écran"
+
+#: ui/desktop.slint:64
+msgctxt "DeskPane"
+msgid "Full screen"
+msgstr "Plein écran"
+
+#: ui/desktop.slint:66
+msgctxt "DeskPane"
+msgid "Connect again"
+msgstr "Se reconnecter"
+
+#: ui/desktop.slint:67
+msgctxt "DeskPane"
+msgid "Disconnect"
+msgstr "Déconnecter"
+
+#: ui/desktop.slint:68
+msgctxt "DeskPane"
+msgid "Settings of this desktop"
+msgstr "Paramètres de ce bureau"
+
+#: ui/desktop.slint:108
+msgctxt "DeskPane"
+msgid "Remote desktop {}"
+msgstr "Bureau à distance {}"
+
+#: ui/hosts.slint:416
+msgctxt "HostSheet"
+msgid "Open in"
+msgstr "Ouvrir dans"
+
+#: ui/hosts.slint:416 ui/hosts.slint:422 ui/hosts.slint:423 ui/hosts.slint:428
+#: ui/hosts.slint:416 ui/hosts.slint:422 ui/hosts.slint:423 ui/hosts.slint:428
+msgctxt "HostSheet"
+msgid "As Settings say"
+msgstr "Comme l'indiquent les Paramètres"
+
+#: ui/hosts.slint:416
+msgctxt "HostSheet"
+msgid "A Shellglow tab"
+msgstr "Un onglet Shellglow"
+
+#: ui/hosts.slint:416
+msgctxt "HostSheet"
+msgid "The system's program"
+msgstr "Le programme du système"
+
+#: ui/hosts.slint:417
+msgctxt "HostSheet"
+msgid "Remote screen size"
+msgstr "Taille de l'écran distant"
+
+#: ui/hosts.slint:417
+msgctxt "HostSheet"
+msgid "As Settings say, or 1920x1080"
+msgstr "Comme l'indiquent les Paramètres, ou 1920x1080"
+
+#: ui/hosts.slint:421
+msgctxt "HostSheet"
+msgid "Domain"
+msgstr "Domaine"
+
+#: ui/hosts.slint:421
+msgctxt "HostSheet"
+msgid "None: an account of that computer"
+msgstr "Aucun : un compte de cet ordinateur"
+
+#: ui/hosts.slint:422
+msgctxt "HostSheet"
+msgid "32-bit"
+msgstr "32 bits"
+
+#: ui/hosts.slint:422
+msgctxt "HostSheet"
+msgid "24-bit"
+msgstr "24 bits"
+
+#: ui/hosts.slint:422
+msgctxt "HostSheet"
+msgid "16-bit"
+msgstr "16 bits"
+
+#: ui/hosts.slint:423
+msgctxt "HostSheet"
+msgid "Quality"
+msgstr "Qualité"
+
+#: ui/hosts.slint:423
+msgctxt "HostSheet"
+msgid "Best"
+msgstr "Meilleure"
+
+#: ui/hosts.slint:423
+msgctxt "HostSheet"
+msgid "Balanced"
+msgstr "Équilibrée"
+
+#: ui/hosts.slint:423
+msgctxt "HostSheet"
+msgid "Low bandwidth"
+msgstr "Faible débit"
+
+#: ui/hosts.slint:425
+msgctxt "HostSheet"
+msgid "Use every monitor of this computer"
+msgstr "Utiliser tous les écrans de cet ordinateur"
+
+#: ui/hosts.slint:428
+msgctxt "HostSheet"
+msgid "Millions of colours"
+msgstr "Millions de couleurs"
+
+#: ui/hosts.slint:428
+msgctxt "HostSheet"
+msgid "Thousands of colours"
+msgstr "Milliers de couleurs"
+
+#: ui/hosts.slint:428
+msgctxt "HostSheet"
+msgid "256 colours"
+msgstr "256 couleurs"
+
+#: ui/hosts.slint:429
+msgctxt "HostSheet"
+msgid "Encoding"
+msgstr "Encodage"
+
+#: ui/hosts.slint:429
+msgctxt "HostSheet"
+msgid "Automatic"
+msgstr "Automatique"
+
+#: ui/key-words.slint:126
+msgctxt "KeyWords"
+msgid "Remote desktops"
+msgstr "Bureaux à distance"
+
+#: ui/key-words.slint:127
+msgctxt "KeyWords"
+msgid "Give the keyboard back"
+msgstr "Rendre le clavier"
+
+#: ui/key-words.slint:128
+msgctxt "KeyWords"
+msgid "Takes the keyboard away from a remote desktop, so keys work in Shellglow again. A click on the desktop gives it back."
+msgstr "Retire le clavier à un bureau à distance, pour que les touches agissent de nouveau dans Shellglow. Un clic sur le bureau le lui rend."
+
+#: ui/key-words.slint:129
+msgctxt "KeyWords"
+msgid "Full screen"
+msgstr "Plein écran"
+
+#: ui/key-words.slint:130
+msgctxt "KeyWords"
+msgid "Shows the remote desktop over the whole screen, or brings the window back."
+msgstr "Affiche le bureau à distance sur tout l'écran, ou ramène la fenêtre."
+
+#: ui/key-words.slint:131
+msgctxt "KeyWords"
+msgid "Send Ctrl+Alt+Del"
+msgstr "Envoyer Ctrl+Alt+Suppr"
+
+#: ui/key-words.slint:132
+msgctxt "KeyWords"
+msgid "Sends Ctrl+Alt+Del to the remote computer. This computer never sees it."
+msgstr "Envoie Ctrl+Alt+Suppr à l'ordinateur distant. Cet ordinateur ne le voit jamais."
+
+#: ui/nav-words.slint:23
+msgctxt "NavWords"
+msgid "RDP and VNC: where they open, what protects them, the clipboard and the picture."
+msgstr "RDP et VNC : où ils s'ouvrent, ce qui les protège, le presse-papiers et l'image."
+
+#: ui/pane.slint:56 ui/pane.slint:82
+msgctxt "PaneFrame"
+msgid "Close"
+msgstr "Fermer"
+
+#: ui/pane.slint:81
+msgctxt "PaneFrame"
+msgid "Connect again"
+msgstr "Se reconnecter"
+
+#: ui/setting-words.slint:114
+msgctxt "SettingWords"
+msgid "Remote desktops"
+msgstr "Bureaux à distance"
+
+#: ui/setting-words.slint:115
+msgctxt "SettingWords"
+msgid "Open RDP and VNC in"
+msgstr "Ouvrir RDP et VNC dans"
+
+#: ui/setting-words.slint:116
+msgctxt "SettingWords"
+msgid "Where remote desktops open: in a tab, with Shellglow's own client, or in the system's program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself."
+msgstr "Où s'ouvrent les bureaux à distance : dans un onglet, avec le client de Shellglow, ou dans le programme du système (Connexion Bureau à distance, FreeRDP, une visionneuse VNC). Un hôte peut choisir pour lui-même."
+
+#: ui/setting-words.slint:117
+msgctxt "SettingWords"
+msgid "In a Shellglow tab"
+msgstr "Dans un onglet Shellglow"
+
+#: ui/setting-words.slint:118
+msgctxt "SettingWords"
+msgid "The system's program"
+msgstr "Le programme du système"
+
+#: ui/setting-words.slint:119
+msgctxt "SettingWords"
+msgid "Require encryption"
+msgstr "Exiger le chiffrement"
+
+#: ui/setting-words.slint:120
+msgctxt "SettingWords"
+msgid "Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC."
+msgstr "Refuse un bureau à distance qui n'est ni chiffré ni atteint par SSH. RDP est toujours chiffré ; ceci concerne VNC."
+
+#: ui/setting-words.slint:121
+msgctxt "SettingWords"
+msgid "Require sign-in before the session (NLA)"
+msgstr "Exiger l'authentification avant la session (NLA)"
+
+#: ui/setting-words.slint:122
+msgctxt "SettingWords"
+msgid "Refuses RDP servers that only sign in on their own screen, after the session has started."
+msgstr "Refuse les serveurs RDP qui n'authentifient que sur leur propre écran, une fois la session commencée."
+
+#: ui/setting-words.slint:123
+msgctxt "SettingWords"
+msgid "Only certificates this computer trusts"
+msgstr "Uniquement les certificats auxquels cet ordinateur fait confiance"
+
+#: ui/setting-words.slint:124
+msgctxt "SettingWords"
+msgid "Refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it."
+msgstr "Refuse un serveur RDP dont le système ne reconnaît pas le certificat, au lieu de demander s'il faut l'accepter."
+
+#: ui/setting-words.slint:125
+msgctxt "SettingWords"
+msgid "Clipboard with remote desktops"
+msgstr "Presse-papiers avec les bureaux à distance"
+
+#: ui/setting-words.slint:126
+msgctxt "SettingWords"
+msgid "Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures."
+msgstr "Dans quel sens le texte copié peut passer entre cet ordinateur et un bureau à distance. Seul le texte est partagé, jamais des fichiers ni des images."
+
+#: ui/setting-words.slint:127
+msgctxt "SettingWords"
+msgid "To the remote computer"
+msgstr "Vers l'ordinateur distant"
+
+#: ui/setting-words.slint:128
+msgctxt "SettingWords"
+msgid "From the remote computer"
+msgstr "Depuis l'ordinateur distant"
+
+#: ui/setting-words.slint:129
+msgctxt "SettingWords"
+msgid "Both ways"
+msgstr "Dans les deux sens"
+
+#: ui/setting-words.slint:130
+msgctxt "SettingWords"
+msgid "Show the remote screen"
+msgstr "Afficher l'écran distant"
+
+#: ui/setting-words.slint:131
+msgctxt "SettingWords"
+msgid "How a remote screen is shown when it isn't the size of its pane."
+msgstr "Comment un écran distant est affiché quand il n'a pas la taille de son volet."
+
+#: ui/setting-words.slint:132
+msgctxt "SettingWords"
+msgid "Fit the pane"
+msgstr "Ajuster au volet"
+
+#: ui/setting-words.slint:133
+msgctxt "SettingWords"
+msgid "Actual size"
+msgstr "Taille réelle"
+
+#: ui/setting-words.slint:134
+msgctxt "SettingWords"
+msgid "Stretch to fill"
+msgstr "Étirer pour remplir"
+
+#: ui/setting-words.slint:135
+msgctxt "SettingWords"
+msgid "Remote screen size"
+msgstr "Taille de l'écran distant"
+
+#: ui/setting-words.slint:136
+msgctxt "SettingWords"
+msgid "window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080."
+msgstr "window donne à l'écran distant la taille de son volet et la suit ; ou une taille fixe comme 1920x1080."
+
+#: ui/setting-words.slint:137
+msgctxt "SettingWords"
+msgid "Reconnect remote desktops automatically"
+msgstr "Reconnecter automatiquement les bureaux à distance"
+
+#: ui/setting-words.slint:138
+msgctxt "SettingWords"
+msgid "Connects again when a remote desktop's connection drops, waiting longer after each try."
+msgstr "Se reconnecte quand la connexion d'un bureau à distance tombe, en attendant plus longtemps après chaque essai."
+
+#: ui/setting-words.slint:139
+msgctxt "SettingWords"
+msgid "Remote desktop connection timeout"
+msgstr "Délai de connexion aux bureaux à distance"
+
+#: ui/setting-words.slint:140
+msgctxt "SettingWords"
+msgid "How many seconds each step of connecting to a remote desktop may take."
+msgstr "Combien de secondes peut durer chaque étape de la connexion à un bureau à distance."
+
+#: ui/setting-words.slint:141
+msgctxt "SettingWords"
+msgid "Ask before closing a connected desktop"
+msgstr "Demander avant de fermer un bureau connecté"
+
+#: ui/setting-words.slint:142
+msgctxt "SettingWords"
+msgid "Asks before a tab or pane with a connected remote desktop is closed."
+msgstr "Demande avant de fermer un onglet ou un volet contenant un bureau à distance connecté."
+
+#: ui/setting-words.slint:143
+msgctxt "SettingWords"
+msgid "Keep the Windows key on this computer"
+msgstr "Garder la touche Windows sur cet ordinateur"
+
+#: ui/setting-words.slint:144
+msgctxt "SettingWords"
+msgid "The Windows (or Super) key acts on this computer instead of being sent to the remote desktop."
+msgstr "La touche Windows (ou Super) agit sur cet ordinateur au lieu d'être envoyée au bureau à distance."
+
+#: ui/setting-words.slint:145
+msgctxt "SettingWords"
+msgid "RDP colours"
+msgstr "Couleurs RDP"
+
+#: ui/setting-words.slint:146
+msgctxt "SettingWords"
+msgid "How many colours an RDP server is asked for. Fewer needs less of the network."
+msgstr "Combien de couleurs sont demandées à un serveur RDP. Moins de couleurs sollicite moins le réseau."
+
+#: ui/setting-words.slint:147
+msgctxt "SettingWords"
+msgid "32-bit"
+msgstr "32 bits"
+
+#: ui/setting-words.slint:148
+msgctxt "SettingWords"
+msgid "24-bit"
+msgstr "24 bits"
+
+#: ui/setting-words.slint:149
+msgctxt "SettingWords"
+msgid "16-bit"
+msgstr "16 bits"
+
+#: ui/setting-words.slint:150
+msgctxt "SettingWords"
+msgid "RDP quality"
+msgstr "Qualité RDP"
+
+#: ui/setting-words.slint:151
+msgctxt "SettingWords"
+msgid "What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth."
+msgstr "Ce qu'un serveur RDP doit dessiner : le fond d'écran, les animations et les polices lissées coûtent du débit."
+
+#: ui/setting-words.slint:152
+msgctxt "SettingWords"
+msgid "Best"
+msgstr "Meilleure"
+
+#: ui/setting-words.slint:153
+msgctxt "SettingWords"
+msgid "Balanced"
+msgstr "Équilibrée"
+
+#: ui/setting-words.slint:154
+msgctxt "SettingWords"
+msgid "Low bandwidth"
+msgstr "Faible débit"
+
+#: ui/setting-words.slint:155
+msgctxt "SettingWords"
+msgid "VNC colours"
+msgstr "Couleurs VNC"
+
+#: ui/setting-words.slint:156
+msgctxt "SettingWords"
+msgid "How many colours a VNC server is asked for. Fewer needs less of the network."
+msgstr "Combien de couleurs sont demandées à un serveur VNC. Moins de couleurs sollicite moins le réseau."
+
+#: ui/setting-words.slint:157
+msgctxt "SettingWords"
+msgid "Millions of colours"
+msgstr "Millions de couleurs"
+
+#: ui/setting-words.slint:158
+msgctxt "SettingWords"
+msgid "Thousands of colours"
+msgstr "Milliers de couleurs"
+
+#: ui/setting-words.slint:159
+msgctxt "SettingWords"
+msgid "256 colours"
+msgstr "256 couleurs"
+
+#: ui/setting-words.slint:160
+msgctxt "SettingWords"
+msgid "VNC encoding"
+msgstr "Encodage VNC"
+
+#: ui/setting-words.slint:161
+msgctxt "SettingWords"
+msgid "The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network."
+msgstr "L'encodage d'image demandé en premier. Automatique préfère la meilleure compression ; Raw demande le moins de travail sur un réseau local rapide."
+
+#: ui/setting-words.slint:162
+msgctxt "SettingWords"
+msgid "Automatic"
+msgstr "Automatique"
+
+#: ui/setting-words.slint:163
+msgctxt "SettingWords"
+msgid "ZRLE"
+msgstr "ZRLE"
+
+#: ui/setting-words.slint:164
+msgctxt "SettingWords"
+msgid "TRLE"
+msgstr "TRLE"
+
+#: ui/setting-words.slint:165
+msgctxt "SettingWords"
+msgid "Hextile"
+msgstr "Hextile"
+
+#: ui/setting-words.slint:166
+msgctxt "SettingWords"
+msgid "Zlib"
+msgstr "Zlib"
+
+#: ui/setting-words.slint:167
+msgctxt "SettingWords"
+msgid "Raw"
+msgstr "Raw"

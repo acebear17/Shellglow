@@ -24,6 +24,19 @@ portable-pty.workspace = true
 swash.workspace = true
 serialport.workspace = true
 keyring.workspace = true
+# Embedded RDP (ADR 0038).
+ironrdp-connector.workspace = true
+ironrdp-session.workspace = true
+ironrdp-graphics.workspace = true
+ironrdp-pdu.workspace = true
+ironrdp-core.workspace = true
+ironrdp-tokio.workspace = true
+ironrdp-cliprdr.workspace = true
+ironrdp-displaycontrol.workspace = true
+ironrdp-dvc.workspace = true
+ironrdp-svc.workspace = true
+picky.workspace = true
+x509-cert.workspace = true
 # The system's language, for words said outside the window.
 sys-locale.workspace = true
 # Shellglow's own files (ADR 0004 #3).
@@ -73,3 +86,5 @@ test = true
 tokio = { workspace = true, features = ["test-util"] }
 # Making keys for the stand-in Passbolt server (ADR 0023): the version rPGP itself uses.
 rand = "=0.8.8"
+# The stand-in RDP server (ADR 0038 §6).
+ironrdp-acceptor.workspace = true

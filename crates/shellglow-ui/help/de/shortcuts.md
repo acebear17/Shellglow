@@ -62,6 +62,18 @@ Jede andere Taste, einschließlich der Funktionstasten, geht an das Programm im 
 
 @index: kopieren; einfügen; Strg+Umschalt+C; Strg+Umschalt+V; im Terminal suchen; Verlauf; Verlaufszeilen; Befehlsvorschläge; erneut verbinden
 
+## In einem Remotedesktop {#shortcuts-desktops}
+
+Solange ein Remotedesktop die Tastatur hat, gehen alle anderen Tasten an den entfernten Computer.
+
+- **Strg+Alt+Pos1**: gibt die Tastatur an Shellglow zurück. Ein Klick auf den Desktop übergibt sie ihm wieder.
+- **Strg+Alt+Eingabe**: Vollbild, und zurück.
+- **Strg+Alt+Ende**: sendet Strg+Alt+Entf an den entfernten Computer.
+
+Weitere Tastenkombinationen, die Ihr eigener Computer für sich behält, stehen unter **Sondertasten senden** in der Symbolleiste des Desktops (siehe [Remotedesktops](#hosts-desktops)).
+
+@index: Tasten im Remotedesktop; Strg+Alt+Pos1; Strg+Alt+Eingabe; Strg+Alt+Ende; Tastatur zurückgeben
+
 ## Befehlspalette {#shortcuts-palette}
 
 Die Palette findet Hosts, Seiten und Snippets und verbindet sich mit einer Adresse, die Sie eingeben, etwa ssh user@host.

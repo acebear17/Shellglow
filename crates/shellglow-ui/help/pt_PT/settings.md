@@ -7,7 +7,7 @@ A página tem duas colunas. À esquerda está a lista de páginas de definiçõe
 Os grupos e as suas páginas, por ordem:
 
 - **Geral**: **Interface**, **Terminal** e **Atalhos de teclado**.
-- **Ligações**: **Servidores**, **SSH**, **Transferência de ficheiros** e **Reencaminhamento de portas**.
+- **Ligações**: **Servidores**, **SSH**, **Ambientes de trabalho remotos**, **Transferência de ficheiros** e **Reencaminhamento de portas**.
 - **Ferramentas**: **Ferramentas de rede** e **Servidores locais**.
 - **Dados**: **Histórico** e **Registos de sessões**.
 - **Segurança**: **Cofre**, **Gestores de palavras-passe**, **Acesso de IA** e **Assistente IA**.
@@ -128,6 +128,28 @@ Como são feitas as ligações SSH. A maioria é o ponto de partida para todos o
 - **Intervalo de monitorização (segundos)**: deixado como está, os valores atualizam-se pouco mais de uma vez por segundo; quando define um número, atualizam-se a cada tantos segundos.
 
 @index: SSH; manutenção da ligação; voltar a ligar; pós-quântica; algoritmos antigos; chaves de servidor; agente SSH; X11; compressão
+
+## Ambientes de trabalho remotos {#settings-remote-desktops}
+
+Como os servidores RDP e VNC são abertos e mostrados. A maioria é o ponto de partida para todos os servidores, e um servidor pode escolher de outra forma no seu editor. São usadas a partir da ligação seguinte. Consulte também [Ambientes de trabalho remotos](#hosts-desktops).
+
+- **Abrir RDP e VNC em**: **Num separador do Shellglow** (a predefinição) usa o cliente do próprio Shellglow; **O programa do sistema** inicia a Ligação ao Ambiente de Trabalho Remoto, o FreeRDP ou um visualizador VNC instalado neste computador.
+- **Exigir encriptação**: recusa um ambiente de trabalho remoto que não esteja encriptado nem seja alcançado por SSH. O RDP é sempre encriptado, por isso trata-se do VNC. Desligado por predefinição: uma ligação VNC sem encriptação só é aberta depois de confirmar um aviso.
+- **Exigir início de sessão antes da sessão (NLA)**: recusa servidores RDP que só iniciam sessão no seu próprio ecrã, depois de a sessão ter começado. Desligado por predefinição.
+- **Só certificados em que este computador confia**: recusa um servidor RDP cujo certificado o sistema não considera fiável, em vez de perguntar se o aceita. Desligado por predefinição. Um certificado alterado nunca é aceite sem perguntar.
+- **Área de transferência com ambientes de trabalho remotos**: em que sentido o texto copiado pode seguir. **Desligado** (a predefinição), **Para o computador remoto**, **Do computador remoto** ou **Nos dois sentidos**. Só é partilhado texto, nunca ficheiros nem imagens.
+- **Mostrar o ecrã remoto**: o que acontece quando o ecrã remoto não tem o tamanho do seu painel. **Ajustar ao painel** (a predefinição), **Tamanho real** ou **Esticar para preencher**.
+- **Tamanho do ecrã remoto**: `window` (a predefinição) dá ao ecrã remoto o tamanho do seu painel e acompanha-o; ou um tamanho fixo, como `1920x1080`.
+- **Voltar a ligar os ambientes de trabalho remotos automaticamente**: volta a ligar quando a ligação cai, esperando mais após cada tentativa. Ligado por predefinição.
+- **Tempo limite de ligação a ambientes de trabalho remotos**: quantos segundos pode demorar cada passo da ligação. O predefinido é 20.
+- **Perguntar antes de fechar um ambiente de trabalho ligado**: pergunta antes de fechar um separador ou painel com um ambiente de trabalho remoto ligado. Ligado por predefinição.
+- **Manter a tecla Windows neste computador**: a tecla Windows (ou Super) atua neste computador em vez de ser enviada para o ambiente de trabalho remoto. Desligado por predefinição.
+- **Cores do RDP**: **32 bits** (a predefinição), **24 bits** ou **16 bits**. Menos cores exigem menos da rede.
+- **Qualidade do RDP**: **Melhor**, **Equilibrada** (a predefinição) ou **Largura de banda reduzida**, que pede ao servidor para deixar de fora o fundo, as animações e a suavização de letras.
+- **Cores do VNC**: **Milhões de cores** (a predefinição), **Milhares de cores** ou **256 cores**.
+- **Codificação do VNC**: a codificação de imagem pedida em primeiro lugar. **Automática** (a predefinição) prefere a melhor compressão; **Raw** é a que dá menos trabalho numa rede local rápida.
+
+@index: ambientes de trabalho remotos; RDP; VNC; NLA; certificado; área de transferência; tamanho do ecrã remoto; escala; tecla Windows
 
 ## Transferência de ficheiros {#settings-file-transfer}
 
