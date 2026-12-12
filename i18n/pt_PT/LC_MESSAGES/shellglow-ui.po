@@ -6899,3 +6899,203 @@ msgstr "A sua organização só permite alguns programas de IA, por isso os outr
 msgctxt "PlainWords"
 msgid "your organisation doesn't allow this program to use AI access"
 msgstr "a sua organização não permite que este programa use o acesso de IA"
+
+#: ui/plain-words.slint:98
+msgctxt "PlainWords"
+msgid "{} ends before the part that was already sent"
+msgstr "{} termina antes da parte que já foi enviada"
+
+#: ui/plain-words.slint:99
+msgctxt "PlainWords"
+msgid "{} can't be read back to check the copy"
+msgstr "{} não pode ser lido de volta para verificar a cópia"
+
+#: ui/plain-words.slint:100
+msgctxt "PlainWords"
+msgid "another copy of Shellglow is keeping the transfer queue"
+msgstr "outro Shellglow aberto está a guardar a fila de transferências"
+
+#: ui/plain-words.slint:101
+msgctxt "PlainWords"
+msgid "the transfer queue was made by a newer Shellglow"
+msgstr "a fila de transferências foi criada por um Shellglow mais recente"
+
+#: ui/plain-words.slint:102
+msgctxt "PlainWords"
+msgid "the queue is kept in a file already"
+msgstr "a fila já está guardada num ficheiro"
+
+#: ui/plain-words.slint:103
+msgctxt "PlainWords"
+msgid "there are transfers already; they are kept from the next start on"
+msgstr "já há transferências; serão guardadas a partir do próximo arranque"
+
+#: ui/plain-words.slint:104
+msgctxt "PlainWords"
+msgid "nothing can open its places again"
+msgstr "os locais desta transferência não podem ser abertos de novo"
+
+#: ui/plain-words.slint:105
+msgctxt "PlainWords"
+msgid "{} is not the same server or account as when this transfer was made"
+msgstr "{} não é o mesmo servidor ou a mesma conta de quando esta transferência foi criada"
+
+#: ui/plain-words.slint:106
+msgctxt "PlainWords"
+msgid "its start time passed while Shellglow was closed"
+msgstr "a hora de início passou enquanto o Shellglow estava fechado"
+
+#: ui/plain-words.slint:107
+msgctxt "PlainWords"
+msgid "{} can't be shown to be from this transfer, so it was left there"
+msgstr "não há prova de que {} seja desta transferência, por isso ficou onde estava"
+
+#: ui/plain-words.slint:108
+msgctxt "PlainWords"
+msgid "another transfer is writing to {}"
+msgstr "outra transferência está a escrever em {}"
+
+#: ui/plain-words.slint:109
+msgctxt "PlainWords"
+msgid "that name isn't allowed"
+msgstr "esse nome não é permitido"
+
+#: ui/plain-words.slint:110
+msgctxt "PlainWords"
+msgid "a folder cannot be copied into itself"
+msgstr "uma pasta não pode ser copiada para dentro de si própria"
+
+#: ui/plain-words.slint:111
+msgctxt "PlainWords"
+msgid "{} is not an allowed name"
+msgstr "{} não é um nome permitido"
+
+#: ui/plain-words.slint:112
+msgctxt "PlainWords"
+msgid "left out: the name is the one an unfinished file has"
+msgstr "deixado de fora: o nome é o de um ficheiro inacabado"
+
+#: ui/plain-words.slint:113
+msgctxt "PlainWords"
+msgid "the folders go too deep"
+msgstr "as pastas têm demasiados níveis"
+
+#: ui/plain-words.slint:114
+msgctxt "PlainWords"
+msgid "there are too many files for one transfer"
+msgstr "há demasiados ficheiros para uma só transferência"
+
+#: ui/plain-words.slint:115
+msgctxt "PlainWords"
+msgid "{} is a file, not a folder"
+msgstr "{} é um ficheiro, não uma pasta"
+
+#: ui/plain-words.slint:116
+msgctxt "PlainWords"
+msgid "another file's name differs only in capital letters"
+msgstr "o nome de outro ficheiro só difere nas maiúsculas"
+
+#: ui/plain-words.slint:117
+msgctxt "PlainWords"
+msgid "the source changed while it was being copied; try again"
+msgstr "a origem mudou durante a cópia; tente de novo"
+
+#: ui/plain-words.slint:118
+msgctxt "PlainWords"
+msgid "there is not enough room: {} bytes are needed, {} are free"
+msgstr "não há espaço suficiente: são precisos {} bytes, há {} livres"
+
+#: ui/plain-words.slint:119
+msgctxt "PlainWords"
+msgid "this place can't continue the file; add it again"
+msgstr "este local não pode continuar o ficheiro; adicione-o de novo"
+
+#: ui/plain-words.slint:120
+msgctxt "PlainWords"
+msgid "the copy for {} did not pass its check and was not put in place: {}"
+msgstr "a cópia para {} não passou na verificação e não foi colocada no lugar: {}"
+
+#: ui/plain-words.slint:121
+msgctxt "PlainWords"
+msgid "{} changed while it was being replaced; nothing there was touched"
+msgstr "{} mudou enquanto estava a ser substituído; nada foi alterado ali"
+
+#: ui/plain-words.slint:122
+msgctxt "PlainWords"
+msgid "{} was copied, but checking it did not succeed: {}. The file that was there before is already replaced."
+msgstr "{} foi copiado, mas a verificação não teve êxito: {}. O ficheiro que lá estava já foi substituído."
+
+#: ui/plain-words.slint:123
+msgctxt "PlainWords"
+msgid "{} was copied, but checking it did not succeed: {}"
+msgstr "{} foi copiado, mas a verificação não teve êxito: {}"
+
+#: ui/plain-words.slint:124
+msgctxt "PlainWords"
+msgid "{} has a different size than what was copied; the original was kept"
+msgstr "{} tem um tamanho diferente do que foi copiado; o original foi mantido"
+
+#: ui/plain-words.slint:125
+msgctxt "PlainWords"
+msgid "{} can't be shown to still be the copy that was made; the original was kept"
+msgstr "não há prova de que {} ainda seja a cópia feita; o original foi mantido"
+
+#: ui/plain-words.slint:126
+msgctxt "PlainWords"
+msgid "{} changed after it was copied, so it was kept"
+msgstr "{} mudou depois de ser copiado, por isso foi mantido"
+
+#: ui/plain-words.slint:127
+msgctxt "PlainWords"
+msgid "the original was kept: {}"
+msgstr "o original foi mantido: {}"
+
+#: ui/plain-words.slint:128
+msgctxt "PlainWords"
+msgid "it was copied, but the original could not be removed: {}"
+msgstr "foi copiado, mas não foi possível remover o original: {}"
+
+#: ui/plain-words.slint:129
+msgctxt "PlainWords"
+msgid "expected {}, found {}"
+msgstr "esperado: {}, encontrado: {}"
+
+#: ui/plain-words.slint:130
+msgctxt "PlainWords"
+msgid "only the size could be compared"
+msgstr "só foi possível comparar o tamanho"
+
+#: ui/plain-words.slint:131
+msgctxt "PlainWords"
+msgid "it was not checked"
+msgstr "não foi verificado"
+
+#: ui/plain-words.slint:132
+msgctxt "PlainWords"
+msgid "{} is a folder, not a file"
+msgstr "{} é uma pasta, não um ficheiro"
+
+#: ui/plain-words.slint:133
+msgctxt "PlainWords"
+msgid "{} changed since it was looked at; nothing there was touched"
+msgstr "{} mudou desde que foi consultado; nada foi alterado ali"
+
+#: ui/plain-words.slint:134
+msgctxt "PlainWords"
+msgid "a file cannot be copied onto itself"
+msgstr "um ficheiro não pode ser copiado para cima de si próprio"
+
+#: ui/plain-words.slint:135
+msgctxt "PlainWords"
+msgid "there are too many copies of {}"
+msgstr "há demasiadas cópias de {}"
+
+#: ui/plain-words.slint:136
+msgctxt "PlainWords"
+msgid "kept transfers that could not be read and are not shown: {}"
+msgstr "transferências guardadas que não puderam ser lidas e não são mostradas: {}"
+
+#: ui/plain-words.slint:137
+msgctxt "PlainWords"
+msgid "transfers from before can't be shown, and new ones won't be there after a restart: {}"
+msgstr "as transferências anteriores não podem ser mostradas e as novas não estarão cá depois de reiniciar: {}"
