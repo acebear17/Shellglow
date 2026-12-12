@@ -1396,3 +1396,168 @@ fn passwords_kept_for_other_systems_and_recovery_codes_are_never_changed() {
     again.unlock(&s("na\u{ef}ve \u{e9}t\u{e9} long")).unwrap();
     assert_eq!(again.get("vault/ssh").unwrap(), Some(s(odd)));
 }
+
+/// The PIN-at-start file is made again from the vault on disk, never from what a copy of Shellglow remembers.
+#[test]
+fn another_copy_never_writes_an_older_pin_back() {
+    let w = start_pin_world("pin-two-copies", no_master_first());
+    let (a, b) = (w.start_with(no_master_first()), w.start_with(no_master_first()));
+    a.unlock(&s(MASTER)).unwrap();
+    b.unlock(&s(MASTER)).unwrap();
+    b.set_pin(&s("975310")).unwrap();
+    // Saving the settings in the first copy writes the file again.
+    a.set_rules(no_master_first());
+    let next = w.start_with(no_master_first());
+    assert_eq!(next.check(), VaultStatus::PinReady);
+    assert!(next.unlock_pin(&s("246810")).is_err(), "the old PIN was written back");
+    next.unlock_pin(&s("975310")).unwrap();
+    // Turned off elsewhere: not made again, and gone from this copy too.
+    b.lock();
+    b.unlock(&s(MASTER)).unwrap();
+    b.clear_pin().unwrap();
+    a.set_rules(no_master_first());
+    assert!(!w.folder.join(START_PIN).exists());
+    assert!(!a.has_pin());
+}
+
+#[test]
+fn a_copy_that_never_had_the_pin_leaves_another_one_s_file() {
+    let w = World::new("pin-set-elsewhere");
+    let a = w.start_with(no_master_first());
+    a.create(&s(MASTER), false).unwrap();
+    let b = w.start_with(no_master_first());
+    b.unlock(&s(MASTER)).unwrap();
+    b.set_pin(&s("246810")).unwrap();
+    a.set_rules(no_master_first());
+    let next = w.start_with(no_master_first());
+    assert_eq!(next.check(), VaultStatus::PinReady);
+    next.unlock_pin(&s("246810")).unwrap();
+}
+
+#[test]
+fn a_locked_copy_refuses_a_pin_changed_or_turned_off_elsewhere() {
+    let w = World::new("pin-changed-elsewhere");
+    let v = open_with_pin(&w);
+    for change in [Some("975310"), None] {
+        v.lock();
+        assert_eq!(v.status(), VaultStatus::PinReady);
+        let other = w.start();
+        other.unlock(&s(MASTER)).unwrap();
+        match change {
+            Some(new) => other.set_pin(&s(new)).unwrap(),
+            None => other.clear_pin().unwrap(),
+        }
+        let old = if change.is_some() { "246810" } else { "975310" };
+        assert!(matches!(v.unlock_pin(&s(old)), Err(Error::Vault(VaultError::PasswordNeeded))));
+        assert_eq!(v.status(), VaultStatus::Locked);
+        v.unlock(&s(MASTER)).unwrap();
+    }
+}
+
+/// Puts the file an older PIN left back beside the vault, as a stop between the two writes would leave it.
+#[test]
+fn a_start_file_from_before_the_pin_changed_opens_nothing() {
+    let w = start_pin_world("pin-stale-file", no_master_first());
+    let old = std::fs::read(w.folder.join(START_PIN)).unwrap();
+    let v = w.start_with(no_master_first());
+    v.unlock(&s(MASTER)).unwrap();
+    v.set_pin(&s("975310")).unwrap();
+    drop(v);
+    std::fs::write(w.folder.join(START_PIN), old).unwrap();
+    let next = w.start_with(no_master_first());
+    next.check();
+    assert!(matches!(next.unlock_pin(&s("246810")), Err(Error::Vault(VaultError::PasswordNeeded))));
+    assert!(!w.folder.join(START_PIN).exists());
+    next.unlock(&s(MASTER)).unwrap();
+}
+
+/// Holds the vault's lock file so a write waits, locks meanwhile, and lets the write go on.
+fn lock_during(v: &Arc<VaultFile>, w: &World, change: impl FnOnce(&VaultFile) -> Result<()> + Send + 'static) {
+    let probe = std::fs::OpenOptions::new().write(true).open(w.folder.join(LOCK)).unwrap();
+    probe.lock().unwrap();
+    let copy = v.clone();
+    let changing = std::thread::spawn(move || change(&copy));
+    let until = std::time::Instant::now() + Duration::from_secs(30);
+    // The writer holds `writing` once it is past the hardening.
+    while v.writing.try_lock().is_ok() {
+        assert!(std::time::Instant::now() < until, "nothing was written");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    // It has made its copy of the vault once it waits for the lock file.
+    std::thread::sleep(Duration::from_millis(200));
+    v.lock();
+    probe.unlock().unwrap();
+    changing.join().unwrap().unwrap();
+}
+
+#[test]
+fn a_lock_while_the_pin_changes_never_leaves_the_old_one_working() {
+    for rules in [no_master_first(), VaultRules::default()] {
+        let w = World::new("pin-lock-during");
+        let v = Arc::new(w.start_with(rules));
+        v.create(&s(MASTER), false).unwrap();
+        v.set_pin(&s("246810")).unwrap();
+        lock_during(&v, &w, |v| v.set_pin(&s("975310")));
+        assert!(v.unlock_pin(&s("246810")).is_err(), "the old PIN still opens this copy");
+        assert!(!w.folder.join(START_PIN).exists());
+        // The new one is kept: it works from the next unlock with the master password.
+        v.unlock(&s(MASTER)).unwrap();
+        v.lock();
+        w.clock.advance(60);
+        v.unlock_pin(&s("975310")).unwrap();
+        // The same when it is turned off.
+        lock_during(&v, &w, VaultFile::clear_pin);
+        assert_eq!(v.status(), VaultStatus::Locked);
+        assert!(v.unlock_pin(&s("975310")).is_err());
+    }
+}
+
+#[test]
+fn a_new_vault_never_replaces_one_that_changed_since_the_person_agreed() {
+    let w = World::new("replace-changed");
+    let a = Arc::new(w.start());
+    a.create(&s(MASTER), false).unwrap();
+    drop(a);
+    let good = w.bytes();
+    let mut bad = good.clone();
+    let last = bad.len() - 1;
+    bad[20] ^= 1;
+    bad[last] ^= 1;
+    std::fs::write(w.folder.join(FILE), &bad).unwrap();
+    let v = Arc::new(w.start());
+    assert_ne!(v.check(), VaultStatus::Locked);
+    // Put right before the person goes on: it is no longer the one they were told couldn't be used.
+    std::fs::write(w.folder.join(FILE), &good).unwrap();
+    let refused = v.replace(&s("a new master pw"), false);
+    assert!(matches!(refused, Err(Error::Vault(VaultError::ChangedElsewhere))));
+    assert_eq!(w.bytes(), good);
+    // Put right while the new password is hardened.
+    std::fs::write(w.folder.join(FILE), &bad).unwrap();
+    let probe = std::fs::OpenOptions::new().write(true).open(w.folder.join(LOCK)).unwrap();
+    probe.lock().unwrap();
+    let copy = v.clone();
+    let making = std::thread::spawn(move || copy.replace(&s("a new master pw"), false));
+    let until = std::time::Instant::now() + Duration::from_secs(30);
+    while v.writing.try_lock().is_ok() {
+        assert!(std::time::Instant::now() < until, "nothing was made");
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    std::fs::write(w.folder.join(FILE), &good).unwrap();
+    probe.unlock().unwrap();
+    assert!(matches!(making.join().unwrap(), Err(Error::Vault(VaultError::ChangedElsewhere))));
+    assert_eq!(w.bytes(), good);
+    assert!(!v.has_set_aside());
+    w.start().unlock(&s(MASTER)).unwrap();
+}
+
+#[test]
+fn a_new_vault_is_refused_where_another_copy_made_one_since() {
+    let w = World::new("replace-made-since");
+    std::fs::create_dir_all(&w.folder).unwrap();
+    let v = w.start();
+    assert_eq!(v.check(), VaultStatus::Missing);
+    w.start().create(&s(MASTER), false).unwrap();
+    let refused = v.replace(&s("a new master pw"), false);
+    assert!(matches!(refused, Err(Error::Vault(VaultError::ChangedElsewhere))));
+    w.start().unlock(&s(MASTER)).unwrap();
+}

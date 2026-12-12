@@ -398,10 +398,7 @@ fn decode(bytes: &[u8]) -> Result<BTreeMap<String, Secret>> {
 fn read_body(dek: &Key, p: &Parsed) -> Result<BTreeMap<String, Secret>> {
     let id = fixed::<KEY>(&p.header.id)?;
     let len = length(&p.raw)?;
-    let commit_key = crypto::derive(dek.as_ref(), &id, "shellglow/vault/v1/commit")?;
-    let expected =
-        crypto::mac(commit_key.as_ref(), &[MAGIC, &len, &p.raw, &p.header_mac, &p.nonce, &p.body])?;
-    if !crypto::same(&expected, &p.commit) {
+    if !sealed_under(dek, p)? {
         return Err(crypto::changed());
     }
     let body_key = crypto::derive(dek.as_ref(), &id, "shellglow/vault/v1/body")?;
@@ -412,6 +409,22 @@ fn read_body(dek: &Key, p: &Parsed) -> Result<BTreeMap<String, Secret>> {
         &p.body,
     )?;
     decode(&plain)
+}
+
+/// Whether the whole file was made with this key: every byte of it is in the check.
+fn sealed_under(dek: &Key, p: &Parsed) -> Result<bool> {
+    let id = fixed::<KEY>(&p.header.id)?;
+    let len = length(&p.raw)?;
+    let commit_key = crypto::derive(dek.as_ref(), &id, "shellglow/vault/v1/commit")?;
+    let expected =
+        crypto::mac(commit_key.as_ref(), &[MAGIC, &len, &p.raw, &p.header_mac, &p.nonce, &p.body])?;
+    Ok(crypto::same(&expected, &p.commit))
+}
+
+/// Whether the file is one of the vault with this key and this binding secret.
+fn same_key_as(p: &Parsed, dek: &Key, bound: &[u8]) -> Result<bool> {
+    let id = fixed::<KEY>(&p.header.id)?;
+    Ok(crypto::same(&header_check(bound, &id, &p.raw)?, &p.header_mac) && sealed_under(dek, p)?)
 }
 
 /// Grouped Base32 of the recovery code: 52 letters and digits, in groups of four.
@@ -563,6 +576,16 @@ const MOST_START_BYTES: u64 = 16 * 1024;
 struct Ready {
     parsed: Parsed,
     bound: Zeroizing<Vec<u8>>,
+}
+
+/// What was at the vault's place when making a new one began: looked at again once no other copy can write.
+#[derive(PartialEq, Eq)]
+enum Found {
+    Nothing,
+    /// There, but it can't be read (another account's, or no file at all).
+    Unreadable,
+    /// The hash of what it holds.
+    Holds([u8; 64]),
 }
 
 /// Wrong guesses that cost nothing, and the longest wait after more.
@@ -1109,8 +1132,21 @@ impl VaultFile {
         if !replacing && self.path().exists() {
             return Err(Error::Invalid("there already is a vault".into()));
         }
-        if replacing && self.inspect().is_err_and(|s| s == VaultStatus::Newer) {
-            return Err(Error::Vault(VaultError::Newer));
+        let found = self.found()?;
+        if replacing {
+            // What the person was told when they agreed to a new one, if the vault was looked at before.
+            let (missing, refused) = {
+                let s = guard(&self.state);
+                (matches!(s.inner, Inner::Missing), s.refused.is_some())
+            };
+            match self.inspect() {
+                Err(VaultStatus::Newer) => return Err(Error::Vault(VaultError::Newer)),
+                Err(VaultStatus::Missing) => {}
+                // Another copy of Shellglow made, restored or repaired one since: it isn't what they gave up.
+                Ok(_) if missing || refused => return Err(Error::Vault(VaultError::ChangedElsewhere)),
+                Err(_) if missing && !refused => return Err(Error::Vault(VaultError::ChangedElsewhere)),
+                _ => {}
+            }
         }
         self.check_password(password)?;
         let (binding, bound, sealed) = self.new_binding()?;
@@ -1149,6 +1185,11 @@ impl VaultFile {
         if !replacing && self.path().exists() {
             return Err(Error::Invalid("there already is a vault".into()));
         }
+        // Only what was there when this began is set aside, never a vault another copy saved, restored or made
+        // while the password was hardened.
+        if replacing && self.found()? != found {
+            return Err(Error::Vault(VaultError::ChangedElsewhere));
+        }
         let moved = if replacing { self.put_aside()? } else { Vec::new() };
         let written = (|| -> Result<()> {
             match &fresh.sealed {
@@ -1185,6 +1226,21 @@ impl VaultFile {
         // A PIN of a vault set aside opens nothing here.
         self.forget_start();
         Ok(code)
+    }
+
+    /// What is at the vault's place now, whatever it is.
+    fn found(&self) -> Result<Found> {
+        let file = match std::fs::File::open(self.path()) {
+            Ok(f) => f,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Found::Nothing),
+            Err(_) => return Ok(Found::Unreadable),
+        };
+        // One too large to be a vault is told apart by its start, which is enough to see that it isn't one.
+        let mut bytes = Vec::new();
+        match std::io::Read::read_to_end(&mut std::io::Read::take(file, MOST_BYTES + 1), &mut bytes) {
+            Ok(_) => Ok(Found::Holds(Sha512::digest(&bytes).into())),
+            Err(_) => Ok(Found::Unreadable),
+        }
     }
 
     /// Makes the folder if needed, this account's alone.
@@ -1542,7 +1598,7 @@ impl VaultFile {
             Ok(())
         })?;
         // The PIN at start held the old key: written again over the new one.
-        self.sync_start();
+        self.settle_start();
         Ok(recovery_text(&code))
     }
 
@@ -1705,12 +1761,10 @@ impl VaultFile {
             h.slots.push(kept);
             Ok(())
         })?;
-        {
-            let mut s = guard(&self.state);
-            let Inner::Open(o) = &mut s.inner else { return Err(refusal(&VaultStatus::Locked)) };
+        if let Inner::Open(o) = &mut guard(&self.state).inner {
             o.pin = Some(chosen);
         }
-        self.sync_start();
+        self.settle_start();
         Ok(())
     }
 
@@ -1725,8 +1779,14 @@ impl VaultFile {
             h.slots.retain(|s| s.kind != PIN_KEPT);
             Ok(())
         })?;
-        if let Inner::Open(o) = &mut guard(&self.state).inner {
-            o.pin = None;
+        {
+            let mut s = guard(&self.state);
+            match &mut s.inner {
+                Inner::Open(o) => o.pin = None,
+                // Locked while it was written: what the PIN could still open goes too.
+                Inner::Wrapped(_) => s.inner = Inner::Locked,
+                _ => {}
+            }
         }
         self.forget_start();
         Ok(())
@@ -1789,37 +1849,99 @@ impl VaultFile {
         kept_pin(dek, h, self.place.floor)
     }
 
+    /// Whether `pin` is the one kept in the vault this header is of.
+    fn keeps(&self, dek: &Key, h: &Header, pin: &PinKey) -> bool {
+        kept_pin(dek, h, self.place.floor).is_some_and(|kept| {
+            kept.salt == pin.salt
+                && kept.kdf == pin.kdf
+                && crypto::same(kept.stretched.as_ref(), pin.stretched.as_ref())
+        })
+    }
+
+    /// [`Self::sync_start`] after the PIN or the vault's key changed. A lock that came while that was written
+    /// wrapped the key under the old PIN, or left the old PIN's file: neither may open anything, so both go and
+    /// the master password is asked for. The caller holds `slow`, so nothing is opened in between.
+    fn settle_start(&self) {
+        if self.sync_start() {
+            return;
+        }
+        {
+            let mut s = guard(&self.state);
+            if matches!(s.inner, Inner::Wrapped(_)) {
+                s.inner = Inner::Locked;
+            }
+        }
+        self.forget_start();
+    }
+
     /// Writes the PIN-at-start file for the open vault when it is wanted (a PIN, allowed, not the master
     /// password first, a vault tied to the account, within its hours), and removes it otherwise. Quick: the
-    /// PIN's hardened form is already in memory.
-    fn sync_start(&self) {
-        let made = {
-            let s = guard(&self.state);
-            let Inner::Open(o) = &s.inner else { return };
-            let wanted = s.rules.allow_pin
+    /// PIN's hardened form is already in memory. The PIN is the one the vault on disk keeps: another copy of
+    /// Shellglow may have changed it or turned it off since this one opened the vault, and an older PIN is never
+    /// written back. False when the vault isn't open, so nothing was done.
+    fn sync_start(&self) -> bool {
+        let wanted = |s: &State, o: &Opened| {
+            s.rules.allow_pin
                 && !s.rules.pin_first_open
                 // Without B a short PIN could be guessed from the file alone.
                 && o.header.binding != UNBOUND
-                && self.within_hours(s.rules, o.master_at);
-            match (&o.pin, wanted) {
+                && self.within_hours(s.rules, o.master_at)
+        };
+        {
+            let s = guard(&self.state);
+            let Inner::Open(o) = &s.inner else { return false };
+            if !wanted(&s, o) {
+                drop(s);
+                self.forget_start();
+                return true;
+            }
+        }
+        // Held from the look at the vault to the writing, so no other copy changes the PIN in between.
+        let Ok(_held) = self.hold_files() else {
+            self.forget_start();
+            return true;
+        };
+        let _w = guard(&self.start_writing);
+        let on_disk = self.read();
+        let made = {
+            let mut s = guard(&self.state);
+            let seen = s.seen.as_ref().map_or(0, |seen| seen.counter);
+            let still = matches!(&s.inner, Inner::Open(o) if wanted(&s, o));
+            let Inner::Open(o) = &mut s.inner else { return false };
+            let kept = match &on_disk {
+                // Another vault, or this one under a new key: that copy's PIN and file are its own to write.
+                Ok(p) if p.header.id != o.header.id => return true,
+                Ok(p) if !same_key_as(p, &o.dek, &o.bound).unwrap_or(false) => return true,
+                // Read whole and newer, or as new as this run knows: what it keeps is the PIN.
+                Ok(p) if p.header.counter >= seen => kept_pin(&o.dek, &p.header, self.place.floor),
+                // Gone, damaged, or an older copy put back: nothing is opened by it.
+                _ => None,
+            };
+            let file = match (&kept, still) {
                 (Some(pin), true) => seal_start(pin, &o.bound, &o.dek, &o.header.id, o.master_at.0).ok(),
                 _ => None,
+            };
+            if on_disk.is_ok_and(|p| p.header.counter >= seen) {
+                o.pin = kept;
             }
+            file
         };
-        match made {
-            Some(file) => {
-                if self.write_start(&file).is_err() {
-                    self.forget_start();
-                }
-            }
-            None => self.forget_start(),
+        if made.is_none_or(|file| self.write_start_held(&file).is_err()) {
+            self.forget_start_held();
         }
+        true
     }
 
+    #[cfg(test)]
     fn write_start(&self, file: &StartPin) -> Result<()> {
         // The same process lock as temporary-file cleanup, always before the instance lock.
         let _held = self.hold_files()?;
         let _w = guard(&self.start_writing);
+        self.write_start_held(file)
+    }
+
+    /// With the process lock ([`Self::hold_files`]) and then `start_writing` held.
+    fn write_start_held(&self, file: &StartPin) -> Result<()> {
         let bytes = serde_json::to_vec(file)?;
         write_atomic(&self.place.folder, START_PIN, &bytes)?;
         guard(&self.state).start = Some(StartInfo { since: file.since, wrong: file.wrong });
@@ -1829,6 +1951,10 @@ impl VaultFile {
     /// Removes the PIN-at-start file: from then on the master password opens Shellglow at start.
     fn forget_start(&self) {
         let _w = guard(&self.start_writing);
+        self.forget_start_held();
+    }
+
+    fn forget_start_held(&self) {
         let _ = remove_if_there(&self.place.folder.join(START_PIN));
         guard(&self.state).start = None;
     }
@@ -1962,6 +2088,13 @@ impl VaultFile {
             return Err(Error::Vault(VaultError::PasswordNeeded));
         }
         self.same_vault(&parsed.header)?;
+        // Nor does a PIN another copy changed or turned off since, or one from before the vault's key was
+        // replaced: the vault keeps the PIN that counts.
+        let pin = PinKey { salt, kdf, stretched };
+        if !sealed_under(&dek, &parsed)? || !self.keeps(&dek, &parsed.header, &pin) {
+            guard(&self.state).inner = Inner::Locked;
+            return Err(Error::Vault(VaultError::PasswordNeeded));
+        }
         let entries = read_body(&dek, &parsed)?;
         let mut s = guard(&self.state);
         // Policy, or the PIN being turned off, may have changed while the PIN was being hardened.
@@ -1972,7 +2105,7 @@ impl VaultFile {
             }
             return Err(Error::Vault(VaultError::PasswordNeeded));
         }
-        let pin = s.rules.allow_pin.then_some(PinKey { salt, kdf, stretched });
+        let pin = s.rules.allow_pin.then_some(pin);
         if let Some(seen) = &mut s.seen {
             seen.counter = seen.counter.max(parsed.header.counter);
         }
@@ -1992,9 +2125,12 @@ impl VaultFile {
         let ready = self.inspect().map_err(|why| refusal(&why))?;
         let h = &ready.parsed.header;
         self.same_vault(h)?;
+        // Held from the reading to the counting, so two copies of Shellglow never count one try for two.
+        let held = self.hold_files()?;
+        let writing = guard(&self.start_writing);
         let found = if h.binding == UNBOUND { None } else { self.read_start(&ready.bound, &h.id) };
         let Some(mut file) = found else {
-            self.forget_start();
+            self.forget_start_held();
             return Err(needed());
         };
         let (alive, attempts) = {
@@ -2005,12 +2141,14 @@ impl VaultFile {
             )
         };
         if !alive || !file.kdf.within(self.place.floor) {
-            self.forget_start();
+            self.forget_start_held();
             return Err(needed());
         }
         file.wrong = file.wrong.saturating_add(1);
         file.check = B64.encode(start_check(&ready.bound, &file)?);
-        self.write_start(&file)?;
+        self.write_start_held(&file)?;
+        drop(writing);
+        drop(held);
         let salt = fixed::<KEY>(&file.salt)?;
         let nonce = fixed::<NONCE>(&file.nonce)?;
         let sealed = B64.decode(&file.sealed).map_err(|_| crypto::changed())?;
@@ -2031,6 +2169,13 @@ impl VaultFile {
         let dek = crypto::key(&crypto::open(&key, &nonce, &id, &sealed)?)?;
         self.same_key(h, &dek)?;
         let entries = read_body(&dek, &ready.parsed)?;
+        // A file left from before the PIN was changed or turned off opens nothing: the vault keeps the PIN that
+        // counts.
+        let pin = PinKey { salt, kdf: file.kdf, stretched };
+        if !self.keeps(&dek, h, &pin) {
+            self.forget_start();
+            return Err(needed());
+        }
         // Policy, or the PIN being turned off, may have changed while the PIN was being hardened.
         // (This try is already counted: the last one allowed may still be the right one.)
         let still = {
@@ -2052,7 +2197,7 @@ impl VaultFile {
             header: ready.parsed.header,
             entries,
             master_at,
-            pin: Some(PinKey { salt, kdf: file.kdf, stretched }),
+            pin: Some(pin),
         };
         {
             let mut s = guard(&self.state);
