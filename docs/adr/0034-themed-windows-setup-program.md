@@ -5,6 +5,7 @@
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity), ADR 0019 (updates, item 4), ADR 0020/0021 (unsafe code only in `shellglow-osbind`), `docs/design-principles.md`, AGENTS.md "UI", "Dependencies", "Policy"
 - **Amends if accepted:** ADR 0004 M5 and M6, ADR 0007 R3, ADR 0019 item 4
+- **Amendment proposed:** ADR 0057 (files in use without an administrator, and winget's scope: items 5, 6, 9 and 10)
 
 ## Context
 Windows is installed today by two MSIs built with WiX (`packaging/windows/shellglow.wxs`): per-machine and
