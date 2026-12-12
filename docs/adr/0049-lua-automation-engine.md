@@ -44,7 +44,7 @@ The same protocol runs over a pipe, so a script can run in a **worker process** 
 | A crash or memory bug in the interpreter | takes the app down, or could reach its memory, where secrets are | stays in the worker |
 | Cost | none | a process start for each run |
 
-**What isn't promised.** The worker isn't an operating-system sandbox: it runs as the same user. Someone who breaks out of Lua there has that user's rights, though none of Shellglow's grants or its memory. Restricting it further (AppContainer, seccomp, Landlock) is proposed in [ADR 0056](0056-containing-the-script-worker.md).
+**What isn't promised.** The worker isn't an operating-system sandbox: it runs as the same user. Someone who breaks out of Lua there has that user's rights, though none of Shellglow's grants or its memory. Restricting it further (AppContainer, seccomp, Landlock) is decided in [ADR 0056](0056-containing-the-script-worker.md) and not built yet.
 
 In-process is the default until installers ship the signed worker. From then on the worker is the default. `scripts.require_process_isolation` already insists on it.
 

@@ -136,7 +136,7 @@ A schedule runs only with a kept approval for its exact text and scope; a script
 
 With `worker: None` a script runs on a thread of its own. With a `WorkerCommand` it runs in `shellglow-script-worker`, which is built with this crate. Installers have to ship it beside the app, signed like the app. `scripts.require_process_isolation` refuses to run anything without it.
 
-The worker is a process of its own, not a sandbox: it has the person's rights. Don't offer to run scripts from others until [ADR 0056](../adr/0056-containing-the-script-worker.md) is decided and built.
+The worker is a process of its own, not a sandbox: it has the person's rights. Don't offer to run scripts from others until [ADR 0056](../adr/0056-containing-the-script-worker.md) is built.
 
 ## Testing against it
 

@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0056 — Containing the script worker
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Relates to:** ADR 0002 (platforms), ADR 0021 R9 (unsafe code), ADR 0034 (Windows setup), ADR 0049 (Lua automation engine)
 
@@ -13,7 +13,7 @@ The app already treats the worker as hostile: `tests/hostile_worker.rs` replaces
 
 The worker needs almost nothing. It reads standard input, writes standard output, allocates memory and looks at the clock. It opens no file, connects to nothing and starts nothing. So it can be shut in tightly without any exceptions for scripts.
 
-## Proposed decisions
+## Decisions
 
 ### D1 — The worker is contained by the operating system, or it doesn't run
 
@@ -61,12 +61,10 @@ The worker's program must be readable by AppContainers. Folders under `Program F
 
 ## Consequences
 
-- Until this is accepted and built, the app may run a person's own scripts and the built-in ones. It must not offer to run imported ones.
+- Until this is built, the app may run a person's own scripts and the built-in ones. It must not offer to run imported ones.
 - Two new crates on Linux, and unsafe code for one more purpose on Windows.
 - A run costs a little more to start, once for each run.
 
-## For the maintainer to decide
+## Accepted as proposed
 
-1. Is D1 the right line, with no fallback, though it leaves out Linux kernels older than 5.13?
-2. Is `shellglow-osbind` the place for D3?
-3. May the two Linux crates come in?
+The maintainer accepted on 2026-12-12 that there is no fallback, though it leaves out Linux kernels older than 5.13; that the Windows code goes to `shellglow-osbind`; and that `landlock` and `seccompiler` come in on Linux.

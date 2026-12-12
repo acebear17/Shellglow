@@ -18,7 +18,7 @@
 
 ## Left to do
 
-0. **Containing the worker** ([ADR 0056](../adr/0056-containing-the-script-worker.md), proposed). Before scripts from others may run.
+0. **Containing the worker** ([ADR 0056](../adr/0056-containing-the-script-worker.md), accepted, not built). Before scripts from others may run.
 1. **App wiring.** Nothing in the app makes a `ScriptEngine` yet: `shellglow-ui` doesn't depend on this crate. It needs the setup in the [integration guide](integration.md), an `Interact`, a `RuntimeApprover`, and stopping at exit.
 2. **Screens.** Library, permission dialog, run output, schedules. The words in the engine's messages are English and have to become translatable there.
 3. **Editor.** Register the catalogue and the diagnostics adapter once `feat/editor` is merged.
