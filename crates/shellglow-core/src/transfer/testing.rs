@@ -394,7 +394,9 @@ impl FileSystem for MemFs {
     }
     fn space<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<Space>> {
         Box::pin(async move {
-            let available = self.state().space.ok_or_else(|| self.unavailable(Capability::AvailableSpace))?;
+            // Let go of the lock first: `unavailable` takes it too.
+            let known = self.state().space;
+            let available = known.ok_or_else(|| self.unavailable(Capability::AvailableSpace))?;
             Ok(Space { total: u64::MAX, available })
         })
     }
