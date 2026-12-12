@@ -5261,8 +5261,11 @@ fn the_x11_choices_in_the_host_form_follow_the_folder_picked() {
     f.address = "web.example".into();
     f.x11_untrusted = true;
     ui.api().set_form(f);
-    ui.api().invoke_form_group_picked(0);
-    ui.api().invoke_form_group_picked(open_at);
+    // Also past a folder that gives the same: going back must not quietly make the host trusted.
+    for at in [0, careful_at, open_at] {
+        ui.api().invoke_form_group_picked(at);
+        assert!(shown().1);
+    }
     assert_eq!(shown(), (true, true));
     ui.save_form();
     wait_until(|| !ui.core.hosts().is_empty());

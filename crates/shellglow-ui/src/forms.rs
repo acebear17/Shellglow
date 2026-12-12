@@ -257,6 +257,7 @@ impl Ui {
         let turn = {
             let mut st = self.state.borrow_mut();
             st.form_shown_group.clone_from(&h.group);
+            st.form_x11_chosen = (false, false);
             st.form_host = h;
             st.form_turn = st.form_turn.wrapping_add(1);
             st.form_turn
@@ -268,8 +269,8 @@ impl Ui {
         a.set_sheet_turn(turn);
     }
 
-    /// Another folder was picked in the form: the X11 choices that still are what the old one gave show what the
-    /// new one gives. One the person changed stays.
+    /// Another folder was picked in the form: the X11 choices show what it gives. One the person changed stays,
+    /// also once a folder picked in between happened to give the same.
     pub fn form_group_picked(&self, group: i32) {
         let a = self.api();
         let mut f = a.get_form();
@@ -280,10 +281,16 @@ impl Ui {
             let now = Host { group: st.form_shown_group.clone(), ..was.clone() };
             (was, now)
         };
-        if f.x11 == self.core.x11_forwarding(&was) {
+        let chosen = {
+            let mut st = self.state.borrow_mut();
+            st.form_x11_chosen.0 |= f.x11 != self.core.x11_forwarding(&was);
+            st.form_x11_chosen.1 |= f.x11_untrusted != self.core.x11_untrusted(&was);
+            st.form_x11_chosen
+        };
+        if !chosen.0 {
             f.x11 = self.core.x11_forwarding(&now);
         }
-        if f.x11_untrusted == self.core.x11_untrusted(&was) {
+        if !chosen.1 {
             f.x11_untrusted = self.core.x11_untrusted(&now);
         }
         f.group = group;

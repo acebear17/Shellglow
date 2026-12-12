@@ -130,6 +130,8 @@ pub struct State {
     pub form_host: Host,
     /// The folder the form's inherited choices are shown for.
     pub form_shown_group: Option<String>,
+    /// Which of the form's X11 choices (forwarding, untrusted) the person made: folders no longer change them.
+    pub form_x11_chosen: (bool, bool),
     /// A form is on its way to the vault.
     pub saving: bool,
     pub forward_hosts: Vec<Id>,
