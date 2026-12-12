@@ -352,3 +352,28 @@ setting stricter.
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
 | `updates.check` | on/off | on |  | managed, recommended | Looks for a new version on the project's GitHub page once a day, and offers it in the title bar. |
+
+## Scripting
+
+| Key | Type | Default | Allowed | Policy | Description |
+|---|---|---|---|---|---|
+| `scripts.enabled` | on/off | on |  | managed, recommended | Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported. |
+| `scripts.allow_create` | on/off | on |  | managed, recommended | Lets people write scripts of their own and copy the ones that come with Shellglow. |
+| `scripts.allow_edit` | on/off | on |  | managed, recommended | Lets people change, rename and delete scripts and modules in their library. |
+| `scripts.allow_import` | on/off | on |  | managed, recommended | Lets people add scripts from files. An imported script still asks before it runs. |
+| `scripts.allow_export` | on/off | on |  | managed, recommended | Lets people save scripts to files outside Shellglow. |
+| `scripts.allow_scheduled` | on/off | on |  | managed, recommended | Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand. |
+| `scripts.allow_remote_execution` | on/off | on |  | managed, recommended | Lets an approved script run commands on the servers it was approved for. |
+| `scripts.allow_terminal_control` | on/off | on |  | managed, recommended | Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out. |
+| `scripts.allow_remote_files` | on/off | on |  | managed, recommended | Lets an approved script read, write and copy files on the servers it was approved for. |
+| `scripts.allow_local_files` | on/off | on |  | managed, recommended | Lets an approved script use files in the folders it was approved for, and save reports and downloads there. |
+| `scripts.allow_persistent_approvals` | on/off | on |  | managed, recommended | Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can't run on a schedule. |
+| `scripts.require_signed` | on/off | off |  | managed, recommended | Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions. |
+| `scripts.trusted_signers` | list | empty |  | managed | Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64. Example: `t+/+A+CGpDHW1gCxHi0XXatOEFoOF9ZfntqEUA6cUpw=` |
+| `scripts.require_process_isolation` | on/off | off |  | managed, recommended | Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don't run. |
+| `scripts.max_duration_secs` | number | 3600 | 1 to 86400 | managed, recommended | How long a script may run, in seconds, before it is stopped. Example: `3600` |
+| `scripts.max_memory_mb` | number | 256 | 8 to 2048 | managed, recommended | How much memory one script may use, in megabytes. Example: `256` |
+| `scripts.max_concurrency` | number | 16 | 1 to 64 | managed, recommended | How many connections, commands and file operations one script may have running at the same time. Example: `16` |
+| `scripts.max_targets` | number | 500 | 1 to 10000 | managed, recommended | How many hosts one run of a script may reach. Example: `500` |
+| `scripts.max_output_kb` | number | 4096 | 1 to 65536 | managed, recommended | How much a script may write to its log, in kilobytes, before it is stopped. Example: `4096` |
+| `scripts.history_days` | number | 30 | 0 to 3650 | managed, recommended | How many days the list of finished runs is kept. It holds no output. 0 keeps none. Example: `30` |
