@@ -217,8 +217,7 @@ impl Automation {
             return Err(Error::Invalid(format!("{} is a folder", one.path)));
         }
         let expected = sha256_file(a.place.as_ref(), &a_path, cancel).await?;
-        Ok(check_copy(b.place.as_ref(), &b_path, Some(expected), entry.size, VerifyPolicy::Always, cancel)
-            .await)
+        check_copy(b.place.as_ref(), &b_path, Some(expected), entry.size, VerifyPolicy::Always, cancel).await
     }
 }
 

@@ -161,6 +161,18 @@ fn partial_of(path: &Path) -> PathBuf {
     path.with_file_name(partial_name(&name))
 }
 
+/// A path of this computer as Shellglow writes it.
+fn shown(path: &Path) -> String {
+    let text = path.to_string_lossy();
+    // The long form Windows gives for where a link leads.
+    let text = match (text.strip_prefix(r"\\?\UNC\"), text.strip_prefix(r"\\?\")) {
+        (Some(share), _) => format!(r"\\{share}"),
+        (None, Some(plain)) => plain.to_string(),
+        _ => text.into_owned(),
+    };
+    if cfg!(windows) { text.replace('\\', "/") } else { text }
+}
+
 async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'static) -> Result<T> {
     tokio::task::spawn_blocking(f).await.map_err(|_| Error::Cancelled)?
 }
@@ -441,6 +453,17 @@ impl FileSystem for LocalFs {
         Box::pin(async move {
             let Ok(p) = changeable(path) else { return false };
             blocking(move || Ok(!partial_of(&real_target(&p)).exists())).await.unwrap_or(false)
+        })
+    }
+    fn staged<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Option<String>>> {
+        Box::pin(async move {
+            let p = changeable(path)?;
+            self.forget(&[&p]);
+            blocking(move || {
+                let partial = partial_of(&real_target(&p));
+                Ok(partial.exists().then(|| shown(&partial)))
+            })
+            .await
         })
     }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {

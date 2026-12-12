@@ -194,6 +194,13 @@ impl FileSystem for MemFs {
     fn writes_in_place<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, bool> {
         Box::pin(async { !self.state().staging })
     }
+    fn staged<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Option<String>>> {
+        Box::pin(async move {
+            let partial = partial_path(&clean(path));
+            let s = self.state();
+            Ok(Some(partial).filter(|p| s.staging && s.nodes.contains_key(p)))
+        })
+    }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok("/".into()) })
     }

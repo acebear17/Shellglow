@@ -6,7 +6,7 @@
 
 use shellglow_core::Error;
 use shellglow_core::access::SystemClock;
-use shellglow_core::engine::{Core, Parts};
+use shellglow_core::engine::{Core, Event, Parts, Toast};
 use shellglow_core::fs::join;
 use shellglow_core::model::{Host, Options, Protocol};
 use shellglow_core::secret::Secret;
@@ -20,6 +20,7 @@ use shellglow_core::transfer::queue::{
 use shellglow_core::transfer::verify::VerifyPolicy;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 use tokio::runtime::{Builder, Runtime};
 
@@ -31,6 +32,10 @@ fn runtime() -> Runtime {
 
 /// The app on this profile, as it starts each time. A person answers what it asks.
 fn app(root: &Path, rt: &Runtime) -> Arc<Core> {
+    app_telling(root, rt, Arc::new(|_| {}))
+}
+
+fn app_telling(root: &Path, rt: &Runtime, tell: Arc<dyn Fn(Event) + Send + Sync>) -> Arc<Core> {
     std::fs::create_dir_all(root.join("profile")).unwrap();
     let _in = rt.enter();
     let core = Core::new(Parts {
@@ -43,7 +48,7 @@ fn app(root: &Path, rt: &Runtime) -> Arc<Core> {
         clock: Arc::new(SystemClock::new()),
         profile: root.join("profile"),
         claims: None,
-        tell: Arc::new(|_| {}),
+        tell,
         runtime: rt.handle().clone(),
         web: None,
         passbolt: None,
@@ -172,13 +177,16 @@ fn an_upload_goes_on_after_the_app_ended_in_the_middle() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
-/// A way to the server that can be cut: its port, and what cuts every connection there is.
-fn cuttable(port: u16, rt: &Runtime) -> (u16, Arc<tokio::sync::Notify>) {
+/// A way to the server that can be cut: its port, what cuts every connection there is, and how many were made.
+fn cuttable(port: u16, rt: &Runtime) -> (u16, Arc<tokio::sync::Notify>, Arc<AtomicUsize>) {
+    let made = Arc::new(AtomicUsize::new(0));
+    let count = made.clone();
     let cut = Arc::new(tokio::sync::Notify::new());
     let listener = rt.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
     let (at, cut2) = (listener.local_addr().unwrap().port(), cut.clone());
     rt.spawn(async move {
         while let Ok((mut near, _)) = listener.accept().await {
+            count.fetch_add(1, Ordering::SeqCst);
             let cut = cut2.clone();
             tokio::spawn(async move {
                 let mut far = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
@@ -189,7 +197,7 @@ fn cuttable(port: u16, rt: &Runtime) -> (u16, Arc<tokio::sync::Notify>) {
             });
         }
     });
-    (at, cut)
+    (at, cut, made)
 }
 
 #[test]
@@ -199,7 +207,7 @@ fn a_connection_lost_in_the_middle_is_made_again_and_the_file_goes_on() {
     let server = server(&root, &servers);
     let data: Vec<u8> = (0..12_000_000u32).map(|i| (i % 253) as u8).collect();
     std::fs::write(root.join("big.bin"), &data).unwrap();
-    let (port, cut) = cuttable(server.addr().port(), &servers);
+    let (port, cut, made) = cuttable(server.addr().port(), &servers);
     let rt = runtime();
     let core = app(&root, &rt);
     let host = host_at(&core, port);
@@ -222,12 +230,15 @@ fn a_connection_lost_in_the_middle_is_made_again_and_the_file_goes_on() {
         let options = JobOptions { verify: VerifyPolicy::Always, ..JobOptions::default() };
         let id = core.transfers.add_with(request, options);
         until(&core, id, |s| s.bytes > 3_000_000);
+        let before = made.load(Ordering::SeqCst);
         cut.notify_waiters();
         until(&core, id, |s| s.next_try.is_some() || s.state.is_over());
         core.transfers.set_bandwidth(Bandwidth::default());
         let s = until(&core, id, |s| s.state.is_over());
         assert_eq!((s.state, s.verification.verified), (JobState::Completed, 1), "{up}: {:?}", s.error);
         assert_eq!(s.bytes, 12_000_000);
+        // By another try, or by the next piece: either way over a connection made after the cut.
+        assert!(made.load(Ordering::SeqCst) > before, "{up}: it was cut off and connected again");
     }
     assert!(std::fs::read(root.join("srv/big.bin")).unwrap() == data);
     assert!(std::fs::read(root.join("back.bin")).unwrap() == data);
@@ -320,4 +331,70 @@ fn cancelling_between_two_servers_cleans_up_and_leaves_both_usable() {
     for dir in [one, two] {
         let _ = std::fs::remove_dir_all(dir);
     }
+}
+
+#[test]
+fn keeping_transfers_can_be_turned_on_later() {
+    use shellglow_policy::Value;
+    let root = root();
+    let rt = runtime();
+    let core = app(&root, &rt);
+    core.settings.set("transfer.keep_queue", Value::Bool(false)).unwrap();
+    core.transfers.close();
+    drop(core);
+    let file = root.join("profile/transfers/queue.db");
+    std::fs::remove_dir_all(root.join("profile/transfers")).unwrap();
+
+    let core = app(&root, &rt);
+    assert!(!file.exists(), "nothing is made while nothing may be kept");
+    std::fs::write(root.join("a"), "a").unwrap();
+    let local = |name: &str| root.join(name).to_string_lossy().replace('\\', "/");
+    let copy = |to: &str| TransferRequest {
+        from: core.local_files(),
+        from_path: local("a"),
+        to: core.local_files(),
+        to_path: local(to),
+        policy: ConflictPolicy::Ask,
+        preserve_dates: true,
+    };
+    core.transfers.pause_all();
+    // Added before there was a file to keep it in.
+    let id = core.transfers.add(copy("b"));
+    core.settings.set("transfer.keep_queue", Value::Bool(true)).unwrap();
+    core.transfer_settings_changed();
+    assert!(file.exists());
+    core.transfers.close();
+    drop(core);
+
+    let core = app(&root, &rt);
+    assert_eq!(core.transfers.status(id).unwrap().state, JobState::Paused);
+    core.transfers.close();
+    drop(core);
+    rt.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_kept_queue_that_can_not_be_read_is_said() {
+    let root = root();
+    let rt = runtime();
+    std::fs::create_dir_all(root.join("profile/transfers")).unwrap();
+    std::fs::write(root.join("profile/transfers/queue.db"), "this is no database, whatever its name")
+        .unwrap();
+    let told = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let here = told.clone();
+    let core = app_telling(
+        &root,
+        &rt,
+        Arc::new(move |e| {
+            if let Event::Toast(Toast::Warning(text)) = e {
+                here.lock().unwrap().push(text);
+            }
+        }),
+    );
+    let said = told.lock().unwrap().clone();
+    assert!(said.iter().any(|t| t.contains("transfers from before")), "{said:?}");
+    drop(core);
+    rt.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
 }

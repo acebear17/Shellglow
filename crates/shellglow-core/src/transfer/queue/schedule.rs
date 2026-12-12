@@ -51,15 +51,19 @@ impl QuietPeriod {
         if from == to {
             return None;
         }
-        let local = now.saturating_add(i64::from(self.offset_minutes) * 60);
-        let midnight = local.div_euclid(DAY) * DAY;
+        // Wider than the clock, so no time it can show, however odd, runs past the end.
+        let (from, to, day_long) = (i128::from(from), i128::from(to), i128::from(DAY));
+        let offset = i128::from(self.offset_minutes) * 60;
+        let local = i128::from(now) + offset;
+        let midnight = local.div_euclid(day_long) * day_long;
         // It may have begun yesterday and run past midnight.
-        [midnight - DAY, midnight].into_iter().find_map(|day| {
+        [midnight - day_long, midnight].into_iter().find_map(|day| {
             let start = day + from;
-            let end = if to > from { day + to } else { day + DAY + to };
-            let weekday = (day.div_euclid(DAY) + 3).rem_euclid(7);
+            let end = if to > from { day + to } else { day + day_long + to };
+            let weekday = (day.div_euclid(day_long) + 3).rem_euclid(7);
             let on = usize::try_from(weekday).ok().and_then(|d| self.days.get(d)).copied().unwrap_or(false);
-            (on && (start..end).contains(&local)).then(|| end - i64::from(self.offset_minutes) * 60)
+            (on && (start..end).contains(&local))
+                .then(|| i64::try_from(end - offset).unwrap_or(if end > 0 { i64::MAX } else { i64::MIN }))
         })
     }
 }
@@ -123,6 +127,12 @@ mod tests {
         assert_eq!(east.ends(MONDAY + 7 * 3600), Some(MONDAY + 15 * 3600));
         assert_eq!(quiet_until(&[night, weekdays], MONDAY + 10 * 3600), Some(MONDAY + 17 * 3600));
         assert_eq!(quiet_until(&[], MONDAY), None);
+        // A clock far off its time is no reason to fall over.
+        for now in [i64::MIN, i64::MIN + 1, i64::MAX - 1, i64::MAX] {
+            for offset_minutes in [i32::MIN, -600, 600, i32::MAX] {
+                let _ = QuietPeriod { offset_minutes, ..night }.ends(now);
+            }
+        }
     }
 
     #[test]

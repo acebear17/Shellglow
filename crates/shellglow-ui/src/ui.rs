@@ -140,6 +140,8 @@ pub struct State {
     pub forwards_busy: HashSet<String>,
     /// File sides to read again in a moment, once transfers into them settle.
     pub refresh_soon: std::collections::BTreeSet<i32>,
+    /// The question each transfer in the list was shown with, so that a button answers that one and no other.
+    pub job_asks: HashMap<u64, u64>,
     /// Where each transfer is going, to know which sides it changes.
     pub job_dest: HashMap<u64, Arc<dyn FileSystem>>,
     /// The log search going on, to stop it when another begins.

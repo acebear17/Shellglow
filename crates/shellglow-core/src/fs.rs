@@ -65,6 +65,12 @@ pub trait FileSystem: Send + Sync {
     fn writes_in_place<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, bool> {
         Box::pin(async { false })
     }
+    /// Waits until everything written to `path` so far has arrived, and says under which name it waits for
+    /// `finish` to put it in place, so it can be read back first. `None` when it goes into the file itself, or
+    /// can't be looked at before `finish`.
+    fn staged<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<Option<String>>> {
+        Box::pin(async { Ok(None) })
+    }
     /// Whether `README` and `readme` are the same file there.
     fn ignores_case(&self) -> bool {
         false

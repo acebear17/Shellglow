@@ -345,6 +345,8 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
     rt.block_on(async {
         let closing = tokio::task::spawn_blocking(move || keeper.close_all());
         let _ = tokio::time::timeout(Duration::from_secs(120), closing).await;
+        // While the connections are still there, so every transfer ends where it can go on from.
+        core.transfers.stop().await;
         let _ = tokio::time::timeout(Duration::from_secs(2), core.shut_down()).await;
     });
     core.transfers.close();

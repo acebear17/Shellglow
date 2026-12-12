@@ -469,12 +469,18 @@ impl FtpFs {
         Ok(conn)
     }
 
-    async fn finish_upload(&self, path: &str) -> Result<()> {
+    /// Ends the upload of a file, so that all of it has arrived.
+    async fn end_writing(&self, path: &str) -> Result<()> {
         self.check_whole(path)?;
         if let Some(t) = self.unpark(path, true) {
             let conn = self.end_upload(t).await?;
             self.release(conn);
         }
+        Ok(())
+    }
+
+    async fn finish_upload(&self, path: &str) -> Result<()> {
+        self.end_writing(path).await?;
         let staged = self.pool().staged.get(path).cloned();
         if let Some(place) = staged {
             self.put_in_place(&place, path).await?;
@@ -558,6 +564,12 @@ impl FileSystem for FtpFs {
         Box::pin(
             async move { self.pool().parked.iter().any(|t| t.upload && t.path == path && t.place == path) },
         )
+    }
+    fn staged<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Option<String>>> {
+        Box::pin(async move {
+            self.end_writing(path).await?;
+            Ok(self.pool().staged.get(path).cloned())
+        })
     }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.finish_upload(path))

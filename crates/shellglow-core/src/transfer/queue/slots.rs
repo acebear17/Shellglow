@@ -54,6 +54,11 @@ struct State {
 }
 
 impl State {
+    /// No slot is free, whoever asks.
+    fn full(&self) -> bool {
+        self.limits.total != 0 && self.total >= self.limits.total
+    }
+
     fn fits(&self, t: &Ticket) -> bool {
         let l = &self.limits;
         let under = |limit: usize, now: usize| limit == 0 || now < limit;
@@ -165,7 +170,8 @@ impl Slots {
         let mut unwanted = Vec::new();
         {
             let mut s = self.lock();
-            loop {
+            // Nobody is put in line while no slot is free at all: with many waiting that would be most of the work.
+            while !s.waiters.is_empty() && !s.full() {
                 let jobs = &s.jobs;
                 let key = |w: &Waiter| {
                     let o = &w.ticket.order;
