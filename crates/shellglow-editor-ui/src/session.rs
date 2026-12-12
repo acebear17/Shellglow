@@ -347,7 +347,7 @@ impl EditorSession {
         self.recovered = false;
         self.last_len = self.editor.text().len_chars();
         self.find.len = self.last_len;
-        self.mixed_endings = self.document().mixed_line_endings();
+        self.mixed_endings = self.document().read_with_mixed_line_endings();
         self.widest = view::approx_max_width(self.editor.text(), self.editor.config.tab_width, 2_000);
         let _ = self.editor.take_line_edits();
         self.apply_language(&id);

@@ -12,7 +12,7 @@ use crate::text::Text;
 use std::collections::HashMap;
 
 /// Lines lexed by one call to [`Highlighter::spans`] unless set otherwise.
-pub const DEFAULT_BUDGET: usize = 20_000;
+pub const DEFAULT_BUDGET: usize = 1_000;
 /// Characters of a line that are lexed unless set otherwise; the rest is plain.
 pub const DEFAULT_MAX_LINE_CHARS: usize = 10_000;
 /// Lines whose spans are kept.
@@ -163,7 +163,9 @@ impl Highlighter {
             hit.used = self.clock;
             return hit.spans.clone();
         }
-        if !self.reach(text, line, self.budget) {
+        // Once a frame fell short, the rows after it don't each spend the budget again: `advance` catches up.
+        let budget = if self.wanted.is_some() { 0 } else { self.budget };
+        if !self.reach(text, line, budget) {
             self.wanted = Some(self.wanted.map_or(line, |w| w.max(line)));
             return Vec::new();
         }

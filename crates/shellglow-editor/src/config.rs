@@ -24,7 +24,7 @@ impl Default for LargeFileLimits {
             read_only_bytes: 128 * 1024 * 1024,
             max_text_bytes: 512 * 1024 * 1024,
             max_highlight_line_chars: 10_000,
-            highlight_step_lines: 20_000,
+            highlight_step_lines: 2_000,
         }
     }
 }

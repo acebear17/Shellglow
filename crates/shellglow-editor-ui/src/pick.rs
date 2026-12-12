@@ -88,7 +88,7 @@ impl EditorSession {
                         LineEnding::CrLf => ("crlf", "crlf"),
                         LineEnding::Cr => ("cr", "cr"),
                     };
-                    let on = doc.line_ending() == e && !doc.mixed_line_endings();
+                    let on = doc.line_ending() == e && !self.mixed_endings;
                     item(id.into(), e.label(), note, 0, on)
                 })
                 .collect(),

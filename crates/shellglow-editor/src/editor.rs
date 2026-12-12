@@ -1417,8 +1417,12 @@ impl Editor {
         let p = self.sel.primary();
         let lc = t.to_line_col(p.head);
         let line_text = t.line(lc.line);
-        let col_graphemes =
-            crate::text::graphemes(line_text.slice(..lc.col.min(line_text.len_chars()))).count();
+        // A very long line is counted in chars, as it is drawn (view.rs): counting characters takes the whole line.
+        let col_graphemes = if lc.col > crate::view::LONG_LINE {
+            lc.col
+        } else {
+            crate::text::graphemes(line_text.slice(..lc.col.min(line_text.len_chars()))).count()
+        };
         Status {
             line: lc.line + 1,
             column: col_graphemes + 1,

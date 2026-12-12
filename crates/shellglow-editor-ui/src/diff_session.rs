@@ -239,7 +239,7 @@ impl DiffSession {
         let mut changed = false;
         for p in [&mut self.old, &mut self.new] {
             if p.highlighter.pending() {
-                p.highlighter.advance(p.editor.text(), 20_000);
+                p.highlighter.advance(p.editor.text(), 2_000);
                 changed = true;
             }
         }

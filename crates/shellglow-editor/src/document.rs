@@ -171,6 +171,8 @@ pub struct Document {
     format: Format,
     /// What a new line break is (the most common ending in the file, or the system's for a new document).
     line_ending: LineEnding,
+    /// Whether lines ended in more than one way when the text was read, counted once, off the window's thread.
+    read_mixed: bool,
     history: History,
     /// The history state that matches what is stored; `None` when nothing is stored yet.
     saved_state: Option<u64>,
@@ -211,11 +213,13 @@ impl Document {
     /// A document with this text, kept only in memory until saved somewhere.
     pub fn from_text(name: impl Into<String>, text: &str) -> Self {
         let text = Text::from(text);
-        let line_ending = LineEndings::count(&text).dominant(LineEnding::native());
+        let endings = LineEndings::count(&text);
+        let line_ending = endings.dominant(LineEnding::native());
         Self {
             text,
             format: Format::default(),
             line_ending,
+            read_mixed: endings.mixed(),
             history: History::default(),
             saved_state: None,
             saved_format: Format::default(),
@@ -281,7 +285,8 @@ impl Document {
             }
         };
         let text = Text::from(decoded.text);
-        let line_ending = LineEndings::count(&text).dominant(LineEnding::native());
+        let endings = LineEndings::count(&text);
+        let line_ending = endings.dominant(LineEnding::native());
         let mut history = History::new(options.history);
         let state = history.reset_to_new_state();
         let read_only = if lossy {
@@ -301,6 +306,7 @@ impl Document {
             text,
             format: decoded.format,
             line_ending,
+            read_mixed: endings.mixed(),
             history,
             saved_state: Some(state),
             saved_format: decoded.format,
@@ -340,6 +346,11 @@ impl Document {
     /// Whether lines end in more than one way.
     pub fn mixed_line_endings(&self) -> bool {
         LineEndings::count(&self.text).mixed()
+    }
+
+    /// Whether they did when the text was read, without counting again.
+    pub fn read_with_mixed_line_endings(&self) -> bool {
+        self.read_mixed
     }
 
     pub fn mode(&self) -> Mode {
@@ -657,7 +668,9 @@ impl Document {
 
     fn replace_from_storage(&mut self, text: String, token: Option<VersionToken>, len: u64) {
         self.text = Text::from(text);
-        self.line_ending = LineEndings::count(&self.text).dominant(self.line_ending);
+        let endings = LineEndings::count(&self.text);
+        self.line_ending = endings.dominant(self.line_ending);
+        self.read_mixed = endings.mixed();
         let state = self.history.reset_to_new_state();
         self.saved_state = Some(state);
         self.token = token;
