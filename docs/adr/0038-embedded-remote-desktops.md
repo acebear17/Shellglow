@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0038 — Remote desktops (RDP and VNC) in tabs and panes
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0001, ADR 0003, ADR 0004 #1, ADR 0007, ADR 0021 R4, ADR 0033, ADR 0040
 
