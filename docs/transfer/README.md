@@ -77,7 +77,16 @@ each `JobStatus` and `statistics()`.
 folder). Its methods are `places`, `metadata`, `list`, `read(max)`, `start`, `status`, `wait`, `cancel`, `results` and
 `verify`. Paths are relative to a grant, and escaping it is refused. Scripts never get a credential, a
 connection or a `FileSystem`. Everything they start is a normal queue job under the same policy, limits and
-audit. There is nothing to remove or rename.
+audit. There is nothing to remove or rename. A folder a script copies comes without the links in it, because
+they may lead out of the grant; the job lists each one it left out (`JobOptions::copy_links`).
+
+## Comparing and copying what differs
+
+`transfer::diff::compare` only reads. `diff::plan` turns its results into copies, never into a removal. Each
+planned copy keeps the versions of both files as they were compared: if either has changed by the time the queue
+reaches it, nothing is replaced. Where the place dates its files only to the second, a change could go unseen, so
+the queue asks before it replaces that file (`PlannedOperation::asks`). Links and entries that could not be
+compared are listed as problems in the preview.
 
 ## Remaining visual integration (not done here, by design)
 

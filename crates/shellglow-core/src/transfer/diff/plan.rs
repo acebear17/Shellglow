@@ -5,7 +5,8 @@
 use super::{ComparedEntry, Status};
 use crate::fs::{Entry, EntryKind, FileSystem, VersionToken, join};
 use crate::transfer::queue::{ConflictPolicy, JobOptions, TransferRequest};
-use std::collections::BTreeMap;
+use crate::transfer::version::Strength;
+use std::collections::{BTreeMap, HashSet};
 use std::sync::Arc;
 
 /// Which way files go.
@@ -45,7 +46,7 @@ pub enum Action {
     /// A file, or a folder with everything in it, from the left to the right.
     CopyToRight,
     CopyToLeft,
-    /// An empty folder that is on the left only.
+    /// A folder that is on the left only: an empty one, or one whose contents are steps of their own.
     MakeFolderRight,
     MakeFolderLeft,
 }
@@ -60,8 +61,10 @@ impl Action {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PlannedOperation {
     pub id: usize,
-    /// Below the compared folders.
+    /// Below the compared folders, as the left side spells it.
     pub path: String,
+    /// The same as the right side spells it.
+    pub right_path: String,
     pub action: Action,
     /// The size of the file copied; 0 for a folder, whose contents were not walked.
     pub bytes: u64,
@@ -71,6 +74,11 @@ pub struct PlannedOperation {
     pub replaces: bool,
     /// The file it replaces, as it was when compared: to check that it has not changed since.
     pub expected_destination: Option<VersionToken>,
+    /// The file that replaces it, as it was when compared.
+    pub expected_source: Option<VersionToken>,
+    /// The place can't show for sure that the file to replace is still the one compared (it tells only size and
+    /// date to the second, or less), so the queue asks the person before replacing it.
+    pub asks: bool,
 }
 
 /// Why a name is left for the person to decide.
@@ -81,6 +89,10 @@ pub enum Problem {
     /// Both differ, and the dates can't say which is newer.
     CannotTellNewer,
     CaseCollision,
+    /// A link: copying would copy what it leads to, not the link.
+    LinkNotCopied,
+    /// Two folders that were not gone into.
+    NotCompared,
     /// The rule says not to replace, yet the files differ.
     NotReplaced,
 }
@@ -116,6 +128,8 @@ pub struct Preview {
     /// Folders copied with everything in them, whose size is not in the byte counts.
     pub unsized_folders: usize,
     pub replaces: usize,
+    /// Those of them the person is asked about again ([`PlannedOperation::asks`]).
+    pub asks: usize,
     pub conflicts: usize,
 }
 
@@ -125,12 +139,19 @@ pub struct PlannedTransfer {
     pub op_id: usize,
     pub request: TransferRequest,
     pub expected_destination: Option<VersionToken>,
+    pub expected_source: Option<VersionToken>,
 }
 
 impl PlannedTransfer {
-    /// What the queue needs with the request: `base`, and that only the file seen when comparing is replaced.
+    /// What the queue needs with the request: `base`, that only the file seen when comparing is replaced and only
+    /// by the one seen, and that the source stays: a plan only copies.
     pub fn options(&self, base: JobOptions) -> JobOptions {
-        JobOptions { expected_destination: self.expected_destination.clone(), ..base }
+        JobOptions {
+            expected_destination: self.expected_destination.clone(),
+            expected_source: self.expected_source.clone(),
+            move_source: false,
+            ..base
+        }
     }
 }
 
@@ -203,14 +224,18 @@ pub fn plan(results: &[ComparedEntry], rules: &PlanRules) -> Plan {
                     continue;
                 }
                 let Some(source) = (if left { &e.left } else { &e.right }) else { continue };
+                if source.kind == EntryKind::Link {
+                    out.conflicts.push(conflict(Problem::LinkNotCopied));
+                    continue;
+                }
                 let folder = source.kind == EntryKind::Folder;
-                let action = match (left, folder && e.contents == Some(0)) {
+                let action = match (left, folder && (e.split || e.contents == Some(0))) {
                     (true, true) => Action::MakeFolderRight,
                     (false, true) => Action::MakeFolderLeft,
                     (true, false) => Action::CopyToRight,
                     (false, false) => Action::CopyToLeft,
                 };
-                out.push(e, action, folder, None);
+                out.push(e, action, folder, None, None);
             }
             Status::LeftNewer | Status::RightNewer => {
                 let left_newer = e.status == Status::LeftNewer;
@@ -226,6 +251,9 @@ pub fn plan(results: &[ComparedEntry], rules: &PlanRules) -> Plan {
                     out.conflicts.push(conflict(Problem::NotReplaced));
                 }
             }
+            Status::DifferentContent if any(e, EntryKind::Link) => {
+                out.conflicts.push(conflict(Problem::LinkNotCopied));
+            }
             Status::DifferentContent => match (to_right, rules.replace) {
                 (_, ReplaceRule::Never) => out.conflicts.push(conflict(Problem::NotReplaced)),
                 (Some(from_left), ReplaceRule::IfDifferent) => out.replace(e, from_left),
@@ -233,6 +261,15 @@ pub fn plan(results: &[ComparedEntry], rules: &PlanRules) -> Plan {
             },
             Status::Unverified => {
                 if !rules.include_unverified {
+                    continue;
+                }
+                // Only a file on both sides can be replaced by a file.
+                if any(e, EntryKind::Folder) {
+                    out.conflicts.push(conflict(Problem::NotCompared));
+                    continue;
+                }
+                if any(e, EntryKind::Link) || e.left.is_none() || e.right.is_none() {
+                    out.conflicts.push(conflict(Problem::LinkNotCopied));
                     continue;
                 }
                 match (to_right, rules.replace) {
@@ -246,19 +283,40 @@ pub fn plan(results: &[ComparedEntry], rules: &PlanRules) -> Plan {
     out
 }
 
+/// Whether a change soon after the comparison could go unseen: a date to the second, or none. A finer date is
+/// enough, also on Windows, where the file's own number isn't available.
+fn coarse(v: &VersionToken) -> bool {
+    v.strength < Strength::Moderate && v.nanos.is_none()
+}
+
+/// Whether either side of this is such an entry.
+fn any(e: &ComparedEntry, kind: EntryKind) -> bool {
+    [&e.left, &e.right].into_iter().flatten().any(|x| x.kind == kind)
+}
+
 impl Plan {
-    fn push(&mut self, e: &ComparedEntry, action: Action, folder: bool, expected: Option<VersionToken>) {
+    fn push(
+        &mut self,
+        e: &ComparedEntry,
+        action: Action,
+        folder: bool,
+        expected: Option<VersionToken>,
+        source: Option<VersionToken>,
+    ) {
         let from = if action.to_right() { &e.left } else { &e.right };
         let bytes = from.as_ref().filter(|f| f.kind != EntryKind::Folder).map_or(0, |f| f.size);
         let replaces = expected.is_some();
         self.operations.push(PlannedOperation {
             id: self.operations.len(),
             path: e.path.clone(),
+            right_path: e.right_path.clone(),
             action,
             bytes,
             folder,
             replaces,
+            asks: expected.as_ref().is_some_and(coarse),
             expected_destination: expected,
+            expected_source: source,
         });
         self.total_bytes = self.total_bytes.saturating_add(bytes);
         if matches!(action, Action::CopyToRight | Action::CopyToLeft) {
@@ -270,10 +328,13 @@ impl Plan {
     }
 
     fn replace(&mut self, e: &ComparedEntry, from_left: bool) {
-        let there = if from_left { &e.right } else { &e.left };
-        let expected = there.as_ref().map(VersionToken::from_entry);
+        let seen = |version: &Option<VersionToken>, entry: &Option<Entry>| {
+            version.clone().or_else(|| entry.as_ref().map(VersionToken::from_entry))
+        };
+        let (left, right) = (seen(&e.left_version, &e.left), seen(&e.right_version, &e.right));
+        let (source, expected) = if from_left { (left, right) } else { (right, left) };
         let action = if from_left { Action::CopyToRight } else { Action::CopyToLeft };
-        self.push(e, action, false, expected);
+        self.push(e, action, false, expected, source);
     }
 
     /// The plan in numbers.
@@ -281,6 +342,7 @@ impl Plan {
         let mut p =
             Preview { conflicts: self.conflicts.len(), replaces: self.replace_count, ..Preview::default() };
         for o in &self.operations {
+            p.asks += usize::from(o.asks);
             match o.action {
                 Action::CopyToRight => {
                     p.copies_to_right += 1;
@@ -302,6 +364,7 @@ impl Plan {
     /// Only the steps a person picked; the conflicts stay for them to see. Steps keep their ids.
     pub fn select(&self, ids: &[usize]) -> Plan {
         let mut out = Plan { conflicts: self.conflicts.clone(), ..Plan::default() };
+        let ids: HashSet<usize> = ids.iter().copied().collect();
         for o in self.operations.iter().filter(|o| ids.contains(&o.id)) {
             out.total_bytes = out.total_bytes.saturating_add(o.bytes);
             if matches!(o.action, Action::CopyToRight | Action::CopyToLeft) {
@@ -315,21 +378,25 @@ impl Plan {
         out
     }
 
-    /// The empty folders to make, each after the one it is in: (step, made on the right, path below the roots).
+    /// The folders to make before anything is copied, each after the one it is in: (step, made on the right, path
+    /// below that side's root).
     pub fn folders_to_make(&self) -> Vec<(usize, bool, String)> {
         let mut found: Vec<(usize, bool, String)> = self
             .operations
             .iter()
             .filter(|o| matches!(o.action, Action::MakeFolderRight | Action::MakeFolderLeft))
-            .map(|o| (o.id, o.action == Action::MakeFolderRight, o.path.clone()))
+            .map(|o| {
+                let right = o.action == Action::MakeFolderRight;
+                (o.id, right, if right { o.right_path.clone() } else { o.path.clone() })
+            })
             .collect();
         found.sort_by(|a, b| a.2.split('/').count().cmp(&b.2.split('/').count()).then(a.2.cmp(&b.2)));
         found
     }
 
-    /// The copies, as requests for the transfer queue. A copy that replaces overwrites what is there; any other
-    /// skips a file that turned up meanwhile. The folders a copy goes into are on both sides already: the
-    /// comparison only went into folders that are.
+    /// The copies, as requests for the transfer queue. A copy that replaces overwrites what is there, or asks
+    /// first where the place can't show that it is still the file compared; any other skips a file that turned up
+    /// meanwhile. The folders a copy goes into are on both sides already, or are in [`Plan::folders_to_make`].
     pub fn requests(
         &self,
         left: Arc<dyn FileSystem>,
@@ -342,23 +409,29 @@ impl Plan {
         self.operations
             .iter()
             .filter_map(|o| {
-                let (from, from_root, to, to_root) = match o.action {
-                    Action::CopyToRight => (&left, left_root, &right, right_root),
-                    Action::CopyToLeft => (&right, right_root, &left, left_root),
+                let (l, r) = ((&left, at(left_root, &o.path)), (&right, at(right_root, &o.right_path)));
+                let ((from, from_path), (to, to_path)) = match o.action {
+                    Action::CopyToRight => (l, r),
+                    Action::CopyToLeft => (r, l),
                     Action::MakeFolderRight | Action::MakeFolderLeft => return None,
                 };
                 let request = TransferRequest {
                     from: from.clone(),
-                    from_path: at(from_root, &o.path),
+                    from_path,
                     to: to.clone(),
-                    to_path: at(to_root, &o.path),
-                    policy: if o.replaces { ConflictPolicy::Overwrite } else { ConflictPolicy::Skip },
+                    to_path,
+                    policy: match (o.replaces, o.asks) {
+                        (true, true) => ConflictPolicy::Ask,
+                        (true, false) => ConflictPolicy::Overwrite,
+                        (false, _) => ConflictPolicy::Skip,
+                    },
                     preserve_dates,
                 };
                 Some(PlannedTransfer {
                     op_id: o.id,
                     request,
                     expected_destination: o.expected_destination.clone(),
+                    expected_source: o.expected_source.clone(),
                 })
             })
             .collect()

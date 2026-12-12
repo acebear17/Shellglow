@@ -8679,3 +8679,8 @@ msgstr ""
 msgctxt "PlainWords"
 msgid "transfers from before can't be shown, and new ones won't be there after a restart: {}"
 msgstr ""
+
+#: ui/plain-words.slint:138
+msgctxt "PlainWords"
+msgid "left out: it is a link"
+msgstr ""

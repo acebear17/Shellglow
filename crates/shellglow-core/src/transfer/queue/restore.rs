@@ -393,6 +393,8 @@ fn to_job(
         server_side_copy: spec.server_side_copy,
         ask_before_restart: spec.ask_before_restart,
         expected_destination: spec.expected_destination,
+        expected_source: spec.expected_source,
+        copy_links: spec.copy_links,
         endpoints: Some(ends),
         start: spec.start,
         quiet: spec.quiet,

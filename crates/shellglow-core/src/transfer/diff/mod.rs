@@ -22,9 +22,10 @@ use crate::fs::{Entry, EntryKind, FileSystem, join};
 use crate::tools::Cancel;
 use crate::transfer::pattern::Filter;
 use crate::transfer::queue::CHUNK;
+use crate::transfer::version::{Sameness, VersionToken};
 use crate::{Error, Result};
 use sha2::{Digest, Sha256};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashSet};
 
 /// What is compared between two files that are on both sides.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -156,8 +157,10 @@ impl Basis {
 /// One name, on one side or both, and how it compares.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ComparedEntry {
-    /// Below the compared folders, `/` between names, no leading `/`.
+    /// Below the compared folders, `/` between names, no leading `/`, as the left side spells it (or would).
     pub path: String,
+    /// The same on the right side, which may spell it with other capital letters.
+    pub right_path: String,
     pub status: Status,
     pub left: Option<Entry>,
     pub right: Option<Entry>,
@@ -166,6 +169,12 @@ pub struct ComparedEntry {
     pub detail: Option<String>,
     /// For a folder on one side only: how many entries it holds directly.
     pub contents: Option<usize>,
+    /// For a folder on one side only: something in it is left out by the options, or can't be copied as it is, so
+    /// what it holds is reported entry by entry and the folder must not be copied whole.
+    pub split: bool,
+    /// The versions that were compared, for two files that are not the same.
+    pub left_version: Option<VersionToken>,
+    pub right_version: Option<VersionToken>,
     /// Two names on one side that become one when capital letters don't count.
     pub case_collision: bool,
 }
@@ -199,8 +208,8 @@ impl Summary {
 }
 
 /// Compares two folders and hands each result to `sink` as it is found. Folders are walked one at a time; files
-/// are read only when the criteria ask for checksums or contents. Cancelling ends the walk at the next folder or
-/// piece read, with [`Summary::cancelled`] set.
+/// are read only when the criteria ask for checksums or contents. Cancelling ends the walk at the next entry, or
+/// in the middle of a listing or a read, with [`Summary::cancelled`] set.
 pub async fn compare_tree(
     left: &dyn FileSystem,
     left_path: &str,
@@ -227,56 +236,71 @@ pub async fn compare_tree(
         summary.add(e.status);
         sink(e);
     };
-    let mut todo: Vec<(String, usize)> = vec![(String::new(), 0)];
+    let mut todo: Vec<(At, usize)> = vec![(At::default(), 0)];
     while let Some((below, depth)) = todo.pop() {
-        if cancel.is_cancelled() {
-            summary.cancelled = true;
-            return Ok(summary);
-        }
         let (la, ra) = (walker.at(true, &below), walker.at(false, &below));
-        let listed = tokio::try_join!(left.list(&la), right.list(&ra));
+        let listed = cancel.guard(async { tokio::try_join!(left.list(&la), right.list(&ra)) }).await;
         let (a, b) = match listed {
-            Ok(both) => both,
-            Err(e) if below.is_empty() => return Err(e),
-            Err(e) => {
-                emit(&mut summary, error_entry(below, None, None, &e.to_string()));
+            Err(_) => {
+                summary.cancelled = true;
+                return Ok(summary);
+            }
+            Ok(Ok(both)) => both,
+            Ok(Err(e)) if below.left.is_empty() => return Err(e),
+            Ok(Err(e)) => {
+                emit(&mut summary, error_entry(&below, None, None, &e.to_string()));
                 continue;
             }
         };
         summary.folders += 1;
         summary.entries = summary.entries.saturating_add(a.len()).saturating_add(b.len());
         if summary.entries > opts.max_entries {
-            return Err(Error::Invalid("there are too many files to compare".into()));
+            return Err(too_many());
         }
         let mut deeper = Vec::new();
         for item in walker.pair(&below, a, b) {
-            match item {
-                Paired::Collision(e) => emit(&mut summary, e),
-                Paired::Both(path, l, r) => {
-                    let found = match walker.judge(&path, l, r, depth, &mut deeper).await {
+            if cancel.is_cancelled() {
+                summary.cancelled = true;
+                return Ok(summary);
+            }
+            let found = match item {
+                Paired::Collision(e) => vec![*e],
+                Paired::Both(at, l, r) => {
+                    match walker.judge(&at, l, r, depth, &mut deeper, &mut summary.entries).await {
                         Ok(found) => found,
                         Err(Error::Cancelled) => {
                             summary.cancelled = true;
                             return Ok(summary);
                         }
                         Err(e) => return Err(e),
-                    };
-                    if let Some(e) = found {
-                        if let Some(l) = e.left.as_ref().filter(|l| l.kind != EntryKind::Folder) {
-                            summary.left_bytes = summary.left_bytes.saturating_add(l.size);
-                        }
-                        if let Some(r) = e.right.as_ref().filter(|r| r.kind != EntryKind::Folder) {
-                            summary.right_bytes = summary.right_bytes.saturating_add(r.size);
-                        }
-                        emit(&mut summary, e);
                     }
                 }
+            };
+            for e in found {
+                if cancel.is_cancelled() {
+                    summary.cancelled = true;
+                    return Ok(summary);
+                }
+                if !e.case_collision {
+                    if let Some(l) = e.left.as_ref().filter(|l| l.kind != EntryKind::Folder) {
+                        summary.left_bytes = summary.left_bytes.saturating_add(l.size);
+                    }
+                    if let Some(r) = e.right.as_ref().filter(|r| r.kind != EntryKind::Folder) {
+                        summary.right_bytes = summary.right_bytes.saturating_add(r.size);
+                    }
+                }
+                emit(&mut summary, e);
             }
         }
         // Walked in name order: the first one is taken next.
         todo.extend(deeper.into_iter().rev());
     }
+    summary.cancelled = cancel.is_cancelled();
     Ok(summary)
+}
+
+fn too_many() -> Error {
+    Error::Invalid("there are too many files to compare".into())
 }
 
 /// [`compare_tree`], with every result gathered and sorted by path.
@@ -295,23 +319,49 @@ pub async fn compare(
     Ok((found, summary))
 }
 
-fn error_entry(path: String, left: Option<Entry>, right: Option<Entry>, why: &str) -> ComparedEntry {
+/// Where something is below the compared folders, as each side spells it.
+#[derive(Clone, Debug, Default)]
+struct At {
+    left: String,
+    right: String,
+}
+
+impl At {
+    fn child(&self, left: &str, right: &str) -> At {
+        At { left: below_join(&self.left, left), right: below_join(&self.right, right) }
+    }
+}
+
+fn entry(at: &At, status: Status, left: Option<Entry>, right: Option<Entry>) -> ComparedEntry {
     ComparedEntry {
-        path,
-        status: Status::ComparisonError,
+        path: at.left.clone(),
+        right_path: at.right.clone(),
+        status,
         left,
         right,
         basis: Basis::default(),
-        detail: Some(why.to_string()),
+        detail: None,
         contents: None,
+        split: false,
+        left_version: None,
+        right_version: None,
         case_collision: false,
     }
 }
 
-enum Paired {
-    Both(String, Option<Entry>, Option<Entry>),
-    Collision(ComparedEntry),
+fn error_entry(at: &At, left: Option<Entry>, right: Option<Entry>, why: &str) -> ComparedEntry {
+    ComparedEntry { detail: Some(why.to_string()), ..entry(at, Status::ComparisonError, left, right) }
 }
+
+// Short-lived, and nearly always the larger one.
+#[allow(clippy::large_enum_variant)]
+enum Paired {
+    Both(At, Option<Entry>, Option<Entry>),
+    Collision(Box<ComparedEntry>),
+}
+
+/// The most names a message about names that fold together holds.
+const NAMES_SHOWN: usize = 5;
 
 struct Walker<'a> {
     left: &'a dyn FileSystem,
@@ -329,8 +379,8 @@ fn below_join(below: &str, name: &str) -> String {
 
 impl Walker<'_> {
     /// The full path on one side of something below the compared folders.
-    fn at(&self, left: bool, below: &str) -> String {
-        let root = if left { self.left_root } else { self.right_root };
+    fn at(&self, left: bool, at: &At) -> String {
+        let (root, below) = if left { (self.left_root, &at.left) } else { (self.right_root, &at.right) };
         if below.is_empty() { root.to_string() } else { join(root, below) }
     }
 
@@ -339,14 +389,15 @@ impl Walker<'_> {
     }
 
     /// Whether an entry is looked at at all.
-    fn wanted(&self, below: &str, e: &Entry) -> bool {
+    fn wanted(&self, below: &At, e: &Entry) -> bool {
         if !self.opts.include_hidden && e.name.starts_with('.') {
             return false;
         }
         if e.kind == EntryKind::Link && self.opts.symlinks == SymlinkPolicy::Skip {
             return false;
         }
-        let path = below_join(below, &e.name);
+        // The patterns see one spelling, the left one, so both sides are judged alike.
+        let path = below_join(&below.left, &e.name);
         match e.kind {
             EntryKind::Folder => !self.opts.filter.excludes(&path),
             _ => self.opts.filter.takes_file(&path),
@@ -354,7 +405,7 @@ impl Walker<'_> {
     }
 
     /// Lines up both listings by name. Names that fold into one on the same side are reported, not merged.
-    fn pair(&self, below: &str, a: Vec<Entry>, b: Vec<Entry>) -> Vec<Paired> {
+    fn pair(&self, below: &At, a: Vec<Entry>, b: Vec<Entry>) -> Vec<Paired> {
         let key = |name: &str| if self.ignore_case { name.to_lowercase() } else { name.to_string() };
         let mut both: BTreeMap<String, (Vec<Entry>, Vec<Entry>)> = BTreeMap::new();
         for e in a.into_iter().filter(|e| self.wanted(below, e)) {
@@ -370,30 +421,39 @@ impl Walker<'_> {
                     if list.len() < 2 {
                         continue;
                     }
-                    let names: Vec<&str> = list.iter().map(|e| e.name.as_str()).collect();
+                    let names: Vec<&str> = list.iter().take(NAMES_SHOWN).map(|e| e.name.as_str()).collect();
+                    let more = match list.len().saturating_sub(NAMES_SHOWN) {
+                        0 => String::new(),
+                        n => format!(" and {n} more"),
+                    };
+                    let why = format!(
+                        "on the {side}, {}{more} differ only in capital letters, which don't count here",
+                        names.join(", ")
+                    );
                     for e in list {
-                        let why = format!(
-                            "on the {side}, {} differ only in capital letters, which don't count here",
-                            names.join(", ")
-                        );
                         let (left, right) =
                             if side == "left" { (Some(e.clone()), None) } else { (None, Some(e.clone())) };
-                        let mut entry = error_entry(below_join(below, &e.name), left, right, &why);
+                        let mut entry = error_entry(&below.child(&e.name, &e.name), left, right, &why);
                         entry.case_collision = true;
-                        out.push(Paired::Collision(entry));
+                        out.push(Paired::Collision(Box::new(entry)));
                     }
                 }
                 continue;
             }
             let (l, r) = (l.pop(), r.pop());
-            let name = l.as_ref().or(r.as_ref()).map(|e| e.name.clone()).unwrap_or_default();
-            out.push(Paired::Both(below_join(below, &name), l, r));
+            // What is on one side only would have that side's name on the other.
+            let at = match (&l, &r) {
+                (Some(l), Some(r)) => below.child(&l.name, &r.name),
+                (Some(e), None) | (None, Some(e)) => below.child(&e.name, &e.name),
+                (None, None) => continue,
+            };
+            out.push(Paired::Both(at, l, r));
         }
         out
     }
 
     /// Through a link, by the link policy: the entry to compare, or why it can't be.
-    async fn through(&self, left: bool, path: &str, e: Entry) -> std::result::Result<Entry, String> {
+    async fn through(&self, left: bool, path: &At, e: Entry) -> std::result::Result<Entry, String> {
         if e.kind != EntryKind::Link || self.opts.symlinks != SymlinkPolicy::FollowFiles {
             return Ok(e);
         }
@@ -404,105 +464,173 @@ impl Walker<'_> {
         }
     }
 
-    /// How one name compares; `None` for what is not reported. Folders on both sides are put in `deeper`.
+    /// Something that is on one side only, and is no folder. A link followed to a folder is not offered as a file.
+    async fn lone(&self, left: bool, at: &At, e: Entry) -> ComparedEntry {
+        let status = if left { Status::LeftOnly } else { Status::RightOnly };
+        let (status, e, detail) = match self.through(left, at, e.clone()).await {
+            Ok(real) => (status, real, None),
+            Err(why) => (Status::Unverified, e, Some(why)),
+        };
+        let (l, r) = if left { (Some(e), None) } else { (None, Some(e)) };
+        ComparedEntry { detail, ..entry(at, status, l, r) }
+    }
+
+    /// A folder that is on one side only. It is one result when all it holds may be copied with it; otherwise it
+    /// and what it holds are results of their own ([`ComparedEntry::split`]).
+    async fn lone_folder(
+        &self,
+        left: bool,
+        top: &At,
+        e: Entry,
+        depth: usize,
+        entries: &mut usize,
+    ) -> Result<Vec<ComparedEntry>> {
+        let status = if left { Status::LeftOnly } else { Status::RightOnly };
+        let one = |at: &At, e: Entry| {
+            let (l, r) = if left { (Some(e), None) } else { (None, Some(e)) };
+            entry(at, status, l, r)
+        };
+        let (mut files, mut folders) = (Vec::new(), Vec::new());
+        let mut split = false;
+        let mut todo = vec![(top.clone(), e, depth + 1)];
+        while let Some((at, e, depth)) = todo.pop() {
+            let mut folder = one(&at, e);
+            let path = self.at(left, &at);
+            let listed = if depth > self.opts.max_depth {
+                Err(Error::Invalid("the folders go too deep".into()))
+            } else {
+                self.cancel.guard(self.fs(left).list(&path)).await?
+            };
+            let inside = match listed {
+                Ok(inside) => inside,
+                Err(error) => {
+                    split = true;
+                    folder.status = Status::ComparisonError;
+                    folder.detail = Some(format!("its contents could not be listed: {error}"));
+                    files.push(folder);
+                    continue;
+                }
+            };
+            *entries = entries.saturating_add(inside.len());
+            if *entries > self.opts.max_entries {
+                return Err(too_many());
+            }
+            folder.contents = Some(inside.len());
+            folders.push(folder);
+            for e in inside {
+                if !self.wanted(&at, &e) {
+                    split = true;
+                    continue;
+                }
+                let child = at.child(&e.name, &e.name);
+                if e.kind == EntryKind::Folder {
+                    todo.push((child, e, depth + 1));
+                    continue;
+                }
+                // A link is judged by the link policy, which copying a whole folder knows nothing of.
+                split |= e.kind == EntryKind::Link;
+                files.push(self.cancel.guard(self.lone(left, &child, e)).await?);
+            }
+        }
+        if !split {
+            let top = folders.into_iter().next();
+            return Ok(top
+                .filter(|f| f.contents != Some(0) || self.opts.empty_folders)
+                .into_iter()
+                .collect());
+        }
+        // Folders that hold nothing wanted are not reported: what they hold was left out, so they are too.
+        let empty = |f: &&ComparedEntry| f.contents == Some(0) && self.opts.empty_folders;
+        let mut needed: HashSet<String> = HashSet::new();
+        for e in files.iter().chain(folders.iter().filter(empty)) {
+            if e.contents == Some(0) {
+                needed.insert(e.path.clone());
+            }
+            let mut path = e.path.as_str();
+            while let Some((up, _)) = path.rsplit_once('/') {
+                if !needed.insert(up.to_string()) {
+                    break;
+                }
+                path = up;
+            }
+        }
+        let mut found: Vec<ComparedEntry> = folders
+            .into_iter()
+            .filter(|f| needed.contains(&f.path))
+            .map(|f| ComparedEntry { split: true, ..f })
+            .collect();
+        found.append(&mut files);
+        found.sort_by(|a, b| a.path.cmp(&b.path));
+        Ok(found)
+    }
+
+    /// How one name compares; nothing for what is not reported. Folders on both sides are put in `deeper`.
     async fn judge(
         &self,
-        path: &str,
+        at: &At,
         l: Option<Entry>,
         r: Option<Entry>,
         depth: usize,
-        deeper: &mut Vec<(String, usize)>,
-    ) -> Result<Option<ComparedEntry>> {
-        let entry = |status, left, right, basis| ComparedEntry {
-            path: path.to_string(),
-            status,
-            left,
-            right,
-            basis,
-            detail: None,
-            contents: None,
-            case_collision: false,
-        };
+        deeper: &mut Vec<(At, usize)>,
+        entries: &mut usize,
+    ) -> Result<Vec<ComparedEntry>> {
         let (l, r) = match (l, r) {
             (Some(l), Some(r)) => (l, r),
-            (one_l, one_r) => {
-                let (left, e) = match (&one_l, &one_r) {
-                    (Some(e), _) => (true, e.clone()),
-                    (_, Some(e)) => (false, e.clone()),
-                    _ => return Ok(None),
-                };
-                let status = if left { Status::LeftOnly } else { Status::RightOnly };
-                let mut found = entry(status, one_l, one_r, Basis::default());
-                if e.kind == EntryKind::Folder {
-                    // One listing tells whether it is empty; what is inside is not walked.
-                    match self.fs(left).list(&self.at(left, path)).await {
-                        Ok(inside) => {
-                            if inside.is_empty() && !self.opts.empty_folders {
-                                return Ok(None);
-                            }
-                            found.contents = Some(inside.len());
-                        }
-                        Err(error) => {
-                            found.detail = Some(format!("its contents could not be listed: {error}"))
-                        }
-                    }
-                }
-                return Ok(Some(found));
+            (None, None) => return Ok(Vec::new()),
+            (Some(e), None) if e.kind == EntryKind::Folder => {
+                return self.lone_folder(true, at, e, depth, entries).await;
             }
+            (None, Some(e)) if e.kind == EntryKind::Folder => {
+                return self.lone_folder(false, at, e, depth, entries).await;
+            }
+            (Some(e), None) => return Ok(vec![self.cancel.guard(self.lone(true, at, e)).await?]),
+            (None, Some(e)) => return Ok(vec![self.cancel.guard(self.lone(false, at, e)).await?]),
         };
         let folders = (l.kind == EntryKind::Folder, r.kind == EntryKind::Folder);
         if folders == (true, true) {
             if !self.opts.recursive {
-                let mut found = entry(Status::Unverified, Some(l), Some(r), Basis::default());
+                let mut found = entry(at, Status::Unverified, Some(l), Some(r));
                 found.detail = Some("folders are not gone into".into());
-                return Ok(Some(found));
+                return Ok(vec![found]);
             }
             if depth + 1 > self.opts.max_depth {
-                return Ok(Some(error_entry(path.into(), Some(l), Some(r), "the folders go too deep")));
+                return Ok(vec![error_entry(at, Some(l), Some(r), "the folders go too deep")]);
             }
-            deeper.push((path.to_string(), depth + 1));
-            return Ok(None);
+            deeper.push((at.clone(), depth + 1));
+            return Ok(Vec::new());
         }
         if folders.0 != folders.1 {
-            return Ok(Some(entry(Status::TypeMismatch, Some(l), Some(r), Basis::default())));
+            return Ok(vec![entry(at, Status::TypeMismatch, Some(l), Some(r))]);
         }
         if l.kind == EntryKind::Link
             && r.kind == EntryKind::Link
             && self.opts.symlinks == SymlinkPolicy::AsLinks
         {
-            return Ok(Some(self.links(path, l, r).await));
+            return Ok(vec![self.cancel.guard(self.links(at, l, r)).await?]);
         }
         if (l.kind == EntryKind::Link) != (r.kind == EntryKind::Link)
             && self.opts.symlinks == SymlinkPolicy::AsLinks
         {
-            return Ok(Some(entry(Status::TypeMismatch, Some(l), Some(r), Basis::default())));
+            return Ok(vec![entry(at, Status::TypeMismatch, Some(l), Some(r))]);
         }
-        let (lf, rf) =
-            (self.through(true, path, l.clone()).await, self.through(false, path, r.clone()).await);
+        let followed =
+            async { tokio::join!(self.through(true, at, l.clone()), self.through(false, at, r.clone())) };
+        let (lf, rf) = self.cancel.guard(followed).await?;
         let (lf, rf) = match (lf, rf) {
             (Ok(a), Ok(b)) => (a, b),
             (Err(why), _) | (_, Err(why)) => {
-                let mut found = entry(Status::Unverified, Some(l), Some(r), Basis::default());
+                let mut found = entry(at, Status::Unverified, Some(l), Some(r));
                 found.detail = Some(why);
-                return Ok(Some(found));
+                return Ok(vec![found]);
             }
         };
-        self.files(path, lf, rf).await.map(Some)
+        self.files(at, lf, rf).await.map(|found| vec![found])
     }
 
-    async fn links(&self, path: &str, l: Entry, r: Entry) -> ComparedEntry {
-        let (la, ra) = (self.at(true, path), self.at(false, path));
+    async fn links(&self, at: &At, l: Entry, r: Entry) -> ComparedEntry {
+        let (la, ra) = (self.at(true, at), self.at(false, at));
         let (a, b) = tokio::join!(self.left.read_link(&la), self.right.read_link(&ra));
-        let mut found = ComparedEntry {
-            path: path.to_string(),
-            status: Status::Unverified,
-            left: Some(l),
-            right: Some(r),
-            basis: Basis::default(),
-            detail: None,
-            contents: None,
-            case_collision: false,
-        };
+        let mut found = entry(at, Status::Unverified, Some(l), Some(r));
         match (a, b) {
             (Ok(a), Ok(b)) => {
                 found.basis.link_target = true;
@@ -517,12 +645,31 @@ impl Walker<'_> {
         found
     }
 
+    /// The strongest version a file's place can tell, which has to be the one that was listed.
+    async fn version(&self, left: bool, at: &At, listed: &Entry) -> Result<VersionToken> {
+        let path = self.at(left, at);
+        let listed = VersionToken::from_entry(listed);
+        match self.fs(left).version(&path).await {
+            Ok(now) if now.compare(&listed) == Sameness::Changed => {
+                Err(Error::Invalid(format!("{path} changed while it was compared")))
+            }
+            Err(Error::Unsupported(_)) => Ok(listed),
+            other => other,
+        }
+    }
+
+    async fn versions(&self, at: &At, l: &Entry, r: &Entry) -> Result<(VersionToken, VersionToken)> {
+        let both = async { tokio::try_join!(self.version(true, at, l), self.version(false, at, r)) };
+        self.cancel.guard(both).await?
+    }
+
     /// Two files: by size, date, checksum and contents, as asked.
-    async fn files(&self, path: &str, l: Entry, r: Entry) -> Result<ComparedEntry> {
+    async fn files(&self, path: &At, l: Entry, r: Entry) -> Result<ComparedEntry> {
         let c = self.opts.criteria;
         let mut basis = Basis::default();
         let mut detail = None;
         let looks_at_bytes = c.checksum || c.content;
+        let mut versions = None;
         // A different size means different contents whichever criteria were chosen.
         let mut different = if c.size || looks_at_bytes {
             basis.size = true;
@@ -531,6 +678,12 @@ impl Walker<'_> {
             None
         };
         if looks_at_bytes && different == Some(false) {
+            // Taken before the bytes are read: a change while reading then shows when the plan is carried out.
+            match self.versions(path, &l, &r).await {
+                Ok(both) => versions = Some(both),
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => return Ok(error_entry(path, Some(l), Some(r), &e.to_string())),
+            }
             let (lp, rp) = (self.at(true, path), self.at(false, path));
             let found = if c.content {
                 basis.content = true;
@@ -550,17 +703,10 @@ impl Walker<'_> {
                 Ok(same) => different = Some(!same),
                 Err(Error::Cancelled) => return Err(Error::Cancelled),
                 Err(e) => {
-                    let found = ComparedEntry {
-                        path: path.to_string(),
-                        status: Status::ComparisonError,
-                        left: Some(l),
-                        right: Some(r),
+                    return Ok(ComparedEntry {
                         basis,
-                        detail: Some(e.to_string()),
-                        contents: None,
-                        case_collision: false,
-                    };
-                    return Ok(found);
+                        ..error_entry(path, Some(l), Some(r), &e.to_string())
+                    });
                 }
             }
         }
@@ -596,15 +742,23 @@ impl Walker<'_> {
             // The same size alone, or nothing compared, proves nothing.
             _ => Status::Unverified,
         };
+        if status == Status::Identical {
+            return Ok(ComparedEntry { basis, detail, ..entry(path, status, Some(l), Some(r)) });
+        }
+        let (left, right) = match versions {
+            Some(both) => both,
+            None => match self.versions(path, &l, &r).await {
+                Ok(both) => both,
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) => return Ok(error_entry(path, Some(l), Some(r), &e.to_string())),
+            },
+        };
         Ok(ComparedEntry {
-            path: path.to_string(),
-            status,
-            left: Some(l),
-            right: Some(r),
             basis,
             detail,
-            contents: None,
-            case_collision: false,
+            left_version: Some(left),
+            right_version: Some(right),
+            ..entry(path, status, Some(l), Some(r))
         })
     }
 }
@@ -612,17 +766,24 @@ impl Walker<'_> {
 /// The most a file may hold beyond its listed size while it is read for comparing.
 const GROWTH: u64 = 4 * CHUNK as u64;
 
+/// Reads a piece, or stops waiting for it when cancelled.
+async fn piece(fs: &dyn FileSystem, path: &str, at: u64, cancel: &Cancel) -> Result<Vec<u8>> {
+    cancel.guard(fs.read(path, at, CHUNK)).await?
+}
+
 /// The SHA-256 of a whole file, read in pieces; stops when cancelled.
 async fn sha256(fs: &dyn FileSystem, path: &str, size: u64, cancel: &Cancel) -> Result<[u8; 32]> {
     let mut hash = Sha256::new();
     let mut at = 0u64;
     let limit = size.saturating_add(GROWTH);
     loop {
-        if let Err(e) = cancel.check() {
-            fs.done_reading(path).await;
-            return Err(e);
-        }
-        let data = fs.read(path, at, CHUNK).await?;
+        let data = match piece(fs, path, at, cancel).await {
+            Ok(data) => data,
+            Err(e) => {
+                fs.done_reading(path).await;
+                return Err(e);
+            }
+        };
         if data.is_empty() {
             break;
         }
@@ -650,16 +811,19 @@ async fn same_bytes(
     let (mut aat, mut bat) = (0u64, 0u64);
     let (mut aend, mut bend) = (false, false);
     let result = loop {
-        if let Err(e) = cancel.check() {
-            break Err(e);
-        }
         if abuf.is_empty() && !aend {
-            abuf = a.read(ap, aat, CHUNK).await?;
+            abuf = match piece(a, ap, aat, cancel).await {
+                Ok(data) => data,
+                Err(e) => break Err(e),
+            };
             aat = aat.saturating_add(abuf.len() as u64);
             aend = abuf.is_empty();
         }
         if bbuf.is_empty() && !bend {
-            bbuf = b.read(bp, bat, CHUNK).await?;
+            bbuf = match piece(b, bp, bat, cancel).await {
+                Ok(data) => data,
+                Err(e) => break Err(e),
+            };
             bat = bat.saturating_add(bbuf.len() as u64);
             bend = bbuf.is_empty();
         }

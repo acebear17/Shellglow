@@ -138,6 +138,11 @@ pub struct JobOptions {
     pub ask_before_restart: u64,
     /// The version of the one file that may be replaced: any other one there is left alone.
     pub expected_destination: Option<VersionToken>,
+    /// The version of the one file that may replace another: with any other one, nothing is replaced.
+    pub expected_source: Option<VersionToken>,
+    /// Copies the links to files that a folder holds, as the files they lead to. Without it they are left out, and
+    /// the job says so: whoever may have the folder may not have what its links lead to.
+    pub copy_links: bool,
     /// Names for the two places by which the app finds them again after a restart. Without them, the names the
     /// places give themselves ([`FileSystem::endpoint`]) are used; with neither, the job ends with the app.
     pub endpoints: Option<(EndpointRef, EndpointRef)>,
@@ -157,6 +162,8 @@ impl Default for JobOptions {
             server_side_copy: true,
             ask_before_restart: ASK_BEFORE_RESTART,
             expected_destination: None,
+            expected_source: None,
+            copy_links: true,
             endpoints: None,
             start: Start::Now,
             quiet: Vec::new(),
@@ -841,6 +848,8 @@ impl Inner {
             server_side_copy: o.server_side_copy,
             ask_before_restart: o.ask_before_restart,
             expected_destination: o.expected_destination.clone(),
+            expected_source: o.expected_source.clone(),
+            copy_links: o.copy_links,
             start: o.start.clone(),
             quiet: o.quiet.clone(),
             missed: o.missed,

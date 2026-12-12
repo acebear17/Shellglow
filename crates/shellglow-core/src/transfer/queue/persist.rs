@@ -19,7 +19,7 @@ use crate::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
@@ -79,6 +79,8 @@ pub(super) struct Spec {
     pub server_side_copy: bool,
     pub ask_before_restart: u64,
     pub expected_destination: Option<VersionToken>,
+    pub expected_source: Option<VersionToken>,
+    pub copy_links: bool,
     pub start: Start,
     pub quiet: Vec<QuietPeriod>,
     pub missed: Missed,
@@ -299,15 +301,15 @@ impl QueueStore {
             // Without the lock nothing keeps another Shellglow off the file, so it is not used at all.
             Err(std::fs::TryLockError::Error(e)) => return Err(e.into()),
         }
-        let mut db = connect(path)?;
-        migrate(&mut db)?;
-        let reader = connect(path)?;
+        let mut reader = connect(path)?;
+        migrate(&mut reader)?;
+        let writer = Writer { path: path.to_path_buf(), db: None };
         let (tx, rx) = channel();
         let problem = Arc::new(Mutex::new(None));
         let told = problem.clone();
         let (finished, done) = channel();
         std::thread::Builder::new().name("transfer-queue-store".into()).spawn(move || {
-            write_changes(db, &rx, &told);
+            write_changes(writer, &rx, &told);
             drop(only);
             let _ = finished.send(());
         })?;
@@ -532,6 +534,8 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<JobRow> {
         server_side_copy: true,
         ask_before_restart: 0,
         expected_destination: None,
+        expected_source: None,
+        copy_links: true,
         start: Start::Now,
         quiet: Vec::new(),
         missed: Missed::RunLate,
@@ -606,7 +610,7 @@ fn migrate(db: &mut Connection) -> Result<()> {
 /// Writes changes as they come, those waiting together in one transaction. One that can't be written (a full
 /// disk) stays, and so does everything after it about the same job: a later change to a job that isn't there would
 /// be lost without a word. They are tried again with the next change, and by themselves after a while.
-fn write_changes(mut db: Connection, rx: &Receiver<Op>, problem: &Mutex<Option<String>>) {
+fn write_changes(mut writer: Writer, rx: &Receiver<Op>, problem: &Mutex<Option<String>>) {
     let mut owed: Vec<Op> = Vec::new();
     loop {
         let next = if owed.is_empty() {
@@ -625,13 +629,13 @@ fn write_changes(mut db: Connection, rx: &Receiver<Op>, problem: &Mutex<Option<S
             }
         }
         let mut failed = None;
-        if write_together(&mut db, &batch).is_err() {
+        if writer.write(&batch).is_err() {
             // One change that can't be written must not take the others with it: each on its own.
             let mut held: HashSet<JobId> = HashSet::new();
             let mut all_held = false;
             for op in batch {
                 let waits = all_held || op.job().is_some_and(|id| held.contains(&id));
-                let written = if waits { Ok(()) } else { write_together(&mut db, std::slice::from_ref(&op)) };
+                let written = if waits { Ok(()) } else { writer.write(std::slice::from_ref(&op)) };
                 if waits || written.is_err() {
                     held.extend(op.job());
                     // Nothing that comes after may be written first and then forgotten with the rest.
@@ -658,13 +662,30 @@ fn write_changes(mut db: Connection, rx: &Receiver<Op>, problem: &Mutex<Option<S
     }
 }
 
-fn write_together(db: &mut Connection, batch: &[Op]) -> Result<()> {
-    let tx = db.transaction()?;
-    for op in batch {
-        apply(&tx, op)?;
+/// The connection changes are written over, opened with the first one: most starts of the app write none, and
+/// opening it would only make them slower.
+struct Writer {
+    path: PathBuf,
+    db: Option<Connection>,
+}
+
+impl Writer {
+    /// All of them, or none.
+    fn write(&mut self, batch: &[Op]) -> Result<()> {
+        if batch.is_empty() {
+            return Ok(());
+        }
+        let db = match &mut self.db {
+            Some(db) => db,
+            none => none.insert(connect(&self.path)?),
+        };
+        let tx = db.transaction()?;
+        for op in batch {
+            apply(&tx, op)?;
+        }
+        tx.commit()?;
+        Ok(())
     }
-    tx.commit()?;
-    Ok(())
 }
 
 fn apply(tx: &rusqlite::Transaction<'_>, op: &Op) -> Result<()> {
@@ -802,6 +823,8 @@ mod tests {
             server_side_copy: true,
             ask_before_restart: 10,
             expected_destination: None,
+            expected_source: None,
+            copy_links: false,
             start: Start::At(99),
             quiet: Vec::new(),
             missed: Missed::Skip,
@@ -991,7 +1014,9 @@ mod tests {
                 "after",
                 "ask_before_restart",
                 "bandwidth",
+                "copy_links",
                 "expected_destination",
+                "expected_source",
                 "from",
                 "from_path",
                 "missed",

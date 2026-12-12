@@ -7099,3 +7099,8 @@ msgstr "transferências guardadas que não puderam ser lidas e não são mostrad
 msgctxt "PlainWords"
 msgid "transfers from before can't be shown, and new ones won't be there after a restart: {}"
 msgstr "as transferências anteriores não podem ser mostradas e as novas não estarão cá depois de reiniciar: {}"
+
+#: ui/plain-words.slint:138
+msgctxt "PlainWords"
+msgid "left out: it is a link"
+msgstr "deixado de fora: é uma ligação"

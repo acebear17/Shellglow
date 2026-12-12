@@ -134,7 +134,7 @@ async fn unicode_names_types_hidden_and_patterns() {
     };
     let (found, _) = run(&l, &r, &opts).await;
     let paths: Vec<&str> = found.iter().map(|e| e.path.as_str()).collect();
-    assert_eq!(paths, ["clash", "keep.rs"], "only .rs files, nothing in target, nothing hidden");
+    assert_eq!(paths, ["keep.rs"], "only .rs files, nothing in target, nothing hidden");
 }
 
 #[tokio::test]
@@ -284,7 +284,7 @@ async fn a_selection_and_its_requests_point_at_the_right_places() {
         .iter()
         .map(|t| (t.request.from_path.as_str(), t.request.to_path.as_str(), name(t)))
         .collect();
-    assert_eq!(at, [("/l/changed.txt", "/r/changed.txt", "overwrite"), ("/l/new.txt", "/r/new.txt", "skip")]);
+    assert_eq!(at, [("/l/changed.txt", "/r/changed.txt", "ask"), ("/l/new.txt", "/r/new.txt", "skip")]);
     assert_eq!(p.folders_to_make(), [(2, true, "hollow".to_string())]);
     let mut report = ExecutionReport::for_plan(&picked);
     report.record(0, OpOutcome::Done);
@@ -297,6 +297,7 @@ fn name(t: &PlannedTransfer) -> ConflictPolicyName {
     match t.request.policy {
         crate::transfer::queue::ConflictPolicy::Overwrite => "overwrite",
         crate::transfer::queue::ConflictPolicy::Skip => "skip",
+        crate::transfer::queue::ConflictPolicy::Ask => "ask",
         _ => "other",
     }
 }
@@ -348,4 +349,191 @@ async fn a_file_that_cannot_be_read_is_an_error_and_unfinished_ones_are_not_comp
     assert!(r.has_partial("/r/half"));
     let (found, _) = run(&l, &r, &opts).await;
     assert!(!found.iter().any(|e| e.path.contains("half")));
+}
+
+fn different() -> PlanRules {
+    PlanRules { replace: ReplaceRule::IfDifferent, include_unverified: true, ..PlanRules::default() }
+}
+
+fn requests(p: &Plan, l: &Arc<MemFs>, r: &Arc<MemFs>) -> Vec<PlannedTransfer> {
+    p.requests(l.clone(), "/l", r.clone(), "/r", true)
+}
+
+#[tokio::test]
+async fn a_filtered_folder_is_copied_by_what_was_compared_only() {
+    let (l, r) = places();
+    folders(&l, &r).await;
+    for file in ["only/keep.rs", "only/notes.txt", "only/deep/er/more.rs", "only/texts/a.txt"] {
+        l.put(&format!("/l/{file}"), b"x", 1);
+    }
+    let filter = crate::transfer::pattern::Filter::new(&["*.rs".into()], &[], false).unwrap();
+    let (found, _) = run(&l, &r, &CompareOptions { filter, ..CompareOptions::default() }).await;
+    let p = plan(&found, &PlanRules::default());
+    let from: Vec<String> = requests(&p, &l, &r).into_iter().map(|t| t.request.from_path).collect();
+    assert_eq!(from, ["/l/only/deep/er/more.rs", "/l/only/keep.rs"], "never the whole folder");
+    let make: Vec<String> = p.folders_to_make().into_iter().map(|f| f.2).collect();
+    assert_eq!(make, ["only", "only/deep", "only/deep/er"], "and no folder that holds nothing wanted");
+    // With nothing left out it stays one copy of the whole folder.
+    let p = plan(&run(&l, &r, &CompareOptions::default()).await.0, &PlanRules::default());
+    assert_eq!(p.operations.len(), 1);
+    assert!(p.operations[0].folder && p.folders_to_make().is_empty());
+}
+
+#[tokio::test]
+async fn links_are_never_offered_as_files() {
+    let (l, r) = places();
+    folders(&l, &r).await;
+    l.put("/l/target", b"x", 1);
+    r.put("/r/target", b"x", 1);
+    l.mkdir("/elsewhere").await.unwrap();
+    l.link("/l/lone", "/l/target");
+    l.link("/l/up", "/elsewhere");
+    l.link("/l/in/side", "/l/target");
+    l.link("/l/two", "/l/target");
+    r.link("/r/two", "/r/other");
+    let links = |symlinks| CompareOptions { symlinks, ..CompareOptions::default() };
+    for policy in [SymlinkPolicy::Skip, SymlinkPolicy::AsLinks] {
+        let p = plan(&run(&l, &r, &links(policy)).await.0, &different());
+        assert!(requests(&p, &l, &r).is_empty(), "{policy:?}: {:?}", p.operations);
+    }
+    let p = plan(&run(&l, &r, &links(SymlinkPolicy::AsLinks)).await.0, &different());
+    assert!(p.conflicts.iter().any(|c| c.path == "lone" && c.problem == Problem::LinkNotCopied));
+    // Followed, a link to a file is that file; one to a folder is still not offered.
+    let (found, _) = run(&l, &r, &links(SymlinkPolicy::FollowFiles)).await;
+    assert_eq!(status_of(&found, "lone").status, Status::LeftOnly);
+    assert_eq!(status_of(&found, "up").status, Status::Unverified);
+    let p = plan(&found, &different());
+    let paths: Vec<&str> = p.operations.iter().map(|o| o.path.as_str()).collect();
+    assert!(paths.contains(&"lone") && !paths.contains(&"up"), "{paths:?}");
+}
+
+#[tokio::test]
+async fn folders_not_gone_into_are_not_offered_as_files() {
+    let (l, r) = places();
+    l.put("/l/d/a", b"x", 1);
+    r.put("/r/d/b", b"x", 1);
+    let flat = CompareOptions { recursive: false, ..CompareOptions::default() };
+    let p = plan(&run(&l, &r, &flat).await.0, &different());
+    assert!(p.operations.is_empty());
+    assert_eq!(p.conflicts[0].problem, Problem::NotCompared);
+}
+
+#[tokio::test]
+async fn each_side_keeps_its_own_spelling() {
+    let (l, r) = places();
+    l.put("/l/Docs/Read.me", b"newer!", 500);
+    r.put("/r/docs/READ.ME", b"old", 100);
+    l.put("/l/Docs/new", b"n", 1);
+    let any_case = CompareOptions { case: CaseMode::Insensitive, ..CompareOptions::default() };
+    let (found, _) = run(&l, &r, &any_case).await;
+    assert_eq!(status_of(&found, "Docs/Read.me").right_path, "docs/READ.ME");
+    let p = plan(&found, &PlanRules::default());
+    let at: Vec<(String, String)> =
+        requests(&p, &l, &r).into_iter().map(|t| (t.request.from_path, t.request.to_path)).collect();
+    let pair = |a: &str, b: &str| (a.to_string(), b.to_string());
+    assert_eq!(
+        at,
+        [pair("/l/Docs/Read.me", "/r/docs/READ.ME"), pair("/l/Docs/new", "/r/docs/new")],
+        "the file that was shown is the one replaced"
+    );
+}
+
+#[tokio::test]
+async fn many_names_that_fold_together_make_short_messages() {
+    let (l, r) = places();
+    folders(&l, &r).await;
+    for n in 0..512u32 {
+        let name: String = "abcdefghi"
+            .chars()
+            .enumerate()
+            .map(|(i, c)| if n >> i & 1 == 1 { c.to_ascii_uppercase() } else { c })
+            .collect();
+        l.put(&format!("/l/{name}"), b"x", 1);
+    }
+    let any_case = CompareOptions { case: CaseMode::Insensitive, ..CompareOptions::default() };
+    let (found, _) = run(&l, &r, &any_case).await;
+    assert_eq!(found.iter().filter(|e| e.case_collision).count(), 512);
+    assert!(found.iter().all(|e| e.detail.as_ref().is_some_and(|d| d.len() < 200)));
+    assert!(plan(&found, &different()).operations.is_empty());
+}
+
+#[tokio::test]
+async fn a_failed_read_leaves_neither_reader_open() {
+    let (l, r) = places();
+    let data = vec![7u8; CHUNK * 2];
+    l.put("/l/f", &data, 1);
+    r.put("/r/f", &data, 1);
+    r.fail_reads_after(Some(CHUNK));
+    for criteria in [
+        Criteria { content: true, ..Criteria::default() },
+        Criteria { checksum: true, ..Criteria::default() },
+    ] {
+        let opts = CompareOptions { criteria, ..CompareOptions::default() };
+        assert_eq!(status_of(&run(&l, &r, &opts).await.0, "f").status, Status::ComparisonError);
+        assert!(l.open_readers().is_empty() && r.open_readers().is_empty(), "{criteria:?}");
+    }
+}
+
+#[tokio::test]
+async fn cancelling_is_seen_between_the_files_of_one_folder_and_at_the_end() {
+    let (l, r) = places();
+    for i in 0..5 {
+        l.put(&format!("/l/{i}"), b"x", 1);
+        r.put(&format!("/r/{i}"), b"x", 1);
+    }
+    for at in [1, 5] {
+        let (cancel, mut seen) = (Cancel::new(), 0);
+        let stop = cancel.clone();
+        let summary = compare_tree(&*l, "/l", &*r, "/r", &CompareOptions::default(), &cancel, &mut |_| {
+            seen += 1;
+            if seen == at {
+                stop.cancel();
+            }
+        })
+        .await
+        .unwrap();
+        assert_eq!((seen, summary.cancelled), (at, true));
+    }
+}
+
+#[tokio::test]
+async fn a_planned_copy_keeps_its_source_and_only_replaces_what_was_compared() {
+    use crate::transfer::local::LocalFs;
+    use crate::transfer::queue::{JobOptions, JobState, TransferQueue};
+    use crate::transfer::testing::TempDir;
+    let (a, b) = (TempDir::new(), TempDir::new());
+    let (from, to) = (format!("{}/f", a.path()), format!("{}/f", b.path()));
+    let fs: Arc<dyn FileSystem> = Arc::new(LocalFs::new());
+    let queue = TransferQueue::new(2, tokio::runtime::Handle::current());
+    for changed in ["nothing", "destination", "source"] {
+        std::fs::write(&to, b"old").unwrap();
+        std::fs::write(&from, b"newer").unwrap();
+        let opts = CompareOptions::default();
+        let (found, _) = compare(&*fs, &a.path(), &*fs, &b.path(), &opts, &Cancel::new()).await.unwrap();
+        let p = plan(&found, &different());
+        assert!(!p.operations[0].asks, "this computer can tell one version from another");
+        let planned = p.requests(fs.clone(), &a.path(), fs.clone(), &b.path(), true).remove(0);
+        // The same size, so only the version tells.
+        match changed {
+            "destination" => std::fs::write(&to, b"odd").unwrap(),
+            "source" => std::fs::write(&from, b"older").unwrap(),
+            _ => {}
+        }
+        let options = planned.options(JobOptions { move_source: true, ..JobOptions::default() });
+        let id = queue.add_with(planned.request, options);
+        let state = loop {
+            let s = queue.status(id).unwrap().state;
+            if s.is_over() {
+                break s;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        };
+        assert!(std::path::Path::new(&from).exists(), "a plan never moves");
+        let now = std::fs::read(&to).unwrap();
+        match changed {
+            "nothing" => assert_eq!((state, now.as_slice()), (JobState::Completed, &b"newer"[..])),
+            "destination" => assert_eq!((state, now.as_slice()), (JobState::Failed, &b"odd"[..])),
+            _ => assert_eq!((state, now.as_slice()), (JobState::Failed, &b"old"[..])),
+        }
+    }
 }

@@ -40,7 +40,8 @@ not starve a single small one.
 - **Automation** (`transfer::automation`). The app grants a script named places, each confined below one folder.
   The script asks by name and relative path; it never receives a `FileSystem`, a host or a credential. It can
   read metadata, list, read a bounded amount, start transfers into the queue, watch them, cancel them, read
-  their results and ask for verification. There is nothing to remove or rename. No script language is a
+  their results and ask for verification. There is nothing to remove or rename. Links inside a folder it copies
+  are left out and listed, as they may lead out of what was granted. No script language is a
   dependency of the engine.
 
 ## Consequences

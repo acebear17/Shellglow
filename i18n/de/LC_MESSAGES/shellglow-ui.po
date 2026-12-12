@@ -6666,3 +6666,8 @@ msgstr "gespeicherte Übertragungen, die nicht gelesen werden konnten und nicht 
 msgctxt "PlainWords"
 msgid "transfers from before can't be shown, and new ones won't be there after a restart: {}"
 msgstr "frühere Übertragungen können nicht angezeigt werden, und neue sind nach einem Neustart nicht mehr da: {}"
+
+#: ui/plain-words.slint:138
+msgctxt "PlainWords"
+msgid "left out: it is a link"
+msgstr "ausgelassen: es ist ein Link"

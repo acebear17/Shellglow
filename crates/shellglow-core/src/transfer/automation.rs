@@ -192,7 +192,8 @@ impl Automation {
             policy: options.conflict,
             preserve_dates: options.preserve_dates,
         };
-        let options = JobOptions { verify: options.verify, ..JobOptions::default() };
+        // What is in the folder may lead out of it, and is only found once the job runs: no link is copied.
+        let options = JobOptions { verify: options.verify, copy_links: false, ..JobOptions::default() };
         // Held from the count until the new one is in, or calls made together would all find room for one more.
         let mut jobs = self.jobs();
         let going =
@@ -313,6 +314,30 @@ mod tests {
         assert!(s.start(&one, &Location::new("out", "x/y/z"), StartOptions::default()).await.is_ok());
         a.hide_real_paths();
         assert!(matches!(s.metadata(&one).await, Err(Error::Denied(_))));
+    }
+
+    #[tokio::test]
+    async fn a_copied_folder_brings_nothing_its_links_lead_to() {
+        let (a, b, queue, s) = script();
+        a.link("/in/logs/out", "/secret");
+        let (from, to) = (Location::new("in", "logs"), Location::new("out", "logs"));
+        let id = s.start(&from, &to, StartOptions::default()).await.unwrap();
+        let state = s.wait(id).await.unwrap().state;
+        assert!(state.is_over() && state != JobState::Completed, "what was left out is told: {state:?}");
+        assert_eq!((b.get("/out/logs/one").unwrap(), b.get("/out/logs/out")), (b"hello".to_vec(), None));
+        // A person's own copy takes the file the link leads to.
+        let id = queue.add(TransferRequest {
+            from: a,
+            from_path: "/in/logs".into(),
+            to: b.clone(),
+            to_path: "/out/mine".into(),
+            policy: ConflictPolicy::Ask,
+            preserve_dates: false,
+        });
+        while !queue.status(id).unwrap().state.is_over() {
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        assert_eq!(b.get("/out/mine/out").unwrap(), b"no");
     }
 
     #[tokio::test]

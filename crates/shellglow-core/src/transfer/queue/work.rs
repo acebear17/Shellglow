@@ -834,6 +834,10 @@ async fn plan(inner: &Inner, job: &Job) -> Result<()> {
                 }
                 let (from, to) = (join(&from, &e.name), join(&to, &e.name));
                 if e.kind == EntryKind::Link {
+                    if !job.options.copy_links {
+                        problems.push((from, say("left out: it is a link"), false));
+                        continue;
+                    }
                     // Links to files are copied as files. Links to folders could go in circles.
                     match r.from.stat(&from).await {
                         Ok(real) if real.kind == EntryKind::Folder => continue,
@@ -1597,13 +1601,17 @@ async fn decide(inner: &Arc<Inner>, job: &Job, index: usize) -> Result<Option<Be
     if existing.kind == EntryKind::Folder {
         return Err(Error::Invalid(fill("{} is a folder, not a file", &[&to])));
     }
-    if let Some(expected) = &job.options.expected_destination {
-        // Only the version that was looked at before may be replaced.
-        let now = r.to.version(&to).await?;
-        if now.compare(expected) != Sameness::Same {
+    // Only the version that was looked at before may be replaced, and only by the one that was looked at.
+    let looked_at = [
+        (&job.options.expected_destination, &r.to, to.as_str()),
+        (&job.options.expected_source, &r.from, from.as_str()),
+    ];
+    for (expected, place, path) in looked_at {
+        let Some(expected) = expected else { continue };
+        if place.version(path).await?.compare(expected) != Sameness::Same {
             return Err(Error::Invalid(fill(
                 "{} changed since it was looked at; nothing there was touched",
-                &[&to],
+                &[path],
             )));
         }
     }

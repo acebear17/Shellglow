@@ -6666,3 +6666,8 @@ msgstr "transferts conservés qui n'ont pas pu être lus et ne sont pas affiché
 msgctxt "PlainWords"
 msgid "transfers from before can't be shown, and new ones won't be there after a restart: {}"
 msgstr "les transferts précédents ne peuvent pas être affichés et les nouveaux ne seront plus là après un redémarrage : {}"
+
+#: ui/plain-words.slint:138
+msgctxt "PlainWords"
+msgid "left out: it is a link"
+msgstr "omis : c'est un lien"
