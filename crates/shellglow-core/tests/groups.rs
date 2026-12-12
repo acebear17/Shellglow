@@ -23,6 +23,7 @@ fn core(rt: &tokio::runtime::Runtime) -> Arc<Core> {
         dialer: Arc::new(Tcp::default()),
         clock: Arc::new(SystemClock::new()),
         profile: root.join("profile"),
+        claims: None,
         tell: Arc::new(|_| {}),
         runtime: rt.handle().clone(),
         web: None,

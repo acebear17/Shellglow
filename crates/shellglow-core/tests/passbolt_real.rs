@@ -127,6 +127,7 @@ fn core(web: Arc<PlainWeb>) -> Arc<Core> {
         dialer: Arc::new(Tcp::default()),
         clock: Arc::new(SystemClock::new()),
         profile: std::env::temp_dir().join("shellglow-passbolt-real-test"),
+        claims: None,
         tell: Arc::new(|_| {}),
         runtime: tokio::runtime::Handle::current(),
         web: None,

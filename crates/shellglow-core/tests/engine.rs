@@ -49,6 +49,7 @@ async fn world() -> World {
         dialer: Arc::new(Tcp::default()),
         clock: Arc::new(SystemClock::new()),
         profile: root.join("profile"),
+        claims: None,
         tell: Arc::new(move |e| e2.lock().unwrap().push(e)),
         runtime: tokio::runtime::Handle::current(),
         web: None,

@@ -3,7 +3,7 @@
 
 use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem, parent};
 use crate::{Error, Result};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 use tokio::sync::Notify;
@@ -27,12 +27,15 @@ struct State {
     most_active: usize,
     listed_size: Option<u64>,
     endless: bool,
+    /// The files left open for their next piece, as a server keeps a handle: read, but not to the end.
+    readers: BTreeSet<String>,
 }
 
 /// Files and folders that live in memory. Failures and slowness can be switched on.
 pub struct MemFs {
     label: String,
     server: String,
+    routes: Vec<String>,
     state: Arc<Mutex<State>>,
 }
 
@@ -43,11 +46,26 @@ fn clean(path: &str) -> String {
 
 impl MemFs {
     pub fn new(label: &str) -> Self {
-        Self { label: label.into(), server: label.into(), state: Arc::default() }
+        Self { label: label.into(), server: label.into(), routes: Vec::new(), state: Arc::default() }
+    }
+    /// The same files, known by another key but still reached by the way `route`, as after a server's host
+    /// key is replaced.
+    pub fn rekeyed(&self, key: &str, route: &str) -> Self {
+        Self {
+            label: self.label.clone(),
+            server: key.into(),
+            routes: vec![route.into()],
+            state: self.state.clone(),
+        }
     }
     /// The same files under another name, as when one server is reached twice.
     pub fn same_files_as(&self, label: &str) -> Self {
-        Self { label: label.into(), server: self.server.clone(), state: self.state.clone() }
+        Self {
+            label: label.into(),
+            server: self.server.clone(),
+            routes: self.routes.clone(),
+            state: self.state.clone(),
+        }
     }
     fn state(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
@@ -101,6 +119,10 @@ impl MemFs {
     pub fn set_endless(&self, endless: bool) {
         self.state().endless = endless;
     }
+    /// The files read but not to their end, and never let go of with `done_reading`.
+    pub fn open_readers(&self) -> Vec<String> {
+        self.state().readers.iter().cloned().collect()
+    }
     /// The most reads that were running at the same time.
     pub fn most_active_reads(&self) -> usize {
         self.state().most_active
@@ -127,6 +149,9 @@ impl FileSystem for MemFs {
     }
     fn identity(&self) -> String {
         self.server.clone()
+    }
+    fn other_identities(&self) -> Vec<String> {
+        self.routes.clone()
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok("/".into()) })
@@ -179,7 +204,19 @@ impl FileSystem for MemFs {
             }
             let from = usize::try_from(offset).unwrap_or(usize::MAX).min(node.data.len());
             let to = from.saturating_add(len).min(node.data.len());
-            Ok(node.data.get(from..to).unwrap_or_default().to_vec())
+            let found = node.data.get(from..to).unwrap_or_default().to_vec();
+            // All that was asked for came, so the file stays open for the next piece; the end closes it.
+            if found.len() == len && len > 0 {
+                s.readers.insert(clean(path));
+            } else {
+                s.readers.remove(&clean(path));
+            }
+            Ok(found)
+        })
+    }
+    fn done_reading<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            self.state().readers.remove(&clean(path));
         })
     }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
