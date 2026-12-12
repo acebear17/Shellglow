@@ -744,6 +744,248 @@ description = "Blocks RDP sessions."
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "desktop.client"
+type = "enum"
+default = "embedded"
+values = ["embedded", "system"]
+labels = ["In a Shellglow tab", "The system's program"]
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Open RDP and VNC in"
+description = "Where remote desktops open: in a tab, with Shellglow's own client, or in the system's program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.allow_embedded_rdp"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "Remote desktops"
+title = "Allow RDP in a tab"
+description = "Allows Shellglow's own RDP client. When off, RDP hosts open in the system's program, if that is allowed."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.allow_embedded_vnc"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "Remote desktops"
+title = "Allow VNC in a tab"
+description = "Allows Shellglow's own VNC client. When off, VNC hosts open in the system's program, if that is allowed."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.allow_external_clients"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "Remote desktops"
+title = "Allow the system's RDP and VNC programs"
+description = "Allows starting the system's own program for a remote desktop. Shellglow can't apply its remote desktop rules inside another program."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.require_encryption"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Require encryption"
+description = "Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.rdp_require_nla"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Require sign-in before the session (NLA)"
+description = "Refuses RDP servers that only sign in on their own screen, after the session has started."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.require_certificate_verification"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Only certificates this computer trusts"
+description = "Refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.allow_clipboard"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "Remote desktops"
+title = "Allow the clipboard with remote desktops"
+description = "Allows clipboard text to be shared with a remote desktop at all. When off, nothing is copied either way."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.clipboard"
+type = "enum"
+default = "off"
+values = ["off", "to_remote", "from_remote", "both"]
+labels = ["Off", "To the remote computer", "From the remote computer", "Both ways"]
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Clipboard with remote desktops"
+description = "Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.allow_saved_passwords"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "Remote desktops"
+title = "Allow saved passwords for remote desktops"
+description = "Allows a remote desktop to sign in with a host's saved password. When off, the password is asked for each time and is not kept."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.scaling"
+type = "enum"
+default = "fit"
+values = ["fit", "original", "stretch"]
+labels = ["Fit the pane", "Actual size", "Stretch to fill"]
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Show the remote screen"
+description = "How a remote screen is shown when it isn't the size of its pane."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.resolution"
+type = "string"
+default = "window"
+example = "1920x1080"
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Remote screen size"
+description = "window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.auto_reconnect"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Reconnect remote desktops automatically"
+description = "Connects again when a remote desktop's connection drops, waiting longer after each try."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.connect_timeout_seconds"
+type = "int"
+default = 20
+min = 5
+max = 120
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Remote desktop connection timeout"
+description = "How many seconds each step of connecting to a remote desktop may take."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.confirm_close"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Ask before closing a connected desktop"
+description = "Asks before a tab or pane with a connected remote desktop is closed."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.keep_windows_key_local"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "Keep the Windows key on this computer"
+description = "The Windows (or Super) key acts on this computer instead of being sent to the remote desktop."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.rdp_color_depth"
+type = "enum"
+default = "32"
+values = ["32", "24", "16"]
+labels = ["32-bit", "24-bit", "16-bit"]
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "RDP colours"
+description = "How many colours an RDP server is asked for. Fewer needs less of the network."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.rdp_quality"
+type = "enum"
+default = "balanced"
+values = ["best", "balanced", "low"]
+labels = ["Best", "Balanced", "Low bandwidth"]
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "RDP quality"
+description = "What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.vnc_color_depth"
+type = "enum"
+default = "true"
+values = ["true", "high", "low"]
+labels = ["Millions of colours", "Thousands of colours", "256 colours"]
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "VNC colours"
+description = "How many colours a VNC server is asked for. Fewer needs less of the network."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "desktop.vnc_encoding"
+type = "enum"
+default = "auto"
+values = ["auto", "zrle", "trle", "hextile", "zlib", "raw"]
+labels = ["Automatic", "ZRLE", "TRLE", "Hextile", "Zlib", "Raw"]
+enforced = true
+recommended = true
+category = "Remote desktops"
+title = "VNC encoding"
+description = "The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "sftp.enabled"
 type = "bool"
 default = true

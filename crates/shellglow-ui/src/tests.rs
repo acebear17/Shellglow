@@ -12,6 +12,7 @@ use slint::{ComponentHandle, Model};
 use std::rc::Rc;
 use std::sync::Arc;
 
+mod desktops;
 mod highlight;
 mod shortcuts;
 

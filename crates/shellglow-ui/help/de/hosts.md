@@ -58,14 +58,53 @@ Die Liste **Typ** im Host-Editor bietet diese Verbindungsarten an. Die Felder de
 - Lokale Shell: ein Terminal auf diesem Computer. **Programm** ist die Shell, die ausgeführt wird (leer für die **Standard-Shell**).
 - **WSL**: eine in Windows installierte Linux-Distribution, ausgewählt unter **Distribution**.
 - **SFTP**, **FTP** und **S3**: Dateispeicher, geöffnet auf der Seite [Dateien](#files). FTP hat eine Auswahl **Verschlüsselung**; S3 hat **Zugriffsschlüssel**, **Geheimer Schlüssel**, **Region** und **Bucket**.
-- **VNC**: der Bildschirm eines anderen Computers, in einem eigenen Fenster gezeigt. Shellglow warnt Sie, wenn die Verbindung nicht verschlüsselt ist.
-- **RDP**: ein Windows-Remotedesktop. Shellglow startet dafür das eigene Programm des Systems (Remotedesktopverbindung unter Windows, FreeRDP unter Linux).
+- **VNC** und **RDP**: der Bildschirm eines anderen Computers, in einem Tab oder einem Bereich neben Ihren Terminals. Siehe [Remotedesktops](#hosts-desktops).
 - **XDMCP**: ein entfernter X-Desktop, geöffnet mit einem auf Ihrem Computer installierten X-Server.
 - Webseite, sowie Datei, Ordner oder Link: geöffnet mit Ihrem Browser oder dem Programm, das Ihr System dafür verwendet.
 
 Ihre Organisation kann einige davon ausschalten. Beim Verbinden heißt es dann, dass dies nicht erlaubt ist.
 
 @index: Protokolle; Verbindungsarten; SSH; Telnet; serieller Port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; Remotedesktop
+
+## Remotedesktops {#hosts-desktops}
+
+Ein Host vom Typ **RDP** (ein Windows-Remotedesktop) oder **VNC** öffnet sich in einem Tab, wie ein Terminal. Sie können ihn teilen, neben ein Terminal ziehen, in ein eigenes Fenster verschieben und in einem Arbeitsbereich speichern. Was Sie tippen, wird nie an mehrere Remotedesktops gleichzeitig gesendet.
+
+#### Die Symbolleiste
+
+Die Leiste über dem Bild sagt, wie die Verbindung geschützt ist, und enthält ihre Werkzeuge:
+
+- **Über diese Verbindung**: das Protokoll, wie sie verschlüsselt ist, ob Sie sich angemeldet haben, bevor der entfernte Computer etwas angezeigt hat (Authentifizierung auf Netzwerkebene), und der Fingerabdruck des Zertifikats.
+- **Tasten an den entfernten Computer senden** und **Tastatur zurückgeben**: Solange der entfernte Computer die Tastatur hat, sagt die Leiste das, und Shellglows eigene Tastenkürzel werden dort getippt, statt hier zu wirken. **Strg+Alt+Pos1** gibt die Tastatur immer zurück.
+- **Sondertasten senden**: Strg+Alt+Entf, die Windows-Taste, Alt+Tab und andere, die Ihr eigener Computer für sich behält. **Windows-Taste für diesen Computer behalten** steht im selben Menü.
+- **Zwischenablage**: ob kopierter Text zum entfernten Computer gehen, von ihm kommen, beides oder keines von beiden darf. Am Anfang keines von beiden. Nur Text wird geteilt, niemals Dateien oder Bilder.
+- **Nur ansehen: nichts senden**: Es wird keine Taste, kein Klick und kein Text aus der Zwischenablage gesendet.
+- **An den Bereich anpassen**, **Tatsächliche Größe** und **Skalierung und Auflösung** für Zoom, Strecken und eine feste Größe des entfernten Bildschirms. Eine andere Größe des entfernten Bildschirms verbindet erneut.
+- **Vollbild** (**Strg+Alt+Eingabe**): Bewegen Sie den Zeiger an den oberen Rand, um die Symbolleiste zurückzuholen.
+- **Erneut verbinden**, **Trennen** und **Einstellungen dieses Desktops**.
+
+#### Zertifikate und Verschlüsselung
+
+Wenn Sie sich zum ersten Mal mit einem RDP-Server verbinden, dessen Zertifikat Ihr Computer noch nicht als vertrauenswürdig kennt, zeigt Shellglow den Fingerabdruck des Zertifikats und fragt, bevor es sich anmeldet. Ändert sich dieses Zertifikat später, warnt Shellglow, bevor irgendetwas gesendet wird, wie bei einem geänderten SSH-Schlüssel. Akzeptieren Sie es nur, wenn Sie wissen, warum es sich geändert hat.
+
+Eine VNC-Verbindung ist **Verschlüsselt**, **Durch einen SSH-Tunnel** oder **Nicht verschlüsselt**, und die Symbolleiste sagt immer, was davon zutrifft. Bevor ein unverschlüsselter Bildschirm gezeigt wird, fragt Shellglow. Um ihn zu schützen, geben Sie dem Host einen Jump-Host (siehe [Jump-Hosts und Proxys](#hosts-jump)).
+
+Wenn Shellglow sich sperrt, bleiben Remotedesktops verbunden, aber nichts von ihnen wird gezeigt und nichts an sie gesendet, bis Sie zurück sind.
+
+#### Im Host-Editor
+
+- **Öffnen in**: **Wie in den Einstellungen**, **Einem Shellglow-Tab** oder **Dem Programm des Systems** (Remotedesktopverbindung oder FreeRDP für RDP, ein VNC-Viewer für VNC).
+- **Größe des entfernten Bildschirms**: leer, um dem Bereich zu folgen, oder eine Größe wie 1920x1080.
+- Für RDP: **Domain**, **Farben** und **Qualität**. Für VNC: **Farben** und **Kodierung**.
+- **Alle Monitore dieses Computers verwenden**: für RDP im Programm des Systems.
+
+Dieselben Entscheidungen für alle Hosts stehen in den Einstellungen unter **Remotedesktops**.
+
+#### Was das Programm des Systems braucht
+
+Shellglows eigener RDP-Client meldet sich mit einem Namen und einem Passwort an. Er geht nicht über ein Remotedesktop-Gateway, meldet sich nicht mit dem Windows-Konto an, das Sie gerade verwenden, erstreckt sich nicht über mehrere Monitore und teilt keine Laufwerke, Drucker, Smartcards, Ton oder Dateien. Wählen Sie dafür **Dem Programm des Systems**. Ihre Organisation kann entscheiden, welches von beiden verwendet werden darf und was die Zwischenablage tun darf.
+
+@index: Remotedesktop; RDP; VNC; Vollbild; Strg+Alt+Entf; Zwischenablage; Zertifikat; Fingerabdruck; nur ansehen; Skalierung; Auflösung; NLA; Remotedesktop-Gateway; Sondertasten
 
 ## Gruppen {#hosts-groups}
 

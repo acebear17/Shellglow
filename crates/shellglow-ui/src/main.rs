@@ -14,7 +14,9 @@ mod generated {
 use generated::*;
 
 mod assist;
+mod content;
 mod demo;
+mod desk;
 mod dots;
 /// Files of hosts made under the program's earlier name.
 const LEGACY_FILE: &str = shellglow_core::legacy::FILE_MARK;
@@ -27,7 +29,6 @@ mod nav;
 mod notice;
 mod outside;
 mod pages;
-mod screen;
 mod sides;
 mod term;
 #[cfg(test)]
@@ -774,7 +775,20 @@ fn wire(a: Api<'_>, win: u32) {
         // Help is only words: it opens on the lock screen too, at the page about it.
         on_help_open => |ui| ui.help_open();
         // Which terminal has the keyboard is known while locked too, so keys go the right way after.
-        on_focus_changed => |ui, id, on| { ui.typing_in(&id, on); if !ui.is_locked() { ui.paint(&id) } };
+        on_focus_changed => |ui, id, on| {
+            ui.typing_in(&id, on);
+            if let Some(c) = ui.content(&id) { c.focus(ui, on); }
+            if !ui.is_locked() { ui.paint(&id) }
+        };
+        // Keys and the pointer for a pane that isn't a terminal: what it is decides what they mean, and
+        // nothing reaches it while locked (it says so itself).
+        on_content_pointer => |ui, id, kind, button, x, y| {
+            use crate::content::{PointerAt, PointerKind};
+            let kind = match kind { 0 => PointerKind::Down, 1 => PointerKind::Up, _ => PointerKind::Moved };
+            if let Some(c) = ui.content(&id) { c.pointer(ui, &PointerAt { kind, button, x, y }); }
+        };
+        on_content_wheel => |ui, id, dx, dy, x, y| if let Some(c) = ui.content(&id) { c.wheel(ui, dx, dy, x, y) };
+        on_content_action => |ui, id, what| if !ui.is_locked() && let Some(c) = ui.content(&id) { c.act(ui, &what) };
     }
     on! {
         on_go => |ui, p| ui.open_page(&p);
@@ -985,6 +999,14 @@ fn wire(a: Api<'_>, win: u32) {
     a.on_key(move |id, text, c, al, s| {
         let mut used = false;
         with_ui(|ui| used = ui.is_locked() || ui.within(win, || ui.key(&id, &text, c, al, s)));
+        used
+    });
+    a.on_content_key(move |id, text, down, repeat, ctrl, alt, shift, meta| {
+        let mut used = false;
+        with_ui(|ui| {
+            let key = crate::content::KeyPress { text: &text, down, repeat, ctrl, alt, shift, meta };
+            used = ui.within(win, || ui.content(&id).is_some_and(|c| c.key(ui, &key)));
+        });
         used
     });
     a.on_shortcut(move |text, c, al, s, m| {

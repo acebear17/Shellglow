@@ -467,6 +467,15 @@ fn known_keys(db: &Connection, name: &str) -> Result<Option<Vec<KnownHost>>> {
     Ok(Some(out))
 }
 
+impl Store {
+    /// The key kept for a server under one algorithm, as it was remembered.
+    pub fn known_key(&self, host: &str, port: u16, algorithm: &str) -> Option<String> {
+        let name = host_name(host, port);
+        let mine = self.with(|db| known_keys(db, &name)).ok().flatten()?;
+        mine.into_iter().find(|k| k.algorithm == algorithm).map(|k| k.key)
+    }
+}
+
 impl KnownHosts for Store {
     fn check(&self, host: &str, port: u16, algorithm: &str, key: &str) -> Known {
         let name = host_name(host, port);

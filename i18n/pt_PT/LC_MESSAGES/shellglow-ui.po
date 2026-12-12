@@ -212,18 +212,6 @@ msgctxt "TabWindow"
 msgid "Show the main window"
 msgstr "Mostrar a janela principal"
 
-msgctxt "ScreenWindow"
-msgid "Screen of {}"
-msgstr "Ecrã de {}"
-
-msgctxt "ScreenWindow"
-msgid "Shellglow is locked"
-msgstr "O Shellglow está bloqueado"
-
-msgctxt "ScreenWindow"
-msgid "Show the main window"
-msgstr "Mostrar a janela principal"
-
 msgctxt "App"
 msgid "Shellglow for {}"
 msgstr "Shellglow para {}"
@@ -4268,362 +4256,362 @@ msgctxt "SettingWords"
 msgid "Check for updates"
 msgstr "Procurar atualizações"
 
-#: ui\app.slint:1236
+#: ui/app.slint:1236
 msgctxt "App"
 msgid "Remove {}"
 msgstr "Remover {}"
 
-#: ui\api.slint:668
+#: ui/api.slint:668
 msgctxt "Words"
 msgid "A connection has a question for you: it shows once this dialog is closed."
 msgstr "Uma ligação tem uma pergunta para si: aparece quando fechar esta janela."
 
-#: ui\api.slint:671
+#: ui/api.slint:671
 msgctxt "Words"
 msgid "An update is ready: it shows once you have finished here."
 msgstr "Há uma atualização pronta: aparece quando terminar aqui."
 
-#: ui\api.slint:600
+#: ui/api.slint:600
 msgctxt "Words"
 msgid "Unlocking with your account couldn't be carried over to the new recovery code just now. Try again, or turn it off first."
 msgstr "Não foi possível passar o desbloqueio com a sua conta para o novo código de recuperação agora. Tente de novo, ou desligue-o primeiro."
 
-#: ui\widgets.slint:300
+#: ui/widgets.slint:300
 msgctxt "Field"
 msgid "Hold to show the password"
 msgstr "Mantenha premido para ver a palavra-passe"
 
-#: ui\setting-words.slint:25
+#: ui/setting-words.slint:25
 msgctxt "SettingWords"
 msgid "Text size"
 msgstr "Tamanho do texto"
 
-#: ui\setting-words.slint:25
+#: ui/setting-words.slint:25
 msgctxt "SettingWords"
 msgid "Size of interface text. An organisation may set any size from 80 to 200 percent."
 msgstr "Tamanho do texto da interface. Uma organização pode definir qualquer tamanho entre 80 e 200 por cento."
 
-#: ui\setting-words.slint:25
+#: ui/setting-words.slint:25
 msgctxt "SettingWords"
 msgid "Small"
 msgstr "Pequeno"
 
-#: ui\setting-words.slint:25
+#: ui/setting-words.slint:25
 msgctxt "SettingWords"
 msgid "Medium"
 msgstr "Médio"
 
-#: ui\setting-words.slint:25
+#: ui/setting-words.slint:25
 msgctxt "SettingWords"
 msgid "Large"
 msgstr "Grande"
 
-#: ui\setting-words.slint:25
+#: ui/setting-words.slint:25
 msgctxt "SettingWords"
 msgid "Extra large"
 msgstr "Muito grande"
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "Signed out: the shell on the server ended."
 msgstr "Sessão terminada: a shell no servidor terminou."
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "The shell on the server ended with code {}."
 msgstr "A shell no servidor terminou com o código {}."
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "The server stopped the shell (signal {})."
 msgstr "O servidor parou a shell (sinal {})."
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "The server closed the connection."
 msgstr "O servidor fechou a ligação."
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "The server closed the connection, saying: {}"
 msgstr "O servidor fechou a ligação, dizendo: {}"
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "The server closed this session."
 msgstr "O servidor fechou esta sessão."
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "The server stopped answering, so the connection timed out."
 msgstr "O servidor deixou de responder, por isso a ligação expirou."
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "The connection was lost: the network or the server went away."
 msgstr "A ligação perdeu-se: a rede ou o servidor deixou de estar disponível."
 
-#: ui\api.slint:707
+#: ui/api.slint:707
 msgctxt "Words"
 msgid "The program ended."
 msgstr "O programa terminou."
 
-#: ui\app.slint:1082
+#: ui/app.slint:1082
 msgctxt "App"
 msgid "Private key: passbolt-recovery-kit.asc or passbolt_private.asc (either works)"
 msgstr "Chave privada: passbolt-recovery-kit.asc ou passbolt_private.asc (qualquer uma serve)"
 
-#: ui\api.slint:882
+#: ui/api.slint:882
 msgctxt "Words"
 msgid "That file doesn't hold a private key. Choose passbolt-recovery-kit.asc (downloaded when you set up Passbolt) or passbolt_private.asc (downloaded from your profile's keys), not the account kit."
 msgstr "Esse ficheiro não contém uma chave privada. Escolha passbolt-recovery-kit.asc (transferido quando configurou o Passbolt) ou passbolt_private.asc (transferido das chaves do seu perfil), não o kit da conta."
 
-#: ui\api.slint:883
+#: ui/api.slint:883
 msgctxt "Words"
 msgid "Give an address starting with https://, your private key file (passbolt-recovery-kit.asc or passbolt_private.asc) and the passphrase of that key."
 msgstr "Indique um endereço que comece por https://, o ficheiro da sua chave privada (passbolt-recovery-kit.asc ou passbolt_private.asc) e a frase de acesso dessa chave."
 
-#: ui\api.slint:907
+#: ui/api.slint:907
 msgctxt "Words"
 msgid "While a server runs, the firewall lets other computers reach its port, and only that one. It closes again when the server stops. Your computer asks for an administrator's yes each time."
 msgstr "Enquanto um servidor está a correr, a firewall deixa outros computadores chegar à porta dele, e só a essa. Volta a fechá-la quando o servidor para. O computador pede o sim de um administrador de cada vez."
 
-#: ui\api.slint:908
+#: ui/api.slint:908
 msgctxt "Words"
 msgid "No firewall is on here, so other computers can reach running servers without any change."
 msgstr "Não há nenhuma firewall ligada aqui, por isso outros computadores chegam aos servidores em execução sem mudar nada."
 
-#: ui\api.slint:909
+#: ui/api.slint:909
 msgctxt "Words"
 msgid "A firewall here may keep other computers out, and Shellglow can't change it safely. Let each server's port in while you need it."
 msgstr "Uma firewall pode estar a impedir outros computadores de entrar, e o Shellglow não a consegue alterar com segurança. Deixe passar a porta de cada servidor enquanto precisar dela."
 
-#: ui\api.slint:911
+#: ui/api.slint:911
 msgctxt "Words"
 msgid "Your organisation's firewall settings may keep other computers out of these servers."
 msgstr "As definições de firewall da sua organização podem impedir outros computadores de chegar a estes servidores."
 
-#: ui\api.slint:912
+#: ui/api.slint:912
 msgctxt "Words"
 msgid "Checking the firewall…"
 msgstr "A verificar a firewall…"
 
-#: ui\api.slint:913
+#: ui/api.slint:913
 msgctxt "Words"
 msgid "Opening {} in the firewall: your computer asks for an administrator's yes."
 msgstr "A abrir {} na firewall: o computador pede o sim de um administrador."
 
-#: ui\api.slint:914
+#: ui/api.slint:914
 msgctxt "Words"
 msgid "The firewall wasn't changed (the administrator's question was answered No), so {} didn't start."
 msgstr "A firewall não foi alterada (a pergunta do administrador teve resposta Não), por isso {} não arrancou."
 
-#: ui\api.slint:915
+#: ui/api.slint:915
 msgctxt "Words"
 msgid "This computer doesn't let Shellglow change its firewall (no one could be asked, or it isn't allowed), so {} didn't start."
 msgstr "Este computador não deixa o Shellglow alterar a firewall (não foi possível perguntar a ninguém, ou não é permitido), por isso {} não arrancou."
 
-#: ui\api.slint:916
+#: ui/api.slint:916
 msgctxt "Words"
 msgid "The firewall couldn't be changed, so {} didn't start."
 msgstr "Não foi possível alterar a firewall, por isso {} não arrancou."
 
-#: ui\api.slint:917
+#: ui/api.slint:917
 msgctxt "Words"
 msgid "A server's port is still open in the firewall: closing it was refused or failed. Shellglow tries again when it next starts."
 msgstr "A porta de um servidor continua aberta na firewall: fechá-la foi recusado ou falhou. O Shellglow volta a tentar da próxima vez que abrir."
 
-#: ui\api.slint:918
+#: ui/api.slint:918
 msgctxt "Words"
 msgid "Closing the server ports Shellglow left open in the firewall last time…"
 msgstr "A fechar as portas de servidores que o Shellglow deixou abertas na firewall da última vez…"
 
-#: ui\api.slint:919
+#: ui/api.slint:919
 msgctxt "Words"
 msgid "The older rule is gone. Only running servers' ports are let in now."
 msgstr "A regra antiga foi removida. Agora só passam as portas dos servidores em execução."
 
-#: ui\api.slint:921
+#: ui/api.slint:921
 msgctxt "Words"
 msgid "Other computers can reach it ({}). Its port is open in the firewall only while it runs."
 msgstr "Outros computadores conseguem chegar a ele ({}). A porta só está aberta na firewall enquanto ele corre."
 
-#: ui\api.slint:922
+#: ui/api.slint:922
 msgctxt "Words"
 msgid "Other computers can reach it: no firewall is on."
 msgstr "Outros computadores conseguem chegar a ele: não há nenhuma firewall ligada."
 
-#: ui\api.slint:923
+#: ui/api.slint:923
 msgctxt "Words"
 msgid "A firewall here may keep other computers out. Let {} in while this server runs."
 msgstr "Uma firewall pode estar a impedir outros computadores de entrar. Deixe passar {} enquanto este servidor corre."
 
-#: ui\api.slint:924
+#: ui/api.slint:924
 msgctxt "Words"
 msgid "Other computers can't reach it: its port isn't open in the firewall."
 msgstr "Outros computadores não conseguem chegar a ele: a porta não está aberta na firewall."
 
-#: ui\api.slint:925
+#: ui/api.slint:925
 msgctxt "Words"
 msgid "Only this computer can reach it."
 msgstr "Só este computador consegue chegar a ele."
 
-#: ui\api.slint:926
+#: ui/api.slint:926
 msgctxt "Words"
 msgid "Only this computer can reach it: it started before other computers could connect. Stop it and start it again."
 msgstr "Só este computador consegue chegar a ele: arrancou antes de outros computadores se poderem ligar. Pare-o e volte a iniciá-lo."
 
-#: ui\pages.slint:465
+#: ui/pages.slint:465
 msgctxt "ServersPage"
 msgid "An older rule lets other computers reach every port Shellglow listens on, even when no server runs."
 msgstr "Uma regra antiga deixa outros computadores chegar a qualquer porta em que o Shellglow esteja à escuta, mesmo sem nenhum servidor a correr."
 
-#: ui\pages.slint:469
+#: ui/pages.slint:469
 msgctxt "ServersPage"
 msgid "Remove it"
 msgstr "Removê-la"
 
-#: ui\api.slint:941
+#: ui/api.slint:941
 msgctxt "Words"
 msgid "Ready. Its logins are offered when you connect to a host they are for."
 msgstr "Pronto. Os seus inícios de sessão são propostos quando se liga a um anfitrião a que se destinam."
 
-#: ui\api.slint:942
+#: ui/api.slint:942
 msgctxt "Words"
 msgid "Ready. It can't list its logins: give a host its reference (pass://…)."
 msgstr "Pronto. Não consegue listar os seus inícios de sessão: dê a um anfitrião a respetiva referência (pass://…)."
 
-#: ui\api.slint:943
+#: ui/api.slint:943
 msgctxt "Words"
 msgid "Shellglow can sign in to your hosts with logins kept in your password managers: matching logins are offered when you connect, and a host can be linked to one. Passwords are read only when needed and never shown."
 msgstr "O Shellglow pode iniciar sessão nos seus anfitriões com inícios de sessão guardados nos seus gestores de palavras-passe: os que correspondem são propostos quando se liga, e um anfitrião pode ficar associado a um deles. As palavras-passe só são lidas quando são precisas e nunca são mostradas."
 
-#: ui\api.slint:944
+#: ui/api.slint:944
 msgctxt "Words"
 msgid "From {}: {}"
 msgstr "Do {}: {}"
 
-#: ui\api.slint:945
+#: ui/api.slint:945
 msgctxt "Words"
 msgid "Type the user name first: this login doesn't say it."
 msgstr "Escreva primeiro o nome de utilizador: este início de sessão não o indica."
 
-#: ui\api.slint:946
+#: ui/api.slint:946
 msgctxt "Words"
 msgid "This host now signs in with {}."
 msgstr "Este anfitrião passa a iniciar sessão com {}."
 
-#: ui\api.slint:947
+#: ui/api.slint:947
 msgctxt "Words"
 msgid "Signs in with {} once saved."
 msgstr "Inicia sessão com {} depois de guardar."
 
-#: ui\api.slint:948
+#: ui/api.slint:948
 msgctxt "Words"
 msgid "Looking in your password managers…"
 msgstr "A procurar nos seus gestores de palavras-passe…"
 
-#: ui\api.slint:949
+#: ui/api.slint:949
 msgctxt "Words"
 msgid "No password manager that can list its logins is connected. Connect one in Settings."
 msgstr "Não está ligado nenhum gestor de palavras-passe que consiga listar os seus inícios de sessão. Ligue um nas Definições."
 
-#: ui\api.slint:950
+#: ui/api.slint:950
 msgctxt "Words"
 msgid "No login is kept for this address. Search them all by name."
 msgstr "Não há nenhum início de sessão guardado para este endereço. Procure em todos pelo nome."
 
-#: ui\api.slint:951
+#: ui/api.slint:951
 msgctxt "Words"
 msgid "Logins kept for this address:"
 msgstr "Inícios de sessão guardados para este endereço:"
 
-#: ui\api.slint:952
+#: ui/api.slint:952
 msgctxt "Words"
 msgid "No login has that name."
 msgstr "Nenhum início de sessão tem esse nome."
 
-#: ui\app.slint:1337
+#: ui/app.slint:1337
 msgctxt "App"
 msgid "A password manager keeps a login for this host."
 msgstr "Um gestor de palavras-passe guarda um início de sessão para este anfitrião."
 
-#: ui\app.slint:1337
+#: ui/app.slint:1337
 msgctxt "App"
 msgid "Your password managers keep logins for this host."
 msgstr "Os seus gestores de palavras-passe guardam inícios de sessão para este anfitrião."
 
-#: ui\app.slint:1339
+#: ui/app.slint:1339
 msgctxt "App"
 msgid "Link this host to the login I pick"
 msgstr "Associar este anfitrião ao início de sessão que eu escolher"
 
-#: ui\app.slint:1339
+#: ui/app.slint:1339
 msgctxt "App"
 msgid "Next time it signs in with it by itself. Only where the password is kept is saved, never the password."
 msgstr "Da próxima vez inicia sessão com ele sozinho. Só fica guardado onde está a palavra-passe, nunca a palavra-passe."
 
-#: ui\app.slint:1340
+#: ui/app.slint:1340
 msgctxt "App"
 msgid "Or type them:"
 msgstr "Ou escreva-os:"
 
-#: ui\hosts.slint:321
+#: ui/hosts.slint:321
 msgctxt "HostSheet"
 msgid "Use a login from a password manager"
 msgstr "Usar um início de sessão de um gestor de palavras-passe"
 
-#: ui\hosts.slint:322
+#: ui/hosts.slint:322
 msgctxt "HostSheet"
 msgid "Search every login by name"
 msgstr "Procurar todos os inícios de sessão pelo nome"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "Shellglow Help"
 msgstr "Ajuda do Shellglow"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "Ways to find a page"
 msgstr "Formas de encontrar uma página"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "Contents"
 msgstr "Conteúdo"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "Index"
 msgstr "Índice"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "Search"
 msgstr "Procurar"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "Type a word to find"
 msgstr "Escreva uma palavra para a encontrar"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "Words to look for"
 msgstr "Palavras a procurar"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "No page holds all of these words."
 msgstr "Nenhuma página tem todas estas palavras."
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "Pages found"
 msgstr "Páginas encontradas"
 
-#: ui\help.slint
+#: ui/help.slint
 msgctxt "HelpWindow"
 msgid "See also"
 msgstr "Ver também"
@@ -5068,1542 +5056,1542 @@ msgctxt "HighlightPage"
 msgid "Text to try the rules on. Paste your own."
 msgstr "Texto para experimentar as regras. Cole o seu."
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "SnippetsPage"
 msgid "Write variables as {{{{name}}}} and Shellglow asks for them. It fills in {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} and {{{{uptime}}}} by itself."
 msgstr "Escreva variáveis como {{{{nome}}}} e o Shellglow pergunta por elas. Preenche sozinho {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} e {{{{uptime}}}}."
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "SnippetsPage"
 msgid "Shellglow fills these in by itself from the server and never asks for them. Press one to add it to the end of the script."
 msgstr "O Shellglow preenche estas sozinho a partir do servidor e nunca pergunta por elas. Prima uma para a acrescentar ao fim do script."
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "SnippetsPage"
 msgid "The host's name, as saved in Shellglow"
 msgstr "O nome do servidor, tal como está guardado no Shellglow"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "SnippetsPage"
 msgid "The server's address, as connected"
 msgstr "O endereço do servidor, tal como o Shellglow se ligou a ele"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "SnippetsPage"
 msgid "The user signed in"
 msgstr "O utilizador com sessão iniciada"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "SnippetsPage"
 msgid "The server's own host name, read on the server"
 msgstr "O nome que o próprio servidor tem, lido no servidor"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "SnippetsPage"
 msgid "How long the server has been up, read on the server"
 msgstr "Há quanto tempo o servidor está ligado, lido no servidor"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "ToolsPage"
 msgid "Duplicated files"
 msgstr "Ficheiros duplicados"
 
-#: ui\app.slint
+#: ui/app.slint
 msgctxt "App"
 msgid "Only for assistants used in a web browser, through a tunnel you open. Programs on this computer connect above, without it."
 msgstr "Só para assistentes usados num navegador, através de um túnel que abre. Os programas neste computador ligam-se acima, sem isto."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Listening on this computer only. Open a tunnel so assistants in a web browser can reach it. Programs on this computer don't need this."
 msgstr "À escuta só neste computador. Abra um túnel para que os assistentes num navegador lá cheguem. Os programas neste computador não precisam disto."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Reachable at {}. Add it as a connector in your web assistant. It changes each time this is turned on."
 msgstr "Acessível em {}. Adicione-o como conector no seu assistente na web. Muda sempre que isto é ligado."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "{} asks for your permission"
 msgstr "{} pede a sua autorização"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "An AI program"
 msgstr "Um programa de IA"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "{} is asking permission to do something. Open Shellglow to answer."
 msgstr "{} está a pedir autorização para fazer algo. Abra o Shellglow para responder."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "{} is asking permission to do something on {}. Open Shellglow to answer."
 msgstr "{} está a pedir autorização para fazer algo em {}. Abra o Shellglow para responder."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Set up, not connected yet. Fully quit {}, also from the system tray, and open it again."
 msgstr "Configurado, ainda não ligado. Feche completamente o {}, também na área de notificação, e abra-o de novo."
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Ask"
 msgstr "Perguntar"
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers."
 msgstr "Permite que os assistentes que usa num navegador se liguem através de um túnel que abre. Desligado até o ligar. Cada um continua a precisar das suas regras e das suas respostas."
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Looks for a new version on the project's GitHub page once a day, and offers it in the title bar."
 msgstr "Procura uma nova versão na página do projeto no GitHub uma vez por dia e propõe-na na barra de título."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Unlocks Shellglow instead of the master password. When the master password is asked again is set below."
 msgstr "Desbloqueia o Shellglow em vez da palavra-passe mestra. Quando a palavra-passe mestra volta a ser pedida define-se abaixo."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Turn the PIN off"
 msgstr "Desligar o PIN"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "From then on only the master password unlocks Shellglow."
 msgstr "A partir daí só a palavra-passe mestra desbloqueia o Shellglow."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "The PIN is on."
 msgstr "O PIN está ligado."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Unlock with a PIN"
 msgstr "Desbloquear com um PIN"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "A short PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault."
 msgstr "Um PIN curto que desbloqueia o Shellglow em vez da palavra-passe mestra. É guardado apenas dentro do cofre."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Choose a PIN of at least {} characters to unlock Shellglow instead of the master password. The master password is still asked after the hours set in Settings › Vault, after a few wrong PINs and, unless you turn it off there, the first time Shellglow opens."
 msgstr "Escolha um PIN de pelo menos {} caracteres para desbloquear o Shellglow em vez da palavra-passe mestra. A palavra-passe mestra continua a ser pedida depois das horas definidas em Definições › Cofre, depois de alguns PINs errados e, a menos que o desligue aí, da primeira vez que o Shellglow abre."
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Ask for the master password the first time Shellglow opens"
 msgstr "Pedir a palavra-passe mestra da primeira vez que o Shellglow abre"
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts."
 msgstr "Sempre que o Shellglow arranca, o primeiro desbloqueio precisa da palavra-passe mestra; o PIN funciona para os bloqueios seguintes. Desligado, o PIN também abre o Shellglow quando arranca."
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Ask for the master password again after (hours)"
 msgstr "Pedir de novo a palavra-passe mestra após (horas)"
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "After this many hours since the master password was typed, the PIN stops working until the master password is typed again."
 msgstr "Passadas estas horas desde que a palavra-passe mestra foi escrita, o PIN deixa de funcionar até a palavra-passe mestra ser escrita de novo."
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Never expire"
 msgstr "Nunca expirar"
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too."
 msgstr "O PIN continua a funcionar há quanto tempo quer que a palavra-passe mestra tenha sido escrita. Uma organização que define as horas desliga esta opção, a menos que também a defina."
 
-#: ui\api.slint:736
+#: ui/api.slint:736
 msgctxt "Words"
 msgid "Online. Last check: {}."
 msgstr "Acessível. Última verificação: {}."
 
-#: ui\api.slint:737
+#: ui/api.slint:737
 msgctxt "Words"
 msgid "Offline: {}. Last check: {}."
 msgstr "Inacessível: {}. Última verificação: {}."
 
-#: ui\api.slint:738
+#: ui/api.slint:738
 msgctxt "Words"
 msgid "Not answering: {}. Last check: {}. Checked again before it is called offline."
 msgstr "Não responde: {}. Última verificação: {}. É verificado de novo antes de ser dado como inacessível."
 
-#: ui\api.slint:739
+#: ui/api.slint:739
 msgctxt "Words"
 msgid "it turned the connection away on port {}"
 msgstr "recusou a ligação na porta {}"
 
-#: ui\api.slint:740
+#: ui/api.slint:740
 msgctxt "Words"
 msgid "no answer on port {}"
 msgstr "sem resposta na porta {}"
 
-#: ui\api.slint:741
+#: ui/api.slint:741
 msgctxt "Words"
 msgid "its name isn't known"
 msgstr "o nome não é conhecido"
 
-#: ui\api.slint:742
+#: ui/api.slint:742
 msgctxt "Words"
 msgid "there is no way to it from this network"
 msgstr "não há caminho até ele a partir desta rede"
 
-#: ui\hosts.slint:69
+#: ui/hosts.slint:69
 msgctxt "HostsPage"
 msgid "Hide offline"
 msgstr "Ocultar inacessíveis"
 
-#: ui\hosts.slint:102
+#: ui/hosts.slint:102
 msgctxt "HostsPage"
 msgid "Every host here is offline"
 msgstr "Todos os servidores aqui estão inacessíveis"
 
-#: ui\hosts.slint:103
+#: ui/hosts.slint:103
 msgctxt "HostsPage"
 msgid "They are hidden because Hide offline is on."
 msgstr "Estão ocultos porque Ocultar inacessíveis está ligado."
 
-#: ui\hosts.slint:104
+#: ui/hosts.slint:104
 msgctxt "HostsPage"
 msgid "Show offline hosts"
 msgstr "Mostrar servidores inacessíveis"
 
-#: ui\setting-words.slint:185
+#: ui/setting-words.slint:185
 msgctxt "SettingWords"
 msgid "Hosts"
 msgstr "Servidores"
 
-#: ui\setting-words.slint:186
+#: ui/setting-words.slint:186
 msgctxt "SettingWords"
 msgid "Show which hosts are offline"
 msgstr "Mostrar que servidores estão inacessíveis"
 
-#: ui\setting-words.slint:187
+#: ui/setting-words.slint:187
 msgctxt "SettingWords"
 msgid "Now and then, Shellglow opens one connection to each saved host's port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer's shells are never checked."
 msgstr "De tempos a tempos, o Shellglow abre uma ligação à porta de cada servidor guardado para ver se responde, sem iniciar sessão, e põe a cinzento os servidores que continuam sem responder. Servidores alcançados através de outro servidor ou de um proxy, portas série e as consolas deste computador nunca são verificados."
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "SnippetsPage"
 msgid "These need sh, bash or zsh on the server. They aren't exported, so a shell the script starts, such as sudo sh -c, doesn't see them; text you hand it on its command line does."
 msgstr "Estas precisam de sh, bash ou zsh no servidor. Não são exportadas, por isso uma shell que o script inicie, como sudo sh -c, não as vê; o texto que lhe passa na linha de comandos recebe o valor."
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "AskBanner"
 msgid "{} wants to do this"
 msgstr "{} quer fazer isto"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "AiPage"
 msgid "{} wants to do this"
 msgstr "{} quer fazer isto"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "{} (says: {})"
 msgstr "{} (diz: {})"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Kept as it was"
 msgstr "Ficou como estava"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Still connected, with a new key"
 msgstr "Continua ligado, com uma chave nova"
 
-#: ui\api.slint:971
+#: ui/api.slint:971
 msgctxt "Words"
 msgid "Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server."
 msgstr "Bloqueado por uma regra da firewall que já tem para {}. O Shellglow deixa a sua regra como está: altere-a no ufw se outros computadores devem chegar a este servidor."
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "ToolsPage"
 msgid "Scan type"
 msgstr "Tipo de análise"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "ToolsPage"
 msgid "Ping scan"
 msgstr "Análise por ping"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "ToolsPage"
 msgid "Fast scan"
 msgstr "Análise rápida"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "ToolsPage"
 msgid "Regular scan"
 msgstr "Análise normal"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "ToolsPage"
 msgid "Intense scan"
 msgstr "Análise intensa"
 
-#: ui\pages.slint
+#: ui/pages.slint
 msgctxt "ToolsPage"
 msgid "This scan checks every TCP port and common UDP ports, and can take a long time."
 msgstr "Esta análise verifica todas as portas TCP e as portas UDP comuns, e pode demorar muito tempo."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Looking for hosts: {} of {} addresses"
 msgstr "À procura de dispositivos: {} de {} endereços"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Trying TCP ports: {} of {}"
 msgstr "A experimentar portas TCP: {} de {}"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Asking UDP ports: {} of {}"
 msgstr "A perguntar a portas UDP: {} de {}"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Reading what open ports say: {} of {}"
 msgstr "A ler o que dizem as portas abertas: {} de {}"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Not found on this computer, so it can't be opened."
 msgstr "Não foi encontrado neste computador, por isso não pode ser aberto."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Set up, not connected yet. Reload the window of {}, or close it and open it again."
 msgstr "Configurado, ainda não ligado. Recarregue a janela do {}, ou feche-o e abra-o de novo."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Set up, not connected yet. Start a new {} session."
 msgstr "Configurado, ainda não ligado. Comece uma sessão nova do {}."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "{} may need to be restarted for Shellglow to work. Quit it fully and open it again."
 msgstr "O {} pode precisar de ser reiniciado para o Shellglow funcionar. Feche-o completamente e abra-o de novo."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "{} may need its window reloaded for Shellglow to work. Reload the window, or close it and open it again."
 msgstr "O {} pode precisar de recarregar a janela para o Shellglow funcionar. Recarregue a janela, ou feche-o e abra-o de novo."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "{} may need a new session for Shellglow to work. Start a new session: one already running doesn't see it."
 msgstr "O {} pode precisar de uma sessão nova para o Shellglow funcionar. Comece uma sessão nova: uma que já esteja a correr não o vê."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Bring hosts in from another program or a file, such as PuTTY, MobaXterm, OpenSSH's config or a spreadsheet."
 msgstr "Traga servidores de outro programa ou de um ficheiro, como o PuTTY, o MobaXterm, a configuração do OpenSSH ou uma folha de cálculo."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Export hosts"
 msgstr "Exportar servidores"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Save your hosts and groups to a file. Where their passwords are kept is left out."
 msgstr "Guarde os seus servidores e grupos num ficheiro. Não inclui o sítio onde as palavras-passe estão guardadas."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Import"
 msgstr "Importar"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Export"
 msgstr "Exportar"
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "{} chosen"
 msgstr "{} escolhidos"
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Read"
 msgstr "Ler"
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Act"
 msgstr "Agir"
 
-#: ui\setting-words.slint
+#: ui/setting-words.slint
 msgctxt "SettingWords"
 msgid "Transfer"
 msgstr "Transferir"
 
-#: ui\api.slint:1020
+#: ui/api.slint:1020
 msgctxt "Words"
 msgid "Ready. Its entries whose URL is a host's address, such as ssh://10.0.0.5 or ssh://10.0.0.5:2222, are offered when you connect to that host."
 msgstr "Pronto. As entradas cujo URL é o endereço de um servidor, como ssh://10.0.0.5 ou ssh://10.0.0.5:2222, são oferecidas quando se liga a esse servidor."
 
-#: ui\api.slint:1021
+#: ui/api.slint:1021
 msgctxt "Words"
 msgid "KeePassXC isn't open, or its browser integration is off. Open KeePassXC, turn on Tools > Settings > Browser Integration > Enable browser integration, then press Connect"
 msgstr "O KeePassXC não está aberto, ou a integração com navegador está desligada. Abra o KeePassXC, ligue Ferramentas > Definições > Integração com navegador > Ativar integração com navegador e prima Ligar"
 
-#: ui\api.slint:1022
+#: ui/api.slint:1022
 msgctxt "Words"
 msgid "Your KeePassXC database is locked. Unlock it in KeePassXC, then press Connect"
 msgstr "A sua base de dados do KeePassXC está bloqueada. Desbloqueie-a no KeePassXC e prima Ligar"
 
-#: ui\api.slint:1023
+#: ui/api.slint:1023
 msgctxt "Words"
 msgid "Not connected yet. Press Connect, then allow Shellglow in the window KeePassXC opens"
 msgstr "Ainda não está ligado. Prima Ligar e depois permita o Shellglow na janela que o KeePassXC abre"
 
-#: ui\api.slint:1024
+#: ui/api.slint:1024
 msgctxt "Words"
 msgid "KeePassXC didn't allow Shellglow. Press Connect to ask again"
 msgstr "O KeePassXC não permitiu o Shellglow. Prima Ligar para pedir de novo"
 
-#: ui\api.slint:1025
+#: ui/api.slint:1025
 msgctxt "Words"
 msgid "KeePassXC didn't answer as expected. Press Connect"
 msgstr "O KeePassXC não respondeu como esperado. Prima Ligar"
 
-#: ui\api.slint:1026
+#: ui/api.slint:1026
 msgctxt "Words"
 msgid "Needs the KeePassXC app, open, with Tools > Settings > Browser Integration > Enable browser integration turned on"
 msgstr "Precisa da aplicação KeePassXC, aberta, com Ferramentas > Definições > Integração com navegador > Ativar integração com navegador ligado"
 
-#: ui\api.slint:1027
+#: ui/api.slint:1027
 msgctxt "Words"
 msgid "KeePassXC is locked: unlock it to see its logins"
 msgstr "O KeePassXC está bloqueado: desbloqueie-o para ver os inícios de sessão dele"
 
-#: ui\api.slint:1028
+#: ui/api.slint:1028
 msgctxt "Words"
 msgid "Needs the 1Password app and its command-line program (op), with “Integrate with 1Password CLI” turned on in the app's settings (Developer)"
 msgstr "Precisa da aplicação 1Password e do programa de linha de comandos dela (op), com «Integrar com a CLI do 1Password» ligado na aplicação (Definições, Programador)"
 
-#: ui\api.slint:1028
+#: ui/api.slint:1028
 msgctxt "Words"
 msgid "LastPass and Keeper can't be connected yet. Help, Password managers, says why, and what to use meanwhile."
 msgstr "O LastPass e o Keeper ainda não podem ser ligados. A Ajuda, em Gestores de palavras-passe, diz porquê e o que usar entretanto."
 
-#: ui\api.slint:1005
+#: ui/api.slint:1005
 msgctxt "Words"
 msgid "AI Assist was turned off: your organisation no longer allows the AI app or model chosen."
 msgstr "O Assistente IA foi desligado: a sua organização já não permite a aplicação de IA ou o modelo escolhido."
 
-#: ui\api.slint:1006
+#: ui/api.slint:1006
 msgctxt "Words"
 msgid "AI Assist is turned off by your organisation"
 msgstr "O Assistente IA está desligado pela sua organização"
 
-#: ui\api.slint:1007
+#: ui/api.slint:1007
 msgctxt "Words"
 msgid "Your organisation doesn't allow the AI app or model chosen. Choose another in Settings › AI Assist"
 msgstr "A sua organização não permite a aplicação de IA ou o modelo escolhido. Escolha outro em Definições › Assistente IA"
 
-#: ui\api.slint:1115
+#: ui/api.slint:1115
 msgctxt "Words"
 msgid "AI use was stopped. Turn AI access on again to use AI Assist"
 msgstr "O uso de IA foi parado. Volte a ligar o acesso de IA para usar o Assistente IA"
 
-#: ui\api.slint:1009
+#: ui/api.slint:1009
 msgctxt "Words"
 msgid "AI app"
 msgstr "Aplicação de IA"
 
-#: ui\api.slint:1011
+#: ui/api.slint:1011
 msgctxt "Words"
 msgid "Claude Code"
 msgstr "Claude Code"
 
-#: ui\api.slint:1012
+#: ui/api.slint:1012
 msgctxt "Words"
 msgid "Codex"
 msgstr "Codex"
 
-#: ui\api.slint:1013
+#: ui/api.slint:1013
 msgctxt "Words"
 msgid "Gemini CLI"
 msgstr "Gemini CLI"
 
-#: ui\api.slint:1014
+#: ui/api.slint:1014
 msgctxt "Words"
 msgid "Ollama on this computer"
 msgstr "Ollama neste computador"
 
-#: ui\api.slint:1015
+#: ui/api.slint:1015
 msgctxt "Words"
 msgid "Ollama cloud models"
 msgstr "Modelos do Ollama na nuvem"
 
-#: ui\api.slint:1016
+#: ui/api.slint:1016
 msgctxt "Words"
 msgid "The AI app that AI Assist asks. It runs as you, signed in with your own account. Shellglow never installs or signs in to it for you."
 msgstr "A aplicação de IA a que o Assistente IA pergunta. Corre como si, com a sua própria conta. O Shellglow nunca a instala nem inicia sessão nela por si."
 
-#: ui\api.slint:1017
+#: ui/api.slint:1017
 msgctxt "Words"
 msgid "Ollama isn't running on this computer. Start it, then press Check again."
 msgstr "O Ollama não está a correr neste computador. Inicie-o e prima Verificar de novo."
 
-#: ui\api.slint:1018
+#: ui/api.slint:1018
 msgctxt "Words"
 msgid "{} wasn't found on this computer. Install it and sign in, then press Check again."
 msgstr "{} não foi encontrado neste computador. Instale-o e inicie sessão, depois prima Verificar de novo."
 
-#: ui\api.slint:1019
+#: ui/api.slint:1019
 msgctxt "Words"
 msgid "Found, but not signed in: run {} in a terminal, then press Check again."
 msgstr "Encontrado, mas sem sessão iniciada: execute {} num terminal e prima Verificar de novo."
 
-#: ui\api.slint:1020
+#: ui/api.slint:1020
 msgctxt "Words"
 msgid "{} is ready. {}"
 msgstr "{} está pronto. {}"
 
-#: ui\api.slint:1021
+#: ui/api.slint:1021
 msgctxt "Words"
 msgid "Last request: {}"
 msgstr "Último pedido: {}"
 
-#: ui\api.slint:1022
+#: ui/api.slint:1022
 msgctxt "Words"
 msgid "Look at the AI app again"
 msgstr "Ver a aplicação de IA de novo"
 
-#: ui\api.slint:1023
+#: ui/api.slint:1023
 msgctxt "Words"
 msgid "Asks it again whether it is installed and signed in, and which models it has."
 msgstr "Pergunta-lhe de novo se está instalada e com sessão iniciada, e que modelos tem."
 
-#: ui\api.slint:1024
+#: ui/api.slint:1024
 msgctxt "Words"
 msgid "Check again"
 msgstr "Verificar de novo"
 
-#: ui\api.slint:1025
+#: ui/api.slint:1025
 msgctxt "Words"
 msgid "The app's own choice"
 msgstr "A escolha da própria aplicação"
 
-#: ui\api.slint:1026
+#: ui/api.slint:1026
 msgctxt "Words"
 msgid "Model"
 msgstr "Modelo"
 
-#: ui\api.slint:1027
+#: ui/api.slint:1027
 msgctxt "Words"
 msgid "The model the AI app uses."
 msgstr "O modelo que a aplicação de IA usa."
 
-#: ui\api.slint:1028
+#: ui/api.slint:1028
 msgctxt "Words"
 msgid "Type a model name, or leave it empty for the app's own choice. Names it knows: {}"
 msgstr "Escreva o nome de um modelo, ou deixe vazio para a escolha da própria aplicação. Nomes que conhece: {}"
 
-#: ui\api.slint:1029
+#: ui/api.slint:1029
 msgctxt "Words"
 msgid "Reasoning effort"
 msgstr "Esforço de raciocínio"
 
-#: ui\api.slint:1030
+#: ui/api.slint:1030
 msgctxt "Words"
 msgid "How hard the model thinks. Lower answers sooner."
 msgstr "Quanto o modelo pensa. Mais baixo responde mais depressa."
 
-#: ui\api.slint:1031
+#: ui/api.slint:1031
 msgctxt "Words"
 msgid "Try the model"
 msgstr "Experimentar o modelo"
 
-#: ui\api.slint:1032
+#: ui/api.slint:1032
 msgctxt "Words"
 msgid "Sends one short made-up line, never your terminal's text, to see that the model answers."
 msgstr "Envia uma linha curta inventada, nunca o texto do seu terminal, para ver se o modelo responde."
 
-#: ui\api.slint:1033
+#: ui/api.slint:1033
 msgctxt "Words"
 msgid "Test"
 msgstr "Testar"
 
-#: ui\api.slint:1034
+#: ui/api.slint:1034
 msgctxt "Words"
 msgid "The model answered."
 msgstr "O modelo respondeu."
 
-#: ui\api.slint:1035
+#: ui/api.slint:1035
 msgctxt "Words"
 msgid "It didn't answer: {}"
 msgstr "Não respondeu: {}"
 
-#: ui\api.slint:1036
+#: ui/api.slint:1036
 msgctxt "Words"
 msgid "Hosts AI Assist is on for"
 msgstr "Servidores com o Assistente IA"
 
-#: ui\api.slint:1037
+#: ui/api.slint:1037
 msgctxt "Words"
 msgid "Nothing typed on other hosts is ever sent."
 msgstr "Nada do que escreve noutros servidores é alguma vez enviado."
 
-#: ui\api.slint:1038
+#: ui/api.slint:1038
 msgctxt "Words"
 msgid "Local terminal"
 msgstr "Terminal local"
 
-#: ui\setting-words.slint:223
+#: ui/setting-words.slint:223
 msgctxt "SettingWords"
 msgid "Assist"
 msgstr "Assistente IA"
 
-#: ui\setting-words.slint:224
+#: ui/setting-words.slint:224
 msgctxt "SettingWords"
 msgid "AI Assist in the terminal"
 msgstr "Assistente IA no terminal"
 
-#: ui\setting-words.slint:225
+#: ui/setting-words.slint:225
 msgctxt "SettingWords"
 msgid "Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter."
 msgstr "Sugere como terminar o que escreve e comenta comandos, através de uma aplicação de IA que escolheu. Desligada até a ligar. Só sugere: nada é executado sem premir Enter."
 
-#: ui\setting-words.slint:226
+#: ui/setting-words.slint:226
 msgctxt "SettingWords"
 msgid "Suggestions as you type"
 msgstr "Sugestões enquanto escreve"
 
-#: ui\setting-words.slint:227
+#: ui/setting-words.slint:227
 msgctxt "SettingWords"
 msgid "Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it."
 msgstr "Mostra como um comando pode continuar, em texto mais claro a seguir ao cursor. A Seta para a direita aceita-o."
 
-#: ui\setting-words.slint:228
+#: ui/setting-words.slint:228
 msgctxt "SettingWords"
 msgid "Remarks under the line"
 msgstr "Observações por baixo da linha"
 
-#: ui\setting-words.slint:229
+#: ui/setting-words.slint:229
 msgctxt "SettingWords"
 msgid "Shows a short note under the line when a command looks wrong or failed."
 msgstr "Mostra uma nota curta por baixo da linha quando um comando parece errado ou falhou."
 
-#: ui\setting-words.slint:230
+#: ui/setting-words.slint:230
 msgctxt "SettingWords"
 msgid "Lines of output sent with a request"
 msgstr "Linhas de saída enviadas com um pedido"
 
-#: ui\setting-words.slint:231
+#: ui/setting-words.slint:231
 msgctxt "SettingWords"
 msgid "How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type."
 msgstr "Quantas linhas acima da linha de comandos vão com cada pedido, depois de retirados os segredos. 0 envia só a linha que escreve."
 
-#: ui\setting-words.slint:232
+#: ui/setting-words.slint:232
 msgctxt "SettingWords"
 msgid "Only on hosts I choose"
 msgstr "Só nos servidores que eu escolher"
 
-#: ui\setting-words.slint:233
+#: ui/setting-words.slint:233
 msgctxt "SettingWords"
 msgid "AI Assist works only on the hosts you pick below. The robot button in a terminal's toolbar adds or removes that terminal's host. The local terminal counts as one."
 msgstr "O Assistente IA só funciona nos servidores que escolher abaixo. O botão do robô na barra de um terminal acrescenta ou retira o servidor desse terminal. O terminal local conta como um."
 
-#: ui\setting-words.slint:234
+#: ui/setting-words.slint:234
 msgctxt "SettingWords"
 msgid "Keep what was sent in the AI record"
 msgstr "Guardar o que foi enviado no registo de IA"
 
-#: ui\setting-words.slint:235
+#: ui/setting-words.slint:235
 msgctxt "SettingWords"
 msgid "Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes."
 msgstr "Escreve cada pedido e resposta, sem os segredos, no registo de uso de IA. Sem isto o registo guarda só os tamanhos."
 
-#: ui\terminal.slint:214
+#: ui/terminal.slint:214
 msgctxt "TerminalPage"
 msgid "Back to now"
 msgstr "Voltar ao fim"
 
-#: ui\terminal.slint:251
+#: ui/terminal.slint:251
 msgctxt "TerminalPage"
 msgid "AI Assist"
 msgstr "Assistente IA"
 
-#: ui\terminal.slint:252
+#: ui/terminal.slint:252
 msgctxt "TerminalPage"
 msgid "On"
 msgstr "Ligado"
 
-#: ui\terminal.slint:252
+#: ui/terminal.slint:252
 msgctxt "TerminalPage"
 msgid "Off"
 msgstr "Desligado"
 
-#: ui\terminal.slint:253
+#: ui/terminal.slint:253
 msgctxt "TerminalPage"
 msgid "AI Assist is on: suggestions and remarks"
 msgstr "O Assistente IA está ligado: sugestões e observações"
 
-#: ui\terminal.slint:253
+#: ui/terminal.slint:253
 msgctxt "TerminalPage"
 msgid "AI Assist: suggestions and remarks"
 msgstr "Assistente IA: sugestões e observações"
 
-#: ui\api.slint:730
+#: ui/api.slint:730
 msgctxt "Words"
 msgid "Came in"
 msgstr "Chegou"
 
-#: ui\api.slint:731
+#: ui/api.slint:731
 msgctxt "Words"
 msgid "Allowed"
 msgstr "Permitido"
 
-#: ui\api.slint:732
+#: ui/api.slint:732
 msgctxt "Words"
 msgid "Asked you"
 msgstr "Perguntou-lhe"
 
-#: ui\api.slint:733
+#: ui/api.slint:733
 msgctxt "Words"
 msgid "Refused"
 msgstr "Recusado"
 
-#: ui\api.slint:735
+#: ui/api.slint:735
 msgctxt "Words"
 msgid "Failed or cancelled"
 msgstr "Falhou ou foi cancelado"
 
-#: ui\api.slint:736
+#: ui/api.slint:736
 msgctxt "Words"
 msgid "AI access turned on, off or stopped"
 msgstr "Acesso de IA ligado, desligado ou parado"
 
-#: ui\api.slint:737
+#: ui/api.slint:737
 msgctxt "Words"
 msgid "Every entry"
 msgstr "Todas as entradas"
 
-#: ui\api.slint:738
+#: ui/api.slint:738
 msgctxt "Words"
 msgid "No entries"
 msgstr "Nenhuma entrada"
 
-#: ui\api.slint:739
+#: ui/api.slint:739
 msgctxt "Words"
 msgid "{} of {} kinds"
 msgstr "{} de {} tipos"
 
-#: ui\api.slint:868
+#: ui/api.slint:868
 msgctxt "Words"
 msgid "A stratum is a number from 1 to 15"
 msgstr "Um estrato é um número de 1 a 15"
 
-#: ui\pages.slint:586
+#: ui/pages.slint:586
 msgctxt "ServersPage"
 msgid "Stratum (1 to 15)"
 msgstr "Estrato (1 a 15)"
 
-#: ui\api.slint:675
+#: ui/api.slint:675
 msgctxt "Words"
 msgid "Press the new keys for {}. Esc cancels."
 msgstr "Prima as novas teclas para {}. Esc cancela."
 
-#: ui\api.slint:676
+#: ui/api.slint:676
 msgctxt "Words"
 msgid "You pressed {}. Save to use them."
 msgstr "Premiu {}. Guarde para as usar."
 
-#: ui\api.slint:677
+#: ui/api.slint:677
 msgctxt "Words"
 msgid "You pressed {}: these are its keys already."
 msgstr "Premiu {}: já são as suas teclas."
 
-#: ui\api.slint:678
+#: ui/api.slint:678
 msgctxt "Words"
 msgid "You pressed {}, which {} has now. Replace leaves it with none."
 msgstr "Premiu {}, que {} tem agora. Substituir deixa-a sem teclas."
 
-#: ui\api.slint:679
+#: ui/api.slint:679
 msgctxt "Words"
 msgid "Programs in the terminal use these keys: given to this action, they no longer reach them."
 msgstr "Os programas no terminal usam estas teclas: dadas a esta ação, deixam de lhes chegar."
 
-#: ui\api.slint:680
+#: ui/api.slint:680
 msgctxt "Words"
 msgid "You pressed {}, which can't be used. {} Press other keys."
 msgstr "Premiu {}, que não pode ser usado. {} Prima outras teclas."
 
-#: ui\api.slint:681
+#: ui/api.slint:681
 msgctxt "Words"
 msgid "Set by your organisation"
 msgstr "Definido pela sua organização"
 
-#: ui\api.slint:682
+#: ui/api.slint:682
 msgctxt "Words"
 msgid "Changed. By default: {}"
 msgstr "Alterado. Predefinição: {}"
 
-#: ui\api.slint:683
+#: ui/api.slint:683
 msgctxt "Words"
 msgid "Changed. It has no keys by default."
 msgstr "Alterado. De origem não tem teclas."
 
-#: ui\api.slint:684
+#: ui/api.slint:684
 msgctxt "Words"
 msgid "Give {} its default keys back?"
 msgstr "Devolver a {} as teclas de origem?"
 
-#: ui\api.slint:685
+#: ui/api.slint:685
 msgctxt "Words"
 msgid "{} has {} now. It will be left with none."
 msgstr "{} tem {} agora. Vai ficar sem teclas."
 
-#: ui\api.slint:686
+#: ui/api.slint:686
 msgctxt "Words"
 msgid "Replace"
 msgstr "Substituir"
 
-#: ui\api.slint:687
+#: ui/api.slint:687
 msgctxt "Words"
 msgid "Reset every keyboard shortcut?"
 msgstr "Repor todos os atalhos de teclado?"
 
-#: ui\api.slint:688
+#: ui/api.slint:688
 msgctxt "Words"
 msgid "Every action gets its default keys back. What your organisation set stays."
 msgstr "Todas as ações voltam às teclas de origem. O que a sua organização definiu fica."
 
-#: ui\api.slint:689
+#: ui/api.slint:689
 msgctxt "Words"
 msgid "Reset all"
 msgstr "Repor tudo"
 
-#: ui\app.slint:893
+#: ui/app.slint:893
 msgctxt "App"
 msgid "Help ({})"
 msgstr "Ajuda ({})"
 
-#: ui\app.slint:893
+#: ui/app.slint:893
 msgctxt "App"
 msgid "Help"
 msgstr "Ajuda"
 
-#: ui\app.slint:1338
+#: ui/app.slint:1338
 msgctxt "App"
 msgid "Keys for {}"
 msgstr "Teclas para {}"
 
-#: ui\app.slint:1360
+#: ui/app.slint:1360
 msgctxt "App"
 msgid "Waiting for keys…"
 msgstr "À espera de teclas…"
 
-#: ui\app.slint:1375
+#: ui/app.slint:1375
 msgctxt "App"
 msgid "Try again"
 msgstr "Tentar de novo"
 
-#: ui\app.slint:1377
+#: ui/app.slint:1377
 msgctxt "App"
 msgid "Replace"
 msgstr "Substituir"
 
-#: ui\app.slint:1377
+#: ui/app.slint:1377
 msgctxt "App"
 msgid "Save"
 msgstr "Guardar"
 
-#: ui\help.slint:309
+#: ui/help.slint:309
 msgctxt "HelpWindow"
 msgid "Back ({})"
 msgstr "Voltar ({})"
 
-#: ui\help.slint:309
+#: ui/help.slint:309
 msgctxt "HelpWindow"
 msgid "Back"
 msgstr "Voltar"
 
-#: ui\help.slint:310
+#: ui/help.slint:310
 msgctxt "HelpWindow"
 msgid "Forward ({})"
 msgstr "Avançar ({})"
 
-#: ui\help.slint:310
+#: ui/help.slint:310
 msgctxt "HelpWindow"
 msgid "Forward"
 msgstr "Avançar"
 
-#: ui\key-words.slint:8
+#: ui/key-words.slint:8
 msgctxt "KeyWords"
 msgid "Command palette"
 msgstr "Paleta de comandos"
 
-#: ui\key-words.slint:9
+#: ui/key-words.slint:9
 msgctxt "KeyWords"
 msgid "Opens or closes the palette that finds hosts, pages and actions."
 msgstr "Abre ou fecha a paleta que encontra servidores, páginas e ações."
 
-#: ui\key-words.slint:10
+#: ui/key-words.slint:10
 msgctxt "KeyWords"
 msgid "Help"
 msgstr "Ajuda"
 
-#: ui\key-words.slint:11
+#: ui/key-words.slint:11
 msgctxt "KeyWords"
 msgid "Opens the help at the page about where you are."
 msgstr "Abre a ajuda na página sobre onde está."
 
-#: ui\key-words.slint:12
+#: ui/key-words.slint:12
 msgctxt "KeyWords"
 msgid "Settings"
 msgstr "Definições"
 
-#: ui\key-words.slint:13
+#: ui/key-words.slint:13
 msgctxt "KeyWords"
 msgid "Opens Settings."
 msgstr "Abre as Definições."
 
-#: ui\key-words.slint:14
+#: ui/key-words.slint:14
 msgctxt "KeyWords"
 msgid "Go to Hosts"
 msgstr "Ir para Servidores"
 
-#: ui\key-words.slint:15
+#: ui/key-words.slint:15
 msgctxt "KeyWords"
 msgid "Opens the Hosts page."
 msgstr "Abre a página Servidores."
 
-#: ui\key-words.slint:16
+#: ui/key-words.slint:16
 msgctxt "KeyWords"
 msgid "Lock Shellglow"
 msgstr "Bloquear o Shellglow"
 
-#: ui\key-words.slint:17
+#: ui/key-words.slint:17
 msgctxt "KeyWords"
 msgid "Locks the vault and covers the windows."
 msgstr "Bloqueia o cofre e tapa as janelas."
 
-#: ui\key-words.slint:18
+#: ui/key-words.slint:18
 msgctxt "KeyWords"
 msgid "New host"
 msgstr "Novo servidor"
 
-#: ui\key-words.slint:19
+#: ui/key-words.slint:19
 msgctxt "KeyWords"
 msgid "Opens the editor for a new host."
 msgstr "Abre o editor para um novo servidor."
 
-#: ui\key-words.slint:20
+#: ui/key-words.slint:20
 msgctxt "KeyWords"
 msgid "Import hosts"
 msgstr "Importar servidores"
 
-#: ui\key-words.slint:21
+#: ui/key-words.slint:21
 msgctxt "KeyWords"
 msgid "Imports hosts from another program or a file."
 msgstr "Importa servidores de outro programa ou de um ficheiro."
 
-#: ui\key-words.slint:22
+#: ui/key-words.slint:22
 msgctxt "KeyWords"
 msgid "New tab"
 msgstr "Novo separador"
 
-#: ui\key-words.slint:23
+#: ui/key-words.slint:23
 msgctxt "KeyWords"
 msgid "Opens a new tab that shows the hosts to connect to."
 msgstr "Abre um novo separador que mostra os servidores a que se pode ligar."
 
-#: ui\key-words.slint:24
+#: ui/key-words.slint:24
 msgctxt "KeyWords"
 msgid "New local terminal"
 msgstr "Novo terminal local"
 
-#: ui\key-words.slint:25
+#: ui/key-words.slint:25
 msgctxt "KeyWords"
 msgid "Opens a terminal on this computer with your usual shell."
 msgstr "Abre um terminal neste computador com a sua shell habitual."
 
-#: ui\key-words.slint:26
+#: ui/key-words.slint:26
 msgctxt "KeyWords"
 msgid "Next tab"
 msgstr "Separador seguinte"
 
-#: ui\key-words.slint:27
+#: ui/key-words.slint:27
 msgctxt "KeyWords"
 msgid "Goes to the tab on the right."
 msgstr "Vai para o separador à direita."
 
-#: ui\key-words.slint:28
+#: ui/key-words.slint:28
 msgctxt "KeyWords"
 msgid "Previous tab"
 msgstr "Separador anterior"
 
-#: ui\key-words.slint:29
+#: ui/key-words.slint:29
 msgctxt "KeyWords"
 msgid "Goes to the tab on the left."
 msgstr "Vai para o separador à esquerda."
 
-#: ui\key-words.slint:30
+#: ui/key-words.slint:30
 msgctxt "KeyWords"
 msgid "Go to tab 1"
 msgstr "Ir para o separador 1"
 
-#: ui\key-words.slint:31
+#: ui/key-words.slint:31
 msgctxt "KeyWords"
 msgid "Goes to the first tab."
 msgstr "Vai para o primeiro separador."
 
-#: ui\key-words.slint:32
+#: ui/key-words.slint:32
 msgctxt "KeyWords"
 msgid "Go to tab 2"
 msgstr "Ir para o separador 2"
 
-#: ui\key-words.slint:33
+#: ui/key-words.slint:33
 msgctxt "KeyWords"
 msgid "Goes to the second tab."
 msgstr "Vai para o segundo separador."
 
-#: ui\key-words.slint:34
+#: ui/key-words.slint:34
 msgctxt "KeyWords"
 msgid "Go to tab 3"
 msgstr "Ir para o separador 3"
 
-#: ui\key-words.slint:35
+#: ui/key-words.slint:35
 msgctxt "KeyWords"
 msgid "Goes to the third tab."
 msgstr "Vai para o terceiro separador."
 
-#: ui\key-words.slint:36
+#: ui/key-words.slint:36
 msgctxt "KeyWords"
 msgid "Go to tab 4"
 msgstr "Ir para o separador 4"
 
-#: ui\key-words.slint:37
+#: ui/key-words.slint:37
 msgctxt "KeyWords"
 msgid "Goes to the fourth tab."
 msgstr "Vai para o quarto separador."
 
-#: ui\key-words.slint:38
+#: ui/key-words.slint:38
 msgctxt "KeyWords"
 msgid "Go to tab 5"
 msgstr "Ir para o separador 5"
 
-#: ui\key-words.slint:39
+#: ui/key-words.slint:39
 msgctxt "KeyWords"
 msgid "Goes to the fifth tab."
 msgstr "Vai para o quinto separador."
 
-#: ui\key-words.slint:40
+#: ui/key-words.slint:40
 msgctxt "KeyWords"
 msgid "Go to tab 6"
 msgstr "Ir para o separador 6"
 
-#: ui\key-words.slint:41
+#: ui/key-words.slint:41
 msgctxt "KeyWords"
 msgid "Goes to the sixth tab."
 msgstr "Vai para o sexto separador."
 
-#: ui\key-words.slint:42
+#: ui/key-words.slint:42
 msgctxt "KeyWords"
 msgid "Go to tab 7"
 msgstr "Ir para o separador 7"
 
-#: ui\key-words.slint:43
+#: ui/key-words.slint:43
 msgctxt "KeyWords"
 msgid "Goes to the seventh tab."
 msgstr "Vai para o sétimo separador."
 
-#: ui\key-words.slint:44
+#: ui/key-words.slint:44
 msgctxt "KeyWords"
 msgid "Go to tab 8"
 msgstr "Ir para o separador 8"
 
-#: ui\key-words.slint:45
+#: ui/key-words.slint:45
 msgctxt "KeyWords"
 msgid "Goes to the eighth tab."
 msgstr "Vai para o oitavo separador."
 
-#: ui\key-words.slint:46
+#: ui/key-words.slint:46
 msgctxt "KeyWords"
 msgid "Go to tab 9"
 msgstr "Ir para o separador 9"
 
-#: ui\key-words.slint:47
+#: ui/key-words.slint:47
 msgctxt "KeyWords"
 msgid "Goes to the ninth tab."
 msgstr "Vai para o nono separador."
 
-#: ui\key-words.slint:48
+#: ui/key-words.slint:48
 msgctxt "KeyWords"
 msgid "Save workspace"
 msgstr "Guardar área de trabalho"
 
-#: ui\key-words.slint:49
+#: ui/key-words.slint:49
 msgctxt "KeyWords"
 msgid "Saves the open tabs and panes as a workspace."
 msgstr "Guarda os separadores e painéis abertos como uma área de trabalho."
 
-#: ui\key-words.slint:50
+#: ui/key-words.slint:50
 msgctxt "KeyWords"
 msgid "Close pane"
 msgstr "Fechar painel"
 
-#: ui\key-words.slint:51
+#: ui/key-words.slint:51
 msgctxt "KeyWords"
 msgid "Closes the pane you are in."
 msgstr "Fecha o painel em que está."
 
-#: ui\key-words.slint:52
+#: ui/key-words.slint:52
 msgctxt "KeyWords"
 msgid "Split right"
 msgstr "Dividir para a direita"
 
-#: ui\key-words.slint:53
+#: ui/key-words.slint:53
 msgctxt "KeyWords"
 msgid "Splits the pane, with the new one on the right."
 msgstr "Divide o painel, com o novo à direita."
 
-#: ui\key-words.slint:54
+#: ui/key-words.slint:54
 msgctxt "KeyWords"
 msgid "Split down"
 msgstr "Dividir para baixo"
 
-#: ui\key-words.slint:55
+#: ui/key-words.slint:55
 msgctxt "KeyWords"
 msgid "Splits the pane, with the new one below."
 msgstr "Divide o painel, com o novo em baixo."
 
-#: ui\key-words.slint:56
+#: ui/key-words.slint:56
 msgctxt "KeyWords"
 msgid "Pane on the left"
 msgstr "Painel à esquerda"
 
-#: ui\key-words.slint:57
+#: ui/key-words.slint:57
 msgctxt "KeyWords"
 msgid "Moves to the pane on the left."
 msgstr "Passa para o painel à esquerda."
 
-#: ui\key-words.slint:58
+#: ui/key-words.slint:58
 msgctxt "KeyWords"
 msgid "Pane on the right"
 msgstr "Painel à direita"
 
-#: ui\key-words.slint:59
+#: ui/key-words.slint:59
 msgctxt "KeyWords"
 msgid "Moves to the pane on the right."
 msgstr "Passa para o painel à direita."
 
-#: ui\key-words.slint:60
+#: ui/key-words.slint:60
 msgctxt "KeyWords"
 msgid "Pane above"
 msgstr "Painel acima"
 
-#: ui\key-words.slint:61
+#: ui/key-words.slint:61
 msgctxt "KeyWords"
 msgid "Moves to the pane above."
 msgstr "Passa para o painel acima."
 
-#: ui\key-words.slint:62
+#: ui/key-words.slint:62
 msgctxt "KeyWords"
 msgid "Pane below"
 msgstr "Painel abaixo"
 
-#: ui\key-words.slint:63
+#: ui/key-words.slint:63
 msgctxt "KeyWords"
 msgid "Moves to the pane below."
 msgstr "Passa para o painel abaixo."
 
-#: ui\key-words.slint:64
+#: ui/key-words.slint:64
 msgctxt "KeyWords"
 msgid "Copy"
 msgstr "Copiar"
 
-#: ui\key-words.slint:65
+#: ui/key-words.slint:65
 msgctxt "KeyWords"
 msgid "Copies the text selected in the terminal."
 msgstr "Copia o texto selecionado no terminal."
 
-#: ui\key-words.slint:66
+#: ui/key-words.slint:66
 msgctxt "KeyWords"
 msgid "Paste"
 msgstr "Colar"
 
-#: ui\key-words.slint:67
+#: ui/key-words.slint:67
 msgctxt "KeyWords"
 msgid "Pastes into the terminal."
 msgstr "Cola no terminal."
 
-#: ui\key-words.slint:68
+#: ui/key-words.slint:68
 msgctxt "KeyWords"
 msgid "Paste (second shortcut)"
 msgstr "Colar (segundo atalho)"
 
-#: ui\key-words.slint:69
+#: ui/key-words.slint:69
 msgctxt "KeyWords"
 msgid "Pastes into the terminal too, for those used to it."
 msgstr "Também cola no terminal, para quem está habituado."
 
-#: ui\key-words.slint:70
+#: ui/key-words.slint:70
 msgctxt "KeyWords"
 msgid "Find"
 msgstr "Procurar"
 
-#: ui\key-words.slint:71
+#: ui/key-words.slint:71
 msgctxt "KeyWords"
 msgid "Finds text in this terminal."
 msgstr "Procura texto neste terminal."
 
-#: ui\key-words.slint:72
+#: ui/key-words.slint:72
 msgctxt "KeyWords"
 msgid "Suggest earlier commands"
 msgstr "Sugerir comandos anteriores"
 
-#: ui\key-words.slint:73
+#: ui/key-words.slint:73
 msgctxt "KeyWords"
 msgid "Lists commands you used before on this host."
 msgstr "Lista os comandos que já usou neste servidor."
 
-#: ui\key-words.slint:74
+#: ui/key-words.slint:74
 msgctxt "KeyWords"
 msgid "Scroll back"
 msgstr "Recuar um ecrã"
 
-#: ui\key-words.slint:75
+#: ui/key-words.slint:75
 msgctxt "KeyWords"
 msgid "Scrolls back by a screen."
 msgstr "Recua um ecrã."
 
-#: ui\key-words.slint:76
+#: ui/key-words.slint:76
 msgctxt "KeyWords"
 msgid "Scroll forward"
 msgstr "Avançar um ecrã"
 
-#: ui\key-words.slint:77
+#: ui/key-words.slint:77
 msgctxt "KeyWords"
 msgid "Scrolls forward by a screen."
 msgstr "Avança um ecrã."
 
-#: ui\key-words.slint:78
+#: ui/key-words.slint:78
 msgctxt "KeyWords"
 msgid "Bigger text"
 msgstr "Texto maior"
 
-#: ui\key-words.slint:79
+#: ui/key-words.slint:79
 msgctxt "KeyWords"
 msgid "Makes terminal text bigger."
 msgstr "Aumenta o texto do terminal."
 
-#: ui\key-words.slint:80
+#: ui/key-words.slint:80
 msgctxt "KeyWords"
 msgid "Smaller text"
 msgstr "Texto menor"
 
-#: ui\key-words.slint:81
+#: ui/key-words.slint:81
 msgctxt "KeyWords"
 msgid "Makes terminal text smaller."
 msgstr "Diminui o texto do terminal."
 
-#: ui\key-words.slint:82
+#: ui/key-words.slint:82
 msgctxt "KeyWords"
 msgid "Files on this host"
 msgstr "Ficheiros neste servidor"
 
-#: ui\key-words.slint:83
+#: ui/key-words.slint:83
 msgctxt "KeyWords"
 msgid "Opens the files of the host of the terminal you are in."
 msgstr "Abre os ficheiros do servidor do terminal em que está."
 
-#: ui\key-words.slint:84
+#: ui/key-words.slint:84
 msgctxt "KeyWords"
 msgid "Turn AI Assist on or off"
 msgstr "Ligar ou desligar o Assistente IA"
 
-#: ui\key-words.slint:85
+#: ui/key-words.slint:85
 msgctxt "KeyWords"
 msgid "The same as the robot button in the terminal's toolbar."
 msgstr "O mesmo que o botão do robô na barra de ferramentas do terminal."
 
-#: ui\key-words.slint:86
+#: ui/key-words.slint:86
 msgctxt "KeyWords"
 msgid "Take a suggestion"
 msgstr "Aceitar uma sugestão"
 
-#: ui\key-words.slint:87
+#: ui/key-words.slint:87
 msgctxt "KeyWords"
 msgid "Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual."
 msgstr "Aceita a sugestão inteira enquanto uma é mostrada. Caso contrário, a tecla vai para o terminal como de costume."
 
-#: ui\key-words.slint:88
+#: ui/key-words.slint:88
 msgctxt "KeyWords"
 msgid "Take one word"
 msgstr "Aceitar uma palavra"
 
-#: ui\key-words.slint:89
+#: ui/key-words.slint:89
 msgctxt "KeyWords"
 msgid "Takes the next word of a suggestion while one shows."
 msgstr "Aceita a palavra seguinte de uma sugestão enquanto uma é mostrada."
 
-#: ui\key-words.slint:90
+#: ui/key-words.slint:90
 msgctxt "KeyWords"
 msgid "Close a remark"
 msgstr "Fechar uma observação"
 
-#: ui\key-words.slint:91
+#: ui/key-words.slint:91
 msgctxt "KeyWords"
 msgid "Closes a remark while one shows. A click, or changing the line, closes it too."
 msgstr "Fecha uma observação enquanto uma é mostrada. Um clique, ou mudar a linha, também a fecha."
 
-#: ui\key-words.slint:92
+#: ui/key-words.slint:92
 msgctxt "KeyWords"
 msgid "Back"
 msgstr "Voltar"
 
-#: ui\key-words.slint:93
+#: ui/key-words.slint:93
 msgctxt "KeyWords"
 msgid "Goes back to the help page you saw before."
 msgstr "Volta à página de ajuda que viu antes."
 
-#: ui\key-words.slint:94
+#: ui/key-words.slint:94
 msgctxt "KeyWords"
 msgid "Forward"
 msgstr "Avançar"
 
-#: ui\key-words.slint:95
+#: ui/key-words.slint:95
 msgctxt "KeyWords"
 msgid "Goes forward again through the help pages."
 msgstr "Avança de novo pelas páginas de ajuda."
 
-#: ui\key-words.slint:96
+#: ui/key-words.slint:96
 msgctxt "KeyWords"
 msgid "Ctrl"
 msgstr "Ctrl"
 
-#: ui\key-words.slint:97
+#: ui/key-words.slint:97
 msgctxt "KeyWords"
 msgid "Alt"
 msgstr "Alt"
 
-#: ui\key-words.slint:98
+#: ui/key-words.slint:98
 msgctxt "KeyWords"
 msgid "Shift"
 msgstr "Shift"
 
-#: ui\key-words.slint:99
+#: ui/key-words.slint:99
 msgctxt "KeyWords"
 msgid "Win"
 msgstr "Win"
 
-#: ui\key-words.slint:100
+#: ui/key-words.slint:100
 msgctxt "KeyWords"
 msgid "Super"
 msgstr "Super"
 
-#: ui\key-words.slint:101
+#: ui/key-words.slint:101
 msgctxt "KeyWords"
 msgid "Enter"
 msgstr "Enter"
 
-#: ui\key-words.slint:102
+#: ui/key-words.slint:102
 msgctxt "KeyWords"
 msgid "Tab"
 msgstr "Tab"
 
-#: ui\key-words.slint:103
+#: ui/key-words.slint:103
 msgctxt "KeyWords"
 msgid "Space"
 msgstr "Espaço"
 
-#: ui\key-words.slint:104
+#: ui/key-words.slint:104
 msgctxt "KeyWords"
 msgid "Backspace"
 msgstr "Retrocesso"
 
-#: ui\key-words.slint:105
+#: ui/key-words.slint:105
 msgctxt "KeyWords"
 msgid "Esc"
 msgstr "Esc"
 
-#: ui\key-words.slint:106
+#: ui/key-words.slint:106
 msgctxt "KeyWords"
 msgid "Insert"
 msgstr "Insert"
 
-#: ui\key-words.slint:107
+#: ui/key-words.slint:107
 msgctxt "KeyWords"
 msgid "Delete"
 msgstr "Delete"
 
-#: ui\key-words.slint:108
+#: ui/key-words.slint:108
 msgctxt "KeyWords"
 msgid "Home"
 msgstr "Home"
 
-#: ui\key-words.slint:109
+#: ui/key-words.slint:109
 msgctxt "KeyWords"
 msgid "End"
 msgstr "End"
 
-#: ui\key-words.slint:110
+#: ui/key-words.slint:110
 msgctxt "KeyWords"
 msgid "Page Up"
 msgstr "Page Up"
 
-#: ui\key-words.slint:111
+#: ui/key-words.slint:111
 msgctxt "KeyWords"
 msgid "Page Down"
 msgstr "Page Down"
 
-#: ui\key-words.slint:112
+#: ui/key-words.slint:112
 msgctxt "KeyWords"
 msgid "Up Arrow"
 msgstr "Seta para cima"
 
-#: ui\key-words.slint:113
+#: ui/key-words.slint:113
 msgctxt "KeyWords"
 msgid "Down Arrow"
 msgstr "Seta para baixo"
 
-#: ui\key-words.slint:114
+#: ui/key-words.slint:114
 msgctxt "KeyWords"
 msgid "Left Arrow"
 msgstr "Seta para a esquerda"
 
-#: ui\key-words.slint:115
+#: ui/key-words.slint:115
 msgctxt "KeyWords"
 msgid "Right Arrow"
 msgstr "Seta para a direita"
 
-#: ui\key-words.slint:116
+#: ui/key-words.slint:116
 msgctxt "KeyWords"
 msgid "Print Screen"
 msgstr "Print Screen"
 
-#: ui\key-words.slint:117
+#: ui/key-words.slint:117
 msgctxt "KeyWords"
 msgid "Plus"
 msgstr "Mais"
 
-#: ui\key-words.slint:118
+#: ui/key-words.slint:118
 msgctxt "KeyWords"
 msgid "App"
 msgstr "Aplicação"
 
-#: ui\key-words.slint:119
+#: ui/key-words.slint:119
 msgctxt "KeyWords"
 msgid "Hosts"
 msgstr "Servidores"
 
-#: ui\key-words.slint:120
+#: ui/key-words.slint:120
 msgctxt "KeyWords"
 msgid "Tabs"
 msgstr "Separadores"
 
-#: ui\key-words.slint:121
+#: ui/key-words.slint:121
 msgctxt "KeyWords"
 msgid "Panes"
 msgstr "Painéis"
 
-#: ui\key-words.slint:122
+#: ui/key-words.slint:122
 msgctxt "KeyWords"
 msgid "Terminal"
 msgstr "Terminal"
 
-#: ui\key-words.slint:123
+#: ui/key-words.slint:123
 msgctxt "KeyWords"
 msgid "Files"
 msgstr "Ficheiros"
 
-#: ui\key-words.slint:124
+#: ui/key-words.slint:124
 msgctxt "KeyWords"
 msgid "AI Assist"
 msgstr "Assistente IA"
 
-#: ui\key-words.slint:125
+#: ui/key-words.slint:125
 msgctxt "KeyWords"
 msgid "Help window"
 msgstr "Janela de ajuda"
 
-#: ui\key-words.slint:126
+#: ui/key-words.slint:126
 msgctxt "KeyWords"
 msgid "The system keeps combinations with the Windows or Super key for itself."
 msgstr "O sistema guarda para si as combinações com a tecla Windows ou Super."
 
-#: ui\key-words.slint:127
+#: ui/key-words.slint:127
 msgctxt "KeyWords"
 msgid "Ctrl+Alt+Delete always goes to the system."
 msgstr "Ctrl+Alt+Delete vai sempre para o sistema."
 
-#: ui\key-words.slint:128
+#: ui/key-words.slint:128
 msgctxt "KeyWords"
 msgid "Print Screen belongs to the system's screenshots."
 msgstr "Print Screen pertence às capturas de ecrã do sistema."
 
-#: ui\key-words.slint:129
+#: ui/key-words.slint:129
 msgctxt "KeyWords"
 msgid "The system uses these keys to switch, close or open windows."
 msgstr "O sistema usa estas teclas para mudar, fechar ou abrir janelas."
 
-#: ui\key-words.slint:130
+#: ui/key-words.slint:130
 msgctxt "KeyWords"
 msgid "On Linux these keys switch to a text console."
 msgstr "No Linux, estas teclas mudam para uma consola de texto."
 
-#: ui\key-words.slint:131
+#: ui/key-words.slint:131
 msgctxt "KeyWords"
 msgid "Linux desktops use these keys themselves."
 msgstr "Os ambientes de trabalho Linux usam estas teclas."
 
-#: ui\key-words.slint:132
+#: ui/key-words.slint:132
 msgctxt "KeyWords"
 msgid "A key that types needs Ctrl or Alt with it."
 msgstr "Uma tecla que escreve precisa de Ctrl ou Alt com ela."
 
-#: ui\nav-words.slint:7
+#: ui/nav-words.slint:7
 msgctxt "NavWords"
 msgid "General"
 msgstr "Geral"
 
-#: ui\nav-words.slint:8
+#: ui/nav-words.slint:8
 msgctxt "NavWords"
 msgid "Connections"
 msgstr "Ligações"
 
-#: ui\nav-words.slint:9
+#: ui/nav-words.slint:9
 msgctxt "NavWords"
 msgid "Tools"
 msgstr "Ferramentas"
 
-#: ui\nav-words.slint:10
+#: ui/nav-words.slint:10
 msgctxt "NavWords"
 msgid "Data"
 msgstr "Dados"
 
-#: ui\nav-words.slint:11
+#: ui/nav-words.slint:11
 msgctxt "NavWords"
 msgid "Security"
 msgstr "Segurança"
 
-#: ui\nav-words.slint:12
+#: ui/nav-words.slint:12
 msgctxt "NavWords"
 msgid "App"
 msgstr "Aplicação"
@@ -6616,267 +6604,267 @@ msgctxt "NavWords"
 msgid "The words terminals colour: profiles, their rules, and how they look."
 msgstr "As palavras que os terminais colorem: perfis, as suas regras e o seu aspeto."
 
-#: ui\nav-words.slint:13
+#: ui/nav-words.slint:13
 msgctxt "NavWords"
 msgid "Keyboard shortcuts"
 msgstr "Atalhos de teclado"
 
-#: ui\nav-words.slint:14
+#: ui/nav-words.slint:14
 msgctxt "NavWords"
 msgid "Session logs"
 msgstr "Registos de sessões"
 
-#: ui\nav-words.slint:15
+#: ui/nav-words.slint:15
 msgctxt "NavWords"
 msgid "Password managers"
 msgstr "Gestores de palavras-passe"
 
-#: ui\nav-words.slint:16
+#: ui/nav-words.slint:16
 msgctxt "NavWords"
 msgid "About"
 msgstr "Acerca"
 
-#: ui\nav-words.slint:17
+#: ui/nav-words.slint:17
 msgctxt "NavWords"
 msgid "AI Assist"
 msgstr "Assistente IA"
 
-#: ui\nav-words.slint:17
+#: ui/nav-words.slint:17
 msgctxt "NavWords"
 msgid "Language, colours, text size, motion, and what closing the window does."
 msgstr "Idioma, cores, tamanho do texto, movimento e o que faz fechar a janela."
 
-#: ui\nav-words.slint:18
+#: ui/nav-words.slint:18
 msgctxt "NavWords"
 msgid "Font, cursor, pasting, links and words. Snippets have no settings of their own. Keys are on Keyboard shortcuts."
 msgstr "Tipo de letra, cursor, colar, ligações e palavras. Os excertos não têm definições próprias. As teclas estão em Atalhos de teclado."
 
-#: ui\nav-words.slint:19
+#: ui/nav-words.slint:19
 msgctxt "NavWords"
 msgid "Every key that starts an action, and the keys you gave them."
 msgstr "Todas as teclas que iniciam uma ação, e as teclas que lhes deu."
 
-#: ui\nav-words.slint:20
+#: ui/nav-words.slint:20
 msgctxt "NavWords"
 msgid "The list of hosts: which ones answer, importing and exporting."
 msgstr "A lista de servidores: quais respondem, importar e exportar."
 
-#: ui\nav-words.slint:21
+#: ui/nav-words.slint:21
 msgctxt "NavWords"
 msgid "How connections are made. SSH keys are kept in the vault, as the Keys page shows."
 msgstr "Como as ligações são feitas. As chaves SSH ficam no cofre, como mostra a página Chaves."
 
-#: ui\nav-words.slint:22
+#: ui/nav-words.slint:22
 msgctxt "NavWords"
 msgid "Copying files to and from hosts."
 msgstr "Copiar ficheiros de e para os servidores."
 
-#: ui\nav-words.slint:23
+#: ui/nav-words.slint:23
 msgctxt "NavWords"
 msgid "Who may reach forwarded ports, and starting saved forwards."
 msgstr "Quem pode chegar às portas reencaminhadas, e iniciar reencaminhamentos guardados."
 
-#: ui\nav-words.slint:24
+#: ui/nav-words.slint:24
 msgctxt "NavWords"
 msgid "Which network tools may be used."
 msgstr "Que ferramentas de rede podem ser usadas."
 
-#: ui\nav-words.slint:25
+#: ui/nav-words.slint:25
 msgctxt "NavWords"
 msgid "Small servers this computer can run for others."
 msgstr "Pequenos servidores que este computador pode correr para outros."
 
-#: ui\nav-words.slint:26
+#: ui/nav-words.slint:26
 msgctxt "NavWords"
 msgid "Whether the connections you open and the commands you type are remembered."
 msgstr "Se as ligações que abre e os comandos que escreve são lembrados."
 
-#: ui\nav-words.slint:27
+#: ui/nav-words.slint:27
 msgctxt "NavWords"
 msgid "Saving what sessions show, and how long session logs are kept."
 msgstr "Guardar o que as sessões mostram, e quanto tempo os registos de sessões são mantidos."
 
-#: ui\nav-words.slint:28
+#: ui/nav-words.slint:28
 msgctxt "NavWords"
 msgid "Where passwords and the SSH keys of the Keys page are kept, and how it locks."
 msgstr "Onde ficam as palavras-passe e as chaves SSH da página Chaves, e como se bloqueia."
 
-#: ui\nav-words.slint:29
+#: ui/nav-words.slint:29
 msgctxt "NavWords"
 msgid "What AI programs may do through Shellglow."
 msgstr "O que os programas de IA podem fazer através do Shellglow."
 
-#: ui\nav-words.slint:30
+#: ui/nav-words.slint:30
 msgctxt "NavWords"
 msgid "Suggestions and remarks in the terminal from your own AI apps."
 msgstr "Sugestões e observações no terminal das suas próprias aplicações de IA."
 
-#: ui\nav-words.slint:31
+#: ui/nav-words.slint:31
 msgctxt "NavWords"
 msgid "New versions of Shellglow."
 msgstr "Novas versões do Shellglow."
 
-#: ui\pages.slint:1093
+#: ui/pages.slint:1093
 msgctxt "ShortcutsPage"
 msgid "Find an action or keys"
 msgstr "Procurar uma ação ou teclas"
 
-#: ui\pages.slint:1094
+#: ui/pages.slint:1094
 msgctxt "ShortcutsPage"
 msgid "Reset all"
 msgstr "Repor tudo"
 
-#: ui\pages.slint:1096
+#: ui/pages.slint:1096
 msgctxt "ShortcutsPage"
 msgid "Your organisation manages keyboard shortcuts: they can't be changed here."
 msgstr "A sua organização gere os atalhos de teclado: não podem ser alterados aqui."
 
-#: ui\pages.slint:1097
+#: ui/pages.slint:1097
 msgctxt "ShortcutsPage"
 msgid "No action has those words or keys."
 msgstr "Nenhuma ação tem essas palavras ou teclas."
 
-#: ui\pages.slint:1138
+#: ui/pages.slint:1138
 msgctxt "ShortcutsPage"
 msgid "None"
 msgstr "Nenhum"
 
-#: ui\pages.slint:1145
+#: ui/pages.slint:1145
 msgctxt "ShortcutsPage"
 msgid "Change"
 msgstr "Alterar"
 
-#: ui\pages.slint:1146
+#: ui/pages.slint:1146
 msgctxt "ShortcutsPage"
 msgid "Remove"
 msgstr "Remover"
 
-#: ui\pages.slint:1147
+#: ui/pages.slint:1147
 msgctxt "ShortcutsPage"
 msgid "Reset"
 msgstr "Repor"
 
-#: ui\hosts.slint:96
+#: ui/hosts.slint:96
 msgctxt "HostsPage"
 msgid "Hide grouped"
 msgstr "Ocultar agrupados"
 
-#: ui\app.slint:1223
+#: ui/app.slint:1223
 msgctxt "App"
 msgid "Install Proton Pass's program"
 msgstr "Instalar o programa do Proton Pass"
 
-#: ui\app.slint:1228
+#: ui/app.slint:1228
 msgctxt "App"
 msgid "Shellglow reads Proton Pass through Proton's own command-line program, pass-cli, which isn't installed on this computer, or isn't where Shellglow looks."
 msgstr "O Shellglow lê o Proton Pass através do programa de linha de comandos da própria Proton, o pass-cli, que não está instalado neste computador, ou não está onde o Shellglow procura."
 
-#: ui\app.slint:1229
+#: ui/app.slint:1229
 msgctxt "App"
 msgid "Proton's installation page has the steps. This is its command for this computer:"
 msgstr "A página de instalação da Proton tem os passos. Este é o comando dela para este computador:"
 
-#: ui\app.slint:1237
+#: ui/app.slint:1237
 msgctxt "App"
 msgid "Command"
 msgstr "Comando"
 
-#: ui\app.slint:1248
+#: ui/app.slint:1248
 msgctxt "App"
 msgid "Install it for me runs that command in a new terminal tab, where you see everything it does and answer anything it asks. Shellglow checks again when it ends."
 msgstr "Instalar por mim executa esse comando num novo separador de terminal, onde vê tudo o que ele faz e responde ao que ele perguntar. O Shellglow volta a verificar quando ele terminar."
 
-#: ui\app.slint:1253
+#: ui/app.slint:1253
 msgctxt "App"
 msgid "Installation page"
 msgstr "Página de instalação"
 
-#: ui\app.slint:1254
+#: ui/app.slint:1254
 msgctxt "App"
 msgid "Copy the command"
 msgstr "Copiar o comando"
 
-#: ui\app.slint:1260
+#: ui/app.slint:1260
 msgctxt "App"
 msgid "Close"
 msgstr "Fechar"
 
-#: ui\app.slint:1261
+#: ui/app.slint:1261
 msgctxt "App"
 msgid "Check again"
 msgstr "Verificar de novo"
 
-#: ui\app.slint:1262
+#: ui/app.slint:1262
 msgctxt "App"
 msgid "Install it for me"
 msgstr "Instalar por mim"
 
-#: ui\api.slint:711
+#: ui/api.slint:711
 msgctxt "Words"
 msgid "Moved {} to {}"
 msgstr "{} passou para {}"
 
-#: ui\api.slint:712
+#: ui/api.slint:712
 msgctxt "Words"
 msgid "Moved {} out of its group"
 msgstr "{} saiu do seu grupo"
 
-#: ui\api.slint:714
+#: ui/api.slint:714
 msgctxt "Words"
 msgid "Install"
 msgstr "Instalar"
 
-#: ui\api.slint:715
+#: ui/api.slint:715
 msgctxt "Words"
 msgid "Download and run Proton's installer?"
 msgstr "Descarregar e executar o instalador da Proton?"
 
-#: ui\api.slint:716
+#: ui/api.slint:716
 msgctxt "Words"
 msgid "Shellglow opens a terminal tab on this computer and runs the command shown in it. That command downloads Proton's installer from proton.me and runs it with your account's rights. You see everything it does there and answer anything it asks."
 msgstr "O Shellglow abre um separador de terminal neste computador e executa nele o comando mostrado. Esse comando descarrega o instalador da Proton a partir de proton.me e executa-o com os direitos da sua conta. Vê lá tudo o que ele faz e responde ao que ele perguntar."
 
-#: ui\api.slint:717
+#: ui/api.slint:717
 msgctxt "Words"
 msgid "Download and install"
 msgstr "Descarregar e instalar"
 
-#: ui\api.slint:718
+#: ui/api.slint:718
 msgctxt "Words"
 msgid "Looking for pass-cli…"
 msgstr "À procura do pass-cli…"
 
-#: ui\api.slint:719
+#: ui/api.slint:719
 msgctxt "Words"
 msgid "pass-cli still isn't found. If the installer put it somewhere else, add that folder to your PATH, then check again."
 msgstr "O pass-cli ainda não foi encontrado. Se o instalador o pôs noutro sítio, acrescente essa pasta ao seu PATH e volte a verificar."
 
-#: ui\api.slint:720
+#: ui/api.slint:720
 msgctxt "Words"
 msgid "pass-cli is installed. Sign in with pass-cli login in a terminal, then Proton Pass is ready."
 msgstr "O pass-cli está instalado. Inicie sessão com pass-cli login num terminal e o Proton Pass fica pronto."
 
-#: ui\api.slint:721
+#: ui/api.slint:721
 msgctxt "Words"
 msgid "There is no terminal on this computer to run the installer in."
 msgstr "Não há neste computador um terminal onde executar o instalador."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "It now signs in the way {} does."
 msgstr "Agora inicia sessão da mesma forma que {}."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "It now goes through {}'s jump host."
 msgstr "Agora passa pelo servidor intermédio de {}."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "It now connects through {}'s proxy."
 msgstr "Agora liga-se através do proxy de {}."
 
-#: ui\api.slint
+#: ui/api.slint
 msgctxt "Words"
 msgid "Proton Pass is installed and signed in: it is ready."
 msgstr "O Proton Pass está instalado e com sessão iniciada: está pronto."
@@ -7339,3 +7327,729 @@ msgstr "A sua organização só permite alguns programas de IA, por isso os outr
 msgctxt "PlainWords"
 msgid "your organisation doesn't allow this program to use AI access"
 msgstr "a sua organização não permite que este programa use o acesso de IA"
+
+#: ui/api.slint:895
+msgctxt "Words"
+msgid "Encrypted ({})"
+msgstr "Encriptado ({})"
+
+#: ui/api.slint:896
+msgctxt "Words"
+msgid "Through an SSH tunnel"
+msgstr "Através de um túnel SSH"
+
+#: ui/api.slint:897
+msgctxt "Words"
+msgid "Not encrypted"
+msgstr "Não encriptado"
+
+#: ui/api.slint:898
+msgctxt "Words"
+msgid "About this connection"
+msgstr "Acerca desta ligação"
+
+#: ui/api.slint:899
+msgctxt "Words"
+msgid "Protocol: {}"
+msgstr "Protocolo: {}"
+
+#: ui/api.slint:900
+msgctxt "Words"
+msgid "Not connected."
+msgstr "Sem ligação."
+
+#: ui/api.slint:901
+msgctxt "Words"
+msgid "You signed in before the remote computer showed anything (Network Level Authentication)."
+msgstr "Iniciou sessão antes de o computador remoto mostrar o que quer que fosse (Autenticação ao Nível da Rede)."
+
+#: ui/api.slint:902
+msgctxt "Words"
+msgid "The remote computer showed its own sign-in screen: Network Level Authentication was not used."
+msgstr "O computador remoto mostrou o seu próprio ecrã de início de sessão: a Autenticação ao Nível da Rede não foi usada."
+
+#: ui/api.slint:903
+msgctxt "Words"
+msgid "Certificate fingerprint (SHA-256): {}"
+msgstr "Impressão digital do certificado (SHA-256): {}"
+
+#: ui/api.slint:904
+msgctxt "Words"
+msgid "You accepted this certificate yourself. Shellglow warns you if it ever changes."
+msgstr "Foi o próprio utilizador a aceitar este certificado. O Shellglow avisa se alguma vez mudar."
+
+#: ui/api.slint:905
+msgctxt "Words"
+msgid "An authority this computer trusts vouches for this certificate."
+msgstr "Uma autoridade em que este computador confia garante este certificado."
+
+#: ui/api.slint:906
+msgctxt "Words"
+msgid "Remote screen: {}"
+msgstr "Ecrã remoto: {}"
+
+#: ui/api.slint:907
+msgctxt "Words"
+msgid "Remote computer calls itself: {}"
+msgstr "O computador remoto identifica-se como: {}"
+
+#: ui/api.slint:908
+msgctxt "Words"
+msgid "Connected for {}"
+msgstr "Ligado há {}"
+
+#: ui/api.slint:909
+msgctxt "Words"
+msgid "Clipboard: not shared"
+msgstr "Área de transferência: não partilhada"
+
+#: ui/api.slint:910
+msgctxt "Words"
+msgid "Clipboard: from here to the remote computer"
+msgstr "Área de transferência: daqui para o computador remoto"
+
+#: ui/api.slint:911
+msgctxt "Words"
+msgid "Clipboard: from the remote computer to here"
+msgstr "Área de transferência: do computador remoto para aqui"
+
+#: ui/api.slint:912
+msgctxt "Words"
+msgid "Clipboard: both ways"
+msgstr "Área de transferência: nos dois sentidos"
+
+#: ui/api.slint:913
+msgctxt "Words"
+msgid "Send Ctrl+Alt+Del"
+msgstr "Enviar Ctrl+Alt+Del"
+
+#: ui/api.slint:914
+msgctxt "Words"
+msgid "Send the Windows key"
+msgstr "Enviar a tecla Windows"
+
+#: ui/api.slint:915
+msgctxt "Words"
+msgid "Send Alt+Tab"
+msgstr "Enviar Alt+Tab"
+
+#: ui/api.slint:916
+msgctxt "Words"
+msgid "Send Alt+F4"
+msgstr "Enviar Alt+F4"
+
+#: ui/api.slint:917
+msgctxt "Words"
+msgid "Send Ctrl+Esc"
+msgstr "Enviar Ctrl+Esc"
+
+#: ui/api.slint:918
+msgctxt "Words"
+msgid "Send Ctrl+Shift+Esc"
+msgstr "Enviar Ctrl+Shift+Esc"
+
+#: ui/api.slint:919
+msgctxt "Words"
+msgid "Send Print Screen"
+msgstr "Enviar Print Screen"
+
+#: ui/api.slint:920
+msgctxt "Words"
+msgid "Keep the Windows key for this computer"
+msgstr "Manter a tecla Windows para este computador"
+
+#: ui/api.slint:921
+msgctxt "Words"
+msgid "Remote desktop: full screen"
+msgstr "Ambiente de trabalho remoto: ecrã inteiro"
+
+#: ui/api.slint:922
+msgctxt "Words"
+msgid "Remote desktop: fit the pane"
+msgstr "Ambiente de trabalho remoto: ajustar ao painel"
+
+#: ui/api.slint:923
+msgctxt "Words"
+msgid "Remote desktop: actual size"
+msgstr "Ambiente de trabalho remoto: tamanho real"
+
+#: ui/api.slint:924
+msgctxt "Words"
+msgid "Remote desktop: stretch to the pane"
+msgstr "Ambiente de trabalho remoto: esticar até ao painel"
+
+#: ui/api.slint:925
+msgctxt "Words"
+msgid "Remote desktop: only look"
+msgstr "Ambiente de trabalho remoto: só ver"
+
+#: ui/api.slint:926
+msgctxt "Words"
+msgid "Remote desktop: about this connection"
+msgstr "Ambiente de trabalho remoto: acerca desta ligação"
+
+#: ui/api.slint:927
+msgctxt "Words"
+msgid "Remote desktop: connect again"
+msgstr "Ambiente de trabalho remoto: ligar de novo"
+
+#: ui/api.slint:928
+msgctxt "Words"
+msgid "Remote desktop: disconnect"
+msgstr "Ambiente de trabalho remoto: desligar"
+
+#: ui/api.slint:929
+msgctxt "Words"
+msgid "Remote desktop: send Ctrl+Alt+Del"
+msgstr "Ambiente de trabalho remoto: enviar Ctrl+Alt+Del"
+
+#: ui/api.slint:930
+msgctxt "Words"
+msgid "Remote desktop: send the clipboard"
+msgstr "Ambiente de trabalho remoto: enviar a área de transferência"
+
+#: ui/api.slint:931
+msgctxt "Words"
+msgid "Remote screen as large as the pane"
+msgstr "Ecrã remoto do tamanho do painel"
+
+#: ui/api.slint:932
+msgctxt "Words"
+msgid "Save this host first: a fixed screen size is kept with it."
+msgstr "Guarde primeiro este servidor: um tamanho de ecrã fixo é guardado com ele."
+
+#: ui/api.slint:933
+msgctxt "Words"
+msgid "A screen size is two numbers, such as 1920x1080, or nothing."
+msgstr "Um tamanho de ecrã são dois números, como 1920x1080, ou nada."
+
+#: ui/api.slint:934
+msgctxt "Words"
+msgid "Disconnect from {}?"
+msgstr "Desligar de {}?"
+
+#: ui/api.slint:935
+msgctxt "Words"
+msgid "The remote desktop session ends. What is open on the remote computer stays as the server decides."
+msgstr "A sessão de ambiente de trabalho remoto termina. O que está aberto no computador remoto fica como o servidor decidir."
+
+#: ui/desktop.slint:41
+msgctxt "DeskPane"
+msgid "About this connection"
+msgstr "Acerca desta ligação"
+
+#: ui/desktop.slint:45
+msgctxt "DeskPane"
+msgid "Keys go to the remote computer · {} gives them back"
+msgstr "As teclas vão para o computador remoto · {} devolve-as"
+
+#: ui/desktop.slint:45
+msgctxt "DeskPane"
+msgid "Keys go to the remote computer"
+msgstr "As teclas vão para o computador remoto"
+
+#: ui/desktop.slint:49
+msgctxt "DeskPane"
+msgid "Only looking"
+msgstr "Só a ver"
+
+#: ui/desktop.slint:54
+msgctxt "DeskPane"
+msgid "Give the keyboard back"
+msgstr "Devolver o teclado"
+
+#: ui/desktop.slint:54
+msgctxt "DeskPane"
+msgid "Send keys to the remote computer"
+msgstr "Enviar as teclas para o computador remoto"
+
+#: ui/desktop.slint:57
+msgctxt "DeskPane"
+msgid "Send special keys"
+msgstr "Enviar teclas especiais"
+
+#: ui/desktop.slint:58
+msgctxt "DeskPane"
+msgid "Clipboard: turned off by your organisation"
+msgstr "Área de transferência: desligada pela sua organização"
+
+#: ui/desktop.slint:58
+msgctxt "DeskPane"
+msgid "Clipboard"
+msgstr "Área de transferência"
+
+#: ui/desktop.slint:59
+msgctxt "DeskPane"
+msgid "Only look: send nothing"
+msgstr "Só ver: não enviar nada"
+
+#: ui/desktop.slint:61
+msgctxt "DeskPane"
+msgid "Fit the pane"
+msgstr "Ajustar ao painel"
+
+#: ui/desktop.slint:62
+msgctxt "DeskPane"
+msgid "Actual size"
+msgstr "Tamanho real"
+
+#: ui/desktop.slint:63
+msgctxt "DeskPane"
+msgid "Scaling and resolution ({})"
+msgstr "Escala e resolução ({})"
+
+#: ui/desktop.slint:64
+msgctxt "DeskPane"
+msgid "Leave full screen"
+msgstr "Sair do ecrã inteiro"
+
+#: ui/desktop.slint:64
+msgctxt "DeskPane"
+msgid "Full screen"
+msgstr "Ecrã inteiro"
+
+#: ui/desktop.slint:66
+msgctxt "DeskPane"
+msgid "Connect again"
+msgstr "Ligar de novo"
+
+#: ui/desktop.slint:67
+msgctxt "DeskPane"
+msgid "Disconnect"
+msgstr "Desligar"
+
+#: ui/desktop.slint:68
+msgctxt "DeskPane"
+msgid "Settings of this desktop"
+msgstr "Definições deste ambiente de trabalho"
+
+#: ui/desktop.slint:108
+msgctxt "DeskPane"
+msgid "Remote desktop {}"
+msgstr "Ambiente de trabalho remoto {}"
+
+#: ui/hosts.slint:416
+msgctxt "HostSheet"
+msgid "Open in"
+msgstr "Abrir em"
+
+#: ui/hosts.slint:416 ui/hosts.slint:422 ui/hosts.slint:423 ui/hosts.slint:428
+#: ui/hosts.slint:416 ui/hosts.slint:422 ui/hosts.slint:423 ui/hosts.slint:428
+msgctxt "HostSheet"
+msgid "As Settings say"
+msgstr "Como indicam as Definições"
+
+#: ui/hosts.slint:416
+msgctxt "HostSheet"
+msgid "A Shellglow tab"
+msgstr "Um separador do Shellglow"
+
+#: ui/hosts.slint:416
+msgctxt "HostSheet"
+msgid "The system's program"
+msgstr "O programa do sistema"
+
+#: ui/hosts.slint:417
+msgctxt "HostSheet"
+msgid "Remote screen size"
+msgstr "Tamanho do ecrã remoto"
+
+#: ui/hosts.slint:417
+msgctxt "HostSheet"
+msgid "As Settings say, or 1920x1080"
+msgstr "Como indicam as Definições, ou 1920x1080"
+
+#: ui/hosts.slint:421
+msgctxt "HostSheet"
+msgid "Domain"
+msgstr "Domínio"
+
+#: ui/hosts.slint:421
+msgctxt "HostSheet"
+msgid "None: an account of that computer"
+msgstr "Nenhum: uma conta desse computador"
+
+#: ui/hosts.slint:422
+msgctxt "HostSheet"
+msgid "32-bit"
+msgstr "32 bits"
+
+#: ui/hosts.slint:422
+msgctxt "HostSheet"
+msgid "24-bit"
+msgstr "24 bits"
+
+#: ui/hosts.slint:422
+msgctxt "HostSheet"
+msgid "16-bit"
+msgstr "16 bits"
+
+#: ui/hosts.slint:423
+msgctxt "HostSheet"
+msgid "Quality"
+msgstr "Qualidade"
+
+#: ui/hosts.slint:423
+msgctxt "HostSheet"
+msgid "Best"
+msgstr "Melhor"
+
+#: ui/hosts.slint:423
+msgctxt "HostSheet"
+msgid "Balanced"
+msgstr "Equilibrada"
+
+#: ui/hosts.slint:423
+msgctxt "HostSheet"
+msgid "Low bandwidth"
+msgstr "Largura de banda reduzida"
+
+#: ui/hosts.slint:425
+msgctxt "HostSheet"
+msgid "Use every monitor of this computer"
+msgstr "Usar todos os monitores deste computador"
+
+#: ui/hosts.slint:428
+msgctxt "HostSheet"
+msgid "Millions of colours"
+msgstr "Milhões de cores"
+
+#: ui/hosts.slint:428
+msgctxt "HostSheet"
+msgid "Thousands of colours"
+msgstr "Milhares de cores"
+
+#: ui/hosts.slint:428
+msgctxt "HostSheet"
+msgid "256 colours"
+msgstr "256 cores"
+
+#: ui/hosts.slint:429
+msgctxt "HostSheet"
+msgid "Encoding"
+msgstr "Codificação"
+
+#: ui/hosts.slint:429
+msgctxt "HostSheet"
+msgid "Automatic"
+msgstr "Automática"
+
+#: ui/key-words.slint:126
+msgctxt "KeyWords"
+msgid "Remote desktops"
+msgstr "Ambientes de trabalho remotos"
+
+#: ui/key-words.slint:127
+msgctxt "KeyWords"
+msgid "Give the keyboard back"
+msgstr "Devolver o teclado"
+
+#: ui/key-words.slint:128
+msgctxt "KeyWords"
+msgid "Takes the keyboard away from a remote desktop, so keys work in Shellglow again. A click on the desktop gives it back."
+msgstr "Retira o teclado a um ambiente de trabalho remoto, para as teclas voltarem a funcionar no Shellglow. Um clique no ambiente de trabalho devolve-lho."
+
+#: ui/key-words.slint:129
+msgctxt "KeyWords"
+msgid "Full screen"
+msgstr "Ecrã inteiro"
+
+#: ui/key-words.slint:130
+msgctxt "KeyWords"
+msgid "Shows the remote desktop over the whole screen, or brings the window back."
+msgstr "Mostra o ambiente de trabalho remoto em todo o ecrã, ou traz a janela de volta."
+
+#: ui/key-words.slint:131
+msgctxt "KeyWords"
+msgid "Send Ctrl+Alt+Del"
+msgstr "Enviar Ctrl+Alt+Del"
+
+#: ui/key-words.slint:132
+msgctxt "KeyWords"
+msgid "Sends Ctrl+Alt+Del to the remote computer. This computer never sees it."
+msgstr "Envia Ctrl+Alt+Del para o computador remoto. Este computador nunca o vê."
+
+#: ui/nav-words.slint:23
+msgctxt "NavWords"
+msgid "RDP and VNC: where they open, what protects them, the clipboard and the picture."
+msgstr "RDP e VNC: onde abrem, o que os protege, a área de transferência e a imagem."
+
+#: ui/pane.slint:56 ui/pane.slint:82
+msgctxt "PaneFrame"
+msgid "Close"
+msgstr "Fechar"
+
+#: ui/pane.slint:81
+msgctxt "PaneFrame"
+msgid "Connect again"
+msgstr "Ligar de novo"
+
+#: ui/setting-words.slint:114
+msgctxt "SettingWords"
+msgid "Remote desktops"
+msgstr "Ambientes de trabalho remotos"
+
+#: ui/setting-words.slint:115
+msgctxt "SettingWords"
+msgid "Open RDP and VNC in"
+msgstr "Abrir RDP e VNC em"
+
+#: ui/setting-words.slint:116
+msgctxt "SettingWords"
+msgid "Where remote desktops open: in a tab, with Shellglow's own client, or in the system's program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself."
+msgstr "Onde abrem os ambientes de trabalho remotos: num separador, com o cliente do próprio Shellglow, ou no programa do sistema (Ligação ao Ambiente de Trabalho Remoto, FreeRDP, um visualizador VNC). Um servidor pode escolher por si."
+
+#: ui/setting-words.slint:117
+msgctxt "SettingWords"
+msgid "In a Shellglow tab"
+msgstr "Num separador do Shellglow"
+
+#: ui/setting-words.slint:118
+msgctxt "SettingWords"
+msgid "The system's program"
+msgstr "O programa do sistema"
+
+#: ui/setting-words.slint:119
+msgctxt "SettingWords"
+msgid "Require encryption"
+msgstr "Exigir encriptação"
+
+#: ui/setting-words.slint:120
+msgctxt "SettingWords"
+msgid "Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC."
+msgstr "Recusa um ambiente de trabalho remoto que não esteja encriptado nem seja alcançado através de SSH. O RDP está sempre encriptado; isto diz respeito ao VNC."
+
+#: ui/setting-words.slint:121
+msgctxt "SettingWords"
+msgid "Require sign-in before the session (NLA)"
+msgstr "Exigir início de sessão antes da sessão (NLA)"
+
+#: ui/setting-words.slint:122
+msgctxt "SettingWords"
+msgid "Refuses RDP servers that only sign in on their own screen, after the session has started."
+msgstr "Recusa servidores RDP que só iniciam sessão no seu próprio ecrã, depois de a sessão ter começado."
+
+#: ui/setting-words.slint:123
+msgctxt "SettingWords"
+msgid "Only certificates this computer trusts"
+msgstr "Só certificados em que este computador confia"
+
+#: ui/setting-words.slint:124
+msgctxt "SettingWords"
+msgid "Refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it."
+msgstr "Recusa um servidor RDP cujo certificado o sistema não reconhece como fidedigno, em vez de perguntar se o aceita."
+
+#: ui/setting-words.slint:125
+msgctxt "SettingWords"
+msgid "Clipboard with remote desktops"
+msgstr "Área de transferência com ambientes de trabalho remotos"
+
+#: ui/setting-words.slint:126
+msgctxt "SettingWords"
+msgid "Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures."
+msgstr "Em que sentido o texto copiado pode passar entre este computador e um ambiente de trabalho remoto. Só se partilha texto, nunca ficheiros nem imagens."
+
+#: ui/setting-words.slint:127
+msgctxt "SettingWords"
+msgid "To the remote computer"
+msgstr "Para o computador remoto"
+
+#: ui/setting-words.slint:128
+msgctxt "SettingWords"
+msgid "From the remote computer"
+msgstr "Do computador remoto"
+
+#: ui/setting-words.slint:129
+msgctxt "SettingWords"
+msgid "Both ways"
+msgstr "Nos dois sentidos"
+
+#: ui/setting-words.slint:130
+msgctxt "SettingWords"
+msgid "Show the remote screen"
+msgstr "Mostrar o ecrã remoto"
+
+#: ui/setting-words.slint:131
+msgctxt "SettingWords"
+msgid "How a remote screen is shown when it isn't the size of its pane."
+msgstr "Como se mostra um ecrã remoto quando não tem o tamanho do seu painel."
+
+#: ui/setting-words.slint:132
+msgctxt "SettingWords"
+msgid "Fit the pane"
+msgstr "Ajustar ao painel"
+
+#: ui/setting-words.slint:133
+msgctxt "SettingWords"
+msgid "Actual size"
+msgstr "Tamanho real"
+
+#: ui/setting-words.slint:134
+msgctxt "SettingWords"
+msgid "Stretch to fill"
+msgstr "Esticar para preencher"
+
+#: ui/setting-words.slint:135
+msgctxt "SettingWords"
+msgid "Remote screen size"
+msgstr "Tamanho do ecrã remoto"
+
+#: ui/setting-words.slint:136
+msgctxt "SettingWords"
+msgid "window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080."
+msgstr "window dá ao ecrã remoto o tamanho do seu painel e acompanha-o; ou um tamanho fixo, como 1920x1080."
+
+#: ui/setting-words.slint:137
+msgctxt "SettingWords"
+msgid "Reconnect remote desktops automatically"
+msgstr "Voltar a ligar os ambientes de trabalho remotos automaticamente"
+
+#: ui/setting-words.slint:138
+msgctxt "SettingWords"
+msgid "Connects again when a remote desktop's connection drops, waiting longer after each try."
+msgstr "Liga de novo quando a ligação de um ambiente de trabalho remoto cai, esperando mais tempo após cada tentativa."
+
+#: ui/setting-words.slint:139
+msgctxt "SettingWords"
+msgid "Remote desktop connection timeout"
+msgstr "Tempo limite de ligação a ambientes de trabalho remotos"
+
+#: ui/setting-words.slint:140
+msgctxt "SettingWords"
+msgid "How many seconds each step of connecting to a remote desktop may take."
+msgstr "Quantos segundos pode demorar cada passo da ligação a um ambiente de trabalho remoto."
+
+#: ui/setting-words.slint:141
+msgctxt "SettingWords"
+msgid "Ask before closing a connected desktop"
+msgstr "Perguntar antes de fechar um ambiente de trabalho ligado"
+
+#: ui/setting-words.slint:142
+msgctxt "SettingWords"
+msgid "Asks before a tab or pane with a connected remote desktop is closed."
+msgstr "Pergunta antes de fechar um separador ou painel com um ambiente de trabalho remoto ligado."
+
+#: ui/setting-words.slint:143
+msgctxt "SettingWords"
+msgid "Keep the Windows key on this computer"
+msgstr "Manter a tecla Windows neste computador"
+
+#: ui/setting-words.slint:144
+msgctxt "SettingWords"
+msgid "The Windows (or Super) key acts on this computer instead of being sent to the remote desktop."
+msgstr "A tecla Windows (ou Super) atua neste computador em vez de ser enviada para o ambiente de trabalho remoto."
+
+#: ui/setting-words.slint:145
+msgctxt "SettingWords"
+msgid "RDP colours"
+msgstr "Cores do RDP"
+
+#: ui/setting-words.slint:146
+msgctxt "SettingWords"
+msgid "How many colours an RDP server is asked for. Fewer needs less of the network."
+msgstr "Quantas cores se pedem a um servidor RDP. Menos cores exigem menos da rede."
+
+#: ui/setting-words.slint:147
+msgctxt "SettingWords"
+msgid "32-bit"
+msgstr "32 bits"
+
+#: ui/setting-words.slint:148
+msgctxt "SettingWords"
+msgid "24-bit"
+msgstr "24 bits"
+
+#: ui/setting-words.slint:149
+msgctxt "SettingWords"
+msgid "16-bit"
+msgstr "16 bits"
+
+#: ui/setting-words.slint:150
+msgctxt "SettingWords"
+msgid "RDP quality"
+msgstr "Qualidade do RDP"
+
+#: ui/setting-words.slint:151
+msgctxt "SettingWords"
+msgid "What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth."
+msgstr "O que se pede a um servidor RDP que desenhe: o fundo, as animações e as letras suavizadas custam largura de banda."
+
+#: ui/setting-words.slint:152
+msgctxt "SettingWords"
+msgid "Best"
+msgstr "Melhor"
+
+#: ui/setting-words.slint:153
+msgctxt "SettingWords"
+msgid "Balanced"
+msgstr "Equilibrada"
+
+#: ui/setting-words.slint:154
+msgctxt "SettingWords"
+msgid "Low bandwidth"
+msgstr "Largura de banda reduzida"
+
+#: ui/setting-words.slint:155
+msgctxt "SettingWords"
+msgid "VNC colours"
+msgstr "Cores do VNC"
+
+#: ui/setting-words.slint:156
+msgctxt "SettingWords"
+msgid "How many colours a VNC server is asked for. Fewer needs less of the network."
+msgstr "Quantas cores se pedem a um servidor VNC. Menos cores exigem menos da rede."
+
+#: ui/setting-words.slint:157
+msgctxt "SettingWords"
+msgid "Millions of colours"
+msgstr "Milhões de cores"
+
+#: ui/setting-words.slint:158
+msgctxt "SettingWords"
+msgid "Thousands of colours"
+msgstr "Milhares de cores"
+
+#: ui/setting-words.slint:159
+msgctxt "SettingWords"
+msgid "256 colours"
+msgstr "256 cores"
+
+#: ui/setting-words.slint:160
+msgctxt "SettingWords"
+msgid "VNC encoding"
+msgstr "Codificação do VNC"
+
+#: ui/setting-words.slint:161
+msgctxt "SettingWords"
+msgid "The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network."
+msgstr "A codificação de imagem pedida em primeiro lugar. Automática prefere a melhor compressão; Raw é a que dá menos trabalho numa rede local rápida."
+
+#: ui/setting-words.slint:162
+msgctxt "SettingWords"
+msgid "Automatic"
+msgstr "Automática"
+
+#: ui/setting-words.slint:163
+msgctxt "SettingWords"
+msgid "ZRLE"
+msgstr "ZRLE"
+
+#: ui/setting-words.slint:164
+msgctxt "SettingWords"
+msgid "TRLE"
+msgstr "TRLE"
+
+#: ui/setting-words.slint:165
+msgctxt "SettingWords"
+msgid "Hextile"
+msgstr "Hextile"
+
+#: ui/setting-words.slint:166
+msgctxt "SettingWords"
+msgid "Zlib"
+msgstr "Zlib"
+
+#: ui/setting-words.slint:167
+msgctxt "SettingWords"
+msgid "Raw"
+msgstr "Raw"

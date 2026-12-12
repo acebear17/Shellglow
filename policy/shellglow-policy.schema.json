@@ -567,6 +567,227 @@
       "title": "Window title suffix",
       "type": "string"
     },
+    "desktop.allow_clipboard": {
+      "default": true,
+      "description": "Allows clipboard text to be shared with a remote desktop at all. When off, nothing is copied either way.",
+      "examples": [
+        true
+      ],
+      "title": "Allow the clipboard with remote desktops",
+      "type": "boolean"
+    },
+    "desktop.allow_embedded_rdp": {
+      "default": true,
+      "description": "Allows Shellglow's own RDP client. When off, RDP hosts open in the system's program, if that is allowed.",
+      "examples": [
+        true
+      ],
+      "title": "Allow RDP in a tab",
+      "type": "boolean"
+    },
+    "desktop.allow_embedded_vnc": {
+      "default": true,
+      "description": "Allows Shellglow's own VNC client. When off, VNC hosts open in the system's program, if that is allowed.",
+      "examples": [
+        true
+      ],
+      "title": "Allow VNC in a tab",
+      "type": "boolean"
+    },
+    "desktop.allow_external_clients": {
+      "default": true,
+      "description": "Allows starting the system's own program for a remote desktop. Shellglow can't apply its remote desktop rules inside another program.",
+      "examples": [
+        true
+      ],
+      "title": "Allow the system's RDP and VNC programs",
+      "type": "boolean"
+    },
+    "desktop.allow_saved_passwords": {
+      "default": true,
+      "description": "Allows a remote desktop to sign in with a host's saved password. When off, the password is asked for each time and is not kept.",
+      "examples": [
+        true
+      ],
+      "title": "Allow saved passwords for remote desktops",
+      "type": "boolean"
+    },
+    "desktop.auto_reconnect": {
+      "default": true,
+      "description": "Connects again when a remote desktop's connection drops, waiting longer after each try.",
+      "examples": [
+        true
+      ],
+      "title": "Reconnect remote desktops automatically",
+      "type": "boolean"
+    },
+    "desktop.client": {
+      "default": "embedded",
+      "description": "Where remote desktops open: in a tab, with Shellglow's own client, or in the system's program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself.",
+      "enum": [
+        "embedded",
+        "system"
+      ],
+      "examples": [
+        "system"
+      ],
+      "title": "Open RDP and VNC in",
+      "type": "string"
+    },
+    "desktop.clipboard": {
+      "default": "off",
+      "description": "Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures.",
+      "enum": [
+        "off",
+        "to_remote",
+        "from_remote",
+        "both"
+      ],
+      "examples": [
+        "to_remote"
+      ],
+      "title": "Clipboard with remote desktops",
+      "type": "string"
+    },
+    "desktop.confirm_close": {
+      "default": true,
+      "description": "Asks before a tab or pane with a connected remote desktop is closed.",
+      "examples": [
+        true
+      ],
+      "title": "Ask before closing a connected desktop",
+      "type": "boolean"
+    },
+    "desktop.connect_timeout_seconds": {
+      "default": 20,
+      "description": "How many seconds each step of connecting to a remote desktop may take.",
+      "examples": [
+        20
+      ],
+      "maximum": 120,
+      "minimum": 5,
+      "title": "Remote desktop connection timeout",
+      "type": "integer"
+    },
+    "desktop.keep_windows_key_local": {
+      "default": false,
+      "description": "The Windows (or Super) key acts on this computer instead of being sent to the remote desktop.",
+      "examples": [
+        true
+      ],
+      "title": "Keep the Windows key on this computer",
+      "type": "boolean"
+    },
+    "desktop.rdp_color_depth": {
+      "default": "32",
+      "description": "How many colours an RDP server is asked for. Fewer needs less of the network.",
+      "enum": [
+        "32",
+        "24",
+        "16"
+      ],
+      "examples": [
+        "24"
+      ],
+      "title": "RDP colours",
+      "type": "string"
+    },
+    "desktop.rdp_quality": {
+      "default": "balanced",
+      "description": "What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth.",
+      "enum": [
+        "best",
+        "balanced",
+        "low"
+      ],
+      "examples": [
+        "low"
+      ],
+      "title": "RDP quality",
+      "type": "string"
+    },
+    "desktop.rdp_require_nla": {
+      "default": false,
+      "description": "Refuses RDP servers that only sign in on their own screen, after the session has started.",
+      "examples": [
+        true
+      ],
+      "title": "Require sign-in before the session (NLA)",
+      "type": "boolean"
+    },
+    "desktop.require_certificate_verification": {
+      "default": false,
+      "description": "Refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it.",
+      "examples": [
+        true
+      ],
+      "title": "Only certificates this computer trusts",
+      "type": "boolean"
+    },
+    "desktop.require_encryption": {
+      "default": false,
+      "description": "Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC.",
+      "examples": [
+        true
+      ],
+      "title": "Require encryption",
+      "type": "boolean"
+    },
+    "desktop.resolution": {
+      "default": "window",
+      "description": "window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080.",
+      "examples": [
+        "1920x1080"
+      ],
+      "maxLength": 4096,
+      "title": "Remote screen size",
+      "type": "string"
+    },
+    "desktop.scaling": {
+      "default": "fit",
+      "description": "How a remote screen is shown when it isn't the size of its pane.",
+      "enum": [
+        "fit",
+        "original",
+        "stretch"
+      ],
+      "examples": [
+        "original"
+      ],
+      "title": "Show the remote screen",
+      "type": "string"
+    },
+    "desktop.vnc_color_depth": {
+      "default": "true",
+      "description": "How many colours a VNC server is asked for. Fewer needs less of the network.",
+      "enum": [
+        "true",
+        "high",
+        "low"
+      ],
+      "examples": [
+        "high"
+      ],
+      "title": "VNC colours",
+      "type": "string"
+    },
+    "desktop.vnc_encoding": {
+      "default": "auto",
+      "description": "The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network.",
+      "enum": [
+        "auto",
+        "zrle",
+        "trle",
+        "hextile",
+        "zlib",
+        "raw"
+      ],
+      "examples": [
+        "zrle"
+      ],
+      "title": "VNC encoding",
+      "type": "string"
+    },
     "forwarding.allow_non_loopback_bind": {
       "default": false,
       "description": "Allows forwarded ports to listen on addresses other computers can reach.",

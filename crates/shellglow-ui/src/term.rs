@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Tabs, panes, keys, mouse and painting.
 
+use crate::content::{Closing, Content};
 use crate::dots::number;
 use crate::ui::{Ui, model, strings, with_ui};
 use crate::{DividerRow, MeterRow, PaneRow, PlainRow, TabRow};
@@ -175,6 +176,44 @@ impl Ui {
             self.refresh_panes();
         });
     }
+    /// A tab for something that isn't a terminal (see `content.rs`).
+    pub fn add_content_tab(self: &Rc<Self>, c: Rc<dyn Content>) {
+        let id = c.id().to_string();
+        let color = c.host().and_then(|h| self.core.host(&h)).map(|h| h.color).unwrap_or_default();
+        let title = c.title(self);
+        self.hold_content(c);
+        {
+            let mut st = self.state.borrow_mut();
+            let tab = Tab {
+                id: id.clone(),
+                title,
+                color,
+                pinned: false,
+                layout: Node::pane(&id),
+                active: id,
+                focus_mode: false,
+                unseen: false,
+                renamed: false,
+                blank: false,
+                win: 0,
+            };
+            let here = st.at(0);
+            let on_hosts = self.app.global::<crate::Api>().get_page() == "hosts";
+            match st.tabs.get_mut(here) {
+                Some(t) if t.blank && on_hosts => *t = tab,
+                _ => {
+                    st.tabs.push(tab);
+                    st.tab = st.tabs.len() - 1;
+                }
+            }
+        }
+        self.within(0, || {
+            self.api().set_page("terminal".into());
+            self.close_sheet();
+            self.refresh_tabs();
+            self.refresh_panes();
+        });
+    }
     pub fn open_in_tab(self: &Rc<Self>, host: &str) {
         match self.core.open_host(host, (100, 30)) {
             Ok(s) => self.add_tab(&s),
@@ -274,13 +313,24 @@ impl Ui {
                 let none = if t.blank { -1 } else { 3 };
                 // The mark stays while any session of the tab was used by an AI program.
                 let ai = t.layout.panes().iter().find_map(|p| self.core.session(p).and_then(|s| s.ai_user()));
+                // What isn't a terminal says its own icon and how it is.
+                let content = self.content(&t.active);
+                let icon = match &content {
+                    Some(c) => c.icon(),
+                    None if t.blank => "new",
+                    None => "terminal",
+                };
+                let state = match &content {
+                    Some(c) => number(&c.state()),
+                    None => self.core.session(&t.active).map_or(none, |s| number(&s.state())),
+                };
                 TabRow {
                     ai_used: ai.is_some(),
                     ai: ai.unwrap_or_default().into(),
                     id: t.id.as_str().into(),
                     title: t.title.as_str().into(),
-                    icon: if t.blank { "new" } else { "terminal" }.into(),
-                    state: self.core.session(&t.active).map_or(none, |s| number(&s.state())),
+                    icon: icon.into(),
+                    state,
                     active: i == front,
                     unseen: t.unseen,
                     tone: t.color.as_str().into(),
@@ -524,7 +574,10 @@ impl Ui {
             let (win, color) = (t.win, t.color.clone());
             st.next += 1;
             let tab = format!("pane-{}", st.next);
-            let title = self.core.session(id).map(|s| self.name_of(&s)).unwrap_or_default();
+            let title = match self.content(id) {
+                Some(c) => c.title(self),
+                None => self.core.session(id).map(|s| self.name_of(&s)).unwrap_or_default(),
+            };
             st.tabs.push(Tab {
                 id: tab.clone(),
                 title,
@@ -850,24 +903,42 @@ impl Ui {
             }
             return false;
         }
-        if !self.asks_before_closing(&panes) {
+        let Some(question) = self.closing_question(&panes) else {
             self.window_closed(win);
             return true;
-        }
-        self.within(win, || self.ask_stop(move |ui| ui.window_closed(win)));
+        };
+        self.within(win, || self.ask_stop(question, move |ui| ui.window_closed(win)));
         false
     }
-    fn running(&self, panes: &[Id]) -> bool {
+    fn terminals_running(&self, panes: &[Id]) -> bool {
         panes.iter().filter_map(|p| self.core.session(p)).any(|s| s.state() == LiveState::Ready)
     }
-    fn asks_before_closing(&self, panes: &[Id]) -> bool {
-        self.running(panes) && !self.is_locked() && self.core.settings.bool("terminal.confirm_close_running")
+    fn running(&self, panes: &[Id]) -> bool {
+        self.terminals_running(panes)
+            || panes
+                .iter()
+                .filter_map(|p| self.content(p))
+                .any(|c| c.state() == LiveState::Ready || c.dirty())
     }
-    fn ask_stop(&self, then: impl FnOnce(&Rc<Self>) + 'static) {
+    /// What closing these panes asks first, as a title and its words: nothing when nothing is lost, or
+    /// while the app is locked.
+    fn closing_question(&self, panes: &[Id]) -> Option<(String, String)> {
+        if self.is_locked() {
+            return None;
+        }
+        if self.terminals_running(panes) && self.core.settings.bool("terminal.confirm_close_running") {
+            return Some((self.say("stop-title", "", ""), self.say("stop-text", "", "")));
+        }
+        match self.content_closing(panes) {
+            Closing::Ask { title, text } => Some((title, text)),
+            Closing::Free => None,
+        }
+    }
+    fn ask_stop(&self, (title, text): (String, String), then: impl FnOnce(&Rc<Self>) + 'static) {
         let word = |id: &str| self.say(id, "", "");
         self.prompt(
-            &word("stop-title"),
-            &word("stop-text"),
+            &title,
+            &text,
             None,
             &word("close"),
             true,
@@ -978,9 +1049,20 @@ impl Ui {
         let Some(i) = self.tab_index(id) else { return };
         let panes = self.state.borrow().tabs.get(i).map(|t| t.layout.panes()).unwrap_or_default();
         // One terminal in a tab closes like a page in a browser; several at once are asked about.
-        if panes.len() > 1 && self.asks_before_closing(&panes) {
+        // What isn't a terminal says for itself whether it asks, even alone.
+        let question = if panes.len() > 1 {
+            self.closing_question(&panes)
+        } else if self.is_locked() {
+            None
+        } else {
+            match self.content_closing(&panes) {
+                Closing::Ask { title, text } => Some((title, text)),
+                Closing::Free => None,
+            }
+        };
+        if let Some(question) = question {
             let id = id.to_string();
-            return self.ask_stop(move |ui| ui.drop_tab(&id));
+            return self.ask_stop(question, move |ui| ui.drop_tab(&id));
         }
         self.drop_tab(id);
     }
@@ -1002,9 +1084,11 @@ impl Ui {
             self.drop_window(t.win);
         }
         for p in t.layout.panes() {
-            self.core.close_session(&p);
-            self.state.borrow_mut().views.remove(&p);
-            self.state.borrow_mut().highlight_sessions.remove(&p);
+            if !self.end_content(&p) {
+                self.core.close_session(&p);
+                self.state.borrow_mut().views.remove(&p);
+                self.state.borrow_mut().highlight_sessions.remove(&p);
+            }
         }
         self.after_move();
         // Show the tab beside the one that was closed.
@@ -1056,13 +1140,18 @@ impl Ui {
     }
     /// Lay the tab's panes out again.
     pub fn refresh_panes(&self) {
+        // Full screen is for what asked for it: a terminal in front ends it.
+        if self.api().get_fullscreen() && self.active().and_then(|id| self.content(&id)).is_none() {
+            self.set_fullscreen(false);
+        }
+        let whole = self.api().get_fullscreen();
         let (list, dividers, focus) = {
             let st = self.state.borrow();
             match st.tabs.get(st.at(self.win.get())) {
                 None => (Vec::new(), Vec::new(), false),
-                Some(t) if t.focus_mode => {
+                Some(t) if t.focus_mode || whole => {
                     let all = shellglow_core::workspace::Area { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
-                    (vec![(t.active.clone(), all)], Vec::new(), true)
+                    (vec![(t.active.clone(), all)], Vec::new(), t.focus_mode)
                 }
                 Some(t) => {
                     let (p, d) = t.layout.layout();
@@ -1096,7 +1185,41 @@ impl Ui {
         }
         self.refresh_meters();
     }
+    /// The row of a pane that isn't a terminal: what every pane has, then what its kind adds.
+    fn content_row(&self, c: &dyn Content, a: shellglow_core::workspace::Area) -> PaneRow {
+        let state = c.state();
+        let text = match &state {
+            LiveState::Connecting(_) => self.say("connecting", "", ""),
+            LiveState::Retrying(n) => self.say("retrying", &n.to_string(), ""),
+            LiveState::Ended(why) if why.is_empty() => self.say("ended-session-closed", "", ""),
+            LiveState::Ended(why) => self.why(why),
+            LiveState::Ready => String::new(),
+        };
+        let active = {
+            let st = self.state.borrow();
+            st.tabs.get(st.at(self.win.get())).is_some_and(|t| t.active == c.id())
+        };
+        let mut row = PaneRow {
+            kind: c.kind().into(),
+            id: c.id().into(),
+            title: c.title(self).into(),
+            x: a.x,
+            y: a.y,
+            w: a.w,
+            h: a.h,
+            state: number(&state),
+            state_text: text.into(),
+            active,
+            can_retry: c.can_retry(),
+            ..PaneRow::default()
+        };
+        c.fill(self, &mut row);
+        row
+    }
     fn pane_row(&self, id: &str, a: shellglow_core::workspace::Area) -> Option<PaneRow> {
+        if let Some(c) = self.content(id) {
+            return Some(self.content_row(&*c, a));
+        }
         let s = self.core.session(id)?;
         let st = self.state.borrow();
         let v = st.views.get(id)?;
@@ -1111,6 +1234,8 @@ impl Ui {
             LiveState::Ready => String::new(),
         };
         Some(PaneRow {
+            kind: "".into(),
+            desk: crate::DeskData::default(),
             id: id.into(),
             title: self.pane_title(&s).into(),
             x: a.x,
@@ -1155,6 +1280,9 @@ impl Ui {
                 let a = shellglow_core::workspace::Area { x: old.x, y: old.y, w: old.w, h: old.h };
                 if let Some(new) = self.pane_row(id, a) {
                     let same = new.state == old.state
+                        && new.kind == old.kind
+                        && new.desk == old.desk
+                        && new.can_retry == old.can_retry
                         && new.state_text == old.state_text
                         && new.offset == old.offset
                         && new.history == old.history
@@ -1191,6 +1319,70 @@ impl Ui {
         if a.get_back_pane() != back {
             a.set_back_pane(back);
         }
+        // The tools above the panes are those of what is in front.
+        let kind = self.active().and_then(|id| self.content(&id)).map_or("", |c| c.kind());
+        if a.get_pane_kind() != kind {
+            a.set_pane_kind(kind.into());
+        }
+    }
+
+    /// Whether a pane can be seen now: in front in its window, which isn't put away, and not behind the lock.
+    pub fn pane_shows(&self, id: &str) -> bool {
+        !self.is_locked() && self.within(self.win_of(id), || self.visible_here(id) && !self.put_away())
+    }
+    /// The window being worked in is minimised.
+    fn put_away(&self) -> bool {
+        match self.wins.borrow().get(&self.win.get()) {
+            Some(w) => w.window().is_minimized(),
+            None => self.app.window().is_minimized(),
+        }
+    }
+
+    // ---- full screen, and the keyboard given back ----
+
+    /// What is in front fills the screen, or stops filling it.
+    pub fn toggle_fullscreen(&self) {
+        let on = !self.api().get_fullscreen();
+        // Only what isn't a terminal has a way back out in its own toolbar.
+        if on && self.active().and_then(|id| self.content(&id)).is_none() {
+            return;
+        }
+        self.set_fullscreen(on);
+        self.refresh_panes();
+    }
+    pub fn set_fullscreen(&self, on: bool) {
+        match self.wins.borrow().get(&self.win.get()) {
+            Some(w) => w.window().set_fullscreen(on),
+            None => self.app.window().set_fullscreen(on),
+        }
+        self.api().set_fullscreen(on);
+    }
+    /// The keyboard leaves the content that was keeping every key: the app's shortcuts work again.
+    pub fn release_content_keys(&self) {
+        let a = self.api();
+        a.set_desk_release(a.get_desk_release().wrapping_add(1));
+    }
+    /// A pane's content is replaced by another of its kind, in the same place.
+    pub fn swap_content(&self, old: &str, new: Rc<dyn Content>) {
+        let id = new.id().to_string();
+        self.hold_content(new);
+        {
+            let mut st = self.state.borrow_mut();
+            for t in st.tabs.iter_mut().filter(|t| holds(&t.layout, old)) {
+                t.layout.swap(old, &id);
+                if t.active == old {
+                    t.active = id.clone();
+                }
+            }
+            if st.typing_in.as_deref() == Some(old) {
+                st.typing_in = None;
+            }
+        }
+        self.end_content(old);
+        self.within(self.win_of(&id), || {
+            self.refresh_tabs();
+            self.refresh_panes();
+        });
     }
 
     pub fn pane_resized(&self, id: &str, w: f32, h: f32) {
@@ -1199,6 +1391,10 @@ impl Ui {
             return;
         }
         let k = self.scale();
+        if let Some(c) = self.content(id) {
+            c.resized(self, w, h, k);
+            return self.paint(id);
+        }
         let fit = {
             let mut st = self.state.borrow_mut();
             let Some(v) = st.views.get_mut(id) else { return };
@@ -1216,6 +1412,13 @@ impl Ui {
         self.within(self.win_of(id), || self.paint_here(id));
     }
     fn paint_here(&self, id: &str) {
+        if let Some(c) = self.content(id) {
+            // What can't be seen isn't drawn, and nothing is drawn behind the lock.
+            if !self.is_locked() && self.visible_here(id) && !self.put_away() {
+                c.paint(self);
+            }
+            return self.touch_here(id);
+        }
         let Some(s) = self.core.session(id) else { return };
         let on = Overlay {
             focused: self.focused_win.get() == Some(self.win.get()) && self.active().as_deref() == Some(id),
@@ -1293,7 +1496,12 @@ impl Ui {
         self.within(self.win_of(id), || self.session_event_here(id, n));
     }
     fn session_event_here(self: &Rc<Self>, id: &str, n: Notice) {
+        if let Some(c) = self.content(id) {
+            return c.notice(self, n);
+        }
         match n {
+            // Only a remote desktop says this, and that is never a terminal.
+            Notice::Clipboard => {}
             Notice::UsedByAi => self.refresh_tabs(),
             // A suggestion or remark came or went, or Assist's settings changed.
             Notice::Assist => {
@@ -1412,6 +1620,13 @@ impl Ui {
         if self.beats.get().is_multiple_of(4) {
             crate::ui::with_ui(|ui| ui.poll_folder());
         }
+        // What isn't a terminal and can be seen is brought up to date: a window brought back up shows what
+        // changed meanwhile, and a clock in a toolbar moves on.
+        for c in self.contents_open() {
+            if self.pane_shows(c.id()) {
+                self.paint(c.id());
+            }
+        }
         if self.core.settings.bool("terminal.cursor_blink") {
             let wins: Vec<u32> = std::iter::once(0).chain(self.wins.borrow().keys().copied()).collect();
             for w in wins {
@@ -1430,6 +1645,30 @@ impl Ui {
 
     pub fn split(self: &Rc<Self>, columns: bool) {
         let Some(id) = self.active() else { return self.new_tab() };
+        if let Some(c) = self.content(&id) {
+            // Another of the same beside it, when its kind can be two.
+            let Some(new) = c.duplicate(self) else { return };
+            let new_id = new.id().to_string();
+            self.hold_content(new);
+            let ok = {
+                let mut st = self.state.borrow_mut();
+                let i = st.at(self.win.get());
+                let dir = if columns { Split::Columns } else { Split::Rows };
+                st.tabs.get_mut(i).is_some_and(|t| {
+                    t.focus_mode = false;
+                    let ok = t.layout.split(&id, &new_id, dir);
+                    if ok {
+                        t.active = new_id.clone();
+                    }
+                    ok
+                })
+            };
+            if !ok {
+                self.end_content(&new_id);
+            }
+            self.refresh_tabs();
+            return self.refresh_panes();
+        }
         let Some(s) = self.core.session(&id) else { return };
         let new = match &s.host {
             Some(h) => self.core.open_host(h, (80, 24)),
@@ -1500,7 +1739,30 @@ impl Ui {
             let tid = self.state.borrow().tabs.get(i).map(|t| t.id.clone()).unwrap_or_default();
             return self.close_tab(&tid);
         }
-        self.core.close_session(id);
+        // What isn't a terminal says for itself whether it asks first.
+        if !self.is_locked()
+            && let Some(Closing::Ask { title, text }) = self.content(id).map(|c| c.closing(self))
+        {
+            let id = id.to_string();
+            return self.ask_stop((title, text), move |ui| ui.close_pane_now(&id));
+        }
+        self.close_pane_now(id);
+    }
+    /// Close a pane without asking: the question was answered, or there is none.
+    pub fn close_pane_now(self: &Rc<Self>, id: &str) {
+        let tab = {
+            let st = self.state.borrow();
+            st.tabs.iter().position(|t| holds(&t.layout, id))
+        };
+        let Some(i) = tab else { return };
+        let single = self.state.borrow().tabs.get(i).is_some_and(|t| t.layout.panes().len() == 1);
+        if single {
+            let tid = self.state.borrow().tabs.get(i).map(|t| t.id.clone()).unwrap_or_default();
+            return self.drop_tab(&tid);
+        }
+        if !self.end_content(id) {
+            self.core.close_session(id);
+        }
         {
             let mut st = self.state.borrow_mut();
             st.views.remove(id);
@@ -1610,7 +1872,7 @@ impl Ui {
         self.core.broadcast(&self.typed_into(id), &bytes);
     }
     /// The panes that get what is typed into one.
-    fn typed_into(&self, id: &str) -> Vec<Id> {
+    pub(crate) fn typed_into(&self, id: &str) -> Vec<Id> {
         if !self.api().get_broadcast() {
             return vec![id.into()];
         }
@@ -2021,6 +2283,26 @@ impl Ui {
 
     pub fn term_action(self: &Rc<Self>, what: &str) {
         let Some(id) = self.active() else { return };
+        if let Some(c) = self.content(&id) {
+            // What every pane can do, asked of what isn't a terminal.
+            match what {
+                "copy" => {
+                    if let Some(t) = c.copy(self) {
+                        crate::outside::set_clipboard(&t);
+                    }
+                }
+                "paste" if c.clipboard().paste && !self.is_locked() => {
+                    if let Some(t) = crate::outside::clipboard() {
+                        c.paste(self, t);
+                    }
+                }
+                "split-right" => self.split(true),
+                "split-down" => self.split(false),
+                "workspace" => self.ask_workspace_name(),
+                _ => {}
+            }
+            return;
+        }
         let Some(s) = self.core.session(&id) else { return };
         match what {
             "copy" => {
@@ -2070,24 +2352,25 @@ impl Ui {
                 };
                 self.attempt(save, |ui, p| ui.toast(&ui.say("exported", &p.to_string_lossy(), ""), 0));
             }
-            "workspace" => {
-                let (t, n, y) =
-                    (self.say("save-space", "", ""), self.say("space-name", "", ""), self.say("ok", "", ""));
-                self.prompt(
-                    &t,
-                    &n,
-                    Some(""),
-                    &y,
-                    false,
-                    Box::new(|ui, yes, name| {
-                        if yes && !name.trim().is_empty() {
-                            ui.workspace_save(name.trim());
-                        }
-                    }),
-                );
-            }
+            "workspace" => self.ask_workspace_name(),
             _ => {}
         }
+    }
+    fn ask_workspace_name(&self) {
+        let (t, n, y) =
+            (self.say("save-space", "", ""), self.say("space-name", "", ""), self.say("ok", "", ""));
+        self.prompt(
+            &t,
+            &n,
+            Some(""),
+            &y,
+            false,
+            Box::new(|ui, yes, name| {
+                if yes && !name.trim().is_empty() {
+                    ui.workspace_save(name.trim());
+                }
+            }),
+        );
     }
     /// Paste, after a second look when the text deserves one.
     pub fn paste(self: &Rc<Self>, id: &str, text: String) {
@@ -2202,7 +2485,10 @@ impl Ui {
             }
         });
     }
-    pub fn reconnect(&self, id: &str) {
+    pub fn reconnect(self: &Rc<Self>, id: &str) {
+        if let Some(c) = self.content(id) {
+            return c.retry(self);
+        }
         if let Err(e) = self.core.reconnect(id) {
             self.toast_error(&e);
         }
@@ -2340,31 +2626,48 @@ impl Ui {
     // ---- workspaces ----
 
     fn snapshot(&self, name: &str) -> Workspace {
-        let st = self.state.borrow();
-        let tabs = st
-            .tabs
-            .iter()
-            .filter(|t| !t.blank)
-            .map(|t| SavedTab {
-                title: t.title.clone(),
-                color: t.color.clone(),
-                pinned: t.pinned,
-                layout: t.layout.clone(),
-                focus_mode: t.focus_mode,
-                panes: t
-                    .layout
-                    .panes()
-                    .iter()
-                    .filter_map(|p| self.core.session(p))
-                    .map(|s| SavedPane {
+        let open: Vec<SavedTab> = {
+            let st = self.state.borrow();
+            st.tabs
+                .iter()
+                .filter(|t| !t.blank)
+                .map(|t| SavedTab {
+                    title: t.title.clone(),
+                    color: t.color.clone(),
+                    pinned: t.pinned,
+                    layout: t.layout.clone(),
+                    focus_mode: t.focus_mode,
+                    panes: Vec::new(),
+                })
+                .collect()
+        };
+        let mut tabs = Vec::new();
+        for mut t in open {
+            for p in t.layout.panes() {
+                let saved = match self.content(&p) {
+                    // What isn't a terminal says what is kept of it, if anything is.
+                    Some(c) => c.save(self),
+                    None => self.core.session(&p).map(|s| SavedPane {
                         id: s.id.clone(),
                         host: s.host.clone().filter(|h| self.core.host(h).is_some()),
                         shell: s.host.is_none().then(|| "local".to_string()),
                         folder: s.folder(),
-                    })
-                    .collect(),
-            })
-            .collect();
+                        ..SavedPane::default()
+                    }),
+                };
+                match saved {
+                    Some(s) => t.panes.push(s),
+                    // Not kept: the others take its room.
+                    None => match t.layout.clone().remove(&p) {
+                        Some(rest) => t.layout = rest,
+                        None => t.panes.clear(),
+                    },
+                }
+            }
+            if !t.panes.is_empty() {
+                tabs.push(t);
+            }
+        }
         Workspace { id: String::new(), name: name.into(), tabs }
     }
     pub fn workspace_save(&self, name: &str) {
@@ -2415,6 +2718,21 @@ impl Ui {
             let mut layout = t.layout.clone();
             let mut first = None;
             for p in &t.panes {
+                if !p.kind.is_empty() {
+                    // Not a terminal: its kind opens it again, if that kind is known here.
+                    match self.restore_content(p) {
+                        Some(c) => {
+                            layout.swap(&p.id, c.id());
+                            first.get_or_insert_with(|| c.id().to_string());
+                        }
+                        None => {
+                            if let Some(l) = layout.clone().remove(&p.id) {
+                                layout = l;
+                            }
+                        }
+                    }
+                    continue;
+                }
                 let opened = match (&p.host, &p.shell) {
                     (Some(h), _) => self.core.open_host(h, (80, 24)),
                     // Not kept as a host and not of this computer: there is nothing to open it with.

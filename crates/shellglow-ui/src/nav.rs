@@ -74,6 +74,11 @@ pub static MENU: &[Group] = &[
                 label: "SSH",
                 note: "How connections are made. SSH keys are kept in the vault, as the Keys page shows.",
             },
+            Page {
+                id: "Remote desktops",
+                label: "Remote desktops",
+                note: "RDP and VNC: where they open, what protects them, the clipboard and the picture.",
+            },
             Page { id: "File transfer", label: "File transfer", note: "Copying files to and from hosts." },
             Page {
                 id: "Port forwarding",

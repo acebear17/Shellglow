@@ -88,6 +88,7 @@ fn a_b_c_the_settings_menu_has_its_groups_and_pages_in_order() {
         (true, "Connections"),
         (false, "Hosts"),
         (false, "SSH"),
+        (false, "Remote desktops"),
         (false, "File transfer"),
         (false, "Port forwarding"),
         (true, "Tools"),

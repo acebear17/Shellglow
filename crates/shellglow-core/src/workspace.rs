@@ -212,6 +212,13 @@ pub struct SavedPane {
     /// A local shell's path, when it isn't a host.
     pub shell: Option<String>,
     pub folder: Option<String>,
+    /// What kind of content the pane shows, as the window registered it. Empty: a terminal, as every pane
+    /// was before there were other kinds.
+    #[serde(skip_serializing_if = "String::is_empty")]
+    pub kind: String,
+    /// What that kind needs to open the pane again, in its own words. Never anything secret.
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub data: std::collections::BTreeMap<String, String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

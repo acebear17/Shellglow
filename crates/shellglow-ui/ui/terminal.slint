@@ -4,6 +4,7 @@ import { Api, PaneRow, DividerRow } from "api.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton, Field, Toggle, Empty, Label, Icon } from "widgets.slint";
 import { Side } from "files.slint";
+import { DeskPane } from "desktop.slint";
 
 component Pane inherits Rectangle {
     in property <PaneRow> data;
@@ -190,10 +191,13 @@ component Pane inherits Rectangle {
 
 export component TerminalPage inherits Rectangle {
     // Tools for the tab you are in.
+    // What only a terminal has a use for is left out while another kind of content has the keyboard.
+    property <bool> terminal-tools: Api.pane-kind == "";
     bar := Rectangle {
         y: 0;
-        height: 42px * Theme.scale;
+        height: Api.fullscreen ? 0px : 42px * Theme.scale;
         background: Theme.panel;
+        clip: true;
         HorizontalLayout {
             padding-left: Theme.s2;
             padding-right: Theme.s2;
@@ -203,18 +207,18 @@ export component TerminalPage inherits Rectangle {
             IconButton { size: 32px * Theme.scale; icon: Icons.splith; tip: @tr("Split down"); clicked => { Api.split(false); } }
             IconButton { size: 32px * Theme.scale; icon: Icons.grid; tip: @tr("Four panes"); clicked => { Api.split-grid(); } }
             IconButton { size: 32px * Theme.scale; icon: Icons.focus; tip: @tr("Focus on one pane"); on: Api.focus-mode; clicked => { Api.toggle-focus-mode(); } }
-            IconButton { size: 32px * Theme.scale; icon: Icons.broadcast; tip: @tr("Type into all panes"); on: Api.broadcast; clicked => { Api.toggle-broadcast(); } }
+            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.broadcast; tip: @tr("Type into all panes"); on: Api.broadcast; clicked => { Api.toggle-broadcast(); } }
             Rectangle { width: 10px * Theme.scale; }
-            IconButton { size: 32px * Theme.scale; icon: Icons.record; tip: @tr("Record output"); clicked => { Api.toggle-record(); } }
-            IconButton { size: 32px * Theme.scale; icon: Icons.macro; tip: @tr("Record a macro"); on: Api.macro-on; clicked => { Api.toggle-macro(); } }
-            IconButton { size: 32px * Theme.scale; icon: Icons.search; tip: @tr("Find"); on: Api.find-open; clicked => { Api.term-action("find"); } }
+            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.record; tip: @tr("Record output"); clicked => { Api.toggle-record(); } }
+            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.macro; tip: @tr("Record a macro"); on: Api.macro-on; clicked => { Api.toggle-macro(); } }
+            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.search; tip: @tr("Find"); on: Api.find-open; clicked => { Api.term-action("find"); } }
             // Shown while the terminal with the keyboard is scrolled back. Up here it covers no output.
             if Api.back-pane != "" : Rectangle {
                 width: jump.min-width + 10px * Theme.scale;
                 jump := Button { x: Theme.s-wide * Theme.scale; width: self.min-width; height: Theme.h2; text: @tr("Back to now"); icon: Icons.down; clicked => { Api.scroll-to(Api.back-pane, 0); } }
             }
             Rectangle { horizontal-stretch: 1; }
-            if Api.find-open : Rectangle {
+            if Api.find-open && root.terminal-tools : Rectangle {
                 // It gives way before the buttons beside it do.
                 horizontal-stretch: 100;
                 min-width: 200px * Theme.scale;
@@ -241,7 +245,7 @@ export component TerminalPage inherits Rectangle {
             IconButton { size: 32px * Theme.scale; icon: Icons.save; tip: @tr("Save workspace"); clicked => { Api.term-action("workspace"); } }
             // AI Assist: suggestions and remarks from the AI app chosen in Settings › AI Assist. Off by default; a
             // press turns it on or off for this tab's host, and the page's list of hosts follows.
-            robot := IconButton {
+            if root.terminal-tools : IconButton {
                 size: 32px * Theme.scale;
                 icon: Icons.robot;
                 on: Api.assist-state == 1;
@@ -254,7 +258,7 @@ export component TerminalPage inherits Rectangle {
                 tip: Api.assist-state == 2 ? Api.assist-why : self.on ? @tr("AI Assist is on: suggestions and remarks") : @tr("AI Assist: suggestions and remarks");
                 clicked => { Api.toggle-assist(); }
             }
-            IconButton { size: 32px * Theme.scale; icon: Icons.files; tip: @tr("Files on this host"); on: Api.dock-open; clicked => { Api.toggle-dock(); } }
+            if root.terminal-tools || Api.dock-open : IconButton { size: 32px * Theme.scale; icon: Icons.files; tip: @tr("Files on this host"); on: Api.dock-open; clicked => { Api.toggle-dock(); } }
         }
     }
     area := Rectangle {
@@ -265,13 +269,14 @@ export component TerminalPage inherits Rectangle {
         property <length> gap: Api.panes.length > 1 ? 6px : 0px;
         property <length> iw: self.width - 2 * gap;
         property <length> ih: self.height - 2 * gap;
-        for p in Api.panes : Pane {
+        // Each pane's place, and in it what its kind of content shows.
+        for p in Api.panes : Rectangle {
             x: area.gap + p.x * area.iw + (p.x > 0 ? area.gap / 2 : 0px);
             y: area.gap + p.y * area.ih + (p.y > 0 ? area.gap / 2 : 0px);
             width: p.w * area.iw - (p.x > 0 ? area.gap / 2 : 0px) - (p.x + p.w < 0.999 ? area.gap / 2 : 0px);
             height: p.h * area.ih - (p.y > 0 ? area.gap / 2 : 0px) - (p.y + p.h < 0.999 ? area.gap / 2 : 0px);
-            data: p;
-            alone: Api.panes.length == 1;
+            if p.kind == "" : Pane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; }
+            if p.kind == "desktop" : DeskPane { width: 100%; height: 100%; data: p; alone: Api.panes.length == 1; }
         }
         for d in Api.dividers : TouchArea {
             x: d.columns ? area.gap + d.at * area.iw - 4px : area.gap + d.x * area.iw;
@@ -427,7 +432,7 @@ export component TerminalPage inherits Rectangle {
     meters := Rectangle {
         y: root.height - self.height;
         property <length> text-size: Theme.t-small * 1.15;
-        height: Api.meters-shown ? 32px * Theme.scale : 0px;
+        height: Api.meters-shown && !Api.fullscreen ? 32px * Theme.scale : 0px;
         background: Theme.panel;
         clip: true;
         if Api.meters-shown && Api.meter-note != "" : Label { x: Theme.s3; height: 100%; text: Api.meter-note; color: Theme.soft; font-size: meters.text-size; }

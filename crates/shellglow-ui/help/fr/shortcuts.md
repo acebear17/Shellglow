@@ -62,6 +62,18 @@ Toutes les autres touches, y compris les touches de fonction, vont au programme 
 
 @index: copier; coller; Ctrl+Maj+C; Ctrl+Maj+V; rechercher dans le terminal; historique de défilement; suggestions de commandes; se reconnecter
 
+## Dans un bureau à distance {#shortcuts-desktops}
+
+Tant qu'un bureau à distance a le clavier, toutes les autres touches vont à l'ordinateur distant.
+
+- **Ctrl+Alt+Début** : rend le clavier à Shellglow. Un clic sur le bureau le lui redonne.
+- **Ctrl+Alt+Entrée** : plein écran, et retour.
+- **Ctrl+Alt+Fin** : envoie Ctrl+Alt+Suppr à l'ordinateur distant.
+
+Les autres combinaisons de touches que votre ordinateur garde pour lui se trouvent sous **Envoyer des touches spéciales**, dans la barre d'outils du bureau (voir [Bureaux à distance](#hosts-desktops)).
+
+@index: touches du bureau à distance; Ctrl+Alt+Début; Ctrl+Alt+Entrée; Ctrl+Alt+Fin; rendre le clavier
+
 ## Palette de commandes {#shortcuts-palette}
 
 La palette trouve les hôtes, les pages et les extraits, et se connecte à une adresse que vous tapez, comme ssh user@host.

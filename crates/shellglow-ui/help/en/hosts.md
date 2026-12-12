@@ -58,14 +58,53 @@ The **Type** list in the host editor offers these kinds of connection. The field
 - Local shell: a terminal on this computer. **Program** is the shell to run (empty for the **Default shell**).
 - **WSL**: a Linux distribution installed in Windows, chosen under **Distribution**.
 - **SFTP**, **FTP** and **S3**: file storage, opened on the [Files](#files) page. FTP has an **Encryption** choice; S3 has **Access key**, **Secret key**, **Region** and **Bucket**.
-- **VNC**: another computer's screen, shown in a window of its own. Shellglow warns you when the connection isn't encrypted.
-- **RDP**: a Windows remote desktop. Shellglow starts the system's own program for it (Remote Desktop Connection on Windows, FreeRDP on Linux).
+- **VNC** and **RDP**: another computer's screen, in a tab or a pane beside your terminals. See [Remote desktops](#hosts-desktops).
 - **XDMCP**: a remote X desktop, opened with an X server installed on your computer.
 - Web page, and file, folder or link: opened with your browser or the program your system uses.
 
 Your organisation can turn some of these off. Then connecting says it isn't allowed.
 
 @index: protocols; SSH; Telnet; serial port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; remote desktop
+
+## Remote desktops {#hosts-desktops}
+
+A host of type **RDP** (a Windows remote desktop) or **VNC** opens in a tab, like a terminal. You can split it, drag it beside a terminal, move it to a window of its own and keep it in a workspace. What you type is never sent to several remote desktops at once.
+
+#### The toolbar
+
+The bar above the picture says how the connection is protected, and holds its tools:
+
+- **About this connection**: the protocol, how it is encrypted, whether you signed in before the remote computer showed anything (Network Level Authentication), and the fingerprint of its certificate.
+- **Send keys to the remote computer** and **Give the keyboard back**: while the remote computer has the keyboard the bar says so, and Shellglow's own shortcuts are typed there instead of acting here. **Ctrl+Alt+Home** always gives the keyboard back.
+- **Send special keys**: Ctrl+Alt+Del, the Windows key, Alt+Tab and others your own computer keeps for itself. **Keep the Windows key for this computer** is in the same menu.
+- **Clipboard**: whether copied text may go to the remote computer, come from it, both, or neither. It starts as neither. Only text is shared, never files or pictures.
+- **Only look: send nothing**: no key, click or clipboard text is sent.
+- **Fit the pane**, **Actual size**, and **Scaling and resolution** for zoom, stretching and a fixed size of the remote screen. Changing the size of the remote screen connects again.
+- **Full screen** (**Ctrl+Alt+Enter**): move the pointer to the top edge to bring the toolbar back.
+- **Connect again**, **Disconnect** and **Settings of this desktop**.
+
+#### Certificates and encryption
+
+The first time you connect to an RDP server whose certificate your computer doesn't already trust, Shellglow shows the certificate's fingerprint and asks before it signs in. If that certificate later changes, Shellglow warns you before anything is sent, as it does for a changed SSH key. Accept it only if you know why it changed.
+
+A VNC connection is **Encrypted**, **Through an SSH tunnel** or **Not encrypted**, and the toolbar always says which. Before an unencrypted screen is shown, Shellglow asks. To protect one, give its host a jump host (see [Jump hosts and proxies](#hosts-jump)).
+
+When Shellglow locks, remote desktops stay connected but nothing of them is shown, and nothing is sent to them, until you are back.
+
+#### In the host editor
+
+- **Open in**: **As Settings say**, **A Shellglow tab** or **The system's program** (Remote Desktop Connection or FreeRDP for RDP, a VNC viewer for VNC).
+- **Remote screen size**: empty to follow the pane, or a size such as 1920x1080.
+- For RDP: **Domain**, **Colours** and **Quality**. For VNC: **Colours** and **Encoding**.
+- **Use every monitor of this computer**: for RDP in the system's program.
+
+The same choices for every host are in Settings, under **Remote desktops**.
+
+#### What needs the system's program
+
+Shellglow's own RDP client signs in with a name and a password. It doesn't go through a Remote Desktop Gateway, doesn't sign in as the Windows account you are already using, doesn't span several monitors, and doesn't share drives, printers, smart cards, sound or files. For those, choose **The system's program**. Your organisation can decide which of the two may be used and what the clipboard may do.
+
+@index: remote desktop; RDP; VNC; full screen; Ctrl+Alt+Del; clipboard; certificate; fingerprint; view only; scaling; resolution; NLA; Remote Desktop Gateway; special keys
 
 ## Groups {#hosts-groups}
 

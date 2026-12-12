@@ -7,7 +7,7 @@ Die Seite hat zwei Spalten. Links steht die Liste der Einstellungsseiten, in Gru
 Die Gruppen und ihre Seiten, der Reihe nach:
 
 - **Allgemein**: **Oberfläche**, **Terminal** und **Tastenkürzel**.
-- **Verbindungen**: **Hosts**, **SSH**, **Dateiübertragung** und **Portweiterleitung**.
+- **Verbindungen**: **Hosts**, **SSH**, **Remotedesktops**, **Dateiübertragung** und **Portweiterleitung**.
 - **Werkzeuge**: **Netzwerkwerkzeuge** und **Lokale Server**.
 - **Daten**: **Verlauf** und **Sitzungsprotokolle**.
 - **Sicherheit**: **Tresor**, **Passwort-Manager**, **KI-Zugriff** und **KI-Assistent**.
@@ -169,6 +169,28 @@ Wie SSH-Verbindungen hergestellt werden. Die meisten davon sind der Ausgangspunk
 - **Überwachungsintervall (Sekunden)**: Bleibt es unverändert, werden die Werte etwas öfter als einmal pro Sekunde aktualisiert; sobald Sie eine Zahl festlegen, alle so viele Sekunden.
 
 @index: SSH; Keep-Alive; neu verbinden; Wiederverbindung; Post-Quanten; veraltete Algorithmen; Host-Schlüssel; SSH-Agent; X11; Komprimierung
+
+## Remotedesktops {#settings-remote-desktops}
+
+Wie RDP- und VNC-Hosts geöffnet und angezeigt werden. Die meisten davon sind der Ausgangspunkt für jeden Host, und ein Host kann in seinem Editor anders wählen. Sie gelten ab der nächsten Verbindung. Siehe auch [Remotedesktops](#hosts-desktops).
+
+- **RDP und VNC öffnen in**: **In einem Shellglow-Tab** (der Standard) verwendet Shellglows eigenen Client; **Dem Programm des Systems** startet die Remotedesktopverbindung, FreeRDP oder einen auf diesem Computer installierten VNC-Viewer.
+- **Verschlüsselung verlangen**: lehnt einen Remotedesktop ab, der weder verschlüsselt ist noch über SSH erreicht wird. RDP ist immer verschlüsselt, es geht also um VNC. Standardmäßig aus: Eine unverschlüsselte VNC-Verbindung wird erst geöffnet, nachdem Sie eine Warnung bestätigt haben.
+- **Anmeldung vor der Sitzung verlangen (NLA)**: lehnt RDP-Server ab, die erst auf ihrem eigenen Bildschirm anmelden, nachdem die Sitzung begonnen hat. Standardmäßig aus.
+- **Nur Zertifikate, denen dieser Computer vertraut**: lehnt einen RDP-Server ab, dessen Zertifikat das System nicht als vertrauenswürdig einstuft, statt zu fragen, ob es angenommen werden soll. Standardmäßig aus. Ein geändertes Zertifikat wird nie ohne Nachfrage angenommen.
+- **Zwischenablage mit Remotedesktops**: in welche Richtung kopierter Text gehen darf. **Aus** (der Standard), **Zum entfernten Computer**, **Vom entfernten Computer** oder **In beide Richtungen**. Es wird nur Text geteilt, nie Dateien oder Bilder.
+- **Entfernten Bildschirm anzeigen**: was geschieht, wenn der entfernte Bildschirm nicht so groß ist wie sein Bereich. **An den Bereich anpassen** (der Standard), **Tatsächliche Größe** oder **Zum Füllen strecken**.
+- **Größe des entfernten Bildschirms**: `window` (der Standard) gibt dem entfernten Bildschirm die Größe seines Bereichs und folgt ihr; oder eine feste Größe wie `1920x1080`.
+- **Remotedesktops automatisch erneut verbinden**: verbindet erneut, wenn die Verbindung abbricht, und wartet nach jedem Versuch länger. Standardmäßig an.
+- **Zeitlimit für Remotedesktop-Verbindungen**: wie viele Sekunden jeder Schritt des Verbindens dauern darf. Der Standard ist 20.
+- **Vor dem Schließen eines verbundenen Desktops fragen**: fragt, bevor ein Tab oder Bereich mit einem verbundenen Remotedesktop geschlossen wird. Standardmäßig an.
+- **Windows-Taste auf diesem Computer behalten**: Die Windows-Taste (oder Super-Taste) wirkt auf diesem Computer, statt an den Remotedesktop gesendet zu werden. Standardmäßig aus.
+- **RDP-Farben**: **32 Bit** (der Standard), **24 Bit** oder **16 Bit**. Weniger Farben beanspruchen das Netzwerk weniger.
+- **RDP-Qualität**: **Beste**, **Ausgewogen** (der Standard) oder **Geringe Bandbreite**, bei der der Server Hintergrundbild, Animationen und Schriftglättung weglässt.
+- **VNC-Farben**: **Millionen Farben** (der Standard), **Tausende Farben** oder **256 Farben**.
+- **VNC-Kodierung**: die Bildkodierung, die zuerst angefragt wird. **Automatisch** (der Standard) bevorzugt die beste Komprimierung; **Raw** macht in einem schnellen lokalen Netzwerk am wenigsten Arbeit.
+
+@index: Remotedesktops; RDP; VNC; NLA; Zertifikat; Zwischenablage; Größe des entfernten Bildschirms; Skalierung; Windows-Taste
 
 ## Dateiübertragung {#settings-file-transfer}
 
