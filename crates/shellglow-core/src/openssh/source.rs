@@ -3,7 +3,7 @@
 //! reading kept when a new one fails. A source only reads: it never writes the person's files, and never
 //! adds, changes or removes a host Shellglow saved (ADR 0045).
 
-use super::load::{Config, Diagnostic, LoadOptions, Probe, Severity};
+use super::load::{BlockKind, Config, Diagnostic, LoadOptions, Probe, Severity};
 use super::policy::Restrictions;
 use super::resolve::{Conflict, Effective, Mode, Origin, Request, Unresolved, resolve};
 use super::{Context, Declared};
@@ -42,6 +42,8 @@ pub struct Changes {
     pub modified: Vec<String>,
     /// Problems in the files read.
     pub diagnostics: Vec<Diagnostic>,
+    /// Those problems are not the ones the refresh before this one found.
+    pub diagnostics_changed: bool,
     /// Why the files could not be read, or were refused.
     pub error: Option<String>,
     /// The refresh before this one failed and this one did not.
@@ -107,9 +109,15 @@ pub struct LocalSource {
     /// refused is not tried again until something changes.
     seen: Option<Probe>,
     last_error: Option<String>,
+    /// The problems the last refresh found, also when its reading was refused.
+    problems: Vec<Diagnostic>,
     using_previous: bool,
     generation: u64,
 }
+
+/// How many names times blocks, patterns and settings an inventory resolves: each name is looked up in every
+/// block, so a small file can ask for a great deal. Thousands of hosts stay well below it.
+const MOST_WORK: usize = 100_000_000;
 
 impl LocalSource {
     pub fn new(id: &str, path: &Path, options: LoadOptions, cx: Context) -> Self {
@@ -122,6 +130,7 @@ impl LocalSource {
             snapshot: None,
             seen: None,
             last_error: None,
+            problems: Vec::new(),
             using_previous: false,
             generation: 0,
         }
@@ -158,29 +167,25 @@ impl LocalSource {
             Ok(config) => config,
             Err(e) => {
                 self.seen = Some(before);
-                let error = e.to_string();
-                self.last_error = Some(error.clone());
-                self.using_previous = self.snapshot.is_some();
-                return Changes {
-                    error: Some(error),
-                    kept_previous: self.using_previous,
-                    ..Changes::default()
-                };
+                return self.refuse(e.to_string(), Vec::new());
             }
         };
         self.seen = Some(config.baseline());
         let diagnostics = config.diagnostics.clone();
-        if config.has_errors() && self.snapshot.is_some() {
-            let count = config.errors;
-            let error = format!(
-                "the configuration has {count} errors OpenSSH would refuse; the last valid reading is kept"
-            );
-            self.last_error = Some(error.clone());
-            self.using_previous = true;
-            return Changes { diagnostics, error: Some(error), kept_previous: true, ..Changes::default() };
+        if config.has_errors() {
+            let error = format!("the configuration has {} errors OpenSSH would refuse", config.errors);
+            return self.refuse(error, diagnostics);
         }
-        let hosts = self.inventory(&config);
-        let mut changes = Changes { diagnostics, recovered: self.last_error.is_some(), ..Changes::default() };
+        let Some(hosts) = self.inventory(&config) else {
+            return self.refuse("the configuration declares too many hosts to look up".into(), diagnostics);
+        };
+        let mut changes = Changes {
+            diagnostics_changed: diagnostics != self.problems,
+            recovered: self.last_error.is_some(),
+            ..Changes::default()
+        };
+        self.problems.clone_from(&diagnostics);
+        changes.diagnostics = diagnostics;
         let before = self.snapshot.as_ref().map(|s| &s.hosts);
         for (key, host) in &hosts {
             match before.and_then(|b| b.get(key)) {
@@ -207,7 +212,37 @@ impl LocalSource {
         changes
     }
 
-    fn inventory(&self, config: &Config) -> BTreeMap<String, InventoryHost> {
+    /// Leave a reading out of use, and keep the last valid one if there is one.
+    fn refuse(&mut self, error: String, diagnostics: Vec<Diagnostic>) -> Changes {
+        self.using_previous = self.snapshot.is_some();
+        let error =
+            if self.using_previous { format!("{error}; the last valid reading is kept") } else { error };
+        self.last_error = Some(error.clone());
+        let diagnostics_changed = diagnostics != self.problems;
+        self.problems.clone_from(&diagnostics);
+        Changes {
+            diagnostics,
+            diagnostics_changed,
+            error: Some(error),
+            kept_previous: self.using_previous,
+            ..Changes::default()
+        }
+    }
+
+    /// Every declared host, resolved; `None` when that would take too long.
+    fn inventory(&self, config: &Config) -> Option<BTreeMap<String, InventoryHost>> {
+        let patterns: usize = config
+            .blocks
+            .iter()
+            .map(|b| match &b.kind {
+                BlockKind::Host(patterns) => patterns.len(),
+                _ => 1,
+            })
+            .sum();
+        let each = config.items.len().saturating_add(patterns);
+        if config.declared().len().saturating_mul(each) > MOST_WORK {
+            return None;
+        }
         let mut out = BTreeMap::new();
         let mut inactive: BTreeMap<String, Effective> = BTreeMap::new();
         for Declared { name, block, at, ignored } in config.declarations() {
@@ -228,7 +263,7 @@ impl LocalSource {
             let file = config.path(at.file).map(PathBuf::from).unwrap_or_default();
             out.insert(name.clone(), InventoryHost { name, file, line: at.line, ignored, effective });
         }
-        out
+        Some(out)
     }
 
     /// Whether the files look different from the last refresh (sizes, times and folder listings).
@@ -280,8 +315,9 @@ impl LocalSource {
         self.snapshot.as_ref().map(|s| &s.config)
     }
 
+    /// The problems the last refresh found, also when its reading was refused.
     pub fn diagnostics(&self) -> Vec<Diagnostic> {
-        self.config().map(|c| c.diagnostics.clone()).unwrap_or_default()
+        self.problems.clone()
     }
 
     pub fn status(&self) -> SourceStatus {
@@ -443,7 +479,10 @@ pub fn watch(
             let Ok((changes, w)) = tick else { return };
             watcher = w;
             if let Some(changes) = changes
-                && (!changes.is_empty() || changes.error.is_some() || changes.recovered)
+                && (!changes.is_empty()
+                    || changes.error.is_some()
+                    || changes.recovered
+                    || changes.diagnostics_changed)
                 && tell.send(changes).is_err()
             {
                 return;

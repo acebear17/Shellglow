@@ -10,6 +10,9 @@ pub fn wildcard(pattern: &str, text: &str) -> bool {
     if pattern.len() > LONGEST || text.len() > LONGEST {
         return false;
     }
+    if !pattern.contains(['*', '?']) {
+        return pattern == text;
+    }
     let (pattern, text): (Vec<char>, Vec<char>) = (pattern.chars().collect(), text.chars().collect());
     let (mut p, mut t) = (0, 0);
     let mut star: Option<(usize, usize)> = None;
@@ -36,9 +39,10 @@ pub fn wildcard(pattern: &str, text: &str) -> bool {
     pattern.iter().skip(p).all(|c| *c == '*')
 }
 
-/// True when a pattern holds a wildcard or a negation, so it names no single host.
+/// True when a word of a `Host` line holds a wildcard or a negation, so it names no single host. A comma is
+/// an ordinary character there: only `Match` splits lists at it.
 pub fn is_pattern(word: &str) -> bool {
-    word.contains(['*', '?', '!', ','])
+    word.contains(['*', '?', '!'])
 }
 
 /// The patterns of a `Host` line: one negated pattern that matches rules the line out, otherwise any plain
@@ -78,83 +82,108 @@ pub fn list(text: &str, list: &str, fold: bool) -> bool {
 }
 
 /// A file name pattern as `glob(3)` reads it: `*`, `?` and `[...]` classes (`!` or `^` negates), and a
-/// leading dot only matched by a leading dot.
-pub fn file_name(pattern: &str, name: &str) -> bool {
-    if pattern.len() > LONGEST || name.len() > LONGEST {
-        return false;
-    }
-    if name.starts_with('.') && !pattern.starts_with('.') {
-        return false;
-    }
-    let (p, n): (Vec<char>, Vec<char>) = (pattern.chars().collect(), name.chars().collect());
-    class_match(&p, &n)
+/// leading dot only matched by a leading dot. Read once, then used for every name in a folder.
+pub struct FileName(Option<Vec<Part>>);
+
+enum Part {
+    Star,
+    Any,
+    Char(char),
+    /// Negated or not, and the ranges it holds.
+    Class(bool, Vec<(char, char)>),
 }
 
-fn class_match(pattern: &[char], name: &[char]) -> bool {
-    // Positions after the last star, to come back to: at most pattern times name steps.
-    let (mut p, mut t) = (0usize, 0usize);
-    let mut star: Option<(usize, usize)> = None;
-    loop {
-        if t >= name.len() {
-            return pattern.iter().skip(p).all(|c| *c == '*');
+impl FileName {
+    pub fn new(pattern: &str) -> Self {
+        if pattern.len() > LONGEST {
+            return Self(None);
         }
-        let step = match pattern.get(p) {
-            Some('*') => {
-                star = Some((p, t));
-                p += 1;
-                continue;
-            }
-            Some('?') => Some(1),
-            Some('[') => match class(pattern, p, name.get(t).copied()) {
-                Some((true, len)) => Some(len),
-                Some((false, _)) => None,
+        let pattern: Vec<char> = pattern.chars().collect();
+        let mut parts = Vec::new();
+        let mut at = 0;
+        // Once one `[` never closes, no later one does either.
+        let mut open = false;
+        while let Some(&c) = pattern.get(at) {
+            let class = if c == '[' && !open { class(&pattern, at) } else { None };
+            open |= c == '[' && class.is_none();
+            let (part, len) = class.unwrap_or(match c {
+                '*' => (Part::Star, 1),
+                '?' => (Part::Any, 1),
                 // A class that never closes is an ordinary `[`.
-                None => (name.get(t) == Some(&'[')).then_some(1),
-            },
-            Some(c) if Some(c) == name.get(t) => Some(1),
-            _ => None,
-        };
-        match step {
-            Some(len) => {
-                p += len;
-                t += 1;
-            }
-            None => match star {
-                Some((at, from)) => {
-                    p = at + 1;
-                    t = from + 1;
-                    star = Some((at, t));
-                }
-                None => return false,
-            },
+                c => (Part::Char(c), 1),
+            });
+            parts.push(part);
+            at += len;
         }
+        Self(Some(parts))
+    }
+
+    pub fn matches(&self, name: &str) -> bool {
+        let Some(parts) = &self.0 else { return false };
+        if name.len() > LONGEST || (name.starts_with('.') && !matches!(parts.first(), Some(Part::Char('.'))))
+        {
+            return false;
+        }
+        let name: Vec<char> = name.chars().collect();
+        // Positions after the last star, to come back to: at most the pattern's length times the name's.
+        let (mut p, mut t) = (0usize, 0usize);
+        let mut star: Option<(usize, usize)> = None;
+        while let Some(&c) = name.get(t) {
+            let fits = match parts.get(p) {
+                Some(Part::Star) => {
+                    star = Some((p, t));
+                    p += 1;
+                    continue;
+                }
+                Some(Part::Any) => true,
+                Some(Part::Char(want)) => *want == c,
+                Some(Part::Class(negated, ranges)) => {
+                    ranges.iter().any(|(from, to)| *from <= c && c <= *to) != *negated
+                }
+                None => false,
+            };
+            if fits {
+                p += 1;
+                t += 1;
+            } else if let Some((at, from)) = star {
+                p = at + 1;
+                t = from + 1;
+                star = Some((at, t));
+            } else {
+                return false;
+            }
+        }
+        parts.iter().skip(p).all(|p| matches!(p, Part::Star))
     }
 }
 
-/// A `[...]` class at `at`: whether `c` is in it, and how long the class is. `None` when it never closes,
-/// in which case `[` is an ordinary character.
-fn class(pattern: &[char], at: usize, c: Option<char>) -> Option<(bool, usize)> {
-    let c = c?;
+/// [`FileName`] for one name.
+pub fn file_name(pattern: &str, name: &str) -> bool {
+    FileName::new(pattern).matches(name)
+}
+
+/// The `[...]` class at `at`, and how long it is. `None` when it never closes.
+fn class(pattern: &[char], at: usize) -> Option<(Part, usize)> {
     let mut i = at + 1;
     let negated = matches!(pattern.get(i), Some('!' | '^'));
     if negated {
         i += 1;
     }
-    let mut found = false;
-    let mut first = true;
+    let mut ranges = Vec::new();
     loop {
         let here = *pattern.get(i)?;
-        if here == ']' && !first {
-            return Some((found != negated, i + 1 - at));
+        if here == ']' && !ranges.is_empty() {
+            return Some((Part::Class(negated, ranges), i + 1 - at));
         }
-        first = false;
-        if pattern.get(i + 1) == Some(&'-') && pattern.get(i + 2).is_some_and(|e| *e != ']') {
-            let end = *pattern.get(i + 2)?;
-            found |= here <= c && c <= end;
-            i += 3;
-        } else {
-            found |= here == c;
-            i += 1;
+        match pattern.get(i + 2) {
+            Some(end) if *end != ']' && pattern.get(i + 1) == Some(&'-') => {
+                ranges.push((here, *end));
+                i += 3;
+            }
+            _ => {
+                ranges.push((here, here));
+                i += 1;
+            }
         }
     }
 }

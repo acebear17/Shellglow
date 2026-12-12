@@ -64,7 +64,12 @@ fn import_config(config: &Config, cx: &Context, provenance: bool) -> Imported {
     let mut b = Builder::default();
     for d in &config.diagnostics {
         // Unknown settings are named together at the end, and a bad port with its host.
-        if matches!(d.code, Code::UnknownDirective | Code::DeprecatedDirective | Code::BadValue) {
+        let later = match d.code {
+            Code::UnknownDirective | Code::DeprecatedDirective => true,
+            Code::BadValue => d.message.starts_with("Port "),
+            _ => false,
+        };
+        if later {
             continue;
         }
         let message = match (d.code, d.line) {
@@ -99,6 +104,9 @@ fn import_config(config: &Config, cx: &Context, provenance: bool) -> Imported {
             continue;
         }
         done.insert(name);
+        for d in e.diagnostics.iter().filter(|d| d.code == Code::TooManyEntries) {
+            b.warn(format!("{name}: {}.", d.message));
+        }
         for u in &e.unevaluated {
             matches.entry(u.block.id).or_insert_with(|| {
                 format!("\"Match {}\" was left out, with its settings: {}.", clean(&u.block.header), u.reason)
@@ -206,7 +214,9 @@ fn yes(e: &Effective, key: &str) -> Option<bool> {
 fn written_as(e: &Effective, key: &str, path: &str) -> Option<String> {
     let v = written(e, key)?.values.iter().find(|v| v.expanded.first().is_some_and(|x| x == path))?;
     let text = v.args.first()?;
-    let plain = |t: &str| !t.contains(char::is_control) && !pasted(t);
+    // `%j` and `%C` depend on the jump hosts, which can change on their own.
+    let plain =
+        |t: &str| !t.contains(char::is_control) && !pasted(t) && !t.contains("%j") && !t.contains("%C");
     (text != path && plain(text) && plain(path)).then(|| format!("{path}\t{text}"))
 }
 
@@ -216,10 +226,10 @@ fn token_values(host: &Host, o: &Options) -> String {
     format!("{} {} {user} {:?}", clean(&host.label), clean(&host.address), o.port)
 }
 
-/// The text a path was read from, while it still means that path for this host.
-fn as_first_written<'a>(host: &'a Host, o: &Options, path: &'a str) -> &'a str {
+/// The text a path was read from, while it still means that path for this host, exported as `name`.
+fn as_first_written<'a>(host: &'a Host, o: &Options, name: &str, path: &'a str) -> &'a str {
     let mut kept = host.extra.get(WRITTEN).map(String::as_str).unwrap_or_default().lines();
-    if kept.next() != Some(token_values(host, o).as_str()) {
+    if name != host.label || kept.next() != Some(token_values(host, o).as_str()) {
         return path;
     }
     kept.filter_map(|l| l.split_once('\t')).find(|(p, _)| *p == path).map_or(path, |(_, text)| text)
@@ -303,14 +313,15 @@ fn make_host(b: &mut Builder, e: &Effective, name: &str) -> Option<Host> {
 }
 
 /// Take a person's own files out of what was kept from an SSH config, before it is shared: where it was read
-/// from, the keys it names and the programs it runs. With `paths`, also comments and any setting that names a
-/// file, since a folder often holds the person's name.
+/// from, the keys it names and the programs it runs. With `paths`, also comments, the name it had there and
+/// any setting that names a file, since each often holds the person's name.
 pub fn strip_kept(extra: &mut BTreeMap<String, String>, paths: bool) {
     for key in [FROM_FILE, FROM_ROOT, FROM_LINE, INACTIVE, WRITTEN] {
         extra.remove(key);
     }
     if paths {
         extra.remove(COMMENTS);
+        extra.remove(FROM_NAME);
     }
     let Some(kept) = extra.remove(PRESERVED) else { return };
     let shared = |line: &&str| {
@@ -550,6 +561,7 @@ fn write_host(
     note: &mut impl FnMut(&Host, ExportNoteKind, String),
 ) {
     let o = bundle.effective_options(host);
+    let name = aliases.split(' ').next().unwrap_or_default();
     out.push('\n');
     for comment in host.extra.get(COMMENTS).map(String::as_str).unwrap_or_default().lines() {
         out.push_str(&format!("# {}\n", clean(comment)));
@@ -571,7 +583,7 @@ fn write_host(
     }
     if let Some(key) = bundle.keys.iter().find(|k| Some(&k.id) == o.key.as_ref()) {
         match key.path.as_deref() {
-            Some(path) => line("IdentityFile", &quoted(as_first_written(host, &o, path))),
+            Some(path) => line("IdentityFile", &quoted(as_first_written(host, &o, name, path))),
             None => note(
                 host,
                 ExportNoteKind::Omitted,
@@ -583,7 +595,7 @@ fn write_host(
         if certificate.contains("-cert-v01@") {
             note(host, ExportNoteKind::Omitted, "its certificate is kept as text, not as a file".into());
         } else {
-            line("CertificateFile", &quoted(as_first_written(host, &o, certificate)));
+            line("CertificateFile", &quoted(as_first_written(host, &o, name, certificate)));
         }
     }
     let jump: Vec<String> = o.jump.iter().flatten().filter_map(|id| names.get(id).cloned()).collect();

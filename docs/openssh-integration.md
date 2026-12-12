@@ -34,7 +34,7 @@ for s in &e.settings {
 2. If `Core::openssh_watch` is true, share the source in an `Arc<Mutex<_>>` and call `watch`. Dropping the receiver stops it. It also sends when a source that failed can be read again (`Changes::recovered`).
 3. Call `set_restrictions` again when settings change.
 
-A reading OpenSSH would refuse doesn't replace the last valid one: `Changes::kept_previous` and `SourceStatus::using_previous` say so. `refresh` reads files, so call it off the UI thread.
+A reading OpenSSH would refuse is never used. If there is an earlier valid one it stays, and `Changes::kept_previous` and `SourceStatus::using_previous` say so. `refresh` reads files, so call it off the UI thread.
 
 `reconcile` compares the list with saved hosts and changes nothing. Saved hosts belong to a source only when their `ssh_config.root` says so (`ssh_config.source` is the file that declares them, which may be an included one); a host with the same name that someone made by hand is a clash, never a match. Don't delete an `orphaned` host without asking.
 

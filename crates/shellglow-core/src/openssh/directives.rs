@@ -196,7 +196,7 @@ pub const CATALOGUE: &[Directive] = &[
     d("ProxyCommand", Native, "Runs a local program: named before its host is imported, and never run when policy forbids it.").runs().tokens(Tokens::Proxy),
     d("ProxyJump", Native, "Applied, hop by hop.").tokens(Tokens::Proxy),
     d("ProxyUseFdpass", System, "Only the system client takes a passed descriptor."),
-    d("PubkeyAcceptedAlgorithms", Governed, "Shellglow's host key list (and policy) applies.").policy("ssh.host_key_algorithms"),
+    d("PubkeyAcceptedAlgorithms", Governed, "For a person's own keys Shellglow picks the algorithm; older ones only where its setting (or policy) allows them.").policy("ssh.allow_legacy_algorithms"),
     d("PubkeyAuthentication", Preserved, "Shellglow offers every sign-in method the server accepts."),
     d("RefuseConnection", Preserved, "A host that refuses connections is reported."),
     d("RekeyLimit", Preserved, "The native engine rekeys by its own limits."),
@@ -236,7 +236,6 @@ pub const CATALOGUE: &[Directive] = &[
     d("RSAAuthentication", Deprecated, "SSH protocol 1 only."),
     d("UsePrivilegedPort", Deprecated, "Removed from OpenSSH."),
     d("UseRoaming", Deprecated, "Removed from OpenSSH."),
-    d("UseKeychain", Deprecated, "An Apple extension; other systems ignore it with IgnoreUnknown."),
 ];
 
 /// Older names OpenSSH still reads as another directive.
@@ -255,6 +254,103 @@ pub fn lookup(keyword: &str) -> Option<&'static Directive> {
     let key = keyword.to_lowercase();
     let key = ALIASES.iter().find(|(old, _)| *old == key).map_or(key.as_str(), |(_, new)| new);
     CATALOGUE.iter().find(|d| d.name.eq_ignore_ascii_case(key))
+}
+
+/// Directives that are only `yes` or `no`, written in lower case (OpenSSH also reads `true` and `false`).
+const FLAGS: &[&str] = &[
+    "BatchMode",
+    "CanonicalizeFallbackLocal",
+    "CheckHostIP",
+    "ClearAllForwardings",
+    "Compression",
+    "EnableEscapeCommandline",
+    "EnableSSHKeysign",
+    "ExitOnForwardFailure",
+    "ForkAfterAuthentication",
+    "ForwardX11",
+    "ForwardX11Trusted",
+    "GatewayPorts",
+    "HashKnownHosts",
+    "HostbasedAuthentication",
+    "IdentitiesOnly",
+    "KbdInteractiveAuthentication",
+    "NoHostAuthenticationForLocalhost",
+    "PasswordAuthentication",
+    "PermitLocalCommand",
+    "ProxyUseFdpass",
+    "StdinNull",
+    "StreamLocalBindUnlink",
+    "TCPKeepAlive",
+    "VisualHostKey",
+];
+
+/// The most values a directive takes; `None` for those that take a list or the rest of the line.
+fn most_values(name: &str) -> Option<usize> {
+    match name {
+        "ProxyCommand"
+        | "LocalCommand"
+        | "RemoteCommand"
+        | "KnownHostsCommand"
+        | "ProxyJump"
+        | "SendEnv"
+        | "SetEnv"
+        | "UserKnownHostsFile"
+        | "GlobalKnownHostsFile"
+        | "CanonicalDomains"
+        | "CanonicalizePermittedCNAMEs"
+        | "PermitRemoteOpen"
+        | "ChannelTimeout"
+        | "LogVerbose"
+        | "VersionAddendum"
+        | "RefuseConnection" => None,
+        "LocalForward" | "RemoteForward" | "AddKeysToAgent" | "IPQoS" | "RekeyLimit" => Some(2),
+        _ => Some(1),
+    }
+}
+
+/// Why OpenSSH would refuse a directive's values, as far as that is the same in every version: how many
+/// there are, and yes/no, number and time values. Names that grow with OpenSSH (algorithms, log levels) are
+/// not judged, since a newer client may know them.
+pub fn refused(d: &Directive, args: &[String]) -> Option<String> {
+    if d.support == Support::Deprecated {
+        return None;
+    }
+    let first = args.first().map(String::as_str).unwrap_or_default();
+    let shown = super::clean(first);
+    let wrong = |what: &str| Some(format!("{} {shown} is not {what}", d.name));
+    match d.name {
+        "Port" if !first.parse::<u16>().is_ok_and(|p| p > 0) => return wrong("a port number"),
+        "ConnectionAttempts" | "NumberOfPasswordPrompts" | "ServerAliveCountMax"
+            if !first.parse::<i32>().is_ok_and(|n| n >= 0) =>
+        {
+            return wrong("a number");
+        }
+        "ConnectTimeout" | "ServerAliveInterval" if first != "none" && !is_time(first) => {
+            return wrong("a time");
+        }
+        "AddressFamily" if !["any", "inet", "inet6"].contains(&first) => {
+            return wrong("any, inet or inet6");
+        }
+        name if FLAGS.contains(&name) && !["yes", "no", "true", "false"].contains(&first) => {
+            return wrong("yes or no");
+        }
+        _ => {}
+    }
+    let most = most_values(d.name)?;
+    (args.len() > most).then(|| format!("too many values for {}: OpenSSH reads at most {most}", d.name))
+}
+
+/// A time as OpenSSH writes it: numbers, each with an optional unit (`90`, `1m30s`).
+fn is_time(text: &str) -> bool {
+    let mut digits = false;
+    for c in text.chars() {
+        match c {
+            '0'..='9' => digits = true,
+            's' | 'S' | 'm' | 'M' | 'h' | 'H' | 'd' | 'D' | 'w' | 'W' if digits => digits = false,
+            _ => return false,
+        }
+    }
+    !text.is_empty()
 }
 
 /// The key a value is filed under: the lower-case name of the directive it means, or the keyword itself for

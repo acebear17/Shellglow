@@ -6,8 +6,10 @@
 //! What it guarantees:
 //! - it is never chosen silently: [`plan`] is only called for a host a person set to use it, and refuses
 //!   unless `ssh.system_client` allows it;
-//! - no secret is ever an argument or a variable: the plan has no field for one, and the client asks for a
-//!   password or passphrase itself, on its terminal, or uses the agent;
+//! - no secret Shellglow keeps is ever an argument, a variable or in the file: the plan has no field for
+//!   one, and the client asks for a password or passphrase itself, on its terminal, or uses the agent. What
+//!   a person wrote into their own configuration (a token in `SetEnv`, say) is copied into the file, so the
+//!   file is as private as that configuration;
 //! - policy is passed as `-o` options and written at the top of the file, before any host, so neither the
 //!   configuration nor a jump host can loosen it; the file given with `-F` is the one resolved here, so
 //!   `Match exec` is never run and the system-wide file is not read;
@@ -18,8 +20,8 @@
 use super::directives::Support;
 use super::lexer;
 use super::pattern;
-use super::policy::{CommandRule, Effect, Restrictions, is_legacy};
-use super::resolve::{Effective, Request};
+use super::policy::{CommandRule, Effect, Restrictions, is_legacy, names_legacy_key};
+use super::resolve::{Effective, Origin, Request};
 use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
@@ -98,6 +100,8 @@ pub enum Refusal {
     Blocked(Vec<String>),
     /// The connection goes through this host, which was not resolved with it.
     UnknownJump(String),
+    /// The connection goes through this host twice, with different settings: one file can't hold both.
+    AmbiguousJump(String),
 }
 
 impl std::fmt::Display for Refusal {
@@ -108,6 +112,9 @@ impl std::fmt::Display for Refusal {
             Refusal::NeedsConfirmation(list) => write!(f, "{} must be confirmed first", list.join(", ")),
             Refusal::Blocked(list) => write!(f, "your organisation does not allow {}", list.join(", ")),
             Refusal::UnknownJump(name) => write!(f, "the jump host {name} was not looked up"),
+            Refusal::AmbiguousJump(name) => {
+                write!(f, "{name} is used more than once, with different users or ports")
+            }
         }
     }
 }
@@ -161,20 +168,41 @@ pub fn hops(effective: &Effective) -> Vec<Request> {
         .collect()
 }
 
-/// Every host a connection goes through, resolved: the hops `ProxyJump` names, and the hops of those.
+/// Every host a connection goes through, resolved: the hops `ProxyJump` names, and the hops of those. A host
+/// asked for with two users or ports is there twice, since `Match user` may decide differently for each.
 pub fn jumps(effective: &Effective, mut resolve: impl FnMut(&Request) -> Effective) -> Vec<Effective> {
     let mut found: Vec<Effective> = Vec::new();
+    let mut asked: Vec<Request> = vec![Request::host(&effective.host)];
     let mut waiting = hops(effective);
     while let Some(request) = waiting.pop() {
-        let name = &request.host;
-        if found.len() >= MAX_JUMPS || *name == effective.host || found.iter().any(|f| f.host == *name) {
+        // One more than is allowed, so a plan sees there are too many.
+        if found.len() > MAX_JUMPS || asked.contains(&request) {
             continue;
         }
         let hop = resolve(&request);
         waiting.extend(hops(&hop));
         found.push(hop);
+        asked.push(request);
     }
     found
+}
+
+/// Whether one block of the file can stand for both: the same settings, where the user and port may also
+/// differ if both were asked for, since the client is then given them as arguments.
+fn same_block(a: &Effective, b: &Effective) -> bool {
+    let written = |e: &Effective| -> Vec<(String, Vec<Vec<String>>)> {
+        let mut out: Vec<_> = e
+            .settings
+            .iter()
+            .filter(|s| !s.is_default() && !s.values.is_empty() && !matches!(s.key.as_str(), "user" | "port"))
+            .map(|s| (s.key.clone(), s.values.iter().map(|v| v.args.clone()).collect()))
+            .collect();
+        out.sort();
+        out
+    };
+    let asked = |e: &Effective, key: &str| e.origin(key) == Some(&Origin::Request);
+    ["user", "port"].iter().all(|k| (asked(a, k) && asked(b, k)) || a.value(k) == b.value(k))
+        && written(a) == written(b)
 }
 
 /// More hops than anyone chains; a plan that needs more is refused.
@@ -193,15 +221,22 @@ pub fn plan(
     if !restrictions.system_client {
         return Err(Refusal::NotAllowed);
     }
+    if let Some(last) = jumps.get(MAX_JUMPS) {
+        return Err(Refusal::UnknownJump(last.host.clone()));
+    }
     let mut hosts: Vec<Effective> = Vec::new();
     for e in std::iter::once(effective).chain(jumps) {
         if !plain_name(&e.host) {
             return Err(Refusal::BadHost);
         }
-        if hosts.iter().all(|h| h.host != e.host) {
-            let mut e = e.clone();
-            e.apply_policy(restrictions);
-            hosts.push(e);
+        match hosts.iter().find(|h| h.host == e.host) {
+            Some(h) if same_block(h, e) => {}
+            Some(_) => return Err(Refusal::AmbiguousJump(e.host.clone())),
+            None => {
+                let mut e = e.clone();
+                e.apply_policy(restrictions);
+                hosts.push(e);
+            }
         }
     }
     for e in &hosts {
@@ -299,7 +334,12 @@ fn block(
                 continue;
             }
             Some(Effect::Replaced(v)) => lines = vec![vec![v.clone()]],
-            // Algorithm lists were written already, inside policy's.
+            // Algorithm lists were written already, inside policy's; here nothing of the list was left.
+            Some(Effect::Narrowed(_)) if s.key.ends_with("algorithms") => {
+                let why = s.restriction.as_ref().map_or("", |r| r.message.as_str());
+                notes.push(format!("{} was left out: {why}", s.name));
+                continue;
+            }
             Some(Effect::Narrowed(removed)) => {
                 lines.retain(|l| l.first().is_none_or(|a| !removed.contains(a)));
             }
@@ -330,13 +370,12 @@ fn algorithms(
         ("Ciphers", &r.ciphers, caps.map(|c| &c.ciphers)),
         ("MACs", &r.macs, caps.map(|c| &c.macs)),
         ("HostKeyAlgorithms", &r.host_key_algorithms, caps.map(|c| &c.keys)),
-        ("PubkeyAcceptedAlgorithms", &r.host_key_algorithms, caps.map(|c| &c.keys)),
         ("CASignatureAlgorithms", &r.host_key_algorithms, caps.map(|c| &c.keys)),
     ] {
         let Some(allowed) = allowed else { continue };
         let theirs = e.value(name).unwrap_or_default();
-        // These two are about a person's keys and certificates: only a host's own list is bounded.
-        if theirs.is_empty() && matches!(name, "PubkeyAcceptedAlgorithms" | "CASignatureAlgorithms") {
+        // About certificates: only a host's own list is bounded.
+        if theirs.is_empty() && name == "CASignatureAlgorithms" {
             continue;
         }
         let (sign, names) = match theirs.chars().next() {
@@ -369,7 +408,44 @@ fn algorithms(
         let list: Vec<&str> = list.into_iter().map(String::as_str).collect();
         out.push((name.to_string(), list.join(",")));
     }
+    out.extend(own_keys(e, r, caps)?);
     Ok(out)
+}
+
+/// The host's list for a person's own keys, without older signatures where policy forbids them. A pattern
+/// that lets one in is replaced by the other names it stands for, when the client told which it knows.
+/// `None` when nothing has to change.
+fn own_keys(
+    e: &Effective,
+    r: &Restrictions,
+    caps: Option<&Capabilities>,
+) -> Result<Option<(String, String)>, Refusal> {
+    const NAME: &str = "PubkeyAcceptedAlgorithms";
+    let theirs = e.value(NAME).unwrap_or_default();
+    if !r.legacy_off || theirs.starts_with('-') {
+        return Ok(None);
+    }
+    let names = theirs.trim_start_matches(['+', '^']);
+    let sign = theirs.get(..theirs.len() - names.len()).unwrap_or_default();
+    if !names.split(',').any(names_legacy_key) {
+        return Ok(None);
+    }
+    let known = caps.map(|c| c.keys.as_slice()).unwrap_or_default();
+    let mut list: Vec<&str> = Vec::new();
+    for name in names.split(',').filter(|n| !n.is_empty()) {
+        if names_legacy_key(name) {
+            let others = known.iter().filter(|k| pattern::wildcard(name, k) && !names_legacy_key(k));
+            list.extend(others.map(String::as_str));
+        } else {
+            list.push(name);
+        }
+    }
+    match (list.is_empty(), sign) {
+        (false, _) => Ok(Some((NAME.to_string(), format!("{sign}{}", list.join(","))))),
+        // An empty list would mean the client's own; that is right only where the host added to it.
+        (true, "") => Err(Refusal::Blocked(vec![NAME.to_string()])),
+        (true, _) => Ok(None),
+    }
 }
 
 /// What policy decides for every host of the connection.

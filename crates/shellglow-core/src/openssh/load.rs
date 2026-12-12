@@ -291,8 +291,8 @@ impl Probe {
     }
 }
 
-/// One watched thing: its size and time if a file, its names if a folder.
-type Look = (Watched, Option<(u64, Option<SystemTime>)>, Vec<String>);
+/// One watched thing: its size, time and whether it can be opened if a file, its names if a folder.
+type Look = (Watched, Option<(u64, Option<SystemTime>, bool)>, Vec<String>);
 
 /// A configuration, read.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -322,8 +322,9 @@ impl Config {
     /// Text that is not a file on this computer: `Include` lines are reported, never followed.
     pub fn parse_text(text: &str, name: &str) -> Config {
         let mut reader = Reader::new(None);
-        let digest = digest(text.as_bytes());
-        reader.file(Path::new(name), None, 0, None, text, digest);
+        let bytes = text.as_bytes();
+        let raw = Raw { size: u64::try_from(bytes.len()).unwrap_or(u64::MAX), digest: digest(bytes) };
+        reader.file(Path::new(name), None, 0, None, text, raw);
         reader.config
     }
 
@@ -331,13 +332,13 @@ impl Config {
     pub fn load(path: &Path, options: &LoadOptions) -> Result<Config, LoadError> {
         let mut reader = Reader::new(Some(options));
         reader.watch(Watched::File(path.to_path_buf()));
-        let (text, digest) = read(path, options.limits.file_bytes.min(options.limits.total_bytes))?;
-        reader.total = u64::try_from(text.len()).unwrap_or(u64::MAX);
+        let (text, raw) = read(path, options.limits.file_bytes.min(options.limits.total_bytes))?;
+        reader.total = raw.size;
         let canonical = std::fs::canonicalize(path).ok();
         if let Some(c) = &canonical {
             reader.stack.push(c.clone());
         }
-        reader.file(path, None, 0, None, &text, digest);
+        reader.file(path, None, 0, None, &text, raw);
         Ok(reader.config)
     }
 
@@ -385,7 +386,10 @@ impl Config {
 fn look(w: &Watched) -> Look {
     match w {
         Watched::File(p) => {
-            let meta = std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok()));
+            // Whether it opens, so that rights given back show as a change. Only a file is opened: opening
+            // a pipe would wait for its other end.
+            let opens = |m: &std::fs::Metadata| m.is_file() && std::fs::File::open(p).is_ok();
+            let meta = std::fs::metadata(p).ok().map(|m| (m.len(), m.modified().ok(), opens(&m)));
             (w.clone(), meta, Vec::new())
         }
         Watched::Folder(p) => {
@@ -407,8 +411,16 @@ fn digest(bytes: &[u8]) -> [u8; 32] {
     sha2::Sha256::digest(bytes).into()
 }
 
-/// A file's text: UTF-8, a byte order mark dropped.
-fn read(path: &Path, limit: u64) -> Result<(String, [u8; 32]), LoadError> {
+/// A file's bytes, before a byte order mark is dropped.
+#[derive(Clone, Copy)]
+struct Raw {
+    size: u64,
+    digest: [u8; 32],
+}
+
+/// A file's text: UTF-8, a byte order mark dropped. Never reads more than one byte past the limit.
+fn read(path: &Path, limit: u64) -> Result<(String, Raw), LoadError> {
+    use std::io::Read;
     let meta = std::fs::metadata(path).map_err(|e| match e.kind() {
         std::io::ErrorKind::NotFound => LoadError::Missing(path.to_path_buf()),
         _ => LoadError::Unreadable(path.to_path_buf(), e.to_string()),
@@ -419,15 +431,19 @@ fn read(path: &Path, limit: u64) -> Result<(String, [u8; 32]), LoadError> {
     if meta.len() > limit {
         return Err(LoadError::TooLarge(path.to_path_buf(), limit));
     }
-    let bytes = std::fs::read(path).map_err(|e| LoadError::Unreadable(path.to_path_buf(), e.to_string()))?;
+    let mut bytes = Vec::new();
+    std::fs::File::open(path)
+        .and_then(|f| f.take(limit.saturating_add(1)).read_to_end(&mut bytes))
+        .map_err(|e| LoadError::Unreadable(path.to_path_buf(), e.to_string()))?;
     // The file may have grown since it was measured.
-    if u64::try_from(bytes.len()).unwrap_or(u64::MAX) > limit {
+    let size = u64::try_from(bytes.len()).unwrap_or(u64::MAX);
+    if size > limit {
         return Err(LoadError::TooLarge(path.to_path_buf(), limit));
     }
-    let digest = digest(&bytes);
+    let raw = Raw { size, digest: digest(&bytes) };
     let body = bytes.strip_prefix(&[0xEF, 0xBB, 0xBF]).unwrap_or(&bytes);
     let text = std::str::from_utf8(body).map_err(|_| LoadError::Encoding(path.to_path_buf()))?;
-    Ok((text.to_string(), digest))
+    Ok((text.to_string(), raw))
 }
 
 struct Reader<'a> {
@@ -475,10 +491,32 @@ impl<'a> Reader<'a> {
         self.config.diagnostics.push(Diagnostic { severity, code, file, line: at.map(|a| a.line), message });
     }
 
-    /// Note how something looks, before reading it.
+    /// Note how something looks, before reading it. The first look counts, and only that one is taken.
     fn watch(&mut self, w: Watched) {
-        let now = look(&w);
-        self.config.watched.entry(w).or_insert(now);
+        self.config.watched.entry(w).or_insert_with_key(look);
+    }
+
+    /// Note that a file or folder is not there, to notice when it is. Only under an approved folder, links
+    /// followed. Looked at itself rather than through its folder's names: a link whose target is made later
+    /// changes no name. Look for it once more afterwards: made just before this look, it would otherwise be
+    /// neither read nor seen as a change.
+    fn watch_missing(&mut self, path: &Path) {
+        let nearest = path.ancestors().skip(1).find_map(|p| std::fs::canonicalize(p).ok());
+        if nearest.is_some_and(|p| self.inside(&p)) {
+            self.watch(Watched::File(path.to_path_buf()));
+        }
+    }
+
+    /// Count a setting or a block towards the limit. `false` when there are too many.
+    fn counted(&mut self, at: Location) -> bool {
+        self.entries += 1;
+        if self.entries <= self.options.map_or(Limits::default(), |o| o.limits).entries {
+            return true;
+        }
+        let msg = "too many settings; the rest were not read".to_string();
+        self.diag(Severity::Error, Code::TooManyEntries, Some(at), msg);
+        self.stopped = true;
+        false
     }
 
     /// Whether a block applies to every host: outside any block, or `Host *`.
@@ -514,9 +552,8 @@ impl<'a> Reader<'a> {
         depth: usize,
         included_from: Option<Location>,
         text: &str,
-        digest: [u8; 32],
+        Raw { size, digest }: Raw,
     ) {
-        let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
         self.config.files.push(SourceFile { path: path.to_path_buf(), depth, included_from, size, digest });
         let file = self.config.files.len().saturating_sub(1);
         let start = Location { file, line: 1 };
@@ -578,6 +615,9 @@ impl<'a> Reader<'a> {
             };
             match parsed.key.as_str() {
                 "host" | "match" => {
+                    if !self.counted(at) {
+                        return;
+                    }
                     let ignored = std::mem::take(&mut ignore_next) || line.contains(IGNORE_MARK);
                     let kind = if parsed.key == "host" {
                         BlockKind::Host(parsed.args.clone())
@@ -615,15 +655,13 @@ impl<'a> Reader<'a> {
     }
 
     fn entry(&mut self, line: lexer::Line, at: Location, block: BlockId) {
-        self.entries += 1;
-        if self.entries > self.options.map_or(Limits::default(), |o| o.limits).entries {
-            let msg = "too many settings; the rest were not read".to_string();
-            self.diag(Severity::Error, Code::TooManyEntries, Some(at), msg);
-            self.stopped = true;
+        if !self.counted(at) {
             return;
         }
         let key = directives::key_of(&line.key);
         match directives::lookup(&line.key) {
+            // Apple's own client reads this one; any other refuses it unless IgnoreUnknown names it.
+            None if cfg!(target_os = "macos") && line.key == "usekeychain" => {}
             None => {
                 let ignored = self.ignore_unknown.as_ref().is_some_and(|p| pattern::list(&line.key, p, true));
                 let (severity, extra) = if ignored {
@@ -638,17 +676,15 @@ impl<'a> Reader<'a> {
                 let msg = format!("{} is obsolete and ignored", d.name);
                 self.diag(Severity::Info, Code::DeprecatedDirective, Some(at), msg);
             }
-            Some(d) if d.name == "IgnoreUnknown" => {
-                if self.ignore_unknown.is_none() && self.for_everyone(block) {
+            Some(d) => {
+                if d.name == "IgnoreUnknown" && self.ignore_unknown.is_none() && self.for_everyone(block) {
                     self.ignore_unknown = line.args.first().cloned();
                 }
+                // OpenSSH refuses the file for this, whichever host it is about.
+                if let Some(why) = directives::refused(d, &line.args) {
+                    self.diag(Severity::Error, Code::BadValue, Some(at), why);
+                }
             }
-            // OpenSSH refuses the file for this, whichever host it is about.
-            Some(d) if d.name == "Port" && !line.args.first().is_some_and(|p| is_port(p)) => {
-                let msg = format!("Port {} is not a port number", super::clean(&line.raw));
-                self.diag(Severity::Error, Code::BadValue, Some(at), msg);
-            }
-            Some(_) => {}
         }
         self.config.items.push(Item::Entry(Entry {
             key,
@@ -708,9 +744,6 @@ impl<'a> Reader<'a> {
         if found.is_empty() {
             let msg = format!("{shown} matched no files");
             self.diag(Severity::Warning, Code::IncludeMissing, Some(at), msg);
-            if let Some(parent) = full.parent().filter(|p| !pattern::has_glob(&p.to_string_lossy())) {
-                self.watch(Watched::Folder(parent.to_path_buf()));
-            }
         }
         for path in found {
             if self.stopped {
@@ -733,6 +766,8 @@ impl<'a> Reader<'a> {
         options: &LoadOptions,
     ) -> bool {
         let shown = path.display().to_string();
+        // Before its links are followed, so a link changed while reading shows as a change afterwards.
+        self.watch(Watched::File(path.to_path_buf()));
         let Ok(canonical) = std::fs::canonicalize(path) else {
             let msg = format!("{shown} could not be opened");
             self.diag(Severity::Warning, Code::Unreadable, Some(at), msg);
@@ -760,10 +795,19 @@ impl<'a> Reader<'a> {
             self.stopped = true;
             return false;
         }
-        self.watch(Watched::File(path.to_path_buf()));
+        let left = options.limits.total_bytes.saturating_sub(self.total);
         // The path that was checked, so a link changed since leads nowhere else.
-        let (text, digest) = match read(&canonical, options.limits.file_bytes) {
+        let (text, raw) = match read(&canonical, options.limits.file_bytes.min(left)) {
             Ok(read) => read,
+            Err(LoadError::TooLarge(..)) if left < options.limits.file_bytes => {
+                let msg = format!(
+                    "{shown} was not read: the files together are over {} bytes",
+                    options.limits.total_bytes
+                );
+                self.diag(Severity::Error, Code::TooLarge, Some(at), msg);
+                self.stopped = true;
+                return false;
+            }
             Err(e) => {
                 let code = match e {
                     LoadError::TooLarge(..) => Code::TooLarge,
@@ -774,19 +818,9 @@ impl<'a> Reader<'a> {
                 return false;
             }
         };
-        let size = u64::try_from(text.len()).unwrap_or(u64::MAX);
-        if self.total.saturating_add(size) > options.limits.total_bytes {
-            let msg = format!(
-                "{shown} was not read: the files together are over {} bytes",
-                options.limits.total_bytes
-            );
-            self.diag(Severity::Error, Code::TooLarge, Some(at), msg);
-            self.stopped = true;
-            return false;
-        }
-        self.total += size;
+        self.total = self.total.saturating_add(raw.size);
         self.stack.push(canonical);
-        self.file(path, Some(block), depth + 1, Some(at), &text, digest);
+        self.file(path, Some(block), depth + 1, Some(at), &text, raw);
         self.stack.pop();
         true
     }
@@ -814,10 +848,15 @@ impl<'a> Reader<'a> {
                 found.iter_mut().for_each(|p| p.push(part.as_os_str()));
                 continue;
             }
+            let glob = pattern::FileName::new(&word);
             let mut next = Vec::new();
             for folder in found {
                 // A folder that is not there has no files, as for glob(3).
-                let Ok(canonical) = std::fs::canonicalize(&folder) else { continue };
+                let canonical = std::fs::canonicalize(&folder).ok().or_else(|| {
+                    self.watch_missing(&folder);
+                    std::fs::canonicalize(&folder).ok()
+                });
+                let Some(canonical) = canonical else { continue };
                 if !self.inside(&canonical) {
                     let msg =
                         format!("{} was not listed: it is outside the approved folders", folder.display());
@@ -838,10 +877,7 @@ impl<'a> Reader<'a> {
                 };
                 self.looked = self.looked.saturating_add(names.len());
                 next.extend(
-                    names
-                        .iter()
-                        .filter(|n| pattern::file_name(&word, &n.to_string_lossy()))
-                        .map(|n| folder.join(n)),
+                    names.iter().filter(|n| glob.matches(&n.to_string_lossy())).map(|n| folder.join(n)),
                 );
                 if self.looked > limits.names {
                     let msg = format!(
@@ -855,7 +891,12 @@ impl<'a> Reader<'a> {
             }
             found = next;
         }
-        let mut found: Vec<PathBuf> = found.into_iter().filter(|p| p.exists()).collect();
+        found.retain(|p| {
+            p.exists() || {
+                self.watch_missing(p);
+                p.exists()
+            }
+        });
         found.sort_by(|a, b| a.to_string_lossy().as_bytes().cmp(b.to_string_lossy().as_bytes()));
         found.dedup();
         Some(found)
@@ -894,10 +935,6 @@ fn names_in(folder: &Path, most: usize) -> Result<Vec<std::ffi::OsString>, Strin
     Ok(out)
 }
 
-fn is_port(text: &str) -> bool {
-    text.parse::<u16>().is_ok_and(|p| p > 0)
-}
-
 /// A `Match` line's conditions, as `match_cfg_line` reads them.
 fn conditions(args: &[String]) -> Result<Vec<Condition>, String> {
     let mut out = Vec::new();
@@ -913,6 +950,9 @@ fn conditions(args: &[String]) -> Result<Vec<Condition>, String> {
             None => (name, None),
         };
         let name = name.to_lowercase();
+        if inline.is_some() && matches!(name.as_str(), "all" | "canonical" | "final") {
+            return Err(format!("{name} takes no value"));
+        }
         let criterion = match name.as_str() {
             "all" => Criterion::All,
             "canonical" => Criterion::Canonical,

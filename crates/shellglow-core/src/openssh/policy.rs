@@ -36,6 +36,8 @@ pub struct Restrictions {
     pub ciphers: Option<Vec<String>>,
     pub macs: Option<Vec<String>>,
     pub host_key_algorithms: Option<Vec<String>>,
+    /// `ssh.allow_legacy_algorithms` is locked to off.
+    pub legacy_off: bool,
     /// `ssh_config.local_commands`.
     pub local_commands: CommandRule,
     /// Whether `ssh_config.local_commands` is locked.
@@ -97,6 +99,7 @@ impl Restrictions {
             ciphers: list("ssh.ciphers"),
             macs: list("ssh.macs"),
             host_key_algorithms: list("ssh.host_key_algorithms"),
+            legacy_off: bounded,
             local_commands: if commands.as_str() == "off" { CommandRule::Off } else { CommandRule::Ask },
             local_commands_locked: commands.locked,
             system_client: get("ssh.system_client").as_bool(),
@@ -106,7 +109,31 @@ impl Restrictions {
 
 /// SHA-1 and CBC: what `ssh.allow_legacy_algorithms` is about.
 pub(super) fn is_legacy(name: &str) -> bool {
-    name.ends_with("-sha1") || name.ends_with("-cbc") || name == "ssh-rsa"
+    name.ends_with("-sha1") || name.ends_with("-cbc") || LEGACY_KEYS.contains(&name)
+}
+
+/// Signatures made with SHA-1.
+const LEGACY_KEYS: [&str; 2] = ["ssh-rsa", "ssh-rsa-cert-v01@openssh.com"];
+
+/// Whether a name or pattern lets a SHA-1 signature in.
+pub(super) fn names_legacy_key(pattern: &str) -> bool {
+    LEGACY_KEYS.iter().any(|k| pattern::wildcard(pattern, k))
+}
+
+/// A person's own keys: policy says which server keys are accepted, and nothing about these except that
+/// older signatures are not made.
+fn own_keys(s: &Setting, legacy_off: bool) -> Option<Restriction> {
+    let list = s.first();
+    if !legacy_off || list.starts_with('-') {
+        return None;
+    }
+    let names = list.trim_start_matches(['+', '^']).split(',');
+    let refused: Vec<String> = names.filter(|n| names_legacy_key(n)).map(str::to_string).collect();
+    if refused.is_empty() {
+        return None;
+    }
+    let message = format!("your organisation does not allow older algorithms ({})", refused.join(", "));
+    restriction("ssh.allow_legacy_algorithms", Effect::Narrowed(refused), message)
 }
 
 fn yes(word: &str) -> bool {
@@ -156,7 +183,8 @@ impl Effective {
     /// Mark what policy restricts and what needs a person's confirmation.
     pub fn apply_policy(&mut self, r: &Restrictions) {
         let permit = self.value("permitlocalcommand").is_some_and(yes);
-        let x11 = self.value("forwardx11").is_some_and(yes);
+        // As it will be once policy has its say.
+        let x11 = r.x11_forwarding.unwrap_or_else(|| self.value("forwardx11").is_some_and(yes));
         for s in &mut self.settings {
             if s.values.is_empty() || s.is_default() {
                 continue;
@@ -207,9 +235,10 @@ impl Effective {
                 "ciphers" => algorithms(s, "ssh.ciphers", r.ciphers.as_ref()),
                 "kexalgorithms" => algorithms(s, "ssh.kex", r.kex.as_ref()),
                 "macs" => algorithms(s, "ssh.macs", r.macs.as_ref()),
-                "hostkeyalgorithms" | "pubkeyacceptedalgorithms" | "casignaturealgorithms" => {
+                "hostkeyalgorithms" | "casignaturealgorithms" => {
                     algorithms(s, "ssh.host_key_algorithms", r.host_key_algorithms.as_ref())
                 }
+                "pubkeyacceptedalgorithms" => own_keys(s, r.legacy_off),
                 _ => None,
             };
         }
@@ -222,11 +251,24 @@ impl Effective {
 }
 
 /// Whether an executable directive would do anything: not `none`, and `LocalCommand` only with
-/// `PermitLocalCommand yes`, and `XAuthLocation` only with `ForwardX11 yes`.
+/// `PermitLocalCommand yes`, `XAuthLocation` only with X11 forwarding on, and `EnableSSHKeysign` only as `yes`.
 fn meaningful(s: &Setting, permit_local_command: bool, x11: bool) -> bool {
     !s.first().eq_ignore_ascii_case("none")
         && (s.key != "localcommand" || permit_local_command)
         && (s.key != "xauthlocation" || x11)
+        && (s.key != "enablesshkeysign" || yes(s.first()))
+}
+
+/// Whether a forward listens beyond this computer. The address is what comes before the port: `addr:port`,
+/// `addr/port` or `[v6]:port`. None at all means this computer only; an empty one, as in `:8080`, means
+/// every address, like `*`.
+fn binds_widely(bind: &str) -> bool {
+    // A Unix socket.
+    if bind.starts_with('/') {
+        return false;
+    }
+    let Some((address, _)) = bind.rsplit_once([':', '/']) else { return false };
+    !["localhost", "127.0.0.1", "::1"].contains(&address.trim_matches(['[', ']']))
 }
 
 fn forwards(s: &Setting, r: &Restrictions) -> Option<Restriction> {
@@ -240,17 +282,8 @@ fn forwards(s: &Setting, r: &Restrictions) -> Option<Restriction> {
     if r.non_loopback_bind != Some(false) {
         return None;
     }
-    // The bind address is the part before the last port: `addr:port`, `[v6]:port`, or `*:port`.
-    let open: Vec<String> = s
-        .values
-        .iter()
-        .filter_map(|v| v.args.first())
-        .filter(|bind| {
-            let address = bind.rsplit_once(':').map_or("", |(a, _)| a).trim_matches(['[', ']']);
-            !address.is_empty() && !["localhost", "127.0.0.1", "::1"].contains(&address)
-        })
-        .cloned()
-        .collect();
+    let open: Vec<String> =
+        s.values.iter().filter(|v| binds_widely(v.first())).filter_map(|v| v.args.first()).cloned().collect();
     if open.is_empty() {
         return None;
     }

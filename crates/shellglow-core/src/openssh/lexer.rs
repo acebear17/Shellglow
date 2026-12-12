@@ -132,7 +132,7 @@ fn without_comment(text: &str) -> String {
 pub fn quote(arg: &str) -> String {
     let arg: String = arg.chars().filter(|c| !c.is_control()).collect();
     let plain = !arg.is_empty()
-        && !arg.starts_with('#')
+        && !arg.starts_with(['#', '='])
         && !arg.chars().any(|c| c.is_whitespace() || c == '"' || c == '\'' || c == '\\');
     if plain {
         return arg;

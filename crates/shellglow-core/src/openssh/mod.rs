@@ -68,7 +68,9 @@ impl Context {
         let text = |v: std::ffi::OsString| v.into_string().ok();
         let env: BTreeMap<String, String> =
             std::env::vars_os().filter_map(|(k, v)| Some((text(k)?, text(v)?))).collect();
-        let local_user = env.get("USER").or_else(|| env.get("USERNAME")).cloned();
+        // The account this runs as; the variables may be missing, or left over from another account.
+        let local_user =
+            uid().and_then(account).or_else(|| env.get("USER").or_else(|| env.get("USERNAME")).cloned());
         let local_host = env.get("COMPUTERNAME").or_else(|| env.get("HOSTNAME")).cloned().or_else(|| {
             std::fs::read_to_string("/etc/hostname")
                 .ok()
@@ -90,6 +92,27 @@ fn uid() -> Option<u32> {
 #[cfg(not(unix))]
 fn uid() -> Option<u32> {
     None
+}
+
+/// The name of a local account. One that only a directory service knows is not found here.
+#[cfg(unix)]
+fn account(uid: u32) -> Option<String> {
+    account_in(&std::fs::read_to_string("/etc/passwd").ok()?, uid)
+}
+
+#[cfg(not(unix))]
+fn account(_: u32) -> Option<String> {
+    None
+}
+
+/// The name an `/etc/passwd` file gives an account.
+#[cfg(any(unix, test))]
+fn account_in(passwd: &str, uid: u32) -> Option<String> {
+    passwd.lines().find_map(|line| {
+        let mut fields = line.split(':');
+        let name = fields.next().filter(|n| !n.is_empty())?;
+        (fields.nth(1)?.parse() == Ok(uid)).then(|| name.to_string())
+    })
 }
 
 /// Control characters dropped, so text from a file can be shown or written on one line.

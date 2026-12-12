@@ -215,6 +215,8 @@ pub fn resolve(config: &Config, request: &Request, cx: &Context, mode: Mode) -> 
         out: Effective { host: request.host.clone(), ..Effective::default() },
         index: HashMap::new(),
         done: HashSet::new(),
+        undecided: HashSet::new(),
+        full: HashSet::new(),
     };
     if let Some(user) = &request.user {
         r.set_from_request("user", user);
@@ -228,7 +230,8 @@ pub fn resolve(config: &Config, request: &Request, cx: &Context, mode: Mode) -> 
     let wants_final = canonicalize
         || config.blocks.iter().any(|b| match &b.kind {
             BlockKind::Match(Ok(conditions)) => {
-                conditions.iter().any(|c| matches!(c.criterion, Criterion::Final | Criterion::Canonical))
+                // `canonical` only holds in a second pass something else asked for.
+                conditions.iter().any(|c| c.criterion == Criterion::Final)
             }
             _ => false,
         });
@@ -262,6 +265,10 @@ struct Resolver<'a> {
     index: HashMap<String, usize>,
     /// Lines already applied.
     done: HashSet<Location>,
+    /// Blocks already reported as undecided.
+    undecided: HashSet<BlockId>,
+    /// Directives already reported as holding too many lines.
+    full: HashSet<String>,
 }
 
 impl Resolver<'_> {
@@ -380,8 +387,8 @@ impl Resolver<'_> {
                 }
                 match unknown {
                     Some(reason) => {
-                        let block = self.block_ref(id);
-                        if !self.out.unevaluated.iter().any(|u| u.block.id == id) {
+                        if self.undecided.insert(id) {
+                            let block = self.block_ref(id);
                             self.out.unevaluated.push(Unevaluated { block, reason });
                         }
                         (false, false)
@@ -464,12 +471,14 @@ impl Resolver<'_> {
             _ => None,
         };
         let multiplicity = directive.map_or(Multiplicity::First, |d| d.multiplicity);
+        let at = value.at();
+        let mut dropped = false;
         match self.index.get(key).copied() {
             Some(i) => {
                 let Some(s) = self.out.settings.get_mut(i) else { return };
                 match multiplicity {
                     Multiplicity::First => s.overridden.push(value),
-                    Multiplicity::Accumulate => add(s, value),
+                    Multiplicity::Accumulate => dropped = !add(s, value),
                 }
             }
             None => {
@@ -486,13 +495,24 @@ impl Resolver<'_> {
                 if lost.is_some() {
                     s.overridden.push(value);
                 } else if multiplicity == Multiplicity::Accumulate {
-                    add(&mut s, value);
+                    dropped = !add(&mut s, value);
                 } else {
                     s.values.push(value);
                 }
                 self.index.insert(key.to_string(), self.out.settings.len());
                 self.out.settings.push(s);
             }
+        }
+        if dropped && self.full.insert(key.to_string()) {
+            let (file, line) = at.map_or((None, None), |(f, l)| (Some(f), Some(l)));
+            let name = directive.map_or(key, |d| d.name);
+            self.out.diagnostics.push(Diagnostic {
+                severity: Severity::Warning,
+                code: Code::TooManyEntries,
+                file,
+                line,
+                message: format!("only the first {MOST_LINES} {name} lines are used"),
+            });
         }
     }
 
@@ -550,6 +570,8 @@ impl Resolver<'_> {
         // In `HostName`, `%h` is the name as asked for, not the one it becomes.
         let for_hostname = TokenValues { host: Some(self.request.host.clone()), ..values.clone() };
         let mut problems = Vec::new();
+        // How much longer than written all values together may still get.
+        let mut left = MOST_GROWTH;
         for s in &mut self.out.settings {
             let Some(d) = s.directive else { continue };
             let values = if s.key == "hostname" { &for_hostname } else { &values };
@@ -565,6 +587,9 @@ impl Resolver<'_> {
                         continue;
                     }
                     let step = (|| {
+                        if left == 0 {
+                            return Err(expand::Unexpanded::TooLong);
+                        }
                         let mut text = arg.clone();
                         if d.tilde {
                             text = expand::tilde(&text, home.as_deref(), local_user.as_deref())?;
@@ -578,10 +603,16 @@ impl Resolver<'_> {
                         Ok::<String, expand::Unexpanded>(text)
                     })();
                     match step {
-                        Ok(text) => out.push(text),
+                        Ok(text) => {
+                            left = left.saturating_sub(text.len().saturating_sub(arg.len()));
+                            out.push(text);
+                        }
                         Err(why) => {
-                            v.unexpanded = Some(why.to_string());
-                            problems.push((v.at(), format!("{}: {why}", d.name)));
+                            // One line is reported once, for its first problem.
+                            if v.unexpanded.is_none() {
+                                v.unexpanded = Some(why.to_string());
+                                problems.push((v.at(), format!("{}: {why}", d.name)));
+                            }
                             out.push(arg.clone());
                         }
                     }
@@ -602,13 +633,25 @@ impl Resolver<'_> {
     }
 }
 
+/// The most lines of one directive that add up. More than any host needs; it also keeps looking for doubles
+/// quick. What is beyond it is reported.
+const MOST_LINES: usize = 1024;
+
+/// How many bytes expansion may add to one host's values together: many short values that each name one long
+/// one could otherwise fill the memory.
+const MOST_GROWTH: usize = 1 << 20;
+
 /// Add a line to a directive that adds up: the same value twice counts once, and `SendEnv -NAME` takes
-/// earlier names away.
-fn add(s: &mut Setting, mut value: Value) {
+/// earlier names away, word by word. `false` when there are too many lines already.
+fn add(s: &mut Setting, mut value: Value) -> bool {
     if s.key == "sendenv" {
-        let (remove, keep): (Vec<String>, Vec<String>) =
-            value.args.iter().cloned().partition(|a| a.starts_with('-'));
-        for pattern in remove.iter().map(|a| a.trim_start_matches('-')) {
+        let mut keep: Vec<String> = Vec::new();
+        for word in &value.args {
+            let Some(pattern) = word.strip_prefix('-') else {
+                keep.push(word.clone());
+                continue;
+            };
+            keep.retain(|a| !pattern::wildcard(pattern, a));
             for v in &mut s.values {
                 v.args.retain(|a| !pattern::wildcard(pattern, a));
                 v.expanded.retain(|a| !pattern::wildcard(pattern, a));
@@ -616,18 +659,18 @@ fn add(s: &mut Setting, mut value: Value) {
         }
         s.values.retain(|v| !v.args.is_empty());
         if keep.is_empty() {
-            return;
+            return true;
         }
         value.expanded.clone_from(&keep);
         value.args = keep;
     }
-    // More than any host needs; it also keeps looking for doubles quick.
-    const MOST: usize = 256;
-    if s.values.iter().any(|v| v.args == value.args) || s.values.len() >= MOST {
+    let double = s.values.iter().any(|v| v.args == value.args);
+    if double || s.values.len() >= MOST_LINES {
         s.overridden.push(value);
-        return;
+        return double;
     }
     s.values.push(value);
+    true
 }
 
 impl Effective {
@@ -745,10 +788,13 @@ impl Effective {
         out
     }
 
-    /// The name a server key is filed under in known hosts: `HostKeyAlias`, else the host name, in
+    /// The name a server key is filed under in known hosts: `HostKeyAlias` as it is, else the host name, in
     /// `[name]:port` form for a port other than 22.
     pub fn known_hosts_name(&self) -> String {
-        let name = self.value("hostkeyalias").unwrap_or_else(|| self.hostname()).to_lowercase();
+        if let Some(alias) = self.value("hostkeyalias") {
+            return alias.to_lowercase();
+        }
+        let name = self.hostname().to_lowercase();
         match self.port() {
             22 => name,
             port => format!("[{name}]:{port}"),

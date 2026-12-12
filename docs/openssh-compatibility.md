@@ -108,7 +108,7 @@ A directive missing from the table is reported as unknown and kept.
 | `ProxyCommand` | native | yes | `ssh_config.local_commands` | Runs a local program: named before its host is imported, and never run when policy forbids it. |
 | `ProxyJump` | native |  |  | Applied, hop by hop. |
 | `ProxyUseFdpass` | system client only |  |  | Only the system client takes a passed descriptor. |
-| `PubkeyAcceptedAlgorithms` | Shellglow setting |  | `ssh.host_key_algorithms` | Shellglow's host key list (and policy) applies. |
+| `PubkeyAcceptedAlgorithms` | Shellglow setting |  | `ssh.allow_legacy_algorithms` | For a person's own keys Shellglow picks the algorithm; older ones only where its setting (or policy) allows them. |
 | `PubkeyAuthentication` | preserved |  |  | Shellglow offers every sign-in method the server accepts. |
 | `RefuseConnection` | preserved |  |  | A host that refuses connections is reported. |
 | `RekeyLimit` | preserved |  |  | The native engine rekeys by its own limits. |
@@ -147,7 +147,6 @@ A directive missing from the table is reported as unknown and kept.
 | `RSAAuthentication` | deprecated |  |  | SSH protocol 1 only. |
 | `UsePrivilegedPort` | deprecated |  |  | Removed from OpenSSH. |
 | `UseRoaming` | deprecated |  |  | Removed from OpenSSH. |
-| `UseKeychain` | deprecated |  |  | An Apple extension; other systems ignore it with IgnoreUnknown. |
 <!-- matrix:end -->
 
 ## Export
@@ -172,6 +171,7 @@ A configuration can't loosen a policy. See [the policy reference](policy-referen
 - Unix-socket forwards are kept, not used.
 - `%` tokens and `${NAME}` in a key's path are filled in when reading from this computer. A chosen file keeps a `~` path as written, so a token in it is not understood when connecting.
 - Host names are not canonicalised through DNS. A final pass is still made, with the name as written.
+- Counts and yes/no, number and time values are checked as OpenSSH checks them. Names that grow with OpenSSH, such as algorithms and log levels, are not, since a newer client may know them.
 - `%T` and the tokens only `KnownHostsCommand` has are not expanded.
 - Shellglow keeps its own list of server keys. `UserKnownHostsFile` is resolved but not read while connecting.
 - A confirmed `ProxyCommand` is confirmed once, when its host is imported, not at every connection.

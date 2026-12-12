@@ -265,22 +265,28 @@ fn hostname_tokens_and_case() {
 
 #[test]
 fn match_conditions_are_decided_safely() {
-    let text = "Host db1\n User dba\n HostName 10.1.2.3\n\
+    // Harmless, and it would leave a file if it ever ran.
+    let ran = std::env::temp_dir().join(format!("shellglow-match-exec-{}", crate::model::new_id()));
+    let exec = format!("exec \"echo ran > '{}'\"", ran.to_string_lossy().replace('\\', "/"));
+    let text = &format!(
+        "Host db1\n User dba\n HostName 10.1.2.3\n\
         Match originalhost db* user dba\n Port 5022\n\
         Match host 10.1.*\n Compression yes\n\
         Match localuser me\n ForwardAgent no\n\
-        Match exec \"rm -rf /\"\n Port 1\n\
+        Match {exec}\n Port 1\n\
         Match !localuser me\n User never\n\
         Match localnetwork 10.0.0.0/8\n BatchMode yes\n\
-        Match all\n LogLevel ERROR\n";
+        Match all\n LogLevel ERROR\n"
+    );
     let e = effective(text, "db1");
+    assert!(!ran.exists());
     assert_eq!(e.port(), 5022);
     assert_eq!(e.value("compression"), Some("yes"));
     assert_eq!(e.value("forwardagent"), Some("no"));
     assert_eq!(e.value("batchmode"), None);
     assert_eq!(e.value("loglevel"), Some("ERROR"));
     let blocks: Vec<&str> = e.unevaluated.iter().map(|u| u.block.header.as_str()).collect();
-    assert_eq!(blocks, ["exec \"rm -rf /\"", "localnetwork 10.0.0.0/8"]);
+    assert_eq!(blocks, [exec.as_str(), "localnetwork 10.0.0.0/8"]);
     // Without a local user, a condition on it is not guessed.
     let config = Config::parse_text("Match localuser me\n Port 9\n", "c");
     let e = resolve(&config, &Request::host("x"), &Context::detached(), Mode::OpenSsh);
@@ -383,7 +389,7 @@ fn known_hosts_files_and_lookup_name() {
     assert_eq!(e.known_hosts_name(), "[a.example]:2222");
     assert!(e.known_hosts_files(&cx())[0].ends_with("/home/me/.ssh/known_hosts"));
     let e = effective(
-        "Host a\n HostKeyAlias shared\n UserKnownHostsFile ~/k1 ~/k2\n GlobalKnownHostsFile none\n",
+        "Host a\n Port 2222\n HostKeyAlias shared\n UserKnownHostsFile ~/k1 ~/k2\n GlobalKnownHostsFile none\n",
         "a",
     );
     assert_eq!(e.known_hosts_name(), "shared");
@@ -681,6 +687,9 @@ fn large_files_are_read_in_reasonable_time() {
     let started = Instant::now();
     Config::parse_text(&"# shellglow:ignore\n".repeat(100_000), "config");
     effective(&"User x\n".repeat(50_000), "a");
+    effective(&"Match localnetwork 10.0.0.0/8\n".repeat(50_000), "a");
+    let glob = pattern::FileName::new(&format!("*{}", "[".repeat(1023)));
+    assert!((0..4096).all(|_| !glob.matches(&"[".repeat(240))));
     assert!(started.elapsed() < Duration::from_secs(20), "{:?}", started.elapsed());
 }
 
@@ -722,8 +731,174 @@ fn algorithm_lists_never_widen_what_the_host_or_policy_allows() {
     assert_eq!(option("Ciphers +aes128-cbc\n", "Ciphers").unwrap(), "aes256-ctr,aes128-cbc");
     let rsa = "rsa-sha2-512,rsa-sha2-256";
     assert_eq!(option("HostKeyAlgorithms rsa-sha2-*\n", "HostKeyAlgorithms").unwrap(), rsa);
-    assert_eq!(option("PubkeyAcceptedAlgorithms rsa*,x\n", "PubkeyAcceptedAlgorithms").unwrap(), rsa);
     assert_eq!(option("User x\n", "PubkeyAcceptedAlgorithms"), None);
+}
+
+#[test]
+fn the_server_key_policy_leaves_a_persons_own_keys_alone() {
+    let r = Restrictions { host_key_algorithms: Some(vec!["ssh-ed25519".into()]), ..system_ready() };
+    let off = Restrictions { legacy_off: true, ..r.clone() };
+    let caps =
+        system::Capabilities { keys: vec!["ssh-rsa".into(), "rsa-sha2-512".into()], ..Default::default() };
+    let plan = |list: &str, r: &Restrictions, caps: Option<&system::Capabilities>| {
+        let e = effective(&format!("PubkeyAcceptedAlgorithms {list}\n"), "a");
+        let plan = system::plan(&e, &[], r, Authorisation::default(), caps)?;
+        let line = plan.config.lines().find_map(|l| l.trim().strip_prefix("PubkeyAcceptedAlgorithms "));
+        Ok::<_, Refusal>(line.map(str::to_string))
+    };
+    let some = |text: &str| Ok(Some(text.to_string()));
+    let keys = system::Capabilities { keys: vec!["ssh-ed25519".into()], ..Default::default() };
+    assert_eq!(plan("rsa-sha2-512", &r, Some(&keys)), some("rsa-sha2-512"));
+    assert_eq!(plan("+ssh-rsa", &r, None), some("+ssh-rsa"));
+    assert_eq!(plan("ssh-rsa,rsa-sha2-512", &off, None), some("rsa-sha2-512"));
+    assert_eq!(plan("+ssh-rsa", &off, None), Ok(None));
+    assert_eq!(plan("^ssh-rsa,rsa-sha2-512", &off, None), some("^rsa-sha2-512"));
+    assert_eq!(plan("-ssh-ed25519", &off, None), some("-ssh-ed25519"));
+    let blocked = Err(Refusal::Blocked(vec!["PubkeyAcceptedAlgorithms".into()]));
+    assert_eq!(plan("*rsa*", &off, None), blocked);
+    let caps = system::Capabilities { keys: [caps.keys, keys.keys].concat(), ..Default::default() };
+    assert_eq!(plan("*rsa*", &off, Some(&caps)), some("rsa-sha2-512"));
+}
+
+#[test]
+fn values_every_openssh_refuses_are_errors() {
+    for (line, refused) in [
+        ("Port 22 extra", true),
+        ("Compression maybe", true),
+        ("Compression TRUE", true),
+        ("Compression true", false),
+        ("Compression yes no", true),
+        ("ServerAliveInterval 1m30", false),
+        ("ServerAliveInterval none", false),
+        ("ServerAliveInterval x", true),
+        ("ServerAliveCountMax -1", true),
+        ("AddressFamily ipv4", true),
+        ("IdentityFile a b", true),
+        ("LocalForward 80 a:1", false),
+        ("LocalForward 80 a:1 x", true),
+        ("IPQoS lowdelay throughput", false),
+        ("UserKnownHostsFile a b c", false),
+        ("ProxyJump a b", false),
+        ("RemoteCommand a b c", false),
+        ("ForwardAgent /run/agent", false),
+        ("Protocol 2 1", false),
+        ("UseKeychain yes", !cfg!(target_os = "macos")),
+        ("Match final=x\n Port 2", true),
+        ("Match all=x\n Port 2", true),
+        ("Match originalhost=x\n Port 2", false),
+    ] {
+        // In a block for another host too: OpenSSH checks every line.
+        for text in [line.to_string(), format!("Host other\n{line}")] {
+            assert_eq!(Config::parse_text(&text, "config").has_errors(), refused, "{text}");
+        }
+    }
+}
+
+#[test]
+fn apples_own_directive_is_ignored_only_where_it_is_named() {
+    assert!(!Config::parse_text("IgnoreUnknown UseKeychain\nUseKeychain yes\n", "c").has_errors());
+}
+
+#[test]
+fn canonical_does_not_ask_for_the_pass_it_needs() {
+    assert_eq!(effective("Match canonical\n Port 2201\n", "a").port(), 22);
+    assert_eq!(effective("Match canonical\n Port 2201\nMatch final\n User x\n", "a").port(), 2201);
+}
+
+#[test]
+fn words_of_sendenv_count_in_order_and_commas_belong_to_names() {
+    assert_eq!(all(&effective("SendEnv FOO -FOO BAR\n", "a"), "sendenv"), ["BAR"]);
+    assert_eq!(all(&effective("SendEnv FOO -FOO FOO\n", "a"), "sendenv"), ["FOO"]);
+    let config = Config::parse_text("Host team,blue\n HostName t.example\n", "c");
+    assert_eq!(config.declared()[0].name, "team,blue");
+    let line = format!("CustomThing {}", quote("=ops"));
+    assert_eq!(split(&line).unwrap().unwrap().args, ["=ops"]);
+}
+
+#[test]
+fn too_many_forwards_are_said_not_dropped_silently() {
+    let lines = |n: usize| (0..n).map(|i| format!("LocalForward {} a:1\n", i + 1)).collect::<String>();
+    let e = effective(&lines(1024), "a");
+    assert_eq!((e.values("localforward").len(), e.diagnostics.len()), (1024, 0));
+    let e = effective(&lines(1030), "a");
+    assert_eq!(e.diagnostics.len(), 1, "{:?}", e.diagnostics);
+    assert!(e.diagnostics[0].message.contains("LocalForward"));
+    let found = crate::import::import_ssh_config(&format!("Host a\n{}", lines(1030)));
+    assert!(found.warnings.iter().any(|w| w.contains("LocalForward")), "{:?}", found.warnings);
+}
+
+#[test]
+fn many_values_do_not_grow_without_end_together() {
+    let text = format!("HostName {}\nUserKnownHostsFile {}\n", "x".repeat(32_000), "%h ".repeat(32_000));
+    let e = effective(&text, "a");
+    let size: usize = e.values("userknownhostsfile")[0].expanded.iter().map(String::len).sum();
+    assert!(size < 2 << 20, "{size}");
+    assert_eq!(e.diagnostics.iter().filter(|d| d.code == Code::Expansion).count(), 1);
+    // The limit counts plain text too: exactly the limit fits.
+    let env = [("A".to_string(), "x".repeat(64 * 1024))].into_iter().collect();
+    assert!(expand::variables("${A}", &env).is_ok());
+    assert_eq!(expand::variables("${A}/id", &env), Err(Unexpanded::TooLong));
+    let host = TokenValues { host: Some("x".repeat(64 * 1024)), ..TokenValues::default() };
+    assert_eq!(expand::percent("%h%%", Tokens::Host, &host), Err(Unexpanded::TooLong));
+}
+
+#[test]
+fn an_empty_bind_address_is_every_address() {
+    let r = Restrictions { non_loopback_bind: Some(false), ..system_ready() };
+    for (bind, allowed) in [
+        ("8080", true),
+        ("localhost:8080", true),
+        ("[::1]:8080", true),
+        ("127.0.0.1/8080", true),
+        ("/run/a.sock", true),
+        (":8080", false),
+        ("*:8080", false),
+        ("*/8080", false),
+        ("[]:8080", false),
+    ] {
+        let e = effective(&format!("LocalForward {bind} a:1\n"), "a");
+        let plan = system::plan(&e, &[], &r, Authorisation::default(), None).unwrap();
+        assert_eq!(plan.config.contains("LocalForward"), allowed, "{bind}: {}", plan.config);
+    }
+}
+
+#[test]
+fn programs_that_would_not_run_need_no_confirmation() {
+    let asks = |text: &str, r: &Restrictions| {
+        let mut e = effective(text, "a");
+        e.apply_policy(r);
+        !e.needing_confirmation().is_empty()
+    };
+    let x11 = |on| Restrictions { x11_forwarding: on, ..Restrictions::default() };
+    let text = |on: &str| format!("ForwardX11 {on}\nXAuthLocation /opt/xauth\n");
+    assert!(asks(&text("yes"), &x11(None)) && !asks(&text("no"), &x11(None)));
+    assert!(asks(&text("no"), &x11(Some(true))) && !asks(&text("yes"), &x11(Some(false))));
+    assert!(asks("EnableSSHKeysign yes\n", &x11(None)) && !asks("EnableSSHKeysign no\n", &x11(None)));
+}
+
+#[test]
+fn a_jump_host_used_twice_with_different_settings_is_refused() {
+    let plan = |jump: &str, extra: &str| {
+        let text = format!("Host web\n ProxyJump {jump}\nHost edge\n HostName edge.example\n{extra}");
+        let config = Config::parse_text(&text, "config");
+        let of = |r: &Request| resolve(&config, r, &cx(), Mode::OpenSsh);
+        let web = of(&Request::host("web"));
+        system::plan(&web, &system::jumps(&web, of), &system_ready(), Authorisation::default(), None)
+    };
+    let twice = "alice@edge:22,bob@edge:2222";
+    let refused = Err(Refusal::AmbiguousJump("edge".into()));
+    assert_eq!(plan(twice, "Match user alice\n IdentityFile /alice\n"), refused);
+    // The client is told both users itself, so one block does for both.
+    assert!(plan(twice, "").is_ok());
+    assert_eq!(plan("edge,bob@edge", ""), refused);
+    assert!(plan("bob@edge,bob@edge", "").is_ok());
+}
+
+#[test]
+fn accounts_are_read_from_the_system_list() {
+    let list = "root:x:0:0:root:/root:/bin/sh\nbroken\nalice:x:1000:1000::/home/alice:/bin/sh\n";
+    assert_eq!(account_in(list, 1000).as_deref(), Some("alice"));
+    assert_eq!(account_in(list, 7), None);
 }
 
 #[test]

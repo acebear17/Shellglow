@@ -114,33 +114,34 @@ impl std::fmt::Display for Unexpanded {
 /// otherwise fill the memory.
 const LONGEST: usize = 64 * 1024;
 
-fn fits(out: &str, more: &str) -> Result<(), Unexpanded> {
-    if out.len().saturating_add(more.len()) > LONGEST { Err(Unexpanded::TooLong) } else { Ok(()) }
+fn add(out: &mut String, more: &str) -> Result<(), Unexpanded> {
+    if out.len().saturating_add(more.len()) > LONGEST {
+        return Err(Unexpanded::TooLong);
+    }
+    out.push_str(more);
+    Ok(())
 }
 
 /// `%` tokens. On a problem the text comes back as written, with the reason.
 pub fn percent(text: &str, allowed: Tokens, values: &TokenValues) -> Result<String, Unexpanded> {
-    let mut out = String::with_capacity(text.len());
-    let mut chars = text.chars();
-    while let Some(c) = chars.next() {
-        if c != '%' {
-            out.push(c);
-            continue;
-        }
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some((plain, after)) = rest.split_once('%') {
+        add(&mut out, plain)?;
+        let mut chars = after.chars();
         match chars.next() {
             None => return Err(Unexpanded::Dangling),
-            Some('%') => out.push('%'),
+            Some('%') => add(&mut out, "%")?,
             Some(token) => match values.value(token, allowed) {
-                Ok(Some(v)) => {
-                    fits(&out, &v)?;
-                    out.push_str(&v);
-                }
+                Ok(Some(v)) => add(&mut out, &v)?,
                 Ok(None) => return Err(Unexpanded::NoValue(token)),
                 Err(()) if later(token, allowed) => return Err(Unexpanded::NoValue(token)),
                 Err(()) => return Err(Unexpanded::UnknownToken(token)),
             },
         }
+        rest = chars.as_str();
     }
+    add(&mut out, rest)?;
     Ok(out)
 }
 
@@ -155,19 +156,18 @@ fn later(token: char, allowed: Tokens) -> bool {
 
 /// `${NAME}` from the environment given.
 pub fn variables(text: &str, env: &BTreeMap<String, String>) -> Result<String, Unexpanded> {
-    let mut out = String::with_capacity(text.len());
+    let mut out = String::new();
     let mut rest = text;
     while let Some(at) = rest.find("${") {
-        out.push_str(rest.get(..at).unwrap_or_default());
+        add(&mut out, rest.get(..at).unwrap_or_default())?;
         let after = rest.get(at + 2..).unwrap_or_default();
         let end = after.find('}').ok_or(Unexpanded::Unclosed)?;
         let name = after.get(..end).unwrap_or_default();
         let value = env.get(name).ok_or_else(|| Unexpanded::NoVariable(name.to_string()))?;
-        fits(&out, value)?;
-        out.push_str(value);
+        add(&mut out, value)?;
         rest = after.get(end + 1..).unwrap_or_default();
     }
-    out.push_str(rest);
+    add(&mut out, rest)?;
     Ok(out)
 }
 

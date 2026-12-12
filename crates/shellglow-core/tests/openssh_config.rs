@@ -467,7 +467,8 @@ fn resolution_agrees_with_ssh_g() {
         let ours = resolve(&config, &Request::host(host), &Context::default(), Mode::OpenSsh);
         assert_eq!(get("hostname"), [plain(ours.hostname())], "hostname of {host}");
         assert_eq!(get("port"), [ours.port().to_string()], "port of {host}");
-        assert_eq!(get("user"), [plain(ours.user().unwrap_or_default())], "user of {host}");
+        let user: Vec<&str> = theirs.iter().filter(|(k, _)| k == "user").map(|(_, v)| v.as_str()).collect();
+        assert_eq!(user, [ours.user().unwrap_or_default()], "user of {host}");
         let jump: Vec<String> = ours.value("proxyjump").map(plain).into_iter().collect();
         assert_eq!(get("proxyjump"), jump, "proxyjump of {host}");
         let forwards: Vec<String> =
@@ -612,6 +613,119 @@ fn a_refused_reading_is_not_tried_again_and_recovery_is_told() {
     let back = source.refresh();
     assert!(back.recovered && back.is_empty() && back.error.is_none());
     assert!(!source.refresh().recovered);
+}
+
+#[test]
+fn a_first_reading_openssh_would_refuse_is_not_used() {
+    let f = Folder::new("first");
+    let mut source = LocalSource::user(&f.0, cx(&f.0));
+    assert!(source.refresh().error.is_some());
+    f.write(".ssh/config", "Host a\n Port 70000\n");
+    let changes = source.refresh();
+    assert!(changes.error.is_some() && !changes.recovered && !changes.kept_previous, "{changes:?}");
+    assert!(source.hosts().is_empty() && !source.status().loaded && source.status().errors == 1);
+    f.write(".ssh/config", "Host a\n Port 7000\n");
+    assert!(source.refresh().recovered);
+    // A new problem alone is told, and so is its end.
+    f.write(".ssh/config", "Include ~other/config\nHost a\n Port 7000\n");
+    let changes = source.refresh();
+    assert!(changes.is_empty() && changes.diagnostics_changed && changes.diagnostics.len() == 1);
+    assert!(!source.refresh().diagnostics_changed);
+    f.write(".ssh/config", "Host a\n Port 7000\n");
+    assert!(source.refresh().diagnostics_changed);
+}
+
+#[test]
+fn an_inventory_too_large_to_look_up_is_refused_quickly() {
+    let f = Folder::new("large");
+    let hosts = |n: usize| (0..n).map(|i| format!("Host h{i}\n")).collect::<String>();
+    f.write(".ssh/config", hosts(60_000));
+    let started = std::time::Instant::now();
+    let mut source = LocalSource::user(&f.0, cx(&f.0));
+    assert!(source.refresh().error.is_some_and(|e| e.contains("too many hosts")));
+    assert!(started.elapsed() < Duration::from_secs(20), "{:?}", started.elapsed());
+    f.write(".ssh/config", hosts(1000));
+    assert_eq!(source.refresh().added.len(), 1000);
+}
+
+#[test]
+fn what_an_include_would_read_is_noticed_once_it_is_there() {
+    let f = Folder::new("later");
+    f.write(".ssh/teams/one/note", "");
+    f.write(".ssh/config", "Include teams/*/ssh/*.conf\nInclude more/extra.conf\nHost a\n");
+    let mut source = LocalSource::user(&f.0, cx(&f.0));
+    source.refresh();
+    assert!(!source.changed_on_disk());
+    f.write(".ssh/teams/one/ssh/new.conf", "Host b\n");
+    assert!(source.changed_on_disk());
+    assert_eq!(source.refresh().added, ["b"]);
+    assert!(!source.changed_on_disk());
+    f.write(".ssh/more/extra.conf", "Host c\n");
+    assert!(source.changed_on_disk());
+    assert_eq!(source.refresh().added, ["c"]);
+}
+
+#[cfg(unix)]
+#[test]
+fn a_link_whose_target_is_made_later_and_rights_given_back_are_noticed() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = Folder::new("repair");
+    std::os::unix::fs::symlink(f.0.join(".ssh/real.conf"), f.0.join(".ssh/link.conf")).unwrap();
+    let path = f.write(".ssh/config", "Include link.conf\nHost a\n");
+    let mut source = LocalSource::user(&f.0, cx(&f.0));
+    source.refresh();
+    f.write(".ssh/real.conf", "Host b\n");
+    assert!(source.changed_on_disk());
+    assert_eq!(source.refresh().added, ["b"]);
+    let mode = |m| std::fs::set_permissions(&path, std::fs::Permissions::from_mode(m)).unwrap();
+    f.write(".ssh/config", "Host c\n");
+    mode(0o000);
+    if std::fs::File::open(&path).is_ok() {
+        return; // root reads everything
+    }
+    assert!(source.refresh().kept_previous);
+    assert!(!source.changed_on_disk());
+    mode(0o600);
+    assert!(source.changed_on_disk());
+    assert_eq!(source.refresh().added, ["c"]);
+}
+
+#[test]
+fn a_byte_order_mark_counts_towards_the_total() {
+    let f = Folder::new("bom");
+    f.write(".ssh/a", "Host b\n");
+    let limits = Limits { total_bytes: 17, ..Limits::default() };
+    let errors = |text: &str| {
+        let path = f.write(".ssh/config", text);
+        Config::load(&path, &LoadOptions { limits, ..LoadOptions::user(&f.0) }).unwrap().has_errors()
+    };
+    assert!(!errors("Include a\n"));
+    assert!(errors("\u{feff}Include a\n"));
+}
+
+#[test]
+fn an_exported_path_means_the_same_under_the_exported_name() {
+    let text = "Host A\n HostName 1.example\n IdentityFile /keys/%n\n\
+                Host a\n HostName 2.example\n IdentityFile /keys/%n\n\
+                Host j\n HostName 3.example\n ProxyJump A\n IdentityFile /keys/%j\n";
+    let found = import_ssh_config_from(&Config::parse_text(text, "config"), &cx(Path::new("/h")));
+    let bundle = Bundle { hosts: found.hosts, keys: found.keys, ..Bundle::default() };
+    let out = export_ssh_config_with_notes(&bundle).text;
+    for line in ["Host a-2\n", "IdentityFile /keys/%n\n", "IdentityFile /keys/a\n", "IdentityFile /keys/A\n"]
+    {
+        assert!(out.contains(line), "{line}{out}");
+    }
+    assert!(!out.contains("%j"), "{out}");
+}
+
+#[test]
+fn sharing_without_usernames_drops_the_name_from_the_configuration() {
+    let text = "Host joe@web\n HostName web\n User joe\n";
+    let found = import_ssh_config_from(&Config::parse_text(text, "config"), &cx(Path::new("/h")));
+    let mut bundle = Bundle { hosts: found.hosts, ..Bundle::default() };
+    assert!(bundle.hosts[0].extra.contains_key(FROM_NAME));
+    bundle.strip_personal(shellglow_core::export::Strip { secrets: true, usernames: true });
+    assert!(!format!("{:?}", bundle.hosts[0].extra).contains("joe"), "{:?}", bundle.hosts[0]);
 }
 
 #[test]
