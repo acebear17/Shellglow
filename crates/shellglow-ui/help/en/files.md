@@ -65,6 +65,8 @@ Shellglow fetches a copy and opens it in a program on your computer. Each time y
 
 If someone changed the file on the server while you were editing, your save is not sent, so their changes aren't lost. Shellglow tells you, and you can open the file again to start from the new version.
 
+The copy is removed when the editing ends. If Shellglow was stopped abruptly, it removes unchanged copies the next time it starts. A copy with changes that never reached the server is kept, in the **editing** folder of [Shellglow's data folder](#trouble-data).
+
 #### Which program opens it
 
 - Plain files open in the program your system uses for them.

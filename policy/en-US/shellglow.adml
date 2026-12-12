@@ -145,7 +145,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_bracketed_paste">Bracketed paste</string>
-      <string id="terminal_bell_help">What happens when a program rings the terminal bell.
+      <string id="terminal_bell_help">What happens when a program rings the terminal bell. Reserved: it has no effect yet.
 
 Default: visual
 Allowed: none, visual, sound
@@ -167,7 +167,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="terminal_bold_is_bright">Show bold text in bright colours</string>
-      <string id="terminal_ligatures_help">Joins character sequences into ligatures when the font has them.
+      <string id="terminal_ligatures_help">Joins character sequences into ligatures when the font has them. Reserved: it has no effect yet.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -1664,14 +1664,14 @@ Example: https://help.example.com/shellglow
 When set, users cannot change it.</string>
       <string id="branding_support_url">Support address</string>
       <string id="Cat_Sharing">Sharing</string>
-      <string id="sharing_enabled_help">Allows saving hosts and snippets to shared folders. Secrets are never included.
+      <string id="sharing_enabled_help">Allows exporting hosts, snippets and what belongs to them to a file. Secrets are never included.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sharing_enabled">Allow sharing</string>
-      <string id="sharing_locations_help">Folders that may be used for sharing. Empty allows any folder.
+      <string id="sharing_locations_help">Folders hosts may be exported to, including the folders inside them. Empty allows any folder.
 
 Default: empty
 Enter each entry on its own line. Example:
@@ -1972,7 +1972,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_bracketed_paste_recommended">Bracketed paste</string>
-      <string id="terminal_bell_recommended_help">What happens when a program rings the terminal bell.
+      <string id="terminal_bell_recommended_help">What happens when a program rings the terminal bell. Reserved: it has no effect yet.
 
 Default: visual
 Allowed: none, visual, sound
@@ -1994,7 +1994,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_bold_is_bright_recommended">Show bold text in bright colours</string>
-      <string id="terminal_ligatures_recommended_help">Joins character sequences into ligatures when the font has them.
+      <string id="terminal_ligatures_recommended_help">Joins character sequences into ligatures when the font has them. Reserved: it has no effect yet.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -3203,14 +3203,14 @@ Example: ctrl_alt_i (Ctrl+Alt+I)
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_toggle_shortcut_recommended">Shortcut that turns AI Assist on or off</string>
       <string id="Cat_Sharing_recommended">Sharing</string>
-      <string id="sharing_enabled_recommended_help">Allows saving hosts and snippets to shared folders. Secrets are never included.
+      <string id="sharing_enabled_recommended_help">Allows exporting hosts, snippets and what belongs to them to a file. Secrets are never included.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sharing_enabled_recommended">Allow sharing</string>
-      <string id="sharing_locations_recommended_help">Folders that may be used for sharing. Empty allows any folder.
+      <string id="sharing_locations_recommended_help">Folders hosts may be exported to, including the folders inside them. Empty allows any folder.
 
 Default: empty
 Enter each entry on its own line. Example:

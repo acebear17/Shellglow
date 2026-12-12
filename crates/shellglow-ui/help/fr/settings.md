@@ -250,6 +250,7 @@ Ensuite, un interrupteur par serveur, tous désactivés par défaut. Un serveur 
 ## Historique {#settings-history}
 
 - **Conserver l'historique des connexions et des commandes** : conserve un historique local de vos connexions et des commandes que vous tapez, que Shellglow utilise pour vous les suggérer à nouveau. Activé par défaut. L'historique ne quitte jamais cet ordinateur.
+- **Effacer l'historique** : choisissez **Effacer** pour oublier les sessions que vous avez ouvertes et les commandes que vous avez tapées.
 
 @index: historique; historique des commandes; historique des connexions
 

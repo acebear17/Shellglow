@@ -498,6 +498,45 @@ fn importing_asks_from_where_and_shows_what_it_found_first() {
 }
 
 #[test]
+fn settings_clear_the_history() {
+    let w = world();
+    let ui = &w.ui;
+    ui.core.store.add_history("web", "uptime", 1).unwrap();
+    let typed = || ui.core.store.history("web", "", 9).unwrap().len();
+    assert_eq!(typed(), 1);
+    ui.open_settings("History");
+    let row = ui.api().get_settings().iter().find(|s| s.key == "history:clear").unwrap();
+    assert_eq!((row.title.as_str(), row.action.as_str()), ("Clear history", "Clear"));
+    ui.setting_action("history:clear");
+    assert_eq!(typed(), 0);
+}
+
+struct NoSharing;
+impl shellglow_policy::Source for NoSharing {
+    fn read(
+        &self,
+        layer: shellglow_policy::Layer,
+    ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+        if layer != shellglow_policy::Layer::MachineManaged {
+            return Default::default();
+        }
+        [("sharing.enabled".to_string(), shellglow_policy::RawValue::Dword(0))].into()
+    }
+}
+
+#[test]
+fn exporting_is_not_offered_where_the_organisation_turned_sharing_off() {
+    let w = world_with(shellglow_policy::Policy::load(&NoSharing));
+    let ui = &w.ui;
+    ui.open_settings("Hosts");
+    let keys: Vec<String> = ui.api().get_settings().iter().map(|s| s.key.to_string()).collect();
+    assert!(
+        keys.iter().any(|k| k == "hosts:import") && !keys.iter().any(|k| k == "hosts:export"),
+        "{keys:?}"
+    );
+}
+
+#[test]
 fn the_password_appears_once_a_name_is_typed() {
     let w = world();
     let ui = &w.ui;

@@ -24,7 +24,7 @@ mod tests;
 mod work;
 
 pub use compare::{Change, Difference, compare_folders};
-pub use edit::{EditEvent, EditSession};
+pub use edit::{EditEvent, EditSession, clear_left_edits};
 pub use limit::{Bandwidth, Direction};
 pub use persist::{EndpointRef, EndpointResolver, HistoryEntry, QueueStore};
 pub use schedule::{Missed, QuietPeriod, Start};

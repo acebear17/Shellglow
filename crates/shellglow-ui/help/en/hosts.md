@@ -57,7 +57,7 @@ The **Type** list in the host editor offers these kinds of connection. The field
 - Serial port: a device on a COM port or USB adapter, with **Serial port**, **Speed**, **Data bits**, **Parity**, **Stop bits** and **Flow control**. Leave the port as **Choose when it starts** to pick it each time.
 - Local shell: a terminal on this computer. **Program** is the shell to run (empty for the **Default shell**).
 - **WSL**: a Linux distribution installed in Windows, chosen under **Distribution**.
-- **SFTP**, **FTP** and **S3**: file storage, opened on the [Files](#files) page. FTP has an **Encryption** choice; S3 has **Access key**, **Secret key**, **Region** and **Bucket**.
+- **SFTP**, **FTP** and **S3**: file storage, opened on the [Files](#files) page. FTP has an **Encryption** choice; S3 has **Access key**, **Secret key**, **Region** and **Bucket**. A server whose address starts with http:// is not encrypted.
 - **VNC** and **RDP**: another computer's screen, in a tab or a pane beside your terminals. See [Remote desktops](#hosts-desktops).
 - **XDMCP**: a remote X desktop, opened with an X server installed on your computer.
 - Web page, and file, folder or link: opened with your browser or the program your system uses.
@@ -87,7 +87,7 @@ The bar above the picture says how the connection is protected, and holds its to
 
 The first time you connect to an RDP server whose certificate your computer doesn't already trust, Shellglow shows the certificate's fingerprint and asks before it signs in. If that certificate later changes, Shellglow warns you before anything is sent, as it does for a changed SSH key. Accept it only if you know why it changed.
 
-A VNC connection is **Encrypted**, **Through an SSH tunnel** or **Not encrypted**, and the toolbar always says which. Before an unencrypted screen is shown, Shellglow asks. To protect one, give its host a jump host (see [Jump hosts and proxies](#hosts-jump)).
+A VNC connection is **Encrypted**, **Through an SSH tunnel** or **Not encrypted**, and the toolbar always says which. Before an unencrypted screen is shown, Shellglow asks. By then it has already signed in, so where the server asks for a password, someone on the network could work it out: don't use that password anywhere else. To protect one, give its host a jump host (see [Jump hosts and proxies](#hosts-jump)).
 
 When Shellglow locks, remote desktops stay connected but nothing of them is shown, and nothing is sent to them, until you are back.
 
@@ -233,7 +233,7 @@ The sort choice also offers **By last used**, and **By address**, which puts add
 
 At the bottom of the **Hosts** page, **History** lists the sessions you opened recently, including quick connections you never saved. Click one to open it again.
 
-Right-click an entry for **Connect** and **Remove from history**. **Clear history** empties the whole list.
+Right-click an entry for **Connect** and **Remove from history**. **Clear history** empties the whole list, and forgets the commands you typed too.
 
 #### Keeping a quick connection
 
@@ -241,7 +241,7 @@ A quick connection can be saved as a host while it is open: right-click its tab 
 
 #### Commands you typed
 
-Shellglow also remembers the commands you type, so it can suggest them: in a terminal, press **Ctrl+Space** for a list, then use the arrow keys and **Enter**. Passwords and other secrets are never kept in this history.
+Shellglow also remembers the commands you type, so it can suggest them: in a terminal, press **Ctrl+Space** for a list, then use the arrow keys and **Enter**. Passwords and other secrets are never kept in this history. It holds the 5,000 newest commands; **Clear history**, here or in **Settings** › **History**, forgets them all.
 
 Your organisation can turn history off. Then the **History** section doesn't appear.
 

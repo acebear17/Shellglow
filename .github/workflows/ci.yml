@@ -264,6 +264,24 @@ jobs:
           name: openssh-recordings
           path: ${{ runner.temp }}/fixtures
           if-no-files-found: error
+  # The vault tied to a person with the real systemd-creds and the real login keyring (ADR 0020 D11), in a
+  # container that runs systemd. The other jobs' containers have neither.
+  binding:
+    needs: baseline
+    if: needs.baseline.outputs.code == 'true'
+    timeout-minutes: 20
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: { cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+      - name: build the tests
+        run: |
+          cargo test --locked -p shellglow-osbind --lib --no-run --message-format=json > "$RUNNER_TEMP/built.json"
+          program=$(jq -r 'select(.executable != null and .target.name == "shellglow_osbind") | .executable' "$RUNNER_TEMP/built.json")
+          test -x "$program"
+          echo "PROGRAM=$program" >> "$GITHUB_ENV"
+      - run: sh tests/linux-binding/run.sh "$PROGRAM"
   # Every commit is signed off (DCO) and its subject, like the pull request's title, is a Conventional Commit
   # (ADR 0007 R2, CONTRIBUTING.md).
   commits:

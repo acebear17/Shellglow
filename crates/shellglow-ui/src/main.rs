@@ -905,7 +905,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_paste_done => |ui, yes| ui.paste_done(yes);
         on_toggle_dock => |ui| ui.toggle_dock();
         on_set_follow => |ui, on| ui.set_follow(on);
-        on_clear_history => |ui| if let Err(e) = ui.core.forget_visits(None) { ui.toast_error(&e) };
+        on_clear_history => |ui| if let Err(e) = ui.core.clear_history() { ui.toast_error(&e) };
         on_detach_tab => |_ui, id, x, y| {
             // Once the tab's own callback has ended: the tab goes away.
             slint::Timer::single_shot(Duration::ZERO, move || with_ui(|ui| ui.detach_tab(&id, Some((x, y)))));
@@ -1054,6 +1054,7 @@ fn wire(a: Api<'_>, win: u32) {
         with_ui(|ui| used = !ui.is_locked() && ui.within(win, || ui.shortcut_hear(&text, c, al, s, m)));
         used
     });
+    a.on_s3_plain(|t| shellglow_core::transfer::s3::is_plain(&t));
     a.on_mask_of(|t| shellglow_core::tools::subnet::mask_of(&t).unwrap_or_default().into());
     a.on_key(move |id, text, c, al, s| {
         let mut used = false;

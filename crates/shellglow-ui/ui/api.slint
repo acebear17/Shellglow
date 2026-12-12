@@ -410,6 +410,8 @@ export global Api {
     in property <[ServerRow]> servers;
     // Comparing: two places, two paths, and a window to pick on a server.
     pure callback mask-of(string) -> string;
+    // Whether an S3 server's address means a connection without encryption.
+    pure callback s3-plain(string) -> bool;
     in-out property <string> compare-a;
     in-out property <string> compare-b;
     // Which tool or server the Tools page shows.
@@ -1059,6 +1061,10 @@ export global Words {
         if (id == "hosts-import-note") { return @tr("Bring hosts in from another program or a file, such as PuTTY, MobaXterm, OpenSSH's config or a spreadsheet."); }
         if (id == "hosts-export-title") { return @tr("Export hosts"); }
         if (id == "hosts-export-note") { return @tr("Save your hosts and groups to a file. Where their passwords are kept is left out."); }
+        if (id == "history-clear-title") { return @tr("Clear history"); }
+        if (id == "history-clear-note") { return @tr("Forget the sessions you opened and the commands you typed."); }
+        if (id == "history-clear") { return @tr("Clear"); }
+        if (id == "history-cleared") { return @tr("History cleared"); }
         if (id == "key-new") { return @tr("Trust {}?", a); }
         if (id == "key-new-text") { return @tr("You have not connected to this server before. Check that its fingerprint is the one you expect."); }
         if (id == "key-changed") { return @tr("The key of {} has changed", a); }

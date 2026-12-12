@@ -199,7 +199,10 @@ Lá dentro:
 - **shellglow.db** (um perfil anterior à mudança de nome do programa mantém **shellyard.db**): os seus servidores, grupos, excertos, definições, histórico e chaves de servidores conhecidos.
 - **logs**: os registos de sessões e, a menos que tenha escolhido outra **Pasta dos registos do terminal**, os registos do terminal.
 - **crashes**: os relatórios de falha.
-- **audit.jsonl**: o registo do que os programas de IA fizeram (consulte [O registo da IA](#ai-record)).
+- **audit.jsonl**: o registo do que os programas de IA fizeram (consulte [O registo da IA](#ai-record)). Nunca é encurtado nem apagado sozinho; para começar um novo, feche o Shellglow e apague o ficheiro.
+- **transfers**: a fila de transferências e as transferências terminadas, durante o tempo indicado nas definições. **transfer-audit.jsonl**, ao lado, só existe se o utilizador ou a sua organização tiver ligado o registo de transferências.
+- **editing**: cópias de ficheiros de servidores enquanto os edita.
+- **assets**: as imagens e a lista de servidores da sua organização, se as tiver.
 
 As palavras-passe e as chaves nunca ficam lá em texto simples. Estão no ficheiro cifrado do cofre, **vault.sgv**, que fica sempre na pasta da sua própria conta: **%APPDATA%\Shellglow** no Windows, **~/.local/share/shellglow** no Linux (ou a pasta shellglow em **$XDG_DATA_HOME**; uma pasta fora da sua pasta pessoal é ignorada). Uma cópia portátil não leva o cofre.
 

@@ -369,6 +369,58 @@ mod tests {
     #![allow(clippy::unwrap_used)] // Tests: a failure is the finding.
     use super::*;
 
+    /// Whether this run is asked to use the real thing (`tests/linux-binding/run.sh`): it needs a login keyring or
+    /// a systemd that an ordinary test run doesn't have. Once asked for, a binding that doesn't work is a failure.
+    fn asked_for(binding: &str) -> bool {
+        std::env::var("SHELLGLOW_TEST_BINDING").is_ok_and(|b| b == binding)
+    }
+
+    fn made_up_secret() -> [u8; 32] {
+        let mut secret = [0; 32];
+        getrandom::fill(&mut secret).unwrap();
+        secret
+    }
+
+    #[test]
+    fn systemd_creds_open_what_they_sealed_for_this_account_only() {
+        if !asked_for("systemd-creds") {
+            return;
+        }
+        assert!(SystemdCreds::works());
+        // What another account sealed here before, when the script runs this for the second one.
+        let from_other = std::env::var_os("SHELLGLOW_TEST_BINDING_SEALED").map(std::path::PathBuf::from);
+        if let Some(sealed) = from_other.as_ref().and_then(|p| std::fs::read(p).ok()) {
+            assert_eq!(SystemdCreds.open(&sealed).unwrap_err(), BindingError::OtherAccount);
+            return;
+        }
+        let secret = made_up_secret();
+        let sealed = SystemdCreds.seal(&secret).unwrap();
+        assert!(!sealed.windows(secret.len()).any(|w| w == secret));
+        assert_eq!(SystemdCreds.open(&sealed).unwrap().as_slice(), secret);
+        assert_ne!(SystemdCreds.seal(&secret).unwrap(), sealed);
+        assert!(SystemdCreds.open(b"not a credential").is_err());
+        if let Some(path) = from_other {
+            std::fs::write(path, sealed).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_login_keyring_opens_what_it_sealed_until_it_is_forgotten() {
+        if !asked_for("secret-service") {
+            return;
+        }
+        let secret = made_up_secret();
+        let sealed = SecretService.seal(&secret).unwrap();
+        assert!(!sealed.windows(secret.len()).any(|w| w == secret), "only the item's name is kept");
+        assert_eq!(SecretService.open(&sealed).unwrap().as_slice(), secret);
+        let other = SecretService.seal(&made_up_secret()).unwrap();
+        assert_eq!(SecretService.open(&sealed).unwrap().as_slice(), secret, "each vault has its own");
+        SecretService.forget(&sealed).unwrap();
+        assert_eq!(SecretService.open(&sealed).unwrap_err(), BindingError::OtherAccount);
+        SecretService.forget(&sealed).unwrap();
+        SecretService.forget(&other).unwrap();
+    }
+
     #[test]
     fn every_process_of_the_account_holds_its_destinations_in_one_place() {
         assert_eq!(claims_folder().unwrap(), home().unwrap().join(".cache/shellglow/claims"));

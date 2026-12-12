@@ -2264,6 +2264,11 @@ impl Ui {
             self.import_open();
         } else if key == "hosts:export" {
             self.export_file();
+        } else if key == "history:clear" {
+            match self.core.clear_history() {
+                Ok(()) => self.toast(&self.say("history-cleared", "", ""), 0),
+                Err(e) => self.toast_error(&e),
+            }
         } else {
             self.assist_action(key);
         }
@@ -2599,6 +2604,12 @@ impl Ui {
         let mut rows: Vec<SettingRow> = match cat.as_str() {
             "Vault" => self.vault_rows(),
             "Hosts" => self.host_file_rows(),
+            "History" => vec![self.action_row(
+                "history:clear",
+                "history-clear-title",
+                "history-clear-note",
+                "history-clear",
+            )],
             "Assist" => self.assist_rows(),
             _ => Vec::new(),
         };
@@ -3257,20 +3268,28 @@ impl Ui {
     /// Settings › Hosts begins with bringing hosts in and saving them to a file: once there are hosts, this is
     /// where Import and Export are (an empty Hosts page offers Import itself).
     pub(crate) fn host_file_rows(&self) -> Vec<SettingRow> {
-        let row = |key: &str, title: &str, note: &str, action: &str| SettingRow {
+        let mut rows =
+            vec![self.action_row("hosts:import", "hosts-import-title", "hosts-import-note", "import")];
+        if self.core.may_export().is_ok() {
+            rows.push(self.action_row("hosts:export", "hosts-export-title", "hosts-export-note", "export"));
+        }
+        rows
+    }
+    /// A row of Settings that is a button, not a setting. The words are named by their ids.
+    fn action_row(&self, key: &str, title: &str, note: &str, action: &str) -> SettingRow {
+        SettingRow {
             key: key.into(),
             title: self.say(title, "", "").into(),
             note: self.say(note, "", "").into(),
             kind: 5,
             action: self.say(action, "", "").into(),
             ..SettingRow::default()
-        };
-        vec![
-            row("hosts:import", "hosts-import-title", "hosts-import-note", "import"),
-            row("hosts:export", "hosts-export-title", "hosts-export-note", "export"),
-        ]
+        }
     }
     pub fn export_file(&self) {
+        if let Err(e) = self.core.may_export() {
+            return self.toast_error(&e);
+        }
         let core = self.core.clone();
         self.attempt(
             async move {

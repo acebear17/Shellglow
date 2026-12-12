@@ -56,3 +56,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0055](0055-native-text-editor-and-diff-viewer.md) | A native text editor, diff viewer and hex viewer, as crates of their own | Proposed |
 | [0056](0056-containing-the-script-worker.md) | Containing the script worker | Accepted |
 | [0057](0057-one-running-shellglow-for-each-account.md) | One running Shellglow for each account | Accepted |
+| [0058](0058-locking-the-vault-with-the-computer.md) | Locking the vault with the computer | Proposed |
