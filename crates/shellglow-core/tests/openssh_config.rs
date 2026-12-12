@@ -639,6 +639,15 @@ fn an_import_fills_in_key_paths_and_keeps_no_key_itself() {
     let found = import_ssh_config_from(&Config::parse_text(text, "config"), &cx(home));
     assert_eq!(found.keys[0].path.as_deref(), Some("/home/alice/.ssh/alice"));
     assert_eq!(found.hosts.len(), 2, "a marked block hides only itself");
+    // Written back as it was, until the host gets another key or user.
+    let mut bundle = Bundle { hosts: found.hosts.clone(), keys: found.keys.clone(), ..Bundle::default() };
+    assert!(export_ssh_config_with_notes(&bundle).text.contains("IdentityFile ~/.ssh/%r\n"));
+    bundle.hosts[0].options.username = Some("bob".into());
+    assert!(export_ssh_config_with_notes(&bundle).text.contains("IdentityFile /home/alice/.ssh/alice\n"));
+    bundle.hosts[0].options.username = Some("alice".into());
+    bundle.keys[0].path = Some("/keys/other".into());
+    let text = export_ssh_config_with_notes(&bundle).text;
+    assert!(text.contains("IdentityFile /keys/other\n") && !text.contains("%r"), "{text}");
     let kept = format!("{:?}", found.hosts[0].extra);
     assert!(kept.contains("second") && !kept.contains("c2VjcmV0"), "{kept}");
     assert!(found.warnings.iter().any(|w| w.contains("private key")), "{:?}", found.warnings);
@@ -648,7 +657,7 @@ fn an_import_fills_in_key_paths_and_keeps_no_key_itself() {
     bundle.strip_personal(shellglow_core::export::Strip { secrets: true, usernames: false });
     let shared = format!("{:?}", bundle.hosts[0].extra);
     assert!(shared.contains("IPQoS"), "{shared}");
-    for gone in ["second", "LocalCommand", "ssh_config.source", "ssh_config.root"] {
+    for gone in ["second", "LocalCommand", "ssh_config.source", "ssh_config.root", "ssh_config.written"] {
         assert!(!shared.contains(gone), "{gone}: {shared}");
     }
 

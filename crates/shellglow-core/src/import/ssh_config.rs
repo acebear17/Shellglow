@@ -10,7 +10,7 @@ use super::common::{
 };
 use super::{ALIASES, HIDDEN, Imported, is_hidden};
 use crate::export::Bundle;
-use crate::model::{ForwardKind, Host, Id, Protocol, Proxy, new_id};
+use crate::model::{ForwardKind, Host, Id, Options, Protocol, Proxy, new_id};
 use crate::openssh::source::{FROM_FILE, FROM_LINE, FROM_NAME, FROM_ROOT};
 use crate::openssh::{
     Code, Config, Context, Declared, Effective, Mode, Origin, Request, Setting, Support, directives, lexer,
@@ -25,6 +25,9 @@ pub const PRESERVED: &str = "ssh_config.preserved";
 pub const INACTIVE: &str = "ssh_config.inactive";
 /// `Host::extra` key: the comment lines above the host's `Host` line.
 pub const COMMENTS: &str = "ssh_config.comments";
+/// How the key and certificate paths Shellglow filled in were written: first what the tokens stood for, then
+/// one a line, the path, a tab and the text.
+const WRITTEN: &str = "ssh_config.written";
 
 /// Directives the host model holds itself (the first `IdentityFile` and `CertificateFile`, and forwards on
 /// TCP ports, too).
@@ -199,6 +202,29 @@ fn yes(e: &Effective, key: &str) -> Option<bool> {
     word(e, key).map(|w| !matches!(w.to_lowercase().as_str(), "no" | "false"))
 }
 
+/// How a filled-in path was written, for the export; nothing when the two are the same.
+fn written_as(e: &Effective, key: &str, path: &str) -> Option<String> {
+    let v = written(e, key)?.values.iter().find(|v| v.expanded.first().is_some_and(|x| x == path))?;
+    let text = v.args.first()?;
+    let plain = |t: &str| !t.contains(char::is_control) && !pasted(t);
+    (text != path && plain(text) && plain(path)).then(|| format!("{path}\t{text}"))
+}
+
+/// What the tokens in a path can stand for. Once any of it changes, the text would name another file.
+fn token_values(host: &Host, o: &Options) -> String {
+    let user = o.username.as_deref().unwrap_or_default();
+    format!("{} {} {user} {:?}", clean(&host.label), clean(&host.address), o.port)
+}
+
+/// The text a path was read from, while it still means that path for this host.
+fn as_first_written<'a>(host: &'a Host, o: &Options, path: &'a str) -> &'a str {
+    let mut kept = host.extra.get(WRITTEN).map(String::as_str).unwrap_or_default().lines();
+    if kept.next() != Some(token_values(host, o).as_str()) {
+        return path;
+    }
+    kept.filter_map(|l| l.split_once('\t')).find(|(p, _)| *p == path).map_or(path, |(_, text)| text)
+}
+
 /// The file every line of `IdentityFile` or `CertificateFile` names, `none` left out. `~/` stays, since it is
 /// understood when the key is read; what is not (`%` tokens, `${NAME}`, `~user`) is filled in where it can be.
 fn files(e: &Effective, key: &str) -> Vec<String> {
@@ -238,7 +264,15 @@ fn make_host(b: &mut Builder, e: &Effective, name: &str) -> Option<Host> {
     }
     host.options.key =
         b.key(name, keys.first().map(String::as_str), certificates.first().map(String::as_str));
+    let texts: Vec<String> = [("identityfile", &keys), ("certificatefile", &certificates)]
+        .into_iter()
+        .filter_map(|(key, paths)| written_as(e, key, paths.first()?))
+        .collect();
     host.options.username = word(e, "user").filter(|u| check_user(u).is_ok()).map(str::to_string);
+    if host.options.key.is_some() && !texts.is_empty() {
+        let text = format!("{}\n{}", token_values(&host, &host.options), texts.join("\n"));
+        host.extra.insert(WRITTEN.to_string(), text);
+    }
     host.options.agent_forwarding = yes(e, "forwardagent");
     host.options.x11_forwarding = yes(e, "forwardx11");
     host.options.compression = yes(e, "compression");
@@ -272,7 +306,7 @@ fn make_host(b: &mut Builder, e: &Effective, name: &str) -> Option<Host> {
 /// from, the keys it names and the programs it runs. With `paths`, also comments and any setting that names a
 /// file, since a folder often holds the person's name.
 pub fn strip_kept(extra: &mut BTreeMap<String, String>, paths: bool) {
-    for key in [FROM_FILE, FROM_ROOT, FROM_LINE, INACTIVE] {
+    for key in [FROM_FILE, FROM_ROOT, FROM_LINE, INACTIVE, WRITTEN] {
         extra.remove(key);
     }
     if paths {
@@ -537,7 +571,7 @@ fn write_host(
     }
     if let Some(key) = bundle.keys.iter().find(|k| Some(&k.id) == o.key.as_ref()) {
         match key.path.as_deref() {
-            Some(path) => line("IdentityFile", &quoted(path)),
+            Some(path) => line("IdentityFile", &quoted(as_first_written(host, &o, path))),
             None => note(
                 host,
                 ExportNoteKind::Omitted,
@@ -549,7 +583,7 @@ fn write_host(
         if certificate.contains("-cert-v01@") {
             note(host, ExportNoteKind::Omitted, "its certificate is kept as text, not as a file".into());
         } else {
-            line("CertificateFile", &quoted(certificate));
+            line("CertificateFile", &quoted(as_first_written(host, &o, certificate)));
         }
     }
     let jump: Vec<String> = o.jump.iter().flatten().filter_map(|id| names.get(id).cloned()).collect();
