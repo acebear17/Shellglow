@@ -439,6 +439,29 @@ Example: 5
 
 When set, users cannot change it.</string>
       <string id="ssh_monitoring_interval_secs">Monitoring interval (seconds)</string>
+      <string id="ssh_system_client_help">Lets a host that is set to use it connect through this computer&apos;s own ssh program, with Shellglow&apos;s policy passed on and no password given to it. No session uses it yet; turning it off now keeps it off.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="ssh_system_client">Allow the system OpenSSH client</string>
+      <string id="ssh_config_local_source_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files.
+
+Default: off
+Allowed: off, manual, watch
+Example: manual (Read when asked)
+
+When set, users cannot change it.</string>
+      <string id="ssh_config_local_source">Use the OpenSSH config as a host list</string>
+      <string id="ssh_config_local_commands_help">ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec.
+
+Default: ask
+Allowed: off, ask
+Example: off (Never)
+
+When set, users cannot change it.</string>
+      <string id="ssh_config_local_commands">Programs an OpenSSH config runs</string>
       <string id="Cat_Sessions">Sessions</string>
       <string id="sessions_allowed_protocols_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
@@ -2236,6 +2259,29 @@ Example: 5
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_monitoring_interval_secs_recommended">Monitoring interval (seconds)</string>
+      <string id="ssh_system_client_recommended_help">Lets a host that is set to use it connect through this computer&apos;s own ssh program, with Shellglow&apos;s policy passed on and no password given to it. No session uses it yet; turning it off now keeps it off.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="ssh_system_client_recommended">Allow the system OpenSSH client</string>
+      <string id="ssh_config_local_source_recommended_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files.
+
+Default: off
+Allowed: off, manual, watch
+Example: manual (Read when asked)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="ssh_config_local_source_recommended">Use the OpenSSH config as a host list</string>
+      <string id="ssh_config_local_commands_recommended_help">ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec.
+
+Default: ask
+Allowed: off, ask
+Example: off (Never)
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="ssh_config_local_commands_recommended">Programs an OpenSSH config runs</string>
       <string id="Cat_Sessions_recommended">Sessions</string>
       <string id="sessions_allowed_protocols_recommended_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
@@ -3347,6 +3393,11 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="ssh_strict_host_keys_item2">strict</string>
       <string id="ssh_agent_item0">off</string>
       <string id="ssh_agent_item1">system</string>
+      <string id="ssh_config_local_source_item0">off</string>
+      <string id="ssh_config_local_source_item1">manual</string>
+      <string id="ssh_config_local_source_item2">watch</string>
+      <string id="ssh_config_local_commands_item0">off</string>
+      <string id="ssh_config_local_commands_item1">ask</string>
       <string id="desktop_client_item0">embedded</string>
       <string id="desktop_client_item1">system</string>
       <string id="desktop_clipboard_item0">off</string>
@@ -3538,6 +3589,13 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="ssh_monitoring" />
       <presentation id="ssh_monitoring_interval_secs">
         <decimalTextBox refId="ssh_monitoring_interval_secs_value" defaultValue="5">Monitoring interval (seconds):</decimalTextBox>
+      </presentation>
+      <presentation id="ssh_system_client" />
+      <presentation id="ssh_config_local_source">
+        <dropdownList refId="ssh_config_local_source_value" noSort="true" defaultItem="0">Use the OpenSSH config as a host list:</dropdownList>
+      </presentation>
+      <presentation id="ssh_config_local_commands">
+        <dropdownList refId="ssh_config_local_commands_value" noSort="true" defaultItem="1">Programs an OpenSSH config runs:</dropdownList>
       </presentation>
       <presentation id="sessions_allowed_protocols">
         <text>Allowed session types, one on each line:</text>
@@ -4059,6 +4117,13 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="ssh_monitoring_recommended" />
       <presentation id="ssh_monitoring_interval_secs_recommended">
         <decimalTextBox refId="ssh_monitoring_interval_secs_recommended_value" defaultValue="5">Monitoring interval (seconds):</decimalTextBox>
+      </presentation>
+      <presentation id="ssh_system_client_recommended" />
+      <presentation id="ssh_config_local_source_recommended">
+        <dropdownList refId="ssh_config_local_source_recommended_value" noSort="true" defaultItem="0">Use the OpenSSH config as a host list:</dropdownList>
+      </presentation>
+      <presentation id="ssh_config_local_commands_recommended">
+        <dropdownList refId="ssh_config_local_commands_recommended_value" noSort="true" defaultItem="1">Programs an OpenSSH config runs:</dropdownList>
       </presentation>
       <presentation id="sessions_allowed_protocols_recommended">
         <text>Allowed session types, one on each line:</text>

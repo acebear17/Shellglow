@@ -23,6 +23,7 @@ What Shellglow doesn't do yet, what it offers in the meantime, and what each ite
 | **Codex through `codex app-server`** | AI Assist calls `codex exec` (ADR 0032) | `codex app-server` marked stable, which would also fill the model list |
 | **Keeper** | — | A small Rust client on `ring`, with its configuration kept in the vault and set up by pasting a one-time token. Keeper's Secrets Manager is for Business accounts set up by an administrator |
 | **LastPass** | — | A LastPass API that can read a vault. Today's public API only manages users |
+| **What only the system's `ssh` can do, in Shellglow's own engine** | Kerberos (GSSAPI), smart cards (PKCS#11), hardware security keys, `BindAddress`, `BindInterface` and `Tunnel` are kept from an OpenSSH config, not applied. Hardware keys held by an SSH agent work | Each added to the native engine, the long-term way chosen in ADR 0046: platform code in `shellglow-osbind` (SSPI and GSSAPI, PKCS#11, FIDO2, tun devices), support in the SSH library, and an ADR for each new dependency |
 | **Flatpak** | `.deb`, `.rpm` and an Arch PKGBUILD | A Flatpak manifest, and policy files reachable from the sandbox |
 | **Policy templates in more languages** | ADML is en-US only, the only language Intune accepts for custom import | Translations of the policy text |
 
@@ -36,7 +37,7 @@ What Shellglow doesn't do yet, what it offers in the meantime, and what each ite
 | **A bundled X server**, XDMCP in a tab, OpenGL options | X11 is forwarded to an X server you install, guarded by a fresh cookie (ADR 0007 R6) | An ADR on its licence and maintenance |
 | **A built-in Mosh client** | The installed `mosh` client runs in a terminal (through WSL on Windows) | The State Synchronization Protocol, written and reviewed |
 | **Accounts, teams, SSO, a mobile app, shared live sessions** | Exported files that hold no secrets | Servers to run, accounts and legal terms |
-| **Hardware keys, smart cards, GSSAPI, biometric keys, ML-DSA** | Any SSH agent works, so hardware keys held by an agent do too. Hybrid ML-KEM key exchange works | Platform APIs (Windows Hello, PKCS#11, SSPI) in `shellglow-osbind`, and support in the SSH library |
+| **Biometric keys, ML-DSA** | Any SSH agent works, so keys held by an agent do too. Hybrid ML-KEM key exchange works | Platform APIs (Windows Hello) in `shellglow-osbind`, and support in the SSH library |
 | **Built-in Unix tools and a package manager on Windows** | WSL, Git Bash and PowerShell | A Unix environment shipped and maintained with Shellglow |
 | **AI chat and text-to-command** | AI programs connect through AI access (ADR 0003); AI Assist gives inline suggestions (ADR 0032) | A model provider chosen by the person, with its key in the vault |
 | **Packet capture** | — | A capture driver whose licence allows bundling |
