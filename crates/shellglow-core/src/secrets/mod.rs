@@ -15,6 +15,7 @@ pub mod logins;
 pub mod passbolt;
 pub mod registry;
 pub mod runner;
+mod upgrade_0_1_0;
 pub mod vault;
 pub mod vaultfile;
 

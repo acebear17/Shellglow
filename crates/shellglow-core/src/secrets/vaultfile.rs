@@ -12,6 +12,7 @@
 
 use super::crypto::{self, KEY, Kdf, Key, MAC, NONCE};
 use super::keychain::Keychain;
+use super::upgrade_0_1_0;
 use crate::access::clock::Clock;
 use crate::error::VaultError;
 use crate::secret::Secret;
@@ -269,6 +270,32 @@ fn header_check(bound: &[u8], id: &[u8], raw: &[u8]) -> Result<[u8; MAC]> {
     crypto::mac(key.as_ref(), &[MAGIC, &length(raw)?, raw])
 }
 
+/// The one place a master password or PIN becomes the text its key is made from (ADR 0039): Unicode NFC, so
+/// the same text opens the vault whichever way a keyboard spells an accent. Case, spaces and look-alike
+/// characters stay as typed. Never for a recovery code, nor a password kept for another system.
+///
+/// The result is sized once and wiped when it goes: no copy of it is left behind by growing.
+fn credential(typed: &Secret) -> Secret {
+    use unicode_normalization::UnicodeNormalization;
+    #[cfg(test)]
+    if upgrade_0_1_0::writing_as_0_1_0() {
+        return typed.clone();
+    }
+    let text = typed.expose();
+    let mut out = String::with_capacity(text.nfc().map(char::len_utf8).sum());
+    for c in text.nfc() {
+        out.push(c);
+    }
+    Secret::new(out)
+}
+
+/// The DEK from the password slot, or None when this isn't the master password.
+fn open_with_password(password: &Secret, bound: &[u8], h: &Header) -> Result<Option<Key>> {
+    let password_slot = slot(h, PASSWORD).ok_or_else(crypto::changed)?;
+    let stretched = crypto::stretch(password.expose().as_bytes(), &fixed::<KEY>(&h.salt)?, h.kdf)?;
+    open_slot(&password_key(&stretched, bound, h)?, password_slot, h)
+}
+
 fn password_key(stretched: &Key, bound: &[u8], h: &Header) -> Result<Key> {
     let mut ikm = Zeroizing::new(Vec::with_capacity(KEY + bound.len()));
     ikm.extend_from_slice(stretched.as_ref());
@@ -326,8 +353,7 @@ fn open_slot(kek: &Key, slot: &Slot, h: &Header) -> Result<Option<Key>> {
     }
     let enc = crypto::derive(kek.as_ref(), &id, "shellglow/vault/v1/slot")?;
     let dek = crypto::open(&enc, &nonce, &[slot.kind.as_bytes(), &id].concat(), &wrapped)?;
-    let dek = <[u8; KEY]>::try_from(dek.as_slice()).map_err(|_| crypto::changed())?;
-    Ok(Some(Zeroizing::new(dek)))
+    Ok(Some(crypto::key(&dek)?))
 }
 
 fn slot<'a>(h: &'a Header, kind: &str) -> Option<&'a Slot> {
@@ -1076,6 +1102,7 @@ impl VaultFile {
     }
 
     fn make(&self, password: &Secret, recovery: bool, replacing: bool) -> Result<Option<Secret>> {
+        let password = &credential(password);
         let _one = guard(&self.slow);
         // A new vault opens at once: behind a lock that would let whoever is at the desk in.
         {
@@ -1185,7 +1212,8 @@ impl VaultFile {
     }
 
     /// Opens the vault with the master password, after the checks of D5.
-    pub fn unlock(&self, password: &Secret) -> Result<()> {
+    pub fn unlock(&self, typed: &Secret) -> Result<()> {
+        let password = &credential(typed);
         let _one = guard(&self.slow);
         if matches!(guard(&self.state).inner, Inner::Open(_)) {
             return Ok(());
@@ -1203,10 +1231,8 @@ impl VaultFile {
         };
         let h = &ready.parsed.header;
         self.same_vault(h)?;
-        let password_slot = slot(h, PASSWORD).ok_or_else(crypto::changed)?;
-        let stretched = crypto::stretch(password.expose().as_bytes(), &fixed::<KEY>(&h.salt)?, h.kdf)?;
-        let kek = password_key(&stretched, &ready.bound, h)?;
-        let Some(dek) = open_slot(&kek, password_slot, h)? else {
+        let opens = |p: &Secret| open_with_password(p, &ready.bound, h);
+        let Some((dek, as_typed)) = upgrade_0_1_0::either(typed, password, opens)? else {
             self.guessed(false);
             return Err(Error::Vault(VaultError::WrongPassword));
         };
@@ -1234,6 +1260,9 @@ impl VaultFile {
         self.prune();
         // The master password starts the PIN's hours again.
         self.sync_start();
+        if as_typed {
+            upgrade_0_1_0::rewrapped(self.wrap_password(password));
+        }
         Ok(())
     }
 
@@ -1301,6 +1330,7 @@ impl VaultFile {
     /// Opens the vault with a recovery code (ADR 0020 D5b), on this account and computer: a new B and owner tag,
     /// a new master password; the recovery code keeps working. The OS-unlock slot goes with the old binding.
     pub fn restore(&self, code: &Secret, password: &Secret) -> Result<()> {
+        let password = &credential(password);
         let _one = guard(&self.slow);
         self.check_password(password)?;
         let (parsed, dek) = self.read_with_code(code)?;
@@ -1453,7 +1483,8 @@ impl VaultFile {
 
     /// The master password of the open vault, checked again (it counts as a guess). Gives what the open vault
     /// holds for rewrapping its key.
-    fn master_again(&self, password: &Secret) -> Result<Rewrap> {
+    fn master_again(&self, typed: &Secret) -> Result<Rewrap> {
+        let password = &credential(typed);
         self.may_guess()?;
         let (header, bound, dek, pin) = {
             let s = guard(&self.state);
@@ -1461,10 +1492,8 @@ impl VaultFile {
             let pin = o.pin.as_ref().map(|p| (p.salt, p.kdf, p.stretched.clone()));
             (o.header.clone(), o.bound.clone(), o.dek.clone(), pin)
         };
-        let password_slot = slot(&header, PASSWORD).ok_or_else(crypto::changed)?;
-        let stretched =
-            crypto::stretch(password.expose().as_bytes(), &fixed::<KEY>(&header.salt)?, header.kdf)?;
-        if open_slot(&password_key(&stretched, &bound, &header)?, password_slot, &header)?.is_none() {
+        let opens = |p: &Secret| open_with_password(p, &bound, &header);
+        if upgrade_0_1_0::either(typed, password, opens)?.is_none() {
             self.guessed(false);
             return Err(Error::Vault(VaultError::WrongPassword));
         }
@@ -1497,7 +1526,7 @@ impl VaultFile {
             None => None,
         };
         let dek = crypto::random::<KEY>()?;
-        self.with_password(&mut header, password, &bound, &dek)?;
+        self.with_password(&mut header, &credential(password), &bound, &dek)?;
         let (kdf, salt) = (header.kdf, header.salt.clone());
         let password_slot =
             header.slots.into_iter().find(|s| s.kind == PASSWORD).ok_or_else(crypto::changed)?;
@@ -1528,18 +1557,32 @@ impl VaultFile {
     }
 
     /// A new master password; the contents aren't encrypted again, only the DEK is wrapped anew (ADR 0020 D2).
-    pub fn change_password(&self, old: &Secret, new: &Secret) -> Result<()> {
+    pub fn change_password(&self, old: &Secret, typed: &Secret) -> Result<()> {
+        let new = &credential(typed);
         let _one = guard(&self.slow);
         self.check_password(new)?;
-        let (mut header, bound, dek, pin) = self.master_again(old)?;
+        let (_, _, _, pin) = self.master_again(old)?;
         // The PIN can't become the master password this way either.
         if let Some((salt, kdf, stretched)) = pin {
-            let as_pin = crypto::stretch(new.expose().as_bytes(), &salt, kdf)?;
-            if crypto::same(as_pin.as_ref(), stretched.as_ref()) {
+            let is_pin = |p: &Secret| {
+                let as_pin = crypto::stretch(p.expose().as_bytes(), &salt, kdf)?;
+                Ok(crypto::same(as_pin.as_ref(), stretched.as_ref()).then_some(()))
+            };
+            if upgrade_0_1_0::either(typed, new, is_pin)?.is_some() {
                 return Err(Error::Vault(VaultError::MasterIsPin));
             }
         }
-        self.with_password(&mut header, new, &bound, &dek)?;
+        self.wrap_password(new)
+    }
+
+    /// The open vault's key wrapped anew under `password`, already NFC; nothing else changes.
+    fn wrap_password(&self, password: &Secret) -> Result<()> {
+        let (mut header, bound, dek) = {
+            let s = guard(&self.state);
+            let Inner::Open(o) = &s.inner else { return Err(refusal(&VaultStatus::Locked)) };
+            (o.header.clone(), o.bound.clone(), o.dek.clone())
+        };
+        self.with_password(&mut header, password, &bound, &dek)?;
         let (kdf, salt) = (header.kdf, header.salt.clone());
         let slot = header.slots.into_iter().find(|s| s.kind == PASSWORD).ok_or_else(crypto::changed)?;
         // Into the header as it is now: what changed meanwhile stays.
@@ -1645,8 +1688,7 @@ impl VaultFile {
         let sealed = B64.decode(os.sealed.as_deref().unwrap_or_default()).map_err(|_| crypto::changed())?;
         let kind = BindingKind::from_name(&h.binding).ok_or_else(crypto::changed)?;
         let binding = self.place.bindings.of(kind).map_err(|e| refusal(&binding_error(&e)))?;
-        let kek = binding.open(&sealed).map_err(|e| refusal(&open_error(&e)))?;
-        Ok(Zeroizing::new(<[u8; KEY]>::try_from(kek.as_slice()).map_err(|_| crypto::changed())?))
+        crypto::key(&binding.open(&sealed).map_err(|e| refusal(&open_error(&e)))?)
     }
 
     // ---- the PIN (ADR 0020 D12, ADR 0027) ----
@@ -1655,12 +1697,13 @@ impl VaultFile {
     /// DEK, so it works again after the master password in later runs; nothing that opens anything with the PIN
     /// alone is written. Where the first unlock of a run may use it, a copy of the DEK under the PIN and B is
     /// written beside the vault ([`START_PIN`]).
-    pub fn set_pin(&self, pin: &Secret) -> Result<()> {
+    pub fn set_pin(&self, typed: &Secret) -> Result<()> {
+        let pin = &credential(typed);
         let _one = guard(&self.slow);
-        let (rules, salt, kdf, bound, header) = {
+        let (rules, bound, header) = {
             let s = guard(&self.state);
             let Inner::Open(o) = &s.inner else { return Err(refusal(&VaultStatus::Locked)) };
-            (s.rules, fixed::<KEY>(&o.header.salt)?, o.header.kdf, o.bound.clone(), o.header.clone())
+            (s.rules, o.bound.clone(), o.header.clone())
         };
         if !rules.allow_pin {
             return Err(Error::Vault(VaultError::PinNotAllowed));
@@ -1671,11 +1714,17 @@ impl VaultFile {
             return Err(Error::Vault(VaultError::PinTooShort { least: min }));
         }
         // Never the master password: tried as one, it mustn't open the vault.
-        let password_slot = slot(&header, PASSWORD).ok_or_else(crypto::changed)?;
-        let as_master = crypto::stretch(pin.expose().as_bytes(), &salt, kdf)?;
-        if open_slot(&password_key(&as_master, &bound, &header)?, password_slot, &header)?.is_some() {
+        let opens = |p: &Secret| open_with_password(p, &bound, &header);
+        if upgrade_0_1_0::either(typed, pin, opens)?.is_some() {
             return Err(Error::Vault(VaultError::PinIsMaster));
         }
+        self.keep_pin(pin)?;
+        self.sync_start();
+        Ok(())
+    }
+
+    /// The PIN, already NFC, kept in the open vault and held for the next lock.
+    fn keep_pin(&self, pin: &Secret) -> Result<()> {
         let pin_salt = *crypto::random::<KEY>()?;
         let pin_kdf = self.profile();
         let stretched = crypto::stretch(pin.expose().as_bytes(), &pin_salt, pin_kdf)?;
@@ -1692,7 +1741,6 @@ impl VaultFile {
             let Inner::Open(o) = &mut s.inner else { return Err(refusal(&VaultStatus::Locked)) };
             o.pin = Some(chosen);
         }
-        self.sync_start();
         Ok(())
     }
 
@@ -1880,7 +1928,8 @@ impl VaultFile {
 
     /// Opens a vault locked with a PIN. Wrong PINs cost a hardening each and the back-off; after the allowed
     /// number, or after the PIN's hours, only the master password opens it.
-    pub fn unlock_pin(&self, pin: &Secret) -> Result<()> {
+    pub fn unlock_pin(&self, typed: &Secret) -> Result<()> {
+        let pin = &credential(typed);
         let _one = guard(&self.slow);
         self.may_guess()?;
         let from_disk = {
@@ -1888,15 +1937,15 @@ impl VaultFile {
             matches!(s.inner, Inner::Locked) && self.start_ready(&s)
         };
         if from_disk {
-            return self.unlock_start_pin(pin);
+            return self.unlock_start_pin(typed, pin);
         }
-        self.unlock_wrapped(pin)?;
+        self.unlock_wrapped(typed, pin)?;
         self.sync_start();
         Ok(())
     }
 
     /// The PIN in memory, after a lock in this run.
-    fn unlock_wrapped(&self, pin: &Secret) -> Result<()> {
+    fn unlock_wrapped(&self, typed: &Secret, pin: &Secret) -> Result<()> {
         let (salt, kdf, r, nonce, sealed, commit, master_at) = {
             let mut s = guard(&self.state);
             let alive = match &s.inner {
@@ -1912,11 +1961,15 @@ impl VaultFile {
             };
             (w.salt, w.kdf, w.r.clone(), w.nonce, w.sealed.clone(), w.commit, w.master_at)
         };
-        let stretched = crypto::stretch(pin.expose().as_bytes(), &salt, kdf)?;
-        let key = pin_key(&stretched, &r, &salt)?;
-        let commit_key = crypto::derive(key.as_ref(), &salt, "shellglow/vault/v1/pin-commit")?;
-        let expected = crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?;
-        if !crypto::same(&expected, &commit) {
+        let opens = |p: &Secret| {
+            let stretched = crypto::stretch(p.expose().as_bytes(), &salt, kdf)?;
+            let key = pin_key(&stretched, &r, &salt)?;
+            let commit_key = crypto::derive(key.as_ref(), &salt, "shellglow/vault/v1/pin-commit")?;
+            let expected = crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?;
+            Ok(crypto::same(&expected, &commit).then_some((stretched, key)))
+        };
+        // One counted try, whichever way the PIN was spelt.
+        let Some(((stretched, key), as_typed)) = upgrade_0_1_0::either(typed, pin, opens)? else {
             self.guessed(false);
             let mut s = guard(&self.state);
             let attempts = s.rules.pin_attempts.max(1);
@@ -1929,13 +1982,10 @@ impl VaultFile {
                 }
             }
             return Err(Error::Vault(VaultError::WrongPin));
-        }
+        };
         self.guessed(true);
         let plain = crypto::open(&key, &nonce, &salt, &sealed)?;
-        let dek = Zeroizing::new(
-            <[u8; KEY]>::try_from(plain.get(..KEY).ok_or_else(crypto::changed)?)
-                .map_err(|_| crypto::changed())?,
-        );
+        let dek = crypto::key(plain.get(..KEY).ok_or_else(crypto::changed)?)?;
         let bound = Zeroizing::new(plain.get(KEY..).ok_or_else(crypto::changed)?.to_vec());
         let parsed = self.read()?;
         // The file must still be the one this B was for: one restored meanwhile by another copy has a new B,
@@ -1956,22 +2006,31 @@ impl VaultFile {
             }
             return Err(Error::Vault(VaultError::PasswordNeeded));
         }
-        let pin = s.rules.allow_pin.then_some(PinKey { salt, kdf, stretched });
+        let held = s.rules.allow_pin.then_some(PinKey { salt, kdf, stretched });
         if let Some(seen) = &mut s.seen {
             seen.counter = seen.counter.max(parsed.header.counter);
         }
         s.refused = None;
-        s.inner =
-            Inner::Open(Box::new(Opened { dek, bound, header: parsed.header, entries, master_at, pin }));
+        s.inner = Inner::Open(Box::new(Opened {
+            dek,
+            bound,
+            header: parsed.header,
+            entries,
+            master_at,
+            pin: held,
+        }));
         drop(s);
         self.prune();
+        if as_typed && self.has_pin() {
+            upgrade_0_1_0::rewrapped(self.keep_pin(pin));
+        }
         Ok(())
     }
 
     /// The PIN-at-start file (ADR 0027), after the checks before any prompt. Each try is counted on disk before
     /// the PIN is hardened, so stopping Shellglow halfway gives no extra try; after the allowed number the file
     /// goes and only the master password opens Shellglow.
-    fn unlock_start_pin(&self, pin: &Secret) -> Result<()> {
+    fn unlock_start_pin(&self, typed: &Secret, pin: &Secret) -> Result<()> {
         let needed = || Error::Vault(VaultError::PasswordNeeded);
         let ready = self.inspect().map_err(|why| refusal(&why))?;
         let h = &ready.parsed.header;
@@ -1999,21 +2058,25 @@ impl VaultFile {
         let nonce = fixed::<NONCE>(&file.nonce)?;
         let sealed = B64.decode(&file.sealed).map_err(|_| crypto::changed())?;
         let commit = fixed::<MAC>(&file.commit)?;
-        let stretched = crypto::stretch(pin.expose().as_bytes(), &salt, file.kdf)?;
-        let key = start_key(&stretched, &ready.bound, &salt)?;
-        let commit_key = crypto::derive(key.as_ref(), &salt, "shellglow/vault/v1/pin-start-commit")?;
-        if !crypto::same(&crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?, &commit) {
+        let opens = |p: &Secret| {
+            let stretched = crypto::stretch(p.expose().as_bytes(), &salt, file.kdf)?;
+            let key = start_key(&stretched, &ready.bound, &salt)?;
+            let commit_key = crypto::derive(key.as_ref(), &salt, "shellglow/vault/v1/pin-start-commit")?;
+            let expected = crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?;
+            Ok(crypto::same(&expected, &commit).then_some((stretched, key)))
+        };
+        // Counted once above, whichever way the PIN was spelt.
+        let Some(((stretched, key), as_typed)) = upgrade_0_1_0::either(typed, pin, opens)? else {
             self.guessed(false);
             if file.wrong >= attempts {
                 self.forget_start();
                 return Err(Error::Vault(VaultError::PinGone));
             }
             return Err(Error::Vault(VaultError::WrongPin));
-        }
+        };
         self.guessed(true);
         let id = fixed::<KEY>(&h.id)?;
-        let plain = crypto::open(&key, &nonce, &id, &sealed)?;
-        let dek = Zeroizing::new(<[u8; KEY]>::try_from(plain.as_slice()).map_err(|_| crypto::changed())?);
+        let dek = crypto::key(&crypto::open(&key, &nonce, &id, &sealed)?)?;
         self.same_key(h, &dek)?;
         let entries = read_body(&dek, &ready.parsed)?;
         // Policy, or the PIN being turned off, may have changed while the PIN was being hardened.
@@ -2045,6 +2108,9 @@ impl VaultFile {
             s.refused = None;
         }
         self.prune();
+        if as_typed && self.has_pin() {
+            upgrade_0_1_0::rewrapped(self.keep_pin(pin));
+        }
         // The count of wrong PINs starts again.
         self.sync_start();
         Ok(())
@@ -2243,7 +2309,7 @@ fn kept_pin(dek: &Key, h: &Header, floor: Kdf) -> Option<PinKey> {
         Some(u32::from_le_bytes(<[u8; 4]>::try_from(plain.get(KEY + at * 4..KEY + at * 4 + 4)?).ok()?))
     };
     let kdf = Kdf { m: word(0)?, t: word(1)?, p: word(2)? };
-    let stretched = Zeroizing::new(<[u8; KEY]>::try_from(plain.get(KEY + 12..)?).ok()?);
+    let stretched = crypto::key(plain.get(KEY + 12..)?).ok()?;
     kdf.within(floor).then_some(PinKey { salt, kdf, stretched })
 }
 
