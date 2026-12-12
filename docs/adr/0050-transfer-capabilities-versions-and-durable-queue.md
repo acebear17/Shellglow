@@ -36,19 +36,34 @@ and S3. They differ widely, and more will come.
   real partial file is checked against the source (size, date and version) before a byte is appended. The
   layout is versioned with `PRAGMA user_version` and ordered migration steps. A file newer than the build is
   refused, not rewritten. If a batch fails, each change in it is written on its own, so one bad change cannot
-  lose its neighbours. If the file cannot be opened at start-up, transfers still work, unsaved, and the problem
-  is noted.
+  lose its neighbours. A change that still could not be written is held and tried again every few seconds, and
+  the queue says until then that it is not all kept (`is_kept`). If the file cannot be opened at start-up, or
+  another running copy holds it, transfers still work, unsaved, and the person is told; kept jobs that cannot be
+  read are counted and said too.
+- **Keeping can change while the app runs.** When policy stops allowing it, unfinished jobs are removed from
+  the file. When policy allows it again, every live job is written anew, also if the app was started while it
+  was not allowed.
 - **What is stored.** Places by an `EndpointRef` (kind, a key such as the saved host id, the identity the job was
   made against, and a label), paths, options and per-file outcomes. Never a password, key, token or file
-  contents.
+  contents. A job that starts after another keeps that job's number, so the order survives a restart.
 - **Restart and crash recovery** (`transfer::queue::restore`). Jobs that were running come back as
   `Interrupted`, with their places closed. Nothing resumes by itself. Resuming opens both places through an
   `EndpointResolver`. An `Auth` error leaves the job in `AwaitingAuthentication`. A place whose identity differs
-  from the stored one is refused. Policy is applied again before the first file.
-- **Safe resume.** A file goes on only if its source still has the size, date and version it had, and the
-  partial file beside the destination is a plain file of exactly the expected length that this job wrote. If a
-  file cannot be resumed safely, the job asks a `ResumeQuestion` (restart, rename, skip or cancel) instead of
-  silently starting over.
+  from the stored one is refused. Policy is applied again before the first file. A job is handed to the live queue
+  in one step: it is never in both lists or in neither.
+- **Quitting.** The queue first stops its workers where each file can go on later, then writes what is left and
+  closes its file (`TransferQueue::stop`).
+- **Safe resume.** A file goes on only if its source still has the size, date and version it had, and everything
+  in the partial file is the beginning of the source. All of it is compared, not its last piece, while the job
+  holds the claim on the destination. A complete file found under its final name after a crash counts as copied
+  only if the whole of it equals the source. This costs reading the part that is already there once, at both
+  ends. If a file cannot be resumed safely, the job asks a `ResumeQuestion` (restart, rename, skip or cancel)
+  instead of silently starting over. An answer names the question it was shown with; an answer to an earlier
+  question changes nothing.
+- **Only its own leftovers are removed.** Cancelling and tidying up, also after a restart, take the claim on the
+  destination and remove a partial file only when it is shown to be the job's: it is still the version the job let
+  go of, it is empty, or it is nothing but the beginning of what the job copies. Anything else stays, and the
+  person is told.
 - **Lost connections.** A saved SFTP server is connected to again on the next use (`transfer::guarded`). A file
   that was being written when the connection was lost is not written on, or put in place, over the new
   connection until what arrived has been checked again.
