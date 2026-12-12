@@ -193,7 +193,7 @@ fn large_selections_clipboard_and_undo() {
     let text = code(if RELEASE { 10 * MB } else { MB / 2 });
     let (mut s, ..) = open("a.lua", text.clone());
     println!("\n| In a document of {} MB | Time |\n| --- | --- |", text.len() / MB);
-    let mut row = |what: &str, d: Duration| println!("| {what} | {} |", ms(d));
+    let row = |what: &str, d: Duration| println!("| {what} | {} |", ms(d));
     row("Select all", key(&mut s, "Ctrl+A"));
     row("Copy all", key(&mut s, "Ctrl+C"));
     row("Cut all", key(&mut s, "Ctrl+X"));

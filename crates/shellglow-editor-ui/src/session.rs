@@ -29,6 +29,7 @@ use shellglow_editor::recovery::RecoveryStore;
 use shellglow_editor::rules::LanguageRules;
 use shellglow_editor::selection::{Range as Cursor, Selection};
 use shellglow_editor::syntax::{Highlighter, LanguageRegistry};
+use shellglow_editor::text::is_word_char;
 use shellglow_editor::view::{self, Viewport, VisualRow};
 use std::rc::Rc;
 use std::sync::Arc;
@@ -59,6 +60,8 @@ pub enum SessionEvent {
     Opened,
     /// The document can be closed now: it had nothing unsaved, or the person said what to do with it.
     CloseRequested,
+    /// A close that was asked for doesn't happen: the person thought better of it, or the save before it failed.
+    CloseCancelled,
     /// The document isn't text: show these bytes in the hex viewer.
     HexRequested(Arc<dyn DocumentProvider>),
     /// One of the application's own actions was started, by id.
@@ -135,6 +138,24 @@ pub struct Panel {
 pub(crate) struct CompletionList {
     pub items: Vec<CompletionItem>,
     pub selected: usize,
+    /// Where the cursor was when these were asked for.
+    pub at: usize,
+}
+
+impl CompletionList {
+    /// What an item replaces now, with everything typed since the list was asked for.
+    fn replaces(&self, item: &CompletionItem, head: usize) -> std::ops::Range<usize> {
+        match &item.replace {
+            Some(r) if r.start <= self.at && r.end >= self.at => r.start..r.end.max(head),
+            _ => self.at.min(head)..head,
+        }
+    }
+}
+
+/// Whether the letters of `typed` come in `word` in their order, in either case.
+fn could_be(word: &str, typed: &str) -> bool {
+    let mut rest = word.chars().flat_map(char::to_lowercase);
+    typed.chars().flat_map(char::to_lowercase).all(|c| rest.any(|w| w == c))
 }
 
 /// A finished save, with what it was and how it went.
@@ -429,7 +450,13 @@ impl EditorSession {
 
     /// The place asked for was not chosen: a close that waited for the save doesn't happen.
     pub fn save_cancelled(&mut self) {
-        self.close_after_save = false;
+        self.stay_open();
+    }
+
+    fn stay_open(&mut self) {
+        if std::mem::take(&mut self.close_after_save) {
+            self.event(SessionEvent::CloseCancelled);
+        }
     }
 
     fn save_failed(&mut self, e: SaveError) {
@@ -443,7 +470,7 @@ impl EditorSession {
             SaveError::Encode(e) => ("cannot-encode", e.to_string(), vec!["encoding"]),
             SaveError::Provider(p) => (provider_code(p), provider_detail(p), vec!["retry", "save-as"]),
         };
-        self.close_after_save = false;
+        self.stay_open();
         self.say(Banner { code, detail, actions, level: 2 });
     }
 
@@ -547,7 +574,7 @@ impl EditorSession {
                 self.drop_recovery();
                 self.event(SessionEvent::CloseRequested);
             }
-            _ => {}
+            _ => self.event(SessionEvent::CloseCancelled),
         }
     }
 
@@ -1023,7 +1050,8 @@ impl EditorSession {
             let head = self.editor.selection().primary().head;
             match r.answer {
                 Answer::Complete(items) if r.pos == head && self.focused => {
-                    self.completion = (!items.is_empty()).then_some(CompletionList { items, selected: 0 });
+                    self.completion =
+                        (!items.is_empty()).then_some(CompletionList { items, selected: 0, at: r.pos });
                 }
                 Answer::Signature(s) if r.pos == head => self.signature = s,
                 Answer::Hover(Some(h)) => {
@@ -1087,12 +1115,34 @@ impl EditorSession {
         }
     }
 
+    /// Leaves in the list what still fits after more was typed: the new answer takes a moment, and Enter must
+    /// not take something that no longer fits.
+    pub(crate) fn narrow_completions(&mut self) {
+        let Some(mut list) = self.completion.take() else { return };
+        let head = self.editor.selection().primary().head;
+        let text = self.document().text();
+        if head < list.at || !text.slice_string(list.at..head).chars().all(is_word_char) {
+            return;
+        }
+        let chosen = list.items.get(list.selected).map(|i| i.label.clone());
+        let mut items = std::mem::take(&mut list.items);
+        items.retain(|i| {
+            let typed = text.slice_string(list.replaces(i, head).start..head);
+            could_be(&i.insert_text, &typed) || could_be(&i.label, &typed)
+        });
+        if !items.is_empty() {
+            list.selected = chosen.and_then(|c| items.iter().position(|i| i.label == c)).unwrap_or(0);
+            list.items = items;
+            self.completion = Some(list);
+        }
+    }
+
     /// Puts a completion in: item `i` of the list, or the selected one.
     pub fn accept_completion(&mut self, i: Option<usize>) {
         let Some(list) = self.completion.take() else { return };
         let Some(item) = list.items.get(i.unwrap_or(list.selected)) else { return };
         let head = self.editor.selection().primary().head;
-        let range = item.replace.clone().filter(|r| r.start <= head && r.end >= head).unwrap_or(head..head);
+        let range = list.replaces(item, head);
         let end = range.start + item.insert_text.chars().count();
         if self.editor.apply_edits(vec![(range, item.insert_text.clone())]) {
             self.editor.set_selection(Selection::point(end));

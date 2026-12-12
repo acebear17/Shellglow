@@ -224,7 +224,7 @@ component FindBar inherits Rectangle {
                 text: f.before != "" ? f.before + "  →  " + f.after : "";
             }
         }
-        if f.problem != "" : Label { x: Theme.s6; text: f.problem; font-size: Theme.t-small; font-family: Theme.mono; color: Theme.bad; wrap: word-wrap; accessible-live-region: polite; }
+        if f.problem != "" : HorizontalLayout { padding-left: Theme.s6; Label { horizontal-stretch: 1; text: f.problem; font-size: Theme.t-small; font-family: Theme.mono; color: Theme.bad; wrap: word-wrap; accessible-live-region: polite; } }
     }
     Rectangle { y: parent.height - Theme.edge; height: Theme.edge; background: Theme.line; }
 }

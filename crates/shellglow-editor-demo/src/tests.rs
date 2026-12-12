@@ -302,7 +302,9 @@ fn closing_asks_before_anything_is_lost() {
     assert!(b.demo.app.global::<EditorApi>().get_editors().row_data(0).unwrap().state.closing);
     b.shot("14-closing");
     b.press(Key::Escape);
+    b.turn();
     assert_eq!(b.demo.model.row_count(), 1);
+    assert!(!b.demo.quitting.get(), "staying here means the window stays too");
     b.demo.hub.with_editor(&id, |e| e.act("run", "editor.close", 0));
     b.demo.hub.with_editor(&id, |e| e.act("close", "save", 0));
     b.until("it closes", |b| b.demo.model.row_count() == 0);

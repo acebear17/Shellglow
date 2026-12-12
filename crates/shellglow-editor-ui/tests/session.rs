@@ -5,6 +5,7 @@
 
 use shellglow_editor::config::{EditorConfig, LargeFileLimits};
 use shellglow_editor::document::{Document, OpenOptions};
+use shellglow_editor::language::{LanguageServices, WordCompletionProvider};
 use shellglow_editor::provider::{
     DocumentProvider, LocalFileProvider, MemoryProvider, MockRemoteProvider, RemoteFault,
 };
@@ -65,6 +66,7 @@ fn kinds(s: &mut EditorSession) -> Vec<&'static str> {
             SessionEvent::Saved => "saved",
             SessionEvent::Opened => "opened",
             SessionEvent::CloseRequested => "close",
+            SessionEvent::CloseCancelled => "stay",
             SessionEvent::SaveAsRequested => "save-as",
             SessionEvent::HexRequested(_) => "hex",
             SessionEvent::Action(_) => "action",
@@ -287,4 +289,29 @@ fn only_changed_rows_are_drawn_again() {
     assert!(s.render().is_empty(), "nothing changed, nothing is drawn");
     s.type_text("x");
     assert!(s.render().len() <= 2, "a typed letter draws its own row");
+}
+
+/// Typing goes on while suggestions are looked up: Enter before the new ones are there replaces all that was
+/// typed, not just what was typed when the list came.
+#[test]
+fn a_suggestion_taken_in_haste_replaces_the_whole_word() {
+    let mut services = LanguageServices::new();
+    services.register_completion("plain", Arc::new(WordCompletionProvider::default()));
+    let o = SessionOptions { services: Arc::new(services), ..options() };
+    let mut s = session(Document::from_text("a.txt", "writer reader wrong\n\n"), o);
+    s.select(21..21);
+    s.type_text("w");
+    s.complete();
+    until(&mut s, "suggestions", |s| s.view().completion.is_some());
+    // No turn of the window from here on: the list is the one for "w".
+    s.type_text("rit");
+    assert!(press(&mut s, "Enter"));
+    assert_eq!(text(&s), "writer reader wrong\n\nwriter");
+
+    s.type_text("\nw");
+    s.complete();
+    until(&mut s, "suggestions", |s| s.view().completion.is_some());
+    s.type_text("x");
+    press(&mut s, "Enter");
+    assert!(text(&s).ends_with("\nwx\n"), "nothing fits, so Enter is Enter: {:?}", text(&s));
 }

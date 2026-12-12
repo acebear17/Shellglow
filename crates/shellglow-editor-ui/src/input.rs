@@ -100,6 +100,7 @@ impl EditorSession {
         let wants = self.services.completion_triggers(&self.language).contains(&c)
             || (is_word_char(c) && (self.completion.is_some() || typed >= 2));
         if wants {
+            self.narrow_completions();
             self.complete();
         } else {
             self.completion = None;

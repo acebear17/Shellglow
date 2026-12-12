@@ -306,9 +306,10 @@ impl Demo {
                     let _ = self.app.hide();
                 }
             }
+            HubEvent::Editor(SessionEvent::CloseCancelled) => self.quitting.set(false),
             HubEvent::Editor(SessionEvent::HexRequested(p)) => {
+                let name = self.hub.with_editor(id, |e| e.document().name().to_string()).unwrap_or_default();
                 self.remove(id);
-                let name = p.metadata().map(|m| m.name).unwrap_or_default();
                 self.bytes(&name, p);
             }
             HubEvent::Editor(SessionEvent::Action(a)) => self.act(id, &a),
@@ -345,14 +346,19 @@ impl Demo {
             "demo.compare" => {
                 let found = self.hub.with_editor(id, |e| {
                     let d = e.document();
-                    let saved = d.provider().and_then(|p| p.load().ok());
+                    let language = e.language().to_string();
+                    (d.name().to_string(), d.provider().cloned(), d.text().to_string(), language)
+                });
+                let Some((name, provider, text, language)) = found else { return };
+                // A server can take its time to answer, so it is asked on a thread of its own.
+                std::thread::spawn(move || {
+                    let saved = provider.and_then(|p| p.load().ok());
                     let saved =
                         saved.map(|l| String::from_utf8_lossy(&l.bytes).into_owned()).unwrap_or_default();
-                    (d.name().to_string(), saved, d.text().to_string(), e.language().to_string())
+                    on_window(move |d| {
+                        d.compare(&format!("{name}, saved"), &saved, &name, &text, &language, false);
+                    });
                 });
-                if let Some((name, saved, text, language)) = found {
-                    self.compare(&format!("{name}, saved"), &saved, &name, &text, &language, false);
-                }
             }
             "demo.elsewhere" => {
                 let text = samples::CONFIG.replace("keep = 14", "keep = 30");
