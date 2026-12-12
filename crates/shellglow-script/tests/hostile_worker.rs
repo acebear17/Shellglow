@@ -241,18 +241,14 @@ impl Side {
     }
 }
 
-/// Waits until the system has ended the process at the other end. What it said before comes back.
-async fn gone(mut s: TcpStream) -> Vec<u8> {
-    let mut said = Vec::new();
+/// Waits until the system has ended the process at the other end.
+async fn gone(mut s: TcpStream) {
     let end = tokio::time::timeout(Duration::from_secs(20), async {
         let mut b = [0u8; 64];
         // Killed, its connection ends or breaks.
-        while let Ok(n @ 1..) = s.read(&mut b).await {
-            said.extend_from_slice(&b[..n]);
-        }
+        while let Ok(1..) = s.read(&mut b).await {}
     });
     end.await.expect("the worker's process is still there");
-    said
 }
 
 fn short() -> Limits {
@@ -319,14 +315,16 @@ async fn asking_directly_gives_nothing_more() {
 
 async fn nothing_begins_after_the_stop() {
     let s = side("after stop", Limits::default()).await;
-    let (id, there) = s.start(COMMANDS).await;
+    let (id, mut there) = s.start(COMMANDS).await;
     let b = &s.bed;
     while b.world.log().is_empty() {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     b.engine.cancel(&id).unwrap();
+    // Read now: Windows may throw away what wasn't read yet when the worker is killed.
+    assert_eq!(there.read_u8().await.unwrap(), b'.', "it did ask");
     assert_eq!(s.end(&id).await.status, Status::Cancelled);
-    assert_eq!(gone(there).await, b".", "it did ask");
+    gone(there).await;
     assert_eq!(s.ran("late"), 0);
 }
 
