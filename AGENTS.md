@@ -17,6 +17,7 @@ This file is the single source of truth for every coding agent. Tool-specific fi
 | `shellglow-core` | All behaviour, behind deep modules: `Session`, `Terminal`, `Transfer`, `Tunnel`, `Vault`, `SecretProvider`, `Permissions`, `Audit`. Owns the multi-threaded Tokio runtime. Headless. |
 | `shellglow-ui` | Slint adapter. Renders core state, forwards user intent as messages. Holds no behaviour. |
 | `shellglow-mcp` | MCP server adapter (rmcp). Peer of the UI over the same core interface. Holds no behaviour. |
+| `shellglow-script` | The Lua automation engine (ADR 0049): sandbox, script permissions, library, schedules. Reaches hosts only through core. |
 | `shellglow-policy` | Policy schema, generators (ADMX, en-US ADML, Linux JSON schema, docs), and the runtime policy reader. |
 | `shellglow-osbind` | OS integration that needs unsafe FFI: user binding for the vault (`UserBinding`: DPAPI on Windows; systemd-creds `--user` or Secret Service on Linux; in-memory fake for tests), the Windows AI-pipe access list, and who may open a file (the vault, and files the editor saves). The only crate allowed unsafe code (ADR 0020, ADR 0021 R9). Holds no other behaviour. |
 | `shellglow-editor`, `shellglow-editor-ui` | Text editor, diff and hex viewers for any part of the app: the engine without UI, and its sessions and Slint components (ADR 0045, proposed; `docs/editor/embedding.md`). Know nothing of where documents come from. `shellglow-editor-demo` shows them in a window and isn't shipped. |

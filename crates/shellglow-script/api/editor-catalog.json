@@ -1,0 +1,2856 @@
+{
+  "format": 1,
+  "language": "lua",
+  "name": "Shellglow API",
+  "version": "1",
+  "modules": [
+    {
+      "name": "shellglow",
+      "doc": "The Shellglow API.",
+      "functions": [
+        {
+          "name": "progress",
+          "doc": "Shows progress.\n\n```lua\nshellglow.progress(0.5)\n```",
+          "params": [
+            {
+              "name": "done",
+              "type": "number",
+              "doc": "how much is done, or a fraction from 0 to 1 without a total",
+              "optional": false
+            },
+            {
+              "name": "total",
+              "type": "number",
+              "doc": "out of how much",
+              "optional": true
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "doc": "what is happening",
+              "optional": true
+            }
+          ],
+          "returns": [],
+          "deprecated": null
+        },
+        {
+          "name": "parallel",
+          "doc": "Runs a function for each item, several at a time. Items take turns while they wait for servers: no two run Lua at the same moment.\n\n```lua\nlocal results, summary = shellglow.parallel(hosts, { concurrency = 5, timeout = 30 }, check)\n```",
+          "params": [
+            {
+              "name": "items",
+              "type": "any[]",
+              "doc": "what to work on",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "ParallelOptions|nil",
+              "doc": "how",
+              "optional": false
+            },
+            {
+              "name": "fn",
+              "type": "fun(item: any): any",
+              "doc": "called once per item",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "any[]",
+              "doc": "`results`: what `fn` returned, in the order of the items (a failed item is `{ ok = false, index, error }`)"
+            },
+            {
+              "type": "ParallelSummary",
+              "doc": "`summary`: the counts"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "uuid",
+          "doc": "A new random UUID.\n\n```lua\nlocal id = shellglow.uuid()\n```",
+          "params": [],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`id`: version 4"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "sleep",
+          "doc": "Waits. Cancelling ends it at once.\n\n```lua\nshellglow.sleep(1)\n```",
+          "params": [
+            {
+              "name": "seconds",
+              "type": "number",
+              "doc": "at most 60 at once",
+              "optional": false
+            }
+          ],
+          "returns": [],
+          "deprecated": null
+        },
+        {
+          "name": "timer",
+          "doc": "Starts a timer.\n\n```lua\nlocal t = shellglow.timer()\n```",
+          "params": [],
+          "returns": [
+            {
+              "type": "Timer",
+              "doc": "`timer`: running"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "error",
+          "doc": "Raises an error with a code. It never returns.\n\n```lua\nshellglow.error(\"not_ready\", \"the service isn't up\")\n```",
+          "params": [
+            {
+              "name": "code",
+              "type": "string",
+              "doc": "a stable code",
+              "optional": false
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "doc": "for people",
+              "optional": true
+            }
+          ],
+          "returns": [],
+          "deprecated": null
+        }
+      ],
+      "constants": [
+        {
+          "name": "api_version",
+          "type": "integer",
+          "doc": "the API version"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "doc": "the engine's version"
+        },
+        {
+          "name": "script",
+          "type": "ScriptInfo",
+          "doc": "the running script"
+        },
+        {
+          "name": "params",
+          "type": "table<string, any>",
+          "doc": "the parameters' values"
+        },
+        {
+          "name": "interactive",
+          "type": "boolean",
+          "doc": "whether someone is there to answer questions"
+        }
+      ],
+      "types": [
+        {
+          "name": "ScriptError",
+          "doc": "Why something failed.",
+          "fields": [
+            {
+              "name": "code",
+              "type": "string",
+              "doc": "stable, see the error codes"
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "doc": "for people"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "Host",
+          "doc": "A saved host. Never a login.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "doc": "stable"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "doc": "as saved"
+            },
+            {
+              "name": "address",
+              "type": "string",
+              "doc": "name or IP"
+            },
+            {
+              "name": "protocol",
+              "type": "string",
+              "doc": "`ssh`, `telnet` and so on"
+            },
+            {
+              "name": "groups",
+              "type": "string[]",
+              "doc": "group names from the top down"
+            },
+            {
+              "name": "group_ids",
+              "type": "string[]",
+              "doc": "their ids"
+            },
+            {
+              "name": "tags",
+              "type": "string[]",
+              "doc": "its tags"
+            },
+            {
+              "name": "os",
+              "type": "string",
+              "doc": "as detected"
+            },
+            {
+              "name": "favorite",
+              "type": "boolean",
+              "doc": "marked as one"
+            },
+            {
+              "name": "connected",
+              "type": "boolean",
+              "doc": "a terminal to it is open"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "HostFilter",
+          "doc": "What `shellglow.hosts.find` looks for.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string?",
+              "doc": "part of the name or address"
+            },
+            {
+              "name": "group",
+              "type": "string?",
+              "doc": "a group's name or id, groups inside it included"
+            },
+            {
+              "name": "tags",
+              "type": "string[]?",
+              "doc": "all of them"
+            },
+            {
+              "name": "protocol",
+              "type": "string?",
+              "doc": "`ssh` and so on"
+            },
+            {
+              "name": "state",
+              "type": "string?",
+              "doc": "`connected` or `disconnected`"
+            },
+            {
+              "name": "favorite",
+              "type": "boolean?",
+              "doc": "only these"
+            },
+            {
+              "name": "selected",
+              "type": "boolean?",
+              "doc": "only hosts chosen for this run"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "Group",
+          "doc": "A host group.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "doc": "stable"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "doc": "as saved"
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "doc": "with its parents"
+            },
+            {
+              "name": "parent",
+              "type": "string?",
+              "doc": "the parent's id"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "ConnectOptions",
+          "doc": "How to connect.",
+          "fields": [
+            {
+              "name": "timeout",
+              "type": "number?",
+              "doc": "seconds (30)"
+            },
+            {
+              "name": "reuse",
+              "type": "boolean?",
+              "doc": "use a connection that is open already (false)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "ExecuteOptions",
+          "doc": "Limits of a command.",
+          "fields": [
+            {
+              "name": "timeout",
+              "type": "number?",
+              "doc": "seconds (60)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "Session",
+          "doc": "A session the script opened.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "integer",
+              "doc": "its number in this run"
+            },
+            {
+              "name": "host",
+              "type": "Host",
+              "doc": "where it goes"
+            }
+          ],
+          "methods": [
+            {
+              "name": "execute",
+              "doc": "Runs a command and waits for it. A command that ends with an error code is still a result: check `exit_code`.\n\nNeeds `sessions.execute`.\n\n```lua\nlocal out, err = session:execute(\"uptime\", { timeout = 10 })\n```",
+              "params": [
+                {
+                  "name": "command",
+                  "type": "string",
+                  "doc": "the command line",
+                  "optional": false
+                },
+                {
+                  "name": "options",
+                  "type": "ExecuteOptions",
+                  "doc": "limits",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "CommandResult?",
+                  "doc": "`result`: what it printed and its exit code"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "status",
+              "doc": "Whether the session is still open.\n\n```lua\nif session:status() == \"closed\" then return end\n```",
+              "params": [],
+              "returns": [
+                {
+                  "type": "string?",
+                  "doc": "`status`: `open` or `closed`"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "disconnect",
+              "doc": "Closes the session. A connection a terminal shares stays open for it.\n\n```lua\nsession:disconnect()\n```",
+              "params": [],
+              "returns": [
+                {
+                  "type": "boolean?",
+                  "doc": "`done`: true"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "files",
+              "doc": "The host's files, over the same sign-in.\n\n```lua\nlocal files = session:files()\n```",
+              "params": [],
+              "returns": [
+                {
+                  "type": "Files",
+                  "doc": "`files`: the host's files"
+                }
+              ],
+              "deprecated": null
+            }
+          ]
+        },
+        {
+          "name": "CommandResult",
+          "doc": "What a command did.",
+          "fields": [
+            {
+              "name": "stdout",
+              "type": "string",
+              "doc": "what it printed"
+            },
+            {
+              "name": "stderr",
+              "type": "string",
+              "doc": "its errors"
+            },
+            {
+              "name": "exit_code",
+              "type": "integer?",
+              "doc": "0 is success"
+            },
+            {
+              "name": "duration_ms",
+              "type": "integer",
+              "doc": "how long it took"
+            },
+            {
+              "name": "truncated",
+              "type": "boolean",
+              "doc": "it printed more than is kept"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "Files",
+          "doc": "Files on a host.",
+          "fields": [],
+          "methods": [
+            {
+              "name": "list",
+              "doc": "Lists a folder on the server.\n\nNeeds `files.remote.read`.\n\n```lua\nlocal entries = files:list(\"/etc\")\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute folder",
+                  "optional": false
+                }
+              ],
+              "returns": [
+                {
+                  "type": "FileEntry[]?",
+                  "doc": "`entries`: what is in it"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "stat",
+              "doc": "Details of one file or folder. The error is `not_found` when there is none.\n\nNeeds `files.remote.read`.\n\n```lua\nlocal entry = files:stat(\"/etc/hosts\")\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path",
+                  "optional": false
+                }
+              ],
+              "returns": [
+                {
+                  "type": "FileEntry?",
+                  "doc": "`entry`: its details"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "read_text",
+              "doc": "Reads a file as text. A file larger than allowed is refused, never cut.\n\nNeeds `files.remote.read`.\n\n```lua\nlocal text, err = files:read_text(\"/etc/hosts\")\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path",
+                  "optional": false
+                },
+                {
+                  "name": "options",
+                  "type": "ReadOptions",
+                  "doc": "limits",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "string?",
+                  "doc": "`text`: the whole file"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "write_text",
+              "doc": "Creates a file. An existing one is replaced only with `overwrite`.\n\nNeeds `files.remote.write`.\n\n```lua\nfiles:write_text(\"/tmp/note\", \"hello\", { overwrite = true })\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path",
+                  "optional": false
+                },
+                {
+                  "name": "text",
+                  "type": "string",
+                  "doc": "the new content",
+                  "optional": false
+                },
+                {
+                  "name": "options",
+                  "type": "WriteOptions",
+                  "doc": "whether to replace",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "boolean?",
+                  "doc": "`done`: true"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "mkdir",
+              "doc": "Creates a folder.\n\nNeeds `files.remote.write`.\n\n```lua\nfiles:mkdir(\"/tmp/reports\")\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path",
+                  "optional": false
+                }
+              ],
+              "returns": [
+                {
+                  "type": "boolean?",
+                  "doc": "`done`: true"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "rename",
+              "doc": "Renames or moves a file. Nothing is replaced.\n\nNeeds `files.remote.write`.\n\n```lua\nfiles:rename(\"/tmp/a\", \"/tmp/b\")\n```",
+              "params": [
+                {
+                  "name": "from",
+                  "type": "string",
+                  "doc": "an absolute path",
+                  "optional": false
+                },
+                {
+                  "name": "to",
+                  "type": "string",
+                  "doc": "an absolute path",
+                  "optional": false
+                }
+              ],
+              "returns": [
+                {
+                  "type": "boolean?",
+                  "doc": "`done`: true"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "checksum",
+              "doc": "SHA-256 of a file. Shellglow reads the file and works it out itself, so it needs no program on the server.\n\nNeeds `files.remote.read`.\n\n```lua\nlocal sum = files:checksum(\"/etc/hosts\")\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path",
+                  "optional": false
+                }
+              ],
+              "returns": [
+                {
+                  "type": "string?",
+                  "doc": "`sha256`: lowercase hex"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "download",
+              "doc": "Copies a file from the server to this computer.\n\nNeeds `transfers.download`.\n\n```lua\nfiles:download(\"/etc/hosts\", shellglow.params.folder .. \"/hosts\")\n```",
+              "params": [
+                {
+                  "name": "remote",
+                  "type": "string",
+                  "doc": "an absolute path on the server",
+                  "optional": false
+                },
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path on this computer",
+                  "optional": false
+                },
+                {
+                  "name": "options",
+                  "type": "WriteOptions",
+                  "doc": "whether to replace",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "Transfer?",
+                  "doc": "`transfer`: what was copied"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "upload",
+              "doc": "Copies a file from this computer to the server.\n\nNeeds `transfers.upload`.\n\n```lua\nfiles:upload(shellglow.params.file, \"/tmp/upload\")\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path on this computer",
+                  "optional": false
+                },
+                {
+                  "name": "remote",
+                  "type": "string",
+                  "doc": "an absolute path on the server",
+                  "optional": false
+                },
+                {
+                  "name": "options",
+                  "type": "WriteOptions",
+                  "doc": "whether to replace",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "Transfer?",
+                  "doc": "`transfer`: what was copied"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            }
+          ]
+        },
+        {
+          "name": "FileEntry",
+          "doc": "A file or folder.",
+          "fields": [
+            {
+              "name": "name",
+              "type": "string",
+              "doc": "without the folder"
+            },
+            {
+              "name": "path",
+              "type": "string",
+              "doc": "absolute"
+            },
+            {
+              "name": "kind",
+              "type": "string",
+              "doc": "`file`, `folder` or `link`"
+            },
+            {
+              "name": "size",
+              "type": "integer",
+              "doc": "bytes"
+            },
+            {
+              "name": "modified",
+              "type": "integer?",
+              "doc": "seconds since 1970"
+            },
+            {
+              "name": "mode",
+              "type": "integer?",
+              "doc": "Unix permissions"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "ReadOptions",
+          "doc": "Limits of a read.",
+          "fields": [
+            {
+              "name": "max",
+              "type": "integer?",
+              "doc": "bytes (a larger file is refused)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "WriteOptions",
+          "doc": "How to write.",
+          "fields": [
+            {
+              "name": "overwrite",
+              "type": "boolean?",
+              "doc": "replace an existing file (false)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "Transfer",
+          "doc": "What was copied.",
+          "fields": [
+            {
+              "name": "bytes",
+              "type": "integer",
+              "doc": "its size"
+            },
+            {
+              "name": "sha256",
+              "type": "string",
+              "doc": "of the content"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "TerminalInfo",
+          "doc": "An open terminal chosen for this run.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "doc": "for `shellglow.terminal.attach`"
+            },
+            {
+              "name": "title",
+              "type": "string",
+              "doc": "of its tab"
+            },
+            {
+              "name": "host",
+              "type": "string?",
+              "doc": "its host's id"
+            },
+            {
+              "name": "protocol",
+              "type": "string",
+              "doc": "`ssh` and so on"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "Terminal",
+          "doc": "A terminal the script controls.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "doc": "as in the list"
+            }
+          ],
+          "methods": [
+            {
+              "name": "send",
+              "doc": "Types text. Refused while the terminal asks for a password.\n\nNeeds `sessions.interactive`.\n\n```lua\nt:send(\"q\")\n```",
+              "params": [
+                {
+                  "name": "text",
+                  "type": "string",
+                  "doc": "what to type",
+                  "optional": false
+                }
+              ],
+              "returns": [
+                {
+                  "type": "boolean?",
+                  "doc": "`done`: true"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "send_line",
+              "doc": "Types text and Enter. Refused while the terminal asks for a password.\n\nNeeds `sessions.interactive`.\n\n```lua\nt:send_line(\"show version\")\n```",
+              "params": [
+                {
+                  "name": "text",
+                  "type": "string",
+                  "doc": "what to type",
+                  "optional": false
+                }
+              ],
+              "returns": [
+                {
+                  "type": "boolean?",
+                  "doc": "`done`: true"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "read",
+              "doc": "Reads what the terminal shows.\n\nNeeds `sessions.output`.\n\n```lua\nlocal text = t:read({ lines = 20 })\n```",
+              "params": [
+                {
+                  "name": "options",
+                  "type": "TerminalReadOptions",
+                  "doc": "how much",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "string?",
+                  "doc": "`text`: the last lines as plain text"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "wait_for",
+              "doc": "Waits until the terminal shows some text.\n\nNeeds `sessions.output`.\n\n```lua\nt:wait_for(\"$ \", { timeout = 10 })\n```",
+              "params": [
+                {
+                  "name": "text",
+                  "type": "string",
+                  "doc": "the text to wait for",
+                  "optional": false
+                },
+                {
+                  "name": "options",
+                  "type": "WaitOptions",
+                  "doc": "how long",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "TerminalMatch?",
+                  "doc": "`found`: the text and the screen"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "wait_for_pattern",
+              "doc": "Waits until the terminal shows a match.\n\nNeeds `sessions.output`.\n\n```lua\nt:wait_for_pattern(\"[#$] $\")\n```",
+              "params": [
+                {
+                  "name": "pattern",
+                  "type": "string",
+                  "doc": "a regular expression",
+                  "optional": false
+                },
+                {
+                  "name": "options",
+                  "type": "WaitOptions",
+                  "doc": "how long",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "TerminalMatch?",
+                  "doc": "`found`: what matched and the screen"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "release",
+              "doc": "Gives the terminal back. It stays open.\n\n```lua\nt:release()\n```",
+              "params": [],
+              "returns": [
+                {
+                  "type": "boolean?",
+                  "doc": "`done`: true"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            }
+          ]
+        },
+        {
+          "name": "TerminalReadOptions",
+          "doc": "How much to read.",
+          "fields": [
+            {
+              "name": "lines",
+              "type": "integer?",
+              "doc": "the last lines (50)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "WaitOptions",
+          "doc": "How long to wait.",
+          "fields": [
+            {
+              "name": "timeout",
+              "type": "number?",
+              "doc": "seconds (30)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "TerminalMatch",
+          "doc": "What a wait found.",
+          "fields": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "what matched"
+            },
+            {
+              "name": "screen",
+              "type": "string",
+              "doc": "what the terminal showed"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "NumberOptions",
+          "doc": "The range of a number.",
+          "fields": [
+            {
+              "name": "min",
+              "type": "number?",
+              "doc": "the least"
+            },
+            {
+              "name": "max",
+              "type": "number?",
+              "doc": "the most"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "ReportOptions",
+          "doc": "How a report looks.",
+          "fields": [
+            {
+              "name": "title",
+              "type": "string?",
+              "doc": "shown above it"
+            },
+            {
+              "name": "columns",
+              "type": "string[]?",
+              "doc": "in order"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "Report",
+          "doc": "Rows with named columns.",
+          "fields": [
+            {
+              "name": "title",
+              "type": "string",
+              "doc": "shown above it"
+            },
+            {
+              "name": "count",
+              "type": "integer",
+              "doc": "rows so far"
+            }
+          ],
+          "methods": [
+            {
+              "name": "add",
+              "doc": "Adds a row.\n\n```lua\nreport:add({ host = \"web01\", uptime = 12 })\n```",
+              "params": [
+                {
+                  "name": "row",
+                  "type": "table<string, any>",
+                  "doc": "column name to value",
+                  "optional": false
+                }
+              ],
+              "returns": [
+                {
+                  "type": "integer",
+                  "doc": "`count`: rows so far"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "columns",
+              "doc": "Sets which columns are shown, and their order.\n\n```lua\nreport:columns({ \"host\", \"uptime\" })\n```",
+              "params": [
+                {
+                  "name": "names",
+                  "type": "string[]",
+                  "doc": "in order",
+                  "optional": false
+                }
+              ],
+              "returns": [],
+              "deprecated": null
+            },
+            {
+              "name": "rows",
+              "doc": "The rows so far.\n\n```lua\nlocal rows = report:rows()\n```",
+              "params": [],
+              "returns": [
+                {
+                  "type": "table[]",
+                  "doc": "`rows`: every row"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "show",
+              "doc": "Shows the report as a table.\n\n```lua\nreport:show()\n```",
+              "params": [],
+              "returns": [
+                {
+                  "type": "boolean?",
+                  "doc": "`done`: true"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "export_csv",
+              "doc": "Saves as CSV. Text a spreadsheet would run as a formula is made harmless.\n\nNeeds `reports.export`.\n\n```lua\nreport:export_csv()\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path (without one a save dialog asks)",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "string?",
+                  "doc": "`path`: where it was saved"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "export_json",
+              "doc": "Saves as JSON.\n\nNeeds `reports.export`.\n\n```lua\nreport:export_json()\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path (without one a save dialog asks)",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "string?",
+                  "doc": "`path`: where it was saved"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "export_markdown",
+              "doc": "Saves as a Markdown table.\n\nNeeds `reports.export`.\n\n```lua\nreport:export_markdown()\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path (without one a save dialog asks)",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "string?",
+                  "doc": "`path`: where it was saved"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "export_html",
+              "doc": "Saves as an HTML page without scripts.\n\nNeeds `reports.export`.\n\n```lua\nreport:export_html()\n```",
+              "params": [
+                {
+                  "name": "path",
+                  "type": "string",
+                  "doc": "an absolute path (without one a save dialog asks)",
+                  "optional": true
+                }
+              ],
+              "returns": [
+                {
+                  "type": "string?",
+                  "doc": "`path`: where it was saved"
+                },
+                {
+                  "type": "ScriptError?",
+                  "doc": "`err`: why it failed, when the first value is nil"
+                }
+              ],
+              "deprecated": null
+            }
+          ]
+        },
+        {
+          "name": "ParallelOptions",
+          "doc": "How `shellglow.parallel` works.",
+          "fields": [
+            {
+              "name": "concurrency",
+              "type": "integer?",
+              "doc": "at once (5, up to the limit)"
+            },
+            {
+              "name": "timeout",
+              "type": "number?",
+              "doc": "seconds per item"
+            },
+            {
+              "name": "overall_timeout",
+              "type": "number?",
+              "doc": "seconds for all"
+            },
+            {
+              "name": "stop_on_error",
+              "type": "boolean?",
+              "doc": "stop at the first error"
+            },
+            {
+              "name": "sequential",
+              "type": "boolean?",
+              "doc": "one after another"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "ParallelSummary",
+          "doc": "How the items ended.",
+          "fields": [
+            {
+              "name": "total",
+              "type": "integer",
+              "doc": "all of them"
+            },
+            {
+              "name": "completed",
+              "type": "integer",
+              "doc": "returned"
+            },
+            {
+              "name": "failed",
+              "type": "integer",
+              "doc": "raised an error"
+            },
+            {
+              "name": "timed_out",
+              "type": "integer",
+              "doc": "took too long"
+            },
+            {
+              "name": "cancelled",
+              "type": "integer",
+              "doc": "didn't get to the end"
+            },
+            {
+              "name": "overall_timed_out",
+              "type": "boolean",
+              "doc": "all of it took too long"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "JsonOptions",
+          "doc": "How JSON is written.",
+          "fields": [
+            {
+              "name": "pretty",
+              "type": "boolean?",
+              "doc": "with line breaks (false)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "CsvOptions",
+          "doc": "How CSV is read.",
+          "fields": [
+            {
+              "name": "header",
+              "type": "boolean?",
+              "doc": "the first row names the columns (true)"
+            },
+            {
+              "name": "separator",
+              "type": "string?",
+              "doc": "one character (a comma)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "TimeOptions",
+          "doc": "How a time is shown.",
+          "fields": [
+            {
+              "name": "utc",
+              "type": "boolean?",
+              "doc": "in UTC, not local time (false)"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "RegexMatch",
+          "doc": "A match.",
+          "fields": [
+            {
+              "name": "start",
+              "type": "integer",
+              "doc": "first byte, from 1"
+            },
+            {
+              "name": "stop",
+              "type": "integer",
+              "doc": "last byte"
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "what matched"
+            }
+          ],
+          "methods": []
+        },
+        {
+          "name": "Timer",
+          "doc": "A running timer.",
+          "fields": [],
+          "methods": [
+            {
+              "name": "elapsed",
+              "doc": "Seconds since the timer started.\n\n```lua\nprint(t:elapsed())\n```",
+              "params": [],
+              "returns": [
+                {
+                  "type": "number",
+                  "doc": "`seconds`: with a fraction"
+                }
+              ],
+              "deprecated": null
+            },
+            {
+              "name": "elapsed_ms",
+              "doc": "Milliseconds since the timer started.\n\n```lua\nprint(t:elapsed_ms())\n```",
+              "params": [],
+              "returns": [
+                {
+                  "type": "integer",
+                  "doc": "`milliseconds`: in whole numbers"
+                }
+              ],
+              "deprecated": null
+            }
+          ]
+        },
+        {
+          "name": "ScriptInfo",
+          "doc": "The running script.",
+          "fields": [
+            {
+              "name": "id",
+              "type": "string",
+              "doc": "in the library"
+            },
+            {
+              "name": "name",
+              "type": "string",
+              "doc": "its name"
+            },
+            {
+              "name": "version",
+              "type": "string",
+              "doc": "its version"
+            },
+            {
+              "name": "execution_id",
+              "type": "string",
+              "doc": "this run"
+            }
+          ],
+          "methods": []
+        }
+      ]
+    },
+    {
+      "name": "shellglow.hosts",
+      "functions": [
+        {
+          "name": "list",
+          "doc": "Lists the saved hosts.\n\nNeeds `hosts.read`.\n\n```lua\nlocal hosts = shellglow.hosts.list()\n```",
+          "params": [],
+          "returns": [
+            {
+              "type": "Host[]?",
+              "doc": "`hosts`: every saved host"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "find",
+          "doc": "Finds saved hosts by name, group, tags, protocol or state.\n\nNeeds `hosts.read`.\n\n```lua\nlocal web = shellglow.hosts.find({ group = \"Production\", tags = { \"web\" } })\n```",
+          "params": [
+            {
+              "name": "filter",
+              "type": "HostFilter",
+              "doc": "every field given must match",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "Host[]?",
+              "doc": "`hosts`: the hosts that match"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "get",
+          "doc": "Finds one saved host.\n\nNeeds `hosts.read`.\n\n```lua\nlocal host, err = shellglow.hosts.get(\"web01\")\n```",
+          "params": [
+            {
+              "name": "name",
+              "type": "string",
+              "doc": "a host's id, name or address",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "Host?",
+              "doc": "`host`: the host"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "selected",
+          "doc": "The hosts the person chose for this run, those named by parameters included.\n\n```lua\nfor _, host in ipairs(shellglow.hosts.selected()) do print(host.name) end\n```",
+          "params": [],
+          "returns": [
+            {
+              "type": "Host[]?",
+              "doc": "`hosts`: the chosen hosts"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.groups",
+      "functions": [
+        {
+          "name": "list",
+          "doc": "Lists the host groups.\n\nNeeds `groups.read`.\n\n```lua\nlocal groups = shellglow.groups.list()\n```",
+          "params": [],
+          "returns": [
+            {
+              "type": "Group[]?",
+              "doc": "`groups`: every group"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.sessions",
+      "functions": [
+        {
+          "name": "connect",
+          "doc": "Opens a session of the script's own, signed in with the host's saved login. It is closed when the script ends, if not before.\n\nNeeds `sessions.connect`.\n\n```lua\nlocal session, err = shellglow.sessions.connect(\"web01\", { timeout = 10 })\n```",
+          "params": [
+            {
+              "name": "host",
+              "type": "Host|string",
+              "doc": "a host, or its id or name",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "ConnectOptions",
+              "doc": "how to connect",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "Session?",
+              "doc": "`session`: the open session"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.terminal",
+      "functions": [
+        {
+          "name": "list",
+          "doc": "The open terminals the person chose for this run. Others are never shown.\n\nNeeds `sessions.output` or `sessions.interactive`.\n\n```lua\nlocal terminals = shellglow.terminal.list()\n```",
+          "params": [],
+          "returns": [
+            {
+              "type": "TerminalInfo[]?",
+              "doc": "`terminals`: the chosen terminals"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "attach",
+          "doc": "Takes control of a chosen terminal. Its tab shows that a script is using it.\n\nNeeds `sessions.output` or `sessions.interactive`.\n\n```lua\nlocal t = shellglow.terminal.attach(shellglow.terminal.list()[1].id)\n```",
+          "params": [
+            {
+              "name": "id",
+              "type": "string",
+              "doc": "from `shellglow.terminal.list`",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "Terminal?",
+              "doc": "`terminal`: the terminal"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.fs",
+      "functions": [
+        {
+          "name": "list",
+          "doc": "Lists an approved folder on this computer.\n\nNeeds `files.local.read`.\n\n```lua\nlocal entries = shellglow.fs.list(shellglow.params.folder)\n```",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "doc": "an absolute folder on this computer",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "FileEntry[]?",
+              "doc": "`entries`: what is in it"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "read_text",
+          "doc": "Reads a file in an approved folder.\n\nNeeds `files.local.read`.\n\n```lua\nlocal text = shellglow.fs.read_text(shellglow.params.file)\n```",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "doc": "an absolute path",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "ReadOptions",
+              "doc": "limits",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "`text`: the whole file"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "write_text",
+          "doc": "Creates a file in an approved folder. An existing one is replaced only with `overwrite`.\n\nNeeds `files.local.write`.\n\n```lua\nshellglow.fs.write_text(shellglow.params.folder .. \"/out.txt\", \"hello\")\n```",
+          "params": [
+            {
+              "name": "path",
+              "type": "string",
+              "doc": "an absolute path",
+              "optional": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the new content",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "WriteOptions",
+              "doc": "whether to replace",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": "`done`: true"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.ui",
+      "functions": [
+        {
+          "name": "input",
+          "doc": "Asks for text. Never ask for a password: scripts can't use one.\n\n```lua\nlocal name = shellglow.ui.input(\"Service name\", \"sshd\")\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            },
+            {
+              "name": "default",
+              "type": "string",
+              "doc": "filled in already",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "`text`: the answer"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "number",
+          "doc": "Asks for a number.\n\n```lua\nlocal days = shellglow.ui.number(\"Days\", 30, { min = 1 })\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            },
+            {
+              "name": "default",
+              "type": "number",
+              "doc": "filled in already",
+              "optional": true
+            },
+            {
+              "name": "options",
+              "type": "NumberOptions",
+              "doc": "the range",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "number?",
+              "doc": "`number`: the answer"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "select",
+          "doc": "Asks to choose one.\n\n```lua\nlocal env = shellglow.ui.select(\"Environment\", { \"dev\", \"prod\" })\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "string[]",
+              "doc": "what to choose from",
+              "optional": false
+            },
+            {
+              "name": "default",
+              "type": "string",
+              "doc": "chosen already",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "`choice`: the answer"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "multi_select",
+          "doc": "Asks to choose any number.\n\n```lua\nlocal picked = shellglow.ui.multi_select(\"Checks\", { \"cpu\", \"disk\" })\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "string[]",
+              "doc": "what to choose from",
+              "optional": false
+            },
+            {
+              "name": "default",
+              "type": "string[]",
+              "doc": "chosen already",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]?",
+              "doc": "`choices`: the answers"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "checkbox",
+          "doc": "Asks for yes or no with a checkbox.\n\n```lua\nlocal all = shellglow.ui.checkbox(\"Include snapshots\")\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            },
+            {
+              "name": "default",
+              "type": "boolean",
+              "doc": "ticked already",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": "`on`: the answer"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "confirm",
+          "doc": "Asks to confirm.\n\n```lua\nif not shellglow.ui.confirm(\"Go on?\") then return end\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": "`yes`: the answer"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "file",
+          "doc": "Asks for a file to read. Choosing it allows the script to read it, if it has files.local.read.\n\n```lua\nlocal path = shellglow.ui.file(\"Host list\")\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "`path`: the file"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "save_file",
+          "doc": "Asks where to save. Choosing it allows the script to write it, if it has files.local.write.\n\n```lua\nlocal path = shellglow.ui.save_file(\"Save as\", \"report.txt\")\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            },
+            {
+              "name": "suggested",
+              "type": "string",
+              "doc": "a file name",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "`path`: the file"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "directory",
+          "doc": "Asks for a folder. Choosing it allows the script to use it, for what it may already do.\n\n```lua\nlocal folder = shellglow.ui.directory(\"Output folder\")\n```",
+          "params": [
+            {
+              "name": "prompt",
+              "type": "string",
+              "doc": "the question",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "`path`: the folder"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "notify",
+          "doc": "Shows a notification.\n\nNeeds `notifications.show`.\n\n```lua\nshellglow.ui.notify(\"Finished\")\n```",
+          "params": [
+            {
+              "name": "message",
+              "type": "string",
+              "doc": "what to say",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": "`done`: true"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "table",
+          "doc": "Shows rows as a table.\n\n```lua\nshellglow.ui.table({ { host = \"web01\", up = true } })\n```",
+          "params": [
+            {
+              "name": "rows",
+              "type": "table[]",
+              "doc": "one table per row",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "ReportOptions",
+              "doc": "title and column order",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean?",
+              "doc": "`done`: true"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "progress",
+          "doc": "Shows progress. The same as `shellglow.progress`.\n\n```lua\nshellglow.ui.progress(3, 10, \"Checking web03\")\n```",
+          "params": [
+            {
+              "name": "done",
+              "type": "number",
+              "doc": "how much is done, or a fraction from 0 to 1 without a total",
+              "optional": false
+            },
+            {
+              "name": "total",
+              "type": "number",
+              "doc": "out of how much",
+              "optional": true
+            },
+            {
+              "name": "message",
+              "type": "string",
+              "doc": "what is happening",
+              "optional": true
+            }
+          ],
+          "returns": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.log",
+      "functions": [
+        {
+          "name": "debug",
+          "doc": "Writes a debug line to the execution's output.\n\n```lua\nshellglow.log.debug(\"raw\", { value = 3 })\n```",
+          "params": [
+            {
+              "name": "message",
+              "type": "any",
+              "doc": "what to say",
+              "optional": false
+            },
+            {
+              "name": "fields",
+              "type": "table",
+              "doc": "details, where `host` names the host it is about",
+              "optional": true
+            }
+          ],
+          "returns": [],
+          "deprecated": null
+        },
+        {
+          "name": "info",
+          "doc": "Writes a line to the execution's output.\n\n```lua\nshellglow.log.info(\"checked\", { host = host.name })\n```",
+          "params": [
+            {
+              "name": "message",
+              "type": "any",
+              "doc": "what to say",
+              "optional": false
+            },
+            {
+              "name": "fields",
+              "type": "table",
+              "doc": "details, where `host` names the host it is about",
+              "optional": true
+            }
+          ],
+          "returns": [],
+          "deprecated": null
+        },
+        {
+          "name": "warn",
+          "doc": "Writes a warning to the execution's output.\n\n```lua\nshellglow.log.warn(\"disk is filling up\")\n```",
+          "params": [
+            {
+              "name": "message",
+              "type": "any",
+              "doc": "what to say",
+              "optional": false
+            },
+            {
+              "name": "fields",
+              "type": "table",
+              "doc": "details, where `host` names the host it is about",
+              "optional": true
+            }
+          ],
+          "returns": [],
+          "deprecated": null
+        },
+        {
+          "name": "error",
+          "doc": "Writes an error to the execution's output. The script goes on.\n\n```lua\nshellglow.log.error(err.message)\n```",
+          "params": [
+            {
+              "name": "message",
+              "type": "any",
+              "doc": "what to say",
+              "optional": false
+            },
+            {
+              "name": "fields",
+              "type": "table",
+              "doc": "details, where `host` names the host it is about",
+              "optional": true
+            }
+          ],
+          "returns": [],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.report",
+      "functions": [
+        {
+          "name": "new",
+          "doc": "Starts a report.\n\n```lua\nlocal report = shellglow.report.new({ title = \"Uptime\", columns = { \"host\", \"uptime\" } })\n```",
+          "params": [
+            {
+              "name": "options",
+              "type": "ReportOptions",
+              "doc": "title and column order",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "Report",
+              "doc": "`report`: an empty report"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.json",
+      "functions": [
+        {
+          "name": "encode",
+          "doc": "Turns a value into JSON.\n\n```lua\nlocal text = shellglow.json.encode({ a = 1 })\n```",
+          "params": [
+            {
+              "name": "value",
+              "type": "any",
+              "doc": "what to write",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "JsonOptions",
+              "doc": "how",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`text`: JSON"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "decode",
+          "doc": "Reads JSON.\n\n```lua\nlocal value, err = shellglow.json.decode(out.stdout)\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "JSON",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "any?",
+              "doc": "`value`: the value"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.csv",
+      "functions": [
+        {
+          "name": "parse",
+          "doc": "Reads CSV.\n\n```lua\nlocal rows = shellglow.csv.parse(text)\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "CSV",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "CsvOptions",
+              "doc": "how",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "table[]?",
+              "doc": "`rows`: by column name, or by number without a header"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "encode",
+          "doc": "Writes CSV, with formulas made harmless.\n\n```lua\nlocal text = shellglow.csv.encode(rows)\n```",
+          "params": [
+            {
+              "name": "rows",
+              "type": "table[]",
+              "doc": "one table per row, whose keys are the column names (a row from `csv.parse` with `header = false` has numbers for keys: name its fields first)",
+              "optional": false
+            },
+            {
+              "name": "options",
+              "type": "ReportOptions",
+              "doc": "column order",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`text`: CSV"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.time",
+      "functions": [
+        {
+          "name": "now",
+          "doc": "The time now.\n\n```lua\nlocal t = shellglow.time.now()\n```",
+          "params": [],
+          "returns": [
+            {
+              "type": "number",
+              "doc": "`seconds`: since 1970, with a fraction"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "unix",
+          "doc": "The time now, in whole seconds.\n\n```lua\nlocal t = shellglow.time.unix()\n```",
+          "params": [],
+          "returns": [
+            {
+              "type": "integer",
+              "doc": "`seconds`: since 1970"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "format",
+          "doc": "Formats a time.\n\n```lua\nlocal day = shellglow.time.format(nil, \"%Y-%m-%d\")\n```",
+          "params": [
+            {
+              "name": "time",
+              "type": "number",
+              "doc": "seconds since 1970, now without it",
+              "optional": true
+            },
+            {
+              "name": "format",
+              "type": "string",
+              "doc": "as `strftime`, with `%Y %y %m %d %e %H %I %M %S %p %j %a %A %b %B %F %T %X %x %c %z %Z %%`. Any other conversion is an error",
+              "optional": true
+            },
+            {
+              "name": "options",
+              "type": "TimeOptions",
+              "doc": "in which zone",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`text`: the formatted time"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "iso",
+          "doc": "Formats a time for machines.\n\n```lua\nlocal stamp = shellglow.time.iso()\n```",
+          "params": [
+            {
+              "name": "time",
+              "type": "number",
+              "doc": "seconds since 1970, now without it",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`text`: as RFC 3339, in UTC"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "parse",
+          "doc": "Reads a date and time.\n\n```lua\nlocal t = shellglow.time.parse(\"2026-01-31T12:00:00Z\")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "RFC 3339, or `2026-01-31 12:00` in UTC",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "integer?",
+              "doc": "`seconds`: since 1970"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.str",
+      "functions": [
+        {
+          "name": "split",
+          "doc": "Splits text at a plain separator.\n\n```lua\nlocal parts = shellglow.str.split(\"a,b\")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            },
+            {
+              "name": "separator",
+              "type": "string",
+              "doc": "`,` without it",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": "`parts`: the parts"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "trim",
+          "doc": "Removes space from both ends.\n\n```lua\nlocal name = shellglow.str.trim(\" a \")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`trimmed`: without space around it"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ltrim",
+          "doc": "Removes space from the start.\n\n```lua\nlocal name = shellglow.str.ltrim(\" a\")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`trimmed`: without space before it"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "rtrim",
+          "doc": "Removes space from the end.\n\n```lua\nlocal name = shellglow.str.rtrim(\"a \")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`trimmed`: without space after it"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "starts_with",
+          "doc": "Whether text starts with a prefix.\n\n```lua\nlocal web = shellglow.str.starts_with(host.name, \"web\")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            },
+            {
+              "name": "prefix",
+              "type": "string",
+              "doc": "what to look for",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "`yes`: whether it does"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "ends_with",
+          "doc": "Whether text ends with a suffix.\n\n```lua\nlocal lua = shellglow.str.ends_with(\"a.lua\", \".lua\")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            },
+            {
+              "name": "suffix",
+              "type": "string",
+              "doc": "what to look for",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "`yes`: whether it does"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "contains",
+          "doc": "Whether text holds a part, as plain text.\n\n```lua\nlocal dotted = shellglow.str.contains(\"a.b\", \".\")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            },
+            {
+              "name": "part",
+              "type": "string",
+              "doc": "what to look for",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "`yes`: whether it does"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "lines",
+          "doc": "Splits text into lines.\n\n```lua\nfor _, line in ipairs(shellglow.str.lines(out.stdout)) do print(line) end\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": "`lines`: without line ends"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "pad",
+          "doc": "Fills text with spaces to a width.\n\n```lua\nlocal cell = shellglow.str.pad(\"a\", 10)\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            },
+            {
+              "name": "width",
+              "type": "integer",
+              "doc": "in characters",
+              "optional": false
+            },
+            {
+              "name": "right",
+              "type": "boolean",
+              "doc": "fill after the text (true)",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`padded`: the filled text"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.re",
+      "functions": [
+        {
+          "name": "is_match",
+          "doc": "Whether a regular expression matches. Runs in linear time.\n\n```lua\nlocal web = shellglow.re.is_match(\"^web\\\\d+$\", host.name)\n```",
+          "params": [
+            {
+              "name": "pattern",
+              "type": "string",
+              "doc": "a regular expression",
+              "optional": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "boolean",
+              "doc": "`yes`: whether it matches"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "find",
+          "doc": "The first match and where it is.\n\n```lua\nlocal m = shellglow.re.find(\"\\\\d+\", \"web01\")\n```",
+          "params": [
+            {
+              "name": "pattern",
+              "type": "string",
+              "doc": "a regular expression",
+              "optional": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "RegexMatch?",
+              "doc": "`match`: nil without a match"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "find_all",
+          "doc": "Every match.\n\n```lua\nlocal numbers = shellglow.re.find_all(\"\\\\d+\", \"1 2 3\")\n```",
+          "params": [
+            {
+              "name": "pattern",
+              "type": "string",
+              "doc": "a regular expression",
+              "optional": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            },
+            {
+              "name": "limit",
+              "type": "integer",
+              "doc": "at most this many",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": "`matches`: the text of each match"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "captures",
+          "doc": "The groups of the first match.\n\n```lua\nlocal c = shellglow.re.captures(\"(?<major>\\\\d+)\\\\.(\\\\d+)\", \"5.4\")\n```",
+          "params": [
+            {
+              "name": "pattern",
+              "type": "string",
+              "doc": "a regular expression",
+              "optional": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "table?",
+              "doc": "`groups`: by number and by name, with all of it in `match` (nil without a match)"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "replace",
+          "doc": "Replaces matches.\n\n```lua\nlocal one = shellglow.re.replace(\"\\\\s+\", \"a  b\", \" \")\n```",
+          "params": [
+            {
+              "name": "pattern",
+              "type": "string",
+              "doc": "a regular expression",
+              "optional": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            },
+            {
+              "name": "with",
+              "type": "string",
+              "doc": "the new text, where `$1` and `$name` are groups",
+              "optional": false
+            },
+            {
+              "name": "limit",
+              "type": "integer",
+              "doc": "at most this many",
+              "optional": true
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`replaced`: the new text"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "split",
+          "doc": "Splits text at each match.\n\n```lua\nlocal words = shellglow.re.split(\"\\\\s+\", line)\n```",
+          "params": [
+            {
+              "name": "pattern",
+              "type": "string",
+              "doc": "a regular expression",
+              "optional": false
+            },
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "the text",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string[]",
+              "doc": "`parts`: the parts"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.base64",
+      "functions": [
+        {
+          "name": "encode",
+          "doc": "Writes Base64.\n\n```lua\nlocal text = shellglow.base64.encode(\"hi\")\n```",
+          "params": [
+            {
+              "name": "data",
+              "type": "string",
+              "doc": "any bytes",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`text`: Base64"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "decode",
+          "doc": "Reads Base64.\n\n```lua\nlocal data = shellglow.base64.decode(\"aGk=\")\n```",
+          "params": [
+            {
+              "name": "text",
+              "type": "string",
+              "doc": "Base64",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string?",
+              "doc": "`data`: the bytes"
+            },
+            {
+              "type": "ScriptError?",
+              "doc": "`err`: why it failed, when the first value is nil"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.hash",
+      "functions": [
+        {
+          "name": "sha256",
+          "doc": "SHA-256.\n\n```lua\nlocal sum = shellglow.hash.sha256(text)\n```",
+          "params": [
+            {
+              "name": "data",
+              "type": "string",
+              "doc": "any bytes",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`hex`: lowercase hex"
+            }
+          ],
+          "deprecated": null
+        },
+        {
+          "name": "sha512",
+          "doc": "SHA-512.\n\n```lua\nlocal sum = shellglow.hash.sha512(text)\n```",
+          "params": [
+            {
+              "name": "data",
+              "type": "string",
+              "doc": "any bytes",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "string",
+              "doc": "`hex`: lowercase hex"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    },
+    {
+      "name": "shellglow.errors",
+      "functions": [
+        {
+          "name": "of",
+          "doc": "Any caught error as a code and a message.\n\n```lua\nlocal ok, e = pcall(check); if not ok then print(shellglow.errors.of(e).code) end\n```",
+          "params": [
+            {
+              "name": "caught",
+              "type": "any",
+              "doc": "what `pcall` gave",
+              "optional": false
+            }
+          ],
+          "returns": [
+            {
+              "type": "ScriptError",
+              "doc": "`error`: its code and message"
+            }
+          ],
+          "deprecated": null
+        }
+      ]
+    }
+  ]
+}
