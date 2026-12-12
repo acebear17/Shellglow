@@ -2,8 +2,8 @@
 //! Colours words a person looks for in output: errors, warnings, addresses (ADR 0038).
 //!
 //! Only how rows are drawn changes: the terminal's text, what is copied, what is recorded and what search finds
-//! stay as the program wrote them. Rules are compiled once, when a profile is chosen, never per frame; a
-//! [`RegexSet`] finds in one pass which rules can match a line, and only those are run.
+//! stay as the program wrote them. Rules are compiled when a profile is chosen, never per frame; a [`RegexSet`] finds
+//! in one pass which rules can match a line, and only those are run.
 
 pub mod builtin;
 pub mod profiles;
@@ -12,6 +12,7 @@ pub use builtin::built_in;
 
 use regex::RegexSet;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
+use std::sync::OnceLock;
 
 /// A colour a rule gives: one of the terminal theme's 256 (0-15 follow the theme), or an exact one.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -221,7 +222,20 @@ fn compile(r: &Rule) -> Result<Compiled, String> {
     if rx.is_match("") {
         return Err("the pattern matches nothing at all".into());
     }
-    Ok(Compiled { rx, group, edges: r.whole_word && r.mode == Mode::Literal, style: r.style() })
+    let part = match group {
+        0 => Part::Whole,
+        // `captures_len` counts the whole match too: the group is the only one.
+        1 if rx.captures_len() == 2 => match whole_unless(&r.pattern) {
+            Some("") => Part::Whole,
+            Some(other) => {
+                let other = if r.case_sensitive { other.to_string() } else { format!("(?i){other}") };
+                Part::WholeUnless { other, at: usize::MAX }
+            }
+            None => Part::Group(group),
+        },
+        _ => Part::Group(group),
+    };
+    Ok(Compiled { rx, part, edges: r.whole_word && r.mode == Mode::Literal, style: r.style() })
 }
 
 /// How a match is drawn.
@@ -236,10 +250,85 @@ pub struct Style {
     pub keep: bool,
 }
 
+/// Which part of a match is coloured. Asking a pattern for its groups costs several times what finding the match
+/// does, so it is only asked when the answer isn't known.
+#[derive(Clone)]
+enum Part {
+    Whole,
+    Group(usize),
+    /// For `other|(wanted)`, as built-in rules leave look-alikes out: the group is the whole match on a line that
+    /// has nothing of `other`, which is the set's pattern number `at`.
+    WholeUnless {
+        other: String,
+        at: usize,
+    },
+}
+
+/// For a pattern whose last branch is only its group (`(wanted)`, with or without `\b` around it), the branches
+/// before it: empty when there are none. `None` for any other pattern, and for what isn't plainly one.
+fn whole_unless(pattern: &str) -> Option<&str> {
+    let (mut depth, mut class) = (0usize, false);
+    let (mut branch, mut open, mut close) = (0, None, None);
+    let mut chars = pattern.char_indices().peekable();
+    while let Some((i, c)) = chars.next() {
+        match c {
+            '\\' => {
+                chars.next();
+            }
+            '[' if class => return None,
+            '[' => {
+                class = true;
+                // A `]` first in a class is one of its characters.
+                chars.next_if(|(_, c)| *c == '^');
+                chars.next_if(|(_, c)| *c == ']');
+            }
+            ']' => class = false,
+            _ if class => {}
+            '(' => {
+                let inside = pattern.get(i + 1..)?;
+                if inside.starts_with('?') && !inside.starts_with("?:") {
+                    return None;
+                }
+                if depth == 0 && !inside.starts_with('?') {
+                    open = Some(i);
+                }
+                depth += 1;
+            }
+            ')' => {
+                depth = depth.checked_sub(1)?;
+                if depth == 0 {
+                    close = Some(i);
+                }
+            }
+            '|' if depth == 0 => (branch, open) = (i + 1, None),
+            _ => {}
+        }
+    }
+    let edge = |s: &str| s.is_empty() || s == r"\b";
+    let alone = edge(pattern.get(branch..open?)?) && edge(pattern.get(close? + 1..)?);
+    if alone { pattern.get(..branch.saturating_sub(1)) } else { None }
+}
+
+/// A pattern without its word edges, so it matches wherever it did and in more places.
+fn without_edges(pattern: &str) -> String {
+    let mut out = String::with_capacity(pattern.len());
+    let mut chars = pattern.chars();
+    while let Some(c) = chars.next() {
+        match (c, if c == '\\' { chars.next() } else { None }) {
+            ('\\', Some('b' | 'B')) => out.push_str("(?:)"),
+            (c, after) => {
+                out.push(c);
+                out.extend(after);
+            }
+        }
+    }
+    out
+}
+
 #[derive(Clone)]
 struct Compiled {
     rx: regex::Regex,
-    group: usize,
+    part: Part,
     /// A match counts only with no word character just before and after it.
     edges: bool,
     style: Style,
@@ -249,12 +338,21 @@ fn word_char(c: Option<char>) -> bool {
     c.is_some_and(|c| c.is_alphanumeric() || c == '_')
 }
 
+/// One pass for all of these, each within the same limit as on its own.
+fn set(patterns: &[String]) -> Option<RegexSet> {
+    let limit = SIZE_LIMIT.saturating_mul(patterns.len().max(1));
+    regex::RegexSetBuilder::new(patterns).size_limit(limit).nest_limit(NEST_LIMIT).build().ok()
+}
+
 #[derive(Clone)]
 pub struct Highlighter {
     rules: Vec<Compiled>,
     /// Which rules can match a line, found in one pass; `None` when the set couldn't be built, and each rule
     /// is tried on its own instead.
     any: Option<RegexSet>,
+    /// The same for lines that aren't all ASCII, where `\b` would keep the engine from its fast way: without word
+    /// edges it lets a few more rules through, and each still decides for itself. Built for the first such line.
+    loose: OnceLock<Option<RegexSet>>,
 }
 
 impl Highlighter {
@@ -273,64 +371,73 @@ impl Highlighter {
                 Err(_) => bad.push(r.name.clone()),
             }
         }
-        // Each rule within the same limit as on its own.
-        let limit = SIZE_LIMIT.saturating_mul(pats.len().max(1));
-        let any = regex::RegexSetBuilder::new(&pats).size_limit(limit).nest_limit(NEST_LIMIT).build().ok();
-        (Self { rules: ok, any }, bad)
+        // After the rules' own, so a rule's number is its pattern's.
+        for c in &mut ok {
+            if let Part::WholeUnless { other, at } = &mut c.part {
+                *at = pats.len();
+                pats.push(other.clone());
+            }
+        }
+        (Self { rules: ok, any: set(&pats), loose: OnceLock::new() }, bad)
     }
     pub fn is_empty(&self) -> bool {
         self.rules.is_empty()
     }
-    /// Character spans of a line and how each is drawn; earlier rules win where two overlap.
-    pub fn spans(&self, line: &str) -> Vec<(std::ops::Range<usize>, Style)> {
-        if self.rules.is_empty()
-            || line.is_empty()
-            || line.len() > MAX_LINE
-            || self.any.as_ref().is_some_and(|any| !any.is_match(line))
-        {
-            return Vec::new();
+    fn set_for(&self, line: &str) -> Option<&RegexSet> {
+        if line.is_ascii() {
+            return self.any.as_ref();
         }
-        let matching: Vec<usize> = match &self.any {
-            Some(any) => any.matches(line).into_iter().collect(),
-            None => (0..self.rules.len()).collect(),
+        let loosen = |any: &RegexSet| {
+            let patterns: Vec<String> = any.patterns().iter().map(|p| without_edges(p)).collect();
+            set(&patterns).unwrap_or_else(|| any.clone())
         };
+        self.loose.get_or_init(|| self.any.as_ref().map(loosen)).as_ref()
+    }
+    /// Character spans of a line and how each is drawn, from left to right and never over each other: where two
+    /// rules' matches overlap, the earlier rule wins.
+    pub fn spans(&self, line: &str) -> Vec<(std::ops::Range<usize>, Style)> {
         let mut out: Vec<(std::ops::Range<usize>, Style)> = Vec::new();
-        for i in matching {
-            let Some(c) = self.rules.get(i) else { continue };
-            // Byte offsets become character counts, counted on from the last one rather than from the start.
-            let (mut byte, mut chars) = (0usize, 0usize);
-            let mut to_chars = |at: usize| {
-                if at < byte {
-                    (byte, chars) = (0, 0);
-                }
-                chars += line.get(byte..at).map_or(0, |s| s.chars().count());
-                byte = at;
-                chars
-            };
-            let mut add = |m: regex::Match<'_>, out: &mut Vec<(std::ops::Range<usize>, Style)>| {
-                if m.is_empty()
+        if self.rules.is_empty() || line.is_empty() || line.len() > MAX_LINE {
+            return out;
+        }
+        let any = self.set_for(line);
+        // Most lines have nothing to colour, and that is quicker to say than which rules match.
+        if any.is_some_and(|any| !any.is_match(line)) {
+            return out;
+        }
+        let hits = any.map(|any| any.matches(line));
+        let may = |i: usize| hits.as_ref().is_none_or(|h| h.matched(i));
+        for (_, c) in self.rules.iter().enumerate().filter(|(i, _)| may(*i)) {
+            let mut add = |m: regex::Match<'_>| {
+                let r = m.range();
+                if r.is_empty()
                     || (c.edges
-                        && (word_char(line.get(..m.start()).and_then(|s| s.chars().next_back()))
-                            || word_char(line.get(m.end()..).and_then(|s| s.chars().next()))))
+                        && (word_char(line.get(..r.start).and_then(|s| s.chars().next_back()))
+                            || word_char(line.get(r.end..).and_then(|s| s.chars().next()))))
                 {
                     return;
                 }
-                let start = to_chars(m.start());
-                let r = start..to_chars(m.end());
-                if !out.iter().any(|(o, _)| o.start < r.end && r.start < o.end) {
-                    out.push((r, c.style));
+                let at = out.partition_point(|(o, _)| o.end <= r.start);
+                if out.get(at).is_none_or(|(o, _)| r.end <= o.start) {
+                    out.insert(at, (r, c.style));
                 }
             };
-            if c.group == 0 {
-                for m in c.rx.find_iter(line) {
-                    add(m, &mut out);
-                }
-            } else {
-                for caps in c.rx.captures_iter(line) {
-                    if let Some(m) = caps.get(c.group) {
-                        add(m, &mut out);
-                    }
-                }
+            let group = match c.part {
+                Part::Whole => None,
+                Part::Group(g) => Some(g),
+                Part::WholeUnless { at, .. } => may(at).then_some(1),
+            };
+            match group {
+                None => c.rx.find_iter(line).for_each(add),
+                Some(g) => c.rx.captures_iter(line).filter_map(|x| x.get(g)).for_each(&mut add),
+            }
+        }
+        // Found in bytes, drawn in characters: counted on from one end to the next.
+        if !line.is_ascii() {
+            let (mut byte, mut chars) = (0, 0);
+            for end in out.iter_mut().flat_map(|(r, _)| [&mut r.start, &mut r.end]) {
+                chars += line.get(byte..*end).map_or(0, |s| s.chars().count());
+                byte = std::mem::replace(end, chars);
             }
         }
         out
@@ -374,6 +481,53 @@ mod tests {
         for line in ["é ERROR at 10.0.0.1:22", "nothing here", "warning: x failed"] {
             assert_eq!(alone.spans(line), h.spans(line), "{line}");
         }
+    }
+    /// Every way of going quicker gives what the plain way does: all rules tried, and every group asked for.
+    #[test]
+    fn the_quick_ways_find_what_the_plain_way_does() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/fixtures/highlight");
+        let mut lines: Vec<String> =
+            ["0 errors, 2 errors", "set up, up", "1.2.3.4.5 10.0.0.1", "éerror error"]
+                .map(String::from)
+                .to_vec();
+        for f in std::fs::read_dir(dir).unwrap() {
+            let text = std::fs::read_to_string(f.unwrap().path()).unwrap();
+            // Some as they are, and all with letters that aren't ASCII beside and between their words.
+            lines.extend(text.lines().step_by(3).map(String::from));
+            lines.extend(text.lines().step_by(3).map(|l| format!("ção {l} é")));
+            lines.extend(text.lines().step_by(7).map(|l| l.replace(' ', "é")));
+        }
+        for b in builtin::ALL {
+            let quick = Highlighter::new(&b.rules()).0;
+            let mut plain = Highlighter { any: None, ..quick.clone() };
+            for (c, r) in plain.rules.iter_mut().zip(b.rules()) {
+                c.part = Part::Group(usize::from(r.group));
+            }
+            for l in &lines {
+                assert_eq!(quick.spans(l), plain.spans(l), "{}: {l}", b.id);
+            }
+        }
+    }
+    #[test]
+    fn a_group_is_the_whole_match_only_where_that_is_plain() {
+        for (pattern, want) in [
+            (r"\b(up|down)\b", Some("")),
+            ("(a)", Some("")),
+            (r"\bset up\b|\b(up)\b", Some(r"\bset up\b")),
+            (r"[|)]x|y\||(a[(|]b)", Some(r"[|)]x|y\|")),
+            (r"[]|(]x|(a)", Some("[]|(]x")),
+            (r"x(a)", None),
+            (r"(a)x", None),
+            (r"(a)|b", None),
+            (r"(a)+", None),
+            (r"(?:x|(a))", None),
+            (r"(?i)x|(a)", None),
+            (r"(?x) # (a)|\n (b)", None),
+            (r"[a[|]]|(b)", None),
+        ] {
+            assert_eq!(whole_unless(pattern), want, "{pattern}");
+        }
+        assert_eq!(without_edges(r"\bé\\b\B\d\b{2}"), r"(?:)é\\b(?:)\d(?:){2}");
     }
     #[test]
     fn every_set_compiles() {

@@ -62,10 +62,12 @@ with one pass over a line (`RegexSet`) to find which rules are worth running. A 
 looked at once, whole, so a word cut by the window's edge is found; lines past 2,000 characters and full-screen
 programs are left alone, as before. `tests/highlight_budgets.rs` measures it against the frame budget.
 
-Against the code before this, finding what to colour in a line costs the same for a person's own rules. The new
-`standard` and `network` rules take longer, about 0.9 µs a line where it was 0.55 µs: they leave `0 errors` and
-`set up` alone, and know IPv6. On a screen of 40 rows that is about 15 µs of a frame of 8,330 µs; scrolling and
-fast output show no difference that stands out from the noise.
+Against the code before this, finding what to colour in a line costs the same for `standard` and `network`,
+about half a microsecond, and up to a third more for `log` and `shell`. Two things keep it so. Asking a pattern for its groups costs several times what
+finding a match does, so a rule written `look-alike|(wanted)` is only asked on lines that have the look-alike. And
+`\b` takes the `regex` crate off its fast way on a line with any letter that isn't ASCII, which made such a line cost
+up to a hundred times as much, before this ADR too: those lines are looked over first without word edges, and only
+the rules that may match are run. Terminals that share a profile share its compiled patterns.
 
 ### 7. Organisations
 

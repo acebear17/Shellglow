@@ -163,20 +163,25 @@ fn highlighting_keeps_up_with_fast_output() {
 #[test]
 fn spans_of_a_line() {
     let _one = alone();
-    let lines: Vec<String> = (0..6000).map(|i| line(i).trim_end().to_string()).collect();
+    let ascii: Vec<String> = (0..6000).map(|i| line(i).trim_end().to_string()).collect();
+    // One letter that isn't ASCII used to cost a line a hundred times as much.
+    let accented: Vec<String> = ascii.iter().step_by(6).map(|l| format!("{l} é")).collect();
+    let tree: Vec<String> = (0..1000).map(|i| format!("├── módulo-{i} ligação concluída")).collect();
     for (name, rules) in scenarios() {
         let Some(rules) = rules else { continue };
         let h = Highlighter::new(&rules).0;
-        // The best of several passes: what else the computer does only ever makes one slower.
-        let mut best = Duration::MAX;
-        let mut n = 0;
-        for _ in 0..if cfg!(debug_assertions) { 1 } else { 15 } {
-            let s = Instant::now();
-            n = lines.iter().map(|l| h.spans(l).len()).sum::<usize>();
-            best = best.min(s.elapsed());
+        for (text, lines) in [("", &ascii), ("_accented", &accented), ("_tree", &tree)] {
+            // The best of several passes: what else the computer does only ever makes one slower.
+            let mut best = Duration::MAX;
+            let mut n = 0;
+            for _ in 0..if cfg!(debug_assertions) { 1 } else { 15 } {
+                let s = Instant::now();
+                n = lines.iter().map(|l| h.spans(l).len()).sum::<usize>();
+                best = best.min(s.elapsed());
+            }
+            let per = best.as_nanos() as f64 / lines.len() as f64;
+            println!("BUDGET highlight spans [{name}{text}]: {per:.0} ns a line ({n} spans)");
+            record(&format!("highlight_spans_ns_{name}{text}"), per);
         }
-        let per = best.as_nanos() as f64 / lines.len() as f64;
-        println!("BUDGET highlight spans [{name}]: {per:.0} ns a line ({n} spans)");
-        record(&format!("highlight_spans_ns_{name}"), per);
     }
 }

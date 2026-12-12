@@ -16,6 +16,7 @@ use shellglow_core::terminal::render::{Overlay, Renderer};
 use shellglow_core::terminal::theme::TermTheme;
 use shellglow_core::terminal::{TermOptions, Terminal};
 use slint::{ComponentHandle, Image, Model, Rgb8Pixel, SharedPixelBuffer, VecModel};
+use std::collections::HashMap;
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -39,6 +40,11 @@ sshd[812]: Failed password for root from 203.0.113.9 port 50122
 tar --exclude=/var/cache -czf /backup/etc.tar.gz /etc
 SELECT name FROM hosts WHERE id = 42;
 build finished: 12 passed, 1 failed, 0 skipped";
+
+/// A profile's highlighter; one that colours nothing when there is no such profile.
+fn compiled(entries: &[Entry], id: &str) -> Highlighter {
+    Highlighter::new(find(entries, id).map(|e| e.profile.rules.as_slice()).unwrap_or_default()).0
+}
 
 /// The Highlighting page as it is now.
 #[derive(Default)]
@@ -94,22 +100,28 @@ impl Ui {
         let w = Wanted::from(&self.core.settings, None, None);
         w.default_locked || (w.on_locked && !w.on)
     }
-    /// The highlighter of a session: its own profile for now, its host's, or the default.
+    /// The id of a session's profile: its own for now, its host's, or the default.
+    fn highlight_id(&self, s: &Live, o: &Options, entries: &[Entry]) -> String {
+        let session = self.state.borrow().highlight_sessions.get(&s.id).cloned();
+        profiles::choose(
+            &Wanted::from(&self.core.settings, o.highlight.as_deref(), session.as_deref()),
+            entries,
+        )
+    }
+    /// The highlighter of a session.
     pub fn highlighter_for(&self, s: &Live, o: &Options) -> Highlighter {
         let entries = self.core.highlight_profiles();
-        let session = self.state.borrow().highlight_sessions.get(&s.id).cloned();
-        let id = profiles::choose(
-            &Wanted::from(&self.core.settings, o.highlight.as_deref(), session.as_deref()),
-            &entries,
-        );
-        let rules = find(&entries, &id).map(|e| e.profile.rules.as_slice()).unwrap_or_default();
-        Highlighter::new(rules).0
+        compiled(&entries, &self.highlight_id(s, o, &entries))
     }
     /// Colour every open terminal again, after a profile or a choice of one changed.
     pub fn rehighlight(&self) {
+        let entries = self.core.highlight_profiles();
+        // Terminals mostly share a profile, and compiling one takes milliseconds: once for all of them.
+        let mut ready: HashMap<String, Highlighter> = HashMap::new();
         for s in self.core.sessions() {
             let o = self.options_of(&s).unwrap_or_default();
-            let h = self.highlighter_for(&s, &o);
+            let id = self.highlight_id(&s, &o, &entries);
+            let h = ready.entry(id).or_insert_with_key(|id| compiled(&entries, id)).clone();
             {
                 let mut st = self.state.borrow_mut();
                 let Some(v) = st.views.get_mut(&s.id) else { continue };

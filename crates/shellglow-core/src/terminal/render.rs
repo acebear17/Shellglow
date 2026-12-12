@@ -333,18 +333,15 @@ impl Renderer {
         if text.len() > super::highlight::MAX_LINE {
             return h.spans(&t.row_text(row));
         }
-        let all = match lines.iter().find(|(s, _)| *s == start) {
-            Some((_, spans)) => spans.clone(),
-            None => {
-                let spans = h.spans(&text);
-                lines.push((start, spans.clone()));
-                spans
-            }
-        };
+        let known = lines.iter().position(|(s, _)| *s == start).unwrap_or_else(|| {
+            lines.push((start, h.spans(&text)));
+            lines.len() - 1
+        });
+        let Some((_, all)) = lines.get(known) else { return Vec::new() };
         let end = at + t.size().cols;
-        all.into_iter()
+        all.iter()
             .filter(|(r, _)| r.start < end && r.end > at)
-            .map(|(r, s)| (r.start.max(at) - at..r.end.min(end) - at, s))
+            .map(|(r, s)| (r.start.max(at) - at..r.end.min(end) - at, *s))
             .collect()
     }
 
@@ -375,6 +372,8 @@ impl Renderer {
         let cursor_col = (cur.point.line == line && shown).then_some(cur.point.column.0);
         let spans = self.row_spans(t, row, lines);
         let data = &t.term.grid()[line];
+        // From left to right, as the cells are.
+        let mut spans = spans.into_iter().peekable();
         let mut text_col = 0usize;
         for col in 0..cols {
             let cell = &data[Column(col)];
@@ -386,9 +385,10 @@ impl Renderer {
             let (mut fg, mut cbg) = self.cell_colors(cell, t, overlay.bold_is_bright);
             // Highlighting never shows hidden text, nor colours reversed text (how programs draw bars); text a
             // program coloured itself keeps its colours unless the rule says otherwise.
+            while spans.next_if(|(r, _)| r.end <= text_col).is_some() {}
             let mut hl = Style::default();
             if !cell.flags.intersects(Flags::INVERSE | Flags::HIDDEN)
-                && let Some((_, s)) = spans.iter().find(|(r, _)| r.contains(&text_col))
+                && let Some((_, s)) = spans.peek().filter(|(r, _)| r.contains(&text_col))
             {
                 let plain_fg = matches!(cell.fg, Color::Named(NamedColor::Foreground));
                 let plain_bg = matches!(cell.bg, Color::Named(NamedColor::Background));
