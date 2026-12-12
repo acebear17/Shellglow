@@ -6479,16 +6479,16 @@ msgid "{}  ×{}"
 msgstr "{}  ×{}"
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding needs an X server running on this computer."
-msgstr "Die X11-Weiterleitung ist aus: Für die nicht vertrauenswürdige Weiterleitung muss auf diesem Computer ein X-Server laufen."
+msgid "This terminal has no X11 forwarding: untrusted forwarding needs an X server running on this computer."
+msgstr "Dieses Terminal hat keine X11-Weiterleitung: Für die nicht vertrauenswürdige Weiterleitung muss auf diesem Computer ein X-Server laufen."
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."
-msgstr "Die X11-Weiterleitung ist aus: Die nicht vertrauenswürdige Weiterleitung braucht das Programm xauth, das auf diesem Computer nicht gefunden wurde."
+msgid "This terminal has no X11 forwarding: untrusted forwarding needs the xauth program, which wasn't found on this computer."
+msgstr "Dieses Terminal hat keine X11-Weiterleitung: Die nicht vertrauenswürdige Weiterleitung braucht das Programm xauth, das auf diesem Computer nicht gefunden wurde."
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
-msgstr "Die X11-Weiterleitung ist aus: Die nicht vertrauenswürdige Weiterleitung konnte nicht eingerichtet werden. Dem X-Server fehlt möglicherweise die Erweiterung SECURITY (xauth: {})."
+msgid "This terminal has no X11 forwarding: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
+msgstr "Dieses Terminal hat keine X11-Weiterleitung: Die nicht vertrauenswürdige Weiterleitung konnte nicht eingerichtet werden. Dem X-Server fehlt möglicherweise die Erweiterung SECURITY (xauth: {})."
 
 msgctxt "HostSheet"
 msgid "Untrusted X11 forwarding"

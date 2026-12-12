@@ -857,9 +857,9 @@ export global Words {
         if (id == "key-was") { return @tr("Was: {}", a); }
         if (id == "key-now") { return @tr("Now: {}", a); }
         if (id == "edit-program") { return @tr("{} is a program, so it isn't opened here.", a); }
-        if (id == "x11-no-server") { return @tr("X11 forwarding is off: untrusted forwarding needs an X server running on this computer."); }
-        if (id == "x11-no-xauth") { return @tr("X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."); }
-        if (id == "x11-failed") { return @tr("X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {}).", a); }
+        if (id == "x11-no-server") { return @tr("This terminal has no X11 forwarding: untrusted forwarding needs an X server running on this computer."); }
+        if (id == "x11-no-xauth") { return @tr("This terminal has no X11 forwarding: untrusted forwarding needs the xauth program, which wasn't found on this computer."); }
+        if (id == "x11-failed") { return @tr("This terminal has no X11 forwarding: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {}).", a); }
         if (id == "x11-program-no-server") { return @tr("An X11 program was turned away: no X server answers on this computer any more."); }
         if (id == "x11-program") { return @tr("An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}", a); }
         if (id == "open-file-title") { return @tr("Open this file?"); }

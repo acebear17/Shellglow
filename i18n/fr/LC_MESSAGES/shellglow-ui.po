@@ -6479,16 +6479,16 @@ msgid "{}  ×{}"
 msgstr "{}  ×{}"
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding needs an X server running on this computer."
-msgstr "Le transfert X11 est désactivé : le transfert non fiable nécessite un serveur X en cours d'exécution sur cet ordinateur."
+msgid "This terminal has no X11 forwarding: untrusted forwarding needs an X server running on this computer."
+msgstr "Ce terminal n'a pas de transfert X11 : le transfert non fiable nécessite un serveur X en cours d'exécution sur cet ordinateur."
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."
-msgstr "Le transfert X11 est désactivé : le transfert non fiable nécessite le programme xauth, introuvable sur cet ordinateur."
+msgid "This terminal has no X11 forwarding: untrusted forwarding needs the xauth program, which wasn't found on this computer."
+msgstr "Ce terminal n'a pas de transfert X11 : le transfert non fiable nécessite le programme xauth, introuvable sur cet ordinateur."
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
-msgstr "Le transfert X11 est désactivé : le transfert non fiable n'a pas pu être mis en place. Le serveur X n'a peut-être pas l'extension SECURITY (xauth : {})."
+msgid "This terminal has no X11 forwarding: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
+msgstr "Ce terminal n'a pas de transfert X11 : le transfert non fiable n'a pas pu être mis en place. Le serveur X n'a peut-être pas l'extension SECURITY (xauth : {})."
 
 msgctxt "HostSheet"
 msgid "Untrusted X11 forwarding"
