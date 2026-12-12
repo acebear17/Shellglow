@@ -228,14 +228,24 @@ pub fn open(h: &Host) -> Result<()> {
                 return Err(Error::Invalid(NOT_AN_ADDRESS.into()));
             }
             let port = h.options.port.unwrap_or(3389);
+            // Every monitor of this computer, when the host asks for them: only the system's program can.
+            let all =
+                h.extra.get(shellglow_core::engine::host_keys::ALL_MONITORS).is_some_and(|v| v == "true");
             if cfg!(windows) {
-                run("mstsc", &[format!("/v:{}:{port}", h.address)])
+                let mut args = vec![format!("/v:{}:{port}", h.address)];
+                if all {
+                    args.push("/multimon".into());
+                }
+                run("mstsc", &args)
             } else {
                 let mut args = vec![
                     format!("/v:{}:{port}", h.address),
                     "/dynamic-resolution".into(),
                     "+clipboard".into(),
                 ];
+                if all {
+                    args.push("/multimon".into());
+                }
                 if let Some(u) = &h.options.username {
                     args.push(format!("/u:{u}"));
                 }
@@ -244,6 +254,17 @@ pub fn open(h: &Host) -> Result<()> {
                 let found = names.into_iter().find(|n| shellglow_core::session::local::on_path(n));
                 run(found.unwrap_or("xfreerdp"), &args)
             }
+        }
+        Protocol::Vnc => {
+            if !safe(&h.address) {
+                return Err(Error::Invalid(NOT_AN_ADDRESS.into()));
+            }
+            // Only where it is: the program asks for the password itself, so none is ever on its command
+            // line. Two colons mean a port and not a display number.
+            let port = h.options.port.unwrap_or(5900);
+            let names = ["vncviewer", "xtigervncviewer", "tvnviewer"];
+            let found = names.into_iter().find(|n| shellglow_core::session::local::on_path(n));
+            run(found.unwrap_or("vncviewer"), &[format!("{}::{port}", h.address)])
         }
         Protocol::Xdmcp => {
             if !safe(&h.address) {

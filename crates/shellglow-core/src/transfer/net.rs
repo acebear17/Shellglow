@@ -72,6 +72,15 @@ pub struct UntrustedCertificate {
 /// TLS handshake, so it answers from saved decisions instead of waiting for a person.
 pub type TrustCertificate = Arc<dyn Fn(&UntrustedCertificate) -> bool + Send + Sync>;
 
+/// What a server showed while TLS started.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ShownByServer {
+    /// Its own certificate, as DER.
+    pub certificate: Vec<u8>,
+    /// The version that was agreed, as people write it ("TLS 1.3").
+    pub protocol: String,
+}
+
 /// TLS settings. Certificates are always verified by the operating system's rules.
 #[derive(Clone)]
 pub struct Tls {
@@ -103,10 +112,31 @@ impl Tls {
 
     /// Wraps a stream in TLS, checking that the server is `host`.
     pub async fn connect(&self, host: &str, stream: BoxStream) -> Result<BoxStream> {
+        Ok(self.connect_shown(host, stream).await?.0)
+    }
+
+    /// As [`Self::connect`], and says what the server showed: for protocols that tie something to the
+    /// certificate (RDP's sign-in) or show it to the person.
+    pub async fn connect_shown(&self, host: &str, stream: BoxStream) -> Result<(BoxStream, ShownByServer)> {
         let name = ServerName::try_from(host.to_string())
             .map_err(|_| Error::Invalid(format!("{host} is not a valid server name")))?;
         match TlsConnector::from(self.config.clone()).connect(name, stream).await {
-            Ok(s) => Ok(Box::new(s)),
+            Ok(s) => {
+                let session = s.get_ref().1;
+                let shown = ShownByServer {
+                    certificate: session
+                        .peer_certificates()
+                        .and_then(<[_]>::first)
+                        .map(|c| c.as_ref().to_vec())
+                        .unwrap_or_default(),
+                    protocol: match session.protocol_version() {
+                        Some(rustls::ProtocolVersion::TLSv1_3) => "TLS 1.3".into(),
+                        Some(rustls::ProtocolVersion::TLSv1_2) => "TLS 1.2".into(),
+                        _ => "TLS".into(),
+                    },
+                };
+                Ok((Box::new(s), shown))
+            }
             Err(e) => {
                 let untrusted = e
                     .get_ref()

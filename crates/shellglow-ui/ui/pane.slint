@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The frame every kind of content other than a terminal sits in (docs/dev/workspace-content.md): the title it
+// is carried by, its state, what the connection is doing, and the mark of another pane held over it. What the
+// content shows goes inside. A terminal has its own, older frame in terminal.slint.
+import { Theme } from "theme.slint";
+import { Api, PaneRow } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Label } from "widgets.slint";
+
+export component PaneFrame inherits Rectangle {
+    in property <PaneRow> data;
+    in property <bool> alone;
+    // The title's height: none when the pane has its tab to itself.
+    out property <length> head: alone ? 0px : 28px * Theme.scale;
+    // The title was clicked: the content takes the keyboard, if it has a use for it.
+    callback take-keyboard();
+    background: Theme.ground;
+    border-radius: alone ? 0px : Theme.r2;
+    border-width: alone ? 0px : 1px;
+    border-color: data.active ? Theme.accent : Theme.line;
+    clip: true;
+    // Another pane of this tab is carried over this one.
+    property <bool> under: Api.drag-pane != "" && Api.drag-pane != root.data.id
+        && Api.drag-x >= root.absolute-position.x && Api.drag-x < root.absolute-position.x + root.width
+        && Api.drag-y >= root.absolute-position.y && Api.drag-y < root.absolute-position.y + root.height;
+    changed under => {
+        if (self.under) { Api.drop-pane = root.data.id; } else if (Api.drop-pane == root.data.id) { Api.drop-pane = ""; }
+    }
+
+    if !alone : Rectangle {
+        y: 0;
+        height: root.head;
+        background: root.data.active ? Theme.raised : Theme.panel;
+        // Its title carries it: to the tabs above, or out of the window.
+        TouchArea {
+            property <bool> going;
+            mouse-cursor: self.going ? MouseCursor.grabbing : MouseCursor.grab;
+            clicked => { if (!self.going) { Api.pick-pane(root.data.id); root.take-keyboard(); } }
+            moved => {
+                if (self.pressed) {
+                    if (!self.going && (abs((self.mouse-x - self.pressed-x) / 1px) > 8 || abs((self.mouse-y - self.pressed-y) / 1px) > 8)) {
+                        self.going = true;
+                    }
+                    if (self.going) { Api.pane-drag(root.data.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, 0); }
+                }
+            }
+            pointer-event(e) => {
+                if (self.going && e.button == PointerEventButton.left && (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel)) {
+                    self.going = false;
+                    Api.pane-drag(root.data.id, self.absolute-position.x + self.mouse-x, self.absolute-position.y + self.mouse-y, e.kind == PointerEventKind.up ? 1 : 2);
+                }
+            }
+        }
+        Rectangle { x: Theme.s-wide * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state == 1 ? Theme.good : root.data.state == 3 ? Theme.bad : Theme.warn; }
+        Label { x: 26px * Theme.scale; width: max(0px, parent.width - 68px * Theme.scale); text: root.data.title; font-size: Theme.t-small; color: root.data.active ? Theme.text : Theme.soft; }
+        IconButton { x: parent.width - 30px * Theme.scale; size: 24px * Theme.scale; icon: Icons.close; tip: @tr("Close"); clicked => { Api.close-pane(root.data.id); } }
+    }
+    Rectangle {
+        x: 0;
+        y: root.head;
+        width: root.width;
+        height: root.height - root.head;
+        @children
+    }
+    // What the connection is doing, when it isn't simply working.
+    if data.state != 1 && data.state-text != "" : Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - 22px;
+        width: min(root.width - 40px, max(340px, note.preferred-width));
+        height: max(46px * Theme.scale, words.preferred-height + 18px);
+        border-radius: Theme.r2;
+        background: Theme.raised;
+        border-width: Theme.edge;
+        border-color: root.data.state == 3 ? Theme.bad.with-alpha(0.6) : Theme.line;
+        note := HorizontalLayout {
+            padding-left: Theme.s3;
+            padding-right: Theme.s-snug;
+            spacing: Theme.s3;
+            VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: root.data.state == 3 ? Theme.bad : Theme.warn; } }
+            words := Label { text: root.data.state-text; max-width: 520px; wrap: word-wrap; overflow: clip; }
+            if root.data.can-retry : VerticalLayout { alignment: center; Button { text: @tr("Connect again"); primary: true; clicked => { Api.reconnect(root.data.id); } } }
+            VerticalLayout { alignment: center; Button { quiet: true; text: @tr("Close"); clicked => { Api.close-pane(root.data.id); } } }
+        }
+    }
+    if root.under : Rectangle {
+        border-radius: root.border-radius;
+        border-width: Theme.edge-strong;
+        border-color: Theme.accent;
+        background: Theme.tint;
+    }
+}

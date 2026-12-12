@@ -6,8 +6,8 @@
 
 <p align="center">
   <strong>An open-source SSH and terminal workspace for Windows and Linux, built in Rust.</strong><br />
-  Keep your hosts in groups, open terminals in tabs and split panes, move files, forward ports
-  and run snippets from one fast window. Companies can manage it with policy, and AI programs
+  Keep your hosts in groups, open terminals and remote desktops (RDP, VNC) in tabs and split
+  panes, move files, forward ports and run snippets from one fast window. Companies can manage it with policy, and AI programs
   can work through it only as far as you allow.
 </p>
 

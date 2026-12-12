@@ -1,0 +1,946 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! A desktop with a session that only records what it is told, and the engine against real servers on
+//! this computer: IronRDP's accepting side (see `rdp::tests`) and a small VNC one.
+
+use super::keys::{Key, Mods, Pressed, Stroke};
+use super::rdp::tests::{self as rdp_server, Then};
+use super::*;
+use crate::access::SystemClock;
+use crate::engine::{Client, Core, Parts, host_keys};
+use crate::live::{Notice, State};
+use crate::model::{Host, Options, Protocol};
+use crate::secret::Secret;
+use crate::secrets::{MemoryKeychain, NoRunner, VaultPlace};
+use crate::session::{Answer, KnownHosts, Question, net::Tcp};
+use crate::store::Store;
+use crate::transfer::testing::TempDir;
+use shellglow_policy::{Layer, Policy, RawValue, Source};
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::TcpListener;
+use zeroize::Zeroizing;
+
+// ---- the picture ----
+
+#[test]
+fn a_new_screen_is_black_and_says_all_of_it_changed() {
+    let s = Screen::new(4, 2, 100).unwrap();
+    assert_eq!(s.size(), (4, 2));
+    assert!(s.lock().rgba.as_chunks::<4>().0.iter().all(|p| *p == [0, 0, 0, 255]));
+    let c = s.take();
+    assert!(c.resized && c.damage.is_empty());
+    assert!(s.take().is_empty());
+    assert!(!s.changed());
+}
+
+#[test]
+fn a_screen_larger_than_allowed_is_refused() {
+    assert!(Screen::new(100, 100, 9_999).is_err());
+    let s = Screen::new(10, 10, 100).unwrap();
+    assert!(s.resize(11, 10).is_err());
+    assert!(s.resize(5, 20).is_ok());
+}
+
+#[test]
+fn damage_is_kept_inside_the_screen_and_not_twice() {
+    let s = Screen::new(100, 100, 1 << 20).unwrap();
+    s.take();
+    s.damage(Rect { x: 10, y: 10, width: 20, height: 20 });
+    // Inside what is already noted: nothing new.
+    s.damage(Rect { x: 12, y: 12, width: 4, height: 4 });
+    // Around it: replaces it.
+    s.damage(Rect { x: 0, y: 0, width: 50, height: 50 });
+    // Partly outside: cut. Wholly outside or empty: dropped.
+    s.damage(Rect { x: 90, y: 90, width: 50, height: 50 });
+    s.damage(Rect { x: 100, y: 0, width: 5, height: 5 });
+    s.damage(Rect { x: 0, y: 0, width: 0, height: 5 });
+    assert_eq!(
+        s.take().damage,
+        vec![Rect { x: 0, y: 0, width: 50, height: 50 }, Rect { x: 90, y: 90, width: 10, height: 10 }]
+    );
+}
+
+#[test]
+fn many_small_changes_become_one_so_the_list_stays_short() {
+    let s = Screen::new(2000, 100, 1 << 20).unwrap();
+    s.take();
+    for i in 0..1000u16 {
+        s.damage(Rect { x: i * 2, y: i % 50, width: 1, height: 1 });
+    }
+    let c = s.take();
+    assert!(c.damage.len() <= 64, "{}", c.damage.len());
+    let all = c.damage.iter().copied().reduce(Rect::around).unwrap();
+    assert!(all.x == 0 && all.width >= 1999);
+}
+
+#[test]
+fn a_new_size_replaces_what_was_noted() {
+    let s = Screen::new(10, 10, 1000).unwrap();
+    s.take();
+    s.damage(Rect { x: 0, y: 0, width: 1, height: 1 });
+    s.resize(20, 20).unwrap();
+    s.damage(Rect { x: 0, y: 0, width: 1, height: 1 });
+    let c = s.take();
+    assert!(c.resized && c.damage.is_empty());
+}
+
+#[test]
+fn wiping_leaves_nothing_of_the_picture() {
+    let s = Screen::new(3, 3, 100).unwrap();
+    s.lock().rgba.fill(77);
+    s.wipe();
+    assert_eq!(s.size(), (3, 3));
+    assert!(s.lock().rgba.as_chunks::<4>().0.iter().all(|p| *p == [0, 0, 0, 255]));
+}
+
+#[test]
+fn resolutions_are_read_as_written_and_nonsense_is_refused() {
+    assert_eq!(parse_resolution("window"), Some(None));
+    assert_eq!(parse_resolution(""), Some(None));
+    assert_eq!(parse_resolution("1920x1080"), Some(Some((1920, 1080))));
+    assert_eq!(parse_resolution(" 2560 × 1440 "), Some(Some((2560, 1440))));
+    assert_eq!(parse_resolution("3840*2160"), Some(Some((3840, 2160))));
+    for bad in ["1920", "0x0", "100x100", "99999x10", "wide", "1920x", "-5x800"] {
+        assert_eq!(parse_resolution(bad), None, "{bad}");
+    }
+    assert_eq!(fit_size(1001, 701), (1000, 700));
+    assert_eq!(fit_size(0, 60_000), (200, MAX_SIDE));
+}
+
+#[test]
+fn scaling_places_the_picture() {
+    let screen = (1920, 1080);
+    assert_eq!(Scaling::Original.place(screen, (800.0, 600.0)), (1920.0, 1080.0));
+    assert_eq!(Scaling::Stretch.place(screen, (800.0, 600.0)), (800.0, 600.0));
+    assert_eq!(Scaling::Zoom(50).place(screen, (800.0, 600.0)), (960.0, 540.0));
+    // Fit keeps the shape.
+    let (w, h) = Scaling::Fit.place(screen, (960.0, 1000.0));
+    assert!((w - 960.0).abs() < 0.01 && (h - 540.0).abs() < 0.01);
+    // A pane with no size yet doesn't make a picture with none.
+    let (w, h) = Scaling::Fit.place(screen, (0.0, 0.0));
+    assert!(w >= 1.0 && h >= 1.0);
+    assert_eq!(Scaling::from_setting("fit"), Scaling::Fit);
+    assert_eq!(Scaling::from_setting("original"), Scaling::Original);
+    assert_eq!(Scaling::from_setting("150%"), Scaling::Zoom(150));
+    assert_eq!(Scaling::from_setting("9000"), Scaling::Zoom(Scaling::MAX_ZOOM));
+    assert_eq!(Scaling::from_setting("nonsense"), Scaling::Fit);
+    for s in [Scaling::Fit, Scaling::Original, Scaling::Stretch, Scaling::Zoom(75)] {
+        assert_eq!(Scaling::from_setting(&s.id()), s);
+    }
+}
+
+#[test]
+fn the_clipboard_never_goes_further_than_allowed() {
+    use Clipboard::{Both, FromRemote, Off, ToRemote};
+    assert_eq!(Clipboard::default(), Off);
+    assert_eq!(Clipboard::from_setting("anything else"), Off);
+    for c in [Off, ToRemote, FromRemote, Both] {
+        assert_eq!(Clipboard::from_setting(c.id()), c);
+        assert_eq!(c.within(Off), Off);
+        assert_eq!(c.within(Both), c);
+        assert_eq!(Off.within(c), Off);
+    }
+    assert_eq!(Both.within(ToRemote), ToRemote);
+    assert_eq!(Both.within(FromRemote), FromRemote);
+    assert_eq!(ToRemote.within(FromRemote), Off);
+}
+
+// ---- a desktop and its session ----
+
+/// A session that only notes what it is told.
+#[derive(Default)]
+struct Noted {
+    inputs: Mutex<Vec<Input>>,
+    view_only: Mutex<Vec<bool>>,
+    clipboard: Mutex<Vec<Clipboard>>,
+    closed: Mutex<u32>,
+}
+
+impl Noted {
+    fn inputs(&self) -> Vec<Input> {
+        std::mem::take(&mut *self.inputs.lock().unwrap())
+    }
+}
+
+impl Remote for Noted {
+    fn send(&self, input: Input) -> crate::Result<()> {
+        self.inputs.lock().unwrap().push(input);
+        Ok(())
+    }
+    fn security(&self) -> Security {
+        Security {
+            kind: Kind::Vnc,
+            exposure: Exposure::Plain,
+            protection: String::new(),
+            nla: None,
+            fingerprint: None,
+            pinned: false,
+        }
+    }
+    fn name(&self) -> String {
+        "desk".into()
+    }
+    fn resizes(&self) -> bool {
+        true
+    }
+    fn view_only(&self, on: bool) {
+        self.view_only.lock().unwrap().push(on);
+    }
+    fn clipboard(&self, mode: Clipboard) {
+        self.clipboard.lock().unwrap().push(mode);
+    }
+    fn close(&self) {
+        *self.closed.lock().unwrap() += 1;
+    }
+}
+
+type Told = Arc<Mutex<Vec<Notice>>>;
+
+fn desktop(plan: Plan) -> (Arc<Desktop>, Arc<Noted>, Told) {
+    let told: Told = Arc::default();
+    let t = told.clone();
+    let d = Desktop::new(
+        "d1",
+        "h1",
+        "desk",
+        plan,
+        (1000, 700, 100),
+        Arc::new(move |_, n| t.lock().unwrap().push(n)),
+    )
+    .unwrap();
+    let remote = Arc::new(Noted::default());
+    d.attach(remote.clone());
+    (d, remote, told)
+}
+
+const NONE: Mods = Mods { ctrl: false, alt: false, shift: false, meta: false };
+
+#[test]
+fn nothing_is_sent_before_a_session_runs_or_after_it_ended() {
+    let d = Desktop::new("d", "h", "t", Plan::new(Kind::Rdp), (800, 600, 100), Arc::new(|_, _| {})).unwrap();
+    assert_eq!(d.state(), State::Connecting(String::new()));
+    assert!(d.security().is_none() && d.connected_for().is_none());
+    d.pointer(1, 1, 1);
+    d.key(Pressed::Char('a'), true, NONE);
+    let remote = Arc::new(Noted::default());
+    d.attach(remote.clone());
+    assert_eq!(d.state(), State::Ready);
+    assert!(d.connected_for().is_some());
+    assert!(remote.inputs().is_empty(), "what was done while connecting is not replayed");
+    d.pointer(1, 1, 1);
+    assert_eq!(remote.inputs(), vec![Input::Pointer { x: 1, y: 1, buttons: 1 }]);
+    d.set_state(State::Retrying(3));
+    assert!(d.connected_for().is_none());
+    d.pointer(2, 2, 0);
+    assert!(remote.inputs().is_empty());
+}
+
+#[test]
+fn the_pointer_stays_on_the_remote_screen() {
+    let (d, remote, _) = desktop(Plan::new(Kind::Vnc));
+    d.pointer(60_000, 60_000, 0);
+    assert_eq!(remote.inputs(), vec![Input::Pointer { x: 999, y: 699, buttons: 0 }]);
+    d.wheel(5, 5, 0, 0);
+    assert!(remote.inputs().is_empty());
+    d.wheel(5, 5, -1, 0);
+    assert_eq!(remote.inputs(), vec![Input::Wheel { x: 5, y: 5, vertical: -1, horizontal: 0 }]);
+}
+
+#[test]
+fn only_looking_sends_nothing_at_all() {
+    let mut plan = Plan::new(Kind::Vnc);
+    plan.view_only = true;
+    plan.clipboard = Clipboard::Both;
+    plan.clipboard_most = Clipboard::Both;
+    let (d, remote, _) = desktop(plan);
+    assert!(d.is_view_only());
+    assert_eq!(*remote.view_only.lock().unwrap(), vec![true]);
+    d.key(Pressed::Char('a'), true, NONE);
+    d.combo(Combo::CtrlAltDel);
+    d.pointer(3, 3, 1);
+    d.wheel(3, 3, 1, 0);
+    d.resize(640, 480, 100);
+    assert!(d.copy_to_remote(Zeroizing::new("secret".into())).is_err());
+    assert!(remote.inputs().is_empty());
+
+    d.set_view_only(false);
+    assert_eq!(remote.view_only.lock().unwrap().last(), Some(&false));
+    d.pointer(3, 3, 1);
+    assert_eq!(remote.inputs().len(), 1);
+}
+
+#[test]
+fn turning_only_looking_on_lets_go_of_held_keys_first() {
+    let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
+    d.key(Pressed::Key(Key::Control), true, Mods { ctrl: true, ..NONE });
+    assert!(d.holds_keys());
+    remote.inputs();
+    d.set_view_only(true);
+    assert!(!d.holds_keys());
+    assert_eq!(remote.inputs(), vec![Input::Strokes(vec![Stroke::Key(Key::Control, false)])]);
+}
+
+#[test]
+fn locking_lets_go_of_keys_and_forgets_what_was_copied() {
+    let mut plan = Plan::new(Kind::Rdp);
+    plan.clipboard = Clipboard::Both;
+    plan.clipboard_most = Clipboard::Both;
+    let (d, remote, told) = desktop(plan);
+    d.key(Pressed::Key(Key::Shift), true, Mods { shift: true, ..NONE });
+    assert_eq!(d.heard(RemoteEvent::Clipboard("from there".into())), Next::Stay);
+    assert!(told.lock().unwrap().iter().any(|n| matches!(n, Notice::Clipboard)));
+    remote.inputs();
+    d.locked();
+    assert!(!d.holds_keys());
+    assert_eq!(remote.inputs(), vec![Input::Strokes(vec![Stroke::Key(Key::Shift, false)])]);
+    assert!(d.take_copied().is_none());
+}
+
+#[test]
+fn the_clipboard_is_off_unless_chosen_and_each_way_is_its_own() {
+    // The default plan: nothing goes either way, and it can't be turned on.
+    let (d, remote, told) = desktop(Plan::new(Kind::Rdp));
+    assert_eq!(d.clipboard(), Clipboard::Off);
+    assert!(d.copy_to_remote(Zeroizing::new("x".into())).is_err());
+    d.heard(RemoteEvent::Clipboard("from there".into()));
+    assert!(d.take_copied().is_none());
+    assert!(!told.lock().unwrap().iter().any(|n| matches!(n, Notice::Clipboard)));
+    assert_eq!(d.set_clipboard(Clipboard::Both), Clipboard::Off);
+    assert!(remote.inputs().is_empty());
+
+    // Allowed to here only: asking for both gives that much.
+    let mut plan = Plan::new(Kind::Rdp);
+    plan.clipboard_most = Clipboard::FromRemote;
+    let (d, remote, _) = desktop(plan);
+    assert_eq!(d.set_clipboard(Clipboard::Both), Clipboard::FromRemote);
+    assert_eq!(remote.clipboard.lock().unwrap().last(), Some(&Clipboard::FromRemote));
+    assert!(d.copy_to_remote(Zeroizing::new("x".into())).is_err());
+    d.heard(RemoteEvent::Clipboard("from there".into()));
+    assert_eq!(d.take_copied().as_deref().map(String::as_str), Some("from there"));
+    assert!(d.take_copied().is_none(), "taken once");
+    // Turned off again: what waited is forgotten.
+    d.heard(RemoteEvent::Clipboard("again".into()));
+    assert_eq!(d.set_clipboard(Clipboard::Off), Clipboard::Off);
+    assert!(d.take_copied().is_none());
+    assert!(remote.inputs().is_empty());
+}
+
+#[test]
+fn too_much_clipboard_text_is_refused_both_ways() {
+    let mut plan = Plan::new(Kind::Vnc);
+    plan.clipboard = Clipboard::Both;
+    plan.clipboard_most = Clipboard::Both;
+    let (d, remote, _) = desktop(plan);
+    let much = "x".repeat(MAX_CLIPBOARD + 1);
+    assert!(d.copy_to_remote(Zeroizing::new(much.clone())).is_err());
+    d.heard(RemoteEvent::Clipboard(much));
+    assert!(d.take_copied().is_none());
+    assert!(remote.inputs().is_empty());
+    d.copy_to_remote(Zeroizing::new("fine".into())).unwrap();
+    assert_eq!(remote.inputs(), vec![Input::Clipboard(Zeroizing::new("fine".into()))]);
+}
+
+#[test]
+fn the_window_is_told_once_until_it_took_the_changes() {
+    let (d, _, told) = desktop(Plan::new(Kind::Vnc));
+    let outputs = |told: &Told| told.lock().unwrap().iter().filter(|n| matches!(n, Notice::Output)).count();
+    for _ in 0..50 {
+        assert_eq!(d.heard(RemoteEvent::Changed), Next::Stay);
+    }
+    assert_eq!(outputs(&told), 1);
+    d.take_changes();
+    d.heard(RemoteEvent::Changed);
+    assert_eq!(outputs(&told), 2);
+}
+
+#[test]
+fn the_remote_screen_follows_the_pane_unless_its_size_is_fixed() {
+    let (d, remote, _) = desktop(Plan::new(Kind::Rdp));
+    assert!(d.follows_pane());
+    d.resize(1280, 720, 125);
+    d.resize(1280, 720, 125);
+    assert_eq!(remote.inputs(), vec![Input::Resize { width: 1280, height: 720, scale: 125 }]);
+    assert_eq!(d.wanted(), (1280, 720, 125));
+
+    let mut plan = Plan::new(Kind::Rdp);
+    plan.resolution = Some((1920, 1080));
+    let (d, remote, _) = desktop(plan);
+    assert!(!d.follows_pane());
+    assert_eq!(d.screen().size(), (1920, 1080));
+    d.resize(640, 480, 100);
+    assert!(remote.inputs().is_empty());
+    assert_eq!(d.wanted(), (1920, 1080, 100));
+}
+
+#[test]
+fn what_a_session_says_decides_what_happens_next() {
+    let (d, _, _) = desktop(Plan::new(Kind::Rdp));
+    assert_eq!(d.heard(RemoteEvent::Remake { width: 800, height: 600 }), Next::Remake);
+    assert_eq!(d.heard(RemoteEvent::Closed(None)), Next::Over(None));
+    assert_eq!(d.heard(RemoteEvent::Closed(Some("gone".into()))), Next::Over(Some("gone".into())));
+    assert_eq!(d.heard(RemoteEvent::Ended("signed out".into())), Next::Ended("signed out".into()));
+}
+
+#[tokio::test]
+async fn closing_says_goodbye_once_and_forgets_everything() {
+    let mut plan = Plan::new(Kind::Rdp);
+    plan.clipboard = Clipboard::Both;
+    plan.clipboard_most = Clipboard::Both;
+    let (d, remote, _) = desktop(plan);
+    d.screen().lock().rgba.fill(200);
+    d.heard(RemoteEvent::Clipboard("kept".into()));
+    *d.typed.lock().unwrap() = Some(("ada".into(), Secret::new("pw")));
+    d.close();
+    d.close();
+    assert!(d.is_closed());
+    d.until_closed().await;
+    assert_eq!(*remote.closed.lock().unwrap(), 1);
+    assert!(d.take_copied().is_none());
+    assert!(d.typed.lock().unwrap().is_none());
+    assert!(d.screen().lock().rgba.as_chunks::<4>().0.iter().all(|p| *p == [0, 0, 0, 255]));
+    d.pointer(1, 1, 1);
+    assert!(remote.inputs().is_empty());
+    // A session that arrives after the pane was closed is ended at once.
+    let late = Arc::new(Noted::default());
+    d.attach(late.clone());
+    assert_eq!(*late.closed.lock().unwrap(), 1);
+    assert!(d.security().is_none());
+}
+
+// ---- the engine ----
+
+struct Managed(Vec<(&'static str, RawValue)>);
+impl Source for Managed {
+    fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
+        match layer {
+            Layer::MachineManaged => self.0.iter().map(|(k, v)| ((*k).to_string(), v.clone())).collect(),
+            _ => BTreeMap::new(),
+        }
+    }
+}
+
+struct World {
+    core: Arc<Core>,
+    _dir: TempDir,
+}
+
+fn world(policy: Vec<(&'static str, RawValue)>) -> World {
+    let dir = TempDir::new();
+    let core = Core::new(Parts {
+        store: Store::memory().unwrap(),
+        policy: if policy.is_empty() { Policy::default() } else { Policy::load(&Managed(policy)) },
+        keychain: Arc::new(MemoryKeychain::new()),
+        vault: VaultPlace::pretend(dir.0.join("vault")),
+        runner: Arc::new(NoRunner),
+        dialer: Arc::new(Tcp::default()),
+        clock: Arc::new(SystemClock::new()),
+        profile: dir.0.join("profile"),
+        tell: Arc::new(|_| {}),
+        runtime: tokio::runtime::Handle::current(),
+        web: None,
+        passbolt: None,
+        keepassxc: None,
+        knock: None,
+    })
+    .unwrap();
+    core.create_vault(&Secret::new("correct horse battery")).unwrap();
+    World { core, _dir: dir }
+}
+
+const PANE: (u16, u16, u32) = (800, 600, 100);
+
+impl World {
+    /// A saved RDP host for the server on this port, with this password kept for it (none: nothing saved).
+    async fn rdp_host(&self, port: u16, password: Option<&str>) -> String {
+        let password = match password {
+            Some(p) => Some(self.core.keep_secret("ada", Secret::new(p)).await.unwrap()),
+            None => None,
+        };
+        self.host(Protocol::Rdp, port, Some(rdp_server::NAME), password)
+    }
+    fn host(
+        &self,
+        protocol: Protocol,
+        port: u16,
+        user: Option<&str>,
+        password: Option<crate::secret::SecretRef>,
+    ) -> String {
+        self.core
+            .save_host(Host {
+                label: "desk".into(),
+                address: "localhost".into(),
+                protocol,
+                options: Options {
+                    port: Some(port),
+                    username: user.map(Into::into),
+                    password,
+                    ..Options::default()
+                },
+                ..Host::default()
+            })
+            .unwrap()
+    }
+    fn set_extra(&self, host: &str, key: &str, value: &str) {
+        let mut h = self.core.host(host).unwrap();
+        h.extra.insert(key.into(), value.into());
+        self.core.save_host(h).unwrap();
+    }
+    /// The question a desktop waits on.
+    async fn question(&self, d: &Desktop) -> crate::engine::Pending {
+        let find = || self.core.questions().into_iter().find(|q| q.session == d.id);
+        until("a question", || find().is_some()).await;
+        find().unwrap()
+    }
+    /// Answers the question about the certificate the way a person does on first use.
+    async fn trust(&self, d: &Desktop) {
+        let q = self.question(d).await;
+        assert!(matches!(q.question, Question::HostKey { .. }), "{:?}", q.question);
+        self.core.answer(q.id, Answer::Trust);
+    }
+}
+
+async fn until(what: &str, mut f: impl FnMut() -> bool) {
+    for _ in 0..600 {
+        if f() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("never happened: {what}");
+}
+
+async fn ready(d: &Desktop) {
+    until("the desktop is ready", || {
+        assert!(!matches!(d.state(), State::Ended(_)), "{:?}", d.state());
+        d.state() == State::Ready
+    })
+    .await;
+}
+
+async fn ended(d: &Desktop) -> String {
+    until("the desktop ended", || matches!(d.state(), State::Ended(_))).await;
+    match d.state() {
+        State::Ended(why) => why,
+        other => panic!("{other:?}"),
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_rdp_certificate_is_asked_about_once_and_remembered() {
+    let (port, _seen) = rdp_server::server(true, Then::Stay).await;
+    let w = world(Vec::new());
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    assert_eq!(w.core.desktops().len(), 1);
+
+    let q = w.question(&d).await;
+    let Question::HostKey { host: shown, algorithm, fingerprint, previous } = &q.question else {
+        panic!("{:?}", q.question)
+    };
+    assert_eq!(shown, &format!("localhost:{port}"));
+    assert_eq!(algorithm, "RDP certificate, SHA-256");
+    assert_eq!(fingerprint, &rdp_server::fingerprint());
+    assert_eq!(previous, &None);
+    w.core.answer(q.id, Answer::Trust);
+    ready(&d).await;
+    let security = d.security().unwrap();
+    assert!(security.pinned && security.nla == Some(true));
+    assert_eq!(w.core.store.known_key("localhost", port, "rdp-tls"), Some(rdp_server::fingerprint()));
+    // The picture is the size of the pane it was opened for.
+    assert_eq!(d.wanted(), (800, 600, 100));
+
+    w.core.close_desktop(&d.id);
+    assert!(w.core.desktops().is_empty() && d.is_closed());
+
+    // The same certificate again: nobody is asked.
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    ready(&d).await;
+    assert!(w.core.questions().is_empty());
+    w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn accepting_a_certificate_once_does_not_remember_it() {
+    let (port, _seen) = rdp_server::server(true, Then::Stay).await;
+    let w = world(Vec::new());
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    let q = w.question(&d).await;
+    w.core.answer(q.id, Answer::Once);
+    ready(&d).await;
+    assert_eq!(w.core.store.known_key("localhost", port, "rdp-tls"), None);
+    w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_changed_rdp_certificate_is_said_to_have_changed_and_refusing_it_ends_the_attempt() {
+    let (port, mut seen) = rdp_server::server(true, Then::Stay).await;
+    let w = world(Vec::new());
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    let old = "ab".repeat(32);
+    w.core.store.remember("localhost", port, "rdp-tls", &old).unwrap();
+
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    let q = w.question(&d).await;
+    let Question::HostKey { previous, fingerprint, .. } = &q.question else { panic!("{:?}", q.question) };
+    assert_eq!(previous.as_deref(), Some(old.as_str()));
+    assert_eq!(fingerprint, &rdp_server::fingerprint());
+    w.core.answer(q.id, Answer::Cancel);
+    ended(&d).await;
+    // Nothing was signed in to, and what was known before is still what is known.
+    assert_eq!(seen.recv().await, Some(rdp_server::Seen::Gone));
+    assert_eq!(w.core.store.known_key("localhost", port, "rdp-tls"), Some(old));
+    // Refused: not tried again by itself.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert!(matches!(d.state(), State::Ended(_)));
+    w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn policy_can_accept_only_certificates_the_system_trusts() {
+    let (port, _seen) = rdp_server::server(true, Then::Stay).await;
+    let w = world(vec![("desktop.require_certificate_verification", RawValue::Bool(true))]);
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    // Even one a person accepted before.
+    w.core.store.remember("localhost", port, "rdp-tls", &rdp_server::fingerprint()).unwrap();
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    let why = ended(&d).await;
+    assert!(why.contains("trusted"), "{why}");
+    assert!(w.core.questions().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn policy_can_require_nla() {
+    let (port, _seen) = rdp_server::server(false, Then::Stay).await;
+    let w = world(vec![("desktop.rdp_require_nla", RawValue::Bool(true))]);
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    assert!(d.plan().require_nla);
+    ended(&d).await;
+    assert!(w.core.questions().is_empty(), "refused before any certificate or sign-in");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_refused_password_is_asked_for_again_and_never_sent_twice() {
+    let (port, _seen) = rdp_server::server(true, Then::Stay).await;
+    let w = world(Vec::new());
+    let host = w.rdp_host(port, Some("an old password")).await;
+    w.core.store.remember("localhost", port, "rdp-tls", &rdp_server::fingerprint()).unwrap();
+    let before = w.core.host(&host).unwrap().options.password;
+    assert!(before.is_some());
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+
+    let q = w.question(&d).await;
+    let Question::SignIn { user, retry, port: asked_port, .. } = &q.question else {
+        panic!("{:?}", q.question)
+    };
+    assert_eq!((user.as_str(), *retry, *asked_port), (rdp_server::NAME, false, port));
+    w.core.answer(q.id, Answer::Text(vec![Secret::new(rdp_server::NAME), Secret::new("also wrong")]));
+    until("asked again", || {
+        w.core.questions().iter().any(|q| matches!(q.question, Question::SignIn { retry: true, .. }))
+    })
+    .await;
+    let q = w.question(&d).await;
+    w.core.answer(q.id, Answer::Text(vec![Secret::new(rdp_server::NAME), Secret::new(rdp_server::PASSWORD)]));
+    ready(&d).await;
+    // What was typed was not saved: nobody asked for that.
+    assert_eq!(w.core.host(&host).unwrap().options.password, before);
+    w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn giving_up_on_the_sign_in_ends_the_attempt() {
+    let (port, _seen) = rdp_server::server(true, Then::Stay).await;
+    let w = world(Vec::new());
+    let host = w.rdp_host(port, None).await;
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    let q = w.question(&d).await;
+    assert!(matches!(q.question, Question::SignIn { .. }), "asked before anything is connected");
+    w.core.answer(q.id, Answer::Cancel);
+    ended(&d).await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn policy_can_keep_saved_passwords_away_from_desktops() {
+    let (port, _seen) = rdp_server::server(true, Then::Stay).await;
+    let w = world(vec![("desktop.allow_saved_passwords", RawValue::Bool(false))]);
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    // The saved one would have worked; it is asked for instead.
+    let q = w.question(&d).await;
+    assert!(matches!(q.question, Question::SignIn { .. }), "{:?}", q.question);
+    // Asking to save it changes nothing either.
+    w.core.answer(
+        q.id,
+        Answer::Text(vec![
+            Secret::new(rdp_server::NAME),
+            Secret::new(rdp_server::PASSWORD),
+            Secret::new("save"),
+        ]),
+    );
+    w.trust(&d).await;
+    ready(&d).await;
+    w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_rdp_session_is_tried_again_and_closing_stops_that() {
+    let (port, mut seen) = rdp_server::server(true, Then::Vanish).await;
+    let w = world(Vec::new());
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    w.core.store.remember("localhost", port, "rdp-tls", &rdp_server::fingerprint()).unwrap();
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    until("waiting to try again", || matches!(d.state(), State::Retrying(_))).await;
+    // It comes back by itself: the server sees a second session begin.
+    assert_eq!(seen.recv().await, Some(rdp_server::Seen::Running));
+    let again = tokio::time::timeout(Duration::from_secs(20), seen.recv()).await.expect("connected again");
+    assert_eq!(again, Some(rdp_server::Seen::Running));
+    w.core.close_desktop(&d.id);
+    let state = d.state();
+    tokio::time::sleep(Duration::from_millis(400)).await;
+    assert_eq!(d.state(), state, "a closed desktop does nothing more");
+    assert!(w.core.desktops().is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_session_stays_ended_when_reconnecting_is_off() {
+    let (port, _seen) = rdp_server::server(true, Then::Vanish).await;
+    let w = world(vec![("desktop.auto_reconnect", RawValue::Bool(false))]);
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    w.core.store.remember("localhost", port, "rdp-tls", &rdp_server::fingerprint()).unwrap();
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    assert!(!ended(&d).await.is_empty());
+    // By hand it connects again, in the same pane and with the same picture.
+    let screen = d.screen().clone();
+    w.core.reconnect_desktop(&d.id).unwrap();
+    assert!(!matches!(d.state(), State::Ended(_)));
+    assert!(Arc::ptr_eq(&screen, d.screen()));
+    ended(&d).await;
+    w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn several_desktops_run_together_and_one_ending_leaves_the_others() {
+    let (port, _seen) = rdp_server::server(true, Then::Stay).await;
+    let (gone_port, _gone) = rdp_server::server(true, Then::Vanish).await;
+    let w = world(vec![("desktop.auto_reconnect", RawValue::Bool(false))]);
+    for p in [port, gone_port] {
+        w.core.store.remember("localhost", p, "rdp-tls", &rdp_server::fingerprint()).unwrap();
+    }
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    let failing = w.rdp_host(gone_port, Some(rdp_server::PASSWORD)).await;
+    let all: Vec<_> = (0..4).map(|_| w.core.open_desktop(&host, PANE).unwrap()).collect();
+    let lost = w.core.open_desktop(&failing, PANE).unwrap();
+    for d in &all {
+        ready(d).await;
+    }
+    ended(&lost).await;
+    assert!(all.iter().all(|d| d.state() == State::Ready));
+    // Each has its own picture.
+    assert!(!Arc::ptr_eq(all[0].screen(), all[1].screen()));
+    w.core.close_desktop(&all[0].id);
+    tokio::time::sleep(Duration::from_millis(200)).await;
+    assert!(all[1..].iter().all(|d| d.state() == State::Ready));
+    assert_eq!(w.core.desktops().len(), 4);
+    w.core.shut_down().await;
+    assert!(all.iter().all(|d| d.is_closed()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_listening_ends_the_attempt_with_a_reason() {
+    let port = TcpListener::bind("127.0.0.1:0").await.unwrap().local_addr().unwrap().port();
+    let w = world(Vec::new());
+    let host = w.rdp_host(port, Some(rdp_server::PASSWORD)).await;
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    assert!(!ended(&d).await.is_empty());
+}
+
+// ---- which program, and what is planned ----
+
+#[tokio::test]
+async fn policy_decides_which_program_opens_a_desktop() {
+    let rdp = |w: &World| w.core.host(&w.host(Protocol::Rdp, 3389, None, None)).unwrap();
+    let w = world(Vec::new());
+    let mut h = rdp(&w);
+    assert_eq!(w.core.desktop_client(&h).unwrap(), Client::Embedded);
+    // A host may choose the system's program for itself.
+    h.extra.insert(host_keys::CLIENT.into(), "system".into());
+    assert_eq!(w.core.desktop_client(&h).unwrap(), Client::System);
+    // Not a desktop at all.
+    let ssh = Host { protocol: Protocol::Ssh, ..Host::default() };
+    assert!(w.core.desktop_client(&ssh).is_err());
+
+    let w = world(vec![("desktop.allow_embedded_rdp", RawValue::Bool(false))]);
+    let h = rdp(&w);
+    assert_eq!(w.core.desktop_client(&h).unwrap(), Client::System);
+    assert!(w.core.open_desktop(&h.id, PANE).is_err());
+    // VNC has its own switch.
+    let vnc = w.core.host(&w.host(Protocol::Vnc, 5900, None, None)).unwrap();
+    assert_eq!(w.core.desktop_client(&vnc).unwrap(), Client::Embedded);
+
+    let w = world(vec![("desktop.allow_external_clients", RawValue::Bool(false))]);
+    let mut h = rdp(&w);
+    h.extra.insert(host_keys::CLIENT.into(), "system".into());
+    assert_eq!(w.core.desktop_client(&h).unwrap(), Client::Embedded);
+
+    let w = world(vec![
+        ("desktop.allow_embedded_rdp", RawValue::Bool(false)),
+        ("desktop.allow_external_clients", RawValue::Bool(false)),
+    ]);
+    assert!(matches!(w.core.desktop_client(&rdp(&w)), Err(crate::Error::Denied(_))));
+
+    // What policy fixed, a host can't choose otherwise.
+    let w = world(vec![("desktop.client", RawValue::Str("embedded".into()))]);
+    let mut h = rdp(&w);
+    h.extra.insert(host_keys::CLIENT.into(), "system".into());
+    assert_eq!(w.core.desktop_client(&h).unwrap(), Client::Embedded);
+
+    let w = world(vec![("sessions.disable_rdp", RawValue::Bool(true))]);
+    assert!(w.core.desktop_client(&rdp(&w)).is_err());
+}
+
+#[tokio::test]
+async fn the_plan_is_conservative_until_someone_chooses_otherwise() {
+    let w = world(Vec::new());
+    let id = w.host(Protocol::Rdp, 3389, None, None);
+    let h = w.core.host(&id).unwrap();
+    let plan = w.core.desktop_plan(&h, &h.options).unwrap();
+    assert_eq!(plan.kind, Kind::Rdp);
+    assert_eq!(plan.clipboard, Clipboard::Off);
+    assert_eq!(plan.clipboard_most, Clipboard::Both);
+    assert_eq!(plan.resolution, None);
+    assert_eq!(plan.scaling, Scaling::Fit);
+    assert!(!plan.view_only && plan.reconnect);
+    assert_eq!(plan.timeout, Duration::from_secs(20));
+    assert_eq!(plan.color_depth, 32);
+
+    // A host's own choices.
+    w.set_extra(&id, host_keys::CLIPBOARD, "both");
+    w.set_extra(&id, host_keys::RESOLUTION, "1920x1080");
+    w.set_extra(&id, host_keys::SCALING, "original");
+    w.set_extra(&id, host_keys::RDP_COLOR_DEPTH, "16");
+    w.set_extra(&id, host_keys::DOMAIN, "CORP");
+    let mut h = w.core.host(&id).unwrap();
+    h.options.read_only = Some(true);
+    let plan = w.core.desktop_plan(&h, &h.options).unwrap();
+    assert_eq!(plan.clipboard, Clipboard::Both);
+    assert_eq!(plan.resolution, Some((1920, 1080)));
+    assert_eq!(plan.scaling, Scaling::Original);
+    assert_eq!(plan.color_depth, 16);
+    assert_eq!(plan.domain.as_deref(), Some("CORP"));
+    assert!(plan.view_only);
+    // A resolution that makes no sense follows the pane instead.
+    h.extra.insert(host_keys::RESOLUTION.into(), "huge".into());
+    assert_eq!(w.core.desktop_plan(&h, &h.options).unwrap().resolution, None);
+}
+
+#[tokio::test]
+async fn policy_limits_the_clipboard_whatever_a_host_chooses() {
+    let both = |w: &World| {
+        let id = w.host(Protocol::Vnc, 5900, None, None);
+        w.set_extra(&id, host_keys::CLIPBOARD, "both");
+        let h = w.core.host(&id).unwrap();
+        w.core.desktop_plan(&h, &h.options).unwrap()
+    };
+    let w = world(vec![("desktop.allow_clipboard", RawValue::Bool(false))]);
+    let plan = both(&w);
+    assert_eq!((plan.clipboard, plan.clipboard_most), (Clipboard::Off, Clipboard::Off));
+
+    let w = world(vec![("desktop.clipboard", RawValue::Str("to_remote".into()))]);
+    let plan = both(&w);
+    assert_eq!((plan.clipboard, plan.clipboard_most), (Clipboard::ToRemote, Clipboard::ToRemote));
+
+    let w = world(vec![("desktop.clipboard", RawValue::Str("off".into()))]);
+    let plan = both(&w);
+    assert_eq!((plan.clipboard, plan.clipboard_most), (Clipboard::Off, Clipboard::Off));
+}
+
+// ---- VNC ----
+
+/// A VNC server that asks for no password and encrypts nothing. It says hello and then reads until the
+/// client leaves; `stay` false: it leaves first.
+async fn vnc_server(stay: bool) -> u16 {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    tokio::spawn(async move {
+        while let Ok((mut s, _)) = listener.accept().await {
+            tokio::spawn(async move {
+                let mut buf = [0u8; 1024];
+                s.write_all(b"RFB 003.008\n").await.ok()?;
+                s.read_exact(&mut buf[..12]).await.ok()?;
+                // One way to sign in: none.
+                s.write_all(&[1, 1]).await.ok()?;
+                s.read_exact(&mut buf[..1]).await.ok()?;
+                s.write_all(&0u32.to_be_bytes()).await.ok()?;
+                s.read_exact(&mut buf[..1]).await.ok()?;
+                let mut init = Vec::new();
+                init.extend(320u16.to_be_bytes());
+                init.extend(240u16.to_be_bytes());
+                init.extend([0u8; 16]);
+                init.extend(4u32.to_be_bytes());
+                init.extend(b"desk");
+                s.write_all(&init).await.ok()?;
+                if !stay {
+                    return None;
+                }
+                while s.read(&mut buf).await.ok()? > 0 {}
+                Some(())
+            });
+        }
+    });
+    port
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_unencrypted_vnc_session_is_never_called_private() {
+    let port = vnc_server(true).await;
+    let w = world(Vec::new());
+    let host = w.host(Protocol::Vnc, port, None, None);
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    ready(&d).await;
+    let security = d.security().unwrap();
+    assert_eq!(security.kind, Kind::Vnc);
+    assert_eq!(security.exposure, Exposure::Plain);
+    assert!(!security.exposure.is_private());
+    assert!(security.protection.is_empty() && security.fingerprint.is_none());
+    assert_eq!(d.remote_name(), "desk");
+    assert_eq!(d.screen().size(), (320, 240));
+    w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn policy_can_refuse_vnc_without_encryption() {
+    let port = vnc_server(true).await;
+    let w = world(vec![("desktop.require_encryption", RawValue::Bool(true))]);
+    let host = w.host(Protocol::Vnc, port, None, None);
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    let why = ended(&d).await;
+    assert!(why.to_lowercase().contains("encrypt"), "{why}");
+    assert!(d.security().is_none());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_lost_vnc_session_is_tried_again() {
+    let port = vnc_server(false).await;
+    let w = world(Vec::new());
+    let host = w.host(Protocol::Vnc, port, None, None);
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    until("waiting to try again", || matches!(d.state(), State::Retrying(_))).await;
+    w.core.close_desktop(&d.id);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn locking_the_app_reaches_every_desktop() {
+    let port = vnc_server(true).await;
+    let w = world(Vec::new());
+    let host = w.host(Protocol::Vnc, port, None, None);
+    let d = w.core.open_desktop(&host, PANE).unwrap();
+    ready(&d).await;
+    d.key(Pressed::Key(Key::Control), true, Mods { ctrl: true, ..NONE });
+    assert!(d.holds_keys());
+    w.core.desktops_locked();
+    assert!(!d.holds_keys());
+    w.core.close_desktop(&d.id);
+}
