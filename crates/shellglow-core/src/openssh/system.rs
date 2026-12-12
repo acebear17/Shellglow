@@ -15,11 +15,12 @@
 //! - programs a configuration would run (`ProxyCommand`, `LocalCommand`, `KnownHostsCommand`) are passed
 //!   only once a person confirmed them and policy permits them.
 
-use super::directives::{Multiplicity, Support};
+use super::directives::Support;
 use super::lexer;
 use super::pattern;
-use super::policy::{CommandRule, Effect, Restrictions};
-use super::resolve::Effective;
+use super::policy::{CommandRule, Effect, Restrictions, is_legacy};
+use super::resolve::{Effective, Request};
+use std::collections::BTreeSet;
 use std::ffi::{OsStr, OsString};
 use std::path::{Path, PathBuf};
 
@@ -131,8 +132,8 @@ const NEVER_PASSED: [&str; 4] = ["controlmaster", "controlpath", "controlpersist
 /// Commands OpenSSH reads as the rest of the line rather than as arguments.
 const WHOLE_LINE: [&str; 4] = ["proxycommand", "localcommand", "remotecommand", "knownhostscommand"];
 
-/// The names `ProxyJump` goes through, without users and ports.
-pub fn jump_names(effective: &Effective) -> Vec<String> {
+/// The hosts `ProxyJump` goes through, each with the user and port it names: they decide `Match user` there.
+pub fn hops(effective: &Effective) -> Vec<Request> {
     let list = effective.value("proxyjump").unwrap_or_default();
     if list.eq_ignore_ascii_case("none") {
         return Vec::new();
@@ -141,30 +142,36 @@ pub fn jump_names(effective: &Effective) -> Vec<String> {
         .map(|hop| {
             let hop = hop.trim();
             let hop = hop.strip_prefix("ssh://").unwrap_or(hop).trim_end_matches('/');
-            let hop = hop.rsplit_once('@').map_or(hop, |(_, host)| host);
-            if let Some(v6) = hop.strip_prefix('[') {
-                return v6.split(']').next().unwrap_or_default().to_string();
-            }
-            match hop.split_once(':') {
-                // More than one colon is a bare IPv6 address.
-                Some((host, port)) if !port.contains(':') => host.to_string(),
-                _ => hop.to_string(),
+            let (user, hop) = hop.rsplit_once('@').map_or((None, hop), |(user, host)| (Some(user), host));
+            let (host, port) = match hop.strip_prefix('[').and_then(|v6| v6.split_once(']')) {
+                Some((v6, port)) => (v6, port.strip_prefix(':')),
+                None => match hop.split_once(':') {
+                    // More than one colon is a bare IPv6 address.
+                    Some((host, port)) if !port.contains(':') => (host, Some(port)),
+                    _ => (hop, None),
+                },
+            };
+            Request {
+                user: user.map(str::to_string),
+                port: port.and_then(|p| p.parse().ok()),
+                ..Request::host(host)
             }
         })
-        .filter(|hop| !hop.is_empty())
+        .filter(|hop| !hop.host.is_empty())
         .collect()
 }
 
 /// Every host a connection goes through, resolved: the hops `ProxyJump` names, and the hops of those.
-pub fn jumps(effective: &Effective, mut resolve: impl FnMut(&str) -> Effective) -> Vec<Effective> {
+pub fn jumps(effective: &Effective, mut resolve: impl FnMut(&Request) -> Effective) -> Vec<Effective> {
     let mut found: Vec<Effective> = Vec::new();
-    let mut waiting = jump_names(effective);
-    while let Some(name) = waiting.pop() {
-        if found.len() >= MAX_JUMPS || name == effective.host || found.iter().any(|f| f.host == name) {
+    let mut waiting = hops(effective);
+    while let Some(request) = waiting.pop() {
+        let name = &request.host;
+        if found.len() >= MAX_JUMPS || *name == effective.host || found.iter().any(|f| f.host == *name) {
             continue;
         }
-        let hop = resolve(&name);
-        waiting.extend(jump_names(&hop));
+        let hop = resolve(&request);
+        waiting.extend(hops(&hop));
         found.push(hop);
     }
     found
@@ -198,8 +205,8 @@ pub fn plan(
         }
     }
     for e in &hosts {
-        if let Some(missing) = jump_names(e).into_iter().find(|n| hosts.iter().all(|h| &h.host != n)) {
-            return Err(Refusal::UnknownJump(missing));
+        if let Some(missing) = hops(e).into_iter().find(|n| hosts.iter().all(|h| h.host != n.host)) {
+            return Err(Refusal::UnknownJump(missing.host));
         }
     }
     let commands_allowed = restrictions.local_commands == CommandRule::Ask && auth.run_local_commands;
@@ -292,25 +299,9 @@ fn block(
                 continue;
             }
             Some(Effect::Replaced(v)) => lines = vec![vec![v.clone()]],
-            Some(Effect::Narrowed(removed))
-                if s.directive.is_some_and(|d| d.multiplicity == Multiplicity::Accumulate) =>
-            {
-                lines.retain(|l| l.first().is_none_or(|a| !removed.contains(a)));
-            }
+            // Algorithm lists were written already, inside policy's.
             Some(Effect::Narrowed(removed)) => {
-                // `+` and `^` add to OpenSSH's own list, so they stay.
-                let sign: String = s.first().chars().take_while(|c| ['+', '^'].contains(c)).collect();
-                let kept: Vec<&str> = s
-                    .first()
-                    .trim_start_matches(['+', '^'])
-                    .split(',')
-                    .filter(|n| !removed.iter().any(|r| r == n))
-                    .collect();
-                if kept.is_empty() {
-                    notes.push(format!("{} was left out: nothing in it is allowed", s.name));
-                    continue;
-                }
-                lines = vec![vec![format!("{sign}{}", kept.join(","))]];
+                lines.retain(|l| l.first().is_none_or(|a| !removed.contains(a)));
             }
             None => {}
         }
@@ -326,7 +317,8 @@ fn block(
 }
 
 /// The algorithm lists policy bounds, for one host: its own list where that is inside policy's, else
-/// policy's. Never wider than either.
+/// policy's. Never wider than either: OpenSSH applies `+`, `-` and `^` to its own defaults, which Shellglow
+/// does not know, so older algorithms are only offered where the host names them.
 fn algorithms(
     e: &Effective,
     r: &Restrictions,
@@ -338,9 +330,15 @@ fn algorithms(
         ("Ciphers", &r.ciphers, caps.map(|c| &c.ciphers)),
         ("MACs", &r.macs, caps.map(|c| &c.macs)),
         ("HostKeyAlgorithms", &r.host_key_algorithms, caps.map(|c| &c.keys)),
+        ("PubkeyAcceptedAlgorithms", &r.host_key_algorithms, caps.map(|c| &c.keys)),
+        ("CASignatureAlgorithms", &r.host_key_algorithms, caps.map(|c| &c.keys)),
     ] {
         let Some(allowed) = allowed else { continue };
         let theirs = e.value(name).unwrap_or_default();
+        // These two are about a person's keys and certificates: only a host's own list is bounded.
+        if theirs.is_empty() && matches!(name, "PubkeyAcceptedAlgorithms" | "CASignatureAlgorithms") {
+            continue;
+        }
         let (sign, names) = match theirs.chars().next() {
             Some(c @ ('+' | '-' | '^')) => (Some(c), theirs.get(1..).unwrap_or_default()),
             _ => (None, theirs),
@@ -348,16 +346,21 @@ fn algorithms(
         let names: Vec<&str> = names.split(',').filter(|n| !n.is_empty()).collect();
         let named = |a: &String| names.iter().any(|n| pattern::wildcard(n, a));
         let mut list: Vec<&String> = match sign {
-            None if names.is_empty() => allowed.iter().collect(),
+            None if names.is_empty() => allowed.iter().filter(|a| !is_legacy(a)).collect(),
             // The host's own order.
-            None => names.iter().flat_map(|n| allowed.iter().filter(move |a| a == n)).collect(),
-            Some('-') => allowed.iter().filter(|a| !named(a)).collect(),
+            None => {
+                names.iter().flat_map(|n| allowed.iter().filter(move |a| pattern::wildcard(n, a))).collect()
+            }
+            Some('-') => allowed.iter().filter(|a| !is_legacy(a) && !named(a)).collect(),
             Some('^') => {
-                let (first, rest): (Vec<_>, Vec<_>) = allowed.iter().partition(|a| named(a));
+                let usual = allowed.iter().filter(|a| !is_legacy(a) || named(a));
+                let (first, rest): (Vec<_>, Vec<_>) = usual.partition(|a| named(a));
                 first.into_iter().chain(rest).collect()
             }
-            Some(_) => allowed.iter().collect(),
+            Some(_) => allowed.iter().filter(|a| !is_legacy(a) || named(a)).collect(),
         };
+        let mut seen = BTreeSet::new();
+        list.retain(|n| seen.insert(*n));
         list.retain(|n| supported.is_none_or(|s| s.is_empty() || s.contains(n)));
         if list.is_empty() {
             // An empty list would mean the client's own.
@@ -433,8 +436,10 @@ impl Plan {
         out
     }
 
-    /// Write the configuration to a new file in `folder` that only this user can read, removed when the
-    /// returned guard is dropped. Keep the guard until the session ends: jump hosts read the file later.
+    /// Write the configuration to a new file in `folder`, removed when the returned guard is dropped. Give a
+    /// folder only this user can read, such as Shellglow's own: on Windows the file takes its rights from the
+    /// folder, and on Unix it is made readable by this user alone.
+    /// Keep the guard until the session ends: jump hosts read the file later.
     pub fn write_config(&self, folder: &Path) -> std::io::Result<ConfigFile> {
         use std::io::Write;
         let mut name = [0u8; 12];
@@ -449,8 +454,10 @@ impl Plan {
             options.mode(0o600);
         }
         let mut file = options.open(&path)?;
+        // From here on it is removed, also when writing it fails.
+        let guard = ConfigFile(path);
         file.write_all(self.config.as_bytes())?;
-        Ok(ConfigFile(path))
+        Ok(guard)
     }
 }
 

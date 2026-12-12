@@ -26,9 +26,9 @@ The native engine stays the default and is unchanged. The system client is a sec
 | Files, monitoring, forwards panel | Yes | No: there is only a terminal |
 | Cancel | Closes the connection | Ends the process and those it started |
 
-- **What the client reads.** One file written for the connection, passed with `-F`, so neither `~/.ssh/config` nor the system-wide file is read and `Match exec` can't run. Only its user can read it, it is removed afterwards, and it holds no secret.
+- **What the client reads.** One file written for the connection, passed with `-F`, so neither `~/.ssh/config` nor the system-wide file is read and `Match exec` can't run. It is removed afterwards and holds no secret. On Unix only its user can read it; on Windows it takes the rights of its folder, so the caller gives a private one.
 - **Policy.** Passed as `-o` and written at the top of the file. Both are needed: for a jump host `ssh` starts itself again with the file but without the `-o` options. Each host on the way has a block of its own, and a plan with an unresolved jump host is refused.
-- **Algorithms.** Where policy locks a list or forbids older algorithms, the client gets the overlap of policy's list and the host's. If nothing is left, the connection is refused, because an empty list would mean the client's own.
+- **Algorithms.** Where policy locks a list or forbids older algorithms, the client gets the overlap of policy's list and the host's, and older algorithms only where the host names them. If nothing is left, the connection is refused, because an empty list would mean the client's own.
 - **Ways round policy that are closed.** Shared connections (`ControlMaster`) and background clients are never passed on. With forwarding restricted, the `~C` command line is off; with it forbidden, `Tunnel` is too. With host key checking decided by policy, the exceptions for localhost and DNS are off.
 - **Directives that run programs** are passed only once a person confirmed them and `ssh_config.local_commands` permits it. Otherwise `LocalCommand` and `KnownHostsCommand` are left out, and a host that needs a `ProxyCommand` is refused.
 - **Arguments.** The host name comes after `--` and may hold only characters of a name. No field of a plan can carry a secret.

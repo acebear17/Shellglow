@@ -18,7 +18,7 @@ To keep a block out of an import, put `# shellglow:ignore` in it.
 - `Match` supports `all`, `host`, `originalhost`, `user`, `localuser`, `tagged`, `final` and `canonical`. `sessiontype` and `command` need to know what is being opened, so an import leaves them undecided.
 - `Match exec` is never run. `Match localnetwork` and `Match version` are never evaluated. Their blocks stay inactive, and Shellglow says so.
 - `~`, `${NAME}` and `%` tokens are expanded where OpenSSH expands them.
-- `Include` is followed only inside `~/.ssh` and the system SSH folder (`/etc/ssh`, or `%ProgramData%\ssh` on Windows), links included. Up to 16 levels, 256 files, 4 MiB a file and 16 MiB in all.
+- `Include` is followed only inside `~/.ssh` and the system SSH folder (`/etc/ssh`, or `%ProgramData%\ssh` on Windows), links included. Up to 16 levels, 256 files, 4 MiB a file and 16 MiB in all. Going over a limit is an error, never a partly read list.
 
 ## What happens to each directive
 
@@ -67,7 +67,7 @@ A directive missing from the table is reported as unknown and kept.
 | `ExitOnForwardFailure` | preserved |  |  | A forward that fails is reported, the connection stays. |
 | `FingerprintHash` | preserved |  |  | Shellglow shows SHA-256 fingerprints. |
 | `ForkAfterAuthentication` | system client only |  |  | Only the system client goes to the background. |
-| `ForwardAgent` | native |  | `ssh.agent_forwarding` | yes and no are applied, unless policy decides it; a socket path is not. |
+| `ForwardAgent` | native |  | `ssh.agent_forwarding` | yes and no are applied, unless policy decides it; a socket path turns it on with the system agent, not that socket. |
 | `ForwardX11` | native |  | `ssh.x11_forwarding` | Applied, unless policy decides it. |
 | `ForwardX11Timeout` | preserved |  |  | Not applied by the native engine. |
 | `ForwardX11Trusted` | preserved |  |  | Shellglow decides trust by its own X11 rules. |
@@ -104,7 +104,7 @@ A directive missing from the table is reported as unknown and kept.
 | `PermitRemoteOpen` | preserved |  |  | Not applied by the native engine. |
 | `PKCS11Provider` | system client only | yes | `ssh_config.local_commands` | Loads a library: never loaded by Shellglow, and kept inactive. |
 | `Port` | native |  |  | Applied. |
-| `PreferredAuthentications` | preserved |  |  | Shellglow tries the agent, then keys, then a password. |
+| `PreferredAuthentications` | preserved |  |  | Shellglow tries the host's key, then the agent, then a password. |
 | `ProxyCommand` | native | yes | `ssh_config.local_commands` | Runs a local program: named before its host is imported, and never run when policy forbids it. |
 | `ProxyJump` | native |  |  | Applied, hop by hop. |
 | `ProxyUseFdpass` | system client only |  |  | Only the system client takes a passed descriptor. |
@@ -139,7 +139,7 @@ A directive missing from the table is reported as unknown and kept.
 | `VersionAddendum` | preserved |  |  | Not applied by the native engine. |
 | `VisualHostKey` | preserved |  |  | Shellglow shows fingerprints in the window. |
 | `WarnWeakCrypto` | preserved |  |  | Shellglow's algorithm settings decide what is offered. |
-| `XAuthLocation` | preserved |  |  | Shellglow does not run xauth. |
+| `XAuthLocation` | preserved | yes | `ssh_config.local_commands` | Shellglow does not run xauth; kept as inactive text. |
 | `Cipher` | deprecated |  |  | SSH protocol 1 only. |
 | `CompressionLevel` | deprecated |  |  | Removed from OpenSSH. |
 | `Protocol` | deprecated |  |  | Only protocol 2 exists. |
@@ -152,7 +152,9 @@ A directive missing from the table is reported as unknown and kept.
 
 ## Export
 
-Exporting to an OpenSSH config writes new text for you to save. It keeps unknown directives, every identity file, forwards, aliases, order and the comments above a host. Directives that run a program and were kept inactive are written as comments. The export lists what it had to leave out, rename or simplify.
+The app exports hosts in Shellglow's own format and has no export to an OpenSSH config. Code built on the engine can write one with `import::export_ssh_config_with_notes`, which returns text and never touches your files. It keeps unknown directives, every identity file, forwards, aliases, order and the comments above a host. Directives that run a program and were kept inactive are written as comments. It lists what it had to leave out, rename or simplify.
+
+Sharing hosts without passwords and keys also leaves out the extra key files, inactive programs and source paths kept from an OpenSSH config.
 
 ## For administrators
 
@@ -168,6 +170,7 @@ A configuration can't loosen a policy. See [the policy reference](policy-referen
 
 - Only the first `IdentityFile` and the first `CertificateFile` are used to sign in.
 - Unix-socket forwards are kept, not used.
+- `%` tokens and `${NAME}` in a key's path are filled in when reading from this computer. A chosen file keeps a `~` path as written, so a token in it is not understood when connecting.
 - Host names are not canonicalised through DNS. A final pass is still made, with the name as written.
 - `%T` and the tokens only `KnownHostsCommand` has are not expanded.
 - Shellglow keeps its own list of server keys. `UserKnownHostsFile` is resolved but not read while connecting.

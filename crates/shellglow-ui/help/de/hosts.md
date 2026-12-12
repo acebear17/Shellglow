@@ -242,7 +242,7 @@ Shellglow liest die Datei und zeigt **Das wurde gefunden**, bevor etwas hinzugef
 
 **Passwörter werden nie importiert.** Sie geben sie beim ersten Verbinden ein.
 
-Eine OpenSSH-Konfiguration wird mit den Dateien gelesen, die sie aus Ihrem .ssh-Ordner und dem SSH-Ordner des Systems einbindet. Beim Lesen wird nichts daraus ausgeführt. Startet ein Host beim Verbinden ein Programm auf diesem Computer (ProxyCommand), wird der Befehl vor dem Importieren angezeigt. Ihre Organisation kann solche Programme verhindern. Shellglow ändert Ihre SSH-Dateien nie.
+**Von diesem Computer lesen** liest auch die Dateien, die Ihre OpenSSH-Konfiguration aus Ihrem .ssh-Ordner und dem SSH-Ordner des Systems einbindet. Wählen Sie stattdessen eine Konfigurationsdatei, werden die eingebundenen Dateien genannt, aber nicht gelesen. Beim Lesen wird nichts daraus ausgeführt. Startet ein Host beim Verbinden ein Programm auf diesem Computer (ProxyCommand), wird der Befehl vor dem Importieren angezeigt. Ihre Organisation kann solche Programme verhindern. Shellglow ändert Ihre SSH-Dateien nie.
 
 #### Exportieren
 

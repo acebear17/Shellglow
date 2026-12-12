@@ -5,7 +5,7 @@
 use super::directives::{self, Support};
 use super::lexer::{self, LexError};
 use super::pattern;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Component, Path, PathBuf};
 use std::time::SystemTime;
 
@@ -184,6 +184,8 @@ pub struct Limits {
     pub entries: usize,
     /// Names looked at in one folder while expanding a wildcard.
     pub folder_entries: usize,
+    /// Names looked at for all wildcards together, and the most files one `Include` may name.
+    pub names: usize,
 }
 
 impl Default for Limits {
@@ -195,6 +197,7 @@ impl Default for Limits {
             total_bytes: 16 << 20,
             entries: 100_000,
             folder_entries: 4096,
+            names: 65_536,
         }
     }
 }
@@ -277,6 +280,17 @@ pub enum Watched {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Probe(Vec<Look>);
 
+impl Probe {
+    /// One file, as it looks now.
+    pub fn of(path: &Path) -> Self {
+        Self(vec![look(&Watched::File(path.to_path_buf()))])
+    }
+    /// The same things, as they look now.
+    pub fn again(&self) -> Self {
+        Self(self.0.iter().map(|(w, ..)| look(w)).collect())
+    }
+}
+
 /// One watched thing: its size and time if a file, its names if a folder.
 type Look = (Watched, Option<(u64, Option<SystemTime>)>, Vec<String>);
 
@@ -288,8 +302,11 @@ pub struct Config {
     pub items: Vec<Item>,
     pub includes: Vec<Include>,
     pub diagnostics: Vec<Diagnostic>,
-    /// What to look at to notice a change.
-    pub watched: BTreeSet<Watched>,
+    /// What to look at to notice a change, and how it looked just before it was read: a change made while
+    /// reading then shows as one afterwards.
+    pub watched: BTreeMap<Watched, Look>,
+    /// How many errors were found, also those beyond the most diagnostics kept.
+    pub errors: usize,
 }
 
 /// A name declared on a `Host` line.
@@ -312,10 +329,10 @@ impl Config {
 
     /// Read a file and what it includes.
     pub fn load(path: &Path, options: &LoadOptions) -> Result<Config, LoadError> {
-        let (text, digest) = read(path, options.limits.file_bytes)?;
         let mut reader = Reader::new(Some(options));
+        reader.watch(Watched::File(path.to_path_buf()));
+        let (text, digest) = read(path, options.limits.file_bytes.min(options.limits.total_bytes))?;
         reader.total = u64::try_from(text.len()).unwrap_or(u64::MAX);
-        reader.config.watched.insert(Watched::File(path.to_path_buf()));
         let canonical = std::fs::canonicalize(path).ok();
         if let Some(c) = &canonical {
             reader.stack.push(c.clone());
@@ -330,21 +347,20 @@ impl Config {
     }
 
     /// Every name a `Host` line declares (no wildcards or negations), once, in order of first declaration.
-    /// Names that differ only in case are one name.
+    /// Case counts, as it does for OpenSSH.
     pub fn declared(&self) -> Vec<Declared> {
         let mut seen = BTreeSet::new();
+        self.declarations().into_iter().filter(|d| seen.insert(d.name.clone())).collect()
+    }
+
+    /// Every declaration of every name, in order: the first may be in a block that does not apply, or be
+    /// marked to be ignored.
+    pub fn declarations(&self) -> Vec<Declared> {
         let mut out = Vec::new();
         for (id, block) in self.blocks.iter().enumerate() {
             let BlockKind::Host(patterns) = &block.kind else { continue };
             for name in patterns.iter().filter(|p| !pattern::is_pattern(p)) {
-                if seen.insert(name.to_lowercase()) {
-                    out.push(Declared {
-                        name: name.clone(),
-                        block: id,
-                        at: block.at,
-                        ignored: block.ignored,
-                    });
-                }
+                out.push(Declared { name: name.clone(), block: id, at: block.at, ignored: block.ignored });
             }
         }
         out
@@ -352,12 +368,17 @@ impl Config {
 
     /// Whether there is an error OpenSSH would refuse the configuration for.
     pub fn has_errors(&self) -> bool {
-        self.diagnostics.iter().any(|d| d.severity == Severity::Error)
+        self.errors > 0
+    }
+
+    /// How everything looked when this configuration was read.
+    pub fn baseline(&self) -> Probe {
+        Probe(self.watched.values().cloned().collect())
     }
 
     /// The current state of everything this configuration was read from.
     pub fn probe(&self) -> Probe {
-        Probe(self.watched.iter().map(look).collect())
+        self.baseline().again()
     }
 }
 
@@ -417,8 +438,11 @@ struct Reader<'a> {
     roots: Vec<PathBuf>,
     total: u64,
     entries: usize,
-    /// Directives named by `IgnoreUnknown` so far.
-    ignore_unknown: Vec<String>,
+    /// The first `IgnoreUnknown` that applies to every host. A later one, or one in a block for some hosts,
+    /// does not stop OpenSSH refusing the file.
+    ignore_unknown: Option<String>,
+    /// Names looked at for wildcards so far.
+    looked: usize,
     stopped: bool,
 }
 
@@ -434,7 +458,8 @@ impl<'a> Reader<'a> {
             roots,
             total: 0,
             entries: 0,
-            ignore_unknown: Vec::new(),
+            ignore_unknown: None,
+            looked: 0,
             stopped: false,
         }
     }
@@ -442,11 +467,37 @@ impl<'a> Reader<'a> {
     fn diag(&mut self, severity: Severity, code: Code, at: Option<Location>, message: String) {
         // More than anyone reads; and a hostile file could make millions.
         const MOST: usize = 2000;
+        self.config.errors += usize::from(severity == Severity::Error);
         if self.config.diagnostics.len() >= MOST {
             return;
         }
         let file = at.and_then(|a| self.config.path(a.file)).map(Path::to_path_buf);
         self.config.diagnostics.push(Diagnostic { severity, code, file, line: at.map(|a| a.line), message });
+    }
+
+    /// Note how something looks, before reading it.
+    fn watch(&mut self, w: Watched) {
+        let now = look(&w);
+        self.config.watched.entry(w).or_insert(now);
+    }
+
+    /// Whether a block applies to every host: outside any block, or `Host *`.
+    fn for_everyone(&self, block: BlockId) -> bool {
+        let mut at = Some(block);
+        while let Some(b) = at {
+            let Some(block) = self.config.blocks.get(b) else { return false };
+            let everyone = match &block.kind {
+                BlockKind::Top => true,
+                BlockKind::Host(p) => p.iter().any(|p| p == "*") && !p.iter().any(|p| p.starts_with('!')),
+                BlockKind::Match(Ok(c)) => c.iter().all(|c| !c.negated && c.criterion == Criterion::All),
+                BlockKind::Match(Err(_)) => false,
+            };
+            if !everyone {
+                return false;
+            }
+            at = block.parent;
+        }
+        true
     }
 
     fn block(&mut self, block: Block) -> BlockId {
@@ -479,6 +530,15 @@ impl<'a> Reader<'a> {
         });
         let mut current = top;
         let lines: Vec<&str> = text.lines().collect();
+        // For each line, whether the next line that is not a comment opens a block: one pass from the end.
+        let mut opens = vec![false; lines.len()];
+        let mut next = false;
+        for (slot, line) in opens.iter_mut().zip(&lines).rev() {
+            *slot = next;
+            if !line.trim().starts_with('#') {
+                next = lexer::split(line).ok().flatten().is_some_and(|l| l.key == "host" || l.key == "match");
+            }
+        }
         let mut comments: Vec<String> = Vec::new();
         let mut ignore_next = false;
         for (index, line) in lines.iter().enumerate() {
@@ -490,11 +550,7 @@ impl<'a> Reader<'a> {
             if let Some(comment) = trimmed.strip_prefix('#') {
                 if comment.contains(IGNORE_MARK) {
                     // Right above a block marks that block; anywhere else, the block it is in.
-                    let next = lines.iter().skip(index + 1).map(|l| l.trim()).find(|l| !l.starts_with('#'));
-                    let opens = next
-                        .and_then(|l| lexer::split(l).ok().flatten())
-                        .is_some_and(|l| l.key == "host" || l.key == "match");
-                    if opens {
+                    if opens.get(index) == Some(&true) {
                         ignore_next = true;
                     } else if let Some(b) = self.config.blocks.get_mut(current) {
                         b.ignored = true;
@@ -569,7 +625,7 @@ impl<'a> Reader<'a> {
         let key = directives::key_of(&line.key);
         match directives::lookup(&line.key) {
             None => {
-                let ignored = self.ignore_unknown.iter().any(|p| pattern::list(&line.key, p, true));
+                let ignored = self.ignore_unknown.as_ref().is_some_and(|p| pattern::list(&line.key, p, true));
                 let (severity, extra) = if ignored {
                     (Severity::Info, " (IgnoreUnknown names it)")
                 } else {
@@ -583,7 +639,14 @@ impl<'a> Reader<'a> {
                 self.diag(Severity::Info, Code::DeprecatedDirective, Some(at), msg);
             }
             Some(d) if d.name == "IgnoreUnknown" => {
-                self.ignore_unknown.extend(line.args.iter().map(|a| a.to_lowercase()));
+                if self.ignore_unknown.is_none() && self.for_everyone(block) {
+                    self.ignore_unknown = line.args.first().cloned();
+                }
+            }
+            // OpenSSH refuses the file for this, whichever host it is about.
+            Some(d) if d.name == "Port" && !line.args.first().is_some_and(|p| is_port(p)) => {
+                let msg = format!("Port {} is not a port number", super::clean(&line.raw));
+                self.diag(Severity::Error, Code::BadValue, Some(at), msg);
             }
             Some(_) => {}
         }
@@ -638,12 +701,15 @@ impl<'a> Reader<'a> {
             self.config.includes.push(record);
             return;
         }
-        let found = self.expand(&full, at, options.limits.folder_entries);
+        let Some(found) = self.expand(&full, at, options.limits) else {
+            self.config.includes.push(record);
+            return;
+        };
         if found.is_empty() {
             let msg = format!("{shown} matched no files");
             self.diag(Severity::Warning, Code::IncludeMissing, Some(at), msg);
             if let Some(parent) = full.parent().filter(|p| !pattern::has_glob(&p.to_string_lossy())) {
-                self.config.watched.insert(Watched::Folder(parent.to_path_buf()));
+                self.watch(Watched::Folder(parent.to_path_buf()));
             }
         }
         for path in found {
@@ -694,8 +760,9 @@ impl<'a> Reader<'a> {
             self.stopped = true;
             return false;
         }
-        self.config.watched.insert(Watched::File(path.to_path_buf()));
-        let (text, digest) = match read(path, options.limits.file_bytes) {
+        self.watch(Watched::File(path.to_path_buf()));
+        // The path that was checked, so a link changed since leads nowhere else.
+        let (text, digest) = match read(&canonical, options.limits.file_bytes) {
             Ok(read) => read,
             Err(e) => {
                 let code = match e {
@@ -737,8 +804,9 @@ impl<'a> Reader<'a> {
     }
 
     /// The files a path with wildcards names, sorted as `glob(3)` sorts them. Folders are only listed inside
-    /// the approved ones.
-    fn expand(&mut self, path: &Path, at: Location, most: usize) -> Vec<PathBuf> {
+    /// the approved ones. `None` when a folder could not be read or a limit was hit, which is reported: part
+    /// of the files would be a different configuration.
+    fn expand(&mut self, path: &Path, at: Location, limits: Limits) -> Option<Vec<PathBuf>> {
         let mut found = vec![PathBuf::new()];
         for part in path.components() {
             let word = part.as_os_str().to_string_lossy().into_owned();
@@ -748,19 +816,41 @@ impl<'a> Reader<'a> {
             }
             let mut next = Vec::new();
             for folder in found {
-                let allowed = std::fs::canonicalize(&folder).is_ok_and(|c| self.inside(&c));
-                if !allowed {
+                // A folder that is not there has no files, as for glob(3).
+                let Ok(canonical) = std::fs::canonicalize(&folder) else { continue };
+                if !self.inside(&canonical) {
                     let msg =
                         format!("{} was not listed: it is outside the approved folders", folder.display());
                     self.diag(Severity::Warning, Code::IncludeOutside, Some(at), msg);
                     continue;
                 }
-                self.config.watched.insert(Watched::Folder(folder.clone()));
-                let Ok(list) = std::fs::read_dir(&folder) else { continue };
-                for name in list.filter_map(|e| e.ok()).take(most).map(|e| e.file_name()) {
-                    if pattern::file_name(&word, &name.to_string_lossy()) {
-                        next.push(folder.join(name));
+                self.watch(Watched::Folder(folder.clone()));
+                if !canonical.is_dir() {
+                    continue;
+                }
+                let names = match names_in(&canonical, limits.folder_entries) {
+                    Ok(names) => names,
+                    Err(why) => {
+                        let msg = format!("{} could not be listed: {why}", folder.display());
+                        self.diag(Severity::Error, Code::Unreadable, Some(at), msg);
+                        return None;
                     }
+                };
+                self.looked = self.looked.saturating_add(names.len());
+                next.extend(
+                    names
+                        .iter()
+                        .filter(|n| pattern::file_name(&word, &n.to_string_lossy()))
+                        .map(|n| folder.join(n)),
+                );
+                if self.looked > limits.names {
+                    let msg = format!(
+                        "the wildcards of the includes look at more than {} names; the rest was not read",
+                        limits.names
+                    );
+                    self.diag(Severity::Error, Code::TooManyFiles, Some(at), msg);
+                    self.stopped = true;
+                    return None;
                 }
             }
             found = next;
@@ -768,7 +858,7 @@ impl<'a> Reader<'a> {
         let mut found: Vec<PathBuf> = found.into_iter().filter(|p| p.exists()).collect();
         found.sort_by(|a, b| a.to_string_lossy().as_bytes().cmp(b.to_string_lossy().as_bytes()));
         found.dedup();
-        found
+        Some(found)
     }
 }
 
@@ -792,6 +882,22 @@ fn plain(path: &Path) -> Option<PathBuf> {
     Some(out)
 }
 
+/// The names in a folder, or why not all of them could be read.
+fn names_in(folder: &Path, most: usize) -> Result<Vec<std::ffi::OsString>, String> {
+    let mut out = Vec::new();
+    for entry in std::fs::read_dir(folder).map_err(|e| e.to_string())? {
+        if out.len() >= most {
+            return Err(format!("it holds more than {most} names"));
+        }
+        out.push(entry.map_err(|e| e.to_string())?.file_name());
+    }
+    Ok(out)
+}
+
+fn is_port(text: &str) -> bool {
+    text.parse::<u16>().is_ok_and(|p| p > 0)
+}
+
 /// A `Match` line's conditions, as `match_cfg_line` reads them.
 fn conditions(args: &[String]) -> Result<Vec<Condition>, String> {
     let mut out = Vec::new();
@@ -801,13 +907,19 @@ fn conditions(args: &[String]) -> Result<Vec<Condition>, String> {
             Some(rest) => (true, rest),
             None => (false, word.as_str()),
         };
+        // The value may follow after `=` in the same word.
+        let (name, inline) = match name.split_once('=') {
+            Some((name, value)) => (name, Some(value.to_string()).filter(|v| !v.is_empty())),
+            None => (name, None),
+        };
         let name = name.to_lowercase();
         let criterion = match name.as_str() {
             "all" => Criterion::All,
             "canonical" => Criterion::Canonical,
             "final" => Criterion::Final,
             _ => {
-                let arg = words.next().ok_or_else(|| format!("{name} needs a value"))?.clone();
+                let arg = inline.or_else(|| words.next().cloned());
+                let arg = arg.ok_or_else(|| format!("{name} needs a value"))?;
                 match name.as_str() {
                     "exec" => Criterion::Exec(arg),
                     "localnetwork" => Criterion::LocalNetwork(arg),
@@ -828,11 +940,9 @@ fn conditions(args: &[String]) -> Result<Vec<Condition>, String> {
     if out.is_empty() {
         return Err("it has no conditions".into());
     }
-    let all = out.iter().any(|c| c.criterion == Criterion::All);
-    let only_passes =
-        out.iter().all(|c| matches!(c.criterion, Criterion::All | Criterion::Canonical | Criterion::Final));
-    if all && !only_passes {
-        return Err("all cannot be combined with other conditions".into());
+    // OpenSSH reads nothing after `all`, and refuses the line if there is something.
+    if out.iter().rev().skip(1).any(|c| c.criterion == Criterion::All) {
+        return Err("nothing may follow all".into());
     }
     Ok(out)
 }

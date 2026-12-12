@@ -2,6 +2,7 @@
 //! What enterprise policy does to a resolved configuration. Policy only tightens: a configuration file can
 //! never turn on something an organisation turned off (ADR 0004 M3, AGENTS.md).
 
+use super::pattern;
 use super::resolve::{Effective, Setting};
 use shellglow_policy::Resolved;
 
@@ -104,7 +105,7 @@ impl Restrictions {
 }
 
 /// SHA-1 and CBC: what `ssh.allow_legacy_algorithms` is about.
-fn is_legacy(name: &str) -> bool {
+pub(super) fn is_legacy(name: &str) -> bool {
     name.ends_with("-sha1") || name.ends_with("-cbc") || name == "ssh-rsa"
 }
 
@@ -140,8 +141,10 @@ fn algorithms(s: &Setting, policy: &'static str, allowed: Option<&Vec<String>>) 
         return None;
     }
     let names = list.trim_start_matches(['+', '^']).split(',');
-    let refused: Vec<String> =
-        names.filter(|n| !n.is_empty() && !allowed.iter().any(|a| a == n)).map(str::to_string).collect();
+    let refused: Vec<String> = names
+        .filter(|n| !n.is_empty() && !allowed.iter().any(|a| pattern::wildcard(n, a)))
+        .map(str::to_string)
+        .collect();
     if refused.is_empty() {
         return None;
     }
@@ -153,11 +156,12 @@ impl Effective {
     /// Mark what policy restricts and what needs a person's confirmation.
     pub fn apply_policy(&mut self, r: &Restrictions) {
         let permit = self.value("permitlocalcommand").is_some_and(yes);
+        let x11 = self.value("forwardx11").is_some_and(yes);
         for s in &mut self.settings {
             if s.values.is_empty() || s.is_default() {
                 continue;
             }
-            let executable = s.is_executable() && meaningful(s, permit);
+            let executable = s.is_executable() && meaningful(s, permit, x11);
             s.needs_confirmation = executable && r.local_commands == CommandRule::Ask;
             s.restriction = match s.key.as_str() {
                 _ if executable && r.local_commands == CommandRule::Off => restriction(
@@ -218,9 +222,11 @@ impl Effective {
 }
 
 /// Whether an executable directive would do anything: not `none`, and `LocalCommand` only with
-/// `PermitLocalCommand yes`.
-fn meaningful(s: &Setting, permit_local_command: bool) -> bool {
-    !s.first().eq_ignore_ascii_case("none") && (s.key != "localcommand" || permit_local_command)
+/// `PermitLocalCommand yes`, and `XAuthLocation` only with `ForwardX11 yes`.
+fn meaningful(s: &Setting, permit_local_command: bool, x11: bool) -> bool {
+    !s.first().eq_ignore_ascii_case("none")
+        && (s.key != "localcommand" || permit_local_command)
+        && (s.key != "xauthlocation" || x11)
 }
 
 fn forwards(s: &Setting, r: &Restrictions) -> Option<Restriction> {

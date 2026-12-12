@@ -246,7 +246,7 @@ fn unicode_folders_and_names() {
 fn windows_absolute_paths_are_followed_inside_the_approved_folders() {
     let f = Folder::new("windows");
     let inner = f.write(".ssh/inner.conf", "Host inner\n");
-    f.write(".ssh/config", format!("Include {}\n", inner.display()));
+    f.write(".ssh/config", format!("Include \"{}\"\n", inner.display().to_string().replace('\\', "\\\\")));
     assert_eq!(f.load().unwrap().declared()[0].name, "inner");
 }
 
@@ -434,6 +434,7 @@ fn ssh_g(ssh: &Path, config: &Path, host: &str) -> Option<Vec<(String, String)>>
         .output()
         .ok()?;
     if !out.status.success() {
+        eprintln!("{}", String::from_utf8_lossy(&out.stderr));
         return None;
     }
     let text = String::from_utf8_lossy(&out.stdout).into_owned();
@@ -457,8 +458,7 @@ fn resolution_agrees_with_ssh_g() {
         ["alpha", "beta", "beta-alias", "x.lab", "gamma.lab", "delta", "epsilon", "Upper", "upper", "other"]
     {
         let Some(theirs) = ssh_g(&client.program, &path, host) else {
-            eprintln!("ssh -G failed for {host}; not compared");
-            continue;
+            panic!("ssh -G failed for {host}");
         };
         compared += 1;
         let get = |key: &str| -> Vec<String> {
@@ -497,7 +497,7 @@ fn the_system_client_reads_a_plan_as_meant_for_the_host_and_its_jump_host() {
     let auth = system::Authorisation { run_local_commands: true };
     let written = |name: &str| {
         let e = of(name);
-        let plan = system::plan(&e, &system::jumps(&e, of), &rules, auth, None).unwrap();
+        let plan = system::plan(&e, &system::jumps(&e, |r| of(&r.host)), &rules, auth, None).unwrap();
         plan.write_config(&std::env::temp_dir()).unwrap()
     };
     let file = written("web");
@@ -554,5 +554,124 @@ fn the_documented_matrix_is_the_catalogue() {
         std::fs::write(&path, &wanted).unwrap();
     } else {
         assert!(text == wanted, "run this test with SHELLGLOW_WRITE_DOCS=1 to refresh the matrix");
+    }
+}
+
+// ---- findings from review ----
+
+#[test]
+fn a_wildcard_that_cannot_be_read_whole_is_an_error_not_a_part() {
+    let f = Folder::new("wildcards");
+    for i in 0..5 {
+        f.write(&format!(".ssh/conf.d/{i}.conf"), format!("Host h{i}\n"));
+    }
+    let path = f.write(".ssh/config", "Include conf.d/*.conf\nHost last\n");
+    let with = |limits: Limits| {
+        Config::load(&path, &LoadOptions { limits, ..LoadOptions::user(&f.0) })
+            .map(|c| (c.has_errors(), c.declared().iter().filter(|d| d.name.starts_with('h')).count()))
+    };
+    assert_eq!(with(Limits::default()).unwrap(), (false, 5));
+    assert_eq!(with(Limits { folder_entries: 3, ..Limits::default() }).unwrap(), (true, 0));
+    assert_eq!(with(Limits { names: 3, ..Limits::default() }).unwrap(), (true, 0));
+    assert!(with(Limits { total_bytes: 1, ..Limits::default() }).is_err());
+}
+
+#[test]
+fn a_source_keeps_names_apart_and_finds_the_declaration_that_applies() {
+    let f = Folder::new("names");
+    f.write(".ssh/off.conf", "Host build\n HostName wrong.example\n");
+    f.write(
+        ".ssh/config",
+        "Match originalhost nobody\n Include off.conf\nHost build\n HostName right.example\n\
+         Host Build\n HostName upper.example\n",
+    );
+    let mut source = LocalSource::user(&f.0, cx(&f.0));
+    source.refresh();
+    let build = source.host("build").unwrap();
+    assert_eq!((build.effective.hostname(), build.line), ("right.example", 3));
+    assert_eq!(source.host("Build").unwrap().effective.hostname(), "upper.example");
+    // A mark changes what is offered, so it is a change; a moved line is not.
+    f.write(".ssh/config", "# a note\n\nHost build\n HostName right.example\n");
+    assert!(source.refresh().modified.is_empty());
+    f.write(".ssh/config", "Host build # shellglow:ignore\n HostName right.example\n");
+    assert_eq!(source.refresh().modified, ["build"]);
+}
+
+#[test]
+fn a_refused_reading_is_not_tried_again_and_recovery_is_told() {
+    let f = Folder::new("recovery");
+    f.write(".ssh/config", "Host a\n Port 2222\n");
+    let mut source = LocalSource::user(&f.0, cx(&f.0));
+    source.refresh();
+    f.write(".ssh/config", "Host a\n Port 70000\n");
+    assert!(source.changed_on_disk());
+    assert!(source.refresh().kept_previous);
+    assert_eq!(source.host("a").unwrap().effective.port(), 2222);
+    assert!(!source.changed_on_disk(), "the same refused files would be read forever");
+    f.write(".ssh/config", "Host a\n Port 2222\n");
+    let back = source.refresh();
+    assert!(back.recovered && back.is_empty() && back.error.is_none());
+    assert!(!source.refresh().recovered);
+}
+
+#[test]
+fn an_imported_host_from_an_included_file_is_present_not_a_clash() {
+    let f = Folder::new("included");
+    f.write(".ssh/conf.d/team.conf", "Host team\n HostName team.example\n");
+    f.write(".ssh/config", "Include conf.d/*.conf\n");
+    let found = import_ssh_config_from(&f.load().unwrap(), &cx(&f.0));
+    let mut source = LocalSource::user(&f.0, cx(&f.0));
+    source.refresh();
+    let r = source.reconcile(&found.hosts);
+    assert_eq!((r.present.len(), r.new.len(), r.clashes.len()), (1, 0, 0), "{r:?}");
+    f.write(".ssh/config", "Host other\n");
+    source.refresh();
+    assert_eq!(source.reconcile(&found.hosts).orphaned.len(), 1);
+}
+
+#[test]
+fn an_import_fills_in_key_paths_and_keeps_no_key_itself() {
+    let text = "Host a\n HostName a.example\n User alice\n IdentityFile ~/.ssh/%r\n IdentityFile ~/.ssh/second\n \
+                IdentityFile \"-----BEGIN OPENSSH PRIVATE KEY----- c2VjcmV0\"\n IPQoS lowdelay\n \
+                LocalCommand /home/alice/run\n\
+                Host build # shellglow:ignore\nHost build\n HostName b.example\n";
+    let home = Path::new("/home/alice");
+    let found = import_ssh_config_from(&Config::parse_text(text, "config"), &cx(home));
+    assert_eq!(found.keys[0].path.as_deref(), Some("/home/alice/.ssh/alice"));
+    assert_eq!(found.hosts.len(), 2, "a marked block hides only itself");
+    let kept = format!("{:?}", found.hosts[0].extra);
+    assert!(kept.contains("second") && !kept.contains("c2VjcmV0"), "{kept}");
+    assert!(found.warnings.iter().any(|w| w.contains("private key")), "{:?}", found.warnings);
+
+    // Shared without secrets: no key files, programs or source paths; the rest stays.
+    let mut bundle = Bundle { hosts: found.hosts.clone(), ..Bundle::default() };
+    bundle.strip_personal(shellglow_core::export::Strip { secrets: true, usernames: false });
+    let shared = format!("{:?}", bundle.hosts[0].extra);
+    assert!(shared.contains("IPQoS"), "{shared}");
+    for gone in ["second", "LocalCommand", "ssh_config.source", "ssh_config.root"] {
+        assert!(!shared.contains(gone), "{gone}: {shared}");
+    }
+
+    // A host that is already here gains what was kept.
+    let here = Host { label: "a".into(), address: "a.example".into(), ..found.hosts[0].clone() };
+    let mut all = Bundle { hosts: vec![Host { extra: Default::default(), ..here }], ..Bundle::default() };
+    shellglow_core::import::merge(&mut all, found);
+    assert!(all.hosts[0].extra.get(PRESERVED).is_some_and(|p| p.contains("IPQoS")), "{:?}", all.hosts[0]);
+}
+
+#[test]
+fn every_program_an_import_would_run_is_named_first() {
+    // More other warnings than are kept.
+    let mut text = "Bogus\n".repeat(600);
+    for i in 0..600 {
+        text += &format!("Host h{i}\n HostName h{i}.example\n ForwardAgent yes\n ProxyCommand run-{i} %h\n");
+    }
+    let found = shellglow_core::import::vet(import_ssh_config_from(
+        &Config::parse_text(&text, "c"),
+        &cx(Path::new("/h")),
+    ));
+    assert_eq!(found.hosts.len(), 600);
+    for i in 0..600 {
+        assert!(found.warnings[i].contains(&format!("run-{i} ")), "{}", found.warnings[i]);
     }
 }

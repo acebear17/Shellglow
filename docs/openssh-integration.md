@@ -31,21 +31,21 @@ for s in &e.settings {
 `Core::openssh_user_source` returns `None` when `ssh_config.local_source` is `off`. Otherwise it returns a source that hasn't been read yet:
 
 1. Call `refresh`. It returns the names added, removed and modified, and its diagnostics.
-2. If `Core::openssh_watch` is true, share the source in an `Arc<Mutex<_>>` and call `watch`. Dropping the receiver stops it.
+2. If `Core::openssh_watch` is true, share the source in an `Arc<Mutex<_>>` and call `watch`. Dropping the receiver stops it. It also sends when a source that failed can be read again (`Changes::recovered`).
 3. Call `set_restrictions` again when settings change.
 
 A reading OpenSSH would refuse doesn't replace the last valid one: `Changes::kept_previous` and `SourceStatus::using_previous` say so. `refresh` reads files, so call it off the UI thread.
 
-`reconcile` compares the list with saved hosts and changes nothing. Saved hosts belong to a source only when their `ssh_config.source` says so; a host with the same name that someone made by hand is a clash, never a match. Don't delete an `orphaned` host without asking.
+`reconcile` compares the list with saved hosts and changes nothing. Saved hosts belong to a source only when their `ssh_config.root` says so (`ssh_config.source` is the file that declares them, which may be an included one); a host with the same name that someone made by hand is a clash, never a match. Don't delete an `orphaned` host without asking.
 
 ## Use the system client
 
 Nothing starts it yet. The session layer that does must:
 
 1. Check that the protocol is allowed, as for any session, and that the person chose this transport for the host. Never fall back to it or from it.
-2. Resolve the host, then its jump hosts with `system::jumps`.
+2. Resolve the host, then its jump hosts with `system::jumps`, passing each request on as given: it carries the user and port of the hop.
 3. Call `system::plan`. On `Refusal::NeedsConfirmation`, show the commands themselves and ask.
-4. Write the file with `Plan::write_config` and keep the guard until the process ends, because jump hosts read it later.
+4. Write the file with `Plan::write_config` into a folder only this user can read, and keep the guard until the process ends, because jump hosts read it later.
 5. Start the program in a pseudo-terminal with `Plan::args`. `ssh` asks for passwords there. Don't answer for it and don't pass a secret in arguments or the environment.
 6. To cancel, end the process and the processes it started, then drop the guard.
 

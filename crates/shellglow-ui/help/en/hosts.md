@@ -242,7 +242,7 @@ Shellglow reads the file and shows **This is what was found** before anything is
 
 **Passwords are never imported.** You type them the first time you connect.
 
-An OpenSSH config is read with the files it includes from your .ssh folder and the system SSH folder. Nothing in it runs while it is read. If a host starts a program on this computer when you connect (ProxyCommand), the command is shown before you import it. Your organisation can stop such programs. Shellglow never changes your SSH files.
+**Read from this computer** also reads the files your OpenSSH config includes from your .ssh folder and the system SSH folder. If you choose a config file instead, the files it includes are named, not read. Nothing in it runs while it is read. If a host starts a program on this computer when you connect (ProxyCommand), the command is shown before you import it. Your organisation can stop such programs. Shellglow never changes your SSH files.
 
 #### Exporting
 

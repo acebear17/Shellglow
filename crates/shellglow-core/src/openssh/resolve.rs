@@ -9,7 +9,7 @@ use super::expand::{self, TokenValues};
 use super::load::{BlockId, BlockKind, Code, Config, Criterion, Diagnostic, Entry, Item, Location, Severity};
 use super::pattern;
 use super::policy::Restriction;
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 
 /// What is asked for: the name typed after `ssh`, and what a command line would say.
@@ -214,6 +214,7 @@ pub fn resolve(config: &Config, request: &Request, cx: &Context, mode: Mode) -> 
         mode,
         out: Effective { host: request.host.clone(), ..Effective::default() },
         index: HashMap::new(),
+        done: HashSet::new(),
     };
     if let Some(user) = &request.user {
         r.set_from_request("user", user);
@@ -259,6 +260,8 @@ struct Resolver<'a> {
     mode: Mode,
     out: Effective,
     index: HashMap<String, usize>,
+    /// Lines already applied.
+    done: HashSet<Location>,
 }
 
 impl Resolver<'_> {
@@ -287,12 +290,13 @@ impl Resolver<'_> {
     }
 
     /// The host name `Match host` compares: `HostName` so far with `%h` filled in, else the name given.
+    /// `%h` is always the name asked for: in the final pass, the name given already went through `HostName`.
     fn current_host(&self, host: &str) -> String {
         match self.first_raw("hostname") {
             Some(name) => expand::percent(
                 name,
                 Tokens::Host,
-                &TokenValues { host: Some(host.to_string()), ..TokenValues::default() },
+                &TokenValues { host: Some(self.request.host.clone()), ..TokenValues::default() },
             )
             .unwrap_or_else(|_| name.to_string()),
             None => host.to_string(),
@@ -429,6 +433,10 @@ impl Resolver<'_> {
     }
 
     fn apply(&mut self, entry: &Entry, pass: Pass, inherited: bool) {
+        // The second pass reads the same lines again: one line counts once, even if its value is gone since.
+        if !self.done.insert(entry.at) {
+            return;
+        }
         let place = Place {
             file: self.config.path(entry.at.file).map(PathBuf::from).unwrap_or_default(),
             line: entry.at.line,
@@ -439,13 +447,6 @@ impl Resolver<'_> {
         let value = Value::new(entry.args.clone(), entry.raw.clone(), Origin::Config(place));
         let key = entry.key.as_str();
         let directive = directives::lookup(key);
-        // The second pass reads the same lines again: one line counts once.
-        if let Some(&i) = self.index.get(key)
-            && let Some(s) = self.out.settings.get(i)
-            && s.values.iter().chain(&s.overridden).any(|v| v.at().is_some() && v.at() == value.at())
-        {
-            return;
-        }
         if key == "port" && entry.args.first().is_none_or(|p| !p.parse::<u16>().is_ok_and(|p| p > 0)) {
             let at = Some(entry.at.line);
             self.out.diagnostics.push(Diagnostic {
@@ -603,10 +604,10 @@ impl Resolver<'_> {
 
 /// Add a line to a directive that adds up: the same value twice counts once, and `SendEnv -NAME` takes
 /// earlier names away.
-fn add(s: &mut Setting, value: Value) {
+fn add(s: &mut Setting, mut value: Value) {
     if s.key == "sendenv" {
-        let (remove, keep): (Vec<&String>, Vec<&String>) =
-            value.args.iter().partition(|a| a.starts_with('-'));
+        let (remove, keep): (Vec<String>, Vec<String>) =
+            value.args.iter().cloned().partition(|a| a.starts_with('-'));
         for pattern in remove.iter().map(|a| a.trim_start_matches('-')) {
             for v in &mut s.values {
                 v.args.retain(|a| !pattern::wildcard(pattern, a));
@@ -617,6 +618,8 @@ fn add(s: &mut Setting, value: Value) {
         if keep.is_empty() {
             return;
         }
+        value.expanded.clone_from(&keep);
+        value.args = keep;
     }
     // More than any host needs; it also keeps looking for doubles quick.
     const MOST: usize = 256;

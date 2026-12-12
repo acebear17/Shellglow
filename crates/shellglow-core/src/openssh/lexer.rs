@@ -32,8 +32,8 @@ pub fn split(line: &str) -> Result<Option<Line>, LexError> {
     if line.is_empty() || line.starts_with('#') {
         return Ok(None);
     }
-    // The keyword ends at white space, a quote or `=`; then white space and at most one `=` are skipped.
-    let end = line.find([' ', '\t', '=', '"', '\'']).unwrap_or(line.len());
+    // The keyword ends at white space or `=` (a quote is part of it, and makes it no keyword at all); then white space and at most one `=` are skipped.
+    let end = line.find([' ', '\t', '=']).unwrap_or(line.len());
     let (name, rest) = line.split_at_checked(end).unwrap_or((line, ""));
     if name.is_empty() {
         // A line that starts with `=` or a quote has no keyword OpenSSH can read.
@@ -80,7 +80,7 @@ pub fn argv_split(text: &str) -> Result<Vec<String>, LexError> {
             };
             match (c, quote) {
                 ('\\', _) => match chars.get(i + 1) {
-                    Some(&n) if n == '\'' || n == '"' || n == '\\' || (quote.is_none() && n == ' ') => {
+                    Some(&n) if escapes(n, quote.is_some()) => {
                         arg.push(n);
                         i += 1;
                     }
@@ -98,19 +98,25 @@ pub fn argv_split(text: &str) -> Result<Vec<String>, LexError> {
     Ok(out)
 }
 
+/// Whether a backslash before `next` stands for `next` itself.
+fn escapes(next: char, quoted: bool) -> bool {
+    matches!(next, '\'' | '"' | '\\') || (!quoted && next == ' ')
+}
+
 /// The arguments as written, up to a `#` that starts a word outside quotes.
 fn without_comment(text: &str) -> String {
     let mut quote: Option<char> = None;
     let mut previous_blank = true;
     let mut escaped = false;
-    for (at, c) in text.char_indices() {
+    let mut chars = text.char_indices().peekable();
+    while let Some((at, c)) = chars.next() {
         if escaped {
             escaped = false;
             previous_blank = false;
             continue;
         }
         match (c, quote) {
-            ('\\', _) => escaped = true,
+            ('\\', _) => escaped = chars.peek().is_some_and(|(_, n)| escapes(*n, quote.is_some())),
             ('#', None) if previous_blank => return text.get(..at).unwrap_or(text).trim_end().to_string(),
             ('"' | '\'', None) => quote = Some(c),
             (c, Some(q)) if c == q => quote = None,

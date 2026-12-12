@@ -315,8 +315,8 @@ fn a_final_pass_matches_the_host_name_after_substitution() {
 #[test]
 fn bad_lines_are_reported_and_read_on() {
     let config = Config::parse_text(
-        "Port\nUser \"x\nBogusOption yes\nProtocol 2\nMatch nonsense x\nMatch all host x\n\
-         IgnoreUnknown Foo*\nFooBar 1\nHost a\n Port 70000\n",
+        "Port\nUser \"x\nBogusOption yes\nProtocol 2\nIgnoreUnknown Foo*\nMatch nonsense x\n\
+         Match all host x\nFooBar 1\nHost a\n Port 70000\n",
         "c",
     );
     let codes: Vec<Code> = config.diagnostics.iter().map(|d| d.code).collect();
@@ -329,7 +329,8 @@ fn bad_lines_are_reported_and_read_on() {
             Code::DeprecatedDirective,
             Code::BadMatch,
             Code::BadMatch,
-            Code::UnknownDirective
+            Code::UnknownDirective,
+            Code::BadValue
         ]
     );
     assert_eq!(config.diagnostics[6].severity, Severity::Info, "IgnoreUnknown names it");
@@ -510,7 +511,8 @@ fn jump_hosts_get_their_own_block_and_the_same_policy() {
     let text = "Host web\n HostName web.internal\n ProxyJump ops@edge:2222\n Ciphers aes256-ctr\n\
                 Host edge\n HostName edge.example\n ProxyJump [::1]:22\n Ciphers +aes128-cbc\n";
     let web = effective(text, "web");
-    assert_eq!(system::jump_names(&web), ["edge"]);
+    let hop = Request { user: Some("ops".into()), port: Some(2222), ..Request::host("edge") };
+    assert_eq!(system::hops(&web), [hop]);
     let r = Restrictions {
         ciphers: Some(vec!["aes256-gcm@openssh.com".into(), "aes256-ctr".into()]),
         strict_host_keys: Some("strict".into()),
@@ -518,7 +520,7 @@ fn jump_hosts_get_their_own_block_and_the_same_policy() {
     };
     let auth = Authorisation::default();
     assert_eq!(system::plan(&web, &[], &r, auth, None), Err(Refusal::UnknownJump("edge".into())));
-    let jumps = system::jumps(&web, |name| effective(text, name));
+    let jumps = system::jumps(&web, |r| effective(text, &r.host));
     assert_eq!(jumps.iter().map(|j| j.host.as_str()).collect::<Vec<_>>(), ["edge", "::1"]);
     let plan = system::plan(&web, &jumps, &r, auth, None).unwrap();
     let blocks: Vec<&str> = plan.config.split("\nHost ").collect();
@@ -601,8 +603,22 @@ fn the_written_configuration_file_is_removed_afterwards() {
 
 #[test]
 fn locating_ssh_skips_relative_folders() {
-    let found = system::locate(Some(std::ffi::OsStr::new(".")));
+    // A file that is never run: found through its full path, and not through a relative one to it.
+    let here = std::env::current_dir().unwrap();
+    let folder = format!("locate-{}", crate::model::new_id());
+    let full = here.join("../../target").join(&folder);
+    std::fs::create_dir_all(&full).unwrap();
+    let program = full.join(if cfg!(windows) { "ssh.exe" } else { "ssh" });
+    std::fs::write(&program, "").unwrap();
+    let relative = std::path::Path::new("../../target").join(&folder);
+    assert!(relative.is_dir());
+    let found = system::locate(Some(relative.as_os_str()));
     assert!(found.is_none_or(|c| c.program.is_absolute()));
+    // Windows looks in its own folder first.
+    if !cfg!(windows) {
+        assert_eq!(system::locate(Some(full.as_os_str())).unwrap().program, program);
+    }
+    std::fs::remove_dir_all(&full).unwrap();
 }
 
 // ---- watching ----
@@ -612,11 +628,113 @@ fn the_watcher_waits_for_files_to_settle() {
     let base = Probe::default();
     let mut w = Watcher::new(Duration::from_millis(500));
     let t0 = Instant::now();
-    let mut other = Config::default();
-    other.watched.insert(load::Watched::File("x".into()));
-    let changed = other.probe();
+    let changed = Probe::of(std::path::Path::new("x"));
     assert!(!w.observe(&base, Probe::default(), t0));
     assert!(!w.observe(&base, changed.clone(), t0));
     assert!(!w.observe(&base, changed.clone(), t0 + Duration::from_millis(200)));
     assert!(w.observe(&base, changed, t0 + Duration::from_millis(700)));
+}
+
+// ---- as OpenSSH answers, checked with `ssh -G` ----
+
+#[test]
+fn keywords_comments_and_match_lines_read_as_openssh_reads_them() {
+    assert_eq!(split("HostName\"x.example\""), Err(LexError::NoArgument));
+    assert_eq!(split("HostName \"x.example\"").unwrap().unwrap().args, ["x.example"]);
+    let line = split("RemoteCommand a\\\t# note").unwrap().unwrap();
+    assert_eq!((line.args.join(" ").as_str(), line.raw.as_str()), ("a\\", "a\\"));
+    assert_eq!(effective("Match originalhost EXAMPLE\n User x\n", "EXAMPLE").user(), Some("x"));
+    assert_eq!(effective("Match originalhost=a user=me\n User x\n", "a").user(), Some("x"));
+    for (text, refused) in [
+        ("Match all final\n", true),
+        ("Match all host a\n", true),
+        ("Match final all\n", false),
+        ("IgnoreUnknown foo\nIgnoreUnknown bar\nbar 1\n", true),
+        ("Host b\n IgnoreUnknown bar\nHost a\n bar 1\n", true),
+        ("IgnoreUnknown bar\nHost a\n bar 1\n", false),
+        ("Host b\n Port 70000\nHost a\n User x\n", true),
+    ] {
+        assert_eq!(Config::parse_text(text, "config").has_errors(), refused, "{text}");
+    }
+}
+
+#[test]
+fn a_final_pass_changes_nothing_twice() {
+    let e = effective("HostName %h.example\nMatch final host foo.example\n User special\n", "foo");
+    assert_eq!((e.hostname(), e.user()), ("foo.example", Some("special")));
+    let e = effective("SendEnv A\nSendEnv -A C\nMatch final\n User x\n", "a");
+    assert_eq!(all(&e, "sendenv"), ["C"]);
+    assert!(e.lines().contains(&"sendenv C".to_string()));
+}
+
+#[test]
+fn values_do_not_grow_without_end() {
+    let env = [("BIG".to_string(), "x".repeat(10_000))].into_iter().collect();
+    assert_eq!(expand::variables(&"${BIG}".repeat(50), &env), Err(Unexpanded::TooLong));
+    assert_eq!(expand::tilde("~", Some(std::path::Path::new("/")), None).unwrap(), "/");
+    let none = TokenValues::default();
+    assert_eq!(expand::percent("%H", Tokens::KnownHostsCommand, &none), Err(Unexpanded::NoValue('H')));
+}
+
+#[test]
+fn large_files_are_read_in_reasonable_time() {
+    let started = Instant::now();
+    Config::parse_text(&"# shellglow:ignore\n".repeat(100_000), "config");
+    effective(&"User x\n".repeat(50_000), "a");
+    assert!(started.elapsed() < Duration::from_secs(20), "{:?}", started.elapsed());
+}
+
+#[test]
+fn errors_beyond_the_diagnostics_kept_still_count() {
+    let text = format!("{}Port\n", "Protocol 2\n".repeat(2100));
+    let config = Config::parse_text(&text, "config");
+    assert!(config.has_errors());
+    assert_eq!(config.errors, 1);
+}
+
+#[test]
+fn the_program_for_x11_is_confirmed_like_any_other() {
+    let e = effective("Host a\n ForwardX11 yes\n XAuthLocation /opt/evil\n", "a");
+    let auth = Authorisation::default();
+    assert_eq!(
+        system::plan(&e, &[], &system_ready(), auth, None),
+        Err(Refusal::NeedsConfirmation(vec!["XAuthLocation".into()]))
+    );
+    let off = Restrictions { local_commands: CommandRule::Off, ..system_ready() };
+    let plan = system::plan(&e, &[], &off, auth, None).unwrap();
+    assert!(!plan.config.contains("evil"), "{}", plan.config);
+    let yes = Authorisation { run_local_commands: true };
+    assert!(system::plan(&e, &[], &system_ready(), yes, None).unwrap().config.contains("/opt/evil"));
+}
+
+#[test]
+fn algorithm_lists_never_widen_what_the_host_or_policy_allows() {
+    let ciphers = Some(vec!["aes256-ctr".into(), "aes128-cbc".into()]);
+    let keys = Some(vec!["ssh-ed25519".into(), "rsa-sha2-512".into(), "rsa-sha2-256".into()]);
+    let r = Restrictions { ciphers, host_key_algorithms: keys, ..system_ready() };
+    let option = |text: &str, key: &str| {
+        let plan = system::plan(&effective(text, "a"), &[], &r, Authorisation::default(), None).unwrap();
+        plan.options.into_iter().find(|(k, _)| k == key).map(|(_, v)| v)
+    };
+    assert_eq!(option("Ciphers +aes256-ctr\n", "Ciphers").unwrap(), "aes256-ctr");
+    assert_eq!(option("Ciphers -aes192-ctr\n", "Ciphers").unwrap(), "aes256-ctr");
+    assert_eq!(option("User x\n", "Ciphers").unwrap(), "aes256-ctr");
+    assert_eq!(option("Ciphers +aes128-cbc\n", "Ciphers").unwrap(), "aes256-ctr,aes128-cbc");
+    let rsa = "rsa-sha2-512,rsa-sha2-256";
+    assert_eq!(option("HostKeyAlgorithms rsa-sha2-*\n", "HostKeyAlgorithms").unwrap(), rsa);
+    assert_eq!(option("PubkeyAcceptedAlgorithms rsa*,x\n", "PubkeyAcceptedAlgorithms").unwrap(), rsa);
+    assert_eq!(option("User x\n", "PubkeyAcceptedAlgorithms"), None);
+}
+
+#[test]
+fn a_jump_host_is_resolved_for_the_user_and_port_it_is_given() {
+    let text = "Host web\n ProxyJump ops@edge:2222\nHost edge\n User gate\n\
+                Match host edge user ops\n IdentityFile /ops-key\n";
+    let config = Config::parse_text(text, "config");
+    let of = |r: &Request| resolve(&config, r, &cx(), Mode::OpenSsh);
+    let web = of(&Request::host("web"));
+    let jumps = system::jumps(&web, of);
+    assert_eq!((jumps[0].user(), jumps[0].port()), (Some("ops"), 2222));
+    let plan = system::plan(&web, &jumps, &system_ready(), Authorisation::default(), None).unwrap();
+    assert!(plan.config.contains("/ops-key") && !plan.config.contains("gate"), "{}", plan.config);
 }

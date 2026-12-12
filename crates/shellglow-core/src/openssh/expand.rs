@@ -90,6 +90,8 @@ pub enum Unexpanded {
     NoVariable(String),
     /// `${` without `}`.
     Unclosed,
+    /// The result would be longer than any real value.
+    TooLong,
     /// `~user` for a user other than the signed-in one, or no home folder.
     Tilde,
 }
@@ -102,9 +104,18 @@ impl std::fmt::Display for Unexpanded {
             Unexpanded::Dangling => write!(f, "a % ends the value"),
             Unexpanded::NoVariable(name) => write!(f, "the environment variable {name} is not set"),
             Unexpanded::Unclosed => write!(f, "${{ is never closed"),
+            Unexpanded::TooLong => write!(f, "it is too long once expanded"),
             Unexpanded::Tilde => write!(f, "~ could not be expanded"),
         }
     }
+}
+
+/// The longest a value may grow to, in bytes: a short line naming one long variable many times could
+/// otherwise fill the memory.
+const LONGEST: usize = 64 * 1024;
+
+fn fits(out: &str, more: &str) -> Result<(), Unexpanded> {
+    if out.len().saturating_add(more.len()) > LONGEST { Err(Unexpanded::TooLong) } else { Ok(()) }
 }
 
 /// `%` tokens. On a problem the text comes back as written, with the reason.
@@ -120,16 +131,26 @@ pub fn percent(text: &str, allowed: Tokens, values: &TokenValues) -> Result<Stri
             None => return Err(Unexpanded::Dangling),
             Some('%') => out.push('%'),
             Some(token) => match values.value(token, allowed) {
-                Ok(Some(v)) => out.push_str(&v),
-                Ok(None) => return Err(Unexpanded::NoValue(token)),
-                Err(()) if token == 'T' && allowed == Tokens::LocalCommand => {
-                    return Err(Unexpanded::NoValue('T'));
+                Ok(Some(v)) => {
+                    fits(&out, &v)?;
+                    out.push_str(&v);
                 }
+                Ok(None) => return Err(Unexpanded::NoValue(token)),
+                Err(()) if later(token, allowed) => return Err(Unexpanded::NoValue(token)),
                 Err(()) => return Err(Unexpanded::UnknownToken(token)),
             },
         }
     }
     Ok(out)
+}
+
+/// Tokens a directive accepts whose values exist only while connecting.
+fn later(token: char, allowed: Tokens) -> bool {
+    match allowed {
+        Tokens::LocalCommand => token == 'T',
+        Tokens::KnownHostsCommand => matches!(token, 'f' | 'H' | 'I' | 'K' | 't'),
+        _ => false,
+    }
 }
 
 /// `${NAME}` from the environment given.
@@ -142,6 +163,7 @@ pub fn variables(text: &str, env: &BTreeMap<String, String>) -> Result<String, U
         let end = after.find('}').ok_or(Unexpanded::Unclosed)?;
         let name = after.get(..end).unwrap_or_default();
         let value = env.get(name).ok_or_else(|| Unexpanded::NoVariable(name.to_string()))?;
+        fits(&out, value)?;
         out.push_str(value);
         rest = after.get(end + 1..).unwrap_or_default();
     }
@@ -160,6 +182,9 @@ pub fn tilde(text: &str, home: Option<&Path>, local_user: Option<&str>) -> Resul
         return Err(Unexpanded::Tilde);
     }
     let home = home.ok_or(Unexpanded::Tilde)?.to_string_lossy();
+    if path.is_empty() {
+        return Ok(home.into_owned());
+    }
     let home = home.trim_end_matches(['/', '\\']);
     Ok(format!("{home}{path}"))
 }

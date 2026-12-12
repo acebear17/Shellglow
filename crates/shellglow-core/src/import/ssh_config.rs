@@ -5,13 +5,13 @@
 //! program is kept as inactive text.
 
 use super::common::{
-    Builder, bracket, check_host, check_user, clean, parse_forward, parse_hops, parse_port, set_port,
+    Builder, bracket, check_host, check_user, clean, parse_forward, parse_hops, parse_port, pasted, set_port,
     to_proxy_command, tokens,
 };
 use super::{ALIASES, HIDDEN, Imported, is_hidden};
 use crate::export::Bundle;
 use crate::model::{ForwardKind, Host, Id, Protocol, Proxy, new_id};
-use crate::openssh::source::{FROM_FILE, FROM_LINE, FROM_NAME};
+use crate::openssh::source::{FROM_FILE, FROM_LINE, FROM_NAME, FROM_ROOT};
 use crate::openssh::{
     Code, Config, Context, Declared, Effective, Mode, Origin, Request, Setting, Support, directives, lexer,
     resolve,
@@ -60,7 +60,8 @@ pub fn import_ssh_config_from(config: &Config, cx: &Context) -> Imported {
 fn import_config(config: &Config, cx: &Context, provenance: bool) -> Imported {
     let mut b = Builder::default();
     for d in &config.diagnostics {
-        if matches!(d.code, Code::UnknownDirective | Code::DeprecatedDirective) {
+        // Unknown settings are named together at the end, and a bad port with its host.
+        if matches!(d.code, Code::UnknownDirective | Code::DeprecatedDirective | Code::BadValue) {
             continue;
         }
         let message = match (d.code, d.line) {
@@ -73,7 +74,7 @@ fn import_config(config: &Config, cx: &Context, provenance: bool) -> Imported {
         };
         b.warn(message);
     }
-    let names: Vec<Declared> = config.declared().into_iter().filter(|d| !d.ignored).collect();
+    let names: Vec<Declared> = config.declarations().into_iter().filter(|d| !d.ignored).collect();
     let most = (MOST_WORK / config.items.len().max(1)).max(1);
     if names.len() > most {
         b.warn(format!("Only the first {most} hosts were read."));
@@ -83,15 +84,26 @@ fn import_config(config: &Config, cx: &Context, provenance: bool) -> Imported {
     let mut matches: BTreeMap<usize, String> = BTreeMap::new();
     // Names of one line that lead to the same place become one host with other names.
     let mut line: Vec<(usize, Vec<String>, usize)> = Vec::new();
+    let mut done: BTreeSet<&str> = BTreeSet::new();
     for declared in names.iter().take(most) {
         let name = declared.name.as_str();
+        if done.contains(name) {
+            continue;
+        }
         let e = resolve(config, &Request::host(name), cx, Mode::Import);
+        // Declared where it does not apply, in a conditional include: a later block may still declare it.
+        if !e.active.contains(&declared.block) {
+            continue;
+        }
+        done.insert(name);
         for u in &e.unevaluated {
             matches.entry(u.block.id).or_insert_with(|| {
                 format!("\"Match {}\" was left out, with its settings: {}.", clean(&u.block.header), u.reason)
             });
         }
-        let settings = as_written(&e);
+        let mut settings = as_written(&e);
+        settings.extend(files(&e, "identityfile"));
+        settings.extend(files(&e, "certificatefile"));
         let twin = line
             .iter()
             .find(|(block, s, _)| *block == declared.block && *s == settings && points_elsewhere(&e));
@@ -109,13 +121,16 @@ fn import_config(config: &Config, cx: &Context, provenance: bool) -> Imported {
         keep(&mut b, &e, &mut host, &mut kept, &mut unknown);
         if let Some(block) = config.blocks.get(declared.block)
             && !block.comments.is_empty()
+            && !block.comments.iter().any(|c| pasted(c))
         {
             host.extra.insert(COMMENTS.to_string(), block.comments.join("\n"));
         }
         if provenance {
             let file =
                 config.path(declared.at.file).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
+            let root = config.path(0).map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
             host.extra.insert(FROM_FILE.to_string(), file);
+            host.extra.insert(FROM_ROOT.to_string(), root);
             host.extra.insert(FROM_LINE.to_string(), declared.at.line.to_string());
             host.extra.insert(FROM_NAME.to_string(), name.to_string());
         }
@@ -184,12 +199,18 @@ fn yes(e: &Effective, key: &str) -> Option<bool> {
     word(e, key).map(|w| !matches!(w.to_lowercase().as_str(), "no" | "false"))
 }
 
-/// The first argument of every line of a setting that adds up, `none` left out.
+/// The file every line of `IdentityFile` or `CertificateFile` names, `none` left out. `~/` stays, since it is
+/// understood when the key is read; what is not (`%` tokens, `${NAME}`, `~user`) is filled in where it can be.
 fn files(e: &Effective, key: &str) -> Vec<String> {
     let Some(s) = written(e, key) else { return Vec::new() };
     s.values
         .iter()
-        .filter_map(|v| v.args.first())
+        .filter_map(|v| {
+            let written = v.args.first()?;
+            let home = written.starts_with('~') && !written.starts_with("~/");
+            let filled = home || written.contains('%') || written.contains("${");
+            if filled { v.expanded.first() } else { Some(written) }
+        })
         .filter(|p| !p.eq_ignore_ascii_case("none"))
         .cloned()
         .collect()
@@ -247,6 +268,31 @@ fn make_host(b: &mut Builder, e: &Effective, name: &str) -> Option<Host> {
     Some(host)
 }
 
+/// Take a person's own files out of what was kept from an SSH config, before it is shared: where it was read
+/// from, the keys it names and the programs it runs. With `paths`, also comments and any setting that names a
+/// file, since a folder often holds the person's name.
+pub fn strip_kept(extra: &mut BTreeMap<String, String>, paths: bool) {
+    for key in [FROM_FILE, FROM_ROOT, FROM_LINE, INACTIVE] {
+        extra.remove(key);
+    }
+    if paths {
+        extra.remove(COMMENTS);
+    }
+    let Some(kept) = extra.remove(PRESERVED) else { return };
+    let shared = |line: &&str| {
+        let Some(line) = lexer::split(line).ok().flatten() else { return false };
+        let names_key = matches!(
+            directives::key_of(&line.key).as_str(),
+            "identityfile" | "certificatefile" | "identityagent" | "pkcs11provider" | "securitykeyprovider"
+        );
+        !names_key && !(paths && line.args.iter().any(|a| a.contains(['/', '\\', '~'])))
+    };
+    let kept: Vec<&str> = kept.lines().filter(shared).collect();
+    if !kept.is_empty() {
+        extra.insert(PRESERVED.to_string(), kept.join("\n"));
+    }
+}
+
 const FORWARDS: [&str; 3] = ["localforward", "remoteforward", "dynamicforward"];
 
 /// Keep what the host model has no field for: as text to write back, or, for what runs a program, as
@@ -270,6 +316,11 @@ fn keep(
         let mut any = false;
         for v in values.iter().skip(skip) {
             if is_forward && forward(s, v).is_ok() {
+                continue;
+            }
+            // Checked for every setting: whatever its name, a key must not be kept as text.
+            if v.args.iter().any(|a| pasted(a)) || pasted(&v.raw) {
+                b.warn(format!("{}: a private key was in the file itself and was left out.", host.label));
                 continue;
             }
             any = true;
@@ -369,7 +420,10 @@ fn old_style_jump(command: &str) -> Option<String> {
 
 /// A hop gets the settings its name has in the file, under what the hop itself says.
 fn hop_host(b: &mut Builder, config: &Config, cx: &Context, hop: Host) -> Host {
-    let e = resolve(config, &Request::host(&hop.address), cx, Mode::Import);
+    // With the user and port the hop itself names, which `Match user` there compares.
+    let request =
+        Request { user: hop.options.username.clone(), port: hop.options.port, ..Request::host(&hop.address) };
+    let e = resolve(config, &request, cx, Mode::Import);
     let Some(mut host) = make_host(b, &e, &hop.address) else { return hop };
     host.id = hop.id;
     host.options.port = hop.options.port.or(host.options.port);

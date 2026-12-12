@@ -230,6 +230,11 @@ impl Bundle {
             host.last_used = 0;
             host.favorite = false;
         }
+        if strip.secrets || strip.usernames {
+            for host in &mut self.hosts {
+                crate::import::strip_kept(&mut host.extra, strip.usernames);
+            }
+        }
         for options in options_of(self) {
             options.local_folder = None;
             if strip.secrets {

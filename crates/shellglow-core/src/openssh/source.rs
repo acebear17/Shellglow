@@ -15,6 +15,8 @@ use std::time::{Duration, Instant};
 
 /// `Host::extra` key: the configuration file a host was imported from.
 pub const FROM_FILE: &str = "ssh_config.source";
+/// The configuration it was read through: the file that includes the one above, or the same.
+pub const FROM_ROOT: &str = "ssh_config.root";
 /// `Host::extra` key: the line of its `Host` declaration.
 pub const FROM_LINE: &str = "ssh_config.line";
 /// `Host::extra` key: the name the configuration gives it.
@@ -42,6 +44,8 @@ pub struct Changes {
     pub diagnostics: Vec<Diagnostic>,
     /// Why the files could not be read, or were refused.
     pub error: Option<String>,
+    /// The refresh before this one failed and this one did not.
+    pub recovered: bool,
     /// The new reading was refused and the last valid one is still in use.
     pub kept_previous: bool,
 }
@@ -88,7 +92,6 @@ pub struct Reconciliation {
 struct Snapshot {
     config: Config,
     hosts: BTreeMap<String, InventoryHost>,
-    probe: Probe,
 }
 
 /// One configuration file used as a host inventory.
@@ -100,6 +103,9 @@ pub struct LocalSource {
     cx: Context,
     restrictions: Restrictions,
     snapshot: Option<Snapshot>,
+    /// How the files looked at the last refresh, whether or not it was taken into use: a reading that was
+    /// refused is not tried again until something changes.
+    seen: Option<Probe>,
     last_error: Option<String>,
     using_previous: bool,
     generation: u64,
@@ -114,6 +120,7 @@ impl LocalSource {
             cx,
             restrictions: Restrictions::default(),
             snapshot: None,
+            seen: None,
             last_error: None,
             using_previous: false,
             generation: 0,
@@ -145,9 +152,12 @@ impl LocalSource {
     /// Read the files again. A reading that fails, or that OpenSSH would refuse, does not replace a valid
     /// one already in use.
     pub fn refresh(&mut self) -> Changes {
+        // Looked at before reading, so a change made meanwhile is noticed afterwards.
+        let before = self.seen.as_ref().map_or_else(|| Probe::of(&self.path), Probe::again);
         let config = match Config::load(&self.path, &self.options) {
             Ok(config) => config,
             Err(e) => {
+                self.seen = Some(before);
                 let error = e.to_string();
                 self.last_error = Some(error.clone());
                 self.using_previous = self.snapshot.is_some();
@@ -158,9 +168,10 @@ impl LocalSource {
                 };
             }
         };
+        self.seen = Some(config.baseline());
         let diagnostics = config.diagnostics.clone();
         if config.has_errors() && self.snapshot.is_some() {
-            let count = diagnostics.iter().filter(|d| d.severity == Severity::Error).count();
+            let count = config.errors;
             let error = format!(
                 "the configuration has {count} errors OpenSSH would refuse; the last valid reading is kept"
             );
@@ -168,14 +179,17 @@ impl LocalSource {
             self.using_previous = true;
             return Changes { diagnostics, error: Some(error), kept_previous: true, ..Changes::default() };
         }
-        let probe = config.probe();
         let hosts = self.inventory(&config);
-        let mut changes = Changes { diagnostics, ..Changes::default() };
+        let mut changes = Changes { diagnostics, recovered: self.last_error.is_some(), ..Changes::default() };
         let before = self.snapshot.as_ref().map(|s| &s.hosts);
         for (key, host) in &hosts {
             match before.and_then(|b| b.get(key)) {
                 None => changes.added.push(host.name.clone()),
-                Some(old) if old.effective.lines() != host.effective.lines() => {
+                // Not the line: it moves with every edit above it.
+                Some(old)
+                    if old.effective.lines() != host.effective.lines()
+                        || (old.ignored, &old.file) != (host.ignored, &host.file) =>
+                {
                     changes.modified.push(host.name.clone());
                 }
                 Some(_) => {}
@@ -186,7 +200,7 @@ impl LocalSource {
                 changes.removed.push(old.name.clone());
             }
         }
-        self.snapshot = Some(Snapshot { config, hosts, probe });
+        self.snapshot = Some(Snapshot { config, hosts });
         self.generation += 1;
         self.last_error = None;
         self.using_previous = false;
@@ -195,31 +209,39 @@ impl LocalSource {
 
     fn inventory(&self, config: &Config) -> BTreeMap<String, InventoryHost> {
         let mut out = BTreeMap::new();
-        for Declared { name, block, at, ignored } in config.declared() {
-            let mut effective = resolve(config, &Request::host(&name), &self.cx, Mode::OpenSsh);
+        let mut inactive: BTreeMap<String, Effective> = BTreeMap::new();
+        for Declared { name, block, at, ignored } in config.declarations() {
+            if out.contains_key(&name) {
+                continue;
+            }
+            let mut effective = match inactive.remove(&name) {
+                Some(resolved) => resolved,
+                None => resolve(config, &Request::host(&name), &self.cx, Mode::OpenSsh),
+            };
             // A name declared in a block that does not apply to it (inside a conditional include) is not a
-            // host OpenSSH would use.
+            // host OpenSSH would use; a later block may still declare it.
             if !effective.active.contains(&block) {
+                inactive.insert(name, effective);
                 continue;
             }
             effective.apply_policy(&self.restrictions);
             let file = config.path(at.file).map(PathBuf::from).unwrap_or_default();
-            out.insert(name.to_lowercase(), InventoryHost { name, file, line: at.line, ignored, effective });
+            out.insert(name.clone(), InventoryHost { name, file, line: at.line, ignored, effective });
         }
         out
     }
 
-    /// Whether the files look different from the reading in use (sizes, times and folder listings).
+    /// Whether the files look different from the last refresh (sizes, times and folder listings).
     pub fn changed_on_disk(&self) -> bool {
-        match &self.snapshot {
-            Some(s) => s.config.probe() != s.probe,
+        match &self.seen {
+            Some(s) => s.again() != *s,
             None => self.path.exists(),
         }
     }
 
-    /// The probe of the reading in use, and the files as they are now.
+    /// The files as they were at the last refresh, and as they are now.
     pub fn probes(&self) -> Option<(Probe, Probe)> {
-        self.snapshot.as_ref().map(|s| (s.probe.clone(), s.config.probe()))
+        self.seen.as_ref().map(|s| (s.clone(), s.again()))
     }
 
     /// The hosts the configuration declares, by name.
@@ -228,7 +250,7 @@ impl LocalSource {
     }
 
     pub fn host(&self, name: &str) -> Option<&InventoryHost> {
-        self.snapshot.as_ref()?.hosts.get(&name.to_lowercase())
+        self.snapshot.as_ref()?.hosts.get(name)
     }
 
     /// Resolve any name, declared or not, as `ssh -G name` would.
@@ -282,24 +304,28 @@ impl LocalSource {
         }
     }
 
-    /// How saved hosts line up with the inventory. A host whose `ssh_config.source` names this file came
+    /// How saved hosts line up with the inventory. A host whose `ssh_config.root` names this file came
     /// from it; any other host is independent and is never matched by name alone.
     pub fn reconcile(&self, saved: &[Host]) -> Reconciliation {
-        let mine = self.path.to_string_lossy();
-        let from_here = |h: &&Host| h.extra.get(FROM_FILE).is_some_and(|f| *f == mine);
+        let from_here = |h: &&Host| {
+            h.extra
+                .get(FROM_ROOT)
+                .or_else(|| h.extra.get(FROM_FILE))
+                .is_some_and(|f| Path::new(f) == self.path)
+        };
         let mut out = Reconciliation::default();
         let mut claimed = std::collections::BTreeSet::new();
         for h in saved.iter().filter(from_here) {
             let name = h.extra.get(FROM_NAME).cloned().unwrap_or_else(|| h.label.clone());
             if self.host(&name).is_some() {
-                claimed.insert(name.to_lowercase());
+                claimed.insert(name.clone());
                 out.present.push((h.id.clone(), name));
             } else {
                 out.orphaned.push((h.id.clone(), name));
             }
         }
         for host in self.hosts().into_iter().filter(|h| !h.ignored) {
-            if claimed.contains(&host.name.to_lowercase()) {
+            if claimed.contains(&host.name) {
                 continue;
             }
             let independent =
@@ -417,7 +443,7 @@ pub fn watch(
             let Ok((changes, w)) = tick else { return };
             watcher = w;
             if let Some(changes) = changes
-                && (!changes.is_empty() || changes.error.is_some())
+                && (!changes.is_empty() || changes.error.is_some() || changes.recovered)
                 && tell.send(changes).is_err()
             {
                 return;

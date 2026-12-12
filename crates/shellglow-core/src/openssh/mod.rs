@@ -64,7 +64,10 @@ impl Context {
 
     /// This computer and its signed-in user.
     pub fn from_system() -> Self {
-        let env: BTreeMap<String, String> = std::env::vars().collect();
+        // Variables that are not text are left out; asking for them all as text would panic.
+        let text = |v: std::ffi::OsString| v.into_string().ok();
+        let env: BTreeMap<String, String> =
+            std::env::vars_os().filter_map(|(k, v)| Some((text(k)?, text(v)?))).collect();
         let local_user = env.get("USER").or_else(|| env.get("USERNAME")).cloned();
         let local_host = env.get("COMPUTERNAME").or_else(|| env.get("HOSTNAME")).cloned().or_else(|| {
             std::fs::read_to_string("/etc/hostname")
@@ -73,19 +76,19 @@ impl Context {
                 .filter(|h| !h.is_empty())
         });
         let home = dirs::home_dir();
-        Self { local_user, uid: uid(home.as_deref()), home, local_host, env }
+        Self { local_user, uid: uid(), home, local_host, env }
     }
 }
 
-/// The signed-in user's id, as the owner of their home folder: no system call needed.
+/// The signed-in user's id, as the owner of this process: no system call of our own needed.
 #[cfg(unix)]
-fn uid(home: Option<&std::path::Path>) -> Option<u32> {
+fn uid() -> Option<u32> {
     use std::os::unix::fs::MetadataExt;
-    std::fs::metadata(home?).ok().map(|m| m.uid())
+    std::fs::metadata("/proc/self").ok().map(|m| m.uid())
 }
 
 #[cfg(not(unix))]
-fn uid(_: Option<&std::path::Path>) -> Option<u32> {
+fn uid() -> Option<u32> {
     None
 }
 

@@ -4,7 +4,8 @@
 /// The most characters a pattern or a name may have here; longer ones never match. Real ones are far shorter.
 const LONGEST: usize = 1024;
 
-/// `*` and `?`, remembering only the last star so the time stays linear on any input.
+/// `*` and `?`, remembering only the last star so a pattern with many stars costs at most its
+/// length times the text's, never more.
 pub fn wildcard(pattern: &str, text: &str) -> bool {
     if pattern.len() > LONGEST || text.len() > LONGEST {
         return false;
@@ -56,8 +57,9 @@ pub fn host_line(patterns: &[String], host: &str) -> bool {
 }
 
 /// A comma-separated list, as `Match` uses it (`match_pattern_list`): a negated entry that matches means no
-/// match. With `fold`, the patterns are compared in lower case, as OpenSSH does for host names.
+/// match. With `fold`, both sides are compared in lower case, as OpenSSH does for host names.
 pub fn list(text: &str, list: &str, fold: bool) -> bool {
+    let folded = if fold { text.to_lowercase() } else { text.to_string() };
     let mut matched = false;
     for entry in list.split(',') {
         let (negated, entry) = match entry.strip_prefix('!') {
@@ -65,7 +67,7 @@ pub fn list(text: &str, list: &str, fold: bool) -> bool {
             None => (false, entry),
         };
         let entry = if fold { entry.to_lowercase() } else { entry.to_string() };
-        if wildcard(&entry, text) {
+        if wildcard(&entry, &folded) {
             if negated {
                 return false;
             }
@@ -89,7 +91,7 @@ pub fn file_name(pattern: &str, name: &str) -> bool {
 }
 
 fn class_match(pattern: &[char], name: &[char]) -> bool {
-    // Positions after the last star, to come back to: linear apart from the classes.
+    // Positions after the last star, to come back to: at most pattern times name steps.
     let (mut p, mut t) = (0usize, 0usize);
     let mut star: Option<(usize, usize)> = None;
     loop {
