@@ -62,6 +62,7 @@ async fn world_full(policy: Policy, broken_record: bool) -> World {
         dialer: Arc::new(Tcp::default()),
         clock: Arc::new(SystemClock::new()),
         profile: root.join("profile"),
+        claims: None,
         tell: Arc::new(|_| {}),
         runtime: tokio::runtime::Handle::current(),
         web: None,

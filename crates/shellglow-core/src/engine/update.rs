@@ -599,6 +599,7 @@ mod tests {
             clock: Arc::new(SystemClock::new()),
             // Its own folder: the first check clears the profile's "updates" folder.
             profile: std::env::temp_dir().join("shellglow-update-test").join(crate::model::new_id()),
+            claims: None,
             tell: Arc::new(|_| {}),
             runtime: tokio::runtime::Handle::current(),
             web,
@@ -701,6 +702,7 @@ mod tests {
                 dialer: Arc::new(crate::session::net::Tcp::default()),
                 clock: Arc::new(SystemClock::new()),
                 profile: std::env::temp_dir().join("shellglow-update-test").join(crate::model::new_id()),
+                claims: None,
                 tell: Arc::new(|_| {}),
                 runtime: tokio::runtime::Handle::current(),
                 web: Some(Arc::new(OneRelease)),

@@ -63,6 +63,7 @@ fn make(store: Store, keychain: Arc<dyn Keychain>, clock: Arc<dyn Clock>) -> Mad
         dialer: Arc::new(Tcp::default()),
         clock,
         profile: std::env::temp_dir().join("shellglow-keychain-test"),
+        claims: None,
         tell: Arc::new(move |e| told.lock().unwrap().push(e)),
         runtime: tokio::runtime::Handle::current(),
         web: None,

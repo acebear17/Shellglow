@@ -21,8 +21,10 @@ use tokio::sync::{Mutex, Notify};
 
 pub struct Sftp {
     label: String,
-    /// The way to the server and its address, whatever it is called here.
+    /// The server's host key, the same by whatever way it is reached and whatever it is called here.
     server: String,
+    /// The way to the server and its address, which a replaced host key does not change.
+    route: Option<String>,
     session: SftpSession,
     /// Files kept open between chunks, for speed.
     reading: Mutex<HashMap<String, (File, u64)>>,
@@ -260,7 +262,20 @@ impl Sftp {
     }
     pub async fn open(ssh: &Ssh, label: &str) -> Result<Self> {
         let mut files = Self::over(ssh.subsystem("sftp").await?, label).await?;
-        files.server = way_to(ssh.target());
+        // One way to a server is one place whoever signs in: two logins there may well write the same file,
+        // and nothing tells from here whether they do. The key is the same place only for the same login,
+        // because servers reached two ways that share a key may show each login other files.
+        //
+        // So one case is not held: two logins that come by different ways (another address or other jump
+        // hosts) to one server and write the same file there. Their ways differ, and so do their logins under
+        // the key. Nothing SFTP gives tells that case from two servers sharing a key that keep each login's
+        // files apart: the real path is as the login sees it (inside its own root, if it has one), a file's
+        // attributes carry no identity of the file (no device, no inode), and `statvfs@openssh.com` names the
+        // file system, which two roots on one disk share and two cloned servers may too.
+        files.route = Some(way_to(ssh.target()));
+        if let Some(key) = ssh.host_key() {
+            files.server = format!("sftp {key} {}", ssh.target().user);
+        }
         Ok(files)
     }
     /// SFTP over any stream.
@@ -272,6 +287,7 @@ impl Sftp {
         Ok(Self {
             label: label.into(),
             server: label.into(),
+            route: None,
             session,
             reading: Mutex::default(),
             writing: Mutex::default(),
@@ -287,6 +303,9 @@ impl FileSystem for Sftp {
     }
     fn identity(&self) -> String {
         self.server.clone()
+    }
+    fn other_identities(&self) -> Vec<String> {
+        self.route.iter().cloned().collect()
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok(self.session.canonicalize(".").await.map_err(oops)?.to_string()) })
@@ -367,6 +386,14 @@ impl FileSystem for Sftp {
                 let _ = f.close().await;
             }
             Ok(buf)
+        })
+    }
+    fn done_reading<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let kept = self.reading.lock().await.remove(path);
+            if let Some((file, _)) = kept {
+                let _ = file.close().await;
+            }
         })
     }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
@@ -491,6 +518,222 @@ mod tests {
 #[cfg(test)]
 mod identity {
     use super::*;
+    use crate::secret::Secret;
+    use crate::session::ssh::{Env, HostKeyPolicy, connect};
+
+    struct Quiet;
+    impl crate::session::Prompter for Quiet {
+        fn ask(&self, _: crate::session::Question) -> BoxFuture<'_, crate::session::Answer> {
+            Box::pin(async { crate::session::Answer::Cancel })
+        }
+        fn log(&self, _: String) {}
+    }
+
+    /// An SSH server with an SFTP subsystem that serves nothing.
+    #[derive(Default)]
+    struct Server(Option<russh::Channel<russh::server::Msg>>);
+    impl russh::server::Handler for Server {
+        type Error = russh::Error;
+        async fn auth_password(
+            &mut self,
+            _: &str,
+            _: &str,
+        ) -> std::result::Result<russh::server::Auth, Self::Error> {
+            Ok(russh::server::Auth::Accept)
+        }
+        async fn channel_open_session(
+            &mut self,
+            channel: russh::Channel<russh::server::Msg>,
+            reply: russh::server::ChannelOpenHandle,
+            _: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            self.0 = Some(channel);
+            reply.accept().await;
+            Ok(())
+        }
+        async fn subsystem_request(
+            &mut self,
+            id: russh::ChannelId,
+            _: &str,
+            session: &mut russh::server::Session,
+        ) -> std::result::Result<(), Self::Error> {
+            if let Some(channel) = self.0.take() {
+                session.channel_success(id)?;
+                russh_sftp::server::run(channel.into_stream(), Nothing).await;
+            }
+            Ok(())
+        }
+    }
+    struct Nothing;
+    impl russh_sftp::server::Handler for Nothing {
+        type Error = StatusCode;
+        fn unimplemented(&self) -> StatusCode {
+            StatusCode::OpUnsupported
+        }
+    }
+
+    /// A way in whose server has a new host key with each connection, as one that was replaced meanwhile.
+    async fn changing_key() -> u16 {
+        use russh::keys::ssh_key::private::Ed25519Keypair;
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            let mut seed = 100u8;
+            while let Ok((socket, _)) = listener.accept().await {
+                seed += 1;
+                let config = Arc::new(russh::server::Config {
+                    keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]))],
+                    ..Default::default()
+                });
+                tokio::spawn(async move {
+                    if let Ok(session) = russh::server::run_stream(config, socket, Server::default()).await {
+                        let _ = session.await;
+                    }
+                });
+            }
+        });
+        port
+    }
+
+    /// One more way in to the server with the host key made from seed.
+    async fn way_in(seed: u8) -> u16 {
+        use russh::keys::ssh_key::private::Ed25519Keypair;
+        let config = Arc::new(russh::server::Config {
+            keys: vec![russh::keys::PrivateKey::from(Ed25519Keypair::from_seed(&[seed; 32]))],
+            ..Default::default()
+        });
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        tokio::spawn(async move {
+            while let Ok((socket, _)) = listener.accept().await {
+                let config = config.clone();
+                tokio::spawn(async move {
+                    if let Ok(session) = russh::server::run_stream(config, socket, Server::default()).await {
+                        let _ = session.await;
+                    }
+                });
+            }
+        });
+        port
+    }
+
+    async fn files(port: u16, user: &str) -> Sftp {
+        let target = Target {
+            host: "127.0.0.1".into(),
+            port,
+            user: user.into(),
+            password: Some(Secret::new("password")),
+            host_keys: HostKeyPolicy::AcceptNew,
+            ..Target::default()
+        };
+        let env = Env {
+            dialer: Arc::new(crate::session::net::Tcp::default()),
+            known: Arc::new(crate::session::MemoryKnownHosts::default()),
+            prompter: Arc::new(Quiet),
+        };
+        let ssh = connect(&target, &env).await.unwrap();
+        Sftp::open(&ssh, user).await.unwrap()
+    }
+    async fn identity(port: u16, user: &str) -> String {
+        files(port, user).await.identity()
+    }
+
+    #[tokio::test]
+    async fn two_ways_to_one_server_are_one_place() {
+        let (one, two, other) = (way_in(1).await, way_in(1).await, way_in(2).await);
+        let first = identity(one, "ana").await;
+        assert_eq!(identity(two, "ana").await, first);
+        // Another login may see other files, so it is not the same place by its key alone.
+        assert_ne!(identity(two, "bo").await, first);
+        assert_ne!(identity(other, "ana").await, first);
+    }
+
+    #[tokio::test]
+    async fn a_replaced_host_key_leaves_the_way_to_the_server_the_same() {
+        let port = changing_key().await;
+        let (old, new) = (files(port, "ana").await, files(port, "ana").await);
+        assert_ne!(old.identity(), new.identity());
+        let shared = |a: &Sftp, b: &Sftp| {
+            let all = |f: &Sftp| [vec![f.identity()], f.other_identities()].concat();
+            all(a).iter().any(|x| all(b).contains(x))
+        };
+        assert!(shared(&old, &new));
+        let elsewhere = files(way_in(1).await, "ana").await;
+        assert!(!shared(&old, &elsewhere));
+    }
+
+    #[tokio::test]
+    async fn another_login_shares_the_way_to_a_server_but_not_its_key() {
+        let (one, two) = (way_in(1).await, way_in(1).await);
+        let all = |f: &Sftp| [vec![f.identity()], f.other_identities()].concat();
+        let shared = |a: &Sftp, b: &Sftp| all(a).iter().any(|x| all(b).contains(x));
+        let ana = files(one, "ana").await;
+        // The same way in: both may write one file, so one holds it against the other.
+        assert!(shared(&ana, &files(one, "bo").await));
+        // Another way to the same key may show another login other files, so it holds nothing of this one.
+        assert!(!shared(&ana, &files(two, "bo").await));
+        assert!(shared(&ana, &files(two, "ana").await));
+    }
+
+    /// Serves one file of twelve bytes under every name, and counts the handles on it that are open.
+    struct OneFile(Arc<AtomicUsize>);
+    impl russh_sftp::server::Handler for OneFile {
+        type Error = StatusCode;
+        fn unimplemented(&self) -> StatusCode {
+            StatusCode::OpUnsupported
+        }
+        async fn open(
+            &mut self,
+            id: u32,
+            _: russh_sftp::protocol::SftpString,
+            _: OpenFlags,
+            _: russh_sftp::protocol::FileAttributes,
+        ) -> std::result::Result<russh_sftp::protocol::Handle, StatusCode> {
+            self.0.fetch_add(1, Ordering::SeqCst);
+            Ok(russh_sftp::protocol::Handle { id, handle: String::from("file").into() })
+        }
+        async fn read(
+            &mut self,
+            id: u32,
+            _: russh_sftp::protocol::SftpHandle,
+            offset: u64,
+            len: u32,
+        ) -> std::result::Result<russh_sftp::protocol::Data, StatusCode> {
+            let all = b"twelve bytes";
+            let from = usize::try_from(offset).unwrap_or(usize::MAX).min(all.len());
+            let to = from.saturating_add(len as usize).min(all.len());
+            match all.get(from..to) {
+                Some(data) if !data.is_empty() => Ok(russh_sftp::protocol::Data { id, data: data.to_vec() }),
+                _ => Err(StatusCode::Eof),
+            }
+        }
+        async fn close(
+            &mut self,
+            id: u32,
+            _: russh_sftp::protocol::SftpHandle,
+        ) -> std::result::Result<russh_sftp::protocol::Status, StatusCode> {
+            self.0.fetch_sub(1, Ordering::SeqCst);
+            Ok(russh_sftp::protocol::Status {
+                id,
+                status_code: StatusCode::Ok,
+                error_message: "Ok".into(),
+                language_tag: "en-US".into(),
+            })
+        }
+    }
+
+    #[tokio::test]
+    async fn a_reader_kept_for_the_next_piece_is_closed_when_reading_is_done() {
+        let (near, far) = tokio::io::duplex(1 << 16);
+        let open = Arc::new(AtomicUsize::new(0));
+        russh_sftp::server::run(far, OneFile(open.clone())).await;
+        let files = Sftp::over(Box::new(near), "web-01").await.unwrap();
+        // All that was asked for came, so the file stays open on the server for the next piece.
+        assert_eq!(files.read("/file", 0, 6).await.unwrap(), b"twelve");
+        assert_eq!(open.load(Ordering::SeqCst), 1);
+        files.done_reading("/file").await;
+        assert_eq!(open.load(Ordering::SeqCst), 0);
+    }
 
     #[test]
     fn one_address_behind_two_jump_hosts_is_two_servers() {

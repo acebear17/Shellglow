@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Copies files and folders between any two file systems, a few at a time.
 
+mod across;
 pub(crate) mod compare;
 mod edit;
 #[cfg(test)]
@@ -13,8 +14,9 @@ pub use edit::{EditEvent, EditSession};
 use crate::fs::{Entry, FileSystem};
 use crate::{Error, Result};
 use std::collections::{BTreeMap, HashSet};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 use tokio::runtime::Handle;
 use tokio::sync::{Semaphore, broadcast, oneshot, watch};
@@ -207,6 +209,8 @@ struct Inner {
     events: broadcast::Sender<TransferEvent>,
     /// The files being written now, by the place's identity and path.
     busy: Arc<Mutex<HashSet<(String, String)>>>,
+    /// Where the lock files that keep other processes off those files are.
+    claims: OnceLock<PathBuf>,
 }
 
 /// The queue. Cloning gives another handle to the same queue.
@@ -298,6 +302,7 @@ impl TransferQueue {
                 jobs: Mutex::default(),
                 last_id: AtomicU64::new(0),
                 slots: Arc::new(Semaphore::new(parallel)),
+                claims: OnceLock::new(),
                 parallel: AtomicUsize::new(parallel),
                 events: broadcast::channel(1024).0,
                 busy: Arc::default(),
@@ -325,6 +330,12 @@ impl TransferQueue {
                 }
             });
         }
+    }
+
+    /// Holds destinations against other Shellglow processes too, through lock files in `folder`. The first
+    /// call counts.
+    pub fn claim_across(&self, folder: PathBuf) {
+        let _ = self.inner.claims.set(folder);
     }
 
     /// Adds a job at the end of the queue.
@@ -470,9 +481,10 @@ impl TransferQueue {
                 d.items.iter().enumerate().filter(|(_, i)| half(i)).map(|(n, _)| n).collect()
             };
             if !unfinished.is_empty() {
+                let inner = self.inner.clone();
                 self.inner.runtime.spawn(async move {
                     for index in unfinished {
-                        work::clean_up(&job, index).await;
+                        work::clean_up(&inner, &job, index).await;
                     }
                 });
             }
