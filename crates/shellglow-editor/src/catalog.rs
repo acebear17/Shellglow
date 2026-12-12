@@ -11,6 +11,7 @@ use crate::language::{
     CompletionItem, CompletionItemKind, CompletionProvider, DocumentContext, Hover, HoverProvider, MAX_WORD,
     ParameterInfo, SignatureHelp, SignatureInfo, SignatureProvider,
 };
+use crate::rules::long_bracket;
 use crate::text::{Text, is_word_char};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
@@ -368,14 +369,6 @@ impl CompletionProvider for CatalogProvider {
     }
 }
 
-/// What follows `[[` or `[=[` at the start of `s`, and what closes it.
-fn long_bracket(s: &str) -> Option<(&str, String)> {
-    let rest = s.strip_prefix('[')?;
-    let text = rest.trim_start_matches('=');
-    let level = rest.len() - text.len();
-    Some((text.strip_prefix('[')?, format!("]{}]", "=".repeat(level))))
-}
-
 /// The innermost unclosed `(` before the end of `s` (its byte offset), and how many commas directly inside it
 /// precede the end. Strings (`"..."`, `'...'`) and `--` comments are skipped, and in Lua `[[...]]` ones; brackets
 /// nest.
@@ -385,7 +378,6 @@ fn open_call(s: &str, lua: bool) -> Option<(usize, usize)> {
     let mut quote: Option<char> = None;
     let mut escaped = false;
     let mut comment = false;
-    let mut prev = '\0';
     let mut past = 0;
     for (i, c) in s.char_indices() {
         if i < past {
@@ -400,7 +392,6 @@ fn open_call(s: &str, lua: bool) -> Option<(usize, usize)> {
                 // The end of `s` is inside it.
                 None => break,
             }
-            prev = ']';
             continue;
         }
         if c == '\n' || c == '\r' {
@@ -418,7 +409,8 @@ fn open_call(s: &str, lua: bool) -> Option<(usize, usize)> {
         } else {
             match c {
                 '"' | '\'' => quote = Some(c),
-                '-' if prev == '-' => comment = true,
+                // Not `--[[`, seen above; `---[[` ends with its line like any other.
+                '-' if s.get(i..).is_some_and(|r| r.starts_with("--")) => comment = true,
                 '(' | '[' | '{' => stack.push((i, c, 0)),
                 ')' | ']' | '}' => {
                     stack.pop();
@@ -431,7 +423,6 @@ fn open_call(s: &str, lua: bool) -> Option<(usize, usize)> {
                 _ => {}
             }
         }
-        prev = c;
     }
     let &(at, bracket, commas) = stack.last()?;
     (bracket == '(').then_some((at, commas))
@@ -531,6 +522,8 @@ mod tests {
     fn open_call_counts_top_level_commas() {
         assert_eq!(open_call("f(a, {1, 2}, \"x,y\", ", true), Some((1, 3)));
         assert_eq!(open_call("f(a) ", true), None);
+        assert_eq!(open_call("---[[ not a block\nf(a, ", true), Some((19, 1)));
+        assert_eq!(open_call("--[[ a\nblock, ( ]] f(a, ", true), Some((20, 1)));
         assert_eq!(open_call("f(g(1, 2), ", true), Some((1, 1)));
         assert_eq!(open_call("f(a, -- b, c\n", true), Some((1, 1)));
     }

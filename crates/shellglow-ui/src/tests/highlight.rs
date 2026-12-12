@@ -511,6 +511,30 @@ fn an_undo_is_not_undone_by_what_was_being_typed() {
     assert!(ui.api().get_toasts().iter().all(|t| t.id != offered));
 }
 
+/// Nor by renaming a profile or restoring its rules, and an older offer goes with the newer one.
+#[test]
+fn an_undo_never_takes_a_later_rename_or_restore_with_it() {
+    let w = world();
+    let ui = &w.ui;
+    marks(ui, "Pink", "word", PINK);
+    open(ui);
+    let offers = || ui.api().get_toasts().iter().filter(|t| t.action == "Undo").count();
+    replace_by_import(ui, "Pink", "one");
+    replace_by_import(ui, "Pink", "two");
+    assert_eq!(offers(), 2);
+    press(ui, "Rename");
+    name_it(ui, "Rose");
+    assert_eq!(offers(), 0);
+    pick(ui, "Standard");
+    press(ui, "Duplicate");
+    name_it(ui, "Copy");
+    replace_by_import(ui, "Copy", "(three)");
+    assert_eq!(offers(), 1);
+    press(ui, "Restore defaults");
+    ui.prompt_done(true);
+    assert_eq!(offers(), 0);
+}
+
 #[test]
 fn renaming_keeps_the_rules_as_they_are_when_the_name_is_given() {
     let w = world();

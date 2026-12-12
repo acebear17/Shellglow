@@ -5,7 +5,7 @@ Im Tresor bewahrt Shellglow Ihre Geheimnisse auf: die Passwörter, die Sie sich 
 Der Tresor ist eine einzige Datei im Datenordner Ihres eigenen Kontos:
 
 - Unter Windows: **%APPDATA%\Shellglow\vault.sgv**.
-- Unter Linux: **~/.local/share/shellglow/vault.sgv** (oder der Ordner shellglow in Ihrem XDG-Datenordner).
+- Unter Linux: **~/.local/share/shellglow/vault.sgv** (oder der Ordner shellglow in **$XDG_DATA_HOME**, wenn das ein Ordner in Ihrem Home-Verzeichnis ist).
 
 Shellglow lässt sich nicht auf eine andere Tresordatei umstellen, und eine portable Kopie von Shellglow bewahrt neben sich nur ihre Einstellungen auf, nie Ihre Geheimnisse.
 

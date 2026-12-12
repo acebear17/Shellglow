@@ -656,3 +656,36 @@ async fn x11_forwarding_a_folder_turns_on_is_shown_and_saved_as_the_folder_s() {
     assert_eq!(w.core.x11_forwarding_to_save(&h, false), Some(false));
     assert_eq!(w.core.x11_forwarding_to_save(&h, true), Some(true));
 }
+
+/// Policy that lets files be uploaded but not changed holds for an AI program too: it may add a file, and leaves
+/// every one that is there as it is.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_ai_program_changes_no_file_where_policy_allows_only_uploads() {
+    use serde_json::json;
+    use shellglow_policy::Value;
+    let w = world().await;
+    trusting(&w.core);
+    w.core.settings.set("ai_access.max_mode", Value::Str("allow".into())).unwrap();
+    w.core
+        .set_grants(vec![Grant {
+            scope: Scope::All,
+            tools: [Tool::WriteFile].into(),
+            mode: Mode::Allow,
+            ..Grant::default()
+        }])
+        .unwrap();
+    w.core.set_ai(true).unwrap();
+    let gate = w.core.gate().unwrap();
+    let write = async |path: &str, content: &str| {
+        gate.call("write_file", json!({"host": w.host, "path": path, "content": content})).await
+    };
+    write("/hello.txt", "changed").await.unwrap();
+    w.core.settings.set("transfer.allow_remote_modify", Value::Bool(false)).unwrap();
+    w.core.transfer_settings_changed();
+    assert!(write("/hello.txt", "again").await.is_err());
+    write("/new.txt", "new").await.unwrap();
+    assert!(write("/new.txt", "again").await.is_err());
+    let read = |name: &str| std::fs::read_to_string(w.root.join("srv").join(name)).unwrap();
+    assert_eq!((read("hello.txt").as_str(), read("new.txt").as_str()), ("changed", "new"));
+    assert_eq!(std::fs::read_dir(w.root.join("srv")).unwrap().count(), 2, "nothing half-written stays");
+}

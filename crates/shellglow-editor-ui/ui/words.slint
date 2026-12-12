@@ -94,6 +94,7 @@ export global EditorWords {
         : code == "reduced" ? @tr("This is a large file, so colours, wrapping and suggestions are off.")
         : code == "large-read-only" ? @tr("This file is too large to edit here. You can read and search it.")
         : code == "reload-dirty" ? @tr("Reading the file again drops your unsaved changes.")
+        : code == "open-dirty" ? @tr("Opening the other file drops what you typed here.")
         : code == "read-only" ? @tr("This can't be changed: it is open for reading only.")
         : code == "replaced" ? @tr("Replacements made: {}", d)
         : code == "replace-too-many" ? @tr("More than {} matches, so nothing was replaced. Narrow the search down.", d)
@@ -108,7 +109,7 @@ export global EditorWords {
     pure public function answer(a: string) -> string {
         a == "reload" ? @tr("Read again") : a == "overwrite" ? @tr("Overwrite") : a == "save" ? @tr("Save")
         : a == "save-as" ? @tr("Save as") : a == "retry" ? @tr("Try again") : a == "encoding" ? @tr("Choose an encoding")
-        : a == "hex" ? @tr("Show its bytes") : a == "as-text" ? @tr("Show as text") : a
+        : a == "hex" ? @tr("Show its bytes") : a == "open" ? @tr("Open") : a == "as-text" ? @tr("Show as text") : a
     }
     pure public function read-only(why: string) -> string {
         why == "preview" ? @tr("Preview only") : why == "too-large" ? @tr("Too large to edit") : @tr("Read-only")

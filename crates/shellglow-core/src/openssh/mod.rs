@@ -69,8 +69,7 @@ impl Context {
         let env: BTreeMap<String, String> =
             std::env::vars_os().filter_map(|(k, v)| Some((text(k)?, text(v)?))).collect();
         // The account this runs as; the variables may be missing, or left over from another account.
-        let local_user =
-            uid().and_then(account).or_else(|| env.get("USER").or_else(|| env.get("USERNAME")).cloned());
+        let local_user = uid().and_then(account).or_else(|| named_in(&env, cfg!(windows)));
         let local_host = env.get("COMPUTERNAME").or_else(|| env.get("HOSTNAME")).cloned().or_else(|| {
             std::fs::read_to_string("/etc/hostname")
                 .ok()
@@ -92,6 +91,13 @@ fn uid() -> Option<u32> {
 #[cfg(not(unix))]
 fn uid() -> Option<u32> {
     None
+}
+
+/// The account's name as the variables give it. Windows sets `USERNAME`; a `USER` there comes from a Unix-like
+/// shell or a person, and may be anyone's.
+fn named_in(env: &BTreeMap<String, String>, windows: bool) -> Option<String> {
+    let names = if windows { ["USERNAME", "USER"] } else { ["USER", "USERNAME"] };
+    names.iter().find_map(|n| env.get(*n).filter(|v| !v.is_empty())).cloned()
 }
 
 /// The name of a local account. One that only a directory service knows is not found here.

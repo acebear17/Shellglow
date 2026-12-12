@@ -50,16 +50,17 @@ fn command_line_mistakes_are_said_in_the_person_s_language() {
     assert_eq!(words::fill("{} / {}", &["{}", "b"]), "{} / b");
 }
 
-/// What the transfer queue says about a file is in the person's language too, so each text it uses has to be in
-/// every catalogue, with as many places to fill.
+/// What the transfer queue says about a file, and the AI bridge about its token file, is in the person's language
+/// too, so each text they use has to be in every catalogue, with as many places to fill.
 #[test]
-fn what_the_transfer_queue_says_is_translated() {
+fn what_the_transfer_queue_and_the_ai_bridge_say_is_translated() {
     let sources = [
         include_str!("../src/transfer/verify.rs"),
         include_str!("../src/transfer/queue/work.rs"),
         include_str!("../src/transfer/queue/persist.rs"),
         include_str!("../src/transfer/queue/restore.rs"),
         include_str!("../src/engine/transfers.rs"),
+        include_str!("../../shellglow-mcp/src/private.rs"),
     ];
     let mut said = Vec::new();
     for source in sources {

@@ -186,7 +186,7 @@ Darin:
 - **crashes**: Absturzberichte.
 - **audit.jsonl**: die Aufzeichnung dessen, was KI-Programme getan haben (siehe [Die Aufzeichnung](#ai-record)).
 
-Passwörter und Schlüssel werden dort nie im Klartext gespeichert. Sie liegen in der verschlüsselten Tresordatei **vault.sgv**, die immer im Ordner Ihres eigenen Kontos liegt: **%APPDATA%\Shellglow** unter Windows, **~/.local/share/shellglow** unter Linux. Eine portable Kopie nimmt den Tresor nicht mit.
+Passwörter und Schlüssel werden dort nie im Klartext gespeichert. Sie liegen in der verschlüsselten Tresordatei **vault.sgv**, die immer im Ordner Ihres eigenen Kontos liegt: **%APPDATA%\Shellglow** unter Windows, **~/.local/share/shellglow** unter Linux (oder der Ordner shellglow in **$XDG_DATA_HOME**; ein Ordner außerhalb Ihres Home-Verzeichnisses wird ignoriert). Eine portable Kopie nimmt den Tresor nicht mit.
 
 Richtlinien Ihrer Organisation werden an anderer Stelle aufbewahrt (siehe [Richtlinien](#policies)).
 

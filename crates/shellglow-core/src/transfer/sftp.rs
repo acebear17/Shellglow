@@ -29,6 +29,9 @@ pub struct Sftp {
     /// Files kept open between chunks, for speed.
     reading: Mutex<HashMap<String, (File, u64)>>,
     writing: Mutex<HashMap<String, Writing>>,
+    /// The name each file waits under that was written whole here and isn't in place yet. Should it be gone by
+    /// then, the file it was to replace is not taken for it.
+    waiting: Mutex<HashMap<String, String>>,
     /// Bytes that came in, and those of them that were parts of files.
     received: Arc<Arrivals>,
     given: AtomicU64,
@@ -256,7 +259,11 @@ impl Sftp {
         if let Some(w) = kept {
             // Waits for what is still on its way, too.
             w.file.close().await?;
+            self.waiting.lock().await.insert(path.to_string(), w.place.clone());
             return Ok(w.place);
+        }
+        if let Some(place) = self.waiting.lock().await.get(path) {
+            return Ok(place.clone());
         }
         // Written by an earlier connection: what waits beside it still has to be put in place.
         let beside = partial(path);
@@ -345,6 +352,7 @@ impl Sftp {
             session,
             reading: Mutex::default(),
             writing: Mutex::default(),
+            waiting: Mutex::default(),
             received,
             given: AtomicU64::new(0),
             atomic: AtomicU8::new(UNKNOWN),
@@ -472,6 +480,7 @@ impl FileSystem for Sftp {
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let kept = self.writing.lock().await.remove(path);
+            self.waiting.lock().await.remove(path);
             let mut w = match kept {
                 Some(w) if w.at == offset && offset > 0 => w,
                 _ => self.open_to_write(path, offset).await?,
@@ -491,10 +500,13 @@ impl FileSystem for Sftp {
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let place = self.written(path).await?;
-            if place != path {
-                return self.put_in_place(&place, path).await;
+            if place == path {
+                self.session.symlink_metadata(path).await.map_err(oops)?;
+            } else {
+                self.put_in_place(&place, path).await?;
             }
-            self.session.symlink_metadata(path).await.map(|_| ()).map_err(oops)
+            self.waiting.lock().await.remove(path);
+            Ok(())
         })
     }
     fn finish_new<'a>(&'a self, path: &'a str, mode: Option<u32>) -> BoxFuture<'a, Result<()>> {
@@ -505,6 +517,7 @@ impl FileSystem for Sftp {
             if place == path {
                 self.session.symlink_metadata(path).await.map_err(oops)?;
                 let _ = self.chmod(path, mode).await;
+                self.waiting.lock().await.remove(path);
                 return Ok(());
             }
             // Asked together, as every answer waited for counts over a far connection.
@@ -516,6 +529,7 @@ impl FileSystem for Sftp {
                     Err(_) => oops(e),
                 });
             }
+            self.waiting.lock().await.remove(path);
             if opened.is_err() {
                 // A server that does both at once may have moved it first.
                 let _ = self.chmod(path, mode).await;
@@ -537,6 +551,7 @@ impl FileSystem for Sftp {
             for p in std::iter::once(path).chain(real.as_deref()) {
                 let (r, w) = (self.reading.lock().await.remove(p), self.writing.lock().await.remove(p));
                 drop((r, w));
+                self.waiting.lock().await.remove(p);
             }
             if !is_folder {
                 return self.session.remove_file(path).await.map_err(oops);

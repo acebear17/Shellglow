@@ -39,6 +39,8 @@ use std::time::{Duration, Instant};
 /// How long typing rests before problems are looked for, and before a recovery copy is kept.
 const DIAGNOSE_AFTER: Duration = Duration::from_millis(300);
 const RECOVER_AFTER: Duration = Duration::from_secs(2);
+/// Typing that never rests doesn't put a copy off for longer than this.
+const RECOVER_AT_MOST: Duration = Duration::from_secs(20);
 const FOLLOW_EVERY: Duration = Duration::from_secs(1);
 const NOTE_FOR: Duration = Duration::from_secs(5);
 /// While something runs elsewhere, how often its answer is looked for.
@@ -250,7 +252,7 @@ pub struct EditorSession {
     pub(crate) tab_leaves: bool,
     pub(crate) pointer: crate::input::Pointer,
     source: Option<(Arc<dyn DocumentProvider>, OpenOptions)>,
-    loading: Option<(Job<Result<Document, OpenError>>, Request)>,
+    loading: Option<Loading>,
     saving: Option<Running<SaveJob, Written>>,
     saving_as: Option<Running<SaveAsJob, SavedAs>>,
     checking: Option<Job<Checked>>,
@@ -262,6 +264,10 @@ pub struct EditorSession {
     following: Option<(Job<Result<Followed, ProviderError>>, u64)>,
     diagnose_at: Option<Instant>,
     recover_at: Option<Instant>,
+    /// When a copy is kept even if typing goes on: counted from the first change not in one.
+    recover_by: Option<Instant>,
+    /// Read-only only because it was followed: reading it again lets it be changed.
+    follow_holds: bool,
     /// What this document's recovery copy is kept under: its own, so two without a name don't share one.
     recovery_key: String,
     recovered: bool,
@@ -269,6 +275,16 @@ pub struct EditorSession {
     events: Vec<SessionEvent>,
     /// The widest line seen, in cells, for the sideways scroll bar.
     pub(crate) widest: usize,
+}
+
+/// A document on its way, and the text that was shown when it was asked for: what is typed into that one
+/// meanwhile isn't dropped without asking.
+struct Loading {
+    job: Job<Result<Document, OpenError>>,
+    request: Request,
+    epoch: u64,
+    version: u64,
+    token: Option<VersionToken>,
 }
 
 enum Followed {
@@ -334,6 +350,8 @@ impl EditorSession {
             following: None,
             diagnose_at: None,
             recover_at: None,
+            recover_by: None,
+            follow_holds: false,
             recovery_key: new_key(),
             recovered: false,
             mixed_endings: false,
@@ -383,12 +401,21 @@ impl EditorSession {
         self.clear_banner();
         let request = Request::Open { provider: provider.clone(), options: options.clone(), keep_place };
         let job = Job::spawn("editor-load", move || Document::open(provider, &options));
-        self.loading = Some((job, request));
+        let doc = self.editor.document();
+        let (epoch, version, token) = (doc.epoch(), doc.version(), doc.version_token().cloned());
+        self.loading = Some(Loading { job, request, epoch, version, token });
     }
 
     /// Shows another document. What wasn't saved of the one before is dropped with its recovery copy, as after a
-    /// discard: ask first ([`Self::request_close`]).
+    /// discard: ask first ([`Self::request_close`]). One still being opened is no longer wanted.
     pub fn set_document(&mut self, doc: Document) {
+        if self.loading.take().is_some() {
+            self.follow_next = None;
+        }
+        self.show(doc);
+    }
+
+    fn show(&mut self, doc: Document) {
         self.drop_recovery();
         self.recovery_key = new_key();
         self.source = None;
@@ -421,6 +448,7 @@ impl EditorSession {
             Some(l) => l.to_string(),
             None => self.languages.detect(Some(path), &first).id.to_string(),
         };
+        self.follow_holds = false;
         self.dismiss_popups();
         self.find.forget();
         self.set_diagnostics(Vec::new());
@@ -545,10 +573,13 @@ impl EditorSession {
 
     fn saved(&mut self) {
         self.editor.refresh_dirty();
-        self.drop_recovery();
-        if self.recovery.is_some() && self.document().is_dirty() {
-            // Typed on while it was being saved: that is kept in its turn.
-            self.recover_at = Some(Instant::now() + RECOVER_AFTER);
+        if self.document().is_dirty() && self.document().sensitivity() != Sensitivity::Sensitive {
+            // Typed on while it was being saved: a copy of that takes the older one's place at once, so there
+            // is no moment without one.
+            self.recover_at = None;
+            self.keep_recovery();
+        } else {
+            self.drop_recovery();
         }
         // The name may be another now, and with it the language.
         if self.document().language().is_none() {
@@ -581,7 +612,19 @@ impl EditorSession {
         let provider =
             self.document().provider().cloned().or_else(|| self.source.as_ref().map(|s| s.0.clone()));
         let Some(provider) = provider else { return };
-        let mut options = self.source.as_ref().map(|s| s.1.clone()).unwrap_or_default();
+        let doc = self.editor.document();
+        let mut options = if doc.provider().is_some() {
+            // Under the limits it was opened with, wherever it was saved since, and still for reading only if
+            // that was chosen (but not because it was followed).
+            let mut options = doc.options().clone();
+            if doc.read_only() != Some(ReadOnlyReason::DecodePreview) {
+                options.read_only = doc.read_only() == Some(ReadOnlyReason::Viewer)
+                    && (!self.follow_holds || options.read_only);
+            }
+            options
+        } else {
+            self.source.as_ref().map(|s| s.1.clone()).unwrap_or_default()
+        };
         options.encoding = encoding;
         options.force_text = false;
         self.load(provider, options, true);
@@ -626,10 +669,16 @@ impl EditorSession {
         self.follow = on && can && !self.document().is_dirty();
         self.follow_at = Instant::now();
         if self.follow {
-            self.editor.document_mut().set_read_only(true);
+            self.hold_for_following();
             self.editor.move_cursors(Movement::DocEnd, false);
             self.after();
         }
+    }
+
+    /// A document that is followed can't be typed in.
+    fn hold_for_following(&mut self) {
+        self.follow_holds |= self.document().read_only() != Some(ReadOnlyReason::Viewer);
+        self.editor.document_mut().set_read_only(true);
     }
 
     pub fn following(&self) -> bool {
@@ -678,6 +727,7 @@ impl EditorSession {
     // ---- recovery ----
 
     fn keep_recovery(&mut self) {
+        self.recover_by = None;
         let doc = self.editor.document();
         let Some(store) = self.recovery.clone() else { return };
         if !doc.is_dirty() || doc.sensitivity() == Sensitivity::Sensitive {
@@ -696,6 +746,7 @@ impl EditorSession {
     /// Nothing is unsaved any more, or the person let it go: no copy stays, and none is on its way.
     fn drop_recovery(&mut self) {
         self.recover_at = None;
+        self.recover_by = None;
         if std::mem::take(&mut self.recovered)
             && let Some(store) = &self.recovery
         {
@@ -753,6 +804,10 @@ impl EditorSession {
             ("encoding", _) => self.open_pick(ids::ENCODING),
             ("hex", Some(Request::Open { provider, .. })) => {
                 self.event(SessionEvent::HexRequested(provider));
+            }
+            // Agreed to: what was typed into the one shown goes.
+            ("open", Some(Request::Open { provider, options, keep_place })) => {
+                self.load(provider, options, keep_place);
             }
             ("as-text", Some(Request::Open { provider, options, .. })) => {
                 self.load(provider, OpenOptions { force_text: true, ..options }, false);
@@ -959,7 +1014,8 @@ impl EditorSession {
             // Undone back to what is stored.
             self.drop_recovery();
         } else if self.recovery.is_some() {
-            self.recover_at = Some(now + RECOVER_AFTER);
+            let by = *self.recover_by.get_or_insert(now + RECOVER_AT_MOST);
+            self.recover_at = Some(by.min(now + RECOVER_AFTER));
         }
         self.refresh_find();
     }
@@ -1012,16 +1068,19 @@ impl EditorSession {
 
     fn pump_documents(&mut self, _now: Instant) -> bool {
         let mut changed = false;
-        if let Some(done) = self.loading.as_ref().and_then(|(j, _)| j.poll())
-            && let Some((_, request)) = self.loading.take()
+        if let Some(done) = self.loading.as_ref().and_then(|l| l.job.poll())
+            && let Some(loading) = self.loading.take()
         {
             changed = true;
-            match done {
-                Some(Ok(doc)) => self.loaded(doc, request),
-                Some(Err(e)) => self.open_failed(e, request),
-                None => {
-                    self.follow_next = None;
-                    self.say_about(lost(), request);
+            let replaces = matches!(done, Some(Ok(_) | Err(OpenError::Decode { .. })));
+            if !replaces || self.still_expected(&loading) {
+                match done {
+                    Some(Ok(doc)) => self.loaded(doc, loading.request),
+                    Some(Err(e)) => self.open_failed(e, loading.request),
+                    None => {
+                        self.not_read_again(&loading.request);
+                        self.say_about(lost(), loading.request);
+                    }
                 }
             }
         }
@@ -1053,6 +1112,39 @@ impl EditorSession {
             changed |= done.is_some_and(|c| self.checked(c));
         }
         changed
+    }
+
+    /// Whether what was read may take the place of the text shown. Typed in since it was asked for, the person is
+    /// asked; saved since, it is read again, as what was read may be from before that.
+    fn still_expected(&mut self, loading: &Loading) -> bool {
+        let doc = self.editor.document();
+        if doc.epoch() != loading.epoch {
+            return true;
+        }
+        let Request::Open { provider, options, keep_place } = &loading.request else { return true };
+        if doc.version() != loading.version && doc.is_dirty() {
+            let request = loading.request.clone();
+            self.not_read_again(&request);
+            let (code, action, request) = if *keep_place {
+                ("reload-dirty", "reload", Request::ReadAgain(options.encoding))
+            } else {
+                ("open-dirty", "open", request)
+            };
+            self.say_about(Banner { code, detail: String::new(), actions: vec![action], level: 1 }, request);
+            return false;
+        }
+        if *keep_place && doc.version_token() != loading.token.as_ref() {
+            self.load(provider.clone(), options.clone(), true);
+            return false;
+        }
+        true
+    }
+
+    /// What was asked of the document that didn't come; of the one still here, it holds.
+    fn not_read_again(&mut self, request: &Request) {
+        if let (Some(on), Request::Open { keep_place: true, .. }) = (self.follow_next.take(), request) {
+            self.set_follow(on);
+        }
     }
 
     /// The thread that saved ended without a word. A close that waited for it doesn't happen.
@@ -1157,25 +1249,22 @@ impl EditorSession {
             if follow != self.follow {
                 self.set_follow(follow);
             } else if follow {
-                self.editor.document_mut().set_read_only(true);
+                self.hold_for_following();
             }
         } else {
-            self.set_document(doc);
+            self.show(doc);
         }
         self.source = Some((provider, options));
         self.event(SessionEvent::Opened);
     }
 
     fn open_failed(&mut self, e: OpenError, request: Request) {
-        // What was asked of the document that didn't come; of the one still here, it holds.
-        if let (Some(on), Request::Open { keep_place: true, .. }) = (self.follow_next.take(), &request) {
-            self.set_follow(on);
-        }
+        self.not_read_again(&request);
         let (code, detail, actions, level): (_, _, Vec<&'static str>, _) = match e {
             OpenError::Binary { .. } => ("binary", String::new(), vec!["hex", "as-text"], 1),
             OpenError::TooLarge { size } => ("too-large", crate::view_model::size_text(size), vec!["hex"], 1),
             OpenError::Decode { preview, .. } => {
-                self.set_document(*preview);
+                self.show(*preview);
                 if let Request::Open { provider, options, .. } = &request {
                     self.source = Some((provider.clone(), options.clone()));
                 }

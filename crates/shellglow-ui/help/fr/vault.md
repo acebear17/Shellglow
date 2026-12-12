@@ -5,7 +5,7 @@ Le coffre est l'endroit où Shellglow garde vos secrets : les mots de passe que 
 Le coffre est un seul fichier, conservé dans le dossier de données de votre propre compte :
 
 - Sous Windows : **%APPDATA%\Shellglow\vault.sgv**.
-- Sous Linux : **~/.local/share/shellglow/vault.sgv** (ou le dossier shellglow de votre dossier de données XDG).
+- Sous Linux : **~/.local/share/shellglow/vault.sgv** (ou le dossier shellglow dans **$XDG_DATA_HOME**, quand c'est un dossier situé dans votre dossier personnel).
 
 Il n'est pas possible d'indiquer à Shellglow un autre fichier de coffre, et une copie portable de Shellglow ne garde à côté d'elle que ses paramètres, jamais vos secrets.
 

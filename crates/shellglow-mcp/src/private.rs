@@ -125,8 +125,12 @@ fn owner_only(path: &Path) -> io::Result<()> {
         c.creation_flags(NO_WINDOW).stdin(Stdio::null()).stderr(Stdio::null());
         c
     };
-    let failed =
-        || io::Error::new(io::ErrorKind::PermissionDenied, "the token file couldn't be made private");
+    let failed = || {
+        io::Error::new(
+            io::ErrorKind::PermissionDenied,
+            shellglow_core::words::say("the token file couldn't be made private"),
+        )
+    };
     let who = program("whoami.exe").args(["/user", "/fo", "csv", "/nh"]).output()?;
     let who = String::from_utf8_lossy(&who.stdout).into_owned();
     let sid = who

@@ -187,3 +187,29 @@ async fn a_match_nothing_can_interrupt_still_ends_the_execution() {
     assert_eq!(r.status, Status::TimedOut);
     assert!(t.elapsed() < Duration::from_secs(6));
 }
+
+/// What goes into a report is copied out of Lua's memory: one long text in many cells counts each time.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_table_or_report_holds_no_more_than_its_limit() {
+    let b = with(small(|l| l.memory_bytes = 32 << 20));
+    let long = "local s = ('x'):rep(4 * 1024 * 1024) ";
+    for body in [
+        "local rows = {} for i = 1, 100 do rows[i] = { a = s } end shellglow.ui.table(rows)",
+        "local row = {} for i = 1, 100 do row['c' .. i] = s end shellglow.ui.table({ row })",
+        "local row = {} for i = 1, 100 do row['c' .. i] = s end shellglow.report.new():add(row)",
+        "shellglow.report.new():add({ a = { s, s, s, s, s } })",
+        "local names = {} for i = 1, 100 do names[i] = s end shellglow.report.new({ columns = names })",
+        "local names = {} for i = 1, 100 do names[i] = s end shellglow.report.new():columns(names)",
+        "shellglow.report.new({ title = s .. s .. s .. s .. s })",
+    ] {
+        let r = b.lua(&format!("{long} pcall(function() {body} end) return 'went on'")).await;
+        assert_eq!((r.status, code(&r)), (Status::Failed, "too_large"), "{body}: {:?}", r.error);
+    }
+    assert!(b.world.reports().is_empty());
+    // Naming the columns again lets go of the names before, and what fits is kept whole.
+    let fits = "local r = shellglow.report.new({ title = 't' })
+        s = s:sub(1, 64 * 1024) for i = 1, 300 do r:columns({ s }) end r:columns({ 'a' })
+        r:add({ a = s, [2] = 1 }) r:add({ a = { 1, 'x' } }) r:show()
+        local all = r:rows() return { #all, #all[1].a, all[1]['2'], all[2].a }";
+    assert_eq!(b.ok(text(&format!("{long}{fits}"))).await, serde_json::json!([2, 64 << 10, 1, "[1,\"x\"]"]));
+}

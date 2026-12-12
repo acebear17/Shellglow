@@ -737,6 +737,10 @@ msgid "Reading the file again drops your unsaved changes."
 msgstr "Beim erneuten Einlesen gehen Ihre nicht gespeicherten Änderungen verloren."
 
 msgctxt "EditorWords"
+msgid "Opening the other file drops what you typed here."
+msgstr "Beim Öffnen der anderen Datei geht verloren, was Sie hier eingegeben haben."
+
+msgctxt "EditorWords"
 msgid "This can't be changed: it is open for reading only."
 msgstr "Das kann nicht geändert werden: Es ist nur zum Lesen geöffnet."
 

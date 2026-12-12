@@ -5,7 +5,7 @@
 //! Conventions: a call that can fail for an ordinary reason returns `value` or `nil, err` with
 //! `err = { code = "...", message = "..." }`. Cancellation and limits are raised instead, and can't be caught.
 
-use super::convert::{to_cell, to_json, to_lua};
+use super::convert::{NoCell, to_cell, to_json, to_lua};
 use super::{Ctx, Place, Placed, halted, script_error_of};
 use crate::error::{ScriptError, code};
 use crate::protocol::{HostFilter, Interaction, Level, ReportData, ReportFormat, Request, VmEvent};
@@ -290,14 +290,80 @@ impl UserData for Terminal {
 
 // ---- reports ----
 
+/// A report being put together. What is copied into it isn't in Lua's own memory, where its limit would count it,
+/// so everything is counted here before it is copied: one long text may be in a script's table many times.
+#[derive(Default)]
 pub(crate) struct Report {
     data: ReportData,
-    bytes: usize,
+    /// What the rows take as JSON.
+    rows: usize,
+    /// What the title and the names of the columns take.
+    head: usize,
 }
 
 const MAX_REPORT_BYTES: usize = 16 << 20;
 
+fn too_big(lua: &Lua) -> mlua::Error {
+    fatal(lua, ScriptError::new(code::LIMIT_SIZE, "the report is larger than 16 MiB"))
+}
+
 impl Report {
+    /// With the title and the columns from an options table.
+    fn new(lua: &Lua, o: &Option<Table>) -> mlua::Result<Self> {
+        let mut report = Self::default();
+        if let Some(title) = opt::<mlua::LuaString>(o, "title")? {
+            report.head = title.as_bytes().len();
+            if report.head > MAX_REPORT_BYTES {
+                return Err(too_big(lua));
+            }
+            report.data.title = title.to_str()?.to_owned();
+        }
+        if let Some(columns) = opt::<Table>(o, "columns")? {
+            report.set_columns(lua, &columns)?;
+        }
+        Ok(report)
+    }
+    fn set_columns(&mut self, lua: &Lua, names: &Table) -> mlua::Result<()> {
+        // The ones it had go.
+        let mut head = self.data.title.len();
+        let mut columns = Vec::new();
+        for name in names.sequence_values::<mlua::LuaString>() {
+            let name = name?;
+            // With its quotes and comma, as in a row: an empty name counts too.
+            head = head.saturating_add(name.as_bytes().len()).saturating_add(3);
+            if self.rows.saturating_add(head) > MAX_REPORT_BYTES {
+                return Err(too_big(lua));
+            }
+            columns.push(name.to_str()?.to_owned());
+        }
+        (self.data.columns, self.head) = (columns, head);
+        Ok(())
+    }
+    fn add(&mut self, lua: &Lua, row: &Table) -> mlua::Result<()> {
+        let mut out = serde_json::Map::new();
+        // As JSON: the two braces, then the quotes, colon and comma of each cell.
+        let mut left = MAX_REPORT_BYTES.checked_sub(self.rows + self.head + 2).ok_or_else(|| too_big(lua))?;
+        for pair in row.pairs::<Value, Value>() {
+            let (k, v) = pair?;
+            let key = match k {
+                Value::String(s) => s,
+                Value::Integer(_) | Value::Number(_) => {
+                    lua.coerce_string(k)?.ok_or_else(|| mlua::Error::runtime("a column has no name"))?
+                }
+                _ => return Err(mlua::Error::runtime("report columns are named with text")),
+            };
+            left = left.checked_sub(key.as_bytes().len() + 4).ok_or_else(|| too_big(lua))?;
+            let cell = to_cell(&v, left).map_err(|e| match e {
+                NoCell::TooLong => too_big(lua),
+                NoCell::Other(e) => mlua::Error::runtime(e),
+            })?;
+            left = left.checked_sub(cell.to_string().len()).ok_or_else(|| too_big(lua))?;
+            out.insert(key.to_string_lossy(), cell);
+        }
+        self.rows = MAX_REPORT_BYTES - self.head - left;
+        self.data.rows.push(out);
+        Ok(())
+    }
     fn columns(&self) -> ReportData {
         let mut d = self.data.clone();
         if d.columns.is_empty() {
@@ -330,31 +396,10 @@ impl UserData for Report {
     fn add_methods<M: UserDataMethods<Self>>(m: &mut M) {
         m.add_method_mut("add", |lua, this, row: Table| {
             halted(lua)?;
-            let mut out = serde_json::Map::new();
-            for pair in row.pairs::<Value, Value>() {
-                let (k, v) = pair?;
-                let key = match k {
-                    Value::String(s) => s.to_string_lossy(),
-                    Value::Integer(i) => i.to_string(),
-                    _ => return Err(mlua::Error::runtime("report columns are named with text")),
-                };
-                out.insert(key, to_cell(&v).map_err(mlua::Error::runtime)?);
-            }
-            let size = Json::Object(out.clone()).to_string().len();
-            this.bytes += size;
-            if this.bytes > MAX_REPORT_BYTES {
-                return Err(fatal(
-                    lua,
-                    ScriptError::new(code::LIMIT_SIZE, "the report is larger than 16 MiB"),
-                ));
-            }
-            this.data.rows.push(out);
+            this.add(lua, &row)?;
             Ok(this.data.rows.len())
         });
-        m.add_method_mut("columns", |_, this, cols: Vec<String>| {
-            this.data.columns = cols;
-            Ok(())
-        });
+        m.add_method_mut("columns", |lua, this, names: Table| this.set_columns(lua, &names));
         m.add_method("rows", |lua, this, ()| {
             to_lua(lua, &Json::Array(this.data.rows.iter().cloned().map(Json::Object).collect()))
         });
@@ -523,19 +568,9 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
     set_async(lua, &ui, "directory", |lua, prompt: String| ask(lua, Interaction::Directory { prompt }))?;
     set_async(lua, &ui, "notify", |lua, message: String| call_respond(lua, Request::Notify { message }))?;
     set_async(lua, &ui, "table", |lua, (rows, o): (Table, Option<Table>)| async move {
-        let mut report = Report { data: ReportData::default(), bytes: 0 };
-        report.data.title = opt::<String>(&o, "title")?.unwrap_or_default();
-        if let Some(cols) = opt::<Vec<String>>(&o, "columns")? {
-            report.data.columns = cols;
-        }
+        let mut report = Report::new(&lua, &o)?;
         for row in rows.sequence_values::<Table>() {
-            let row = row?;
-            let mut out = serde_json::Map::new();
-            for pair in row.pairs::<String, Value>() {
-                let (k, v) = pair?;
-                out.insert(k, to_cell(&v).map_err(mlua::Error::runtime)?);
-            }
-            report.data.rows.push(out);
+            report.add(&lua, &row?)?;
         }
         call_respond(lua, Request::ShowReport { report: report.columns() }).await
     })?;
@@ -574,12 +609,7 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
         "new",
         lua.create_function(|lua, o: Option<Table>| {
             halted(lua)?;
-            let mut r = Report { data: ReportData::default(), bytes: 0 };
-            r.data.title = opt::<String>(&o, "title")?.unwrap_or_default();
-            if let Some(cols) = opt::<Vec<String>>(&o, "columns")? {
-                r.data.columns = cols;
-            }
-            lua.create_userdata(r)
+            lua.create_userdata(Report::new(lua, &o)?)
         })?,
     )?;
     sg.set("report", report)?;

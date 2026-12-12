@@ -5,14 +5,15 @@
 
 use shellglow_editor::config::{EditorConfig, LargeFileLimits};
 use shellglow_editor::diff::{DiffOptions, Side};
-use shellglow_editor::document::{Document, OpenOptions};
+use shellglow_editor::document::{Document, OpenOptions, ReadOnlyReason};
 use shellglow_editor::hex::ByteSource;
 use shellglow_editor::language::{
     CompletionItem, CompletionItemKind, CompletionProvider, DocumentContext, LanguageServices, ParameterInfo,
     SignatureHelp, SignatureInfo, SignatureProvider, WordCompletionProvider,
 };
 use shellglow_editor::provider::{
-    DocumentProvider, LocalFileProvider, MemoryProvider, MockRemoteProvider, RemoteFault,
+    Capabilities, DocumentProvider, Loaded, LocalFileProvider, MemoryProvider, Metadata, MockRemoteProvider,
+    ProviderError, RemoteFault, VersionToken,
 };
 use shellglow_editor::recovery::RecoveryStore;
 use shellglow_editor_ui::clipboard::{Clipboard, ClipboardError, MemoryClipboard};
@@ -23,6 +24,33 @@ use shellglow_editor_ui::session::{EditorSession, SessionEvent, SessionOptions};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+
+/// Memory that takes its time to read and to write, as a far server does.
+struct Slow(MemoryProvider, Duration);
+
+impl DocumentProvider for Slow {
+    fn metadata(&self) -> Result<Metadata, ProviderError> {
+        self.0.metadata()
+    }
+    fn capabilities(&self) -> Capabilities {
+        self.0.capabilities()
+    }
+    fn load(&self) -> Result<Loaded, ProviderError> {
+        let read = self.0.load();
+        std::thread::sleep(self.1);
+        read
+    }
+    fn read_range(&self, offset: u64, len: usize) -> Result<Vec<u8>, ProviderError> {
+        self.0.read_range(offset, len)
+    }
+    fn save(
+        &self,
+        bytes: &[u8],
+        expected: Option<&VersionToken>,
+    ) -> Result<Option<VersionToken>, ProviderError> {
+        self.0.save(bytes, expected)
+    }
+}
 
 fn options() -> SessionOptions {
     SessionOptions { clipboard: Box::new(MemoryClipboard::default()), ..SessionOptions::default() }
@@ -394,6 +422,133 @@ fn reading_again_asks_before_it_drops_what_was_typed() {
     until(&mut s, "it is read again", |s| !s.busy());
     assert_eq!(text(&s), "two\n");
     assert!(!s.document().is_dirty());
+}
+
+#[test]
+fn what_is_typed_while_a_file_is_read_is_not_dropped_unasked() {
+    let store = MemoryProvider::new("a.txt", "one\n");
+    let slow = Arc::new(Slow(store.clone(), Duration::from_millis(300)));
+    let mut s = opened(slow, options());
+    s.reload();
+    s.type_text("mine ");
+    until(&mut s, "it is asked", |s| !s.busy());
+    assert_eq!(text(&s), "mine one\n");
+    assert_eq!(s.banner().unwrap().code, "reload-dirty");
+    s.answer_banner("reload");
+    until(&mut s, "it is read again", |s| !s.busy());
+    assert_eq!(text(&s), "one\n");
+    assert!(s.banner().is_none());
+
+    // The same when another document is opened.
+    let other = Arc::new(Slow(MemoryProvider::new("b.txt", "two\n"), Duration::from_millis(300)));
+    s.open(other, OpenOptions::default());
+    s.type_text("mine ");
+    until(&mut s, "it is asked", |s| !s.busy());
+    assert_eq!((text(&s).as_str(), s.banner().unwrap().code), ("one\nmine ", "open-dirty"));
+    s.answer_banner("open");
+    until(&mut s, "it opens", |s| !s.busy());
+    assert_eq!(text(&s), "two\n");
+}
+
+#[test]
+fn a_document_set_while_another_is_read_stays() {
+    let store = MemoryProvider::new("a.txt", "one\n");
+    let mut s = opened(Arc::new(Slow(store, Duration::from_millis(100))), options());
+    s.reload();
+    s.set_document(Document::from_text("new", "another"));
+    let from = Instant::now();
+    while from.elapsed() < Duration::from_millis(400) {
+        std::thread::sleep(Duration::from_millis(5));
+        s.pump();
+    }
+    assert_eq!(text(&s), "another");
+}
+
+#[test]
+fn a_save_while_the_file_is_read_is_what_is_shown() {
+    let store = MemoryProvider::new("a.txt", "one\n");
+    let mut s = opened(Arc::new(Slow(store.clone(), Duration::from_millis(300))), options());
+    s.type_text("x");
+    s.reload();
+    std::thread::sleep(Duration::from_millis(100));
+    s.save(false);
+    until(&mut s, "both are done", |s| !s.busy());
+    assert_eq!(text(&s), "xone\n");
+    s.type_text("y");
+    s.save(false);
+    until(&mut s, "saved", |s| !s.busy());
+    assert_eq!(store.bytes(), text(&s).as_bytes(), "and it isn't taken for a conflict");
+}
+
+#[test]
+fn reading_again_keeps_the_limits_and_the_reading_only() {
+    let dir = folder("limits");
+    let path = dir.join("b.txt");
+    let mut s = session(Document::untitled(""), options());
+    let limits = LargeFileLimits { read_only_bytes: 3, ..LargeFileLimits::default() };
+    s.open(
+        Arc::new(MemoryProvider::new("a.txt", "one two\n")),
+        OpenOptions { limits, ..OpenOptions::default() },
+    );
+    until(&mut s, "it opens", |s| !s.busy());
+    s.save_as(Arc::new(LocalFileProvider::new(path.clone())), &path.to_string_lossy());
+    until(&mut s, "written", |s| !s.busy());
+    s.reload();
+    until(&mut s, "it is read again", |s| !s.busy());
+    assert_eq!(s.document().read_only(), Some(ReadOnlyReason::TooLarge));
+
+    s.open(
+        Arc::new(LocalFileProvider::new(path.clone())),
+        OpenOptions { read_only: true, ..Default::default() },
+    );
+    until(&mut s, "it opens", |s| !s.busy());
+    let other = dir.join("c.txt");
+    s.save_as(Arc::new(LocalFileProvider::new(other.clone())), &other.to_string_lossy());
+    until(&mut s, "written", |s| !s.busy());
+    s.reload();
+    until(&mut s, "it is read again", |s| !s.busy());
+    assert_eq!(s.document().read_only(), Some(ReadOnlyReason::Viewer));
+
+    // One that was only followed can be changed once it is read again.
+    s.open(Arc::new(MemoryProvider::new("a.log", "one\n")), OpenOptions::default());
+    until(&mut s, "it opens", |s| !s.busy());
+    s.set_follow(true);
+    s.set_follow(false);
+    assert_eq!(s.document().read_only(), Some(ReadOnlyReason::Viewer));
+    s.reload();
+    until(&mut s, "it is read again", |s| !s.busy());
+    assert_eq!(s.document().read_only(), None);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn typing_without_a_rest_is_kept_too() {
+    let dir = folder("recovery-typing");
+    let store = Arc::new(RecoveryStore::new(dir.clone()));
+    let o = SessionOptions { recovery: Some(store.clone()), ..options() };
+    let slow = Arc::new(Slow(MemoryProvider::new("a.txt", "a\n"), Duration::from_millis(50)));
+    let mut s = opened(slow, o);
+    s.type_text("x");
+    until(&mut s, "a copy is kept", |_| !store.list().is_empty());
+    // Typed on during a save: there is a copy of that right after it.
+    s.save(false);
+    s.type_text("y");
+    until(&mut s, "saved", |s| !s.busy());
+    let newer = |_: &EditorSession| {
+        store.list().first().is_some_and(|e| store.read(e).is_ok_and(|t| t.starts_with("xy")))
+    };
+    let from = Instant::now();
+    until(&mut s, "a copy of what was typed since", newer);
+    assert!(from.elapsed() < Duration::from_millis(1500), "it waited for typing to rest");
+    // Never resting doesn't put it off for ever.
+    let from = Instant::now();
+    while !store.list().first().is_some_and(|e| store.read(e).is_ok_and(|t| t.contains("zz"))) {
+        assert!(from.elapsed() < Duration::from_secs(40), "no copy while typing goes on");
+        s.type_text("z");
+        s.pump();
+        std::thread::sleep(Duration::from_millis(100));
+    }
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 struct NoClipboard;
