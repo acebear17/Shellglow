@@ -513,6 +513,11 @@ impl FileSystem for FtpFs {
     fn label(&self) -> String {
         format!("{}@{}", self.config.user, self.config.host)
     }
+    /// The server's port is part of it: one host may run two.
+    fn identity(&self) -> String {
+        let c = &self.config;
+        format!("ftp {}@{}:{}", c.user, c.host.trim_matches(['[', ']']).to_lowercase(), c.port)
+    }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(self.run(|c| Box::pin(async move { Ok(c.home.clone()) })))
     }
@@ -538,6 +543,10 @@ impl FileSystem for FtpFs {
     }
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
         Box::pin(self.read_at(path, offset, len))
+    }
+    fn done_reading<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
+        // The download waiting for its next piece is ended with its connection, as before a file is removed.
+        Box::pin(async move { drop(self.unpark(path, false)) })
     }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.write_at(path, offset, data))

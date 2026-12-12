@@ -577,7 +577,7 @@ async fn first_line(stream: AnyStream) -> String {
 async fn local_forward(place: &Place) -> Recorder {
     let rec = Recorder::new(place.secrets());
     let ssh = ssh::connect(&place.target(false), &plain_env()).await.unwrap();
-    let stream = rec.stream(ssh.direct_stream("127.0.0.1", place.own_port).await.unwrap());
+    let stream = rec.stream(ssh.direct("127.0.0.1", place.own_port).await.unwrap());
     rec.seen(first_line(stream).await);
     ssh.close().await;
     rec

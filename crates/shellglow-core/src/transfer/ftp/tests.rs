@@ -301,6 +301,17 @@ fn pattern(len: u32) -> Vec<u8> {
 }
 
 #[tokio::test]
+async fn an_ftp_place_is_told_by_its_port_too() {
+    let (server, other) = (Server::start(ALL).await, Server::start(ALL).await);
+    let first = server.client().await.identity();
+    // However the host is written, it is one place.
+    let again = server.try_client(true, |c| c.host = "LocalHost".into()).await.unwrap();
+    assert_eq!(again.identity(), first);
+    // Another server on the same host, with the same login, is another place.
+    assert_ne!(other.client().await.identity(), first);
+}
+
+#[tokio::test]
 async fn files_go_both_ways_in_one_transfer_each() {
     let server = Server::start(ALL).await;
     let big = pattern(100_000);

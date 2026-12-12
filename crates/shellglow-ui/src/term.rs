@@ -1386,7 +1386,8 @@ impl Ui {
             ("the server's identity is not trusted: ", "fail-key"),
         ] {
             if let Some(rest) = text.strip_prefix(start) {
-                return self.say(id, rest, "");
+                let rest = if id == "fail-connect" { self.connect_words(rest) } else { rest.to_string() };
+                return self.say(id, &rest, "");
             }
         }
         self.say("ended", text, "")

@@ -183,6 +183,7 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
             dialer: Arc::new(shellglow_core::session::net::Tcp::default()),
             clock: Arc::new(SystemClock::new()),
             profile: std::env::temp_dir().join("shellglow-picture"),
+            claims: None,
             tell,
             runtime: rt.handle().clone(),
             web: None,

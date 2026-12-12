@@ -103,6 +103,15 @@ pub enum Toast {
     Error(String),
 }
 
+/// How a [`Toast::Warning`] starts when something took the name of a download an AI program had cancelled,
+/// couldn't be given the name back, and was left beside it instead; where it was left follows. The words are
+/// found by this, to be said in the person's language.
+pub const LEFT_BESIDE: &str = "what took the name of a cancelled download couldn't go back to it, and is at ";
+/// How a [`Toast::Warning`] starts when what an AI program had fetched of a download that didn't finish
+/// couldn't be removed; where it is follows. Found and said in the person's language like [`LEFT_BESIDE`].
+pub const LEFT_PARTIAL: &str =
+    "what was fetched of a download that didn't finish couldn't be removed, and is at ";
+
 type Tell = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// A question from a connection, waiting for the person.
@@ -133,6 +142,9 @@ pub struct Parts {
     pub dialer: Arc<dyn Dialer>,
     pub clock: Arc<dyn Clock>,
     pub profile: PathBuf,
+    /// Where transfers hold their destinations against other Shellglow processes (one folder for the account,
+    /// whatever the profile); none in tests and pictures.
+    pub claims: Option<PathBuf>,
     pub tell: Tell,
     pub runtime: Handle,
     /// Where new versions are looked for (ADR 0019); none in tests and pictures, which never look.
@@ -159,6 +171,8 @@ impl Parts {
             dialer: Arc::new(Tcp::default()),
             clock: Arc::new(SystemClock::new()),
             profile: profile.to_path_buf(),
+            // One place for every process of the account, whatever its environment says.
+            claims: shellglow_osbind::claims_folder().ok(),
             tell,
             passbolt: crate::secrets::HttpsWeb::new(crate::transfer::net::direct_dial(), runtime.clone())
                 .ok()
@@ -309,6 +323,9 @@ impl Core {
         let was_locked = AtomicBool::new(secrets.is_locked());
         let parallel = usize::try_from(settings.int("sftp.max_parallel")).unwrap_or(4).max(1);
         let transfers = TransferQueue::new(parallel, p.runtime.clone());
+        if let Some(folder) = p.claims {
+            transfers.claim_across(folder);
+        }
         let firewall = Arc::new(crate::servers::firewall::Keeper::for_this_computer(
             p.profile.join("firewall-openings.txt"),
         ));
@@ -1012,7 +1029,7 @@ impl Core {
             };
             last.jump.extend(hops);
             let via = self.connect_ssh(&forward_target(last), "", CONNECT_TIMEOUT).await?;
-            return Ok(Box::new(via.direct_stream(&h.address, port).await?));
+            return Ok(Box::new(via.direct(&h.address, port).await?));
         }
         let proxy = match &o.proxy {
             Some(p) => Some(self.net_proxy(p).await?),
