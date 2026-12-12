@@ -7,7 +7,7 @@ La page a deux colonnes. À gauche se trouve la liste des pages de paramètres, 
 Les groupes et leurs pages, dans l'ordre :
 
 - **Général** : **Interface**, **Terminal** et **Raccourcis clavier**.
-- **Connexions** : **Hôtes**, **SSH**, **Transfert de fichiers** et **Redirection de ports**.
+- **Connexions** : **Hôtes**, **SSH**, **Bureaux à distance**, **Transfert de fichiers** et **Redirection de ports**.
 - **Outils** : **Outils réseau** et **Serveurs locaux**.
 - **Données** : **Historique** et **Journaux de session**.
 - **Sécurité** : **Coffre**, **Gestionnaires de mots de passe**, **Accès IA** et **Assistant IA**.
@@ -128,6 +128,28 @@ La façon dont les connexions SSH sont établies. La plupart de ces paramètres 
 - **Intervalle de surveillance (secondes)** : laissés tels quels, les chiffres se rafraîchissent un peu plus d'une fois par seconde ; dès que vous indiquez un nombre, ils se rafraîchissent toutes les tant de secondes.
 
 @index: SSH; maintien de connexion; keep-alive; reconnexion; post-quantique; anciens algorithmes; clés d'hôte; agent SSH; X11; compression
+
+## Bureaux à distance {#settings-remote-desktops}
+
+La façon dont les hôtes RDP et VNC sont ouverts et affichés. La plupart de ces paramètres sont le point de départ de chaque hôte, et un hôte peut faire un autre choix dans son éditeur. Ils sont utilisés à partir de la connexion suivante. Voir aussi [Bureaux à distance](#hosts-desktops).
+
+- **Ouvrir RDP et VNC dans** : **Dans un onglet Shellglow** (par défaut) utilise le client de Shellglow ; **Le programme du système** lance Connexion Bureau à distance, FreeRDP ou une visionneuse VNC installée sur cet ordinateur.
+- **Exiger le chiffrement** : refuse un bureau à distance qui n'est ni chiffré ni atteint par SSH. RDP est toujours chiffré ; il s'agit donc de VNC. Désactivé par défaut : une connexion VNC non chiffrée n'est ouverte qu'après confirmation d'un avertissement.
+- **Exiger l'authentification avant la session (NLA)** : refuse les serveurs RDP qui n'authentifient que sur leur propre écran, une fois la session commencée. Désactivé par défaut.
+- **Uniquement les certificats auxquels cet ordinateur fait confiance** : refuse un serveur RDP dont le certificat n'est pas approuvé par le système, au lieu de demander s'il faut l'accepter. Désactivé par défaut. Un certificat modifié n'est jamais accepté sans demander.
+- **Presse-papiers avec les bureaux à distance** : dans quel sens le texte copié peut aller. **Désactivé** (par défaut), **Vers l'ordinateur distant**, **Depuis l'ordinateur distant** ou **Dans les deux sens**. Seul du texte est partagé, jamais de fichiers ni d'images.
+- **Afficher l'écran distant** : ce qui se passe quand l'écran distant n'a pas la taille de son volet. **Ajuster au volet** (par défaut), **Taille réelle** ou **Étirer pour remplir**.
+- **Taille de l'écran distant** : `window` (par défaut) donne à l'écran distant la taille de son volet et la suit ; ou une taille fixe, comme `1920x1080`.
+- **Reconnecter automatiquement les bureaux à distance** : se reconnecte quand la connexion tombe, en attendant plus longtemps après chaque essai. Activé par défaut.
+- **Délai de connexion aux bureaux à distance** : combien de secondes chaque étape de la connexion peut durer. La valeur par défaut est 20.
+- **Demander avant de fermer un bureau connecté** : demande avant de fermer un onglet ou un volet contenant un bureau à distance connecté. Activé par défaut.
+- **Garder la touche Windows sur cet ordinateur** : la touche Windows (ou Super) agit sur cet ordinateur au lieu d'être envoyée au bureau à distance. Désactivé par défaut.
+- **Couleurs RDP** : **32 bits** (par défaut), **24 bits** ou **16 bits**. Moins de couleurs sollicitent moins le réseau.
+- **Qualité RDP** : **Meilleure**, **Équilibrée** (par défaut) ou **Faible débit**, qui demande au serveur de laisser de côté le fond d'écran, les animations et le lissage des polices.
+- **Couleurs VNC** : **Millions de couleurs** (par défaut), **Milliers de couleurs** ou **256 couleurs**.
+- **Encodage VNC** : l'encodage d'image demandé en premier. **Automatique** (par défaut) préfère la meilleure compression ; **Raw** est celui qui demande le moins de travail sur un réseau local rapide.
+
+@index: bureaux à distance; RDP; VNC; NLA; certificat; presse-papiers; taille de l'écran distant; mise à l'échelle; touche Windows
 
 ## Transfert de fichiers {#settings-file-transfer}
 

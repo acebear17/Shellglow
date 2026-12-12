@@ -81,7 +81,9 @@ impl Core {
 
     /// The saved host a question's connection is for, if it can be linked to a login.
     pub(super) fn question_host(&self, session: &str) -> Option<Id> {
-        self.session(session).and_then(|l| l.host.clone())
+        self.session(session)
+            .and_then(|l| l.host.clone())
+            .or_else(|| self.desktop(session).map(|d| d.host.clone()))
     }
 
     /// Look for logins kept for a sign-in's host, and offer them with its question, saying which managers are

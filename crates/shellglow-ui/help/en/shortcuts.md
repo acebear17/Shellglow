@@ -62,6 +62,18 @@ Every other key, including the function keys, goes to the program in the termina
 
 @index: copy; paste; Ctrl+Shift+C; Ctrl+Shift+V; find in terminal; scrollback; command suggestions; reconnect
 
+## In a remote desktop {#shortcuts-desktops}
+
+While a remote desktop has the keyboard, every other key goes to the remote computer.
+
+- **Ctrl+Alt+Home**: gives the keyboard back to Shellglow. A click on the desktop hands it over again.
+- **Ctrl+Alt+Enter**: full screen, and back.
+- **Ctrl+Alt+End**: sends Ctrl+Alt+Del to the remote computer.
+
+Other key combinations your own computer keeps for itself are under **Send special keys** in the desktop's toolbar (see [Remote desktops](#hosts-desktops)).
+
+@index: remote desktop keys; Ctrl+Alt+Home; Ctrl+Alt+Enter; Ctrl+Alt+End; give the keyboard back
+
 ## Command palette {#shortcuts-palette}
 
 The palette finds hosts, pages and snippets, and connects to an address you type, such as ssh user@host.

@@ -58,14 +58,53 @@ A lista **Tipo** no editor do servidor oferece estes tipos de ligação. Os camp
 - Linha de comandos local: um terminal neste computador. **Programa** é a linha de comandos a executar (vazio para a **Linha de comandos predefinida**).
 - **WSL**: uma distribuição Linux instalada no Windows, escolhida em **Distribuição**.
 - **SFTP**, **FTP** e **S3**: armazenamento de ficheiros, aberto na página [Ficheiros](#files). O FTP tem uma escolha de **Encriptação**; o S3 tem **Chave de acesso**, **Chave secreta**, **Região** e **Contentor**.
-- **VNC**: o ecrã de outro computador, mostrado numa janela própria. O Shellglow avisa quando a ligação não está cifrada.
-- **RDP**: um ambiente de trabalho remoto do Windows. O Shellglow inicia o programa do próprio sistema (Ligação ao Ambiente de Trabalho Remoto no Windows, FreeRDP no Linux).
+- **VNC** e **RDP**: o ecrã de outro computador, num separador ou num painel ao lado dos seus terminais. Veja [Ambientes de trabalho remotos](#hosts-desktops).
 - **XDMCP**: um ambiente de trabalho X remoto, aberto com um servidor X instalado no seu computador.
 - Página Web, e ficheiro, pasta ou ligação: abertos com o seu navegador ou com o programa que o sistema usa.
 
 A sua organização pode desligar alguns destes tipos. Nesse caso, ao ligar, é indicado que não é permitido.
 
 @index: protocolos; SSH; Telnet; porta série; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; ambiente de trabalho remoto
+
+## Ambientes de trabalho remotos {#hosts-desktops}
+
+Um servidor do tipo **RDP** (um ambiente de trabalho remoto do Windows) ou **VNC** abre num separador, como um terminal. Pode dividi-lo, arrastá-lo para o lado de um terminal, passá-lo para uma janela própria e guardá-lo numa área de trabalho. O que escreve nunca é enviado para vários ambientes de trabalho remotos ao mesmo tempo.
+
+#### A barra de ferramentas
+
+A barra por cima da imagem indica como a ligação está protegida e contém as suas ferramentas:
+
+- **Acerca desta ligação**: o protocolo, como está encriptada, se iniciou sessão antes de o computador remoto mostrar o que quer que fosse (Autenticação ao Nível da Rede) e a impressão digital do certificado.
+- **Enviar as teclas para o computador remoto** e **Devolver o teclado**: enquanto o computador remoto tem o teclado, a barra indica-o, e os atalhos do próprio Shellglow são escritos lá em vez de atuarem aqui. **Ctrl+Alt+Home** devolve sempre o teclado.
+- **Enviar teclas especiais**: Ctrl+Alt+Del, a tecla Windows, Alt+Tab e outras que o seu computador guarda para si. **Manter a tecla Windows para este computador** está no mesmo menu.
+- **Área de transferência**: se o texto copiado pode ir para o computador remoto, vir dele, ambos, ou nenhum. Começa em nenhum. Só se partilha texto, nunca ficheiros nem imagens.
+- **Só ver: não enviar nada**: não é enviada nenhuma tecla, clique ou texto da área de transferência.
+- **Ajustar ao painel**, **Tamanho real** e **Escala e resolução**, para a ampliação, para esticar e para um tamanho fixo do ecrã remoto. Mudar o tamanho do ecrã remoto liga de novo.
+- **Ecrã inteiro** (**Ctrl+Alt+Enter**): leve o ponteiro ao limite superior para a barra voltar.
+- **Ligar de novo**, **Desligar** e **Definições deste ambiente de trabalho**.
+
+#### Certificados e encriptação
+
+Da primeira vez que se liga a um servidor RDP cujo certificado o seu computador ainda não reconhece como fidedigno, o Shellglow mostra a impressão digital do certificado e pergunta antes de iniciar sessão. Se esse certificado mudar mais tarde, o Shellglow avisa antes de enviar o que quer que seja, tal como faz com uma chave SSH que mudou. Aceite-o apenas se souber por que mudou.
+
+Uma ligação VNC está **Encriptado**, **Através de um túnel SSH** ou **Não encriptado**, e a barra indica sempre qual. Antes de mostrar um ecrã não encriptado, o Shellglow pergunta. Para o proteger, dê ao servidor um servidor intermédio (veja [Servidores intermédios e proxies](#hosts-jump)).
+
+Quando o Shellglow se bloqueia, os ambientes de trabalho remotos continuam ligados, mas nada deles é mostrado, e nada lhes é enviado, até o utilizador voltar.
+
+#### No editor de servidores
+
+- **Abrir em**: **Como indicam as Definições**, **Um separador do Shellglow** ou **O programa do sistema** (Ligação ao Ambiente de Trabalho Remoto ou FreeRDP para RDP, um visualizador VNC para VNC).
+- **Tamanho do ecrã remoto**: vazio para acompanhar o painel, ou um tamanho como 1920x1080.
+- Para RDP: **Domínio**, **Cores** e **Qualidade**. Para VNC: **Cores** e **Codificação**.
+- **Usar todos os monitores deste computador**: para RDP no programa do sistema.
+
+As mesmas escolhas para todos os servidores estão nas Definições, em **Ambientes de trabalho remotos**.
+
+#### O que precisa do programa do sistema
+
+O cliente RDP do próprio Shellglow inicia sessão com um nome e uma palavra-passe. Não passa por um Gateway de Ambiente de Trabalho Remoto, não inicia sessão com a conta do Windows que já está a usar, não se estende por vários monitores e não partilha unidades, impressoras, smart cards, som nem ficheiros. Para isso, escolha **O programa do sistema**. A sua organização pode decidir qual dos dois pode ser usado e o que a área de transferência pode fazer.
+
+@index: ambiente de trabalho remoto; RDP; VNC; ecrã inteiro; Ctrl+Alt+Del; área de transferência; certificado; impressão digital; só ver; escala; resolução; NLA; Gateway de Ambiente de Trabalho Remoto; teclas especiais
 
 ## Grupos {#hosts-groups}
 

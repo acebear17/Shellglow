@@ -36,6 +36,7 @@ Other folders:
 
 - `docs/adr/`: the decisions behind the design. Read the ones about an area before changing it. The index is [`docs/adr/table-of-contents.md`](docs/adr/table-of-contents.md).
 - `docs/design-principles.md`: the standard UI and motion changes are reviewed against.
+- [`docs/dev/workspace-content.md`](docs/dev/workspace-content.md): how something other than a terminal becomes a tab or a pane.
 - `policy/`: the policy schema and the files generated from it.
 - `i18n/`: translations (`shellglow-ui.pot`, and one `.po` per language).
 - `tests/fixtures/`: recorded SSH sessions, terminal escape sequences and sample import files.

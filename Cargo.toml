@@ -61,6 +61,26 @@ flate2 = "1"
 des = "0.8"
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring", "tls12"] }
 rustls-platform-verifier = "0.6"
+# The embedded RDP client (ADR 0038 §2): IronRDP, one set of versions that build together. Newer ones can't be
+# used yet: from ironrdp-connector 0.8 on they pin pre-releases of rsa and pkcs1, which can't be in one build
+# with the released ones russh needs. No default features: IronRDP's own TLS and clipboards are not used.
+ironrdp-connector = { version = "=0.7.1", default-features = false }
+ironrdp-session = { version = "=0.7.0", default-features = false }
+ironrdp-graphics = { version = "=0.6.0", default-features = false }
+ironrdp-pdu = { version = "=0.6.0", default-features = false, features = ["std"] }
+ironrdp-core = { version = "=0.1.5", default-features = false, features = ["std"] }
+ironrdp-tokio = { version = "=0.7.0", default-features = false }
+ironrdp-cliprdr = { version = "=0.4.0", default-features = false }
+ironrdp-displaycontrol = { version = "=0.4.0", default-features = false }
+ironrdp-dvc = { version = "=0.4.1", default-features = false }
+ironrdp-svc = { version = "=0.5.0", default-features = false }
+# Named only to hold it at the version that set was made with: it asks for any later pre-release, and later
+# ones need the pre-release rsa.
+picky = { version = "=7.0.0-rc.17", default-features = false }
+# A stand-in RDP server for tests, with NLA (ADR 0038 §6).
+ironrdp-acceptor = { version = "=0.7.0", default-features = false }
+# The public key in an RDP server's certificate, which NLA binds the sign-in to.
+x509-cert = { version = "0.2", default-features = false }
 # Checks the signature of an update (ADR 0019); already in the build through rustls.
 ring = "0.17"
 quick-xml = "0.41"
