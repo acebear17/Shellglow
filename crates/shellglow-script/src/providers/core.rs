@@ -237,6 +237,8 @@ impl Drop for Staged {
         let Ok(rt) = tokio::runtime::Handle::try_current() else { return };
         let fs = self.fs.clone();
         let remove = async move {
+            // Not finished, what was sent waits beside that name; finished, it has the name.
+            let _ = fs.discard_unfinished(&place).await;
             let _ = fs.remove(&place, false).await;
         };
         lock(&self.tidying).spawn_on(remove, &rt);

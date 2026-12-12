@@ -1171,6 +1171,9 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Fini
         d.items.get(index).and_then(|i| i.target.as_ref()).is_some_and(|t| t.direct)
     };
     let mut checked = None;
+    // The copy that passed, as it waits: what is in place afterwards has to be that one.
+    let mut passed = None;
+    let mut dated = false;
     if hashing
         && !direct
         && let Some(staged) = r.to.staged(&to).await?
@@ -1190,6 +1193,14 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Fini
             )));
         }
         checked = Some(found);
+        // Dated here, so putting it in place is the last thing that happens to it. On this computer it is marked
+        // after that, and dated again.
+        if r.preserve_dates
+            && let Some(modified) = source.modified
+        {
+            dated = r.to.set_modified(&staged, modified).await.is_ok() && !r.to.is_this_computer();
+        }
+        passed = r.to.version(&staged).await.ok();
     }
     if !direct && (existed || watched || r.to.is_this_computer()) {
         let now = match r.to.version(&to).await {
@@ -1224,6 +1235,10 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Fini
             // A private file ends as private as where it came from.
             r.to.finish_new(&to, source.mode.map(|m| m & 0o777)).await?;
         }
+        let landed = match &passed {
+            Some(_) => r.to.version(&to).await.ok(),
+            None => None,
+        };
         if r.to.is_this_computer()
             && !r.from.is_this_computer()
             && let Ok(Some(path)) = crate::transfer::local::native(&to)
@@ -1232,10 +1247,29 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Fini
             crate::transfer::local::mark_from_elsewhere(path).await;
         }
         if r.preserve_dates
+            && !dated
             && let Some(modified) = source.modified
         {
             // Not every place can set dates, and the file itself is fine without.
             let _ = r.to.set_modified(&to, modified).await;
+        }
+        if let Some(passed) = passed {
+            // Another file put there since is never taken for the copy: the source of a move stays then, and
+            // tidying up leaves that file alone.
+            let is_ours = landed.as_ref().is_some_and(|l| l.compare(&passed) != Sameness::Changed);
+            let now = match (is_ours, r.to.is_this_computer()) {
+                (true, true) => {
+                    r.to.version(&to)
+                        .await
+                        .ok()
+                        .filter(|now| now.size == passed.size && now.file_id == passed.file_id)
+                }
+                (true, false) => landed,
+                (false, _) => None,
+            };
+            if let Some(target) = job.data().items.get_mut(index).and_then(|i| i.target.as_mut()) {
+                target.placed = Some(now.unwrap_or(passed));
+            }
         }
     }
     settle_copy(inner, job, placed(sent, at, checked)).await

@@ -296,6 +296,45 @@ fn policy_reaches_a_server_s_files_however_they_are_opened() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// What is in the folder besides `f.txt`: a copy that waits under a name of its own.
+fn waiting_in(folder: &Path) -> Vec<PathBuf> {
+    let all = std::fs::read_dir(folder).unwrap().map(|e| e.unwrap().path());
+    all.filter(|p| p.file_name().unwrap().to_string_lossy() != "f.txt").collect()
+}
+
+#[test]
+fn a_copy_that_vanished_before_it_was_in_place_is_never_called_done() {
+    let root = root();
+    let servers = runtime();
+    let server = server(&root, &servers);
+    std::fs::write(root.join("srv/f.txt"), "old").unwrap();
+    let rt = runtime();
+    let core = app(&root, &rt);
+    let host = host(&core, &server);
+    rt.block_on(async {
+        let fs = core.files(&host).await.unwrap();
+        let path = join(&fs.home().await.unwrap(), "f.txt");
+        fs.write(&path, 0, b"new").await.unwrap();
+        // Asked for to check the copy, as a transfer does before it puts it in place.
+        assert!(fs.staged(&path).await.unwrap().is_some());
+        for p in waiting_in(&root.join("srv")) {
+            std::fs::remove_file(p).unwrap();
+        }
+        assert!(fs.finish(&path).await.is_err(), "the old file is not the new one");
+        assert_eq!(std::fs::read_to_string(root.join("srv/f.txt")).unwrap(), "old");
+        // Sent again, it goes in place, and only once.
+        fs.write(&path, 0, b"new").await.unwrap();
+        assert!(fs.staged(&path).await.unwrap().is_some());
+        fs.finish(&path).await.unwrap();
+        assert_eq!(std::fs::read_to_string(root.join("srv/f.txt")).unwrap(), "new");
+        assert!(waiting_in(&root.join("srv")).is_empty());
+        fs.finish(&path).await.unwrap();
+    });
+    drop(core);
+    rt.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn cancelling_between_two_servers_cleans_up_and_leaves_both_usable() {
     let (one, two) = (root(), root());
