@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 [workspace]
 resolver = "2"
-members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind"]
+members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind", "crates/shellglow-script"]
 exclude = ["probe"]
-default-members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind"]
+default-members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind", "crates/shellglow-script"]
 
 [workspace.package]
 version = "0.1.0"
@@ -20,6 +20,7 @@ shellglow-core = { path = "crates/shellglow-core" }
 shellglow-policy = { path = "crates/shellglow-policy" }
 shellglow-mcp = { path = "crates/shellglow-mcp" }
 shellglow-osbind = { path = "crates/shellglow-osbind" }
+shellglow-script = { path = "crates/shellglow-script" }
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
 slint-build = "=1.19.1"
 i-slint-backend-testing = "=1.19.1"
@@ -75,6 +76,11 @@ pgp = { version = "=0.21.1", default-features = false }
 # KeePassXC's browser protocol (ADR 0031): NaCl's crypto_box (X25519 + XSalsa20-Poly1305), pure Rust.
 # Pre-1.0: every update is reviewed by hand.
 crypto_box = { version = "=0.9.1", default-features = false, features = ["alloc", "salsa20"] }
+# Lua automation (ADR "Lua automation engine"): Lua 5.4 built from its source, never a system Lua.
+# Pinned: every update is reviewed by hand.
+mlua = { version = "=0.12.3", default-features = false, features = ["lua54", "vendored", "async", "serialize"] }
+# Time zone rules for script schedules on Linux, read from the system's tz database.
+tz-rs = "=0.7.3"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
 
 [workspace.lints.clippy]
