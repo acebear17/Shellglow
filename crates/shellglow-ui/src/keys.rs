@@ -243,6 +243,8 @@ impl Ui {
             "tabs.next" => self.next_tab(1),
             "tabs.previous" => self.next_tab(-1),
             "tabs.save_workspace" => self.term_action("workspace"),
+            "tabs.rename" => self.ask_rename_tab(),
+            "tabs.menu" => self.front_tab_menu(),
             "panes.close" => {
                 if let Some(id) = self.active() {
                     self.close_pane(&id);

@@ -2,8 +2,8 @@
 import { Theme } from "theme.slint";
 import { Api, PaneRow, DividerRow } from "api.slint";
 import { Icons } from "icons.slint";
-import { Button, IconButton, Field, Toggle, Empty, Label, Icon } from "widgets.slint";
-import { Side } from "files.slint";
+import { Button, IconButton, Field, Toggle, Empty, Label, Icon, Status, Dot } from "widgets.slint";
+import { Side, JobList } from "files.slint";
 import { DeskPane } from "desktop.slint";
 
 component Pane inherits Rectangle {
@@ -48,7 +48,7 @@ component Pane inherits Rectangle {
                 }
             }
         }
-        Rectangle { x: Theme.s-wide * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state == 1 ? Theme.good : root.data.state == 3 ? Theme.bad : Theme.warn; }
+        Status { x: Theme.s-wide * Theme.scale; y: (parent.height - self.height) / 2; size: 8px * Theme.scale; state: root.data.state; name: Dot.name(root.data.state); }
         Label { x: 26px * Theme.scale; width: max(0px, parent.width - (Api.broadcast ? 96px : 68px) * Theme.scale); text: root.data.title; font-size: Theme.t-small; color: root.data.active ? Theme.text : Theme.soft; }
         if Api.broadcast : IconButton { x: parent.width - 58px * Theme.scale; size: 24px * Theme.scale; icon: Icons.broadcast; on: root.data.chosen; tip: @tr("Type here too"); clicked => { Api.toggle-pane(root.data.id); } }
         IconButton { x: parent.width - 30px * Theme.scale; size: 24px * Theme.scale; icon: Icons.close; tip: @tr("Close"); clicked => { Api.close-pane(root.data.id); } }
@@ -358,41 +358,10 @@ export component TerminalPage inherits Rectangle {
                 }
             }
             if Api.jobs.length > 0 : Rectangle {
-                height: min(3, Api.jobs.length) * 44px * Theme.scale + 8px;
+                height: min(list.full, 3 * Theme.h4) + 2 * Theme.s1;
                 clip: true;
                 Rectangle { y: 0; height: Theme.edge; background: Theme.line; }
-                Flickable {
-                    y: Theme.s1;
-                    height: parent.height - 8px;
-                    content-height: Api.jobs.length * 44px * Theme.scale;
-                    for j[i] in Api.jobs : Rectangle {
-                        y: i * 44px * Theme.scale;
-                        height: Theme.h4;
-                        Label { x: Theme.s3 * Theme.scale; y: Theme.s1 * Theme.scale; height: 18px * Theme.scale; width: max(0px, acts.x - self.x - 8px * Theme.scale); text: j.title; font-size: Theme.t-small; }
-                        Rectangle {
-                            x: Theme.s3 * Theme.scale;
-                            y: 28px * Theme.scale;
-                            width: max(0px, acts.x - self.x - 8px * Theme.scale);
-                            height: 6px * Theme.scale;
-                            border-radius: self.height / 2;
-                            background: Theme.press;
-                            Rectangle { x: 0; height: 100%; border-radius: parent.border-radius; width: parent.width * clamp(j.part, 0, 1); background: j.state == 1 ? Theme.good : j.state == 2 ? Theme.bad : Theme.accent; }
-                        }
-                        acts := HorizontalLayout {
-                            x: parent.width - self.preferred-width - 6px * Theme.scale;
-                            width: self.preferred-width;
-                            height: parent.height;
-                            alignment: end;
-                            padding-top: (parent.height - 28px * Theme.scale) / 2;
-                            padding-bottom: self.padding-top;
-                            if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
-                            if j.state == 4 : IconButton { icon: Icons.down; tip: @tr("Replace"); clicked => { Api.job(j.id, "overwrite"); } }
-                            if j.state == 4 : IconButton { icon: Icons.right; tip: @tr("Skip"); clicked => { Api.job(j.id, "skip"); } }
-                            if j.state == 4 : IconButton { icon: Icons.grid; tip: @tr("Replace all"); clicked => { Api.job(j.id, "overwrite-all"); } }
-                            if j.state != 4 : IconButton { icon: Icons.close; tip: @tr("Stop or clear"); clicked => { Api.job(j.id, "cancel"); } }
-                        }
-                    }
-                }
+                list := JobList { y: Theme.s1; height: parent.height - 2 * Theme.s1; compact: true; }
             }
             Rectangle {
                 height: Theme.h4;

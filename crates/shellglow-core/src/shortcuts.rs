@@ -524,6 +524,9 @@ pub static ACTIONS: &[Action] = &[
     act!("tabs.go_7", Tabs, Window, Some("Alt+7"), "Go to tab 7", "Goes to the seventh tab."),
     act!("tabs.go_8", Tabs, Window, Some("Alt+8"), "Go to tab 8", "Goes to the eighth tab."),
     act!("tabs.go_9", Tabs, Window, Some("Alt+9"), "Go to tab 9", "Goes to the ninth tab."),
+    // What the tab's menu has, for the keys a terminal would otherwise take: no default.
+    act!("tabs.rename", Tabs, Window, None, "Rename tab", "Gives the tab in front a new name."),
+    act!("tabs.menu", Tabs, Window, None, "Tab menu", "Opens the menu of the tab in front."),
     act!(
         "tabs.save_workspace",
         Tabs,

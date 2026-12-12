@@ -14,6 +14,8 @@ En dessous, la page liste vos **Groupes**, vos **Hôtes**, les shells de **Cet o
 
 Cliquez sur un hôte pour vous y connecter. Le point sur un hôte est le même que celui de son onglet : vert quand il est connecté, orange pendant qu'il se connecte ou réessaie, et rouge quand sa session n'a pas pu se connecter ou que la connexion est tombée. Une icône grisée signifie que l'hôte ne répond pas (voir [Hôtes hors ligne](#hosts-offline)), et une étoile signifie qu'il est en favori. Le bouton crayon ouvre l'éditeur d'hôte, et le bouton **Plus** (ou un clic droit) ouvre un menu avec **Se connecter**, **Fichiers sur cet hôte**, **Modifier**, **Dupliquer**, **Favori**, **Copier le lien** et **Supprimer**. Un hôte supprimé peut être récupéré avec **Annuler** pendant quelques secondes.
 
+Au clavier, **Tab** va à une liste de cartes et les flèches passent de l'une à l'autre. **Entrée** connecte, et la touche **Menu** ou **Maj+F10** ouvre le menu.
+
 Vous pouvez aussi appuyer sur **Ctrl+Maj+H** depuis n'importe où pour revenir sur cette page.
 
 @index: hôtes; liste des hôtes; carnet d'adresses; serveurs; Ctrl+Maj+H

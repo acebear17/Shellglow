@@ -194,6 +194,7 @@ impl Ui {
                         s.path = path;
                         s.files = files;
                         s.chosen.clear();
+                        s.cursor = None;
                         s.busy = false;
                         s.problem.clear();
                     });
@@ -536,7 +537,9 @@ impl Ui {
                 })
                 .collect();
             s.shown = v;
+            let cursor = s.cursor.and_then(|c| s.shown.iter().position(|i| *i == c)).unwrap_or(0);
             SideData {
+                cursor: i32::try_from(cursor).unwrap_or(0),
                 host: s.host.clone().unwrap_or_default().into(),
                 path: s.path.as_str().into(),
                 files: model(files),
@@ -586,6 +589,25 @@ impl Ui {
                 s.chosen = [real].into();
                 s.last = i;
             }
+            s.cursor = Some(real);
+        });
+        self.show_chosen(which);
+    }
+    /// The keys moved to a row. Plain, it is the one chosen; with Shift, the run from where the choosing started;
+    /// with Ctrl, nothing changes but where the keys are.
+    pub fn file_cursor(&self, which: i32, i: i32, ctrl: bool, shift: bool) {
+        self.side(which, |s| {
+            let i = (i.max(0) as usize).min(s.shown.len().saturating_sub(1));
+            let Some(real) = s.shown.get(i).copied() else { return };
+            if shift {
+                let from = s.last.min(s.shown.len().saturating_sub(1));
+                s.chosen =
+                    s.shown.get(from.min(i)..=from.max(i)).unwrap_or_default().iter().copied().collect();
+            } else if !ctrl {
+                s.chosen = [real].into();
+                s.last = i;
+            }
+            s.cursor = Some(real);
         });
         self.show_chosen(which);
     }
@@ -598,9 +620,10 @@ impl Ui {
             3 => a.get_picker(),
             _ => return self.show_side(which),
         };
-        let Some((flags, count)) = self.side(which, |s| {
+        let Some((flags, count, cursor)) = self.side(which, |s| {
             let flags: Vec<bool> = s.shown.iter().map(|r| s.chosen.contains(r)).collect();
-            (flags, s.chosen.len())
+            let cursor = s.cursor.and_then(|c| s.shown.iter().position(|i| *i == c)).unwrap_or(0);
+            (flags, s.chosen.len(), cursor)
         }) else {
             return;
         };
@@ -616,6 +639,7 @@ impl Ui {
             }
         }
         d.chosen = i32::try_from(count).unwrap_or(i32::MAX);
+        d.cursor = i32::try_from(cursor).unwrap_or(0);
         match which {
             0 => a.set_left(d),
             1 => a.set_right(d),
