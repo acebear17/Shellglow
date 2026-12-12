@@ -209,3 +209,47 @@ fn policy_reaches_a_server_s_files_however_they_are_opened() {
     rt.shutdown_timeout(Duration::from_secs(5));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+#[test]
+fn cancelling_between_two_servers_cleans_up_and_leaves_both_usable() {
+    let (one, two) = (root(), root());
+    let servers = runtime();
+    let (from, to) = (server(&one, &servers), server(&two, &servers));
+    let data = vec![7u8; 12_000_000];
+    std::fs::write(one.join("srv/big.bin"), &data).unwrap();
+    let rt = runtime();
+    let core = app(&one, &rt);
+    let (a, b) = (host(&core, &from), host(&core, &to));
+    let request = || {
+        rt.block_on(async {
+            let (from, to) = (core.files(&a).await.unwrap(), core.files(&b).await.unwrap());
+            TransferRequest {
+                from_path: join(&from.home().await.unwrap(), "big.bin"),
+                to_path: join(&to.home().await.unwrap(), "copy.bin"),
+                from,
+                to,
+                policy: ConflictPolicy::Ask,
+                preserve_dates: true,
+            }
+        })
+    };
+    core.transfers.set_bandwidth(Bandwidth { total: 4_000_000, ..Bandwidth::default() });
+    let id = core.transfers.add(request());
+    until(&core, id, |s| s.bytes > 1_000_000);
+    core.transfers.cancel(id).unwrap();
+    assert_eq!(until(&core, id, |s| s.state.is_over()).state, JobState::Cancelled);
+    assert_eq!(std::fs::read_dir(two.join("srv")).unwrap().count(), 0, "nothing half-written is left");
+    assert_eq!(std::fs::metadata(one.join("srv/big.bin")).unwrap().len(), 12_000_000);
+    // The sessions are shared with the rest of the app: the next transfer uses the same ones.
+    core.transfers.set_bandwidth(Bandwidth::default());
+    let options = JobOptions { verify: VerifyPolicy::Always, ..JobOptions::default() };
+    let id = core.transfers.add_with(request(), options);
+    let s = until(&core, id, |s| s.state.is_over());
+    assert_eq!((s.state, s.verification.verified), (JobState::Completed, 1), "{:?}", s.error);
+    assert!(std::fs::read(two.join("srv/copy.bin")).unwrap() == data);
+    drop(core);
+    rt.shutdown_timeout(Duration::from_secs(5));
+    for dir in [one, two] {
+        let _ = std::fs::remove_dir_all(dir);
+    }
+}

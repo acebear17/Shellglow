@@ -833,3 +833,122 @@ async fn every_job_is_written_down_without_what_it_holds() {
     assert!(all.iter().all(|r| r.job == id && r.direction == Direction::Between));
     assert!(!format!("{all:?}").contains("private"));
 }
+
+// ---- names, links and rights ----
+
+#[tokio::test]
+async fn names_that_differ_only_in_capitals_never_overwrite_each_other() {
+    let f = fixture();
+    f.a.put("/d/Read", b"one", 1);
+    f.a.put("/d/read", b"two", 1);
+    f.b.ignore_case();
+    let s = over(&f.queue, f.add("/d", ConflictPolicy::Overwrite, JobOptions::default())).await;
+    assert_eq!((s.state, s.files_done, s.files_failed), (JobState::Failed, 1, 1));
+    assert!(s.error.unwrap().contains("capital letters"));
+    assert_eq!(f.b.get("/d/Read").unwrap(), b"one");
+}
+
+#[cfg(windows)]
+#[tokio::test]
+async fn names_windows_cannot_hold_fail_alone() {
+    let f = fixture();
+    let dir = TempDir::new();
+    for name in ["con", "ends.", "a:b", "good ü 文件"] {
+        f.a.put(&format!("/d/{name}"), b"x", 1);
+    }
+    let to = format!("{}/d", dir.path().replace('\\', "/"));
+    let request = TransferRequest {
+        to: Arc::new(LocalFs::new()),
+        to_path: to.clone(),
+        ..f.request("/d", ConflictPolicy::Ask)
+    };
+    let s = over(&f.queue, f.queue.add(request)).await;
+    assert_eq!((s.state, s.files_done, s.files_failed), (JobState::Failed, 1, 3));
+    let there: Vec<_> = std::fs::read_dir(to).unwrap().map(|e| e.unwrap().file_name()).collect();
+    assert_eq!(there, ["good ü 文件"]);
+}
+
+/// A link on this computer; `false` where the account may not make one (Windows without developer mode).
+fn link(target: &str, at: &str, folder: bool) -> bool {
+    #[cfg(unix)]
+    let made = {
+        let _ = folder;
+        std::os::unix::fs::symlink(target, at)
+    };
+    #[cfg(windows)]
+    let made = if folder {
+        std::os::windows::fs::symlink_dir(target, at)
+    } else {
+        std::os::windows::fs::symlink_file(target, at)
+    };
+    made.is_ok()
+}
+
+#[tokio::test]
+async fn links_to_files_are_copied_and_links_to_folders_are_not_followed() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let root = dir.path().replace('\\', "/");
+    std::fs::create_dir_all(format!("{root}/d/sub")).unwrap();
+    std::fs::write(format!("{root}/outside"), b"linked to").unwrap();
+    std::fs::write(format!("{root}/d/sub/f"), b"f").unwrap();
+    if !link(&format!("{root}/outside"), &format!("{root}/d/file"), false) {
+        println!("skipped: this account may not make links");
+        return;
+    }
+    // Back up to itself: following it would never end.
+    assert!(link(&format!("{root}/d"), &format!("{root}/d/sub/up"), true));
+    let options = JobOptions { move_source: true, ..JobOptions::default() };
+    let request = TransferRequest {
+        from: Arc::new(LocalFs::new()),
+        from_path: format!("{root}/d"),
+        ..f.request("/d", ConflictPolicy::Ask)
+    };
+    let s = over(&f.queue, f.queue.add_with(request, options)).await;
+    assert_eq!(s.files_done, 2, "{s:?}");
+    assert_eq!(f.b.get("/d/file").unwrap(), b"linked to");
+    assert_eq!(f.b.get("/d/sub/f").unwrap(), b"f");
+    // A move takes the link, never what it leads to.
+    assert_eq!(std::fs::read(format!("{root}/outside")).unwrap(), b"linked to");
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn what_may_not_be_read_or_written_fails_alone() {
+    use std::os::unix::fs::PermissionsExt;
+    let f = fixture();
+    let dir = TempDir::new();
+    let root = dir.path();
+    std::fs::create_dir_all(format!("{root}/d")).unwrap();
+    std::fs::write(format!("{root}/d/open"), b"open").unwrap();
+    std::fs::write(format!("{root}/d/shut"), b"shut").unwrap();
+    let mode =
+        |path: &str, mode| std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode)).unwrap();
+    mode(&format!("{root}/d/shut"), 0o000);
+    if std::fs::read(format!("{root}/d/shut")).is_ok() {
+        println!("skipped: this account may read everything");
+        return;
+    }
+    let local: Arc<dyn FileSystem> = Arc::new(LocalFs::new());
+    let out = TransferRequest {
+        from: local.clone(),
+        from_path: format!("{root}/d"),
+        ..f.request("/d", ConflictPolicy::Ask)
+    };
+    let s = over(&f.queue, f.queue.add(out)).await;
+    assert_eq!((s.files_done, s.files_failed), (1, 1));
+    // Into a folder that may not be written: what is there stays.
+    f.a.put("/new", b"new", 1);
+    std::fs::create_dir(format!("{root}/kept")).unwrap();
+    std::fs::write(format!("{root}/kept/new"), b"old").unwrap();
+    mode(&format!("{root}/kept"), 0o500);
+    let into = TransferRequest {
+        to: local,
+        to_path: format!("{root}/kept/new"),
+        ..f.request("/new", ConflictPolicy::Overwrite)
+    };
+    let s = over(&f.queue, f.queue.add(into)).await;
+    mode(&format!("{root}/kept"), 0o700);
+    assert_eq!(s.state, JobState::Failed);
+    assert_eq!(std::fs::read(format!("{root}/kept/new")).unwrap(), b"old");
+}
