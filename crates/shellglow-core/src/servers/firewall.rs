@@ -19,8 +19,33 @@
 //! scripts (one finds Shellglow's nftables jumps by listing them; two read ufw's list and add or delete its rules, so
 //! each change asks once) are fixed text with the tool, ports and protocols as arguments. Everything that runs goes
 //! through a [`Runner`], so tests never touch this computer's firewall.
+//!
+//! # Who owns what is open
+//!
+//! One model decides when a rule is made and when it goes; nothing else closes anything.
+//!
+//! 1. **A rule is a port.** What the [`Keeper`] counts is the thing in the firewall: a protocol and its ports,
+//!    whatever server it was made for (two servers on one port share it), and on Windows the Public networks' rule,
+//!    which is there while any port rule is.
+//! 2. **A start owns a lease.** Each start that asks ([`Keeper::open`]) gets a [`Lease`] on the rules it needs,
+//!    whether they were made for it or were there already. A rule goes only when its last lease is given back
+//!    ([`Keeper::release`]), and a lease is given back only by whoever has it, once its server no longer listens:
+//!    a start that failed gives back its own and nothing else; turning other computers away closes nothing under a
+//!    server that still listens. A rule that was there before Shellglow asked is never taken away.
+//! 3. **A start belongs to a stretch of time.** The [`Epoch`] is taken when the start is asked for. Turning other
+//!    computers away ([`Keeper::turn_away`]) or quitting ([`Keeper::quit`]) ends it: from then on that start gets
+//!    no lease, and a lease it has is no longer honoured ([`Keeper::honours`]), also when other computers are let
+//!    connect again meanwhile. At quitting everything is closed, whoever has a lease on it
+//!    ([`Keeper::close_all`]).
+//! 4. **Written down before, struck out after.** What may be in the firewall is in the ledger before the firewall
+//!    is asked, and leaves it only once the firewall has confirmed it gone: a change that failed part-way, a close
+//!    answered No and what an earlier run left all stay written down, and go with the next close or the next start.
+//! 5. **A name proves nothing.** On Windows the Public networks' rule counts as there only when the same script
+//!    has read that it blocks everything of this program on Public networks; a blocking rule of the person's own
+//!    that also covers other ports is left whole, and the server is reported as blocked.
 
 use super::ServerKind;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -69,6 +94,13 @@ impl Protocol {
             Self::Udp => "UDP",
         }
     }
+    /// Its number in an IP packet, which Windows may show in a rule in place of the name.
+    fn number(self) -> u8 {
+        match self {
+            Self::Tcp => 6,
+            Self::Udp => 17,
+        }
+    }
     fn lower(self) -> &'static str {
         match self {
             Self::Tcp => "tcp",
@@ -110,6 +142,11 @@ impl Opening {
     /// The Windows rule's name: fixed words and numbers, nothing anyone typed.
     pub fn rule_name(&self) -> String {
         format!("{GROUP}: {} {} {}", self.kind.name(), self.protocol.name(), self.ports("-"))
+    }
+    /// Whether both are the same thing in the firewall: the same ports of the same protocol, whatever server
+    /// each is for.
+    fn same_way_in(&self, other: &Self) -> bool {
+        (self.protocol, self.first, self.last) == (other.protocol, other.first, other.last)
     }
     /// `TCP 8080`, as people read it.
     pub fn words(&self) -> String {
@@ -336,22 +373,62 @@ impl Os {
     }
 }
 
-/// A way in that is open now. `ours` when Shellglow opened it: one that was open already (the person's own rule)
-/// is left as it was.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-struct Held {
+/// One thing in the firewall that lets a port in: the object the [`Keeper`] counts claims on. It is the port and
+/// protocol that make it one, whatever server it was made for: two servers on one port share it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+struct Rule {
+    /// What it lets in. Its kind is the server it was made for, which names it on Windows and in the ledger; a
+    /// server of another kind that takes the port over shares the rule under that name.
     opening: Opening,
+    /// Shellglow made it: one that was there already (the person's own rule) is never taken away.
     ours: bool,
     /// ufw: which of its IPv4 and IPv6 rules Shellglow added.
     half: Half,
-    /// ufw: the person's own rule for it keeps others out (DENY, REJECT); never ours.
+    /// A rule of the person's own keeps others out of the port all the same ([`Reach::Blocked`]).
     blocked: bool,
+    /// The starts that need it ([`Lease`]). It goes from the firewall only once none is left.
+    leases: Vec<u64>,
 }
 
-impl Held {
-    fn whole(opening: Opening, ours: bool) -> Self {
-        Self { opening, ours, half: Half::Both, blocked: false }
+impl Rule {
+    fn new(opening: Opening, ours: bool) -> Self {
+        Self { opening, ours, half: Half::Both, blocked: false, leases: Vec::new() }
     }
+}
+
+/// One start's claim on the ways in it asked for ([`Keeper::open`]). Whoever started the server keeps it and gives
+/// it back once the server no longer listens ([`Keeper::release`]): nothing else takes a rule away under it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Lease(u64);
+
+/// A stretch of time in which other computers were let connect ([`Keeper::epoch`]). It ends when they no longer are
+/// ([`Keeper::turn_away`]) and when Shellglow quits ([`Keeper::quit`]): a start that began in it is turned away
+/// from then on, also when they are let connect again meanwhile.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Epoch(u64);
+
+/// What a [`Lease`] is for.
+#[derive(Clone, Copy, Debug)]
+struct Claim {
+    kind: ServerKind,
+    epoch: u64,
+}
+
+/// What [`Keeper::open`] gives a start.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Opened {
+    pub reach: Reach,
+    /// To give back when the server no longer listens, whatever `reach` says.
+    pub lease: Lease,
+}
+
+/// Why [`Keeper::open`] gave no lease.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Refused {
+    /// Other computers may no longer connect, or Shellglow is quitting: the start's [`Epoch`] is over. Nothing
+    /// was asked of the firewall.
+    TurnedAway,
+    Trouble(Trouble),
 }
 
 /// Of ufw's rule for any address, which part: it keeps one for IPv4 and one for IPv6.
@@ -384,12 +461,46 @@ impl Half {
 #[derive(Default)]
 struct State {
     system: Option<System>,
-    held: Vec<Held>,
+    /// What is in the firewall for the servers now, as far as Shellglow knows.
+    rules: Vec<Rule>,
+    /// Every claim not given back yet, by its lease's number.
+    leases: BTreeMap<u64, Claim>,
+    /// How many leases were given: the next one's number.
+    given: u64,
+    /// Which [`Epoch`] is current.
+    epoch: u64,
+    /// Shellglow is quitting: no lease is given any more.
+    quitting: bool,
     /// nftables: the handle of the rule that jumps to Shellglow's chain.
     jump: Option<u64>,
     /// ufw: rules an earlier run left pending, which an inactive ufw couldn't show: kept written down for a
     /// later start.
     kept: Vec<Opening>,
+    /// Windows: rules that may be there without Shellglow knowing (a change that failed part-way, what an
+    /// earlier run left and couldn't take away). Written down, and taken away with the next close.
+    doubt: Vec<Opening>,
+    /// Windows: the Public networks' rule may be there. Written down before it is made, until it is known gone.
+    public: bool,
+    /// What an earlier run left open in this firewall and this one couldn't close (not Windows, whose leftovers
+    /// are `doubt`): kept written down for the next start.
+    left: Option<(System, Vec<(Opening, Half)>)>,
+    /// The ledger an earlier run left was read ([`Keeper::recall`]): from then on the file is this run's.
+    recalled: bool,
+}
+
+impl State {
+    fn rule(&self, o: &Opening) -> Option<&Rule> {
+        self.rules.iter().find(|r| r.opening.same_way_in(o))
+    }
+    /// The rules the servers of this kind have a claim on.
+    fn rules_of(&self, kind: ServerKind) -> impl Iterator<Item = &Rule> {
+        let claimed =
+            move |r: &&Rule| r.leases.iter().any(|id| self.leases.get(id).is_some_and(|c| c.kind == kind));
+        self.rules.iter().filter(claimed)
+    }
+    fn current(&self, epoch: Epoch) -> bool {
+        !self.quitting && self.epoch == epoch.0
+    }
 }
 
 /// Opens and closes the firewall for the servers. Each change may wait for an administrator's answer: call it off
@@ -451,13 +562,17 @@ impl Keeper {
     /// Whether the ways in for this server are open now (none of them blocked by a rule of the person's own).
     pub fn is_open(&self, kind: ServerKind) -> bool {
         let st = self.state();
-        let mine = || st.held.iter().filter(|h| h.opening.kind == kind);
-        mine().next().is_some() && !mine().any(|h| h.blocked)
+        st.rules_of(kind).next().is_some() && !st.rules_of(kind).any(|r| r.blocked)
+    }
+
+    /// Whether a server of this kind has a claim on a way in, open or kept out by a rule of the person's own.
+    pub fn holds(&self, kind: ServerKind) -> bool {
+        self.state().rules_of(kind).next().is_some()
     }
 
     /// Whether a rule of the person's own keeps others out of one of this server's ports ([`Reach::Blocked`]).
     pub fn is_blocked(&self, kind: ServerKind) -> bool {
-        self.state().held.iter().any(|h| h.opening.kind == kind && h.blocked)
+        self.state().rules_of(kind).any(|r| r.blocked)
     }
 
     fn find(&self, paths: &[&str]) -> Option<PathBuf> {
@@ -507,28 +622,98 @@ impl Keeper {
         self.runner.read(Path::new(BOOT_ID)).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty())
     }
 
-    /// Let other computers reach the server `kind` listening on `port`, for this program: one question for an
-    /// administrator's yes. A way in that is open already counts.
-    pub fn open(&self, kind: ServerKind, port: u16) -> Result<Reach, Trouble> {
+    /// The stretch of time that is current: taken when a start is asked for, and given to [`Keeper::open`] with
+    /// it. Never waits.
+    pub fn epoch(&self) -> Epoch {
+        Epoch(self.state().epoch)
+    }
+
+    /// Other computers may no longer connect: the current [`Epoch`] ends. Every start that began in it is turned
+    /// away from now on ([`Keeper::open`] gives it no lease, and a lease it has is no longer honoured), also when
+    /// other computers are let connect again before it gets there. Nothing is closed here: each lease is given
+    /// back by whoever has it, once its server no longer listens. Never waits.
+    pub fn turn_away(&self) {
+        let mut st = self.state();
+        st.epoch = st.epoch.saturating_add(1);
+    }
+
+    /// Shellglow is quitting: no lease is given from now on, and none is honoured. [`Keeper::close_all`] then
+    /// takes away everything, whatever was asked for and whenever. Never waits.
+    pub fn quit(&self) {
+        self.state().quitting = true;
+    }
+
+    /// Whether a start that began in `epoch` may still listen for other computers.
+    pub fn is_current(&self, epoch: Epoch) -> bool {
+        self.state().current(epoch)
+    }
+
+    /// Whether this lease still stands: it wasn't given back, and its [`Epoch`] is not over. A server whose lease
+    /// is no longer honoured must stop, and give the lease back.
+    pub fn honours(&self, lease: Lease) -> bool {
+        let st = self.state();
+        st.leases.get(&lease.0).is_some_and(|c| st.current(Epoch(c.epoch)))
+    }
+
+    /// Whether the rule comes before the server listens: Windows asks by itself when a program listens for other
+    /// computers with no rule for it. Elsewhere the server listens first, so a port in use asks nothing.
+    pub fn opens_first(&self) -> bool {
+        self.os == Os::Windows
+    }
+
+    /// Let other computers reach the server `kind` listening on `port`, for this program, for a start that began
+    /// in `epoch`: one question for an administrator's yes, and none when every way in it needs is there already
+    /// (another server's, which it then shares). The lease is the start's claim on them: they stay until it is
+    /// given back ([`Keeper::release`]), whatever else is closed meanwhile.
+    ///
+    /// # Errors
+    /// [`Refused::TurnedAway`] when `epoch` is over, before the firewall is asked or by the time it answered: what
+    /// was made then has no claim on it, and goes with the close that follows the turning away (it waits its turn
+    /// behind this change). [`Refused::Trouble`] when the firewall wasn't changed.
+    pub fn open(&self, kind: ServerKind, port: u16, epoch: Epoch) -> Result<Opened, Refused> {
         let wanted = openings(kind, port);
-        if wanted.is_empty() {
-            return Ok(Reach::NothingToOpen);
-        }
         let _one = self.one_at_a_time();
-        let system = self.system();
-        match system {
-            System::None => return Ok(Reach::NoFirewall),
-            System::Unmanaged => return Ok(Reach::Unmanaged),
-            _ => {}
+        // Asked once this change has its turn: it may have waited long for it.
+        if !self.is_current(epoch) {
+            return Err(Refused::TurnedAway);
         }
-        let (new, blocked): (Vec<Opening>, bool) = {
+        let reach = if wanted.is_empty() {
+            Reach::NothingToOpen
+        } else {
+            match self.system() {
+                System::None => Reach::NoFirewall,
+                System::Unmanaged => Reach::Unmanaged,
+                system => {
+                    self.recall();
+                    self.open_these(system, &wanted).map_err(Refused::Trouble)?
+                }
+            }
+        };
+        let mut st = self.state();
+        if !st.current(epoch) {
+            return Err(Refused::TurnedAway);
+        }
+        st.given = st.given.saturating_add(1);
+        let id = st.given;
+        st.leases.insert(id, Claim { kind, epoch: epoch.0 });
+        let mut blocked = false;
+        for rule in st.rules.iter_mut().filter(|r| wanted.iter().any(|o| o.same_way_in(&r.opening))) {
+            rule.leases.push(id);
+            blocked |= rule.blocked;
+        }
+        let reach = if blocked && reach == Reach::Opened { Reach::Blocked } else { reach };
+        Ok(Opened { reach, lease: Lease(id) })
+    }
+
+    /// Make what of `wanted` isn't in the firewall yet. Each rule made is known from then on, with no claim on it
+    /// until [`Keeper::open`] gives its lease.
+    fn open_these(&self, system: System, wanted: &[Opening]) -> Result<Reach, Trouble> {
+        let new: Vec<Opening> = {
             let st = self.state();
-            let held = |o: &Opening| st.held.iter().find(|h| h.opening == *o);
-            let blocked = wanted.iter().any(|o| held(o).is_some_and(|h| h.blocked));
-            (wanted.into_iter().filter(|o| held(o).is_none()).collect(), blocked)
+            wanted.iter().filter(|o| st.rule(o).is_none()).copied().collect()
         };
         if new.is_empty() {
-            return Ok(if blocked { Reach::Blocked } else { Reach::Opened });
+            return Ok(Reach::Opened);
         }
         let done = match system {
             System::Windows => self.windows_open(&new).map(|()| Reach::Opened),
@@ -538,41 +723,113 @@ impl Keeper {
             System::Unmanaged | System::None => Ok(Reach::Opened),
         };
         self.save(&[]);
-        match done {
-            Ok(Reach::Opened) if blocked => Ok(Reach::Blocked),
-            other => other,
-        }
+        done
     }
 
-    /// Close the ways in of these servers: one question for an administrator's yes for all of them. Ways in that
-    /// were open before Shellglow opened them stay open.
-    pub fn close(&self, kinds: &[ServerKind]) -> Result<(), Trouble> {
+    /// Give these leases back, once their servers no longer listen: one question for an administrator's yes for
+    /// everything that goes with them. A rule goes only when no lease claims it any more; one another server still
+    /// needs stays, and on Windows the Public networks' rule stays with it. A rule that was there before Shellglow
+    /// asked is never taken away. A lease given back already is fine.
+    ///
+    /// # Errors
+    /// When the firewall wasn't changed. The leases are given back all the same: what couldn't be taken away
+    /// stays known and written down, and goes with the next close, at quitting or at the next start.
+    pub fn release(&self, leases: &[Lease]) -> Result<(), Trouble> {
         let _one = self.one_at_a_time();
-        let (ours, system) = {
+        {
             let mut st = self.state();
-            st.held.retain(|h| h.ours || !kinds.contains(&h.opening.kind));
-            let ours: Vec<Opening> =
-                st.held.iter().filter(|h| kinds.contains(&h.opening.kind)).map(|h| h.opening).collect();
-            (ours, st.system)
+            for lease in leases {
+                st.leases.remove(&lease.0);
+            }
+            for rule in &mut st.rules {
+                rule.leases.retain(|id| !leases.iter().any(|l| l.0 == *id));
+            }
+        }
+        self.sweep()
+    }
+
+    /// Close every way in Shellglow opened, whoever has a lease on it (at quitting, after [`Keeper::quit`] and once
+    /// the servers have stopped).
+    ///
+    /// # Errors
+    /// When the firewall wasn't changed: everything stays written down for the next start.
+    pub fn close_all(&self) -> Result<(), Trouble> {
+        let _one = self.one_at_a_time();
+        {
+            let mut st = self.state();
+            st.leases.clear();
+            for rule in &mut st.rules {
+                rule.leases.clear();
+            }
+        }
+        self.sweep()
+    }
+
+    /// Take away every rule no lease claims: called with the turn taken ([`Keeper::one_at_a_time`]).
+    fn sweep(&self) -> Result<(), Trouble> {
+        let (unclaimed, system, more) = {
+            let mut st = self.state();
+            // One that was there before Shellglow asked is only forgotten.
+            st.rules.retain(|r| r.ours || !r.leases.is_empty());
+            let unclaimed: Vec<Opening> =
+                st.rules.iter().filter(|r| r.leases.is_empty()).map(|r| r.opening).collect();
+            // Windows: what may be there without Shellglow knowing goes too.
+            let more = st.system == Some(System::Windows)
+                && (!st.doubt.is_empty() || (st.public && st.rules.is_empty()));
+            (unclaimed, st.system, more)
         };
-        if ours.is_empty() {
+        if unclaimed.is_empty() && !more {
             self.save(&[]);
             return Ok(());
         }
         let done = match system {
-            Some(System::Windows) => self.windows_close(&ours),
-            Some(System::Firewalld) => self.firewalld_change(false, &ours),
-            Some(System::Ufw) => self.ufw_close(&ours),
-            Some(System::Nftables) => self.nft_close(&ours),
+            Some(System::Windows) => self.windows_close(&unclaimed),
+            Some(System::Firewalld) => self.firewalld_change(false, &unclaimed),
+            Some(System::Ufw) => self.ufw_close(&unclaimed),
+            Some(System::Nftables) => self.nft_close(&unclaimed),
             _ => Ok(()),
         };
         self.save(&[]);
         done
     }
 
-    /// Close every way in Shellglow opened (when other computers may no longer connect, and at quitting).
-    pub fn close_all(&self) -> Result<(), Trouble> {
-        self.close(&ServerKind::ALL)
+    /// Read, once, what an earlier run left written down, before this run writes the ledger for itself: what that
+    /// run opened and nothing has closed yet stays written down with this run's own.
+    fn recall(&self) {
+        if std::mem::replace(&mut self.state().recalled, true) {
+            return;
+        }
+        if let Some(left) = std::fs::read_to_string(&self.ledger).ok().as_deref().and_then(Ledger::parse) {
+            self.keep_left(left);
+        }
+    }
+
+    /// Keep what an earlier run left and nothing has closed. On Windows its rules, and the Public networks' one,
+    /// may be there: they go with this run's next close. Elsewhere they stay written down for the next start, but
+    /// not firewalld's from another start of Linux: those are gone, and written down again as this start's they
+    /// would take away a port the person has opened since.
+    fn keep_left(&self, left: Ledger) {
+        if left.system == System::Firewalld && (left.boot.is_none() || left.boot != self.boot_id()) {
+            return;
+        }
+        let mut st = self.state();
+        if left.system == System::Windows {
+            if self.os == Os::Windows {
+                for o in left.openings() {
+                    if !st.doubt.iter().any(|d| d.rule_name() == o.rule_name()) {
+                        st.doubt.push(o);
+                    }
+                }
+                st.public = true;
+            }
+            return;
+        }
+        for o in left.pending {
+            if !st.kept.contains(&o) {
+                st.kept.push(o);
+            }
+        }
+        st.left = Some((left.system, left.open));
     }
 
     /// Whether an earlier run may have left a way in open (it ended before closing it).
@@ -581,8 +838,17 @@ impl Keeper {
     }
 
     /// Close what an earlier run left open, as its ledger says. Run before any server starts.
+    ///
+    /// # Errors
+    /// When it couldn't be closed. What that run left stays written down, also once this run writes the ledger for
+    /// itself ([`Keeper::recall`]).
     pub fn clean_leftovers(&self) -> Result<(), Trouble> {
         let _one = self.one_at_a_time();
+        if self.state().recalled {
+            // A server asked for a way in first: the ledger is this run's by now, with what the earlier run left
+            // kept in it. On Windows that goes with any close; elsewhere it waits for the next start.
+            return self.sweep();
+        }
         let Some(left) = std::fs::read_to_string(&self.ledger).ok().as_deref().and_then(Ledger::parse) else {
             let _ = std::fs::remove_file(&self.ledger);
             return Ok(());
@@ -592,14 +858,10 @@ impl Keeper {
         let done = match left.system {
             // Without this program's path its rules can't be found: they stay written down.
             System::Windows if self.no_program() => Err(Trouble::Failed),
-            System::Windows => {
-                // Nothing is open in this run yet: every rule of the group for this program is a leftover.
-                let listed = left.openings();
-                let names = if self.state().held.is_empty() { None } else { Some(listed.as_slice()) };
-                windows_outcome(
-                    self.runner.run(self.windows(&close_script(&self.program, names, false)), None),
-                )
-            }
+            // Nothing is open in this run yet: every rule of the group for this program is a leftover.
+            System::Windows => windows_outcome(
+                self.runner.run(self.windows(&close_script(&self.program, None, false)), None),
+            ),
             System::Firewalld if same_boot && !left.open.is_empty() => {
                 self.firewalld_run(false, &left.openings()).map(drop)
             }
@@ -648,6 +910,8 @@ impl Keeper {
             Ok(()) => {}
             Err(Trouble::Failed)
                 if !matches!(left.system, System::Windows | System::Nftables | System::Ufw) => {}
+            // Still written down, as that run left it: asked again at the next start, and kept when this run
+            // writes the ledger for itself meanwhile ([`Keeper::recall`]).
             Err(t) => return Err(t),
         }
         let _ = std::fs::remove_file(&self.ledger);
@@ -659,6 +923,7 @@ impl Keeper {
                 jump: None,
                 open: Vec::new(),
                 pending: kept.clone(),
+                public: false,
             });
         }
         self.state().kept = kept;
@@ -686,7 +951,8 @@ impl Keeper {
 
     /// Write down what Shellglow opened (and `extra`, about to be), so a crash can't leave it open for good.
     /// For ufw, `extra` is written as pending: a rule ufw may also have had already, closed after a crash only
-    /// when ufw shows it with Shellglow's comment.
+    /// when ufw shows it with Shellglow's comment. The file goes only when nothing may be there any more: what a
+    /// change may have left ([`State::doubt`]) and what an earlier run left ([`State::left`]) stay in it.
     fn save(&self, extra: &[Opening]) {
         let boot = self.boot_id();
         let st = self.state();
@@ -696,18 +962,31 @@ impl Keeper {
         } else {
             (extra, Vec::new())
         };
-        let open: Vec<(Opening, Half)> = st
-            .held
+        let windows = system == System::Windows;
+        let mut open: Vec<(Opening, Half)> = st
+            .rules
             .iter()
-            .filter(|h| h.ours)
-            .map(|h| (h.opening, h.half))
+            .filter(|r| r.ours)
+            .map(|r| (r.opening, r.half))
             .chain(extra.iter().map(|o| (*o, Half::Both)))
             .collect();
-        if open.is_empty() && pending.is_empty() && st.jump.is_none() {
+        let doubt = st.doubt.iter().filter(|_| windows).map(|o| (*o, Half::Both));
+        let left = st.left.iter().filter(|(of, _)| *of == system).flat_map(|(_, open)| open.iter().copied());
+        // One line for each thing in the firewall: a rule by its name on Windows, a port elsewhere.
+        let same = |a: &Opening, b: &Opening| {
+            if windows { a.rule_name() == b.rule_name() } else { a.same_way_in(b) }
+        };
+        for (o, half) in doubt.chain(left) {
+            if !open.iter().any(|(known, _)| same(known, &o)) {
+                open.push((o, half));
+            }
+        }
+        let public = windows && st.public;
+        if open.is_empty() && pending.is_empty() && st.jump.is_none() && !public {
             let _ = std::fs::remove_file(&self.ledger);
             return;
         }
-        let ledger = Ledger { system, boot, jump: st.jump, open, pending };
+        let ledger = Ledger { system, boot, jump: st.jump, open, pending, public };
         drop(st);
         self.write(&ledger);
     }
@@ -720,11 +999,12 @@ impl Keeper {
         }
     }
 
-    fn hold(&self, opened: impl IntoIterator<Item = Held>) {
-        self.state().held.extend(opened);
+    /// Now in the firewall, with no claim on it yet ([`Keeper::open`] gives the lease).
+    fn hold(&self, made: impl IntoIterator<Item = Rule>) {
+        self.state().rules.extend(made);
     }
     fn forget(&self, closed: &[Opening]) {
-        self.state().held.retain(|h| !closed.contains(&h.opening));
+        self.state().rules.retain(|r| !closed.iter().any(|c| c.same_way_in(&r.opening)));
     }
 
     // ---- Windows ----
@@ -736,19 +1016,67 @@ impl Keeper {
         command
     }
 
+    /// Make the rules for `new`, and the Public networks' one when it isn't there whole. A block of the person's
+    /// own left over these ports marks them blocked ([`Reach::Blocked`]).
     fn windows_open(&self, new: &[Opening]) -> Result<(), Trouble> {
-        // The rules carry the group's name: if Shellglow ends before it hears back, the next start finds them.
-        self.save(new);
-        windows_outcome(self.runner.run(self.windows(&open_script(&self.program, new)), None))?;
-        self.hold(new.iter().map(|o| Held::whole(*o, true)));
-        Ok(())
+        // Written down before Windows is asked, the Public networks' rule too: if Shellglow ends before it hears
+        // back, or the change fails part-way, the next close or the next start still knows of them.
+        let before = {
+            let mut st = self.state();
+            let before = (st.doubt.clone(), st.public);
+            for o in new {
+                if !st.doubt.iter().any(|d| d.rule_name() == o.rule_name()) {
+                    st.doubt.push(*o);
+                }
+            }
+            st.public = true;
+            before
+        };
+        self.save(&[]);
+        let ran = self.runner.run(self.windows(&open_script(&self.program, new)), None);
+        let blocked = matches!(&ran, Ok(r) if r.code == Some(3));
+        let done = if blocked { Ok(()) } else { windows_outcome(ran) };
+        let mut st = self.state();
+        match done {
+            Ok(()) => {
+                st.doubt.retain(|d| !new.iter().any(|o| o.rule_name() == d.rule_name()));
+                // Still Shellglow's own rules when blocked: closing takes them away.
+                st.rules.extend(new.iter().map(|o| Rule { blocked, ..Rule::new(*o, true) }));
+                Ok(())
+            }
+            // Answered No: the administrator's script never ran, so no more may be there than before.
+            Err(Trouble::SaidNo) => {
+                (st.doubt, st.public) = before;
+                Err(Trouble::SaidNo)
+            }
+            // It ran, and failed somewhere: any of it may be there. It stays written down until a close has taken
+            // it away.
+            Err(t) => Err(t),
+        }
     }
 
-    fn windows_close(&self, ours: &[Opening]) -> Result<(), Trouble> {
-        // The last one open takes the Public networks' rule with it.
-        let last = self.state().held.iter().all(|h| ours.contains(&h.opening));
-        windows_outcome(self.runner.run(self.windows(&close_script(&self.program, Some(ours), last)), None))?;
-        self.forget(ours);
+    /// Take away the rules for `unclaimed`, whatever may be there without Shellglow knowing, and, when no rule
+    /// stays, the Public networks' one.
+    fn windows_close(&self, unclaimed: &[Opening]) -> Result<(), Trouble> {
+        let closing = |o: &Opening| unclaimed.iter().any(|c| c.same_way_in(o));
+        let (names, last) = {
+            let st = self.state();
+            // Not one a rule in use is named as.
+            let stray = |d: &&Opening| !st.rules.iter().any(|r| r.opening.rule_name() == d.rule_name());
+            let names: Vec<Opening> =
+                unclaimed.iter().chain(st.doubt.iter().filter(stray)).copied().collect();
+            // The last one open takes the Public networks' rule with it.
+            (names, st.rules.iter().all(|r| closing(&r.opening)))
+        };
+        windows_outcome(
+            self.runner.run(self.windows(&close_script(&self.program, Some(&names), last)), None),
+        )?;
+        let mut st = self.state();
+        st.rules.retain(|r| !closing(&r.opening));
+        st.doubt.clear();
+        if last {
+            st.public = false;
+        }
         Ok(())
     }
 
@@ -763,7 +1091,7 @@ impl Keeper {
         let ran = self.firewalld_run(add, list)?;
         if add {
             let said = format!("{}\n{}", ran.out, ran.err);
-            self.hold(list.iter().map(|o| Held::whole(*o, !already_enabled(&said, o))));
+            self.hold(list.iter().map(|o| Rule::new(*o, !already_enabled(&said, o))));
         } else {
             self.forget(list);
         }
@@ -816,12 +1144,12 @@ impl Keeper {
             if said.held.contains(&n) {
                 let lets_in = ufw_has(&said.status, o).is_none_or(UfwAction::lets_in);
                 blocked |= !lets_in;
-                self.hold([Held { opening: *o, ours: false, half: Half::Both, blocked: !lets_in }]);
+                self.hold([Rule { blocked: !lets_in, ..Rule::new(*o, false) }]);
             } else if let Some((_, out)) = said.added.iter().find(|(m, _)| *m == n) {
                 let added = ufw_added(out);
                 // "Rule updated" is never taken as Shellglow's, nor kept pending.
                 let half = added.unwrap_or(Half::Both);
-                self.hold([Held { opening: *o, ours: added.is_some(), half, blocked: false }]);
+                self.hold([Rule { half, ..Rule::new(*o, added.is_some()) }]);
             }
         }
         if ran.code != Some(0) {
@@ -834,7 +1162,7 @@ impl Keeper {
     fn ufw_close(&self, ours: &[Opening]) -> Result<(), Trouble> {
         let rules: Vec<(&str, Opening, Half)> = {
             let st = self.state();
-            let half = |o: &Opening| st.held.iter().find(|h| h.opening == *o).map_or(Half::Both, |h| h.half);
+            let half = |o: &Opening| st.rule(o).map_or(Half::Both, |r| r.half);
             ours.iter().map(|o| ("open", *o, half(o))).collect()
         };
         // Deleted by hand meanwhile counts as gone (the script tells it apart); a delete that failed otherwise
@@ -939,20 +1267,22 @@ impl Keeper {
     fn nft_open(&self, new: &[Opening]) -> Result<(), Trouble> {
         let (jump, mut all) = {
             let st = self.state();
-            (st.jump, st.held.iter().map(|h| h.opening).collect::<Vec<_>>())
+            (st.jump, st.rules.iter().map(|r| r.opening).collect::<Vec<_>>())
         };
         all.extend_from_slice(new);
         self.save(new);
         self.nft_after(self.nft_change(jump, &all))?;
-        self.hold(new.iter().map(|o| Held::whole(*o, true)));
+        self.hold(new.iter().map(|o| Rule::new(*o, true)));
+        // Written whole just now: nothing an earlier run left in it is there any more.
+        self.state().left.take_if(|(of, _)| *of == System::Nftables);
         Ok(())
     }
 
     fn nft_close(&self, ours: &[Opening]) -> Result<(), Trouble> {
         let (jump, rest) = {
             let st = self.state();
-            let rest: Vec<Opening> =
-                st.held.iter().map(|h| h.opening).filter(|o| !ours.contains(o)).collect();
+            let closing = |o: &Opening| ours.iter().any(|c| c.same_way_in(o));
+            let rest: Vec<Opening> = st.rules.iter().map(|r| r.opening).filter(|o| !closing(o)).collect();
             (st.jump, rest)
         };
         self.nft_after(self.nft_change(jump, &rest))?;
@@ -973,6 +1303,8 @@ struct Ledger {
     open: Vec<(Opening, Half)>,
     /// ufw: rules written down before ufw said whether it added them.
     pending: Vec<Opening>,
+    /// Windows: the Public networks' rule may be there.
+    public: bool,
 }
 
 fn kind_id(kind: ServerKind) -> String {
@@ -991,6 +1323,9 @@ impl Ledger {
         }
         if let Some(j) = self.jump {
             s.push_str(&format!("jump {j}\n"));
+        }
+        if self.public {
+            s.push_str("public\n");
         }
         for (o, half) in &self.open {
             let half = half.word().map_or(String::new(), |w| format!(" {w}"));
@@ -1020,8 +1355,8 @@ impl Ledger {
         if lines.next()?.trim() != LEDGER_HEAD {
             return None;
         }
-        let (mut system, mut boot, mut jump, mut open, mut pending) =
-            (None, None, None, Vec::new(), Vec::new());
+        let (mut system, mut boot, mut jump, mut open, mut pending, mut public) =
+            (None, None, None, Vec::new(), Vec::new(), false);
         let opening = |kind: &str, protocol: &str, first: &str, last: &str| {
             let kind = ServerKind::ALL.into_iter().find(|k| kind_id(*k) == kind)?;
             let protocol = [Protocol::Tcp, Protocol::Udp].into_iter().find(|p| p.lower() == protocol)?;
@@ -1036,6 +1371,7 @@ impl Ledger {
                     boot = Some((*id).into())
                 }
                 ["jump", n] => jump = n.parse().ok(),
+                ["public"] => public = true,
                 ["open", kind, protocol, first, last, rest @ ..] => {
                     let half = match rest {
                         [] => Some(Half::Both),
@@ -1052,7 +1388,7 @@ impl Ledger {
                 _ => {}
             }
         }
-        Some(Self { system: system?, boot, jump, open, pending })
+        Some(Self { system: system?, boot, jump, open, pending, public })
     }
 }
 
@@ -1574,28 +1910,99 @@ fn names_of(list: &[Opening], public: bool) -> String {
     list.iter().map(Opening::rule_name).chain(public).map(|n| format!("'{n}'")).collect::<Vec<_>>().join(",")
 }
 
-/// Rules that block this program on private and work networks would win over its own: they go (Windows makes them
-/// when its own question is answered "Cancel"); one that also covered Public still blocks, there. A blocking rule
-/// set by an administrator's policy can't be taken away from here.
-const UNBLOCK: &str = "$gone = @($mine | Where-Object { $_.Action -eq 'Block' -and [string]$_.Profile -match \
-     'Any|Private|Domain' }); $gone | Remove-NetFirewallRule; if (@($gone | Where-Object { [string]$_.Profile -match \
-     'Any|Public' }).Count -gt 0) { New-NetFirewallRule -DisplayName 'Shellglow' -Direction Inbound -Action Block \
-     -Program $p -Profile Public | Out-Null };";
+/// Find the rules that would win over Shellglow's own for `new`: those that block this program on private and
+/// work networks, for a protocol and port being opened, from any address (Windows makes such when its own question
+/// is answered "Cancel"). They are kept in `$gone` for [`UNBLOCK`]. Any other blocking rule over these ports stays
+/// as it is, kept in `$kept`: one for only some addresses, and one that also names ports that aren't being opened
+/// (a rule of the person's own: taking it away, or narrowing it, would let in more than was asked for). Only
+/// reads: nothing is changed before everything has been read.
+fn find_blocks(new: &[Opening]) -> String {
+    let wanted: Vec<String> = new
+        .iter()
+        .map(|o| {
+            let (name, number) = (o.protocol.name(), o.protocol.number());
+            format!("@{{ t = '{name}'; n = '{number}'; a = {}; b = {} }}", o.first, o.last)
+        })
+        .collect();
+    format!(
+        "$want = @({}); \
+         $overlaps = {{ param($f) foreach ($w in $want) {{ \
+         if (@('Any', $w.t, $w.n) -notcontains [string]$f.Protocol) {{ continue }}; \
+         foreach ($l in @($f.LocalPort)) {{ $e = ([string]$l).Split('-'); if ([string]$l -eq 'Any' -or \
+         ($e[0] -match '^[0-9]+$' -and [int]$e[0] -le $w.b -and [int]$e[-1] -ge $w.a)) {{ return $true }} }} }}; \
+         return $false }}; \
+         $more = {{ param($f) foreach ($l in @($f.LocalPort)) {{ if ([string]$l -eq 'Any') {{ continue }}; \
+         $e = ([string]$l).Split('-'); $in = $false; foreach ($w in $want) {{ \
+         if (@($w.t, $w.n) -contains [string]$f.Protocol -and $e[0] -match '^[0-9]+$' -and [int]$e[0] -ge $w.a \
+         -and [int]$e[-1] -le $w.b) {{ $in = $true }} }}; if (-not $in) {{ return $true }} }}; return $false }}; \
+         $blocks = @($mine | Where-Object {{ $_.Action -eq 'Block' -and [string]$_.Profile -match \
+         'Any|Private|Domain' }} | ForEach-Object {{ $f = $_ | Get-NetFirewallPortFilter; \
+         if (& $overlaps $f) {{ [pscustomobject]@{{ r = $_; wins = \
+         ([string]($_ | Get-NetFirewallAddressFilter).RemoteAddress -eq 'Any') -and -not (& $more $f) }} }} }}); \
+         $gone = @($blocks | Where-Object {{ $_.wins }} | ForEach-Object {{ $_.r }}); \
+         $kept = @($blocks | Where-Object {{ -not $_.wins }});",
+        wanted.join(",")
+    )
+}
+
+/// Take away what [`find_blocks`] found would win (`$gone`). One that also covered Public is narrowed to Public,
+/// so it still blocks there what it blocked, and no more. A blocking rule set by an administrator's policy can't
+/// be taken away from here.
+const UNBLOCK: &str = " $gone | Where-Object { [string]$_.Profile -match 'Any|Public' } | \
+     Set-NetFirewallRule -Profile Public; \
+     $gone | Where-Object { [string]$_.Profile -notmatch 'Any|Public' } | Remove-NetFirewallRule;";
+
+/// Ends the administrator's script with 3 when a block of the person's own was left over these ports, which keeps
+/// some or all computers out of a port just let in.
+const EXIT_IF_KEPT: &str = " if (@($kept).Count -gt 0) { exit 3 };";
+
+/// Find whether the Public networks' rule is there and does what it is for, kept in `$guarded`: a rule of that
+/// name in the group counts only when it blocks everything of this program on Public networks (every protocol,
+/// port, address, interface, service and kind of connection). Its name alone proves nothing: one an administrator
+/// narrowed (to TCP, say) would leave the rest to whatever else allows it. Only reads.
+fn find_public() -> String {
+    format!(
+        "$whole = {{ param($r) $f = $r | Get-NetFirewallPortFilter; $a = $r | Get-NetFirewallAddressFilter; \
+         $i = $r | Get-NetFirewallInterfaceTypeFilter; $n = $r | Get-NetFirewallInterfaceFilter; \
+         $v = $r | Get-NetFirewallServiceFilter; $s = $r | Get-NetFirewallSecurityFilter; \
+         ([string]$f.Protocol -eq 'Any') -and ([string]$f.LocalPort -eq 'Any') -and \
+         ([string]$f.RemotePort -eq 'Any') -and ([string]$a.LocalAddress -eq 'Any') -and \
+         ([string]$a.RemoteAddress -eq 'Any') -and ([string]$i.InterfaceType -eq 'Any') -and \
+         ([string]$n.InterfaceAlias -eq 'Any') -and ([string]$v.Service -eq 'Any') -and \
+         ([string]$s.Authentication -eq 'NotRequired') -and ([string]$s.Encryption -eq 'NotRequired') -and \
+         ([string]$s.LocalUser -eq 'Any') -and ([string]$s.RemoteUser -eq 'Any') -and \
+         ([string]$s.RemoteMachine -eq 'Any') }}; \
+         $guarded = @($mine | Where-Object {{ $_.Group -eq $g -and $_.DisplayName -eq '{}' -and \
+         $_.Action -eq 'Block' -and [string]$_.Profile -match 'Any|Public' -and (& $whole $_) }}).Count -gt 0;",
+        public_block()
+    )
+}
+
+/// Make the Public networks' rule unless [`find_public`] found it whole. A server started while another runs
+/// never takes it away to make it again: if the script stopped in between, the one already listening would be left
+/// without it. One that is there but narrowed stays too, with a whole one made beside it.
+fn keep_public() -> String {
+    format!(
+        " if (-not $guarded) {{ New-NetFirewallRule -DisplayName '{}' -Group $g -Direction Inbound -Action Block \
+         -Program $p -Profile Public | Out-Null }};",
+        public_block()
+    )
+}
 
 /// Let in exactly these ports and protocols, for this program, on private and work networks. A rule of the same
-/// name there from before is replaced, never doubled.
+/// name there from before is replaced, never doubled. Everything is read first ([`find_public`], [`find_blocks`]),
+/// so a reading that fails ends the script before anything was changed. Then the Public networks' rule comes
+/// first, and one there already stays ([`keep_public`]).
 fn open_script(program: &Path, new: &[Opening]) -> String {
     let mut s = format!(
-        "$ErrorActionPreference = 'Stop'; {} {UNBLOCK} @($mine | Where-Object {{ $_.Group -eq $g -and \
+        "$ErrorActionPreference = 'Stop'; {} {} {}{}{UNBLOCK} @($mine | Where-Object {{ $_.Group -eq $g -and \
          $_.DisplayName -in @({}) }}) | Remove-NetFirewallRule;",
         rules_of(&decoded_path(program), "PersistentStore"),
-        names_of(new, true)
+        find_public(),
+        find_blocks(new),
+        keep_public(),
+        names_of(new, false)
     );
-    s.push_str(&format!(
-        " New-NetFirewallRule -DisplayName '{}' -Group $g -Direction Inbound -Action Block -Program $p -Profile \
-         Public | Out-Null;",
-        public_block()
-    ));
     for o in new {
         s.push_str(&format!(
             " New-NetFirewallRule -DisplayName '{}' -Group $g -Direction Inbound -Action Allow -Program $p \
@@ -1605,6 +2012,7 @@ fn open_script(program: &Path, new: &[Opening]) -> String {
             o.ports("-")
         ));
     }
+    s.push_str(EXIT_IF_KEPT);
     s
 }
 
@@ -1664,7 +2072,7 @@ fn elevate_script(inner: &str) -> String {
          -ArgumentList '-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-EncodedCommand','{}' }} \
          catch {{ $c = $_.Exception; while ($c) {{ if ($c.NativeErrorCode -eq 1223) {{ exit 2 }}; \
          $c = $c.InnerException }}; exit 1 }}; \
-         if (-not $p -or $p.ExitCode -ne 0) {{ exit 1 }}; exit 0",
+         if ($p -and $p.ExitCode -eq 3) {{ exit 3 }}; if (-not $p -or $p.ExitCode -ne 0) {{ exit 1 }}; exit 0",
         encoded(inner)
     )
 }

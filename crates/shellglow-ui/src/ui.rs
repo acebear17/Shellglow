@@ -11,6 +11,7 @@ use shellglow_core::fs::FileSystem;
 use shellglow_core::hosts::{self, Arrange, Filter};
 use shellglow_core::model::{Host, Id, Protocol};
 use shellglow_core::secret::Secret;
+use shellglow_core::session::x11::NoUntrusted;
 use shellglow_core::session::{Answer, Question};
 use shellglow_core::{Error, Result};
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
@@ -132,6 +133,10 @@ pub struct State {
     pub form_speeds: Vec<u32>,
     pub form_wsl: Vec<String>,
     pub form_host: Host,
+    /// The folder the form's inherited choices are shown for.
+    pub form_shown_group: Option<String>,
+    /// Which of the form's X11 choices (forwarding, untrusted) the person made: folders no longer change them.
+    pub form_x11_chosen: (bool, bool),
     /// A form is on its way to the vault.
     pub saving: bool,
     pub forward_hosts: Vec<Id>,
@@ -835,6 +840,23 @@ impl Ui {
         work: impl Future<Output = T> + Send + 'static,
         then: impl FnOnce(&Rc<Ui>, T) + Send + 'static,
     ) {
+        self.spawn_for(work, false, then);
+    }
+    /// The same for work whose result someone must take (a server that listens now): when the window that asked
+    /// has closed meanwhile, the main one takes it.
+    pub fn spawn_kept<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+        then: impl FnOnce(&Rc<Ui>, T) + Send + 'static,
+    ) {
+        self.spawn_for(work, true, then);
+    }
+    fn spawn_for<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = T> + Send + 'static,
+        kept: bool,
+        then: impl FnOnce(&Rc<Ui>, T) + Send + 'static,
+    ) {
         // The answer belongs to the window that asked.
         let win = self.win.get();
         self.core.runtime.spawn(async move {
@@ -842,15 +864,16 @@ impl Ui {
             let _ = slint::invoke_from_event_loop(move || {
                 with_ui(|ui| {
                     // A window that closed meanwhile has no one to tell: its answer would land in the main one.
-                    if win != 0 && !ui.wins.borrow().contains_key(&win) {
+                    let gone = win != 0 && !ui.wins.borrow().contains_key(&win);
+                    if gone && !kept {
                         return;
                     }
-                    ui.within(win, || then(ui, r));
+                    ui.within(if gone { 0 } else { win }, || then(ui, r));
                 })
             });
         });
     }
-    /// The same, showing a failure as a toast.
+    /// [`Ui::spawn`], showing a failure as a toast.
     pub fn attempt<T: Send + 'static>(
         &self,
         work: impl Future<Output = Result<T>> + Send + 'static,
@@ -1748,6 +1771,27 @@ impl Ui {
             }
             Event::Forwards => self.refresh_forwards(),
             Event::Monitor(id) => self.within(self.win_of(&id), || self.refresh_load()),
+            Event::X11ProgramRefused(id, why) => self.within(self.win_of(&id), || {
+                let (words, said) = match why {
+                    NoUntrusted::NoServer => ("x11-program-no-server", String::new()),
+                    NoUntrusted::NoXauth => ("x11-program", String::new()),
+                    NoUntrusted::Failed(said) => ("x11-program", said),
+                };
+                let text = self.say(words, &said, "");
+                self.connection_log(&id, &text);
+                self.toast(&text, 1);
+            }),
+            Event::X11Refused(id, why) => self.within(self.win_of(&id), || {
+                let (words, said) = match why {
+                    NoUntrusted::NoServer => ("x11-no-server", String::new()),
+                    NoUntrusted::NoXauth => ("x11-no-xauth", String::new()),
+                    NoUntrusted::Failed(said) => ("x11-failed", said),
+                };
+                let text = self.say(words, &said, "");
+                self.connection_log(&id, &text);
+                // The pane's note goes once the shell is there; this stays long enough to be read.
+                self.toast(&text, 1);
+            }),
             Event::Log(id, line) => self.connection_log(&id, &line),
             Event::Toast(Toast::Done(t)) => self.toast(&t, 0),
             Event::Toast(Toast::Warning(t)) => self.warn(&t),

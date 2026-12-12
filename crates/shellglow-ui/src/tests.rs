@@ -5231,3 +5231,48 @@ fn an_organisation_that_forbids_installers_gets_no_install_button() {
     ui.pass_install_do("install");
     assert!(!a.get_prompt_open());
 }
+
+#[test]
+fn the_x11_choices_in_the_host_form_follow_the_folder_picked() {
+    let w = world();
+    let ui = &w.ui;
+    let folder = |name: &str, untrusted: bool| {
+        let options = shellglow_core::model::Options {
+            x11_forwarding: Some(true),
+            x11_untrusted: Some(untrusted),
+            ..Default::default()
+        };
+        ui.core
+            .save_group(shellglow_core::model::Group { name: name.into(), options, ..Default::default() })
+            .unwrap()
+    };
+    let (careful, open) = (folder("Careful", true), folder("Open", false));
+    ui.new_host(0);
+    let at = |g: &shellglow_core::model::Id| {
+        ui.state.borrow().form_groups.iter().position(|x| x.as_ref() == Some(g)).unwrap() as i32
+    };
+    let (careful_at, open_at) = (at(&careful), at(&open));
+    let shown = || (ui.api().get_form().x11, ui.api().get_form().x11_untrusted);
+    assert_eq!(shown(), (false, false));
+    ui.api().invoke_form_group_picked(careful_at);
+    assert_eq!((shown(), ui.api().get_form().group), ((true, true), careful_at));
+    // The other folder's hosts are trusted, and the form says so rather than keep showing the first one's.
+    ui.api().invoke_form_group_picked(open_at);
+    assert_eq!(shown(), (true, false));
+    // What the person chose themselves stays, and is what gets written down; the rest is left to the folder.
+    let mut f = ui.api().get_form();
+    f.address = "web.example".into();
+    f.x11_untrusted = true;
+    ui.api().set_form(f);
+    // Also past a folder that gives the same: going back must not quietly make the host trusted.
+    for at in [0, careful_at, open_at] {
+        ui.api().invoke_form_group_picked(at);
+        assert!(shown().1);
+    }
+    assert_eq!(shown(), (true, true));
+    ui.save_form();
+    wait_until(|| !ui.core.hosts().is_empty());
+    let h = ui.core.hosts().remove(0);
+    assert_eq!(h.group.as_ref(), Some(&open));
+    assert_eq!((h.options.x11_forwarding, h.options.x11_untrusted), (None, Some(true)));
+}

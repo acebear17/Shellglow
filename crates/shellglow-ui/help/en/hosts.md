@@ -35,7 +35,7 @@ The common fields come first:
 Further down are sections you open by clicking their names:
 
 - **Getting there**: jump hosts, proxies, **Keep alive every (seconds)** and a **Password manager reference** (see [Jump hosts and proxies](#hosts-jump)).
-- **SSH**: **Use the SSH agent**, **Forward the agent**, **Forward X11**, **Compression**, **Allow old algorithms** (only for old devices; they are weak), **Show server load**, **Run instead of the shell** and **Environment (NAME=value)**.
+- **SSH**: **Use the SSH agent**, **Forward the agent**, **Forward X11**, **Untrusted X11 forwarding** (shown while X11 is forwarded), **Compression**, **Allow old algorithms** (only for old devices; they are weak), **Show server load**, **Run instead of the shell** and **Environment (NAME=value)**.
 - **Terminal**: **Colours**, **Highlighting**, **Run when connected** (a snippet), **Terminal type**, **Connect again when the line drops**, **Record output** and **Read only**.
 - **Notes and colour**: a **Tab colour** and your own **Notes**.
 

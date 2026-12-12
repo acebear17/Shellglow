@@ -133,6 +133,7 @@ setting stricter.
 | `ssh.agent` | choice | `system` | off, system | managed, recommended | Which SSH agent supplies keys. Example: `off` |
 | `ssh.agent_forwarding` | on/off | off |  | managed, recommended | Lets remote hosts use keys from the local agent. |
 | `ssh.x11_forwarding` | on/off | off |  | managed, recommended | Shows remote graphical programs on an X server installed on this computer. |
+| `ssh.x11_untrusted` | on/off | off |  | managed, recommended | Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up. |
 | `ssh.compression` | on/off | off |  | managed, recommended | Compresses SSH traffic. Useful on slow links. |
 | `ssh.monitoring` | on/off | on |  | managed, recommended | Shows processor, memory, disk and network use of the connected host. |
 | `ssh.monitoring_interval_secs` | number | 5 | 1 to 3600 | managed, recommended | How often remote monitoring figures are refreshed. Left alone, a little over once a second. Example: `5` |

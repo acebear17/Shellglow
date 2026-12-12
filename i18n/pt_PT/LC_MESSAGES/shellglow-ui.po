@@ -5318,8 +5318,8 @@ msgstr "Continua ligado, com uma chave nova"
 
 #: ui/api.slint:971
 msgctxt "Words"
-msgid "Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server."
-msgstr "Bloqueado por uma regra da firewall que já tem para {}. O Shellglow deixa a sua regra como está: altere-a no ufw se outros computadores devem chegar a este servidor."
+msgid "Blocked by a firewall rule you already have for {}. Some or all other computers are kept out. Shellglow leaves your rule as it is: change it in your firewall if they should reach this server."
+msgstr "Bloqueado por uma regra da firewall que já tem para {}. Alguns ou todos os outros computadores ficam de fora. O Shellglow deixa a sua regra como está: altere-a na sua firewall se esses computadores devem chegar a este servidor."
 
 #: ui/pages.slint
 msgctxt "ToolsPage"
@@ -6910,6 +6910,42 @@ msgstr "{}%"
 msgctxt "ServersPage"
 msgid "{}  ×{}"
 msgstr "{}  ×{}"
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding needs an X server running on this computer."
+msgstr "O reencaminhamento X11 está desligado: o reencaminhamento não fidedigno precisa de um servidor X a correr neste computador."
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."
+msgstr "O reencaminhamento X11 está desligado: o reencaminhamento não fidedigno precisa do programa xauth, que não foi encontrado neste computador."
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
+msgstr "O reencaminhamento X11 está desligado: não foi possível configurar o reencaminhamento não fidedigno. O servidor X pode não ter a extensão SECURITY (xauth: {})."
+
+msgctxt "HostSheet"
+msgid "Untrusted X11 forwarding"
+msgstr "Reencaminhamento X11 não fidedigno"
+
+msgctxt "HostSheet"
+msgid "Remote programs get less access to your screen and keyboard. Some may not work."
+msgstr "Os programas remotos têm menos acesso ao ecrã e ao teclado. Alguns podem não funcionar."
+
+msgctxt "SettingWords"
+msgid "Untrusted X11 forwarding"
+msgstr "Reencaminhamento X11 não fidedigno"
+
+msgctxt "SettingWords"
+msgid "Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up."
+msgstr "Limita o que os programas gráficos reencaminhados podem fazer neste computador. É a predefinição para anfitriões e pastas sem escolha própria: um que esteja definido para reencaminhamento fidedigno, como um anfitrião importado com ForwardX11Trusted yes, continua fidedigno, a menos que uma organização imponha esta definição. Nada é reencaminhado se o limite não puder ser configurado."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no X server answers on this computer any more."
+msgstr "Um programa X11 foi recusado: já não há nenhum servidor X a responder neste computador."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}"
+msgstr "Um programa X11 foi recusado: não foi possível criar um cookie não fidedigno para ele. Os programas já ligados continuam. {}"
 
 msgctxt "PlainWords"
 msgid "Shellglow - SSH and terminal workspace\n\nUsage:\n  shellglow [options]\n  shellglow <script file>            run a saved script\n  shellglow <host.shellglow>         import a shared host\n  shellglow ssh user@host -p port    connect (also sftp, ftp, telnet, rlogin, mosh, vnc, rdp, serial)\n  shellglow ssh://user@host:port     connect\n\nWhat to do (one at a time):\n  --exec <command>                   run a command in a local tab\n  --new-tab <command>                open a tab running a command\n  --open <host label>                open a saved host\n  --connect <address>                connect without saving\n  --run-macro <name>                 run a macro\n  --open-folder <folder>             open a local tab in a folder\n  --edit <file>                      edit a file\n  --view <image>                     view a picture\n  --compare-files <a> <b>            compare two files\n  --compare-folders <a> <b>          compare two folders\n  --import <file>                    import hosts\n  --export <file>                    export hosts\n  --help, --version\n\nOptions:\n  --hidden                           start without showing the window\n  --profile <folder>                 keep settings in this folder\n  --dpi <96-240>                     screen density\n  --screenshot <file.png>            save a picture of the window, then quit\n  --startup-probe                    print how long starting took, then quit\n"

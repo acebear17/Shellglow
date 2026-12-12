@@ -69,6 +69,10 @@ pub enum Event {
     Forwards,
     Monitor(Id),
     Log(Id, String),
+    /// A session asked for untrusted X11 forwarding, which couldn't be set up: nothing is forwarded.
+    X11Refused(Id, crate::session::x11::NoUntrusted),
+    /// One X11 program of a session was turned away; the session's other X11 programs are not affected.
+    X11ProgramRefused(Id, crate::session::x11::NoUntrusted),
     Toast(Toast),
     Locked,
     /// Something about a new version changed: [`Core::update_view`] should be read again.
@@ -585,6 +589,7 @@ impl Core {
             dialer: self.dialer.clone(),
             known: Arc::new(self.store.clone()),
             prompter: self.prompter(session),
+            x11: Arc::new(crate::session::x11::ThisComputer),
         }
     }
 
@@ -878,6 +883,39 @@ impl Core {
         Ok(KeyMaterial { label: k.label, private, passphrase, certificate: k.certificate })
     }
 
+    /// Whether X11 is forwarded for this host, as a connection decides it: what an organisation decided, else the
+    /// host's own choice, else its folders', else the setting.
+    pub fn x11_forwarding(&self, h: &Host) -> bool {
+        self.decided(hosts::effective(h, &self.groups()).x11_forwarding, "ssh.x11_forwarding")
+    }
+
+    /// What to write down as the host's own choice when the form, which showed [`Self::x11_forwarding`] of
+    /// `shown`, is saved with `chosen`: nothing new when it wasn't touched, so a folder or the setting can still
+    /// decide.
+    pub fn x11_forwarding_to_save(&self, shown: &Host, chosen: bool) -> Option<bool> {
+        if chosen == self.x11_forwarding(shown) { shown.options.x11_forwarding } else { Some(chosen) }
+    }
+
+    /// Whether this host's X11 programs are untrusted, as a connection decides it: a host or an organisation that
+    /// asks for it wins, otherwise what its folders and the setting say.
+    pub fn x11_untrusted(&self, h: &Host) -> bool {
+        self.untrusted_of(hosts::effective(h, &self.groups()).x11_untrusted)
+    }
+    fn untrusted_of(&self, effective: Option<bool>) -> bool {
+        effective == Some(true) || self.decided(effective, "ssh.x11_untrusted")
+    }
+
+    /// What to write down as the host's own choice when the form, which showed [`Self::x11_untrusted`] of `shown`,
+    /// is saved with `chosen`: nothing new when it wasn't touched, so a folder or the setting can still decide.
+    /// What an organisation requires is never written down.
+    pub fn x11_untrusted_to_save(&self, shown: &Host, chosen: bool) -> Option<bool> {
+        let r = self.settings.get("ssh.x11_untrusted");
+        if r.locked && r.as_bool() {
+            return shown.options.x11_untrusted;
+        }
+        if chosen == self.x11_untrusted(shown) { shown.options.x11_untrusted } else { Some(chosen) }
+    }
+
     /// What an organisation decided comes before what a host says, and that before the setting.
     fn decided(&self, host: Option<bool>, key: &str) -> bool {
         let r = self.settings.get(key);
@@ -938,6 +976,8 @@ impl Core {
                 post_quantum: flag(o.post_quantum, "ssh.post_quantum"),
                 agent_forwarding: flag(o.agent_forwarding, "ssh.agent_forwarding"),
                 x11: flag(o.x11_forwarding, "ssh.x11_forwarding"),
+                // A host that asks for it keeps it whatever else says: it only narrows what the server gets.
+                x11_untrusted: self.untrusted_of(o.x11_untrusted),
                 host_keys: match s.text("ssh.strict_host_keys").as_str() {
                     "strict" => HostKeyPolicy::Strict,
                     "accept_new" => HostKeyPolicy::AcceptNew,
@@ -1727,6 +1767,16 @@ impl Prompter for Asker {
     fn log(&self, line: String) {
         if let Some(core) = self.core.upgrade() {
             core.tell(Event::Log(self.session.clone(), line));
+        }
+    }
+    fn x11_program_refused(&self, why: crate::session::x11::NoUntrusted) {
+        if let Some(core) = self.core.upgrade() {
+            core.tell(Event::X11ProgramRefused(self.session.clone(), why));
+        }
+    }
+    fn x11_refused(&self, why: crate::session::x11::NoUntrusted) {
+        if let Some(core) = self.core.upgrade() {
+            core.tell(Event::X11Refused(self.session.clone(), why));
         }
     }
 }

@@ -61,7 +61,7 @@ export struct ApprovalRow { id: int, who: string, program: string, what: string,
 export struct HostForm {
     id: string, label: string, address: string, port: string, username: string, protocol: int, group: int, identity: int, key: int, jump: int,
     tags: string, notes: string, tone: int, has-password: bool, password: string, secret-ref: string, proxy-kind: int, proxy-host: string, proxy-port: string,
-    env: string, command: string, snippet: int, theme: int, highlight: int, agent: bool, agent-forward: bool, x11: bool, compression: bool, legacy: bool,
+    env: string, command: string, snippet: int, theme: int, highlight: int, agent: bool, agent-forward: bool, x11: bool, x11-untrusted: bool, compression: bool, legacy: bool,
     monitor: bool, log: bool, reconnect: bool, read-only: bool, serial-port: int, baud: int, distro: int, data-bits: int, parity: int, stop-bits: int, flow: int,
     charset: string, term: string, keepalive: string, extra-a: string, extra-b: string, is-group: bool,
     // A remote desktop's own choices; 0 and empty leave each to Settings.
@@ -195,6 +195,7 @@ export global Api {
     callback new-host(int);
     callback new-group();
     callback save-form();
+    callback form-group-picked(int);
     // Logins from password managers for the host being edited (ADR 0025): those for its address, or by name.
     in-out property <bool> form-logins-open;
     in property <[string]> form-logins;
@@ -856,6 +857,11 @@ export global Words {
         if (id == "key-was") { return @tr("Was: {}", a); }
         if (id == "key-now") { return @tr("Now: {}", a); }
         if (id == "edit-program") { return @tr("{} is a program, so it isn't opened here.", a); }
+        if (id == "x11-no-server") { return @tr("X11 forwarding is off: untrusted forwarding needs an X server running on this computer."); }
+        if (id == "x11-no-xauth") { return @tr("X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."); }
+        if (id == "x11-failed") { return @tr("X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {}).", a); }
+        if (id == "x11-program-no-server") { return @tr("An X11 program was turned away: no X server answers on this computer any more."); }
+        if (id == "x11-program") { return @tr("An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}", a); }
         if (id == "open-file-title") { return @tr("Open this file?"); }
         if (id == "quit-title") { return @tr("Close Shellglow?"); }
         if (id == "quit-text") { return @tr("Sessions that are still running will end."); }
@@ -1192,7 +1198,7 @@ export global Words {
         if (id == "reach-no-firewall") { return @tr("Other computers can reach it: no firewall is on."); }
         if (id == "reach-unmanaged") { return @tr("A firewall here may keep other computers out. Let {} in while this server runs.", a); }
         if (id == "reach-closed") { return @tr("Other computers can't reach it: its port isn't open in the firewall."); }
-        if (id == "reach-blocked") { return @tr("Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server.", a); }
+        if (id == "reach-blocked") { return @tr("Blocked by a firewall rule you already have for {}. Some or all other computers are kept out. Shellglow leaves your rule as it is: change it in your firewall if they should reach this server.", a); }
         if (id == "reach-local") { return @tr("Only this computer can reach it."); }
         if (id == "reach-restart") { return @tr("Only this computer can reach it: it started before other computers could connect. Stop it and start it again."); }
         if (id == "manager-ready") { return @tr("Ready"); }
