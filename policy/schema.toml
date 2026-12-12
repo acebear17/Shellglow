@@ -1486,6 +1486,7 @@ platforms = ["windows", "linux"]
 
 [[setting]]
 key = "ai_access.allowed_programs"
+note = "Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in 'AI apps that AI Assist may use' it is written with an underscore (claude_code). This list doesn't limit assistants on the web: to allow only the programs listed, also set 'Allow assistants on the web' (ai_access.web_allowed) to Disabled. AI Assist has its own list, 'AI apps that AI Assist may use'. Programs are told apart by a key in their own settings, which other software run by the same user can read: the list keeps out programs that aren't approved, but is no protection against hostile software."
 type = "string_list"
 default = ["claude-code", "claude", "codex", "cursor", "gemini", "lmstudio", "vscode", "windsurf", "other"]
 values = ["claude-code", "claude", "codex", "cursor", "gemini", "lmstudio", "vscode", "windsurf", "other"]
@@ -1602,6 +1603,7 @@ platforms = ["windows", "linux"]
 
 [[setting]]
 key = "ai_assist.allowed_providers"
+note = "Here Claude Code is written with an underscore (claude_code); in 'AI programs allowed' it is written with a hyphen (claude-code). Claude Desktop has no value here, because AI Assist can't use it."
 type = "string_list"
 default = ["claude_code", "codex", "gemini", "ollama", "ollama_cloud"]
 values = ["claude_code", "codex", "gemini", "ollama", "ollama_cloud"]

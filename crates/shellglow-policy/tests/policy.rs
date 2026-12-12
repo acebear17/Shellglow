@@ -113,6 +113,30 @@ fn layers_win_in_order() {
 }
 
 #[test]
+fn one_wrong_entry_in_a_fixed_list_ignores_that_whole_policy_as_its_explanation_says() {
+    // Intended, and explained to administrators by `generate::help`, the reference and the help window.
+    let list = |items: &[&str]| RawValue::List(items.iter().map(ToString::to_string).collect());
+    for (key, right, wrong) in [
+        ("ai_access.allowed_programs", "claude-code", "claude_code"),
+        ("ai_access.allowed_programs", "claude", "Claude"),
+        ("ai_assist.allowed_providers", "claude_code", "claude-code"),
+    ] {
+        let everything = Policy::default().resolve(key, None).value;
+        let good = Policy::load(&Fake::default().with(Layer::MachineManaged, key, list(&[right])));
+        assert_eq!(good.resolve(key, None).value, Value::List(vec![right.into()]));
+        let bad = Fake::default().with(Layer::MachineManaged, key, list(&["codex", wrong]));
+        let policy = Policy::load(&bad);
+        assert_eq!(policy.resolve(key, None).value, everything, "{wrong}");
+        assert!(
+            matches!(policy.entries().first().map(|e| &e.status), Some(Status::Ignored(why)) if why.contains(wrong))
+        );
+        // Another policy still limits it.
+        let policy = Policy::load(&bad.with(Layer::UserManaged, key, list(&["codex"])));
+        assert_eq!(policy.resolve(key, None).value, Value::List(vec!["codex".into()]));
+    }
+}
+
+#[test]
 fn every_value_set_is_listed_with_its_source_and_whether_it_applies() {
     // ADR 0004 M8: a managed, a recommended and an invalid value, and one a stronger source overrides.
     let fake = Fake::default()

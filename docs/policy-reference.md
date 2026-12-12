@@ -28,6 +28,36 @@ The first of these that is set:
 
 A value that is not allowed is ignored and reported. It never stops Shellglow.
 
+## Values must be exact
+
+Write each value exactly as the Allowed column shows it, in code: spelling, hyphens, underscores and
+upper or lower case all count. The name in brackets only explains it.
+
+In a list with fixed values, **one wrong entry makes Shellglow ignore the whole policy**, not only that
+entry. The policy then has no effect, so what it was meant to limit is not limited by it. Other policies
+and the user's own choice still apply, and Shellglow still starts.
+
+For example, to let only Claude Code reach Shellglow through MCP, set `ai_access.allowed_programs` to `claude-code` and
+`ai_access.web_allowed` to off: the list doesn't limit assistants on the web, which have that setting of their own.
+With `claude_code` in the list, that policy is ignored and every program on the computer stays allowed, unless another policy or the
+user's own choice says otherwise.
+
+That example doesn't limit AI Assist, which sends to AI apps itself: set `ai_assist.allowed_providers` for that, or
+`ai_assist.enabled` to off.
+
+Programs are told apart by a key in their own settings, which other software run by the same user can read. The
+list keeps out programs that aren't approved; it is no protection against hostile software.
+
+| Program | `ai_access.allowed_programs` (MCP) | `ai_assist.allowed_providers` (AI Assist) |
+|---|---|---|
+| Claude Code | `claude-code` | `claude_code` |
+| Claude Desktop | `claude` | not available |
+
+After deploying a policy, open Settings, About, Policies on one computer. Each value is listed as In effect,
+Not in effect or Ignored, with the reason.
+
+## AI access policies
+
 AI access is different. Every policy that is set applies, and each can only make the user's own
 setting stricter.
 
@@ -106,7 +136,7 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
+| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser | `ssh`, `sftp`, `local_shell`, `wsl`, `telnet`, `rlogin`, `serial`, `mosh`, `ftp`, `s3`, `rdp`, `vnc`, `browser` | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
 | `sessions.disable_local_shell` | on/off | off |  | managed | Blocks terminals that run on this computer. |
 | `sessions.disable_serial` | on/off | off |  | managed | Blocks serial port sessions. |
 | `sessions.disable_browser` | on/off | off |  | managed | Blocks browser sessions. |
@@ -192,9 +222,9 @@ setting stricter.
 | `vault.pin_min_length` | number | 4 | 4 to 12 | managed, recommended | The fewest characters a PIN may have, from 4 to 12. Example: `4` |
 | `vault.pin_attempts` | number | 5 | 1 to 10 | managed, recommended | Wrong PINs in a row before only the master password unlocks. Example: `5` |
 | `vault.app_lock` | on/off | off |  | managed, recommended | Hides the whole application, not only the secrets, while the vault is locked. |
-| `vault.providers` | list | vault | vault, onepassword, protonpass, passbolt, bitwarden, keepassxc | managed, recommended | Where passwords may be read from. Example: `vault`, `onepassword` |
+| `vault.providers` | list | vault | `vault`, `onepassword`, `protonpass`, `passbolt`, `bitwarden`, `keepassxc` | managed, recommended | Where passwords may be read from. Example: `vault`, `onepassword` |
 | `vault.require_external_provider` | on/off | off |  | managed, recommended | Passwords are never kept in Shellglow's own vault: hosts read them from a password manager, or ask each time. |
-| `vault.required_providers` | list | empty | vault, onepassword, protonpass, passbolt, bitwarden, keepassxc | managed, recommended | Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed. Example: `vault`, `onepassword` |
+| `vault.required_providers` | list | empty | `vault`, `onepassword`, `protonpass`, `passbolt`, `bitwarden`, `keepassxc` | managed, recommended | Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed. Example: `vault`, `onepassword` |
 | `vault.onepassword_accounts` | list | empty |  | managed, recommended | Sign-in addresses (acme.1password.com) or account ids. Empty allows every account. Example: `acme.1password.com` |
 | `vault.onepassword_vaults` | list | empty |  | managed, recommended | Vault ids or names. A name allows any vault of that name, also one a person renames to it: list ids for a strict limit. A reference is checked as written, so list both when hosts use either. Empty allows every vault. Example: `Engineering`, `ckq3x7v2m5n8p4r6t9w1y0z2ab` |
 | `vault.protonpass_vaults` | list | empty |  | managed, recommended | Share ids, as in pass://share/item/field. Empty allows every vault. Example: `Lq6vT1pK0b8xYwZ2rN4mJ7sQ9cE3hF5g` |
@@ -221,8 +251,8 @@ setting stricter.
 | `ai_access.enabled` | on/off | off |  | tightens only | Lets AI tools use Shellglow through MCP. |
 | `ai_access.max_mode` | choice | `ask` | off, read, ask, ask_once, allow | tightens only | The most an AI tool may ever be given. Example: `ask_once` |
 | `ai_access.allowed_tools` | list | \* |  | tightens only | What AI tools may use. \* means everything. Empty means nothing. Example: `list_hosts`, `read_terminal`, `run_command` |
-| `ai_access.allowed_tiers` | list | read, act, transfer | read, act, transfer | tightens only | read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files. Example: `read`, `act` |
-| `ai_access.allowed_programs` | list | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | tightens only | The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting. Example: `claude-code`, `claude` |
+| `ai_access.allowed_tiers` | list | read, act, transfer | `read` (Read), `act` (Act), `transfer` (Transfer) | tightens only | read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files. Example: `read`, `act` |
+| `ai_access.allowed_programs` | list | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | `claude-code` (Claude Code), `claude` (Claude Desktop), `codex` (Codex), `cursor` (Cursor), `gemini` (Gemini CLI), `lmstudio` (LM Studio), `vscode` (VS Code), `windsurf` (Windsurf), `other` (Other programs) | tightens only | The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting. Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in 'AI apps that AI Assist may use' it is written with an underscore (claude_code). This list doesn't limit assistants on the web: to allow only the programs listed, also set 'Allow assistants on the web' (ai_access.web_allowed) to Disabled. AI Assist has its own list, 'AI apps that AI Assist may use'. Programs are told apart by a key in their own settings, which other software run by the same user can read: the list keeps out programs that aren't approved, but is no protection against hostile software. Example: `claude-code`, `claude` |
 | `ai_access.local_folders` | list | empty |  | tightens only | Uploads must come from, and downloads go into, one of these folders. Empty means none. Example: `C:\AI transfers`, `/srv/ai-transfers` |
 | `ai_access.allowed_hosts` | list | \* |  | tightens only | Hosts AI tools may reach. \* means every host. Empty means none. Example: `*.prod.example.com`, `10.20.0.*` |
 | `ai_access.denied_commands` | list | empty |  | tightens only | Commands AI tools may never run. \* matches any text. Example: `rm -rf *`, `shutdown`, `reboot` |
@@ -236,7 +266,7 @@ setting stricter.
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
 | `ai_assist.enabled` | on/off | off |  | tightens only | Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter. |
-| `ai_assist.allowed_providers` | list | claude_code, codex, gemini, ollama, ollama_cloud | claude_code, codex, gemini, ollama, ollama_cloud | tightens only | The AI apps that AI Assist may send to. Policy can only remove apps. Example: `claude_code`, `codex` |
+| `ai_assist.allowed_providers` | list | claude_code, codex, gemini, ollama, ollama_cloud | `claude_code` (Claude Code), `codex` (Codex), `gemini` (Gemini CLI), `ollama` (Ollama on this computer), `ollama_cloud` (Ollama cloud models) | tightens only | The AI apps that AI Assist may send to. Policy can only remove apps. Here Claude Code is written with an underscore (claude_code); in 'AI programs allowed' it is written with a hyphen (claude-code). Claude Desktop has no value here, because AI Assist can't use it. Example: `claude_code`, `codex` |
 | `ai_assist.allowed_models` | list | \* |  | tightens only | Models as app:model, for example ollama:qwen2.5-coder. \* matches any text. Empty means none. Example: `ollama:qwen2.5-coder`, `claude_code:*` |
 | `ai_assist.autocomplete` | on/off | on |  | tightens only | Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it. |
 | `ai_assist.remarks` | on/off | on |  | tightens only | Shows a short note under the line when a command looks wrong or failed. |
