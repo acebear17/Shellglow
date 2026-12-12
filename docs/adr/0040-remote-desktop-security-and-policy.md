@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0040 — Remote desktops: certificates, sign-in, clipboard and policy
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0004, ADR 0006, ADR 0020, ADR 0025, ADR 0038
 
