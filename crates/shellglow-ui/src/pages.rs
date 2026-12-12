@@ -1025,8 +1025,8 @@ impl Ui {
             self.toast_error(&e);
         }
         let kind = setup::KINDS.iter().map(|(k, _)| *k).find(|k| k.name() == id);
-        if !on && let (Some(h), Some(kind)) = (self.state.borrow_mut().servers.remove(id), kind) {
-            self.stop_server(h, kind);
+        if !on && let (Some(h), Some(_)) = (self.state.borrow_mut().servers.remove(id), kind) {
+            self.stop_server(h);
         }
         self.refresh_servers();
     }
@@ -1037,8 +1037,10 @@ impl Ui {
             self.toast_error(&e);
         }
         if !on {
-            // The servers listening for other computers stop first, and only then does the firewall close behind
-            // them: one question for all of them (ADR 0024).
+            // The servers listening for other computers stop first, and only then are their leases given back and
+            // the firewall closes behind them: one question for all of them. From here on every start asked for
+            // earlier is turned away, also if this is switched on again meanwhile; a server that isn't in the list
+            // yet, or is being stopped on its own, keeps its rules until it has stopped (ADR 0024).
             let shared: Vec<Arc<ServerHandle>> = {
                 let mut st = self.state.borrow_mut();
                 let ids: Vec<String> = st
@@ -1093,31 +1095,29 @@ impl Ui {
             None => (String::new(), false),
         }
     }
-    /// Stop a server, then close the firewall behind it: what was open for it now, so one of its kind started
-    /// again before the close runs keeps its own (ADR 0024).
-    fn stop_server(&self, h: Arc<ServerHandle>, kind: ServerKind) {
-        let opened = self.core.firewall.mark();
-        self.spawn(async move { h.stop().await }, move |ui, ()| {
-            ui.close_firewall(vec![kind], opened);
-            ui.refresh_servers();
-        });
-    }
-    /// Close the firewall for these servers, off this thread: what was asked for them up to `opened`. Nothing is
-    /// asked when none of them opened it.
-    fn close_firewall(&self, kinds: Vec<ServerKind>, opened: firewall::Mark) {
+    /// Stop a server, then give its lease back: what the firewall let in for it alone closes behind it, and a rule
+    /// another server still needs stays (ADR 0024).
+    fn stop_server(&self, h: Arc<ServerHandle>) {
+        let lease = h.lease();
         let keeper = self.core.firewall.clone();
-        if !kinds.iter().any(|k| keeper.holds(*k)) {
-            return;
-        }
+        // The lease is given back as part of the work, not of what comes after it: also when the window that asked
+        // has closed by then.
         let work = async move {
-            tokio::task::spawn_blocking(move || keeper.close_opened(&kinds, opened)).await.ok()
+            h.stop().await;
+            release_lease(keeper, lease).await
         };
-        self.spawn(work, |ui, closed| {
-            if !matches!(closed, Some(Ok(()))) {
-                ui.toast(&ui.say("fw-still-open", "", ""), 1);
-            }
-            ui.refresh_servers();
-        });
+        self.spawn(work, |ui, closed| ui.firewall_closed(closed));
+    }
+    /// A server that stopped by itself: its lease is given back, off this thread.
+    fn close_firewall(&self, lease: Option<firewall::Lease>) {
+        let work = release_lease(self.core.firewall.clone(), lease);
+        self.spawn(work, |ui, closed| ui.firewall_closed(closed));
+    }
+    fn firewall_closed(&self, closed: bool) {
+        if !closed {
+            self.toast(&self.say("fw-still-open", "", ""), 1);
+        }
+        self.refresh_servers();
     }
     /// Close what an earlier run left open in the firewall (it ended without closing it). Asked at start, and only
     /// then (ADR 0024).
@@ -1200,7 +1200,7 @@ impl Ui {
         }
         let old = self.state.borrow_mut().servers.remove(id);
         if let Some(h) = old {
-            self.stop_server(h, kind);
+            self.stop_server(h);
             return;
         }
         let f = self.api().get_server_form();
@@ -1249,7 +1249,9 @@ impl Ui {
             self.toast(&self.say("fw-asking", &words.join(", "), ""), 0);
         }
         // The firewall's question can wait long for its answer: whether other computers may still connect is read
-        // again at each step, never from what held when the start was asked for (ADR 0024).
+        // again at each step, never from what held when the start was asked for. The start belongs to the stretch
+        // of time in which it is asked for, here and now: once other computers are turned away it stays turned
+        // away (ADR 0024).
         let settings = self.core.settings.clone();
         let work =
             shellglow_core::servers::start_for_others(cfg, move || setup::guard(&settings), keeper.clone());
@@ -1257,16 +1259,17 @@ impl Ui {
         self.spawn(work, move |ui, r| {
             ui.state.borrow_mut().servers_starting.remove(&id);
             // "Let other computers connect" may have been turned off since the start last looked, when this
-            // server wasn't in the list to be stopped with the others: it stops now, and its rules go after it.
-            let r = r.and_then(|h| match setup::guard(&ui.core.settings).allows(kind, bind) {
-                Ok(()) => Ok(h),
-                Err(e) => {
-                    ui.stop_server(Arc::new(h), kind);
-                    Err(NotStarted::Server(e))
-                }
-            });
-            // A close asked for from here on is for this server, not for one of its kind started after it.
-            let opened = keeper.mark();
+            // server wasn't in the list to be stopped with the others: its lease is no longer honoured, also if
+            // the switch is on again. It stops now, and only then is its lease given back.
+            let guard = setup::guard(&ui.core.settings);
+            let r =
+                r.and_then(|h| match shellglow_core::servers::may_still_listen(&h, kind, &guard, &keeper) {
+                    Ok(()) => Ok(h),
+                    Err(e) => {
+                        ui.stop_server(Arc::new(h));
+                        Err(NotStarted::Server(e))
+                    }
+                });
             match r {
                 Err(NotStarted::Firewall(t)) => {
                     let word = match t {
@@ -1279,6 +1282,7 @@ impl Ui {
                 Err(NotStarted::Server(e)) => ui.toast_error(&e),
                 Ok(h) => {
                     let mut events = h.subscribe();
+                    let lease = h.lease();
                     ui.core.runtime.spawn(async move {
                         use tokio::sync::broadcast::error::RecvError;
                         loop {
@@ -1290,14 +1294,15 @@ impl Ui {
                             let text = match e {
                                 ServerEvent::Client { peer, what } => format!("{peer}  {what}"),
                                 ServerEvent::Warning(t) | ServerEvent::Error(t) => t,
-                                // Stopped by itself (its time was up): the firewall closes behind it. One stopped
-                                // from the page has left the list already, and is closed there.
+                                // Stopped by itself (its time was up): its lease is given back, and the firewall
+                                // closes behind it. One stopped from the page has left the list already, and
+                                // gives its lease back there.
                                 ServerEvent::Stopped => {
                                     let id = kind.name();
                                     let _ = slint::invoke_from_event_loop(move || {
                                         crate::ui::with_ui(|ui| {
                                             if ui.state.borrow().servers.contains_key(id) {
-                                                ui.close_firewall(vec![kind], opened);
+                                                ui.close_firewall(lease);
                                             }
                                         });
                                     });
@@ -3388,6 +3393,13 @@ async fn store_key(
 }
 
 /// Whether a running server listens for other computers (not on this computer alone, and somewhere at all).
+/// Give a stopped server's lease back, off the window's thread: the firewall may ask for an administrator's yes.
+/// False when something that should have closed is still open.
+async fn release_lease(keeper: Arc<firewall::Keeper>, lease: Option<firewall::Lease>) -> bool {
+    let Some(lease) = lease else { return true };
+    matches!(tokio::task::spawn_blocking(move || keeper.release(&[lease])).await, Ok(Ok(())))
+}
+
 fn listens_for_others(h: &ServerHandle) -> bool {
     let at = h.addr();
     at.port() != 0 && !at.ip().to_canonical().is_loopback()
