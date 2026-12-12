@@ -623,9 +623,12 @@ async fn an_item_that_timed_out_holds_no_turn() {
 #[tokio::test(flavor = "multi_thread")]
 async fn secrets_are_cleaned_from_everything_shown() {
     let b = bed();
-    let src = "local s = 'password=hunter2hunter2' print(s) shellglow.log.info('x', { v = s }) return { s }";
+    let src = "local s = 'password=hunter2hunter2' print(s) shellglow.log.info('x', { v = s, host = s })\nlocal t = shellglow.report.new() t:add({ [s] = s }) t:show() return { s }";
     let r = b.lua(src).await;
-    let all = format!("{:?} {:?}", r.result, b.engine.logs(&r.id, &Default::default()).unwrap());
+    assert_eq!(r.status, Status::Completed, "{:?}", r.error);
+    let logs = b.engine.logs(&r.id, &Default::default()).unwrap();
+    assert!(logs.iter().any(|l| l.host.is_some()));
+    let all = format!("{:?} {logs:?} {:?}", r.result, b.engine.reports(&r.id).unwrap());
     assert!(!all.contains("hunter2"), "{all}");
 }
 
