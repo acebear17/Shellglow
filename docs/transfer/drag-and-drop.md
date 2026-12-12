@@ -4,7 +4,7 @@ The transfer side is in `crates/shellglow-core/src/transfer/dnd.rs`. It has no w
 
 ## What core provides
 
-- **`DragPayload`**: what is being dragged and where it came from (`DragOrigin`: another program, a pane of this window, or another connection). `DragPayload::from_local_paths` turns the paths a file manager gives into items, after one look at each.
+- **`DragPayload`**: what is being dragged and where it came from (`DragOrigin`: another program, a pane of this window, or another connection). `DragPayload::from_local_paths` turns the paths a file manager gives into items, after one look at each. On Unix a backslash in a name stays a part of the name.
 - **`describe`**: names, kinds and sizes for the drag image and the question asked on drop. It looks at most once at each item whose size isn't known. It never walks a folder and never reads a file.
 - **`prepare_drop`**: once the destination is known, makes one `TransferRequest` for each dragged item. The queue walks folders when it runs them. It refuses:
   - files from other programs when policy forbids them (`DropOptions::allow_external`);

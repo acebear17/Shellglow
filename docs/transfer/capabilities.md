@@ -8,8 +8,9 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 | Capability | This computer | SFTP | FTP / FTPS | S3 |
 |---|---|---|---|---|
 | Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes |
-| Resume from an offset | Yes | Yes | Yes (`REST`) | No [1] |
-| Random access reads | Yes | Yes | Yes | Yes (ranges) |
+| Rename that never replaces, in one step | Linux: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] |
+| Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] |
+| Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) |
 | Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] |
 | Server-side copy | Yes | No [4] | No | Yes (`CopyObject`) |
 | Native checksum | No | No [4] | No | No [5] |
@@ -24,12 +25,42 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 1. A multipart upload's parts are kept only for one connection's life, so resuming after a restart is not
    claimed.
 2. Renaming over an existing file is up to each FTP server. Before an existing file is overwritten, the
-   limitation is shown.
+   limitation is shown. Where the server refuses, the old file steps aside under the name
+   `.name.shellglow-part-old`, the new one takes its place, and then the old one goes. If the new one can't be
+   put there, the old one comes back; if that fails too, the error says where it is. It is never removed first.
 3. An object appears whole when its upload completes.
 4. SFTP v3 has neither. The `copy-data` and `check-file` extensions are not used.
 5. ETags are not checksums (multipart and encrypted objects), so they are never reported as one (ADR 0052).
 6. It would need `statvfs` or `GetDiskFreeSpaceExW`, both unsafe calls, which core does not make.
-7. `If-Match` is not sent.
+7. `If-Match` is not sent. A large object that the server copies in parts is the exception on the reading side:
+   every part names the ETag of the version being copied, and the copy is given up when the object changes.
+8. `FileSystem::rename_new` refuses a name that is taken everywhere, also by a link that leads nowhere. On Linux
+   the system does it in one step (`renameat2`) where the file system can. The SFTP protocol asks for it and
+   each server does as it likes. Elsewhere the name is looked at just before, so something put there in that
+   moment may be replaced; the capability `exclusive-rename` says which it is.
+9. Text mode changes line endings on the way, so a place in one file is no place in the other.
+
+## Finishing a file
+
+A file is written beside its place and put there once it is whole. `finish` fails when what was written there is
+gone by then, rather than take the old file for the new one. Some folders on SFTP and FTP servers allow no other
+name; there the file itself is written, and `writes_in_place` says so until the upload is finished or given up.
+
+## Where a path really leads
+
+`real_path` follows every link. This computer and SFTP can tell. S3 has no links, so a path leads where it says. FTP
+can't tell, so a script can't be granted one folder of an FTP server, only the whole of it (`transfer::automation`).
+
+## What policy asks of a server's files
+
+| What is done | What must be allowed |
+|---|---|
+| Writing a file, and putting it in place | uploads or changes, looked at again when it is put in place |
+| Making the folders files are copied into (`make_destination`) | uploads or changes |
+| Making a folder (`mkdir`), renaming | changes |
+| Saving from an editor (`may_modify` before the first piece and before putting it in place) | changes |
+| Removing anything, whatever it is called | removing |
+| Giving up one's own unfinished upload (`discard_unfinished`) | always allowed |
 
 ## How far a file version can be trusted
 
@@ -42,4 +73,5 @@ the value starts as unknown and becomes yes or no once the server has answered. 
 | No date at all | size only | `None` | `Unavailable`: every save asks first |
 
 A save from an editor (`transfer::document`) is refused as a `Conflict` when the version changed. With
-`Limited` detection the editor has to say so.
+`Limited` detection the editor has to say so. When a save is in place but its version can't be learned, the save is
+told as `SavedUnconfirmed`, and the next one is a conflict until the file is read again.
