@@ -600,14 +600,23 @@ impl Resolver<'_> {
                         if d.tokens != Tokens::None {
                             text = expand::percent(&text, d.tokens, values)?;
                         }
+                        // Never kept beyond the limit, and nothing more is tried after it.
+                        match left.checked_sub(text.len().saturating_sub(arg.len())) {
+                            Some(rest) => left = rest,
+                            None => {
+                                left = 0;
+                                return Err(expand::Unexpanded::TooLong);
+                            }
+                        }
                         Ok::<String, expand::Unexpanded>(text)
                     })();
                     match step {
-                        Ok(text) => {
-                            left = left.saturating_sub(text.len().saturating_sub(arg.len()));
-                            out.push(text);
-                        }
+                        Ok(text) => out.push(text),
                         Err(why) => {
+                            if why == expand::Unexpanded::TooLong {
+                                // It took as much work as one that fits.
+                                left = left.saturating_sub(expand::LONGEST);
+                            }
                             // One line is reported once, for its first problem.
                             if v.unexpanded.is_none() {
                                 v.unexpanded = Some(why.to_string());

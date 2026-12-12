@@ -832,7 +832,13 @@ fn many_values_do_not_grow_without_end_together() {
     let text = format!("HostName {}\nUserKnownHostsFile {}\n", "x".repeat(32_000), "%h ".repeat(32_000));
     let e = effective(&text, "a");
     let size: usize = e.values("userknownhostsfile")[0].expanded.iter().map(String::len).sum();
-    assert!(size < 2 << 20, "{size}");
+    assert!(size <= text.len() + (1 << 20), "{size}");
+    // Values that are each too long use the limit up as well, and are not tried for ever.
+    let started = Instant::now();
+    let text = format!("HostName {}\nUserKnownHostsFile {}\n", "x".repeat(40_000), "%h%h ".repeat(200_000));
+    let failed = effective(&text, "a");
+    assert_eq!(failed.diagnostics.iter().filter(|d| d.code == Code::Expansion).count(), 1);
+    assert!(started.elapsed() < Duration::from_secs(10), "{:?}", started.elapsed());
     assert_eq!(e.diagnostics.iter().filter(|d| d.code == Code::Expansion).count(), 1);
     // The limit counts plain text too: exactly the limit fits.
     let env = [("A".to_string(), "x".repeat(64 * 1024))].into_iter().collect();

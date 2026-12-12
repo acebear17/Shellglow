@@ -112,7 +112,7 @@ impl std::fmt::Display for Unexpanded {
 
 /// The longest a value may grow to, in bytes: a short line naming one long variable many times could
 /// otherwise fill the memory.
-const LONGEST: usize = 64 * 1024;
+pub(super) const LONGEST: usize = 64 * 1024;
 
 fn add(out: &mut String, more: &str) -> Result<(), Unexpanded> {
     if out.len().saturating_add(more.len()) > LONGEST {
