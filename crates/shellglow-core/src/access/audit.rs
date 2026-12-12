@@ -397,6 +397,19 @@ mod tests {
         NewEntry { detail: Some(detail.into()), ..NewEntry::new(call, Event::Allowed, "test", "run_command") }
     }
 
+    /// The record opened again once its writer is gone. A child another test is starting holds a copy of every
+    /// open file, its lock too, until it runs its program: on a busy machine that can outlast the drop.
+    fn reopen(path: &std::path::Path) -> FileSink {
+        let until = std::time::Instant::now() + std::time::Duration::from_secs(30);
+        loop {
+            match FileSink::open(path) {
+                Ok(sink) => return sink,
+                Err(e) if std::time::Instant::now() > until => panic!("the record stayed locked: {e}"),
+                Err(_) => std::thread::sleep(std::time::Duration::from_millis(20)),
+            }
+        }
+    }
+
     #[test]
     fn lines_chain_and_survive_reopening() {
         let (a, sink, clock) = audit();
@@ -573,7 +586,7 @@ mod tests {
         }
         assert_eq!(first.lines().unwrap(), ["one", "two\r"]);
         drop(first);
-        assert!(FileSink::open(&path).is_ok());
+        reopen(&path);
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -589,7 +602,7 @@ mod tests {
         assert_eq!(a.verify().unwrap(), 2);
         drop(a);
         OpenOptions::new().append(true).open(&path).unwrap().write_all(b"{\"seq\":3,").unwrap();
-        let a = Audit::open(Arc::new(FileSink::open(&path).unwrap()), clock).unwrap();
+        let a = Audit::open(Arc::new(reopen(&path)), clock).unwrap();
         a.record(entry(4, "ls")).unwrap();
         assert!(a.verify().is_err());
         assert_eq!(a.query(&AuditFilter::default()).unwrap().len(), 3);

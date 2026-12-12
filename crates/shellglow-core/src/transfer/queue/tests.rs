@@ -149,6 +149,29 @@ async fn a_failed_copy_continues_where_it_stopped() {
     assert_eq!((status.state, status.files_done), (JobState::Done, 2));
     assert_eq!(status.bytes, status.total_bytes);
     assert_eq!(f.b.get("/s/big").unwrap(), big);
+    // Looking at what was there left nothing open, at either end.
+    assert_eq!((f.a.open_readers(), f.b.open_readers()), (vec![], vec![]));
+}
+
+#[tokio::test]
+async fn a_retry_does_not_continue_a_file_someone_else_wrote_since() {
+    let f = fixture(1);
+    let big: Vec<u8> = (0..CHUNK * 3 + 5).map(|i| (i % 251) as u8).collect();
+    f.a.put("/big", &big, 1);
+    f.b.fail_writes_after(Some(CHUNK * 2 + 10));
+    let status = f.copy("/big", "/big", Ask).await;
+    assert_eq!(status.state, JobState::Failed);
+    assert_eq!(f.b.get("/big").unwrap().len(), CHUNK * 2);
+    // The failed job let the file go; another writer put as many bytes of its own there.
+    f.b.put("/big", &vec![9; CHUNK * 2], 2);
+    f.b.fail_writes_after(None);
+    f.queue.retry(status.id).unwrap();
+    let status = f.over(status.id).await;
+    assert_eq!(status.state, JobState::Done);
+    // Written afresh: none of the other writer's bytes are under this file's end.
+    assert_eq!(f.b.get("/big").unwrap(), big);
+    assert_eq!(status.bytes, status.total_bytes);
+    assert_eq!((f.a.open_readers(), f.b.open_readers()), (vec![], vec![]));
 }
 
 #[tokio::test]
@@ -222,6 +245,61 @@ async fn a_destination_kept_from_outside_the_queue_is_not_written_by_it() {
     assert_ne!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
     assert_eq!(f.b.get("/f"), None);
     drop(held);
+    assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+}
+
+#[tokio::test]
+async fn a_destination_kept_by_another_process_is_not_written() {
+    let dir = TempDir::new();
+    let claims = std::path::PathBuf::from(dir.path()).join("claims");
+    // Two queues sharing a folder of claims, as two Shellglow processes do.
+    let (first, second) = (fixture(1), fixture(1));
+    first.queue.claim_across(claims.clone());
+    second.queue.claim_across(claims.clone());
+    second.a.put("/f", b"new", 1);
+    let held = first.queue.keep(&*second.b, "/f").unwrap();
+    assert!(second.queue.keep(&*second.b, "/f").is_err());
+    assert_ne!(second.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(second.b.get("/f"), None);
+    // Other files, and the same path somewhere else, are free.
+    drop(second.queue.keep(&*second.b, "/g").unwrap());
+    drop(second.queue.keep(&*second.a, "/f").unwrap());
+    drop(held);
+    assert_eq!(second.copy("/f", "/f", Overwrite).await.state, JobState::Done);
+    assert_eq!(std::fs::read_dir(&claims).unwrap().count(), 0, "nothing is left behind");
+}
+
+#[tokio::test]
+async fn a_server_with_a_replaced_key_is_still_the_same_place() {
+    let f = fixture(1);
+    let (old, new) = (f.b.rekeyed("key-1", "way"), f.b.rekeyed("key-2", "way"));
+    let held = f.queue.keep(&old, "/f").unwrap();
+    assert!(f.queue.keep(&new, "/f").is_err());
+    drop(held);
+    drop(f.queue.keep(&new, "/f").unwrap());
+}
+
+#[tokio::test]
+async fn two_logins_on_one_way_to_a_server_do_not_write_one_file_at_once() {
+    let f = fixture(1);
+    // As SFTP names a place: by the server's key with the login, and by the way to it without.
+    let (ana, bo) = (f.b.rekeyed("key ana", "way"), f.b.rekeyed("key bo", "way"));
+    let held = f.queue.keep(&ana, "/shared/f").unwrap();
+    assert!(f.queue.keep(&bo, "/shared/f").is_err());
+    // The same key reached another way may show another login files of its own.
+    drop(f.queue.keep(&f.b.rekeyed("key bo", "another way"), "/shared/f").unwrap());
+    drop(held);
+    drop(f.queue.keep(&bo, "/shared/f").unwrap());
+}
+
+#[tokio::test]
+async fn a_claim_folder_that_cannot_be_used_does_not_stop_transfers() {
+    let dir = TempDir::new();
+    let file = std::path::PathBuf::from(dir.path()).join("not-a-folder");
+    std::fs::write(&file, b"x").unwrap();
+    let f = fixture(1);
+    f.queue.claim_across(file);
+    f.a.put("/f", b"new", 1);
     assert_eq!(f.copy("/f", "/f", Overwrite).await.state, JobState::Done);
 }
 
@@ -373,6 +451,55 @@ async fn clearing_a_failed_job_removes_what_it_left_half_written() {
     })
     .await
     .unwrap();
+}
+
+/// A job that failed half-way through writing to a folder on this computer.
+async fn left_half_written(f: &Fixture, dir: &TempDir) -> (JobId, String, Arc<LocalFs>) {
+    let local = Arc::new(LocalFs::new());
+    f.a.put("/f", &vec![3; CHUNK * 30], 1);
+    f.a.set_delay(Duration::from_millis(10));
+    let path = format!("{}/f", dir.path());
+    let id =
+        f.queue.add(TransferRequest { to: local.clone(), to_path: path.clone(), ..f.request("/f", "", Ask) });
+    f.until(id, |s| s.bytes > 0).await;
+    f.a.remove("/f", false).await.unwrap();
+    assert_eq!(f.over(id).await.state, JobState::Failed);
+    (id, path, local)
+}
+
+#[tokio::test]
+async fn clearing_a_failed_job_leaves_what_another_writer_holds() {
+    let f = fixture(1);
+    let dir = TempDir::new();
+    let (_, path, local) = left_half_written(&f, &dir).await;
+    let left = || std::fs::read_dir(&dir.0).unwrap().count();
+    assert_eq!(left(), 1);
+    // Someone else has the file by now.
+    let held = f.queue.keep(&*local, &path).unwrap();
+    f.queue.clear_finished();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(left(), 1, "not removed from under its holder");
+    // And what the job kept to clean up with is gone, so nothing is removed later either.
+    drop(held);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(left(), 1);
+}
+
+#[tokio::test]
+async fn a_retry_the_lock_refuses_leaves_nothing_to_clean_up_after() {
+    let f = fixture(1);
+    let dir = TempDir::new();
+    let (id, path, local) = left_half_written(&f, &dir).await;
+    let left = || std::fs::read_dir(&dir.0).unwrap().count();
+    f.a.put("/f", &vec![3; CHUNK], 1);
+    let held = f.queue.keep(&*local, &path).unwrap();
+    f.queue.retry(id).unwrap();
+    assert_eq!(f.over(id).await.state, JobState::Failed);
+    // The other writer finishes its file, and the stale job is cleared.
+    drop(held);
+    f.queue.clear_finished();
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(left(), 1, "what is there is not this job's to remove");
 }
 
 #[tokio::test]

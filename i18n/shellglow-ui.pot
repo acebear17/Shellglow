@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-12 01:59+0000\n"
+"POT-Creation-Date: 2026-12-12 02:24+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -2756,36 +2756,55 @@ msgstr ""
 
 #: ui/api.slint:1228
 msgctxt "Words"
-msgid "Not allowed. {}"
+msgid "{} isn't answering: too many requests are still waiting for an answer"
 msgstr ""
 
 #: ui/api.slint:1229
 msgctxt "Words"
-msgid "That didn't work. {}"
+msgid ""
+"Something else took the name of a download an AI program cancelled, and "
+"couldn't be moved back to it. It was kept, and is at {}"
 msgstr ""
 
 #: ui/api.slint:1230
+msgctxt "Words"
+msgid ""
+"A download an AI program started didn't finish, and what it had fetched "
+"couldn't be removed. It is at {}"
+msgstr ""
+
+#: ui/api.slint:1231
+msgctxt "Words"
+msgid "Not allowed. {}"
+msgstr ""
+
+#: ui/api.slint:1232
+msgctxt "Words"
+msgid "That didn't work. {}"
+msgstr ""
+
+#: ui/api.slint:1233
 msgctxt "Words"
 msgid ""
 "Shellglow was updated. Restart Windows to finish replacing the files that "
 "were in use."
 msgstr ""
 
-#: ui/api.slint:1231
+#: ui/api.slint:1234
 msgctxt "Words"
 msgid ""
 "The update didn't install: another installation was running. Try again once "
 "it has finished."
 msgstr ""
 
-#: ui/api.slint:1232
+#: ui/api.slint:1235
 msgctxt "Words"
 msgid ""
 "The update didn't install (the Windows installer stopped with code {}). You "
 "still have the version you had."
 msgstr ""
 
-#: ui/api.slint:1233
+#: ui/api.slint:1236
 msgctxt "Words"
 msgid ""
 "Shellglow {} is installed. It opens as the new version the next time you "

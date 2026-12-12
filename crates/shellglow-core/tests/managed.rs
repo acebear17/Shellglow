@@ -77,6 +77,7 @@ fn core_under(profile: &Path, policy: shellglow_policy::Policy, web: Arc<Intrane
         dialer: Arc::new(Tcp::default()),
         clock: Arc::new(SystemClock::new()),
         profile: profile.to_path_buf(),
+        claims: None,
         tell: Arc::new(|_| {}),
         runtime: tokio::runtime::Handle::current(),
         web: Some(web),

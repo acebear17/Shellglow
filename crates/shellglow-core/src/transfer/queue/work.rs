@@ -3,7 +3,7 @@
 
 use super::{
     CHUNK, Conflict, ConflictPolicy, Control, Inner, Item, Job, JobState, Outcome, Target, TransferEvent,
-    lock,
+    across, lock,
 };
 use crate::fs::{Entry, EntryKind, FileSystem, join, parent};
 use crate::transfer::local::{partial_path, unfinished_name};
@@ -100,7 +100,7 @@ async fn work(inner: Arc<Inner>, job: Arc<Job>) -> Result<()> {
             }
         };
         if matches!(result, Err(Error::Cancelled)) {
-            clean_up(&job, index).await;
+            clean_up(&inner, &job, index).await;
             return Err(Error::Cancelled);
         }
         {
@@ -128,25 +128,29 @@ async fn work(inner: Arc<Inner>, job: Arc<Job>) -> Result<()> {
     }
 }
 
-pub(super) async fn clean_up(job: &Job, index: usize) {
-    let target = {
+/// Removes what an item left half-written, and forgets it. Only while this process holds the file: one a failed
+/// job let go may be someone else's by now, and then it is left alone.
+pub(super) async fn clean_up(inner: &Inner, job: &Job, index: usize) {
+    let (target, held) = {
         let mut d = job.data();
         let Some(item) = d.items.get_mut(index) else { return };
         let counted = std::mem::take(&mut item.counted);
         let target = item.target.take();
+        let held = item.claim.take();
         d.bytes = d.bytes.saturating_sub(counted);
-        target
+        (target, held)
     };
+    let to = &job.request.to;
     if let Some(target) = target {
-        let to = &job.request.to;
-        let _ = to.remove(&partial_path(&target.path), false).await;
-        if !target.existed {
-            let _ = to.remove(&target.path, false).await;
+        let held = held.or_else(|| claim(inner, to.as_ref(), &target.path));
+        if held.is_some() {
+            let _ = to.remove(&partial_path(&target.path), false).await;
+            if !target.existed {
+                let _ = to.remove(&target.path, false).await;
+            }
         }
-    }
-    // Only now may another job write there.
-    if let Some(item) = job.data().items.get_mut(index) {
-        item.claim = None;
+        // Only now may another job write there.
+        drop(held);
     }
 }
 
@@ -186,19 +190,61 @@ fn same_place(job: &Job) -> bool {
 /// A file one job is writing. Another job may not write it at the same time; it is let go when dropped.
 pub(crate) struct Claim {
     busy: Arc<Mutex<HashSet<(String, String)>>>,
-    key: (String, String),
+    /// One for each name the place goes by.
+    keys: Vec<(String, String)>,
+    /// The same against other processes, where that can be done.
+    across: Vec<across::Held>,
 }
 
 impl Drop for Claim {
     fn drop(&mut self) {
-        lock(&self.busy).remove(&self.key);
+        // Before the file is free here, so the next writer in this process never finds it still locked.
+        self.across.clear();
+        let mut busy = lock(&self.busy);
+        for key in &self.keys {
+            busy.remove(key);
+        }
     }
 }
 
 fn claim(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Option<Claim> {
     let path = if fs.ignores_case() { path.to_lowercase() } else { path.to_string() };
-    let key = (fs.identity(), path);
-    lock(&inner.busy).insert(key.clone()).then(|| Claim { busy: inner.busy.clone(), key })
+    // Every name the place goes by holds the file, so one reached two ways, or by a key that was replaced
+    // meanwhile, is still one place.
+    let mut keys: Vec<(String, String)> = Vec::new();
+    for name in std::iter::once(fs.identity()).chain(fs.other_identities()) {
+        if !keys.iter().any(|(n, _)| *n == name) {
+            keys.push((name, path.clone()));
+        }
+    }
+    let taken = |keys: &[(String, String)]| {
+        let mut busy = lock(&inner.busy);
+        for key in keys {
+            busy.remove(key);
+        }
+    };
+    {
+        let mut busy = lock(&inner.busy);
+        if keys.iter().any(|k| busy.contains(k)) {
+            return None;
+        }
+        busy.extend(keys.iter().cloned());
+    }
+    let mut across = Vec::new();
+    if let Some(folder) = inner.claims.get() {
+        for (name, path) in &keys {
+            match across::hold(folder, name, path) {
+                Ok(held) => across.extend(held),
+                Err(across::Elsewhere) => {
+                    // Let go in this order, so what was taken here is free before it is looked for again.
+                    across.clear();
+                    taken(&keys);
+                    return None;
+                }
+            }
+        }
+    }
+    Some(Claim { busy: inner.busy.clone(), keys, across })
 }
 
 pub(super) fn keep(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Result<Claim> {
@@ -523,13 +569,23 @@ async fn decide(inner: &Inner, job: &Job, index: usize) -> Result<Option<Start>>
         None => Err(busy(&to)),
     };
     if let Some(target) = earlier {
-        // Tried before: continue there if the source is still the same file.
+        // Tried before. The file is held first, so what is there is looked at only once nobody else can be
+        // writing it: the job let it go when it failed, and someone else may have written there since.
+        let path = target.path.clone();
+        let Some(claim) = claim(inner, r.to.as_ref(), &path) else {
+            // Held by someone else now: what was left there is no longer this job's to clean up.
+            if let Some(item) = job.data().items.get_mut(index) {
+                item.target = None;
+            }
+            return Err(busy(&path));
+        };
+        // Continue there if the source is still the same file, and what is there is still its beginning.
         let now = r.from.stat(&from).await?;
         let same = target.written && now.size == source.size && now.modified == source.modified;
-        let existing = find(r.to.as_ref(), &target.path).await?;
-        let offset =
-            if same { resume_offset(job, &target.path, existing.as_ref(), source.size).await } else { 0 };
-        return start(target.path, offset, target.existed);
+        let existing = find(r.to.as_ref(), &path).await?;
+        let offset = if same { resume_offset(job, &path, existing.as_ref(), source.size).await } else { 0 };
+        let offset = if offset > 0 && continues(job, &from, &path, offset).await { offset } else { 0 };
+        return Ok(Some(Start { to: path, offset, existed: target.existed, claim }));
     }
     let existing = if fresh { None } else { find(r.to.as_ref(), &to).await? };
     let standing = job.data().standing.unwrap_or(r.policy);
@@ -574,6 +630,43 @@ async fn resume_offset(job: &Job, to: &str, existing: Option<&Entry>, size: u64)
     let partial = find(job.request.to.as_ref(), &partial_path(to)).await.ok().flatten();
     let have = partial.as_ref().or(existing).map_or(0, |e| e.size);
     if have <= size { have } else { 0 }
+}
+
+/// Whether the bytes just before `offset` at the destination are the source's. Its length alone doesn't say
+/// whose bytes they are; where they can't be read, or differ, the file is not continued but written afresh.
+async fn continues(job: &Job, from: &str, to: &str, offset: u64) -> bool {
+    let r = &job.request;
+    let len = usize::try_from(offset).map_or(CHUNK, |o| o.min(CHUNK));
+    let at = offset.saturating_sub(len as u64);
+    let partial = partial_path(to);
+    let there = match find(r.to.as_ref(), &partial).await {
+        Ok(Some(_)) => partial.as_str(),
+        _ => to,
+    };
+    let (ours, theirs) =
+        tokio::join!(tail(r.from.as_ref(), from, at, len), tail(r.to.as_ref(), there, at, len));
+    // The destination is only written from here on: what reading it left open would stay open for good.
+    r.to.done_reading(there).await;
+    let same = ours.is_some() && ours == theirs;
+    if !same {
+        // Read again from its start, so nothing is kept for a piece that is never asked for.
+        r.from.done_reading(from).await;
+    }
+    same
+}
+
+/// `len` bytes of a file from `at`; `None` when it has fewer or can't be read.
+async fn tail(fs: &dyn FileSystem, path: &str, at: u64, len: usize) -> Option<Vec<u8>> {
+    let mut found = Vec::with_capacity(len);
+    while found.len() < len {
+        let more = fs.read(path, at.saturating_add(found.len() as u64), len - found.len()).await.ok()?;
+        if more.is_empty() {
+            return None;
+        }
+        found.extend(more);
+    }
+    found.truncate(len);
+    Some(found)
 }
 
 async fn ask(

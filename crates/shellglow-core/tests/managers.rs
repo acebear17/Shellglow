@@ -99,6 +99,7 @@ fn core_full(
         dialer: Arc::new(Tcp::default()),
         clock: Arc::new(SystemClock::new()),
         profile: std::env::temp_dir().join("shellglow-managers-test"),
+        claims: None,
         tell: Arc::new(|_| {}),
         runtime: tokio::runtime::Handle::current(),
         web: None,

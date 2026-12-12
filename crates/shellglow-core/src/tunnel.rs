@@ -221,7 +221,7 @@ pub async fn start(rule: &Forward, ssh: &Ssh, rules: Rules) -> Result<Running> {
                         let code = if opened.is_ok() { 0 } else { 5 };
                         s.write_all(&[5, code, 0, 1, 0, 0, 0, 0, 0, 0]).await?;
                     }
-                    let mut c = opened?.into_stream();
+                    let mut c = opened?;
                     let mut s = Counted { inner: s, stats: stats.clone() };
                     tokio::io::copy_bidirectional(&mut s, &mut c).await?;
                     Ok::<(), Error>(())

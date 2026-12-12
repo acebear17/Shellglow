@@ -51,6 +51,7 @@ fn world_full(
         clock,
         // Each window its own profile: one AI access record has one writer.
         profile: std::env::temp_dir().join("shellglow-ui-test").join(shellglow_core::model::new_id()),
+        claims: None,
         tell: Arc::new(|_| {}),
         runtime: rt.handle().clone(),
         web: None,
@@ -2273,6 +2274,104 @@ fn what_could_not_be_opened_outside_is_said_by_the_window() {
         w.ui.explain(&other),
         "That didn't work. not found: Proton's program (pass-cli) isn't installed"
     );
+}
+
+#[test]
+fn a_server_that_owes_too_many_answers_is_said_by_the_window() {
+    use shellglow_core::Error;
+    let w = world();
+    let e = Error::Connect(format!("web-01{}", shellglow_core::session::ssh::NOT_ANSWERING));
+    let said = "Couldn't connect. web-01 isn't answering: too many requests are still waiting for an answer";
+    assert_eq!(w.ui.explain(&e), said);
+    // A session that couldn't start for it says the same.
+    assert_eq!(w.ui.why(&e.to_string()), said);
+    // Other words are kept as they were said.
+    assert_eq!(w.ui.explain(&Error::Connect("it was refused".into())), "Couldn't connect. it was refused");
+    for language in ["de", "fr", "pt_PT"] {
+        let catalogue =
+            format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
+        let catalogue = std::fs::read_to_string(catalogue).unwrap();
+        let entry =
+            "msgid \"{} isn't answering: too many requests are still waiting for an answer\"\nmsgstr \"{}";
+        assert!(catalogue.replace("\r\n", "\n").contains(entry), "{language} has the words");
+    }
+}
+
+#[test]
+fn what_was_left_beside_a_cancelled_download_is_said_by_the_window() {
+    let w = world();
+    let warning = format!("{}/home/ana/report.displaced-01234567", shellglow_core::engine::LEFT_BESIDE);
+    let said = "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at /home/ana/report.displaced-01234567";
+    assert_eq!(w.ui.warning_words(&warning), said);
+    // As the engine's own toast, it is shown in those words.
+    w.ui.event(shellglow_core::engine::Event::Toast(shellglow_core::engine::Toast::Warning(warning)));
+    assert!(w.ui.api().get_toasts().iter().any(|t| t.text == said));
+    // Other warnings are kept as they were said.
+    assert_eq!(w.ui.warning_words("web-01: it was refused"), "web-01: it was refused");
+    for language in ["de", "fr", "pt_PT"] {
+        let catalogue =
+            format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
+        let catalogue = std::fs::read_to_string(catalogue).unwrap().replace("\r\n", "\n");
+        let entry = "msgid \"Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}\"\nmsgstr \"";
+        let translated = catalogue.split_once(entry).expect(language).1;
+        assert!(
+            !translated.starts_with('"') && translated.lines().next().unwrap().contains("{}"),
+            "{language}"
+        );
+    }
+}
+
+#[test]
+fn where_something_was_left_is_said_until_the_person_closes_it() {
+    use shellglow_core::engine::{Event, LEFT_BESIDE, LEFT_PARTIAL, Toast};
+    let w = world();
+    let ui = &w.ui;
+    let folder = std::env::temp_dir().join(format!("shellglow-left-{}", std::process::id()));
+    let beside = folder.join("report.displaced-01234567").display().to_string();
+    let partial = folder.join("report").display().to_string();
+    let stayed = format!(
+        "A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {partial}"
+    );
+    assert_eq!(ui.warning_words(&format!("{LEFT_PARTIAL}{partial}")), stayed);
+    ui.event(Event::Toast(Toast::Warning(format!("{LEFT_BESIDE}{beside}"))));
+    ui.event(Event::Toast(Toast::Warning(format!("{LEFT_PARTIAL}{partial}"))));
+    // Others that come after make no room for themselves by pushing these out,
+    for n in 0..5 {
+        ui.toast(&format!("passing {n}"), 0);
+    }
+    let shown = || ui.api().get_toasts().iter().collect::<Vec<_>>();
+    let kept = || shown().into_iter().filter(|t| t.action == "Open folder").collect::<Vec<_>>();
+    assert_eq!((shown().len(), kept().len()), (6, 2));
+    // nor does time: whoever was away for an hour still finds both, with the place in each. Coming back to
+    // a window that was locked starts no time for them either.
+    ui.time_toasts();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(3600));
+    assert_eq!(shown().len(), 2, "the others went by themselves");
+    assert!(kept().iter().any(|t| t.text == stayed));
+    assert!(kept().iter().any(|t| t.text.ends_with(&beside)));
+    // The button opens the folder; a folder that isn't there is said, and the place stays on show.
+    let first = kept().remove(0).id;
+    ui.toast_action(first);
+    assert_eq!(kept().len(), 2);
+    assert_eq!(shown().len(), 3, "why the folder didn't open");
+    // Only closing it takes it away.
+    ui.close_toast(first);
+    assert_eq!(kept().len(), 1);
+    // A warning that names no place goes by itself as before.
+    ui.event(Event::Toast(Toast::Warning("web-01: it was refused".into())));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(3600));
+    assert_eq!((shown().len(), kept().len()), (1, 1));
+    for language in ["de", "fr", "pt_PT"] {
+        let catalogue =
+            format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
+        let catalogue = std::fs::read_to_string(catalogue).unwrap().replace("\r\n", "\n");
+        let entry = "msgid \"A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}\"\nmsgstr \"";
+        let translated = catalogue.split_once(entry).expect(language).1;
+        assert!(
+            !translated.starts_with('"') && translated.lines().next().unwrap().contains("{}"),
+            "{language}"
+        );
+    }
 }
 
 #[test]

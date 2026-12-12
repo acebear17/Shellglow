@@ -398,6 +398,13 @@ impl FileSystem for LocalFs {
             .await
         })
     }
+    fn done_reading<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            if let Ok(p) = file_path(path) {
+                self.open().reading.remove(&p);
+            }
+        })
+    }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let p = changeable(path)?;

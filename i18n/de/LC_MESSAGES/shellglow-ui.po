@@ -1989,6 +1989,18 @@ msgid "Couldn't connect. {}"
 msgstr "Verbindung nicht möglich. {}"
 
 msgctxt "Words"
+msgid "{} isn't answering: too many requests are still waiting for an answer"
+msgstr "{} antwortet nicht: Zu viele Anfragen warten noch auf eine Antwort"
+
+msgctxt "Words"
+msgid "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}"
+msgstr "Etwas anderes hat den Namen eines Downloads übernommen, den ein KI-Programm abgebrochen hat, und konnte nicht dorthin zurückverschoben werden. Es wurde behalten und liegt unter {}"
+
+msgctxt "Words"
+msgid "A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}"
+msgstr "Ein Download, den ein KI-Programm gestartet hat, wurde nicht abgeschlossen, und das bereits Abgerufene konnte nicht entfernt werden. Es liegt unter {}"
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Nicht erlaubt. {}"
 
