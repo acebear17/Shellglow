@@ -1314,3 +1314,85 @@ fn a_vault_copying_the_id_of_the_one_open_never_lifts_the_lock() {
     v.same_key(&header, &dek).unwrap();
     v.unlock(&s(MASTER)).unwrap();
 }
+
+// ---- ADR 0039: the master password and the PIN in Unicode NFC ----
+
+/// "é" as one code point (NFC) and as "e" with a combining accent: the same text, other bytes.
+const COMPOSED: &str = "caf\u{e9} au lait chaud";
+const DECOMPOSED: &str = "cafe\u{301} au lait chaud";
+
+#[test]
+fn the_same_password_opens_the_vault_however_its_accents_are_typed() {
+    let wrong = |r: Result<()>| matches!(r, Err(Error::Vault(VaultError::WrongPassword)));
+    let w = World::new("nfc-password");
+    let v = w.start();
+    // Ten characters are counted as a person sees them: nine with accents typed in two parts are too few.
+    let nine = "e\u{301}".repeat(9);
+    assert!(matches!(v.create(&s(&nine), false), Err(Error::Vault(VaultError::PasswordTooShort { .. }))));
+    v.create(&s(DECOMPOSED), false).unwrap();
+    v.set("vault/a", &s("alpha")).unwrap();
+    let written = w.bytes();
+    for typed in [COMPOSED, DECOMPOSED] {
+        let again = w.start();
+        again.unlock(&s(typed)).unwrap();
+        assert_eq!(again.get("vault/a").unwrap(), Some(s("alpha")));
+        assert_eq!(w.bytes(), written, "opening writes nothing");
+    }
+    // Changed, and asked again, in either spelling.
+    v.change_password(&s(COMPOSED), &s("nai\u{308}ve e\u{301}te\u{301} long")).unwrap();
+    v.change_password(&s("na\u{ef}ve \u{e9}t\u{e9} long"), &s(DECOMPOSED)).unwrap();
+    // Only the spelling of accents is the same: case, spaces and look-alike characters are other passwords.
+    let other = w.start();
+    assert!(wrong(other.unlock(&s("Caf\u{e9} au lait chaud"))));
+    assert!(wrong(other.unlock(&s("caf\u{e9} au lait chaud\u{a0}"))));
+    assert!(wrong(other.unlock(&s("caf\u{e9} au lait ch\u{aa}ud"))));
+}
+
+#[test]
+fn the_same_pin_opens_the_vault_however_its_accents_are_typed() {
+    let (composed, decomposed) = ("\u{e9}t\u{e9}2468", "e\u{301}te\u{301}2468");
+    // After a lock in this run, and at start.
+    for rules in [VaultRules::default(), no_master_first()] {
+        let w = World::new("nfc-pin");
+        let v = w.start_with(rules);
+        v.create(&s(COMPOSED), false).unwrap();
+        assert!(matches!(
+            v.set_pin(&s("e\u{301}e\u{301}e\u{301}")),
+            Err(Error::Vault(VaultError::PinTooShort { .. }))
+        ));
+        assert!(matches!(v.set_pin(&s(DECOMPOSED)), Err(Error::Vault(VaultError::PinIsMaster))));
+        v.set_pin(&s(decomposed)).unwrap();
+        for typed in [composed, decomposed] {
+            v.lock();
+            v.unlock_pin(&s(typed)).unwrap();
+        }
+        if !rules.pin_first_open {
+            for typed in [composed, decomposed] {
+                let again = w.start_with(rules);
+                assert_eq!(again.check(), VaultStatus::PinReady);
+                again.unlock_pin(&s(typed)).unwrap();
+            }
+        }
+    }
+}
+
+#[test]
+fn passwords_kept_for_other_systems_and_recovery_codes_are_never_changed() {
+    let w = World::new("nfc-remote");
+    let v = w.start();
+    let code = v.create(&s(COMPOSED), true).unwrap().expect("a recovery code");
+    // A server's password is its own: whatever bytes were saved come back.
+    let odd = "\u{212b}ngstro\u{308}m \u{fb01}";
+    for remote in [DECOMPOSED, COMPOSED, odd] {
+        v.set("vault/ssh", &s(remote)).unwrap();
+        let again = w.start();
+        again.unlock(&s(DECOMPOSED)).unwrap();
+        assert_eq!(again.get("vault/ssh").unwrap().unwrap().expose().as_bytes(), remote.as_bytes());
+    }
+    // The code restores as written, to a new master password typed either way.
+    let restored = w.start();
+    restored.restore(&code, &s("nai\u{308}ve e\u{301}te\u{301} long")).unwrap();
+    let again = w.start();
+    again.unlock(&s("na\u{ef}ve \u{e9}t\u{e9} long")).unwrap();
+    assert_eq!(again.get("vault/ssh").unwrap(), Some(s(odd)));
+}
