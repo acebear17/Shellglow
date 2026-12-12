@@ -41,7 +41,7 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0035](0035-vault-credential-text.md) | Unicode input for vault passwords and PINs | Superseded by 0039 |
 | [0036](0036-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Superseded by 0039 |
 | [0037](0037-ai-access-programs-policy-allows.md) | Policy can choose which AI programs may use AI access | Accepted |
-| [0038](0038-embedded-remote-desktops.md) | Remote desktops (RDP and VNC) in tabs and panes | Proposed |
+| [0038](0038-embedded-remote-desktops.md) | Remote desktops (RDP and VNC) in tabs and panes | Accepted |
 | [0039](0039-vault-credentials-in-nfc.md) | Vault passwords and PINs in NFC | Accepted |
-| [0040](0040-remote-desktop-security-and-policy.md) | Remote desktops: certificates, sign-in, clipboard and policy | Proposed |
+| [0040](0040-remote-desktop-security-and-policy.md) | Remote desktops: certificates, sign-in, clipboard and policy | Accepted |
 | [0045](0045-native-text-editor-and-diff-viewer.md) | A native text editor, diff viewer and hex viewer, as crates of their own | Proposed |
