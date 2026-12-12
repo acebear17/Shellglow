@@ -451,7 +451,14 @@ impl client::Handler for Client {
                 // Without an untrusted cookie the program is let go: never shown the person's own.
                 match env.x11.untrusted_cookie(&display).await {
                     Ok(cookie) => Some(cookie),
-                    Err(why) => return env.prompter.x11_program_refused(why),
+                    Err(why) => {
+                        // xauth makes no cookie either when the X server has gone, and then the programs already
+                        // connected went with it: told as that, not as one program turned away.
+                        let gone = matches!(why, x11::NoUntrusted::Failed(_))
+                            && x11::connect(&display).await.is_err();
+                        let why = if gone { x11::NoUntrusted::NoServer } else { why };
+                        return env.prompter.x11_program_refused(why);
+                    }
                 }
             } else {
                 // Reading a file: not on a thread that runs other tasks.
@@ -1962,6 +1969,11 @@ mod tests {
                     Later::NoCookie => cookie = Err(x11::NoUntrusted::Failed("expired".into())),
                     // The X server goes away just after the cookie is made.
                     Later::ScreenGone => self.screen.abort(),
+                    // The X server has gone already, so xauth can't ask it for a cookie.
+                    Later::ScreenGoneFirst => {
+                        self.screen.abort();
+                        cookie = Err(x11::NoUntrusted::Failed("unable to open display".into()));
+                    }
                     Later::Same => {}
                 }
             }
@@ -1978,6 +1990,7 @@ mod tests {
         Same,
         NoCookie,
         ScreenGone,
+        ScreenGoneFirst,
     }
 
     #[derive(Default)]
@@ -2106,6 +2119,9 @@ mod tests {
         for (later, why) in [
             (Later::NoCookie, x11::NoUntrusted::Failed("expired".into())),
             (Later::ScreenGone, x11::NoUntrusted::NoServer),
+            // No cookie because the X server went away first: said as that, since the programs already connected
+            // went with it. A cookie that fails while the X server still answers stays that program's trouble.
+            (Later::ScreenGoneFirst, x11::NoUntrusted::NoServer),
         ] {
             let (request, program, said, program_said, _) = x11_shell(true, Ok([5; 16]), later).await;
             assert!(request.is_some() && program.is_none());
