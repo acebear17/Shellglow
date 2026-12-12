@@ -98,6 +98,11 @@ impl VaultFile {
         there(&self.place.folder.join(MOVED)) && self.recorded_staging().is_none()
     }
 
+    /// Removes the record of a move that wasn't made. False when it is still there.
+    fn unrecord(&self) -> bool {
+        !self.at(Point::RecordStays) && remove_if_there(&self.place.folder.join(MOVED)).is_ok()
+    }
+
     /// Writes the record for a version 2 folder that is there without one (its record was removed, or never
     /// reached the disk). The caller holds the old folder's lock.
     pub(super) fn record_move(&self) {
@@ -201,14 +206,18 @@ impl VaultFile {
             if record {
                 write_atomic(&self.place.folder, MOVED, moved_record(&name).as_bytes())?;
             }
+            if self.at(Point::InstallFails) {
+                return Err(Error::Vault(VaultError::CannotMove));
+            }
             rename_over(&staging, &self.new_folder())?;
             Ok(())
         })();
         if let Err(e) = done {
             // The record first: without the folder it names it would say a vault moved. Not when another
             // copy's folder is there after all: then it did.
-            if record && !self.new_folder_there() {
-                let _ = remove_if_there(&self.place.folder.join(MOVED));
+            // A record that can't be removed keeps the folder it names, which says the move wasn't made.
+            if record && !self.new_folder_there() && !self.unrecord() {
+                return Err(e);
             }
             let _ = std::fs::remove_dir_all(&staging);
             return Err(e);
@@ -398,7 +407,11 @@ impl VaultFile {
     pub(super) fn retire(&self) {
         let new = self.new_folder();
         let flag = new.join(RETIRE);
-        let Ok(record) = std::fs::read_to_string(&flag) else { return };
+        // Read as every small file of the vault's is: never something that isn't a plain file, which could
+        // keep the check at start waiting for ever. One that can't be read stays, to be tried again.
+        let Some(record) = read_small(&flag).ok().and_then(|bytes| String::from_utf8(bytes).ok()) else {
+            return;
+        };
         let mut lines = record.lines();
         let Some(id) = lines.next() else { return };
         let mut kind = lines.next().map(str::to_string);
@@ -462,8 +475,9 @@ impl VaultFile {
     pub(super) fn clear_staging(&self) {
         // The record of a move that wasn't made goes before the folder it names: without that folder it
         // would say the vault moved.
-        if self.recorded_staging().is_some() && !self.new_folder_there() {
-            let _ = remove_if_there(&self.place.folder.join(MOVED));
+        // A record that can't be removed keeps its folder: without it, it would say the vault moved.
+        if self.recorded_staging().is_some() && !self.new_folder_there() && !self.unrecord() {
+            return;
         }
         let Ok(entries) = std::fs::read_dir(&self.place.folder) else { return };
         for e in entries.filter_map(|e| e.ok()) {

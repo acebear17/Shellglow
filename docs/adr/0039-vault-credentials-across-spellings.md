@@ -17,7 +17,7 @@ As first built, the new credential was compared in three forms: as typed, in NFC
 
 When a new master password is chosen and the vault's PIN is one chosen with 0.1.0, or a new PIN is chosen and the master password is one chosen with 0.1.0, the new one is tried against the old in **every way its text can be written** that Unicode holds to be the same text (canonically equivalent): each accented letter as one character or as a letter and its marks, marks that don't interact in either order, and the characters that only stand for another (such as U+212B for U+00C5). If any of them is the old credential, the new one is refused as before.
 
-Each way costs one hardening, which takes seconds on purpose. So the number is capped at **32**. A new credential that can be written in more ways than that is refused with a reason of its own: choose the other credential again first (or turn the PIN off), or choose one with fewer accented letters. Once both are chosen with this Shellglow both are in NFC and one comparison is enough, so the cap is never met again.
+Each way costs one hardening, which takes seconds on purpose. So the number is capped at **32**. The ways are found a character at a time, so a text longer than 256 characters once decomposed isn't gone into either. A new credential that can be written in more ways than that, or is longer than that, is refused with a reason of its own: choose the other credential again first (or turn the PIN off), or choose one with fewer accented letters. Once both are chosen with this Shellglow both are in NFC and one comparison is enough, so the cap is never met again.
 
 Nothing else of ADR 0035 changes. Opening a vault still tries a 0.1.0 credential exactly as typed, and only that.
 

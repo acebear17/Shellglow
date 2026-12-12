@@ -136,6 +136,12 @@ pub(crate) enum Point {
     HomeHeld,
     /// A move is made and its locks are let go; the PIN at start is still to be looked at.
     MoveDone,
+    /// A vault that was unlocked is about to be the open one.
+    Opening,
+    /// The record of a move (ADR 0038) can't be removed. True makes it so.
+    RecordStays,
+    /// A folder made for a vault is about to be renamed into place. True makes that fail.
+    InstallFails,
     /// A PIN is in the vault's file and not yet the open vault's.
     PinWritten,
 }
@@ -1451,11 +1457,12 @@ impl VaultFile {
             if !std::fs::read(target.join(FILE)).is_ok_and(|now| now == bytes) {
                 return false;
             }
-            if std::fs::remove_file(target.join(FILE)).is_err() {
+            // The record before the vault: left behind without the folder, it would say a vault was lost.
+            if recorded && remove_if_there(&self.place.folder.join(vaultmove::MOVED)).is_err() {
                 return false;
             }
-            if recorded {
-                let _ = remove_if_there(&self.place.folder.join(vaultmove::MOVED));
+            if std::fs::remove_file(target.join(FILE)).is_err() {
+                return false;
             }
         }
         let _ = std::fs::remove_dir_all(target);
@@ -1525,6 +1532,7 @@ impl VaultFile {
             master_at: self.now(),
             pin,
         };
+        let _ = self.at(Point::Opening);
         {
             let mut s = guard(&self.state);
             s.inner = Inner::Open(Box::new(opened));
@@ -1687,18 +1695,26 @@ impl VaultFile {
                 items.extend(bind_there(&home)?);
                 (old_kind.clone(), items)
             } else {
-                (opened.header.binding.clone(), Vec::new())
+                // No vault at the old place, but its binding file may have stayed: what that names was
+                // sealed by the binding of the vault recovered here, not by the new one's.
+                (old_kind.clone(), Vec::new())
             };
-            if lost {
-                // Set aside like any vault a new one takes the place of: retiring would write over it.
-                self.put_aside(&home)?;
-            }
+            // Set aside like any vault a new one takes the place of: retiring would write over it.
+            let displaced = if lost { self.put_aside(&home)? } else { Vec::new() };
             let record = vaultmove::retire_record(&opened.header.id, &kind, &items);
             files.push((vaultmove::RETIRE, record.as_bytes()));
             if let Some(sealed) = &fresh.sealed {
                 files.push((BIND, sealed));
             }
-            self.install(&files, |dir| self.verify(dir, &opened.dek, &opened.bound, &opened.entries))?;
+            let installed =
+                self.install(&files, |dir| self.verify(dir, &opened.dek, &opened.bound, &opened.entries));
+            if let Err(e) = installed {
+                // Back where they were: tried again, the code is tried on the same copy as this time.
+                for (from, to) in displaced.iter().rev() {
+                    let _ = std::fs::rename(to, from);
+                }
+                return Err(e);
+            }
             fresh.keep();
             if current.is_some() {
                 // Retiring forgets the old binding's items itself.
@@ -1711,6 +1727,7 @@ impl VaultFile {
         // The old binding's items (login-keyring entries): B and the OS-unlock key have nothing left to open.
         self.forget_raw(&old_kind, &old_items);
         self.saw(&opened.header, &opened.dek)?;
+        let _ = self.at(Point::Opening);
         {
             let mut s = guard(&self.state);
             s.inner = Inner::Open(Box::new(opened));
@@ -2014,6 +2031,7 @@ impl VaultFile {
             master_at: self.now(),
             pin,
         };
+        let _ = self.at(Point::Opening);
         {
             let mut s = guard(&self.state);
             s.inner = Inner::Open(Box::new(opened));
@@ -2122,12 +2140,20 @@ impl VaultFile {
         } else {
             // Another copy of Shellglow saved since: the write below would be refused, and the PIN at start
             // could no longer be told to be this copy's to put back. Refused before anything of it goes.
-            if !self.is_current() {
-                return Err(Error::Vault(VaultError::ChangedElsewhere));
+            // Looked at and removed under one hold of the folder's lock, which every save takes: a save by
+            // another copy comes before, and is seen here, or after, and then finds this copy's file gone
+            // and writes its own.
+            {
+                let home = self.dir();
+                let _held = self.hold_files(&home)?;
+                if !self.is_current() {
+                    return Err(Error::Vault(VaultError::ChangedElsewhere));
+                }
+                // Nothing the PIN there was opens at start is left while the new one goes in: locked in
+                // between, neither is on disk. If the new one can't be written the old one's file is made
+                // again, unless another copy saved meanwhile.
+                self.forget_start_in(&home);
             }
-            // Nothing the PIN there was opens at start is left while the new one goes in: locked in between,
-            // neither is on disk. If the new one can't be written the old one's file is made again.
-            self.forget_start();
             let put_in = self.update(|h, _, o| put(h, &o.dek));
             if put_in.is_err() {
                 self.sync_start();
@@ -2484,6 +2510,7 @@ impl VaultFile {
             seen.counter = seen.counter.max(parsed.header.counter);
         }
         s.refused = None;
+        let _ = self.at(Point::Opening);
         s.inner =
             Inner::Open(Box::new(Opened { dek, bound, header: parsed.header, entries, master_at, pin }));
         drop(s);
@@ -2573,6 +2600,7 @@ impl VaultFile {
             master_at,
             pin: Some(PinKey { salt, kdf: file.kdf, stretched, nfc: file.nfc }),
         };
+        let _ = self.at(Point::Opening);
         {
             let mut s = guard(&self.state);
             s.inner = Inner::Open(Box::new(opened));

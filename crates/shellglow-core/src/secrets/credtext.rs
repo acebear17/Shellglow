@@ -21,6 +21,9 @@ type Chars = Zeroizing<Vec<char>>;
 /// The most ways of writing a new master password or PIN that are tried against one chosen with Shellglow
 /// 0.1.0 (ADR 0039). Each costs a hardening, which takes seconds on purpose.
 pub(super) const MOST_SPELLINGS: usize = 32;
+/// The longest text, decomposed, whose ways of writing are looked for. They are found a character at a time,
+/// one call inside the other: a text of any length would run out of stack, which nothing can catch.
+const MOST_LENGTH: usize = 256;
 
 /// `text` fully decomposed, its marks in canonical order (NFD).
 fn decomposed(text: &str) -> Chars {
@@ -132,12 +135,15 @@ fn written() -> &'static Written {
 /// Every way `chosen` can be written that is the same text to Unicode (canonically equivalent), itself among
 /// them: with each accented letter as one character or as a letter and its marks, with marks that don't
 /// interact in either order, and with the characters that only stand for another. None when there are more
-/// than [`MOST_SPELLINGS`].
+/// than [`MOST_SPELLINGS`], or the text is longer than [`MOST_LENGTH`].
 ///
 /// A master password or PIN chosen with Shellglow 0.1.0 is known only by the hardened form of the exact bytes
 /// typed then. Whether a new one is the same text can only be told by hardening each of these and comparing.
 pub(super) fn spellings(chosen: &Secret) -> Option<Vec<Secret>> {
     let d = decomposed(chosen.expose());
+    if d.len() > MOST_LENGTH {
+        return None;
+    }
     let mut orders = Vec::new();
     let mut so_far = Zeroizing::new(Vec::with_capacity(d.len()));
     if !mark_orders(&d, &mut vec![false; d.len()], &mut so_far, &mut orders) {
@@ -325,6 +331,17 @@ mod tests {
             apart.dedup();
             assert_eq!(apart.len(), found.len());
         }
+    }
+
+    /// The ways are found one call inside the other, a character at a time: a text of any length is not
+    /// gone into, whatever it is made of.
+    #[test]
+    fn a_text_too_long_to_go_through_is_not_listed() {
+        assert_eq!(all(&"a".repeat(MOST_LENGTH)).len(), 1);
+        assert!(spellings(&s(&"a".repeat(MOST_LENGTH + 1))).is_none());
+        // Counted as it is gone through, decomposed: each of these is two.
+        assert!(spellings(&s(&"\u{e9}".repeat(MOST_LENGTH / 2 + 1))).is_none());
+        assert!(spellings(&s(&"a".repeat(2_000_000))).is_none());
     }
 
     #[test]
