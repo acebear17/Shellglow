@@ -15,6 +15,17 @@ struct Node {
     data: Vec<u8>,
     modified: i64,
     mode: u32,
+    /// Where it points, when it is a symbolic link.
+    link: Option<String>,
+}
+
+impl Node {
+    fn folder() -> Self {
+        Self { folder: true, data: Vec::new(), modified: 0, mode: 0o755, link: None }
+    }
+    fn file(data: &[u8], modified: i64) -> Self {
+        Self { folder: false, data: data.to_vec(), modified, mode: 0o644, link: None }
+    }
 }
 
 #[derive(Default)]
@@ -32,10 +43,21 @@ struct State {
     readers: BTreeSet<String>,
     /// Writes go to a hidden file beside the real one, which `finish` puts in place, as the real places do.
     staging: bool,
+    /// The files written beside their place and not put there yet.
+    staged: BTreeSet<String>,
     caps: Option<Capabilities>,
     read_budget: Option<usize>,
     space: Option<u64>,
     ignore_case: bool,
+    /// Folders that can't be listed.
+    unlisted: BTreeSet<String>,
+    no_modes: bool,
+    no_real_paths: bool,
+    /// How many more looks at a file change it right after.
+    unsteady: usize,
+    /// What looks at a file do once any file was finished: fail, or say so and wait.
+    stats_fail: bool,
+    stat_hold: Option<(Arc<Notify>, Arc<Notify>)>,
 }
 
 /// Files and folders that live in memory. Failures and slowness can be switched on.
@@ -49,6 +71,31 @@ pub struct MemFs {
 fn clean(path: &str) -> String {
     let p = path.trim_end_matches('/');
     if p.is_empty() { "/".into() } else { p.into() }
+}
+
+impl State {
+    /// Where a path leads, every link on the way followed; `None` when it goes round in circles.
+    fn resolve(&self, path: &str) -> Option<String> {
+        let mut at = clean(path);
+        for _ in 0..16 {
+            let mut up = at.as_str();
+            let step = loop {
+                if let Some(to) = self.nodes.get(up).and_then(|n| n.link.as_ref()) {
+                    let rest = at.get(up.len()..).unwrap_or_default();
+                    break Some(clean(&format!("{}{rest}", to.trim_end_matches('/'))));
+                }
+                match up.rsplit_once('/') {
+                    Some((above, _)) if !above.is_empty() => up = above,
+                    _ => break None,
+                }
+            };
+            match step {
+                Some(next) => at = next,
+                None => return Some(at),
+            }
+        }
+        None
+    }
 }
 
 impl MemFs {
@@ -81,14 +128,20 @@ impl MemFs {
         let up = parent(path);
         if up != "/" && !state.nodes.contains_key(&up) {
             Self::add_parents(state, &up);
-            state.nodes.insert(up, Node { folder: true, data: Vec::new(), modified: 0, mode: 0o755 });
+            state.nodes.insert(up, Node::folder());
         }
+    }
+    /// Adds a symbolic link to an absolute path, which need not lead anywhere.
+    pub fn link(&self, path: &str, to: &str) {
+        let mut s = self.state();
+        Self::add_parents(&mut s, path);
+        s.nodes.insert(clean(path), Node { link: Some(to.into()), ..Node::file(&[], 0) });
     }
     /// Adds a file (and the folders above it).
     pub fn put(&self, path: &str, data: &[u8], modified: i64) {
         let mut s = self.state();
         Self::add_parents(&mut s, path);
-        s.nodes.insert(clean(path), Node { folder: false, data: data.to_vec(), modified, mode: 0o644 });
+        s.nodes.insert(clean(path), Node::file(data, modified));
     }
     /// The contents of a file.
     pub fn get(&self, path: &str) -> Option<Vec<u8>> {
@@ -154,6 +207,36 @@ impl MemFs {
     pub fn ignore_case(&self) {
         self.state().ignore_case = true;
     }
+    /// Makes listing this folder fail.
+    pub fn refuse_list(&self, path: &str) {
+        self.state().unlisted.insert(clean(path));
+    }
+    /// Says nothing about anyone's permissions.
+    pub fn hide_modes(&self) {
+        self.state().no_modes = true;
+    }
+    /// Can't say where a path really leads, as FTP can't.
+    pub fn hide_real_paths(&self) {
+        self.state().no_real_paths = true;
+    }
+    /// Makes a file grow right after each of the next `looks` looks at it.
+    pub fn change_after_looks(&self, looks: usize) {
+        self.state().unsteady = looks;
+    }
+    /// Makes every look at a file fail from the next finished file on, or no longer.
+    pub fn fail_looks_once_finished(&self, fail: bool) {
+        let mut s = self.state();
+        s.stats_fail = fail;
+        s.finished.clear();
+    }
+    /// Makes the first look after a file is finished say it has started, then wait to be released.
+    pub fn hold_look_once_finished(&self) -> (Arc<Notify>, Arc<Notify>) {
+        let hold = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+        let mut s = self.state();
+        s.stat_hold = Some(hold.clone());
+        s.finished.clear();
+        hold
+    }
     /// Whether anything waits beside `path` to be put in place.
     pub fn has_partial(&self, path: &str) -> bool {
         self.state().nodes.contains_key(&partial_path(&clean(path)))
@@ -166,7 +249,11 @@ impl MemFs {
         let size = node.data.len() as u64;
         Entry {
             name: path.rsplit('/').next().unwrap_or_default().into(),
-            kind: if node.folder { EntryKind::Folder } else { EntryKind::File },
+            kind: match (&node.link, node.folder) {
+                (Some(_), _) => EntryKind::Link,
+                (None, true) => EntryKind::Folder,
+                (None, false) => EntryKind::File,
+            },
             size: if node.folder { size } else { listed_size.unwrap_or(size) },
             modified: Some(node.modified),
             mode: Some(node.mode),
@@ -197,10 +284,27 @@ impl FileSystem for MemFs {
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok("/".into()) })
     }
+    fn real_path<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            let s = self.state();
+            if s.no_real_paths {
+                return Err(Error::Unsupported("this place can't say where a path leads".into()));
+            }
+            let real = s.resolve(path).ok_or_else(|| Self::missing(path))?;
+            let up = parent(&real);
+            if up != "/" && !s.nodes.get(&up).is_some_and(|n| n.folder) {
+                return Err(Self::missing(&up));
+            }
+            Ok(real)
+        })
+    }
     fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
         Box::pin(async move {
-            let path = clean(path);
             let s = self.state();
+            let path = s.resolve(path).ok_or_else(|| Self::missing(path))?;
+            if s.unlisted.contains(&path) {
+                return Err(Error::Denied(path));
+            }
             if path != "/" && !s.nodes.get(&path).is_some_and(|n| n.folder) {
                 return Err(Self::missing(&path));
             }
@@ -211,6 +315,7 @@ impl FileSystem for MemFs {
                 .iter()
                 .filter(|(p, _)| parent(p) == path && !(staging && unfinished(p)))
                 .map(|(p, n)| Self::entry(p, n, listed))
+                .map(|e| Entry { mode: e.mode.filter(|_| !s.no_modes), ..e })
                 .collect())
         })
     }
@@ -218,14 +323,50 @@ impl FileSystem for MemFs {
         Box::pin(async move {
             let path = clean(path);
             if path == "/" {
-                let root = Node { folder: true, data: Vec::new(), modified: 0, mode: 0o755 };
-                return Ok(Self::entry("/", &root, None));
+                return Ok(Self::entry("/", &Node::folder(), None));
             }
-            let s = self.state();
-            s.nodes
-                .get(&path)
-                .map(|n| Self::entry(&path, n, s.listed_size))
-                .ok_or_else(|| Self::missing(&path))
+            let hold = {
+                let mut s = self.state();
+                if s.finished.is_empty() { None } else { s.stat_hold.take() }
+            };
+            if let Some((started, release)) = hold {
+                started.notify_one();
+                release.notified().await;
+            }
+            let mut s = self.state();
+            if s.stats_fail && !s.finished.is_empty() {
+                return Err(Error::Connect("the connection was lost".into()));
+            }
+            let listed = s.listed_size;
+            let real = s.resolve(&path).ok_or_else(|| Self::missing(&path))?;
+            let grow = s.unsteady > 0;
+            s.unsteady = s.unsteady.saturating_sub(1);
+            let no_modes = s.no_modes;
+            let node = s.nodes.get_mut(&real).ok_or_else(|| Self::missing(&path))?;
+            let mut found = Self::entry(&path, node, listed);
+            if no_modes {
+                found.mode = None;
+            }
+            if grow {
+                node.data.push(b'+');
+            }
+            Ok(found)
+        })
+    }
+    fn stat_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        Box::pin(async move {
+            let path = clean(path);
+            let link = self.state().nodes.get(&path).filter(|n| n.link.is_some()).cloned();
+            match link {
+                Some(node) => Ok(Self::entry(&path, &node, None)),
+                None => self.stat(&path).await,
+            }
+        })
+    }
+    fn read_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            let to = self.state().nodes.get(&clean(path)).and_then(|n| n.link.clone());
+            to.ok_or_else(|| self.unavailable(Capability::SymbolicLinks))
         })
     }
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
@@ -242,7 +383,8 @@ impl FileSystem for MemFs {
             let mut s = self.state();
             s.active -= 1;
             let budget = s.read_budget;
-            let node = s.nodes.get(&clean(path)).ok_or_else(|| Self::missing(path))?;
+            let real = s.resolve(path).ok_or_else(|| Self::missing(path))?;
+            let node = s.nodes.get(&real).ok_or_else(|| Self::missing(path))?;
             if s.endless {
                 return Ok(vec![b'x'; len]);
             }
@@ -271,8 +413,9 @@ impl FileSystem for MemFs {
     }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let path = if self.state().staging { partial_path(&clean(path)) } else { clean(path) };
             let mut s = self.state();
+            let place = clean(path);
+            let path = if s.staging { partial_path(&place) } else { place.clone() };
             if let Some(budget) = s.write_budget {
                 if data.len() > budget {
                     return Err(Error::Io(std::io::Error::other("the disk is full")));
@@ -283,12 +426,10 @@ impl FileSystem for MemFs {
             if up != "/" && !s.nodes.get(&up).is_some_and(|n| n.folder) {
                 return Err(Self::missing(&up));
             }
-            let node = s.nodes.entry(path).or_insert(Node {
-                folder: false,
-                data: Vec::new(),
-                modified: 0,
-                mode: 0o644,
-            });
+            if s.staging {
+                s.staged.insert(place);
+            }
+            let node = s.nodes.entry(path).or_insert_with(|| Node::file(&[], 0));
             if offset != node.data.len() as u64 && offset != 0 {
                 return Err(Error::Invalid("the write is not where the last one ended".into()));
             }
@@ -314,7 +455,10 @@ impl FileSystem for MemFs {
                     if let Some(old) = s.nodes.get(&path) {
                         node.mode = old.mode;
                     }
-                    s.nodes.insert(path, node);
+                    s.nodes.insert(path.clone(), node);
+                    s.staged.remove(&path);
+                } else if s.staged.contains(&path) {
+                    return Err(crate::fs::vanished(&path));
                 } else if !s.nodes.contains_key(&path) {
                     return Err(Self::missing(&path));
                 }
@@ -330,7 +474,7 @@ impl FileSystem for MemFs {
             if s.nodes.contains_key(&path) {
                 return Err(Error::Invalid(format!("{path} already exists")));
             }
-            s.nodes.insert(path, Node { folder: true, data: Vec::new(), modified: 0, mode: 0o755 });
+            s.nodes.insert(path, Node::folder());
             Ok(())
         })
     }
@@ -368,7 +512,8 @@ impl FileSystem for MemFs {
     fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let mut s = self.state();
-            s.nodes.get_mut(&clean(path)).ok_or_else(|| Self::missing(path))?.mode = mode;
+            let real = s.resolve(path).ok_or_else(|| Self::missing(path))?;
+            s.nodes.get_mut(&real).ok_or_else(|| Self::missing(path))?.mode = mode;
             Ok(())
         })
     }
@@ -389,6 +534,8 @@ impl FileSystem for MemFs {
                 Capability::PreserveTimestamps,
             ]);
             let caps = if s.staging { caps.with([Capability::AtomicReplace]) } else { caps };
+            let links = s.nodes.values().any(|n| n.link.is_some());
+            let caps = if links { caps.with([Capability::SymbolicLinks]) } else { caps };
             if s.space.is_some() { caps.with([Capability::AvailableSpace]) } else { caps }
         })
     }

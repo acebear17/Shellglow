@@ -6,7 +6,7 @@ use crate::tools::Cancel;
 use crate::transfer::local::unfinished_name;
 use crate::{Error, Result};
 use regex::{NoExpand, Regex};
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 /// The longest name, in bytes, that most file systems take.
 const LONGEST_NAME: usize = 255;
@@ -231,7 +231,9 @@ pub async fn preview(
     let mut out = Vec::with_capacity(names.len());
     for (index, from) in names.iter().enumerate() {
         let to = new_name(from, index, rules, options)?;
-        let issue = if to == *from {
+        let issue = if let Some(why) = invalid(fs, from) {
+            Some(RenameIssue::InvalidName(format!("{from:?}: {why}")))
+        } else if to == *from {
             Some(RenameIssue::Unchanged)
         } else {
             invalid(fs, &to).map(RenameIssue::InvalidName)
@@ -263,16 +265,18 @@ pub async fn preview(
     Ok(out)
 }
 
+/// Whether anything has that name: a link that leads nowhere has it too.
 async fn exists(fs: &dyn FileSystem, path: &str) -> Result<bool> {
-    match fs.stat(path).await {
+    match fs.stat_link(path).await {
         Ok(_) => Ok(true),
         Err(Error::NotFound(_)) => Ok(false),
         Err(e) => Err(e),
     }
 }
 
-/// Renames as previewed. Refused whole when any preview has a blocking issue. Nothing is ever renamed over
-/// something else: each new name is looked at just before it is taken. Entries whose new names are other
+/// Renames as previewed. Refused whole when any preview has a blocking issue, or a name that is not one plain name
+/// in `folder`. Nothing that is there is renamed over: each name is taken with [`FileSystem::rename_new`], which
+/// also says how sure that is where someone else writes at the same moment. Entries whose new names are other
 /// entries' old ones (swaps, chains) first move to names of their own, then to their new names; if that second
 /// step fails, the entry is put back under its old name where it can be, and the result says where it is. The
 /// cancel button stops between entries, never in the middle of a swap.
@@ -285,24 +289,30 @@ pub async fn apply(
     if let Some(p) = previews.iter().find(|p| p.issue.as_ref().is_some_and(RenameIssue::blocks)) {
         return Err(Error::Invalid(format!("{} can't be renamed to {}: {:?}", p.from, p.to, p.issue)));
     }
+    // A preview can come from anywhere, so its names are looked at again: none may lead out of the folder.
+    for p in previews.iter().filter(|p| p.issue.is_none()) {
+        for name in [&p.from, &p.to] {
+            if let Some(why) = invalid(fs, name) {
+                return Err(Error::Invalid(format!("{name:?}: {why}")));
+            }
+        }
+    }
     let fold = |n: &str| if fs.ignores_case() { n.to_lowercase() } else { n.to_string() };
     let work: Vec<&RenamePreview> = previews.iter().filter(|p| p.issue.is_none()).collect();
     let sources: HashMap<String, usize> = work.iter().enumerate().map(|(i, p)| (fold(&p.from), i)).collect();
-    // Those whose new name is still taken by another one of them when they move.
-    let chained: Vec<bool> =
-        work.iter().enumerate().map(|(i, p)| sources.get(&fold(&p.to)).is_some_and(|j| *j != i)).collect();
+    let targets: HashSet<String> = work.iter().map(|p| fold(&p.to)).collect();
     let mut results: Vec<Option<RenameResult>> = vec![None; work.len()];
     let done = |p: &RenamePreview, outcome| RenameResult { from: p.from.clone(), to: p.to.clone(), outcome };
     let stamp = crate::model::new_id();
 
     // First, out of the way: every entry that is part of a chain, and every entry another one's name leads to.
-    let mut aside: Vec<(usize, String)> = Vec::new();
+    // Also one of which only the letter case changes: with its old name gone, anything that still has the new one
+    // is something else.
+    let mut aside: BTreeMap<usize, String> = BTreeMap::new();
     let in_chain: Vec<bool> = work
         .iter()
         .enumerate()
-        .map(|(i, p)| {
-            chained.get(i).copied().unwrap_or(false) || work.iter().any(|q| fold(&q.to) == fold(&p.from))
-        })
+        .map(|(i, p)| sources.get(&fold(&p.to)).is_some_and(|j| *j != i) || targets.contains(&fold(&p.from)))
         .collect();
     if in_chain.iter().any(|c| *c) && cancel.is_cancelled() {
         return Ok(work.iter().map(|p| done(p, Err("cancelled".into()))).collect());
@@ -312,16 +322,11 @@ pub async fn apply(
             continue;
         }
         let temp = format!(".shellglow-rename-{stamp}-{i}");
-        let moved = match exists(fs, &join(folder, &temp)).await {
-            Ok(false) => fs.rename(&join(folder, &p.from), &join(folder, &temp)).await,
-            Ok(true) => Err(Error::Invalid(format!("{temp} is in the way"))),
-            Err(e) => Err(e),
-        };
-        if let Err(e) = moved {
+        if let Err(e) = fs.rename_new(&join(folder, &p.from), &join(folder, &temp)).await {
             // Back where they were, and none of the chain is done.
-            for (j, t) in aside.drain(..).rev() {
+            for (j, t) in std::mem::take(&mut aside).into_iter().rev() {
                 if let Some(q) = work.get(j) {
-                    let back = fs.rename(&join(folder, &t), &join(folder, &q.from)).await;
+                    let back = fs.rename_new(&join(folder, &t), &join(folder, &q.from)).await;
                     let why = match back {
                         Ok(()) => "not renamed: another entry of the swap could not be moved".to_string(),
                         Err(b) => format!("not renamed, and left as {t}: {b}"),
@@ -341,10 +346,9 @@ pub async fn apply(
                     *slot = Some(done(q, Err(why)));
                 }
             }
-            aside.clear();
             break;
         }
-        aside.push((i, temp));
+        aside.insert(i, temp);
     }
 
     // Then every entry to its new name.
@@ -352,7 +356,7 @@ pub async fn apply(
         if results.get(i).is_some_and(Option::is_some) {
             continue;
         }
-        let temp = aside.iter().find(|(j, _)| *j == i).map(|(_, t)| t.clone());
+        let temp = aside.remove(&i);
         if temp.is_none() && cancel.is_cancelled() {
             if let Some(slot) = results.get_mut(i) {
                 *slot = Some(done(p, Err("cancelled".into())));
@@ -360,27 +364,13 @@ pub async fn apply(
             continue;
         }
         let now = temp.clone().unwrap_or_else(|| p.from.clone());
-        let target = join(folder, &p.to);
-        let only_case = fold(&p.to) == fold(&p.from);
-        let free = match exists(fs, &target).await {
-            Ok(false) => Ok(()),
-            Ok(true) if only_case && temp.is_none() => Ok(()),
-            Ok(true) => Err(Error::Invalid(format!("{} exists now", p.to))),
-            Err(e) => Err(e),
-        };
-        let moved = match free {
-            Ok(()) => fs.rename(&join(folder, &now), &target).await,
-            Err(e) => Err(e),
-        };
+        let moved = fs.rename_new(&join(folder, &now), &join(folder, &p.to)).await;
         let outcome = match (moved, temp) {
             (Ok(()), _) => Ok(()),
             (Err(e), None) => Err(e.to_string()),
-            (Err(e), Some(t)) => match exists(fs, &join(folder, &p.from)).await {
-                Ok(false) => match fs.rename(&join(folder, &t), &join(folder, &p.from)).await {
-                    Ok(()) => Err(format!("{e}; put back as {}", p.from)),
-                    Err(b) => Err(format!("{e}; left as {t}: {b}")),
-                },
-                _ => Err(format!("{e}; left as {t}, since {} is taken now", p.from)),
+            (Err(e), Some(t)) => match fs.rename_new(&join(folder, &t), &join(folder, &p.from)).await {
+                Ok(()) => Err(format!("{e}; put back as {}", p.from)),
+                Err(b) => Err(format!("{e}; left as {t}: {b}")),
             },
         };
         if let Some(slot) = results.get_mut(i) {

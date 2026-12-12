@@ -280,6 +280,11 @@ impl Sftp {
             Ok(false) => self.atomic.store(NO, Ordering::Relaxed),
             Err(_) => {}
         }
+        // With nothing to put there, the old one stays where it is.
+        if let Err(e) = self.session.symlink_metadata(place).await {
+            let e = oops(e);
+            return Err(if matches!(e, Error::NotFound(_)) { crate::fs::vanished(path) } else { e });
+        }
         // Servers that can't swap: the old one steps aside, and comes back when something goes wrong.
         let aside = format!("{place}-old");
         let _ = self.session.remove_file(aside.as_str()).await;
@@ -411,6 +416,17 @@ impl FileSystem for Sftp {
             let m = self.session.metadata(path).await.map_err(oops)?;
             let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or("").to_string();
             Ok(entry(name, &m))
+        })
+    }
+    fn stat_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        Box::pin(async move {
+            // With a `/` at its end, the server would follow the link.
+            let bare = match path.trim_end_matches('/') {
+                "" => "/",
+                bare => bare,
+            };
+            let m = self.session.symlink_metadata(bare).await.map_err(oops)?;
+            Ok(entry(bare.rsplit('/').next().unwrap_or("").to_string(), &m))
         })
     }
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
@@ -554,6 +570,8 @@ impl FileSystem for Sftp {
                 Capability::PreserveTimestamps,
                 Capability::SymbolicLinks,
             ])
+            // The protocol says a rename never replaces, and each server does as it likes.
+            .maybe([Capability::ExclusiveRename])
             .set(Capability::AtomicReplace, support(&self.atomic))
             .set(Capability::AvailableSpace, support(&self.statvfs))
     }

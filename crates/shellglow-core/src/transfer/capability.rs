@@ -44,6 +44,9 @@ pub enum Capability {
     ConditionalReplace,
     /// Files and folders can be renamed.
     Rename,
+    /// Renaming to a name that is taken is refused by the place itself, in the same step, so nothing put there at
+    /// the last moment is replaced.
+    ExclusiveRename,
     /// Files and folders can be removed.
     Remove,
     /// Folders can be made.
@@ -51,7 +54,7 @@ pub enum Capability {
 }
 
 impl Capability {
-    pub const ALL: [Capability; 17] = [
+    pub const ALL: [Capability; 18] = [
         Capability::Read,
         Capability::Write,
         Capability::Resume,
@@ -67,6 +70,7 @@ impl Capability {
         Capability::Multipart,
         Capability::ConditionalReplace,
         Capability::Rename,
+        Capability::ExclusiveRename,
         Capability::Remove,
         Capability::MakeFolder,
     ];
@@ -93,6 +97,7 @@ impl Capability {
             Capability::Multipart => "multipart",
             Capability::ConditionalReplace => "conditional-replace",
             Capability::Rename => "rename",
+            Capability::ExclusiveRename => "exclusive-rename",
             Capability::Remove => "remove",
             Capability::MakeFolder => "make-folder",
         }

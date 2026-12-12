@@ -45,6 +45,9 @@ const MAX_OPEN: usize = 64;
 struct Open {
     reading: HashMap<PathBuf, (fs::File, u64)>,
     writing: HashMap<PathBuf, (fs::File, u64)>,
+    /// Files written beside their place and not put there yet. One that is here but no longer on the disk was
+    /// taken away by someone, which is not the same as one continued in place.
+    staged: HashSet<PathBuf>,
 }
 
 impl Open {
@@ -156,6 +159,106 @@ fn changeable(path: &str) -> Result<PathBuf> {
     }
 }
 
+/// A path of this computer as Shellglow writes it. Only Windows separates names with `\\`; elsewhere it is a
+/// character like any other.
+pub(crate) fn with_slashes(path: &str) -> String {
+    if cfg!(windows) { path.replace('\\', "/") } else { path.to_string() }
+}
+
+/// Where a path really leads, every link followed. Its last part may not exist yet.
+fn real_path(path: &Path) -> Result<String> {
+    let found = match fs::canonicalize(path) {
+        Ok(found) => found,
+        Err(e) if e.kind() == ErrorKind::NotFound => {
+            if fs::symlink_metadata(path).is_ok() {
+                return Err(Error::Denied(format!("{} is a link that leads nowhere", path.display())));
+            }
+            let (Some(up), Some(name)) = (path.parent(), path.file_name()) else {
+                return Err(explain(e, path));
+            };
+            fs::canonicalize(up).map_err(|e| explain(e, up))?.join(name)
+        }
+        Err(e) => return Err(explain(e, path)),
+    };
+    let text =
+        found.to_str().ok_or_else(|| Error::Invalid(format!("{} is not valid text", found.display())))?;
+    if !cfg!(windows) {
+        return Ok(text.to_string());
+    }
+    // Windows gives the long form of the path: `\\?\C:\…`, or `\\?\UNC\server\share\…`.
+    let short = match text.strip_prefix(r"\\?\UNC\") {
+        Some(share) => format!("//{share}"),
+        None => text.strip_prefix(r"\\?\").unwrap_or(text).to_string(),
+    };
+    Ok(with_slashes(&short))
+}
+
+/// Whether two names that differ only in letter case are one entry, as on a file system that ignores case.
+fn same_entry(a: &Path, b: &Path) -> bool {
+    if a.to_string_lossy().to_lowercase() != b.to_string_lossy().to_lowercase() {
+        return false;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::MetadataExt;
+        match (fs::symlink_metadata(a), fs::symlink_metadata(b)) {
+            // Two names of one file with two names are two entries.
+            (Ok(a), Ok(b)) => (a.dev(), a.ino()) == (b.dev(), b.ino()) && (a.is_dir() || a.nlink() == 1),
+            _ => false,
+        }
+    }
+    #[cfg(not(unix))]
+    {
+        fs::canonicalize(a).ok() == fs::canonicalize(b).ok()
+    }
+}
+
+/// Gives `from` the name `to` only while nothing has it.
+fn move_new(from: &Path, to: &Path) -> Result<()> {
+    let taken = || Error::Invalid(format!("{} already exists", to.display()));
+    #[cfg(unix)]
+    match shellglow_osbind::rename_no_replace(from, to) {
+        Ok(()) => return Ok(()),
+        Err(e) if e.kind() == ErrorKind::AlreadyExists => return Err(taken()),
+        // This file system can't do it in one step: the name is looked at, then taken.
+        Err(e) if matches!(e.kind(), ErrorKind::Unsupported | ErrorKind::InvalidInput) => {}
+        Err(e) => return Err(explain(e, from)),
+    }
+    match fs::symlink_metadata(to) {
+        Ok(_) => Err(taken()),
+        Err(e) if e.kind() == ErrorKind::NotFound => fs::rename(from, to).map_err(|e| explain(e, from)),
+        Err(e) => Err(explain(e, to)),
+    }
+}
+
+/// Copies a plain file to a new one. Nothing that is already called `to` is written to or through.
+fn copy_new(from: &Path, to: &Path) -> Result<()> {
+    let mut source = fs::File::open(from).map_err(|e| explain(e, from))?;
+    let mut copy =
+        fs::OpenOptions::new().write(true).create_new(true).open(to).map_err(|e| explain(e, to))?;
+    let filled = (|| {
+        std::io::copy(&mut source, &mut copy)?;
+        // A file that came from elsewhere still says so in its copy (see `mark_from_elsewhere`).
+        #[cfg(windows)]
+        if let Ok(mark) = fs::read(mark_of(from)) {
+            fs::write(mark_of(to), mark)?;
+        }
+        copy.set_permissions(source.metadata()?.permissions())
+    })();
+    filled.map_err(|e| {
+        let _ = fs::remove_file(to);
+        explain(e, from)
+    })
+}
+
+/// Where Windows keeps the mark of a file that came from another computer.
+#[cfg(windows)]
+fn mark_of(path: &Path) -> std::ffi::OsString {
+    let mut stream = path.as_os_str().to_os_string();
+    stream.push(":Zone.Identifier");
+    stream
+}
+
 fn partial_of(path: &Path) -> PathBuf {
     let name = path.file_name().unwrap_or_default().to_string_lossy();
     path.with_file_name(partial_name(&name))
@@ -233,8 +336,9 @@ fn real_target(path: &Path) -> PathBuf {
     if path.is_symlink() { fs::canonicalize(path).unwrap_or_else(|_| path.into()) } else { path.into() }
 }
 
-/// Writes the first piece of a file, or one after a pause; the file stays open for the next.
-fn write_at(path: &Path, offset: u64, data: &[u8]) -> Result<fs::File> {
+/// Writes the first piece of a file, or one after a pause; the file stays open for the next. Also whether it
+/// is written beside its place, rather than continued there.
+fn write_at(path: &Path, offset: u64, data: &[u8]) -> Result<(fs::File, bool)> {
     let path = real_target(path);
     if path.is_dir() {
         return Err(Error::Invalid(format!("{} is a folder", path.display())));
@@ -249,6 +353,7 @@ fn write_at(path: &Path, offset: u64, data: &[u8]) -> Result<fs::File> {
         options.mode(0o600);
     }
     let waiting = fs::symlink_metadata(&partial).ok();
+    let staged = offset == 0 || waiting.is_some();
     let mut file = if offset == 0 {
         // Always a new file: one someone else put there, or a link, is never written through.
         if waiting.is_some() {
@@ -275,7 +380,7 @@ fn write_at(path: &Path, offset: u64, data: &[u8]) -> Result<fs::File> {
         file.seek(SeekFrom::Start(offset))?;
     }
     file.write_all(data)?;
-    Ok(file)
+    Ok((file, staged))
 }
 
 /// Tells Windows a file came from another computer (its Mark of the Web), so that Office opens it in
@@ -284,22 +389,27 @@ fn write_at(path: &Path, offset: u64, data: &[u8]) -> Result<fs::File> {
 pub async fn mark_from_elsewhere(path: PathBuf) {
     #[cfg(windows)]
     {
-        let mut stream = path.into_os_string();
-        stream.push(":Zone.Identifier");
-        let _ =
-            tokio::task::spawn_blocking(move || fs::write(stream, "[ZoneTransfer]\r\nZoneId=3\r\n")).await;
+        let mark = "[ZoneTransfer]\r\nZoneId=3\r\n";
+        let _ = tokio::task::spawn_blocking(move || fs::write(mark_of(&path), mark)).await;
     }
     #[cfg(not(windows))]
     drop(path);
 }
 
 /// Put a whole file in place. It keeps the permissions of the one it replaces; a new one gets `mode`, or the
-/// usual ones for a new file here.
-fn finish(path: &Path, mode: Option<u32>) -> Result<()> {
+/// usual ones for a new file here. `staged` says it was written beside its place, so it has to be there still;
+/// `new` that nothing was there, so nothing is replaced.
+fn finish(path: &Path, mode: Option<u32>, staged: bool, new: bool) -> Result<()> {
     let path = real_target(path);
     let partial = partial_of(&path);
-    if !partial.exists() {
-        return if path.exists() { Ok(()) } else { Err(Error::NotFound(path.display().to_string())) };
+    match fs::symlink_metadata(&partial) {
+        Ok(m) if m.is_file() => {}
+        Ok(_) => return Err(Error::Denied(format!("{} is not a plain file", partial.display()))),
+        Err(e) if e.kind() != ErrorKind::NotFound => return Err(explain(e, &partial)),
+        Err(_) if staged => return Err(crate::fs::vanished(&path.display().to_string())),
+        // It was continued in its place.
+        Err(_) if path.exists() => return Ok(()),
+        Err(_) => return Err(Error::NotFound(path.display().to_string())),
     }
     if let Ok(old) = fs::metadata(&path) {
         let _ = fs::set_permissions(&partial, old.permissions());
@@ -314,7 +424,22 @@ fn finish(path: &Path, mode: Option<u32>) -> Result<()> {
         #[cfg(not(unix))]
         let _ = mode;
     }
-    fs::rename(&partial, &path).map_err(|e| explain(e, &path))
+    if new { move_new(&partial, &path) } else { fs::rename(&partial, &path).map_err(|e| explain(e, &path)) }
+}
+
+impl LocalFs {
+    async fn put_in_place(&self, path: &str, mode: Option<u32>, new: bool) -> Result<()> {
+        let p = changeable(path)?;
+        self.forget(&[&p]);
+        let me = self.clone();
+        blocking(move || {
+            let staged = me.open().staged.contains(&p);
+            finish(&p, mode, staged, new)?;
+            me.open().staged.remove(&p);
+            Ok(())
+        })
+        .await
+    }
 }
 
 impl FileSystem for LocalFs {
@@ -335,7 +460,13 @@ impl FileSystem for LocalFs {
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async {
-            Ok(dirs::home_dir().map_or_else(|| "/".into(), |p| p.to_string_lossy().replace('\\', "/")))
+            Ok(dirs::home_dir().map_or_else(|| "/".into(), |p| with_slashes(&p.to_string_lossy())))
+        })
+    }
+    fn real_path<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            let Some(p) = native(path)? else { return Ok("/".into()) };
+            blocking(move || real_path(&p)).await
         })
     }
     fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
@@ -349,9 +480,12 @@ impl FileSystem for LocalFs {
                     if unfinished_name(&name).is_some() {
                         continue;
                     }
-                    // A file can disappear between being listed and being looked at.
-                    if let Ok(m) = fs::symlink_metadata(item.path()) {
-                        out.push(entry(name, &m));
+                    match fs::symlink_metadata(item.path()) {
+                        Ok(m) => out.push(entry(name, &m)),
+                        // A file can disappear between being listed and being looked at.
+                        Err(e) if e.kind() == ErrorKind::NotFound => {}
+                        // Left out without a word, it would be taken for one that isn't there.
+                        Err(e) => return Err(explain(e, &item.path())),
                     }
                 }
                 Ok(out)
@@ -373,6 +507,17 @@ impl FileSystem for LocalFs {
             };
             let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string();
             blocking(move || Ok(entry(name, &fs::metadata(&p).map_err(|e| explain(e, &p))?))).await
+        })
+    }
+    fn stat_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        Box::pin(async move {
+            // With a `/` at its end, the system would follow the link.
+            let path = path.trim_end_matches('/');
+            let Some(p) = native(path).ok().flatten().filter(|p| p.file_name().is_some()) else {
+                return self.stat(if path.is_empty() { "/" } else { path }).await;
+            };
+            let name = path.rsplit('/').next().unwrap_or_default().to_string();
+            blocking(move || Ok(entry(name, &fs::symlink_metadata(&p).map_err(|e| explain(e, &p))?))).await
         })
     }
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
@@ -426,7 +571,16 @@ impl FileSystem for LocalFs {
                         file.write_all(&data)?;
                         file
                     }
-                    None => write_at(&p, offset, &data)?,
+                    None => {
+                        let (file, staged) = write_at(&p, offset, &data)?;
+                        let mut open = me.open();
+                        if staged {
+                            open.staged.insert(p.clone());
+                        } else {
+                            open.staged.remove(&p);
+                        }
+                        file
+                    }
                 };
                 let mut open = me.open();
                 if open.writing.len() < MAX_OPEN {
@@ -440,22 +594,30 @@ impl FileSystem for LocalFs {
     fn writes_in_place<'a>(&'a self, path: &'a str) -> BoxFuture<'a, bool> {
         Box::pin(async move {
             let Ok(p) = changeable(path) else { return false };
+            if self.open().staged.contains(&p) {
+                return false;
+            }
             blocking(move || Ok(!partial_of(&real_target(&p)).exists())).await.unwrap_or(false)
         })
     }
-    fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+    fn discard_unfinished<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let p = changeable(path)?;
             self.forget(&[&p]);
-            blocking(move || finish(&p, None)).await
+            self.open().staged.remove(&p);
+            // Beside what a link leads to, where it was written.
+            blocking(move || {
+                let partial = partial_of(&real_target(&p));
+                fs::remove_file(&partial).map_err(|e| explain(e, &partial))
+            })
+            .await
         })
     }
+    fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(self.put_in_place(path, None, false))
+    }
     fn finish_new<'a>(&'a self, path: &'a str, mode: Option<u32>) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move {
-            let p = changeable(path)?;
-            self.forget(&[&p]);
-            blocking(move || finish(&p, mode)).await
-        })
+        Box::pin(self.put_in_place(path, mode, true))
     }
     fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
@@ -468,14 +630,17 @@ impl FileSystem for LocalFs {
             let (a, b) = (changeable(from)?, changeable(to)?);
             self.forget(&[&a, &b]);
             blocking(move || {
-                let only_case = a.to_string_lossy().to_lowercase() == b.to_string_lossy().to_lowercase();
-                if !only_case && fs::symlink_metadata(&b).is_ok() {
-                    return Err(Error::Invalid(format!("{} already exists", b.display())));
+                // Only its letter case changes: what has the new name is this entry itself.
+                if same_entry(&a, &b) {
+                    return fs::rename(&a, &b).map_err(|e| explain(e, &a));
                 }
-                fs::rename(&a, &b).map_err(|e| explain(e, &a))
+                move_new(&a, &b)
             })
             .await
         })
+    }
+    fn rename_new<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        self.rename(from, to)
     }
     fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
@@ -531,7 +696,12 @@ impl FileSystem for LocalFs {
             Capability::PreserveTimestamps,
             Capability::SymbolicLinks,
         ]);
-        if cfg!(unix) { caps.with([Capability::Permissions, Capability::Ownership]) } else { caps }
+        if cfg!(unix) {
+            // Most Linux file systems refuse to rename over anything in one step; only trying tells which.
+            caps.with([Capability::Permissions, Capability::Ownership]).maybe([Capability::ExclusiveRename])
+        } else {
+            caps
+        }
     }
     fn version<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<VersionToken>> {
         Box::pin(async move {
@@ -565,8 +735,10 @@ impl FileSystem for LocalFs {
                 }
                 // Copied privately beside it, then given its name by a link, which refuses to replace anything.
                 let partial = partial_of(&b);
-                let _ = fs::remove_file(&partial);
-                fs::copy(&a, &partial).map_err(|e| explain(e, &a))?;
+                match fs::remove_file(&partial) {
+                    Err(e) if e.kind() != ErrorKind::NotFound => return Err(explain(e, &partial)),
+                    _ => copy_new(&a, &partial)?,
+                }
                 match fs::hard_link(&partial, &b) {
                     Ok(()) => {
                         let _ = fs::remove_file(&partial);
@@ -577,13 +749,9 @@ impl FileSystem for LocalFs {
                         Err(Error::Invalid(format!("{} already exists", b.display())))
                     }
                     // File systems without hard links (FAT, some shares): the name is checked, then taken.
-                    Err(_) if fs::symlink_metadata(&b).is_err() => {
-                        fs::rename(&partial, &b).map_err(|e| explain(e, &b))
-                    }
-                    Err(e) => {
+                    Err(_) => move_new(&partial, &b).inspect_err(|_| {
                         let _ = fs::remove_file(&partial);
-                        Err(explain(e, &b))
-                    }
+                    }),
                 }
             })
             .await
@@ -593,7 +761,7 @@ impl FileSystem for LocalFs {
         Box::pin(async move {
             let p = file_path(path)?;
             blocking(move || {
-                Ok(fs::read_link(&p).map_err(|e| explain(e, &p))?.to_string_lossy().replace('\\', "/"))
+                Ok(with_slashes(&fs::read_link(&p).map_err(|e| explain(e, &p))?.to_string_lossy()))
             })
             .await
         })
@@ -735,6 +903,123 @@ mod tests {
         fs.remove(&sub, true).await.unwrap();
         assert!(matches!(fs.stat(&sub).await, Err(Error::NotFound(_))));
         assert!(fs.remove("/", true).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_file_whose_new_contents_vanished_is_not_called_finished() {
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        let path = join(&dir.path(), "a.txt");
+        std::fs::write(dir.0.join("a.txt"), b"old").unwrap();
+        fs.write(&path, 0, b"new").await.unwrap();
+        assert!(!fs.writes_in_place(&path).await);
+        fs.remove(&partial_path(&path), false).await.unwrap();
+        assert!(!fs.writes_in_place(&path).await, "it was never written where it is");
+        assert!(fs.finish(&path).await.is_err(), "the old contents are not the new ones");
+        assert_eq!(std::fs::read(dir.0.join("a.txt")).unwrap(), b"old");
+        // Given up by whoever wrote it, then continued where it is: nothing has to wait beside it.
+        fs.write(&path, 0, b"new").await.unwrap();
+        fs.discard_unfinished(&path).await.unwrap();
+        assert!(!dir.0.join(".a.txt.shellglow-part").exists());
+        fs.write(&path, 3, b"er").await.unwrap();
+        fs.finish(&path).await.unwrap();
+        assert_eq!(std::fs::read(dir.0.join("a.txt")).unwrap(), b"older");
+    }
+
+    #[tokio::test]
+    async fn a_new_file_and_a_copy_never_replace_what_came_there_meanwhile() {
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        let (a, b) = (join(&dir.path(), "a"), join(&dir.path(), "b"));
+        fs.write(&a, 0, b"mine").await.unwrap();
+        std::fs::write(dir.0.join("a"), b"theirs").unwrap();
+        assert!(fs.finish_new(&a, None).await.is_err());
+        assert!(fs.copy_within(&a, &a).await.is_err());
+        assert_eq!(std::fs::read(dir.0.join("a")).unwrap(), b"theirs");
+        fs.discard_unfinished(&a).await.unwrap();
+        // What is in the way of the copy can't be removed: said, not written over or into.
+        std::fs::create_dir(dir.0.join(".b.shellglow-part")).unwrap();
+        assert!(fs.copy_within(&a, &b).await.is_err());
+        std::fs::remove_dir(dir.0.join(".b.shellglow-part")).unwrap();
+        fs.copy_within(&a, &b).await.unwrap();
+        assert_eq!(std::fs::read(dir.0.join("b")).unwrap(), b"theirs");
+        assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 2);
+        // Only the letter case of its own name.
+        let upper = join(&dir.path(), "B");
+        fs.rename(&b, &upper).await.unwrap();
+        assert!(fs.list(&dir.path()).await.unwrap().iter().any(|e| e.name == "B"));
+    }
+
+    #[tokio::test]
+    async fn real_paths_are_told_also_for_what_is_not_there_yet() {
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        let root = fs.real_path(&dir.path()).await.unwrap();
+        assert!(!root.contains('\\') && native(&root).is_ok(), "{root}");
+        std::fs::write(dir.0.join("a"), b"1").unwrap();
+        assert_eq!(fs.real_path(&join(&dir.path(), "a")).await.unwrap(), join(&root, "a"));
+        assert_eq!(fs.real_path(&join(&dir.path(), "new")).await.unwrap(), join(&root, "new"));
+        let deep = fs.real_path(&join(&dir.path(), "no/such")).await;
+        assert!(matches!(deep, Err(Error::NotFound(_))), "{deep:?}");
+    }
+
+    #[cfg(windows)]
+    #[tokio::test]
+    async fn a_copy_of_a_file_from_elsewhere_still_says_so() {
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        std::fs::write(dir.0.join("a.docx"), b"1").unwrap();
+        mark_from_elsewhere(dir.0.join("a.docx")).await;
+        fs.copy_within(&join(&dir.path(), "a.docx"), &join(&dir.path(), "b.docx")).await.unwrap();
+        assert!(std::fs::read_to_string(mark_of(&dir.0.join("b.docx"))).unwrap().contains("ZoneId=3"));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn links_are_seen_as_links_and_never_written_through() {
+        use std::os::unix::fs::symlink;
+        let dir = TempDir::new();
+        let fs = LocalFs::new();
+        let at = |name: &str| join(&dir.path(), name);
+        std::fs::write(dir.0.join("a"), b"new").unwrap();
+        std::fs::write(dir.0.join("victim"), b"precious").unwrap();
+        symlink("victim", dir.0.join(".b.shellglow-part")).unwrap();
+        fs.copy_within(&at("a"), &at("b")).await.unwrap();
+        assert_eq!(std::fs::read(dir.0.join("victim")).unwrap(), b"precious");
+        assert_eq!(std::fs::read(dir.0.join("b")).unwrap(), b"new");
+        assert!(!dir.0.join("b").is_symlink());
+        symlink(r"odd\name", dir.0.join("broken")).unwrap();
+        assert_eq!(fs.read_link(&at("broken")).await.unwrap(), r"odd\name", "a name like any other");
+        assert_eq!(fs.stat_link(&at("broken")).await.unwrap().kind, EntryKind::Link);
+        assert!(matches!(fs.stat(&at("broken")).await, Err(Error::NotFound(_))));
+        assert!(matches!(fs.real_path(&at("broken")).await, Err(Error::Denied(_))));
+        assert!(fs.rename(&at("a"), &at("broken")).await.is_err(), "the link has that name");
+        assert!(dir.0.join("a").exists());
+        symlink(&dir.0, dir.0.join("loop")).unwrap();
+        assert_eq!(fs.stat_link(&at("loop/")).await.unwrap().kind, EntryKind::Link);
+        // Two names that differ in letter case are two files here.
+        std::fs::write(dir.0.join("A"), b"other").unwrap();
+        if std::fs::read(dir.0.join("a")).unwrap() == b"new" {
+            assert!(fs.rename(&at("a"), &at("A")).await.is_err());
+            assert_eq!(std::fs::read(dir.0.join("A")).unwrap(), b"other");
+        }
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_folder_whose_files_cant_be_looked_at_is_not_listed_as_empty() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new();
+        let sub = dir.0.join("sub");
+        std::fs::create_dir(&sub).unwrap();
+        std::fs::write(sub.join("f"), b"1").unwrap();
+        let mode = |m| std::fs::set_permissions(&sub, std::fs::Permissions::from_mode(m)).unwrap();
+        mode(0o444);
+        let listed = LocalFs::new().list(&join(&dir.path(), "sub")).await;
+        // The administrator may look at everything.
+        let admin = std::fs::symlink_metadata(sub.join("f")).is_ok();
+        mode(0o755);
+        assert!(admin || matches!(listed, Err(Error::Denied(_))), "{listed:?}");
     }
 
     #[test]

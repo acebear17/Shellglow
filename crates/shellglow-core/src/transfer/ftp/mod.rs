@@ -92,6 +92,9 @@ struct Pool {
     broken: HashSet<String>,
     /// Uploads written under another name, which they get when they are finished.
     staged: HashMap<String, String>,
+    /// Uploads that go into the file itself, where the folder allows no other name. Remembered until they are
+    /// finished or given up, also while their connection does something else.
+    direct: HashSet<String>,
 }
 
 /// An FTP server as a file system.
@@ -383,7 +386,9 @@ impl FtpFs {
             let _ = self.simple(format!("DELE {beside}")).await;
             match self.start(path, &beside, 0, true).await {
                 Ok(t) => {
-                    self.pool().staged.insert(path.into(), beside);
+                    let mut pool = self.pool();
+                    pool.direct.remove(path);
+                    pool.staged.insert(path.into(), beside);
                     return Ok(t);
                 }
                 Err(e) if lost(&e) => return Err(e),
@@ -402,7 +407,9 @@ impl FtpFs {
         let mut pool = self.pool();
         if place == path {
             pool.staged.remove(path);
+            pool.direct.insert(path.into());
         } else {
+            pool.direct.remove(path);
             pool.staged.insert(path.into(), place);
         }
         Ok(t)
@@ -475,10 +482,23 @@ impl FtpFs {
             let conn = self.end_upload(t).await?;
             self.release(conn);
         }
-        let staged = self.pool().staged.get(path).cloned();
+        let (staged, direct) = {
+            let pool = self.pool();
+            (pool.staged.get(path).cloned(), pool.direct.contains(path))
+        };
         if let Some(place) = staged {
             self.put_in_place(&place, path).await?;
             self.pool().staged.remove(path);
+        } else if direct {
+            self.pool().direct.remove(path);
+        } else {
+            // Written before this connection: what waits beside it still has to be put in place.
+            let beside = partial_path(path);
+            match self.size(&beside).await {
+                Ok(_) => self.put_in_place(&beside, path).await?,
+                Err(e) if lost(&e) => return Err(e),
+                Err(_) => return self.size(path).await.map(|_| ()),
+            }
         }
         Ok(())
     }
@@ -495,17 +515,48 @@ impl FtpFs {
         .await
     }
 
+    /// Moves a file to a name nothing has. An answer lost on the way is no failure when the file is there.
+    async fn move_to_free(&self, from: &str, to: &str) -> Result<()> {
+        match self.move_file(from, to).await {
+            Err(e) => {
+                let gone = matches!(self.size(from).await, Err(Error::NotFound(_)));
+                if gone && self.size(to).await.is_ok() { Ok(()) } else { Err(e) }
+            }
+            done => done,
+        }
+    }
+
     /// Put a finished upload in the place of the file it replaces.
     async fn put_in_place(&self, place: &str, path: &str) -> Result<()> {
-        match self.move_file(place, path).await {
-            Ok(()) => Ok(()),
-            // Servers that never replace a file by renaming: the old one goes first.
-            Err(e) if !lost(&e) && self.size(path).await.is_ok() => {
-                self.simple(format!("DELE {path}")).await?;
-                self.move_file(place, path).await
-            }
-            Err(e) => Err(e),
+        let refused = match self.move_file(place, path).await {
+            Ok(()) => return Ok(()),
+            Err(e) if lost(&e) => return Err(e),
+            Err(e) => e,
+        };
+        // With nothing to put there, the old one stays where it is.
+        match self.size(place).await {
+            Ok(_) => {}
+            Err(Error::NotFound(_)) => return Err(crate::fs::vanished(path)),
+            Err(_) => return Err(refused),
         }
+        if self.size(path).await.is_err() {
+            return Err(refused);
+        }
+        // Servers that never replace a file by renaming: the old one steps aside, and comes back when something goes
+        // wrong. At every moment one whole file is there, under one name or the other.
+        let aside = format!("{place}-old");
+        let _ = self.simple(format!("DELE {aside}")).await;
+        self.move_to_free(path, &aside).await?;
+        if let Err(e) = self.move_to_free(place, path).await {
+            return Err(match self.move_to_free(&aside, path).await {
+                Ok(()) => e,
+                Err(back) => Error::Invalid(format!(
+                    "{path} could not be replaced ({e}), and the old file is now {aside}: {back}"
+                )),
+            });
+        }
+        let _ = self.simple(format!("DELE {aside}")).await;
+        Ok(())
     }
 }
 
@@ -555,9 +606,7 @@ impl FileSystem for FtpFs {
         Box::pin(self.write_at(path, offset, data))
     }
     fn writes_in_place<'a>(&'a self, path: &'a str) -> BoxFuture<'a, bool> {
-        Box::pin(
-            async move { self.pool().parked.iter().any(|t| t.upload && t.path == path && t.place == path) },
-        )
+        Box::pin(async move { self.pool().direct.contains(path) })
     }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.finish_upload(path))
@@ -582,8 +631,10 @@ impl FileSystem for FtpFs {
                 }
                 let mut pool = self.pool();
                 pool.staged.remove(real);
+                pool.direct.remove(real);
                 pool.broken.remove(real);
             }
+            self.pool().direct.remove(&path);
             drop((self.unpark(&path, true), self.unpark(&path, false)));
             let removed = self
                 .run(move |c| {
@@ -614,10 +665,15 @@ impl FileSystem for FtpFs {
         // REST continues an upload or a download where the server's copy ends. Renaming over a file is up to each
         // server, so replacing is never claimed to be atomic. MFMT and SITE CHMOD are extensions that only
         // trying shows; the owner is in some listings and not in others.
-        Capabilities::basic().with([Capability::Resume, Capability::RandomAccess]).maybe([
+        let caps = Capabilities::basic().maybe([
             Capability::PreserveTimestamps,
             Capability::Permissions,
             Capability::Ownership,
-        ])
+        ]);
+        match self.config.mode {
+            TransferMode::Binary => caps.with([Capability::Resume, Capability::RandomAccess]),
+            // Line endings change on the way, so a place in the one file is no place in the other.
+            TransferMode::Ascii => caps,
+        }
     }
 }

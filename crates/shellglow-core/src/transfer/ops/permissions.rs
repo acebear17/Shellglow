@@ -34,6 +34,11 @@ impl ModeChange {
         }
     }
 
+    /// Nothing is asked for, so an entry stays as it is whatever its bits are.
+    fn leaves_alone(self) -> bool {
+        matches!(self, ModeChange::Keep | ModeChange::Adjust { add: 0, remove: 0 })
+    }
+
     /// This change followed by `next`.
     #[must_use]
     pub fn then(self, next: ModeChange) -> ModeChange {
@@ -64,7 +69,8 @@ impl PermissionChange {
 
     /// Reads a `chmod`-style change: an octal mode (`750`), or clauses such as `u+rwX,go-w,o=r`. `X` is execute
     /// for folders only (for files it is left out, since whether a file is executable is not changed here by
-    /// what other files are).
+    /// what other files are). As with `chmod`, `=` also takes the special bits it doesn't name from a file
+    /// (`u=rw` ends setuid), while a folder keeps its setuid and setgid bits unless `s` is in the clause.
     pub fn parse(text: &str) -> Result<Self> {
         let text = text.trim();
         let bad = || Error::Invalid(format!("{text:?} is not a permission change"));
@@ -95,6 +101,7 @@ impl PermissionChange {
                 mask = 0o7777;
             }
             let (mut file_bits, mut folder_bits) = (0u32, 0u32);
+            let folder_keeps = if rest.contains('s') { 0 } else { 0o6000 };
             for p in chars {
                 let (f, d) = match p {
                     'r' => (0o444, 0o444),
@@ -108,13 +115,13 @@ impl PermissionChange {
                 file_bits |= f;
                 folder_bits |= d;
             }
-            let clause_change = |bits: u32| match op {
+            let clause_change = |bits: u32, keeps: u32| match op {
                 '+' => ModeChange::Adjust { add: bits & mask, remove: 0 },
                 '-' => ModeChange::Adjust { add: 0, remove: bits & mask },
-                _ => ModeChange::Adjust { add: bits & mask, remove: mask & 0o777 },
+                _ => ModeChange::Adjust { add: bits & mask, remove: mask & !keeps },
             };
-            change.files = change.files.then(clause_change(file_bits));
-            change.folders = change.folders.then(clause_change(folder_bits));
+            change.files = change.files.then(clause_change(file_bits, 0));
+            change.folders = change.folders.then(clause_change(folder_bits, folder_keeps));
         }
         Ok(change)
     }
@@ -161,8 +168,8 @@ fn check(fs: &dyn FileSystem) -> Result<()> {
     }
 }
 
-/// Every entry to look at: the root, then (when `recursive`) everything below it, folder by folder. `visit`
-/// returns whether to go on.
+/// Every entry to look at: the root, then (when `recursive`) everything below it, folder by folder. A root that
+/// is a link is told as one and not gone into.
 async fn each(
     fs: &dyn FileSystem,
     root: &str,
@@ -170,7 +177,7 @@ async fn each(
     cancel: &Cancel,
     visit: &mut (dyn FnMut(&str, &Entry) + Send),
 ) -> Result<Problems> {
-    let top = fs.stat(root).await?;
+    let top = fs.stat_link(root).await?;
     visit(root, &top);
     if !recursive || top.kind != EntryKind::Folder {
         return Ok(Problems::default());
@@ -200,7 +207,9 @@ pub async fn preview_permissions(
             preview.links += 1;
             return;
         }
-        match change.for_entry(entry).apply(entry.mode) {
+        let wanted = change.for_entry(entry);
+        match wanted.apply(entry.mode) {
+            _ if wanted.leaves_alone() => preview.unchanged += 1,
             None => preview.unknown += 1,
             Some(new) if entry.mode.map(|m| m & 0o7777) == Some(new) => preview.unchanged += 1,
             Some(_) if entry.kind == EntryKind::Folder => preview.folders += 1,
@@ -211,7 +220,8 @@ pub async fn preview_permissions(
     Ok(preview)
 }
 
-/// Changes the permissions of `root` and, when `recursive`, of everything below it. Links are left alone.
+/// Changes the permissions of `root` and, when `recursive`, of everything below it. Links are left alone, `root`
+/// too when it is one.
 /// Folders are changed after what is in them, deepest first, so taking away the right to read one never keeps
 /// the change from reaching inside it. `progress` hears each path as it is changed. Stopped by `cancel`, the
 /// report says what was done.
@@ -233,7 +243,7 @@ pub async fn apply_permissions(
     };
     // Files are changed as they are found; folders wait until everything has been listed.
     let mut pending = Pending::default();
-    let top = fs.stat(root).await?;
+    let top = fs.stat_link(root).await?;
     pending.decide(change, root, &top, &mut report);
     let mut walk = (recursive && top.kind == EntryKind::Folder).then(|| Walker::new(fs, root, None, cancel));
     loop {
@@ -243,6 +253,7 @@ pub async fn apply_permissions(
         for (path, new) in pending.files.drain(..) {
             if cancel.is_cancelled() {
                 report.cancelled = true;
+                report.problems = walk.map(|w| w.problems).unwrap_or_default();
                 return Ok(report);
             }
             match fs.chmod(&path, new).await {
@@ -310,7 +321,9 @@ impl Pending {
         if entry.kind == EntryKind::Link {
             return;
         }
-        match change.for_entry(entry).apply(entry.mode) {
+        let wanted = change.for_entry(entry);
+        match wanted.apply(entry.mode) {
+            _ if wanted.leaves_alone() => report.unchanged += 1,
             None => self.unknown.push(path.to_string()),
             Some(new) if entry.mode.map(|m| m & 0o7777) == Some(new) => report.unchanged += 1,
             Some(new) if entry.kind == EntryKind::Folder => self.folders.push((path.to_string(), new)),

@@ -12,7 +12,6 @@ use super::{
     JobStatus, Outcome, Target, TransferEvent, TransferQueue, TransferRequest, VerificationCounts, lock,
 };
 use crate::fs::FileSystem;
-use crate::transfer::local::partial_path;
 use crate::transfer::policy::Operation;
 use crate::{Error, Result};
 use std::sync::Arc;
@@ -365,7 +364,7 @@ impl TransferQueue {
         for path in paths {
             // Held by someone means it is being written now, and not ours.
             let Ok(_held) = self.keep(to.as_ref(), &path) else { continue };
-            match to.remove(&partial_path(&path), false).await {
+            match to.discard_unfinished(&path).await {
                 Ok(()) => removed += 1,
                 Err(Error::NotFound(_)) => {}
                 Err(e) => return Err(e),

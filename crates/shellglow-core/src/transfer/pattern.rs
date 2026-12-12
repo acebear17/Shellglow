@@ -80,17 +80,18 @@ fn translate(pattern: &str) -> Result<String> {
                     Some(rest) => (true, rest.to_string()),
                     None => (false, inner),
                 };
-                out.push('[');
-                if negated {
-                    out.push('^');
+                if inner.is_empty() {
+                    return Err(Error::Invalid(format!("{pattern}: a set has nothing in it")));
                 }
+                // Whatever the set holds or leaves out, it never takes the `/` between names.
+                out.push_str(if negated { "[[^" } else { "[[" });
                 for ch in inner.chars() {
                     if matches!(ch, '\\' | '[' | ']' | '^' | '&' | '~') {
                         out.push('\\');
                     }
                     out.push(ch);
                 }
-                out.push(']');
+                out.push_str("]&&[^/]]");
                 i = end + 1;
                 continue;
             }
@@ -151,7 +152,12 @@ mod tests {
         assert!(m("a+b(1).txt", "a+b(1).txt"), "regex characters are plain");
         assert!(Pattern::new("*.TXT", true).unwrap().matches("a.txt"));
         assert!(!m("*.TXT", "a.txt"));
+        // A set is one character of one name, whether it says what it takes or what it doesn't.
+        assert!(m("a[!b]c/*", "axc/y") && !m("a[!b]c/*", "a/c/y"));
+        assert!(m("a[+-9]c/*", "a.c/y") && !m("a[+-9]c/*", "a/c/y"), "`/` is between `+` and `9`");
+        assert!(!m("a[/]c", "a/c"));
         assert!(Pattern::new("[abc", false).is_err());
+        assert!(Pattern::new("[!]", false).is_err());
         assert!(Pattern::new("", false).is_err());
     }
 
