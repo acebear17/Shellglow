@@ -21,7 +21,8 @@ has no way to keep Cursor, Windsurf or a program set up by hand out.
 2. **The gate enforces it.** `PermissionSet::closed_for` refuses every call from a program that isn't listed, with
    "your organisation doesn't allow this program to use AI access", and such a program sees no tools. Because
    `closed_for` is the one check every call, tool list and shared host goes through, there is no other path.
-   `Core::connect_program` refuses to give a key to a program that isn't listed.
+   `Core::connect_program` refuses to give a key to a program that isn't listed. The local door asks `closed_for`
+   too, so such a program is turned away with the reason as it connects, and takes no place from one that is listed.
 3. **Assistants on the web keep their own setting.** The program `web` is not in this list: `ai_access.web_allowed`
    (default off, ADR 0021 R1) already governs it, and one setting per door is clearer to administrators than two
    that must both allow it.

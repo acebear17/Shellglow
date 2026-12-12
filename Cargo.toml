@@ -39,6 +39,8 @@ serde_json = { version = "1", features = ["preserve_order"] }
 toml = "0.9"
 thiserror = "2"
 zeroize = { version = "1", features = ["derive"] }
+# NFC for the vault's master password and PIN (ADR 0039): the version already in the lock file.
+unicode-normalization = "0.1.26"
 rusqlite = { version = "0.43", features = ["bundled"] }
 portable-pty = "0.9"
 swash = "0.2"
