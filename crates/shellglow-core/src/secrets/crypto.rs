@@ -15,6 +15,16 @@ pub(crate) const MAC: usize = 64;
 
 pub(crate) type Key = Zeroizing<[u8; KEY]>;
 
+/// A key from bytes that are one, copied straight into memory that is wiped: no copy is left on the way.
+pub(crate) fn key(bytes: &[u8]) -> Result<Key> {
+    let mut out = Zeroizing::new([0u8; KEY]);
+    if bytes.len() != KEY {
+        return Err(changed());
+    }
+    out.copy_from_slice(bytes);
+    Ok(out)
+}
+
 /// Fresh random bytes from the operating system.
 pub(crate) fn random<const N: usize>() -> Result<Zeroizing<[u8; N]>> {
     let mut out = Zeroizing::new([0u8; N]);
