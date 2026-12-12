@@ -41,3 +41,8 @@ workspace = true
 name = "shellglow-script-worker"
 path = "src/bin/worker.rs"
 test = false
+
+# Both sides of the pipe in one program, so it can't have the usual test harness (see the file).
+[[test]]
+name = "hostile_worker"
+harness = false

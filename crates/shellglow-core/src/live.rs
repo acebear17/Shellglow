@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A live session: one terminal, the connection behind it, and what happens when that drops.
 
+use crate::assist::screen::secret_question;
 use crate::logs::Recorder;
 use crate::macros;
 use crate::model::{Id, Protocol};
@@ -187,28 +188,15 @@ impl Live {
             std::future::pending::<()>().await;
         }
     }
-    /// Whether the line with the cursor looks like a question for a password.
+    /// Whether the line with the cursor looks like a question for a password (see [`secret_question`]). A program
+    /// that asks in words of its own can't be told from any other output.
     pub fn asks_secret(&self) -> bool {
-        Self::secret_question(&self.with(|t| t.cursor_text()))
-    }
-    fn secret_question(line: &str) -> bool {
-        let line = line.to_lowercase();
-        let line = line.trim_end();
-        // A question, not a prompt that happens to hold one of these as part of a name.
-        let asks = line.ends_with([':', '?', '>'])
-            && line.chars().count() <= 120
-            && !line.contains(['\\', '~', '@']);
-        let mut words = line.split(|c: char| !c.is_alphanumeric());
-        let secret =
-            ["password", "passphrase", "passcode", "passwd", "pin", "secret", "token", "otp", "verification"];
-        let named = words.any(|w| secret.contains(&w)) || line.contains("one-time");
-        // "ana@web's password:" is how SSH asks.
-        (asks && named) || line.ends_with("password:") || line.ends_with("passphrase:")
+        secret_question(&self.with(|t| t.question_text()))
     }
     /// The last lines as text, unless a secret is being asked for: looked at and read as one, so nothing the
     /// server sends comes in between. `None`: it is.
     pub fn tail_unless_secret(&self, lines: usize) -> Option<String> {
-        self.with(|t| (!Self::secret_question(&t.cursor_text())).then(|| t.tail_text(lines)))
+        self.with(|t| (!secret_question(&t.question_text())).then(|| t.tail_text(lines)))
     }
     /// [`send`](Self::send), unless a secret is being asked for on the screen as it is at that moment. `None`: it
     /// is, and nothing was sent.
@@ -218,7 +206,7 @@ impl Live {
         }
         let (line, sent) = self.with(|t| {
             let line = t.cursor_text();
-            (!Self::secret_question(&line)).then(|| (line, self.reply(bytes.to_vec())))
+            (!secret_question(&t.question_text())).then(|| (line, self.reply(bytes.to_vec())))
         })?;
         // After the screen is let go: whoever stops a recording holds these two the other way round.
         self.record(bytes, &line, false);
@@ -459,6 +447,92 @@ mod tests {
         let s2 = seen.clone();
         let tell: Tell = Arc::new(move |_, n| lock(&s2).push(n));
         (Live::new("1", "t", None, Protocol::Shell, (40, 5), TermOptions::default(), tell), seen)
+    }
+    /// Whether a secret is being asked for, on a terminal this wide that shows this.
+    fn asking(shown: &str, cols: usize) -> bool {
+        let (l, _) = live();
+        l.resize(cols, 5);
+        l.with(|t| t.feed(shown.as_bytes()));
+        let asked = l.asks_secret();
+        // Reading and typing follow the same answer.
+        assert_eq!(l.tail_unless_secret(5).is_none(), asked, "{shown:?}");
+        assert_eq!(l.send_unless_secret(b"x").is_none(), asked, "{shown:?}");
+        asked
+    }
+    #[test]
+    fn questions_for_a_secret_are_recognised_as_the_terminal_shows_them() {
+        for shown in [
+            "[sudo] password for ana: ",
+            "[sudo: authenticate] Password: ",
+            "ana@web01's password: ",
+            "(ana@web01) Password: ",
+            "Password for ana@EXAMPLE.ORG: ",
+            "Password for CORP\\ana: ",
+            "Password for 'https://ana@git.example.org': ",
+            "Enter passphrase for key '/home/ana/.ssh/id_ed25519': ",
+            "Enter passphrase for key 'C:\\Users\\ana\\.ssh\\id_ed25519': ",
+            "Enter passphrase for key '~/.ssh/id_ed25519': ",
+            "Enter PIN for authenticator: ",
+            "Verification code: ",
+            "Passcode or option (1-3): ",
+            "One-time password (OATH) for ana: ",
+            "Retype new password: ",
+            "AWS Secret Access Key [None]: ",
+            // Colours, a title, and a line drawn again.
+            "\x1b]0;web01\x07\x1b[1;31mPassword:\x1b[0m ",
+            "loading...\r\x1b[KPassword: ",
+            "Last login: Monday\r\nPassword: ",
+            // Some programs show a mark for each letter.
+            "[sudo] password for ana: *****",
+            "Passphrase: ●●●",
+            // Other languages, with their accents as one character or as two.
+            "[sudo] Passwort für ana: ",
+            "Mot de passe : ",
+            "[sudo] contraseña para ana: ",
+            "Contrasen\u{303}a: ",
+            "Contrasenya: ",
+            "Palavra-passe: ",
+            "[sudo] senha para ana: ",
+            "Wachtwoord: ",
+            "Hasło: ",
+            "Heslo: ",
+            "Lösenord: ",
+            "Adgangskode: ",
+            "Passord: ",
+            "Salasana: ",
+            "Parola: ",
+            "Jelszó: ",
+            "Пароль: ",
+            "パスワード: ",
+            "密码：",
+            "[sudo] ana 的密碼：",
+            "암호: ",
+        ] {
+            assert!(asking(shown, 120), "{shown:?}");
+            // So narrow that the question takes several rows.
+            assert!(asking(shown, 12), "{shown:?} in a narrow window");
+        }
+    }
+    #[test]
+    fn what_only_mentions_a_secret_is_no_question() {
+        for shown in [
+            "",
+            "ana@web01:~$ ",
+            "ana@web01:~/password$ ",
+            "ana@web01 ~/secret> ",
+            "C:\\password> ",
+            "PS C:\\Users\\ana\\token> ",
+            "router-pin# ",
+            "ana@web01:~$ passwd",
+            "Spinning up: ",
+            "Host key: ",
+            "Password changed.\r\nana@web01:~$ ",
+            // It was answered, and the program goes on.
+            "Password: \r\n",
+            "Password: \r\nWelcome\r\nana@web01:~$ ",
+        ] {
+            assert!(!asking(shown, 120), "{shown:?}");
+        }
     }
     #[tokio::test]
     async fn a_recorded_session_shows_and_ends() {

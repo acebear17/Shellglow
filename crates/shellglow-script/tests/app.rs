@@ -39,6 +39,8 @@ impl Shell for Scripted {
             match request.command.as_deref() {
                 Some("cat /proc/uptime") => drop(printed.send(b"93784.11 180000.00\n".to_vec()).await),
                 Some("hang") => tokio::time::sleep(Duration::from_secs(60)).await,
+                // Until whoever asked is gone.
+                Some("stay") => while typed.recv().await.is_some() {},
                 Some(_) => status = 127,
                 None => {
                     while let Some(data) = typed.recv().await {
@@ -212,4 +214,68 @@ async fn a_chosen_terminal_can_be_driven_and_stays_open() {
     assert_eq!(a.bed.ok(r).await, json!([1, live.id, "ping pong", true]));
     assert_eq!((live.state(), other.state()), (State::Ready, State::Ready));
     assert!(!other.with(|t| t.all_text()).contains("ping"));
+}
+
+/// What the server shows is all there is to go by, through the real terminal.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_that_asks_for_a_password_is_left_alone() {
+    let a = app().await;
+    trusting(&a.core);
+    let live = a.core.open_host(&a.host, (20, 10)).unwrap();
+    for _ in 0..400 {
+        if live.state() == State::Ready {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    // The server here prints what is typed, so typing a question makes it ask that.
+    let script = r#"-- @permission sessions.interactive, sessions.output
+        local t = shellglow.terminal.attach(shellglow.terminal.list()[1].id)
+        t:send("Password for ana@EXAMPLE.ORG: ")
+        local _, waited
+        for _ = 1, 100 do
+            _, waited = t:wait_for("never", { timeout = 0.1 })
+            if waited.code ~= "timeout" then break end
+        end
+        local _, read = t:read()
+        local _, sent = t:send("guess")
+        return { waited.code, read and read.code, sent and sent.code }"#;
+    let mut r = text(script);
+    r.terminals = vec![live.id.clone()];
+    let s = "terminal.secret_input";
+    assert_eq!(a.bed.ok(r).await, json!([s, s, s]));
+    assert!(!live.with(|t| t.all_text()).contains("guess"));
+}
+
+/// A run that is cancelled lets go of its own connection at once, and of no other.
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelling_closes_only_the_scripts_own_connection() {
+    let a = app().await;
+    trusting(&a.core);
+    let live = a.core.open_host(&a.host, (80, 24)).unwrap();
+    for _ in 0..400 {
+        if live.state() == State::Ready {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    for reuse in [false, true] {
+        let script = CONNECT.replace("timeout = 5", &format!("timeout = 5, reuse = {reuse}"));
+        let script = format!("{script}print('in') s:execute('hang', {{ timeout = 60 }}) print('after')");
+        let (id, _) = a.bed.engine.launch(on(text(&script), &[a.host.as_str()])).unwrap();
+        a.bed.engine.decide(&id, Decision::AllowExecution, &[]).unwrap();
+        a.bed.engine.start(&id).unwrap();
+        let begun = tokio::time::timeout(Duration::from_secs(20), async {
+            while a.bed.output(&id).is_empty() {
+                tokio::time::sleep(Duration::from_millis(10)).await;
+            }
+        });
+        begun.await.expect("it connects");
+        a.bed.engine.cancel(&id).unwrap();
+        let end = tokio::time::timeout(Duration::from_secs(10), a.bed.engine.wait(&id)).await;
+        assert_eq!(end.expect("it ends").unwrap().status, Status::Cancelled);
+        assert_eq!(a.bed.output(&id), ["in"]);
+        assert_eq!(live.state(), State::Ready, "reuse = {reuse}");
+        assert!(live.send(b"still here".to_vec()));
+    }
 }

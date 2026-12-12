@@ -359,6 +359,23 @@ async fn nothing_is_typed_or_read_at_a_password_prompt() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn locking_the_vault_ends_a_wait_for_a_terminal() {
+    let b = bed();
+    b.world.add_terminal("t1", Some("web01"), "$ ");
+    let src = "-- @permission sessions.output\nlocal t = shellglow.terminal.attach('t1')\nprint('in')\nlocal _, e = t:wait_for('never', { timeout = 30 }) return e.code";
+    let mut r = text(src);
+    r.terminals = vec!["t1".into()];
+    let (id, _) = b.engine.launch(r).unwrap();
+    b.engine.decide(&id, Decision::AllowExecution, &[]).unwrap();
+    b.engine.start(&id).unwrap();
+    soon(|| !b.output(&id).is_empty()).await;
+    b.world.lock_vault(true);
+    let t = Instant::now();
+    assert_eq!(b.engine.wait(&id).await.unwrap().result, Some(json!("vault.locked")));
+    assert!(t.elapsed() < Duration::from_secs(10));
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn cancel_all_and_shutdown_end_everything() {
     let b = with(Options { max_running: 2, ..Options::default() });
     let forever = "while true do shellglow.sleep(1) end";

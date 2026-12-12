@@ -107,3 +107,52 @@ async fn a_worker_that_is_not_one_fails_cleanly() {
         assert_eq!((r.status, code(&r)), (Status::Failed, "internal"), "{program}");
     }
 }
+
+/// The app may crash, or be ended by the system: nobody is left to kill the worker then.
+#[test]
+fn without_the_app_the_worker_ends_by_itself() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    for source in ["while true do end", "return (('a'):rep(5000)):find(('.-'):rep(5) .. 'b')"] {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_shellglow-script-worker"));
+        let mut worker = c.stdin(Stdio::piped()).stdout(Stdio::null()).spawn().unwrap();
+        let job = json!({ "t": "start", "job": { "source": source } }).to_string();
+        let mut to = worker.stdin.take().unwrap();
+        to.write_all(&u32::try_from(job.len()).unwrap().to_le_bytes()).unwrap();
+        to.write_all(job.as_bytes()).unwrap();
+        to.flush().unwrap();
+        std::thread::sleep(Duration::from_millis(500));
+        assert!(worker.try_wait().unwrap().is_none(), "it runs: {source}");
+        drop(to);
+        let end = Instant::now() + Duration::from_secs(10);
+        while worker.try_wait().unwrap().is_none() {
+            if Instant::now() > end {
+                worker.kill().unwrap();
+                panic!("still there: {source}");
+            }
+            std::thread::sleep(Duration::from_millis(20));
+        }
+    }
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn policy_holds_in_a_worker_too() {
+    let b = worker(Limits::default());
+    let set = |change: &dyn Fn(&mut shellglow_script::policy::ScriptPolicy)| {
+        let mut p = b.policy.lock().unwrap();
+        *p = Default::default();
+        p.require_process_isolation = true;
+        change(&mut p);
+    };
+    set(&|p| p.max_duration_secs = 1);
+    assert_eq!(b.lua("while true do end").await.status, Status::TimedOut);
+    set(&|p| p.max_output_kb = 1);
+    assert_eq!(code(&b.lua("while true do print(('x'):rep(100)) end").await), "limit.output");
+    set(&|p| p.max_memory_mb = 2);
+    assert_eq!(code(&b.lua("local s = 'x' while true do s = s .. s end").await), "limit.memory");
+    set(&|p| p.allow_remote_execution = false);
+    let src = "-- @permission sessions.connect\n-- @optional-permission sessions.execute\nlocal s = shellglow.sessions.connect('web01') local _, e = s:execute('id') return e.code";
+    let r = b.run(on(text(src), &["web01"])).await;
+    assert!(matches!(code(&r), "policy.denied") || r.result == Some(json!("policy.denied")), "{r:?}");
+    assert!(!b.world.log().iter().any(|l| l.contains("exec")), "{:?}", b.world.log());
+}

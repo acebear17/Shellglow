@@ -45,29 +45,87 @@ pub fn prompt_end(before: &str, device: bool) -> Option<usize> {
     PROMPT_ENDS.iter().filter_map(|end| before.find(end).map(|i| i + end.len())).min()
 }
 
-/// Whether the prompt asks for something the shell won't show: a password, a passphrase, a code.
+/// Words for a secret in English. Each counts only as a whole word: "pin" isn't part of "spinning".
+const SECRET_WORDS: &[&str] = &[
+    "password",
+    "passphrase",
+    "passcode",
+    "passwd",
+    "pin",
+    "secret",
+    "token",
+    "otp",
+    "verification",
+    "authenticator",
+    "mfa",
+    "2fa",
+    "passkey",
+];
+/// The same in other languages, and in more than one word. These count inside a longer word too, since many
+/// languages join or bend them. Where an accent may come as a character of its own, which the screen's text
+/// leaves out, the word is here without it as well.
+const SECRET_PARTS: &[&str] = &[
+    "one-time",
+    "api key",
+    "passwort",
+    "kennwort",
+    "mot de passe",
+    "phrase de passe",
+    "phrase secrète",
+    "contraseña",
+    "contrasena",
+    "contrasenya",
+    "palavra-passe",
+    "palavra passe",
+    "senha",
+    "wachtwoord",
+    "hasło",
+    "heslo",
+    "lösenord",
+    "losenord",
+    "adgangskode",
+    "kodeord",
+    "passord",
+    "salasana",
+    "parola",
+    "parolă",
+    "jelszó",
+    "jelszo",
+    "lozinka",
+    "geslo",
+    "пароль",
+    "парола",
+    "κωδικός",
+    "סיסמה",
+    "كلمة المرور",
+    "كلمة السر",
+    "パスワード",
+    "密码",
+    "密碼",
+    "암호",
+    "비밀번호",
+];
+
+/// Whether a line looks like a question for a secret: a password, a passphrase, a code. It goes by the words,
+/// in the languages above; nothing else tells, since a server doesn't say that it hides what is typed.
+pub fn secret_question(line: &str) -> bool {
+    let line = line.to_lowercase();
+    // Some programs show a mark for each letter typed so far.
+    let line = line.trim_end_matches(|c: char| c.is_whitespace() || "*•●∗".contains(c));
+    let asks = match line.chars().next_back() {
+        Some(':' | '：' | '?' | '？') => true,
+        // Also how a shell's prompt ends, which may hold one of the words as the name of a folder.
+        Some('>') => !line.contains(['\\', '/', '~', '@']),
+        _ => false,
+    };
+    asks && (line.split(|c: char| !c.is_alphanumeric()).any(|w| SECRET_WORDS.contains(&w))
+        || SECRET_PARTS.iter().any(|w| line.contains(w)))
+}
+
+/// Whether the prompt asks for something the shell won't show. Unlike [`secret_question`], only when it ends
+/// as no shell's own prompt does.
 pub fn asks_secret(prompt: &str) -> bool {
-    let p = prompt.trim_end().to_lowercase();
-    let words = [
-        "password",
-        "passphrase",
-        "passcode",
-        "passwd",
-        "pin",
-        "token",
-        "otp",
-        "verification code",
-        "secret",
-    ];
-    let ends = p.ends_with(':') || p.ends_with("):") || p.ends_with("]:");
-    ends && words.iter().any(|w| {
-        p.match_indices(w).any(|(i, _)| {
-            // A whole word, not a part of a longer one.
-            let before = p.get(..i).and_then(|s| s.chars().next_back());
-            let after = p.get(i + w.len()..).and_then(|s| s.chars().next());
-            !before.is_some_and(char::is_alphanumeric) && !after.is_some_and(char::is_alphanumeric)
-        })
-    })
+    prompt.trim_end().ends_with([':', '：']) && secret_question(prompt)
 }
 
 /// Read the line at the cursor. `quiet` is whether output stopped long enough to be at a prompt, `learned` the

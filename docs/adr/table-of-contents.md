@@ -54,3 +54,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0053](0053-transfers-scheduled-inside-the-app.md) | Transfers scheduled inside the app | Proposed |
 | [0054](0054-highlighting-profiles.md) | Highlighting profiles a person and an organisation can change | Proposed |
 | [0055](0055-native-text-editor-and-diff-viewer.md) | A native text editor, diff viewer and hex viewer, as crates of their own | Proposed |
+| [0056](0056-containing-the-script-worker.md) | Containing the script worker | Accepted |

@@ -28,12 +28,15 @@ use std::sync::Arc;
 use std::sync::atomic::Ordering;
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{OwnedSemaphorePermit, Semaphore, mpsc, oneshot};
 
 /// No message is larger than this. One longer ends the worker: it isn't ours any more.
 const MAX_FRAME: usize = 64 << 20;
 /// Requests a worker may have waiting at once.
 const MAX_WAITING: usize = 1024;
+/// Bytes of messages from one worker held at once: those not looked at yet, and the requests being carried out.
+/// At least one of the largest fits.
+const MAX_HELD: usize = 2 * MAX_FRAME;
 /// How long a stopped worker has to finish before it is killed.
 const GRACE: Duration = Duration::from_secs(2);
 
@@ -89,14 +92,20 @@ fn size(head: [u8; 4]) -> std::io::Result<usize> {
 
 // ---- the app's side ----
 
-async fn read_async<T: DeserializeOwned>(r: &mut (impl AsyncReadExt + Unpin)) -> std::io::Result<T> {
+/// A message, and its share of [`MAX_HELD`] until it is dealt with.
+type Held = (FromWorker, OwnedSemaphorePermit);
+
+async fn read_async(r: &mut (impl AsyncReadExt + Unpin), room: &Arc<Semaphore>) -> std::io::Result<Held> {
     let mut head = [0u8; 4];
     r.read_exact(&mut head).await?;
-    // Read as it arrives, so a length that promises a lot doesn't reserve it.
     let n = size(head)?;
+    // No room: the worker waits until something it asked for is done.
+    let share = u32::try_from(n).map_err(std::io::Error::other)?;
+    let share = room.clone().acquire_many_owned(share).await.map_err(std::io::Error::other)?;
+    // Read as it arrives, so a length that promises a lot doesn't reserve it.
     let mut body = Vec::new();
     r.take(n as u64).read_to_end(&mut body).await?;
-    Ok(serde_json::from_slice(&body)?)
+    Ok((serde_json::from_slice(&body)?, share))
 }
 
 /// Runs a job in a new worker process. Always ends: a worker that doesn't stop when told is killed.
@@ -107,6 +116,7 @@ pub async fn run(
     control: Arc<VmControl>,
 ) -> VmOutcome {
     let limit = Duration::from_millis(job.limits.max_duration_ms);
+    let begun = tokio::time::Instant::now();
     let failed = |m: String| VmOutcome::Failed { error: ScriptError::new(code::INTERNAL, m) };
     let mut c = tokio::process::Command::new(&cmd.program);
     // Nothing of the app's environment is passed on. Windows itself needs SystemRoot to load its libraries.
@@ -147,9 +157,10 @@ pub async fn run(
         }
     });
     // Bounded: a worker that talks faster than it is listened to waits.
-    let (tx, mut incoming) = mpsc::channel::<FromWorker>(256);
+    let (tx, mut incoming) = mpsc::channel::<Held>(256);
+    let room = Arc::new(Semaphore::new(MAX_HELD));
     let reader = tokio::spawn(async move {
-        while let Ok(m) = read_async::<FromWorker>(&mut stdout).await {
+        while let Ok(m) = read_async(&mut stdout, &room).await {
             if tx.send(m).await.is_err() {
                 break;
             }
@@ -159,6 +170,7 @@ pub async fn run(
 
     let mut calls: tokio::task::JoinSet<u64> = tokio::task::JoinSet::new();
     let mut open: HashMap<u64, tokio::task::AbortHandle> = HashMap::new();
+    let mut last_id = 0;
     let deadline = tokio::time::sleep(limit);
     tokio::pin!(deadline);
     let mut kill_at: Option<tokio::time::Instant> = None;
@@ -172,14 +184,16 @@ pub async fn run(
         tokio::select! {
             m = incoming.recv() => match m {
                 // Stopped, it begins nothing more, whatever the worker still asks for.
-                Some(FromWorker::Call { .. }) if control.is_stopped() => {}
-                Some(FromWorker::Call { id, request }) => {
-                    // A second call under an open id isn't anything our worker does.
-                    if calls.len() >= MAX_WAITING || open.contains_key(&id) {
+                Some((FromWorker::Call { .. }, _)) if control.is_stopped() => {}
+                Some((FromWorker::Call { id, request }, share)) => {
+                    // Our worker counts up. An id used before could be taken for the call that had it.
+                    if calls.len() >= MAX_WAITING || id <= last_id {
                         break None;
                     }
+                    last_id = id;
                     let (b, reply, c) = (broker.clone(), to_worker.clone(), control.clone());
                     let task = calls.spawn(async move {
+                        let _share = share;
                         let result = match c.reason() {
                             Some(why) => Err(why),
                             None => b.handle(request).await,
@@ -189,13 +203,13 @@ pub async fn run(
                     });
                     open.insert(id, task);
                 }
-                Some(FromWorker::Drop { id }) => {
+                Some((FromWorker::Drop { id }, _)) => {
                     if let Some(task) = open.remove(&id) {
                         task.abort();
                     }
                 }
-                Some(FromWorker::Event { event }) => broker.event(event),
-                Some(FromWorker::Done { outcome, usage }) => {
+                Some((FromWorker::Event { event }, _)) => broker.event(event),
+                Some((FromWorker::Done { outcome, usage }, _)) => {
                     control.instructions.store(usage.instructions, Ordering::Relaxed);
                     control.peak_memory.store(usage.peak_memory_bytes, Ordering::Relaxed);
                     control.calls.store(usage.calls, Ordering::Relaxed);
@@ -234,8 +248,11 @@ pub async fn run(
     // Why it was stopped is the app's to say, never the worker's.
     match (control.reason(), done) {
         (Some(r), _) => crate::vm::outcome_of(r),
-        (None, Some(o)) => o,
-        (None, None) => failed("the script's process ended unexpectedly".into()),
+        // The worker keeps the time too, and may notice first that it is up.
+        (None, Some(VmOutcome::TimedOut)) if begun.elapsed() >= limit => VmOutcome::TimedOut,
+        (None, Some(o @ (VmOutcome::Completed { .. } | VmOutcome::Failed { .. }))) => o,
+        // It wasn't told to stop, or it isn't there any more.
+        (None, _) => failed("the script's process ended unexpectedly".into()),
     }
 }
 
