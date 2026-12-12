@@ -56,7 +56,8 @@ jobs:
           - { name: debian, os: ubuntu-latest, image: "debian:stable", setup: "apt-get update && apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
           - { name: fedora, os: ubuntu-latest, image: "fedora:latest", setup: "dnf install -y tar gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
     name: ${{ matrix.name }}
-    timeout-minutes: 40
+    # Enough for Windows without a cache.
+    timeout-minutes: 60
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     defaults: { run: { shell: bash } }
@@ -71,10 +72,13 @@ jobs:
         run: ${{ matrix.setup }}
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: rustup component add rustfmt clippy
-      # Compiled dependencies are kept between runs, one cache per platform and job. Only main saves them (they
-      # fill most of the 10 GB GitHub keeps); every pull request starts from main's.
+      # Compiled dependencies are kept between runs, one cache per platform and job. Only main saves them;
+      # every pull request starts from main's. All of them together must stay well under the 10 GB GitHub keeps:
+      # past that it drops some, and a job without its cache takes over twice as long (Windows: 40 minutes, not
+      # 15). So the short jobs (i18n, openssh) keep none. Check with `gh cache list` before adding one. What is
+      # left over from older dependencies adds up too: a new prefix-key, in both jobs, starts afresh.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { key: "${{ matrix.name }}", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { prefix-key: v1-rust, key: "${{ matrix.name }}", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       # These read only the source, so one platform is enough.
       - if: matrix.name == 'debian'
         run: cargo fmt --check
@@ -128,7 +132,7 @@ jobs:
         run: ${{ matrix.setup }}
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { key: "${{ matrix.name }}-performance", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
+        with: { prefix-key: v1-rust, key: "${{ matrix.name }}-performance", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       # Budgets (ADR 0004 #1): a pull request is compared with the commit it starts from, both built and measured
       # on this machine; more than 5 % worse fails. Hosted machines differ too much to compare across them.
       - if: github.event_name == 'pull_request'
@@ -152,6 +156,9 @@ jobs:
             cat "$2"
           }
           build "$PWD" "$RUNNER_TEMP/programs"
+          # The budget gate too, with both packages named: for shellglow-core alone its dependencies get other
+          # features, and cargo would build them and core a second time.
+          cargo build --locked --release -p shellglow-core -p shellglow-ui --example budget_gate
           if [ -d base ]; then
             # Beside the checkout, not inside it, so that it takes no settings from the change. It starts from a
             # copy of what was just built, which spares building every dependency again. The workspace's own
@@ -181,7 +188,7 @@ jobs:
           done
           if [ -d ../base ] && [ -z "$args" ]; then echo "the base gave no results"; exit 1; fi
           # shellcheck disable=SC2086 # one word per argument
-          cargo run --locked --release -p shellglow-core --example budget_gate -- $args \
+          target/release/examples/budget_gate $args \
             target/budgets/head/run-*/"$SHELLGLOW_BUDGET_NAME.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
@@ -204,8 +211,6 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       # The translation tests themselves run with every other test; this compares the template with the window.
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - run: cargo install --locked slint-tr-extractor --version 1.19.1
       - run: command -v msgcat || { sudo apt-get update -qq && sudo apt-get install -y -qq gettext; }
       # Every entry whole, in both: its context, its words however they are wrapped (and their plural) and the note
@@ -229,8 +234,6 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - name: start the OpenSSH server
         run: |
           mkdir -p "$RUNNER_TEMP/job"

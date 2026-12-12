@@ -525,7 +525,12 @@ fn reading_again_keeps_the_limits_and_the_reading_only() {
 fn typing_without_a_rest_is_kept_too() {
     let dir = folder("recovery-typing");
     let store = Arc::new(RecoveryStore::new(dir.clone()));
-    let o = SessionOptions { recovery: Some(store.clone()), ..options() };
+    let o = SessionOptions {
+        recovery: Some(store.clone()),
+        // More than the rest after which a copy is kept anyway (2 s), so only this limit can make one below.
+        recover_at_most: Duration::from_secs(3),
+        ..options()
+    };
     let slow = Arc::new(Slow(MemoryProvider::new("a.txt", "a\n"), Duration::from_millis(50)));
     let mut s = opened(slow, o);
     s.type_text("x");
@@ -543,7 +548,7 @@ fn typing_without_a_rest_is_kept_too() {
     // Never resting doesn't put it off for ever.
     let from = Instant::now();
     while !store.list().first().is_some_and(|e| store.read(e).is_ok_and(|t| t.contains("zz"))) {
-        assert!(from.elapsed() < Duration::from_secs(40), "no copy while typing goes on");
+        assert!(from.elapsed() < Duration::from_secs(30), "no copy while typing goes on");
         s.type_text("z");
         s.pump();
         std::thread::sleep(Duration::from_millis(100));
