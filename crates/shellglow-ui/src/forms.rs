@@ -3,6 +3,7 @@
 
 use crate::HostForm;
 use crate::ui::{Ui, strings};
+use shellglow_core::engine::host_keys;
 use shellglow_core::model::{Group, Host, Id, Identity, Key, Options, Protocol, Proxy, Serial, Snippet};
 use shellglow_core::secret::{Secret, SecretRef};
 use shellglow_core::{Error, hosts};
@@ -12,6 +13,23 @@ const TONES: [&str; 5] = ["", "amber", "teal", "red", "grey"];
 const RULES: [&str; 7] = ["", "none", "standard", "shell", "network", "log", "sql"];
 const PARITY: [&str; 3] = ["none", "odd", "even"];
 const FLOW: [&str; 3] = ["none", "software", "hardware"];
+const DESK_CLIENTS: [&str; 2] = ["embedded", "system"];
+
+/// A remote desktop host's two lists of its own, as the editor shows them after "As Settings say": its
+/// colours, and its quality (RDP) or encoding (VNC). Each with the key it is kept under.
+type DeskList = (&'static str, &'static [&'static str]);
+fn desk_lists(p: Protocol) -> (DeskList, DeskList) {
+    match p {
+        Protocol::Rdp => (
+            (host_keys::RDP_COLOR_DEPTH, &["32", "24", "16"]),
+            (host_keys::RDP_QUALITY, &["best", "balanced", "low"]),
+        ),
+        _ => (
+            (host_keys::VNC_COLOR_DEPTH, &["true", "high", "low"]),
+            (host_keys::VNC_ENCODING, &["auto", "zrle", "trle", "hextile", "zlib", "raw"]),
+        ),
+    }
+}
 
 fn pick<T: Clone>(v: &[Option<T>], i: i32) -> Option<T> {
     v.get(i.max(0) as usize).cloned().flatten()
@@ -191,8 +209,17 @@ impl Ui {
         let (ea, eb) = match h.protocol {
             Protocol::Ftp => (ext("security"), String::new()),
             Protocol::S3 => (ext("region"), ext("bucket")),
+            Protocol::Rdp => (ext(host_keys::DOMAIN), String::new()),
             _ => Default::default(),
         };
+        // A remote desktop's own choices: the first of each list leaves it to Settings.
+        let own = |key: &str, values: &[&str]| {
+            values.iter().position(|v| *v == ext(key)).map_or(0, |i| i as i32 + 1)
+        };
+        let (colors, quality) = desk_lists(h.protocol);
+        let desk_colors = own(colors.0, colors.1);
+        let desk_quality = own(quality.0, quality.1);
+        let desk_client = own(host_keys::CLIENT, &DESK_CLIENTS);
         let reference = match &o.password {
             Some(SecretRef::Vault(_) | SecretRef::Ask) | None => String::new(),
             Some(r) => r.to_string(),
@@ -252,6 +279,11 @@ impl Ui {
                 extra_a: ea.into(),
                 extra_b: eb.into(),
                 is_group,
+                desk_client,
+                desk_size: ext(host_keys::RESOLUTION).into(),
+                desk_colors,
+                desk_quality,
+                desk_monitors: ext(host_keys::ALL_MONITORS) == "true",
             }
         };
         let turn = {
@@ -415,6 +447,29 @@ impl Ui {
             Protocol::S3 => {
                 h.extra.insert("region".into(), f.extra_a.as_str().into());
                 h.extra.insert("bucket".into(), f.extra_b.as_str().into());
+            }
+            Protocol::Rdp | Protocol::Vnc => {
+                // Each is kept only when the host chooses for itself: left out, Settings decide.
+                let mut keep = |key: &str, value: &str| match value.trim() {
+                    "" => drop(h.extra.remove(key)),
+                    v => drop(h.extra.insert(key.into(), v.into())),
+                };
+                let chosen = |values: &[&'static str], i: i32| {
+                    usize::try_from(i - 1).ok().and_then(|i| values.get(i).copied())
+                };
+                let size = f.desk_size.to_lowercase().replace(' ', "").replace('×', "x");
+                if !size.is_empty() && shellglow_core::desktop::parse_resolution(&size).is_none() {
+                    return a.set_form_problem(self.say("desk-size-wrong", "", "").into());
+                }
+                let (colors, quality) = desk_lists(h.protocol);
+                keep(host_keys::CLIENT, chosen(&DESK_CLIENTS, f.desk_client).unwrap_or(""));
+                keep(host_keys::RESOLUTION, &size);
+                keep(colors.0, chosen(colors.1, f.desk_colors).unwrap_or(""));
+                keep(quality.0, chosen(quality.1, f.desk_quality).unwrap_or(""));
+                if h.protocol == Protocol::Rdp {
+                    keep(host_keys::DOMAIN, f.extra_a.as_str());
+                    keep(host_keys::ALL_MONITORS, if f.desk_monitors { "true" } else { "" });
+                }
             }
             _ => {}
         }

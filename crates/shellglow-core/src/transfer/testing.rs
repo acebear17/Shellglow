@@ -318,6 +318,25 @@ impl FileSystem for MemFs {
     }
 }
 
+/// The certificate [`test_tls_acceptor`] shows, for "localhost".
+#[cfg(test)]
+const TEST_CERT: &str = "MIIBkjCCATigAwIBAgIUBSyt+y5JBzZ3wFwW9xg5jJUCzLswCgYIKoZIzj0EAwIw\
+    FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIwMzAwMzgxOFoYDzIxMjYxMTA5\
+    MDAzODE4WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO\
+    PQMBBwNCAATfjdNtqZFWZvS7N3OReT9aXdCcVf5xURVpxzDZbyeoJMeUVHGIcC0r\
+    aaSdVe5lFLKrfwQ0JIK1JHz0eZJnbLApo2YwZDAdBgNVHQ4EFgQUE7yPPfeaK1Qf\
+    ZkQGt5WUWvarvOEwHwYDVR0jBBgwFoAUE7yPPfeaK1QfZkQGt5WUWvarvOEwFAYD\
+    VR0RBA0wC4IJbG9jYWxob3N0MAwGA1UdEwEB/wQCMAAwCgYIKoZIzj0EAwIDSAAw\
+    RQIgJPkBHZ4AulO+5XrWcHWZIzbhBAAqcxzQpNE07gW19icCIQDJfWWUkd6uAB/Q\
+    ZtMIR/A04l0/UCiH/3zS0+bjaR32Sg==";
+
+/// That certificate as it travels (DER).
+#[cfg(test)]
+pub(crate) fn test_certificate() -> Vec<u8> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.decode(TEST_CERT).unwrap()
+}
+
 /// A throwaway TLS identity for "localhost", used only by in-process test servers.
 #[cfg(test)]
 pub(crate) fn test_tls_acceptor() -> tokio_rustls::TlsAcceptor {
@@ -327,22 +346,13 @@ pub(crate) fn test_tls_acceptor() -> tokio_rustls::TlsAcceptor {
     const KEY: &str = "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgHh49eyn4aD1SD6kX\
         7i6hGNIyHnmawZYzIw2YCU9g+lOhRANCAATfjdNtqZFWZvS7N3OReT9aXdCcVf5x\
         URVpxzDZbyeoJMeUVHGIcC0raaSdVe5lFLKrfwQ0JIK1JHz0eZJnbLAp";
-    const CERT: &str = "MIIBkjCCATigAwIBAgIUBSyt+y5JBzZ3wFwW9xg5jJUCzLswCgYIKoZIzj0EAwIw\
-        FDESMBAGA1UEAwwJbG9jYWxob3N0MCAXDTI2MTIwMzAwMzgxOFoYDzIxMjYxMTA5\
-        MDAzODE4WjAUMRIwEAYDVQQDDAlsb2NhbGhvc3QwWTATBgcqhkjOPQIBBggqhkjO\
-        PQMBBwNCAATfjdNtqZFWZvS7N3OReT9aXdCcVf5xURVpxzDZbyeoJMeUVHGIcC0r\
-        aaSdVe5lFLKrfwQ0JIK1JHz0eZJnbLApo2YwZDAdBgNVHQ4EFgQUE7yPPfeaK1Qf\
-        ZkQGt5WUWvarvOEwHwYDVR0jBBgwFoAUE7yPPfeaK1QfZkQGt5WUWvarvOEwFAYD\
-        VR0RBA0wC4IJbG9jYWxob3N0MAwGA1UdEwEB/wQCMAAwCgYIKoZIzj0EAwIDSAAw\
-        RQIgJPkBHZ4AulO+5XrWcHWZIzbhBAAqcxzQpNE07gW19icCIQDJfWWUkd6uAB/Q\
-        ZtMIR/A04l0/UCiH/3zS0+bjaR32Sg==";
     let decode = |s: &str| base64::engine::general_purpose::STANDARD.decode(s).unwrap();
     let config = ServerConfig::builder_with_provider(std::sync::Arc::new(ring::default_provider()))
         .with_safe_default_protocol_versions()
         .unwrap()
         .with_no_client_auth()
         .with_single_cert(
-            vec![CertificateDer::from(decode(CERT))],
+            vec![CertificateDer::from(test_certificate())],
             PrivateKeyDer::Pkcs8(PrivatePkcs8KeyDer::from(decode(KEY))),
         )
         .unwrap();

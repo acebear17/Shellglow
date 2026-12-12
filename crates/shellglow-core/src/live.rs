@@ -33,6 +33,8 @@ pub enum Notice {
     Assist,
     State(State),
     Term(TermEvent),
+    /// A remote desktop copied text: [`crate::desktop::Desktop::take_copied`] has it.
+    Clipboard,
 }
 
 /// Tells the owner of a session (by id) what happened.

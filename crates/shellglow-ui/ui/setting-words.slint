@@ -113,6 +113,60 @@ export global SettingWords {
         if (text == "Shows processor, memory, disk and network use of the connected host.") { return @tr("Shows processor, memory, disk and network use of the connected host."); }
         if (text == "Monitoring interval (seconds)") { return @tr("Monitoring interval (seconds)"); }
         if (text == "How often remote monitoring figures are refreshed. Left alone, a little over once a second.") { return @tr("How often remote monitoring figures are refreshed. Left alone, a little over once a second."); }
+        if (text == "Remote desktops") { return @tr("Remote desktops"); }
+        if (text == "Open RDP and VNC in") { return @tr("Open RDP and VNC in"); }
+        if (text == "Where remote desktops open: in a tab, with Shellglow's own client, or in the system's program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself.") { return @tr("Where remote desktops open: in a tab, with Shellglow's own client, or in the system's program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself."); }
+        if (text == "In a Shellglow tab") { return @tr("In a Shellglow tab"); }
+        if (text == "The system's program") { return @tr("The system's program"); }
+        if (text == "Require encryption") { return @tr("Require encryption"); }
+        if (text == "Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC.") { return @tr("Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC."); }
+        if (text == "Require sign-in before the session (NLA)") { return @tr("Require sign-in before the session (NLA)"); }
+        if (text == "Refuses RDP servers that only sign in on their own screen, after the session has started.") { return @tr("Refuses RDP servers that only sign in on their own screen, after the session has started."); }
+        if (text == "Only certificates this computer trusts") { return @tr("Only certificates this computer trusts"); }
+        if (text == "Refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it.") { return @tr("Refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it."); }
+        if (text == "Clipboard with remote desktops") { return @tr("Clipboard with remote desktops"); }
+        if (text == "Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures.") { return @tr("Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures."); }
+        if (text == "To the remote computer") { return @tr("To the remote computer"); }
+        if (text == "From the remote computer") { return @tr("From the remote computer"); }
+        if (text == "Both ways") { return @tr("Both ways"); }
+        if (text == "Show the remote screen") { return @tr("Show the remote screen"); }
+        if (text == "How a remote screen is shown when it isn't the size of its pane.") { return @tr("How a remote screen is shown when it isn't the size of its pane."); }
+        if (text == "Fit the pane") { return @tr("Fit the pane"); }
+        if (text == "Actual size") { return @tr("Actual size"); }
+        if (text == "Stretch to fill") { return @tr("Stretch to fill"); }
+        if (text == "Remote screen size") { return @tr("Remote screen size"); }
+        if (text == "window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080.") { return @tr("window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080."); }
+        if (text == "Reconnect remote desktops automatically") { return @tr("Reconnect remote desktops automatically"); }
+        if (text == "Connects again when a remote desktop's connection drops, waiting longer after each try.") { return @tr("Connects again when a remote desktop's connection drops, waiting longer after each try."); }
+        if (text == "Remote desktop connection timeout") { return @tr("Remote desktop connection timeout"); }
+        if (text == "How many seconds each step of connecting to a remote desktop may take.") { return @tr("How many seconds each step of connecting to a remote desktop may take."); }
+        if (text == "Ask before closing a connected desktop") { return @tr("Ask before closing a connected desktop"); }
+        if (text == "Asks before a tab or pane with a connected remote desktop is closed.") { return @tr("Asks before a tab or pane with a connected remote desktop is closed."); }
+        if (text == "Keep the Windows key on this computer") { return @tr("Keep the Windows key on this computer"); }
+        if (text == "The Windows (or Super) key acts on this computer instead of being sent to the remote desktop.") { return @tr("The Windows (or Super) key acts on this computer instead of being sent to the remote desktop."); }
+        if (text == "RDP colours") { return @tr("RDP colours"); }
+        if (text == "How many colours an RDP server is asked for. Fewer needs less of the network.") { return @tr("How many colours an RDP server is asked for. Fewer needs less of the network."); }
+        if (text == "32-bit") { return @tr("32-bit"); }
+        if (text == "24-bit") { return @tr("24-bit"); }
+        if (text == "16-bit") { return @tr("16-bit"); }
+        if (text == "RDP quality") { return @tr("RDP quality"); }
+        if (text == "What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth.") { return @tr("What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth."); }
+        if (text == "Best") { return @tr("Best"); }
+        if (text == "Balanced") { return @tr("Balanced"); }
+        if (text == "Low bandwidth") { return @tr("Low bandwidth"); }
+        if (text == "VNC colours") { return @tr("VNC colours"); }
+        if (text == "How many colours a VNC server is asked for. Fewer needs less of the network.") { return @tr("How many colours a VNC server is asked for. Fewer needs less of the network."); }
+        if (text == "Millions of colours") { return @tr("Millions of colours"); }
+        if (text == "Thousands of colours") { return @tr("Thousands of colours"); }
+        if (text == "256 colours") { return @tr("256 colours"); }
+        if (text == "VNC encoding") { return @tr("VNC encoding"); }
+        if (text == "The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network.") { return @tr("The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network."); }
+        if (text == "Automatic") { return @tr("Automatic"); }
+        if (text == "ZRLE") { return @tr("ZRLE"); }
+        if (text == "TRLE") { return @tr("TRLE"); }
+        if (text == "Hextile") { return @tr("Hextile"); }
+        if (text == "Zlib") { return @tr("Zlib"); }
+        if (text == "Raw") { return @tr("Raw"); }
         if (text == "File transfer") { return @tr("File transfer"); }
         if (text == "Parallel transfers") { return @tr("Parallel transfers"); }
         if (text == "How many files are transferred at the same time.") { return @tr("How many files are transferred at the same time."); }

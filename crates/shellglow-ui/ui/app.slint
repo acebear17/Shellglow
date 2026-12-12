@@ -714,7 +714,8 @@ export component TabWindow inherits Window {
         VerticalLayout {
             Rectangle {
                 visible: !Api.locked;
-                height: Theme.h4;
+                height: Api.fullscreen ? 0px : Theme.h4;
+                clip: true;
                 background: Theme.panel;
                 Grip { }
                 Rectangle { y: parent.height - 1px; height: Theme.edge; background: Theme.line; }
@@ -754,57 +755,6 @@ export component TabWindow inherits Window {
             HorizontalLayout {
                 alignment: center;
                 Button { text: @tr("Show the main window"); primary: true; clicked => { Api.window-do("main"); } }
-            }
-        }
-    }
-}
-
-// A remote screen, in a window of its own.
-export component ScreenWindow inherits Window {
-    in property <string> name;
-    in property <image> picture;
-    in property <bool> locked;
-    callback key(string, bool);
-    callback pointer(float, float, int, int);
-    callback wheel(float, float, bool);
-    callback show-main();
-    title: @tr("Screen of {}", root.name);
-    background: Theme.ground;
-    preferred-width: max(480px, min(1400px, picture.width * 1px));
-    preferred-height: max(320px, min(900px, picture.height * 1px));
-    property <float> fit: picture.width > 0 ? min(root.width / (picture.width * 1px), root.height / (picture.height * 1px)) : 1;
-    forward-focus: keys;
-    keys := FocusScope {
-        key-pressed(e) => {
-            if (!root.locked) { root.key(e.text, true); }
-            else if (e.text == Key.Return || e.text == " ") { root.show-main(); }
-            accept
-        }
-        key-released(e) => { if (!root.locked) { root.key(e.text, false); } accept }
-        if !root.locked : Image {
-            x: (parent.width - self.width) / 2;
-            y: (parent.height - self.height) / 2;
-            width: root.picture.width * 1px * root.fit;
-            height: root.picture.height * 1px * root.fit;
-            source: root.picture;
-            image-fit: fill;
-            t := TouchArea {
-                pointer-event(e) => {
-                    keys.focus();
-                    root.pointer(self.mouse-x / 1px / root.fit, self.mouse-y / 1px / root.fit,
-                        e.button == PointerEventButton.left ? 0 : e.button == PointerEventButton.middle ? 1 : e.button == PointerEventButton.right ? 2 : 3,
-                        e.kind == PointerEventKind.down ? 0 : e.kind == PointerEventKind.up ? 1 : 2);
-                }
-                scroll-event(e) => { root.wheel(self.mouse-x / 1px / root.fit, self.mouse-y / 1px / root.fit, e.delta-y > 0); accept }
-            }
-        }
-        if root.locked : VerticalLayout {
-            alignment: center;
-            spacing: Theme.s3;
-            Label { text: @tr("Shellglow is locked"); horizontal-alignment: center; }
-            HorizontalLayout {
-                alignment: center;
-                Button { text: @tr("Show the main window"); primary: true; clicked => { root.show-main(); } }
             }
         }
     }
@@ -852,7 +802,8 @@ export component App inherits Window {
             rail := Rectangle {
                 // Words beside the icons only when the window has room for them.
                 property <bool> wide: Api.rail-open && Api.win-width >= 900px * Theme.scale;
-                width: self.wide ? Theme.rail : 54px * Theme.scale;
+                width: Api.fullscreen ? 0px : self.wide ? Theme.rail : 54px * Theme.scale;
+                clip: true;
                 background: Theme.panel;
                 Rectangle { x: parent.width - 1px; width: Theme.edge; background: Theme.line; }
                 VerticalLayout {
@@ -909,7 +860,8 @@ export component App inherits Window {
             VerticalLayout {
                 // Tabs and the palette
                 Rectangle {
-                    height: Theme.h4;
+                    height: Api.fullscreen ? 0px : Theme.h4;
+                    clip: true;
                     background: Theme.panel;
                     Grip { }
                     Rectangle { y: parent.height - 1px; height: Theme.edge; background: Theme.line; }

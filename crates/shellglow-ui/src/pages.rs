@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Forwarding, snippets, keys, logs, tools, AI access, settings and remote screens.
+//! Forwarding, snippets, keys, logs, tools, AI access and settings.
 
 use crate::sides::date;
 use crate::ui::{Ui, model, strings};
@@ -3278,38 +3278,6 @@ impl Ui {
             },
             |ui, p| ui.toast(&ui.say("exported", &p.to_string_lossy(), ""), 0),
         );
-    }
-
-    // ---- remote screens ----
-
-    /// Show a VNC screen in a window of its own.
-    pub fn open_screen(&self, id: &str) {
-        let (core, id) = (self.core.clone(), id.to_string());
-        let title = core.host(&id).map(|h| h.label).unwrap_or_default();
-        self.attempt(async move { core.open_vnc(&id).await }, move |ui, (s, events)| {
-            // In the open, the person decides before anything is seen or typed; Cancel ends the session.
-            let note = match s.exposure() {
-                shellglow_core::vnc::Exposure::Encrypted => {
-                    return crate::screen::show(ui, &title, s, events);
-                }
-                shellglow_core::vnc::Exposure::Plain => ui.say("vnc-plain", "", ""),
-                shellglow_core::vnc::Exposure::PlainWithPassword => ui.say("vnc-plain-password", "", ""),
-            };
-            ui.prompt(
-                &ui.say("vnc-plain-title", &title, ""),
-                &note,
-                None,
-                &ui.say("continue", "", ""),
-                true,
-                Box::new(move |ui, yes, _| {
-                    if yes {
-                        crate::screen::show(ui, &title, s, events);
-                    } else {
-                        s.close();
-                    }
-                }),
-            );
-        });
     }
 
     /// Make a first look worth having: only for pictures of the program.

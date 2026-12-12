@@ -409,6 +409,26 @@ export component HostSheet inherits Rectangle {
                         Field { label: @tr("Region"); text <=> Api.form.extra-a; placeholder: "us-east-1"; accepted => { Api.save-form(); } }
                         Field { label: @tr("Bucket"); text <=> Api.form.extra-b; placeholder: @tr("All"); accepted => { Api.save-form(); } }
                     }
+                    if (root.p == 10 || root.p == 11) && !Api.form.is-group : VerticalLayout {
+                        spacing: Theme.s2;
+                        HorizontalLayout {
+                            spacing: Theme.s2;
+                            Choice { label: @tr("Open in"); options: [@tr("As Settings say"), @tr("A Shellglow tab"), @tr("The system's program")]; index <=> Api.form.desk-client; }
+                            Field { label: @tr("Remote screen size"); text <=> Api.form.desk-size; placeholder: @tr("As Settings say, or 1920x1080"); accepted => { Api.save-form(); } }
+                        }
+                        if root.p == 11 : HorizontalLayout {
+                            spacing: Theme.s2;
+                            Field { label: @tr("Domain"); text <=> Api.form.extra-a; placeholder: @tr("None: an account of that computer"); accepted => { Api.save-form(); } }
+                            Choice { label: @tr("Colours"); options: [@tr("As Settings say"), @tr("32-bit"), @tr("24-bit"), @tr("16-bit")]; index <=> Api.form.desk-colors; }
+                            Choice { label: @tr("Quality"); options: [@tr("As Settings say"), @tr("Best"), @tr("Balanced"), @tr("Low bandwidth")]; index <=> Api.form.desk-quality; }
+                        }
+                        if root.p == 11 && Api.form.desk-client == 2 : Toggle { text: @tr("Use every monitor of this computer"); value: Api.form.desk-monitors; changed(v) => { Api.form.desk-monitors = v; } }
+                        if root.p == 10 : HorizontalLayout {
+                            spacing: Theme.s2;
+                            Choice { label: @tr("Colours"); options: [@tr("As Settings say"), @tr("Millions of colours"), @tr("Thousands of colours"), @tr("256 colours")]; index <=> Api.form.desk-colors; }
+                            Choice { label: @tr("Encoding"); options: [@tr("As Settings say"), @tr("Automatic"), "ZRLE", "TRLE", "Hextile", "Zlib", "Raw"]; index <=> Api.form.desk-quality; }
+                        }
+                    }
                     if !Api.form.is-group : Field { label: @tr("Tags"); text <=> Api.form.tags; placeholder: @tr("prod, web"); accepted => { Api.save-form(); } }
                     Section {
                         title: @tr("Getting there");

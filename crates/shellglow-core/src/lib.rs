@@ -8,6 +8,7 @@ pub mod assist;
 pub mod assistants;
 pub mod cli;
 pub mod crash;
+pub mod desktop;
 pub mod engine;
 pub mod error;
 pub mod export;

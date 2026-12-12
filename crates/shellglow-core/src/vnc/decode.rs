@@ -13,10 +13,83 @@ pub(super) const ZLIB: i32 = 6;
 pub(super) const TRLE: i32 = 15;
 pub(super) const ZRLE: i32 = 16;
 pub(super) const DESKTOP_SIZE: i32 = -223;
+/// The size of the screen, with the screens it is made of; a server that sends it can be asked for a new size.
+pub(super) const EXTENDED_DESKTOP_SIZE: i32 = -308;
 pub(super) const LAST_RECT: i32 = -224;
 pub(super) const CURSOR: i32 = -239;
 
 pub(super) type Pixel = [u8; 4];
+
+/// How many colours the server is asked to send. Fewer bits per pixel is less to send over a slow line.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Depth {
+    /// 24 bits of colour in 32-bit pixels: every colour.
+    #[default]
+    True,
+    /// 16 bits: 65,536 colours.
+    High,
+    /// 8 bits: 256 colours.
+    Low,
+}
+
+impl Depth {
+    /// As settings name it; anything unknown is every colour.
+    pub fn from_setting(text: &str) -> Self {
+        match text {
+            "high" | "16" => Self::High,
+            "low" | "8" => Self::Low,
+            _ => Self::True,
+        }
+    }
+    /// The bytes of one pixel.
+    pub(super) fn bytes(self) -> usize {
+        match self {
+            Self::True => 4,
+            Self::High => 2,
+            Self::Low => 1,
+        }
+    }
+    /// The bytes of one pixel where the protocol leaves out the unused one.
+    fn compact(self) -> usize {
+        match self {
+            Self::True => 3,
+            Self::High => 2,
+            Self::Low => 1,
+        }
+    }
+    /// The pixel format to ask the server for: little-endian true colour, red lowest where there is room.
+    pub(super) fn format(self) -> [u8; 16] {
+        match self {
+            Self::True => [32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 0, 8, 16, 0, 0, 0],
+            Self::High => [16, 16, 0, 1, 0, 31, 0, 63, 0, 31, 11, 5, 0, 0, 0, 0],
+            Self::Low => [8, 8, 0, 1, 0, 7, 0, 7, 0, 3, 0, 3, 6, 0, 0, 0],
+        }
+    }
+    /// One pixel as the server sends it (`bytes` or `compact` long) made red, green, blue, opaque.
+    fn pixel(self, p: &[u8]) -> Pixel {
+        match (self, p) {
+            (Self::True, [red, green, blue, ..]) => [*red, *green, *blue, 255],
+            (Self::High, [low, high, ..]) => {
+                let v = u16::from_le_bytes([*low, *high]);
+                let wide =
+                    |v: u16, max: u16| ((u32::from(v) * 255 + u32::from(max) / 2) / u32::from(max)) as u8;
+                [wide(v >> 11, 31), wide((v >> 5) & 63, 63), wide(v & 31, 31), 255]
+            }
+            (Self::Low, [v, ..]) => {
+                let wide =
+                    |v: u8, max: u8| ((u16::from(v) * 255 + u16::from(max) / 2) / u16::from(max)) as u8;
+                [wide(v & 7, 7), wide((v >> 3) & 7, 7), wide(v >> 6, 3), 255]
+            }
+            _ => [0, 0, 0, 255],
+        }
+    }
+    /// Whole pixels as the server sends them, made RGBA into `out`.
+    fn expand(self, from: &[u8], out: &mut [u8]) {
+        for (source, target) in from.chunks_exact(self.bytes()).zip(out.as_chunks_mut::<4>().0) {
+            *target = self.pixel(source);
+        }
+    }
+}
 
 fn bad(what: &str) -> Error {
     Error::Protocol(format!("the server sent a broken picture ({what})"))
@@ -69,34 +142,32 @@ impl Canvas {
     }
 }
 
-async fn pixel(r: &mut (impl AsyncRead + Unpin)) -> Result<Pixel> {
+async fn pixel(r: &mut (impl AsyncRead + Unpin), depth: Depth) -> Result<Pixel> {
     let mut p = [0; 4];
-    r.read_exact(&mut p).await?;
-    p[3] = 255;
-    Ok(p)
+    let p = p.get_mut(..depth.bytes()).unwrap_or_default();
+    r.read_exact(p).await?;
+    Ok(depth.pixel(p))
 }
 
 /// A pixel without its unused byte.
-async fn short_pixel(r: &mut (impl AsyncRead + Unpin)) -> Result<Pixel> {
+async fn short_pixel(r: &mut (impl AsyncRead + Unpin), depth: Depth) -> Result<Pixel> {
     let mut p = [0; 3];
-    r.read_exact(&mut p).await?;
-    Ok(opaque(p))
-}
-
-fn opaque([red, green, blue]: [u8; 3]) -> Pixel {
-    [red, green, blue, 255]
+    let p = p.get_mut(..depth.compact()).unwrap_or_default();
+    r.read_exact(p).await?;
+    Ok(depth.pixel(p))
 }
 
 /// `count` pixels without their unused byte, read at once.
 async fn short_pixels(
     r: &mut (impl AsyncRead + Unpin),
+    depth: Depth,
     bytes: &mut Vec<u8>,
     count: usize,
     into: &mut Vec<Pixel>,
 ) -> Result<()> {
-    bytes.resize(count * 3, 0);
+    bytes.resize(count * depth.compact(), 0);
     r.read_exact(bytes).await?;
-    into.extend(bytes.as_chunks::<3>().0.iter().map(|p| opaque(*p)));
+    into.extend(bytes.chunks_exact(depth.compact()).map(|p| depth.pixel(p)));
     Ok(())
 }
 
@@ -112,11 +183,21 @@ pub(super) struct Decoder {
     zrle: Decompress,
     /// The memory of the last canvas, for the next.
     spare: Vec<u8>,
+    /// The pixels the server was asked for.
+    depth: Depth,
+    /// Pixels as they came, before they are made RGBA: only for depths below every colour.
+    scratch: Vec<u8>,
 }
 
 impl Decoder {
-    pub fn new() -> Self {
-        Self { zlib: Decompress::new(true), zrle: Decompress::new(true), spare: Vec::new() }
+    pub fn new(depth: Depth) -> Self {
+        Self {
+            zlib: Decompress::new(true),
+            zrle: Decompress::new(true),
+            spare: Vec::new(),
+            depth,
+            scratch: Vec::new(),
+        }
     }
 
     /// Reads one rectangle and draws it; the caller has checked that its size is sensible.
@@ -130,7 +211,7 @@ impl Decoder {
     ) -> Result<()> {
         if encoding == RRE {
             // Painted part by part: one colour over most of it needs no picture of its own.
-            return rre(r, width, height, paint).await;
+            return rre(r, self.depth, width, height, paint).await;
         }
         if !matches!(encoding, RAW | HEXTILE | ZLIB | TRLE | ZRLE) {
             return Err(Error::Unsupported(format!("picture encoding {encoding}")));
@@ -151,29 +232,40 @@ impl Decoder {
         canvas: &mut Canvas,
     ) -> Result<()> {
         let (width, height) = (canvas.width, canvas.height);
+        let depth = self.depth;
         match encoding {
-            RAW => {
+            RAW if depth == Depth::True => {
                 r.read_exact(&mut canvas.data).await?;
                 make_opaque(&mut canvas.data);
             }
-            HEXTILE => hextile(r, canvas).await?,
+            RAW => {
+                self.scratch.resize(width * height * depth.bytes(), 0);
+                r.read_exact(&mut self.scratch).await?;
+                depth.expand(&self.scratch, &mut canvas.data);
+            }
+            HEXTILE => hextile(r, depth, canvas).await?,
             ZLIB => {
-                let size = width * height * 4;
+                let size = width * height * depth.bytes();
                 let packed = packed(r, size).await?;
-                canvas.data = inflate(&mut self.zlib, &packed, size)?;
-                if canvas.data.len() != size {
+                let data = inflate(&mut self.zlib, &packed, size)?;
+                if data.len() != size {
                     return Err(bad("wrong size"));
                 }
-                make_opaque(&mut canvas.data);
+                if depth == Depth::True {
+                    canvas.data = data;
+                    make_opaque(&mut canvas.data);
+                } else {
+                    depth.expand(&data, &mut canvas.data);
+                }
             }
-            TRLE => tiles(r, canvas, 16, true).await?,
+            TRLE => tiles(r, depth, canvas, 16, true).await?,
             ZRLE => {
                 // The most a tile can take: every pixel a run of its own, plus a full palette.
                 let count = width.div_ceil(64) * height.div_ceil(64);
                 let most = width * height * 4 + count * 400;
                 let packed = packed(r, most).await?;
                 let data = inflate(&mut self.zrle, &packed, most)?;
-                tiles(&mut data.as_slice(), canvas, 64, false).await?;
+                tiles(&mut data.as_slice(), depth, canvas, 64, false).await?;
             }
             other => return Err(Error::Unsupported(format!("picture encoding {other}"))),
         }
@@ -219,6 +311,7 @@ fn inflate(stream: &mut Decompress, input: &[u8], most: usize) -> Result<Vec<u8>
 
 async fn rre(
     r: &mut (impl AsyncRead + Unpin),
+    depth: Depth,
     across: usize,
     down: usize,
     paint: &mut impl Paint,
@@ -227,28 +320,30 @@ async fn rre(
     if count > across * down {
         return Err(bad("too many parts"));
     }
-    let background = pixel(r).await?;
+    let background = pixel(r, depth).await?;
     paint.fill(0, 0, across, down, background);
     // Parts may cover each other, but not without end.
     let mut left = across * down * 8;
     for _ in 0..count {
-        let mut part = [0; 12];
-        r.read_exact(&mut part).await?;
-        let [red, green, blue, _, place @ ..] = part;
+        let colour = pixel(r, depth).await?;
+        let mut place = [0; 8];
+        r.read_exact(&mut place).await?;
         let [x, y, width, height] = place.as_chunks::<2>().0 else { return Err(bad("a part")) };
         let [x, y, width, height] = [x, y, width, height].map(|v| usize::from(u16::from_be_bytes(*v)));
         if x + width > across || y + height > down {
             return Err(bad("outside its rectangle"));
         }
         left = left.checked_sub(width * height).ok_or_else(|| bad("too many parts"))?;
-        paint.fill(x, y, width, height, opaque([red, green, blue]));
+        paint.fill(x, y, width, height, colour);
     }
     Ok(())
 }
 
-async fn hextile(r: &mut (impl AsyncRead + Unpin), canvas: &mut Canvas) -> Result<()> {
+async fn hextile(r: &mut (impl AsyncRead + Unpin), depth: Depth, canvas: &mut Canvas) -> Result<()> {
     let mut background = [0, 0, 0, 255];
     let mut foreground = [0, 0, 0, 255];
+    // One row of a tile as it comes, for depths below every colour.
+    let mut raw = [0u8; 16 * 2];
     for y in (0..canvas.height).step_by(16) {
         for x in (0..canvas.width).step_by(16) {
             let (width, height) = ((canvas.width - x).min(16), (canvas.height - y).min(16));
@@ -256,21 +351,27 @@ async fn hextile(r: &mut (impl AsyncRead + Unpin), canvas: &mut Canvas) -> Resul
             if flags & 1 != 0 {
                 for line in y..y + height {
                     let row = canvas.row(x, line, width)?;
-                    r.read_exact(row).await?;
-                    make_opaque(row);
+                    if depth == Depth::True {
+                        r.read_exact(row).await?;
+                        make_opaque(row);
+                    } else {
+                        let raw = raw.get_mut(..width * depth.bytes()).ok_or_else(|| bad("a tile"))?;
+                        r.read_exact(raw).await?;
+                        depth.expand(raw, row);
+                    }
                 }
                 continue;
             }
             if flags & 2 != 0 {
-                background = pixel(r).await?;
+                background = pixel(r, depth).await?;
             }
             if flags & 4 != 0 {
-                foreground = pixel(r).await?;
+                foreground = pixel(r, depth).await?;
             }
             canvas.fill(x, y, width, height, background)?;
             let parts = if flags & 8 != 0 { r.read_u8().await? } else { 0 };
             for _ in 0..parts {
-                let colour = if flags & 16 != 0 { pixel(r).await? } else { foreground };
+                let colour = if flags & 16 != 0 { pixel(r, depth).await? } else { foreground };
                 let place = r.read_u8().await?;
                 let size = r.read_u8().await?;
                 let (px, py) = (usize::from(place >> 4), usize::from(place & 15));
@@ -288,6 +389,7 @@ async fn hextile(r: &mut (impl AsyncRead + Unpin), canvas: &mut Canvas) -> Resul
 /// TRLE and ZRLE tiles. Only TRLE may use the palette of the tile before.
 async fn tiles(
     r: &mut (impl AsyncRead + Unpin),
+    depth: Depth,
     canvas: &mut Canvas,
     side: usize,
     reuse: bool,
@@ -309,10 +411,10 @@ async fn tiles(
             };
             if new > 0 {
                 palette.clear();
-                short_pixels(r, &mut bytes, new.into(), &mut palette).await?;
+                short_pixels(r, depth, &mut bytes, new.into(), &mut palette).await?;
             }
             match kind {
-                0 => short_pixels(r, &mut bytes, size, &mut pixels).await?,
+                0 => short_pixels(r, depth, &mut bytes, size, &mut pixels).await?,
                 1 => {
                     canvas.fill(x, y, width, height, *palette.first().ok_or_else(|| bad("no colour"))?)?;
                     continue;
@@ -321,7 +423,7 @@ async fn tiles(
                 127 if reuse => packed_palette(r, &palette, &mut bytes, &mut pixels, width, height).await?,
                 128 => {
                     while pixels.len() < size {
-                        let colour = short_pixel(r).await?;
+                        let colour = short_pixel(r, depth).await?;
                         run(r, &mut pixels, colour, size).await?;
                     }
                 }
@@ -447,7 +549,7 @@ mod tests {
         data.extend((0..256u32).flat_map(|i| [i as u8, 1, 2]));
         let mut r = Counting(&data, 0);
         let mut drawn = Drawn::default();
-        Decoder::new().rectangle(&mut r, TRLE, 16, 16, &mut drawn).await.unwrap();
+        Decoder::new(Depth::True).rectangle(&mut r, TRLE, 16, 16, &mut drawn).await.unwrap();
         assert!(r.1 < 10, "it was read {} times", r.1);
         assert_eq!(drawn.pixels.len(), 16 * 16 * 4);
         assert_eq!(drawn.pixels.get(4..8), Some(&[1, 1, 2, 255][..]));
@@ -460,12 +562,17 @@ mod tests {
         data.extend([9, 9, 9, 0]);
         data.extend([1, 2, 3, 0, 0, 10, 0, 20, 0, 5, 0, 6]);
         let mut drawn = Drawn::default();
-        Decoder::new().rectangle(&mut data.as_slice(), RRE, 4000, 4000, &mut drawn).await.unwrap();
+        Decoder::new(Depth::True).rectangle(&mut data.as_slice(), RRE, 4000, 4000, &mut drawn).await.unwrap();
         assert!(drawn.pixels.is_empty());
         assert_eq!(drawn.fills, [(0, 0, 4000, 4000, [9, 9, 9, 255]), (10, 20, 5, 6, [1, 2, 3, 255])]);
         let mut outside = 1u32.to_be_bytes().to_vec();
         outside.extend([9, 9, 9, 0, 1, 2, 3, 0, 0, 0, 0, 0, 0, 3, 0, 1]);
         let mut drawn = Drawn::default();
-        assert!(Decoder::new().rectangle(&mut outside.as_slice(), RRE, 2, 2, &mut drawn).await.is_err());
+        assert!(
+            Decoder::new(Depth::True)
+                .rectangle(&mut outside.as_slice(), RRE, 2, 2, &mut drawn)
+                .await
+                .is_err()
+        );
     }
 }

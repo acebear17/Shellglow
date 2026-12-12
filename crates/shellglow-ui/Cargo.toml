@@ -27,12 +27,13 @@ arboard.workspace = true
 webbrowser.workspace = true
 rfd.workspace = true
 notify-rust.workspace = true
+# Clipboard text on its way to and from a remote desktop is wiped when let go.
+zeroize.workspace = true
 
 [dev-dependencies]
 i-slint-backend-testing.workspace = true
 # Tests stand in a binding that doesn't answer.
 shellglow-osbind.workspace = true
-zeroize.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true

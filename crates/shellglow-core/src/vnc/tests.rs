@@ -63,9 +63,9 @@ fn screen(width: u16, height: u16) -> Vec<u8> {
 async fn begin(s: &mut (impl AsyncRead + AsyncWriteExt + Unpin), width: u16, height: u16) {
     assert_eq!(read(s, 1).await, [1], "shared");
     send(s, &screen(width, height)).await;
-    let settings = read(s, 20 + 44).await;
+    let settings = read(s, 20 + 48).await;
     assert_eq!(settings[..8], [0, 0, 0, 0, 32, 24, 0, 1]);
-    assert_eq!(settings[20..24], [2, 0, 0, 10]);
+    assert_eq!(settings[20..24], [2, 0, 0, 11]);
     assert_eq!(read(s, 10).await, update_request(false, (width, height)));
 }
 
@@ -488,13 +488,13 @@ async fn oversized_and_broken_pictures_end_the_session() {
 
 #[test]
 fn the_same_size_again_keeps_the_screen_memory_but_blanks_it() {
-    let mut frame = blank(4, 2, 100).unwrap();
+    let mut frame = Frame::blank(4, 2, 100).unwrap();
     frame.rgba.fill(7);
     let before = frame.rgba.as_ptr();
-    resize(&mut frame, 4, 2, 100).unwrap();
+    frame.resize(4, 2, 100).unwrap();
     assert_eq!(frame.rgba.as_ptr(), before, "no new screen for the same size");
     assert!(frame.rgba.chunks(4).all(|p| p == BLACK));
-    resize(&mut frame, 2, 2, 100).unwrap();
+    frame.resize(2, 2, 100).unwrap();
     assert_eq!((frame.width, frame.height, frame.rgba.len()), (2, 2, 16));
-    assert!(resize(&mut frame, 20, 20, 100).is_err(), "still too large is refused");
+    assert!(frame.resize(20, 20, 100).is_err(), "still too large is refused");
 }

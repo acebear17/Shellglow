@@ -10,7 +10,14 @@ export struct Crumb { id: string, name: string }
 // ai-used: an AI program used the session in front (ADR 0003 #4); ai: its name, empty when not known.
 export struct TabRow { id: string, title: string, icon: string, state: int, active: bool, unseen: bool, tone: string, panes: int, ai-used: bool, ai: string }
 // state: 0 connecting, 1 ready, 2 retrying, 3 ended
-export struct PaneRow { id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
+// A remote desktop in a pane (ADR 0038). pointer: 0 this computer's, 1 none, 2 the cursor picture.
+// scaling: 0 fit the pane, 1 actual size, 2 stretch, 3 zoom by the percentage in zoom.
+// secure: 0 not protected, 1 encrypted, 2 through an SSH tunnel. clipboard, clipboard-most: 0 off, 1 to the
+// remote computer, 2 from it, 3 both; most is what the organisation allows.
+export struct DeskData { picture: image, pointer: int, cursor: image, hot-x: int, hot-y: int, scaling: int, zoom: int, view-only: bool, captured: bool, secure: int, security: string, clipboard: int, clipboard-most: int, since: string, size: string }
+// kind: what the pane shows. Empty for a terminal; otherwise the kind its content registered
+// (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop".
+export struct PaneRow { kind: string, desk: DeskData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
 export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
 export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool }
 // state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
@@ -56,7 +63,9 @@ export struct HostForm {
     tags: string, notes: string, tone: int, has-password: bool, password: string, secret-ref: string, proxy-kind: int, proxy-host: string, proxy-port: string,
     env: string, command: string, snippet: int, theme: int, highlight: int, agent: bool, agent-forward: bool, x11: bool, x11-untrusted: bool, compression: bool, legacy: bool,
     monitor: bool, log: bool, reconnect: bool, read-only: bool, serial-port: int, baud: int, distro: int, data-bits: int, parity: int, stop-bits: int, flow: int,
-    charset: string, term: string, keepalive: string, extra-a: string, extra-b: string, is-group: bool
+    charset: string, term: string, keepalive: string, extra-a: string, extra-b: string, is-group: bool,
+    // A remote desktop's own choices; 0 and empty leave each to Settings.
+    desk-client: int, desk-size: string, desk-colors: int, desk-quality: int, desk-monitors: bool
 }
 export struct ForwardForm { id: string, label: string, kind: int, host: int, bind-address: string, bind-port: string, target-host: string, target-port: string, auto-start: bool }
 export struct SnippetForm { id: string, label: string, script: string, package: string }
@@ -265,6 +274,21 @@ export global Api {
     in property <string> back-pane;
     callback focus-changed(string, bool);
     callback term-action(string);
+    // Content other than terminals (docs/dev/workspace-content.md), by its pane's id.
+    // What the pane with the keyboard shows: empty for a terminal.
+    in property <string> pane-kind;
+    // A key: its text, going down or up, repeating, and Ctrl, Alt, Shift and the Windows key held with it.
+    callback content-key(string, string, bool, bool, bool, bool, bool, bool) -> bool;
+    // The pointer. kind: 0 down, 1 up, 2 moved; button: 0 left, 1 middle, 2 right; where, as parts of the content.
+    callback content-pointer(string, int, int, float, float);
+    callback content-wheel(string, length, length, float, float);
+    // Something its toolbar or menu does, by the content's own name for it.
+    callback content-action(string, string);
+    // The window fills the screen and shows one pane.
+    in property <bool> fullscreen;
+    // Goes up when the keyboard is taken back from a remote desktop, and the keys that do it.
+    in property <int> desk-release;
+    in property <string> desk-release-keys;
     // Assist (ADR 0032) for the tab in front: 0 off, 1 on, 2 unavailable, and why when it is.
     in property <int> assist-state;
     in property <string> assist-why;
@@ -878,6 +902,47 @@ export global Words {
         if (id == "vnc-plain-password") { return @tr("Anyone on the network between here and this computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."); }
         if (id == "osc-copied") { return @tr("{} put text on your clipboard.", a); }
         if (id == "osc-refused") { return @tr("{} tried to put more than 1 MB on your clipboard. Nothing was copied.", a); }
+        if (id == "desk-encrypted") { return @tr("Encrypted ({})", a); }
+        if (id == "desk-tunnelled") { return @tr("Through an SSH tunnel"); }
+        if (id == "desk-plain") { return @tr("Not encrypted"); }
+        if (id == "desk-info-title") { return @tr("About this connection"); }
+        if (id == "desk-info-kind") { return @tr("Protocol: {}", a); }
+        if (id == "desk-info-not-connected") { return @tr("Not connected."); }
+        if (id == "desk-info-nla-yes") { return @tr("You signed in before the remote computer showed anything (Network Level Authentication)."); }
+        if (id == "desk-info-nla-no") { return @tr("The remote computer showed its own sign-in screen: Network Level Authentication was not used."); }
+        if (id == "desk-info-cert") { return @tr("Certificate fingerprint (SHA-256): {}", a); }
+        if (id == "desk-info-cert-pinned") { return @tr("You accepted this certificate yourself. Shellglow warns you if it ever changes."); }
+        if (id == "desk-info-cert-trusted") { return @tr("An authority this computer trusts vouches for this certificate."); }
+        if (id == "desk-info-size") { return @tr("Remote screen: {}", a); }
+        if (id == "desk-info-name") { return @tr("Remote computer calls itself: {}", a); }
+        if (id == "desk-info-since") { return @tr("Connected for {}", a); }
+        if (id == "desk-clip-off") { return @tr("Clipboard: not shared"); }
+        if (id == "desk-clip-to-remote") { return @tr("Clipboard: from here to the remote computer"); }
+        if (id == "desk-clip-from-remote") { return @tr("Clipboard: from the remote computer to here"); }
+        if (id == "desk-clip-both") { return @tr("Clipboard: both ways"); }
+        if (id == "desk-combo-ctrl-alt-del") { return @tr("Send Ctrl+Alt+Del"); }
+        if (id == "desk-combo-start") { return @tr("Send the Windows key"); }
+        if (id == "desk-combo-alt-tab") { return @tr("Send Alt+Tab"); }
+        if (id == "desk-combo-alt-f4") { return @tr("Send Alt+F4"); }
+        if (id == "desk-combo-ctrl-esc") { return @tr("Send Ctrl+Esc"); }
+        if (id == "desk-combo-ctrl-shift-esc") { return @tr("Send Ctrl+Shift+Esc"); }
+        if (id == "desk-combo-print-screen") { return @tr("Send Print Screen"); }
+        if (id == "desk-keep-meta") { return @tr("Keep the Windows key for this computer"); }
+        if (id == "desk-do-fullscreen") { return @tr("Remote desktop: full screen"); }
+        if (id == "desk-do-fit") { return @tr("Remote desktop: fit the pane"); }
+        if (id == "desk-do-original") { return @tr("Remote desktop: actual size"); }
+        if (id == "desk-do-stretch") { return @tr("Remote desktop: stretch to the pane"); }
+        if (id == "desk-do-view-only") { return @tr("Remote desktop: only look"); }
+        if (id == "desk-do-info") { return @tr("Remote desktop: about this connection"); }
+        if (id == "desk-do-reconnect") { return @tr("Remote desktop: connect again"); }
+        if (id == "desk-do-disconnect") { return @tr("Remote desktop: disconnect"); }
+        if (id == "desk-do-ctrl-alt-del") { return @tr("Remote desktop: send Ctrl+Alt+Del"); }
+        if (id == "desk-do-send-clipboard") { return @tr("Remote desktop: send the clipboard"); }
+        if (id == "desk-size-window") { return @tr("Remote screen as large as the pane"); }
+        if (id == "desk-size-unsaved") { return @tr("Save this host first: a fixed screen size is kept with it."); }
+        if (id == "desk-size-wrong") { return @tr("A screen size is two numbers, such as 1920x1080, or nothing.");}
+        if (id == "desk-close-title") { return @tr("Disconnect from {}?", a); }
+        if (id == "desk-close-text") { return @tr("The remote desktop session ends. What is open on the remote computer stays as the server decides."); }
         if (id == "rule-same") { return @tr("That rule is already there."); }
         if (id == "rule-removed") { return @tr("Rule removed"); }
         if (id == "allow-rule-title") { return @tr("Let AI programs act without asking?"); }

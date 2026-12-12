@@ -110,7 +110,8 @@ pub fn action_here(keys: &Shortcuts, chord: Chord, page: &str, in_terminal: bool
         Scope::Window => true,
         Scope::Terminals => page == "terminal",
         // The terminal asks for its own, the help window for its own; Assist's only while something shows.
-        Scope::Terminal | Scope::WhileShown | Scope::Help => false,
+        // A remote desktop's too: asked of the pane that shows it.
+        Scope::Terminal | Scope::WhileShown | Scope::Help | Scope::Desktop => false,
     };
     (here && !(in_terminal && keys.leaves_to_terminal(action, chord))).then_some(action)
 }
@@ -158,9 +159,11 @@ impl Ui {
     /// The keys shown beside buttons and in tips, after the keys changed.
     pub fn show_key_hints(&self) {
         let (palette, help) = (self.keys_of("app.palette"), self.keys_of("app.help"));
+        let release = self.keys_of("desktop.release_input");
         let put = |a: crate::Api<'_>| {
             a.set_palette_keys(palette.as_str().into());
             a.set_help_keys(help.as_str().into());
+            a.set_desk_release_keys(release.as_str().into());
         };
         put(self.app.global::<crate::Api>());
         for w in self.wins.borrow().values() {
@@ -196,9 +199,23 @@ impl Ui {
         if self.state.borrow().recorder.is_some() {
             return false;
         }
-        let in_terminal = self.state.borrow().typing_in.is_some();
-        match action_here(&keys, chord, &self.api().get_page(), in_terminal) {
+        // What keeps every key while it has the keyboard (a remote desktop) leaves the app only the
+        // shortcuts that are its own: the rest are typed there.
+        let typing = self.content_typing();
+        let own = |c: &Rc<dyn crate::content::Content>| {
+            keys.action_for(chord).is_some_and(|a| a.scope == Scope::Desktop && c.shortcut(self, a.id))
+        };
+        if let Some(c) = typing.as_ref().filter(|c| c.captures_keys()) {
+            return own(c);
+        }
+        let in_terminal = typing.is_none() && self.state.borrow().typing_in.is_some();
+        let page = self.api().get_page();
+        match action_here(&keys, chord, &page, in_terminal) {
             Some(a) => self.run_action(a.id),
+            // Its own shortcuts work while it only shows, too.
+            None if page == "terminal" => {
+                typing.or_else(|| self.active().and_then(|id| self.content(&id))).is_some_and(|c| own(&c))
+            }
             None => false,
         }
     }

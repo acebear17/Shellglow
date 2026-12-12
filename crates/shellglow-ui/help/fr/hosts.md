@@ -58,14 +58,53 @@ La liste **Type** de l'éditeur d'hôte propose ces types de connexion. Les cham
 - Shell local : un terminal sur cet ordinateur. **Programme** est le shell à lancer (vide pour le **Shell par défaut**).
 - **WSL** : une distribution Linux installée dans Windows, choisie sous **Distribution**.
 - **SFTP**, **FTP** et **S3** : stockage de fichiers, ouvert sur la page [Fichiers](#files). FTP a un choix de **Chiffrement** ; S3 a **Clé d'accès**, **Clé secrète**, **Région** et **Compartiment**.
-- **VNC** : l'écran d'un autre ordinateur, affiché dans une fenêtre à part. Shellglow vous avertit quand la connexion n'est pas chiffrée.
-- **RDP** : un bureau à distance Windows. Shellglow démarre pour cela le programme du système (Connexion Bureau à distance sous Windows, FreeRDP sous Linux).
+- **VNC** et **RDP** : l'écran d'un autre ordinateur, dans un onglet ou un volet à côté de vos terminaux. Voir [Bureaux à distance](#hosts-desktops).
 - **XDMCP** : un bureau X distant, ouvert avec un serveur X installé sur votre ordinateur.
 - Page web, et fichier, dossier ou lien : ouverts avec votre navigateur ou le programme qu'utilise votre système.
 
 Votre organisation peut désactiver certains de ces types. La connexion indique alors qu'elle n'est pas autorisée.
 
 @index: protocoles; types de connexion; SSH; Telnet; port série; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; bureau à distance
+
+## Bureaux à distance {#hosts-desktops}
+
+Un hôte de type **RDP** (un bureau à distance Windows) ou **VNC** s'ouvre dans un onglet, comme un terminal. Vous pouvez le diviser, le faire glisser à côté d'un terminal, le déplacer dans une fenêtre à part et le conserver dans un espace de travail. Ce que vous tapez n'est jamais envoyé à plusieurs bureaux à distance à la fois.
+
+#### La barre d'outils
+
+La barre au-dessus de l'image indique comment la connexion est protégée et contient ses outils :
+
+- **À propos de cette connexion** : le protocole, la façon dont elle est chiffrée, si vous vous êtes authentifié avant que l'ordinateur distant n'affiche quoi que ce soit (authentification au niveau du réseau), et l'empreinte de son certificat.
+- **Envoyer les touches à l'ordinateur distant** et **Rendre le clavier** : tant que l'ordinateur distant a le clavier, la barre le dit, et les raccourcis de Shellglow y sont tapés au lieu d'agir ici. **Ctrl+Alt+Début** rend toujours le clavier.
+- **Envoyer des touches spéciales** : Ctrl+Alt+Suppr, la touche Windows, Alt+Tab et d'autres que votre ordinateur garde pour lui. **Garder la touche Windows pour cet ordinateur** se trouve dans le même menu.
+- **Presse-papiers** : si le texte copié peut aller vers l'ordinateur distant, en venir, les deux, ou ni l'un ni l'autre. Au départ, ni l'un ni l'autre. Seul le texte est partagé, jamais des fichiers ni des images.
+- **Regarder seulement : ne rien envoyer** : aucune touche, aucun clic ni aucun texte du presse-papiers n'est envoyé.
+- **Ajuster au volet**, **Taille réelle** et **Échelle et résolution**, pour le zoom, l'étirement et une taille fixe de l'écran distant. Changer la taille de l'écran distant reconnecte.
+- **Plein écran** (**Ctrl+Alt+Entrée**) : amenez le pointeur au bord supérieur pour faire revenir la barre d'outils.
+- **Se reconnecter**, **Déconnecter** et **Paramètres de ce bureau**.
+
+#### Certificats et chiffrement
+
+La première fois que vous vous connectez à un serveur RDP dont votre ordinateur ne reconnaît pas encore le certificat, Shellglow affiche l'empreinte du certificat et demande avant de s'authentifier. Si ce certificat change plus tard, Shellglow vous avertit avant d'envoyer quoi que ce soit, comme pour une clé SSH qui a changé. Ne l'acceptez que si vous savez pourquoi il a changé.
+
+Une connexion VNC est **Chiffré**, **Par un tunnel SSH** ou **Non chiffré**, et la barre d'outils dit toujours lequel. Avant d'afficher un écran non chiffré, Shellglow demande. Pour le protéger, donnez à l'hôte un hôte de rebond (voir [Hôtes de rebond et proxys](#hosts-jump)).
+
+Quand Shellglow se verrouille, les bureaux à distance restent connectés, mais rien d'eux n'est affiché et rien ne leur est envoyé jusqu'à votre retour.
+
+#### Dans l'éditeur d'hôte
+
+- **Ouvrir dans** : **Comme l'indiquent les Paramètres**, **Un onglet Shellglow** ou **Le programme du système** (Connexion Bureau à distance ou FreeRDP pour RDP, une visionneuse VNC pour VNC).
+- **Taille de l'écran distant** : vide pour suivre le volet, ou une taille comme 1920x1080.
+- Pour RDP : **Domaine**, **Couleurs** et **Qualité**. Pour VNC : **Couleurs** et **Encodage**.
+- **Utiliser tous les écrans de cet ordinateur** : pour RDP dans le programme du système.
+
+Les mêmes choix pour tous les hôtes se trouvent dans les Paramètres, sous **Bureaux à distance**.
+
+#### Ce qui demande le programme du système
+
+Le client RDP de Shellglow s'authentifie avec un nom et un mot de passe. Il ne passe pas par une passerelle Bureau à distance, ne s'authentifie pas avec le compte Windows que vous utilisez déjà, ne s'étend pas sur plusieurs écrans et ne partage ni lecteurs, ni imprimantes, ni cartes à puce, ni son, ni fichiers. Pour cela, choisissez **Le programme du système**. Votre organisation peut décider lequel des deux peut être utilisé et ce que le presse-papiers peut faire.
+
+@index: bureau à distance; RDP; VNC; plein écran; Ctrl+Alt+Suppr; presse-papiers; certificat; empreinte; regarder seulement; échelle; résolution; NLA; passerelle Bureau à distance; touches spéciales
 
 ## Groupes {#hosts-groups}
 

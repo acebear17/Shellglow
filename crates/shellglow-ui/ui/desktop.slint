@@ -1,0 +1,187 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A remote desktop (RDP or VNC) in a pane (ADR 0038): its picture, its pointer, and a small toolbar.
+import { Theme } from "theme.slint";
+import { Api, PaneRow, DeskData } from "api.slint";
+import { Icons } from "icons.slint";
+import { IconButton, Label, Icon } from "widgets.slint";
+import { PaneFrame } from "pane.slint";
+
+export component DeskPane inherits PaneFrame {
+    property <DeskData> d: root.data.desk;
+    // The keyboard was given back with the shortcut: it stays away until the desktop is clicked.
+    property <bool> let-go;
+    // In full screen the toolbar stays out of the way until the pointer goes to the top edge.
+    property <bool> reveal;
+    property <bool> bar-shown: !Api.fullscreen || self.reveal;
+    take-keyboard => { root.let-go = false; keys.focus(); }
+
+    bar := Rectangle {
+        x: 0;
+        y: 0;
+        height: root.bar-shown ? 34px * Theme.scale : 0px;
+        background: Theme.panel;
+        clip: true;
+        Rectangle { y: parent.height - 1px; height: Theme.edge; background: Theme.line; }
+        // Somewhere for the keyboard to be when it was taken back from the remote computer.
+        rest := FocusScope { width: 0px; height: 0px; }
+        HorizontalLayout {
+            padding-left: Theme.s2;
+            padding-right: Theme.s2;
+            spacing: Theme.s-hair;
+            // How the session is protected, always in view: an unprotected one is never shown as safe.
+            VerticalLayout {
+                alignment: center;
+                HorizontalLayout {
+                    spacing: Theme.s1;
+                    Icon { source: root.d.secure == 0 ? Icons.warn : Icons.lock; tone: root.d.secure == 0 ? Theme.bad : Theme.good; size: 15px * Theme.scale; }
+                    Label { text: root.d.security; color: root.d.secure == 0 ? Theme.bad : Theme.soft; font-size: Theme.t-small; font-weight: root.d.secure == 0 ? 600 : 400; overflow: elide; }
+                }
+            }
+            Rectangle { width: Theme.s2; }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.help; tip: @tr("About this connection"); clicked => { Api.content-action(root.data.id, "info"); } } }
+            Rectangle { horizontal-stretch: 1; min-width: 0px; }
+            if root.d.captured : VerticalLayout {
+                alignment: center;
+                Label { text: Api.desk-release-keys != "" ? @tr("Keys go to the remote computer · {} gives them back", Api.desk-release-keys) : @tr("Keys go to the remote computer"); color: Theme.accent; font-size: Theme.t-small; overflow: elide; }
+            }
+            if root.d.view-only : VerticalLayout {
+                alignment: center;
+                Label { text: @tr("Only looking"); color: Theme.warn; font-size: Theme.t-small; }
+            }
+            Rectangle { width: Theme.s2; }
+            VerticalLayout { alignment: center; Label { text: root.d.since; color: Theme.faint; font-size: Theme.t-small; } }
+            Rectangle { width: Theme.s2; }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.key; on: root.d.captured; tip: root.d.captured ? @tr("Give the keyboard back") : @tr("Send keys to the remote computer"); clicked => {
+                if (root.d.captured) { root.let-go = true; rest.focus(); } else { root.let-go = false; keys.focus(); }
+            } } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.macro; tip: @tr("Send special keys"); enabled: !root.d.view-only && root.data.state == 1; clicked => { Api.content-action(root.data.id, "keys-menu"); } } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.copy; on: root.d.clipboard != 0; tip: root.d.clipboard-most == 0 ? @tr("Clipboard: turned off by your organisation") : @tr("Clipboard"); enabled: root.d.clipboard-most != 0; clicked => { Api.content-action(root.data.id, "clipboard-menu"); } } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.eye; on: root.d.view-only; tip: @tr("Only look: send nothing"); clicked => { Api.content-action(root.data.id, "view-only"); } } }
+            Rectangle { width: Theme.s1; }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.focus; on: root.d.scaling == 0; tip: @tr("Fit the pane"); clicked => { Api.content-action(root.data.id, "fit"); } } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.grid; on: root.d.scaling == 1; tip: @tr("Actual size"); clicked => { Api.content-action(root.data.id, "original"); } } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.screen; tip: @tr("Scaling and resolution ({})", root.d.size); clicked => { Api.content-action(root.data.id, "view-menu"); } } }
+            VerticalLayout { alignment: center; IconButton { icon: Api.fullscreen ? Icons.win-back : Icons.win-max; on: Api.fullscreen; tip: Api.fullscreen ? @tr("Leave full screen") : @tr("Full screen"); clicked => { Api.content-action(root.data.id, "fullscreen"); } } }
+            Rectangle { width: Theme.s1; }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.refresh; tip: @tr("Connect again"); clicked => { Api.content-action(root.data.id, "reconnect"); } } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.stop; tip: @tr("Disconnect"); enabled: root.data.state != 3; clicked => { Api.content-action(root.data.id, "disconnect"); } } }
+            VerticalLayout { alignment: center; IconButton { icon: Icons.settings; tip: @tr("Settings of this desktop"); clicked => { Api.content-action(root.data.id, "settings"); } } }
+        }
+    }
+    area := Rectangle {
+        x: 0;
+        y: bar.height;
+        height: parent.height - bar.height;
+        background: #000000;
+        clip: true;
+        changed width => { Api.pane-resized(root.data.id, self.width, self.height); }
+        changed height => { Api.pane-resized(root.data.id, self.width, self.height); }
+        init => { Api.pane-resized(root.data.id, self.width, self.height); }
+        // The picture's own size, one of its dots to one of the screen's.
+        property <length> pw: max(1phx, root.d.picture.width * 1phx);
+        property <length> ph: max(1phx, root.d.picture.height * 1phx);
+        property <float> fit: min(self.width / self.pw, self.height / self.ph);
+        // The size it is shown at.
+        property <length> sw: root.d.scaling == 0 ? self.pw * self.fit : root.d.scaling == 1 ? self.pw : root.d.scaling == 2 ? self.width : self.pw * root.d.zoom / 100;
+        property <length> sh: root.d.scaling == 0 ? self.ph * self.fit : root.d.scaling == 1 ? self.ph : root.d.scaling == 2 ? self.height : self.ph * root.d.zoom / 100;
+        // Larger than the pane: which part shows.
+        property <length> over-x: max(0px, self.sw - self.width);
+        property <length> over-y: max(0px, self.sh - self.height);
+        property <float> pan-x;
+        property <float> pan-y;
+        pic := Image {
+            x: area.over-x > 0 ? -area.over-x * clamp(area.pan-x, 0, 1) : (area.width - self.width) / 2;
+            y: area.over-y > 0 ? -area.over-y * clamp(area.pan-y, 0, 1) : (area.height - self.height) / 2;
+            width: area.sw;
+            height: area.sh;
+            source: root.d.picture;
+            image-fit: fill;
+            image-rendering: abs((area.sw - area.pw) / 1px) < 0.5 ? pixelated : smooth;
+            accessible-role: none;
+        }
+        keys := FocusScope {
+            x: pic.x;
+            y: pic.y;
+            width: pic.width;
+            height: pic.height;
+            accessible-role: text-input;
+            accessible-label: @tr("Remote desktop {}", root.data.title);
+            accessible-description: root.d.security;
+            key-pressed(e) => {
+                if (Api.content-key(root.data.id, e.text, true, e.repeat, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
+                reject
+            }
+            key-released(e) => {
+                Api.content-key(root.data.id, e.text, false, false, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta);
+                accept
+            }
+            focus-changed-event => { Api.focus-changed(root.data.id, self.has-focus); }
+            touch := TouchArea {
+                // The remote computer draws its own pointer, or says there is none.
+                mouse-cursor: root.d.pointer == 0 || root.data.state != 1 ? MouseCursor.default : MouseCursor.none;
+                pointer-event(e) => {
+                    root.reveal = false;
+                    if (e.kind == PointerEventKind.down) { root.let-go = false; keys.focus(); Api.pick-pane(root.data.id); }
+                    Api.content-pointer(root.data.id,
+                        e.kind == PointerEventKind.down ? 0 : e.kind == PointerEventKind.up ? 1 : 2,
+                        e.button == PointerEventButton.left ? 0 : e.button == PointerEventButton.middle ? 1 : e.button == PointerEventButton.right ? 2 : 3,
+                        self.mouse-x / self.width, self.mouse-y / self.height);
+                }
+                scroll-event(e) => {
+                    Api.content-wheel(root.data.id, e.delta-x, e.delta-y, self.mouse-x / self.width, self.mouse-y / self.height);
+                    return accept;
+                }
+            }
+        }
+        if root.d.pointer == 2 && touch.has-hover && root.data.state == 1 : Image {
+            property <float> by: area.sw / area.pw;
+            x: pic.x + touch.mouse-x - root.d.hot-x * 1phx * self.by;
+            y: pic.y + touch.mouse-y - root.d.hot-y * 1phx * self.by;
+            width: root.d.cursor.width * 1phx * self.by;
+            height: root.d.cursor.height * 1phx * self.by;
+            source: root.d.cursor;
+            image-fit: fill;
+            accessible-role: none;
+        }
+        // Larger than the pane: thin bars move the part that shows.
+        if area.over-x > 0 : Rectangle {
+            x: 0;
+            y: parent.height - 8px;
+            height: 8px;
+            property <length> thumb: max(24px, self.width * area.width / area.sw);
+            Rectangle { y: 1px; height: gx.has-hover || gx.pressed ? 7px : 4px; x: (parent.width - parent.thumb) * clamp(area.pan-x, 0, 1); width: parent.thumb; border-radius: self.height / 2; background: gx.pressed ? Theme.accent : Theme.faint.with-alpha(0.6); }
+            gx := TouchArea {
+                moved => { if (self.pressed) { area.pan-x = clamp((self.mouse-x - parent.thumb / 2) / max(1px, parent.width - parent.thumb), 0, 1); } }
+                pointer-event(e) => { if (e.kind == PointerEventKind.down) { area.pan-x = clamp((self.mouse-x - parent.thumb / 2) / max(1px, parent.width - parent.thumb), 0, 1); } }
+            }
+        }
+        if area.over-y > 0 : Rectangle {
+            x: parent.width - 8px;
+            y: 0;
+            width: 8px;
+            height: parent.height - (area.over-x > 0 ? 8px : 0px);
+            property <length> thumb: max(24px, self.height * area.height / area.sh);
+            Rectangle { x: 1px; width: gy.has-hover || gy.pressed ? 7px : 4px; y: (parent.height - parent.thumb) * clamp(area.pan-y, 0, 1); height: parent.thumb; border-radius: self.width / 2; background: gy.pressed ? Theme.accent : Theme.faint.with-alpha(0.6); }
+            gy := TouchArea {
+                moved => { if (self.pressed) { area.pan-y = clamp((self.mouse-y - parent.thumb / 2) / max(1px, parent.height - parent.thumb), 0, 1); } }
+                pointer-event(e) => { if (e.kind == PointerEventKind.down) { area.pan-y = clamp((self.mouse-y - parent.thumb / 2) / max(1px, parent.height - parent.thumb), 0, 1); } }
+            }
+        }
+    }
+    // In full screen: the top edge brings the toolbar back.
+    if Api.fullscreen && !root.reveal : TouchArea {
+        x: 0;
+        y: 0;
+        height: 3px;
+        changed has-hover => { if (self.has-hover) { root.reveal = true; } }
+    }
+    // The pane in front takes the keyboard when it comes forward, or when what covered it is gone. Never while
+    // something else is open, and never after the person took the keyboard back.
+    property <bool> wanted: root.data.active && Api.page == "terminal" && !Api.locked && !Api.palette-open && !Api.prompt-open && !Api.paste-open && !Api.picker-open && Api.import-step == 0 && !Api.update-open && !Api.passbolt-open && !Api.bitwarden-open && !Api.reservations-open && !Api.ai-add-open && !Api.asking && !Api.menu-open && !Api.sheet-open;
+    property <bool> due: true;
+    changed wanted => { self.due = true; }
+    Timer { interval: 60ms; running: root.due && root.wanted && !root.let-go; triggered => { root.due = false; keys.focus(); } }
+    // The shortcut that gives the keyboard back was pressed for this pane.
+    property <int> release: Api.desk-release;
+    changed release => { if (root.data.active) { root.let-go = true; rest.focus(); } }
+}
