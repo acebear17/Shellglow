@@ -422,6 +422,58 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn the_queue_uploads_folders_and_tidies_up_with_only_uploads_allowed() {
+        use crate::transfer::queue::{ConflictPolicy, JobState, TransferQueue, TransferRequest};
+        let (from, mem) = (Arc::new(MemFs::new("here")), Arc::new(MemFs::new("a")));
+        mem.stage_writes();
+        from.put("/d/sub/f", b"x", 1);
+        let only_uploads = TransferPolicy {
+            allow_remote_modify: false,
+            allow_remote_delete: false,
+            ..TransferPolicy::default()
+        };
+        let (_tx, rx) = watch::channel(only_uploads);
+        let to: Arc<dyn FileSystem> = Arc::new(Guarded::new(mem.clone(), rx, None));
+        let queue = TransferQueue::new(1, tokio::runtime::Handle::current());
+        let copy = |to_path: &str| TransferRequest {
+            from: from.clone(),
+            from_path: "/d".into(),
+            to: to.clone(),
+            to_path: to_path.into(),
+            policy: ConflictPolicy::Overwrite,
+            preserve_dates: true,
+        };
+        let over = |id| {
+            let queue = queue.clone();
+            async move {
+                loop {
+                    let status = queue.status(id).unwrap();
+                    if status.state.is_over() {
+                        return status.state;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                }
+            }
+        };
+        assert_eq!(over(queue.add(copy("/up"))).await, JobState::Completed);
+        assert_eq!(mem.get("/up/sub/f").unwrap(), b"x");
+        // One that fails half-way leaves nothing once it is cleared.
+        from.put("/d/sub/f", &[1; 600_000], 1);
+        mem.fail_writes_after(Some(300_000));
+        let id = queue.add(copy("/again"));
+        assert_eq!(over(id).await, JobState::Failed);
+        assert!(mem.has_partial("/again/sub/f"));
+        queue.clear_finished();
+        for _ in 0..400 {
+            if !mem.has_partial("/again/sub/f") {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        panic!("what it left is still there: {:?}", mem.paths());
+    }
+
+    #[tokio::test]
     async fn being_allowed_to_upload_is_not_being_allowed_to_edit() {
         use crate::transfer::document::{RemoteDocument, SaveAsTarget, SaveOptions};
         use crate::transfer::queue::EditSession;
