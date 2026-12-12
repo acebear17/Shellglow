@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Find and replace, through the public interface.
+// A test fails by panicking.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use proptest::prelude::*;
 use ropey::Rope;

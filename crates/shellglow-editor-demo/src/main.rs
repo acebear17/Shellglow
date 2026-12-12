@@ -81,15 +81,15 @@ fn actions(say: impl Fn(&str) -> String) -> ActionRegistry {
     let mut a = ActionRegistry::standard();
     let lua = |s: &shellglow_editor::actions::ActionState| s.language == "lua";
     a.register(
-        Action::new("demo.run", &say("run"), "script")
+        Action::new("demo.run", say("run"), "script")
             .icon("play")
-            .tooltip(&say("run-tip"))
+            .tooltip(say("run-tip"))
             .in_toolbar()
             .visible_when(lua),
         Some("F5"),
     );
     a.register(
-        Action::new("demo.stop", &say("stop"), "script")
+        Action::new("demo.stop", say("stop"), "script")
             .icon("stop")
             .in_toolbar()
             .visible_when(lua)
@@ -97,11 +97,11 @@ fn actions(say: impl Fn(&str) -> String) -> ActionRegistry {
         Some("Shift+F5"),
     );
     a.register(
-        Action::new("demo.compare", &say("compare"), "compare").icon("compare").in_toolbar(),
+        Action::new("demo.compare", say("compare"), "compare").icon("compare").in_toolbar(),
         Some("Ctrl+Alt+D"),
     );
     a.register(
-        Action::new("demo.elsewhere", &say("elsewhere"), "remote")
+        Action::new("demo.elsewhere", say("elsewhere"), "remote")
             .icon("cloud")
             .in_toolbar()
             .visible_when(|s| s.flag("remote")),
