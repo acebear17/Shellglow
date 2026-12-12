@@ -32,7 +32,18 @@ No acesso de IA, todas as políticas definidas se aplicam ao mesmo tempo, e cada
 
 Algumas listas de segurança funcionam da mesma forma, como os algoritmos SSH que o Shellglow pode propor: uma política só pode retirar elementos delas.
 
-@index: precedência; que valor se aplica; política do computador; política do utilizador; política de acesso de IA; só torna mais rigoroso
+#### Os valores têm de ser exatos
+
+Os valores têm de ser escritos exatamente como a explicação da política os mostra: a ortografia, os hífenes, os traços inferiores e as maiúsculas e minúsculas contam. Numa lista com valores fixos, uma única entrada errada faz o Shellglow ignorar toda a política, e não só essa entrada. A política fica então sem efeito: o que devia limitar não é limitado por ela. As outras políticas e as suas próprias definições continuam a aplicar-se, e o Shellglow abre na mesma.
+
+É com o Claude que é mais fácil errar:
+
+- **Programas de IA permitidos** (ai_access.allowed_programs): **claude-code** é o Claude Code e **claude** é o Claude Desktop.
+- Aplicações de IA que o assistente de IA pode usar (ai_assist.allowed_providers): **claude_code** é o Claude Code. O Claude Desktop não está disponível aí.
+
+Por exemplo, para que só o Claude Code e o Codex possam usar o Shellglow, defina **Programas de IA permitidos** como **claude-code** e **codex**, cada um na sua linha. Depois confirme que a política está **Em vigor** e não **Ignorada**: consulte [Ver as políticas em vigor](#policies-see).
+
+@index: precedência; que valor se aplica; política do computador; política do utilizador; política de acesso de IA; só torna mais rigoroso; valores exatos; política mal escrita; claude-code; claude_code
 
 ## No Windows {#policies-windows}
 

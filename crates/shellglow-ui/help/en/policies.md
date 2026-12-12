@@ -32,7 +32,18 @@ For AI access, every policy that is set applies at once, and each can only make 
 
 Some security lists work the same way, such as the SSH algorithms Shellglow may offer: policy can only remove from them.
 
-@index: precedence; which value applies; machine policy; user policy; AI access policy; tightens only
+#### Values must be exact
+
+Values must be written exactly as the policy's explanation shows them: spelling, hyphens, underscores and upper or lower case all count. In a list with fixed values, one wrong entry makes Shellglow ignore the whole policy, not only that entry. The policy then has no effect, so what it was meant to limit is not limited by it. Other policies and your own settings still apply, and Shellglow still starts.
+
+Claude is where this is easiest to get wrong:
+
+- **AI programs allowed** (ai_access.allowed_programs): **claude-code** is Claude Code, and **claude** is Claude Desktop.
+- **AI apps that AI Assist may use** (ai_assist.allowed_providers): **claude_code** is Claude Code. Claude Desktop isn't available there.
+
+For example, to let only Claude Code and Codex use Shellglow, set **AI programs allowed** to **claude-code** and **codex**, each on its own line. Then check that the policy is **In effect**, not **Ignored**: see [Seeing the policies in effect](#policies-see).
+
+@index: precedence; which value applies; machine policy; user policy; AI access policy; tightens only; exact values; misspelt policy; claude-code; claude_code
 
 ## On Windows {#policies-windows}
 

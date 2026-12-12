@@ -32,7 +32,18 @@ Pour l'accès IA, toutes les stratégies définies s'appliquent à la fois, et c
 
 Certaines listes de sécurité fonctionnent de la même façon, comme les algorithmes SSH que Shellglow peut proposer : une stratégie ne peut qu'en retirer.
 
-@index: priorité; quelle valeur s'applique; stratégie ordinateur; stratégie utilisateur; stratégie d'accès IA; plus strict uniquement
+#### Les valeurs doivent être exactes
+
+Les valeurs doivent être écrites exactement comme l'explication de la stratégie les montre : l'orthographe, les traits d'union, les tirets bas, les majuscules et les minuscules comptent. Dans une liste à valeurs fixes, une seule entrée incorrecte fait ignorer à Shellglow toute la stratégie, pas seulement cette entrée. La stratégie n'a alors aucun effet : ce qu'elle devait limiter n'est pas limité par elle. Les autres stratégies et vos propres paramètres s'appliquent toujours, et Shellglow démarre quand même.
+
+C'est avec Claude que l'erreur est la plus facile :
+
+- **Programmes d'IA autorisés** (ai_access.allowed_programs) : **claude-code** est Claude Code, et **claude** est Claude Desktop.
+- Applications d'IA que l'assistant IA peut utiliser (ai_assist.allowed_providers) : **claude_code** est Claude Code. Claude Desktop n'y est pas disponible.
+
+Par exemple, pour que seuls Claude Code et Codex puissent utiliser Shellglow, définissez **Programmes d'IA autorisés** sur **claude-code** et **codex**, chacun sur sa propre ligne. Vérifiez ensuite que la stratégie est **En vigueur** et non **Ignorée** : voir [Voir les stratégies en vigueur](#policies-see).
+
+@index: priorité; quelle valeur s'applique; stratégie ordinateur; stratégie utilisateur; stratégie d'accès IA; plus strict uniquement; valeurs exactes; stratégie mal orthographiée; claude-code; claude_code
 
 ## Sous Windows {#policies-windows}
 
