@@ -44,7 +44,7 @@ The same protocol runs over a pipe, so a script can run in a **worker process** 
 | A crash or memory bug in the interpreter | takes the app down, or could reach its memory, where secrets are | stays in the worker |
 | Cost | none | a process start for each run |
 
-**What isn't promised.** The worker isn't an operating-system sandbox: it runs as the same user. Someone who breaks out of Lua there has that user's rights, though none of Shellglow's grants or its memory. Restricting it further (AppContainer, seccomp, Landlock) is decided in [ADR 0056](0056-containing-the-script-worker.md) and not built yet.
+**The worker is shut in by the operating system** ([ADR 0056](0056-containing-the-script-worker.md)): someone who breaks out of Lua there can't open a file, connect, start a program or reach another process. A system that can't do that runs no worker. In the app's own process there is no such wall, so only the person's own scripts and the built-in ones run there.
 
 In-process is the default until installers ship the signed worker. From then on the worker is the default. `scripts.require_process_isolation` already insists on it.
 
@@ -92,7 +92,7 @@ A script names the API version it was written for. Version 1 doesn't change mean
 
 - A C interpreter joins the build: new crates are `mlua`, `mlua-sys`, `lua-src`, `luajit-src` (a build dependency of `mlua-sys`, not compiled), `bstr`, `erased-serde`, `serde-value`, `typeid`, `maybe-dangling`, `which` and, on Linux, `tz-rs`.
 - Security fixes in Lua reach people only through a new Shellglow.
-- In-process, an approved script that finds a memory bug in Lua could reach the app's memory. People who run scripts from strangers should wait for the worker, and organisations can require it.
+- In-process, an approved script that finds a memory bug in Lua could reach the app's memory. So scripts from others run only in the worker, and organisations can require it for all.
 - On Windows a script can't use a name that means something else there: a device, an alternate data stream, or a name ending in a dot or a space. It can't name a network share either, unless a person chose something on that share for it, since Windows signs in to a server as soon as a path names it. Shares of this computer under its own name or a loopback address are never reachable; its other addresses are not recognised.
 - Local paths are resolved first; the resolved path is the one approved, checked and opened, and what was opened is compared with it afterwards. Writing and listing can only compare just before. Another program running as the same user could still change a link in that moment. Such a program already has that user's files.
 - Policy is read when a run starts, after it has waited for its turn. A change doesn't end a run in progress.

@@ -62,7 +62,7 @@ async fn with_signing_required_nothing_else_runs() {
     let (ours, trusted) = key();
     let policy =
         ScriptPolicy { require_signed: true, trusted_signers: vec![trusted], ..ScriptPolicy::default() };
-    let bed = with(Options { policy, ..Options::default() });
+    let bed = with(Options { policy, worker: Some(worker()), ..Options::default() });
     let lib = bed.engine.library();
     let source = "-- @name s\n-- @api 1\nreturn require('tools')";
     let run = |id: &str| bed.run(ExecutionRequest::new(ScriptSource::Library(id.into())));
@@ -102,7 +102,7 @@ async fn a_signature_grants_nothing() {
     let (ours, trusted) = key();
     let policy =
         ScriptPolicy { require_signed: true, trusted_signers: vec![trusted], ..ScriptPolicy::default() };
-    let bed = with(Options { policy, ..Options::default() });
+    let bed = with(Options { policy, worker: Some(worker()), ..Options::default() });
     let source = "-- @name s\n-- @api 1\n-- @permission sessions.connect\nreturn 1";
     let sig = sign(source.as_bytes(), &ours).unwrap();
     let s = bed.engine.library().import("s.lua", "", source, Some(&sig), &OnConflict::Stop).unwrap();

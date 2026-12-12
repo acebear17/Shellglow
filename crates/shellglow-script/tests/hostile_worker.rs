@@ -2,8 +2,8 @@
 //! The app against a worker that isn't ours any more: it says what it likes, when it likes, and won't end.
 //!
 //! This program is both sides (so it has a `main` of its own, see `Cargo.toml`). Started by the engine it is the
-//! worker: it connects back to the test first, and the system closes that connection when the process is
-//! really gone, whatever the engine says about the run.
+//! worker: it locks a file first, and the system lifts that lock when the process is really gone, whatever the
+//! engine says about the run. Then it shuts itself in as the real one does (on Windows it was started so).
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 mod common;
@@ -15,15 +15,18 @@ use shellglow_script::limits::Limits;
 use shellglow_script::permissions::Decision;
 use shellglow_script::providers::mock::Reply;
 use shellglow_script::worker::WorkerCommand;
+use std::fs::File;
 use std::io::{Read, Write};
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
-use tokio::io::AsyncReadExt;
-use tokio::net::{TcpListener, TcpStream};
 
 // ---- the worker ----
 
 struct Worker {
-    test: std::net::TcpStream,
+    said: File,
+    /// Locked while this process lives.
+    _here: File,
+    folder: PathBuf,
 }
 
 impl Worker {
@@ -75,7 +78,7 @@ impl Worker {
     }
     /// Tells the test something, around the app.
     fn tell(&self, byte: u8) {
-        (&self.test).write_all(&[byte]).unwrap();
+        (&self.said).write_all(&[byte]).unwrap();
     }
     fn stay(&self) -> ! {
         loop {
@@ -88,12 +91,52 @@ fn run(session: &Value, command: &str) -> Value {
     json!({ "op": "execute", "session": session, "command": command, "timeout_ms": 60000 })
 }
 
-fn worker(how: &str, port: &str) -> ! {
-    let w = Worker { test: std::net::TcpStream::connect(format!("127.0.0.1:{port}")).unwrap() };
+fn opened(path: PathBuf) -> File {
+    File::options().write(true).open(path).unwrap()
+}
+
+/// What one that broke out would try: each is true when it worked. `app` is the app's process, and `port` one
+/// where it listens.
+fn tries(folder: &Path, app: &str, port: &str) -> Vec<bool> {
+    let to = std::net::SocketAddr::from(([127, 0, 0, 1], port.parse().unwrap()));
+    // Where not even that is allowed, the standard library may panic.
+    let connects = std::panic::catch_unwind(|| {
+        std::net::TcpStream::connect_timeout(&to, Duration::from_secs(3)).is_ok()
+    });
+    let program = if cfg!(windows) { r"C:\Windows\System32\whoami.exe" } else { "/bin/true" };
+    #[cfg_attr(not(target_os = "linux"), allow(unused_mut))]
+    let mut all = vec![
+        std::fs::read(folder.join("secret")).is_ok(),
+        std::fs::write(folder.join("new"), "x").is_ok(),
+        std::fs::read_dir(folder).is_ok(),
+        connects.unwrap_or(false),
+        std::process::Command::new(program).output().is_ok(),
+    ];
+    // On Windows, opening a process takes unsafe code: `shellglow-osbind` has that test.
+    #[cfg(not(target_os = "linux"))]
+    let _ = app;
+    #[cfg(target_os = "linux")]
+    {
+        all.push(File::open(format!("/proc/{app}/environ")).is_ok());
+        all.push(std::os::unix::net::UnixDatagram::pair().is_ok());
+    }
+    all
+}
+
+fn worker(how: &str, folder: &str) -> ! {
+    let folder = PathBuf::from(folder);
+    let here = opened(folder.join("here"));
+    here.lock().unwrap();
+    let w = Worker { said: opened(folder.join("said")), _here: here, folder };
+    shellglow_script::worker::shut_in().unwrap();
     let _start = w.hear();
     w.tell(b'!');
     match how {
         "silent" => {}
+        _ if how.starts_with("breaks out") => {
+            let [app, port] = how.rsplitn(3, ' ').take(2).collect::<Vec<_>>().try_into().unwrap();
+            w.done(json!(tries(&w.folder, app, port)));
+        }
         "lingers" => w.done(json!("done")),
         "nonsense" => w.framed(b"not json"),
         "unknown" => w.say(&json!({ "t": "grant", "capability": "hosts.read" })),
@@ -130,7 +173,7 @@ fn worker(how: &str, port: &str) -> ! {
         }
         "out of bounds" => {
             let s = w.connect(1)["handle"].clone();
-            let tmp = std::env::current_exe().unwrap();
+            let tmp = w.folder.join("secret");
             let rows: [Value; 0] = [];
             let asks = [
                 json!({ "op": "hosts_list" }),
@@ -191,26 +234,41 @@ fn worker(how: &str, port: &str) -> ! {
 
 struct Side {
     bed: Bed,
-    listener: TcpListener,
+    folder: Folder,
 }
 
 const CONNECT: &str = "-- @permission sessions.connect\n";
 const COMMANDS: &str = "-- @permission sessions.connect, sessions.execute, files.remote.write\n";
 
+fn command(how: &str, folder: &Path) -> WorkerCommand {
+    for name in ["here", "said"] {
+        let file = folder.join(name);
+        std::fs::write(&file, "").unwrap();
+        grant(&file, "*S-1-15-2-2:(M)");
+        if cfg!(windows) {
+            // What is contained writes only to what is marked as low.
+            let r =
+                std::process::Command::new("icacls").arg(&file).args(["/setintegritylevel", "Low"]).output();
+            assert!(r.unwrap().status.success());
+        }
+    }
+    let program = std::env::current_exe().unwrap();
+    may_run_contained(&program);
+    WorkerCommand { program, args: vec!["worker".into(), how.into(), folder.into()] }
+}
+
 async fn side(how: &str, limits: Limits) -> Side {
-    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
-    let port = listener.local_addr().unwrap().port().to_string();
-    let args = ["worker", how, &port].map(Into::into).to_vec();
-    let command = WorkerCommand { program: std::env::current_exe().unwrap(), args };
+    let folder = Folder::new();
+    let command = command(how, &folder.path(""));
     let bed = with(Options { worker: Some(command), limits, ..Options::default() });
     bed.world.reply("*", "slow", Reply { delay: Duration::from_secs(60), ..Reply::ok("") });
     bed.world.add_terminal("t1", Some("web01"), "$ ");
-    Side { bed, listener }
+    Side { bed, folder }
 }
 
 impl Side {
     /// Starts a run and waits until its worker is there.
-    async fn start(&self, src: &str) -> (String, TcpStream) {
+    async fn start(&self, src: &str) -> (String, There) {
         let mut request: ExecutionRequest = on(text(src), &["web01"]);
         request.terminals = vec!["t1".into()];
         let (id, v) = self.bed.engine.launch(request).unwrap();
@@ -218,12 +276,7 @@ impl Side {
             self.bed.engine.decide(&id, Decision::AllowExecution, &[]).unwrap();
             self.bed.engine.start(&id).unwrap();
         }
-        let come = tokio::time::timeout(Duration::from_secs(60), async {
-            let mut s = self.listener.accept().await.unwrap().0;
-            assert_eq!(s.read_u8().await.unwrap(), b'!');
-            s
-        });
-        (id, come.await.expect("the worker starts"))
+        (id, There::come(&self.folder.path("")).await)
     }
     async fn end(&self, id: &str) -> ExecutionRecord {
         let end = tokio::time::timeout(Duration::from_secs(60), self.bed.engine.wait(id));
@@ -241,14 +294,44 @@ impl Side {
     }
 }
 
-/// Waits until the system has ended the process at the other end.
-async fn gone(mut s: TcpStream) {
-    let end = tokio::time::timeout(Duration::from_secs(20), async {
-        let mut b = [0u8; 64];
-        // Killed, its connection ends or breaks.
-        while let Ok(1..) = s.read(&mut b).await {}
-    });
-    end.await.expect("the worker's process is still there");
+/// The worker, seen from outside.
+struct There {
+    folder: PathBuf,
+    seen: usize,
+}
+
+impl There {
+    async fn come(folder: &Path) -> Self {
+        let mut t = Self { folder: folder.into(), seen: 0 };
+        assert!(t.says(Duration::from_secs(60)).await, "the worker starts");
+        t
+    }
+    fn said(&self) -> Vec<u8> {
+        std::fs::read(self.folder.join("said")).unwrap_or_default()
+    }
+    /// Whether it tells one thing more within the time.
+    async fn says(&mut self, within: Duration) -> bool {
+        let end = Instant::now() + within;
+        while self.said().len() <= self.seen {
+            if Instant::now() > end {
+                return false;
+            }
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+        self.seen += 1;
+        true
+    }
+}
+
+/// Waits until the system has ended the process. What it said comes back, after the `!` it began with.
+async fn gone(there: There) -> Vec<u8> {
+    let end = Instant::now() + Duration::from_secs(20);
+    let here = opened(there.folder.join("here"));
+    while here.try_lock().is_err() {
+        assert!(Instant::now() < end, "the worker's process is still there");
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    there.said().split_off(1)
 }
 
 fn short() -> Limits {
@@ -315,16 +398,14 @@ async fn asking_directly_gives_nothing_more() {
 
 async fn nothing_begins_after_the_stop() {
     let s = side("after stop", Limits::default()).await;
-    let (id, mut there) = s.start(COMMANDS).await;
+    let (id, there) = s.start(COMMANDS).await;
     let b = &s.bed;
     while b.world.log().is_empty() {
         tokio::time::sleep(Duration::from_millis(5)).await;
     }
     b.engine.cancel(&id).unwrap();
-    // Read now: Windows may throw away what wasn't read yet when the worker is killed.
-    assert_eq!(there.read_u8().await.unwrap(), b'.', "it did ask");
     assert_eq!(s.end(&id).await.status, Status::Cancelled);
-    gone(there).await;
+    assert_eq!(gone(there).await, b".", "it did ask");
     assert_eq!(s.ran("late"), 0);
 }
 
@@ -344,7 +425,7 @@ async fn what_waits_is_bounded() {
     let (id, mut there) = s.start(COMMANDS).await;
     // It says when each has gone out. Counted while nothing gets done: after the stop the rest is only thrown away.
     let mut sent = 0;
-    while let Ok(Ok(_)) = tokio::time::timeout(Duration::from_secs(5), there.read_u8()).await {
+    while there.says(Duration::from_secs(5)).await {
         sent += 1;
     }
     assert!((2..=9).contains(&sent), "{sent} messages of 15 MiB were taken in");
@@ -353,14 +434,50 @@ async fn what_waits_is_bounded() {
     gone(there).await;
 }
 
+/// The system stops what the engine isn't asked for (ADR 0056).
+async fn a_worker_that_breaks_out_gets_nowhere() {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let (port, app) = (listener.local_addr().unwrap().port().to_string(), std::process::id().to_string());
+    let s = side(&format!("breaks out {port} {app}"), Limits::default()).await;
+    let folder = s.folder.path("");
+    std::fs::write(folder.join("secret"), "x").unwrap();
+    let outside = tries(&folder, &app, &port);
+    assert!(outside.iter().all(|ok| *ok), "all of it works outside: {outside:?}");
+    let r = s.all("return 1").await;
+    assert_eq!(r.result, Some(json!(vec![false; outside.len()])), "{:?}", r.error);
+}
+
+/// Killed, the app stops nothing itself.
+async fn no_worker_outlives_the_app() {
+    let folder = Folder::new();
+    let me = std::env::current_exe().unwrap();
+    let mut app = std::process::Command::new(me).arg("app").arg(folder.path("")).spawn().unwrap();
+    let there = There::come(&folder.path("")).await;
+    app.kill().unwrap();
+    app.wait().unwrap();
+    gone(there).await;
+}
+
+/// An app with a worker that doesn't listen.
+async fn app(folder: &str) {
+    let command = command("silent", Path::new(folder));
+    let bed = with(Options { worker: Some(command), ..Options::default() });
+    bed.lua("return 1").await;
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    if let [_, role, how, port] = args.as_slice()
+    if let [_, role, how, folder] = args.as_slice()
         && role == "worker"
     {
-        worker(how, port);
+        worker(how, folder);
     }
     let rt = tokio::runtime::Builder::new_multi_thread().enable_all().build().unwrap();
+    if let [_, role, folder] = args.as_slice()
+        && role == "app"
+    {
+        return rt.block_on(app(folder));
+    }
     // As the usual test programs do: only the tests whose name holds one of the words given.
     let wanted: Vec<&String> = args.iter().skip(1).filter(|a| !a.starts_with('-')).collect();
     macro_rules! tests {
@@ -379,5 +496,7 @@ fn main() {
         nothing_begins_after_the_stop,
         limits_hold_without_the_vm,
         what_waits_is_bounded,
+        a_worker_that_breaks_out_gets_nowhere,
+        no_worker_outlives_the_app,
     );
 }
