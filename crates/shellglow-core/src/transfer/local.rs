@@ -20,8 +20,11 @@ pub fn partial_name(name: &str) -> String {
 
 /// The whole path a file has while it is being written, beside where it goes.
 pub fn partial_path(path: &str) -> String {
-    let name = path.rsplit('/').next().unwrap_or_default();
-    crate::fs::join(&crate::fs::parent(path), &partial_name(name))
+    match path.rsplit_once('/') {
+        Some((_, name)) => crate::fs::join(&crate::fs::parent(path), &partial_name(name)),
+        // Counted from the folder the place starts in, which is not its root.
+        None => partial_name(path),
+    }
 }
 
 /// The real name behind a name made by [`partial_name`].
@@ -626,6 +629,16 @@ mod tests {
     use super::*;
     use crate::fs::join;
     use crate::transfer::testing::TempDir;
+
+    #[test]
+    fn an_unfinished_file_is_beside_its_place_also_without_a_folder() {
+        assert_eq!(partial_path("/a/b.txt"), "/a/.b.txt.shellglow-part");
+        assert_eq!(partial_path("/b.txt"), "/.b.txt.shellglow-part");
+        assert_eq!(partial_path("C:/b.txt"), "C:/.b.txt.shellglow-part");
+        assert_eq!(partial_path("a/b.txt"), "a/.b.txt.shellglow-part");
+        // Counted from where the server starts, not from its root.
+        assert_eq!(partial_path("b.txt"), ".b.txt.shellglow-part");
+    }
 
     #[tokio::test]
     async fn a_file_appears_only_when_it_is_finished() {
