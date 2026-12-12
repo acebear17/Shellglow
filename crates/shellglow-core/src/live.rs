@@ -187,7 +187,10 @@ impl Live {
     }
     /// Whether the line with the cursor looks like a question for a password.
     pub fn asks_secret(&self) -> bool {
-        let line = self.with(|t| t.cursor_text()).to_lowercase();
+        Self::secret_question(&self.with(|t| t.cursor_text()))
+    }
+    fn secret_question(line: &str) -> bool {
+        let line = line.to_lowercase();
         let line = line.trim_end();
         // A question, not a prompt that happens to hold one of these as part of a name.
         let asks = line.ends_with([':', '?', '>'])
@@ -199,6 +202,32 @@ impl Live {
         let named = words.any(|w| secret.contains(&w)) || line.contains("one-time");
         // "ana@web's password:" is how SSH asks.
         (asks && named) || line.ends_with("password:") || line.ends_with("passphrase:")
+    }
+    /// The last lines as text, unless a secret is being asked for: looked at and read as one, so nothing the
+    /// server sends comes in between. `None`: it is.
+    pub fn tail_unless_secret(&self, lines: usize) -> Option<String> {
+        self.with(|t| (!Self::secret_question(&t.cursor_text())).then(|| t.tail_text(lines)))
+    }
+    /// [`send`](Self::send), unless a secret is being asked for on the screen as it is at that moment. `None`: it
+    /// is, and nothing was sent.
+    pub fn send_unless_secret(&self, bytes: &[u8]) -> Option<bool> {
+        if self.read_only.load(Ordering::Relaxed) || bytes.is_empty() {
+            return Some(false);
+        }
+        let (line, sent) = self.with(|t| {
+            let line = t.cursor_text();
+            (!Self::secret_question(&line)).then(|| (line, self.reply(bytes.to_vec())))
+        })?;
+        // After the screen is let go: whoever stops a recording holds these two the other way round.
+        self.record(bytes, &line, false);
+        Some(sent)
+    }
+    /// Adds what is typed to the macro being recorded, if one is.
+    fn record(&self, bytes: &[u8], line: &str, hidden: bool) {
+        if let Some(r) = lock(&self.macro_recorder).as_mut() {
+            let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(0);
+            r.type_chunk(&String::from_utf8_lossy(bytes), ms, line, hidden);
+        }
     }
     pub fn uptime(&self) -> Duration {
         self.started.elapsed()
@@ -224,10 +253,7 @@ impl Live {
         // A paste can hold its Enter, and more than one line.
         let enter = bytes.iter().any(|b| matches!(b, b'\r' | b'\n'));
         let line = if recording && enter { self.with(|t| t.cursor_text()) } else { String::new() };
-        if let Some(r) = lock(&self.macro_recorder).as_mut() {
-            let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(0);
-            r.type_chunk(&String::from_utf8_lossy(&bytes), ms, &line, hidden);
-        }
+        self.record(&bytes, &line, hidden);
         self.reply(bytes)
     }
     /// Send bytes the terminal itself answers with.
