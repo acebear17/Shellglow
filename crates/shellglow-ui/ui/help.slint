@@ -53,7 +53,7 @@ component LinkList inherits Rectangle {
             accessible-item-selected: i == root.cursor;
             accessible-action-default => { root.chosen(item.page); }
             area := TouchArea { clicked => { root.cursor = i; keys.focus(); root.chosen(item.page); } }
-            if i == root.cursor && keys.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r1; }
+            if i == root.cursor && keys.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
             Label { x: Theme.s2; width: parent.width * 0.58 - self.x; text: item.term; }
             Label { x: parent.width * 0.58; width: parent.width * 0.42 - Theme.s2; text: item.detail; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: right; }
         }
@@ -139,7 +139,7 @@ export component HelpWindow inherits Window {
                 min-width: 220px * Theme.scale;
                 max-width: 360px * Theme.scale;
                 background: Theme.panel;
-                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+                Rectangle { x: parent.width - 1px; width: Theme.edge; background: Theme.line; }
                 VerticalLayout {
                     padding: Theme.s2;
                     spacing: Theme.s2;
@@ -174,7 +174,7 @@ export component HelpWindow inherits Window {
                             }
                         }
                     }
-                    Rectangle { height: 1px; background: Theme.line; }
+                    Rectangle { height: Theme.edge; background: Theme.line; }
 
                     // Only one of the three ways shows at a time, in the same room.
                     Rectangle {
@@ -220,7 +220,7 @@ export component HelpWindow inherits Window {
                                 accessible-action-default => { root.open(r.page); }
                                 accessible-action-expand => { root.toggle(r.page); }
                                 area := TouchArea { clicked => { tree-keys.focus(); root.open(r.page); } }
-                                if i == root.current-row && tree-keys.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r1; }
+                                if i == root.current-row && tree-keys.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
                                 property <length> indent: Theme.s1 + r.depth * 16px * Theme.scale;
                                 if r.kids : Rectangle {
                                     x: indent;
@@ -305,12 +305,12 @@ export component HelpWindow inherits Window {
                 HorizontalLayout {
                     padding: Theme.s2;
                     spacing: Theme.s1;
-                    height: 44px * Theme.scale;
+                    height: Theme.h4;
                     IconButton { icon: Icons.left; tip: root.back-keys != "" ? @tr("Back ({})", root.back-keys) : @tr("Back"); enabled: root.can-back; clicked => { root.back(); } }
                     IconButton { icon: Icons.right; tip: root.forward-keys != "" ? @tr("Forward ({})", root.forward-keys) : @tr("Forward"); enabled: root.can-forward; clicked => { root.forward(); } }
                     Label { horizontal-stretch: 1; text: root.number + "  " + root.heading; color: Theme.soft; font-size: Theme.t-small; }
                 }
-                Rectangle { height: 1px; background: Theme.line; }
+                Rectangle { height: Theme.edge; background: Theme.line; }
                 Rectangle {
                 vertical-stretch: 1;
                 // The page scrolls with the keyboard too once it has it.
@@ -388,7 +388,7 @@ export component HelpWindow inherits Window {
                             Hit {
                                 name: l.detail + " " + l.term;
                                 accessible-role: AccessibleRole.button;
-                                height: 28px * Theme.scale;
+                                height: Theme.h1;
                                 border-radius: Theme.r1;
                                 background: self.hot ? Theme.hover : transparent;
                                 clicked => { root.open(l.page); }
@@ -403,7 +403,7 @@ export component HelpWindow inherits Window {
                         }
                     }
                 }
-                if page-keys.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; }
+                if page-keys.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; }
                 }
             }
         }

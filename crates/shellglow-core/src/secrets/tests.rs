@@ -4,6 +4,7 @@
 use super::*;
 use crate::Error;
 use crate::access::redact::Scrub;
+use crate::error::VaultError;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use zeroize::Zeroizing;
@@ -758,7 +759,7 @@ fn it_locks_by_itself_and_the_pin_opens_it_again() {
     // Using a locked app doesn't open it.
     w.secrets.touch();
     assert!(w.secrets.is_locked());
-    assert!(matches!(w.secrets.unlock_pin(&s("111111")), Err(Error::Auth(_))));
+    assert!(matches!(w.secrets.unlock_pin(&s("111111")), Err(Error::Vault(VaultError::WrongPin))));
     w.secrets.unlock_pin(&s("246813")).unwrap();
     assert_eq!(w.secrets.get(&v("web")).unwrap().expose(), "hunter2");
     // The computer setting its time right, a few seconds back, locks nothing; setting the clock back does.

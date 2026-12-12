@@ -56,12 +56,23 @@ export global Theme {
     out property <length> s4: 16px;
     out property <length> s5: 24px;
     out property <length> s6: 36px;
+    // The steps between those that the window also uses.
+    out property <length> s-hair: 2px;
+    out property <length> s-narrow: 5px;
+    out property <length> s-snug: 6px;
+    out property <length> s-close: 7px;
+    out property <length> s-wide: 10px;
 
     // size
     out property <length> control: 34px * scale;
     out property <length> row: 40px * scale;
     out property <length> rail: 182px * scale;
     out property <length> sheet: 400px * scale;
+    // Heights of the smaller controls and of lists' lines, and the width of a square one.
+    out property <length> h1: 28px * scale;
+    out property <length> h2: 32px * scale;
+    out property <length> h3: 36px * scale;
+    out property <length> h4: 44px * scale;
 
     // A narrow picker beside other controls (how a list is sorted).
     out property <length> picker: 140px * scale;
@@ -69,6 +80,7 @@ export global Theme {
     out property <length> chip: 24px * scale;
 
     // radius
+    out property <length> r0: 3px;
     out property <length> r1: 5px;
     out property <length> r2: 8px;
     out property <length> r3: 12px;

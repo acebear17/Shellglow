@@ -41,6 +41,7 @@ use shellglow_core::cli::{Action, Cli, HELP};
 use shellglow_core::engine::{Core, Event, Parts, default_profile};
 use shellglow_core::secrets::MemoryKeychain;
 use shellglow_core::store::Store;
+use shellglow_core::words;
 use std::collections::VecDeque;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -98,20 +99,23 @@ fn main() {
             std::process::exit(i32::from(done.is_err()));
         }
     }
+    // Until the settings are read, what is printed is in the system's language.
+    words::use_system_language();
     let cli = match Cli::parse(std::env::args().skip(1)) {
         Ok(c) => c,
         Err(e) => {
-            eprintln!("{e}\n\n{HELP}");
+            eprintln!("{}\n\n{}", words::error(&e), words::say(HELP));
             std::process::exit(2);
         }
     };
     match &cli.action {
-        Action::Help => return println!("{HELP}"),
+        Action::Help => return println!("{}", words::say(HELP)),
         Action::Version => return println!("Shellglow {}", env!("CARGO_PKG_VERSION")),
         _ => {}
     }
     if let Err(e) = run(&cli, started) {
-        eprintln!("{e}");
+        let why = e.downcast_ref().map_or_else(|| e.to_string(), words::error);
+        eprintln!("{}", words::fill("Shellglow could not start: {}", &[&why]));
         std::process::exit(1);
     }
 }
@@ -297,7 +301,7 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
             if frames.get() >= 120 {
                 t2.stop();
                 if let Err(e) = save_picture(&a, &file) {
-                    eprintln!("{e}");
+                    eprintln!("{}", words::fill("could not save the picture: {}", &[&e.to_string()]));
                 }
                 let _ = slint::quit_event_loop();
             }
@@ -439,13 +443,33 @@ fn watch_window(window: &slint::Window, win: u32) {
     });
 }
 
-/// Windows draws its shadow around a window without its own title bar only when asked.
+/// Windows draws its shadow around a window without its own title bar only when asked. The taskbar's icon is
+/// given here too, since Slint gives the window only its small one.
 #[cfg(windows)]
 fn frameless(
     a: slint::winit_030::winit::window::WindowAttributes,
 ) -> slint::winit_030::winit::window::WindowAttributes {
     use slint::winit_030::winit::platform::windows::WindowAttributesExtWindows;
-    a.with_undecorated_shadow(true)
+    a.with_undecorated_shadow(true).with_taskbar_icon(taskbar_icon())
+}
+
+/// The logo as the window's big icon, which the taskbar and Alt+Tab show. The window's `icon` only gives the
+/// small one (the title bar's), and without a big one Windows falls back to a blank program icon.
+#[cfg(windows)]
+fn taskbar_icon() -> Option<slint::winit_030::winit::window::Icon> {
+    thread_local! {
+        static ICON: std::cell::OnceCell<Option<slint::winit_030::winit::window::Icon>> =
+            const { std::cell::OnceCell::new() };
+    }
+    ICON.with(|icon| {
+        icon.get_or_init(|| {
+            let picture =
+                slint::Image::load_from_svg_data(include_bytes!("../ui/icons/logo.svg")).ok()?.to_rgba8()?;
+            let (width, height) = (picture.width(), picture.height());
+            slint::winit_030::winit::window::Icon::from_rgba(picture.as_bytes().to_vec(), width, height).ok()
+        })
+        .clone()
+    })
 }
 #[cfg(not(windows))]
 fn frameless(

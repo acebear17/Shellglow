@@ -5,6 +5,7 @@
 use crate::private::{self, Door};
 use crate::server;
 use shellglow_core::access::{Gate, programs};
+use shellglow_core::words;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -28,9 +29,9 @@ const MAX_STRANGERS: usize = 32;
 
 #[derive(Debug, thiserror::Error)]
 pub enum EndpointError {
-    #[error("Shellglow is already running")]
+    #[error("{}", words::say("Shellglow is already running"))]
     InUse,
-    #[error("AI access can't listen: {0}")]
+    #[error("{}", words::fill("AI access can't listen: {}", &[&.0.to_string()]))]
     Io(#[from] io::Error),
 }
 
@@ -156,16 +157,18 @@ async fn welcome<S>(
     // A place among the assistants only for one that showed who it is: strangers can't take them.
     let welcome = known && !unknown_key && gate.closed().is_none();
     let seat = if welcome { room.try_acquire_owned().ok() } else { None };
+    // The bridge shows these to the person, so they are in the person's language.
+    let no = |why: String| format!("{NO}{why}\n");
     let answer = if !known {
-        format!("{NO}Shellglow doesn't know this connection; start the assistant's connection again\n")
+        no(words::say("Shellglow doesn't know this connection; start the assistant's connection again"))
     } else if unknown_key {
-        format!(
-            "{NO}this program isn't connected to Shellglow any more; connect it again on the AI access page\n"
-        )
+        no(words::say(
+            "this program isn't connected to Shellglow any more; connect it again on the AI access page",
+        ))
     } else if let Some(why) = gate.closed() {
-        format!("{NO}{why}; turn it on in Shellglow's settings\n")
+        no(words::fill("{}; turn it on in Shellglow's settings", &[&words::say(why)]))
     } else if seat.is_none() {
-        format!("{NO}too many assistants are connected\n")
+        no(words::say("too many assistants are connected"))
     } else {
         format!("{OK}\n")
     };

@@ -1673,14 +1673,14 @@ fn a_password_manager_s_dialog_waits_for_what_is_typed_in_a_terminal() {
 
 #[test]
 fn a_new_recovery_code_that_can_t_carry_the_account_says_so_in_the_person_s_words() {
-    use shellglow_core::error::Error;
-    use shellglow_core::secrets::vaultfile::ACCOUNT_NOT_CARRIED;
+    use shellglow_core::error::{Error, VaultError};
     let w = world();
     let ui = &w.ui;
-    let e = Error::Store(ACCOUNT_NOT_CARRIED.into());
+    let e = Error::Vault(VaultError::AccountNotCarried);
     let said = ui.vault_problem(&e);
     assert_eq!(said, ui.say("vault-account-not-carried", "", ""));
-    assert_ne!(said, ui.explain(&e));
+    // Said the same wherever it ends up.
+    assert_eq!(said, ui.explain(&e));
     assert!(said.contains("recovery code"), "{said}");
 }
 
@@ -2983,6 +2983,44 @@ fn a_program_connecting_while_the_ai_access_page_is_open_shows_there_without_lea
     ui.core.connect_program("codex", "Codex").unwrap();
     ui.ai_live();
     assert_eq!(detail(), "Connected");
+}
+
+#[test]
+fn programs_policy_leaves_out_are_not_offered_but_one_connected_can_still_be_disconnected() {
+    let w = world();
+    let ui = &w.ui;
+    let row = |id: &str, on: bool| crate::AssistantRow {
+        id: id.into(),
+        title: id.into(),
+        on,
+        ..Default::default()
+    };
+    let rows = || vec![row("codex", false), row("cursor", false), row("windsurf", true)];
+    let ids = |m: slint::ModelRc<crate::AssistantRow>| m.iter().map(|r| r.id.to_string()).collect::<Vec<_>>();
+    ui.show_assistants(rows());
+    assert_eq!(ids(ui.api().get_ai_addable()), ["codex", "cursor"]);
+    assert!(ui.api().get_ai_keyless() && !ui.api().get_ai_limited());
+    let only = shellglow_policy::Value::List(vec!["codex".into()]);
+    ui.core.change_setting("ai_access.allowed_programs", only).unwrap();
+    ui.show_assistants(rows());
+    assert_eq!(ids(ui.api().get_ai_addable()), ["codex"]);
+    assert_eq!(ids(ui.api().get_assistants()), ["windsurf"]);
+    // Without `other`, the command for a program set up by hand isn't offered either.
+    assert!(!ui.api().get_ai_keyless() && ui.api().get_ai_limited());
+    // Disconnecting one it leaves out can't be taken back, since connecting it again would be refused: Cancel is
+    // greyed out and pressing it changes nothing. Disconnecting one it allows still can be.
+    for (id, lasting) in [("windsurf", true), ("codex", false)] {
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        ui.state.borrow_mut().ai_working.insert(id.into(), (false, cancel.clone()));
+        ui.show_assistants(vec![row(id, true)]);
+        // The page works the row out again from what is under way.
+        ui.api().set_page("ai".into());
+        ui.ai_live();
+        assert_eq!(ui.api().get_assistants().row_data(0).map(|r| (r.busy, r.lasting)), Some((true, lasting)));
+        ui.ai_connect(id, false);
+        assert_eq!(cancel.load(std::sync::atomic::Ordering::SeqCst), !lasting, "{id}");
+        ui.state.borrow_mut().ai_working.remove(id);
+    }
 }
 
 #[test]

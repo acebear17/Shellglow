@@ -117,7 +117,7 @@ export component HostsPage inherits Rectangle {
                     background: Theme.tint;
                     HorizontalLayout {
                         padding-left: Theme.s3;
-                        padding-right: 4px;
+                        padding-right: Theme.s1;
                         spacing: Theme.s3;
                         Label { text: @tr("Your last session had open tabs."); horizontal-stretch: 1; }
                         VerticalLayout { alignment: center; Button { quiet: true; text: @tr("Bring them back"); clicked => { Api.restore-last(); } } }
@@ -171,7 +171,7 @@ export component HostsPage inherits Rectangle {
                         width: 64px * Theme.scale;
                         alignment: end;
                         padding-top: (parent.height - 28px * Theme.scale) / 2;
-                        spacing: 2px;
+                        spacing: Theme.s-hair;
                         IconButton { icon: Icons.play; tip: @tr("Connect to all"); clicked => { Api.connect-group(g.id); } }
                         IconButton { icon: Icons.edit; tip: @tr("Edit group"); clicked => { Api.edit-group(g.id); } }
                     }
@@ -185,7 +185,7 @@ export component HostsPage inherits Rectangle {
                 height: flick.tall;
                 border-radius: Theme.r2;
                 background: Theme.panel;
-                border-width: 1px;
+                border-width: Theme.edge;
                 border-color: Theme.line;
                 // Being carried onto a group.
                 opacity: Api.host-drag == h.id ? Theme.carried : 1;
@@ -234,7 +234,7 @@ export component HostsPage inherits Rectangle {
                         width: 64px * Theme.scale;
                         alignment: end;
                         padding-top: (parent.height - 28px * Theme.scale) / 2;
-                        spacing: 2px;
+                        spacing: Theme.s-hair;
                         
                         IconButton { icon: Icons.edit; tip: @tr("Edit"); clicked => { Api.edit-host(h.id); } }
                         IconButton { icon: Icons.more; tip: @tr("More"); clicked => { Api.host-menu(h.id); } }
@@ -249,7 +249,7 @@ export component HostsPage inherits Rectangle {
                 height: flick.tall;
                 border-radius: Theme.r2;
                 background: Theme.panel;
-                border-width: 1px;
+                border-width: Theme.edge;
                 border-color: Theme.line;
                 Line {
                     width: 100%;
@@ -265,7 +265,7 @@ export component HostsPage inherits Rectangle {
                 }
             }
             if Api.history-shown && (Api.history.length > 0 || Api.host-search == "") : Label { x: Theme.s5; y: flick.history-y; height: 24px; text: @tr("History"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
-            if Api.history-shown && Api.history.length > 0 && Api.host-search == "" : Button { x: flick.width - self.width - Theme.s5; y: flick.history-y - 6px; height: 28px * Theme.scale; width: self.preferred-width; quiet: true; text: @tr("Clear history"); clicked => { Api.clear-history(); } }
+            if Api.history-shown && Api.history.length > 0 && Api.host-search == "" : Button { x: flick.width - self.width - Theme.s5; y: flick.history-y - 6px; height: Theme.h1; width: self.preferred-width; quiet: true; text: @tr("Clear history"); clicked => { Api.clear-history(); } }
             if Api.history-shown && Api.history.length == 0 && Api.host-search == "" : Label { x: Theme.s5; y: flick.history-y + 28px * Theme.scale; width: flick.width - 2 * Theme.s5; text: @tr("Sessions you open will appear here, so you can open them again."); color: Theme.faint; }
             for h[i] in Api.history : Rectangle {
                 x: Theme.s5 + mod(i, flick.columns) * (flick.cell + Theme.s2);
@@ -274,7 +274,7 @@ export component HostsPage inherits Rectangle {
                 height: flick.tall;
                 border-radius: Theme.r2;
                 background: Theme.panel;
-                border-width: 1px;
+                border-width: Theme.edge;
                 border-color: Theme.line;
                 Line {
                     width: 100%;
@@ -331,7 +331,7 @@ export component HostSheet inherits Rectangle {
     width: Theme.sheet;
     background: Theme.panel;
     TouchArea { }
-    Rectangle { x: 0; width: 1px; background: Theme.line; }
+    Rectangle { x: 0; width: Theme.edge; background: Theme.line; }
     // Escape closes the sheet from any field in it: keys the fields leave unused come up to here.
     FocusScope {
         key-pressed(e) => { if (e.text == Key.Escape) { Api.form.password = ""; Api.sheet-open = false; return accept; } reject }
@@ -396,7 +396,7 @@ export component HostSheet inherits Rectangle {
                         if !Api.form-logins-open : HorizontalLayout { alignment: start; Button { text: @tr("Use a login from a password manager"); clicked => { Api.form-find-logins(""); } } }
                         if Api.form-logins-open : Field { label: @tr("Search every login by name"); placeholder: @tr("Name"); edited(t) => { Api.form-find-logins(t); } }
                         if Api.form-logins-open && Api.form-logins-note != "" : Label { text: Api.form-logins-note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
-                        if Api.form-logins-open : VerticalLayout { spacing: 2px; for l[i] in Api.form-logins : Button { text: l; leading: true; quiet: true; clicked => { Api.form-use-login(i); } } }
+                        if Api.form-logins-open : VerticalLayout { spacing: Theme.s-hair; for l[i] in Api.form-logins : Button { text: l; leading: true; quiet: true; clicked => { Api.form-use-login(i); } } }
                     }
                     if root.sshy || Api.form.is-group : HorizontalLayout {
                         spacing: Theme.s2;
@@ -452,7 +452,7 @@ export component HostSheet inherits Rectangle {
             }
             Rectangle {
                 height: 64px * Theme.scale;
-                Rectangle { y: 0; height: 1px; background: Theme.line; }
+                Rectangle { y: 0; height: Theme.edge; background: Theme.line; }
                 HorizontalLayout {
                     padding: Theme.s3;
                     padding-left: Theme.s5;

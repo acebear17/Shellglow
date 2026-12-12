@@ -70,7 +70,7 @@ fn every_setting_is_described_and_has_a_valid_default() {
 fn every_ai_key_can_only_be_tightened() {
     let ai: Vec<_> =
         Schema::embedded().settings().iter().filter(|s| s.key.starts_with("ai_access.")).collect();
-    assert_eq!(ai.len(), 9);
+    assert_eq!(ai.len(), 10);
     assert!(ai.iter().all(|setting| setting.tighten != Tighten::None));
 }
 

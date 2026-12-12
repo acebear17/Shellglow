@@ -101,7 +101,7 @@ Die nächstliegende Regel gilt: Die Regel eines Hosts geht der seiner Gruppe vor
 **Einstellungen**, **KI-Zugriff** enthält Grenzen, die über jeder Regel stehen:
 
 - **Höchste KI-Berechtigung**: das Höchste, was eine Regel erlauben darf. Sie steht anfangs auf **Jedes Mal fragen**, sodass auch bei einer Regel mit **Erlauben** nachgefragt wird, bis Sie sie anheben.
-- **Hosts, die die KI erreichen darf**, **Erlaubte KI-Werkzeuge** und **Erlaubte Arten von KI-Werkzeugen**.
+- **Erlaubte KI-Programme**, **Hosts, die die KI erreichen darf**, **Erlaubte KI-Werkzeuge** und **Erlaubte Arten von KI-Werkzeugen**. Ein Programm, das Ihre Organisation ausschließt, wird unter **KI-Programm hinzufügen** nicht angeboten, und seine Aufrufe werden abgelehnt.
 - **Befehle, die die KI nie ausführen darf**: Ein Sternchen steht für beliebigen Text. Ein Befehl wird als Ganzes und Stück für Stück geprüft, sodass er sich nicht in einem anderen verstecken lässt.
 - **Ordner auf diesem Computer, aus denen die KI senden und in die sie holen darf**: leer bedeutet keine.
 - **KI-Zugriff ausschalten nach (Minuten)**: Der KI-Zugriff schaltet sich nach dieser Zeit selbst aus.

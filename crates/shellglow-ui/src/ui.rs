@@ -769,6 +769,9 @@ impl Ui {
         if let Some((id, a)) = crate::outside::words(e) {
             return self.say(id, a, "");
         }
+        if let shellglow_core::Error::Vault(v) = e {
+            return self.vault_words(v);
+        }
         let t = e.to_string();
         let rest = |p: &str| t.strip_prefix(p).unwrap_or(&t).to_string();
         match e {
@@ -777,7 +780,7 @@ impl Ui {
                 self.say("fail-connect", &self.connect_words(&rest("could not connect: ")), "")
             }
             Error::Denied(_) => self.say("fail-denied", &rest("not allowed: "), ""),
-            _ => self.say("fail", &t, ""),
+            _ => self.say("fail", &shellglow_core::words::error(e), ""),
         }
     }
     /// Why a connection couldn't be made, in the person's language where the engine's words for it are known.
@@ -1171,7 +1174,12 @@ impl Ui {
                 t.set_has_brand(true);
             }
         }
-        let _ = slint::select_bundled_translation(&language(&s.text("ui.language")));
+        let spoken = language(&s.text("ui.language"));
+        // Tests each have a window of their own, and run side by side: the words said outside the window are
+        // one language for the whole process, so they are left alone there.
+        #[cfg(not(test))]
+        shellglow_core::words::use_language(&spoken);
+        let _ = slint::select_bundled_translation(&spoken);
         let Some(a) = api else { return };
         a.set_company(s.text("branding.company_name").into());
         a.set_company_logo(self.picture("branding.logo_path"));
@@ -2399,18 +2407,11 @@ pub(crate) fn language(setting: &str) -> String {
 }
 /// The system's language, as a translation folder name: English when Shellglow has no translation for it.
 fn os_language() -> String {
-    folder_for(&crate::outside::language())
+    folder_for(&shellglow_core::words::system_locale())
 }
 /// The translation folder for a system language such as "de-AT" or "fr_CA".
 pub(crate) fn folder_for(system: &str) -> String {
-    let l = system.to_lowercase();
-    let main = l.split(['-', '_', '.']).next().unwrap_or("");
-    match main {
-        "pt" => "pt_PT".into(),
-        "de" => "de".into(),
-        "fr" => "fr".into(),
-        _ => String::new(),
-    }
+    shellglow_core::words::folder_for(system).into()
 }
 
 /// Policy text shown on one line: no line breaks or control characters, and not too long.
