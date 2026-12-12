@@ -1893,6 +1893,10 @@ msgid "Something else took the name of a download an AI program cancelled, and c
 msgstr "Outro item ficou com o nome de uma transferência que um programa de IA cancelou e não pôde ser reposto nesse nome. Foi mantido e está em {}"
 
 msgctxt "Words"
+msgid "A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}"
+msgstr "Uma transferência iniciada por um programa de IA não terminou, e o que já tinha sido obtido não pôde ser removido. Está em {}"
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Não permitido. {}"
 

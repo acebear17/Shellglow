@@ -2722,6 +2722,11 @@ msgctxt "Words"
 msgid "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}"
 msgstr ""
 
+#: ui/api.slint:1221
+msgctxt "Words"
+msgid "A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}"
+msgstr ""
+
 #: ui/api.slint:1217
 msgctxt "Words"
 msgid "Not allowed. {}"

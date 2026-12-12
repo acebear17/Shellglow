@@ -328,6 +328,21 @@ pub struct PaletteItem {
     pub low: String,
 }
 
+/// How the action of a toast starts when the toast says where something was left; the place follows. Such a
+/// toast stays until the person closes it.
+const KEPT: &str = "kept:";
+/// Whether the toast with this action stays until it is closed, rather than going by itself after a while.
+fn stays(action: &str) -> bool {
+    action.starts_with(KEPT)
+}
+/// The words for a warning of the engine's that says where something was left, and the place.
+fn left_at(warning: &str) -> Option<(&'static str, &str)> {
+    use shellglow_core::engine::{LEFT_BESIDE, LEFT_PARTIAL};
+    [("left-beside", LEFT_BESIDE), ("left-partial", LEFT_PARTIAL)]
+        .into_iter()
+        .find_map(|(words, starts)| Some((words, warning.strip_prefix(starts).filter(|at| !at.is_empty())?)))
+}
+
 pub fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
@@ -774,9 +789,21 @@ impl Ui {
     }
     /// A warning from the engine, in the person's language where its words are known.
     pub fn warning_words(&self, warning: &str) -> String {
-        match warning.strip_prefix(shellglow_core::engine::LEFT_BESIDE) {
-            Some(at) if !at.is_empty() => self.say("left-beside", at, ""),
-            _ => warning.to_string(),
+        match left_at(warning) {
+            Some((words, at)) => self.say(words, at, ""),
+            None => warning.to_string(),
+        }
+    }
+    /// Shows a warning from the engine. One that says where something was left stays until the person closes
+    /// it, with a button that opens the folder it is in: whoever was away when it came still finds it, and
+    /// the place, which may be written nowhere else.
+    fn warn(&self, warning: &str) {
+        let words = self.warning_words(warning);
+        match left_at(warning) {
+            Some((_, at)) => {
+                self.toast_with(&words, 1, &self.say("open-folder", "", ""), &format!("{KEPT}{at}"));
+            }
+            None => self.toast(&words, 1),
         }
     }
 
@@ -844,13 +871,19 @@ impl Ui {
             s.next += 1;
             let n = s.next;
             s.toasts.push((n, text.into(), kind, action.into(), id.into()));
-            let extra = s.toasts.len().saturating_sub(4);
-            s.toasts.drain(..extra);
+            // The newest four of those that go by themselves; one that stays makes no room for another.
+            let passing = s.toasts.iter().filter(|t| !stays(&t.4)).count();
+            let mut extra = passing.saturating_sub(4);
+            s.toasts.retain(|t| {
+                let goes = extra > 0 && !stays(&t.4);
+                extra -= usize::from(goes);
+                !goes
+            });
             n
         };
         self.show_toasts();
         // Behind the lock screen no one reads it: it is timed once the person is back.
-        if !self.api().get_locked() {
+        if !self.api().get_locked() && !stays(id) {
             Self::time_toast(n, kind);
         }
     }
@@ -860,10 +893,12 @@ impl Ui {
             with_ui(|ui| ui.close_toast(n));
         });
     }
-    /// The messages shown while the window was locked start their time now.
+    /// The messages shown while the window was locked start their time now. Not those that stay.
     pub fn time_toasts(&self) {
-        for (n, _, kind, _, _) in &self.state.borrow().toasts {
-            Self::time_toast(*n, *kind);
+        for (n, _, kind, _, id) in &self.state.borrow().toasts {
+            if !stays(id) {
+                Self::time_toast(*n, *kind);
+            }
         }
     }
     fn show_toasts(&self) {
@@ -888,6 +923,14 @@ impl Ui {
     }
     pub fn toast_action(&self, id: i32) {
         let what = self.state.borrow().toasts.iter().find(|t| t.0 == id).map(|t| t.4.clone());
+        if let Some(at) = what.as_deref().and_then(|w| w.strip_prefix(KEPT)) {
+            // It stays, place and all, until the person closes it: the folder may not open.
+            let folder = std::path::Path::new(at).parent().unwrap_or(std::path::Path::new(at));
+            if let Err(e) = crate::outside::open_folder(folder) {
+                self.toast_error(&e);
+            }
+            return;
+        }
         self.close_toast(id);
         if let Some(id) = what.as_deref().and_then(|w| w.strip_prefix("grant:")) {
             return self.grant_back(id);
@@ -1686,7 +1729,7 @@ impl Ui {
             Event::Monitor(id) => self.within(self.win_of(&id), || self.refresh_load()),
             Event::Log(id, line) => self.connection_log(&id, &line),
             Event::Toast(Toast::Done(t)) => self.toast(&t, 0),
-            Event::Toast(Toast::Warning(t)) => self.toast(&self.warning_words(&t), 1),
+            Event::Toast(Toast::Warning(t)) => self.warn(&t),
             Event::Toast(Toast::Error(t)) => self.toast(&t, 2),
             Event::Locked => {
                 // What the password managers listed goes with the lock.

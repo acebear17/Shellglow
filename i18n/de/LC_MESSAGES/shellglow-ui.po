@@ -1997,6 +1997,10 @@ msgid "Something else took the name of a download an AI program cancelled, and c
 msgstr "Etwas anderes hat den Namen eines Downloads übernommen, den ein KI-Programm abgebrochen hat, und konnte nicht dorthin zurückverschoben werden. Es wurde behalten und liegt unter {}"
 
 msgctxt "Words"
+msgid "A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}"
+msgstr "Ein Download, den ein KI-Programm gestartet hat, wurde nicht abgeschlossen, und das bereits Abgerufene konnte nicht entfernt werden. Es liegt unter {}"
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Nicht erlaubt. {}"
 

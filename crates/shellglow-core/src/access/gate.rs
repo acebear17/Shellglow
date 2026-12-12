@@ -578,7 +578,8 @@ impl Gate {
     pub fn status(&self) -> watch::Receiver<u64> {
         self.status.subscribe()
     }
-    fn stirred(&self) {
+    /// Says that something the AI access page shows may have changed. For what is put on record past a call.
+    pub(crate) fn stirred(&self) {
         self.status.send_modify(|n| *n = n.wrapping_add(1));
     }
 
