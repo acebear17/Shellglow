@@ -84,6 +84,7 @@ fn a_b_c_the_settings_menu_has_its_groups_and_pages_in_order() {
         (false, "Interface"),
         (false, "Terminal"),
         (false, "Keyboard shortcuts"),
+        (false, "Highlighting"),
         (true, "Connections"),
         (false, "Hosts"),
         (false, "SSH"),
@@ -133,7 +134,7 @@ fn a_b_c_the_settings_menu_has_its_groups_and_pages_in_order() {
 fn d_the_menu_s_headings_are_only_words_and_tab_skips_them() {
     let w = world();
     let ui = &w.ui;
-    // Tall enough for the whole menu at the smallest text size.
+    // The whole menu fits a window this tall at the smallest text size; in a shorter one it scrolls.
     ui.app.window().set_size(slint::PhysicalSize::new(1280, 900));
     ui.set_setting("ui.text_scale_percent", "100");
     settings_at(ui, "Interface");
@@ -174,7 +175,8 @@ fn d_the_menu_s_headings_are_only_words_and_tab_skips_them() {
     // Across a heading, the next stop is the next group's first page.
     for (before, after) in [
         ("Terminal", "Keyboard shortcuts"),
-        ("Keyboard shortcuts", "Hosts"),
+        ("Keyboard shortcuts", "Highlighting"),
+        ("Highlighting", "Hosts"),
         ("Port forwarding", "Network tools"),
         ("Local servers", "History"),
         ("Session logs", "Vault"),

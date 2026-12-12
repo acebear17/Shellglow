@@ -1,0 +1,9 @@
+filterlog[512]: 82,,,0,‹14:igb0›,match,‹9:block›,in,4,0x0,,64,0,0,DF,6,tcp,60,‹13:203.0.113.5›,‹13:192.0.2.1›,51000,23,0,S
+filterlog[512]: 90,,,0,‹14:igb1›,match,‹10:pass›,out,4,0x0,,64,0,0,DF,17,udp,76,‹13:192.0.2.1›,‹13:198.51.100.53›,12000,53,56
+‹9:block› drop in log quick on ‹14:igb0› inet from ‹13:10.0.0.0/8› to any
+‹10:pass› out on ‹14:igb0› inet all flags S/SA keep state
+‹14:igb1›: ‹9:link state changed to DOWN›
+‹14:igb1›: link state changed to ‹10:UP›
+dpinger: ‹9:GATEWAY ALARM: WAN_DHCP (Addr: 192.0.2.254 Alarm: 1 RTT: 0ms Loss›: 100%)
+‹14:vtnet0›: flags=8843<‹10:UP›,BROADCAST,‹10:RUNNING›> metric 0 mtu 1500
+	status: ‹9:no carrier›

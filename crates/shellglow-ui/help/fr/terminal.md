@@ -8,7 +8,7 @@ La barre d'outils au-dessus du terminal contient, de gauche à droite : **Divise
 
 - **Ctrl+Maj+C** copie le texte sélectionné, et **Ctrl+Maj+V** ou **Maj+Inser** colle.
 - Sélectionnez du texte avec la souris ; un double-clic sélectionne un mot. Un clic du milieu colle.
-- Faites un clic droit pour ouvrir un menu : **Copier**, **Coller**, **Tout sélectionner**, **Rechercher**, **Diviser à droite**, **Diviser en bas**, **Fichiers sur cet hôte**, **Lecture seule**, **Effacer l'historique de défilement**, **Réinitialiser le terminal** et **Enregistrer le texte dans un fichier**.
+- Faites un clic droit pour ouvrir un menu : **Copier**, **Coller**, **Tout sélectionner**, **Rechercher**, **Diviser à droite**, **Diviser en bas**, **Fichiers sur cet hôte**, **Surlignage…**, **Lecture seule**, **Effacer l'historique de défilement**, **Réinitialiser le terminal** et **Enregistrer le texte dans un fichier**.
 - **Maj+Page préc.** et **Maj+Page suiv.** font défiler la sortie précédente. Quand vous êtes remonté, **Revenir au présent** apparaît dans la barre d'outils et vous ramène en bas ; taper au clavier aussi.
 - **Ctrl+=** et **Ctrl+-** agrandissent ou réduisent le texte.
 - **Ctrl+Espace** suggère des commandes que vous avez déjà tapées.

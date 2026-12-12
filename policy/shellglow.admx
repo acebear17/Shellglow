@@ -314,6 +314,38 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="terminal_highlight_profile" class="Both" displayName="$(string.terminal_highlight_profile)" explainText="$(string.terminal_highlight_profile_help)" presentation="$(presentation.terminal_highlight_profile)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_highlight_profile_value" valueName="terminal.highlight_profile" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_highlight_custom_profiles" class="Both" displayName="$(string.terminal_highlight_custom_profiles)" explainText="$(string.terminal_highlight_custom_profiles_help)" presentation="$(presentation.terminal_highlight_custom_profiles)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.highlight_custom_profiles">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_highlight_import" class="Both" displayName="$(string.terminal_highlight_import)" explainText="$(string.terminal_highlight_import_help)" presentation="$(presentation.terminal_highlight_import)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.highlight_import">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_highlight_export" class="Both" displayName="$(string.terminal_highlight_export)" explainText="$(string.terminal_highlight_export_help)" presentation="$(presentation.terminal_highlight_export)" key="SOFTWARE\Policies\Shellglow" valueName="terminal.highlight_export">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_highlight_managed_source" class="Both" displayName="$(string.terminal_highlight_managed_source)" explainText="$(string.terminal_highlight_managed_source_help)" presentation="$(presentation.terminal_highlight_managed_source)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_highlight_managed_source_value" valueName="terminal.highlight_managed_source" maxLength="4096" />
+      </elements>
+    </policy>
     <policy name="terminal_osc52_clipboard" class="Both" displayName="$(string.terminal_osc52_clipboard)" explainText="$(string.terminal_osc52_clipboard_help)" presentation="$(presentation.terminal_osc52_clipboard)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_Terminal" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -1753,6 +1785,31 @@
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
     <policy name="terminal_keyword_highlighting_recommended" class="Both" displayName="$(string.terminal_keyword_highlighting_recommended)" explainText="$(string.terminal_keyword_highlighting_recommended_help)" presentation="$(presentation.terminal_keyword_highlighting_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.keyword_highlighting">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_highlight_profile_recommended" class="Both" displayName="$(string.terminal_highlight_profile_recommended)" explainText="$(string.terminal_highlight_profile_recommended_help)" presentation="$(presentation.terminal_highlight_profile_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="terminal_highlight_profile_recommended_value" valueName="terminal.highlight_profile" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="terminal_highlight_custom_profiles_recommended" class="Both" displayName="$(string.terminal_highlight_custom_profiles_recommended)" explainText="$(string.terminal_highlight_custom_profiles_recommended_help)" presentation="$(presentation.terminal_highlight_custom_profiles_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.highlight_custom_profiles">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_highlight_import_recommended" class="Both" displayName="$(string.terminal_highlight_import_recommended)" explainText="$(string.terminal_highlight_import_recommended_help)" presentation="$(presentation.terminal_highlight_import_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.highlight_import">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="terminal_highlight_export_recommended" class="Both" displayName="$(string.terminal_highlight_export_recommended)" explainText="$(string.terminal_highlight_export_recommended_help)" presentation="$(presentation.terminal_highlight_export_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="terminal.highlight_export">
       <parentCategory ref="Cat_Terminal_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <enabledValue><decimal value="1" /></enabledValue>

@@ -7,9 +7,8 @@ use crate::ui::{Ui, model, strings, with_ui};
 use crate::{DividerRow, MeterRow, PaneRow, PlainRow, TabRow};
 use shellglow_core::hosts;
 use shellglow_core::live::{Live, Notice, State as LiveState, lock};
-use shellglow_core::model::Id;
+use shellglow_core::model::{Id, Options};
 use shellglow_core::monitor::{self, Level};
-use shellglow_core::terminal::highlight::{Highlighter, built_in};
 use shellglow_core::terminal::input::{Key, KeyOptions, Mods, Mouse, encode_key, encode_mouse};
 use shellglow_core::terminal::paste::{self, Checks, Concern};
 use shellglow_core::terminal::render::{Overlay, Renderer};
@@ -70,11 +69,9 @@ impl Ui {
         Some(o)
     }
 
-    /// A renderer dressed for one session.
-    fn view_for(&self, s: &Live) -> Option<PaneView> {
-        let o = self.options_of(s).unwrap_or_default();
-        let set = &self.core.settings;
-        let mut name = o.theme.unwrap_or_else(|| set.text("terminal.theme"));
+    /// The colours a terminal with these options has.
+    pub fn theme_of(&self, o: &Options) -> theme::TermTheme {
+        let mut name = o.theme.clone().unwrap_or_else(|| self.core.settings.text("terminal.theme"));
         if name == "auto" {
             name = match self.app.global::<crate::Theme>().get_look() {
                 crate::Look::Light => "Yard Day",
@@ -83,19 +80,24 @@ impl Ui {
             }
             .into();
         }
+        theme::by_name(&name)
+    }
+    /// A renderer with the font, size and colours a terminal with these options has.
+    pub fn renderer_of(&self, o: &Options) -> Option<Renderer> {
+        let set = &self.core.settings;
         let pt = f32::from(
             o.font_size.unwrap_or_else(|| u16::try_from(set.int("terminal.font_size")).unwrap_or(13)),
         );
         let font = shellglow_core::terminal::fonts::file(&set.text("terminal.font_family"));
         let size = pt * 1.15 * self.scale();
-        let mut renderer = Renderer::new(size, 1.0, theme::by_name(&name), font.as_deref())
-            .or_else(|| Renderer::new(size, 1.0, theme::default_theme(), None))?;
-        let rules = match o.highlight.as_deref() {
-            Some(r) => r.to_string(),
-            None if set.bool("terminal.keyword_highlighting") => "standard".into(),
-            None => "none".into(),
-        };
-        renderer.set_highlighter(Some(Highlighter::new(&built_in(&rules)).0));
+        Renderer::new(size, 1.0, self.theme_of(o), font.as_deref())
+            .or_else(|| Renderer::new(size, 1.0, theme::default_theme(), None))
+    }
+    /// A renderer dressed for one session.
+    fn view_for(&self, s: &Live) -> Option<PaneView> {
+        let o = self.options_of(s).unwrap_or_default();
+        let mut renderer = self.renderer_of(&o)?;
+        renderer.set_highlighter(Some(self.highlighter_for(s, &o)));
         let (w, h) = renderer.cell();
         s.with(|t| t.set_cell_px(w as u16, h as u16));
         Some(PaneView {
@@ -1085,6 +1087,7 @@ impl Ui {
             if !self.end_content(&p) {
                 self.core.close_session(&p);
                 self.state.borrow_mut().views.remove(&p);
+                self.state.borrow_mut().highlight_sessions.remove(&p);
             }
         }
         self.after_move();
@@ -1763,6 +1766,7 @@ impl Ui {
         {
             let mut st = self.state.borrow_mut();
             st.views.remove(id);
+            st.highlight_sessions.remove(id);
             if let Some(t) = st.tabs.get_mut(i) {
                 if let Some(n) = t.layout.clone().remove(id) {
                     t.layout = n;
@@ -2161,13 +2165,19 @@ impl Ui {
                         ("split-right", "splitv", k("panes.split_right")),
                         ("split-down", "splith", k("panes.split_down")),
                         ("files-here", "files", k("files.open")),
+                        ("highlighting", "edit", String::new()),
                         ("read-only", "lock", String::new()),
                         ("clear", "trash", String::new()),
                         ("reset", "refresh", String::new()),
                         ("save-text", "save", String::new()),
                     ];
-                    let items: Vec<(&str, &str, &str, bool)> =
-                        hints.iter().map(|(id, icon, keys)| (*id, *icon, keys.as_str(), false)).collect();
+                    let decided = self.highlight_decided();
+                    let items: Vec<(&str, &str, &str, bool)> = hints
+                        .iter()
+                        // Nothing to choose when the organisation chose.
+                        .filter(|(id, ..)| !decided || *id != "highlighting")
+                        .map(|(id, icon, keys)| (*id, *icon, keys.as_str(), false))
+                        .collect();
                     self.menu("term:", &items);
                 }
             }
@@ -2324,6 +2334,7 @@ impl Ui {
                 let was = s.read_only.fetch_xor(true, std::sync::atomic::Ordering::Relaxed);
                 self.toast(&self.say("read-only", "", ""), i32::from(!was));
             }
+            "highlighting" => self.highlight_menu(&id),
             "split-right" => self.split(true),
             "split-down" => self.split(false),
             "files" | "files-here" => match &s.host {

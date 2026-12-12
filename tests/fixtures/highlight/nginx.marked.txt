@@ -1,0 +1,7 @@
+‹13:192.0.2.7› - - [‹8:11/Dec/2026:10:00:01 +0000›] "‹14:GET› /index.html HTTP/1.1" ‹10:200› 5120 "-" "Mozilla/5.0"
+‹13:192.0.2.8› - - [‹8:11/Dec/2026:10:00:02 +0000›] "‹14:POST› /login HTTP/2.0" ‹11:404› 153 "-" "curl/8.5.0"
+‹13:2001:db8::9› - ana [‹8:11/Dec/2026:10:00:03 +0000›] "‹14:GET› ‹12:/api/v1/items› HTTP/1.1" ‹9:502› 157 "-" "curl/8.5.0"
+‹8:2026/12/11 10:00:03› ‹9:[error]› 31#31: *42 ‹9:upstream timed out› (110: Connection ‹11:timed out›) while reading response header from upstream, client: ‹13:192.0.2.7›
+‹8:2026/12/11 10:00:04› ‹11:[warn]› 31#31: *43 an upstream response is buffered to a temporary file ‹12:/var/cache/nginx/proxy_temp/1›
+nginx: the configuration file ‹12:/etc/nginx/nginx.conf› ‹10:syntax is ok›
+nginx: ‹9:[emerg]› unknown directive "servr" in ‹12:/etc/nginx/conf.d/site.conf›:3
