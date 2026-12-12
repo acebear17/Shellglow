@@ -741,9 +741,8 @@ fn remove_if_ours(
 /// `report.displaced-` and a tag from `tags`. Never a hidden name, and one that says what it was called: should
 /// this process end before it is removed or put back, its owner finds it right where it was. Nothing already
 /// under such a name is replaced: the move itself refuses a name that is taken, and another tag is asked for.
-/// On Linux that is one step, so not even something made there in the same instant is replaced
-/// (`shellglow_osbind::rename_no_replace` says what is done where the system can't). With no name to be had,
-/// nothing is moved.
+/// That is one step, so not even something made there in the same instant is replaced. With no name to be had, or
+/// on a file system that can't do it in one step, nothing is moved.
 #[cfg(unix)]
 fn move_aside(
     path: &std::path::Path,
@@ -771,7 +770,7 @@ fn random_hex(bytes: usize) -> Option<String> {
 #[cfg(unix)]
 const DISPLACED_TRIES: usize = 16;
 /// Gives back what took the name while it was looked at, never over what has the name by now, whatever that
-/// is: the move refuses a name that is taken (`shellglow_osbind::rename_no_replace`, in one step on Linux).
+/// is: the move refuses a name that is taken (`shellglow_osbind::rename_no_replace`).
 /// What can't go back stays beside the name where it was moved aside, which is not hidden and says what it was
 /// called, and that place is given back, to be told.
 #[cfg(unix)]

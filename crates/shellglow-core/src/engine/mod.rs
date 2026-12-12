@@ -168,8 +168,8 @@ impl Parts {
             dialer: Arc::new(Tcp::default()),
             clock: Arc::new(SystemClock::new()),
             profile: profile.to_path_buf(),
-            // Never the vault's folder, which Linux's data folder would be.
-            claims: dirs::runtime_dir().or_else(dirs::cache_dir).map(|d| d.join("shellglow").join("claims")),
+            // One place for every process of the account, whatever its environment says.
+            claims: shellglow_osbind::claims_folder().ok(),
             tell,
             passbolt: crate::secrets::HttpsWeb::new(crate::transfer::net::direct_dial(), runtime.clone())
                 .ok()
