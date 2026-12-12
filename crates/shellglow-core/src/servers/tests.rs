@@ -146,7 +146,7 @@ async fn servers_start_stop_and_stop_by_themselves() {
     saw(&mut handle, "Stopped").await;
     // Clients are dropped and the port is free again.
     assert!(matches!(open.read(&mut [0]).await, Ok(0) | Err(_)));
-    TcpListener::bind(addr).await.unwrap();
+    assert!(is_free(addr).await);
 
     let mut handle = run(ServerConfig { auto_stop_secs: Some(0), ..place.config(ServerKind::Dns) }).await;
     saw(&mut handle, "Stopped").await;
@@ -1460,7 +1460,7 @@ struct PortWatch {
 
 impl firewall::Runner for PortWatch {
     fn run(&self, _: std::process::Command, _: Option<&str>) -> std::io::Result<firewall::Ran> {
-        self.free.lock().unwrap().push(std::net::TcpListener::bind(self.at).is_ok());
+        self.free.lock().unwrap().push(is_free_now_or_soon(self.at));
         Ok(firewall::Ran { code: Some(0), out: String::new(), err: String::new() })
     }
     fn read(&self, _: &Path) -> std::io::Result<String> {
@@ -1596,6 +1596,22 @@ async fn a_start_that_can_t_listen_leaves_the_running_server_its_way_in() {
     assert_eq!(changes.count(), 4);
 }
 
+/// Whether nothing listens there. A program that another test starts just then holds a copy of every open socket
+/// until it runs (between fork and exec), so a port that was given up may stay taken for a moment.
+async fn is_free(at: SocketAddr) -> bool {
+    tokio::task::spawn_blocking(move || is_free_now_or_soon(at)).await.unwrap()
+}
+
+/// [`is_free`] for what isn't async.
+fn is_free_now_or_soon(at: SocketAddr) -> bool {
+    (0..200).any(|_| {
+        std::net::TcpListener::bind(at).is_ok() || {
+            std::thread::sleep(Duration::from_millis(10));
+            false
+        }
+    })
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_start_from_before_others_were_turned_away_is_turned_away_when_they_may_connect_again() {
     // The rule first (Windows) and the server first (elsewhere). On Windows only the first is tried: the other
@@ -1622,7 +1638,7 @@ async fn a_start_from_before_others_were_turned_away_is_turned_away_when_they_ma
         let started = start_for_others(config, for_others, keeper.clone()).await;
         assert!(matches!(started, Err(NotStarted::Server(Error::Denied(_)))), "{os:?}");
         // Nothing listens there, and no server counts as reachable.
-        assert!(std::net::TcpListener::bind((everywhere, port)).is_ok(), "{os:?}");
+        assert!(is_free((everywhere, port).into()).await, "{os:?}");
         assert!(!keeper.holds(ServerKind::Http), "{os:?}");
         // The close that the turning away brings takes what was made for it: one change each way.
         assert_eq!(stop_then_close(Vec::new(), keeper.clone()).await, Ok(()));
@@ -1727,7 +1743,7 @@ async fn a_start_under_way_when_others_may_no_longer_connect_never_listens_for_t
         let started = start_for_others(config, guard, keeper.clone()).await;
         assert!(matches!(started, Err(NotStarted::Server(Error::Denied(_)))), "{os:?}");
         // Nothing listens there, and what was opened for it is closed again: one change each way.
-        assert!(std::net::TcpListener::bind((everywhere, port)).is_ok(), "{os:?}");
+        assert!(is_free((everywhere, port).into()).await, "{os:?}");
         assert!(!keeper.holds(ServerKind::Http), "{os:?}");
         assert_eq!(runner.changes.load(Ordering::SeqCst), 2, "{os:?}");
     }
