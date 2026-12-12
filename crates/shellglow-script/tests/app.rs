@@ -82,6 +82,7 @@ async fn app() -> App {
         dialer: Arc::new(Tcp::default()),
         clock: Arc::new(SystemClock::new()),
         profile: files.path("profile"),
+        claims: None,
         tell: Arc::new(|_| {}),
         runtime: tokio::runtime::Handle::current(),
         web: None,
