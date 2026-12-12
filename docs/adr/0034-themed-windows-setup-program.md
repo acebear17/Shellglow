@@ -5,7 +5,7 @@
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity), ADR 0019 (updates, item 4), ADR 0020/0021 (unsafe code only in `shellglow-osbind`), `docs/design-principles.md`, AGENTS.md "UI", "Dependencies", "Policy"
 - **Amends if accepted:** ADR 0004 M5 and M6, ADR 0007 R3, ADR 0019 item 4
-- **Amendment proposed:** ADR 0057 (files in use without an administrator, and winget's scope: items 5, 6, 9 and 10)
+- **Amended:** 2026-12-12 — exit codes (item 5), files still in use (items 6 and 9) and the scope in winget's entries (item 10)
 
 ## Context
 Windows is installed today by two MSIs built with WiX (`packaging/windows/shellglow.wxs`): per-machine and
@@ -59,15 +59,31 @@ written as recommended values, per-machine only).
    | `/dir=<path>` | Install folder, under Program Files (per-machine only) |
    | `/UPDATES_CHECK=0\|1`, `/AI_ACCESS=0\|1`, `/LANGUAGE=<tag>` | Recommended policy defaults, per-machine only, the same values the MSI properties wrote; a per-user install ignores them and says so in the log (ADR 0004 M5) |
    | `/log=<file>` | Write a log |
-   | `/force-close` | Close a running Shellglow instead of asking |
-   | `/no-start` | Do not start Shellglow at the end |
+   | `/force-close` | Close an open Shellglow first, instead of asking at the end (item 6) |
+   | `/no-start` | Do not start Shellglow at the end, nor ask to restart an open one |
+   | `/restart` | Restart Windows when the install needs it to finish (per-machine only). Without it the setup never restarts Windows |
    | `/uninstall` | Remove (item 8) |
    | `/purge-profile` | With `/uninstall`: also delete the profile |
 
    An unknown flag, or a value that is not valid, stops the program with exit code 2 and a message. Flags are
-   never ignored silently. **Exit codes:** 0 done, 2 bad flags, 1602 cancelled by the person, 1603 failed,
-   1638 a newer version is already installed, 3010 done but Windows must restart to finish; these are the MSI's numbers, so deployment tools' existing
-   handling keeps working. A silent install shows nothing and does not require any acceptance flag.
+   never ignored silently.
+
+   **Exit codes** are Windows Installer's numbers, so deployment tools' existing handling keeps working. The
+   five marked are Intune's own list for a Win32 app and need no setting up there:
+
+   | Code | Intune | Meaning |
+   | --- | --- | --- |
+   | 0 | Success | Installed, updated or removed |
+   | 1707 | Success | This version was already installed whole, so nothing had to change |
+   | 3010 | Soft reboot | Done, but Windows must restart to finish (per-machine only, item 6) |
+   | 1641 | Hard reboot | Done, and the setup has started the restart, because `/restart` was given |
+   | 1618 | Retry | Not now, and nothing was changed: another setup is running (Shellglow's or Windows Installer's) |
+   | 2 | | A flag that is unknown or not valid |
+   | 1602 | | Cancelled by the person |
+   | 1603 | | Failed; what was there before is back |
+   | 1638 | | A newer version is already installed |
+
+   A silent install shows nothing and does not require any acceptance flag.
    A folder outside Program Files is refused (exit code 2): the application tells the kind of install from its
    folder, and anywhere else it would not know it was installed for everyone. A folder that holds anything is
    also refused unless it is already a Shellglow install: install, rollback and uninstall never move or delete
@@ -77,9 +93,36 @@ written as recommended values, per-machine only).
    setup stages the new files beside the target, verifies them, moves the old ones to a backup folder, moves the
    new ones in, writes the shortcut and registry entries, and only then deletes the backup. Any failure puts the
    backup back (rollback). A journal in the temporary folder lets a crashed run be undone by the next one.
-   A running Shellglow (or a `shellglow-mcp` bridge an assistant started) is asked to close, or closed by
-   `/force-close`; a file still held is replaced at the next restart, the setup exits with 3010, and the updater
-   reports it as a notice, as ADR 0019 now does for the MSI.
+   **An update is always in place,** and for a "just you" install it never needs an administrator: same folder, no
+   uninstall first, no question from Windows, no restart. The profile, the vault, the settings, the shortcuts and
+   what is pinned to the taskbar stay as they are. This holds on an account that has no administrator's rights at
+   all. An install for everyone is updated in place too, but Program Files needs an administrator (or the
+   organisation's deployment tool), as item 9 says.
+   Only one setup runs at a time on a computer; a second one ends with 1618.
+   **An older Shellglow that is open doesn't stop the install, and the setup never opens a second one beside it.**
+   When the files are in place, the last page asks to restart it:
+   - "Restart Shellglow" asks the open one to close, as its own close button does (so it still warns about open
+     sessions and transfers), waits for it, and starts the new version.
+   - "Later" leaves it open and starts nothing. The next start of Shellglow after it is closed is the new version.
+     Until then, starting Shellglow brings the open one to the front, which says it must restart to finish the
+     update. It doesn't use the helper programs beside it (the script worker), which are already the new version.
+   - A silent install asks nothing, starts nothing beside the open one, and ends with 0.
+   - `/force-close` closes it before anything is replaced. The built-in updater uses this, because the person has
+     already agreed to the restart there, and opens the new version afterwards.
+
+   Only one Shellglow runs for each account (a rule of the application itself, not of the setup). An install for
+   everyone can meet open ones of other people who are signed in: it leaves those alone, and they say the same.
+
+   Files still in use, by Shellglow or by a `shellglow-mcp` bridge an assistant started, are replaced like this:
+   - **Just you.** Replacing a file at the next restart needs an administrator, which this install doesn't have.
+     Windows does let a running program's file be renamed on the same drive, so it is moved to the backup folder
+     like every other file and the new one takes its place. What can't be deleted from the backup yet goes at the
+     setup's next run or at uninstall. A file that can't be renamed either stops the install: the backup goes back,
+     and the message and log name the file (1603).
+   - **Everyone.** The same, but a file that can't be renamed is replaced at the next restart, and the setup exits
+     with 3010, or restarts Windows and exits with 1641 when `/restart` was given.
+
+   A left-over backup folder is deleted only when the journal names it, it is the setup's own, and it is no link.
 7. **Registration.** An uninstall entry under `HKLM\Software\Microsoft\Windows\CurrentVersion\Uninstall`
    (everyone) or `HKCU\...` (just you) named `Shellglow`, with the display name, version, publisher, install
    folder, size, help link, `UninstallString` and `QuietUninstallString`. An existing install of the same scope
@@ -94,21 +137,28 @@ written as recommended values, per-machine only).
 9. **The updater (ADR 0019 item 4, Windows).** A per-user install downloads `-x64-setup.exe` or
    `-arm64-setup.exe` instead of the `-user.msi`, verifies it against the signed hash list as before, and the
    `--finish-update` copy runs `<file> /passive /user /force-close`, waits, reopens Shellglow, and reads the
-   exit code as it reads `msiexec`'s today. `Install::Msi` and `Install::MsiUser` become `Install::Setup` and
+   exit code: 0 and 1707 are done, 1618 is tried again later, and anything else is shown as a failure. 3010 and
+   1641 never come from a per-user install. `Install::Msi` and `Install::MsiUser` become `Install::Setup` and
    `Install::SetupUser`; the install kind is still taken from the install folder. As today, a per-machine
    install never runs the built-in updater (the organisation updates it), and a policy that turns
    `updates.check` off stops it for every install.
-10. **Winget and Intune.** The winget manifests become `InstallerType: exe` with `InstallerSwitches` of
-    `/S` (silent) and `/passive` (silent with progress), one installer per scope and architecture, and the
-    uninstall entry name as the product code. Intune guidance in the policy help is rewritten for a Win32 app:
-    install command `Shellglow-<version>-x64-setup.exe /S /machine`, uninstall command
+10. **Winget and Intune.** The winget manifests become `InstallerType: exe`, one installer per scope and
+    architecture, with the uninstall entry name as the product code. `InstallerSwitches` are `/S` (`Silent`),
+    `/passive` (`SilentWithProgress`) and, as `Custom`, the scope of the entry: `/machine` or `/user`. winget adds
+    `Custom` to every install, so the entry for everyone never installs for one person only (a silent setup without
+    a scope does). That entry also has `ElevationRequirement: elevationRequired`. 1707 is listed under
+    `InstallerSuccessCodes`, and 3010, 1641, 1618, 1602 and 1638 under `ExpectedReturnCodes`.
+    Intune guidance in the policy help is rewritten for a Win32 app: install command
+    `Shellglow-<version>-x64-setup.exe /S /machine`, uninstall command
     `"%ProgramFiles%\Shellglow\uninstall.exe" /uninstall /S`, detection rule on the uninstall registry key
-    and its `DisplayVersion`.
+    and its `DisplayVersion`. Intune's own list of return codes stays as it is (item 5).
 11. **Release and checks.** `packaging/windows/build.ps1` builds the setup instead of running `wix build`;
     `.github/workflows/release.yml` builds it on the same `windows` runners and adds it to `SHA256SUMS` and the
     signed list. `packaging/windows/check.ps1` installs, upgrades, downgrades (refused), rolls back a forced
-    failure, and uninstalls through the EXE, silently, in both scopes; the screenshot job renders every page in
-    the Slint testing backend. ADR 0007 R3 ("signed Windows MSI/exe") is unchanged in intent: nothing here adds
+    failure, and uninstalls through the EXE, silently, in both scopes; it also checks every exit
+    code of item 5 but 1641, that each winget entry's switches install in the scope it names, and an update in
+    place from a standard account with Shellglow open, which must not start a second one; the screenshot job renders every page in the
+    Slint testing backend. ADR 0007 R3 ("signed Windows MSI/exe") is unchanged in intent: nothing here adds
     signing, and the SHA-256 and Ed25519 checks of ADR 0019 are what vouch for the file.
 12. **Transition.** The updater of a 0.1.0 per-user install looks for `-x64-user.msi` and `-arm64-user.msi`
     assets and cannot use a setup (per-machine installs do not self-update). The first release with the setup therefore ships **both** the MSIs and the setup, and from the
