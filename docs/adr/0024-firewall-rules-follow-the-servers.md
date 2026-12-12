@@ -89,7 +89,9 @@ Option 2, with the questions batched where one change can carry several rules.
   and port being opened, from any address), and one that also covered Public is narrowed to Public, never swapped
   for a rule that blocks more. A blocking rule that also names ports no server asked for is the person's own
   (amended 2026-12-12; it used to go like the others, which let in what it kept out of those other ports): it
-  stays whole, and the server is reported as blocked by a rule the person already has. The program's path still never becomes
+  stays whole, and the server is reported as blocked by a rule the person already has. A rule for every port is one
+  of those too, unless Windows' own question made it (amended 2026-12-12): Windows names those
+  `TCP Query User{…}` or `UDP Query User{…}` in every language, and only they go. The program's path still never becomes
   script text (base64 in the administrator's script, an environment variable in the check). On Windows the rule is
   made **before** the server listens, so Windows' own question (which would make a rule for every port) never
   appears; if the server then can't listen, the rule is closed again.
