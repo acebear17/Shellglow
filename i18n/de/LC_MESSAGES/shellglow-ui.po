@@ -1413,6 +1413,10 @@ msgid "Read only"
 msgstr "Schreibgeschützt"
 
 msgctxt "Words"
+msgid "Highlighting…"
+msgstr "Hervorhebung…"
+
+msgctxt "Words"
 msgid "Split right"
 msgstr "Rechts teilen"
 
@@ -2864,6 +2868,438 @@ msgctxt "HelpWindow"
 msgid "See also"
 msgstr "Siehe auch"
 
+msgctxt "Highlight"
+msgid "None"
+msgstr "Keine"
+
+msgctxt "Highlight"
+msgid "Standard"
+msgstr "Standard"
+
+msgctxt "Highlight"
+msgid "Shell"
+msgstr "Shell"
+
+msgctxt "Highlight"
+msgid "Network gear"
+msgstr "Netzwerkgeräte"
+
+msgctxt "Highlight"
+msgid "Logs"
+msgstr "Protokolle"
+
+msgctxt "Highlight"
+msgid "JSON logs"
+msgstr "JSON-Protokolle"
+
+msgctxt "Highlight"
+msgid "Nothing is coloured."
+msgstr "Nichts wird eingefärbt."
+
+msgctxt "Highlight"
+msgid "Errors, warnings, success words and addresses."
+msgstr "Fehler, Warnungen, Erfolgswörter und Adressen."
+
+msgctxt "Highlight"
+msgid "Standard, with options and file paths."
+msgstr "Standard, mit Optionen und Dateipfaden."
+
+msgctxt "Highlight"
+msgid "Standard, with interfaces, link states and MAC addresses."
+msgstr "Standard, mit Schnittstellen, Verbindungszuständen und MAC-Adressen."
+
+msgctxt "Highlight"
+msgid "Standard, with times, HTTP codes, sizes and durations."
+msgstr "Standard, mit Uhrzeiten, HTTP-Codes, Größen und Dauern."
+
+msgctxt "Highlight"
+msgid "SQL keywords."
+msgstr "SQL-Schlüsselwörter."
+
+msgctxt "Highlight"
+msgid "Sign-ins, the kernel, full disks, interfaces and paths."
+msgstr "Anmeldungen, der Kernel, volle Datenträger, Schnittstellen und Pfade."
+
+msgctxt "Highlight"
+msgid "Error records, commands, variables, services and paths."
+msgstr "Fehlermeldungen, Befehle, Variablen, Dienste und Pfade."
+
+msgctxt "Highlight"
+msgid "Log codes, interfaces, neighbours and counted errors."
+msgstr "Protokollcodes, Schnittstellen, Nachbarn und gezählte Fehler."
+
+msgctxt "Highlight"
+msgid "Cisco IOS, with switch stacks and installs."
+msgstr "Cisco IOS, mit Switch-Stacks und Installationen."
+
+msgctxt "Highlight"
+msgid "Log topics, links, interfaces and refused commands."
+msgstr "Protokollthemen, Verbindungen, Schnittstellen und abgelehnte Befehle."
+
+msgctxt "Highlight"
+msgid "Interfaces, neighbours, commits and compared configurations."
+msgstr "Schnittstellen, Nachbarn, Commits und verglichene Konfigurationen."
+
+msgctxt "Highlight"
+msgid "What the firewall let through or blocked, levels and interfaces."
+msgstr "Was die Firewall durchgelassen oder blockiert hat, Stufen und Schnittstellen."
+
+msgctxt "Highlight"
+msgid "Log codes, interfaces, neighbours and MLAG."
+msgstr "Protokollcodes, Schnittstellen, Nachbarn und MLAG."
+
+msgctxt "Highlight"
+msgid "Event log levels, ports and refused commands."
+msgstr "Stufen des Ereignisprotokolls, Ports und abgelehnte Befehle."
+
+msgctxt "Highlight"
+msgid "What the firewall passed or blocked, gateways and interfaces."
+msgstr "Was die Firewall zugelassen oder blockiert hat, Gateways und Schnittstellen."
+
+msgctxt "Highlight"
+msgid "Tasks, guests, quorum, storage pools and Ceph."
+msgstr "Aufgaben, Gäste, Quorum, Speicherpools und Ceph."
+
+msgctxt "Highlight"
+msgid "Containers, health, build steps and images."
+msgstr "Container, Zustand, Build-Schritte und Images."
+
+msgctxt "Highlight"
+msgid "Pod states, events, resources and refused requests."
+msgstr "Pod-Zustände, Ereignisse, Ressourcen und abgelehnte Anfragen."
+
+msgctxt "Highlight"
+msgid "Units, their states and why they stopped."
+msgstr "Units, ihre Zustände und warum sie beendet wurden."
+
+msgctxt "Highlight"
+msgid "Access codes, error levels and upstreams."
+msgstr "Zugriffscodes, Fehlerstufen und Upstreams."
+
+msgctxt "Highlight"
+msgid "Access codes, error levels and message codes."
+msgstr "Zugriffscodes, Fehlerstufen und Meldungscodes."
+
+msgctxt "Highlight"
+msgid "Changes, conflicts, commits and branches."
+msgstr "Änderungen, Konflikte, Commits und Branches."
+
+msgctxt "Highlight"
+msgid "Task results, changes and the recap."
+msgstr "Aufgabenergebnisse, Änderungen und die Zusammenfassung."
+
+msgctxt "Highlight"
+msgid "What a plan adds, changes and destroys."
+msgstr "Was ein Plan hinzufügt, ändert und zerstört."
+
+msgctxt "Highlight"
+msgid "Levels, HTTP codes, errors, times and keys."
+msgstr "Stufen, HTTP-Codes, Fehler, Uhrzeiten und Schlüssel."
+
+msgctxt "Highlight"
+msgid "Comes with Shellglow."
+msgstr "In Shellglow enthalten."
+
+msgctxt "Highlight"
+msgid "Comes with Shellglow; you changed it."
+msgstr "In Shellglow enthalten; von Ihnen geändert."
+
+msgctxt "Highlight"
+msgid "Yours."
+msgstr "Ihr eigenes."
+
+msgctxt "Highlight"
+msgid "From your organisation: duplicate it to change it."
+msgstr "Von Ihrer Organisation: Duplizieren Sie es, um es zu ändern."
+
+msgctxt "Highlight"
+msgid "From your organisation."
+msgstr "Von Ihrer Organisation."
+
+msgctxt "Highlight"
+msgid "Your organisation doesn't allow profiles of your own."
+msgstr "Ihre Organisation erlaubt keine eigenen Profile."
+
+msgctxt "Highlight"
+msgid "Type what to look for."
+msgstr "Geben Sie ein, wonach gesucht werden soll."
+
+msgctxt "Highlight"
+msgid "The pattern is too large to use."
+msgstr "Das Muster ist zu groß, um verwendet zu werden."
+
+msgctxt "Highlight"
+msgid "The pattern also matches empty text, so it can't be used."
+msgstr "Das Muster passt auch auf leeren Text und kann deshalb nicht verwendet werden."
+
+msgctxt "Highlight"
+msgid "The pattern is longer than {} characters."
+msgstr "Das Muster ist länger als {} Zeichen."
+
+msgctxt "Highlight"
+msgid "The pattern has no group {}."
+msgstr "Das Muster hat keine Gruppe {}."
+
+msgctxt "Highlight"
+msgid "The pattern can't be read: {}"
+msgstr "Das Muster kann nicht gelesen werden: {}"
+
+msgctxt "Highlight"
+msgid "A colour is a number from 0 to 255, or #rrggbb."
+msgstr "Eine Farbe ist eine Zahl von 0 bis 255 oder #rrggbb."
+
+msgctxt "Highlight"
+msgid "A group is a number from 0 to 255."
+msgstr "Eine Gruppe ist eine Zahl von 0 bis 255."
+
+msgctxt "Highlight"
+msgid "Name of the profile"
+msgstr "Name des Profils"
+
+msgctxt "Highlight"
+msgid "Hosts keep using the profile when its name changes."
+msgstr "Hosts verwenden das Profil weiter, wenn sich sein Name ändert."
+
+msgctxt "Highlight"
+msgid "Save"
+msgstr "Speichern"
+
+msgctxt "Highlight"
+msgid "My profile"
+msgstr "Mein Profil"
+
+msgctxt "Highlight"
+msgid "New rule"
+msgstr "Neue Regel"
+
+msgctxt "Highlight"
+msgid "Restore {}?"
+msgstr "{} wiederherstellen?"
+
+msgctxt "Highlight"
+msgid "Its rules go back to the ones Shellglow has. Your changes to it are lost."
+msgstr "Die Regeln werden auf die von Shellglow zurückgesetzt. Ihre Änderungen daran gehen verloren."
+
+msgctxt "Highlight"
+msgid "Restore defaults"
+msgstr "Standard wiederherstellen"
+
+msgctxt "Highlight"
+msgid "Deleted {}"
+msgstr "{} gelöscht"
+
+msgctxt "Highlight"
+msgid "Profiles imported: {}"
+msgstr "Importierte Profile: {}"
+
+msgctxt "Highlight"
+msgid "Rules: {}"
+msgstr "Regeln: {}"
+
+msgctxt "Highlight"
+msgid "There is a profile {} already."
+msgstr "Es gibt bereits ein Profil {}."
+
+msgctxt "Highlight"
+msgid "Deleted profile"
+msgstr "Gelöschtes Profil"
+
+msgctxt "Highlight"
+msgid "As set for the host"
+msgstr "Wie für den Host festgelegt"
+
+msgctxt "ColourPick"
+msgid "None"
+msgstr "Keine"
+
+msgctxt "RuleEditor"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "RuleEditor"
+msgid "Description"
+msgstr "Beschreibung"
+
+msgctxt "RuleEditor"
+msgid "Look for"
+msgstr "Suchen nach"
+
+msgctxt "RuleEditor"
+msgid "Read it as"
+msgstr "Lesen als"
+
+msgctxt "RuleEditor"
+msgid "Regular expression"
+msgstr "Regulärer Ausdruck"
+
+msgctxt "RuleEditor"
+msgid "Exact text"
+msgstr "Genauer Text"
+
+msgctxt "RuleEditor"
+msgid "Group to colour"
+msgstr "Einzufärbende Gruppe"
+
+msgctxt "RuleEditor"
+msgid "Whole words only"
+msgstr "Nur ganze Wörter"
+
+msgctxt "RuleEditor"
+msgid "Match capitals"
+msgstr "Groß-/Kleinschreibung beachten"
+
+msgctxt "RuleEditor"
+msgid "Text colour"
+msgstr "Textfarbe"
+
+msgctxt "RuleEditor"
+msgid "Background"
+msgstr "Hintergrund"
+
+msgctxt "RuleEditor"
+msgid "Bold"
+msgstr "Fett"
+
+msgctxt "RuleEditor"
+msgid "Italic"
+msgstr "Kursiv"
+
+msgctxt "RuleEditor"
+msgid "Underline"
+msgstr "Unterstrichen"
+
+msgctxt "RuleEditor"
+msgid "Keep colours programs give"
+msgstr "Farben von Programmen behalten"
+
+msgctxt "RuleEditor"
+msgid "Off, the rule also colours text a program coloured itself."
+msgstr "Wenn aus, färbt die Regel auch Text ein, den ein Programm selbst eingefärbt hat."
+
+msgctxt "ImportView"
+msgid "Nothing has changed yet. Choose what to do with each profile in the file."
+msgstr "Noch wurde nichts geändert. Wählen Sie, was mit jedem Profil in der Datei geschehen soll."
+
+msgctxt "ImportView"
+msgid "Replace it"
+msgstr "Ersetzen"
+
+msgctxt "ImportView"
+msgid "Keep both"
+msgstr "Beide behalten"
+
+msgctxt "ImportView"
+msgid "Skip"
+msgstr "Überspringen"
+
+msgctxt "ImportView"
+msgid "Import"
+msgstr "Importieren"
+
+msgctxt "ImportView"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgctxt "HighlightPage"
+msgid "Highlight keywords"
+msgstr "Schlüsselwörter hervorheben"
+
+msgctxt "HighlightPage"
+msgid "Set by your organisation"
+msgstr "Von Ihrer Organisation festgelegt"
+
+msgctxt "HighlightPage"
+msgid "Only what you see changes: what is copied or recorded stays as it was."
+msgstr "Nur die Anzeige ändert sich: Was kopiert oder aufgezeichnet wird, bleibt unverändert."
+
+msgctxt "HighlightPage"
+msgid "Profile for terminals"
+msgstr "Profil für Terminals"
+
+msgctxt "HighlightPage"
+msgid "Set by your organisation: hosts and sessions use it too."
+msgstr "Von Ihrer Organisation festgelegt: Auch Hosts und Sitzungen verwenden es."
+
+msgctxt "HighlightPage"
+msgid "A host can have its own, and so can a session, from the terminal's menu."
+msgstr "Ein Host kann ein eigenes haben, ebenso eine Sitzung, über das Menü des Terminals."
+
+msgctxt "HighlightPage"
+msgid "Profile to look at or change"
+msgstr "Profil ansehen oder ändern"
+
+msgctxt "HighlightPage"
+msgid "New"
+msgstr "Neu"
+
+msgctxt "HighlightPage"
+msgid "New profile"
+msgstr "Neues Profil"
+
+msgctxt "HighlightPage"
+msgid "Duplicate"
+msgstr "Duplizieren"
+
+msgctxt "HighlightPage"
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgctxt "HighlightPage"
+msgid "Delete"
+msgstr "Löschen"
+
+msgctxt "HighlightPage"
+msgid "Restore defaults"
+msgstr "Standard wiederherstellen"
+
+msgctxt "HighlightPage"
+msgid "Import"
+msgstr "Importieren"
+
+msgctxt "HighlightPage"
+msgid "Export"
+msgstr "Exportieren"
+
+msgctxt "HighlightPage"
+msgid "Rules"
+msgstr "Regeln"
+
+msgctxt "HighlightPage"
+msgid "Where two rules match the same text, the higher one colours it."
+msgstr "Passen zwei Regeln auf denselben Text, färbt ihn die obere ein."
+
+msgctxt "HighlightPage"
+msgid "Move up"
+msgstr "Nach oben"
+
+msgctxt "HighlightPage"
+msgid "Move down"
+msgstr "Nach unten"
+
+msgctxt "HighlightPage"
+msgid "Edit"
+msgstr "Bearbeiten"
+
+msgctxt "HighlightPage"
+msgid "Show"
+msgstr "Anzeigen"
+
+msgctxt "HighlightPage"
+msgid "Add rule"
+msgstr "Regel hinzufügen"
+
+msgctxt "HighlightPage"
+msgid "Preview"
+msgstr "Vorschau"
+
+msgctxt "HighlightPage"
+msgid "Use the example"
+msgstr "Beispiel verwenden"
+
+msgctxt "HighlightPage"
+msgid "Text to try the rules on. Paste your own."
+msgstr "Text zum Ausprobieren der Regeln. Fügen Sie eigenen ein."
+
 msgctxt "HostsPage"
 msgid "Find a host, or type ssh user@host"
 msgstr "Host suchen oder ssh user@host eingeben"
@@ -3265,24 +3701,12 @@ msgid "Highlighting"
 msgstr "Hervorhebung"
 
 msgctxt "HostSheet"
+msgid "Set by your organisation"
+msgstr "Von Ihrer Organisation festgelegt"
+
+msgctxt "HostSheet"
 msgid "Default"
 msgstr "Vorgabe"
-
-msgctxt "HostSheet"
-msgid "Standard"
-msgstr "Standard"
-
-msgctxt "HostSheet"
-msgid "Shell"
-msgstr "Shell"
-
-msgctxt "HostSheet"
-msgid "Network gear"
-msgstr "Netzwerkgeräte"
-
-msgctxt "HostSheet"
-msgid "Logs"
-msgstr "Protokolle"
 
 msgctxt "HostSheet"
 msgid "Run when connected"
@@ -3867,6 +4291,14 @@ msgstr "Sicherheit"
 msgctxt "NavWords"
 msgid "App"
 msgstr "Anwendung"
+
+msgctxt "NavWords"
+msgid "Highlighting"
+msgstr "Hervorhebung"
+
+msgctxt "NavWords"
+msgid "The words terminals colour: profiles, their rules, and how they look."
+msgstr "Die Wörter, die Terminals einfärben: Profile, ihre Regeln und ihr Aussehen."
 
 msgctxt "NavWords"
 msgid "Keyboard shortcuts"
@@ -5141,8 +5573,8 @@ msgid "Highlight keywords"
 msgstr "Schlüsselwörter hervorheben"
 
 msgctxt "SettingWords"
-msgid "Colours words such as \"error\" and \"warning\", and addresses, in terminal output."
-msgstr "Färbt Wörter wie \"error\" und \"warning\" sowie Adressen in der Terminalausgabe ein."
+msgid "Colours words such as \"error\" and \"warning\", and addresses, in terminal output. Turned off by policy, no host or session can turn it on."
+msgstr "Färbt Wörter wie \"error\" und \"warning\" sowie Adressen in der Terminalausgabe ein. Durch eine Richtlinie ausgeschaltet, kann es kein Host und keine Sitzung einschalten."
 
 msgctxt "SettingWords"
 msgid "Clipboard access by remote programs"

@@ -8,7 +8,7 @@ A barra de ferramentas por cima do terminal tem, da esquerda para a direita: **D
 
 - **Ctrl+Shift+C** copia o texto selecionado, e **Ctrl+Shift+V** ou **Shift+Insert** cola.
 - Selecione texto com o rato; o duplo clique seleciona uma palavra. O clique com o botão do meio cola.
-- Clique com o botão direito para ver um menu: **Copiar**, **Colar**, **Selecionar tudo**, **Procurar**, **Dividir para a direita**, **Dividir para baixo**, **Ficheiros neste servidor**, **Só leitura**, **Limpar histórico do ecrã**, **Repor terminal** e **Guardar texto num ficheiro**.
+- Clique com o botão direito para ver um menu: **Copiar**, **Colar**, **Selecionar tudo**, **Procurar**, **Dividir para a direita**, **Dividir para baixo**, **Ficheiros neste servidor**, **Realce…**, **Só leitura**, **Limpar histórico do ecrã**, **Repor terminal** e **Guardar texto num ficheiro**.
 - **Shift+Page Up** e **Shift+Page Down** percorrem a saída anterior. Depois de subir, **Voltar ao fim** aparece na barra de ferramentas e leva-o de novo ao fundo; escrever também o faz.
 - **Ctrl+=** e **Ctrl+-** aumentam ou diminuem o texto.
 - **Ctrl+Espaço** sugere comandos que escreveu antes.

@@ -72,7 +72,6 @@ How terminals look and how copying and pasting behave. See also [Terminals](#ter
 - **Bracketed paste**: marks pasted text so that programs that understand it don't run it as if typed. On by default.
 - **Word delimiters**: the characters that end a word when you double-click to select. By default: space, tab, brackets, quotes, comma, semicolon and the vertical bar.
 - **Show bold text in bright colours**: off by default.
-- **Highlight keywords**: colours words such as "error" and "warning", and addresses. On by default.
 - **Clipboard access by remote programs**: whether programs in a terminal, or on a remote screen, may use your clipboard. **Off**, **Copy only** (the default) or **Copy and paste**.
 - **Clickable links**: makes links in the output clickable. On by default.
 - **Mark tabs with new output**: puts a marker on background tabs with new output. On by default.
@@ -101,6 +100,48 @@ Programs in a terminal use many keys themselves (a shell's **Ctrl+A**, **Ctrl+R*
 The keys of **AI Assist** (taking a suggestion or a word, closing a remark) only act while a suggestion or remark shows. When your organisation sets keys, their rows say **Set by your organisation** and can't be changed; when it manages the whole list, the page says so.
 
 @index: keyboard shortcuts; change shortcut; rebind keys; reset shortcuts; remove shortcut; reserved keys; key conflict
+
+## Highlighting {#settings-highlighting}
+
+The words terminals colour. Only what you see changes: what you copy, search or record stays exactly as the program wrote it, and full-screen programs keep their own colours. See also [Terminals](#terminal).
+
+- **Highlight keywords**: turns highlighting on or off. On by default.
+- **Profile for terminals**: the set of rules terminals use. **Standard** by default.
+
+A profile is a list of rules. Shellglow comes with profiles for shells, logs, SQL, and many systems and tools, such as Cisco IOS, MikroTik RouterOS, Proxmox, Docker, Kubernetes and Terraform.
+
+#### Which profile a terminal uses
+
+1. The one picked for that session: right-click the terminal and choose **Highlighting…**. It lasts until the session closes.
+2. The one picked for its host, in the host's editor under **Terminal**.
+3. The one in **Profile for terminals**, while **Highlight keywords** is on.
+
+If your organisation sets the profile, every terminal uses that one.
+
+#### Making a profile your own
+
+- **Profile to look at or change** shows a profile's rules. Changes are kept as you make them, and open terminals follow.
+- **New** starts an empty profile; **Duplicate** starts from the one shown.
+- You can change the profiles that come with Shellglow too. **Restore defaults** brings back their own rules.
+- **Delete** removes a profile of your own. Terminals that used it go on to the next choice above.
+
+#### Rules
+
+Where two rules match the same text, the higher one colours it: use the arrows to move a rule. The switch turns a rule off without losing it. Click the pencil to change one:
+
+- **Look for**: what to find. A **Regular expression** describes it; **Exact text** finds the characters as you type them. If the pattern can't be used, the reason shows under it, and the other rules go on working.
+- **Group to colour**: colours only that part of a regular expression. In **user=(\w+)**, group 1 is the name alone. Empty colours all of it.
+- **Whole words only** and **Match capitals** narrow what is found.
+- **Text colour** and **Background**: one of the sixteen colours of the terminal's colour scheme, a number up to 255, or an exact colour such as #ff8800.
+- **Keep colours programs give**: text a program coloured itself is left alone.
+
+**Preview** shows the rules at work, drawn as a terminal draws them. Paste output of your own in the box under it to try them.
+
+#### Sharing profiles
+
+**Export** saves the profile shown to a file. **Import** reads one, and shows what is in it before anything changes: where you already have a profile of that name, choose **Replace it**, **Keep both** or **Skip**. These files hold only rules, never anything that runs.
+
+@index: highlighting; keyword highlighting; profiles; rules; regular expression; colours in output; import profiles; export profiles
 
 ## Hosts {#settings-hosts}
 

@@ -2571,6 +2571,8 @@ impl Ui {
         let shortcuts = cat == crate::nav::SHORTCUTS;
         a.set_about_shown(about);
         a.set_shortcuts_shown(shortcuts);
+        let highlighting = cat == crate::nav::HIGHLIGHTING && a.get_page() == "settings";
+        self.highlight_page(highlighting);
         if !shortcuts {
             self.shortcut_cancel();
         }
@@ -2594,6 +2596,8 @@ impl Ui {
                 .settings()
                 .iter()
                 .filter(|s| s.show && s.category == cat)
+                // Its switch is on the Highlighting page, with its profiles.
+                .filter(|s| s.key != shellglow_core::terminal::highlight::profiles::ON)
                 // Only what means something here (the tray is Windows-only).
                 .filter(|s| s.supports(shellglow_policy::Platform::current()))
                 // A setting that only means something with another one comes and goes with it.

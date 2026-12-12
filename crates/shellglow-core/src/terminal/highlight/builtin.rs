@@ -24,7 +24,12 @@ pub struct BuiltIn {
 impl BuiltIn {
     #[must_use]
     pub fn rules(&self) -> Vec<Rule> {
-        (self.rules)()
+        // Whether capitals matter is the rule's own switch, so a person who looks at it sees it as it is.
+        let plain = |r: Rule| match r.pattern.strip_prefix("(?i)") {
+            Some(p) => Rule { pattern: p.into(), case_sensitive: false, ..r },
+            None => r,
+        };
+        (self.rules)().into_iter().map(plain).collect()
     }
 }
 
@@ -785,6 +790,9 @@ mod tests {
     use super::super::{Colour, Highlighter};
     use super::*;
 
+    /// A profile, a line, and the words it colours with their colours.
+    type Case = (&'static str, &'static str, &'static [(&'static str, u8)]);
+
     /// What a line gets under a profile: each coloured piece of text and its palette colour.
     fn marks(id: &str, line: &str) -> Vec<(String, u8)> {
         let (h, bad) = Highlighter::new(&built_in(id));
@@ -825,7 +833,7 @@ mod tests {
     // What the six first profiles did before ADR 0038, line by line: a change here must be meant.
     #[test]
     fn the_first_profiles_still_mark_what_they_marked() {
-        let cases: &[(&str, &str, &[(&str, u8)])] = &[
+        let cases: &[Case] = &[
             ("standard", "é ERROR at 10.0.0.1:22", &[("ERROR", 9), ("10.0.0.1:22", 13)]),
             ("standard", "terrors and errorless", &[]),
             ("standard", "Connection refused; Permission denied", &[("refused", 9), ("denied", 9)]),
@@ -872,7 +880,7 @@ mod tests {
     /// Every case here was wrong, or not found, before ADR 0038.
     #[test]
     fn common_formats_are_found_and_lookalikes_left_alone() {
-        let cases: &[(&str, &str, &[(&str, u8)])] = &[
+        let cases: &[Case] = &[
             // Addresses: only ones that can be, and not part of a longer number.
             ("standard", "999.1.1.1 256.0.0.1 1.3.6.1.2.1.1 10.0.0.256", &[]),
             (

@@ -113,6 +113,11 @@ pub struct State {
     pub form_keys: Vec<Option<Id>>,
     pub form_jumps: Vec<Option<Id>>,
     pub form_snippets: Vec<Option<Id>>,
+    /// Highlighting profiles, by their place in the host editor's choice.
+    pub form_highlights: Vec<Option<Id>>,
+    /// Highlighting chosen for a session, until it closes, and Settings' Highlighting page (ADR 0038).
+    pub highlight_sessions: HashMap<Id, Id>,
+    pub highlight: crate::highlight::Page,
     /// Where hosts are being imported from, and what was found.
     pub import_from: String,
     pub importing: Option<shellglow_core::import::Imported>,
@@ -1667,8 +1672,10 @@ impl Ui {
         match e {
             Event::Session(id, n) => self.session_event(&id, n),
             Event::Ask(_) => self.show_question(),
+            Event::Highlighting => self.highlight_changed(),
             Event::Saved => {
                 self.refresh_hosts();
+                self.highlight_changed();
                 // Settings show themselves what they change, and something may be half typed there.
                 if self.app.global::<Api>().get_page() != "settings" {
                     self.refresh_page();
@@ -1753,6 +1760,9 @@ impl Ui {
                 self.clear_server_password();
             }
             a.set_page(page.into());
+            if page != "settings" {
+                self.highlight_page(false);
+            }
             // Nothing stays carried across pages: a drag whose release never came (a screenshot took the
             // pointer) leaves no dimmed card or floating copy behind.
             a.set_host_drag("".into());
@@ -2235,6 +2245,7 @@ impl Ui {
                 _ => {}
             },
             "term" => self.term_action(id),
+            "highlight" => self.highlight_session(rest, id),
             "side" => self.side_action(rest.parse().unwrap_or(-1), id),
             "shell" => self.new_shell(id),
             "port" => self.open_port(rest, id),

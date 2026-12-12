@@ -8,7 +8,7 @@ Die Symbolleiste über dem Terminal enthält von links nach rechts: **Rechts tei
 
 - **Strg+Umschalt+C** kopiert den markierten Text, und **Strg+Umschalt+V** oder **Umschalt+Einfg** fügt ein.
 - Markieren Sie Text mit der Maus; ein Doppelklick markiert ein Wort. Ein Klick mit der mittleren Maustaste fügt ein.
-- Ein Rechtsklick öffnet ein Menü: **Kopieren**, **Einfügen**, **Alles auswählen**, **Suchen**, **Rechts teilen**, **Unten teilen**, **Dateien auf diesem Host**, **Schreibgeschützt**, **Verlauf löschen**, **Terminal zurücksetzen** und **Text in Datei speichern**.
+- Ein Rechtsklick öffnet ein Menü: **Kopieren**, **Einfügen**, **Alles auswählen**, **Suchen**, **Rechts teilen**, **Unten teilen**, **Dateien auf diesem Host**, **Hervorhebung…**, **Schreibgeschützt**, **Verlauf löschen**, **Terminal zurücksetzen** und **Text in Datei speichern**.
 - **Umschalt+Bild auf** und **Umschalt+Bild ab** blättern durch frühere Ausgaben zurück. Wenn Sie nach oben geblättert haben, erscheint **Zum Ende** in der Symbolleiste und bringt Sie nach unten; Tippen tut das ebenfalls.
 - **Strg+=** und **Strg+-** machen den Text größer oder kleiner.
 - **Strg+Leertaste** schlägt Befehle vor, die Sie früher eingegeben haben.

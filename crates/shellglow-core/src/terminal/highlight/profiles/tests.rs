@@ -216,7 +216,7 @@ fn profiles_go_to_a_file_and_come_back_the_same() {
     p.rules.push(fancy);
     let id = save(&store, &settings, p).unwrap();
     let kept = store.get::<Profile>(&id).unwrap().unwrap();
-    let text = export(std::slice::from_ref(&kept)).unwrap();
+    let text = to_file(std::slice::from_ref(&kept)).unwrap();
     assert!(text.contains(r#""format": "shellglow-highlighting""#) && text.contains(r#""version": 1"#));
     assert_eq!(parse(text.as_bytes()).unwrap(), [kept]);
 }
@@ -255,11 +255,11 @@ fn a_file_that_is_not_right_is_refused_whole_with_the_reason() {
     big.id = "big".into();
     big.rules = vec![Rule::new("r", &"x".repeat(900), 1); 199];
     let more = |id: &str| Profile { id: id.into(), ..big.clone() };
-    let text = export(&[big.clone(), more("big2"), more("big3")]).unwrap();
+    let text = to_file(&[big.clone(), more("big2"), more("big3")]).unwrap();
     assert!(parse(text.as_bytes()).unwrap_err().to_string().contains("bigger than"));
     let many: Vec<Profile> =
         (0..=MAX_PROFILES).map(|i| Profile { id: format!("p{i}"), ..mine("x") }).collect();
-    assert!(parse(export(&many).unwrap().as_bytes()).is_err());
+    assert!(parse(to_file(&many).unwrap().as_bytes()).is_err());
 }
 
 #[test]
@@ -317,7 +317,7 @@ fn importing_and_exporting_follow_policy() {
 
 #[test]
 fn the_organisations_profiles_are_read_only_under_ids_of_their_own() {
-    let text = export(&[Profile { id: "noc".into(), ..mine("NOC") }]).unwrap();
+    let text = to_file(&[Profile { id: "noc".into(), ..mine("NOC") }]).unwrap();
     let got = parse_managed(text.as_bytes()).unwrap();
     assert_eq!(got[0].id, "managed:noc");
     let dir = std::env::temp_dir().join(format!("sg-hl-{}", new_id()));

@@ -72,7 +72,6 @@ Wie Terminals aussehen und wie sich Kopieren und Einfügen verhalten. Siehe auch
 - **Bracketed Paste**: kennzeichnet eingefügten Text, damit Programme, die das verstehen, ihn nicht so ausführen, als wäre er getippt. Standardmäßig an.
 - **Worttrennzeichen**: die Zeichen, die ein Wort beenden, wenn Sie zum Markieren doppelklicken. Standardmäßig: Leerzeichen, Tabulator, Klammern, Anführungszeichen, Komma, Semikolon und der senkrechte Strich.
 - **Fetten Text in hellen Farben anzeigen**: standardmäßig aus.
-- **Schlüsselwörter hervorheben**: färbt Wörter wie „error“ und „warning“ sowie Adressen ein. Standardmäßig an.
 - **Zwischenablage-Zugriff durch entfernte Programme**: ob Programme in einem Terminal oder auf einem entfernten Bildschirm Ihre Zwischenablage verwenden dürfen. **Aus**, **Nur kopieren** (der Standard) oder **Kopieren und einfügen**.
 - **Anklickbare Links**: macht Links in der Ausgabe anklickbar. Standardmäßig an.
 - **Tabs mit neuer Ausgabe markieren**: setzt eine Markierung auf Hintergrund-Tabs mit neuer Ausgabe. Standardmäßig an.
@@ -101,6 +100,48 @@ Programme in einem Terminal verwenden selbst viele Tasten (**Strg+A**, **Strg+R*
 Die Tasten unter **KI-Assistent** (einen Vorschlag oder ein Wort übernehmen, einen Hinweis schließen) wirken nur, solange ein Vorschlag oder Hinweis angezeigt wird. Legt Ihre Organisation Tasten fest, zeigen deren Zeilen **Von Ihrer Organisation festgelegt** und lassen sich nicht ändern; verwaltet sie die ganze Liste, sagt die Seite das.
 
 @index: Tastenkürzel; Tastenkombination; Shortcut; Tastenkürzel ändern; Tasten neu belegen; Tastenkürzel zurücksetzen; Tastenkürzel entfernen; reservierte Tasten; Tastenkonflikt
+
+## Hervorhebung {#settings-highlighting}
+
+Die Wörter, die Terminals einfärben. Nur die Anzeige ändert sich: Was Sie kopieren, suchen oder aufzeichnen, bleibt genau so, wie das Programm es geschrieben hat, und Vollbildprogramme behalten ihre eigenen Farben. Siehe auch [Terminals](#terminal).
+
+- **Schlüsselwörter hervorheben**: schaltet die Hervorhebung ein oder aus. Standardmäßig eingeschaltet.
+- **Profil für Terminals**: die Regeln, die Terminals verwenden. Standardmäßig **Standard**.
+
+Ein Profil ist eine Liste von Regeln. Shellglow enthält Profile für Shells, Protokolle, SQL und viele Systeme und Werkzeuge, etwa Cisco IOS, MikroTik RouterOS, Proxmox, Docker, Kubernetes und Terraform.
+
+#### Welches Profil ein Terminal verwendet
+
+1. Das für diese Sitzung gewählte: Klicken Sie mit der rechten Maustaste auf das Terminal und wählen Sie **Hervorhebung…**. Es gilt, bis die Sitzung geschlossen wird.
+2. Das für den Host gewählte, im Editor des Hosts unter **Terminal**.
+3. Das unter **Profil für Terminals**, solange **Schlüsselwörter hervorheben** eingeschaltet ist.
+
+Legt Ihre Organisation das Profil fest, verwenden alle Terminals dieses.
+
+#### Ein Profil anpassen
+
+- **Profil ansehen oder ändern** zeigt die Regeln eines Profils. Änderungen werden sofort gespeichert, und offene Terminals übernehmen sie.
+- **Neu** beginnt ein leeres Profil; **Duplizieren** geht vom angezeigten aus.
+- Auch die in Shellglow enthaltenen Profile lassen sich ändern. **Standard wiederherstellen** bringt ihre eigenen Regeln zurück.
+- **Löschen** entfernt ein eigenes Profil. Terminals, die es verwendet haben, nehmen die nächste Wahl aus der Liste oben.
+
+#### Regeln
+
+Passen zwei Regeln auf denselben Text, färbt ihn die obere ein: Mit den Pfeilen verschieben Sie eine Regel. Der Schalter schaltet eine Regel aus, ohne sie zu verlieren. Klicken Sie auf den Stift, um sie zu ändern:
+
+- **Suchen nach**: was gefunden werden soll. Ein **Regulärer Ausdruck** beschreibt es; **Genauer Text** findet die Zeichen so, wie Sie sie eingeben. Kann das Muster nicht verwendet werden, steht der Grund darunter, und die anderen Regeln funktionieren weiter.
+- **Einzufärbende Gruppe**: färbt nur diesen Teil eines regulären Ausdrucks ein. In **user=(\w+)** ist Gruppe 1 nur der Name. Leer wird alles eingefärbt.
+- **Nur ganze Wörter** und **Groß-/Kleinschreibung beachten** grenzen ein, was gefunden wird.
+- **Textfarbe** und **Hintergrund**: eine der sechzehn Farben des Farbschemas des Terminals, eine Zahl bis 255 oder eine genaue Farbe wie #ff8800.
+- **Farben von Programmen behalten**: Text, den ein Programm selbst eingefärbt hat, bleibt, wie er ist.
+
+Die **Vorschau** zeigt die Regeln bei der Arbeit, gezeichnet wie in einem Terminal. Fügen Sie eigene Ausgaben in das Feld darunter ein, um sie auszuprobieren.
+
+#### Profile weitergeben
+
+**Exportieren** speichert das angezeigte Profil in einer Datei. **Importieren** liest eine Datei und zeigt, was darin steht, bevor sich etwas ändert: Gibt es bereits ein Profil mit diesem Namen, wählen Sie **Ersetzen**, **Beide behalten** oder **Überspringen**. Diese Dateien enthalten nur Regeln, nie etwas, das ausgeführt wird.
+
+@index: Hervorhebung; Schlüsselwörter hervorheben; Profile; Regeln; regulärer Ausdruck; Farben in der Ausgabe; Profile importieren; Profile exportieren
 
 ## Hosts {#settings-hosts}
 

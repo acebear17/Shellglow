@@ -137,14 +137,18 @@ fn highlighting_keeps_up_with_fast_output() {
     }
     let chunks = 200;
     for (name, rules) in scenarios() {
-        let mut t = Terminal::new(120, 40, TermOptions { scrollback: 10_000, ..TermOptions::default() });
-        let mut r = renderer(rules.as_ref());
-        let s = Instant::now();
-        for _ in 0..chunks {
-            t.feed(chunk.as_bytes());
-            r.paint(&mut t, ON);
+        let mut took = Duration::MAX;
+        for _ in 0..if cfg!(debug_assertions) { 1 } else { 3 } {
+            let options = TermOptions { scrollback: 10_000, ..TermOptions::default() };
+            let mut t = Terminal::new(120, 40, options);
+            let mut r = renderer(rules.as_ref());
+            let s = Instant::now();
+            for _ in 0..chunks {
+                t.feed(chunk.as_bytes());
+                r.paint(&mut t, ON);
+            }
+            took = took.min(s.elapsed());
         }
-        let took = s.elapsed();
         let mb = (chunk.len() * chunks) as f64 / 1_000_000.0;
         println!(
             "BUDGET highlight throughput [{name}]: {:.1} MB/s ({took:?} for {mb:.1} MB)",
@@ -163,12 +167,15 @@ fn spans_of_a_line() {
     for (name, rules) in scenarios() {
         let Some(rules) = rules else { continue };
         let h = Highlighter::new(&rules).0;
-        let s = Instant::now();
+        // The best of several passes: what else the computer does only ever makes one slower.
+        let mut best = Duration::MAX;
         let mut n = 0;
-        for l in &lines {
-            n += h.spans(l).len();
+        for _ in 0..if cfg!(debug_assertions) { 1 } else { 15 } {
+            let s = Instant::now();
+            n = lines.iter().map(|l| h.spans(l).len()).sum::<usize>();
+            best = best.min(s.elapsed());
         }
-        let per = s.elapsed().as_nanos() as f64 / lines.len() as f64;
+        let per = best.as_nanos() as f64 / lines.len() as f64;
         println!("BUDGET highlight spans [{name}]: {per:.0} ns a line ({n} spans)");
         record(&format!("highlight_spans_ns_{name}"), per);
     }

@@ -9,7 +9,6 @@ use shellglow_core::{Error, hosts};
 use std::rc::Rc;
 
 const TONES: [&str; 5] = ["", "amber", "teal", "red", "grey"];
-const RULES: [&str; 7] = ["", "none", "standard", "shell", "network", "log", "sql"];
 const PARITY: [&str; 3] = ["none", "odd", "even"];
 const FLOW: [&str; 3] = ["none", "software", "hardware"];
 
@@ -139,6 +138,10 @@ impl Ui {
         self.prepare_form(&h.id);
         let set = &self.core.settings;
         let o = &h.options;
+        let (ids, names) = self.highlight_choices(o.highlight.as_deref());
+        self.api().set_highlight_names(strings(names));
+        self.api().set_highlight_decided(self.highlight_decided());
+        self.state.borrow_mut().form_highlights = ids;
         let flag = |v: Option<bool>, key: &str| v.unwrap_or_else(|| set.bool(key));
         let (proxy_kind, proxy_host, proxy_port) = match &o.proxy {
             None => (0, String::new(), String::new()),
@@ -225,7 +228,7 @@ impl Ui {
                 command: o.command.clone().unwrap_or_default().into(),
                 snippet: find(&st.form_snippets, &o.startup_snippet),
                 theme,
-                highlight: o.highlight.as_deref().map_or(0, |v| pos(&RULES, v)),
+                highlight: find(&st.form_highlights, &o.highlight),
                 agent: flag(o.agent_auth, "ssh.agent")
                     || (o.agent_auth.is_none() && set.text("ssh.agent") != "off"),
                 agent_forward: flag(o.agent_forwarding, "ssh.agent_forwarding"),
@@ -313,7 +316,7 @@ impl Ui {
         o.command = opt(&f.command);
         o.term = opt(&f.term);
         o.keepalive_secs = f.keepalive.trim().parse().ok();
-        o.highlight = (f.highlight > 0).then(|| word(&RULES, f.highlight));
+        o.highlight = pick(&self.state.borrow().form_highlights, f.highlight);
         o.theme = (f.theme > 0)
             .then(|| {
                 shellglow_core::terminal::theme::built_in().get(f.theme as usize - 1).map(|t| t.name.clone())

@@ -1883,6 +1883,11 @@ msgctxt "Words"
 msgid "Read only"
 msgstr ""
 
+#: ui/api.slint:1069
+msgctxt "Words"
+msgid "Highlighting…"
+msgstr ""
+
 #: ui/api.slint:1066
 msgctxt "Words"
 msgid "Split right"
@@ -3864,6 +3869,551 @@ msgctxt "HelpWindow"
 msgid "See also"
 msgstr ""
 
+#: ui/highlight.slint:66
+msgctxt "Highlight"
+msgid "None"
+msgstr ""
+
+#: ui/highlight.slint:67
+msgctxt "Highlight"
+msgid "Standard"
+msgstr ""
+
+#: ui/highlight.slint:68
+msgctxt "Highlight"
+msgid "Shell"
+msgstr ""
+
+#: ui/highlight.slint:69
+msgctxt "Highlight"
+msgid "Network gear"
+msgstr ""
+
+#: ui/highlight.slint:70
+msgctxt "Highlight"
+msgid "Logs"
+msgstr ""
+
+#: ui/highlight.slint:71
+msgctxt "Highlight"
+msgid "JSON logs"
+msgstr ""
+
+#: ui/highlight.slint:72
+msgctxt "Highlight"
+msgid "Nothing is coloured."
+msgstr ""
+
+#: ui/highlight.slint:73
+msgctxt "Highlight"
+msgid "Errors, warnings, success words and addresses."
+msgstr ""
+
+#: ui/highlight.slint:74
+msgctxt "Highlight"
+msgid "Standard, with options and file paths."
+msgstr ""
+
+#: ui/highlight.slint:75
+msgctxt "Highlight"
+msgid "Standard, with interfaces, link states and MAC addresses."
+msgstr ""
+
+#: ui/highlight.slint:76
+msgctxt "Highlight"
+msgid "Standard, with times, HTTP codes, sizes and durations."
+msgstr ""
+
+#: ui/highlight.slint:77
+msgctxt "Highlight"
+msgid "SQL keywords."
+msgstr ""
+
+#: ui/highlight.slint:78
+msgctxt "Highlight"
+msgid "Sign-ins, the kernel, full disks, interfaces and paths."
+msgstr ""
+
+#: ui/highlight.slint:79
+msgctxt "Highlight"
+msgid "Error records, commands, variables, services and paths."
+msgstr ""
+
+#: ui/highlight.slint:80
+msgctxt "Highlight"
+msgid "Log codes, interfaces, neighbours and counted errors."
+msgstr ""
+
+#: ui/highlight.slint:81
+msgctxt "Highlight"
+msgid "Cisco IOS, with switch stacks and installs."
+msgstr ""
+
+#: ui/highlight.slint:82
+msgctxt "Highlight"
+msgid "Log topics, links, interfaces and refused commands."
+msgstr ""
+
+#: ui/highlight.slint:83
+msgctxt "Highlight"
+msgid "Interfaces, neighbours, commits and compared configurations."
+msgstr ""
+
+#: ui/highlight.slint:84
+msgctxt "Highlight"
+msgid "What the firewall let through or blocked, levels and interfaces."
+msgstr ""
+
+#: ui/highlight.slint:85
+msgctxt "Highlight"
+msgid "Log codes, interfaces, neighbours and MLAG."
+msgstr ""
+
+#: ui/highlight.slint:86
+msgctxt "Highlight"
+msgid "Event log levels, ports and refused commands."
+msgstr ""
+
+#: ui/highlight.slint:87
+msgctxt "Highlight"
+msgid "What the firewall passed or blocked, gateways and interfaces."
+msgstr ""
+
+#: ui/highlight.slint:88
+msgctxt "Highlight"
+msgid "Tasks, guests, quorum, storage pools and Ceph."
+msgstr ""
+
+#: ui/highlight.slint:89
+msgctxt "Highlight"
+msgid "Containers, health, build steps and images."
+msgstr ""
+
+#: ui/highlight.slint:90
+msgctxt "Highlight"
+msgid "Pod states, events, resources and refused requests."
+msgstr ""
+
+#: ui/highlight.slint:91
+msgctxt "Highlight"
+msgid "Units, their states and why they stopped."
+msgstr ""
+
+#: ui/highlight.slint:92
+msgctxt "Highlight"
+msgid "Access codes, error levels and upstreams."
+msgstr ""
+
+#: ui/highlight.slint:93
+msgctxt "Highlight"
+msgid "Access codes, error levels and message codes."
+msgstr ""
+
+#: ui/highlight.slint:94
+msgctxt "Highlight"
+msgid "Changes, conflicts, commits and branches."
+msgstr ""
+
+#: ui/highlight.slint:95
+msgctxt "Highlight"
+msgid "Task results, changes and the recap."
+msgstr ""
+
+#: ui/highlight.slint:96
+msgctxt "Highlight"
+msgid "What a plan adds, changes and destroys."
+msgstr ""
+
+#: ui/highlight.slint:97
+msgctxt "Highlight"
+msgid "Levels, HTTP codes, errors, times and keys."
+msgstr ""
+
+#: ui/highlight.slint:99
+msgctxt "Highlight"
+msgid "Comes with Shellglow."
+msgstr ""
+
+#: ui/highlight.slint:100
+msgctxt "Highlight"
+msgid "Comes with Shellglow; you changed it."
+msgstr ""
+
+#: ui/highlight.slint:101
+msgctxt "Highlight"
+msgid "Yours."
+msgstr ""
+
+#: ui/highlight.slint:102
+msgctxt "Highlight"
+msgid "From your organisation: duplicate it to change it."
+msgstr ""
+
+#: ui/highlight.slint:103
+msgctxt "Highlight"
+msgid "From your organisation."
+msgstr ""
+
+#: ui/highlight.slint:104
+msgctxt "Highlight"
+msgid "Your organisation doesn't allow profiles of your own."
+msgstr ""
+
+#: ui/highlight.slint:106
+msgctxt "Highlight"
+msgid "Type what to look for."
+msgstr ""
+
+#: ui/highlight.slint:107
+msgctxt "Highlight"
+msgid "The pattern is too large to use."
+msgstr ""
+
+#: ui/highlight.slint:108
+msgctxt "Highlight"
+msgid "The pattern also matches empty text, so it can't be used."
+msgstr ""
+
+#: ui/highlight.slint:109
+msgctxt "Highlight"
+msgid "The pattern is longer than {} characters."
+msgstr ""
+
+#: ui/highlight.slint:110
+msgctxt "Highlight"
+msgid "The pattern has no group {}."
+msgstr ""
+
+#: ui/highlight.slint:111
+msgctxt "Highlight"
+msgid "The pattern can't be read: {}"
+msgstr ""
+
+#: ui/highlight.slint:112
+msgctxt "Highlight"
+msgid "A colour is a number from 0 to 255, or #rrggbb."
+msgstr ""
+
+#: ui/highlight.slint:113
+msgctxt "Highlight"
+msgid "A group is a number from 0 to 255."
+msgstr ""
+
+#: ui/highlight.slint:115
+msgctxt "Highlight"
+msgid "Name of the profile"
+msgstr ""
+
+#: ui/highlight.slint:116
+msgctxt "Highlight"
+msgid "Hosts keep using the profile when its name changes."
+msgstr ""
+
+#: ui/highlight.slint:117
+msgctxt "Highlight"
+msgid "Save"
+msgstr ""
+
+#: ui/highlight.slint:118
+msgctxt "Highlight"
+msgid "My profile"
+msgstr ""
+
+#: ui/highlight.slint:119
+msgctxt "Highlight"
+msgid "New rule"
+msgstr ""
+
+#: ui/highlight.slint:120
+msgctxt "Highlight"
+msgid "Restore {}?"
+msgstr ""
+
+#: ui/highlight.slint:121
+msgctxt "Highlight"
+msgid ""
+"Its rules go back to the ones Shellglow has. Your changes to it are lost."
+msgstr ""
+
+#: ui/highlight.slint:122
+msgctxt "Highlight"
+msgid "Restore defaults"
+msgstr ""
+
+#: ui/highlight.slint:123
+msgctxt "Highlight"
+msgid "Deleted {}"
+msgstr ""
+
+#: ui/highlight.slint:124
+msgctxt "Highlight"
+msgid "Profiles imported: {}"
+msgstr ""
+
+#: ui/highlight.slint:125
+msgctxt "Highlight"
+msgid "Rules: {}"
+msgstr ""
+
+#: ui/highlight.slint:126
+msgctxt "Highlight"
+msgid "There is a profile {} already."
+msgstr ""
+
+#: ui/highlight.slint:127
+msgctxt "Highlight"
+msgid "Deleted profile"
+msgstr ""
+
+#: ui/highlight.slint:129
+msgctxt "Highlight"
+msgid "As set for the host"
+msgstr ""
+
+#: ui/highlight.slint:179
+msgctxt "ColourPick"
+msgid "None"
+msgstr ""
+
+#: ui/highlight.slint:184
+msgctxt "RuleEditor"
+msgid "Name"
+msgstr ""
+
+#: ui/highlight.slint:185
+msgctxt "RuleEditor"
+msgid "Description"
+msgstr ""
+
+#: ui/highlight.slint:186
+msgctxt "RuleEditor"
+msgid "Look for"
+msgstr ""
+
+#: ui/highlight.slint:189
+msgctxt "RuleEditor"
+msgid "Read it as"
+msgstr ""
+
+#: ui/highlight.slint:189
+msgctxt "RuleEditor"
+msgid "Regular expression"
+msgstr ""
+
+#: ui/highlight.slint:189
+msgctxt "RuleEditor"
+msgid "Exact text"
+msgstr ""
+
+#: ui/highlight.slint:190
+msgctxt "RuleEditor"
+msgid "Group to colour"
+msgstr ""
+
+#: ui/highlight.slint:194
+msgctxt "RuleEditor"
+msgid "Whole words only"
+msgstr ""
+
+#: ui/highlight.slint:195
+msgctxt "RuleEditor"
+msgid "Match capitals"
+msgstr ""
+
+#: ui/highlight.slint:199
+msgctxt "RuleEditor"
+msgid "Text colour"
+msgstr ""
+
+#: ui/highlight.slint:200
+msgctxt "RuleEditor"
+msgid "Background"
+msgstr ""
+
+#: ui/highlight.slint:205
+msgctxt "RuleEditor"
+msgid "Bold"
+msgstr ""
+
+#: ui/highlight.slint:206
+msgctxt "RuleEditor"
+msgid "Italic"
+msgstr ""
+
+#: ui/highlight.slint:207
+msgctxt "RuleEditor"
+msgid "Underline"
+msgstr ""
+
+#: ui/highlight.slint:209
+msgctxt "RuleEditor"
+msgid "Keep colours programs give"
+msgstr ""
+
+#: ui/highlight.slint:209
+msgctxt "RuleEditor"
+msgid "Off, the rule also colours text a program coloured itself."
+msgstr ""
+
+#: ui/highlight.slint:215
+msgctxt "ImportView"
+msgid ""
+"Nothing has changed yet. Choose what to do with each profile in the file."
+msgstr ""
+
+#. Without a conflict there is nothing to replace; the organisation's can't be.
+#: ui/highlight.slint:231
+msgctxt "ImportView"
+msgid "Replace it"
+msgstr ""
+
+#. Without a conflict there is nothing to replace; the organisation's can't be.
+#: ui/highlight.slint:231 ui/highlight.slint:232
+msgctxt "ImportView"
+msgid "Keep both"
+msgstr ""
+
+#. Without a conflict there is nothing to replace; the organisation's can't be.
+#: ui/highlight.slint:231 ui/highlight.slint:232
+msgctxt "ImportView"
+msgid "Skip"
+msgstr ""
+
+#: ui/highlight.slint:232 ui/highlight.slint:240
+msgctxt "ImportView"
+msgid "Import"
+msgstr ""
+
+#: ui/highlight.slint:239
+msgctxt "ImportView"
+msgid "Cancel"
+msgstr ""
+
+#: ui/highlight.slint:253
+msgctxt "HighlightPage"
+msgid "Highlight keywords"
+msgstr ""
+
+#: ui/highlight.slint:253
+msgctxt "HighlightPage"
+msgid "Set by your organisation"
+msgstr ""
+
+#: ui/highlight.slint:253
+msgctxt "HighlightPage"
+msgid "Only what you see changes: what is copied or recorded stays as it was."
+msgstr ""
+
+#: ui/highlight.slint:254
+msgctxt "HighlightPage"
+msgid "Profile for terminals"
+msgstr ""
+
+#: ui/highlight.slint:255
+msgctxt "HighlightPage"
+msgid "Set by your organisation: hosts and sessions use it too."
+msgstr ""
+
+#: ui/highlight.slint:255
+msgctxt "HighlightPage"
+msgid "A host can have its own, and so can a session, from the terminal's menu."
+msgstr ""
+
+#: ui/highlight.slint:258
+msgctxt "HighlightPage"
+msgid "Profile to look at or change"
+msgstr ""
+
+#: ui/highlight.slint:263
+msgctxt "HighlightPage"
+msgid "New"
+msgstr ""
+
+#: ui/highlight.slint:263
+msgctxt "HighlightPage"
+msgid "New profile"
+msgstr ""
+
+#: ui/highlight.slint:264
+msgctxt "HighlightPage"
+msgid "Duplicate"
+msgstr ""
+
+#: ui/highlight.slint:265
+msgctxt "HighlightPage"
+msgid "Rename"
+msgstr ""
+
+#: ui/highlight.slint:266 ui/highlight.slint:310
+msgctxt "HighlightPage"
+msgid "Delete"
+msgstr ""
+
+#: ui/highlight.slint:271
+msgctxt "HighlightPage"
+msgid "Restore defaults"
+msgstr ""
+
+#: ui/highlight.slint:272
+msgctxt "HighlightPage"
+msgid "Import"
+msgstr ""
+
+#: ui/highlight.slint:273
+msgctxt "HighlightPage"
+msgid "Export"
+msgstr ""
+
+#: ui/highlight.slint:277
+msgctxt "HighlightPage"
+msgid "Rules"
+msgstr ""
+
+#: ui/highlight.slint:278
+msgctxt "HighlightPage"
+msgid "Where two rules match the same text, the higher one colours it."
+msgstr ""
+
+#: ui/highlight.slint:307
+msgctxt "HighlightPage"
+msgid "Move up"
+msgstr ""
+
+#: ui/highlight.slint:308
+msgctxt "HighlightPage"
+msgid "Move down"
+msgstr ""
+
+#: ui/highlight.slint:309
+msgctxt "HighlightPage"
+msgid "Edit"
+msgstr ""
+
+#: ui/highlight.slint:309
+msgctxt "HighlightPage"
+msgid "Show"
+msgstr ""
+
+#: ui/highlight.slint:316
+msgctxt "HighlightPage"
+msgid "Add rule"
+msgstr ""
+
+#: ui/highlight.slint:321 ui/highlight.slint:329
+msgctxt "HighlightPage"
+msgid "Preview"
+msgstr ""
+
+#: ui/highlight.slint:322
+msgctxt "HighlightPage"
+msgid "Use the example"
+msgstr ""
+
+#: ui/highlight.slint:331
+msgctxt "HighlightPage"
+msgid "Text to try the rules on. Paste your own."
+msgstr ""
+
 #: ui/hosts.slint:46
 msgctxt "HostsPage"
 msgid "Find a host, or type ssh user@host"
@@ -4364,29 +4914,14 @@ msgctxt "HostSheet"
 msgid "Highlighting"
 msgstr ""
 
+#: ui/hosts.slint:440
+msgctxt "HostSheet"
+msgid "Set by your organisation"
+msgstr ""
+
 #: ui/hosts.slint:439 ui/hosts.slint:448
 msgctxt "HostSheet"
 msgid "Default"
-msgstr ""
-
-#: ui/hosts.slint:439
-msgctxt "HostSheet"
-msgid "Standard"
-msgstr ""
-
-#: ui/hosts.slint:439
-msgctxt "HostSheet"
-msgid "Shell"
-msgstr ""
-
-#: ui/hosts.slint:439
-msgctxt "HostSheet"
-msgid "Network gear"
-msgstr ""
-
-#: ui/hosts.slint:439
-msgctxt "HostSheet"
-msgid "Logs"
 msgstr ""
 
 #: ui/hosts.slint:440
@@ -5121,6 +5656,16 @@ msgstr ""
 #: ui/nav-words.slint:12
 msgctxt "NavWords"
 msgid "App"
+msgstr ""
+
+#: ui/nav-words.slint:13
+msgctxt "NavWords"
+msgid "Highlighting"
+msgstr ""
+
+#: ui/nav-words.slint:14
+msgctxt "NavWords"
+msgid "The words terminals colour: profiles, their rules, and how they look."
 msgstr ""
 
 #: ui/nav-words.slint:13
@@ -6768,11 +7313,11 @@ msgctxt "SettingWords"
 msgid "Highlight keywords"
 msgstr ""
 
-#: ui/setting-words.slint:65
+#: ui/setting-words.slint:66
 msgctxt "SettingWords"
 msgid ""
 "Colours words such as \"error\" and \"warning\", and addresses, in terminal "
-"output."
+"output. Turned off by policy, no host or session can turn it on."
 msgstr ""
 
 #: ui/setting-words.slint:66

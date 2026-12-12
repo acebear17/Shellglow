@@ -29,6 +29,8 @@ pub const MANAGERS: &str = "Password managers";
 pub const ABOUT: &str = "About";
 /// Keyboard shortcuts, which lists actions rather than settings.
 pub const SHORTCUTS: &str = "Keyboard shortcuts";
+/// Highlighting, which has profiles and their rules (ADR 0038).
+pub const HIGHLIGHTING: &str = "Highlighting";
 
 /// The menu.
 pub static MENU: &[Group] = &[
@@ -50,6 +52,11 @@ pub static MENU: &[Group] = &[
                 id: SHORTCUTS,
                 label: "Keyboard shortcuts",
                 note: "Every key that starts an action, and the keys you gave them.",
+            },
+            Page {
+                id: HIGHLIGHTING,
+                label: "Highlighting",
+                note: "The words terminals colour: profiles, their rules, and how they look.",
             },
         ],
     },

@@ -1,0 +1,348 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Settings → Highlighting (ADR 0038): which profile terminals use, the profiles, their rules, and a preview drawn
+// by the terminal's own renderer.
+import { Theme } from "theme.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Field, Area, Toggle, Choice, Label, Hit } from "widgets.slint";
+
+// A rule in the list. problem: why its pattern can't be used; empty when it can.
+export struct HlRule { name: string, pattern: string, problem: string, on: bool, fg: color, has-fg: bool, bg: color, has-bg: bool, bold: bool, italic: bool, underline: bool }
+// The rule being edited. mode: 0 a regular expression, 1 the exact text. Colours as typed: a number, #rrggbb or empty.
+export struct HlForm { name: string, description: string, pattern: string, mode: int, whole: bool, case: bool, group: string, fg: string, bg: string, bold: bool, italic: bool, underline: bool, keep: bool }
+// A profile in a file being imported. how: its place in what can be done with it (see ImportView).
+export struct HlImport { name: string, detail: string, conflict: string, can-replace: bool, how: int }
+
+export global Highlight {
+    in property <bool> shown;
+    in property <bool> on;
+    in property <bool> on-locked;
+    in-out property <int> default;
+    in property <bool> default-locked;
+    in property <[string]> names;
+    // The profile shown, by its place in names.
+    in-out property <int> at;
+    in property <string> note;
+    in property <bool> can-edit;
+    in property <bool> can-add;
+    in property <bool> can-import;
+    in property <bool> can-export;
+    in property <bool> can-remove;
+    in property <bool> can-restore;
+    in property <[HlRule]> rules;
+    // The rule being edited, -1 for none.
+    in property <int> rule: -1;
+    in-out property <HlForm> form;
+    in property <string> problem;
+    in property <string> colour-problem;
+    in property <[color]> palette;
+    in-out property <string> sample;
+    in property <image> preview;
+    in property <float> preview-scale: 1;
+    in-out property <[HlImport]> imports;
+    callback turn(bool);
+    callback pick-default(int);
+    callback pick(int);
+    callback add();
+    callback duplicate();
+    callback rename();
+    callback remove();
+    callback restore();
+    callback import-file();
+    callback export-file();
+    callback rule-pick(int);
+    callback rule-add();
+    callback rule-remove(int);
+    callback rule-move(int, int);
+    callback rule-turn(int, bool);
+    callback form-changed();
+    callback sample-changed();
+    callback sample-back();
+    callback room(length);
+    callback import-how(int, int);
+    callback import-done(bool);
+
+    // Words from the engine, in the person's language. What isn't here (a product's name) comes back as it is.
+    pure public function say(id: string, a: string) -> string {
+        if (id == "None") { return @tr("None"); }
+        if (id == "Standard") { return @tr("Standard"); }
+        if (id == "Shell") { return @tr("Shell"); }
+        if (id == "Network gear") { return @tr("Network gear"); }
+        if (id == "Logs") { return @tr("Logs"); }
+        if (id == "JSON logs") { return @tr("JSON logs"); }
+        if (id == "Nothing is coloured.") { return @tr("Nothing is coloured."); }
+        if (id == "Errors, warnings, success words and addresses.") { return @tr("Errors, warnings, success words and addresses."); }
+        if (id == "Standard, with options and file paths.") { return @tr("Standard, with options and file paths."); }
+        if (id == "Standard, with interfaces, link states and MAC addresses.") { return @tr("Standard, with interfaces, link states and MAC addresses."); }
+        if (id == "Standard, with times, HTTP codes, sizes and durations.") { return @tr("Standard, with times, HTTP codes, sizes and durations."); }
+        if (id == "SQL keywords.") { return @tr("SQL keywords."); }
+        if (id == "Sign-ins, the kernel, full disks, interfaces and paths.") { return @tr("Sign-ins, the kernel, full disks, interfaces and paths."); }
+        if (id == "Error records, commands, variables, services and paths.") { return @tr("Error records, commands, variables, services and paths."); }
+        if (id == "Log codes, interfaces, neighbours and counted errors.") { return @tr("Log codes, interfaces, neighbours and counted errors."); }
+        if (id == "Cisco IOS, with switch stacks and installs.") { return @tr("Cisco IOS, with switch stacks and installs."); }
+        if (id == "Log topics, links, interfaces and refused commands.") { return @tr("Log topics, links, interfaces and refused commands."); }
+        if (id == "Interfaces, neighbours, commits and compared configurations.") { return @tr("Interfaces, neighbours, commits and compared configurations."); }
+        if (id == "What the firewall let through or blocked, levels and interfaces.") { return @tr("What the firewall let through or blocked, levels and interfaces."); }
+        if (id == "Log codes, interfaces, neighbours and MLAG.") { return @tr("Log codes, interfaces, neighbours and MLAG."); }
+        if (id == "Event log levels, ports and refused commands.") { return @tr("Event log levels, ports and refused commands."); }
+        if (id == "What the firewall passed or blocked, gateways and interfaces.") { return @tr("What the firewall passed or blocked, gateways and interfaces."); }
+        if (id == "Tasks, guests, quorum, storage pools and Ceph.") { return @tr("Tasks, guests, quorum, storage pools and Ceph."); }
+        if (id == "Containers, health, build steps and images.") { return @tr("Containers, health, build steps and images."); }
+        if (id == "Pod states, events, resources and refused requests.") { return @tr("Pod states, events, resources and refused requests."); }
+        if (id == "Units, their states and why they stopped.") { return @tr("Units, their states and why they stopped."); }
+        if (id == "Access codes, error levels and upstreams.") { return @tr("Access codes, error levels and upstreams."); }
+        if (id == "Access codes, error levels and message codes.") { return @tr("Access codes, error levels and message codes."); }
+        if (id == "Changes, conflicts, commits and branches.") { return @tr("Changes, conflicts, commits and branches."); }
+        if (id == "Task results, changes and the recap.") { return @tr("Task results, changes and the recap."); }
+        if (id == "What a plan adds, changes and destroys.") { return @tr("What a plan adds, changes and destroys."); }
+        if (id == "Levels, HTTP codes, errors, times and keys.") { return @tr("Levels, HTTP codes, errors, times and keys."); }
+        // Where a profile comes from.
+        if (id == "built-in") { return @tr("Comes with Shellglow."); }
+        if (id == "changed") { return @tr("Comes with Shellglow; you changed it."); }
+        if (id == "custom") { return @tr("Yours."); }
+        if (id == "managed") { return @tr("From your organisation: duplicate it to change it."); }
+        if (id == "managed-fixed") { return @tr("From your organisation."); }
+        if (id == "no-custom") { return @tr("Your organisation doesn't allow profiles of your own."); }
+        // Why a pattern can't be used.
+        if (id == "the pattern is empty") { return @tr("Type what to look for."); }
+        if (id == "the pattern is too large") { return @tr("The pattern is too large to use."); }
+        if (id == "the pattern matches nothing at all") { return @tr("The pattern also matches empty text, so it can't be used."); }
+        if (id == "too-long") { return @tr("The pattern is longer than {} characters.", a); }
+        if (id == "no-group") { return @tr("The pattern has no group {}.", a); }
+        if (id == "syntax") { return @tr("The pattern can't be read: {}", a); }
+        if (id == "bad-colour") { return @tr("A colour is a number from 0 to 255, or #rrggbb."); }
+        if (id == "bad-group") { return @tr("A group is a number from 0 to 255."); }
+        // Dialogs.
+        if (id == "name-title") { return @tr("Name of the profile"); }
+        if (id == "name-note") { return @tr("Hosts keep using the profile when its name changes."); }
+        if (id == "save") { return @tr("Save"); }
+        if (id == "new-name") { return @tr("My profile"); }
+        if (id == "new-rule") { return @tr("New rule"); }
+        if (id == "restore-title") { return @tr("Restore {}?", a); }
+        if (id == "restore-note") { return @tr("Its rules go back to the ones Shellglow has. Your changes to it are lost."); }
+        if (id == "restore") { return @tr("Restore defaults"); }
+        if (id == "deleted") { return @tr("Deleted {}", a); }
+        if (id == "imported") { return @tr("Profiles imported: {}", a); }
+        if (id == "rules") { return @tr("Rules: {}", a); }
+        if (id == "conflict") { return @tr("There is a profile {} already.", a); }
+        if (id == "gone") { return @tr("Deleted profile"); }
+        // The menu in a terminal.
+        if (id == "as-set") { return @tr("As set for the host"); }
+        return id;
+    }
+}
+
+component Card inherits Rectangle {
+    in property <length> gap: Theme.s3;
+    background: Theme.panel;
+    border-radius: Theme.r2;
+    border-width: Theme.edge;
+    border-color: Theme.line;
+    VerticalLayout {
+        padding: Theme.s4;
+        padding-top: Theme.s3;
+        padding-bottom: Theme.s3;
+        spacing: root.gap;
+        @children
+    }
+}
+
+// A colour: one of the theme's sixteen, one typed, or none.
+component ColourPick inherits VerticalLayout {
+    in property <string> label;
+    in-out property <string> value;
+    in property <bool> enabled;
+    callback edited();
+    spacing: Theme.s1;
+    Label { text: root.label; font-size: Theme.t-small; color: Theme.soft; }
+    for base in [0, 8] : HorizontalLayout {
+        alignment: start;
+        spacing: Theme.s1;
+        for n in 8 : Hit {
+            property <int> i: base + n;
+            width: 24px * Theme.scale;
+            height: 24px * Theme.scale;
+            enabled: root.enabled;
+            opacity: root.enabled ? 1 : 0.5;
+            name: root.label + ": " + self.i;
+            checkable: true;
+            checked: root.value == "\{self.i}";
+            border-radius: Theme.r0;
+            background: self.i < Highlight.palette.length ? Highlight.palette[self.i] : Theme.ground;
+            border-width: self.checked ? Theme.edge-strong : Theme.edge;
+            border-color: self.checked ? Theme.accent : Theme.line;
+            clicked => { root.value = "\{self.i}"; root.edited(); }
+        }
+    }
+    HorizontalLayout {
+        spacing: Theme.s2;
+        Field { horizontal-stretch: 1; mono: true; enabled: root.enabled; text <=> root.value; placeholder: "#ff8800"; accessible-label: root.label; edited => { root.edited(); } }
+        Button { text: @tr("None"); name: root.label + ": " + @tr("None"); enabled: root.enabled && root.value != ""; clicked => { root.value = ""; root.edited(); } }
+    }
+}
+
+component RuleEditor inherits Card {
+    Field { label: @tr("Name"); text <=> Highlight.form.name; enabled: Highlight.can-edit; edited => { Highlight.form-changed(); } }
+    Field { label: @tr("Description"); text <=> Highlight.form.description; enabled: Highlight.can-edit; edited => { Highlight.form-changed(); } }
+    Field { label: @tr("Look for"); mono: true; problem: Highlight.problem; text <=> Highlight.form.pattern; enabled: Highlight.can-edit; edited => { Highlight.form-changed(); } }
+    HorizontalLayout {
+        spacing: Theme.s3;
+        Choice { horizontal-stretch: 1; label: @tr("Read it as"); options: [@tr("Regular expression"), @tr("Exact text")]; index <=> Highlight.form.mode; enabled: Highlight.can-edit; picked => { Highlight.form-changed(); } }
+        Field { width: 140px * Theme.scale; label: @tr("Group to colour"); text <=> Highlight.form.group; placeholder: "0"; enabled: Highlight.can-edit && Highlight.form.mode == 0; edited => { Highlight.form-changed(); } }
+    }
+    HorizontalLayout {
+        spacing: Theme.s3;
+        Toggle { horizontal-stretch: 1; text: @tr("Whole words only"); value: Highlight.form.whole; enabled: Highlight.can-edit; changed(v) => { Highlight.form.whole = v; Highlight.form-changed(); } }
+        Toggle { horizontal-stretch: 1; text: @tr("Match capitals"); value: Highlight.form.case; enabled: Highlight.can-edit; changed(v) => { Highlight.form.case = v; Highlight.form-changed(); } }
+    }
+    HorizontalLayout {
+        spacing: Theme.s4;
+        ColourPick { horizontal-stretch: 1; label: @tr("Text colour"); value <=> Highlight.form.fg; enabled: Highlight.can-edit; edited => { Highlight.form-changed(); } }
+        ColourPick { horizontal-stretch: 1; label: @tr("Background"); value <=> Highlight.form.bg; enabled: Highlight.can-edit; edited => { Highlight.form-changed(); } }
+    }
+    if Highlight.colour-problem != "" : Label { text: Highlight.colour-problem; color: Theme.bad; font-size: Theme.t-small; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: Theme.s3;
+        Toggle { horizontal-stretch: 1; text: @tr("Bold"); value: Highlight.form.bold; enabled: Highlight.can-edit; changed(v) => { Highlight.form.bold = v; Highlight.form-changed(); } }
+        Toggle { horizontal-stretch: 1; text: @tr("Italic"); value: Highlight.form.italic; enabled: Highlight.can-edit; changed(v) => { Highlight.form.italic = v; Highlight.form-changed(); } }
+        Toggle { horizontal-stretch: 1; text: @tr("Underline"); value: Highlight.form.underline; enabled: Highlight.can-edit; changed(v) => { Highlight.form.underline = v; Highlight.form-changed(); } }
+    }
+    Toggle { text: @tr("Keep colours programs give"); note: @tr("Off, the rule also colours text a program coloured itself."); value: Highlight.form.keep; enabled: Highlight.can-edit; changed(v) => { Highlight.form.keep = v; Highlight.form-changed(); } }
+}
+
+component ImportView inherits VerticalLayout {
+    spacing: Theme.s-snug;
+    alignment: start;
+    Label { text: @tr("Nothing has changed yet. Choose what to do with each profile in the file."); color: Theme.soft; wrap: word-wrap; }
+    for p[i] in Highlight.imports : Card {
+        HorizontalLayout {
+            spacing: Theme.s4;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                spacing: Theme.s-hair;
+                Label { text: p.name; font-weight: 500; wrap: word-wrap; }
+                Label { text: p.detail; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                if p.conflict != "" : Label { text: p.conflict; font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; }
+            }
+            VerticalLayout {
+                alignment: center;
+                width: 170px * Theme.scale;
+                // Without a conflict there is nothing to replace; the organisation's can't be.
+                if p.can-replace : Choice { hint: p.name; options: [@tr("Replace it"), @tr("Keep both"), @tr("Skip")]; index <=> p.how; picked(n) => { Highlight.import-how(i, n); } }
+                if !p.can-replace : Choice { hint: p.name; options: [p.conflict != "" ? @tr("Keep both") : @tr("Import"), @tr("Skip")]; index <=> p.how; picked(n) => { Highlight.import-how(i, n); } }
+            }
+        }
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.s2;
+        Button { text: @tr("Cancel"); clicked => { Highlight.import-done(false); } }
+        Button { text: @tr("Import"); primary: true; clicked => { Highlight.import-done(true); } }
+    }
+}
+
+export component HighlightPage inherits VerticalLayout {
+    Flickable {
+        vertical-stretch: 1;
+        content-height: all.preferred-height + 30px;
+        all := VerticalLayout {
+            alignment: start;
+            padding-left: Theme.s5;
+            padding-right: Theme.s5;
+            spacing: Theme.s3;
+            if Highlight.imports.length > 0 : ImportView { }
+            if Highlight.imports.length == 0 : Card {
+                Toggle { text: @tr("Highlight keywords"); note: Highlight.on-locked ? @tr("Set by your organisation") : @tr("Only what you see changes: what is copied or recorded stays as it was."); value: Highlight.on; enabled: !Highlight.on-locked; changed(v) => { Highlight.turn(v); } }
+                Choice { label: @tr("Profile for terminals"); options: Highlight.names; index <=> Highlight.default; enabled: !Highlight.default-locked; picked(i) => { Highlight.pick-default(i); } }
+                Label { text: Highlight.default-locked ? @tr("Set by your organisation: hosts and sessions use it too.") : @tr("A host can have its own, and so can a session, from the terminal's menu."); font-size: Theme.t-small; color: Highlight.default-locked ? Theme.warn : Theme.soft; wrap: word-wrap; }
+            }
+            if Highlight.imports.length == 0 : Card {
+                Choice { label: @tr("Profile to look at or change"); options: Highlight.names; index <=> Highlight.at; picked(i) => { Highlight.pick(i); } }
+                Label { text: Highlight.note; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: Theme.s2;
+                    Button { text: @tr("New"); icon: Icons.plus; name: @tr("New profile"); enabled: Highlight.can-add; clicked => { Highlight.add(); } }
+                    Button { text: @tr("Duplicate"); enabled: Highlight.can-add; clicked => { Highlight.duplicate(); } }
+                    Button { text: @tr("Rename"); enabled: Highlight.can-remove; clicked => { Highlight.rename(); } }
+                    Button { text: @tr("Delete"); danger: true; enabled: Highlight.can-remove; clicked => { Highlight.remove(); } }
+                }
+                HorizontalLayout {
+                    alignment: start;
+                    spacing: Theme.s2;
+                    Button { text: @tr("Restore defaults"); enabled: Highlight.can-restore; clicked => { Highlight.restore(); } }
+                    Button { text: @tr("Import"); enabled: Highlight.can-import; clicked => { Highlight.import-file(); } }
+                    Button { text: @tr("Export"); enabled: Highlight.can-export; clicked => { Highlight.export-file(); } }
+                }
+            }
+            if Highlight.imports.length == 0 : Card {
+                Label { text: @tr("Rules"); font-weight: 600; font-size: Theme.t-small; color: Theme.soft; }
+                Label { text: @tr("Where two rules match the same text, the higher one colours it."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                for r[i] in Highlight.rules : VerticalLayout {
+                    spacing: Theme.s2;
+                    HorizontalLayout {
+                        spacing: Theme.s2;
+                        VerticalLayout { alignment: center; width: 52px * Theme.scale; Toggle { value: r.on; enabled: Highlight.can-edit; name: r.name; changed(v) => { Highlight.rule-turn(i, v); } } }
+                        VerticalLayout {
+                            alignment: center;
+                            width: 34px * Theme.scale;
+                            Rectangle {
+                                height: 24px * Theme.scale;
+                                border-radius: Theme.r0;
+                                background: r.has-bg ? r.bg : Highlight.palette.length > 16 ? Highlight.palette[16] : Theme.ground;
+                                Text { text: "Aa"; color: r.has-fg ? r.fg : Highlight.palette.length > 17 ? Highlight.palette[17] : Theme.text; font-family: Theme.mono; font-size: Theme.t-small; font-weight: r.bold ? 700 : 400; font-italic: r.italic; accessible-role: none; }
+                                if r.underline : Rectangle { y: parent.height - 5px; width: 60%; height: 1px; background: r.has-fg ? r.fg : Theme.text; }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: Theme.s-hair;
+                            Label { text: r.name; font-weight: 500; overflow: elide; }
+                            if r.problem == "" : Label { text: r.pattern; font-family: Theme.mono; font-size: Theme.t-small; color: Theme.soft; overflow: elide; }
+                            if r.problem != "" : Label { text: r.problem; font-size: Theme.t-small; color: Theme.bad; overflow: elide; }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            HorizontalLayout {
+                                spacing: Theme.s-hair;
+                                IconButton { icon: Icons.up; tip: @tr("Move up"); name: r.name + ": " + @tr("Move up"); enabled: Highlight.can-edit && i > 0; clicked => { Highlight.rule-move(i, -1); } }
+                                IconButton { icon: Icons.down; tip: @tr("Move down"); name: r.name + ": " + @tr("Move down"); enabled: Highlight.can-edit && i + 1 < Highlight.rules.length; clicked => { Highlight.rule-move(i, 1); } }
+                                IconButton { icon: Icons.edit; tip: Highlight.can-edit ? @tr("Edit") : @tr("Show"); on: Highlight.rule == i; name: r.name + ": " + (Highlight.can-edit ? @tr("Edit") : @tr("Show")); clicked => { Highlight.rule-pick(Highlight.rule == i ? -1 : i); } }
+                                IconButton { icon: Icons.trash; tip: @tr("Delete"); name: r.name + ": " + @tr("Delete"); enabled: Highlight.can-edit; clicked => { Highlight.rule-remove(i); } }
+                            }
+                        }
+                    }
+                    if Highlight.rule == i : RuleEditor { background: Theme.ground; }
+                }
+                HorizontalLayout { alignment: start; Button { text: @tr("Add rule"); icon: Icons.plus; enabled: Highlight.can-edit; clicked => { Highlight.rule-add(); } } }
+            }
+            if Highlight.imports.length == 0 : Card {
+                Area { height: 150px * Theme.scale; label: @tr("Text to try the rules on. Paste your own."); text <=> Highlight.sample; edited => { Highlight.sample-changed(); } }
+                HorizontalLayout { alignment: start; Button { text: @tr("Use the example"); clicked => { Highlight.sample-back(); } } }
+            }
+        }
+    }
+    // Always in view, so a rule shows at work while it is edited.
+    if Highlight.imports.length == 0 : Rectangle {
+        background: Theme.panel;
+        Rectangle { x: 0; y: 0; width: 100%; height: Theme.edge; background: Theme.line; }
+        VerticalLayout {
+            padding-left: Theme.s5;
+            padding-right: Theme.s5;
+            padding-top: Theme.s2;
+            padding-bottom: Theme.s3;
+            spacing: Theme.s1;
+            Label { text: @tr("Preview"); font-weight: 600; font-size: Theme.t-small; color: Theme.soft; }
+            screen := Flickable {
+                // As tall as its text, up to about a dozen lines.
+                height: min(pic.height, 210px * Theme.scale);
+                content-width: pic.width;
+                content-height: pic.height;
+                init => { Highlight.room(self.width); }
+                changed width => { Highlight.room(self.width); }
+                pic := Image { x: 0; y: 0; source: Highlight.preview; width: self.source.width * 1px / Highlight.preview-scale; height: self.source.height * 1px / Highlight.preview-scale; image-fit: fill; accessible-role: image; accessible-label: @tr("Preview"); }
+            }
+        }
+    }
+}

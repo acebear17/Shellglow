@@ -49,7 +49,7 @@ pub const MANAGED_PREFIX: &str = "managed:";
 pub const CUSTOM_PREFIX: &str = "custom-";
 
 /// A set of rules under a name.
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Profile {
     pub id: Id,
@@ -250,8 +250,13 @@ struct File {
     profiles: Vec<Profile>,
 }
 
-/// Profiles as a file.
-pub fn export(profiles: &[Profile]) -> Result<String> {
+/// Profiles as a file, when the organisation allows exporting them.
+pub fn export(settings: &Settings, profiles: &[Profile]) -> Result<String> {
+    allowed(settings, EXPORT, "exporting profiles")?;
+    to_file(profiles)
+}
+
+fn to_file(profiles: &[Profile]) -> Result<String> {
     let profiles = profiles.iter().map(|p| Profile { based_on: None, ..p.clone() }).collect();
     let f = File { format: FORMAT.into(), version: VERSION, profiles };
     serde_json::to_string_pretty(&f).map_err(|e| Error::Invalid(e.to_string()))
