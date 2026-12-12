@@ -139,6 +139,15 @@ pub enum Origin {
     Found,
 }
 
+impl Origin {
+    /// Whether the person wrote it here, or it came with Shellglow. Anything else may be a stranger's, and runs
+    /// only in a contained process (ADR 0056 D2).
+    #[must_use]
+    pub fn is_own(self) -> bool {
+        matches!(self, Self::Builtin | Self::Created)
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Version {
     pub hash: String,
@@ -439,10 +448,17 @@ impl ScriptLibrary {
     /// nothing is written. The old text is kept as a version; a signature no longer fits and is removed.
     pub fn save(&self, id: &str, source: &str, expected_hash: &str) -> Result<ScriptInfo> {
         self.allowed(|p| p.allow_edit, "editing scripts")?;
-        self.replace_text(id, source, None, expected_hash)
+        self.replace_text(id, source, None, expected_hash, None)
     }
 
-    fn replace_text(&self, id: &str, source: &str, sig: Option<&str>, expected: &str) -> Result<ScriptInfo> {
+    fn replace_text(
+        &self,
+        id: &str,
+        source: &str,
+        sig: Option<&str>,
+        expected: &str,
+        origin: Option<Origin>,
+    ) -> Result<ScriptInfo> {
         fits(source)?;
         signature_fits(sig)?;
         let mut i = lock(&self.index);
@@ -453,6 +469,12 @@ impl ScriptLibrary {
         if old_hash != expected {
             return Err(Error::Conflict("the script was changed since it was opened".into()));
         }
+        if let Some(origin) = origin {
+            // Kept before the text: a crash in between never leaves a stranger's text as the person's own.
+            entry.origin = origin;
+            self.save_index(&i)?;
+        }
+        let entry = editable(&mut i, id)?;
         if old != source {
             let dir = self.root.join("versions").join(id);
             write_atomic(&dir.join(format!("{old_hash}.lua")), old.as_bytes())?;
@@ -479,7 +501,9 @@ impl ScriptLibrary {
     pub fn duplicate(&self, id: &str, name: &str, folder: &str) -> Result<ScriptInfo> {
         self.allowed(|p| p.allow_create, "creating scripts")?;
         let s = self.get(id)?;
-        self.add(name, folder, &s.source, None, Origin::Created)
+        // A copy of someone else's script is still theirs.
+        let origin = if s.info.origin == Origin::Builtin { Origin::Created } else { s.info.origin };
+        self.add(name, folder, &s.source, None, origin)
     }
 
     /// Renames the file and moves it to a folder. The text, and so any approval, stays as it was.
@@ -569,7 +593,7 @@ impl ScriptLibrary {
                 if !twins.any(|t| t.id == *id) {
                     return Err(Error::Conflict("the script to replace isn't there any more".into()));
                 }
-                self.replace_text(id, source, signature, expected_hash)
+                self.replace_text(id, source, signature, expected_hash, Some(Origin::Imported))
             }
             OnConflict::Stop => match twins.next() {
                 Some(t) => {

@@ -13,8 +13,7 @@ use shellglow_script::worker::WorkerCommand;
 use std::time::{Duration, Instant};
 
 fn worker(limits: Limits) -> Bed {
-    let command =
-        WorkerCommand { program: env!("CARGO_BIN_EXE_shellglow-script-worker").into(), args: Vec::new() };
+    let command = common::worker();
     let mut o = Options { worker: Some(command), limits, ..Options::default() };
     o.policy.require_process_isolation = true;
     with(o)
@@ -155,4 +154,36 @@ async fn policy_holds_in_a_worker_too() {
     let r = b.run(on(text(src), &["web01"])).await;
     assert!(matches!(code(&r), "policy.denied") || r.result == Some(json!("policy.denied")), "{r:?}");
     assert!(!b.world.log().iter().any(|l| l.contains("exec")), "{:?}", b.world.log());
+}
+
+/// A script the person didn't write runs in a contained process or not at all.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_stranger_s_script_needs_a_worker() {
+    use shellglow_script::execution::{ExecutionRequest, ScriptSource};
+    use shellglow_script::registry::OnConflict;
+    for has_worker in [false, true] {
+        let b = with(Options { worker: has_worker.then(common::worker), ..Options::default() });
+        let lib = b.engine.library();
+        let own = lib.create("own", "", "return 1").unwrap();
+        let imported = lib.import("other.lua", "", "return 1", None, &OnConflict::Stop).unwrap();
+        let copy = lib.duplicate(&imported.id, "copy", "").unwrap();
+        let replaced = lib.create("replaced", "", "return 2").unwrap();
+        let over = OnConflict::Replace { id: replaced.id.clone(), expected_hash: replaced.content_hash };
+        lib.import("replaced.lua", "", "return 1", None, &over).unwrap();
+        std::fs::write(b.folder.path("scripts/library/dropped.lua"), "return 1").unwrap();
+        let dropped = lib.list().unwrap().into_iter().find(|s| s.file_name == "dropped.lua").unwrap();
+        let saved = |id: &str| ScriptSource::Library(id.into());
+        let edited =
+            ScriptSource::Text { id: Some(imported.id.clone()), name: "x".into(), source: "return 1".into() };
+        assert_eq!(b.run(ExecutionRequest::new(saved(&own.id))).await.status, Status::Completed);
+        for source in [saved(&imported.id), saved(&copy.id), saved(&replaced.id), saved(&dropped.id), edited]
+        {
+            let r = b.run(ExecutionRequest::new(source.clone())).await;
+            if has_worker {
+                assert_eq!(r.status, Status::Completed, "{source:?} {:?}", r.error);
+            } else {
+                assert_eq!((r.status, code(&r)), (Status::Failed, "unsupported"), "{source:?}");
+            }
+        }
+    }
 }

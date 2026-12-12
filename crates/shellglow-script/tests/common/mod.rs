@@ -153,3 +153,23 @@ pub fn on(mut r: ExecutionRequest, hosts: &[&str]) -> ExecutionRequest {
     r.hosts = hosts.iter().map(|h| h.to_string()).collect();
     r
 }
+
+/// Lets a contained worker run this program, as setup does for the one it installs. Only Windows needs it.
+pub fn may_run_contained(program: &std::path::Path) {
+    grant(program, "*S-1-15-2-2:(RX)");
+}
+
+/// Lets a contained worker on Windows use a file it names.
+pub fn grant(path: &std::path::Path, who: &str) {
+    if cfg!(windows) {
+        let r = std::process::Command::new("icacls").arg(path).args(["/grant", who]).output().unwrap();
+        assert!(r.status.success(), "{r:?}");
+    }
+}
+
+/// The real worker.
+pub fn worker() -> WorkerCommand {
+    let program = PathBuf::from(env!("CARGO_BIN_EXE_shellglow-script-worker"));
+    may_run_contained(&program);
+    WorkerCommand { program, args: Vec::new() }
+}

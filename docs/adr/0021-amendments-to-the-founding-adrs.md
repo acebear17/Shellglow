@@ -45,7 +45,7 @@ Several decisions in ADRs 0002–0008 changed once the app was built and measure
 - Bitwarden is a fifth `SecretProvider` adapter, read through its official CLI `bw` as built (ADR 0015). P5's enable / disable / require policies cover it like the other providers.
 
 ### R9 — One crate for unsafe code (follows from ADR 0002 #5 as amended and ADR 0018)
-- The Windows AI-pipe access list (`shellglow-mcp/src/owner_only.rs`, ADR 0018) moves into `shellglow-osbind`, so `shellglow-osbind` is the only crate with `unsafe` code. Behaviour is unchanged.
+- The Windows AI-pipe access list (`shellglow-mcp/src/owner_only.rs`, ADR 0018) moves into `shellglow-osbind`, so `shellglow-osbind` is the only crate with `unsafe` code. Behaviour is unchanged. **Amended 2026-12-12 (ADR 0056):** it also starts the contained process that scripts run in.
 
 ### R10 — AI bridge program name (ADR 0003 #2)
 - The bridge is the separate program `shellglow-mcp` (as built), not a `shellglow mcp` subcommand.
