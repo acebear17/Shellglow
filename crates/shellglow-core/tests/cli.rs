@@ -229,6 +229,18 @@ fn quick_connect_understands_ssh_options() {
 }
 
 #[test]
+fn quick_connect_can_ask_for_untrusted_x11() {
+    let o = parse_quick_connect("ssh -X -o ForwardX11Trusted=no ana@web").unwrap().host.options;
+    assert_eq!((o.x11_forwarding, o.x11_untrusted), (Some(true), Some(true)));
+    // An explicit yes stays, so it wins over a setting that asks for untrusted.
+    // False says the same as no, as the importer reads it.
+    let o = parse_quick_connect("ssh -X -o ForwardX11Trusted=false ana@web").unwrap().host.options;
+    assert_eq!(o.x11_untrusted, Some(true));
+    let o = parse_quick_connect("ssh -X -o ForwardX11Trusted=yes ana@web").unwrap().host.options;
+    assert_eq!(o.x11_untrusted, Some(false));
+}
+
+#[test]
 fn quick_connect_takes_options_after_the_host_and_stops_at_the_command() {
     let q = parse_quick_connect("ssh web -p 2222 ls -p").unwrap();
     assert_eq!((q.host.options.port, q.host.options.command.as_deref()), (Some(2222), Some("ls -p")));

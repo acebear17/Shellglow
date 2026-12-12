@@ -44,6 +44,14 @@ Seams sit where two real adapters exist: transport (live SSH / recorded fixture)
 - Tags matching `v*` (SemVer, e.g. `v0.1.0`) are protected: they cannot be moved or deleted. Only the maintainer creates release tags, annotated, from `main` after merge. Agents must not create, move, or delete tags.
 - Every commit subject and PR title is a [Conventional Commit](https://www.conventionalcommits.org/en/v1.0.0/) (`type(scope): description`; types and scopes in `CONTRIBUTING.md`), and every commit is signed off with `git commit -s` (ADR 0007 R2). The PR title becomes the squashed commit's message. CI refuses anything else.
 
+### CodeRabbit chat
+
+Each person has 50 chat messages per hour across all repositories owned by `acebear17`. The full allowance resets at the end of each fixed hour, starting with the first message. A burst can pause chat in this repository for about a minute. See [CodeRabbit chat rate limits](https://docs.coderabbit.ai/guide/chat#chat-rate-limits).
+
+- Push fixes together and let CodeRabbit recheck them. Skip per-thread acknowledgements. Replies in CodeRabbit threads count by default even without a mention.
+- Group remaining questions in one PR comment with `@coderabbitai` and links to the relevant threads. Omit the mention from status updates. Commands and CodeRabbit checkbox actions also count.
+- Space out follow-ups. If rate-limited, continue other work and wait for the interval CodeRabbit specifies before resending any still-needed message. CodeRabbit does not queue rejected messages.
+
 ## Rules by area
 
 **Code quality.** `clippy::unwrap_used`, `expect_used`, `indexing_slicing` and `panic` are denied; each exception carries a comment justifying it. `shellglow-core` is `#![forbid(unsafe_code)]`. Unsafe code is allowed only in `shellglow-osbind`, each block with a `// SAFETY:` comment. Every source file starts with `// SPDX-License-Identifier: GPL-3.0-only`.

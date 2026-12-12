@@ -270,21 +270,50 @@ impl ServerGuard {
     }
 
     pub fn check(&self, config: &ServerConfig) -> Result<()> {
+        self.allows(config.kind, config.bind)
+    }
+
+    /// Whether a server of this kind may listen on `bind`: asked before it starts, and again of one that started
+    /// while this was changing.
+    pub fn allows(&self, kind: ServerKind, bind: IpAddr) -> Result<()> {
         if !self.enabled {
             return Err(Error::Denied("embedded servers are turned off".into()));
         }
-        if !self.allowed.contains(&config.kind) {
-            return Err(Error::Denied(format!("the {} server is turned off", config.kind.name())));
+        if !self.allowed.contains(&kind) {
+            return Err(Error::Denied(format!("the {} server is turned off", kind.name())));
         }
         // DHCP is heard by the whole network, whatever address it is started on.
-        if !self.allow_non_loopback && (config.kind == ServerKind::Dhcp || !is_loopback(config.bind)) {
-            return Err(Error::Denied(format!(
-                "servers may only listen on this computer (loopback), not on {}",
-                config.bind
-            )));
+        if !self.allow_non_loopback && (kind == ServerKind::Dhcp || !is_loopback(bind)) {
+            return Err(Error::Denied(not_for_others(bind)));
         }
         Ok(())
     }
+}
+
+/// Whether a server started for other computers may still listen for them: asked by whoever keeps its handle, once
+/// the start has come back, since other computers can be turned away at any moment until then. The setting must
+/// still allow it, and its lease must still be honoured ([`firewall::Keeper::honours`]): a start from before other
+/// computers were turned away stays turned away when they may connect again.
+///
+/// # Errors
+/// When it may not: the server is to be stopped, and its lease given back.
+pub fn may_still_listen(
+    server: &ServerHandle,
+    kind: ServerKind,
+    guard: &ServerGuard,
+    keeper: &firewall::Keeper,
+) -> Result<()> {
+    let bind = server.addr().ip();
+    guard.allows(kind, bind)?;
+    match server.lease() {
+        Some(lease) if !keeper.honours(lease) => Err(Error::Denied(not_for_others(bind))),
+        _ => Ok(()),
+    }
+}
+
+/// What a server is told that may not, or no longer, listen for other computers.
+fn not_for_others(bind: IpAddr) -> String {
+    format!("servers may only listen on this computer (loopback), not on {bind}")
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -312,6 +341,8 @@ pub struct ServerHandle {
     sender: broadcast::Sender<ServerEvent>,
     peers: Peers,
     leases: dhcp::Shared,
+    /// Its claim on what the firewall lets in for it ([`start_for_others`]).
+    lease: Option<firewall::Lease>,
     /// Everything that happens, from `Started` on.
     pub events: broadcast::Receiver<ServerEvent>,
 }
@@ -325,6 +356,12 @@ impl ServerHandle {
     /// The SSH server's host key fingerprint (`SHA256:...`), for checking a client's first connection.
     pub fn host_key_fingerprint(&self) -> Option<&str> {
         self.fingerprint.as_deref()
+    }
+
+    /// Its claim on what the firewall lets in for it, when it was started for other computers
+    /// ([`start_for_others`]): to give back once it has stopped ([`firewall::Keeper::release`]).
+    pub fn lease(&self) -> Option<firewall::Lease> {
+        self.lease
     }
 
     /// DHCP: the addresses handed out now.
@@ -361,6 +398,161 @@ impl ServerHandle {
 impl Drop for ServerHandle {
     fn drop(&mut self) {
         self.stop.send_replace(true);
+    }
+}
+
+/// Other computers may no longer connect: stop these servers, then give their leases back, with one question for
+/// everything that closes. The order matters: the last close takes away the rule that keeps Public networks out,
+/// and a rule of the person's own may let a Public network reach a port, so nothing may still listen by then.
+///
+/// From the call on (not from when the work first runs) every start that began before it is turned away
+/// ([`firewall::Keeper::turn_away`]): [`start_for_others`] stops it and gives its lease back by itself, also when
+/// other computers are let connect again meanwhile. Only the leases of `servers` are given back here: a server
+/// that isn't among them (still starting, or being stopped on its own) keeps its rules, and the Public networks'
+/// one, until it has stopped and its own lease is given back. A server started afterwards has a lease of its own.
+///
+/// # Errors
+/// When the firewall wasn't closed. The servers are stopped all the same.
+pub fn stop_then_close(
+    servers: Vec<Arc<ServerHandle>>,
+    keeper: Arc<firewall::Keeper>,
+) -> impl Future<Output = std::result::Result<(), firewall::Trouble>> + Send {
+    keeper.turn_away();
+    async move {
+        let leases: Vec<firewall::Lease> = servers.iter().filter_map(|s| s.lease()).collect();
+        for server in &servers {
+            server.stop().await;
+        }
+        drop(servers);
+        // Asked also with no lease to give back: what a start turned away meanwhile left goes with it.
+        tokio::task::spawn_blocking(move || keeper.release(&leases))
+            .await
+            .unwrap_or(Err(firewall::Trouble::Failed))
+    }
+}
+
+/// Shellglow is quitting: stop these servers, then close every way in, whoever asked for it and whenever. From
+/// the call on no start gets a way in any more ([`firewall::Keeper::quit`]); one whose question is being answered
+/// just then is waited for, and what it made closes with the rest.
+///
+/// # Errors
+/// When the firewall wasn't closed: what is open stays written down for the next start.
+pub fn stop_then_close_all(
+    servers: Vec<Arc<ServerHandle>>,
+    keeper: Arc<firewall::Keeper>,
+) -> impl Future<Output = std::result::Result<(), firewall::Trouble>> + Send {
+    keeper.quit();
+    async move {
+        for server in &servers {
+            server.stop().await;
+        }
+        drop(servers);
+        tokio::task::spawn_blocking(move || keeper.close_all())
+            .await
+            .unwrap_or(Err(firewall::Trouble::Failed))
+    }
+}
+
+/// Why a server didn't start.
+#[derive(Debug)]
+pub enum NotStarted {
+    /// The firewall couldn't be opened for it, so it doesn't listen.
+    Firewall(firewall::Trouble),
+    Server(Error),
+}
+
+/// Start a server and, when it listens for other computers, let them through the firewall: the rule first where
+/// the system would otherwise ask by itself ([`firewall::Keeper::opens_first`]), the server first elsewhere.
+///
+/// The start belongs to the stretch of time that is current at the call ([`firewall::Keeper::epoch`]), not when
+/// the work first runs. Once other computers may no longer connect ([`stop_then_close`]) or Shellglow quits, that
+/// stretch is over and the start is turned away wherever it has got to, also when other computers are let connect
+/// again meanwhile. `guard` is asked again at each step too: the firewall's question can wait a long time for its
+/// answer. A server that may no longer listen where it does is stopped, and its lease given back, before this
+/// returns: it never ends up listening for others after they were shut out.
+///
+/// The server that comes back holds the lease for what was opened ([`ServerHandle::lease`]). Whoever keeps the
+/// handle asks once more whether it is still honoured ([`firewall::Keeper::honours`]), since the turning away can
+/// still happen after this returns, and gives the lease back once the server has stopped
+/// ([`firewall::Keeper::release`]).
+///
+/// # Errors
+/// When the server can't start or may not (any longer), or the firewall wasn't opened for it. Nothing listens
+/// then, and nothing is left open for it.
+pub fn start_for_others(
+    config: ServerConfig,
+    guard: impl Fn() -> ServerGuard + Send,
+    keeper: Arc<firewall::Keeper>,
+) -> impl Future<Output = std::result::Result<ServerHandle, NotStarted>> + Send {
+    let epoch = keeper.epoch();
+    async move {
+        let (kind, bind, port) = (config.kind, config.bind, config.port);
+        if is_loopback(bind) {
+            return start(config, guard()).await.map_err(NotStarted::Server);
+        }
+        let turned_away = || NotStarted::Server(Error::Denied(not_for_others(bind)));
+        let open = |port: u16| {
+            let keeper = keeper.clone();
+            async move {
+                let opened = tokio::task::spawn_blocking(move || keeper.open(kind, port, epoch));
+                match opened.await.unwrap_or(Err(firewall::Refused::Trouble(firewall::Trouble::Failed))) {
+                    Ok(opened) => Ok(opened.lease),
+                    Err(firewall::Refused::TurnedAway) => Err(turned_away()),
+                    Err(firewall::Refused::Trouble(t)) => Err(NotStarted::Firewall(t)),
+                }
+            }
+        };
+        // Only this start's claim: a rule another server needs stays (a No leaves it to the next close).
+        let release = |lease: firewall::Lease| {
+            let keeper = keeper.clone();
+            async move {
+                let _ = tokio::task::spawn_blocking(move || keeper.release(&[lease])).await;
+            }
+        };
+        let opened = if keeper.opens_first() && port != 0 { Some(open(port).await?) } else { None };
+        let mut server = match start(config, guard()).await {
+            Ok(server) => server,
+            Err(e) => {
+                // Nothing listens there.
+                if let Some(lease) = opened {
+                    release(lease).await;
+                }
+                return Err(NotStarted::Server(e));
+            }
+        };
+        let lease = match opened {
+            Some(lease) => lease,
+            None => {
+                // It listens already: asked again before the firewall's question, so nothing is asked for a
+                // server that stops anyway.
+                let may = guard().allows(kind, bind);
+                let may = may.and_then(|()| {
+                    if keeper.is_current(epoch) { Ok(()) } else { Err(Error::Denied(not_for_others(bind))) }
+                });
+                if let Err(e) = may {
+                    server.stop().await;
+                    return Err(NotStarted::Server(e));
+                }
+                match open(server.addr().port()).await {
+                    Ok(lease) => lease,
+                    Err(e) => {
+                        server.stop().await;
+                        return Err(e);
+                    }
+                }
+            }
+        };
+        let may = guard().allows(kind, bind);
+        let may = may.and_then(|()| {
+            if keeper.honours(lease) { Ok(()) } else { Err(Error::Denied(not_for_others(bind))) }
+        });
+        if let Err(e) = may {
+            server.stop().await;
+            release(lease).await;
+            return Err(NotStarted::Server(e));
+        }
+        server.lease = Some(lease);
+        Ok(server)
     }
 }
 
@@ -475,7 +667,7 @@ pub async fn start(config: ServerConfig, guard: ServerGuard) -> Result<ServerHan
         drop(claim);
         finished.send_replace(true);
     });
-    Ok(ServerHandle { addr, fingerprint, stop, done, sender, peers, leases, events })
+    Ok(ServerHandle { addr, fingerprint, stop, done, sender, peers, leases, lease: None, events })
 }
 
 /// Check what this kind of server needs and claim its port.

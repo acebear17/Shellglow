@@ -44,4 +44,5 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0038](0038-embedded-remote-desktops.md) | Remote desktops (RDP and VNC) in tabs and panes | Accepted |
 | [0039](0039-vault-credentials-in-nfc.md) | Vault passwords and PINs in NFC | Accepted |
 | [0040](0040-remote-desktop-security-and-policy.md) | Remote desktops: certificates, sign-in, clipboard and policy | Accepted |
+| [0041](0041-untrusted-x11-forwarding.md) | Untrusted X11 forwarding as a choice | Accepted |
 | [0049](0049-lua-automation-engine.md) | Lua automation engine | Accepted |

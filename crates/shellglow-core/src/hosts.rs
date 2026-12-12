@@ -34,6 +34,7 @@ pub fn effective(host: &Host, groups: &[Group]) -> Options {
             agent_auth,
             agent_forwarding,
             x11_forwarding,
+            x11_untrusted,
             legacy_algorithms,
             post_quantum,
             monitoring,

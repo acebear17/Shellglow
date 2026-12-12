@@ -2,6 +2,7 @@
 //! Nothing here touches this computer's firewall: every command goes to a fake runner, which says what it was told.
 
 use super::*;
+const KEPT_ENDS_WITH_3: &str = " if (@($kept).Count -gt 0) { exit 3 };";
 use std::collections::{HashMap, VecDeque};
 
 #[derive(Clone, Debug)]
@@ -93,6 +94,34 @@ fn keeper(os: Os, fake: &Arc<Fake>) -> (Keeper, PathBuf) {
     (Keeper::new(fake.clone(), os, PathBuf::from(r"C:\Apps\shellglow.exe"), ledger.clone()), ledger)
 }
 
+impl Keeper {
+    /// A start asked for now, in the stretch of time that is current: what it reaches. Its lease stays with the
+    /// keeper until [`Keeper::close`] gives back every lease of its kind.
+    fn open_for(&self, kind: ServerKind, port: u16) -> Result<Reach, Trouble> {
+        match self.open(kind, port, self.epoch()) {
+            Ok(opened) => Ok(opened.reach),
+            Err(Refused::Trouble(t)) => Err(t),
+            Err(Refused::TurnedAway) => panic!("turned away"),
+        }
+    }
+    /// How many rules the keeper knows of in the firewall, claimed or not.
+    fn known(&self) -> usize {
+        self.state().rules.len()
+    }
+    /// The same, for the lease.
+    fn lease(&self, kind: ServerKind, port: u16) -> Lease {
+        self.open(kind, port, self.epoch()).unwrap().lease
+    }
+    /// The servers of these kinds have stopped: every lease of theirs is given back, with one question.
+    fn close(&self, kinds: &[ServerKind]) -> Result<(), Trouble> {
+        let leases: Vec<Lease> = {
+            let st = self.state();
+            st.leases.iter().filter(|(_, c)| kinds.contains(&c.kind)).map(|(id, _)| Lease(*id)).collect()
+        };
+        self.release(&leases)
+    }
+}
+
 /// The text PowerShell is given, decoded back.
 fn decode(b64: &str) -> String {
     use base64::Engine;
@@ -167,19 +196,190 @@ fn the_windows_rule_is_for_this_program_this_port_and_private_networks() {
     // Rules of the same name go first, so asking twice doesn't double them.
     assert!(s.contains(
         "@($mine | Where-Object { $_.Group -eq $g -and $_.DisplayName -in @('Shellglow servers: FTP TCP 21',\
-         'Shellglow servers: FTP TCP 50100-50199','Shellglow servers: Public networks') }) | Remove-NetFirewallRule;"
+         'Shellglow servers: FTP TCP 50100-50199') }) | Remove-NetFirewallRule;"
     ));
     // Public networks stay closed while it runs, so Windows' own question (whose "Allow" opens every port) never
-    // comes on a computer that is on a Public network too.
+    // comes on a computer that is on a Public network too. The rule is made when it isn't there whole, before
+    // anything else changes, and never taken away to be made again: another server may be listening behind it.
     assert!(s.contains(
-        "New-NetFirewallRule -DisplayName 'Shellglow servers: Public networks' -Group $g -Direction Inbound -Action \
-         Block -Program $p -Profile Public | Out-Null;"
+        " if (-not $guarded) { New-NetFirewallRule -DisplayName 'Shellglow servers: Public networks' -Group $g \
+         -Direction Inbound -Action Block -Program $p -Profile Public | Out-Null };"
     ));
+    assert_eq!(s.matches("-Action Block").count(), 1, "{s}");
+    assert!(s.find("-Action Block") < s.find("Remove-NetFirewallRule"), "{s}");
     assert!(s.contains("$g = 'Shellglow servers';") && s.contains("-PolicyStore PersistentStore"), "{s}");
-    // Blocking rules on private networks would win over it; one that covered Public still blocks there.
+    // Blocking rules on private networks would win over it; one that covered Public still blocks there, as
+    // the rule it was: never a new one, which would block every port of the program for good.
     assert!(
-        s.contains("-match 'Any|Private|Domain'") && s.contains("-Action Block -Program $p -Profile Public")
+        s.contains("-match 'Any|Private|Domain'") && s.contains("| Set-NetFirewallRule -Profile Public;")
     );
+    assert!(!s.contains("-DisplayName 'Shellglow' "), "{s}");
+}
+
+/// The whole administrator's script, run by Windows' own PowerShell on made-up rules (the firewall's commands are
+/// replaced by functions of the same names, so this computer's rules are never read or changed): what it says it
+/// did, in order.
+#[cfg(windows)]
+fn opening_over(rules: &[&str]) -> Vec<String> {
+    let program = Path::new(r"C:\x.exe");
+    let script = format!(
+        "function Fake-Rule($n, $a, $on, $proto = 'Any', $alias = 'Any', $service = 'Any', $user = 'Any') {{ \
+         [pscustomobject]@{{ DisplayName = $n; Alias = $alias; Service = $service; User = $user; \
+         Group = 'Shellglow servers'; \
+         Enabled = 'True'; Direction = 'Inbound'; Action = $a; Profile = $on; \
+         Ports = [pscustomobject]@{{ Protocol = $proto; LocalPort = 'Any'; RemotePort = 'Any' }}; \
+         Addresses = [pscustomobject]@{{ LocalAddress = 'Any'; RemoteAddress = 'Any' }} }} }}; \
+         $rules = @({}); \
+         function Get-NetFirewallApplicationFilter {{ $rules | ForEach-Object {{ [pscustomobject]@{{ \
+         Program = 'C:\\x.exe'; Rule = $_ }} }} }}; \
+         function Get-NetFirewallRule {{ process {{ $_.Rule }} }}; \
+         function Get-NetFirewallPortFilter {{ process {{ $_.Ports }} }}; \
+         function Get-NetFirewallAddressFilter {{ process {{ $_.Addresses }} }}; \
+         function Get-NetFirewallInterfaceTypeFilter {{ process {{ [pscustomobject]@{{ InterfaceType = 'Any' }} }} }}; \
+         function Get-NetFirewallInterfaceFilter {{ process {{ [pscustomobject]@{{ InterfaceAlias = $_.Alias }} }} }}; \
+         function Get-NetFirewallServiceFilter {{ process {{ [pscustomobject]@{{ Service = $_.Service }} }} }}; \
+         function Get-NetFirewallSecurityFilter {{ process {{ [pscustomobject]@{{ Authentication = 'NotRequired'; \
+         Encryption = 'NotRequired'; LocalUser = 'Any'; RemoteUser = $_.User; RemoteMachine = 'Any' }} }} }}; \
+         function Remove-NetFirewallRule {{ process {{ [Console]::WriteLine(\"removed $($_.DisplayName)\") }} }}; \
+         function Set-NetFirewallRule {{ process {{ [Console]::WriteLine(\"set $($_.DisplayName)\") }} }}; \
+         function New-NetFirewallRule {{ param($DisplayName) [Console]::WriteLine(\"new $DisplayName\") }}; {}",
+        rules.join(","),
+        open_script(program, &openings(ServerKind::Http, 8080))
+    );
+    let out = powershell(&script, program).output().unwrap();
+    assert_eq!(out.status.code(), Some(0), "{}", String::from_utf8_lossy(&out.stderr));
+    String::from_utf8_lossy(&out.stdout)
+        .lines()
+        .map(|l| l.trim().to_string())
+        .filter(|l| !l.is_empty())
+        .collect()
+}
+
+#[cfg(windows)]
+#[test]
+fn the_public_networks_rule_is_kept_across_starts_and_made_only_when_missing() {
+    // The first server: the Public networks' rule is made before anything else.
+    assert_eq!(
+        opening_over(&[]),
+        ["new Shellglow servers: Public networks", "new Shellglow servers: HTTP TCP 8080"]
+    );
+    // Another server runs: its Public networks' rule is never taken away, so nothing that goes wrong later in the
+    // script can leave that server without it. Only the rule being opened again is replaced.
+    let running = [
+        "(Fake-Rule 'Shellglow servers: Public networks' 'Block' 'Public')",
+        "(Fake-Rule 'Shellglow servers: TFTP UDP 69' 'Allow' 'Private, Domain')",
+        "(Fake-Rule 'Shellglow servers: HTTP TCP 8080' 'Allow' 'Private, Domain')",
+    ];
+    assert_eq!(
+        opening_over(&running),
+        ["removed Shellglow servers: HTTP TCP 8080", "new Shellglow servers: HTTP TCP 8080"]
+    );
+    // A rule of that name that no longer blocks Public networks doesn't count as one.
+    let allowing = ["(Fake-Rule 'Shellglow servers: Public networks' 'Allow' 'Public')"];
+    assert_eq!(
+        opening_over(&allowing).first().map(String::as_str),
+        Some("new Shellglow servers: Public networks")
+    );
+    // Nor does one that blocks only part of what reaches the program (narrowed to TCP by an administrator, say):
+    // a UDP server behind it would be left to whatever else allows it on Public networks. A whole one is made
+    // beside it, and the narrowed one is never taken away first. The same for one network card, one Windows
+    // service or some users.
+    for only in
+        ["'TCP'", "'Any' 'Ethernet'", "'Any' 'Any' 'Spooler'", "'Any' 'Any' 'Any' 'O:LSD:(A;;CC;;;WD)'"]
+    {
+        let narrowed = format!("(Fake-Rule 'Shellglow servers: Public networks' 'Block' 'Public' {only})");
+        assert_eq!(
+            opening_over(&[narrowed.as_str()]),
+            ["new Shellglow servers: Public networks", "new Shellglow servers: HTTP TCP 8080"],
+            "{only}"
+        );
+    }
+}
+
+/// The part that takes away blocking rules, run by Windows' own PowerShell on made-up rules: the firewall's
+/// commands are replaced by functions of the same names, so this computer's rules are never read or changed.
+#[cfg(windows)]
+#[test]
+fn only_blocking_rules_that_would_win_are_taken_away() {
+    let mut script = String::from(
+        "$ErrorActionPreference = 'Stop'; \
+         function Get-NetFirewallPortFilter { process { $_.Ports } }; \
+         function Get-NetFirewallAddressFilter { process { $_.Addresses } }; \
+         function Remove-NetFirewallRule { process { \"removed $($_.Name)\" } }; \
+         function Set-NetFirewallRule { param([Parameter(ValueFromPipeline)]$r, $Profile) \
+         process { \"set $($r.Name) $Profile\" } }; \
+         function New-NetFirewallRule { 'new' }; \
+         function Fake-Rule($n, $a, $on, $proto, $port, $from) { [pscustomobject]@{ Name = $n; Action = $a; \
+         Profile = $on; Ports = [pscustomobject]@{ Protocol = $proto; LocalPort = $port }; \
+         Addresses = [pscustomobject]@{ RemoteAddress = $from } } }; $mine = @(",
+    );
+    let rules = [
+        // What Windows' own "Cancel" leaves.
+        "(Fake-Rule 'cancel-tcp' 'Block' 'Private' 'TCP' 'Any' 'Any')",
+        "(Fake-Rule 'everything' 'Block' 'Private, Public' 'Any' 'Any' 'Any')",
+        "(Fake-Rule 'any-profile' 'Block' 'Any' 'TCP' '21' 'Any')",
+        "(Fake-Rule 'in-range' 'Block' 'Domain' 'TCP' '50150-50160' 'Any')",
+        // A rule of the person's own that also blocks ports no server asked for: taking it away, or narrowing it
+        // to Public, would let in what it kept out there (TCP 80 here). It stays whole.
+        "(Fake-Rule 'and-more' 'Block' 'Domain' 'TCP' @('80','50150-50300') 'Any')",
+        "(Fake-Rule 'and-more-public' 'Block' 'Any' 'TCP' @('21','8443') 'Any')",
+        // The protocol by its number, as text or as a number: 6 is TCP.
+        "(Fake-Rule 'numbered' 'Block' 'Private' '6' '21' 'Any')",
+        "(Fake-Rule 'numbered-wide' 'Block' 'Private, Public' 6 'Any' 'Any')",
+        "(Fake-Rule 'numbered-udp' 'Block' 'Private' '17' 'Any' 'Any')",
+        // None of these keeps anyone from the ports being opened.
+        "(Fake-Rule 'other-protocol' 'Block' 'Private' 'UDP' 'Any' 'Any')",
+        "(Fake-Rule 'other-port' 'Block' 'Private' 'TCP' '8080' 'Any')",
+        "(Fake-Rule 'one-address' 'Block' 'Private' 'TCP' 'Any' '10.0.0.9')",
+        "(Fake-Rule 'public-only' 'Block' 'Public' 'Any' 'Any' 'Any')",
+        "(Fake-Rule 'allowing' 'Allow' 'Private' 'TCP' '21' 'Any')",
+    ];
+    script.push_str(&rules.join(","));
+    script.push_str("); ");
+    script.push_str(&find_blocks(&openings(ServerKind::Ftp, 21)));
+    script.push_str(UNBLOCK);
+    script.push_str(KEPT_ENDS_WITH_3);
+    let out = powershell(&script, Path::new(r"C:\x.exe")).output().unwrap();
+    // A block for one address stays, and one that names other ports too: some computers are kept out, which the
+    // caller is told by the code 3.
+    assert_eq!(out.status.code(), Some(3), "{}", String::from_utf8_lossy(&out.stderr));
+    let said = String::from_utf8_lossy(&out.stdout);
+    let mut said: Vec<&str> = said.lines().map(str::trim).filter(|l| !l.is_empty()).collect();
+    said.sort_unstable();
+    assert_eq!(
+        said,
+        [
+            "removed cancel-tcp",
+            "removed in-range",
+            "removed numbered",
+            "set any-profile Public",
+            "set everything Public",
+            "set numbered-wide Public"
+        ]
+    );
+}
+
+#[test]
+fn a_block_for_some_addresses_is_kept_and_told_to_the_caller() {
+    // Held as Shellglow's own, so stopping the server must ask to close it.
+    let held = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &held);
+    held.answer(Ok(said(3, "", "")));
+    k.open_for(ServerKind::Http, 8080).unwrap();
+    assert!(k.holds(ServerKind::Http) && !k.holds(ServerKind::Ftp));
+    let s = open_script(Path::new(r"C:\x.exe"), &openings(ServerKind::Http, 8080));
+    assert!(s.ends_with(KEPT_ENDS_WITH_3), "{s}");
+    assert!(elevate_script("x").contains("if ($p -and $p.ExitCode -eq 3) { exit 3 };"));
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    fake.answer(Ok(said(3, "", "")));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Blocked));
+    assert!(k.is_blocked(ServerKind::Http) && !k.is_open(ServerKind::Http));
+    // Still Shellglow's own rule: stopping the server takes it away.
+    fake.forget_calls();
+    assert_eq!(k.close(&[ServerKind::Http]), Ok(()));
+    assert_eq!(fake.calls().len(), 1);
+    assert!(!k.is_blocked(ServerKind::Http));
 }
 
 #[test]
@@ -273,7 +473,7 @@ fn windows_opens_on_start_and_closes_on_stop_with_one_question_each() {
     let fake = Arc::new(Fake::default());
     let (k, ledger) = keeper(Os::Windows, &fake);
     *fake.watch.lock().unwrap() = Some(ledger.clone());
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Opened));
     let calls = fake.calls();
     assert_eq!(calls.len(), 1);
     assert!(calls[0].program.ends_with("powershell.exe"));
@@ -289,7 +489,7 @@ fn windows_opens_on_start_and_closes_on_stop_with_one_question_each() {
     );
     // Open already: nothing is asked again.
     fake.forget_calls();
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Opened));
     assert!(fake.calls().is_empty());
     // The server stops.
     assert_eq!(k.close(&[ServerKind::Http]), Ok(()));
@@ -312,13 +512,13 @@ fn windows_opens_on_start_and_closes_on_stop_with_one_question_each() {
 fn turning_sharing_off_or_quitting_closes_everything_with_one_question() {
     let fake = Arc::new(Fake::default());
     let (k, ledger) = keeper(Os::Windows, &fake);
-    k.open(ServerKind::Http, 8080).unwrap();
-    k.open(ServerKind::Tftp, 69).unwrap();
+    k.open_for(ServerKind::Http, 8080).unwrap();
+    k.open_for(ServerKind::Tftp, 69).unwrap();
     // One stopping while the other runs leaves the Public networks' rule to the other.
     fake.forget_calls();
     k.close(&[ServerKind::Tftp]).unwrap();
     assert!(inner_of(&fake.calls()[0]).contains("-in @('Shellglow servers: TFTP UDP 69') })"));
-    k.open(ServerKind::Tftp, 69).unwrap();
+    k.open_for(ServerKind::Tftp, 69).unwrap();
     fake.forget_calls();
     assert_eq!(k.close_all(), Ok(()));
     let calls = fake.calls();
@@ -338,14 +538,16 @@ fn a_no_leaves_nothing_open_and_nothing_counted() {
     let fake = Arc::new(Fake::default());
     let (k, ledger) = keeper(Os::Windows, &fake);
     fake.answer(Ok(said(2, "", "")));
-    assert_eq!(k.open(ServerKind::Http, 8080), Err(Trouble::SaidNo));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Err(Trouble::SaidNo));
     assert!(!k.is_open(ServerKind::Http) && !ledger.exists());
     // A No when closing keeps it known (and written down), to be closed later.
-    k.open(ServerKind::Http, 8080).unwrap();
+    k.open_for(ServerKind::Http, 8080).unwrap();
     fake.answer(Ok(said(2, "", "")));
     assert_eq!(k.close_all(), Err(Trouble::SaidNo));
-    assert!(k.is_open(ServerKind::Http) && ledger.exists());
+    assert!(ledger.exists());
+    fake.forget_calls();
     assert_eq!(k.close_all(), Ok(()));
+    assert_eq!(fake.calls().len(), 1);
     assert!(!ledger.exists());
 }
 
@@ -409,7 +611,7 @@ fn firewalld_opens_at_run_time_only_and_closes_the_same_ports() {
     let fake = firewalld();
     let (k, _) = keeper(Os::Linux, &fake);
     assert_eq!(k.system(), System::Firewalld);
-    assert_eq!(k.open(ServerKind::Ftp, 2121), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Ftp, 2121), Ok(Reach::Opened));
     let calls = fake.calls();
     assert_eq!(calls[0].args, ["--state"]);
     let add = &calls[1];
@@ -431,7 +633,7 @@ fn a_port_firewalld_had_open_already_is_left_open() {
     let fake = firewalld();
     let (k, ledger) = keeper(Os::Linux, &fake);
     fake.answer(Ok(said(0, "success\n", "Warning: ALREADY_ENABLED: '8080:tcp' already in 'public'\n")));
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Opened));
     assert!(k.is_open(ServerKind::Http) && !ledger.exists());
     fake.forget_calls();
     k.close(&[ServerKind::Http]).unwrap();
@@ -481,7 +683,7 @@ fn ufw_adds_a_commented_rule_and_deletes_exactly_that_rule() {
     let (k, ledger) = keeper(Os::Linux, &fake);
     assert_eq!(k.system(), System::Ufw);
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n"), Some("Rule added\nRule added (v6)\n")])));
-    assert_eq!(k.open(ServerKind::Ftp, 2121), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Ftp, 2121), Ok(Reach::Opened));
     let calls = fake.calls();
     // One question: ufw's list and both rules, in one script, the ports and protocols as its words.
     assert_eq!(calls.len(), 1);
@@ -507,7 +709,7 @@ fn a_ufw_open_that_fails_part_way_keeps_what_was_added() {
     let mut out = ufw_opened(ACTIVE, &[Some("Rule added\n")]).out;
     out.push_str("shellglow-ufw rule 2 adding\nERROR: Bad port\n");
     fake.answer(Ok(said(1, &out, "")));
-    assert_eq!(k.open(ServerKind::Ftp, 2121), Err(Trouble::Failed));
+    assert_eq!(k.open_for(ServerKind::Ftp, 2121), Err(Trouble::Failed));
     let written = std::fs::read_to_string(&ledger).unwrap();
     assert!(written.contains("open ftp tcp 2121 2121\n") && !written.contains("50100"), "{written}");
     fake.forget_calls();
@@ -523,9 +725,9 @@ fn a_rule_ufw_had_already_is_never_deleted() {
         ACTIVE,
         &[Some("Skipping adding existing rule\nSkipping adding existing rule (v6)\n")],
     )));
-    k.open(ServerKind::Ssh, 8022).unwrap();
+    k.open_for(ServerKind::Ssh, 8022).unwrap();
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule updated\n")])));
-    k.open(ServerKind::Http, 8080).unwrap();
+    k.open_for(ServerKind::Http, 8080).unwrap();
     fake.forget_calls();
     k.close_all().unwrap();
     assert!(fake.calls().is_empty());
@@ -539,13 +741,13 @@ fn polkit_s_answers_are_told_apart() {
     let fake = ufw();
     let (k, _) = keeper(Os::Linux, &fake);
     fake.answer(Ok(said(126, "", "Error executing command as another user: Not authorized")));
-    assert_eq!(k.open(ServerKind::Http, 8080), Err(Trouble::SaidNo));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Err(Trouble::SaidNo));
     fake.answer(Ok(said(127, "", "")));
-    assert_eq!(k.open(ServerKind::Http, 8080), Err(Trouble::NotAllowed));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Err(Trouble::NotAllowed));
     fake.answer(Err(std::io::ErrorKind::NotFound.into()));
-    assert_eq!(k.open(ServerKind::Http, 8080), Err(Trouble::NotAllowed));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Err(Trouble::NotAllowed));
     fake.answer(Ok(said(1, "", "ERROR: Bad port")));
-    assert_eq!(k.open(ServerKind::Http, 8080), Err(Trouble::Failed));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Err(Trouble::Failed));
     assert!(!k.is_open(ServerKind::Http));
 }
 
@@ -568,7 +770,7 @@ fn nftables_keeps_shellglow_s_ports_in_a_chain_of_its_own() {
         ["is-active", "nftables", "iptables", "ip6tables", "netfilter-persistent"]
     );
     fake.answer(Ok(said(0, "add chain inet filter shellglow_servers\ninsert rule inet filter input jump shellglow_servers # handle 27\n", "")));
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Opened));
     // No jump is known: any left by an earlier run are found and taken away first, in the same question.
     let first = &fake.calls()[1];
     assert_eq!(first.args, reset_args("open"));
@@ -582,7 +784,7 @@ fn nftables_keeps_shellglow_s_ports_in_a_chain_of_its_own() {
     let written = std::fs::read_to_string(&ledger).unwrap();
     assert!(written.contains("jump 27\n") && written.contains("boot 0c8a7c2e-2d4f-4a63-9b61-2d0a52c2a0f1\n"));
     // A second server: the chain is written whole, and jumped to once.
-    k.open(ServerKind::Dns, 8053).unwrap();
+    k.open_for(ServerKind::Dns, 8053).unwrap();
     assert_eq!(fake.calls()[2].args, ["/usr/sbin/nft", "-e", "-a", "-f", "-"]);
     assert_eq!(
         fake.calls()[2].input.as_deref(),
@@ -674,13 +876,13 @@ fn ufw_leftovers_are_deleted_with_one_question() {
 fn without_a_firewall_nothing_is_asked() {
     let fake = Arc::new(Fake::with(&["/usr/bin/pkexec"], &[]));
     let (k, ledger) = keeper(Os::Linux, &fake);
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::NoFirewall));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::NoFirewall));
     assert_eq!(k.known_system(), Some(System::None));
     assert!(fake.calls().is_empty() && !ledger.exists());
     // nftables that lets everything in.
     let fake = nftables(DEBIAN_NFT);
     let (k, _) = keeper(Os::Linux, &fake);
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::NoFirewall));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::NoFirewall));
     // Nowhere else to look either.
     let (k, _) = keeper(Os::Other, &Arc::new(Fake::default()));
     assert_eq!(k.system(), System::None);
@@ -691,7 +893,7 @@ fn a_firewall_shellglow_can_t_change_is_only_named() {
     let fake = Arc::new(Fake::with(&["/usr/bin/systemctl", "/usr/bin/pkexec"], &[]));
     fake.answer(Ok(said(3, "inactive\nactive\ninactive\ninactive\n", "")));
     let (k, _) = keeper(Os::Linux, &fake);
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Unmanaged));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Unmanaged));
     assert_eq!(fake.calls().len(), 1, "only the question which firewall is on");
     // nftables with rules of the person's own.
     let own = "table ip mine {\n chain incoming {\n type filter hook input priority 0; policy drop;\n }\n}\n";
@@ -721,8 +923,9 @@ fn the_ledger_is_read_strictly() {
         jump: Some(4),
         open: openings(ServerKind::Ftp, 21).into_iter().zip([Half::Both, Half::V6]).collect(),
         pending: openings(ServerKind::Dns, 53),
+        public: true,
     };
-    assert!(l.text().contains("pending dns udp 53 53\n"), "{}", l.text());
+    assert!(l.text().contains("pending dns udp 53 53\n") && l.text().contains("\npublic\n"), "{}", l.text());
     assert_eq!(Ledger::parse(&l.text()), Some(l));
     let odd_pending = "shellglow-firewall 1\nsystem ufw\npending dns udp 53 53 v4\npending dns udp 0 0\n";
     assert!(Ledger::parse(odd_pending).unwrap().pending.is_empty());
@@ -785,13 +988,13 @@ fn an_nftables_close_that_fails_is_never_taken_as_closed() {
     let (k, ledger) = keeper(Os::Linux, &fake);
     k.system();
     fake.answer(Ok(said(0, "insert rule inet filter input jump shellglow_servers # handle 27\n", "")));
-    k.open(ServerKind::Http, 8080).unwrap();
+    k.open_for(ServerKind::Http, 8080).unwrap();
     fake.forget_calls();
     // The batch fails (a second jump still points at the chain), and so does finding the jumps.
     fake.answer(Ok(said(1, "", "Error: Could not process rule: Device or resource busy")));
     fake.answer(Ok(said(1, "", "")));
     assert_eq!(k.close_all(), Err(Trouble::Failed));
-    assert!(k.is_open(ServerKind::Http) && ledger.exists(), "its port may still be open");
+    assert!(k.known() == 1 && ledger.exists(), "its port may still be open");
     let calls = fake.calls();
     assert_eq!(calls.first().and_then(|c| c.input.clone()), Some(nft_close_batch(27)));
     assert_eq!(calls.get(1).map(|c| c.args.clone()), Some(reset_args("close")));
@@ -808,11 +1011,11 @@ fn a_failed_nftables_batch_starts_shellglow_s_chain_afresh() {
     let (k, _) = keeper(Os::Linux, &fake);
     k.system();
     fake.answer(Ok(said(0, "insert rule inet filter input jump shellglow_servers # handle 27\n", "")));
-    k.open(ServerKind::Http, 8080).unwrap();
+    k.open_for(ServerKind::Http, 8080).unwrap();
     // Its chain went (the firewall was loaded again): the batch fails, and the chain is made again.
     fake.answer(Ok(said(1, "", "Error: No such file or directory")));
     fake.answer(Ok(said(0, "insert rule inet filter input jump shellglow_servers # handle 40\n", "")));
-    k.open(ServerKind::Dns, 8053).unwrap();
+    k.open_for(ServerKind::Dns, 8053).unwrap();
     let calls = fake.calls();
     let last = calls.last().unwrap();
     assert_eq!(last.args, reset_args("open"));
@@ -843,7 +1046,7 @@ fn ufw_s_ipv4_and_ipv6_rules_are_shellglow_s_each_on_its_own() {
     let (k, ledger) = keeper(Os::Linux, &fake);
     // IPv4 added; the same rule for IPv6 was there already.
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\nSkipping adding existing rule (v6)\n")])));
-    k.open(ServerKind::Ssh, 8022).unwrap();
+    k.open_for(ServerKind::Ssh, 8022).unwrap();
     assert!(std::fs::read_to_string(&ledger).unwrap().contains("open ssh tcp 8022 8022 v4\n"));
     fake.forget_calls();
     k.close_all().unwrap();
@@ -852,7 +1055,7 @@ fn ufw_s_ipv4_and_ipv6_rules_are_shellglow_s_each_on_its_own() {
     assert_eq!(ufw_words(&calls[0]).1, ["open", "0.0.0.0/0", "tcp", "8022"]);
     // The other way round: only the IPv6 one.
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Skipping adding existing rule\nRule added (v6)\n")])));
-    k.open(ServerKind::Http, 8080).unwrap();
+    k.open_for(ServerKind::Http, 8080).unwrap();
     fake.forget_calls();
     k.close_all().unwrap();
     assert_eq!(ufw_words(&fake.calls()[0]).1, ["open", "::/0", "tcp", "8080"]);
@@ -879,7 +1082,7 @@ fn each_ufw_rule_is_written_down_before_ufw_is_asked() {
     let (k, ledger) = keeper(Os::Linux, &fake);
     *fake.watch.lock().unwrap() = Some(ledger.clone());
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n"), Some("Rule added\n")])));
-    assert_eq!(k.open(ServerKind::Ftp, 2121), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Ftp, 2121), Ok(Reach::Opened));
     let calls = fake.calls();
     // A crash while it waits for the administrator's yes can't leave either rule unknown.
     assert_eq!(calls.len(), 1);
@@ -905,7 +1108,7 @@ fn a_ufw_rule_that_was_there_already_leaves_the_ledger_once_heard() {
         ACTIVE,
         &[Some("Skipping adding existing rule\nSkipping adding existing rule (v6)\n")],
     )));
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Opened));
     // Not Shellglow's: a crash now must not delete it at the next start.
     assert!(!ledger.exists() || !std::fs::read_to_string(&ledger).unwrap().contains("8080"));
 }
@@ -916,7 +1119,7 @@ fn a_ufw_rule_is_pending_until_ufw_says_it_added_it() {
     let (k, ledger) = keeper(Os::Linux, &fake);
     *fake.watch.lock().unwrap() = Some(ledger.clone());
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\nRule added (v6)\n")])));
-    k.open(ServerKind::Http, 8080).unwrap();
+    k.open_for(ServerKind::Http, 8080).unwrap();
     // While ufw is asked, the rule is only pending: it may be one the person had already.
     let seen = fake.calls()[0].seen.clone().unwrap();
     assert!(seen.contains("pending http tcp 8080 8080\n") && !seen.contains("open http"), "{seen}");
@@ -1131,7 +1334,7 @@ fn a_rule_the_person_has_for_the_port_already_is_never_touched() {
         let (k, ledger) = keeper(Os::Linux, &fake);
         fake.answer(Ok(ufw_opened(&ufw_status_with(rule), &[None])));
         let want = if lets_in { Reach::Opened } else { Reach::Blocked };
-        assert_eq!(k.open(ServerKind::Http, 8080), Ok(want), "{rule}");
+        assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(want), "{rule}");
         assert_eq!(ufw_has(&ufw_status_with(rule), &http).map(UfwAction::lets_in), Some(lets_in), "{rule}");
         // Only looked at, in one question: adding the same rule would make ufw rewrite it as Shellglow's.
         assert_eq!(fake.calls().len(), 1, "{rule}");
@@ -1142,7 +1345,7 @@ fn a_rule_the_person_has_for_the_port_already_is_never_touched() {
             (lets_in, !lets_in),
             "{rule}"
         );
-        assert_eq!(k.open(ServerKind::Http, 8080), Ok(want), "{rule}");
+        assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(want), "{rule}");
         fake.forget_calls();
         k.close_all().unwrap();
         assert!(fake.calls().is_empty(), "{rule}");
@@ -1158,7 +1361,7 @@ fn a_rule_the_person_has_for_the_port_already_is_never_touched() {
         let fake = ufw();
         let (k, _) = keeper(Os::Linux, &fake);
         fake.answer(Ok(ufw_opened(&ufw_status_with(rule), &[Some("Rule added\nRule added (v6)\n")])));
-        assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened), "{rule}");
+        assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Opened), "{rule}");
         assert_eq!(fake.calls().len(), 1, "{rule}");
         assert!(k.is_open(ServerKind::Http) && !k.is_blocked(ServerKind::Http));
     }
@@ -1166,7 +1369,7 @@ fn a_rule_the_person_has_for_the_port_already_is_never_touched() {
     let fake = ufw();
     let (k, ledger) = keeper(Os::Linux, &fake);
     fake.answer(Ok(said(126, "", "")));
-    assert_eq!(k.open(ServerKind::Http, 8080), Err(Trouble::SaidNo));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Err(Trouble::SaidNo));
     assert_eq!(fake.calls().len(), 1);
     assert!(!ledger.exists() && !k.is_open(ServerKind::Http));
 }
@@ -1176,7 +1379,7 @@ fn a_rule_ufw_updated_is_never_taken_as_shellglow_s() {
     let fake = ufw();
     let (k, ledger) = keeper(Os::Linux, &fake);
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule updated\nRule updated (v6)\n")])));
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Opened));
     // Neither open nor pending: a later start must never delete it.
     assert!(!ledger.exists() || !std::fs::read_to_string(&ledger).unwrap().contains("8080"));
     fake.forget_calls();
@@ -1190,7 +1393,7 @@ fn an_inactive_ufw_is_no_firewall_and_keeps_what_it_can_t_show() {
     let fake = ufw();
     let (k, ledger) = keeper(Os::Linux, &fake);
     fake.answer(Ok(said(0, "shellglow-ufw status\nStatus: inactive\nshellglow-ufw inactive\n", "")));
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::NoFirewall));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::NoFirewall));
     assert_eq!(fake.calls().len(), 1);
     assert!(!ledger.exists() && !k.is_open(ServerKind::Http));
     // An inactive ufw lists no rules: a pending one can't be told from the person's, so it stays written down
@@ -1212,7 +1415,7 @@ fn an_inactive_ufw_is_no_firewall_and_keeps_what_it_can_t_show() {
     // It stays through what this run opens and closes.
     assert_eq!(k.system(), System::Ufw);
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n")])));
-    assert_eq!(k.open(ServerKind::Ssh, 8022), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Ssh, 8022), Ok(Reach::Opened));
     let both = std::fs::read_to_string(&ledger).unwrap();
     assert!(
         both.contains("pending http tcp 8080 8080\n") && both.contains("open ssh tcp 8022 8022\n"),
@@ -1231,9 +1434,9 @@ fn opening_any_number_of_ufw_rules_or_cleaning_up_asks_once() {
     let fake = ufw();
     let (k, _) = keeper(Os::Linux, &fake);
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n"), Some("Rule added\n")])));
-    k.open(ServerKind::Ftp, 2121).unwrap();
+    k.open_for(ServerKind::Ftp, 2121).unwrap();
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n")])));
-    k.open(ServerKind::Dns, 5353).unwrap();
+    k.open_for(ServerKind::Dns, 5353).unwrap();
     assert_eq!(fake.calls().iter().filter(|c| c.program == PKEXEC).count(), 2, "one per server started");
     fake.forget_calls();
     k.close_all().unwrap();
@@ -1444,11 +1647,11 @@ fn a_ufw_delete_that_fails_keeps_its_rule_held_and_written_down() {
     let fake = ufw();
     let (k, ledger) = keeper(Os::Linux, &fake);
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n"), Some("Rule added\n")])));
-    assert_eq!(k.open(ServerKind::Ftp, 2121), Ok(Reach::Opened));
+    assert_eq!(k.open_for(ServerKind::Ftp, 2121), Ok(Reach::Opened));
     // The first rule deleted, the second refused.
     fake.answer(Ok(said(1, "Rule deleted\nshellglow-ufw rule 1 gone\nERROR: Couldn't update rules\n", "")));
     assert_eq!(k.close_all(), Err(Trouble::Failed));
-    assert!(k.is_open(ServerKind::Ftp), "still held");
+    assert_eq!(k.known(), 1, "still known");
     let left = std::fs::read_to_string(&ledger).unwrap();
     assert!(left.contains("open ftp tcp 50100 50199\n") && !left.contains("2121"), "{left}");
     // Asked again, only what is left is deleted.
@@ -1460,7 +1663,7 @@ fn a_ufw_delete_that_fails_keeps_its_rule_held_and_written_down() {
     let fake = ufw();
     let (k, ledger) = keeper(Os::Linux, &fake);
     fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\n")])));
-    k.open(ServerKind::Http, 8080).unwrap();
+    k.open_for(ServerKind::Http, 8080).unwrap();
     fake.answer(Ok(said(0, "Could not delete non-existent rule\nshellglow-ufw rule 1 gone\n", "")));
     assert_eq!(k.close_all(), Ok(()));
     assert!(!ledger.exists() && !k.is_open(ServerKind::Http));
@@ -1505,7 +1708,7 @@ fn without_this_program_s_path_windows_firewall_is_only_named() {
     let ledger = ledger_path();
     let k = Keeper::new(fake.clone(), Os::Windows, PathBuf::new(), ledger.clone());
     assert_eq!(k.system(), System::Unmanaged);
-    assert_eq!(k.open(ServerKind::Http, 8080), Ok(Reach::Unmanaged));
+    assert_eq!(k.open_for(ServerKind::Http, 8080), Ok(Reach::Unmanaged));
     assert_eq!(k.check(), None);
     assert_eq!(k.remove_wide(), Err(Trouble::Failed));
     // What an earlier run left can't be found without the path: it stays written down.
@@ -1535,4 +1738,651 @@ fn a_change_that_hangs_is_given_up() {
     let mut c = Command::new(&sh);
     c.args(["-c", "sleep 0.1; echo complete"]).env(WAIT_FOR_ADMIN, "1");
     assert_eq!(run_within(c, None, std::time::Duration::ZERO).unwrap().out.trim(), "complete");
+}
+
+// ---- Who owns what is open: leases, and the stretches of time they belong to ----
+
+#[test]
+fn a_rule_stays_until_the_last_lease_on_it_is_given_back() {
+    let fake = Arc::new(Fake::default());
+    let (k, ledger) = keeper(Os::Windows, &fake);
+    let http = k.lease(ServerKind::Http, 8080);
+    let tftp = k.lease(ServerKind::Tftp, 69);
+    // Other computers may no longer connect: the servers stop, and their leases wait to be given back.
+    k.turn_away();
+    assert!(!k.honours(http) && !k.honours(tftp));
+    // They are let connect again before that. HTTP starts again on its port, where the rule still is (nothing is
+    // asked), and DNS for the first time: both in the new stretch of time, with leases of their own.
+    fake.forget_calls();
+    let again = k.lease(ServerKind::Http, 8080);
+    assert!(fake.calls().is_empty());
+    let dns = k.lease(ServerKind::Dns, 53);
+    assert!(k.honours(again) && k.honours(dns));
+    fake.forget_calls();
+    assert_eq!(k.release(&[http, tftp]), Ok(()));
+    // Only the rule no lease claims goes; the Public networks' one stays with the others.
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    let inner = inner_of(&calls[0]);
+    assert!(inner.contains("-in @('Shellglow servers: TFTP UDP 69') })"), "{inner}");
+    assert!(
+        !inner.contains("Public networks") && !inner.contains("HTTP") && !inner.contains("DNS"),
+        "{inner}"
+    );
+    assert!(k.is_open(ServerKind::Http) && k.is_open(ServerKind::Dns) && !k.holds(ServerKind::Tftp));
+    // What is still open stays written down, for after a crash.
+    let written = std::fs::read_to_string(&ledger).unwrap();
+    assert!(
+        written.contains("open http tcp 8080 8080") && written.contains("open dns udp 53 53"),
+        "{written}"
+    );
+    assert!(!written.contains("tftp") && written.contains("\npublic\n"), "{written}");
+    // Given back twice asks nothing.
+    fake.forget_calls();
+    assert_eq!(k.release(&[http, tftp]), Ok(()));
+    assert!(fake.calls().is_empty());
+    // The last leases take all of it, the Public networks' rule with the last.
+    assert_eq!(k.release(&[again, dns]), Ok(()));
+    let inner = inner_of(&fake.calls()[0]);
+    assert!(inner.contains("'Shellglow servers: Public networks'"), "{inner}");
+    assert!(!k.holds(ServerKind::Http) && !k.holds(ServerKind::Dns) && !ledger.exists());
+}
+
+#[test]
+fn a_port_taken_over_by_a_server_of_another_kind_keeps_its_rule() {
+    // firewalld: the port is one thing in the firewall, whatever server it is for.
+    let fake = firewalld();
+    let (k, ledger) = keeper(Os::Linux, &fake);
+    let http = k.lease(ServerKind::Http, 8080);
+    // HTTP stops, and the speed test starts on its port before HTTP's lease is given back: nothing is asked, and
+    // firewalld is never told to add a port it would report as there already.
+    fake.forget_calls();
+    let speed = k.open(ServerKind::Iperf, 8080, k.epoch()).unwrap();
+    assert_eq!(speed.reach, Reach::Opened);
+    assert!(fake.calls().is_empty());
+    assert_eq!(k.release(&[http]), Ok(()));
+    assert!(fake.calls().is_empty(), "the port the speed test needs was closed under it");
+    assert!(k.is_open(ServerKind::Iperf) && !k.holds(ServerKind::Http) && ledger.exists());
+    // Still Shellglow's own: it goes with the last server on it.
+    assert_eq!(k.release(&[speed.lease]), Ok(()));
+    assert_eq!(fake.calls()[0].args, ["/usr/bin/firewall-cmd", "--remove-port=8080/tcp"]);
+    assert!(!k.holds(ServerKind::Iperf) && !ledger.exists());
+
+    // A port the person had open already is shared the same way, and never Shellglow's to close.
+    let fake = firewalld();
+    let (k, _) = keeper(Os::Linux, &fake);
+    fake.answer(Ok(said(0, "success\n", "Warning: ALREADY_ENABLED: '8080:tcp' already in 'public'\n")));
+    let http = k.lease(ServerKind::Http, 8080);
+    let speed = k.lease(ServerKind::Iperf, 8080);
+    fake.forget_calls();
+    assert_eq!(k.release(&[http]), Ok(()));
+    assert!(k.is_open(ServerKind::Iperf));
+    assert_eq!(k.release(&[speed]), Ok(()));
+    assert!(fake.calls().is_empty());
+
+    // ufw: its list is read for the port only once, so the second server never finds Shellglow's own rule there
+    // and takes it for the person's.
+    let fake = ufw();
+    let (k, _) = keeper(Os::Linux, &fake);
+    fake.answer(Ok(ufw_opened(ACTIVE, &[Some("Rule added\nRule added (v6)\n")])));
+    let http = k.lease(ServerKind::Http, 8080);
+    fake.forget_calls();
+    let speed = k.lease(ServerKind::Iperf, 8080);
+    assert_eq!(k.release(&[http]), Ok(()));
+    assert!(fake.calls().is_empty() && k.is_open(ServerKind::Iperf));
+    assert_eq!(k.release(&[speed]), Ok(()));
+    assert_eq!(fake.calls().len(), 1, "Shellglow's rule goes with the last server on the port");
+
+    // Windows: the rule keeps the name of the server it was made for while another uses it.
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    let http = k.lease(ServerKind::Http, 8080);
+    let speed = k.lease(ServerKind::Iperf, 8080);
+    assert_eq!(fake.calls().len(), 1);
+    assert_eq!(k.release(&[http]), Ok(()));
+    assert_eq!(fake.calls().len(), 1);
+    assert_eq!(k.release(&[speed]), Ok(()));
+    let inner = inner_of(&fake.calls()[1]);
+    let names = "-in @('Shellglow servers: HTTP TCP 8080','Shellglow servers: Public networks')";
+    assert!(inner.contains(names), "{inner}");
+}
+
+#[test]
+fn a_start_that_fails_gives_back_only_its_own_lease() {
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    // HTTP listens on 8080. A second HTTP start asks for 8081 and then can't listen there.
+    let running = k.lease(ServerKind::Http, 8080);
+    let failed = k.lease(ServerKind::Http, 8081);
+    fake.forget_calls();
+    assert_eq!(k.release(&[failed]), Ok(()));
+    let inner = inner_of(&fake.calls()[0]);
+    assert!(inner.contains("-in @('Shellglow servers: HTTP TCP 8081') })"), "{inner}");
+    assert!(!inner.contains("8080") && !inner.contains("Public networks"), "{inner}");
+    assert!(k.honours(running) && k.is_open(ServerKind::Http));
+    // The same when both starts asked for the same port: the rule has two claims, and stays for the other.
+    let other = k.lease(ServerKind::Http, 8080);
+    fake.forget_calls();
+    assert_eq!(k.release(&[other]), Ok(()));
+    assert!(fake.calls().is_empty() && k.is_open(ServerKind::Http));
+}
+
+#[test]
+fn a_start_from_before_others_were_turned_away_gets_no_way_in() {
+    let fake = Arc::new(Fake::default());
+    let (k, ledger) = keeper(Os::Windows, &fake);
+    let before = k.epoch();
+    // Turned off, and on again before the start gets to the firewall.
+    k.turn_away();
+    assert!(!k.is_current(before));
+    assert_eq!(k.open(ServerKind::Http, 8080, before), Err(Refused::TurnedAway));
+    assert!(fake.calls().is_empty() && !k.holds(ServerKind::Http) && !ledger.exists());
+    // A start asked for since then is in the new stretch of time, and keeps what it opens.
+    let fresh = k.open(ServerKind::Http, 8080, k.epoch()).unwrap();
+    assert!(k.honours(fresh.lease) && k.is_open(ServerKind::Http));
+    // A lease from before is no longer honoured, whatever the switch says by now: its server stops and gives it
+    // back, and the rule stays for the other.
+    let fake = Arc::new(Fake::default());
+    let (k, _) = keeper(Os::Windows, &fake);
+    let old = k.lease(ServerKind::Http, 8080);
+    k.turn_away();
+    let fresh = k.lease(ServerKind::Http, 8080);
+    assert!(!k.honours(old) && k.honours(fresh));
+    fake.forget_calls();
+    assert_eq!(k.release(&[old]), Ok(()));
+    assert!(fake.calls().is_empty() && k.is_open(ServerKind::Http));
+}
+
+/// Does something once, while the firewall's first question waits for its answer.
+struct Meanwhile {
+    inner: Arc<Fake>,
+    then: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+}
+
+impl Runner for Meanwhile {
+    fn run(&self, command: Command, input: Option<&str>) -> std::io::Result<Ran> {
+        if let Some(then) = self.then.lock().unwrap().take() {
+            then();
+        }
+        self.inner.run(command, input)
+    }
+    fn read(&self, path: &Path) -> std::io::Result<String> {
+        self.inner.read(path)
+    }
+    fn exists(&self, path: &Path) -> bool {
+        self.inner.exists(path)
+    }
+}
+
+/// A Windows keeper that does `then` (given the keeper) while its first question waits.
+fn keeper_meanwhile(then: fn(&Keeper)) -> (Arc<Keeper>, Arc<Fake>, PathBuf) {
+    let fake = Arc::new(Fake::default());
+    let runner = Arc::new(Meanwhile { inner: fake.clone(), then: Mutex::default() });
+    let ledger = ledger_path();
+    let k =
+        Arc::new(Keeper::new(runner.clone(), Os::Windows, r"C:\Apps\shellglow.exe".into(), ledger.clone()));
+    let again = k.clone();
+    *runner.then.lock().unwrap() = Some(Box::new(move || then(&again)));
+    (k, fake, ledger)
+}
+
+#[test]
+fn a_start_turned_away_while_the_firewall_was_asked_leaves_nothing_behind() {
+    // "Let other computers connect" goes off while Windows' question waits for its answer.
+    let (k, fake, ledger) = keeper_meanwhile(Keeper::turn_away);
+    assert_eq!(k.open(ServerKind::Http, 8080, k.epoch()), Err(Refused::TurnedAway));
+    // The rule was made, with no claim on it: it is written down, and no server counts as reachable through it.
+    assert!(!k.holds(ServerKind::Http) && ledger.exists());
+    // The close that follows the turning away waits its turn behind that change, and takes it, with the Public
+    // networks' rule: one question.
+    fake.forget_calls();
+    assert_eq!(k.release(&[]), Ok(()));
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    let names = "-in @('Shellglow servers: HTTP TCP 8080','Shellglow servers: Public networks')";
+    assert!(inner_of(&calls[0]).contains(names));
+    assert!(!ledger.exists());
+}
+
+#[test]
+fn turning_others_away_leaves_a_server_that_still_listens_its_rules() {
+    let fake = Arc::new(Fake::default());
+    let (k, ledger) = keeper(Os::Windows, &fake);
+    // HTTP has started, and its handle isn't in anyone's list yet; TFTP is being stopped on its own, and still
+    // listens. FTP is in the list.
+    let unlisted = k.lease(ServerKind::Http, 8080);
+    let stopping = k.lease(ServerKind::Tftp, 69);
+    let listed = k.lease(ServerKind::Ftp, 21);
+    fake.forget_calls();
+    // Off: the listed server stops, and only its lease is given back.
+    k.turn_away();
+    assert_eq!(k.release(&[listed]), Ok(()));
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    let inner = inner_of(&calls[0]);
+    // The two that may still listen keep their rules, and the rule that keeps Public networks out of them.
+    assert!(inner.contains("'Shellglow servers: FTP TCP 21','Shellglow servers: FTP TCP 50100-50199') })"));
+    assert!(
+        !inner.contains("Public networks") && !inner.contains("HTTP") && !inner.contains("TFTP"),
+        "{inner}"
+    );
+    assert!(k.holds(ServerKind::Http) && k.holds(ServerKind::Tftp) && ledger.exists());
+    // Neither lease is honoured any more: each server stops, and gives its own back.
+    assert!(!k.honours(unlisted) && !k.honours(stopping));
+    assert_eq!(k.release(&[stopping]), Ok(()));
+    assert!(!inner_of(&fake.calls()[1]).contains("Public networks"));
+    assert_eq!(k.release(&[unlisted]), Ok(()));
+    assert!(inner_of(&fake.calls()[2]).contains("'Shellglow servers: Public networks'"));
+    assert!(!ledger.exists());
+}
+
+#[test]
+fn quitting_closes_what_was_opened_late_too_and_opens_nothing_more() {
+    let fake = Arc::new(Fake::default());
+    let (k, ledger) = keeper(Os::Windows, &fake);
+    let asked_before = k.epoch();
+    // A start whose handle never reached anyone's list has its rule already.
+    let _late = k.lease(ServerKind::Http, 8080);
+    k.quit();
+    // A start asked for before quitting, which gets to the firewall only now: nothing is asked.
+    fake.forget_calls();
+    assert_eq!(k.open(ServerKind::Tftp, 69, asked_before), Err(Refused::TurnedAway));
+    assert_eq!(k.open(ServerKind::Tftp, 69, k.epoch()), Err(Refused::TurnedAway));
+    assert!(fake.calls().is_empty());
+    // Everything goes, whoever has a lease on it.
+    assert_eq!(k.close_all(), Ok(()));
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    let names = "-in @('Shellglow servers: HTTP TCP 8080','Shellglow servers: Public networks')";
+    assert!(inner_of(&calls[0]).contains(names));
+    assert!(!k.holds(ServerKind::Http) && !ledger.exists());
+
+    // Quit while a start's question waits for its answer: the close waits for it, and takes what it made.
+    let (k, fake, ledger) = keeper_meanwhile(Keeper::quit);
+    assert_eq!(k.open(ServerKind::Http, 8080, k.epoch()), Err(Refused::TurnedAway));
+    assert!(ledger.exists());
+    fake.forget_calls();
+    assert_eq!(k.close_all(), Ok(()));
+    assert!(inner_of(&fake.calls()[0]).contains(names));
+    assert!(!ledger.exists());
+}
+
+// ---- What is written down for after a crash ----
+
+#[test]
+fn everything_windows_is_asked_for_is_read_before_anything_is_changed() {
+    let s = open_script(Path::new(r"C:\x.exe"), &openings(ServerKind::Ftp, 21));
+    let first_change = ["New-NetFirewallRule", "Set-NetFirewallRule", "Remove-NetFirewallRule"]
+        .iter()
+        .filter_map(|c| s.find(c))
+        .min()
+        .unwrap();
+    let last_read = s.rfind("Get-NetFirewall").unwrap();
+    assert!(last_read < first_change, "{s}");
+    // Every filter the script asks for is asked for by then.
+    for read in [
+        "Get-NetFirewallPortFilter",
+        "Get-NetFirewallAddressFilter",
+        "Get-NetFirewallInterfaceTypeFilter",
+        "Get-NetFirewallInterfaceFilter",
+        "Get-NetFirewallServiceFilter",
+        "Get-NetFirewallSecurityFilter",
+    ] {
+        assert!(s.contains(read), "{read}");
+    }
+}
+
+/// The whole administrator's script on Windows' own PowerShell, where reading a rule's ports fails: what it did
+/// before that, and how it ended.
+#[cfg(windows)]
+#[test]
+fn a_reading_that_fails_ends_the_script_before_the_public_networks_rule_is_made() {
+    let program = Path::new(r"C:\x.exe");
+    let script = format!(
+        "$rules = @([pscustomobject]@{{ DisplayName = 'cancel'; Group = ''; Enabled = 'True'; \
+         Direction = 'Inbound'; Action = 'Block'; Profile = 'Private' }}); \
+         function Get-NetFirewallApplicationFilter {{ $rules | ForEach-Object {{ [pscustomobject]@{{ \
+         Program = 'C:\\x.exe'; Rule = $_ }} }} }}; \
+         function Get-NetFirewallRule {{ process {{ $_.Rule }} }}; \
+         function Get-NetFirewallPortFilter {{ process {{ throw 'the firewall service did not answer' }} }}; \
+         function Get-NetFirewallAddressFilter {{ process {{ [pscustomobject]@{{ RemoteAddress = 'Any' }} }} }}; \
+         function Get-NetFirewallInterfaceTypeFilter {{ process {{ [pscustomobject]@{{ InterfaceType = 'Any' }} }} }}; \
+         function Remove-NetFirewallRule {{ process {{ [Console]::WriteLine('removed') }} }}; \
+         function Set-NetFirewallRule {{ process {{ [Console]::WriteLine('set') }} }}; \
+         function New-NetFirewallRule {{ param($DisplayName) [Console]::WriteLine(\"new $DisplayName\") }}; {}",
+        open_script(program, &openings(ServerKind::Http, 8080))
+    );
+    let out = powershell(&script, program).output().unwrap();
+    assert_ne!(out.status.code(), Some(0));
+    assert_eq!(String::from_utf8_lossy(&out.stdout).trim(), "", "nothing was changed");
+}
+
+#[test]
+fn a_windows_change_that_failed_part_way_stays_written_down_until_it_is_closed() {
+    let fake = Arc::new(Fake::default());
+    let (k, ledger) = keeper(Os::Windows, &fake);
+    *fake.watch.lock().unwrap() = Some(ledger.clone());
+    // The administrator's script ran, and failed somewhere: the Public networks' rule, or the port's, may be there.
+    fake.answer(Ok(said(1, "", "")));
+    assert_eq!(k.open(ServerKind::Http, 8080, k.epoch()), Err(Refused::Trouble(Trouble::Failed)));
+    // Both were written down before Windows was asked, and still are: nothing counts as open.
+    let seen = fake.calls()[0].seen.clone().unwrap();
+    assert!(seen.contains("\npublic\n") && seen.contains("open http tcp 8080 8080\n"), "{seen}");
+    let written = std::fs::read_to_string(&ledger).unwrap();
+    assert!(written.contains("\npublic\n") && written.contains("open http tcp 8080 8080\n"), "{written}");
+    assert!(!k.holds(ServerKind::Http));
+    // Another server starts and stops: its close takes away what may have been left, in the same question.
+    let tftp = k.lease(ServerKind::Tftp, 69);
+    fake.forget_calls();
+    assert_eq!(k.release(&[tftp]), Ok(()));
+    let calls = fake.calls();
+    assert_eq!(calls.len(), 1);
+    let names = "-in @('Shellglow servers: TFTP UDP 69','Shellglow servers: HTTP TCP 8080',\
+                 'Shellglow servers: Public networks')";
+    assert!(inner_of(&calls[0]).contains(names), "{}", inner_of(&calls[0]));
+    assert!(!ledger.exists());
+
+    // With no other server, quitting asks: it stays written down for the next start when the answer is No.
+    let fake = Arc::new(Fake::default());
+    let (k, ledger) = keeper(Os::Windows, &fake);
+    fake.answer(Ok(said(1, "", "")));
+    assert!(k.open(ServerKind::Http, 8080, k.epoch()).is_err());
+    fake.answer(Ok(said(2, "", "")));
+    assert_eq!(k.close_all(), Err(Trouble::SaidNo));
+    assert!(ledger.exists());
+    assert_eq!(k.close_all(), Ok(()));
+    assert!(!ledger.exists());
+    // Tried again and made, it is a rule like any other, no longer in doubt.
+    fake.answer(Ok(said(1, "", "")));
+    assert!(k.open(ServerKind::Http, 8080, k.epoch()).is_err());
+    let http = k.lease(ServerKind::Http, 8080);
+    fake.forget_calls();
+    assert_eq!(k.release(&[http]), Ok(()));
+    assert_eq!(fake.calls().len(), 1);
+    assert!(!ledger.exists());
+}
+
+#[test]
+fn what_firewalld_had_open_before_a_restart_is_not_written_down_as_this_start_s() {
+    for before in ["boot 1111\n", ""] {
+        let fake = Arc::new(Fake::with(
+            &["/usr/bin/firewall-cmd", "/usr/bin/pkexec"],
+            &[(BOOT_ID, "0c8a7c2e-2d4f-4a63-9b61-2d0a52c2a0f1")],
+        ));
+        let (k, ledger) = keeper(Os::Linux, &fake);
+        std::fs::write(
+            &ledger,
+            format!("shellglow-firewall 1\nsystem firewalld\n{before}open http tcp 8080 8080\n"),
+        )
+        .unwrap();
+        // A server starts before the clean-up at start has its turn.
+        fake.answer(Ok(said(0, "running\n", "")));
+        k.lease(ServerKind::Tftp, 69);
+        let written = std::fs::read_to_string(&ledger).unwrap();
+        assert!(written.contains("open tftp udp 69 69\n") && !written.contains("http"), "{written}");
+    }
+}
+
+#[test]
+fn what_an_earlier_run_left_stays_written_down_when_this_run_opens_first() {
+    // Windows: the clean-up at start was answered No, and then a server starts.
+    let fake = Arc::new(Fake::default());
+    let (k, ledger) = keeper(Os::Windows, &fake);
+    std::fs::write(&ledger, "shellglow-firewall 1\nsystem windows\nopen http tcp 8080 8080\n").unwrap();
+    fake.answer(Ok(said(2, "", "")));
+    assert_eq!(k.clean_leftovers(), Err(Trouble::SaidNo));
+    let tftp = k.lease(ServerKind::Tftp, 69);
+    let written = std::fs::read_to_string(&ledger).unwrap();
+    assert!(
+        written.contains("open http tcp 8080 8080\n") && written.contains("open tftp udp 69 69\n"),
+        "{written}"
+    );
+    // It goes with this run's next close, in the same question.
+    fake.forget_calls();
+    assert_eq!(k.release(&[tftp]), Ok(()));
+    let inner = inner_of(&fake.calls()[0]);
+    assert!(
+        inner.contains("'Shellglow servers: HTTP TCP 8080'") && inner.contains("Public networks"),
+        "{inner}"
+    );
+    assert!(!ledger.exists());
+
+    // firewalld: what that run left can't be told from the person's own once this run has asked for the port, so
+    // it only stays written down, for the next start.
+    let boot = "0c8a7c2e-2d4f-4a63-9b61-2d0a52c2a0f1";
+    let fake = Arc::new(Fake::with(&["/usr/bin/firewall-cmd", "/usr/bin/pkexec"], &[(BOOT_ID, boot)]));
+    let (k, ledger) = keeper(Os::Linux, &fake);
+    std::fs::write(
+        &ledger,
+        format!("shellglow-firewall 1\nsystem firewalld\nboot {boot}\nopen http tcp 8080 8080\n"),
+    )
+    .unwrap();
+    fake.answer(Ok(said(126, "", "")));
+    assert_eq!(k.clean_leftovers(), Err(Trouble::SaidNo));
+    fake.answer(Ok(said(0, "running\n", "")));
+    let tftp = k.lease(ServerKind::Tftp, 6969);
+    let written = std::fs::read_to_string(&ledger).unwrap();
+    assert!(
+        written.contains("open http tcp 8080 8080\n") && written.contains("open tftp udp 6969 6969\n"),
+        "{written}"
+    );
+    assert_eq!(k.release(&[tftp]), Ok(()));
+    let written = std::fs::read_to_string(&ledger).unwrap();
+    assert!(written.contains("open http tcp 8080 8080\n") && !written.contains("tftp"), "{written}");
+}
+
+// ---- Many orders of the same things ----
+
+/// A firewall that does what it is told, for [`every_order_keeps_a_listener_its_rules_and_leaves_none_behind`]:
+/// the names of Windows' rules, or firewalld's ports.
+#[derive(Default)]
+struct Pretend {
+    there: Mutex<std::collections::BTreeSet<String>>,
+}
+
+impl Pretend {
+    fn has(&self, what: &str) -> bool {
+        self.there.lock().unwrap().iter().any(|n| n.ends_with(what))
+    }
+    fn is_empty(&self) -> bool {
+        self.there.lock().unwrap().is_empty()
+    }
+}
+
+impl Runner for Pretend {
+    fn run(&self, command: Command, _: Option<&str>) -> std::io::Result<Ran> {
+        let args: Vec<String> = command.get_args().map(|a| a.to_string_lossy().into_owned()).collect();
+        let mut there = self.there.lock().unwrap();
+        if args.iter().any(|a| a == "--state") {
+            return Ok(said(0, "running\n", ""));
+        }
+        if args.iter().any(|a| a == "-EncodedCommand") {
+            // Windows: every rule the script names, made or taken away.
+            let (program, env) = (String::new(), Vec::new());
+            let inner = inner_of(&Call { program, args, env, input: None, watched: false, seen: None });
+            let named: Vec<String> = inner
+                .split("'Shellglow servers: ")
+                .skip(1)
+                .filter_map(|rest| rest.split('\'').next())
+                .map(|n| format!("Shellglow servers: {n}"))
+                .collect();
+            if inner.contains("-Action Allow") {
+                there.extend(named);
+            } else if inner.contains("-in @(") {
+                there.retain(|n| !named.contains(n));
+            } else {
+                there.clear();
+            }
+            return Ok(said(0, "", ""));
+        }
+        for a in &args {
+            if let Some(port) = a.strip_prefix("--add-port=") {
+                there.insert(port.to_string());
+            } else if let Some(port) = a.strip_prefix("--remove-port=") {
+                there.remove(port);
+            }
+        }
+        Ok(said(0, "success\n", ""))
+    }
+    fn read(&self, _: &Path) -> std::io::Result<String> {
+        Err(std::io::ErrorKind::NotFound.into())
+    }
+    fn exists(&self, path: &Path) -> bool {
+        path.ends_with("firewall-cmd") || path.ends_with("pkexec")
+    }
+}
+
+/// Where one server of the model is, between being asked for and having given its lease back.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Stage {
+    Idle,
+    /// Asked for, in this stretch of time.
+    Asked(Epoch),
+    /// Elsewhere than Windows the server listens first, and the firewall is asked afterwards.
+    ListeningFirst(Epoch),
+    /// On Windows the rule comes first: it has its lease, and doesn't listen yet.
+    Leased(Lease),
+    /// It listens and has its lease; whoever started it hasn't looked at it yet.
+    Started(Lease),
+    /// In the list of running servers.
+    Running(Lease),
+    /// It no longer listens; its lease isn't given back yet.
+    Stopped(Lease),
+}
+
+impl Stage {
+    fn listens(self) -> bool {
+        matches!(self, Self::ListeningFirst(_) | Self::Started(_) | Self::Running(_))
+    }
+}
+
+/// A small generator of the same numbers each time: the orders tried are the same on every run.
+struct Dice(u64);
+
+impl Dice {
+    fn roll(&mut self, sides: usize) -> usize {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        (self.0 % sides as u64) as usize
+    }
+}
+
+/// Two servers of different kinds on one port, started, stopped, turned away and quit in many orders, one step at
+/// a time as the keeper sees them. Whatever the order: a server that listens for others and was let run has its
+/// rule (on Windows every server that listens has it, and the Public networks' rule); and once every lease is
+/// given back nothing of Shellglow's is left in the firewall or written down.
+#[test]
+fn every_order_keeps_a_listener_its_rules_and_leaves_none_behind() {
+    const PORT: u16 = 8080;
+    let kinds = [ServerKind::Http, ServerKind::Iperf];
+    for os in [Os::Windows, Os::Linux] {
+        let (rule, public) = match os {
+            Os::Windows => ("TCP 8080", "Public networks"),
+            _ => ("8080/tcp", ""),
+        };
+        for seed in 1..=120u64 {
+            let pretend = Arc::new(Pretend::default());
+            let ledger = ledger_path();
+            let k = Keeper::new(pretend.clone(), os, r"C:\Apps\shellglow.exe".into(), ledger.clone());
+            let mut dice = Dice(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15));
+            let mut stages = [Stage::Idle; 2];
+            // Whether other computers may connect, the leases of servers stopped together and not given back yet,
+            // and how far quitting has got.
+            let (mut on, mut waiting, mut quit, mut closed) = (true, Vec::<Vec<Lease>>::new(), false, false);
+            let mut trail = Vec::new();
+            for _ in 0..60 {
+                let who = dice.roll(2);
+                let step = dice.roll(8);
+                trail.push((who, step));
+                let stage = stages[who];
+                match (step, stage) {
+                    // One server moves on by one step.
+                    (0..=3, Stage::Idle) if on && !quit => stages[who] = Stage::Asked(k.epoch()),
+                    (0..=3, Stage::Asked(epoch)) if os == Os::Windows => {
+                        stages[who] = match k.open(kinds[who], PORT, epoch) {
+                            Ok(opened) => Stage::Leased(opened.lease),
+                            Err(_) => Stage::Idle,
+                        }
+                    }
+                    (0..=3, Stage::Asked(epoch)) => stages[who] = Stage::ListeningFirst(epoch),
+                    (0..=3, Stage::ListeningFirst(epoch)) => {
+                        let may = on && k.is_current(epoch);
+                        stages[who] = match may.then(|| k.open(kinds[who], PORT, epoch)) {
+                            Some(Ok(opened)) => Stage::Started(opened.lease),
+                            _ => Stage::Idle,
+                        }
+                    }
+                    (0..=3, Stage::Leased(lease)) => stages[who] = Stage::Started(lease),
+                    // Whoever started it looks at it: it runs, or it stops and waits to give its lease back.
+                    (0..=3, Stage::Started(lease)) => {
+                        stages[who] =
+                            if on && k.honours(lease) { Stage::Running(lease) } else { Stage::Stopped(lease) }
+                    }
+                    // Stopped on its own.
+                    (4, Stage::Running(lease)) => stages[who] = Stage::Stopped(lease),
+                    (0..=4, Stage::Stopped(lease)) => {
+                        k.release(&[lease]).unwrap();
+                        stages[who] = Stage::Idle;
+                    }
+                    // "Let other computers connect" goes off: the servers in the list stop, and their leases are
+                    // given back together, later.
+                    (5, _) if on && !quit => {
+                        on = false;
+                        k.turn_away();
+                        let mut leases = Vec::new();
+                        for s in &mut stages {
+                            if let Stage::Running(lease) = *s {
+                                leases.push(lease);
+                                *s = Stage::Idle;
+                            }
+                        }
+                        waiting.push(leases);
+                    }
+                    (5, _) if !quit => on = true,
+                    (6, _) if !waiting.is_empty() => k.release(&waiting.remove(0)).unwrap(),
+                    // Quit: the servers in the list stop, and then everything closes.
+                    (7, _) if !quit && dice.roll(4) == 0 => {
+                        quit = true;
+                        k.quit();
+                        for s in &mut stages {
+                            if matches!(*s, Stage::Running(_)) {
+                                *s = Stage::Idle;
+                            }
+                        }
+                    }
+                    (7, _) if quit && !closed => {
+                        k.close_all().unwrap();
+                        closed = true;
+                    }
+                    _ => {}
+                }
+                let said = || format!("{os:?} seed {seed}: {trail:?} {stages:?}");
+                if closed {
+                    // Shellglow is ending: nothing is left, and nothing more is ever opened.
+                    assert!(pretend.is_empty() && !ledger.exists(), "{}", said());
+                    continue;
+                }
+                for s in stages {
+                    let needs_rule = matches!(s, Stage::Running(_)) || (os == Os::Windows && s.listens());
+                    if needs_rule {
+                        assert!(
+                            pretend.has(rule) && pretend.has(public),
+                            "a listener lost its rule. {}",
+                            said()
+                        );
+                    }
+                }
+                let claims = stages
+                    .iter()
+                    .any(|s| !matches!(s, Stage::Idle | Stage::Asked(_) | Stage::ListeningFirst(_)))
+                    || !waiting.iter().all(Vec::is_empty);
+                if !claims && !quit {
+                    assert!(pretend.is_empty(), "a rule outlived its last listener. {}", said());
+                    assert!(!ledger.exists(), "{}", said());
+                }
+            }
+            let _ = std::fs::remove_dir_all(ledger.parent().unwrap());
+        }
+    }
 }

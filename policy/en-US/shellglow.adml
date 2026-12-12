@@ -375,6 +375,13 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_x11_forwarding">X11 forwarding</string>
+      <string id="ssh_x11_untrusted_help">Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="ssh_x11_untrusted">Untrusted X11 forwarding</string>
       <string id="ssh_compression_help">Compresses SSH traffic. Useful on slow links.
 
 Default: off
@@ -2003,6 +2010,13 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_x11_forwarding_recommended">X11 forwarding</string>
+      <string id="ssh_x11_untrusted_recommended_help">Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="ssh_x11_untrusted_recommended">Untrusted X11 forwarding</string>
       <string id="ssh_compression_recommended_help">Compresses SSH traffic. Useful on slow links.
 
 Default: off
@@ -3227,6 +3241,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       </presentation>
       <presentation id="ssh_agent_forwarding" />
       <presentation id="ssh_x11_forwarding" />
+      <presentation id="ssh_x11_untrusted" />
       <presentation id="ssh_compression" />
       <presentation id="ssh_monitoring" />
       <presentation id="ssh_monitoring_interval_secs">
@@ -3704,6 +3719,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       </presentation>
       <presentation id="ssh_agent_forwarding_recommended" />
       <presentation id="ssh_x11_forwarding_recommended" />
+      <presentation id="ssh_x11_untrusted_recommended" />
       <presentation id="ssh_compression_recommended" />
       <presentation id="ssh_monitoring_recommended" />
       <presentation id="ssh_monitoring_interval_secs_recommended">
