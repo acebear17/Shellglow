@@ -206,14 +206,12 @@ enum Op {
 
 /// The queue's file. Changes are written by a thread of its own; reading waits for what was written before.
 pub struct QueueStore {
-    tx: Sender<Op>,
+    tx: Mutex<Option<Sender<Op>>>,
     /// For reading, beside the writing thread's own connection.
     db: Mutex<Connection>,
     problem: Arc<Mutex<Option<String>>>,
-    thread: Option<std::thread::JoinHandle<()>>,
-    /// Held while the queue is kept here: another Shellglow on this profile would put back, and run a second
-    /// time, what this one is running.
-    _only: std::fs::File,
+    /// Says when the writing thread has written everything and let go of the file.
+    done: Mutex<Option<Receiver<()>>>,
 }
 
 impl QueueStore {
@@ -233,6 +231,8 @@ impl QueueStore {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
         }
+        // Held by the writing thread: another Shellglow on this profile would put back, and run a second time,
+        // what this one is running.
         let only = std::fs::OpenOptions::new()
             .create(true)
             .truncate(false)
@@ -247,15 +247,29 @@ impl QueueStore {
         let (tx, rx) = channel();
         let problem = Arc::new(Mutex::new(None));
         let told = problem.clone();
-        let thread = std::thread::Builder::new()
-            .name("transfer-queue-store".into())
-            .spawn(move || write_changes(db, &rx, &told))?;
-        Ok(Self { tx, db: Mutex::new(reader), problem, thread: Some(thread), _only: only })
+        let (finished, done) = channel();
+        std::thread::Builder::new().name("transfer-queue-store".into()).spawn(move || {
+            write_changes(db, &rx, &told);
+            drop(only);
+            let _ = finished.send(());
+        })?;
+        Ok(Self { tx: Mutex::new(Some(tx)), db: Mutex::new(reader), problem, done: Mutex::new(Some(done)) })
     }
 
     fn send(&self, op: Op) {
-        // The thread only ends with the store.
-        let _ = self.tx.send(op);
+        // Once closed, nothing is kept any more.
+        if let Some(tx) = self.tx.lock().unwrap_or_else(PoisonError::into_inner).as_ref() {
+            let _ = tx.send(op);
+        }
+    }
+
+    /// Writes what is left and lets go of the file. Waited for a moment only, and never by joining the thread:
+    /// when a process ends, Windows stops its other threads first, and this may run after that.
+    pub(super) fn close(&self) {
+        drop(self.tx.lock().unwrap_or_else(PoisonError::into_inner).take());
+        if let Some(done) = self.done.lock().unwrap_or_else(PoisonError::into_inner).take() {
+            let _ = done.recv_timeout(Duration::from_secs(2));
+        }
     }
 
     /// The last thing that could not be written, if any. The queue itself goes on without it.
@@ -419,12 +433,7 @@ impl QueueStore {
 
 impl Drop for QueueStore {
     fn drop(&mut self) {
-        // Ends the channel, so the thread writes what is left and stops.
-        let (tx, _) = channel();
-        self.tx = tx;
-        if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
-        }
+        self.close();
     }
 }
 

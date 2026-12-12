@@ -554,6 +554,11 @@ impl FileSystem for FtpFs {
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.write_at(path, offset, data))
     }
+    fn writes_in_place<'a>(&'a self, path: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(
+            async move { self.pool().parked.iter().any(|t| t.upload && t.path == path && t.place == path) },
+        )
+    }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.finish_upload(path))
     }

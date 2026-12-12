@@ -62,8 +62,8 @@ impl FileSystem for Guarded {
     fn protocol(&self) -> &'static str {
         self.inner.protocol()
     }
-    fn writes_beside(&self) -> bool {
-        self.inner.writes_beside()
+    fn writes_in_place<'a>(&'a self, path: &'a str) -> BoxFuture<'a, bool> {
+        self.inner.writes_in_place(path)
     }
     fn ignores_case(&self) -> bool {
         self.inner.ignores_case()

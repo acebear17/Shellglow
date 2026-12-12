@@ -445,6 +445,8 @@ struct Target {
     existed: bool,
     /// A first piece may have gone out, so something of ours may be there.
     begun: bool,
+    /// It is the file itself that is being written, not one beside it.
+    direct: bool,
     /// Something was written to it, so what is there now is ours to continue.
     written: bool,
     /// The version there before, which the person agreed to replace.
@@ -1316,6 +1318,14 @@ impl TransferQueue {
     /// Goes on with an interrupted job although its places changed identity since: a person said so.
     pub fn resume_anyway(&self, id: JobId) -> Result<()> {
         restore::go_on(self, id, true)
+    }
+
+    /// Writes down what is left to write and lets go of the queue's file, before the app ends. Nothing is kept
+    /// after this.
+    pub fn close(&self) {
+        if let Some(store) = self.inner.store.get() {
+            store.close();
+        }
     }
 
     /// The limit on files copied at once that applies now.

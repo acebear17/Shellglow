@@ -434,6 +434,12 @@ impl FileSystem for LocalFs {
             .await
         })
     }
+    fn writes_in_place<'a>(&'a self, path: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(async move {
+            let Ok(p) = changeable(path) else { return false };
+            blocking(move || Ok(!partial_of(&real_target(&p)).exists())).await.unwrap_or(false)
+        })
+    }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let p = changeable(path)?;

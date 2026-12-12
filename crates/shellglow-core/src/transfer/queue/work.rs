@@ -354,10 +354,9 @@ pub(super) async fn clean_up(inner: &Inner, job: &Job, index: usize) {
         if held.is_some() {
             let _ = to.remove(&partial_path(&target.path), false).await;
             // The file itself only when this job made it, and it is still the one this job made.
-            let ours = match (&target.placed, to.writes_beside()) {
-                (_, false) => true,
-                (None, true) => false,
-                (Some(placed), true) => {
+            let ours = match &target.placed {
+                None => target.direct,
+                Some(placed) => {
                     to.version(&target.path).await.is_ok_and(|now| now.compare(placed) == Sameness::Same)
                 }
             };
@@ -751,6 +750,7 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Atom
             existed,
             begun: false,
             written: offset > 0,
+            direct: false,
             seen: before.clone(),
             placed: None,
         });
@@ -914,7 +914,11 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Atom
             return Err(Error::Invalid("the source changed while it was being copied; try again".into()));
         }
     }
-    if r.to.writes_beside() && !in_place && (existed || watched || r.to.is_this_computer()) {
+    let direct = {
+        let d = job.data();
+        d.items.get(index).and_then(|i| i.target.as_ref()).is_some_and(|t| t.direct)
+    };
+    if !direct && (existed || watched || r.to.is_this_computer()) {
         let now = match r.to.version(&to).await {
             Ok(v) => Some(v),
             Err(Error::NotFound(_)) => None,
@@ -977,8 +981,9 @@ async fn settle_copy(
     bytes: u64,
 ) -> Result<bool> {
     let r = &job.request;
-    if r.to.writes_beside() {
-        // Remembered, so that tidying up later never takes a file someone else put here meanwhile.
+    // Remembered, so that tidying up later never takes a file someone else put here meanwhile. Only a check that
+    // may fail can leave anything to tidy up.
+    if verify != VerifyPolicy::Never || job.options.move_source {
         let placed = r.to.version(to).await.ok();
         if let Some(target) = job.data().items.get_mut(index).and_then(|i| i.target.as_mut()) {
             target.placed = placed;
@@ -1073,6 +1078,12 @@ async fn pump(
             let len = data.len() as u64;
             inner.limits.take(len, way, &servers, Some(&job.rate)).await;
             r.to.write(to, at, &data).await?;
+            if at == start {
+                let direct = r.to.writes_in_place(to).await;
+                if let Some(target) = job.data().items.get_mut(index).and_then(|i| i.target.as_mut()) {
+                    target.direct = direct;
+                }
+            }
             at = at.saturating_add(len);
             if let Some(sent) = sent.as_mut() {
                 sent.update(&data);
@@ -1126,7 +1137,7 @@ async fn go_on(inner: &Inner, job: &Job, index: usize, target: Target, source: &
     let same = now.size == source.size && now.modified == source.modified;
     let existing = find(r.to.as_ref(), &path).await?;
     let (mut existed, mut before, mut ours) = (target.existed, None, false);
-    if r.to.writes_beside()
+    if !target.direct
         && let Some(there) = &existing
     {
         let version = r.to.version(&path).await?;
@@ -1169,7 +1180,7 @@ async fn go_on(inner: &Inner, job: &Job, index: usize, target: Target, source: &
     }
     let offset = if same { resume_offset(job, &path, existing.as_ref(), source.size).await } else { 0 };
     let offset = if offset > 0 && continues(job, &from, &path, offset).await { offset } else { 0 };
-    let kept = unfinished_size(job, &path, existing.as_ref().filter(|_| !r.to.writes_beside())).await;
+    let kept = unfinished_size(job, &path, existing.as_ref().filter(|_| target.direct)).await;
     if offset == 0 && kept > 0 && kept >= job.options.ask_before_restart {
         // Starting over would throw away a lot: a person says so first.
         let problem = if same { ResumeProblem::PartialDiffers } else { ResumeProblem::SourceChanged };

@@ -711,8 +711,8 @@ impl FileSystem for Vast {
             Ok(())
         })
     }
-    fn writes_beside(&self) -> bool {
-        false
+    fn writes_in_place<'a>(&'a self, _: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(async { true })
     }
     fn finish<'a>(&'a self, _: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async { Ok(()) })

@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Transfers through the whole app, with a real SFTP server on this computer: policy, and going on after the app
+//! ended in the middle.
+// Test helpers may panic: a failure here is a failed test.
+#![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
+
+use shellglow_core::Error;
+use shellglow_core::access::SystemClock;
+use shellglow_core::engine::{Core, Parts};
+use shellglow_core::fs::join;
+use shellglow_core::model::{Host, Options, Protocol};
+use shellglow_core::secret::Secret;
+use shellglow_core::secrets::MemoryKeychain;
+use shellglow_core::servers::{self, ServerConfig, ServerGuard, ServerHandle, ServerKind};
+use shellglow_core::session::{Answer, Question, net::Tcp};
+use shellglow_core::store::Store;
+use shellglow_core::transfer::queue::{
+    Bandwidth, ConflictPolicy, JobId, JobOptions, JobState, JobStatus, TransferRequest,
+};
+use shellglow_core::transfer::verify::VerifyPolicy;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::runtime::{Builder, Runtime};
+
+const PASSWORD: &str = "correct horse";
+
+fn runtime() -> Runtime {
+    Builder::new_multi_thread().worker_threads(2).enable_all().build().unwrap()
+}
+
+/// The app on this profile, as it starts each time. A person answers what it asks.
+fn app(root: &Path, rt: &Runtime) -> Arc<Core> {
+    std::fs::create_dir_all(root.join("profile")).unwrap();
+    let _in = rt.enter();
+    let core = Core::new(Parts {
+        store: Store::open(&root.join("profile/shellglow.db")).unwrap(),
+        policy: Default::default(),
+        keychain: Arc::new(MemoryKeychain::new()),
+        vault: shellglow_core::secrets::VaultPlace::pretend(root.join("vault")),
+        runner: Arc::new(shellglow_core::secrets::NoRunner),
+        dialer: Arc::new(Tcp::default()),
+        clock: Arc::new(SystemClock::new()),
+        profile: root.join("profile"),
+        claims: None,
+        tell: Arc::new(|_| {}),
+        runtime: rt.handle().clone(),
+        web: None,
+        passbolt: None,
+        keepassxc: None,
+        knock: None,
+    })
+    .unwrap();
+    let c = Arc::downgrade(&core);
+    rt.spawn(async move {
+        while let Some(core) = c.upgrade() {
+            for q in core.questions() {
+                let text = |v: &str| Secret::new(v);
+                match q.question {
+                    Question::HostKey { .. } => core.answer(q.id, Answer::Trust),
+                    Question::SignIn { .. } => {
+                        core.answer(q.id, Answer::Text(vec![text("ana"), text(PASSWORD)]));
+                    }
+                    Question::Password { .. } => core.answer(q.id, Answer::Text(vec![text(PASSWORD)])),
+                    _ => {}
+                }
+            }
+            drop(core);
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    });
+    core
+}
+
+fn server(root: &Path, rt: &Runtime) -> ServerHandle {
+    std::fs::create_dir_all(root.join("srv")).unwrap();
+    let mut cfg = ServerConfig::new(ServerKind::Ssh, root.join("srv"));
+    cfg.user = Some("ana".into());
+    cfg.password = Some(Secret::new(PASSWORD));
+    cfg.read_only = false;
+    rt.block_on(servers::start(cfg, ServerGuard::loopback_only())).unwrap()
+}
+
+fn root() -> PathBuf {
+    std::env::temp_dir().join(format!("sy-transfers-{}", shellglow_core::model::new_id()))
+}
+
+fn host(core: &Core, server: &ServerHandle) -> String {
+    core.save_host(Host {
+        label: "test".into(),
+        address: "127.0.0.1".into(),
+        protocol: Protocol::Sftp,
+        options: Options {
+            port: Some(server.addr().port()),
+            username: Some("ana".into()),
+            agent_auth: Some(false),
+            ..Options::default()
+        },
+        ..Host::default()
+    })
+    .unwrap()
+}
+
+fn until(core: &Core, id: JobId, done: impl Fn(&JobStatus) -> bool) -> JobStatus {
+    for _ in 0..3_000 {
+        let s = core.transfers.status(id).unwrap();
+        if done(&s) {
+            return s;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("never came about: {:?}", core.transfers.status(id));
+}
+
+async fn upload(core: &Core, host: &str, local: &Path) -> TransferRequest {
+    let to = core.files(host).await.unwrap();
+    TransferRequest {
+        from: core.local_files(),
+        from_path: local.to_string_lossy().replace('\\', "/"),
+        to_path: join(&to.home().await.unwrap(), "big.bin"),
+        to,
+        policy: ConflictPolicy::Ask,
+        preserve_dates: true,
+    }
+}
+
+#[test]
+fn an_upload_goes_on_after_the_app_ended_in_the_middle() {
+    let root = root();
+    let servers = runtime();
+    let server = server(&root, &servers);
+    let data: Vec<u8> = (0..12_000_000u32).map(|i| (i % 253) as u8).collect();
+    std::fs::write(root.join("big.bin"), &data).unwrap();
+
+    let first = runtime();
+    let core = app(&root, &first);
+    let host = host(&core, &server);
+    core.transfers.set_bandwidth(Bandwidth { total: 4_000_000, ..Bandwidth::default() });
+    let request = first.block_on(upload(&core, &host, &root.join("big.bin")));
+    let options = JobOptions { verify: VerifyPolicy::Always, ..JobOptions::default() };
+    let id = core.transfers.add_with(request, options);
+    let before = until(&core, id, |s| s.bytes > 3_000_000);
+    assert_eq!(before.state, JobState::Running);
+    // Everything the app was doing stops where it is.
+    drop(core);
+    first.shutdown_timeout(Duration::from_secs(5));
+    assert!(!root.join("srv/big.bin").exists());
+
+    let second = runtime();
+    let core = app(&root, &second);
+    let s = core.transfers.status(id).unwrap();
+    assert_eq!((s.state, s.total_bytes), (JobState::Interrupted, 12_000_000));
+    core.transfers.resume(id).unwrap();
+    let going = until(&core, id, |s| s.state.is_over() || s.bytes > 0);
+    assert!(going.bytes > 2_000_000, "from where it was: {going:?}");
+    let s = until(&core, id, |s| s.state.is_over());
+    assert_eq!((s.state, s.verification.verified), (JobState::Completed, 1), "{:?}", s.error);
+    assert_eq!(std::fs::read(root.join("srv/big.bin")).unwrap(), data);
+    let left: Vec<_> =
+        std::fs::read_dir(root.join("srv")).unwrap().flatten().map(|e| e.file_name()).collect();
+    assert_eq!(left, ["big.bin"]);
+    assert_eq!(core.transfers.history("big", 5).unwrap().len(), 1);
+    // Nothing secret went into the queue's file.
+    let kept = std::fs::read(root.join("profile/transfers/queue.db")).unwrap();
+    assert!(!kept.windows(PASSWORD.len()).any(|w| w == PASSWORD.as_bytes()));
+    drop(core);
+    second.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn policy_reaches_a_server_s_files_however_they_are_opened() {
+    use shellglow_policy::Value;
+    let root = root();
+    let servers = runtime();
+    let server = server(&root, &servers);
+    std::fs::write(root.join("srv/keep.txt"), "keep").unwrap();
+    let rt = runtime();
+    let core = app(&root, &rt);
+    let host = host(&core, &server);
+    core.settings.set("transfer.allow_remote_delete", Value::Bool(false)).unwrap();
+    core.settings.set("transfer.allow_upload", Value::Bool(false)).unwrap();
+    core.transfer_settings_changed();
+    rt.block_on(async {
+        let fs = core.files(&host).await.unwrap();
+        let keep = join(&fs.home().await.unwrap(), "keep.txt");
+        assert!(matches!(fs.remove(&keep, false).await, Err(Error::Denied(_))));
+        std::fs::write(root.join("big.bin"), "x").unwrap();
+        let id = core.transfers.add(upload(&core, &host, &root.join("big.bin")).await);
+        for _ in 0..200 {
+            if core.transfers.status(id).unwrap().state == JobState::AwaitingPolicyApproval {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(core.transfers.status(id).unwrap().state, JobState::AwaitingPolicyApproval);
+        core.settings.set("transfer.allow_upload", Value::Bool(true)).unwrap();
+        core.transfer_settings_changed();
+        for _ in 0..500 {
+            if core.transfers.status(id).unwrap().state.is_over() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+        assert_eq!(core.transfers.status(id).unwrap().state, JobState::Completed);
+    });
+    assert!(root.join("srv/keep.txt").exists() && root.join("srv/big.bin").exists());
+    drop(core);
+    rt.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
+}

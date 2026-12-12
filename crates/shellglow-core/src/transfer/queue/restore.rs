@@ -277,6 +277,7 @@ fn item(i: SavedItem) -> Item {
             path,
             existed,
             begun: true,
+            direct: false,
             written: true,
             seen,
             placed: None,

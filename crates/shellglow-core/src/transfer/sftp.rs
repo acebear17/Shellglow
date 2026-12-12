@@ -189,14 +189,13 @@ fn place(host: &str, port: u16) -> String {
 }
 
 impl Sftp {
-    /// Open the file to write. One that replaces another is written beside it first, so a lost connection
-    /// never leaves half a file where a whole one was.
+    /// Open the file to write. It is written beside its place first, so a lost connection never leaves half a
+    /// file where a whole one was, nor half a new one under a name that says it is whole.
     async fn open_to_write(&self, path: &str, offset: u64) -> Result<Writing> {
         let beside = partial(path);
         // A new file is made private; it gets its own permissions once it is whole.
         let private = || Metadata { permissions: Some(0o600), ..Metadata::empty() };
         let plain = |m: &Metadata| !m.is_dir() && !m.is_symlink();
-        let replaces = self.session.symlink_metadata(path).await.is_ok_and(|m| plain(&m));
         if offset > 0 {
             // Only a plain file waiting beside it is continued: a link someone else put there never is.
             let waiting = self.session.symlink_metadata(beside.as_str()).await.ok().filter(plain);
@@ -210,16 +209,20 @@ impl Sftp {
             file.seek(std::io::SeekFrom::Start(offset)).await?;
             return Ok(Writing { file, at: offset, place });
         }
-        if replaces {
+        // A link, or something that is no file, is written through as it always was.
+        if self.session.symlink_metadata(path).await.map_or(true, |m| plain(&m)) {
             // Always a new file beside it: one someone else put there, or a link, is never written through.
-            let _ = self.session.remove_file(beside.as_str()).await;
             let flags = OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE;
-            if let Ok(file) =
-                self.session.open_with_flags_and_attributes(beside.as_str(), flags, private()).await
-            {
-                return Ok(Writing { file, at: 0, place: beside });
+            for again in [false, true] {
+                if again && self.session.remove_file(beside.as_str()).await.is_err() {
+                    break;
+                }
+                let made = self.session.open_with_flags_and_attributes(beside.as_str(), flags, private());
+                if let Ok(file) = made.await {
+                    return Ok(Writing { file, at: 0, place: beside });
+                }
             }
-            // Where no new file may be made, the old one is written over.
+            // Where no such name may be made, the file itself is written.
         }
         let flags = OpenFlags::CREATE | OpenFlags::WRITE | OpenFlags::TRUNCATE;
         let file = self.session.open_with_flags_and_attributes(path, flags, private()).await.map_err(oops)?;
@@ -416,6 +419,9 @@ impl FileSystem for Sftp {
             self.writing.lock().await.insert(path.to_string(), w);
             Ok(())
         })
+    }
+    fn writes_in_place<'a>(&'a self, path: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(async move { self.writing.lock().await.get(path).is_some_and(|w| w.place == path) })
     }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {

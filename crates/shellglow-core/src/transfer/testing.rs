@@ -191,8 +191,8 @@ impl FileSystem for MemFs {
     fn other_identities(&self) -> Vec<String> {
         self.routes.clone()
     }
-    fn writes_beside(&self) -> bool {
-        self.state().staging
+    fn writes_in_place<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(async { !self.state().staging })
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async { Ok("/".into()) })

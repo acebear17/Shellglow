@@ -56,9 +56,10 @@ pub trait FileSystem: Send + Sync {
     fn protocol(&self) -> &'static str {
         "other"
     }
-    /// Whether `write` leaves the file itself alone until `finish`. Every real place does.
-    fn writes_beside(&self) -> bool {
-        true
+    /// Whether what is being written to this file goes into the file itself, rather than beside it until
+    /// `finish`: where a longer file is continued, or the place allows no other name there.
+    fn writes_in_place<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, bool> {
+        Box::pin(async { false })
     }
     /// Whether `README` and `readme` are the same file there.
     fn ignores_case(&self) -> bool {
