@@ -5,9 +5,10 @@
 //!
 //! The runs are of the change; each `--base` is a run of the commit it starts from, measured on the same machine
 //! and in turns with it (`scripts/ci-performance.sh`): hosted machines differ far more than 5 % from each other.
-//! Takes the best time of each metric on each side, as a busy machine only ever makes a run slower, and the
-//! median of the memory readings. A metric more than 5 % worse than the base fails the gate, unless the difference is below what the measurement can
-//! tell apart (`noise`). Without `--base` it only reports.
+//! A metric more than 5 % worse than the base fails the gate, unless the difference is below what the measurement
+//! can tell apart (`noise`). Times must be worse in both their best run and their median: one lucky run moves the
+//! best, and a machine that is slow for a while moves the median, but a slower program moves both. Memory is judged
+//! by its median alone. Without `--base` it only reports.
 
 use std::collections::BTreeMap;
 use std::process::ExitCode;
@@ -32,9 +33,9 @@ fn noise(metric: &str) -> f64 {
     }
 }
 
-/// One value for each metric from the runs that have it: the best (lowest) for times, the median for memory,
-/// which a run can read too low as well as too high.
-fn best(runs: &[Results]) -> Results {
+/// One value for each metric from the runs that have it: the one at the place `at` gives for the metric and its
+/// number of runs, lowest first.
+fn one_of(runs: &[Results], at: impl Fn(&str, usize) -> usize) -> Results {
     let mut values: BTreeMap<&str, Vec<f64>> = BTreeMap::new();
     for (k, v) in runs.iter().flatten() {
         values.entry(k).or_default().push(*v);
@@ -43,24 +44,36 @@ fn best(runs: &[Results]) -> Results {
         .into_iter()
         .filter_map(|(k, mut v)| {
             v.sort_by(f64::total_cmp);
-            let n = if k.ends_with("_mb") { v.len() / 2 } else { 0 };
-            v.get(n).map(|v| (k.to_string(), *v))
+            v.get(at(k, v.len())).map(|v| (k.to_string(), *v))
         })
         .collect()
 }
 
+fn median(runs: &[Results]) -> Results {
+    one_of(runs, |_, n| n / 2)
+}
+
+/// The lowest time. Memory has no best run, as a run can read it too low as well as too high: its median again.
+fn best(runs: &[Results]) -> Results {
+    one_of(runs, |k, n| if k.ends_with("_mb") { n / 2 } else { 0 })
+}
+
 /// The metrics that got worse than allowed, as lines to print.
-fn regressions(base: &Results, now: &Results) -> Vec<String> {
-    now.iter()
-        .filter_map(|(k, v)| {
-            let b = *base.get(k)?;
-            let worse = v - b;
-            (worse > noise(k) && worse > b * ALLOWED).then(|| {
-                format!(
-                    "{k}: {v:.3} against {b:.3} on the base (+{:.1} %)",
-                    worse / b.max(f64::EPSILON) * 100.0
-                )
-            })
+fn regressions(base: &[Results], now: &[Results]) -> Vec<String> {
+    let worse = |metric: &str, base: &Results, now: &Results| {
+        let (b, v) = (*base.get(metric)?, *now.get(metric)?);
+        (v - b > noise(metric) && v - b > b * ALLOWED).then(|| {
+            format!("{v:.3} against {b:.3} on the base (+{:.1} %)", (v - b) / b.max(f64::EPSILON) * 100.0)
+        })
+    };
+    let (base_median, now_median) = (median(base), median(now));
+    let (base_best, now_best) = (best(base), best(now));
+    now_median
+        .keys()
+        .filter_map(|k| {
+            let median = worse(k, &base_median, &now_median)?;
+            let best = worse(k, &base_best, &now_best)?;
+            Some(format!("{k}: median {median}, best {best}"))
         })
         .collect()
 }
@@ -103,7 +116,7 @@ fn main() -> ExitCode {
                 eprintln!("{reason}");
                 return ExitCode::FAILURE;
             }
-            (best(&b), best(&n))
+            (b, n)
         }
         (Err(e), _) | (_, Err(e)) => {
             eprintln!("can't read a run: {e}");
@@ -114,10 +127,12 @@ fn main() -> ExitCode {
         eprintln!("no results given");
         return ExitCode::FAILURE;
     }
-    for (k, v) in &now {
-        match base.get(k) {
-            Some(b) => println!("{k}: {v:.3} (base {b:.3})"),
-            None => println!("{k}: {v:.3}"),
+    for (kind, base, now) in [("median", median(&base), median(&now)), ("best", best(&base), best(&now))] {
+        for (k, v) in &now {
+            match base.get(k) {
+                Some(b) => println!("{k}, {kind}: {v:.3} (base {b:.3})"),
+                None => println!("{k}, {kind}: {v:.3}"),
+            }
         }
     }
     if base.is_empty() {
@@ -158,9 +173,9 @@ mod tests {
     fn a_ten_percent_slowdown_fails_the_gate() {
         let main = results(&[("scroll_p95_ms", 2.0), ("idle_tab_mb", 9.0)]);
         let slower = results(&[("scroll_p95_ms", 2.2), ("idle_tab_mb", 9.0)]);
-        assert_eq!(regressions(&main, &slower).len(), 1);
+        assert_eq!(regressions(std::slice::from_ref(&main), &[slower]).len(), 1);
         let heavier = results(&[("scroll_p95_ms", 2.0), ("idle_tab_mb", 9.9)]);
-        assert_eq!(regressions(&main, &heavier).len(), 1);
+        assert_eq!(regressions(&[main], &[heavier]).len(), 1);
     }
 
     #[test]
@@ -168,35 +183,63 @@ mod tests {
         let main = results(&[("keystroke_p99_ms", 0.10), ("cold_start_ms", 200.0), ("idle_tab_mb", 1.0)]);
         // 4 % worse, a 0.04 ms difference (40 % of a tiny number) and 0.09 MB: all pass.
         let now = results(&[("keystroke_p99_ms", 0.14), ("cold_start_ms", 208.0), ("idle_tab_mb", 1.09)]);
-        assert!(regressions(&main, &now).is_empty());
+        assert!(regressions(std::slice::from_ref(&main), &[now]).is_empty());
         // A metric main doesn't have yet is reported, not judged.
-        assert!(regressions(&main, &results(&[("idle_cpu_ms", 999.0)])).is_empty());
+        assert!(regressions(&[main], &[results(&[("idle_cpu_ms", 999.0)])]).is_empty());
+    }
+
+    fn runs(metric: &str, values: [f64; 5]) -> Vec<Results> {
+        values.iter().map(|v| results(&[(metric, *v)])).collect()
+    }
+
+    // The numbers of these three tests are from CI.
+    #[test]
+    fn one_fast_run_of_the_base_does_not_fail_the_change() {
+        let base = runs("flood_worst_frame_ms", [4.24, 6.59, 6.90, 6.80, 6.43]);
+        let now = runs("flood_worst_frame_ms", [6.87, 6.63, 6.92, 6.82, 7.16]);
+        assert!(regressions(&base, &now).is_empty(), "{:?}", regressions(&base, &now));
     }
 
     #[test]
-    fn the_best_of_the_runs_is_taken() {
+    fn a_machine_that_is_slow_for_a_while_does_not_fail_the_change() {
+        // The slow spell covered three runs of the change and one of the base.
+        let base = runs("scroll_p95_ms", [0.43, 0.43, 0.43, 0.84, 0.43]);
+        let now = runs("scroll_p95_ms", [0.43, 0.43, 0.85, 0.85, 0.85]);
+        assert!(regressions(&base, &now).is_empty(), "{:?}", regressions(&base, &now));
+    }
+
+    #[test]
+    fn a_change_slower_in_every_run_fails_the_gate() {
+        let base = runs("cold_start_ms", [67.06, 67.56, 67.73, 68.14, 83.90]);
+        let now = runs("cold_start_ms", [88.34, 88.50, 89.19, 89.22, 91.61]);
+        assert_eq!(regressions(&base, &now).len(), 1);
+    }
+
+    #[test]
+    fn the_best_and_the_middle_of_the_runs_are_taken() {
         let runs = [
             results(&[("a_ms", 3.0), ("b_ms", 1.0)]),
             results(&[("a_ms", 1.0), ("b_ms", 9.0)]),
             results(&[("a_ms", 2.0)]),
         ];
         assert_eq!(best(&runs), results(&[("a_ms", 1.0), ("b_ms", 1.0)]));
+        assert_eq!(median(&runs), results(&[("a_ms", 2.0), ("b_ms", 9.0)]));
     }
 
     #[test]
     fn the_scatter_of_identical_builds_passes() {
-        let base = results(&[
+        let base = [results(&[
             ("scroll_p95_ms", 0.47),
             ("flood_worst_frame_ms", 5.8),
             ("idle_cpu_ms", 46.9),
             ("cold_start_ms", 55.0),
-        ]);
-        let now = results(&[
+        ])];
+        let now = [results(&[
             ("scroll_p95_ms", 0.56),
             ("flood_worst_frame_ms", 7.2),
             ("idle_cpu_ms", 62.5),
             ("cold_start_ms", 59.0),
-        ]);
+        ])];
         assert!(regressions(&base, &now).is_empty(), "{:?}", regressions(&base, &now));
     }
 
@@ -204,8 +247,8 @@ mod tests {
     #[test]
     fn one_low_memory_reading_does_not_set_the_base() {
         let run = |mb| results(&[("idle_tab_mb", mb)]);
-        let base = best(&[run(5.4), run(7.0), run(7.0), run(7.0), run(7.0)]);
-        let now = best(&[run(7.0), run(7.0), run(7.0), run(7.0), run(7.0)]);
+        let base = [run(5.4), run(7.0), run(7.0), run(7.0), run(7.0)];
+        let now = [run(7.0), run(7.0), run(7.0), run(7.0), run(7.0)];
         assert!(regressions(&base, &now).is_empty(), "{:?}", regressions(&base, &now));
     }
 }
