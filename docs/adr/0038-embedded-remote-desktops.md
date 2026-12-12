@@ -61,6 +61,22 @@ TLS is Shellglow's own (`tokio-rustls` with `ring`, as elsewhere), so certificat
 - Frames are bounded: a protocol event queue of fixed length makes the server wait (VNC asks for the next update only after drawing the last; RDP back-pressure is TCP's), and a screen larger than 8192×8192 is refused.
 - The software renderer stays the only renderer shipped (ADR 0021 R4). Nothing here depends on a GPU; a future renderer gets the same `Image`.
 
+#### What was measured
+
+`cargo test --release -p shellglow-core --test budgets` and `cargo test --release -p shellglow-ui the_window_copies -- --nocapture`, on the developer's Windows 11 computer while other builds were running. The server is a VNC server inside the test process sending uncompressed pictures over an in-memory pipe, so these are the costs on Shellglow's side only: decoding, the shared screen, and the window's copy. They include no network, no real server, no compression and no drawing by the display.
+
+| Screen | Whole picture, decoded (median) | 64×64 change (median / p99) | Core picture kept | Window copy: whole / 64×64 |
+|---|---|---|---|---|
+| 1080p | 0.98 ms (1018 a second) | 12.6 µs / 35 µs | 7.9 MB | 0.45 ms / 1 µs |
+| 1440p | 1.83 ms (545 a second) | 12.9 µs / 38 µs | 14.1 MB | 1.0 ms / 1.4 µs |
+| 4K | 4.95 ms (202 a second) | 17.7 µs / 34 µs | 31.6 MB | 2.1 ms / 1.5 µs |
+
+- Four 1080p sessions at once: 2.9 ms per whole picture on the slowest (347 a second each).
+- Typing in a terminal beside two 1080p sessions drawing whole pictures about 1400 times a second: keystroke to pixels p99 80 µs, against 45 µs alone (budget 8.33 ms).
+- The window holds two more copies of each picture, three bytes a pixel, so a desktop pane costs about ten bytes a pixel in all (about 20 MB at 1080p, 80 MB at 4K), whether or not it is on screen.
+
+Not measured, because it needs a real server and a real display: the frame rate and input latency a person sees over a network, CPU use while a real RDP or VNC server animates, and Slint's own drawing of the picture. No claim is made about them.
+
 ### 4. Where it is opened
 
 `desktop.client` chooses, for RDP and VNC alike: the embedded client (default) or the system's program. A host can override it (`Global default`, `Embedded`, `System client`). The system client stays as the fallback for what the embedded one lacks (§5). Policy can forbid either (ADR 0040). Embedding another program's window (reparenting) is not done.
@@ -84,7 +100,7 @@ A setting or policy key is added only with the capability it controls.
 ## Consequences
 
 - One `Desktop` interface: the window, saved workspaces and the palette treat RDP and VNC alike, and the next protocol is an adapter.
-- About 100 crates more in the build, most of them small (RustCrypto, `picky`, `sspi`). Release binaries grow; the number is measured and listed in the pull request.
+- About 100 crates more in the build, most of them small (RustCrypto, `picky`, `sspi`). The release `shellglow.exe` on Windows grew from 85.6 MB (a build of main from before this change) to 92.7 MB, 7.1 MB or 8 %.
 - Panes are no longer only terminals. The window's generic code (tabs, splits, focus, closing, workspaces, full screen, the palette) asks a pane's **content** what it is; `docs/dev/workspace-content.md` is that interface, for the next kinds of content to use.
 - `Core::open_vnc` and the separate VNC window's code are removed; nothing else used them.
 - The separate VNC window goes: a VNC screen opens in a tab, and a tab can still be dragged into a window of its own.
