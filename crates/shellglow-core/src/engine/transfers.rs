@@ -1,0 +1,167 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! The transfer engine inside the app: policy from the settings, the queue's file, its places and its record.
+
+use super::Core;
+use crate::access::audit::{Audit, Event, FileSink, NewEntry};
+use crate::access::clock::Clock;
+use crate::fs::{BoxFuture, FileSystem};
+use crate::model::Host;
+use crate::settings::Settings;
+use crate::transfer::guarded::Guarded;
+use crate::transfer::policy::{Operation, TransferPolicy};
+use crate::transfer::queue::{
+    AuditAction, AuditRecord, Direction, EndpointRef, EndpointResolver, QueueStore, RetryPolicy,
+    TransferAudit, TransferQueue,
+};
+use crate::{Error, Result};
+use std::path::Path;
+use std::sync::mpsc::{Sender, channel};
+use std::sync::{Arc, Weak};
+
+/// How a saved host is named in the queue's file.
+const HOST: &str = "host";
+const LOCAL: &str = "local";
+
+/// Opens a kept transfer's places again, as a person opening them would.
+struct Places(Weak<Core>);
+
+impl EndpointResolver for Places {
+    fn resolve<'a>(&'a self, place: &'a EndpointRef) -> BoxFuture<'a, Result<Arc<dyn FileSystem>>> {
+        Box::pin(async move {
+            let core = self.0.upgrade().ok_or(Error::Cancelled)?;
+            match place.kind.as_str() {
+                LOCAL => Ok(core.local_files()),
+                HOST => core.files(&place.key).await,
+                other => Err(Error::Unsupported(format!("{other} can't be opened again by this version"))),
+            }
+        })
+    }
+}
+
+/// The record of transfers, in a file like the assistants' one. Written by a thread of its own, so no transfer
+/// waits for the disk.
+struct Record(Sender<AuditRecord>);
+
+impl Record {
+    fn open(path: &Path, clock: Arc<dyn Clock>) -> Result<Self> {
+        let audit = Audit::open(Arc::new(FileSink::open(path)?), clock)?;
+        let (tx, rx) = channel::<AuditRecord>();
+        std::thread::Builder::new().name("transfer-audit".into()).spawn(move || {
+            while let Ok(r) = rx.recv() {
+                // A full disk must not stop the transfers; the record says with its numbers that one is missing.
+                let _ = audit.record(entry(r));
+            }
+        })?;
+        Ok(Self(tx))
+    }
+}
+
+impl TransferAudit for Record {
+    fn record(&self, record: AuditRecord) {
+        let _ = self.0.send(record);
+    }
+}
+
+fn entry(r: AuditRecord) -> NewEntry {
+    let event = match r.action {
+        AuditAction::Queued | AuditAction::Restored => Event::Received,
+        AuditAction::Started => Event::Allowed,
+        AuditAction::Completed | AuditAction::SourceRemoved => Event::Finished,
+        AuditAction::Failed => Event::Failed,
+        AuditAction::Cancelled => Event::Cancelled,
+        AuditAction::Refused => Event::Denied,
+    };
+    let way = match r.direction {
+        Direction::Upload => "transfer.upload",
+        Direction::Download => "transfer.download",
+        Direction::Between => "transfer.between-servers",
+        Direction::Local => "transfer.local",
+    };
+    let tool = if r.action == AuditAction::SourceRemoved { "transfer.source-removed" } else { way };
+    let mut e = NewEntry::new(r.job, event, "Shellglow", tool);
+    e.host = Some(if r.direction == Direction::Download { r.from_label.clone() } else { r.to_label.clone() });
+    e.detail = Some(format!("{}:{} -> {}:{}", r.from_label, r.from, r.to_label, r.to));
+    e.reason = r.error;
+    e.bytes = Some(r.bytes);
+    e
+}
+
+/// Sets the queue to what the settings, and the policy in them, say now.
+pub(super) fn apply(queue: &TransferQueue, settings: &Settings) {
+    queue.set_parallel(usize::try_from(settings.int("sftp.max_parallel")).unwrap_or(4).max(1));
+    queue.set_policy(TransferPolicy::from_settings(settings));
+    queue.set_retry(RetryPolicy {
+        attempts: u32::try_from(settings.int("transfer.retries")).unwrap_or(0).saturating_add(1),
+        ..RetryPolicy::default()
+    });
+}
+
+/// Puts kept transfers back, and keeps new ones. They wait for the person: going on may ask for a password.
+pub(super) fn keep(queue: &TransferQueue, profile: &Path, core: Weak<Core>) -> Result<()> {
+    let path = profile.join("transfers").join("queue.db");
+    if queue.policy().check(Operation::Persist).is_err() && !path.exists() {
+        return Ok(());
+    }
+    queue.restore(QueueStore::open(&path)?, Arc::new(Places(core)), false).map(|_| ())
+}
+
+/// Writes every transfer down, when the settings say so.
+pub(super) fn record(
+    queue: &TransferQueue,
+    settings: &Settings,
+    profile: &Path,
+    clock: Arc<dyn Clock>,
+) -> Result<()> {
+    if settings.bool("transfer.audit") {
+        queue.audit_to(Arc::new(Record::open(&profile.join("transfer-audit.jsonl"), clock)?));
+    }
+    Ok(())
+}
+
+impl Core {
+    /// Applies changed transfer settings to the queue, what is in it included.
+    pub fn transfer_settings_changed(&self) {
+        apply(&self.transfers, &self.settings);
+    }
+
+    /// A server's files with policy before every change. A saved host can be found again after a restart.
+    pub(super) fn guarded(&self, fs: Arc<dyn FileSystem>, host: &str) -> Arc<dyn FileSystem> {
+        let saved = self.store.get::<Host>(host).is_ok_and(|h| h.is_some());
+        let endpoint = saved.then(|| (HOST.to_string(), host.to_string()));
+        Arc::new(Guarded::new(fs, self.transfers.policy_changes(), endpoint))
+    }
+
+    /// Fetching what a server's file holds, other than by a transfer, is a download too.
+    pub fn may_download(&self) -> Result<()> {
+        Ok(self.transfers.policy().check(Operation::Transfer(Direction::Download))?)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_record_names_the_transfer_and_hides_nothing_it_should_show() {
+        let record = |action, direction| AuditRecord {
+            at: 1,
+            job: 7,
+            action,
+            direction,
+            from_label: "web".into(),
+            from: "/etc/hosts".into(),
+            to_label: "This computer".into(),
+            to: "C:/hosts".into(),
+            bytes: 12,
+            files: 1,
+            failed: 0,
+            error: None,
+        };
+        let e = entry(record(AuditAction::Completed, Direction::Download));
+        assert_eq!((e.call, e.event, e.tool.as_str()), (7, Event::Finished, "transfer.download"));
+        assert_eq!((e.host.as_deref(), e.bytes), (Some("web"), Some(12)));
+        assert_eq!(e.detail.as_deref(), Some("web:/etc/hosts -> This computer:C:/hosts"));
+        let e = entry(record(AuditAction::SourceRemoved, Direction::Download));
+        assert_eq!(e.tool, "transfer.source-removed");
+    }
+}

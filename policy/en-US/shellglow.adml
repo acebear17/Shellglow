@@ -548,6 +548,12 @@ Allowed: 0 to 20
 
 When set, users cannot change it.</string>
       <string id="transfer_retries">Automatic retries</string>
+      <string id="transfer_audit_help">Writes down each transfer&apos;s places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start.
+
+Default: off
+
+When set, users cannot change it.</string>
+      <string id="transfer_audit">Keep a record of transfers</string>
       <string id="Cat_Port_forwarding">Port forwarding</string>
       <string id="forwarding_enabled_help">Allows local, remote and dynamic SSH port forwarding.
 
@@ -1614,6 +1620,12 @@ Allowed: 0 to 20
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_retries_recommended">Automatic retries</string>
+      <string id="transfer_audit_recommended_help">Writes down each transfer&apos;s places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start.
+
+Default: off
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="transfer_audit_recommended">Keep a record of transfers</string>
       <string id="Cat_Port_forwarding_recommended">Port forwarding</string>
       <string id="forwarding_enabled_recommended_help">Allows local, remote and dynamic SSH port forwarding.
 
@@ -2368,6 +2380,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="transfer_retries">
         <decimalTextBox refId="transfer_retries_value" defaultValue="3">Automatic retries:</decimalTextBox>
       </presentation>
+      <presentation id="transfer_audit" />
       <presentation id="forwarding_enabled" />
       <presentation id="forwarding_allow_non_loopback_bind" />
       <presentation id="forwarding_auto_start" />
@@ -2781,6 +2794,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="transfer_retries_recommended">
         <decimalTextBox refId="transfer_retries_recommended_value" defaultValue="3">Automatic retries:</decimalTextBox>
       </presentation>
+      <presentation id="transfer_audit_recommended" />
       <presentation id="forwarding_enabled_recommended" />
       <presentation id="forwarding_allow_non_loopback_bind_recommended" />
       <presentation id="forwarding_auto_start_recommended" />

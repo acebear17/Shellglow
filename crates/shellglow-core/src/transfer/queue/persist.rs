@@ -211,6 +211,9 @@ pub struct QueueStore {
     db: Mutex<Connection>,
     problem: Arc<Mutex<Option<String>>>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// Held while the queue is kept here: another Shellglow on this profile would put back, and run a second
+    /// time, what this one is running.
+    _only: std::fs::File,
 }
 
 impl QueueStore {
@@ -230,6 +233,14 @@ impl QueueStore {
             use std::os::unix::fs::PermissionsExt;
             std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))?;
         }
+        let only = std::fs::OpenOptions::new()
+            .create(true)
+            .truncate(false)
+            .write(true)
+            .open(path.with_extension("lock"))?;
+        if let Err(std::fs::TryLockError::WouldBlock) = only.try_lock() {
+            return Err(Error::Store("another copy of Shellglow is keeping the transfer queue".into()));
+        }
         let mut db = connect(path)?;
         migrate(&mut db)?;
         let reader = connect(path)?;
@@ -239,7 +250,7 @@ impl QueueStore {
         let thread = std::thread::Builder::new()
             .name("transfer-queue-store".into())
             .spawn(move || write_changes(db, &rx, &told))?;
-        Ok(Self { tx, db: Mutex::new(reader), problem, thread: Some(thread) })
+        Ok(Self { tx, db: Mutex::new(reader), problem, thread: Some(thread), _only: only })
     }
 
     fn send(&self, op: Op) {
@@ -755,6 +766,15 @@ mod tests {
         assert_eq!(jobs[1].spec, spec("/x"));
         assert_eq!(store.last_id().unwrap(), 2);
         assert_eq!(store.problem(), None);
+    }
+
+    #[test]
+    fn only_one_shellglow_keeps_a_queue() {
+        let dir = TempDir::new();
+        let first = QueueStore::open(&path(&dir)).unwrap();
+        assert!(matches!(QueueStore::open(&path(&dir)), Err(Error::Store(_))));
+        drop(first);
+        assert!(QueueStore::open(&path(&dir)).is_ok());
     }
 
     #[test]

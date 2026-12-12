@@ -711,6 +711,12 @@
         <decimal id="transfer_retries_value" valueName="transfer.retries" required="true" minValue="0" maxValue="20" />
       </elements>
     </policy>
+    <policy name="transfer_audit" class="Both" displayName="$(string.transfer_audit)" explainText="$(string.transfer_audit_help)" presentation="$(presentation.transfer_audit)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.audit">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
     <policy name="forwarding_enabled" class="Both" displayName="$(string.forwarding_enabled)" explainText="$(string.forwarding_enabled_help)" presentation="$(presentation.forwarding_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="forwarding.enabled">
       <parentCategory ref="Cat_Port_forwarding" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -1866,6 +1872,12 @@
       <elements>
         <decimal id="transfer_retries_recommended_value" valueName="transfer.retries" required="true" minValue="0" maxValue="20" />
       </elements>
+    </policy>
+    <policy name="transfer_audit_recommended" class="Both" displayName="$(string.transfer_audit_recommended)" explainText="$(string.transfer_audit_recommended_help)" presentation="$(presentation.transfer_audit_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="transfer.audit">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
     </policy>
     <policy name="forwarding_enabled_recommended" class="Both" displayName="$(string.forwarding_enabled_recommended)" explainText="$(string.forwarding_enabled_recommended_help)" presentation="$(presentation.forwarding_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="forwarding.enabled">
       <parentCategory ref="Cat_Port_forwarding_recommended" />

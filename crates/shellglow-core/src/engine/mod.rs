@@ -7,6 +7,7 @@ mod files;
 mod keys;
 mod logins;
 mod online;
+mod transfers;
 mod update;
 mod vault;
 mod work;
@@ -309,6 +310,8 @@ impl Core {
         let was_locked = AtomicBool::new(secrets.is_locked());
         let parallel = usize::try_from(settings.int("sftp.max_parallel")).unwrap_or(4).max(1);
         let transfers = TransferQueue::new(parallel, p.runtime.clone());
+        transfers::apply(&transfers, &settings);
+        transfers.with_clock(p.clock.clone());
         if let Some(folder) = p.claims {
             transfers.claim_across(folder);
         }
@@ -320,7 +323,7 @@ impl Core {
         let managed = crate::managed::kept(&p.profile, &settings.text(MANAGED_SOURCE));
         let updates = update::Updates::new(p.web.and_then(update::real), &p.store);
         let shortcuts = crate::shortcuts::from_settings(&settings, shellglow_policy::Platform::current());
-        Ok(Arc::new_cyclic(|me: &Weak<Core>| {
+        let core = Arc::new_cyclic(|me: &Weak<Core>| {
             // Passwords typed in this run go with everything else the lock wipes, whoever locked.
             let core = me.clone();
             secrets.when_locked(move || {
@@ -371,7 +374,14 @@ impl Core {
                 assist: crate::assist::Assist::default(),
                 shortcuts: std::sync::RwLock::new(Arc::new(shortcuts)),
             }
-        }))
+        });
+        // Neither stops the app: transfers work the same without them, and only one copy of it can have them.
+        let recorded = transfers::record(&core.transfers, &core.settings, &core.profile, core.clock.clone());
+        let kept = transfers::keep(&core.transfers, &core.profile, Arc::downgrade(&core));
+        for e in [recorded, kept].into_iter().filter_map(Result::err) {
+            crate::crash::note(&format!("transfers: {e}"));
+        }
+        Ok(core)
     }
 
     pub fn profile(&self) -> &Path {

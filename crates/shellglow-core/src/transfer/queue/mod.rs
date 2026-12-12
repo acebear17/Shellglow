@@ -138,8 +138,8 @@ pub struct JobOptions {
     pub ask_before_restart: u64,
     /// The version of the one file that may be replaced: any other one there is left alone.
     pub expected_destination: Option<VersionToken>,
-    /// Names for the two places by which the app finds them again after a restart. Without them the job ends
-    /// with the app.
+    /// Names for the two places by which the app finds them again after a restart. Without them, the names the
+    /// places give themselves ([`FileSystem::endpoint`]) are used; with neither, the job ends with the app.
     pub endpoints: Option<(EndpointRef, EndpointRef)>,
     pub start: Start,
     pub quiet: Vec<QuietPeriod>,
@@ -918,6 +918,11 @@ impl TransferQueue {
         }
     }
 
+    /// The policy as it is now and whenever it changes.
+    pub fn policy_changes(&self) -> watch::Receiver<TransferPolicy> {
+        self.inner.policy.subscribe()
+    }
+
     pub fn policy(&self) -> TransferPolicy {
         self.inner.policy.borrow().clone()
     }
@@ -950,7 +955,13 @@ impl TransferQueue {
     }
 
     /// Adds a job at the end of the queue, with what it needs said.
-    pub fn add_with(&self, request: TransferRequest, options: JobOptions) -> JobId {
+    pub fn add_with(&self, request: TransferRequest, mut options: JobOptions) -> JobId {
+        if options.endpoints.is_none() {
+            let name = |fs: &Arc<dyn FileSystem>| {
+                fs.endpoint().map(|(kind, key)| EndpointRef::new(&kind, &key, fs.as_ref()))
+            };
+            options.endpoints = name(&request.from).zip(name(&request.to));
+        }
         let id = self.inner.last_id.fetch_add(1, Ordering::SeqCst) + 1;
         let after = match &options.start {
             Start::After(id) => vec![*id],

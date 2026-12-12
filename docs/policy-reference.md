@@ -144,6 +144,7 @@ setting stricter.
 | `transfer.host_bandwidth_kib` | number | 0 | 0 to 1048576 | managed, recommended | The most the transfers with one server may use together. 0 means no limit. |
 | `transfer.minimum_verification` | choice | `never` | never, when_supported, always | managed, recommended | The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed. |
 | `transfer.retries` | number | 3 | 0 to 20 | managed, recommended | How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries. |
+| `transfer.audit` | on/off | off |  | managed, recommended | Writes down each transfer's places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start. |
 
 ## Port forwarding
 

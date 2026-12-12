@@ -318,6 +318,9 @@ impl FileSystem for LocalFs {
     fn label(&self) -> String {
         "This computer".into()
     }
+    fn endpoint(&self) -> Option<(String, String)> {
+        Some(("local".into(), String::new()))
+    }
     fn protocol(&self) -> &'static str {
         "local"
     }

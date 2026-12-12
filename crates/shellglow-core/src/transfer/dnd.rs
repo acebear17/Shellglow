@@ -8,7 +8,7 @@
 
 use crate::fs::{EntryKind, FileSystem, join, parent};
 use crate::transfer::local::{LocalFs, native};
-use crate::transfer::queue::{ConflictPolicy, TransferRequest};
+use crate::transfer::queue::{ConflictPolicy, JobOptions, TransferRequest};
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -80,6 +80,13 @@ pub struct DropPlan {
     pub move_sources: bool,
     /// They came from another program.
     pub external: bool,
+}
+
+impl DropPlan {
+    /// What the queue needs with each request: `base`, and a move when that was asked for.
+    pub fn options(&self, base: JobOptions) -> JobOptions {
+        JobOptions { move_source: self.move_sources, ..base }
+    }
 }
 
 /// What the operating system asks for when something dragged out of Shellglow is dropped in another program:

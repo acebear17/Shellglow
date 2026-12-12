@@ -963,6 +963,18 @@ description = "How many times a transfer that failed because of the connection i
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "transfer.audit"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Keep a record of transfers"
+description = "Writes down each transfer's places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "forwarding.enabled"
 type = "bool"
 default = true

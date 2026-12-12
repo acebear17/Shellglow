@@ -47,6 +47,11 @@ pub trait FileSystem: Send + Sync {
     fn real_path<'a>(&'a self, _path: &'a str) -> BoxFuture<'a, Result<String>> {
         Box::pin(async { Err(crate::Error::Unsupported("this place can't say where a path leads".into())) })
     }
+    /// What the app finds this place by after a restart, as a kind and a key; none when it can't be found again.
+    /// Nothing secret.
+    fn endpoint(&self) -> Option<(String, String)> {
+        None
+    }
     /// How files there are reached: `local`, `sftp`, `ftp`, `ftps`, `s3`, or `other`.
     fn protocol(&self) -> &'static str {
         "other"

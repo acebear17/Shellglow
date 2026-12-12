@@ -4,7 +4,7 @@
 
 use super::{ComparedEntry, Status};
 use crate::fs::{Entry, EntryKind, FileSystem, VersionToken, join};
-use crate::transfer::queue::{ConflictPolicy, TransferRequest};
+use crate::transfer::queue::{ConflictPolicy, JobOptions, TransferRequest};
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
@@ -125,6 +125,13 @@ pub struct PlannedTransfer {
     pub op_id: usize,
     pub request: TransferRequest,
     pub expected_destination: Option<VersionToken>,
+}
+
+impl PlannedTransfer {
+    /// What the queue needs with the request: `base`, and that only the file seen when comparing is replaced.
+    pub fn options(&self, base: JobOptions) -> JobOptions {
+        JobOptions { expected_destination: self.expected_destination.clone(), ..base }
+    }
 }
 
 /// What came of one step.

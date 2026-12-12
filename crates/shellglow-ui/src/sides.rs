@@ -859,8 +859,10 @@ impl Ui {
             return self.open_file(std::path::Path::new(&p));
         }
         let temp = self.core.profile().join("editing");
+        let allowed = self.core.may_download();
         self.attempt(
             async move {
+                allowed?;
                 tokio::fs::create_dir_all(&temp).await?;
                 // Nothing cancels it from here; a file that never ends stops at the editing limit by itself.
                 EditSession::open(fs, &path, &temp, &shellglow_core::tools::Cancel::new()).await

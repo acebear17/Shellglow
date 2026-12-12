@@ -1131,6 +1131,12 @@
       "title": "Allow uploads",
       "type": "boolean"
     },
+    "transfer.audit": {
+      "default": false,
+      "description": "Writes down each transfer's places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start.",
+      "title": "Keep a record of transfers",
+      "type": "boolean"
+    },
     "transfer.bandwidth_kib": {
       "default": 0,
       "description": "The most all transfers together may use. 0 means no limit.",

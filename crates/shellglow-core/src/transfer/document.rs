@@ -20,6 +20,7 @@
 
 use crate::fs::{Capability, FileSystem, Sameness, Strength, Support, VersionToken, finish_whole};
 use crate::transfer::local::partial_path;
+use crate::transfer::policy::Operation;
 use crate::transfer::queue::{CHUNK, TransferQueue};
 use crate::{Error, Result};
 use std::fmt;
@@ -230,7 +231,10 @@ impl RemoteDocument {
     /// Writes `bytes` over the file, only if it is still the version held (see the module's notes).
     pub async fn save(&mut self, bytes: &[u8], options: SaveOptions) -> Result<SaveOutcome> {
         let claim = match &options.claims {
-            Some(queue) => Some(queue.keep(self.fs.as_ref(), &self.path)?),
+            Some(queue) => {
+                queue.policy().check_change(self.fs.as_ref(), Operation::Modify)?;
+                Some(queue.keep(self.fs.as_ref(), &self.path)?)
+            }
             None => None,
         };
         let existed = match (self.changed().await?, options.overwrite_changed) {
@@ -264,7 +268,10 @@ impl RemoteDocument {
         options: SaveOptions,
     ) -> Result<SaveAsOutcome> {
         let claim = match &options.claims {
-            Some(queue) => Some(queue.keep(fs.as_ref(), new_path)?),
+            Some(queue) => {
+                queue.policy().check_change(fs.as_ref(), Operation::Modify)?;
+                Some(queue.keep(fs.as_ref(), new_path)?)
+            }
             None => None,
         };
         let there = match fs.version(new_path).await {
