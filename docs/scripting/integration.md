@@ -136,7 +136,9 @@ A schedule runs only with a kept approval for its exact text and scope; a script
 
 With `worker: None` a script runs on a thread of its own. With a `WorkerCommand` it runs in `shellglow-script-worker`, which is built with this crate. Installers have to ship it beside the app, signed like the app. `scripts.require_process_isolation` refuses to run anything without it.
 
-The worker is a process of its own, not a sandbox: it has the person's rights. Don't offer to run scripts from others until [ADR 0056](../adr/0056-containing-the-script-worker.md) is built.
+The system shuts the worker in ([ADR 0056](../adr/0056-containing-the-script-worker.md)): no files, no network, no other programs or processes. Where that can't be done the run fails and says why; there is no way to run it otherwise. On Windows the program must be readable by restricted app packages, which `icacls <file> /grant *S-1-15-2-2:(RX)` does outside `Program Files`.
+
+Without a worker, a script that was imported, or found in the library's folder, doesn't run: it fails with `unsupported`. `Origin::is_own` tells which those are.
 
 ## Testing against it
 

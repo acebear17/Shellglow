@@ -5,12 +5,13 @@
 //! from Shellglow than the script was granted.
 //!
 //! What this adds over a thread: a crash, a runaway pattern match or a hang inside Lua's C code ends with the
-//! process, which the app can always kill. What it isn't: an operating-system sandbox. The worker runs as the
-//! same user (see ADR 0049).
+//! process, which the app can always kill. And the system shuts the process in ([`crate::contain`], ADR 0056):
+//! one whose Lua was broken open can't open a file, connect, start a program or reach another process.
 //!
 //! Frames are a 4-byte little-endian length and that many bytes of JSON.
 
 use crate::broker::HostBroker;
+use crate::contain;
 use crate::error::{ScriptError, code};
 use crate::protocol::{Request, VmEvent, VmOutcome, VmUsage};
 use crate::vm::{LocalBoxFuture, VmBroker, VmControl, VmJob};
@@ -22,7 +23,6 @@ use std::collections::HashMap;
 use std::ffi::OsString;
 use std::io::{Read, Write};
 use std::path::PathBuf;
-use std::process::Stdio;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::Ordering;
@@ -118,23 +118,9 @@ pub async fn run(
     let limit = Duration::from_millis(job.limits.max_duration_ms);
     let begun = tokio::time::Instant::now();
     let failed = |m: String| VmOutcome::Failed { error: ScriptError::new(code::INTERNAL, m) };
-    let mut c = tokio::process::Command::new(&cmd.program);
-    // Nothing of the app's environment is passed on. Windows itself needs SystemRoot to load its libraries.
-    c.args(&cmd.args).env_clear().stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
-    c.kill_on_drop(true);
-    #[cfg(windows)]
-    {
-        c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
-        if let Some(root) = std::env::var_os("SystemRoot") {
-            c.env("SystemRoot", root);
-        }
-    }
-    let mut child = match c.spawn() {
-        Ok(c) => c,
+    let (process, mut stdin, mut stdout) = match contain::start(cmd, job.limits.memory_bytes).await {
+        Ok(p) => p,
         Err(e) => return failed(format!("the script's process couldn't start: {e}")),
-    };
-    let (Some(mut stdin), Some(mut stdout)) = (child.stdin.take(), child.stdout.take()) else {
-        return failed("the script's process couldn't start".into());
     };
 
     let (to_worker, mut outgoing) = mpsc::channel::<ToWorker>(MAX_WAITING);
@@ -174,6 +160,7 @@ pub async fn run(
     let deadline = tokio::time::sleep(limit);
     tokio::pin!(deadline);
     let mut kill_at: Option<tokio::time::Instant> = None;
+    let mut look = tokio::time::interval(Duration::from_millis(500));
     let done = loop {
         let give_up = async {
             match kill_at {
@@ -233,18 +220,21 @@ pub async fn run(
             () = &mut deadline, if kill_at.is_none() => {
                 control.stop(ScriptError::new(code::TIMED_OUT, "the script ran longer than allowed"));
             }
+            // Its end usually closes the pipe, unless another program happened to inherit that too.
+            _ = look.tick(), if kill_at.is_none() => {
+                if process.ended() {
+                    kill_at = Some(tokio::time::Instant::now() + GRACE);
+                }
+            }
             () = give_up => break None,
         }
     };
     // First of all: told to die, it does nothing more, whatever is still being waited for here. A busy system
     // may take seconds to clear it away: nobody waits for that.
-    let _ = child.start_kill();
+    process.stop();
     writer.abort();
     reader.abort();
     let _ = tokio::time::timeout(GRACE, calls.shutdown()).await;
-    tokio::spawn(async move {
-        let _ = child.wait().await;
-    });
     // Why it was stopped is the app's to say, never the worker's.
     match (control.reason(), done) {
         (Some(r), _) => crate::vm::outcome_of(r),
@@ -316,8 +306,22 @@ impl VmBroker for PipeBroker {
     }
 }
 
+/// Gives up what a worker doesn't need: files, the network, other programs and processes. For good, and for every
+/// thread. On Windows the app did it when it started this process. [`serve`] begins with it.
+///
+/// # Errors
+/// When the system can't do it. The process must not run a script then.
+pub fn shut_in() -> Result<(), String> {
+    contain::shut_in()
+}
+
 /// Runs one script for the app at the other end of standard input, then ends the process.
 pub fn serve() -> ! {
+    if let Err(e) = shut_in() {
+        let error = ScriptError::new(code::UNSUPPORTED, format!("this system can't contain a script: {e}"));
+        let _ = say(&FromWorker::Done { outcome: VmOutcome::Failed { error }, usage: VmUsage::default() });
+        std::process::exit(5);
+    }
     let mut stdin = std::io::stdin();
     let Ok(ToWorker::Start { job }) = read_blocking(&mut stdin) else { std::process::exit(2) };
     let control = VmControl::new();

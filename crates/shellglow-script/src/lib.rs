@@ -10,6 +10,7 @@
 
 pub mod audit;
 pub mod broker;
+mod contain;
 pub mod documentation;
 pub mod error;
 pub mod events;
