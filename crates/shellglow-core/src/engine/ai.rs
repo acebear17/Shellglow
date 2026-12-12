@@ -52,20 +52,18 @@ impl Core {
     /// the record could be written, and the page that shows the record is told to read it again: this may
     /// come long after the cancelled call's own lines were shown.
     pub(crate) fn left_over(&self, left: &Leftover) {
-        let (at, reason, words) = match left {
+        let (place, reason, partial) = match left {
             Leftover::Beside(at) => {
-                (at, "what took the name of a cancelled download couldn't go back to it", super::LEFT_BESIDE)
+                (at, "what took the name of a cancelled download couldn't go back to it", false)
             }
-            Leftover::Partial(at) => (
-                at,
-                "what was fetched of a download that didn't finish couldn't be removed",
-                super::LEFT_PARTIAL,
-            ),
+            Leftover::Partial(at) => {
+                (at, "what was fetched of a download that didn't finish couldn't be removed", true)
+            }
         };
-        let at = at.display().to_string();
+        let at = place.display().to_string();
         if let Some(gate) = self.gate.get() {
             let entry = NewEntry {
-                detail: Some(at.clone()),
+                detail: Some(at),
                 reason: Some(reason.into()),
                 ..NewEntry::new(0, Event::Control, "download", "download_file")
             };
@@ -73,7 +71,7 @@ impl Core {
                 gate.stirred();
             }
         }
-        self.tell(super::Event::Toast(super::Toast::Warning(format!("{words}{at}"))));
+        self.tell(super::Event::Toast(super::Toast::LeftBehind { partial, at: place.clone() }));
     }
     /// The one door for AI programs. Built on first use.
     pub fn gate(&self) -> Result<Arc<Gate>> {
@@ -1181,8 +1179,8 @@ mod tests {
         let gate = c.gate().unwrap();
         let left = dir.join("report");
         c.left_over(&Leftover::Partial(left.clone()));
-        let words = format!("{}{}", crate::engine::LEFT_PARTIAL, left.display());
-        let warned = crate::engine::Event::Toast(crate::engine::Toast::Warning(words));
+        let warned =
+            crate::engine::Event::Toast(crate::engine::Toast::LeftBehind { partial: true, at: left.clone() });
         assert!(said.lock().unwrap().contains(&warned));
         let kept = gate.audit().query(&Default::default()).unwrap();
         let entry = kept.iter().find(|e| e.tool == "download_file").expect("on record");
@@ -1203,7 +1201,6 @@ mod tests {
         c.left_over(&Leftover::Beside(left.clone()));
         // The page that shows the record reads it again, however long after the call this comes.
         assert!(page.has_changed().unwrap());
-        let words = format!("{}{}", crate::engine::LEFT_BESIDE, left.display());
         let toasts: Vec<_> = said
             .lock()
             .unwrap()
@@ -1213,7 +1210,7 @@ mod tests {
                 _ => None,
             })
             .collect();
-        assert_eq!(toasts, [crate::engine::Toast::Warning(words)]);
+        assert_eq!(toasts, [crate::engine::Toast::LeftBehind { partial: false, at: left.clone() }]);
         // Kept, for whoever wasn't looking just then.
         let kept = gate.audit().query(&Default::default()).unwrap();
         let entry = kept.iter().find(|e| e.tool == "download_file").expect("on record");

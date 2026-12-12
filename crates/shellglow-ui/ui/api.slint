@@ -857,6 +857,7 @@ export global Words {
         if (id == "key-was") { return @tr("Was: {}", a); }
         if (id == "key-now") { return @tr("Now: {}", a); }
         if (id == "edit-program") { return @tr("{} is a program, so it isn't opened here.", a); }
+        if (id == "x11-server-refused") { return @tr("This terminal has no X11 forwarding: the server refused it."); }
         if (id == "x11-no-server") { return @tr("This terminal has no X11 forwarding: untrusted forwarding needs an X server running on this computer."); }
         if (id == "x11-no-xauth") { return @tr("This terminal has no X11 forwarding: untrusted forwarding needs the xauth program, which wasn't found on this computer."); }
         if (id == "x11-failed") { return @tr("This terminal has no X11 forwarding: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {}).", a); }

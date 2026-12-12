@@ -76,6 +76,8 @@ pub enum Event {
     X11Refused(Id, crate::session::x11::NoUntrusted),
     /// One X11 program of a session was turned away; the session's other X11 programs are not affected.
     X11ProgramRefused(Id, crate::session::x11::NoUntrusted),
+    /// The server of a session refused to forward X11: that terminal has none.
+    X11ServerRefused(Id),
     Toast(Toast),
     Locked,
     /// Something about a new version changed: [`Core::update_view`] should be read again.
@@ -111,6 +113,13 @@ pub enum Toast {
     Done(String),
     Warning(String),
     Error(String),
+    /// Something an AI program's download left behind, and where. The words are the window's to say, and the
+    /// place is kept as the system names it, which need not be text.
+    LeftBehind {
+        /// The download itself, unfinished; otherwise what took its name and couldn't be given it back.
+        partial: bool,
+        at: PathBuf,
+    },
 }
 
 /// How a [`Toast::Warning`] starts when something took the name of a download an AI program had cancelled,
@@ -422,6 +431,10 @@ impl Core {
         match &e {
             Event::Log(_, line) => crate::crash::note(line),
             Event::Toast(Toast::Error(t) | Toast::Warning(t)) => crate::crash::note(t),
+            Event::Toast(Toast::LeftBehind { partial, at }) => {
+                let words = if *partial { LEFT_PARTIAL } else { LEFT_BESIDE };
+                crate::crash::note(&format!("{words}{}", at.display()));
+            }
             _ => {}
         }
         (self.tell)(e);
@@ -1824,6 +1837,11 @@ impl Prompter for Asker {
     fn x11_refused(&self, why: crate::session::x11::NoUntrusted) {
         if let Some(core) = self.core.upgrade() {
             core.tell(Event::X11Refused(self.session.clone(), why));
+        }
+    }
+    fn x11_server_refused(&self) {
+        if let Some(core) = self.core.upgrade() {
+            core.tell(Event::X11ServerRefused(self.session.clone()));
         }
     }
 }

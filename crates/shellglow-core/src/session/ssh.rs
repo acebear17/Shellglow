@@ -1119,7 +1119,7 @@ impl Ssh {
         let ch = self.session_channel().await?;
         let (mut r, w): (ChannelReadHalf, ChannelWriteHalf<client::Msg>) = ch.split();
         let guard = CloseOnDrop(Some(w), self.clone());
-        self.set_up(guard.writer()?, req).await?;
+        let x11_asked = self.set_up(guard.writer()?, req).await?;
         let Some(w) = guard.keep() else { return Err(Error::Cancelled) };
         let (l, mut end) = link();
         let keep = self.clone();
@@ -1143,10 +1143,19 @@ impl Ssh {
             let _ = w.close().await;
             drop(keep);
         });
+        let prompter = self.env.prompter.clone();
         tokio::spawn(async move {
             let (mut code, mut signal, mut closed) = (None, None, false);
+            // The X11 request is the only one of the terminal's set-up that asks for a reply, so the first one is
+            // its answer.
+            let mut x11_unanswered = x11_asked;
             while let Some(m) = r.wait().await {
                 match m {
+                    ChannelMsg::Success => x11_unanswered = false,
+                    ChannelMsg::Failure if x11_unanswered => {
+                        x11_unanswered = false;
+                        prompter.x11_server_refused();
+                    }
                     ChannelMsg::Data { data } | ChannelMsg::ExtendedData { data, .. } => {
                         if end.tx.send(FromRemote::Data(data.to_vec())).await.is_err() {
                             return;
@@ -1172,8 +1181,10 @@ impl Ssh {
         Ok(l)
     }
 
-    /// Everything a terminal needs before it starts.
-    async fn set_up(&self, ch: &ChannelWriteHalf<client::Msg>, req: &ShellRequest) -> Result<()> {
+    /// Everything a terminal needs before it starts. True when the server was asked to forward X11, and is to
+    /// answer on the channel.
+    async fn set_up(&self, ch: &ChannelWriteHalf<client::Msg>, req: &ShellRequest) -> Result<bool> {
+        let mut x11_asked = false;
         for (k, v) in &req.env {
             let _ = ch.set_env(false, k.as_str(), v.as_str()).await;
         }
@@ -1206,7 +1217,8 @@ impl Ssh {
                         c.get_or_insert(fresh).clone()
                     }
                 };
-                let _ = ch.request_x11(false, false, x11::COOKIE, cookie.as_str(), u32::from(0u8)).await;
+                x11_asked =
+                    ch.request_x11(true, false, x11::COOKIE, cookie.as_str(), u32::from(0u8)).await.is_ok();
             } else {
                 self.env.prompter.log(
                     "This terminal has no X11 forwarding: no X server is running on this computer".into(),
@@ -1218,7 +1230,7 @@ impl Ssh {
             Some(c) => ch.exec(false, c.as_bytes()).await?,
             None => ch.request_shell(false).await?,
         }
-        Ok(())
+        Ok(x11_asked)
     }
 
     /// Run one command and collect what it prints, up to `limit` bytes.
@@ -2392,6 +2404,8 @@ mod tests {
     struct WantsX11 {
         asked: tokio::sync::mpsc::UnboundedSender<String>,
         cookie: Vec<u8>,
+        /// Say no to X11 forwarding, as a server with it turned off does.
+        refuses: bool,
     }
     fn x11_hello_bytes(cookie: &[u8]) -> Vec<u8> {
         let mut v = vec![b'l', 0, 11, 0, 0, 0, 18, 0, 16, 0, 0, 0];
@@ -2420,16 +2434,20 @@ mod tests {
         }
         async fn x11_request(
             &mut self,
-            _: russh::ChannelId,
+            channel: russh::ChannelId,
             _: bool,
             _: &str,
             cookie: &str,
             _: u32,
-            _: &mut russh::server::Session,
+            session: &mut russh::server::Session,
         ) -> std::result::Result<(), Self::Error> {
+            let _ = self.asked.send(cookie.to_string());
+            if self.refuses {
+                return session.channel_failure(channel);
+            }
+            session.channel_success(channel)?;
             self.cookie =
                 (0..16).filter_map(|i| u8::from_str_radix(cookie.get(2 * i..2 * i + 2)?, 16).ok()).collect();
-            let _ = self.asked.send(cookie.to_string());
             Ok(())
         }
         async fn shell_request(
@@ -2483,7 +2501,7 @@ mod tests {
                         self.screen.abort();
                         cookie = Err(x11::NoUntrusted::Failed("unable to open display".into()));
                     }
-                    Later::Same => {}
+                    Later::Same | Later::ServerRefuses => {}
                 }
             }
             Box::pin(async move {
@@ -2500,10 +2518,16 @@ mod tests {
         NoCookie,
         ScreenGone,
         ScreenGoneFirst,
+        /// The server says no to forwarding.
+        ServerRefuses,
     }
 
     #[derive(Default)]
-    struct Refused(Mutex<Vec<x11::NoUntrusted>>, Mutex<Vec<x11::NoUntrusted>>);
+    struct Refused(
+        Mutex<Vec<x11::NoUntrusted>>,
+        Mutex<Vec<x11::NoUntrusted>>,
+        std::sync::atomic::AtomicUsize,
+    );
     impl Prompter for Refused {
         fn ask(&self, _: Question) -> crate::fs::BoxFuture<'_, Answer> {
             Box::pin(async { Answer::Cancel })
@@ -2515,6 +2539,9 @@ mod tests {
         fn x11_program_refused(&self, why: x11::NoUntrusted) {
             self.1.lock().unwrap().push(why);
         }
+        fn x11_server_refused(&self) {
+            self.2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        }
     }
 
     /// Open a shell with X11 forwarding on. Gives what the server was asked, and the X server's connections.
@@ -2522,7 +2549,7 @@ mod tests {
         untrusted: bool,
         cookie: std::result::Result<[u8; 16], x11::NoUntrusted>,
         later: Later,
-    ) -> (Option<String>, Option<Vec<u8>>, Vec<x11::NoUntrusted>, Vec<x11::NoUntrusted>, usize) {
+    ) -> (Option<String>, Option<Vec<u8>>, Vec<x11::NoUntrusted>, Vec<x11::NoUntrusted>, usize, usize) {
         use russh::keys::ssh_key::private::Ed25519Keypair;
         // A display needs a port from 6000 up: any the system gives is.
         let screen = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
@@ -2550,7 +2577,7 @@ mod tests {
         let (asked, mut requests) = tokio::sync::mpsc::unbounded_channel();
         tokio::spawn(async move {
             let (socket, _) = listener.accept().await.unwrap();
-            let handler = WantsX11 { asked, cookie: Vec::new() };
+            let handler = WantsX11 { asked, cookie: Vec::new(), refuses: later == Later::ServerRefuses };
             let session = russh::server::run_stream(config, socket, handler).await.unwrap();
             let _ = session.await;
         });
@@ -2585,7 +2612,8 @@ mod tests {
         let program = tokio::time::timeout(wait, programs.recv()).await.ok().flatten();
         // Windows takes a while to say no to a port nobody listens on.
         for _ in 0..80 {
-            if later == Later::Same || !refused.1.lock().unwrap().is_empty() {
+            let server_said = refused.2.load(std::sync::atomic::Ordering::SeqCst);
+            if later == Later::Same || !refused.1.lock().unwrap().is_empty() || server_said > 0 {
                 break;
             }
             tokio::time::sleep(Duration::from_millis(50)).await;
@@ -2594,13 +2622,14 @@ mod tests {
         let why = refused.0.lock().unwrap().clone();
         let program_why = refused.1.lock().unwrap().clone();
         let made = local.made.load(std::sync::atomic::Ordering::SeqCst);
+        let server_refused = refused.2.load(std::sync::atomic::Ordering::SeqCst);
         ssh.close().await;
-        (request, program, why, program_why, made)
+        (request, program, why, program_why, made, server_refused)
     }
 
     #[tokio::test]
     async fn untrusted_forwarding_reaches_the_x_server_with_the_untrusted_cookie_only() {
-        let (request, program, why, _, made) = x11_shell(true, Ok([5; 16]), Later::Same).await;
+        let (request, program, why, _, made, _) = x11_shell(true, Ok([5; 16]), Later::Same).await;
         assert!(
             request.is_some_and(|c| c.len() == 32 && c != "05".repeat(16)),
             "the server sees a made-up one"
@@ -2614,7 +2643,7 @@ mod tests {
     #[tokio::test]
     async fn untrusted_forwarding_that_cannot_be_set_up_forwards_nothing_and_says_why() {
         for why in [x11::NoUntrusted::NoXauth, x11::NoUntrusted::Failed("no SECURITY".into())] {
-            let (request, program, said, program_said, _) =
+            let (request, program, said, program_said, _, _) =
                 x11_shell(true, Err(why.clone()), Later::Same).await;
             assert_eq!((request, program), (None, None), "never as trusted instead");
             assert_eq!((said, program_said.len()), (vec![why], 0));
@@ -2632,7 +2661,7 @@ mod tests {
             // went with it. A cookie that fails while the X server still answers stays that program's trouble.
             (Later::ScreenGoneFirst, x11::NoUntrusted::NoServer),
         ] {
-            let (request, program, said, program_said, _) = x11_shell(true, Ok([5; 16]), later).await;
+            let (request, program, said, program_said, ..) = x11_shell(true, Ok([5; 16]), later).await;
             assert!(request.is_some() && program.is_none());
             assert_eq!((said.len(), program_said), (0, vec![why]));
         }
@@ -2640,10 +2669,18 @@ mod tests {
 
     #[tokio::test]
     async fn trusted_forwarding_asks_xauth_for_nothing() {
-        let (request, program, why, _, made) =
+        let (request, program, why, _, made, server_said) =
             x11_shell(false, Err(x11::NoUntrusted::NoXauth), Later::Same).await;
         assert!(request.is_some() && program.is_some());
-        assert_eq!((why.len(), made), (0, 0));
+        assert_eq!((why.len(), made, server_said), (0, 0, 0));
+    }
+
+    #[tokio::test]
+    async fn a_server_that_refuses_x11_forwarding_is_said() {
+        let (request, program, why, _, _, server_said) =
+            x11_shell(false, Err(x11::NoUntrusted::NoXauth), Later::ServerRefuses).await;
+        assert!(request.is_some() && program.is_none());
+        assert_eq!((why.len(), server_said), (0, 1));
     }
 
     #[test]

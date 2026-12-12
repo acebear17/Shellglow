@@ -2303,14 +2303,13 @@ fn a_server_that_owes_too_many_answers_is_said_by_the_window() {
 #[test]
 fn what_was_left_beside_a_cancelled_download_is_said_by_the_window() {
     let w = world();
-    let warning = format!("{}/home/ana/report.displaced-01234567", shellglow_core::engine::LEFT_BESIDE);
+    let place = std::path::PathBuf::from("/home/ana/report.displaced-01234567");
     let said = "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at /home/ana/report.displaced-01234567";
-    assert_eq!(w.ui.warning_words(&warning), said);
+    assert_eq!(w.ui.left_words(false, &place), said);
     // As the engine's own toast, it is shown in those words.
-    w.ui.event(shellglow_core::engine::Event::Toast(shellglow_core::engine::Toast::Warning(warning)));
+    let left = shellglow_core::engine::Toast::LeftBehind { partial: false, at: place };
+    w.ui.event(shellglow_core::engine::Event::Toast(left));
     assert!(w.ui.api().get_toasts().iter().any(|t| t.text == said));
-    // Other warnings are kept as they were said.
-    assert_eq!(w.ui.warning_words("web-01: it was refused"), "web-01: it was refused");
     for language in ["de", "fr", "pt_PT"] {
         let catalogue =
             format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
@@ -2324,20 +2323,32 @@ fn what_was_left_beside_a_cancelled_download_is_said_by_the_window() {
     }
 }
 
+/// A folder's name on Linux is bytes, not always text.
+#[cfg(unix)]
+#[test]
+fn the_folder_something_was_left_in_is_opened_by_its_own_name() {
+    use std::os::unix::ffi::OsStringExt;
+    let w = world();
+    let folder = std::path::PathBuf::from(std::ffi::OsString::from_vec(b"/tmp/shellglow-\xff".to_vec()));
+    let left = shellglow_core::engine::Toast::LeftBehind { partial: true, at: folder.join("report") };
+    w.ui.event(shellglow_core::engine::Event::Toast(left));
+    assert_eq!(w.ui.state.borrow().kept_folders.values().collect::<Vec<_>>(), [&folder]);
+}
+
 #[test]
 fn where_something_was_left_is_said_until_the_person_closes_it() {
-    use shellglow_core::engine::{Event, LEFT_BESIDE, LEFT_PARTIAL, Toast};
+    use shellglow_core::engine::{Event, Toast};
     let w = world();
     let ui = &w.ui;
     let folder = std::env::temp_dir().join(format!("shellglow-left-{}", std::process::id()));
-    let beside = folder.join("report.displaced-01234567").display().to_string();
-    let partial = folder.join("report").display().to_string();
+    let (beside, partial) = (folder.join("report.displaced-01234567"), folder.join("report"));
     let stayed = format!(
-        "A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {partial}"
+        "A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}",
+        partial.display()
     );
-    assert_eq!(ui.warning_words(&format!("{LEFT_PARTIAL}{partial}")), stayed);
-    ui.event(Event::Toast(Toast::Warning(format!("{LEFT_BESIDE}{beside}"))));
-    ui.event(Event::Toast(Toast::Warning(format!("{LEFT_PARTIAL}{partial}"))));
+    assert_eq!(ui.left_words(true, &partial), stayed);
+    ui.event(Event::Toast(Toast::LeftBehind { partial: false, at: beside.clone() }));
+    ui.event(Event::Toast(Toast::LeftBehind { partial: true, at: partial }));
     // Others that come after make no room for themselves by pushing these out,
     for n in 0..5 {
         ui.toast(&format!("passing {n}"), 0);
@@ -2351,7 +2362,7 @@ fn where_something_was_left_is_said_until_the_person_closes_it() {
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(3600));
     assert_eq!(shown().len(), 2, "the others went by themselves");
     assert!(kept().iter().any(|t| t.text == stayed));
-    assert!(kept().iter().any(|t| t.text.ends_with(&beside)));
+    assert!(kept().iter().any(|t| t.text.ends_with(&beside.display().to_string())));
     // The button opens the folder; a folder that isn't there is said, and the place stays on show.
     let first = kept().remove(0).id;
     ui.toast_action(first);

@@ -6479,6 +6479,10 @@ msgid "{}  ×{}"
 msgstr "{}  ×{}"
 
 msgctxt "Words"
+msgid "This terminal has no X11 forwarding: the server refused it."
+msgstr "Ce terminal n'a pas de transfert X11 : le serveur l'a refusé."
+
+msgctxt "Words"
 msgid "This terminal has no X11 forwarding: untrusted forwarding needs an X server running on this computer."
 msgstr "Ce terminal n'a pas de transfert X11 : le transfert non fiable nécessite un serveur X en cours d'exécution sur cet ordinateur."
 

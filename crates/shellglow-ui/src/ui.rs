@@ -157,6 +157,8 @@ pub struct State {
     /// The log search going on, to stop it when another begins.
     pub log_cancel: Option<Arc<std::sync::atomic::AtomicBool>>,
     pub toasts: Vec<(i32, String, i32, String, String)>,
+    /// The folder each message that stays opens, kept as the system names it (it need not be text).
+    pub kept_folders: HashMap<i32, std::path::PathBuf>,
     pub next: i32,
     pub ask: Vec<Secret>,
     /// What each window's question and menu are about.
@@ -347,14 +349,6 @@ const KEPT: &str = "kept:";
 fn stays(action: &str) -> bool {
     action.starts_with(KEPT)
 }
-/// The words for a warning of the engine's that says where something was left, and the place.
-fn left_at(warning: &str) -> Option<(&'static str, &str)> {
-    use shellglow_core::engine::{LEFT_BESIDE, LEFT_PARTIAL};
-    [("left-beside", LEFT_BESIDE), ("left-partial", LEFT_PARTIAL)]
-        .into_iter()
-        .find_map(|(words, starts)| Some((words, warning.strip_prefix(starts).filter(|at| !at.is_empty())?)))
-}
-
 pub fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
@@ -805,24 +799,19 @@ impl Ui {
             _ => why.to_string(),
         }
     }
-    /// A warning from the engine, in the person's language where its words are known.
-    pub fn warning_words(&self, warning: &str) -> String {
-        match left_at(warning) {
-            Some((words, at)) => self.say(words, at, ""),
-            None => warning.to_string(),
-        }
+    /// Where an AI program's download left something, in the person's language.
+    pub fn left_words(&self, partial: bool, at: &std::path::Path) -> String {
+        let words = if partial { "left-partial" } else { "left-beside" };
+        self.say(words, &at.display().to_string(), "")
     }
-    /// Shows a warning from the engine. One that says where something was left stays until the person closes
-    /// it, with a button that opens the folder it is in: whoever was away when it came still finds it, and
-    /// the place, which may be written nowhere else.
-    fn warn(&self, warning: &str) {
-        let words = self.warning_words(warning);
-        match left_at(warning) {
-            Some((_, at)) => {
-                self.toast_with(&words, 1, &self.say("open-folder", "", ""), &format!("{KEPT}{at}"));
-            }
-            None => self.toast(&words, 1),
-        }
+    /// Says where something was left. It stays until the person closes it, with a button that opens the folder
+    /// it is in: whoever was away when it came still finds it, and the place, which may be written nowhere else.
+    fn left_behind(&self, partial: bool, at: &std::path::Path) {
+        let words = self.left_words(partial, at);
+        let kept = format!("{KEPT}{}", at.display());
+        let n = self.toast_with(&words, 1, &self.say("open-folder", "", ""), &kept);
+        let folder = at.parent().unwrap_or(at).to_path_buf();
+        self.state.borrow_mut().kept_folders.insert(n, folder);
     }
 
     /// Begin a run of some kind of work; older ones don't count any more.
@@ -901,7 +890,7 @@ impl Ui {
         let Some(n) = self.core.store.newest_change() else { return self.toast(text, 0) };
         self.toast_with(text, 0, &self.say("undo", "", ""), &format!("undo:{n}"));
     }
-    pub fn toast_with(&self, text: &str, kind: i32, action: &str, id: &str) {
+    pub fn toast_with(&self, text: &str, kind: i32, action: &str, id: &str) -> i32 {
         let n = {
             let mut s = self.state.borrow_mut();
             s.next += 1;
@@ -922,6 +911,7 @@ impl Ui {
         if !self.api().get_locked() && !stays(id) {
             Self::time_toast(n, kind);
         }
+        n
     }
     fn time_toast(n: i32, kind: i32) {
         let secs = if kind == 2 { 9 } else { 5 };
@@ -954,15 +944,19 @@ impl Ui {
         self.each_window(|a| a.set_toasts(model(rows.clone())));
     }
     pub fn close_toast(&self, id: i32) {
-        self.state.borrow_mut().toasts.retain(|t| t.0 != id);
+        {
+            let mut s = self.state.borrow_mut();
+            s.toasts.retain(|t| t.0 != id);
+            s.kept_folders.remove(&id);
+        }
         self.show_toasts();
     }
     pub fn toast_action(&self, id: i32) {
         let what = self.state.borrow().toasts.iter().find(|t| t.0 == id).map(|t| t.4.clone());
-        if let Some(at) = what.as_deref().and_then(|w| w.strip_prefix(KEPT)) {
+        let folder = self.state.borrow().kept_folders.get(&id).cloned();
+        if let Some(folder) = folder {
             // It stays, place and all, until the person closes it: the folder may not open.
-            let folder = std::path::Path::new(at).parent().unwrap_or(std::path::Path::new(at));
-            if let Err(e) = crate::outside::open_folder(folder) {
+            if let Err(e) = crate::outside::open_folder(&folder) {
                 self.toast_error(&e);
             }
             return;
@@ -1783,6 +1777,11 @@ impl Ui {
                 self.connection_log(&id, &text);
                 self.toast(&text, 1);
             }),
+            Event::X11ServerRefused(id) => self.within(self.win_of(&id), || {
+                let text = self.say("x11-server-refused", "", "");
+                self.connection_log(&id, &text);
+                self.toast(&text, 1);
+            }),
             Event::X11Refused(id, why) => self.within(self.win_of(&id), || {
                 let (words, said) = match why {
                     NoUntrusted::NoServer => ("x11-no-server", String::new()),
@@ -1796,7 +1795,8 @@ impl Ui {
             }),
             Event::Log(id, line) => self.connection_log(&id, &line),
             Event::Toast(Toast::Done(t)) => self.toast(&t, 0),
-            Event::Toast(Toast::Warning(t)) => self.warn(&t),
+            Event::Toast(Toast::Warning(t)) => self.toast(&t, 1),
+            Event::Toast(Toast::LeftBehind { partial, at }) => self.left_behind(partial, &at),
             Event::Toast(Toast::Error(t)) => self.toast(&t, 2),
             Event::Locked => {
                 // What the password managers listed goes with the lock.
