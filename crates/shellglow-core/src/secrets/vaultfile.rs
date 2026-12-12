@@ -13,6 +13,7 @@
 use super::crypto::{self, KEY, Kdf, Key, MAC, NONCE};
 use super::keychain::Keychain;
 use crate::access::clock::Clock;
+use crate::error::VaultError;
 use crate::secret::Secret;
 use crate::{Error, Result};
 use base64::Engine;
@@ -135,6 +136,20 @@ impl VaultPlace {
     }
 }
 
+/// What kept a check from being made.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Trouble {
+    pub said: String,
+    /// It was the system's keyring.
+    pub keyring: bool,
+}
+
+impl From<String> for Trouble {
+    fn from(said: String) -> Self {
+        Self { said, keyring: false }
+    }
+}
+
 /// How the vault is doing.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum VaultStatus {
@@ -152,28 +167,12 @@ pub enum VaultStatus {
     /// The organisation requires a vault tied to the account, and this one isn't, or this computer can't tie one.
     Unbound,
     /// The check couldn't be made just now (a locked keyring, say); what the system said.
-    Blocked(String),
+    Blocked(Trouble),
     /// Made by a newer Shellglow: this one can't read it, and it must never be replaced.
     Newer,
 }
 
-/// What the master password alone can't say: why a vault isn't offered.
-/// How a refusal for too many wrong guesses starts; the seconds to wait follow (the window words it).
-pub const TOO_MANY: &str = "too many wrong tries; try again in ";
-
-pub const NO_BINDING: &str = "this computer has no way to tie the vault to your account";
-
-pub const NEWER: &str = "this vault was made by a newer Shellglow";
-
-pub const WRONG_CODE: &str = "that recovery code isn't right";
-
 pub const ROLLED_BACK: &str = "the vault file is older than the one Shellglow last saw, so it was put back; if that was you, quit Shellglow and open it again";
-
-/// Once a vault was open in this run, only that vault comes back in: another one put in its place (made by
-/// whoever is at the desk) must never uncover what the first one locked.
-/// A new recovery code makes a new vault key, which unlocking with the account must be carried over to.
-pub const ACCOUNT_NOT_CARRIED: &str = "unlocking with your account couldn't be carried over to the new recovery code just now: try again, or turn it off first";
-pub const NOT_THE_SAME: &str = "this isn't the vault Shellglow had open; quit Shellglow to use another one";
 
 #[derive(Clone, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -233,7 +232,7 @@ fn parse(bytes: &[u8]) -> Result<Parsed> {
         .ok()
         .and_then(|v| v.get("version").and_then(serde_json::Value::as_u64));
     match version {
-        Some(v) if v > u64::from(VERSION) => return Err(Error::Unsupported(NEWER.into())),
+        Some(v) if v > u64::from(VERSION) => return Err(Error::Vault(VaultError::Newer)),
         Some(v) if v == u64::from(VERSION) => {}
         _ => return Err(crypto::changed()),
     }
@@ -340,11 +339,11 @@ fn encode(entries: &BTreeMap<String, Secret>) -> Result<Zeroizing<Vec<u8>>> {
     let size = 4 + entries.iter().map(|(k, v)| 8 + k.len() + v.expose().len()).sum::<usize>();
     // Exactly enough room, so no half-filled copy is left behind while it grows.
     let mut out = Zeroizing::new(Vec::with_capacity(size));
-    let count = u32::try_from(entries.len()).map_err(|_| Error::Store("the vault holds too much".into()))?;
+    let count = u32::try_from(entries.len()).map_err(|_| Error::Vault(VaultError::HoldsTooMuch))?;
     out.extend_from_slice(&count.to_le_bytes());
     for (k, v) in entries {
         for part in [k.as_bytes(), v.expose().as_bytes()] {
-            let len = u32::try_from(part.len()).map_err(|_| Error::Store("a secret is too long".into()))?;
+            let len = u32::try_from(part.len()).map_err(|_| Error::Vault(VaultError::SecretTooLong))?;
             out.extend_from_slice(&len.to_le_bytes());
             out.extend_from_slice(part);
         }
@@ -428,7 +427,7 @@ pub fn looks_like_recovery_code(text: &Secret) -> bool {
 }
 
 fn recovery_bytes(text: &Secret) -> Result<Zeroizing<[u8; KEY]>> {
-    let bad = || Error::Invalid("that isn't a recovery code".into());
+    let bad = || Error::Vault(VaultError::NotACode);
     let mut out = Zeroizing::new([0u8; KEY]);
     let (mut bits, mut held, mut at) = (0u32, 0u32, 0usize);
     let mut letters = 0;
@@ -615,7 +614,8 @@ fn guard<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
 fn binding_error(e: &BindingError) -> VaultStatus {
     match e {
         BindingError::OtherAccount | BindingError::Unavailable => VaultStatus::OtherAccount,
-        BindingError::System(said) => VaultStatus::Blocked(said.clone()),
+        BindingError::System(said) => VaultStatus::Blocked(said.clone().into()),
+        BindingError::Keyring(said) => VaultStatus::Blocked(Trouble { said: said.clone(), keyring: true }),
     }
 }
 
@@ -623,26 +623,30 @@ fn binding_error(e: &BindingError) -> VaultStatus {
 fn open_error(e: &BindingError) -> VaultStatus {
     match e {
         BindingError::OtherAccount => VaultStatus::OtherAccount,
-        BindingError::Unavailable => {
-            VaultStatus::Blocked("the system's way of tying the vault to you didn't answer".into())
-        }
-        BindingError::System(said) => VaultStatus::Blocked(said.clone()),
+        BindingError::Unavailable => VaultStatus::Blocked(
+            "the system's way of tying the vault to you didn't answer".to_string().into(),
+        ),
+        BindingError::System(said) => VaultStatus::Blocked(said.clone().into()),
+        BindingError::Keyring(said) => VaultStatus::Blocked(Trouble { said: said.clone(), keyring: true }),
     }
 }
 
 /// The error a refused vault gives to whoever asks for a secret.
 fn refusal(status: &VaultStatus) -> Error {
     match status {
-        VaultStatus::OtherAccount => Error::Denied("this vault belongs to a different account".into()),
+        VaultStatus::OtherAccount => Error::Vault(VaultError::OtherAccount),
         VaultStatus::Damaged => crypto::changed(),
         VaultStatus::Unbound => Error::Denied(
             "your organisation requires a vault tied to your account, and this one isn't".into(),
         ),
-        VaultStatus::Blocked(said) => Error::Store(format!("the vault can't be checked: {said}")),
+        VaultStatus::Blocked(Trouble { said, keyring }) => {
+            let said = format!("the vault can't be checked: {said}");
+            if *keyring { Error::Vault(VaultError::KeyringLocked(said)) } else { Error::Store(said) }
+        }
         VaultStatus::Missing => Error::Denied("set a master password first".into()),
         VaultStatus::Locked | VaultStatus::PinReady => Error::Denied("Shellglow is locked".into()),
         VaultStatus::Open => Error::Store("the vault is already open".into()),
-        VaultStatus::Newer => Error::Unsupported(NEWER.into()),
+        VaultStatus::Newer => Error::Vault(VaultError::Newer),
     }
 }
 
@@ -846,7 +850,7 @@ impl VaultFile {
     /// recovery code was replaced since. Not even the recovery code opens either while Shellglow runs.
     fn same_vault(&self, h: &Header) -> Result<()> {
         match &guard(&self.state).seen {
-            Some(seen) if seen.id != h.id => Err(Error::Denied(NOT_THE_SAME.into())),
+            Some(seen) if seen.id != h.id => Err(Error::Vault(VaultError::NotTheSame)),
             Some(seen) if h.counter < seen.counter => Err(Error::Store(ROLLED_BACK.into())),
             _ => Ok(()),
         }
@@ -857,7 +861,7 @@ impl VaultFile {
     fn same_key(&self, h: &Header, dek: &Key) -> Result<()> {
         let print = key_print(dek, &h.id)?;
         match &guard(&self.state).seen {
-            Some(seen) if !crypto::same(&seen.key, &print) => Err(Error::Denied(NOT_THE_SAME.into())),
+            Some(seen) if !crypto::same(&seen.key, &print) => Err(Error::Vault(VaultError::NotTheSame)),
             _ => Ok(()),
         }
     }
@@ -911,7 +915,7 @@ impl VaultFile {
             Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
                 return Err(VaultStatus::OtherAccount);
             }
-            Err(e) => return Err(VaultStatus::Blocked(e.to_string())),
+            Err(e) => return Err(VaultStatus::Blocked(e.to_string().into())),
         };
         // Checks 2 and 3, for the folder and the file. A link is never followed: it could lead anywhere.
         if !meta.is_file() {
@@ -922,19 +926,19 @@ impl VaultFile {
                 Ok(Access::Private) => {}
                 Ok(Access::Wider) => {
                     shellglow_osbind::make_private(p, folder)
-                        .map_err(|e| VaultStatus::Blocked(e.to_string()))?;
+                        .map_err(|e| VaultStatus::Blocked(e.to_string().into()))?;
                 }
                 Ok(Access::NotMine) => return Err(VaultStatus::OtherAccount),
                 Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied => {
                     return Err(VaultStatus::OtherAccount);
                 }
-                Err(e) => return Err(VaultStatus::Blocked(e.to_string())),
+                Err(e) => return Err(VaultStatus::Blocked(e.to_string().into())),
             }
         }
         let parsed = self.read().map_err(|e| match e {
             Error::Io(e) if e.kind() == std::io::ErrorKind::PermissionDenied => VaultStatus::OtherAccount,
-            Error::Io(e) => VaultStatus::Blocked(e.to_string()),
-            Error::Unsupported(_) => VaultStatus::Newer,
+            Error::Io(e) => VaultStatus::Blocked(e.to_string().into()),
+            Error::Vault(VaultError::Newer) => VaultStatus::Newer,
             _ => VaultStatus::Damaged,
         })?;
         let h = &parsed.header;
@@ -950,7 +954,7 @@ impl VaultFile {
             let sealed = match std::fs::read(self.place.folder.join(BIND)) {
                 Ok(b) => b,
                 Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Err(VaultStatus::OtherAccount),
-                Err(e) => return Err(VaultStatus::Blocked(e.to_string())),
+                Err(e) => return Err(VaultStatus::Blocked(e.to_string().into())),
             };
             binding.open(&sealed).map_err(|e| open_error(&e))?
         };
@@ -995,7 +999,7 @@ impl VaultFile {
         if let Some(last) = s.last_wrong {
             let passed = self.clock.monotonic().saturating_sub(last).as_secs();
             if passed < wait {
-                return Err(Error::Denied(format!("{TOO_MANY}{} seconds", wait - passed)));
+                return Err(Error::Vault(VaultError::TooManyTries { seconds: wait - passed }));
             }
         }
         Ok(())
@@ -1025,7 +1029,7 @@ impl VaultFile {
     fn check_password(&self, password: &Secret) -> Result<()> {
         let min = guard(&self.state).rules.min_password.max(self.place.least_password);
         if password.expose().chars().count() < min {
-            return Err(Error::Invalid(format!("the master password needs at least {min} characters")));
+            return Err(Error::Vault(VaultError::PasswordTooShort { least: min }));
         }
         Ok(())
     }
@@ -1041,8 +1045,9 @@ impl VaultFile {
         match made {
             Ok(m) => Ok(m),
             Err(BindingError::System(said)) => Err(Error::Store(said)),
+            Err(BindingError::Keyring(said)) => Err(Error::Vault(VaultError::KeyringLocked(said))),
             Err(_) if !require => Ok((UNBOUND.into(), Zeroizing::new(Vec::new()), None)),
-            Err(_) => Err(Error::Unsupported(NO_BINDING.into())),
+            Err(_) => Err(Error::Vault(VaultError::NoBinding)),
         }
     }
 
@@ -1076,14 +1081,14 @@ impl VaultFile {
         {
             let s = guard(&self.state);
             if s.seen.is_some() && !matches!(s.inner, Inner::Open(_)) {
-                return Err(Error::Denied(NOT_THE_SAME.into()));
+                return Err(Error::Vault(VaultError::NotTheSame));
             }
         }
         if !replacing && self.path().exists() {
             return Err(Error::Invalid("there already is a vault".into()));
         }
         if replacing && self.inspect().is_err_and(|s| s == VaultStatus::Newer) {
-            return Err(Error::Unsupported(NEWER.into()));
+            return Err(Error::Vault(VaultError::Newer));
         }
         self.check_password(password)?;
         let (binding, bound, sealed) = self.new_binding()?;
@@ -1135,7 +1140,7 @@ impl VaultFile {
         let mut s = guard(&self.state);
         let written = written.and_then(|()| {
             if s.seen.is_some() && !matches!(s.inner, Inner::Open(_)) {
-                Err(Error::Denied(NOT_THE_SAME.into()))
+                Err(Error::Vault(VaultError::NotTheSame))
             } else {
                 Ok(())
             }
@@ -1175,7 +1180,7 @@ impl VaultFile {
         match shellglow_osbind::access(folder)? {
             Access::Private => Ok(()),
             Access::Wider => Ok(shellglow_osbind::make_private(folder, true)?),
-            Access::NotMine => Err(Error::Denied("the vault's folder belongs to a different account".into())),
+            Access::NotMine => Err(Error::Vault(VaultError::FolderOfOtherAccount)),
         }
     }
 
@@ -1203,7 +1208,7 @@ impl VaultFile {
         let kek = password_key(&stretched, &ready.bound, h)?;
         let Some(dek) = open_slot(&kek, password_slot, h)? else {
             self.guessed(false);
-            return Err(Error::Auth("that password isn't right".into()));
+            return Err(Error::Vault(VaultError::WrongPassword));
         };
         if let Err(e) = self.same_key(h, &dek) {
             self.guessed(false);
@@ -1236,14 +1241,14 @@ impl VaultFile {
     /// never deletes one), read and opened with the code. A wrong code counts as a guess.
     fn read_with_code(&self, code: &Secret) -> Result<(Parsed, Key)> {
         if !guard(&self.state).rules.allow_recovery {
-            return Err(Error::Denied("your organisation doesn't allow recovery codes".into()));
+            return Err(Error::Vault(VaultError::CodesNotAllowed));
         }
         self.may_guess()?;
         let code = recovery_bytes(code)?;
         let path = if self.path().exists() {
             self.path()
         } else {
-            self.newest_set_aside().ok_or_else(|| Error::NotFound("there is no vault to restore".into()))?
+            self.newest_set_aside().ok_or(Error::Vault(VaultError::NothingToRestore))?
         };
         // Only checks 2 and 3 apply: the old B is what is lost.
         if matches!(shellglow_osbind::access(&path)?, Access::NotMine) {
@@ -1257,11 +1262,10 @@ impl VaultFile {
         self.same_vault(h)?;
         let id = fixed::<KEY>(&h.id)?;
         let kek = crypto::derive(code.as_ref(), &id, "shellglow/vault/v1/recovery")?;
-        let recovery_slot =
-            slot(h, RECOVERY).ok_or_else(|| Error::Invalid("this vault has no recovery code".into()))?;
+        let recovery_slot = slot(h, RECOVERY).ok_or(Error::Vault(VaultError::NoRecoveryCode))?;
         let Some(dek) = open_slot(&kek, recovery_slot, h)? else {
             self.guessed(false);
-            return Err(Error::Auth(WRONG_CODE.into()));
+            return Err(Error::Vault(VaultError::WrongCode));
         };
         if let Err(e) = self.same_key(&parsed.header, &dek) {
             self.guessed(false);
@@ -1334,9 +1338,7 @@ impl VaultFile {
         if let Some(on_disk) = current
             && (on_disk.header.id != opened.header.id || on_disk.header.counter >= opened.header.counter)
         {
-            return Err(Error::Store(
-                "another copy of Shellglow changed the vault; lock it and open it again".into(),
-            ));
+            return Err(Error::Vault(VaultError::ChangedElsewhere));
         }
         let bytes = encode_file(&opened.dek, &opened.bound, &opened.header, &opened.entries)?;
         let staged = Staged::new(&self.place.folder, FILE, &bytes)?;
@@ -1380,7 +1382,7 @@ impl VaultFile {
         let _one = guard(&self.slow);
         // Never the vault this run had open: the person would be locked out until Shellglow quits.
         if guard(&self.state).seen.is_some() {
-            return Err(Error::Denied(NOT_THE_SAME.into()));
+            return Err(Error::Vault(VaultError::NotTheSame));
         }
         {
             let _w = guard(&self.writing);
@@ -1464,7 +1466,7 @@ impl VaultFile {
             crypto::stretch(password.expose().as_bytes(), &fixed::<KEY>(&header.salt)?, header.kdf)?;
         if open_slot(&password_key(&stretched, &bound, &header)?, password_slot, &header)?.is_none() {
             self.guessed(false);
-            return Err(Error::Auth("that password isn't right".into()));
+            return Err(Error::Vault(VaultError::WrongPassword));
         }
         self.guessed(true);
         Ok((header, bound, dek, pin))
@@ -1477,7 +1479,7 @@ impl VaultFile {
     pub fn new_recovery_code(&self, password: &Secret) -> Result<Secret> {
         let _one = guard(&self.slow);
         if !guard(&self.state).rules.allow_recovery {
-            return Err(Error::Denied("your organisation doesn't allow recovery codes".into()));
+            return Err(Error::Vault(VaultError::CodesNotAllowed));
         }
         let (mut header, bound, old, pin) = self.master_again(password)?;
         let pin = pin.map(|(salt, kdf, stretched)| PinKey { salt, kdf, stretched });
@@ -1490,7 +1492,7 @@ impl VaultFile {
                         .flatten()
                         .is_some_and(|d| crypto::same(d.as_ref(), old.as_ref()))
                 });
-                Some((carried.ok_or_else(|| Error::Store(ACCOUNT_NOT_CARRIED.into()))?, os.sealed.clone()))
+                Some((carried.ok_or(Error::Vault(VaultError::AccountNotCarried))?, os.sealed.clone()))
             }
             None => None,
         };
@@ -1534,7 +1536,7 @@ impl VaultFile {
         if let Some((salt, kdf, stretched)) = pin {
             let as_pin = crypto::stretch(new.expose().as_bytes(), &salt, kdf)?;
             if crypto::same(as_pin.as_ref(), stretched.as_ref()) {
-                return Err(Error::Invalid("the master password can't be the PIN".into()));
+                return Err(Error::Vault(VaultError::MasterIsPin));
             }
         }
         self.with_password(&mut header, new, &bound, &dek)?;
@@ -1563,8 +1565,8 @@ impl VaultFile {
             let Inner::Open(o) = &s.inner else { return Err(refusal(&VaultStatus::Locked)) };
             o.header.binding.clone()
         };
-        let kind = BindingKind::from_name(&binding).ok_or_else(|| Error::Unsupported(NO_BINDING.into()))?;
-        let binding = self.place.bindings.of(kind).map_err(|_| Error::Unsupported(NO_BINDING.into()))?;
+        let kind = BindingKind::from_name(&binding).ok_or(Error::Vault(VaultError::NoBinding))?;
+        let binding = self.place.bindings.of(kind).map_err(|_| Error::Vault(VaultError::NoBinding))?;
         let kek = crypto::random::<KEY>()?;
         // Sealing can take seconds (a TPM): nothing is locked meanwhile.
         let sealed = binding.seal(kek.as_ref()).map_err(|e| Error::Store(e.to_string()))?;
@@ -1661,18 +1663,18 @@ impl VaultFile {
             (s.rules, fixed::<KEY>(&o.header.salt)?, o.header.kdf, o.bound.clone(), o.header.clone())
         };
         if !rules.allow_pin {
-            return Err(Error::Denied("your organisation doesn't allow a PIN".into()));
+            return Err(Error::Vault(VaultError::PinNotAllowed));
         }
         // Never below the least anyone may choose, whatever the rules say.
         let min = pin_min(rules);
         if pin.expose().chars().count() < min {
-            return Err(Error::Invalid(format!("a PIN needs at least {min} characters")));
+            return Err(Error::Vault(VaultError::PinTooShort { least: min }));
         }
         // Never the master password: tried as one, it mustn't open the vault.
         let password_slot = slot(&header, PASSWORD).ok_or_else(crypto::changed)?;
         let as_master = crypto::stretch(pin.expose().as_bytes(), &salt, kdf)?;
         if open_slot(&password_key(&as_master, &bound, &header)?, password_slot, &header)?.is_some() {
-            return Err(Error::Invalid("the PIN can't be the master password".into()));
+            return Err(Error::Vault(VaultError::PinIsMaster));
         }
         let pin_salt = *crypto::random::<KEY>()?;
         let pin_kdf = self.profile();
@@ -1899,14 +1901,14 @@ impl VaultFile {
             let mut s = guard(&self.state);
             let alive = match &s.inner {
                 Inner::Wrapped(w) => self.pin_alive(&s, w),
-                _ => return Err(Error::Denied("the master password is needed".into())),
+                _ => return Err(Error::Vault(VaultError::PasswordNeeded)),
             };
             if !alive {
                 s.inner = Inner::Locked;
-                return Err(Error::Denied("the master password is needed".into()));
+                return Err(Error::Vault(VaultError::PasswordNeeded));
             }
             let Inner::Wrapped(w) = &s.inner else {
-                return Err(Error::Denied("the master password is needed".into()));
+                return Err(Error::Vault(VaultError::PasswordNeeded));
             };
             (w.salt, w.kdf, w.r.clone(), w.nonce, w.sealed.clone(), w.commit, w.master_at)
         };
@@ -1923,10 +1925,10 @@ impl VaultFile {
                 if w.wrong >= attempts {
                     // Wiped: R and the wrapped DEK go, and only the master password is left.
                     s.inner = Inner::Locked;
-                    return Err(Error::Auth("too many wrong PINs: use the master password".into()));
+                    return Err(Error::Vault(VaultError::PinGone));
                 }
             }
-            return Err(Error::Auth("that PIN isn't right".into()));
+            return Err(Error::Vault(VaultError::WrongPin));
         }
         self.guessed(true);
         let plain = crypto::open(&key, &nonce, &salt, &sealed)?;
@@ -1941,7 +1943,7 @@ impl VaultFile {
         let id = fixed::<KEY>(&parsed.header.id)?;
         if !crypto::same(&header_check(&bound, &id, &parsed.raw)?, &parsed.header_mac) {
             guard(&self.state).inner = Inner::Locked;
-            return Err(Error::Denied("the master password is needed".into()));
+            return Err(Error::Vault(VaultError::PasswordNeeded));
         }
         self.same_vault(&parsed.header)?;
         let entries = read_body(&dek, &parsed)?;
@@ -1952,7 +1954,7 @@ impl VaultFile {
             if matches!(s.inner, Inner::Wrapped(_)) {
                 s.inner = Inner::Locked;
             }
-            return Err(Error::Denied("the master password is needed".into()));
+            return Err(Error::Vault(VaultError::PasswordNeeded));
         }
         let pin = s.rules.allow_pin.then_some(PinKey { salt, kdf, stretched });
         if let Some(seen) = &mut s.seen {
@@ -1970,7 +1972,7 @@ impl VaultFile {
     /// the PIN is hardened, so stopping Shellglow halfway gives no extra try; after the allowed number the file
     /// goes and only the master password opens Shellglow.
     fn unlock_start_pin(&self, pin: &Secret) -> Result<()> {
-        let needed = || Error::Denied("the master password is needed".into());
+        let needed = || Error::Vault(VaultError::PasswordNeeded);
         let ready = self.inspect().map_err(|why| refusal(&why))?;
         let h = &ready.parsed.header;
         self.same_vault(h)?;
@@ -2004,9 +2006,9 @@ impl VaultFile {
             self.guessed(false);
             if file.wrong >= attempts {
                 self.forget_start();
-                return Err(Error::Auth("too many wrong PINs: use the master password".into()));
+                return Err(Error::Vault(VaultError::PinGone));
             }
-            return Err(Error::Auth("that PIN isn't right".into()));
+            return Err(Error::Vault(VaultError::WrongPin));
         }
         self.guessed(true);
         let id = fixed::<KEY>(&h.id)?;
@@ -2090,9 +2092,7 @@ impl VaultFile {
         // write over either.
         let on_disk = self.read()?;
         if on_disk.header.id != header.id || on_disk.header.counter >= header.counter {
-            return Err(Error::Store(
-                "another copy of Shellglow changed the vault; lock it and open it again".into(),
-            ));
+            return Err(Error::Vault(VaultError::ChangedElsewhere));
         }
         write_atomic(&self.place.folder, FILE, &bytes)?;
         let mut s = guard(&self.state);
@@ -2150,7 +2150,7 @@ fn encode_file(
     entries: &BTreeMap<String, Secret>,
 ) -> Result<Vec<u8>> {
     if u32::try_from(entries.len()).map_or(true, |n| n > MOST_ENTRIES) {
-        return Err(Error::Store("the vault would hold more passwords than it can read back".into()));
+        return Err(Error::Vault(VaultError::TooManyPasswords));
     }
     let raw = serde_json::to_vec(header)?;
     let len = length(&raw)?;
@@ -2168,7 +2168,7 @@ fn encode_file(
         bytes.extend_from_slice(part);
     }
     if u64::try_from(bytes.len()).map_or(true, |n| n > MOST_BYTES) {
-        return Err(Error::Store("the vault would be larger than it can read back".into()));
+        return Err(Error::Vault(VaultError::TooLarge));
     }
     Ok(bytes)
 }

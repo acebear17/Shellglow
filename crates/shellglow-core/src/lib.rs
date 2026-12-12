@@ -40,6 +40,7 @@ pub mod tunnel;
 pub mod update;
 pub mod vnc;
 pub mod wiped;
+pub mod words;
 pub mod workspace;
 
 pub use error::{Error, Result};

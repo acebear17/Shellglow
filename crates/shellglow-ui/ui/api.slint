@@ -26,7 +26,8 @@ export struct SnippetRow { id: string, title: string, detail: string, package: s
 export struct KeyRow { id: string, title: string, detail: string, public: string }
 export struct PlainRow { id: string, title: string, detail: string, on: bool, icon: string }
 // An AI program on this computer. busy: connecting or disconnecting right now.
-export struct AssistantRow { id: string, title: string, detail: string, on: bool, busy: bool }
+// lasting: what it is busy with can't be taken back (disconnecting a program policy leaves out).
+export struct AssistantRow { id: string, title: string, detail: string, on: bool, busy: bool, lasting: bool }
 export struct ResultRow { host: string, text: string, ok: bool, running: bool }
 export struct PaletteRow { id: string, title: string, detail: string, icon: string }
 // A line of Settings' menu (ADR 0033): a group's heading, which is only words, or a page by its number.
@@ -484,6 +485,9 @@ export global Api {
     in property <[AssistantRow]> assistants;
     in property <[AssistantRow]> ai-addable;
     in-out property <bool> ai-add-open;
+    // Policy allows programs set up by hand, with the command; and whether it leaves out any program at all.
+    in property <bool> ai-keyless: true;
+    in property <bool> ai-limited;
     // Whom a rule is for: every program, then each one.
     in property <[string]> program-names;
     // Commands allowed for good.
@@ -1217,6 +1221,8 @@ export global Words {
         if (id == "fail-auth") { return @tr("Sign-in failed. {}", a); }
         if (id == "fail-connect") { return @tr("Couldn't connect. {}", a); }
         if (id == "not-answering") { return @tr("{} isn't answering: too many requests are still waiting for an answer", a); }
+        if (id == "left-beside") { return @tr("Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}", a); }
+        if (id == "left-partial") { return @tr("A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}", a); }
         if (id == "fail-denied") { return @tr("Not allowed. {}", a); }
         if (id == "fail") { return @tr("That didn't work. {}", a); }
         if (id == "update-restart") { return @tr("Shellglow was updated. Restart Windows to finish replacing the files that were in use."); }

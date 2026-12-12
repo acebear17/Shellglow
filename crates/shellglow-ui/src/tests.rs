@@ -1673,14 +1673,14 @@ fn a_password_manager_s_dialog_waits_for_what_is_typed_in_a_terminal() {
 
 #[test]
 fn a_new_recovery_code_that_can_t_carry_the_account_says_so_in_the_person_s_words() {
-    use shellglow_core::error::Error;
-    use shellglow_core::secrets::vaultfile::ACCOUNT_NOT_CARRIED;
+    use shellglow_core::error::{Error, VaultError};
     let w = world();
     let ui = &w.ui;
-    let e = Error::Store(ACCOUNT_NOT_CARRIED.into());
+    let e = Error::Vault(VaultError::AccountNotCarried);
     let said = ui.vault_problem(&e);
     assert_eq!(said, ui.say("vault-account-not-carried", "", ""));
-    assert_ne!(said, ui.explain(&e));
+    // Said the same wherever it ends up.
+    assert_eq!(said, ui.explain(&e));
     assert!(said.contains("recovery code"), "{said}");
 }
 
@@ -2298,6 +2298,83 @@ fn a_server_that_owes_too_many_answers_is_said_by_the_window() {
 }
 
 #[test]
+fn what_was_left_beside_a_cancelled_download_is_said_by_the_window() {
+    let w = world();
+    let warning = format!("{}/home/ana/report.displaced-01234567", shellglow_core::engine::LEFT_BESIDE);
+    let said = "Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at /home/ana/report.displaced-01234567";
+    assert_eq!(w.ui.warning_words(&warning), said);
+    // As the engine's own toast, it is shown in those words.
+    w.ui.event(shellglow_core::engine::Event::Toast(shellglow_core::engine::Toast::Warning(warning)));
+    assert!(w.ui.api().get_toasts().iter().any(|t| t.text == said));
+    // Other warnings are kept as they were said.
+    assert_eq!(w.ui.warning_words("web-01: it was refused"), "web-01: it was refused");
+    for language in ["de", "fr", "pt_PT"] {
+        let catalogue =
+            format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
+        let catalogue = std::fs::read_to_string(catalogue).unwrap().replace("\r\n", "\n");
+        let entry = "msgid \"Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}\"\nmsgstr \"";
+        let translated = catalogue.split_once(entry).expect(language).1;
+        assert!(
+            !translated.starts_with('"') && translated.lines().next().unwrap().contains("{}"),
+            "{language}"
+        );
+    }
+}
+
+#[test]
+fn where_something_was_left_is_said_until_the_person_closes_it() {
+    use shellglow_core::engine::{Event, LEFT_BESIDE, LEFT_PARTIAL, Toast};
+    let w = world();
+    let ui = &w.ui;
+    let folder = std::env::temp_dir().join(format!("shellglow-left-{}", std::process::id()));
+    let beside = folder.join("report.displaced-01234567").display().to_string();
+    let partial = folder.join("report").display().to_string();
+    let stayed = format!(
+        "A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {partial}"
+    );
+    assert_eq!(ui.warning_words(&format!("{LEFT_PARTIAL}{partial}")), stayed);
+    ui.event(Event::Toast(Toast::Warning(format!("{LEFT_BESIDE}{beside}"))));
+    ui.event(Event::Toast(Toast::Warning(format!("{LEFT_PARTIAL}{partial}"))));
+    // Others that come after make no room for themselves by pushing these out,
+    for n in 0..5 {
+        ui.toast(&format!("passing {n}"), 0);
+    }
+    let shown = || ui.api().get_toasts().iter().collect::<Vec<_>>();
+    let kept = || shown().into_iter().filter(|t| t.action == "Open folder").collect::<Vec<_>>();
+    assert_eq!((shown().len(), kept().len()), (6, 2));
+    // nor does time: whoever was away for an hour still finds both, with the place in each. Coming back to
+    // a window that was locked starts no time for them either.
+    ui.time_toasts();
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(3600));
+    assert_eq!(shown().len(), 2, "the others went by themselves");
+    assert!(kept().iter().any(|t| t.text == stayed));
+    assert!(kept().iter().any(|t| t.text.ends_with(&beside)));
+    // The button opens the folder; a folder that isn't there is said, and the place stays on show.
+    let first = kept().remove(0).id;
+    ui.toast_action(first);
+    assert_eq!(kept().len(), 2);
+    assert_eq!(shown().len(), 3, "why the folder didn't open");
+    // Only closing it takes it away.
+    ui.close_toast(first);
+    assert_eq!(kept().len(), 1);
+    // A warning that names no place goes by itself as before.
+    ui.event(Event::Toast(Toast::Warning("web-01: it was refused".into())));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(3600));
+    assert_eq!((shown().len(), kept().len()), (1, 1));
+    for language in ["de", "fr", "pt_PT"] {
+        let catalogue =
+            format!("{}/../../i18n/{language}/LC_MESSAGES/shellglow-ui.po", env!("CARGO_MANIFEST_DIR"));
+        let catalogue = std::fs::read_to_string(catalogue).unwrap().replace("\r\n", "\n");
+        let entry = "msgid \"A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}\"\nmsgstr \"";
+        let translated = catalogue.split_once(entry).expect(language).1;
+        assert!(
+            !translated.starts_with('"') && translated.lines().next().unwrap().contains("{}"),
+            "{language}"
+        );
+    }
+}
+
+#[test]
 fn a_pane_becomes_a_tab_and_a_tab_goes_back_beside_another() {
     let w = world();
     let ui = &w.ui;
@@ -2906,6 +2983,44 @@ fn a_program_connecting_while_the_ai_access_page_is_open_shows_there_without_lea
     ui.core.connect_program("codex", "Codex").unwrap();
     ui.ai_live();
     assert_eq!(detail(), "Connected");
+}
+
+#[test]
+fn programs_policy_leaves_out_are_not_offered_but_one_connected_can_still_be_disconnected() {
+    let w = world();
+    let ui = &w.ui;
+    let row = |id: &str, on: bool| crate::AssistantRow {
+        id: id.into(),
+        title: id.into(),
+        on,
+        ..Default::default()
+    };
+    let rows = || vec![row("codex", false), row("cursor", false), row("windsurf", true)];
+    let ids = |m: slint::ModelRc<crate::AssistantRow>| m.iter().map(|r| r.id.to_string()).collect::<Vec<_>>();
+    ui.show_assistants(rows());
+    assert_eq!(ids(ui.api().get_ai_addable()), ["codex", "cursor"]);
+    assert!(ui.api().get_ai_keyless() && !ui.api().get_ai_limited());
+    let only = shellglow_policy::Value::List(vec!["codex".into()]);
+    ui.core.change_setting("ai_access.allowed_programs", only).unwrap();
+    ui.show_assistants(rows());
+    assert_eq!(ids(ui.api().get_ai_addable()), ["codex"]);
+    assert_eq!(ids(ui.api().get_assistants()), ["windsurf"]);
+    // Without `other`, the command for a program set up by hand isn't offered either.
+    assert!(!ui.api().get_ai_keyless() && ui.api().get_ai_limited());
+    // Disconnecting one it leaves out can't be taken back, since connecting it again would be refused: Cancel is
+    // greyed out and pressing it changes nothing. Disconnecting one it allows still can be.
+    for (id, lasting) in [("windsurf", true), ("codex", false)] {
+        let cancel = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        ui.state.borrow_mut().ai_working.insert(id.into(), (false, cancel.clone()));
+        ui.show_assistants(vec![row(id, true)]);
+        // The page works the row out again from what is under way.
+        ui.api().set_page("ai".into());
+        ui.ai_live();
+        assert_eq!(ui.api().get_assistants().row_data(0).map(|r| (r.busy, r.lasting)), Some((true, lasting)));
+        ui.ai_connect(id, false);
+        assert_eq!(cancel.load(std::sync::atomic::Ordering::SeqCst), !lasting, "{id}");
+        ui.state.borrow_mut().ai_working.remove(id);
+    }
 }
 
 #[test]

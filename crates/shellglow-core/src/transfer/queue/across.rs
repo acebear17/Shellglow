@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Destinations held against other Shellglow processes of this account: an OS lock on an empty file for each,
 //! in one folder. The system lets a lock go when its process ends, however it ends. Nothing here waits, and
-//! where files can't be made or locked the claim is left to this process alone.
+//! where files can't be made or locked the claim is left to this process alone. A lock file that is replaced
+//! as it is taken is another process at work there, so the destination counts as held by it.
 
 use sha2::{Digest, Sha256};
 use std::fs::{File, OpenOptions, TryLockError};
@@ -38,17 +39,28 @@ fn hold_with(
     if !prepared(folder) {
         return Ok(None);
     }
+    // Whether another process was seen at this very name: it holds the lock, or a lock was taken here on a file
+    // that no longer had the name, because someone let go of it or put another in its place in that moment.
+    let mut elsewhere = false;
     for _ in 0..TRIES {
+        // A file that can't be opened says nothing of anyone else.
         let Ok(file) = open(&at) else { continue };
         match lock(&file) {
             Ok(()) if still_named(&file, &at) => return Ok(Some(Held { file: Some(file), path: at })),
-            Ok(()) => {}
-            Err(TryLockError::WouldBlock) => return Err(Elsewhere),
-            // Not held, so nothing of whoever holds the name is removed: this one just goes without.
-            Err(TryLockError::Error(_)) => return Ok(None),
+            Ok(()) => elsewhere = true,
+            Err(TryLockError::WouldBlock) => {
+                elsewhere = true;
+                break;
+            }
+            // Not held, so nothing of whoever holds the name is removed, and trying again would say no more.
+            Err(TryLockError::Error(_)) => break,
         }
     }
-    Ok(None)
+    // The one place that says how it went without the lock. Another process seen even once is busy with this
+    // name, and going on alone here could have both write the file: refused, whatever the other tries came to,
+    // a lock that then failed for another reason among them. Only with no sign of anyone else is the
+    // destination left to this process alone.
+    if elsewhere { Err(Elsewhere) } else { Ok(None) }
 }
 
 /// The folder exists and is this account's alone, so no other account can hold a lock there. One that is not,
@@ -138,5 +150,76 @@ mod tests {
         assert!(hold(&folder, "place", "/f").is_err());
         drop(held);
         assert_eq!(std::fs::read_dir(&folder).unwrap().count(), 0);
+    }
+
+    /// Where the lock file of the destination these tests hold is, with nothing there.
+    #[cfg(unix)]
+    fn lock_file(folder: &Path) -> PathBuf {
+        let held = hold(folder, "place", "/f").ok().flatten().unwrap();
+        held.path.clone()
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_file_replaced_at_every_try_is_another_process_at_work() {
+        let dir = crate::transfer::testing::TempDir::new();
+        let folder = PathBuf::from(dir.path());
+        let at = lock_file(&folder);
+        let tries = std::cell::Cell::new(0);
+        // Each time the lock is taken, another file has the name already.
+        let churn = |file: &File| {
+            tries.set(tries.get() + 1);
+            file.try_lock()?;
+            std::fs::remove_file(&at).unwrap();
+            File::create(&at).unwrap();
+            Ok(())
+        };
+        assert!(matches!(hold_with(&folder, "place", "/f", churn), Err(Elsewhere)));
+        assert_eq!(tries.get(), TRIES);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn one_replaced_lock_file_among_tries_that_could_not_open_is_still_another_process() {
+        let dir = crate::transfer::testing::TempDir::new();
+        let folder = PathBuf::from(dir.path());
+        let at = lock_file(&folder);
+        let tries = std::cell::Cell::new(0);
+        // Replaced once, by what can't be opened as a file: every later try fails to open.
+        let once = |file: &File| {
+            tries.set(tries.get() + 1);
+            file.try_lock()?;
+            std::fs::remove_file(&at).unwrap();
+            std::fs::create_dir(&at).unwrap();
+            Ok(())
+        };
+        assert!(matches!(hold_with(&folder, "place", "/f", once), Err(Elsewhere)));
+        assert_eq!(tries.get(), 1);
+        // Never opened at all, nothing says anyone else is there: this process goes on alone.
+        let never = |_: &File| unreachable!("nothing could be opened");
+        assert!(matches!(hold_with(&folder, "place", "/f", never), Ok(None)));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_lock_that_fails_after_the_lock_file_was_seen_replaced_is_still_another_process() {
+        let dir = crate::transfer::testing::TempDir::new();
+        let folder = PathBuf::from(dir.path());
+        let at = lock_file(&folder);
+        let tries = std::cell::Cell::new(0);
+        // Replaced as the lock is first taken; the next try can't lock at all, for a reason of its own.
+        let then_broken = |file: &File| {
+            tries.set(tries.get() + 1);
+            if tries.get() > 1 {
+                return Err(TryLockError::Error(io::Error::other("no locks here")));
+            }
+            file.try_lock()?;
+            std::fs::remove_file(&at).unwrap();
+            File::create(&at).unwrap();
+            Ok(())
+        };
+        // Going on alone would have both write: the other process was seen, so the destination is refused.
+        assert!(matches!(hold_with(&folder, "place", "/f", then_broken), Err(Elsewhere)));
+        assert_eq!(tries.get(), 2);
     }
 }

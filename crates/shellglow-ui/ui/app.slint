@@ -44,7 +44,7 @@ component RailItem inherits Rectangle {
         if (self.hot && !root.wide) { root.shown = Tip.show(root.text, root.absolute-position.x + root.width / 2, root.absolute-position.y, root.height); }
         else { Tip.hide(root.shown); }
     }
-    if f.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r2; }
+    if f.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r2; }
     Icon { x: 11px; source: root.icon; tone: root.on ? Theme.accent : Theme.soft; size: 17px * Theme.scale; }
     if root.wide : Label { x: 40px * Theme.scale; width: parent.width - self.x - 8px * Theme.scale; text: root.text; color: root.on ? Theme.text : Theme.soft; font-weight: root.on ? 600 : 500; }
     if root.badge > 0 : Rectangle { width: 18px * Theme.scale; height: self.width; x: parent.width - self.width - 8px; border-radius: self.width / 2; background: Theme.accent; Label { width: 100%; text: root.badge; font-size: Theme.t-small - 1.5px; color: Theme.on-accent; horizontal-alignment: center; } }
@@ -158,10 +158,10 @@ component Tab inherits Rectangle {
         }
         double-clicked => { Api.menu-pick("rename-tab"); }
     }
-    Rectangle { x: 10px * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state < 0 ? Theme.faint : Dot.tone(root.data.state); }
+    Rectangle { x: Theme.s-wide * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state < 0 ? Theme.faint : Dot.tone(root.data.state); }
     // Sessions an AI program used carry its mark until they close (ADR 0003 #4).
     if root.data.ai-used : Icon {
-        x: 24px * Theme.scale;
+        x: Theme.s5 * Theme.scale;
         source: Icons.ai;
         tone: Theme.accent;
         accessible-role: image;
@@ -170,7 +170,7 @@ component Tab inherits Rectangle {
     Label { x: (root.data.ai-used ? 44px : 26px) * Theme.scale; width: max(0px, parent.width - (parent.width > 84px * Theme.scale ? 58px : 32px) * Theme.scale - (root.data.ai-used ? 18px : 0px) * Theme.scale); text: root.data.panes > 1 ? root.data.title + "  +" + (root.data.panes - 1) : root.data.title; color: root.data.active ? Theme.text : Theme.soft; font-weight: root.data.unseen ? 700 : 500; }
     if root.data.unseen : Rectangle { x: parent.width - 40px * Theme.scale; width: 7px * Theme.scale; height: self.width; border-radius: self.width / 2; background: Theme.accent; }
     if (t.has-hover || root.data.active) && root.width > 84px * Theme.scale : IconButton { size: 22px * Theme.scale; x: parent.width - self.width - 6px * Theme.scale; icon: Icons.close; tip: @tr("Close tab"); clicked => { Api.close-tab(root.data.id); } }
-    if root.front : Rectangle { y: parent.height - 2px; height: 2px; x: 8px; width: parent.width - 16px; background: Theme.accent; border-radius: 1px; }
+    if root.front : Rectangle { y: parent.height - 2px; height: 2px; x: Theme.s2; width: parent.width - 16px; background: Theme.accent; border-radius: 1px; }
 }
 
 component Overlays inherits Rectangle {
@@ -199,7 +199,7 @@ component Overlays inherits Rectangle {
             y: max(0px, min(Api.menu-y, root.height - self.height - 8px));
             border-radius: Theme.r2;
             background: Theme.raised;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             clip: true;
             Flickable {
@@ -208,10 +208,10 @@ component Overlays inherits Rectangle {
               VerticalLayout {
                 width: parent.width;
                 height: parent.height;
-                padding: 5px;
+                padding: Theme.s-narrow;
                 alignment: start;
                 for m[i] in Api.menu : Rectangle {
-                    height: 32px * Theme.scale;
+                    height: Theme.h2;
                     border-radius: Theme.r1;
                     background: mt.pressed ? Theme.press : mt.has-hover || chooser.at == i ? Theme.hover : transparent;
                     accessible-role: button;
@@ -246,7 +246,7 @@ component Overlays inherits Rectangle {
             height: shown.preferred-height + 2 * Theme.s3;
             border-radius: Theme.r1;
             background: Theme.ground;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             shown := Label {
                 x: Theme.s3;
@@ -296,7 +296,7 @@ component Overlays inherits Rectangle {
             two := Text { visible: false; text: "0\n0"; font-family: Theme.mono; font-size: Theme.t-body; }
             ten := Text { visible: false; text: "0000000000"; font-family: Theme.mono; font-size: Theme.t-body; }
             Rectangle {
-                x: 2px; y: 2px;
+                x: Theme.s-hair; y: Theme.s-hair;
                 width: box.gutter;
                 height: parent.height - 4px;
                 clip: true;
@@ -315,7 +315,7 @@ component Overlays inherits Rectangle {
             }
             page := Flickable {
                 x: box.gutter + 4px;
-                y: 2px;
+                y: Theme.s-hair;
                 width: parent.width - self.x - 4px;
                 height: parent.height - 4px;
                 content-width: max(self.width, (Api.paste-wide + 4) * box.letter);
@@ -333,7 +333,7 @@ component Overlays inherits Rectangle {
                 }
                 input := TextInput {
                     x: 0;
-                    y: 7px;
+                    y: Theme.s-close;
                     width: page.content-width;
                     height: page.content-height - 7px;
                     single-line: false;
@@ -365,8 +365,8 @@ component Overlays inherits Rectangle {
         if Api.paste-gone || Api.paste-care : HorizontalLayout {
             spacing: Theme.s4;
             alignment: start;
-            if Api.paste-gone : HorizontalLayout { spacing: 7px; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.bad; } } Label { text: @tr("May not be undone"); font-size: Theme.t-small; color: Theme.soft; } }
-            if Api.paste-care : HorizontalLayout { spacing: 7px; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.warn; } } Label { text: @tr("Changes the system"); font-size: Theme.t-small; color: Theme.soft; } }
+            if Api.paste-gone : HorizontalLayout { spacing: Theme.s-close; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.bad; } } Label { text: @tr("May not be undone"); font-size: Theme.t-small; color: Theme.soft; } }
+            if Api.paste-care : HorizontalLayout { spacing: Theme.s-close; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.warn; } } Label { text: @tr("Changes the system"); font-size: Theme.t-small; color: Theme.soft; } }
         }
         HorizontalLayout {
             spacing: Theme.s2;
@@ -391,7 +391,7 @@ component Overlays inherits Rectangle {
         changed step => { self.take-keyboard(); }
         dismissed => { Api.update-close(); }
         if !working : VerticalLayout {
-            spacing: 2px;
+            spacing: Theme.s-hair;
             Label { text: @tr("Shellglow {} is available", Api.update-version); font-weight: 600; wrap: word-wrap; }
             Label { text: @tr("You have {}.", Api.update-current); color: Theme.soft; wrap: word-wrap; }
         }
@@ -400,7 +400,7 @@ component Overlays inherits Rectangle {
             height: min(notes.preferred-height + 2 * Theme.s3, max(120px * Theme.scale, root.height - 380px * Theme.scale));
             border-radius: Theme.r1;
             background: Theme.ground;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             clip: true;
             Flickable {
@@ -411,7 +411,7 @@ component Overlays inherits Rectangle {
                     width: parent.width - 2 * Theme.s3;
                     spacing: 3px;
                     for l in Api.update-notes : HorizontalLayout {
-                        spacing: 6px;
+                        spacing: Theme.s-snug;
                         if l.kind == 2 : Label { text: "•"; color: Theme.faint; }
                         Label {
                             text: l.text;
@@ -510,21 +510,21 @@ component Overlays inherits Rectangle {
         y: root.height - self.preferred-height - 20px;
         width: min(360px * Theme.scale, root.width - 40px);
         height: self.preferred-height;
-        spacing: 8px;
+        spacing: Theme.s2;
         for t in Api.toasts : Rectangle {
             height: max(44px * Theme.scale, tx.preferred-height + 20px);
             border-radius: Theme.r2;
             background: Theme.raised;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             accessible-role: text;
             accessible-label: t.text;
             accessible-live-region: polite;
             Rectangle { x: 0; width: 4px; background: t.kind == 2 ? Theme.bad : t.kind == 1 ? Theme.warn : Theme.good; }
             HorizontalLayout {
-                padding-left: 16px;
-                padding-right: 6px;
-                spacing: 8px;
+                padding-left: Theme.s4;
+                padding-right: Theme.s-snug;
+                spacing: Theme.s2;
                 tx := Label { text: t.text; wrap: word-wrap; horizontal-stretch: 1; }
                 if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { Api.toast-action(t.id); } } }
                 VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { Api.toast-close(t.id); } } }
@@ -574,7 +574,7 @@ component UpdatePill inherits Hit {
     width: self.roomy ? pill-text.preferred-width + 36px * Theme.scale : 32px * Theme.scale;
     border-radius: self.height / 2;
     background: root.down ? Theme.press : root.hot ? Theme.hover : Theme.accent.with-alpha(0.14);
-    border-width: 1px;
+    border-width: Theme.edge;
     border-color: Theme.accent.with-alpha(0.6);
     clicked => { Api.update-show(); }
     // Only an arrow on a narrow window: the words come as a tip.
@@ -640,7 +640,7 @@ component LockBar inherits Rectangle {
     x: 0;
     y: 0;
     width: 100%;
-    height: 44px * Theme.scale;
+    height: Theme.h4;
     Grip { }
     HorizontalLayout { alignment: end; WindowButtons { } }
 }
@@ -675,7 +675,7 @@ component Strip inherits Flickable {
         }
     }
     for t[i] in Api.tabs : Tab { data: t; index: i; count: Api.tabs.length; height: root.height; slot: root.slot; }
-    if Api.drop-at >= 0 : Rectangle { x: Api.drop-at * root.slot + 8px; y: 2px; width: 3px; height: root.height - 4px; border-radius: 1.5px; background: Theme.accent; }
+    if Api.drop-at >= 0 : Rectangle { x: Api.drop-at * root.slot + 8px; y: Theme.s-hair; width: 3px; height: root.height - 4px; border-radius: 1.5px; background: Theme.accent; }
     if root.adding && Api.drag-from < 0 && Api.drop-at < 0 : IconButton { x: Api.tabs.length * root.slot; size: 32px * Theme.scale; icon: Icons.plus; tip: @tr("New tab"); clicked => { Api.new-tab(); } }
 }
 
@@ -714,14 +714,14 @@ export component TabWindow inherits Window {
         VerticalLayout {
             Rectangle {
                 visible: !Api.locked;
-                height: 44px * Theme.scale;
+                height: Theme.h4;
                 background: Theme.panel;
                 Grip { }
-                Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                Rectangle { y: parent.height - 1px; height: Theme.edge; background: Theme.line; }
                 HorizontalLayout {
                     HorizontalLayout {
-                        padding: 6px;
-                        padding-left: 8px;
+                        padding: Theme.s-snug;
+                        padding-left: Theme.s2;
                         Strip { horizontal-stretch: 1; }
                     }
                     WindowButtons { }
@@ -854,14 +854,14 @@ export component App inherits Window {
                 property <bool> wide: Api.rail-open && Api.win-width >= 900px * Theme.scale;
                 width: self.wide ? Theme.rail : 54px * Theme.scale;
                 background: Theme.panel;
-                Rectangle { x: parent.width - 1px; width: 1px; background: Theme.line; }
+                Rectangle { x: parent.width - 1px; width: Theme.edge; background: Theme.line; }
                 VerticalLayout {
                     padding: Theme.s2;
-                    spacing: 2px;
+                    spacing: Theme.s-hair;
                     Rectangle {
                         height: 48px * Theme.scale;
                         logo-grip := Grip { clicked => { if (!self.gone) { Api.rail-open = !Api.rail-open; } } }
-                        Image { x: 4px; width: 28px * Theme.scale; height: 28px * Theme.scale; source: Api.company-logo.width > 0 ? Api.company-logo : Icons.logo; }
+                        Image { x: Theme.s1; width: Theme.h1; height: Theme.h1; source: Api.company-logo.width > 0 ? Api.company-logo : Icons.logo; }
                         if rail.wide : Label { x: 42px * Theme.scale; width: parent.width - self.x; text: Api.company != "" ? Api.company : "Shellglow"; font-size: Theme.t-strong + 2px; font-weight: 700; letter-spacing: -0.2px; }
                     }
                     Flickable {
@@ -872,7 +872,7 @@ export component App inherits Window {
                     mid := VerticalLayout {
                     width: parent.width;
                     height: parent.height;
-                    spacing: 2px;
+                    spacing: Theme.s-hair;
                     alignment: start;
                     RailItem { page: "hosts"; icon: Icons.hosts; text: @tr("Hosts"); }
                     RailItem { page: "terminal"; icon: Icons.terminal; text: @tr("Terminals"); badge: Api.terminals; }
@@ -886,7 +886,7 @@ export component App inherits Window {
                     if Api.workspaces.length > 0 && rail.wide : Label { height: 30px; text: "   " + @tr("Workspaces"); font-size: Theme.t-small; color: Theme.faint; font-weight: 600; }
                     if rail.wide : VerticalLayout {
                         for w in Api.workspaces : Rectangle {
-                            height: 32px * Theme.scale;
+                            height: Theme.h2;
                             border-radius: Theme.r1;
                             background: wt.has-hover || wf.has-focus ? Theme.hover : transparent;
                             accessible-role: button;
@@ -894,8 +894,8 @@ export component App inherits Window {
                             accessible-action-default => { Api.workspace-open(w.id); }
                             wf := FocusScope { width: 0px; x: 0; key-pressed(e) => { if (e.text == " " || e.text == "\n") { Api.workspace-open(w.id); return accept; } if (e.text == Key.Delete) { Api.workspace-remove(w.id); return accept; } reject } }
                             wt := TouchArea { clicked => { Api.workspace-open(w.id); } }
-                            if wf.has-focus : Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: Theme.r1; }
-                            Icon { x: 12px; source: Icons.grid; tone: Theme.faint; size: 14px * Theme.scale; }
+                            if wf.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
+                            Icon { x: Theme.s3; source: Icons.grid; tone: Theme.faint; size: 14px * Theme.scale; }
                             Label { x: 40px * Theme.scale; width: parent.width - self.x - 34px * Theme.scale; text: w.title; color: Theme.soft; }
                             if wt.has-hover : IconButton { size: 24px * Theme.scale; x: parent.width - self.width - 4px; icon: Icons.close; tip: @tr("Remove"); clicked => { Api.workspace-remove(w.id); } }
                         }
@@ -909,15 +909,15 @@ export component App inherits Window {
             VerticalLayout {
                 // Tabs and the palette
                 Rectangle {
-                    height: 44px * Theme.scale;
+                    height: Theme.h4;
                     background: Theme.panel;
                     Grip { }
-                    Rectangle { y: parent.height - 1px; height: 1px; background: Theme.line; }
+                    Rectangle { y: parent.height - 1px; height: Theme.edge; background: Theme.line; }
                     HorizontalLayout {
                       HorizontalLayout {
-                        padding: 6px;
-                        padding-left: 8px;
-                        spacing: 4px;
+                        padding: Theme.s-snug;
+                        padding-left: Theme.s2;
+                        spacing: Theme.s1;
                         Strip { horizontal-stretch: 1; adding: true; }
                         if Api.update-pill || Api.update-step == 3 || Api.update-step == 5 || Api.update-step == 7 : UpdatePill { }
                         // Help on what is in view: here, or with F1 anywhere.
@@ -927,7 +927,7 @@ export component App inherits Window {
                             property <bool> roomy: self.width > 150px * Theme.scale;
                             border-radius: Theme.r1;
                             background: pt.has-hover ? Theme.hover : Theme.ground;
-                            border-width: 1px;
+                            border-width: Theme.edge;
                             border-color: Theme.line;
                             accessible-role: button;
                             accessible-label: @tr("Command palette");
@@ -991,13 +991,13 @@ export component App inherits Window {
             x: (parent.width - self.width) / 2;
             border-radius: Theme.r3;
             background: Theme.panel;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             clip: true;
             TouchArea { }
             VerticalLayout {
-                padding: 10px;
-                spacing: 6px;
+                padding: Theme.s-wide;
+                spacing: Theme.s-snug;
                 pf := Field {
                     icon: Icons.search;
                     placeholder: @tr("A host, a page, a snippet, or ssh user@host");
@@ -1039,7 +1039,7 @@ export component App inherits Window {
                         accessible-item-selectable: true;
                         accessible-action-default => { Api.palette-run(i); }
                         pa := TouchArea { clicked => { Api.palette-run(i); } }
-                        Icon { x: 12px; source: Icons.named(p.icon); tone: i == Api.palette-index ? Theme.accent : Theme.soft; }
+                        Icon { x: Theme.s3; source: Icons.named(p.icon); tone: i == Api.palette-index ? Theme.accent : Theme.soft; }
                         Label { x: 22px + 20px * Theme.scale; width: max(0px, parent.width * 0.55 - self.x - 8px * Theme.scale); text: p.title; font-weight: 500; }
                         Label { x: parent.width * 0.55; width: parent.width * 0.45 - 14px; text: p.detail; color: Theme.soft; font-size: Theme.t-small; horizontal-alignment: right; }
                     }
@@ -1062,7 +1062,7 @@ export component App inherits Window {
             content-height: Api.import-sources.length * 54px * Theme.scale;
             VerticalLayout {
                 alignment: start;
-                spacing: 2px;
+                spacing: Theme.s-hair;
                 for r in Api.import-sources : Line { icon: Icons.named(r.icon); title: r.title; detail: r.detail; clicked => { Api.import-pick(r.id); } }
             }
         }
@@ -1072,7 +1072,7 @@ export component App inherits Window {
             content-height: Api.import-rows.length * 54px * Theme.scale;
             VerticalLayout {
                 alignment: start;
-                spacing: 2px;
+                spacing: Theme.s-hair;
                 for r in Api.import-rows : Line { plain: true; accessible-role: list-item; icon: Icons.named(r.icon); icon-tone: r.on ? Theme.accent : Theme.faint; title: r.title; detail: r.detail; }
             }
         }
@@ -1081,7 +1081,7 @@ export component App inherits Window {
             content-height: notes.preferred-height;
             notes := VerticalLayout {
                 alignment: start;
-                spacing: 4px;
+                spacing: Theme.s1;
                 for w in Api.import-warnings : Label { text: w; wrap: word-wrap; font-size: Theme.t-small; color: Theme.warn; }
             }
         }
@@ -1266,7 +1266,7 @@ export component App inherits Window {
             height: command.preferred-height + 2 * Theme.s3;
             border-radius: Theme.r1;
             background: Theme.ground;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             accessible-role: text;
             accessible-label: @tr("Command");
@@ -1315,18 +1315,18 @@ export component App inherits Window {
             height: clamp(Api.reservations.length * 40px * Theme.scale + 8px, 48px * Theme.scale, 280px * Theme.scale);
             border-radius: Theme.r1;
             background: Theme.ground;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Theme.line;
             clip: true;
-            if Api.reservations.length == 0 : Label { x: 12px; text: @tr("None yet."); color: Theme.soft; }
+            if Api.reservations.length == 0 : Label { x: Theme.s3; text: @tr("None yet."); color: Theme.soft; }
             Flickable {
                 content-height: Api.reservations.length * 40px * Theme.scale + 8px;
                 VerticalLayout {
                     alignment: start;
-                    padding: 4px;
+                    padding: Theme.s1;
                     for r in Api.reservations : HorizontalLayout {
                         height: 40px * Theme.scale;
-                        padding-left: 10px;
+                        padding-left: Theme.s-wide;
                         spacing: Theme.s3;
                         Label { width: 200px * Theme.scale; text: r.title; font-family: Theme.mono; vertical-alignment: center; }
                         Label { horizontal-stretch: 1; text: r.detail; font-family: Theme.mono; vertical-alignment: center; }
@@ -1353,8 +1353,9 @@ export component App inherits Window {
         dismissed => { Api.ai-add-open = false; }
         Label { text: @tr("Each program gets a key of its own, so it can have rules of its own."); color: Theme.soft; wrap: word-wrap; }
         VerticalLayout {
-            spacing: 4px;
+            spacing: Theme.s1;
             if Api.ai-addable.length == 0 : Label { text: @tr("No other AI program was found on this computer."); color: Theme.faint; font-size: Theme.t-small; wrap: word-wrap; }
+            if Api.ai-limited : Label { text: @tr("Your organisation allows only some AI programs, so others aren't offered."); color: Theme.faint; font-size: Theme.t-small; wrap: word-wrap; }
             for p in Api.ai-addable : Line { plain: true; accessible-role: list-item; wrap: true;
                 icon: Icons.ai;
                 icon-tone: Theme.soft;
@@ -1384,7 +1385,7 @@ export component App inherits Window {
                     clicked => { Api.ai-add-open = false; Api.web-toggle(true); }
                 }
             }
-            Line { plain: true; accessible-role: list-item; wrap: true;
+            if Api.ai-keyless : Line { plain: true; accessible-role: list-item; wrap: true;
                 icon: Icons.copy;
                 icon-tone: Theme.soft;
                 title: @tr("Another program");
@@ -1438,7 +1439,7 @@ export component App inherits Window {
             height: 54px * Theme.scale;
             border-radius: Theme.r2;
             background: Theme.ground;
-            border-width: 1px;
+            border-width: Theme.edge;
             border-color: Api.record-listening ? Theme.accent : Theme.line;
             Label {
                 text: Api.recorded != "" ? Api.recorded : @tr("Waiting for keys…");
@@ -1478,7 +1479,7 @@ export component App inherits Window {
         card-width: 480px * Theme.scale;
         dismissed => { Api.answer(Api.ask.id, 3); }
         if Api.ask.text != "" : Label { text: Api.ask.text; wrap: word-wrap; color: Api.ask.danger ? Theme.bad : Theme.soft; }
-        if Api.ask.detail != "" : Rectangle { border-radius: Theme.r1; background: Theme.ground; height: told.preferred-height + 20px; told := Label { x: 12px; y: 10px; width: parent.width - 24px; text: Api.ask.detail; wrap: char-wrap; overflow: clip; font-family: Theme.mono; font-size: Theme.t-small; } }
+        if Api.ask.detail != "" : Rectangle { border-radius: Theme.r1; background: Theme.ground; height: told.preferred-height + 20px; told := Label { x: Theme.s3; y: Theme.s-wide; width: parent.width - 24px; text: Api.ask.detail; wrap: char-wrap; overflow: clip; font-family: Theme.mono; font-size: Theme.t-small; } }
         // Logins a password manager keeps for this host (ADR 0025): used only when picked, the password never shown.
         if Api.ask.kind == 2 && Api.ask-logins.length > 0 : VerticalLayout {
             spacing: Theme.s2;

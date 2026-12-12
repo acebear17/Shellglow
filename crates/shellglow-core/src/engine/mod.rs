@@ -101,6 +101,15 @@ pub enum Toast {
     Error(String),
 }
 
+/// How a [`Toast::Warning`] starts when something took the name of a download an AI program had cancelled,
+/// couldn't be given the name back, and was left beside it instead; where it was left follows. The words are
+/// found by this, to be said in the person's language.
+pub const LEFT_BESIDE: &str = "what took the name of a cancelled download couldn't go back to it, and is at ";
+/// How a [`Toast::Warning`] starts when what an AI program had fetched of a download that didn't finish
+/// couldn't be removed; where it is follows. Found and said in the person's language like [`LEFT_BESIDE`].
+pub const LEFT_PARTIAL: &str =
+    "what was fetched of a download that didn't finish couldn't be removed, and is at ";
+
 type Tell = Arc<dyn Fn(Event) + Send + Sync>;
 
 /// A question from a connection, waiting for the person.
@@ -160,8 +169,8 @@ impl Parts {
             dialer: Arc::new(Tcp::default()),
             clock: Arc::new(SystemClock::new()),
             profile: profile.to_path_buf(),
-            // Never the vault's folder, which Linux's data folder would be.
-            claims: dirs::runtime_dir().or_else(dirs::cache_dir).map(|d| d.join("shellglow").join("claims")),
+            // One place for every process of the account, whatever its environment says.
+            claims: shellglow_osbind::claims_folder().ok(),
             tell,
             passbolt: crate::secrets::HttpsWeb::new(crate::transfer::net::direct_dial(), runtime.clone())
                 .ok()

@@ -43,7 +43,7 @@ Open Windows **Settings > Apps > Installed apps**, select **Shellglow** and choo
 - on Linux, the vault folder `~/.local/share/shellglow` (or `shellglow` under `$XDG_DATA_HOME`, when that is inside your home folder);
 - any other profile folder you chose with `SHELLGLOW_PROFILE` or `--profile`;
 - the folder you chose as **Terminal log folder**, if you chose one;
-- the folder where running copies of Shellglow keep each other off a file being written (empty files, removed after each transfer): `%LOCALAPPDATA%\shellglow` on Windows, `~/.cache/shellglow` on Linux when there is no runtime folder.
+- the folder where running copies of Shellglow keep each other off a file being written (empty files, removed after each transfer): `%LOCALAPPDATA%\shellglow` on Windows, `~/.cache/shellglow` on Linux.
 
 A portable copy keeps its profile in `Shellglow-Data` next to the program.
 

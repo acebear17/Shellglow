@@ -73,14 +73,14 @@ pub(crate) fn read(profile: &Path) -> io::Result<Door> {
         if file.permissions().mode() & 0o077 != 0 {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "other people on this computer can read the token file",
+                shellglow_core::words::say("other people on this computer can read the token file"),
             ));
         }
         // A file someone else put there could lead the bridge, and the program's key, to their own listener.
         if file.uid() != std::fs::metadata(profile)?.uid() {
             return Err(io::Error::new(
                 io::ErrorKind::PermissionDenied,
-                "the token file belongs to someone else on this computer",
+                shellglow_core::words::say("the token file belongs to someone else on this computer"),
             ));
         }
     }

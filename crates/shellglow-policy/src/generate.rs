@@ -336,6 +336,10 @@ fn help(setting: &Setting, form: Form) -> String {
         text.push_str("\nAllowed: ");
         text.push_str(&allowed);
     }
+    if let Some(how) = example_help(setting) {
+        text.push('\n');
+        text.push_str(&how);
+    }
     text.push_str("\n\n");
     text.push_str(match (setting.tighten, form) {
         (Tighten::None, Form::Managed) => "When set, users cannot change it.",
@@ -357,6 +361,64 @@ fn shown(value: &Value) -> String {
         Value::Str(text) => text.replace('\t', "\\t"),
         Value::List(items) if items.is_empty() => "empty".to_owned(),
         Value::List(items) => items.join(", "),
+    }
+}
+
+/// A value an administrator could set, to show the syntax: the schema's own example, or one made from the
+/// setting's type. Text and lists whose entries aren't fixed have none unless the schema gives one, and a test
+/// makes sure it does.
+#[must_use]
+pub fn example(setting: &Setting) -> Option<Value> {
+    if let Some(example) = &setting.example {
+        return Some(example.clone());
+    }
+    let text = |t: &str| Some(Value::Str(t.to_owned()));
+    match setting.kind {
+        Kind::Bool => Some(Value::Bool(true)),
+        Kind::Int => Some(setting.default.clone()),
+        // The choice after the default, so it shows something to change it to.
+        Kind::Enum => {
+            let at = setting.values.iter().position(|v| setting.default == Value::Str(v.clone()));
+            let next = at.map_or(0, |at| (at + 1) % setting.values.len().max(1));
+            setting.values.get(next).map(|v| Value::Str(v.clone()))
+        }
+        Kind::String => match setting.format {
+            Some(Format::HexColor) => text("#1E6FD9"),
+            Some(Format::HttpsUrl) => text("https://help.example.com/shellglow"),
+            Some(Format::Sha256) => text("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"),
+            None => None,
+        },
+        Kind::StringList => (!setting.values.is_empty())
+            .then(|| Value::List(setting.values.iter().take(2).cloned().collect())),
+    }
+}
+
+/// The example as the policy's explanation says it, in the words of the Group Policy editor and Intune.
+fn example_help(setting: &Setting) -> Option<String> {
+    let example = example(setting)?;
+    Some(match (setting.kind, &example) {
+        (Kind::Bool, _) => "Example: Enabled (1) turns it on; Disabled (0) turns it off.".to_owned(),
+        (_, Value::List(items)) => {
+            format!("Enter each entry on its own line. Example:\n{}", items.join("\n").replace('\t', "\\t"))
+        }
+        (Kind::Enum, Value::Str(value)) => match setting.values.iter().position(|v| v == value) {
+            Some(at) if !setting.labels.is_empty() => {
+                format!("Example: {value} ({})", setting.labels.get(at).map_or("", String::as_str))
+            }
+            _ => format!("Example: {value}"),
+        },
+        _ => format!("Example: {}", shown(&example)),
+    })
+}
+
+/// The example as the reference shows it: each value as code. On and off need none.
+fn example_cell(setting: &Setting) -> Option<String> {
+    let code = |t: &str| format!("`{}`", t.replace('\t', "\\t").replace('|', "\\|"));
+    match example(setting)? {
+        Value::Bool(_) => None,
+        Value::Int(number) => Some(code(&number.to_string())),
+        Value::Str(text) => Some(code(&text)),
+        Value::List(items) => Some(items.iter().map(|i| code(i)).collect::<Vec<_>>().join(", ")),
     }
 }
 
@@ -406,6 +468,9 @@ fn json_property(setting: &Setting) -> Json {
         Kind::StringList => "array",
     };
     property.insert("type", json!(kind));
+    if let Some(example) = example(setting) {
+        property.insert("examples", json!([example]));
+    }
     if let Some(min) = setting.min {
         property.insert("minimum", json!(min));
     }
@@ -532,9 +597,10 @@ fn row(out: &mut String, setting: &Setting) {
         (false, true) => "recommended",
         (false, false) => "none",
     };
+    let example = example_cell(setting).map(|e| format!(" Example: {e}")).unwrap_or_default();
     line!(
         out,
-        "| `{}` | {kind} | {default} | {} | {policy} | {} |",
+        "| `{}` | {kind} | {default} | {} | {policy} | {}{example} |",
         setting.key,
         cell(&allowed(setting).unwrap_or_default()),
         cell(&setting.description)
@@ -554,6 +620,25 @@ mod tests {
     fn text_is_escaped() {
         assert_eq!(escape("a<b>&\"c'"), "a&lt;b&gt;&amp;&quot;c&apos;");
         assert_eq!(cell("a|b\n*<c"), "a\\|b \\*&lt;c");
+    }
+
+    #[test]
+    fn every_policy_explains_its_syntax_with_an_example() {
+        for setting in Schema::embedded().settings() {
+            let example = example(setting);
+            assert!(example.is_some(), "{} needs an example in policy/schema.toml", setting.key);
+            if let Some(Value::Str(text)) = &example {
+                assert!(!text.trim().is_empty(), "{}", setting.key);
+            }
+            if let Some(Value::List(items)) = &example {
+                assert!(!items.is_empty(), "{}", setting.key);
+            }
+            let help = help(setting, Form::Managed);
+            assert!(help.contains("Example"), "{}", setting.key);
+            if setting.kind == Kind::StringList {
+                assert!(help.contains("on its own line"), "{}", setting.key);
+            }
+        }
     }
 
     #[test]

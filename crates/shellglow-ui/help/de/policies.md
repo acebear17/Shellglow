@@ -28,7 +28,7 @@ Shellglow verwendet den ersten dieser Werte, der festgelegt ist:
 
 #### Beim KI-Zugriff ist es anders
 
-Beim KI-Zugriff gilt jede festgelegte Richtlinie gleichzeitig, und jede kann die Dinge nur strenger machen als Ihre eigene Einstellung: eine niedrigere **Höchste KI-Berechtigung**, weniger Hosts, Werkzeuge oder Ordner, mehr Befehle, die die KI nie ausführen darf, oder eine kürzere Zeit, bis sich der KI-Zugriff selbst ausschaltet. Eine Richtlinie kann den KI-Zugriff ausschalten, aber nie einschalten: Das können nur Sie. Eine Regel, die sich nicht lesen lässt, schaltet den KI-Zugriff aus. Siehe [Regeln](#ai-rules).
+Beim KI-Zugriff gilt jede festgelegte Richtlinie gleichzeitig, und jede kann die Dinge nur strenger machen als Ihre eigene Einstellung: eine niedrigere **Höchste KI-Berechtigung**, weniger KI-Programme, Hosts, Werkzeuge oder Ordner, mehr Befehle, die die KI nie ausführen darf, oder eine kürzere Zeit, bis sich der KI-Zugriff selbst ausschaltet. Eine Richtlinie kann den KI-Zugriff ausschalten, aber nie einschalten: Das können nur Sie. Eine Regel, die sich nicht lesen lässt, schaltet den KI-Zugriff aus. Siehe [Regeln](#ai-rules).
 
 Einige Sicherheitslisten funktionieren genauso, etwa die SSH-Algorithmen, die Shellglow anbieten darf: Eine Richtlinie kann nur etwas daraus entfernen.
 

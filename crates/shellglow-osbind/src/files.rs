@@ -55,6 +55,22 @@ pub fn vault_folder() -> io::Result<PathBuf> {
     return crate::linux::vault_folder();
 }
 
+/// Where this account's Shellglow processes hold the destinations they write to against each other. The same for
+/// every process of the account whatever its environment says, or two of them would not see each other:
+/// `~/.cache/shellglow/claims` on Linux, the home folder being the user database's; the local application data
+/// folder on Windows.
+///
+/// # Errors
+/// When the system can't say where that is.
+pub fn claims_folder() -> io::Result<PathBuf> {
+    #[cfg(windows)]
+    return dirs::cache_dir()
+        .map(|d| d.join("shellglow").join("claims"))
+        .ok_or_else(|| io::Error::other("Windows didn't say where local application data goes"));
+    #[cfg(not(windows))]
+    return crate::linux::claims_folder();
+}
+
 /// How much memory this computer has, in bytes, when the system says.
 #[must_use]
 pub fn memory_bytes() -> Option<u64> {

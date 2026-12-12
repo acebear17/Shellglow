@@ -76,6 +76,12 @@ pub(crate) fn vault_folder() -> io::Result<PathBuf> {
     Ok(data.join("shellglow"))
 }
 
+/// `~/.cache/shellglow/claims`. Never from `$XDG_RUNTIME_DIR` or `$XDG_CACHE_HOME`, which a service or a `sudo`
+/// shell of the same account may not have.
+pub(crate) fn claims_folder() -> io::Result<PathBuf> {
+    Ok(home()?.join(".cache").join("shellglow").join("claims"))
+}
+
 /// Whether `dir` is inside `home` once links are followed (a home reached through /var/home, say): a link inside
 /// home that leads out of it doesn't count. What doesn't exist yet is judged by the deepest part that does.
 fn inside(dir: &Path, home: &Path) -> bool {
@@ -287,16 +293,16 @@ fn keyring_within<T: Send + 'static>(
         let _ = tx.send(work());
     });
     rx.recv_timeout(SLOW)
-        .unwrap_or_else(|_| Err(BindingError::System("the login keyring didn't answer in time".into())))
+        .unwrap_or_else(|_| Err(BindingError::Keyring("the login keyring didn't answer in time".into())))
 }
 
 fn keyring_said(e: &keyring::Error) -> BindingError {
     match e {
         keyring::Error::NoEntry => BindingError::OtherAccount,
-        keyring::Error::NoStorageAccess(_) => BindingError::System("the login keyring is locked".into()),
+        keyring::Error::NoStorageAccess(_) => BindingError::Keyring("the login keyring is locked".into()),
         // The Secret Service isn't running: that blocks for now, it never means another account.
-        keyring::Error::PlatformFailure(_) => BindingError::System("the login keyring isn't running".into()),
-        _ => BindingError::System("the login keyring didn't answer as expected".into()),
+        keyring::Error::PlatformFailure(_) => BindingError::Keyring("the login keyring isn't running".into()),
+        _ => BindingError::Keyring("the login keyring didn't answer as expected".into()),
     }
 }
 
@@ -362,6 +368,11 @@ fn item_name(sealed: &[u8]) -> Result<String, BindingError> {
 mod tests {
     #![allow(clippy::unwrap_used)] // Tests: a failure is the finding.
     use super::*;
+
+    #[test]
+    fn every_process_of_the_account_holds_its_destinations_in_one_place() {
+        assert_eq!(claims_folder().unwrap(), home().unwrap().join(".cache/shellglow/claims"));
+    }
 
     #[test]
     fn a_data_folder_counts_as_inside_home_only_where_its_links_lead() {

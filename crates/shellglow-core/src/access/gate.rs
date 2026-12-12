@@ -578,7 +578,8 @@ impl Gate {
     pub fn status(&self) -> watch::Receiver<u64> {
         self.status.subscribe()
     }
-    fn stirred(&self) {
+    /// Says that something the AI access page shows may have changed. For what is put on record past a call.
+    pub(crate) fn stirred(&self) {
         self.status.send_modify(|n| *n = n.wrapping_add(1));
     }
 
@@ -588,7 +589,7 @@ impl Gate {
     }
 
     /// Why nothing is allowed for this program right now, if so: also when policy shuts it out, as it can
-    /// the program `web`.
+    /// the program `web`, or any program it doesn't list.
     pub fn closed_for(&self, program: Option<&str>) -> Option<&'static str> {
         lock(&self.permissions).closed_for(program, self.now()).or(self.workspace.locked().then_some(LOCKED))
     }
@@ -899,7 +900,13 @@ impl Gate {
             Ok(v) => return Ok(v),
             Err(e) => e,
         };
-        let cleaned = match &e {
+        // A refusal of the vault goes back in the category it had before it was typed: a denial stays a denial.
+        let plain = match &e {
+            Error::Vault(v) => v.plain(),
+            _ => Error::Cancelled,
+        };
+        let seen = if matches!(e, Error::Vault(_)) { &plain } else { &e };
+        let cleaned = match seen {
             Error::Denied(m) => Error::Denied(self.clean(m)),
             Error::Invalid(m) => Error::Invalid(self.clean(m)),
             Error::NotFound(m) => Error::NotFound(self.clean(m)),

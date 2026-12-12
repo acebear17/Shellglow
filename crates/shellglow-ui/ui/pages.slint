@@ -8,11 +8,11 @@ component Panel inherits Rectangle {
     in property <string> title;
     background: Theme.panel;
     border-radius: Theme.r2;
-    border-width: 1px;
+    border-width: Theme.edge;
     border-color: Theme.line;
     clip: true;
     VerticalLayout {
-        if root.title != "" : Label { height: 36px * Theme.scale; text: "   " + root.title; font-weight: 600; font-size: Theme.t-small; color: Theme.soft; }
+        if root.title != "" : Label { height: Theme.h3; text: "   " + root.title; font-weight: 600; font-size: Theme.t-small; color: Theme.soft; }
         Rectangle { vertical-stretch: 1; @children }
     }
 }
@@ -37,7 +37,7 @@ export component ForwardsPage inherits Rectangle {
                 alignment: start;
                 padding-left: Theme.s4;
                 padding-right: Theme.s4;
-                spacing: 4px;
+                spacing: Theme.s1;
                 for f in Api.forwards : Line {
                     icon: Icons.forward;
                     dot: f.running ? Theme.good : transparent;
@@ -49,7 +49,7 @@ export component ForwardsPage inherits Rectangle {
                         x: parent.width - 200px * Theme.scale;
                         width: 190px * Theme.scale;
                         alignment: end;
-                        spacing: 4px;
+                        spacing: Theme.s1;
                         padding-top: (parent.height - Theme.control) / 2;
                         padding-bottom: self.padding-top;
                         IconButton { size: Theme.control; icon: Icons.copy; tip: @tr("Duplicate"); clicked => { Api.forward-copy(f.id); } }
@@ -105,8 +105,8 @@ export component SnippetsPage inherits Rectangle {
                     count: Api.snippets.length;
                     VerticalLayout {
                         alignment: start;
-                        padding: 6px;
-                        spacing: 4px;
+                        padding: Theme.s-snug;
+                        spacing: Theme.s1;
                         for s in Api.snippets : Line {
                             icon: Icons.snippets;
                             title: s.package != "" ? s.package + " / " + s.title : s.title;
@@ -117,7 +117,7 @@ export component SnippetsPage inherits Rectangle {
                                 x: parent.width - 152px * Theme.scale;
                                 width: 144px * Theme.scale;
                                 alignment: end;
-                                spacing: 2px;
+                                spacing: Theme.s-hair;
                                 padding-top: (parent.height - 28px * Theme.scale) / 2;
                                 IconButton { icon: Icons.terminal; tip: @tr("Run in this terminal"); clicked => { Api.snippet-here(s.id); } }
                                 IconButton { icon: Icons.play; tip: @tr("Run on chosen hosts"); clicked => { Api.snippet-run(s.id); } }
@@ -153,22 +153,22 @@ export component SnippetsPage inherits Rectangle {
                         content-height: Api.targets.length * 36px * Theme.scale + 8px;
                         VerticalLayout {
                             alignment: start;
-                            padding-left: 10px;
-                            padding-right: 10px;
+                            padding-left: Theme.s-wide;
+                            padding-right: Theme.s-wide;
                             for t in Api.targets : Toggle { text: t.title; value: t.on; changed => { Api.target-toggle(t.id); } }
                         }
                     }
                     if Api.results.length > 0 : Rectangle {
                         vertical-stretch: 2;
-                        Rectangle { y: 0; height: 1px; background: Theme.line; }
+                        Rectangle { y: 0; height: Theme.edge; background: Theme.line; }
                         Flickable {
-                            y: 6px;
+                            y: Theme.s-snug;
                             height: parent.height - 6px;
                             content-height: res.preferred-height + 10px;
                             res := VerticalLayout {
                                 alignment: start;
-                                padding: 10px;
-                                spacing: 8px;
+                                padding: Theme.s-wide;
+                                spacing: Theme.s2;
                                 for r in Api.results : VerticalLayout {
                                     Label { text: r.host + (r.running ? "  …" : r.ok ? "  ✓" : "  ✕"); font-weight: 600; color: r.running ? Theme.soft : r.ok ? Theme.good : Theme.bad; }
                                     Label { text: r.text; font-family: Theme.mono; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; overflow: clip; }
@@ -189,7 +189,7 @@ export component SnippetsPage inherits Rectangle {
         Area { label: @tr("Script"); height: 240px * Theme.scale; placeholder: "sudo systemctl restart {{service}}"; text <=> Api.snippet-form.script; }
         Label { text: @tr("Shellglow fills these in by itself from the server and never asks for them. Press one to add it to the end of the script."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
         VerticalLayout {
-            spacing: 4px;
+            spacing: Theme.s1;
             for b in [
                 { name: "host", note: @tr("The host's name, as saved in Shellglow") },
                 { name: "address", note: @tr("The server's address, as connected") },
@@ -233,8 +233,8 @@ export component KeysPage inherits Rectangle {
                     count: Api.keys.length;
                     VerticalLayout {
                         alignment: start;
-                        padding: 6px;
-                        spacing: 4px;
+                        padding: Theme.s-snug;
+                        spacing: Theme.s1;
                         for k in Api.keys : Line {
                             icon: Icons.key;
                             title: k.title;
@@ -245,7 +245,7 @@ export component KeysPage inherits Rectangle {
                                 x: parent.width - 148px * Theme.scale;
                                 width: 140px * Theme.scale;
                                 alignment: end;
-                                spacing: 2px;
+                                spacing: Theme.s-hair;
                                 padding-top: (parent.height - 28px * Theme.scale) / 2;
                                 IconButton { icon: Icons.copy; tip: @tr("Copy public key"); clicked => { Api.key-copy(k.id); } }
                                 IconButton { icon: Icons.up; tip: @tr("Put on a host"); clicked => { Api.key-send(k.id, -1); } }
@@ -262,24 +262,24 @@ export component KeysPage inherits Rectangle {
                     title: @tr("Sign-ins");
                     vertical-stretch: 1;
                     preferred-height: 100px;
-                    Rows { count: Api.identities.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for i in Api.identities : Line { icon: Icons.lock; title: i.title; detail: i.detail; room: 40px * Theme.scale; IconButton { x: parent.width - 36px * Theme.scale; icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.identity-remove(i.id); } } } } }
+                    Rows { count: Api.identities.length; VerticalLayout { alignment: start; padding: Theme.s-snug; spacing: Theme.s1; for i in Api.identities : Line { icon: Icons.lock; title: i.title; detail: i.detail; room: 40px * Theme.scale; IconButton { x: parent.width - 36px * Theme.scale; icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.identity-remove(i.id); } } } } }
                 }
                 Panel {
                     title: @tr("Known servers");
                     vertical-stretch: 1;
                     preferred-height: 100px;
-                    Rows { count: Api.known.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for i in Api.known : Line { icon: Icons.check; icon-tone: Theme.good; title: i.title; detail: i.detail; room: 40px * Theme.scale; IconButton { x: parent.width - 36px * Theme.scale; icon: Icons.trash; tip: @tr("Forget"); clicked => { Api.known-remove(i.id); } } } } }
+                    Rows { count: Api.known.length; VerticalLayout { alignment: start; padding: Theme.s-snug; spacing: Theme.s1; for i in Api.known : Line { icon: Icons.check; icon-tone: Theme.good; title: i.title; detail: i.detail; room: 40px * Theme.scale; IconButton { x: parent.width - 36px * Theme.scale; icon: Icons.trash; tip: @tr("Forget"); clicked => { Api.known-remove(i.id); } } } } }
                 }
                 Panel {
                     title: @tr("Password managers");
                     height: 36px * Theme.scale + max(1, Api.providers.length) * 54px * Theme.scale + 46px * Theme.scale;
                     VerticalLayout {
                         alignment: start;
-                        padding: 6px;
-                        spacing: 4px;
-                        if Api.providers.length == 0 : Label { height: 44px * Theme.scale; text: "  " + @tr("None is set up."); color: Theme.soft; }
+                        padding: Theme.s-snug;
+                        spacing: Theme.s1;
+                        if Api.providers.length == 0 : Label { height: Theme.h4; text: "  " + @tr("None is set up."); color: Theme.soft; }
                         for p in Api.providers : Line { icon: p.on ? Icons.check : Icons.warn; icon-tone: p.on ? Theme.good : Theme.warn; title: p.title; detail: p.detail; }
-                        HorizontalLayout { alignment: start; padding-left: 4px; Button { text: Api.providers.length == 0 ? @tr("Set one up in Settings") : @tr("Change in Settings"); clicked => { Api.open-settings("managers"); } } }
+                        HorizontalLayout { alignment: start; padding-left: Theme.s1; Button { text: Api.providers.length == 0 ? @tr("Set one up in Settings") : @tr("Change in Settings"); clicked => { Api.open-settings("managers"); } } }
                     }
                 }
             }
@@ -322,7 +322,7 @@ export component LogsPage inherits Rectangle {
                 horizontal-stretch: 1;
                 preferred-width: 100px;
                 if Api.logs.length == 0 : Empty { icon: Icons.logs; title: @tr("No logs"); note: @tr("Press the record button in a terminal, or turn on recording in Settings."); }
-                Rows { count: Api.logs.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for l in Api.logs : Line {
+                Rows { count: Api.logs.length; VerticalLayout { alignment: start; padding: Theme.s-snug; spacing: Theme.s1; for l in Api.logs : Line {
                     icon: l.on ? Icons.star : Icons.logs;
                     title: l.title;
                     detail: l.detail;
@@ -334,7 +334,7 @@ export component LogsPage inherits Rectangle {
             Panel {
                 horizontal-stretch: 2;
                 preferred-width: 200px;
-                Area { x: 10px; y: 10px; width: parent.width - 20px; height: parent.height - 20px; read-only: true; text: Api.log-text; }
+                Area { x: Theme.s-wide; y: Theme.s-wide; width: parent.width - 20px; height: parent.height - 20px; read-only: true; text: Api.log-text; }
             }
         }
     }
@@ -378,8 +378,8 @@ export component ToolsPage inherits Rectangle {
                     content-height: root.list.length * 36px * Theme.scale + 12px;
                     VerticalLayout {
                         alignment: start;
-                        padding: 6px;
-                        for t[i] in root.list : Button { height: 36px * Theme.scale; leading: true; quiet: i != root.at; text: t.name; clicked => { root.at = i; } }
+                        padding: Theme.s-snug;
+                        for t[i] in root.list : Button { height: Theme.h3; leading: true; quiet: i != root.at; text: t.name; clicked => { root.at = i; } }
                     }
                 }
             }
@@ -394,7 +394,7 @@ export component ToolsPage inherits Rectangle {
                             horizontal-stretch: 1;
                             preferred-width: 100px;
                             min-width: 100px;
-                            spacing: 6px;
+                            spacing: Theme.s-snug;
                             place := Choice { options: Api.places; index: 0; picked(i) => { Api.compare-place(n, i); } }
                             Rectangle {
                                 height: Theme.control;
@@ -462,7 +462,7 @@ export component ToolsPage inherits Rectangle {
                     }
                     // The intense scan tries every port: say before it starts that it is slow.
                     if root.list[root.at].id == "network" && Api.scan-profile == 3 : HorizontalLayout {
-                        spacing: 7px;
+                        spacing: Theme.s-close;
                         VerticalLayout { alignment: center; Icon { source: Icons.warn; tone: Theme.warn; size: 14px * Theme.scale; } }
                         Label { horizontal-stretch: 1; text: @tr("This scan checks every TCP port and common UDP ports, and can take a long time."); wrap: word-wrap; font-size: Theme.t-small; color: Theme.warn; }
                     }
@@ -530,9 +530,9 @@ export component ServersPage inherits Rectangle {
                     content-height: Api.servers.length * 36px * Theme.scale + 12px;
                     VerticalLayout {
                         alignment: start;
-                        padding: 6px;
+                        padding: Theme.s-snug;
                         for s[i] in Api.servers : Button {
-                            height: 36px * Theme.scale;
+                            height: Theme.h3;
                             leading: true;
                             quiet: i != root.server;
                             text: s.title;
@@ -556,7 +556,7 @@ export component ServersPage inherits Rectangle {
                         spacing: Theme.s3;
                         VerticalLayout {
                             horizontal-stretch: 1;
-                            spacing: 4px;
+                            spacing: Theme.s1;
                             Label { text: root.chosen.title; font-size: Theme.t-title; font-weight: 650; }
                             Label { text: root.chosen.note; color: Theme.soft; wrap: word-wrap; }
                         }
@@ -571,7 +571,7 @@ export component ServersPage inherits Rectangle {
                             }
                         }
                     }
-                    Rectangle { height: 1px; background: Theme.line; }
+                    Rectangle { height: Theme.edge; background: Theme.line; }
                     Toggle { text: @tr("Turn this server on"); note: root.chosen.locked ? @tr("Set by your organisation") : root.chosen.enabled ? @tr("It only runs once you press Start.") : @tr("Turn this on first, then press Start."); enabled: !root.chosen.locked && root.chosen.id != ""; value: root.chosen.enabled; changed(v) => { Api.server-enable(root.chosen.id, v); } }
                     if root.chosen.folder : HorizontalLayout {
                         spacing: Theme.s2;
@@ -613,13 +613,13 @@ export component ServersPage inherits Rectangle {
                         Field { horizontal-stretch: 1; label: @tr("Router"); mono: true; placeholder: @tr("None"); text <=> Api.server-form.router; }
                     }
                     if root.chosen.dhcp : Field { label: @tr("DNS servers"); mono: true; placeholder: @tr("None"); text <=> Api.server-form.dns; }
-                    if root.chosen.running : HorizontalLayout { spacing: 8px; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.good; } } Label { text: @tr("Running at {}", root.chosen.address); font-family: Theme.mono; horizontal-stretch: 1; } }
+                    if root.chosen.running : HorizontalLayout { spacing: Theme.s2; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.good; } } Label { text: @tr("Running at {}", root.chosen.address); font-family: Theme.mono; horizontal-stretch: 1; } }
                     // Whether other computers can reach it, and that its port is open only while it runs.
                     if root.chosen.running && root.chosen.reach != "" : Label { text: root.chosen.reach; font-size: Theme.t-small; color: root.chosen.reach-warn ? Theme.warn : Theme.soft; wrap: word-wrap; }
                     // Who has used it: connected clients, or for servers without connections, who asked and
                     // whether they were answered.
                     if root.chosen.running || Api.peers.length > 0 : VerticalLayout {
-                        spacing: 6px;
+                        spacing: Theme.s-snug;
                         HorizontalLayout {
                             Label { text: root.chosen.dhcp ? @tr("Devices") : @tr("Clients"); font-weight: 600; horizontal-stretch: 1; vertical-alignment: center; }
                             Label { text: Api.peers.length; color: Theme.soft; font-size: Theme.t-small; vertical-alignment: center; }
@@ -628,23 +628,23 @@ export component ServersPage inherits Rectangle {
                             height: clamp(Api.peers.length * 34px * Theme.scale + 8px, 44px * Theme.scale, 200px * Theme.scale);
                             border-radius: Theme.r1;
                             background: Theme.ground;
-                            border-width: 1px;
+                            border-width: Theme.edge;
                             border-color: Theme.line;
                             clip: true;
-                            if Api.peers.length == 0 : Label { x: 12px; text: @tr("No one has used it yet."); color: Theme.soft; font-size: Theme.t-small; }
+                            if Api.peers.length == 0 : Label { x: Theme.s3; text: @tr("No one has used it yet."); color: Theme.soft; font-size: Theme.t-small; }
                             Flickable {
                                 content-height: Api.peers.length * 34px * Theme.scale + 8px;
                                 VerticalLayout {
                                     alignment: start;
-                                    padding: 4px;
+                                    padding: Theme.s1;
                                     for p[i] in Api.peers : Rectangle {
                                         height: 34px * Theme.scale;
                                         border-radius: Theme.r1;
                                         background: pt.has-hover ? Theme.hover : transparent;
                                         pt := TouchArea { }
                                         HorizontalLayout {
-                                            padding-left: 10px;
-                                            padding-right: 10px;
+                                            padding-left: Theme.s-wide;
+                                            padding-right: Theme.s-wide;
                                             spacing: Theme.s3;
                                             VerticalLayout { alignment: center; Rectangle { width: 8px; height: 8px; border-radius: 4px; background: p.state == 1 || p.state == 2 ? Theme.good : p.state == 3 ? Theme.warn : p.state == 4 ? Theme.accent : Theme.faint; } }
                                             Label { width: 190px * Theme.scale; text: p.address; font-family: Theme.mono; font-size: Theme.t-small; }
@@ -679,7 +679,7 @@ export component AskBanner inherits Rectangle {
     height: body.preferred-height;
     border-radius: Theme.r2;
     background: Theme.raised;
-    border-width: 1px;
+    border-width: Theme.edge;
     border-color: Theme.accent;
     drop-shadow-blur: Theme.solid ? 0px : 18px;
     drop-shadow-offset-y: 4px;
@@ -705,7 +705,7 @@ export component AskBanner inherits Rectangle {
             border-radius: Theme.r1;
             clip: true;
             Flickable {
-                x: 8px; y: 6px;
+                x: Theme.s2; y: Theme.s-snug;
                 width: parent.width - 16px;
                 height: parent.height - 12px;
                 content-height: whole.preferred-height;
@@ -733,7 +733,7 @@ component AuditPanel inherits Panel {
         HorizontalLayout {
             height: max(36px * Theme.scale, Theme.control + Theme.s2);
             padding-left: Theme.s3;
-            padding-right: 6px;
+            padding-right: Theme.s-snug;
             spacing: Theme.s2;
             Label { horizontal-stretch: 1; vertical-alignment: center; text: @tr("AI Audit Log"); font-weight: 600; font-size: Theme.t-small; color: Theme.soft; }
             VerticalLayout {
@@ -751,7 +751,7 @@ component AuditPanel inherits Panel {
         Rectangle {
             vertical-stretch: 1;
             if Api.audit.length == 0 : Label { x: Theme.s3; y: Theme.s2; text: Api.audit-narrowed ? @tr("Nothing of the kinds chosen.") : @tr("Nothing yet."); color: Theme.soft; font-size: Theme.t-small; }
-            Rows { count: Api.audit.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for a in Api.audit : Line { plain: true; icon: a.on ? Icons.check : Icons.close; icon-tone: a.on ? Theme.good : Theme.bad; title: a.title; detail: a.detail; } } }
+            Rows { count: Api.audit.length; VerticalLayout { alignment: start; padding: Theme.s-snug; spacing: Theme.s1; for a in Api.audit : Line { plain: true; icon: a.on ? Icons.check : Icons.close; icon-tone: a.on ? Theme.good : Theme.bad; title: a.title; detail: a.detail; } } }
         }
     }
 }
@@ -798,14 +798,14 @@ export component AiPage inherits Rectangle {
                         asks := VerticalLayout {
                         width: parent.width;
                         height: self.preferred-height;
-                        padding: 10px;
-                        spacing: 8px;
+                        padding: Theme.s-wide;
+                        spacing: Theme.s2;
                         for p in Api.approvals : Rectangle {
                             border-radius: Theme.r1;
                             background: Theme.tint;
                             VerticalLayout {
-                                padding: 10px;
-                                spacing: 4px;
+                                padding: Theme.s-wide;
+                                spacing: Theme.s1;
                                 Label { text: p.host == "" ? @tr("{} wants to do this", Words.asker(p.program, p.who)) : @tr("{} wants to do this on {}", Words.asker(p.program, p.who), p.host); font-weight: 600; wrap: word-wrap; }
                                 Label { text: p.why; font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; }
                                 // All of it, however long: what can't be read can't be allowed.
@@ -815,7 +815,7 @@ export component AiPage inherits Rectangle {
                                     border-radius: Theme.r1;
                                     clip: true;
                                     Flickable {
-                                        x: 8px; y: 6px;
+                                        x: Theme.s2; y: Theme.s-snug;
                                         width: parent.width - 16px;
                                         height: parent.height - 12px;
                                         content-height: whole.preferred-height;
@@ -825,7 +825,7 @@ export component AiPage inherits Rectangle {
                                 // Only this command, word for word, on this host, from this program.
                                 if p.stand : Label { text: @tr("Always allow: this exact command, on this host, from this program, from now on."); font-size: Theme.t-small; color: Theme.faint; wrap: word-wrap; }
                                 HorizontalLayout {
-                                    spacing: 8px;
+                                    spacing: Theme.s2;
                                     if p.stand : Button { quiet: true; text: @tr("Always allow"); enabled: Api.approvals-calm; clicked => { Api.approve-always(p.id); } }
                                     Rectangle { horizontal-stretch: 1; }
                                     Button { text: @tr("No"); clicked => { Api.approve(p.id, false); } }
@@ -840,10 +840,10 @@ export component AiPage inherits Rectangle {
                     title: @tr("AI programs");
                     height: 36px * Theme.scale + programs-list.preferred-height;
                     programs-list := VerticalLayout {
-                        padding: 8px;
-                        spacing: 4px;
+                        padding: Theme.s2;
+                        spacing: Theme.s1;
                         alignment: start;
-                        if root.shown-programs == 0 : HorizontalLayout { padding-left: Theme.s2; Label { height: 36px * Theme.scale; text: @tr("None is connected yet."); color: Theme.soft; } }
+                        if root.shown-programs == 0 : HorizontalLayout { padding-left: Theme.s2; Label { height: Theme.h3; text: @tr("None is connected yet."); color: Theme.soft; } }
                         for p in Api.assistants : Line {
                             plain: true;
                             icon: Icons.ai;
@@ -858,6 +858,7 @@ export component AiPage inherits Rectangle {
                                 primary: !p.on && !p.busy;
                                 // While it works, pressing it again takes that back.
                                 busy: p.busy;
+                                enabled: !(p.busy && p.lasting);
                                 text: p.busy ? @tr("Cancel") : p.on ? @tr("Disconnect") : @tr("Connect");
                                 clicked => { Api.ai-connect(p.id, !p.on); }
                             }
@@ -867,24 +868,24 @@ export component AiPage inherits Rectangle {
                             border-radius: Theme.r2;
                             height: web.preferred-height;
                             web := HorizontalLayout {
-                                padding: 10px;
+                                padding: Theme.s-wide;
                                 spacing: Theme.s3;
                                 Rectangle {
-                                    width: 32px * Theme.scale;
-                                    height: 32px * Theme.scale;
+                                    width: Theme.h2;
+                                    height: Theme.h2;
                                     border-radius: Theme.r1;
                                     background: Theme.raised;
                                     Icon { source: Icons.globe; tone: Api.web-tunnel-up ? Theme.good : Theme.soft; size: 17px * Theme.scale; }
                                 }
                                 VerticalLayout {
                                     horizontal-stretch: 1;
-                                    spacing: 4px;
+                                    spacing: Theme.s1;
                                     Label { text: @tr("Assistants on the web"); font-weight: 500; }
                                     Label { text: Api.web-state; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
                                     HorizontalLayout {
                                         spacing: Theme.s1;
                                         alignment: start;
-                                        padding-top: 4px;
+                                        padding-top: Theme.s1;
                                         if Api.web-can-tunnel && !Api.web-tunnel-up : Button { busy: Api.web-busy; enabled: !Api.web-busy; text: @tr("Open a tunnel"); clicked => { Api.web-tunnel(); } }
                                         Button { icon: Icons.copy; text: @tr("Copy address"); clicked => { Api.web-copy(); } }
                                         Button { text: @tr("Turn off"); clicked => { Api.web-toggle(false); } }
@@ -894,7 +895,7 @@ export component AiPage inherits Rectangle {
                         }
                         HorizontalLayout {
                             alignment: end;
-                            padding-right: 8px;
+                            padding-right: Theme.s2;
                             Button { primary: Api.ai-on && root.shown-programs == 0; icon: Icons.plus; text: @tr("Add an AI program"); clicked => { Api.ai-add-open = true; } }
                         }
                     }
@@ -904,8 +905,8 @@ export component AiPage inherits Rectangle {
                     vertical-stretch: 1;
                     min-height: 240px * Theme.scale;
                     VerticalLayout {
-                        padding: 10px;
-                        spacing: 6px;
+                        padding: Theme.s-wide;
+                        spacing: Theme.s-snug;
                         HorizontalLayout {
                             spacing: Theme.s2;
                             Choice { horizontal-stretch: 2; min-width: 110px * Theme.scale; hint: @tr("Where"); options: Api.scope-names; index <=> root.scope; }
@@ -922,7 +923,7 @@ export component AiPage inherits Rectangle {
                                 width: parent.width;
                                 height: self.preferred-height;
                                 alignment: start;
-                                spacing: 4px;
+                                spacing: Theme.s1;
                                 for g in Api.grants : Line { plain: true; icon: Icons.ai; title: g.title; detail: g.detail; room: 44px * Theme.scale; IconButton { x: parent.width - self.width - 8px; y: (parent.height - self.height) / 2; icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.grant-remove(g.id); } } }
                                 if Api.standing.length > 0 : HorizontalLayout { padding-left: Theme.s2; Label { height: 30px * Theme.scale; vertical-alignment: bottom; text: @tr("Always allowed"); font-weight: 600; font-size: Theme.t-small; color: Theme.soft; } }
                                 // The command whole, in the terminal's font: what was allowed for good must be readable.
@@ -932,12 +933,12 @@ export component AiPage inherits Rectangle {
                                     accessible-role: list-item;
                                     accessible-label: s.title;
                                     stood := HorizontalLayout {
-                                        padding: 10px;
+                                        padding: Theme.s-wide;
                                         spacing: Theme.s3;
                                         VerticalLayout { alignment: center; Icon { source: Icons.check; tone: Theme.good; size: 16px * Theme.scale; } }
                                         VerticalLayout {
                                             horizontal-stretch: 1;
-                                            spacing: 2px;
+                                            spacing: Theme.s-hair;
                                             Label { text: s.title; font-family: Theme.mono; font-size: Theme.t-small; wrap: char-wrap; overflow: clip; }
                                             Label { text: s.detail; font-size: Theme.t-small; color: Theme.soft; }
                                         }
@@ -1074,7 +1075,7 @@ component PoliciesView inherits Rectangle {
             vertical-stretch: 1;
             Panel {
                 horizontal-stretch: 1;
-                Rows { count: Api.policies.length; VerticalLayout { alignment: start; padding: 6px; spacing: 4px; for p in Api.policies : Line {
+                Rows { count: Api.policies.length; VerticalLayout { alignment: start; padding: Theme.s-snug; spacing: Theme.s1; for p in Api.policies : Line {
                     plain: true;
                     icon: p.ok ? Icons.check : Icons.warn;
                     icon-tone: p.ok ? Theme.good : Theme.warn;
@@ -1105,7 +1106,7 @@ component ShortcutsPage inherits VerticalLayout {
             alignment: start;
             padding-left: Theme.s5;
             padding-right: Theme.s5;
-            spacing: 6px;
+            spacing: Theme.s-snug;
             for r in Api.shortcut-rows : VerticalLayout {
                 // An area's heading: only words.
                 if r.heading : HorizontalLayout { padding-top: Theme.s3; Label { text: r.title; font-size: Theme.t-small; font-weight: 600; color: Theme.faint; accessible-role: text; accessible-label: r.title; } }
@@ -1113,7 +1114,7 @@ component ShortcutsPage inherits VerticalLayout {
                     height: max(62px * Theme.scale, words.preferred-height + 18px, buttons.preferred-height + 18px);
                     border-radius: Theme.r2;
                     background: Theme.panel;
-                    border-width: 1px;
+                    border-width: Theme.edge;
                     border-color: Theme.line;
                     // Recording done or cancelled: the keyboard comes back to this row.
                     property <int> turn: Api.shortcut-focus-turn;
@@ -1125,7 +1126,7 @@ component ShortcutsPage inherits VerticalLayout {
                         words := VerticalLayout {
                             horizontal-stretch: 1;
                             alignment: center;
-                            spacing: 2px;
+                            spacing: Theme.s-hair;
                             Label { text: r.title; font-weight: 500; wrap: word-wrap; }
                             Label { text: r.state != "" ? r.detail + " · " + r.state : r.detail; font-size: Theme.t-small; color: r.managed ? Theme.warn : Theme.soft; wrap: word-wrap; }
                         }
@@ -1136,7 +1137,7 @@ component ShortcutsPage inherits VerticalLayout {
                                 height: Theme.control;
                                 border-radius: Theme.r1;
                                 background: Theme.ground;
-                                border-width: 1px;
+                                border-width: Theme.edge;
                                 border-color: Theme.line;
                                 Label { x: Theme.s2; width: parent.width - 2 * Theme.s2; text: r.keys != "" ? r.keys : @tr("None"); color: r.keys != "" ? Theme.text : Theme.faint; font-family: Theme.mono; font-size: Theme.t-small; horizontal-alignment: center; }
                             }
@@ -1169,7 +1170,7 @@ export component SettingsPage inherits Rectangle {
                 padding: Theme.s3;
                 padding-top: Theme.s4;
                 alignment: start;
-                spacing: 2px;
+                spacing: Theme.s-hair;
                 // Groups under headings that are only words: Tab and a screen reader's buttons go from page to page
                 // (ADR 0033 §1).
                 for n in Api.setting-nav : VerticalLayout {
@@ -1187,7 +1188,7 @@ export component SettingsPage inherits Rectangle {
                 }
             }
         }
-        Rectangle { width: 1px; background: Theme.line; }
+        Rectangle { width: Theme.edge; background: Theme.line; }
         VerticalLayout {
             if !Api.about-shown : PageHead { title: Api.setting-group < Api.setting-groups.length ? Api.setting-groups[Api.setting-group] : @tr("Settings"); note: Api.about; }
             if Api.about-shown && !Api.policies-open : About { vertical-stretch: 1; horizontal-stretch: 1; }
@@ -1200,12 +1201,12 @@ export component SettingsPage inherits Rectangle {
                     alignment: start;
                     padding-left: Theme.s5;
                     padding-right: Theme.s5;
-                    spacing: 6px;
+                    spacing: Theme.s-snug;
                     for s in Api.settings : Rectangle {
                         height: max(62px * Theme.scale, words.preferred-height + 18px);
                         border-radius: Theme.r2;
                         background: Theme.panel;
-                        border-width: 1px;
+                        border-width: Theme.edge;
                         border-color: Theme.line;
                         HorizontalLayout {
                             padding-left: Theme.s4;
@@ -1214,11 +1215,11 @@ export component SettingsPage inherits Rectangle {
                             words := VerticalLayout {
                                 horizontal-stretch: 1;
                                 alignment: center;
-                                spacing: 2px;
+                                spacing: Theme.s-hair;
                                 Label { text: s.title; font-weight: 500; wrap: word-wrap; }
                                 Label { text: !s.locked ? s.note : s.free-action ? s.from + " · " + s.note : s.from; font-size: Theme.t-small; color: s.locked ? Theme.warn : Theme.soft; wrap: word-wrap; }
                                 // No room beside the switch (large text, a small window): the button goes under the words.
-                                if root.tight && (s.kind == 0 || s.kind == 5) && s.action != "" : HorizontalLayout { alignment: start; padding-top: 4px; Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked || s.free-action; clicked => { Api.setting-action(s.key); } } }
+                                if root.tight && (s.kind == 0 || s.kind == 5) && s.action != "" : HorizontalLayout { alignment: start; padding-top: Theme.s1; Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked || s.free-action; clicked => { Api.setting-action(s.key); } } }
                             }
                             VerticalLayout {
                                 alignment: center;

@@ -466,6 +466,15 @@ fn program_found(p: &Places, program: &str) -> bool {
 mod tests {
     use super::*;
 
+    #[test]
+    fn policy_can_name_every_program_shellglow_connects_and_those_without_a_key() {
+        let schema = shellglow_policy::Schema::embedded();
+        let setting = schema.setting("ai_access.allowed_programs").unwrap();
+        let mut ids: Vec<&str> = names().into_iter().map(|(id, _)| id).collect();
+        ids.push(crate::access::programs::KEYLESS);
+        assert_eq!(setting.values, ids);
+    }
+
     fn places(name: &str) -> Places {
         let home = std::env::temp_dir().join(format!("shellglow-assistants-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&home);
