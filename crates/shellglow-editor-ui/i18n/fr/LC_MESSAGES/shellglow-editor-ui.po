@@ -1,0 +1,677 @@
+# SPDX-License-Identifier: GPL-3.0-only
+msgid ""
+msgstr ""
+"Project-Id-Version: Shellglow\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n > 1);\n"
+
+msgctxt "DiffView"
+msgid "Previous change"
+msgstr "Modification précédente"
+
+msgctxt "DiffView"
+msgid "Next change"
+msgstr "Modification suivante"
+
+msgctxt "DiffView"
+msgid "Comparing…"
+msgstr "Comparaison…"
+
+msgctxt "DiffView"
+msgid "No differences"
+msgstr "Aucune différence"
+
+msgctxt "DiffView"
+msgid "Change {} of {}"
+msgstr "Modification {} sur {}"
+
+msgctxt "DiffView"
+msgid "{n} change"
+msgid_plural "{n} changes"
+msgstr[0] "{n} modification"
+msgstr[1] "{n} modifications"
+
+msgctxt "DiffView"
+msgid "{} lines added"
+msgstr "{} lignes ajoutées"
+
+msgctxt "DiffView"
+msgid "{} lines removed"
+msgstr "{} lignes supprimées"
+
+msgctxt "DiffView"
+msgid "{} lines changed"
+msgstr "{} lignes modifiées"
+
+msgctxt "DiffView"
+msgid "Too large to compare line by line"
+msgstr "Trop volumineux pour une comparaison ligne à ligne"
+
+msgctxt "DiffView"
+msgid "Compared roughly, to save time"
+msgstr "Comparé grossièrement, pour gagner du temps"
+
+msgctxt "DiffView"
+msgid "Ignoring spaces at line ends"
+msgstr "Espaces en fin de ligne ignorés"
+
+msgctxt "DiffView"
+msgid "Ignoring all spaces"
+msgstr "Tous les espaces ignorés"
+
+msgctxt "DiffView"
+msgid "Ignore spaces"
+msgstr "Ignorer les espaces"
+
+msgctxt "DiffView"
+msgid "Ignore capitals"
+msgstr "Ignorer la casse"
+
+msgctxt "DiffView"
+msgid "Ignore line endings"
+msgstr "Ignorer les fins de ligne"
+
+msgctxt "DiffView"
+msgid "Side by side"
+msgstr "Côte à côte"
+
+msgctxt "DiffView"
+msgid "As one list"
+msgstr "En une seule liste"
+
+msgctxt "DiffView"
+msgid "Copy this change"
+msgstr "Copier cette modification"
+
+msgctxt "DiffView"
+msgid "Copy the whole comparison"
+msgstr "Copier toute la comparaison"
+
+msgctxt "DiffView"
+msgid "Comparison of {} and {}"
+msgstr "Comparaison de {} et {}"
+
+msgctxt "DiffView"
+msgid "Put the left side here"
+msgstr "Mettre le côté gauche ici"
+
+msgctxt "DiffView"
+msgid "Put the right side here"
+msgstr "Mettre le côté droit ici"
+
+msgctxt "FindBar"
+msgid "Hide replacing"
+msgstr "Masquer le remplacement"
+
+msgctxt "FindBar"
+msgid "Replace"
+msgstr "Remplacer"
+
+msgctxt "FindBar"
+msgid "Find"
+msgstr "Rechercher"
+
+msgctxt "FindBar"
+msgid "Tell capitals from small letters"
+msgstr "Respecter la casse"
+
+msgctxt "FindBar"
+msgid "Whole words only"
+msgstr "Mots entiers uniquement"
+
+msgctxt "FindBar"
+msgid "Regular expression"
+msgstr "Expression régulière"
+
+msgctxt "FindBar"
+msgid "Only in what is selected"
+msgstr "Seulement dans la sélection"
+
+msgctxt "FindBar"
+msgid "Looking…"
+msgstr "Recherche…"
+
+msgctxt "FindBar"
+msgid "No matches"
+msgstr "Aucun résultat"
+
+msgctxt "FindBar"
+msgid "{} of more than {}"
+msgstr "{} sur plus de {}"
+
+msgctxt "FindBar"
+msgid "{} of {}"
+msgstr "{} sur {}"
+
+msgctxt "FindBar"
+msgid "Previous match"
+msgstr "Résultat précédent"
+
+msgctxt "FindBar"
+msgid "Next match"
+msgstr "Résultat suivant"
+
+msgctxt "FindBar"
+msgid "List all matches"
+msgstr "Lister tous les résultats"
+
+msgctxt "FindBar"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "FindBar"
+msgid "Replace with"
+msgstr "Remplacer par"
+
+msgctxt "FindBar"
+msgid "Stop"
+msgstr "Arrêter"
+
+msgctxt "FindBar"
+msgid "Replace all"
+msgstr "Tout remplacer"
+
+msgctxt "PickCard"
+msgid "Line, or line:column. Up to {}"
+msgstr "Ligne, ou ligne:colonne. Jusqu'à {}"
+
+msgctxt "PickCard"
+msgid "Type to narrow the list"
+msgstr "Tapez pour réduire la liste"
+
+msgctxt "PickCard"
+msgid "Nothing by that name"
+msgstr "Rien de ce nom"
+
+msgctxt "Panel"
+msgid "Output"
+msgstr "Sortie"
+
+msgctxt "Panel"
+msgid "Problems"
+msgstr "Problèmes"
+
+msgctxt "Panel"
+msgid "Matches"
+msgstr "Résultats"
+
+msgctxt "Panel"
+msgid "Details"
+msgstr "Détails"
+
+msgctxt "Panel"
+msgid "and {} more"
+msgstr "et {} de plus"
+
+msgctxt "Panel"
+msgid "Errors"
+msgstr "Erreurs"
+
+msgctxt "Panel"
+msgid "Warnings"
+msgstr "Avertissements"
+
+msgctxt "Panel"
+msgid "Notes"
+msgstr "Notes"
+
+msgctxt "Panel"
+msgid "Hints"
+msgstr "Conseils"
+
+msgctxt "Panel"
+msgid "Find in the output"
+msgstr "Rechercher dans la sortie"
+
+msgctxt "Panel"
+msgid "Clear"
+msgstr "Effacer"
+
+msgctxt "Panel"
+msgid "Copy all"
+msgstr "Tout copier"
+
+msgctxt "Panel"
+msgid "Hide the panel"
+msgstr "Masquer le panneau"
+
+msgctxt "Panel"
+msgid "No output"
+msgstr "Aucune sortie"
+
+msgctxt "Panel"
+msgid "No problems found"
+msgstr "Aucun problème trouvé"
+
+msgctxt "Panel"
+msgid "No matches"
+msgstr "Aucun résultat"
+
+msgctxt "StatusBar"
+msgid "Line {}, column {}"
+msgstr "Ligne {}, colonne {}"
+
+msgctxt "StatusBar"
+msgid "{} cursors"
+msgstr "{} curseurs"
+
+msgctxt "StatusBar"
+msgid "{} characters on {} lines selected"
+msgstr "{} caractères sur {} lignes sélectionnés"
+
+msgctxt "StatusBar"
+msgid "{} selected"
+msgstr "{} sélectionnés"
+
+msgctxt "StatusBar"
+msgid "Unsaved"
+msgstr "Non enregistré"
+
+msgctxt "StatusBar"
+msgid "Following"
+msgstr "Suivi en cours"
+
+msgctxt "StatusBar"
+msgid "Tab moves on"
+msgstr "Tab passe à la suite"
+
+msgctxt "StatusBar"
+msgid "Problems"
+msgstr "Problèmes"
+
+msgctxt "StatusBar"
+msgid "{n} error"
+msgid_plural "{n} errors"
+msgstr[0] "{n} erreur"
+msgstr[1] "{n} erreurs"
+
+msgctxt "StatusBar"
+msgid "{n} warning"
+msgid_plural "{n} warnings"
+msgstr[0] "{n} avertissement"
+msgstr[1] "{n} avertissements"
+
+msgctxt "StatusBar"
+msgid "{n} note"
+msgid_plural "{n} notes"
+msgstr[0] "{n} note"
+msgstr[1] "{n} notes"
+
+msgctxt "StatusBar"
+msgid "Reset the text size"
+msgstr "Rétablir la taille du texte"
+
+msgctxt "StatusBar"
+msgid "{} spaces"
+msgstr "{} espaces"
+
+msgctxt "StatusBar"
+msgid "Tabs, {} wide"
+msgstr "Tabulations, largeur {}"
+
+msgctxt "StatusBar"
+msgid "Indentation"
+msgstr "Indentation"
+
+msgctxt "StatusBar"
+msgid "{} with a mark"
+msgstr "{} avec marque"
+
+msgctxt "StatusBar"
+msgid "Encoding"
+msgstr "Encodage"
+
+msgctxt "StatusBar"
+msgid "Mixed"
+msgstr "Mixtes"
+
+msgctxt "StatusBar"
+msgid "Line endings"
+msgstr "Fins de ligne"
+
+msgctxt "StatusBar"
+msgid "Plain text"
+msgstr "Texte brut"
+
+msgctxt "StatusBar"
+msgid "Language"
+msgstr "Langage"
+
+msgctxt "EditorView"
+msgid "Dismiss"
+msgstr "Ignorer"
+
+msgctxt "EditorView"
+msgid "Suggestions"
+msgstr "Suggestions"
+
+msgctxt "EditorView"
+msgid "Save your changes to {}?"
+msgstr "Enregistrer vos modifications de {} ?"
+
+msgctxt "EditorView"
+msgid "They are lost if you don't."
+msgstr "Sinon, elles seront perdues."
+
+msgctxt "EditorView"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "EditorView"
+msgid "Don't save"
+msgstr "Ne pas enregistrer"
+
+msgctxt "EditorView"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "HexView"
+msgid "Bytes or \"text\""
+msgstr "Octets ou \"texte\""
+
+msgctxt "HexView"
+msgid "Go to place"
+msgstr "Aller à l'emplacement"
+
+msgctxt "HexView"
+msgid "Bytes of {}"
+msgstr "Octets de {}"
+
+msgctxt "HexView"
+msgid "From place {}"
+msgstr "À partir de l'emplacement {}"
+
+msgctxt "EditorWords"
+msgid "New"
+msgstr "Nouveau"
+
+msgctxt "EditorWords"
+msgid "Open"
+msgstr "Ouvrir"
+
+msgctxt "EditorWords"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "EditorWords"
+msgid "Save as"
+msgstr "Enregistrer sous"
+
+msgctxt "EditorWords"
+msgid "Read again"
+msgstr "Relire"
+
+msgctxt "EditorWords"
+msgid "Undo"
+msgstr "Annuler"
+
+msgctxt "EditorWords"
+msgid "Redo"
+msgstr "Rétablir"
+
+msgctxt "EditorWords"
+msgid "Find"
+msgstr "Rechercher"
+
+msgctxt "EditorWords"
+msgid "Replace"
+msgstr "Remplacer"
+
+msgctxt "EditorWords"
+msgid "Go to line"
+msgstr "Aller à la ligne"
+
+msgctxt "EditorWords"
+msgid "Wrap long lines"
+msgstr "Renvoyer les longues lignes"
+
+msgctxt "EditorWords"
+msgid "Tidy up the layout"
+msgstr "Remettre en forme"
+
+msgctxt "EditorWords"
+msgid "Language"
+msgstr "Langage"
+
+msgctxt "EditorWords"
+msgid "Encoding"
+msgstr "Encodage"
+
+msgctxt "EditorWords"
+msgid "Line endings"
+msgstr "Fins de ligne"
+
+msgctxt "EditorWords"
+msgid "Close"
+msgstr "Fermer"
+
+msgctxt "EditorWords"
+msgid "Cut"
+msgstr "Couper"
+
+msgctxt "EditorWords"
+msgid "Copy"
+msgstr "Copier"
+
+msgctxt "EditorWords"
+msgid "Paste"
+msgstr "Coller"
+
+msgctxt "EditorWords"
+msgid "Select all"
+msgstr "Tout sélectionner"
+
+msgctxt "EditorWords"
+msgid "Go to definition"
+msgstr "Aller à la définition"
+
+msgctxt "EditorWords"
+msgid "Comment or uncomment"
+msgstr "Commenter ou décommenter"
+
+msgctxt "EditorWords"
+msgid "This file was changed somewhere else since it was opened."
+msgstr "Ce fichier a été modifié ailleurs depuis son ouverture."
+
+msgctxt "EditorWords"
+msgid "This file was changed somewhere else, and you have unsaved changes here."
+msgstr "Ce fichier a été modifié ailleurs, et vous avez ici des modifications non enregistrées."
+
+msgctxt "EditorWords"
+msgid "This file is no longer there. What you see is kept only here."
+msgstr "Ce fichier n'existe plus. Ce que vous voyez n'est conservé qu'ici."
+
+msgctxt "EditorWords"
+msgid "Not saved: the file was changed somewhere else since it was opened."
+msgstr "Non enregistré : le fichier a été modifié ailleurs depuis son ouverture."
+
+msgctxt "EditorWords"
+msgid "Not saved: the file can't be written to."
+msgstr "Non enregistré : impossible d'écrire dans le fichier."
+
+msgctxt "EditorWords"
+msgid "Some characters can't be written in this encoding, so nothing was changed. {}"
+msgstr "Certains caractères ne peuvent pas être écrits dans cet encodage, rien n'a donc été modifié. {}"
+
+msgctxt "EditorWords"
+msgid "This file isn't valid in its encoding. Replacement characters stand for what could not be read, so it can't be edited."
+msgstr "Ce fichier n'est pas valide dans son encodage. Des caractères de remplacement marquent ce qui n'a pas pu être lu, il ne peut donc pas être modifié."
+
+msgctxt "EditorWords"
+msgid "This file doesn't look like text."
+msgstr "Ce fichier ne ressemble pas à du texte."
+
+msgctxt "EditorWords"
+msgid "This file is too large to open as text ({})."
+msgstr "Ce fichier est trop volumineux pour être ouvert comme texte ({})."
+
+msgctxt "EditorWords"
+msgid "The file isn't there."
+msgstr "Le fichier n'existe pas."
+
+msgctxt "EditorWords"
+msgid "You aren't allowed to do that with this file."
+msgstr "Vous n'avez pas le droit de faire cela avec ce fichier."
+
+msgctxt "EditorWords"
+msgid "This place can't do that."
+msgstr "Cet emplacement ne permet pas cela."
+
+msgctxt "EditorWords"
+msgid "That didn't work. {}"
+msgstr "Cela n'a pas fonctionné. {}"
+
+msgctxt "EditorWords"
+msgid "This is a large file, so colours, wrapping and suggestions are off."
+msgstr "Ce fichier est volumineux : couleurs, renvoi à la ligne et suggestions sont désactivés."
+
+msgctxt "EditorWords"
+msgid "This file is too large to edit here. You can read and search it."
+msgstr "Ce fichier est trop volumineux pour être modifié ici. Vous pouvez le lire et y rechercher."
+
+msgctxt "EditorWords"
+msgid "Reading the file again drops your unsaved changes."
+msgstr "Relire le fichier abandonne vos modifications non enregistrées."
+
+msgctxt "EditorWords"
+msgid "This can't be changed: it is open for reading only."
+msgstr "Ceci ne peut pas être modifié : c'est ouvert en lecture seule."
+
+msgctxt "EditorWords"
+msgid "Replacements made: {}"
+msgstr "Remplacements effectués : {}"
+
+msgctxt "EditorWords"
+msgid "More than {} matches, so nothing was replaced. Narrow the search down."
+msgstr "Plus de {} résultats, rien n'a donc été remplacé. Affinez la recherche."
+
+msgctxt "EditorWords"
+msgid "No definition found."
+msgstr "Aucune définition trouvée."
+
+msgctxt "EditorWords"
+msgid "Nothing here knows how to lay out this language."
+msgstr "Rien ici ne sait mettre en forme ce langage."
+
+msgctxt "EditorWords"
+msgid "This log has grown too large to follow any further."
+msgstr "Ce journal est devenu trop volumineux pour être suivi plus longtemps."
+
+msgctxt "EditorWords"
+msgid "Overwrite"
+msgstr "Écraser"
+
+msgctxt "EditorWords"
+msgid "Try again"
+msgstr "Réessayer"
+
+msgctxt "EditorWords"
+msgid "Choose an encoding"
+msgstr "Choisir un encodage"
+
+msgctxt "EditorWords"
+msgid "Show its bytes"
+msgstr "Afficher ses octets"
+
+msgctxt "EditorWords"
+msgid "Show as text"
+msgstr "Afficher comme texte"
+
+msgctxt "EditorWords"
+msgid "Preview only"
+msgstr "Aperçu seulement"
+
+msgctxt "EditorWords"
+msgid "Too large to edit"
+msgstr "Trop volumineux pour être modifié"
+
+msgctxt "EditorWords"
+msgid "Read-only"
+msgstr "Lecture seule"
+
+msgctxt "EditorWords"
+msgid "Indentation"
+msgstr "Indentation"
+
+msgctxt "EditorWords"
+msgid "Read the file again as this"
+msgstr "Relire le fichier avec celui-ci"
+
+msgctxt "EditorWords"
+msgid "Save as this"
+msgstr "Enregistrer avec celui-ci"
+
+msgctxt "EditorWords"
+msgid "Save as this, with a byte order mark"
+msgstr "Enregistrer avec celui-ci, avec une marque d'ordre des octets"
+
+msgctxt "EditorWords"
+msgid "Linux, macOS"
+msgstr "Linux, macOS"
+
+msgctxt "EditorWords"
+msgid "Windows"
+msgstr "Windows"
+
+msgctxt "EditorWords"
+msgid "Old Mac files"
+msgstr "Anciens fichiers Mac"
+
+msgctxt "EditorWords"
+msgid "Spaces, {} wide"
+msgstr "Espaces, largeur {}"
+
+msgctxt "EditorWords"
+msgid "Tabs, {} wide"
+msgstr "Tabulations, largeur {}"
+
+msgctxt "EditorWords"
+msgid "Turn tabs into spaces"
+msgstr "Convertir les tabulations en espaces"
+
+msgctxt "EditorWords"
+msgid "Turn spaces into tabs"
+msgstr "Convertir les espaces en tabulations"
+
+msgctxt "EditorWords"
+msgid "Name"
+msgstr "Nom"
+
+msgctxt "EditorWords"
+msgid "Place"
+msgstr "Emplacement"
+
+msgctxt "EditorWords"
+msgid "Size"
+msgstr "Taille"
+
+msgctxt "EditorWords"
+msgid "Lines"
+msgstr "Lignes"
+
+msgctxt "EditorWords"
+msgid "Characters"
+msgstr "Caractères"
+
+msgctxt "EditorWords"
+msgid "Sensitive: no recovery copy is kept"
+msgstr "Sensible : aucune copie de récupération n'est conservée"
+
+msgctxt "EditorWords"
+msgid "Not found from here on."
+msgstr "Introuvable à partir d'ici."
+
+msgctxt "EditorWords"
+msgid "Type bytes as hexadecimal (de ad be ef), or text in quotes."
+msgstr "Tapez des octets en hexadécimal (de ad be ef), ou du texte entre guillemets."
+
+msgctxt "EditorWords"
+msgid "Type a place as hexadecimal (1f40), or decimal after # (#8000)."
+msgstr "Tapez un emplacement en hexadécimal (1f40), ou en décimal après # (#8000)."
+
+msgctxt "EditorWords"
+msgid "These bytes could not be read. {}"
+msgstr "Impossible de lire ces octets. {}"
