@@ -23,6 +23,11 @@ const MB: usize = 1024 * 1024;
 const FRAME: Duration = Duration::from_micros(8_333);
 const RELEASE: bool = !cfg!(debug_assertions);
 
+/// How many keys are pressed to time one. A debug build is slow, and only looks for what is out of proportion.
+const fn presses(release: usize) -> usize {
+    if RELEASE { release } else { release / 10 }
+}
+
 /// One at a time: they measure the same computer.
 static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
 fn alone() -> std::sync::MutexGuard<'static, ()> {
@@ -146,8 +151,9 @@ fn opening_typing_and_scrolling() {
         s.act("pick-text", &format!("{}", lines / 2), 0);
         s.act("pick-take", "", -1);
         s.render();
-        let keys = times((0..200).map(|i| key(&mut s, if i % 10 == 9 { "Enter" } else { "x" })).collect());
-        let pages = times((0..200).map(|_| key(&mut s, "PageDown")).collect());
+        let keys =
+            times((0..presses(200)).map(|i| key(&mut s, if i % 10 == 9 { "Enter" } else { "x" })).collect());
+        let pages = times((0..presses(200)).map(|_| key(&mut s, "PageDown")).collect());
         let end = key(&mut s, "Ctrl+End");
         let held_by = match (before, memory()) {
             (Some(a), Some(b)) => format!("{:.0} MB", (b - a).max(0.0) / MB as f64),
@@ -177,11 +183,11 @@ fn very_long_lines() {
     println!("| --- | --- | --- | --- | --- |");
     for (name, bytes) in v {
         let (mut s, opened, _) = open("a.json", format!("[{}0]", "1234, ".repeat(bytes / 6)));
-        let start = times((0..50).map(|_| key(&mut s, "x")).collect());
+        let start = times((0..presses(50)).map(|_| key(&mut s, "x")).collect());
         key(&mut s, "Ctrl+End");
-        let end = times((0..50).map(|_| key(&mut s, "x")).collect());
+        let end = times((0..presses(50)).map(|_| key(&mut s, "x")).collect());
         s.run("editor.word_wrap");
-        let wrapped = times((0..20).map(|_| key(&mut s, "x")).collect());
+        let wrapped = times((0..presses(20)).map(|_| key(&mut s, "x")).collect());
         println!("| {name} | {} | {} | {} | {} |", ms(opened), start, end, wrapped);
         frame(&format!("{name}: a key at its start"), start.0);
         frame(&format!("{name}: a key at its end"), end.0);
@@ -207,7 +213,7 @@ fn large_selections_clipboard_and_undo() {
     row("Undo the cut", key(&mut s, "Ctrl+Z"));
     assert_eq!(s.document().text().len_bytes(), text.len());
     key(&mut s, "Ctrl+Home");
-    for _ in 0..1000 {
+    for _ in 0..presses(1000) {
         key(&mut s, "x");
         key(&mut s, "Left");
     }

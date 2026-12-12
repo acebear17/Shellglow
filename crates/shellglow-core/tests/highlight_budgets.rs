@@ -17,6 +17,10 @@ use common::budget_file::record;
 
 const ON: Overlay = Overlay { focused: true, cursor_on: true, bold_is_bright: true };
 const FRAME_MS: f64 = 1000.0 / 120.0;
+/// A debug build is slow, and only looks for what is out of proportion: it repeats everything less.
+const fn times(release: usize) -> usize {
+    if cfg!(debug_assertions) { release / 5 } else { release }
+}
 
 fn budget(release_ms: f64) -> Duration {
     Duration::from_secs_f64(release_ms / 1000.0 * if cfg!(debug_assertions) { 40.0 } else { 1.0 })
@@ -112,7 +116,7 @@ fn highlighting_keeps_scrolling_within_a_frame() {
         let mut r = renderer(rules.as_ref());
         r.paint(&mut t, ON);
         let mut all = Vec::new();
-        for i in 0..120 {
+        for i in 0..times(120) {
             let s = Instant::now();
             t.scroll(if i % 2 == 0 { 480 } else { -3 });
             assert_eq!(r.paint(&mut t, ON).len(), 40);
@@ -135,7 +139,7 @@ fn highlighting_keeps_up_with_fast_output() {
     for i in 0..600 {
         chunk.push_str(&line(i));
     }
-    let chunks = 200;
+    let chunks = times(200);
     for (name, rules) in scenarios() {
         let mut took = Duration::MAX;
         for _ in 0..if cfg!(debug_assertions) { 1 } else { 3 } {
@@ -163,10 +167,10 @@ fn highlighting_keeps_up_with_fast_output() {
 #[test]
 fn spans_of_a_line() {
     let _one = alone();
-    let ascii: Vec<String> = (0..6000).map(|i| line(i).trim_end().to_string()).collect();
+    let ascii: Vec<String> = (0..times(6000)).map(|i| line(i).trim_end().to_string()).collect();
     // One letter that isn't ASCII used to cost a line a hundred times as much.
     let accented: Vec<String> = ascii.iter().step_by(6).map(|l| format!("{l} é")).collect();
-    let tree: Vec<String> = (0..1000).map(|i| format!("├── módulo-{i} ligação concluída")).collect();
+    let tree: Vec<String> = (0..times(1000)).map(|i| format!("├── módulo-{i} ligação concluída")).collect();
     for (name, rules) in scenarios() {
         let Some(rules) = rules else { continue };
         let h = Highlighter::new(&rules).0;
