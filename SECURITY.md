@@ -22,6 +22,7 @@ Anything that lets someone get around what Shellglow promises, for example:
 - an AI program doing something its rules don't allow, or without the question it should have asked;
 - an update that isn't signed with the release key being installed;
 - a changed host key being accepted without warning;
+- a remote desktop's changed certificate being accepted without warning, or an unencrypted remote desktop shown as encrypted;
 - one of the built-in servers being reachable or usable in a way its settings don't allow;
 - a file from a server running on this computer without being asked to.
 

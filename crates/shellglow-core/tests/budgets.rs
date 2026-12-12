@@ -190,3 +190,203 @@ fn resident() -> u64 {
         s.split_whitespace().nth(1).unwrap().parse::<u64>().unwrap() * 4096
     }
 }
+
+// ---- remote desktops (ADR 0038 §3) ----
+// Measured against a VNC server inside this process that sends uncompressed pictures, the most bytes a
+// picture can be. Nothing here is a real network or a real server: it is what Shellglow's own side costs.
+
+use shellglow_core::vnc::{VncEvent, VncOptions, VncSession};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use tokio::io::{AsyncReadExt, AsyncWriteExt, DuplexStream, WriteHalf};
+use tokio::sync::mpsc;
+
+const SIZES: [(&str, u16, u16); 3] = [("1080p", 1920, 1080), ("1440p", 2560, 1440), ("4K", 3840, 2160)];
+
+type RemoteScreen = (VncSession, mpsc::Receiver<VncEvent>, WriteHalf<DuplexStream>);
+
+fn runtime() -> tokio::runtime::Runtime {
+    tokio::runtime::Builder::new_multi_thread().worker_threads(4).enable_all().build().unwrap()
+}
+
+/// A session with a screen of this size and the server's end of it. What the client asks is read and dropped.
+async fn remote_screen(width: u16, height: u16) -> RemoteScreen {
+    let (client, mut server) = tokio::io::duplex(1 << 22);
+    let o = VncOptions { timeout: Duration::from_secs(20), ..VncOptions::new("localhost") };
+    let hello = async {
+        let mut buf = [0u8; 16];
+        server.write_all(b"RFB 003.008\n").await.unwrap();
+        server.read_exact(&mut buf[..12]).await.unwrap();
+        // One way to sign in: none.
+        server.write_all(&[1, 1]).await.unwrap();
+        server.read_exact(&mut buf[..1]).await.unwrap();
+        server.write_all(&[0; 4]).await.unwrap();
+        server.read_exact(&mut buf[..1]).await.unwrap();
+        let mut init = Vec::new();
+        init.extend(width.to_be_bytes());
+        init.extend(height.to_be_bytes());
+        init.extend([0u8; 16]);
+        init.extend(4u32.to_be_bytes());
+        init.extend(b"desk");
+        server.write_all(&init).await.unwrap();
+        server
+    };
+    let (connected, server) = tokio::join!(VncSession::connect(Box::new(client), o), hello);
+    let (session, events) = connected.unwrap();
+    let (mut asks, send) = tokio::io::split(server);
+    tokio::spawn(async move {
+        let mut buf = vec![0u8; 4096];
+        while asks.read(&mut buf).await.is_ok_and(|n| n > 0) {}
+    });
+    (session, events, send)
+}
+
+/// One update of the remote screen: this rectangle, uncompressed.
+fn picture(x: u16, y: u16, width: u16, height: u16) -> Vec<u8> {
+    let mut m = vec![0, 0, 0, 1];
+    for v in [x, y, width, height] {
+        m.extend(v.to_be_bytes());
+    }
+    m.extend(0i32.to_be_bytes());
+    let pixels = usize::from(width) * usize::from(height);
+    m.extend((0..pixels).flat_map(|i| [(i % 251) as u8, (i % 241) as u8, (i % 239) as u8, 0]));
+    m
+}
+
+/// Sends updates one after another, each when the last was drawn. How long each took, shortest first.
+async fn draw(s: &mut RemoteScreen, message: &[u8], times: usize) -> Vec<Duration> {
+    let mut all = Vec::with_capacity(times);
+    for _ in 0..times {
+        let start = Instant::now();
+        s.2.write_all(message).await.unwrap();
+        loop {
+            match tokio::time::timeout(Duration::from_secs(60), s.1.recv()).await.unwrap().unwrap() {
+                VncEvent::Damage(_) => break,
+                VncEvent::Closed(why) => panic!("{why:?}"),
+                _ => {}
+            }
+        }
+        all.push(start.elapsed());
+    }
+    all.sort();
+    all
+}
+
+fn a_second(each: Duration) -> f64 {
+    1.0 / each.as_secs_f64()
+}
+
+#[test]
+fn a_remote_screen_is_drawn_faster_than_it_is_shown() {
+    let _one = alone();
+    let rt = runtime();
+    for (name, width, height) in SIZES {
+        let (whole, small, bytes) = rt.block_on(async {
+            let mut s = remote_screen(width, height).await;
+            let whole = draw(&mut s, &picture(0, 0, width, height), 20).await;
+            let small = draw(&mut s, &picture(width / 2, height / 2, 64, 64), 300).await;
+            let bytes = s.0.with_frame(|f| f.rgba.len());
+            s.0.close();
+            (whole, small, bytes)
+        });
+        let (mid, small_mid, small_p99) =
+            (whole[whole.len() / 2], small[small.len() / 2], small[small.len() * 99 / 100]);
+        report(
+            &format!("remote screen {name}, whole picture uncompressed"),
+            format!("{mid:?} median, {:.0} a second", a_second(mid)),
+        );
+        report(
+            &format!("remote screen {name}, 64x64 change"),
+            format!("{small_mid:?} median, {small_p99:?} p99"),
+        );
+        report(
+            &format!("remote screen {name}, picture kept"),
+            format!("{:.1} MB", bytes as f64 / f64::from(1 << 20)),
+        );
+        // A change the size of a typed word is in the picture well within one frame of the display.
+        assert!(small_mid < budget(1000.0 / 60.0), "{name}: {small_mid:?}");
+        // A whole picture with no compression is the most there is to do: still more than ten a second.
+        assert!(mid < budget(100.0), "{name}: {mid:?}");
+    }
+}
+
+#[test]
+fn four_remote_screens_at_once_keep_their_pace() {
+    let _one = alone();
+    let rt = runtime();
+    let message = Arc::new(picture(0, 0, 1920, 1080));
+    let times: Vec<Duration> = rt.block_on(async {
+        let mut tasks = Vec::new();
+        for _ in 0..4 {
+            let message = message.clone();
+            tasks.push(tokio::spawn(async move {
+                let mut s = remote_screen(1920, 1080).await;
+                let all = draw(&mut s, &message, 30).await;
+                s.0.close();
+                all[all.len() / 2]
+            }));
+        }
+        let mut out = Vec::new();
+        for t in tasks {
+            out.push(t.await.unwrap());
+        }
+        out
+    });
+    let worst = times.iter().copied().max().unwrap();
+    report(
+        "four 1080p remote screens at once, whole picture uncompressed",
+        format!("{worst:?} median on the slowest, {:.0} a second each", a_second(worst)),
+    );
+    assert!(worst < budget(100.0), "{times:?}");
+}
+
+#[test]
+fn typing_stays_within_a_frame_beside_remote_screens() {
+    let _one = alone();
+    let rt = runtime();
+    let stop = Arc::new(AtomicBool::new(false));
+    let drawn = Arc::new(AtomicUsize::new(0));
+    let message = Arc::new(picture(0, 0, 1920, 1080));
+    let mut busy = Vec::new();
+    for _ in 0..2 {
+        let (stop, drawn, message) = (stop.clone(), drawn.clone(), message.clone());
+        busy.push(rt.spawn(async move {
+            let mut s = remote_screen(1920, 1080).await;
+            while !stop.load(Ordering::Relaxed) {
+                draw(&mut s, &message, 1).await;
+                drawn.fetch_add(1, Ordering::Relaxed);
+            }
+            s.0.close();
+        }));
+    }
+    while drawn.load(Ordering::Relaxed) < 2 {
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let mut t = Terminal::new(200, 60, TermOptions::default());
+    let mut r = renderer();
+    t.feed("ana@web:~$ ".as_bytes());
+    r.paint(&mut t, ON);
+    let (began, before) = (Instant::now(), drawn.load(Ordering::Relaxed));
+    let mut all = Vec::new();
+    for i in 0..300u32 {
+        let c = char::from(b'a' + (i % 26) as u8);
+        let s = Instant::now();
+        t.feed(c.to_string().as_bytes());
+        r.paint(&mut t, ON);
+        all.push(s.elapsed());
+        // Typing leaves gaps: the remote screens keep being drawn in them.
+        std::thread::sleep(Duration::from_millis(2));
+    }
+    let pace = (drawn.load(Ordering::Relaxed) - before) as f64 / began.elapsed().as_secs_f64();
+    stop.store(true, Ordering::Relaxed);
+    for b in busy {
+        rt.block_on(b).unwrap();
+    }
+    all.sort();
+    let p99 = all[all.len() * 99 / 100];
+    report(
+        "keystroke to pixels p99 beside two 1080p remote screens",
+        format!("{p99:?} while {pace:.0} whole pictures a second were drawn (budget {FRAME_MS:.2} ms)"),
+    );
+    assert!(pace > 0.0);
+    assert!(p99 < budget(FRAME_MS), "{p99:?}");
+}

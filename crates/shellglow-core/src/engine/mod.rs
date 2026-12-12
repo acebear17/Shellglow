@@ -3,6 +3,7 @@
 
 mod ai;
 mod assist;
+mod desktop;
 mod files;
 mod keys;
 mod logins;
@@ -18,6 +19,8 @@ pub use online::{CHECK as CHECK_HOSTS, HIDE_OFFLINE};
 pub use openssh::SOURCE as OPENSSH_SOURCE;
 pub use update::{UpdateStep, UpdateView, reopen_after_update};
 pub use work::Preview;
+
+pub use desktop::{Client, host_keys};
 
 use crate::access::{ApprovalQueue, Clock, Gate, SystemClock};
 use crate::fs::BoxFuture;
@@ -228,6 +231,8 @@ pub struct Core {
     profile: PathBuf,
     tell: Tell,
     sessions: Mutex<Vec<Arc<Live>>>,
+    /// Remote desktops shown in a tab or pane (ADR 0038).
+    desktops: Mutex<Vec<Arc<crate::desktop::Desktop>>>,
     /// Connections that files, forwards and commands share, by host.
     shared: Mutex<HashMap<Id, Ssh>>,
     /// One connection at a time is made to each host; others don't wait for it.
@@ -368,6 +373,7 @@ impl Core {
                 links_after: Mutex::default(),
                 next: AtomicU64::new(1),
                 gate: std::sync::OnceLock::new(),
+                desktops: Mutex::default(),
                 loose: Mutex::default(),
                 loose_keys: Mutex::default(),
                 was_locked,
@@ -710,6 +716,9 @@ impl Core {
     pub fn forget_typed(&self) {
         for s in self.sessions() {
             *lock(&s.typed) = None;
+        }
+        for d in self.desktops() {
+            *lock(&d.typed) = None;
         }
     }
 
@@ -1578,6 +1587,7 @@ impl Core {
         let before = self.was_locked.swap(locked, Ordering::AcqRel);
         if locked && !before {
             self.locked_now();
+            self.desktops_locked();
             self.tell(Event::Locked);
         }
         // Whether saved hosts answer: never while locked (ADR 0028).
@@ -1589,6 +1599,9 @@ impl Core {
     pub async fn shut_down(&self) {
         for s in self.sessions() {
             s.close();
+        }
+        for d in self.desktops() {
+            d.close();
         }
         for r in self.forwards.lock().await.drain(..) {
             r.stop().await;

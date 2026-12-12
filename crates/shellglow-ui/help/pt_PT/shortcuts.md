@@ -62,6 +62,18 @@ Todas as outras teclas, incluindo as teclas de função, vão para o programa no
 
 @index: copiar; colar; Ctrl+Shift+C; Ctrl+Shift+V; procurar no terminal; histórico do ecrã; sugestões de comandos; ligar de novo
 
+## Num ambiente de trabalho remoto {#shortcuts-desktops}
+
+Enquanto um ambiente de trabalho remoto tem o teclado, todas as outras teclas vão para o computador remoto.
+
+- **Ctrl+Alt+Home**: devolve o teclado ao Shellglow. Um clique no ambiente de trabalho volta a entregar-lho.
+- **Ctrl+Alt+Enter**: ecrã inteiro, e de volta.
+- **Ctrl+Alt+End**: envia Ctrl+Alt+Del para o computador remoto.
+
+Outras combinações de teclas que o seu computador guarda para si estão em **Enviar teclas especiais**, na barra de ferramentas do ambiente de trabalho (veja [Ambientes de trabalho remotos](#hosts-desktops)).
+
+@index: teclas do ambiente de trabalho remoto; Ctrl+Alt+Home; Ctrl+Alt+Enter; Ctrl+Alt+End; devolver o teclado
+
 ## Paleta de comandos {#shortcuts-palette}
 
 A paleta encontra servidores, páginas e excertos, e liga-se a um endereço que escreva, como ssh user@host.

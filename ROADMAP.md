@@ -31,7 +31,9 @@ What Shellglow doesn't do yet, what it offers in the meantime, and what each ite
 
 | Feature | Use instead | What building it would take |
 |---|---|---|
-| **Remote desktop (RDP) inside a tab** | Shellglow starts the system's client (`mstsc`, `xfreerdp`) | An RDP engine with a compatible licence, its codecs, and a security review |
+| **RDP through a Remote Desktop Gateway**, Kerberos and Windows integrated sign-in in a tab | The embedded RDP client signs in with a name and password over NLA (NTLM). For the rest, set the host to **System client** (`mstsc`, `xfreerdp`) | An IronRDP release that builds beside the SSH library with its gateway crate, and Kerberos or SSPI credentials in `sspi` (ADR 0038 §5) |
+| **Sound, printers, drives, smart cards, and files or pictures on the clipboard** in an embedded remote desktop | The clipboard carries text only, and no device is shared. The system client shares them | A platform backend, a review and a policy key for each one (ADR 0038 §5, ADR 0040) |
+| **Several monitors in one embedded remote desktop**, H.264 and RemoteFX progressive graphics | A tab is one screen, drawn from bitmap updates. **Use all monitors** applies to the system client | Monitor layout in the workspace, and codecs in the IronRDP release Shellglow builds |
 | **A bundled X server**, XDMCP in a tab, OpenGL options | X11 is forwarded to an X server you install, guarded by a fresh cookie (ADR 0007 R6) | An ADR on its licence and maintenance |
 | **A built-in Mosh client** | The installed `mosh` client runs in a terminal (through WSL on Windows) | The State Synchronization Protocol, written and reviewed |
 | **Accounts, teams, SSO, a mobile app, shared live sessions** | Exported files that hold no secrets | Servers to run, accounts and legal terms |

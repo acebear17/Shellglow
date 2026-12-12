@@ -1,0 +1,485 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Keys for remote desktops: from what a window reports to what RDP and VNC send (ADR 0038 §1).
+//!
+//! A window reports the character a key produced, not the key's place on the keyboard. So text is sent as
+//! text (RDP's Unicode key events, VNC's keysyms): whatever the local layout, the character that was typed is
+//! the character that arrives. Keys that have no character (arrows, function keys, the modifiers) are sent as
+//! the keys they are. A character typed with Ctrl or Alt is a shortcut, sent as the key that has that character
+//! on a US keyboard, which is the layout the RDP session is given.
+
+/// A key without a character of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Key {
+    Enter,
+    Tab,
+    Space,
+    Backspace,
+    Escape,
+    Delete,
+    Insert,
+    Home,
+    End,
+    PageUp,
+    PageDown,
+    Left,
+    Up,
+    Right,
+    Down,
+    /// F1 to F24.
+    F(u8),
+    Shift,
+    ShiftRight,
+    Control,
+    ControlRight,
+    Alt,
+    AltGr,
+    /// The Windows, Super or Command key.
+    Meta,
+    MetaRight,
+    CapsLock,
+    PrintScreen,
+    ScrollLock,
+    Pause,
+    Menu,
+}
+
+impl Key {
+    /// Held with other keys rather than pressed for itself.
+    pub fn is_modifier(self) -> bool {
+        matches!(
+            self,
+            Self::Shift
+                | Self::ShiftRight
+                | Self::Control
+                | Self::ControlRight
+                | Self::Alt
+                | Self::AltGr
+                | Self::Meta
+                | Self::MetaRight
+        )
+    }
+    fn is_meta(self) -> bool {
+        matches!(self, Self::Meta | Self::MetaRight)
+    }
+    /// Ctrl or Alt: what makes a character a shortcut, and what AltGr is made of on Windows.
+    fn is_ctrl_or_alt(self) -> bool {
+        matches!(self, Self::Control | Self::ControlRight | Self::Alt | Self::AltGr)
+    }
+}
+
+/// The keys held with the one reported.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Mods {
+    pub ctrl: bool,
+    pub alt: bool,
+    pub shift: bool,
+    pub meta: bool,
+}
+
+/// What a window says was pressed or let go.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pressed {
+    Key(Key),
+    /// The character the key produced.
+    Char(char),
+}
+
+/// One thing to send to the remote computer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Stroke {
+    /// A key going down (true) or coming up.
+    Key(Key, bool),
+    /// The key that has this character on a US keyboard, going down or coming up: a shortcut.
+    Place(char, bool),
+    /// A character typed: pressed and let go at once.
+    Text(char),
+}
+
+/// Turns what a window reports into strokes, remembering what is held on the remote computer so nothing
+/// stays down there by mistake.
+#[derive(Debug, Default)]
+pub struct Typist {
+    /// Modifiers down on the remote computer.
+    held: Vec<Key>,
+    /// Other keys down there: named keys, and shortcut keys by the character they were pressed as.
+    down: Vec<Stroke>,
+    /// The Windows key is kept from the remote computer.
+    pub keep_meta: bool,
+}
+
+/// The rows of a US keyboard as scancodes (set 1), each key with its plain and shifted character.
+const US: &[(u8, char, char)] = &[
+    (0x02, '1', '!'),
+    (0x03, '2', '@'),
+    (0x04, '3', '#'),
+    (0x05, '4', '$'),
+    (0x06, '5', '%'),
+    (0x07, '6', '^'),
+    (0x08, '7', '&'),
+    (0x09, '8', '*'),
+    (0x0a, '9', '('),
+    (0x0b, '0', ')'),
+    (0x0c, '-', '_'),
+    (0x0d, '=', '+'),
+    (0x10, 'q', 'Q'),
+    (0x11, 'w', 'W'),
+    (0x12, 'e', 'E'),
+    (0x13, 'r', 'R'),
+    (0x14, 't', 'T'),
+    (0x15, 'y', 'Y'),
+    (0x16, 'u', 'U'),
+    (0x17, 'i', 'I'),
+    (0x18, 'o', 'O'),
+    (0x19, 'p', 'P'),
+    (0x1a, '[', '{'),
+    (0x1b, ']', '}'),
+    (0x1e, 'a', 'A'),
+    (0x1f, 's', 'S'),
+    (0x20, 'd', 'D'),
+    (0x21, 'f', 'F'),
+    (0x22, 'g', 'G'),
+    (0x23, 'h', 'H'),
+    (0x24, 'j', 'J'),
+    (0x25, 'k', 'K'),
+    (0x26, 'l', 'L'),
+    (0x27, ';', ':'),
+    (0x28, '\'', '"'),
+    (0x29, '`', '~'),
+    (0x2b, '\\', '|'),
+    (0x2c, 'z', 'Z'),
+    (0x2d, 'x', 'X'),
+    (0x2e, 'c', 'C'),
+    (0x2f, 'v', 'V'),
+    (0x30, 'b', 'B'),
+    (0x31, 'n', 'N'),
+    (0x32, 'm', 'M'),
+    (0x33, ',', '<'),
+    (0x34, '.', '>'),
+    (0x35, '/', '?'),
+];
+
+/// The scancode of the key that has this character on a US keyboard.
+pub fn place_scancode(c: char) -> Option<u8> {
+    US.iter().find(|(_, plain, shifted)| *plain == c || *shifted == c).map(|(code, _, _)| *code)
+}
+
+/// A named key's scancode (set 1), and whether it is one of the extended keys (sent with E0 in front).
+/// None for Pause, which no single scancode stands for.
+pub fn scancode(k: Key) -> Option<(u8, bool)> {
+    Some(match k {
+        Key::Escape => (0x01, false),
+        Key::Backspace => (0x0e, false),
+        Key::Tab => (0x0f, false),
+        Key::Enter => (0x1c, false),
+        Key::Control => (0x1d, false),
+        Key::ControlRight => (0x1d, true),
+        Key::Shift => (0x2a, false),
+        Key::ShiftRight => (0x36, false),
+        Key::Alt => (0x38, false),
+        Key::AltGr => (0x38, true),
+        Key::Space => (0x39, false),
+        Key::CapsLock => (0x3a, false),
+        Key::F(n @ 1..=10) => (0x3a + n, false),
+        Key::F(11) => (0x57, false),
+        Key::F(12) => (0x58, false),
+        Key::F(n @ 13..=23) => (0x64 + n - 13, false),
+        Key::F(24) => (0x76, false),
+        Key::F(_) | Key::Pause => return None,
+        Key::ScrollLock => (0x46, false),
+        Key::Home => (0x47, true),
+        Key::Up => (0x48, true),
+        Key::PageUp => (0x49, true),
+        Key::Left => (0x4b, true),
+        Key::Right => (0x4d, true),
+        Key::End => (0x4f, true),
+        Key::Down => (0x50, true),
+        Key::PageDown => (0x51, true),
+        Key::Insert => (0x52, true),
+        Key::Delete => (0x53, true),
+        Key::PrintScreen => (0x37, true),
+        Key::Meta => (0x5b, true),
+        Key::MetaRight => (0x5c, true),
+        Key::Menu => (0x5d, true),
+    })
+}
+
+/// A named key's X11 keysym, as VNC sends keys.
+pub fn keysym(k: Key) -> u32 {
+    match k {
+        Key::Backspace => 0xff08,
+        Key::Tab => 0xff09,
+        Key::Enter => 0xff0d,
+        Key::Pause => 0xff13,
+        Key::ScrollLock => 0xff14,
+        Key::Escape => 0xff1b,
+        Key::Space => 0x20,
+        Key::Home => 0xff50,
+        Key::Left => 0xff51,
+        Key::Up => 0xff52,
+        Key::Right => 0xff53,
+        Key::Down => 0xff54,
+        Key::PageUp => 0xff55,
+        Key::PageDown => 0xff56,
+        Key::End => 0xff57,
+        Key::PrintScreen => 0xff61,
+        Key::Insert => 0xff63,
+        Key::Menu => 0xff67,
+        Key::F(n) => 0xffbe + u32::from(n.clamp(1, 24)) - 1,
+        Key::Shift => 0xffe1,
+        Key::ShiftRight => 0xffe2,
+        Key::Control => 0xffe3,
+        Key::ControlRight => 0xffe4,
+        Key::CapsLock => 0xffe5,
+        Key::Alt => 0xffe9,
+        Key::AltGr => 0xfe03,
+        Key::Meta => 0xffeb,
+        Key::MetaRight => 0xffec,
+        Key::Delete => 0xffff,
+    }
+}
+
+/// A character's X11 keysym: Latin-1 as it is, everything else by its Unicode number. None for characters
+/// that can't be typed (control characters).
+pub fn char_keysym(c: char) -> Option<u32> {
+    match u32::from(c) {
+        n @ (0x20..=0x7e | 0xa0..=0xff) => Some(n),
+        n @ 0x100.. => Some(0x0100_0000 + n),
+        _ => None,
+    }
+}
+
+impl Typist {
+    /// Nothing held yet.
+    pub fn new(keep_meta: bool) -> Self {
+        Self { keep_meta, ..Self::default() }
+    }
+
+    /// What to send for a key the window reported going down or coming up.
+    pub fn press(&mut self, what: Pressed, down: bool, mods: Mods) -> Vec<Stroke> {
+        match what {
+            Pressed::Key(k) if k.is_meta() && self.keep_meta => Vec::new(),
+            Pressed::Key(k) if k.is_modifier() => self.modifier(k, down),
+            Pressed::Key(k) => self.named(k, down),
+            // A space is a key like any other: with Ctrl or Alt it is a shortcut, alone it types.
+            Pressed::Char(' ') => self.named(Key::Space, down),
+            Pressed::Char(c) => self.character(c, down, mods),
+        }
+    }
+
+    fn modifier(&mut self, k: Key, down: bool) -> Vec<Stroke> {
+        let held = self.held.contains(&k);
+        match (down, held) {
+            // A held key repeats: the remote computer already knows.
+            (true, true) | (false, false) => Vec::new(),
+            (true, false) => {
+                self.held.push(k);
+                vec![Stroke::Key(k, true)]
+            }
+            (false, true) => {
+                self.held.retain(|h| *h != k);
+                vec![Stroke::Key(k, false)]
+            }
+        }
+    }
+
+    fn named(&mut self, k: Key, down: bool) -> Vec<Stroke> {
+        let stroke = Stroke::Key(k, true);
+        if down {
+            if !self.down.contains(&stroke) {
+                self.down.push(stroke);
+            }
+            return vec![stroke];
+        }
+        self.down.retain(|d| *d != stroke);
+        vec![Stroke::Key(k, false)]
+    }
+
+    fn character(&mut self, c: char, down: bool, mods: Mods) -> Vec<Stroke> {
+        // Some systems report Ctrl+C as the control character it types.
+        let c = match u32::from(c) {
+            n @ 1..=26 if mods.ctrl => char::from_u32(n + 0x60).unwrap_or(c),
+            _ => c,
+        };
+        if c.is_control() {
+            return Vec::new();
+        }
+        // The same key, however Shift was held when it went down and came up.
+        let same =
+            |a: char, b: char| a == b || place_scancode(a).is_some_and(|s| Some(s) == place_scancode(b));
+        if !down {
+            let was = self.down.iter().position(|d| matches!(d, Stroke::Place(p, _) if same(*p, c)));
+            return match was.map(|i| self.down.remove(i)) {
+                Some(Stroke::Place(p, _)) => vec![Stroke::Place(p, false)],
+                _ => Vec::new(),
+            };
+        }
+        // Ctrl and Alt together are AltGr, which types; either alone, or the Windows key, is a shortcut.
+        let shortcut = (mods.ctrl != mods.alt || mods.meta) && place_scancode(c).is_some();
+        if shortcut {
+            let stroke = Stroke::Place(c, true);
+            if !self.down.iter().any(|d| matches!(d, Stroke::Place(p, _) if same(*p, c))) {
+                self.down.push(stroke);
+            }
+            return vec![stroke];
+        }
+        // Typed with AltGr: the remote computer mustn't see Ctrl and Alt held while the character arrives.
+        let lifted: Vec<Key> = self.held.iter().copied().filter(|k| k.is_ctrl_or_alt()).collect();
+        let mut out: Vec<Stroke> = lifted.iter().map(|k| Stroke::Key(*k, false)).collect();
+        out.push(Stroke::Text(c));
+        out.extend(lifted.iter().map(|k| Stroke::Key(*k, true)));
+        out
+    }
+
+    /// Let go of everything held on the remote computer: when the keyboard leaves it.
+    pub fn release_all(&mut self) -> Vec<Stroke> {
+        let mut out: Vec<Stroke> = self
+            .down
+            .drain(..)
+            .rev()
+            .map(|d| match d {
+                Stroke::Key(k, _) => Stroke::Key(k, false),
+                Stroke::Place(c, _) => Stroke::Place(c, false),
+                text @ Stroke::Text(_) => text,
+            })
+            .collect();
+        out.extend(self.held.drain(..).rev().map(|k| Stroke::Key(k, false)));
+        out
+    }
+
+    /// Whether anything is held on the remote computer.
+    pub fn holds_any(&self) -> bool {
+        !self.held.is_empty() || !self.down.is_empty()
+    }
+
+    /// The strokes of keys pressed together and let go: what is held is let go first, so the remote computer
+    /// sees exactly these keys.
+    pub fn combo(&mut self, keys: &[Key]) -> Vec<Stroke> {
+        let mut out = self.release_all();
+        out.extend(keys.iter().map(|k| Stroke::Key(*k, true)));
+        out.extend(keys.iter().rev().map(|k| Stroke::Key(*k, false)));
+        out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const NONE: Mods = Mods { ctrl: false, alt: false, shift: false, meta: false };
+    const CTRL: Mods = Mods { ctrl: true, ..NONE };
+    const ALT_GR: Mods = Mods { ctrl: true, alt: true, ..NONE };
+
+    #[test]
+    fn text_is_sent_as_text_whatever_the_layout() {
+        let mut t = Typist::default();
+        assert_eq!(t.press(Pressed::Char('é'), true, NONE), [Stroke::Text('é')]);
+        assert_eq!(t.press(Pressed::Char('é'), false, NONE), []);
+        assert_eq!(t.press(Pressed::Char('ß'), true, NONE), [Stroke::Text('ß')]);
+        assert_eq!(t.press(Pressed::Char('日'), true, NONE), [Stroke::Text('日')]);
+        assert!(!t.holds_any());
+    }
+
+    #[test]
+    fn a_character_with_ctrl_is_the_key_at_its_us_place() {
+        let mut t = Typist::default();
+        assert_eq!(t.press(Pressed::Key(Key::Control), true, CTRL), [Stroke::Key(Key::Control, true)]);
+        assert_eq!(t.press(Pressed::Char('c'), true, CTRL), [Stroke::Place('c', true)]);
+        // The control character itself, as some systems report it.
+        assert_eq!(t.press(Pressed::Char('\u{16}'), true, CTRL), [Stroke::Place('v', true)]);
+        assert_eq!(t.press(Pressed::Char('v'), false, CTRL), [Stroke::Place('v', false)]);
+        // Ctrl is let go first: the key still comes up.
+        assert_eq!(t.press(Pressed::Key(Key::Control), false, NONE), [Stroke::Key(Key::Control, false)]);
+        assert_eq!(t.press(Pressed::Char('c'), false, NONE), [Stroke::Place('c', false)]);
+        assert!(!t.holds_any());
+        assert_eq!(place_scancode('c'), Some(0x2e));
+        assert_eq!(place_scancode('C'), Some(0x2e));
+        assert_eq!(place_scancode('@'), place_scancode('2'));
+        assert_eq!(place_scancode('é'), None);
+    }
+
+    #[test]
+    fn a_shortcut_key_comes_up_even_when_shift_changed_its_character() {
+        let mut t = Typist::default();
+        let both = Mods { shift: true, ..CTRL };
+        assert_eq!(t.press(Pressed::Char('@'), true, both), [Stroke::Place('@', true)]);
+        assert_eq!(t.press(Pressed::Char('2'), false, CTRL), [Stroke::Place('@', false)]);
+        assert!(!t.holds_any());
+    }
+
+    #[test]
+    fn a_character_typed_with_altgr_arrives_without_ctrl_and_alt() {
+        let mut t = Typist::default();
+        t.press(Pressed::Key(Key::Control), true, CTRL);
+        t.press(Pressed::Key(Key::AltGr), true, ALT_GR);
+        assert_eq!(
+            t.press(Pressed::Char('@'), true, ALT_GR),
+            [
+                Stroke::Key(Key::Control, false),
+                Stroke::Key(Key::AltGr, false),
+                Stroke::Text('@'),
+                Stroke::Key(Key::Control, true),
+                Stroke::Key(Key::AltGr, true),
+            ]
+        );
+    }
+
+    #[test]
+    fn leaving_lets_go_of_everything() {
+        let mut t = Typist::default();
+        t.press(Pressed::Key(Key::Shift), true, NONE);
+        t.press(Pressed::Key(Key::Shift), true, NONE);
+        t.press(Pressed::Key(Key::Down), true, NONE);
+        t.press(Pressed::Char('x'), true, CTRL);
+        assert!(t.holds_any());
+        assert_eq!(
+            t.release_all(),
+            [Stroke::Place('x', false), Stroke::Key(Key::Down, false), Stroke::Key(Key::Shift, false)]
+        );
+        assert_eq!(t.release_all(), []);
+    }
+
+    #[test]
+    fn the_windows_key_can_be_kept_here() {
+        let mut t = Typist { keep_meta: true, ..Typist::default() };
+        assert_eq!(t.press(Pressed::Key(Key::Meta), true, NONE), []);
+        t.keep_meta = false;
+        assert_eq!(t.press(Pressed::Key(Key::Meta), true, NONE), [Stroke::Key(Key::Meta, true)]);
+    }
+
+    #[test]
+    fn ctrl_alt_del_is_three_keys_down_then_up() {
+        let mut t = Typist::default();
+        t.press(Pressed::Key(Key::Shift), true, NONE);
+        let keys = super::super::Combo::CtrlAltDel.keys();
+        assert_eq!(
+            t.combo(keys),
+            [
+                Stroke::Key(Key::Shift, false),
+                Stroke::Key(Key::Control, true),
+                Stroke::Key(Key::Alt, true),
+                Stroke::Key(Key::Delete, true),
+                Stroke::Key(Key::Delete, false),
+                Stroke::Key(Key::Alt, false),
+                Stroke::Key(Key::Control, false),
+            ]
+        );
+    }
+
+    #[test]
+    fn every_named_key_has_a_keysym_and_all_but_pause_a_scancode() {
+        let keys =
+            [Key::Enter, Key::Left, Key::F(1), Key::F(12), Key::F(24), Key::Meta, Key::AltGr, Key::Menu];
+        for k in keys {
+            assert!(scancode(k).is_some(), "{k:?}");
+            assert!(keysym(k) > 0xff, "{k:?}");
+        }
+        assert_eq!(scancode(Key::F(1)), Some((0x3b, false)));
+        assert_eq!(scancode(Key::F(10)), Some((0x44, false)));
+        assert_eq!(scancode(Key::Delete), Some((0x53, true)));
+        assert_eq!(scancode(Key::Pause), None);
+        assert_eq!(keysym(Key::F(1)), 0xffbe);
+        assert_eq!(char_keysym('a'), Some(0x61));
+        assert_eq!(char_keysym('€'), Some(0x0100_20ac));
+        assert_eq!(char_keysym('\u{7}'), None);
+    }
+}

@@ -150,6 +150,31 @@ setting stricter.
 | `sessions.disable_vnc` | on/off | off |  | managed | Blocks VNC sessions. |
 | `sessions.disable_rdp` | on/off | off |  | managed | Blocks RDP sessions. |
 
+## Remote desktops
+
+| Key | Type | Default | Allowed | Policy | Description |
+|---|---|---|---|---|---|
+| `desktop.client` | choice | `embedded` | embedded, system | managed, recommended | Where remote desktops open: in a tab, with Shellglow's own client, or in the system's program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself. Example: `system` |
+| `desktop.allow_embedded_rdp` | on/off | on |  | managed | Allows Shellglow's own RDP client. When off, RDP hosts open in the system's program, if that is allowed. |
+| `desktop.allow_embedded_vnc` | on/off | on |  | managed | Allows Shellglow's own VNC client. When off, VNC hosts open in the system's program, if that is allowed. |
+| `desktop.allow_external_clients` | on/off | on |  | managed | Allows starting the system's own program for a remote desktop. Shellglow can't apply its remote desktop rules inside another program. |
+| `desktop.require_encryption` | on/off | off |  | managed, recommended | Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC. |
+| `desktop.rdp_require_nla` | on/off | off |  | managed, recommended | Refuses RDP servers that only sign in on their own screen, after the session has started. |
+| `desktop.require_certificate_verification` | on/off | off |  | managed, recommended | Refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it. |
+| `desktop.allow_clipboard` | on/off | on |  | managed | Allows clipboard text to be shared with a remote desktop at all. When off, nothing is copied either way. |
+| `desktop.clipboard` | choice | `off` | off, to_remote, from_remote, both | managed, recommended | Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures. Example: `to_remote` |
+| `desktop.allow_saved_passwords` | on/off | on |  | managed | Allows a remote desktop to sign in with a host's saved password. When off, the password is asked for each time and is not kept. |
+| `desktop.scaling` | choice | `fit` | fit, original, stretch | managed, recommended | How a remote screen is shown when it isn't the size of its pane. Example: `original` |
+| `desktop.resolution` | text | `window` |  | managed, recommended | window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080. Example: `1920x1080` |
+| `desktop.auto_reconnect` | on/off | on |  | managed, recommended | Connects again when a remote desktop's connection drops, waiting longer after each try. |
+| `desktop.connect_timeout_seconds` | number | 20 | 5 to 120 | managed, recommended | How many seconds each step of connecting to a remote desktop may take. Example: `20` |
+| `desktop.confirm_close` | on/off | on |  | managed, recommended | Asks before a tab or pane with a connected remote desktop is closed. |
+| `desktop.keep_windows_key_local` | on/off | off |  | managed, recommended | The Windows (or Super) key acts on this computer instead of being sent to the remote desktop. |
+| `desktop.rdp_color_depth` | choice | `32` | 32, 24, 16 | managed, recommended | How many colours an RDP server is asked for. Fewer needs less of the network. Example: `24` |
+| `desktop.rdp_quality` | choice | `balanced` | best, balanced, low | managed, recommended | What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth. Example: `low` |
+| `desktop.vnc_color_depth` | choice | `true` | true, high, low | managed, recommended | How many colours a VNC server is asked for. Fewer needs less of the network. Example: `high` |
+| `desktop.vnc_encoding` | choice | `auto` | auto, zrle, trle, hextile, zlib, raw | managed, recommended | The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network. Example: `zrle` |
+
 ## File transfer
 
 | Key | Type | Default | Allowed | Policy | Description |
