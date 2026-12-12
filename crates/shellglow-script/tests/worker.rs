@@ -76,17 +76,18 @@ async fn cancelling_reaches_the_worker() {
 #[tokio::test(flavor = "multi_thread")]
 async fn what_an_item_gave_up_on_is_not_done_later() {
     let b = worker(Limits { max_concurrency: 2, max_nesting: 3, ..Limits::default() });
-    b.world.reply("*", "slow", Reply { delay: Duration::from_millis(600), ..Reply::ok("") });
+    b.world.reply("*", "slow", Reply { delay: Duration::from_millis(2000), ..Reply::ok("") });
     let src = r#"
 -- @permission sessions.connect
 -- @permission sessions.execute
 local s = shellglow.sessions.connect('web01')
--- Two slow commands take both turns, and nobody waits long enough for the third to get one.
+-- Two slow commands take both turns first, and nobody waits long enough for the third to get one.
 local late
 shellglow.parallel({ 1, 2 }, {}, function(i)
     if i == 1 then return s:execute('slow') end
     shellglow.parallel({ 1, 2 }, {}, function(j)
         if j == 1 then return s:execute('slow') end
+        shellglow.sleep(0.5)
         late = shellglow.parallel({ 1 }, { timeout = 0.1 }, function() return s:execute('late') end)
     end)
 end)
