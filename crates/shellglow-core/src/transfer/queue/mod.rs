@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Copies files and folders between any two places, a few at a time (ADRs 0045 to 0048).
+//! Copies files and folders between any two places, a few at a time (ADRs 0050 to 0053).
 //!
 //! A job is one file or folder and everything in it. Every file of it is settled on its own: claimed against
 //! every other writer (this process, and other Shellglow processes through [`TransferQueue::claim_across`]),
@@ -266,6 +266,10 @@ pub struct JobStatus {
     /// When it is meant to start, in seconds since 1970.
     pub starts_at: Option<i64>,
     pub verification: VerificationCounts,
+    /// Those of `files_failed` that are folders, or names in one, and so in none of the other counts.
+    pub problems: usize,
+    /// The number of the question it waits with, for [`TransferQueue::reply`]; each new one has its own.
+    pub question: Option<u64>,
 }
 
 impl JobStatus {
@@ -281,7 +285,8 @@ impl JobStatus {
         self.total_bytes.saturating_sub(self.bytes)
     }
     pub fn files_remaining(&self) -> usize {
-        self.files_total.saturating_sub(self.files_done).saturating_sub(self.files_failed)
+        let failed = self.files_failed.saturating_sub(self.problems);
+        self.files_total.saturating_sub(self.files_done).saturating_sub(failed)
     }
 }
 
@@ -453,6 +458,8 @@ struct Target {
     seen: Option<VersionToken>,
     /// The version this job put in place.
     placed: Option<VersionToken>,
+    /// The unfinished file as it was when this job let go of it.
+    left: Option<VersionToken>,
 }
 
 struct Item {
@@ -475,6 +482,12 @@ struct Item {
 #[derive(Default)]
 struct Data {
     started: bool,
+    /// Its first try has begun, in this run of the app or an earlier one: it can't miss its start any more.
+    begun: bool,
+    /// Why it was left out.
+    note: Option<String>,
+    /// How many questions it has asked.
+    asked: u64,
     planned: bool,
     over: Option<JobState>,
     waiting: bool,
@@ -552,7 +565,18 @@ struct Inner {
     resolver: OnceLock<Arc<dyn EndpointResolver>>,
     audit: OnceLock<Arc<dyn TransferAudit>>,
     clock: OnceLock<Arc<dyn Clock>>,
+    /// Held while something about a job is read and handed to the store, so what is on disk ends up as what was
+    /// true last, and nothing is written after policy said to keep nothing. Taken before `restored`, `jobs` and
+    /// a job's data, never after.
+    keeping: Mutex<()>,
+    /// The app is ending: nothing new begins.
+    stopping: AtomicBool,
+    /// How many things are being done that must come to their end first.
+    moving: watch::Sender<usize>,
 }
+
+/// How long the end of the app waits for what is on its way.
+const STOPPING: Duration = Duration::from_secs(5);
 
 /// The queue. Cloning gives another handle to the same queue.
 #[derive(Clone)]
@@ -611,7 +635,7 @@ impl Job {
         let mut protocols: Vec<String> = Vec::new();
         for fs in [&self.request.from, &self.request.to] {
             let name = fs.protocol().to_string();
-            if name != "local" && !protocols.contains(&name) {
+            if !protocols.contains(&name) {
                 protocols.push(name);
             }
         }
@@ -671,18 +695,33 @@ impl Job {
             speed: if moving { d.speed as u64 } else { 0 },
             average_speed: if active > 0.0 { (d.moved as f64 / active) as u64 } else { 0 },
             eta: moving.then(|| Duration::from_secs((left as f64 / d.speed) as u64)),
-            error: d.refused.clone().filter(|_| !state.is_over()).or(first_problem).or(first_failed),
+            error: d
+                .refused
+                .clone()
+                .filter(|_| !state.is_over())
+                .or(first_problem)
+                .or(first_failed)
+                .or_else(|| d.note.clone()),
             priority: self.order.priority.load(Ordering::Relaxed),
             position: self.order.position.load(Ordering::Relaxed),
             attempts: d.attempts,
             next_try: d.next_try.map(|t| t.saturating_duration_since(Instant::now())),
             starts_at: d.starts_at,
             verification,
+            problems: d.problems.len(),
+            question: d.waiting.then_some(d.asked),
         }
     }
 
     fn is_over(&self) -> bool {
         self.data().over.is_some()
+    }
+
+    /// Its files as they are kept, and whether they are all there is to copy: a folder that could not be read may
+    /// hold more, so then everything is listed again after a restart.
+    fn saved_items(&self) -> (Vec<persist::SavedItem>, bool) {
+        let d = self.data();
+        (d.items.iter().map(work::saved).collect(), d.planned && d.problems.is_empty())
     }
 }
 
@@ -753,43 +792,27 @@ impl Inner {
 
     /// Keeps the job on disk, when it can be found again and policy lets it be kept.
     fn keep_job(&self, job: &Job) {
-        let (Some(store), Some((from, to))) = (self.store.get(), &job.options.endpoints) else { return };
+        let keeping = lock(&self.keeping);
+        self.keep_job_now(job, &keeping);
+    }
+
+    fn keep_job_now(&self, job: &Job, _keeping: &MutexGuard<'_, ()>) {
+        let (Some(store), Some(spec)) = (self.store.get(), Self::spec(job)) else { return };
         if self.policy.borrow().check(Operation::Persist).is_err() {
             return;
         }
-        let o = &job.options;
         let s = job.status();
         job.kept.store(true, Ordering::SeqCst);
-        let items = {
-            let d = job.data();
-            if d.planned { d.items.iter().map(work::saved).collect() } else { Vec::new() }
-        };
+        let (items, planned) = job.saved_items();
         store.put_job(persist::SavedJob {
             id: job.id,
-            spec: persist::Spec {
-                from: from.clone(),
-                to: to.clone(),
-                from_path: job.request.from_path.clone(),
-                to_path: job.request.to_path.clone(),
-                policy: job.request.policy,
-                preserve_dates: job.request.preserve_dates,
-                verify: o.verify,
-                retry: o.retry.map(Into::into),
-                bandwidth: job.rate.get(),
-                move_source: o.move_source,
-                server_side_copy: o.server_side_copy,
-                ask_before_restart: o.ask_before_restart,
-                expected_destination: o.expected_destination.clone(),
-                start: o.start.clone(),
-                quiet: o.quiet.clone(),
-                missed: o.missed,
-            },
+            spec,
             state: s.state.name().into(),
             priority: s.priority,
             position: s.position,
             attempts: s.attempts,
             error: s.error,
-            planned: !items.is_empty(),
+            planned,
             bytes: s.bytes,
             total_bytes: s.total_bytes,
             files: s.files_done as u64,
@@ -800,8 +823,43 @@ impl Inner {
         });
     }
 
+    /// What is kept of the choices made for a job; `None` when its places can't be found again.
+    fn spec(job: &Job) -> Option<persist::Spec> {
+        let o = &job.options;
+        let (from, to) = o.endpoints.as_ref()?;
+        Some(persist::Spec {
+            from: from.clone(),
+            to: to.clone(),
+            from_path: job.request.from_path.clone(),
+            to_path: job.request.to_path.clone(),
+            policy: job.request.policy,
+            preserve_dates: job.request.preserve_dates,
+            verify: o.verify,
+            retry: o.retry.map(Into::into),
+            bandwidth: job.rate.get(),
+            move_source: o.move_source,
+            server_side_copy: o.server_side_copy,
+            ask_before_restart: o.ask_before_restart,
+            expected_destination: o.expected_destination.clone(),
+            start: o.start.clone(),
+            quiet: o.quiet.clone(),
+            missed: o.missed,
+            after: job.after.clone(),
+        })
+    }
+
+    /// Writes down the list of files of a kept job.
+    fn keep_items(&self, job: &Job) {
+        let _keeping = lock(&self.keeping);
+        if let Some(store) = self.store.get().filter(|_| job.kept.load(Ordering::SeqCst)) {
+            let (items, planned) = job.saved_items();
+            store.put_items(job.id, items, planned);
+        }
+    }
+
     /// Writes down the state a kept job is in now.
     fn keep_state(&self, job: &Job) {
+        let _keeping = lock(&self.keeping);
         let Some(store) = self.store.get() else { return };
         if !job.kept.load(Ordering::SeqCst) {
             return;
@@ -854,6 +912,9 @@ impl TransferQueue {
                 resolver: OnceLock::new(),
                 audit: OnceLock::new(),
                 clock: OnceLock::new(),
+                keeping: Mutex::default(),
+                stopping: AtomicBool::new(false),
+                moving: watch::channel(0).0,
             }),
         }
     }
@@ -889,7 +950,17 @@ impl TransferQueue {
 
     /// Bytes per second for one job; 0 is no limit of its own.
     pub fn set_job_bandwidth(&self, id: JobId, bytes_per_second: u64) -> Result<()> {
-        self.job(id)?.rate.set(bytes_per_second);
+        if restore::set_bandwidth(&self.inner, id, bytes_per_second) {
+            return Ok(());
+        }
+        let job = self.job(id)?;
+        let _keeping = lock(&self.inner.keeping);
+        job.rate.set(bytes_per_second);
+        if let Some(store) = self.inner.store.get().filter(|_| job.kept.load(Ordering::SeqCst))
+            && let Some(spec) = Inner::spec(&job)
+        {
+            store.put_spec(id, spec);
+        }
         Ok(())
     }
 
@@ -903,20 +974,37 @@ impl TransferQueue {
     pub fn set_policy(&self, policy: TransferPolicy) {
         let keep = policy.check(Operation::Persist).is_ok();
         let days = policy.history_days;
-        self.inner.policy.send_replace(policy);
-        self.inner.apply_limits();
-        if let Some(store) = self.inner.store.get() {
-            if !keep {
-                store.remove_unfinished();
-                for job in lock(&self.inner.jobs).values() {
-                    job.kept.store(false, Ordering::SeqCst);
+        {
+            // Nothing is being written down while this changes, so nothing slips past what it says.
+            let keeping = lock(&self.inner.keeping);
+            let kept = self.inner.policy.borrow().check(Operation::Persist).is_ok();
+            self.inner.policy.send_replace(policy);
+            if let Some(store) = self.inner.store.get() {
+                if !keep {
+                    store.remove_unfinished();
+                    for job in lock(&self.inner.jobs).values() {
+                        job.kept.store(false, Ordering::SeqCst);
+                    }
+                } else if !kept {
+                    self.keep_all(&keeping);
                 }
+                store.prune(self.inner.now().saturating_sub(i64::from(days).saturating_mul(24 * 60 * 60)));
             }
-            store.prune(self.inner.now().saturating_sub(i64::from(days).saturating_mul(24 * 60 * 60)));
         }
+        self.inner.apply_limits();
         let jobs: Vec<Arc<Job>> = lock(&self.inner.jobs).values().cloned().collect();
         for job in jobs.iter().filter(|j| !j.is_over()) {
             self.inner.tell(job, true);
+        }
+    }
+
+    /// Writes down everything that is not over, once that is allowed, or there is somewhere to.
+    fn keep_all(&self, keeping: &MutexGuard<'_, ()>) {
+        if let Some(store) = self.inner.store.get() {
+            restore::keep_all(&self.inner, store);
+        }
+        for job in lock(&self.inner.jobs).values().filter(|j| !j.is_over()) {
+            self.inner.keep_job_now(job, keeping);
         }
     }
 
@@ -979,9 +1067,11 @@ impl TransferQueue {
     }
 
     fn waiting_ids(&self) -> Vec<JobId> {
-        let mut ids: Vec<JobId> =
-            lock(&self.inner.jobs).values().filter(|j| !j.is_over()).map(|j| j.id).collect();
-        ids.extend(lock(&self.inner.restored).keys());
+        // In this order: one that is handed over in between is then in both, never in neither.
+        let mut ids: Vec<JobId> = lock(&self.inner.restored).keys().copied().collect();
+        ids.extend(lock(&self.inner.jobs).values().filter(|j| !j.is_over()).map(|j| j.id));
+        ids.sort_unstable();
+        ids.dedup();
         ids
     }
 
@@ -1017,6 +1107,10 @@ impl TransferQueue {
 
     fn begin(&self, job: Arc<Job>) {
         lock(&self.inner.jobs).insert(job.id, job.clone());
+        self.start(job);
+    }
+
+    fn start(&self, job: Arc<Job>) {
         self.inner.tell(&job, true);
         self.inner.runtime.spawn(work::run(self.inner.clone(), job));
     }
@@ -1042,23 +1136,23 @@ impl TransferQueue {
 
     /// Stops after the piece being copied now. The place it reached is kept.
     pub fn pause(&self, id: JobId) -> Result<()> {
-        if restore::is_restored(&self.inner, id) {
-            return restore::set_paused(&self.inner, id, true);
+        if restore::pause(&self.inner, id) {
+            return Ok(());
         }
         self.set_control(id, Control::Pause)
     }
     /// Goes on with a paused job, and with one a restart interrupted: its places are opened again, and checked
     /// to be the same ones, before anything is copied.
     pub fn resume(&self, id: JobId) -> Result<()> {
-        if restore::is_restored(&self.inner, id) {
-            return restore::go_on(self, id, false);
+        if restore::go_on(self, id, false) {
+            return Ok(());
         }
         self.set_control(id, Control::Run)
     }
     /// Stops now and removes the unfinished file.
     pub fn cancel(&self, id: JobId) -> Result<()> {
-        if restore::is_restored(&self.inner, id) {
-            return restore::cancel(&self.inner, id);
+        if restore::cancel(&self.inner, id) {
+            return Ok(());
         }
         self.set_control(id, Control::Cancel)
     }
@@ -1140,6 +1234,7 @@ impl TransferQueue {
                 return Ok(());
             }
             d.over = None;
+            d.note = None;
             d.first_try = None;
             work::again(&mut d, |_| true);
         }
@@ -1188,6 +1283,27 @@ impl TransferQueue {
         Ok(())
     }
 
+    /// Answers the question `question` of a job with replacing the file or leaving it out, whichever kind it is:
+    /// a half-copied file that can't go on is started over where one that is in the way would be replaced, and
+    /// left out otherwise. False when that question is no longer open, and nothing is answered then: the next one
+    /// was never seen.
+    pub fn reply(&self, id: JobId, question: u64, answer: ConflictAnswer) -> Result<bool> {
+        let job = self.job(id)?;
+        let mut d = job.data();
+        if !d.waiting || d.asked != question {
+            return Ok(false);
+        }
+        if let Some(open) = d.answer.take() {
+            return Ok(open.send(answer).is_ok());
+        }
+        let choice = match answer.policy {
+            ConflictPolicy::Ask | ConflictPolicy::Skip => ResumeChoice::Skip,
+            ConflictPolicy::Rename => ResumeChoice::Rename,
+            _ => ResumeChoice::Restart,
+        };
+        Ok(d.resume_answer.take().is_some_and(|open| open.send(choice).is_ok()))
+    }
+
     /// The conflicts waiting for an answer. Events can be missed (a slow listener loses the oldest), so a
     /// front end that lagged asks here.
     pub fn conflicts(&self) -> Vec<Conflict> {
@@ -1210,11 +1326,12 @@ impl TransferQueue {
 
     /// Every job, oldest first, those a restart interrupted included.
     pub fn jobs(&self) -> Vec<JobStatus> {
+        // In this order: one that is handed over in between is then in both, never in neither.
+        let mut all: BTreeMap<JobId, JobStatus> =
+            restore::statuses(&self.inner).into_iter().map(|s| (s.id, s)).collect();
         let jobs: Vec<Arc<Job>> = lock(&self.inner.jobs).values().cloned().collect();
-        let mut all: Vec<JobStatus> = jobs.iter().map(|j| j.status()).collect();
-        all.extend(restore::statuses(&self.inner));
-        all.sort_by_key(|s| s.id);
-        all
+        all.extend(jobs.iter().map(|j| (j.id, j.status())));
+        all.into_values().collect()
     }
 
     /// The jobs a filter lets through, in queue order.
@@ -1266,16 +1383,18 @@ impl TransferQueue {
     }
 
     /// Removes what a job that is over left half-written, and what could be continued with it. Only files this
-    /// job wrote, and only while nobody else is writing them.
+    /// job can be shown to have written, and only while nobody else is writing them. Fails when any stays, and can
+    /// be asked again.
     pub async fn remove_partial(&self, id: JobId) -> Result<()> {
         let job = self.job(id)?;
         if !job.is_over() {
             return Err(Error::Invalid("the transfer is still going on".into()));
         }
+        let mut result = Ok(());
         for index in work::unfinished(&job) {
-            work::clean_up(&self.inner, &job, index).await;
+            result = result.and(work::clean_up(&self.inner, &job, index).await);
         }
-        Ok(())
+        result
     }
 
     /// Takes jobs that are over off the list. What failed jobs left half-written can no longer be continued,
@@ -1296,7 +1415,8 @@ impl TransferQueue {
                 let inner = self.inner.clone();
                 self.inner.runtime.spawn(async move {
                     for index in unfinished {
-                        work::clean_up(&inner, &job, index).await;
+                        // One that can't be shown to be its own, or reached, stays where it is.
+                        let _ = work::clean_up(&inner, &job, index).await;
                     }
                 });
             }
@@ -1315,14 +1435,49 @@ impl TransferQueue {
         restore::restore(self, store, resolver, go_on)
     }
 
-    /// Goes on with an interrupted job although its places changed identity since: a person said so.
-    pub fn resume_anyway(&self, id: JobId) -> Result<()> {
-        restore::go_on(self, id, true)
+    /// Whether there is a file the queue is kept in.
+    pub fn is_kept(&self) -> bool {
+        self.inner.store.get().is_some()
     }
 
-    /// Writes down what is left to write and lets go of the queue's file, before the app ends. Nothing is kept
-    /// after this.
+    /// Goes on with an interrupted job although its places changed identity since: a person said so.
+    pub fn resume_anyway(&self, id: JobId) -> Result<()> {
+        if restore::go_on(self, id, true) {
+            return Ok(());
+        }
+        Err(Error::NotFound(format!("transfer {id}")))
+    }
+
+    /// Brings everything to a point it can go on from, for the end of the app: pieces on their way arrive, a file
+    /// being put in place is, nothing new begins, and where each job is is written down. To be called while the
+    /// connections are still there; those that don't answer are not waited for long. Nothing goes on after this.
+    pub async fn stop(&self) {
+        self.inner.stopping.store(true, Ordering::SeqCst);
+        let mut moving = self.inner.moving.subscribe();
+        let _ = tokio::time::timeout(STOPPING, moving.wait_for(|n| *n == 0)).await;
+        self.keep_where_it_is();
+    }
+
+    fn keep_where_it_is(&self) {
+        let jobs: Vec<Arc<Job>> = lock(&self.inner.jobs).values().cloned().collect();
+        for job in jobs.iter().filter(|j| !j.is_over()) {
+            self.inner.keep_items(job);
+            self.inner.keep_state(job);
+        }
+    }
+
+    /// Stops like [`TransferQueue::stop`], for whoever can't wait for that, then writes down what is left to write
+    /// and lets go of the queue's file. Nothing is kept after this.
     pub fn close(&self) {
+        self.inner.stopping.store(true, Ordering::SeqCst);
+        // On a runtime with a single thread nothing would move while this waits on it.
+        let alone = Handle::try_current()
+            .is_ok_and(|h| h.runtime_flavor() == tokio::runtime::RuntimeFlavor::CurrentThread);
+        let until = std::time::Instant::now() + STOPPING;
+        while !alone && *self.inner.moving.borrow() > 0 && std::time::Instant::now() < until {
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        self.keep_where_it_is();
         if let Some(store) = self.inner.store.get() {
             store.close();
         }

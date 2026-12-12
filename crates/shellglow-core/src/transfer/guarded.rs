@@ -187,6 +187,16 @@ impl FileSystem for Guarded {
             done
         })
     }
+    fn staged<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Option<String>>> {
+        Box::pin(async move {
+            let current = self.open().await?;
+            // What another connection was still sending may not have arrived.
+            if lock(&self.writing).get(path).is_some_and(|n| *n != current.number) {
+                return Err(lost());
+            }
+            current.files.staged(path).await
+        })
+    }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.put_in_place(path, None))
     }

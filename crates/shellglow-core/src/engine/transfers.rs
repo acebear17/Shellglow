@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The transfer engine inside the app: policy from the settings, the queue's file, its places and its record.
 
-use super::Core;
+use super::{Core, Event as Tell, Toast};
 use crate::access::audit::{Audit, Event, FileSink, NewEntry};
 use crate::access::clock::Clock;
 use crate::fs::{BoxFuture, FileSystem};
@@ -9,10 +9,12 @@ use crate::model::Host;
 use crate::settings::Settings;
 use crate::transfer::guarded::Guarded;
 use crate::transfer::policy::{Operation, TransferPolicy};
+use crate::transfer::queue::restore::Report;
 use crate::transfer::queue::{
     AuditAction, AuditRecord, Direction, EndpointRef, EndpointResolver, QueueStore, RetryPolicy,
     TransferAudit, TransferQueue,
 };
+use crate::words::{self, fill};
 use crate::{Error, Result};
 use std::path::Path;
 use std::sync::mpsc::{Sender, channel};
@@ -97,12 +99,13 @@ pub(super) fn apply(queue: &TransferQueue, settings: &Settings) {
 }
 
 /// Puts kept transfers back, and keeps new ones. They wait for the person: going on may ask for a password.
-pub(super) fn keep(queue: &TransferQueue, profile: &Path, core: Weak<Core>) -> Result<()> {
+fn keep(queue: &TransferQueue, profile: &Path, core: Weak<Core>) -> Result<Report> {
     let path = profile.join("transfers").join("queue.db");
+    // A file there already is opened even when nothing may be kept, to take out what it holds.
     if queue.policy().check(Operation::Persist).is_err() && !path.exists() {
-        return Ok(());
+        return Ok(Report::default());
     }
-    queue.restore(QueueStore::open(&path)?, Arc::new(Places(core)), false).map(|_| ())
+    queue.restore(QueueStore::open(&path)?, Arc::new(Places(core)), false)
 }
 
 /// Writes every transfer down, when the settings say so.
@@ -121,7 +124,34 @@ pub(super) fn record(
 impl Core {
     /// Applies changed transfer settings to the queue, what is in it included.
     pub fn transfer_settings_changed(&self) {
+        let keeps = || self.transfers.policy().check(Operation::Persist).is_ok();
+        let kept = keeps();
         apply(&self.transfers, &self.settings);
+        if !kept && keeps() && !self.transfers.is_kept() {
+            // Allowed for the first time since the app started: there is no file to keep them in yet.
+            self.keep_transfers();
+        }
+    }
+
+    /// Puts kept transfers back and keeps new ones. That it can't be done stops nothing, but the person is told:
+    /// transfers they count on would otherwise be gone without a word.
+    pub(super) fn keep_transfers(&self) {
+        let warn = |text: String| self.tell(Tell::Toast(Toast::Warning(text)));
+        match keep(&self.transfers, &self.profile, self.me.clone()) {
+            Ok(report) => {
+                for problem in &report.problems {
+                    crate::crash::note(&format!("transfers: {problem}"));
+                }
+                if !report.problems.is_empty() {
+                    let count = report.problems.len().to_string();
+                    warn(fill("kept transfers that could not be read and are not shown: {}", &[&count]));
+                }
+            }
+            Err(e) => warn(fill(
+                "transfers from before can't be shown, and new ones won't be there after a restart: {}",
+                &[&words::error(&e)],
+            )),
+        }
     }
 
     /// A server's files with policy before every change. A saved host can be found again after a restart.

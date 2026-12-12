@@ -14,11 +14,13 @@ use super::{ConflictPolicy, JobId, RetryPolicy};
 use crate::fs::{BoxFuture, Entry, FileSystem, VersionToken};
 use crate::transfer::queue::schedule::{Missed, QuietPeriod, Start};
 use crate::transfer::verify::{Verification, VerifyPolicy};
+use crate::words::say;
 use crate::{Error, Result};
 use rusqlite::{Connection, OptionalExtension, params};
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 use std::path::Path;
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -80,6 +82,8 @@ pub(super) struct Spec {
     pub start: Start,
     pub quiet: Vec<QuietPeriod>,
     pub missed: Missed,
+    /// The very jobs it starts after, which were there when it was added.
+    pub after: Vec<JobId>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,9 +124,19 @@ pub(super) struct SavedItem {
     pub to: String,
     pub source: Entry,
     pub outcome: SavedOutcome,
-    /// Where it was being written, whether something was there before, and which version of it.
-    pub target: Option<(String, bool, Option<VersionToken>)>,
+    pub target: Option<SavedTarget>,
     pub verification: Option<Verification>,
+}
+
+/// Where a file was being written.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub(super) struct SavedTarget {
+    pub path: String,
+    /// Something was there before, and which version of it.
+    pub existed: bool,
+    pub seen: Option<VersionToken>,
+    /// The unfinished file as this job let go of it, where that could be told.
+    pub left: Option<VersionToken>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -130,7 +144,11 @@ pub(super) enum SavedOutcome {
     Waiting,
     Copied,
     Skipped,
-    Failed(String),
+    Failed {
+        why: String,
+        /// Another try may get past it, so it goes on with the job after a restart.
+        again: bool,
+    },
 }
 
 /// One kept job.
@@ -183,7 +201,10 @@ pub(super) struct Counts {
 
 enum Op {
     Job(Box<SavedJob>),
-    Items(JobId, Vec<SavedItem>),
+    /// The choices alone, leaving how far the job is.
+    Spec(JobId, Box<Spec>),
+    /// The files, and whether they are the whole job.
+    Items(JobId, Vec<SavedItem>, bool),
     Item(JobId, usize, Box<SavedItem>),
     State {
         id: JobId,
@@ -203,6 +224,38 @@ enum Op {
     Prune(i64),
     Flush(Sender<()>),
 }
+
+impl Op {
+    /// The job it is about; `None` for one about all of them.
+    fn job(&self) -> Option<JobId> {
+        match self {
+            Op::Job(j) => Some(j.id),
+            Op::Spec(id, _) | Op::Items(id, ..) | Op::Item(id, ..) | Op::Remove(id) => Some(*id),
+            Op::State { id, .. } | Op::Order { id, .. } => Some(*id),
+            Op::RemoveUnfinished | Op::Prune(_) | Op::Flush(_) => None,
+        }
+    }
+
+    /// Whether writing this one too makes the older `other` needless, so what waits for a full disk never grows
+    /// past one change of each kind.
+    fn replaces(&self, other: &Op) -> bool {
+        match (self, other) {
+            (Op::RemoveUnfinished, _) => !matches!(other, Op::Flush(_)),
+            (Op::Prune(_), Op::Prune(_)) => true,
+            _ if self.job().is_none() || self.job() != other.job() => false,
+            (Op::Job(_) | Op::Remove(_), _)
+            | (Op::Items(..), Op::Items(..) | Op::Item(..))
+            | (Op::State { .. }, Op::State { .. })
+            | (Op::Order { .. }, Op::Order { .. })
+            | (Op::Spec(..), Op::Spec(..)) => true,
+            (Op::Item(_, n, _), Op::Item(_, m, _)) => n == m,
+            _ => false,
+        }
+    }
+}
+
+/// How long a change that could not be written waits before it is tried again by itself.
+const AGAIN: Duration = Duration::from_secs(5);
 
 /// The queue's file. Changes are written by a thread of its own; reading waits for what was written before.
 pub struct QueueStore {
@@ -238,8 +291,13 @@ impl QueueStore {
             .truncate(false)
             .write(true)
             .open(path.with_extension("lock"))?;
-        if let Err(std::fs::TryLockError::WouldBlock) = only.try_lock() {
-            return Err(Error::Store("another copy of Shellglow is keeping the transfer queue".into()));
+        match only.try_lock() {
+            Ok(()) => {}
+            Err(std::fs::TryLockError::WouldBlock) => {
+                return Err(Error::Store(say("another copy of Shellglow is keeping the transfer queue")));
+            }
+            // Without the lock nothing keeps another Shellglow off the file, so it is not used at all.
+            Err(std::fs::TryLockError::Error(e)) => return Err(e.into()),
         }
         let mut db = connect(path)?;
         migrate(&mut db)?;
@@ -272,7 +330,8 @@ impl QueueStore {
         }
     }
 
-    /// The last thing that could not be written, if any. The queue itself goes on without it.
+    /// Why changes are waiting to be written, if any are. The queue itself goes on meanwhile, and they are tried
+    /// again until they are on disk.
     pub fn problem(&self) -> Option<String> {
         self.problem.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
@@ -287,9 +346,13 @@ impl QueueStore {
     pub(super) fn put_job(&self, job: SavedJob) {
         self.send(Op::Job(Box::new(job)));
     }
-    /// Replaces the list of files of a job.
-    pub(super) fn put_items(&self, id: JobId, items: Vec<SavedItem>) {
-        self.send(Op::Items(id, items));
+    /// Writes a job's choices down again, leaving how far it is.
+    pub(super) fn put_spec(&self, id: JobId, spec: Spec) {
+        self.send(Op::Spec(id, Box::new(spec)));
+    }
+    /// Replaces the list of files of a job; `whole` says whether they are all there is to copy.
+    pub(super) fn put_items(&self, id: JobId, items: Vec<SavedItem>, whole: bool) {
+        self.send(Op::Items(id, items, whole));
     }
     pub(super) fn put_item(&self, id: JobId, n: usize, item: SavedItem) {
         self.send(Op::Item(id, n, Box::new(item)));
@@ -472,6 +535,7 @@ fn row(r: &rusqlite::Row<'_>) -> rusqlite::Result<JobRow> {
         start: Start::Now,
         quiet: Vec::new(),
         missed: Missed::RunLate,
+        after: Vec::new(),
     };
     Ok((
         id,
@@ -527,7 +591,7 @@ fn connect(path: &Path) -> Result<Connection> {
 fn migrate(db: &mut Connection) -> Result<()> {
     let have: i32 = db.query_row("PRAGMA user_version", [], |r| r.get(0))?;
     if have > VERSION {
-        return Err(Error::Store("the transfer queue was made by a newer Shellglow".into()));
+        return Err(Error::Store(say("the transfer queue was made by a newer Shellglow")));
     }
     let from = usize::try_from(have).unwrap_or(0);
     for (n, step) in STEPS.iter().enumerate().skip(from) {
@@ -539,28 +603,57 @@ fn migrate(db: &mut Connection) -> Result<()> {
     Ok(())
 }
 
-/// Writes changes as they come, those waiting together in one transaction.
+/// Writes changes as they come, those waiting together in one transaction. One that can't be written (a full
+/// disk) stays, and so does everything after it about the same job: a later change to a job that isn't there would
+/// be lost without a word. They are tried again with the next change, and by themselves after a while.
 fn write_changes(mut db: Connection, rx: &Receiver<Op>, problem: &Mutex<Option<String>>) {
-    let tell = |e: Error| *problem.lock().unwrap_or_else(PoisonError::into_inner) = Some(e.to_string());
-    while let Ok(first) = rx.recv() {
-        let mut batch = vec![first];
-        while batch.len() < 1000
-            && let Ok(next) = rx.try_recv()
-        {
-            batch.push(next);
+    let mut owed: Vec<Op> = Vec::new();
+    loop {
+        let next = if owed.is_empty() {
+            rx.recv().map_err(|_| RecvTimeoutError::Disconnected)
+        } else {
+            rx.recv_timeout(AGAIN)
+        };
+        let mut flushed = Vec::new();
+        let ended = matches!(next, Err(RecvTimeoutError::Disconnected));
+        let mut batch = std::mem::take(&mut owed);
+        for op in next.into_iter().chain(std::iter::from_fn(|| rx.try_recv().ok()).take(1000)) {
+            if let Op::Flush(done) = op {
+                flushed.push(done);
+            } else {
+                batch.push(op);
+            }
         }
+        let mut failed = None;
         if write_together(&mut db, &batch).is_err() {
             // One change that can't be written must not take the others with it: each on its own.
-            for op in &batch {
-                if let Err(e) = write_together(&mut db, std::slice::from_ref(op)) {
-                    tell(e);
+            let mut held: HashSet<JobId> = HashSet::new();
+            let mut all_held = false;
+            for op in batch {
+                let waits = all_held || op.job().is_some_and(|id| held.contains(&id));
+                let written = if waits { Ok(()) } else { write_together(&mut db, std::slice::from_ref(&op)) };
+                if waits || written.is_err() {
+                    held.extend(op.job());
+                    // Nothing that comes after may be written first and then forgotten with the rest.
+                    all_held |= matches!(op, Op::RemoveUnfinished);
+                    owed.retain(|old| !op.replaces(old));
+                    owed.push(op);
+                } else if matches!(op, Op::RemoveUnfinished) {
+                    // What was to be kept before that may not be kept any more.
+                    owed.retain(|old| !op.replaces(old));
+                    held.clear();
+                }
+                if let Err(e) = written {
+                    failed = Some(e.to_string());
                 }
             }
         }
-        for op in batch {
-            if let Op::Flush(done) = op {
-                let _ = done.send(());
-            }
+        *problem.lock().unwrap_or_else(PoisonError::into_inner) = failed;
+        for done in flushed {
+            let _ = done.send(());
+        }
+        if ended {
+            return;
         }
     }
 }
@@ -601,9 +694,13 @@ fn apply(tx: &rusqlite::Transaction<'_>, op: &Op) -> Result<()> {
             )?;
             items(tx, j.id, &j.items)?;
         }
-        Op::Items(id, list) => {
+        Op::Spec(id, spec) => {
+            let spec = serde_json::to_string(spec)?;
+            tx.execute("UPDATE job SET spec = ?2 WHERE id = ?1", params![to_i64(*id), spec])?;
+        }
+        Op::Items(id, list, whole) => {
             items(tx, *id, list)?;
-            tx.execute("UPDATE job SET planned = 1 WHERE id = ?1", [to_i64(*id)])?;
+            tx.execute("UPDATE job SET planned = ?2 WHERE id = ?1", params![to_i64(*id), whole])?;
         }
         Op::Item(id, n, i) => item_row(tx, *id, *n, i)?,
         Op::State { id, state, attempts, error, counts, finished } => {
@@ -708,6 +805,7 @@ mod tests {
             start: Start::At(99),
             quiet: Vec::new(),
             missed: Missed::Skip,
+            after: vec![1],
         }
     }
 
@@ -759,9 +857,9 @@ mod tests {
         let store = QueueStore::open(&path(&dir)).unwrap();
         store.put_job(job(1, 5));
         store.put_job(job(2, 1));
-        store.put_items(2, vec![file(0), file(1)]);
-        let done =
-            SavedItem { outcome: SavedOutcome::Copied, target: Some(("/b/1".into(), true, None)), ..file(1) };
+        store.put_items(2, vec![file(0), file(1)], true);
+        let target = SavedTarget { path: "/b/1".into(), existed: true, seen: None, left: None };
+        let done = SavedItem { outcome: SavedOutcome::Copied, target: Some(target), ..file(1) };
         store.put_item(2, 1, done.clone());
         store.set_order(1, 7, 0);
         drop(store);
@@ -792,7 +890,7 @@ mod tests {
         let store = QueueStore::open(&path(&dir)).unwrap();
         for id in 1..=3 {
             store.put_job(job(id, 0));
-            store.put_items(id, vec![file(0)]);
+            store.put_items(id, vec![file(0)], true);
         }
         let counts = Counts { bytes: 10, total_bytes: 10, files: 1, failed: 0 };
         store.set_state(1, "completed", 1, None, counts, Some(1_000));
@@ -830,6 +928,58 @@ mod tests {
     }
 
     #[test]
+    fn what_can_not_be_written_waits_and_is_not_lost() {
+        let dir = TempDir::new();
+        let store = QueueStore::open(&path(&dir)).unwrap();
+        let other = Connection::open(path(&dir)).unwrap();
+        other
+            .execute_batch(
+                "CREATE TRIGGER full BEFORE INSERT ON job WHEN NEW.id = 1 BEGIN SELECT RAISE(ABORT, 'full'); END;",
+            )
+            .unwrap();
+        store.put_job(job(1, 1));
+        store.put_job(job(2, 2));
+        store.put_items(1, vec![file(0)], true);
+        store.set_order(1, 9, 1);
+        let (jobs, _) = store.unfinished().unwrap();
+        assert_eq!(
+            jobs.iter().map(|j| j.id).collect::<Vec<_>>(),
+            [2],
+            "one does not take the others with it"
+        );
+        assert!(store.problem().unwrap().contains("full"));
+        other.execute_batch("DROP TRIGGER full").unwrap();
+        let (jobs, _) = store.unfinished().unwrap();
+        assert_eq!(jobs.iter().map(|j| j.id).collect::<Vec<_>>(), [1, 2]);
+        assert_eq!((jobs[0].priority, jobs[0].items.len(), jobs[0].planned), (9, 1, true));
+        assert_eq!(store.problem(), None);
+    }
+
+    #[test]
+    fn what_waits_to_be_written_is_forgotten_when_nothing_may_be_kept() {
+        let dir = TempDir::new();
+        let store = QueueStore::open(&path(&dir)).unwrap();
+        let other = Connection::open(path(&dir)).unwrap();
+        other
+            .execute_batch("CREATE TRIGGER full BEFORE INSERT ON job BEGIN SELECT RAISE(ABORT, 'full'); END;")
+            .unwrap();
+        store.put_job(job(1, 1));
+        store.flush();
+        store.remove_unfinished();
+        store.flush();
+        other.execute_batch("DROP TRIGGER full").unwrap();
+        assert!(store.unfinished().unwrap().0.is_empty());
+    }
+
+    #[test]
+    fn a_lock_that_can_not_be_had_is_a_refusal() {
+        let dir = TempDir::new();
+        // A folder where the lock file goes: it can't even be opened.
+        std::fs::create_dir_all(path(&dir).with_extension("lock")).unwrap();
+        assert!(QueueStore::open(&path(&dir)).is_err());
+    }
+
+    #[test]
     fn nothing_secret_can_be_in_a_kept_job() {
         // The kept job holds only these fields: a new one has to be thought about here.
         let json = serde_json::to_value(spec("/x")).unwrap();
@@ -838,6 +988,7 @@ mod tests {
         assert_eq!(
             names,
             [
+                "after",
                 "ask_before_restart",
                 "bandwidth",
                 "expected_destination",

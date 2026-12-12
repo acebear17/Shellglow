@@ -45,13 +45,16 @@ each `JobStatus` and `statistics()`.
   reopens both places, refuses a server whose identity changed, and goes to `AwaitingAuthentication` if a sign-in
   is needed. Current policy is then applied.
 - Each half-copied file is checked before continuing: the source must have the same size, date and version, and
-  the partial file beside the destination must be a plain file of exactly the expected length. Otherwise a
-  `ResumeQuestion` asks whether to restart, rename, skip or cancel.
+  the whole partial file must be the beginning of the source. Otherwise a `ResumeQuestion` asks whether to
+  restart, rename, skip or cancel. `reply` takes the number of the question (`JobStatus::question`) with the
+  answer, so an answer never goes to a later question.
 - A partial file is always written beside the destination, as `.<name>.shellglow-part`
-  (`local::partial_path`), never over it. The previous destination stays until the new file is complete and
-  verified as the job requires. Removing the partial files of a job that is not resumed is an explicit call:
-  `remove_partial`, or
-  `remove_restored_partials` after a restart.
+  (`local::partial_path`), never over it, wherever the place can hold one. The previous destination stays until the
+  new file is complete and verified as the job requires. S3, server-side copies and files that must be written in
+  place have no such file: there the check comes after, and a failure says that the earlier file is already
+  replaced (ADR 0052). Removing the partial files of a job that is not resumed is an explicit call:
+  `remove_partial`, or `remove_restored_partials` after a restart. Both leave what cannot be shown to be the job's.
+- Before the app ends, `TransferQueue::stop` stops the workers where they can go on later and closes the file.
 - Finished jobs are kept as history for `transfer.history_days`.
 
 ## For the editor (Agent 5)

@@ -13,10 +13,12 @@ hosted scheduler would change Shellglow's security model and footprint.
 - **Only while Shellglow runs** (`queue::schedule`). Nothing is installed in the system and nothing is handed to
   a server to run later.
 - **Start:** now, at a time, after another job, or after the queue is empty. Quiet periods (days and times of
-  day) pause a job between files and resume it when they end.
+  day) pause a job between files and resume it when they end. They are looked at again when a file gets its slot.
 - **Missed starts** (the app was closed at the time): either run late, or skip once the time is more than a
-  grace period past. A skipped job is marked as missed, not failed.
-- **Retry window:** no new attempt starts once the window after the first attempt has passed.
+  grace period past. A skipped job ends as `Skipped` with the reason, not as failed, and none of its files is
+  touched. Only a job that never started can miss its start; one that was interrupted goes on.
+- **Retry window:** no new attempt starts once the window after the first attempt has passed. It counts from when
+  that attempt got its slot, not from when the job was queued.
 - **Pure rules over an injected clock.** `waits(start, missed, now, others_over)` and `quiet_until` take time
   as an argument, so the tests are exact. The queue wakes at most every 30 s while something waits, and not at
   all otherwise.

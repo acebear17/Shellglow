@@ -18,6 +18,7 @@ use shellglow_core::store::Store;
 use shellglow_core::tools::Cancel;
 use shellglow_core::transfer::diff::{CompareOptions, Criteria, compare_tree};
 use shellglow_core::transfer::ops::search::{SearchQuery, search};
+use shellglow_core::transfer::policy::TransferPolicy;
 use shellglow_core::transfer::queue::{ConflictPolicy, JobOptions, JobState, TransferRequest};
 use shellglow_core::transfer::verify::VerifyPolicy;
 use std::path::{Path, PathBuf};
@@ -179,8 +180,12 @@ impl Bench {
                 each(name, 5_000, "files of 4 KiB", took);
             }
             "parallel-1" | "parallel-4" | "parallel-16" => {
-                let count = name.rsplit('-').next().unwrap().parse().unwrap();
+                let count: usize = name.rsplit('-').next().unwrap().parse().unwrap();
                 self.core.transfers.set_parallel(count);
+                // Policy has the last word, and its usual one is 4.
+                let policy = TransferPolicy { max_parallel: count, ..self.core.transfers.policy() };
+                self.core.transfers.set_policy(policy);
+                assert_eq!(self.core.transfers.concurrency().total, count, "it must run as many as it says");
                 let far = self.place(ServerKind::Ssh, "one", None).await;
                 for n in 0..16 {
                     fill(&far.root.join(format!("many/{n}")), 32 * MIB);

@@ -8,6 +8,7 @@
 
 use crate::fs::FileSystem;
 use crate::tools::Cancel;
+use crate::words::fill;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -109,13 +110,21 @@ pub fn hex(bytes: &[u8]) -> String {
 }
 
 /// SHA-256 of `len` bytes of a file from its start (all of it when `None`), read in pieces, stopping as soon as
-/// `cancel` is pressed. Fails if the file ends early.
+/// `cancel` is pressed. Fails if the file ends early. However it ends, nothing is left open; press `cancel` rather
+/// than dropping this, or the last piece's reader stays.
 pub async fn sha256_prefix(
     fs: &dyn FileSystem,
     path: &str,
     len: Option<u64>,
     cancel: &Cancel,
 ) -> Result<Running> {
+    let hashed = hash(fs, path, len, cancel).await;
+    // Let go of anything kept open for a next piece that won't be asked for.
+    fs.done_reading(path).await;
+    hashed
+}
+
+async fn hash(fs: &dyn FileSystem, path: &str, len: Option<u64>, cancel: &Cancel) -> Result<Running> {
     let mut running = Running::default();
     loop {
         cancel.check()?;
@@ -124,21 +133,19 @@ pub async fn sha256_prefix(
             None => PIECE,
         };
         if want == 0 {
-            break;
+            return Ok(running);
         }
         let data = cancel.guard(fs.read(path, running.bytes, want)).await??;
         if data.is_empty() {
-            if len.is_some() {
-                fs.done_reading(path).await;
-                return Err(Error::Invalid(format!("{path} ends before the part that was already sent")));
-            }
-            break;
+            return match len {
+                Some(_) => {
+                    Err(Error::Invalid(fill("{} ends before the part that was already sent", &[path])))
+                }
+                None => Ok(running),
+            };
         }
         running.update(&data);
     }
-    // Let go of anything kept open for a next piece that won't be asked for.
-    fs.done_reading(path).await;
-    Ok(running)
 }
 
 /// SHA-256 of a whole file.
@@ -146,7 +153,8 @@ pub async fn sha256_file(fs: &dyn FileSystem, path: &str, cancel: &Cancel) -> Re
     Ok(sha256_prefix(fs, path, None, cancel).await?.finish())
 }
 
-/// Checks a committed copy against what was sent: `sent` is the transfer digest and `size` the bytes sent.
+/// Checks a copy against what was sent: `sent` is the transfer digest and `size` the bytes sent. Fails when the
+/// copy could not be read back, with the reason as the place gave it, so a lost connection can be tried again.
 pub async fn check_copy(
     to: &dyn FileSystem,
     to_path: &str,
@@ -154,39 +162,35 @@ pub async fn check_copy(
     size: u64,
     policy: VerifyPolicy,
     cancel: &Cancel,
-) -> Verification {
+) -> Result<Verification> {
     if policy == VerifyPolicy::Never {
-        return Verification::Skipped;
+        return Ok(Verification::Skipped);
     }
     let readable = to.capabilities().has(crate::fs::Capability::Read);
     if let (true, Some(expected)) = (readable, sent) {
-        return match sha256_file(to, to_path, cancel).await {
-            Ok(found) if found == expected => Verification::Verified {
-                algorithm: Algorithm::Sha256,
-                digest: Some(found),
-                independent: true,
-            },
-            Ok(found) => Verification::Failed { algorithm: Algorithm::Sha256, expected, found },
-            Err(Error::Cancelled) => Verification::Inconclusive { reason: "cancelled".into() },
-            Err(e) => Verification::Inconclusive { reason: format!("the copy could not be read back: {e}") },
-        };
+        let found = sha256_file(to, to_path, cancel).await?;
+        return Ok(if found == expected {
+            Verification::Verified { algorithm: Algorithm::Sha256, digest: Some(found), independent: true }
+        } else {
+            Verification::Failed { algorithm: Algorithm::Sha256, expected, found }
+        });
     }
     if policy == VerifyPolicy::Always {
-        return Verification::Unsupported {
-            reason: format!("{} can't be read back to hash the copy", to.label()),
-        };
+        return Ok(Verification::Unsupported {
+            reason: fill("{} can't be read back to check the copy", &[&to.label()]),
+        });
     }
-    match to.stat(to_path).await {
-        Ok(e) if e.size == size => {
-            Verification::Verified { algorithm: Algorithm::Size, digest: None, independent: true }
-        }
-        Ok(e) => Verification::Failed {
+    let found = cancel.guard(to.stat(to_path)).await??.size;
+    Ok(if found == size {
+        // The place's word for it; nothing was read back.
+        Verification::Verified { algorithm: Algorithm::Size, digest: None, independent: false }
+    } else {
+        Verification::Failed {
             algorithm: Algorithm::Size,
             expected: size.to_string(),
-            found: e.size.to_string(),
-        },
-        Err(e) => Verification::Inconclusive { reason: e.to_string() },
-    }
+            found: found.to_string(),
+        }
+    })
 }
 
 #[cfg(test)]
@@ -204,22 +208,25 @@ mod tests {
         let digest = sent.finish();
         assert_eq!(digest, "2cf24dba5fb0a30e26e83b2ac5b9e29e1b161e5c1fa7425e73043362938b9824");
         let cancel = Cancel::new();
-        let ok = check_copy(&fs, "/f", Some(digest.clone()), 5, VerifyPolicy::Always, &cancel).await;
+        let ok = check_copy(&fs, "/f", Some(digest.clone()), 5, VerifyPolicy::Always, &cancel).await.unwrap();
         assert!(ok.satisfies(VerifyPolicy::Always), "{ok:?}");
         fs.put("/f", b"hellO", 1);
-        let bad = check_copy(&fs, "/f", Some(digest), 5, VerifyPolicy::WhenSupported, &cancel).await;
+        let bad = check_copy(&fs, "/f", Some(digest), 5, VerifyPolicy::WhenSupported, &cancel).await.unwrap();
         assert!(matches!(bad, Verification::Failed { algorithm: Algorithm::Sha256, .. }));
         assert!(!bad.satisfies(VerifyPolicy::Never));
         // Without a transfer digest only the size can be compared, and it is called that.
-        let size = check_copy(&fs, "/f", None, 5, VerifyPolicy::WhenSupported, &cancel).await;
+        let size = check_copy(&fs, "/f", None, 5, VerifyPolicy::WhenSupported, &cancel).await.unwrap();
         assert_eq!(
             size,
-            Verification::Verified { algorithm: Algorithm::Size, digest: None, independent: true }
+            Verification::Verified { algorithm: Algorithm::Size, digest: None, independent: false }
         );
         assert!(!size.satisfies(VerifyPolicy::Always));
-        let refused = check_copy(&fs, "/f", None, 5, VerifyPolicy::Always, &cancel).await;
+        let refused = check_copy(&fs, "/f", None, 5, VerifyPolicy::Always, &cancel).await.unwrap();
         assert!(matches!(refused, Verification::Unsupported { .. }));
-        assert_eq!(check_copy(&fs, "/f", None, 5, VerifyPolicy::Never, &cancel).await, Verification::Skipped);
+        assert_eq!(
+            check_copy(&fs, "/f", None, 5, VerifyPolicy::Never, &cancel).await.unwrap(),
+            Verification::Skipped
+        );
         assert!(fs.open_readers().is_empty(), "nothing left open");
     }
 
@@ -234,5 +241,24 @@ mod tests {
         assert!(sha256_prefix(&fs, "/f", Some(10), &cancel).await.is_err());
         cancel.cancel();
         assert!(matches!(sha256_file(&fs, "/f", &cancel).await, Err(Error::Cancelled)));
+    }
+
+    #[tokio::test]
+    async fn a_lost_connection_is_not_a_verdict_and_leaves_nothing_open() {
+        let fs = MemFs::new("a");
+        fs.put("/f", &vec![7; 3 * PIECE], 1);
+        fs.fail_reads_after(Some(PIECE));
+        let cancel = Cancel::new();
+        let lost = check_copy(&fs, "/f", Some("x".into()), 1, VerifyPolicy::Always, &cancel).await;
+        assert!(matches!(lost, Err(Error::Connect(_))), "{lost:?}");
+        assert!(fs.open_readers().is_empty(), "after a failure");
+        fs.fail_reads_after(None);
+        fs.set_delay(std::time::Duration::from_millis(20));
+        let (hashed, ()) = tokio::join!(sha256_file(&fs, "/f", &cancel), async {
+            tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+            cancel.cancel();
+        });
+        assert!(matches!(hashed, Err(Error::Cancelled)));
+        assert!(fs.open_readers().is_empty(), "after cancelling");
     }
 }

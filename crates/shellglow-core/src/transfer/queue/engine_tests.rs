@@ -130,7 +130,8 @@ async fn cancelling_in_every_phase_ends_cleanly() {
     in_state(&f.queue, id, JobState::Verifying).await;
     f.queue.cancel(id).unwrap();
     assert_eq!(over(&f.queue, id).await.state, JobState::Cancelled);
-    assert_eq!(f.b.get("/f").unwrap(), bytes(2_000_000), "in place already, and whole");
+    assert_eq!(f.b.get("/f").unwrap(), b"old", "it was not in place yet");
+    assert!(f.b.open_readers().is_empty(), "and nothing is left open");
     assert!(!f.b.has_partial("/f"));
     // Waiting to try again.
     f.a.put("/g", b"x", 1);
@@ -211,11 +212,16 @@ async fn two_jobs_never_write_one_file_at_once() {
     let f = fixture();
     f.a.put("/f", &bytes(1_000_000), 1);
     f.a.set_delay(Duration::from_millis(30));
+    let (started, release) = f.b.hold_finish();
     let first = f.add("/f", ConflictPolicy::Overwrite, JobOptions::default());
-    until(&f.queue, first, |s| s.bytes > 0).await;
+    // Whole, and about to be put in place: it stays there until it is let go on.
+    started.notified().await;
     let second = over(&f.queue, f.add("/f", ConflictPolicy::Overwrite, JobOptions::default())).await;
     assert_eq!(second.state, JobState::Failed);
+    assert_eq!(f.queue.status(first).unwrap().state, JobState::Finalising);
     f.queue.clear_finished();
+    assert!(f.b.has_partial("/f"), "the second one's end took nothing from the first");
+    release.notify_one();
     assert_eq!(over(&f.queue, first).await.state, JobState::Completed);
     assert_eq!(f.b.get("/f").unwrap(), bytes(1_000_000));
 }
@@ -246,15 +252,18 @@ async fn policy_raises_the_checking_and_a_bad_copy_fails_and_is_made_again() {
     f.a.put("/f", &bytes(600_000), 1);
     let strict = TransferPolicy { minimum_verification: VerifyPolicy::Always, ..TransferPolicy::default() };
     f.queue.set_policy(strict);
-    let (started, release) = f.b.hold_finish();
-    let id = f.add("/f", ConflictPolicy::Ask, JobOptions::default());
-    started.notified().await;
+    f.b.put("/f", b"the old and valid one", 1);
+    f.b.set_delay(Duration::from_millis(40));
+    let id = f.add("/f", ConflictPolicy::Overwrite, JobOptions::default());
+    in_state(&f.queue, id, JobState::Verifying).await;
     // The disk spoils it: the same length, other bytes.
     f.b.put(&partial_path("/f"), &vec![1; 600_000], 1);
-    release.notify_one();
     let s = over(&f.queue, id).await;
     assert_eq!((s.state, s.verification.failed), (JobState::Failed, 1));
-    f.b.release_finish();
+    assert!(s.error.unwrap().contains("was not put in place"));
+    assert_eq!(f.b.get("/f").unwrap(), b"the old and valid one", "found out before it was replaced");
+    assert!(!f.b.has_partial("/f"));
+    f.b.set_delay(Duration::ZERO);
     f.queue.retry(id).unwrap();
     let s = over(&f.queue, id).await;
     assert_eq!(s.state, JobState::Completed, "{:?}", s.error);
@@ -287,14 +296,13 @@ async fn a_move_removes_the_source_only_after_the_copy_passed() {
     assert_eq!((f.a.get("/ok"), f.b.get("/ok").unwrap()), (None, bytes(10)));
 
     f.a.put("/bad", &bytes(300_000), 1);
-    let (started, release) = f.b.hold_finish();
+    f.b.set_delay(Duration::from_millis(40));
     let id = f.add("/bad", ConflictPolicy::Ask, moving(VerifyPolicy::Always));
-    started.notified().await;
+    in_state(&f.queue, id, JobState::Verifying).await;
     f.b.put(&partial_path("/bad"), &vec![1; 300_000], 1);
-    release.notify_one();
     assert_eq!(over(&f.queue, id).await.state, JobState::Failed);
     assert_eq!(f.a.get("/bad").unwrap(), bytes(300_000), "the only good copy");
-    f.b.release_finish();
+    f.b.set_delay(Duration::ZERO);
 
     // Not allowed to remove anything on servers: held before it starts.
     f.a.put("/held", b"x", 1);
@@ -951,4 +959,472 @@ async fn what_may_not_be_read_or_written_fails_alone() {
     mode(&format!("{root}/kept"), 0o700);
     assert_eq!(s.state, JobState::Failed);
     assert_eq!(std::fs::read(format!("{root}/kept/new")).unwrap(), b"old");
+}
+
+// ---- what is there before, and whose it is ----
+
+#[tokio::test]
+async fn a_place_that_writes_in_place_says_that_the_old_file_is_gone() {
+    let (a, b) = (Arc::new(MemFs::new("a")), Arc::new(MemFs::new("b")));
+    let f = Fixture { a, b, queue: TransferQueue::new(4, Handle::current()) };
+    f.a.put("/f", &bytes(600_000), 1);
+    f.b.put("/f", b"old", 1);
+    f.b.set_delay(Duration::from_millis(40));
+    let id = f.add("/f", ConflictPolicy::Overwrite, checked(VerifyPolicy::Always));
+    in_state(&f.queue, id, JobState::Verifying).await;
+    f.b.put("/f", &vec![1; 600_000], 1);
+    let s = over(&f.queue, id).await;
+    assert_eq!(s.state, JobState::Failed);
+    assert!(s.error.as_ref().unwrap().contains("already replaced"), "{:?}", s.error);
+}
+
+#[tokio::test]
+async fn a_connection_lost_while_checking_is_tried_again() {
+    let f = fixture();
+    f.a.put("/f", &bytes(900_000), 1);
+    f.b.put("/f", b"old", 1);
+    f.b.fail_reads_after(Some(0));
+    let retry = RetryPolicy { attempts: 3, base: Duration::from_millis(50), ..RetryPolicy::default() };
+    let options = JobOptions { retry: Some(retry), ..checked(VerifyPolicy::Always) };
+    let id = f.add("/f", ConflictPolicy::Overwrite, options);
+    until(&f.queue, id, |s| s.next_try.is_some()).await;
+    assert_eq!(f.b.get("/f").unwrap(), b"old");
+    f.b.fail_reads_after(None);
+    // It arrived, so it isn't sent again.
+    f.b.fail_writes_after(Some(0));
+    let s = over(&f.queue, id).await;
+    assert_eq!((s.state, s.verification.verified), (JobState::Completed, 1), "{:?}", s.error);
+    assert_eq!(f.b.get("/f").unwrap(), bytes(900_000));
+}
+
+#[tokio::test]
+async fn a_file_is_continued_only_when_all_of_its_beginning_is_the_same() {
+    let f = fixture();
+    let whole = bytes(1_000_000);
+    f.a.put("/f", &whole, 1);
+    // Its last piece is right; the first byte is not.
+    let mut half = whole[..700_000].to_vec();
+    half[0] ^= 1;
+    f.b.put(&partial_path("/f"), &half, 1);
+    let s = over(&f.queue, f.add("/f", ConflictPolicy::Resume, JobOptions::default())).await;
+    assert_eq!(s.state, JobState::Completed, "{:?}", s.error);
+    assert!(f.b.get("/f").unwrap() == whole, "written afresh");
+    // The same beginning is continued.
+    f.a.put("/g", &whole, 1);
+    f.b.put(&partial_path("/g"), &whole[..700_000], 1);
+    f.b.fail_writes_after(Some(300_000));
+    let s = over(&f.queue, f.add("/g", ConflictPolicy::Resume, JobOptions::default())).await;
+    assert_eq!(s.state, JobState::Completed, "{:?}", s.error);
+    assert!(f.b.get("/g").unwrap() == whole);
+}
+
+#[tokio::test]
+async fn a_file_as_long_as_the_whole_one_is_not_taken_for_it() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let id = interrupted(&f, &dir, f.kept()).await;
+    f.b.remove(&partial_path("/f"), false).await.unwrap();
+    // As long, and the same at its end, but somebody else's.
+    let mut other = bytes(3_000_000);
+    other[5] ^= 1;
+    f.b.put("/f", &other, 1);
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.restore(after_crash(&dir), places(&f), true).unwrap();
+    in_state(&queue, id, JobState::AwaitingConflictResolution).await;
+    queue.cancel(id).unwrap();
+    over(&queue, id).await;
+    assert!(f.b.get("/f").unwrap() == other);
+}
+
+#[tokio::test]
+async fn a_move_keeps_its_source_when_the_copy_is_not_the_one_that_was_checked() {
+    let (a, b) = (Arc::new(MemFs::new("a")), Arc::new(MemFs::new("b")));
+    let f = Fixture { a, b, queue: TransferQueue::new(4, Handle::current()) };
+    f.a.put("/f", &bytes(600_000), 1);
+    f.b.set_delay(Duration::from_millis(40));
+    let options = JobOptions { move_source: true, ..checked(VerifyPolicy::Always) };
+    let id = f.add("/f", ConflictPolicy::Ask, options);
+    in_state(&f.queue, id, JobState::Verifying).await;
+    // Written again by someone else: the same bytes now, but for how long?
+    f.b.put("/f", &bytes(600_000), 99);
+    let s = over(&f.queue, id).await;
+    assert_eq!(s.state, JobState::Failed);
+    assert!(s.error.unwrap().contains("the original was kept"));
+    assert!(f.a.get("/f").is_some());
+}
+
+/// A job for `/f` that failed half-way and waits a long time to try again.
+async fn waiting_to_try_again(f: &Fixture) -> JobId {
+    f.a.put("/f", &bytes(2_000_000), 1);
+    f.b.fail_writes_after(Some(1_000_000));
+    let retry = RetryPolicy {
+        attempts: 5,
+        base: Duration::from_secs(600),
+        longest: Duration::from_secs(600),
+        window: None,
+    };
+    let options = JobOptions { retry: Some(retry), ..JobOptions::default() };
+    let id = f.add("/f", ConflictPolicy::Ask, options);
+    until(&f.queue, id, |s| s.next_try.is_some()).await;
+    assert!(f.b.has_partial("/f"));
+    id
+}
+
+#[tokio::test]
+async fn cancelling_between_two_tries_removes_what_is_its_own_and_nothing_else() {
+    let f = fixture();
+    let id = waiting_to_try_again(&f).await;
+    f.queue.cancel(id).unwrap();
+    assert_eq!(over(&f.queue, id).await.state, JobState::Cancelled);
+    assert!(!f.b.has_partial("/f"));
+    // Nobody held it between two tries, so another Shellglow may have begun a file of its own there.
+    let id = waiting_to_try_again(&f).await;
+    f.b.put(&partial_path("/f"), b"not from here", 77);
+    f.queue.cancel(id).unwrap();
+    assert_eq!(over(&f.queue, id).await.state, JobState::Cancelled);
+    assert_eq!(f.b.get(&partial_path("/f")).unwrap(), b"not from here");
+}
+
+#[tokio::test]
+async fn what_stays_behind_is_said_and_can_be_removed_later() {
+    let f = fixture();
+    f.a.put("/f", &bytes(900_000), 1);
+    f.b.fail_writes_after(Some(500_000));
+    let id = f.add("/f", ConflictPolicy::Ask, JobOptions::default());
+    assert_eq!(over(&f.queue, id).await.state, JobState::Failed);
+    let own = f.b.get(&partial_path("/f")).unwrap();
+    let held = f.queue.keep(&*f.b, "/f").unwrap();
+    assert!(f.queue.remove_partial(id).await.is_err(), "somebody is writing it");
+    drop(held);
+    f.b.put(&partial_path("/f"), b"somebody else's", 5);
+    assert!(f.queue.remove_partial(id).await.is_err());
+    assert!(f.b.has_partial("/f"));
+    // Still known, and its bytes show whose it is.
+    f.b.put(&partial_path("/f"), &own, 5);
+    f.queue.remove_partial(id).await.unwrap();
+    assert!(!f.b.has_partial("/f"));
+    f.queue.remove_partial(id).await.unwrap();
+}
+
+#[tokio::test]
+async fn leftovers_that_are_not_shown_to_be_the_job_s_stay() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let id = interrupted(&f, &dir, f.kept()).await;
+    f.b.put(&partial_path("/f"), b"begun by someone else", 4);
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.restore(after_crash(&dir), places(&f), false).unwrap();
+    assert_eq!(queue.remove_restored_partials(id).await.unwrap(), 0);
+    assert!(f.b.has_partial("/f"));
+}
+
+// ---- tries and time ----
+
+#[tokio::test(start_paused = true)]
+async fn the_time_for_tries_runs_from_the_first_one_and_a_pause_can_use_it_up() {
+    let f = fixture();
+    f.a.put("/f", b"x", 1);
+    f.a.fail_reads_after(Some(0));
+    let retry = RetryPolicy {
+        attempts: 10,
+        base: Duration::from_secs(5),
+        longest: Duration::from_secs(5),
+        window: Some(Duration::from_secs(60)),
+    };
+    f.queue.pause_all();
+    let id = f.add("/f", ConflictPolicy::Ask, JobOptions { retry: Some(retry), ..JobOptions::default() });
+    tokio::time::sleep(Duration::from_secs(3600)).await;
+    assert_eq!(f.queue.status(id).unwrap().attempts, 0, "waiting for its turn is no try");
+    f.queue.resume_all();
+    let s = until(&f.queue, id, |s| s.next_try.is_some()).await;
+    assert_eq!(s.attempts, 1);
+    f.queue.pause(id).unwrap();
+    tokio::time::sleep(Duration::from_secs(3600)).await;
+    f.a.fail_reads_after(None);
+    f.queue.resume(id).unwrap();
+    let s = over(&f.queue, id).await;
+    assert_eq!((s.state, s.attempts), (JobState::Failed, 1), "the time is over");
+    assert!(s.error.unwrap().contains("the connection was lost"), "what went wrong is still said");
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_longest_wait_there_is_is_no_trouble() {
+    let f = fixture();
+    f.a.put("/f", b"x", 1);
+    f.a.fail_reads_after(Some(0));
+    let retry = RetryPolicy { attempts: 3, base: Duration::MAX, longest: Duration::MAX, window: None };
+    let id = f.add("/f", ConflictPolicy::Ask, JobOptions { retry: Some(retry), ..JobOptions::default() });
+    until(&f.queue, id, |s| s.next_try.is_some()).await;
+    f.queue.cancel(id).unwrap();
+    assert_eq!(over(&f.queue, id).await.state, JobState::Cancelled);
+}
+
+#[tokio::test]
+async fn a_quiet_time_that_begins_while_a_job_waits_for_its_turn_holds_it() {
+    let f = fixture();
+    // 2024-01-01 12:00 UTC; quiet from 13:00 on.
+    let noon = 1_704_067_200 + 12 * 3600;
+    let clock = Arc::new(ManualClock::new(noon));
+    f.queue.with_clock(clock.clone());
+    f.queue.set_parallel(1);
+    f.a.put("/one", b"1", 1);
+    f.a.put("/two", b"2", 1);
+    let (started, release) = f.b.hold_finish();
+    f.a.set_delay(Duration::from_millis(100));
+    let one = f.add("/one", ConflictPolicy::Ask, JobOptions::default());
+    until(&f.queue, one, |s| s.state == JobState::Running).await;
+    let quiet = vec![QuietPeriod { from: 13 * 60, to: 18 * 60, days: [true; 7], offset_minutes: 0 }];
+    let two = f.add("/two", ConflictPolicy::Ask, JobOptions { quiet, ..JobOptions::default() });
+    clock.advance(2 * 3600);
+    started.notified().await;
+    f.b.release_finish();
+    release.notify_one();
+    assert_eq!(over(&f.queue, one).await.state, JobState::Completed);
+    let s = until(&f.queue, two, |s| s.starts_at.is_some()).await;
+    assert_eq!((s.state, s.starts_at), (JobState::Queued, Some(noon + 6 * 3600)));
+    assert_eq!(f.b.get("/two"), None);
+    f.queue.cancel(two).unwrap();
+}
+
+/// A kept job for `/f` that never began before the app ended, with everything else as `prepare` leaves it.
+async fn never_begun(f: &Fixture, dir: &TempDir, options: JobOptions) -> JobId {
+    let store = QueueStore::open(&dir.0.join("crash").join("transfers.db")).unwrap();
+    f.queue.restore(store, places(f), true).unwrap();
+    f.queue.with_clock(Arc::new(ManualClock::new(1_000)));
+    f.a.put("/f", b"new", 1);
+    f.b.put("/f", b"old", 1);
+    let id = f.add("/f", ConflictPolicy::Overwrite, options);
+    f.queue.stop().await;
+    f.queue.close();
+    id
+}
+
+#[tokio::test]
+async fn a_missed_start_that_was_to_be_left_out_is_skipped_and_nothing_touched() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let options = JobOptions { start: Start::At(5_000), missed: Missed::Skip, ..f.kept() };
+    let id = never_begun(&f, &dir, options).await;
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.with_clock(Arc::new(ManualClock::new(50_000)));
+    queue.restore(after_crash(&dir), places(&f), true).unwrap();
+    let s = until(&queue, id, |s| s.state.is_over()).await;
+    assert_eq!((s.state, s.attempts), (JobState::Skipped, 0), "{:?}", s.error);
+    assert!(s.error.unwrap().contains("start time passed"));
+    assert_eq!(f.b.get("/f").unwrap(), b"old");
+}
+
+// ---- what is kept ----
+
+#[tokio::test]
+async fn stopping_leaves_every_job_where_it_can_go_on() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let store = QueueStore::open(&dir.0.join("crash").join("transfers.db")).unwrap();
+    f.queue.restore(store, places(&f), true).unwrap();
+    f.a.put("/f", &bytes(3_000_000), 1);
+    f.a.put("/g", b"new", 1);
+    f.b.put("/g", b"old", 1);
+    f.a.set_delay(Duration::from_millis(30));
+    let id = f.add("/f", ConflictPolicy::Ask, f.kept());
+    until(&f.queue, id, |s| s.bytes > 600_000).await;
+    let (started, release) = f.b.hold_finish();
+    let placing = f.add("/g", ConflictPolicy::Overwrite, f.kept());
+    started.notified().await;
+    let stopping = tokio::spawn({
+        let queue = f.queue.clone();
+        async move { queue.stop().await }
+    });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+    assert!(!stopping.is_finished(), "what is being put in place is waited for");
+    release.notify_one();
+    stopping.await.unwrap();
+    let there = f.b.get(&partial_path("/f")).unwrap().len();
+    assert_eq!(f.b.get("/g").unwrap(), b"new");
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    assert_eq!(f.b.get(&partial_path("/f")).unwrap().len(), there, "nothing goes on after");
+    f.queue.close();
+    f.b.release_finish();
+    let queue = TransferQueue::new(2, Handle::current());
+    let report = queue.restore(after_crash(&dir), places(&f), true).unwrap();
+    assert!(report.jobs.contains(&id));
+    f.b.fail_writes_after(Some(3_000_000 - there));
+    assert_eq!(over(&queue, id).await.state, JobState::Completed);
+    assert!(f.b.get("/f").unwrap() == bytes(3_000_000));
+    if report.jobs.contains(&placing) {
+        assert_eq!(over(&queue, placing).await.state, JobState::Completed);
+    }
+}
+
+#[tokio::test]
+async fn jobs_are_kept_again_once_that_is_allowed_again() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let store = QueueStore::open(&dir.0.join("queue.db")).unwrap();
+    f.queue.restore(store, places(&f), true).unwrap();
+    f.a.put("/f", b"x", 1);
+    f.queue.pause_all();
+    let id = f.add("/f", ConflictPolicy::Ask, f.kept());
+    let store = f.queue.inner.store.get().unwrap();
+    let kept = || store.unfinished().unwrap().0;
+    f.queue.set_job_bandwidth(id, 12_345).unwrap();
+    let saved = kept();
+    assert_eq!((saved[0].id, saved[0].spec.bandwidth, saved[0].state.as_str()), (id, 12_345, "paused"));
+    f.queue.set_policy(TransferPolicy { allow_persistence: false, ..TransferPolicy::default() });
+    let late = f.add("/f", ConflictPolicy::Ask, f.kept());
+    assert!(kept().is_empty());
+    f.queue.set_policy(TransferPolicy::default());
+    assert_eq!(kept().iter().map(|j| j.id).collect::<Vec<_>>(), [id, late]);
+}
+
+#[tokio::test]
+async fn what_a_restored_job_waits_for_and_what_it_was_to_try_again_come_back() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let store = QueueStore::open(&dir.0.join("crash").join("transfers.db")).unwrap();
+    f.queue.restore(store, places(&f), true).unwrap();
+    f.a.put("/d/good", b"good", 1);
+    f.a.put("/d/lost", &bytes(500_000), 1);
+    f.a.put("/f", b"x", 1);
+    f.a.fail_reads_after(Some(10));
+    let retry = RetryPolicy { attempts: 5, base: Duration::from_secs(600), ..RetryPolicy::default() };
+    let first = f.add("/d", ConflictPolicy::Ask, JobOptions { retry: Some(retry), ..f.kept() });
+    until(&f.queue, first, |s| s.next_try.is_some()).await;
+    let options = JobOptions { start: Start::AfterQueue, ..f.kept() };
+    let then = f.add("/f", ConflictPolicy::Ask, options);
+    // Added after it, so it is none of those it waits for.
+    let other = f.add("/f", ConflictPolicy::Overwrite, JobOptions { start: Start::After(then), ..f.kept() });
+    f.queue.stop().await;
+    f.queue.close();
+    f.a.fail_reads_after(None);
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.restore(after_crash(&dir), places(&f), false).unwrap();
+    assert_eq!(queue.status(first).unwrap().files_failed, 0, "it was to be tried again");
+    queue.resume(then).unwrap();
+    until(&queue, then, |s| s.state == JobState::Queued).await;
+    assert_eq!(queue.job(then).unwrap().after, [first]);
+    queue.resume(other).unwrap();
+    queue.resume(first).unwrap();
+    for id in [first, then] {
+        let s = over(&queue, id).await;
+        assert_eq!((s.state, s.files_failed), (JobState::Completed, 0), "{:?}", s.error);
+    }
+    assert!(f.b.get("/d/lost").unwrap() == bytes(500_000));
+    over(&queue, other).await;
+}
+
+/// Opens places only when told to.
+struct Slow(Arc<Places>, tokio::sync::Semaphore, AtomicU64);
+
+impl EndpointResolver for Slow {
+    fn resolve<'a>(&'a self, place: &'a EndpointRef) -> BoxFuture<'a, Result<Arc<dyn FileSystem>>> {
+        Box::pin(async move {
+            self.2.fetch_add(1, Ordering::SeqCst);
+            self.1.acquire().await.unwrap().forget();
+            self.0.resolve(place).await
+        })
+    }
+}
+
+#[tokio::test]
+async fn what_was_asked_last_counts_while_places_are_being_opened() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let id = interrupted(&f, &dir, f.kept()).await;
+    let slow = Arc::new(Slow(places(&f), tokio::sync::Semaphore::new(0), AtomicU64::new(0)));
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.restore(after_crash(&dir), slow.clone(), false).unwrap();
+    queue.resume(id).unwrap();
+    queue.pause(id).unwrap();
+    queue.resume(id).unwrap();
+    queue.pause(id).unwrap();
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(slow.2.load(Ordering::SeqCst), 1, "opened once, whatever is asked meanwhile");
+    assert_eq!(queue.status(id).unwrap().state, JobState::Paused);
+    slow.1.add_permits(2);
+    until(&queue, id, |_| queue.job(id).is_ok()).await;
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    assert_eq!(queue.status(id).unwrap().state, JobState::Paused, "it was paused last");
+    queue.resume(id).unwrap();
+    assert_eq!(over(&queue, id).await.state, JobState::Completed);
+}
+
+#[tokio::test]
+async fn a_job_cancelled_while_its_places_are_opened_stays_cancelled() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let id = interrupted(&f, &dir, f.kept()).await;
+    let slow =
+        Arc::new(Slow(Arc::new(Places(vec![], true)), tokio::sync::Semaphore::new(0), AtomicU64::new(0)));
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.restore(after_crash(&dir), slow.clone(), true).unwrap();
+    queue.cancel(id).unwrap();
+    slow.1.add_permits(2);
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let store = queue.inner.store.get().unwrap();
+    assert!(store.unfinished().unwrap().0.is_empty());
+    assert_eq!(queue.history("", 5).unwrap()[0].state, "cancelled");
+}
+
+// ---- questions and numbers ----
+
+#[tokio::test]
+async fn an_answer_is_for_the_question_that_was_seen() {
+    let f = fixture();
+    for path in ["/d/one", "/d/two"] {
+        f.a.put(path, b"new", 5);
+        f.b.put(path, b"old", 1);
+    }
+    f.queue.set_parallel(1);
+    let id = f.add("/d", ConflictPolicy::Ask, JobOptions::default());
+    let seen = until(&f.queue, id, |s| s.question.is_some()).await.question.unwrap();
+    let replace = ConflictAnswer { policy: ConflictPolicy::Overwrite, for_all: false };
+    assert!(f.queue.reply(id, seen, replace).unwrap());
+    let next = until(&f.queue, id, |s| s.question.is_some_and(|q| q != seen)).await.question.unwrap();
+    assert!(!f.queue.reply(id, seen, replace).unwrap(), "a second press is not for the next one");
+    let skip = ConflictAnswer { policy: ConflictPolicy::Skip, for_all: false };
+    assert!(f.queue.reply(id, next, skip).unwrap());
+    let s = over(&f.queue, id).await;
+    assert_eq!((s.files_done, s.files_skipped, s.question), (1, 1, None));
+
+    // The other kind of question, with the same buttons.
+    let id = half_done(&f, "/half").await;
+    let seen = f.queue.status(id).unwrap().question.unwrap();
+    assert!(f.queue.reply(id, seen, replace).unwrap());
+    assert_eq!(over(&f.queue, id).await.state, JobState::Completed);
+    assert_eq!(f.b.get("/half").unwrap(), vec![9; 1_000_000]);
+}
+
+#[test]
+fn a_folder_that_fails_is_not_a_file_that_is_left() {
+    let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+    runtime.block_on(async {
+        let f = fixture();
+        f.a.put("/d/one", b"1", 1);
+        f.queue.pause_all();
+        let id = f.add("/d", ConflictPolicy::Ask, JobOptions::default());
+        let mut s = f.queue.status(id).unwrap();
+        (s.files_total, s.files_done, s.files_failed, s.problems) = (5, 1, 3, 2);
+        assert_eq!(s.files_remaining(), 3);
+    });
+}
+
+#[tokio::test]
+async fn files_of_this_computer_have_a_limit_of_their_own() {
+    let dir = TempDir::new();
+    let local: Arc<dyn FileSystem> = Arc::new(LocalFs::new());
+    let queue = TransferQueue::new(4, Handle::current());
+    queue.pause_all();
+    let id = queue.add(TransferRequest {
+        from: local.clone(),
+        from_path: format!("{}/a", dir.path()),
+        to: local,
+        to_path: format!("{}/b", dir.path()),
+        policy: ConflictPolicy::Ask,
+        preserve_dates: false,
+    });
+    let ticket = queue.job(id).unwrap().ticket();
+    assert_eq!(ticket.protocols, ["local"]);
+    assert!(ticket.hosts.is_empty(), "it is no server");
+    queue.cancel(id).unwrap();
 }

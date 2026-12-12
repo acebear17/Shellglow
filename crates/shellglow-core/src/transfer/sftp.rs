@@ -469,6 +469,9 @@ impl FileSystem for Sftp {
     fn writes_in_place<'a>(&'a self, path: &'a str) -> BoxFuture<'a, bool> {
         Box::pin(async move { self.writing.lock().await.get(path).is_some_and(|w| w.place == path) })
     }
+    fn staged<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Option<String>>> {
+        Box::pin(async move { Ok(Some(self.written(path).await?).filter(|place| place != path)) })
+    }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             let place = self.written(path).await?;

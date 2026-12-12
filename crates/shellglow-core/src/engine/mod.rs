@@ -386,10 +386,10 @@ impl Core {
         });
         // Neither stops the app: transfers work the same without them, and only one copy of it can have them.
         let recorded = transfers::record(&core.transfers, &core.settings, &core.profile, core.clock.clone());
-        let kept = transfers::keep(&core.transfers, &core.profile, Arc::downgrade(&core));
-        for e in [recorded, kept].into_iter().filter_map(Result::err) {
+        if let Err(e) = recorded {
             crate::crash::note(&format!("transfers: {e}"));
         }
+        core.keep_transfers();
         Ok(core)
     }
 
@@ -1592,6 +1592,8 @@ impl Core {
     }
     /// Close everything, for the end of the program.
     pub async fn shut_down(&self) {
+        // First, while the connections they use are still there.
+        self.transfers.stop().await;
         for s in self.sessions() {
             s.close();
         }

@@ -22,11 +22,14 @@ not starve a single small one.
   checks the current policy on every change.
 - **Fair slots** (`queue::slots`). Each file being copied takes one slot. Slots are handed out by priority, then
   to the job with the fewest running, then by queue position, within limits for everything, per host and per
-  protocol. A job with many files cannot take every slot from a one-file job. The number of tasks is bounded by
-  the slots, not by the number of files.
+  protocol; this computer counts as a protocol of its own. A job with many files cannot take every slot from a
+  one-file job. The number of tasks is bounded by the slots, not by the number of files. Policy, pauses and quiet
+  periods are looked at again once a slot is granted, because waiting for one can take long. Comparing a partial
+  file before going on with it also takes a slot.
 - **Bandwidth** (`queue::limit`). Token buckets for everything, upload, download, each host and each job. A
   bucket may run into debt, so a large piece goes through and the next waits, which keeps the average exact
-  without splitting reads. It runs on tokio's clock, so tests use paused time.
+  without splitting reads. A wait is worked out again when a limit changes, and a wait that is given up returns
+  what it took. It runs on tokio's clock, so tests use paused time.
 - **Back-pressure.** Reader and writer pass bounded buffers. Memory per running file is a small fixed number of
   buffers, whatever the file's size.
 - **Retries.** These are per job: a number of attempts, then exponential backoff from 2 s up to 5 min, with an

@@ -6,9 +6,9 @@ use crate::{FileRow, JobRow, SideData};
 use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
 use shellglow_core::model::{Id, Protocol};
 use shellglow_core::monitor::human;
+use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
-    ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobState, ResumeChoice, TransferEvent,
-    TransferRequest,
+    ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobState, TransferEvent, TransferRequest,
 };
 use slint::Model;
 use std::rc::Rc;
@@ -437,6 +437,9 @@ impl Ui {
         } else {
             return;
         };
+        if let Err(no) = self.core.transfers.policy().check(Operation::ExternalDrag) {
+            return self.toast_error(&no.into());
+        }
         self.side(which, |s| s.pending.push(path));
         if page == "terminal" && !a.get_dock_open() {
             return self.toggle_dock();
@@ -444,7 +447,7 @@ impl Ui {
         self.send_pending(which);
     }
     /// Copy what was dropped, once there is a folder to copy to.
-    fn send_pending(&self, which: i32) {
+    pub(crate) fn send_pending(&self, which: i32) {
         let found = self.side(which, |s| {
             let fs = s.fs.clone().filter(|_| !s.path.is_empty() && !s.busy)?;
             Some((fs, s.path.clone(), std::mem::take(&mut s.pending)))
@@ -452,6 +455,10 @@ impl Ui {
         let Some(Some((to, folder, list))) = found else { return };
         if list.is_empty() {
             return;
+        }
+        // Looked at again: this may have waited for its side to open while the rules changed.
+        if let Err(no) = self.core.transfers.policy().check(Operation::ExternalDrag) {
+            return self.toast_error(&no.into());
         }
         let ask = self.core.settings.bool("sftp.confirm_overwrite");
         for p in list {
@@ -913,10 +920,9 @@ impl Ui {
         }
     }
     pub fn refresh_jobs(&self) {
-        let rows = self
-            .core
-            .transfers
-            .jobs()
+        let jobs = self.core.transfers.jobs();
+        self.state.borrow_mut().job_asks = jobs.iter().filter_map(|j| Some((j.id, j.question?))).collect();
+        let rows = jobs
             .into_iter()
             .rev()
             .map(|j| {
@@ -935,6 +941,7 @@ impl Ui {
                 };
                 let detail = match (&j.error, state) {
                     (Some(e), 2 | 3) => e.clone(),
+                    (Some(e), 1) if j.state == JobState::Skipped => e.clone(),
                     (Some(e), 0) if j.state == JobState::AwaitingPolicyApproval => e.clone(),
                     (_, 0) => {
                         let eta = j.eta.map(|e| format!("  ·  {} s", e.as_secs())).unwrap_or_default();
@@ -963,12 +970,12 @@ impl Ui {
     pub fn job(&self, id: i32, what: &str) {
         let q = &self.core.transfers;
         let Some(id) = crate::ui::big(id) else { return };
-        // The same buttons answer a file in the way and a half-copied one that can't go on; only the one that
-        // was asked is open.
-        let answer = |policy, for_all| {
-            let restart = policy == ConflictPolicy::Overwrite;
-            q.answer_resume(id, if restart { ResumeChoice::Restart } else { ResumeChoice::Skip })?;
-            q.answer(id, ConflictAnswer { policy, for_all })
+        // The same buttons answer a file in the way and a half-copied one that can't go on, but only the question
+        // that is on screen: when it was answered already, the list shows what is asked now.
+        let asked = self.state.borrow().job_asks.get(&id).copied();
+        let answer = |policy, for_all| match asked {
+            Some(question) => q.reply(id, question, ConflictAnswer { policy, for_all }).map(|_| ()),
+            None => Ok(()),
         };
         let over = q.status(id).is_ok_and(|s| s.state.is_over());
         let r = match what {

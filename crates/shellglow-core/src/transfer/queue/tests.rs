@@ -512,14 +512,16 @@ async fn downloads_to_this_computer_resume_from_their_unfinished_file() {
     let local = Arc::new(LocalFs::new());
     let path = format!("{}/f.txt", dir.path());
     f.a.put("/f.txt", b"hello world", 1_000_000_000);
-    local.write(&path, 0, b"HELLO").await.unwrap();
+    local.write(&path, 0, b"hello").await.unwrap();
+    // It goes on from there: the beginning is not written again.
+    f.a.fail_reads_after(Some(11));
     let id = f.queue.add(TransferRequest {
         to: local.clone(),
         to_path: path.clone(),
         ..f.request("/f.txt", "", Resume)
     });
     assert_eq!(f.over(id).await.state, JobState::Completed);
-    assert_eq!(local.read(&path, 0, 99).await.unwrap(), b"HELLO world");
+    assert_eq!(local.read(&path, 0, 99).await.unwrap(), b"hello world");
     assert_eq!(local.stat(&path).await.unwrap().modified, Some(1_000_000_000));
     assert_eq!(local.list(&dir.path()).await.unwrap().len(), 1);
 }
