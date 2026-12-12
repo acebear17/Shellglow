@@ -195,7 +195,11 @@ pub async fn run(
     calls.shutdown().await;
     writer.abort();
     reader.abort();
-    let _ = child.kill().await;
+    // Told to die, it does nothing more. A busy system may take seconds to clear it away: nobody waits for that.
+    let _ = child.start_kill();
+    tokio::spawn(async move {
+        let _ = child.wait().await;
+    });
     // Why it was stopped is the app's to say, never the worker's.
     match (control.reason(), done) {
         (Some(r), _) => crate::vm::outcome_of(r),

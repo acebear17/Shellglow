@@ -38,11 +38,12 @@ async fn a_script_works_the_same_in_a_worker() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn errors_and_limits_come_back() {
-    let b = worker(Limits { memory_bytes: 8 << 20, max_output_bytes: 10_000, ..quick() });
+    // The time limit includes starting the process, so only the check that needs a short one has it.
+    let b = worker(Limits { memory_bytes: 8 << 20, max_output_bytes: 10_000, ..Limits::default() });
     let r = b.lua("\nerror('x')").await;
     assert_eq!((r.status, code(&r)), (Status::Failed, "runtime"));
     assert!(r.error.unwrap().message.contains("test:2:"));
-    assert_eq!(b.lua("while true do end").await.status, Status::TimedOut);
+    assert_eq!(worker(quick()).lua("while true do end").await.status, Status::TimedOut);
     assert_eq!(code(&b.lua("local s = 'x' while true do s = s .. s end").await), "limit.memory");
     assert_eq!(code(&b.lua("while true do pcall(print, ('x'):rep(100)) end").await), "limit.output");
 }
