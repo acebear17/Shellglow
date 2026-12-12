@@ -1,7 +1,8 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0024 — Firewall rules follow the servers
 
-- **Status:** Accepted (2026-12-07); amended after review (findings 2, 3, 5)
+- **Status:** Accepted (2026-12-07); amended after review (findings 2, 3, 5), and on 2026-12-12 (who owns what is
+  open: see "Ownership")
 - **Date:** 2026-12-07
 - **Relates to:** ADR 0004 (#1 budgets), ADR 0021 R9 (`unsafe` only in shellglow-osbind), AGENTS.md "Threading", "UI"
 
@@ -43,23 +44,48 @@ Option 2, with the questions batched where one change can carry several rules.
 - **When.** Opened as the server starts; closed when it stops (from the page, by its own timer, or by turning the
   server off), when "Let other computers connect" is turned off (which now also stops the servers listening for
   other computers: they would otherwise stay reachable where no firewall is on; they stop first and the rules go
-  after, so nothing listens once the Public networks' rule is gone), and when Shellglow quits. A close takes away
-  only what was asked for before it was requested: it can run long after (the servers stop first, and each change
-  waits for its answer), and a server started in between keeps its rules, the Public networks' rule with them. A
-  start still under way when "Let other computers connect" is turned off is turned away: the setting is read again
-  once the server listens and once the firewall has answered, and a server that may no longer listen for others
-  is stopped and its rules closed.
+  after, so nothing listens once the Public networks' rule is gone), and when Shellglow quits. What closes when is
+  decided by one model (amended 2026-12-12, replacing "a close takes away only what was asked for before it was
+  requested"):
+- **Ownership.**
+  - *A rule is a port.* What is counted is the thing in the firewall: a protocol and its ports, whatever server
+    it was made for. A server that starts on a port another server's rule still covers shares that rule (nothing
+    is asked), under the name it was made with.
+  - *A start owns a lease.* Each start gets a lease on the rules it needs. A rule goes only when its last lease is
+    given back, and a lease is given back only by whoever started the server, once it no longer listens: a start
+    that can't listen gives back its own and nothing else; a server stopped on its own, or one that has started
+    and isn't in the list yet, keeps its rules, and the Public networks' rule, until it has stopped. The Public
+    networks' rule goes with the last port rule.
+  - *A start belongs to a stretch of time*, taken when it is asked for. Turning "Let other computers connect" off
+    ends that stretch: the servers in the list stop and their leases are given back with one question; every
+    start asked for before is turned away wherever it has got to (it gets no lease; one it has is no longer
+    honoured, so its server stops and gives it back), also when the switch is on again by then. A start asked for
+    after the switch is on again is a new one, and keeps what it opens. The setting is still read again once the
+    server listens and once the firewall has answered.
+  - *Quit ends everything.* From Quit on no start gets a lease; one whose question is being answered is waited
+    for; then every rule goes, whoever has a lease on it.
+  - *Written down before, struck out after.* What may be in the firewall is in the ledger before the firewall is
+    asked and leaves it only once it is known gone: a Windows change that ran and failed part-way (its rules and
+    the Public networks' one may be there), a close answered No, and what an earlier run left and this one
+    couldn't close, all stay written down, also once this run writes the ledger for itself. On Windows they go
+    with this run's next close, in the same question; elsewhere at the next start.
 - **Windows Firewall.** One rule per port, for this program only (`-Program`), Private and Domain profiles,
   group `Shellglow servers`, named `Shellglow servers: <server> <TCP|UDP> <port>`: fixed words and numbers, never
   anything typed. Public networks stay closed: while any server runs, a blocking rule for this program on the
   Public profile (`Shellglow servers: Public networks`, same group) keeps Windows' own question from appearing on
   a computer that is on a Public network as well as a Private one (its "Allow" there would open every port); it is made when
   missing, stays as it is when another server starts, and goes
-  with the last server. On Public-only networks the page says to make the network Private. Blocking rules for this program on Private and Domain networks (Windows makes them when its own
+  with the last server. Its name alone doesn't make it that rule (amended 2026-12-12): it counts as there only
+  when it blocks everything of the program on Public networks (every protocol, port, address and kind of
+  connection); beside one that was narrowed, a whole one is made, and the narrowed one is never taken away first.
+  Everything the administrator's script needs to know is read before it changes anything, so a reading that
+  fails leaves nothing half-made. On Public-only networks the page says to make the network Private. Blocking rules for this program on Private and Domain networks (Windows makes them when its own
   question is answered "Cancel") would win over Shellglow's, so they go when a server opens, as the old button
   did; one that also covered Public is replaced by a Public-only one. Only the rules that would win go (a protocol
   and port being opened, from any address), and one that also covered Public is narrowed to Public, never swapped
-  for a rule that blocks more. The program's path still never becomes
+  for a rule that blocks more. A blocking rule that also names ports no server asked for is the person's own
+  (amended 2026-12-12; it used to go like the others, which let in what it kept out of those other ports): it
+  stays whole, and the server is reported as blocked by a rule the person already has. The program's path still never becomes
   script text (base64 in the administrator's script, an environment variable in the check). On Windows the rule is
   made **before** the server listens, so Windows' own question (which would make a rule for every port) never
   appears; if the server then can't listen, the rule is closed again.
@@ -108,7 +134,7 @@ Option 2, with the questions batched where one change can carry several rules.
     administrator can read; nftables rules of the person's own shape): nothing is touched; the page names the
     ports to let in.
 - **Leftovers.** What Shellglow opened is written to `firewall-openings.txt` in the profile (the firewall, the
-  Linux start's boot id, the nftables jump handle, and each port), before the change on Windows, nftables and
+  Linux start's boot id, the nftables jump handle, each port, and on Windows that the Public networks' rule may be there), before the change on Windows, nftables and
   ufw (each ufw rule written as `pending` before ufw is asked, and written again as `open` once ufw said it
   added it, so a rule that was the person's own leaves the list) and after it on firewalld. At the next
   start, if the file is there: on Windows every rule of the group for this program goes (nothing is open yet in
@@ -130,7 +156,8 @@ Option 2, with the questions batched where one change can carry several rules.
   lets other computers reach every port of this program (Shellglow's old `Shellglow` rule, or one Windows made
   from its own question), and offers "Remove it".
 - **Questions for an administrator's yes (the trade-off).** One when a server starts, one when it stops, one for
-  all of them when "Let other computers connect" is turned off, one at quit if anything is open, and one at the
+  all of them when "Let other computers connect" is turned off (a server still starting then, or being stopped on
+  its own, closes with a question of its own once it has stopped), one at quit if anything is open, and one at the
   next start after a crash. On ufw too, reading its list and every rule of the change are that one question
   (amended after the fifth audit; FTP's two rules used to be three questions). A No when opening means the server doesn't
   start (on Windows its own question would otherwise appear, and its "Allow" opens every port); a No when closing
