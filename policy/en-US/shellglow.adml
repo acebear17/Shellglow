@@ -401,10 +401,25 @@ When set, users cannot change it.</string>
       <string id="sessions_allowed_protocols_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
 Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser
-Allowed: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser
+Allowed, each written exactly as shown:
+ssh
+sftp
+local_shell
+wsl
+telnet
+rlogin
+serial
+mosh
+ftp
+s3
+rdp
+vnc
+browser
 Enter each entry on its own line. Example:
 ssh
 sftp
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, users cannot change it.</string>
       <string id="sessions_allowed_protocols">Allowed session types</string>
@@ -891,10 +906,18 @@ When set, users cannot change it.</string>
       <string id="vault_providers_help">Where passwords may be read from.
 
 Default: vault
-Allowed: vault, onepassword, protonpass, passbolt, bitwarden, keepassxc
+Allowed, each written exactly as shown:
+vault
+onepassword
+protonpass
+passbolt
+bitwarden
+keepassxc
 Enter each entry on its own line. Example:
 vault
 onepassword
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, users cannot change it.</string>
       <string id="vault_providers">Password managers</string>
@@ -908,10 +931,18 @@ When set, users cannot change it.</string>
       <string id="vault_required_providers_help">Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed.
 
 Default: empty
-Allowed: vault, onepassword, protonpass, passbolt, bitwarden, keepassxc
+Allowed, each written exactly as shown:
+vault
+onepassword
+protonpass
+passbolt
+bitwarden
+keepassxc
 Enter each entry on its own line. Example:
 vault
 onepassword
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, users cannot change it.</string>
       <string id="vault_required_providers">Password sources hosts must use</string>
@@ -1044,20 +1075,38 @@ It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers_help">read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files.
 
 Default: read, act, transfer
-Allowed: read, act, transfer
+Allowed, each written exactly as shown before the = sign:
+read = Read
+act = Act
+transfer = Transfer
 Enter each entry on its own line. Example:
 read
 act
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers">Kinds of AI tools allowed</string>
       <string id="ai_access_allowed_programs_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
 
+Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in &apos;AI apps that AI Assist may use&apos; it is written with an underscore (claude_code). This list doesn&apos;t limit assistants on the web: to allow only the programs listed, also set &apos;Allow assistants on the web&apos; (ai_access.web_allowed) to Disabled. AI Assist has its own list, &apos;AI apps that AI Assist may use&apos;. Programs are told apart by a key in their own settings, which other software run by the same user can read: the list keeps out programs that aren&apos;t approved, but is no protection against hostile software.
+
 Default: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
-Allowed: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
+Allowed, each written exactly as shown before the = sign:
+claude-code = Claude Code
+claude = Claude Desktop
+codex = Codex
+cursor = Cursor
+gemini = Gemini CLI
+lmstudio = LM Studio
+vscode = VS Code
+windsurf = Windsurf
+other = Other programs
 Enter each entry on its own line. Example:
 claude-code
 claude
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_programs">AI programs allowed</string>
@@ -1129,11 +1178,20 @@ It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_enabled">AI Assist in the terminal</string>
       <string id="ai_assist_allowed_providers_help">The AI apps that AI Assist may send to. Policy can only remove apps.
 
+Here Claude Code is written with an underscore (claude_code); in &apos;AI programs allowed&apos; it is written with a hyphen (claude-code). Claude Desktop has no value here, because AI Assist can&apos;t use it.
+
 Default: claude_code, codex, gemini, ollama, ollama_cloud
-Allowed: claude_code, codex, gemini, ollama, ollama_cloud
+Allowed, each written exactly as shown before the = sign:
+claude_code = Claude Code
+codex = Codex
+gemini = Gemini CLI
+ollama = Ollama on this computer
+ollama_cloud = Ollama cloud models
 Enter each entry on its own line. Example:
 claude_code
 codex
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_allowed_providers">AI apps that AI Assist may use</string>
@@ -1790,10 +1848,25 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="sessions_allowed_protocols_recommended_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
 Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser
-Allowed: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser
+Allowed, each written exactly as shown:
+ssh
+sftp
+local_shell
+wsl
+telnet
+rlogin
+serial
+mosh
+ftp
+s3
+rdp
+vnc
+browser
 Enter each entry on its own line. Example:
 ssh
 sftp
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="sessions_allowed_protocols_recommended">Allowed session types</string>
@@ -2169,10 +2242,18 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="vault_providers_recommended_help">Where passwords may be read from.
 
 Default: vault
-Allowed: vault, onepassword, protonpass, passbolt, bitwarden, keepassxc
+Allowed, each written exactly as shown:
+vault
+onepassword
+protonpass
+passbolt
+bitwarden
+keepassxc
 Enter each entry on its own line. Example:
 vault
 onepassword
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_providers_recommended">Password managers</string>
@@ -2186,10 +2267,18 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="vault_required_providers_recommended_help">Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed.
 
 Default: empty
-Allowed: vault, onepassword, protonpass, passbolt, bitwarden, keepassxc
+Allowed, each written exactly as shown:
+vault
+onepassword
+protonpass
+passbolt
+bitwarden
+keepassxc
 Enter each entry on its own line. Example:
 vault
 onepassword
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="vault_required_providers_recommended">Password sources hosts must use</string>
@@ -2322,20 +2411,38 @@ It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers_recommended_help">read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files.
 
 Default: read, act, transfer
-Allowed: read, act, transfer
+Allowed, each written exactly as shown before the = sign:
+read = Read
+act = Act
+transfer = Transfer
 Enter each entry on its own line. Example:
 read
 act
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers_recommended">Kinds of AI tools allowed</string>
       <string id="ai_access_allowed_programs_recommended_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
 
+Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in &apos;AI apps that AI Assist may use&apos; it is written with an underscore (claude_code). This list doesn&apos;t limit assistants on the web: to allow only the programs listed, also set &apos;Allow assistants on the web&apos; (ai_access.web_allowed) to Disabled. AI Assist has its own list, &apos;AI apps that AI Assist may use&apos;. Programs are told apart by a key in their own settings, which other software run by the same user can read: the list keeps out programs that aren&apos;t approved, but is no protection against hostile software.
+
 Default: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
-Allowed: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
+Allowed, each written exactly as shown before the = sign:
+claude-code = Claude Code
+claude = Claude Desktop
+codex = Codex
+cursor = Cursor
+gemini = Gemini CLI
+lmstudio = LM Studio
+vscode = VS Code
+windsurf = Windsurf
+other = Other programs
 Enter each entry on its own line. Example:
 claude-code
 claude
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_programs_recommended">AI programs allowed</string>
@@ -2407,11 +2514,20 @@ It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_enabled_recommended">AI Assist in the terminal</string>
       <string id="ai_assist_allowed_providers_recommended_help">The AI apps that AI Assist may send to. Policy can only remove apps.
 
+Here Claude Code is written with an underscore (claude_code); in &apos;AI programs allowed&apos; it is written with a hyphen (claude-code). Claude Desktop has no value here, because AI Assist can&apos;t use it.
+
 Default: claude_code, codex, gemini, ollama, ollama_cloud
-Allowed: claude_code, codex, gemini, ollama, ollama_cloud
+Allowed, each written exactly as shown before the = sign:
+claude_code = Claude Code
+codex = Codex
+gemini = Gemini CLI
+ollama = Ollama on this computer
+ollama_cloud = Ollama cloud models
 Enter each entry on its own line. Example:
 claude_code
 codex
+
+If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
 It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_assist_allowed_providers_recommended">AI apps that AI Assist may use</string>

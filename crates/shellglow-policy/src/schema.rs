@@ -152,6 +152,9 @@ pub struct Setting {
     /// entries aren't fixed need one; the others get one made from their type (see `generate::example`).
     #[serde(default)]
     pub example: Option<Value>,
+    /// More for administrators only, after the description: what is easily confused, for example.
+    #[serde(default)]
+    pub note: Option<String>,
 }
 
 impl Setting {

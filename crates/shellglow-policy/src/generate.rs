@@ -331,14 +331,36 @@ fn presentation(out: &mut String, setting: &Setting, form: Form) {
 }
 
 fn help(setting: &Setting, form: Form) -> String {
-    let mut text = format!("{}\n\nDefault: {}", setting.description, shown(&setting.default));
-    if let Some(allowed) = allowed(setting) {
+    let mut text = setting.description.clone();
+    if let Some(note) = &setting.note {
+        text.push_str("\n\n");
+        text.push_str(note);
+    }
+    text.push_str("\n\nDefault: ");
+    text.push_str(&shown(&setting.default));
+    if fixed_list(setting) {
+        let labelled = named(setting).any(|(_, label)| label.is_some());
+        text.push_str("\nAllowed, each written exactly as shown");
+        text.push_str(if labelled { " before the = sign:" } else { ":" });
+        for (value, label) in named(setting) {
+            text.push('\n');
+            text.push_str(value);
+            if let Some(label) = label {
+                text.push_str(" = ");
+                text.push_str(label);
+            }
+        }
+    } else if let Some(allowed) = allowed(setting) {
         text.push_str("\nAllowed: ");
         text.push_str(&allowed);
     }
     if let Some(how) = example_help(setting) {
         text.push('\n');
         text.push_str(&how);
+    }
+    if fixed_list(setting) {
+        text.push_str("\n\n");
+        text.push_str(IF_WRONG);
     }
     text.push_str("\n\n");
     text.push_str(match (setting.tighten, form) {
@@ -349,6 +371,24 @@ fn help(setting: &Setting, form: Form) -> String {
         _ => "It can only make the user's own choice stricter.",
     });
     text
+}
+
+/// What one wrong entry does to a list with fixed values (`Policy::load`).
+const IF_WRONG: &str = "If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow \
+ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not \
+limited by it. Other policies and the user's own choice still apply, and Shellglow still starts. To check, open \
+Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.";
+
+/// Whether it is a list whose entries can only be certain values.
+fn fixed_list(setting: &Setting) -> bool {
+    setting.kind == Kind::StringList && !setting.values.is_empty()
+}
+
+/// Each allowed value, with what people see for it when that is different.
+fn named(setting: &Setting) -> impl Iterator<Item = (&str, Option<&str>)> {
+    setting.values.iter().enumerate().map(|(at, value)| {
+        (value.as_str(), setting.labels.get(at).map(String::as_str).filter(|label| label != value))
+    })
 }
 
 /// A value as people read it.
@@ -552,6 +592,36 @@ The first of these that is set:
 
 A value that is not allowed is ignored and reported. It never stops Shellglow.
 
+## Values must be exact
+
+Write each value exactly as the Allowed column shows it, in code: spelling, hyphens, underscores and
+upper or lower case all count. The name in brackets only explains it.
+
+In a list with fixed values, **one wrong entry makes Shellglow ignore the whole policy**, not only that
+entry. The policy then has no effect, so what it was meant to limit is not limited by it. Other policies
+and the user's own choice still apply, and Shellglow still starts.
+
+For example, to let only Claude Code reach Shellglow through MCP, set `ai_access.allowed_programs` to `claude-code` and
+`ai_access.web_allowed` to off: the list doesn't limit assistants on the web, which have that setting of their own.
+With `claude_code` in the list, that policy is ignored and every program on the computer stays allowed, unless another policy or the
+user's own choice says otherwise.
+
+That example doesn't limit AI Assist, which sends to AI apps itself: set `ai_assist.allowed_providers` for that, or
+`ai_assist.enabled` to off.
+
+Programs are told apart by a key in their own settings, which other software run by the same user can read. The
+list keeps out programs that aren't approved; it is no protection against hostile software.
+
+| Program | `ai_access.allowed_programs` (MCP) | `ai_assist.allowed_providers` (AI Assist) |
+|---|---|---|
+| Claude Code | `claude-code` | `claude_code` |
+| Claude Desktop | `claude` | not available |
+
+After deploying a policy, open Settings, About, Policies on one computer. Each value is listed as In effect,
+Not in effect or Ignored, with the reason.
+
+## AI access policies
+
 AI access is different. Every policy that is set applies, and each can only make the user's own
 setting stricter.
 ";
@@ -602,9 +672,24 @@ fn row(out: &mut String, setting: &Setting) {
         out,
         "| `{}` | {kind} | {default} | {} | {policy} | {}{example} |",
         setting.key,
-        cell(&allowed(setting).unwrap_or_default()),
-        cell(&setting.description)
+        allowed_cell(setting),
+        cell(&match &setting.note {
+            Some(note) => format!("{} {note}", setting.description),
+            None => setting.description.clone(),
+        })
     );
+}
+
+/// The allowed values for the reference: those of a list as code, each with its name.
+fn allowed_cell(setting: &Setting) -> String {
+    if !fixed_list(setting) {
+        return cell(&allowed(setting).unwrap_or_default());
+    }
+    let one = |(value, label): (&str, Option<&str>)| match label {
+        Some(label) => format!("`{value}` ({})", cell(label)),
+        None => format!("`{value}`"),
+    };
+    named(setting).map(one).collect::<Vec<_>>().join(", ")
 }
 
 /// Text that is safe in a Markdown table.
@@ -639,6 +724,20 @@ mod tests {
                 assert!(help.contains("on its own line"), "{}", setting.key);
             }
         }
+    }
+
+    #[test]
+    fn a_list_with_fixed_values_names_each_and_says_what_a_wrong_one_does() {
+        let lists = Schema::embedded().settings().iter().filter(|s| fixed_list(s));
+        for setting in lists {
+            let help = help(setting, Form::Managed);
+            assert!(help.contains("ignores this whole policy"), "{}", setting.key);
+            assert!(setting.values.iter().all(|v| help.lines().any(|l| l.split(" = ").next() == Some(v))));
+        }
+        let text = |key: &str| help(Schema::embedded().setting(key).unwrap(), Form::Managed);
+        let programs = text("ai_access.allowed_programs");
+        assert!(programs.contains("\nclaude-code = Claude Code\nclaude = Claude Desktop\n"), "{programs}");
+        assert!(text("ai_assist.allowed_providers").contains("\nclaude_code = Claude Code\n"));
     }
 
     #[test]

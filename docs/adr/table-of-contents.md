@@ -38,10 +38,11 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0032](0032-in-terminal-ai-assist.md) | In-terminal AI assist ("Assist") | Accepted |
 | [0033](0033-settings-menu-and-keyboard-shortcuts.md) | Settings in groups, and keyboard shortcuts a person can change | Accepted |
 | [0034](0034-themed-windows-setup-program.md) | A themed Windows setup program in place of the MSI | Accepted |
-| [0035](0035-vault-credential-text.md) | Unicode input for vault passwords and PINs | Accepted |
+| [0035](0035-vault-credential-text.md) | Unicode input for vault passwords and PINs | Superseded by 0039 |
+| [0036](0036-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Superseded by 0039 |
+| [0037](0037-ai-access-programs-policy-allows.md) | Policy can choose which AI programs may use AI access | Accepted |
+| [0039](0039-vault-credentials-in-nfc.md) | Vault passwords and PINs in NFC | Accepted |
 | [0050](0050-transfer-capabilities-versions-and-durable-queue.md) | Transfer capabilities, file versions and a durable queue | Proposed |
 | [0051](0051-transfer-policy-limits-and-narrow-automation.md) | Transfer policy, fair limits and a narrow automation interface | Proposed |
 | [0052](0052-transfer-integrity-verification.md) | Transfer integrity verification | Proposed |
 | [0053](0053-transfers-scheduled-inside-the-app.md) | Transfers scheduled inside the app | Proposed |
-| [0036](0036-vault-format-migration.md) | Isolate a migrated vault from 0.1.0 writers | Accepted |
-| [0037](0037-ai-access-programs-policy-allows.md) | Policy can choose which AI programs may use AI access | Accepted |
