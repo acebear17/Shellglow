@@ -533,42 +533,49 @@ When set, users cannot change it.</string>
       <string id="transfer_allow_upload_help">Allows copying files from this computer to servers.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_allow_upload">Allow uploads</string>
       <string id="transfer_allow_download_help">Allows copying files from servers to this computer.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_allow_download">Allow downloads</string>
       <string id="transfer_allow_remote_to_remote_help">Allows copying files from one server to another through this computer. Uploads and downloads must be allowed too.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_allow_remote_to_remote">Allow transfers between servers</string>
       <string id="transfer_allow_remote_modify_help">Allows renaming, creating folders and saving edited files on servers. Uploads have their own setting.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_allow_remote_modify">Allow changing files on servers</string>
       <string id="transfer_allow_remote_delete_help">Allows removing files and folders from servers, including the source of a move.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_allow_remote_delete">Allow deleting files on servers</string>
       <string id="transfer_allow_permission_edit_help">Allows changing the permissions of files on servers.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_allow_permission_edit">Allow changing permissions on servers</string>
       <string id="transfer_keep_queue_help">Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_keep_queue">Keep transfers across restarts</string>
@@ -576,18 +583,21 @@ When set, users cannot change it.</string>
 
 Default: 30
 Allowed: 0 to 3650
+Example: 30
 
 When set, users cannot change it.</string>
       <string id="transfer_history_days">Days to keep the transfer history</string>
       <string id="transfer_allow_scheduled_help">Allows transfers that start later or after another one. They run only while Shellglow is open.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_allow_scheduled">Allow scheduled transfers</string>
       <string id="transfer_allow_external_drag_help">Allows files to be dragged between Shellglow and programs such as Explorer or a file manager.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_allow_external_drag">Allow dragging files to and from other programs</string>
@@ -595,6 +605,7 @@ When set, users cannot change it.</string>
 
 Default: 0
 Allowed: 0 to 32
+Example: 0
 
 When set, users cannot change it.</string>
       <string id="transfer_max_per_host">Parallel transfers for each server</string>
@@ -602,6 +613,7 @@ When set, users cannot change it.</string>
 
 Default: 0
 Allowed: 0 to 1048576
+Example: 0
 
 When set, users cannot change it.</string>
       <string id="transfer_bandwidth_kib">Speed limit for all transfers (KiB/s)</string>
@@ -609,6 +621,7 @@ When set, users cannot change it.</string>
 
 Default: 0
 Allowed: 0 to 1048576
+Example: 0
 
 When set, users cannot change it.</string>
       <string id="transfer_upload_kib">Speed limit for uploads (KiB/s)</string>
@@ -616,6 +629,7 @@ When set, users cannot change it.</string>
 
 Default: 0
 Allowed: 0 to 1048576
+Example: 0
 
 When set, users cannot change it.</string>
       <string id="transfer_download_kib">Speed limit for downloads (KiB/s)</string>
@@ -623,6 +637,7 @@ When set, users cannot change it.</string>
 
 Default: 0
 Allowed: 0 to 1048576
+Example: 0
 
 When set, users cannot change it.</string>
       <string id="transfer_host_bandwidth_kib">Speed limit for each server (KiB/s)</string>
@@ -630,6 +645,7 @@ When set, users cannot change it.</string>
 
 Default: never
 Allowed: never, when_supported, always
+Example: when_supported (When the server allows it)
 
 When set, users cannot change it.</string>
       <string id="transfer_minimum_verification">Check copied files</string>
@@ -637,12 +653,14 @@ When set, users cannot change it.</string>
 
 Default: 3
 Allowed: 0 to 20
+Example: 3
 
 When set, users cannot change it.</string>
       <string id="transfer_retries">Automatic retries</string>
       <string id="transfer_audit_help">Writes down each transfer&apos;s places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="transfer_audit">Keep a record of transfers</string>
@@ -1917,6 +1935,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="transfer_keep_queue_recommended_help">Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_keep_queue_recommended">Keep transfers across restarts</string>
@@ -1924,6 +1943,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 30
 Allowed: 0 to 3650
+Example: 30
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_history_days_recommended">Days to keep the transfer history</string>
@@ -1931,6 +1951,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 0
 Allowed: 0 to 32
+Example: 0
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_max_per_host_recommended">Parallel transfers for each server</string>
@@ -1938,6 +1959,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 0
 Allowed: 0 to 1048576
+Example: 0
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_bandwidth_kib_recommended">Speed limit for all transfers (KiB/s)</string>
@@ -1945,6 +1967,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 0
 Allowed: 0 to 1048576
+Example: 0
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_upload_kib_recommended">Speed limit for uploads (KiB/s)</string>
@@ -1952,6 +1975,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 0
 Allowed: 0 to 1048576
+Example: 0
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_download_kib_recommended">Speed limit for downloads (KiB/s)</string>
@@ -1959,6 +1983,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 0
 Allowed: 0 to 1048576
+Example: 0
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_host_bandwidth_kib_recommended">Speed limit for each server (KiB/s)</string>
@@ -1966,6 +1991,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: never
 Allowed: never, when_supported, always
+Example: when_supported (When the server allows it)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_minimum_verification_recommended">Check copied files</string>
@@ -1973,12 +1999,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 3
 Allowed: 0 to 20
+Example: 3
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_retries_recommended">Automatic retries</string>
       <string id="transfer_audit_recommended_help">Writes down each transfer&apos;s places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="transfer_audit_recommended">Keep a record of transfers</string>
