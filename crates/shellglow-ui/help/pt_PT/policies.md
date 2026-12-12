@@ -28,7 +28,7 @@ O Shellglow usa o primeiro destes que estiver definido:
 
 #### O acesso de IA é diferente
 
-No acesso de IA, todas as políticas definidas se aplicam ao mesmo tempo, e cada uma só pode tornar as coisas mais rigorosas do que a sua própria definição: uma **Permissão máxima de IA** mais baixa, menos servidores, ferramentas ou pastas, mais comandos que a IA nunca pode executar, ou menos tempo até o acesso de IA se desligar sozinho. Uma política pode desligar o acesso de IA, mas nunca ligá-lo: só o utilizador o pode ligar. Uma regra que não possa ser lida desliga o acesso de IA. Consulte [Regras](#ai-rules).
+No acesso de IA, todas as políticas definidas se aplicam ao mesmo tempo, e cada uma só pode tornar as coisas mais rigorosas do que a sua própria definição: uma **Permissão máxima de IA** mais baixa, menos programas de IA, servidores, ferramentas ou pastas, mais comandos que a IA nunca pode executar, ou menos tempo até o acesso de IA se desligar sozinho. Uma política pode desligar o acesso de IA, mas nunca ligá-lo: só o utilizador o pode ligar. Uma regra que não possa ser lida desliga o acesso de IA. Consulte [Regras](#ai-rules).
 
 Algumas listas de segurança funcionam da mesma forma, como os algoritmos SSH que o Shellglow pode propor: uma política só pode retirar elementos delas.
 

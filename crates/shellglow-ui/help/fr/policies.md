@@ -28,7 +28,7 @@ Shellglow utilise la première de ces sources qui est définie :
 
 #### L'accès IA est différent
 
-Pour l'accès IA, toutes les stratégies définies s'appliquent à la fois, et chacune ne peut que rendre les choses plus strictes que votre propre paramètre : une **Permission IA maximale** plus basse, moins d'hôtes, d'outils ou de dossiers, davantage de commandes que l'IA ne peut jamais exécuter, ou un délai plus court avant que l'accès IA se désactive de lui-même. Une stratégie peut désactiver l'accès IA, mais jamais l'activer : vous seul pouvez l'activer. Une règle illisible désactive l'accès IA. Voir [Règles](#ai-rules).
+Pour l'accès IA, toutes les stratégies définies s'appliquent à la fois, et chacune ne peut que rendre les choses plus strictes que votre propre paramètre : une **Permission IA maximale** plus basse, moins de programmes d'IA, d'hôtes, d'outils ou de dossiers, davantage de commandes que l'IA ne peut jamais exécuter, ou un délai plus court avant que l'accès IA se désactive de lui-même. Une stratégie peut désactiver l'accès IA, mais jamais l'activer : vous seul pouvez l'activer. Une règle illisible désactive l'accès IA. Voir [Règles](#ai-rules).
 
 Certaines listes de sécurité fonctionnent de la même façon, comme les algorithmes SSH que Shellglow peut proposer : une stratégie ne peut qu'en retirer.
 

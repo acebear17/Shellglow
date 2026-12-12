@@ -35,35 +35,35 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `ui.language` | choice | `auto` | auto, en, pt-PT, de, fr | managed, recommended | Language of the window. Auto follows the system. |
-| `ui.theme` | choice | `auto` | auto, dark, light, high_contrast | managed, recommended | Colours of the window. Auto follows the system. |
+| `ui.language` | choice | `auto` | auto, en, pt-PT, de, fr | managed, recommended | Language of the window. Auto follows the system. Example: `en` |
+| `ui.theme` | choice | `auto` | auto, dark, light, high_contrast | managed, recommended | Colours of the window. Auto follows the system. Example: `dark` |
 | `ui.reduced_motion` | on/off | off |  | managed, recommended | Turns off interface animations. The operating system setting is always honoured as well. |
-| `ui.close_to_tray` | choice | `ask` | ask, tray, quit | managed, recommended | Shellglow can keep running in the system tray, so connections, forwarding and servers stay on. |
+| `ui.close_to_tray` | choice | `ask` | ask, tray, quit | managed, recommended | Shellglow can keep running in the system tray, so connections, forwarding and servers stay on. Example: `tray` |
 | `ui.reduced_transparency` | on/off | off |  | managed, recommended | Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well. |
-| `ui.text_scale_percent` | number | 110 | 80 to 200 | managed, recommended | Size of interface text. An organisation may set any size from 80 to 200 percent. |
+| `ui.text_scale_percent` | number | 110 | 80 to 200 | managed, recommended | Size of interface text. An organisation may set any size from 80 to 200 percent. Example: `110` |
 
 ## Terminal
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `terminal.font_family` | text | `JetBrains Mono` |  | managed, recommended | Font used in terminals. |
-| `terminal.font_size` | number | 13 | 6 to 72 | managed, recommended | Size of terminal text, in points. |
-| `terminal.scrollback_lines` | number | 100000 | 0 to 1000000 | managed, recommended | How many lines each terminal keeps after they scroll off the top. |
-| `terminal.cursor_shape` | choice | `block` | block, bar, underline | managed, recommended | Shape of the terminal cursor. |
+| `terminal.font_family` | text | `JetBrains Mono` |  | managed, recommended | Font used in terminals. Example: `Cascadia Mono` |
+| `terminal.font_size` | number | 13 | 6 to 72 | managed, recommended | Size of terminal text, in points. Example: `13` |
+| `terminal.scrollback_lines` | number | 100000 | 0 to 1000000 | managed, recommended | How many lines each terminal keeps after they scroll off the top. Example: `100000` |
+| `terminal.cursor_shape` | choice | `block` | block, bar, underline | managed, recommended | Shape of the terminal cursor. Example: `bar` |
 | `terminal.cursor_blink` | on/off | off |  | managed, recommended | Makes the terminal cursor blink. |
-| `terminal.theme` | text | `auto` |  | managed, recommended | Colours used in terminals. Auto matches the interface theme. |
+| `terminal.theme` | text | `auto` |  | managed, recommended | Colours used in terminals. Auto matches the interface theme. Example: `Yard Night` |
 | `terminal.copy_on_select` | on/off | off |  | managed, recommended | Copies text to the clipboard as soon as it is selected. |
 | `terminal.right_click_paste` | on/off | off |  | managed, recommended | Pastes the clipboard when the right mouse button is pressed, instead of opening a menu. |
 | `terminal.warn_multiline_paste` | on/off | on |  | managed, recommended | Asks for confirmation before pasting text that has more than one line. |
 | `terminal.detect_dangerous_paste` | on/off | on |  | managed, recommended | Asks for confirmation before pasting text that looks like a destructive command or hides control characters. |
-| `terminal.paste_delay_ms` | number | 0 | 0 to 5000 | managed, recommended | Wait after each pasted line, in milliseconds. Helps slow serial devices keep up. |
+| `terminal.paste_delay_ms` | number | 0 | 0 to 5000 | managed, recommended | Wait after each pasted line, in milliseconds. Helps slow serial devices keep up. Example: `0` |
 | `terminal.bracketed_paste` | on/off | on |  | managed, recommended | Marks pasted text so that programs supporting it do not run it as typed input. |
-| `terminal.bell` | choice | `visual` | none, visual, sound | managed, recommended | What happens when a program rings the terminal bell. |
-| `terminal.word_delimiters` | text | ` \t()[]{}<>'",;\|` |  | managed, recommended | Characters that end a word when double-clicking to select. |
+| `terminal.bell` | choice | `visual` | none, visual, sound | managed, recommended | What happens when a program rings the terminal bell. Example: `sound` |
+| `terminal.word_delimiters` | text | ` \t()[]{}<>'",;\|` |  | managed, recommended | Characters that end a word when double-clicking to select. Example: ` ()[]{}<>",;\|:` |
 | `terminal.bold_is_bright` | on/off | off |  | managed, recommended | Uses the bright variant of a colour for bold text. |
 | `terminal.ligatures` | on/off | off |  | managed, recommended | Joins character sequences into ligatures when the font has them. |
 | `terminal.keyword_highlighting` | on/off | on |  | managed, recommended | Colours words such as "error" and "warning", and addresses, in terminal output. |
-| `terminal.osc52_clipboard` | choice | `write` | off, write, read_write | managed, recommended | Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard. |
+| `terminal.osc52_clipboard` | choice | `write` | off, write, read_write | managed, recommended | Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard. Example: `read_write` |
 | `terminal.hyperlinks` | on/off | on |  | managed, recommended | Makes links in terminal output clickable. |
 | `terminal.activity_marker` | on/off | on |  | managed, recommended | Shows a marker on background tabs that have new output. |
 | `terminal.confirm_close_running` | on/off | on |  | managed, recommended | Asks before closing a tab whose session is still running. |
@@ -73,40 +73,40 @@ setting stricter.
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
 | `terminal.log_output` | on/off | off |  | managed, recommended | Saves the output of every terminal to a file. |
-| `terminal.log_folder` | text | empty |  | managed, recommended | Folder for terminal logs. Empty uses the Shellglow data folder. |
+| `terminal.log_folder` | text | empty |  | managed, recommended | Folder for terminal logs. Empty uses the Shellglow data folder. Example: `D:\Shellglow\Logs` |
 | `terminal.log_timestamps` | on/off | on |  | managed, recommended | Adds the time to each logged line. |
 | `logs.sessions_enabled` | on/off | on |  | managed, recommended | Keeps a local list of the sessions that were opened, for History. |
-| `logs.retention_days` | number | 90 | 0 to 3650 | managed, recommended | Logs older than this are removed. 0 keeps them forever. |
-| `logs.min_keep_days` | number | 0 | 0 to 3650 | managed, recommended | Logs younger than this can't be deleted, by hand, by age or to make room. 0 lets them be deleted at any time. |
-| `logs.space_mb` | number | 2048 | 0 to 1000000 | managed, recommended | How much all session logs together may take. 0 means no limit. |
-| `logs.when_full` | choice | `delete_oldest` | delete_oldest, stop | managed, recommended | Logs younger than the days to keep, and bookmarked ones, are never deleted to make room. |
+| `logs.retention_days` | number | 90 | 0 to 3650 | managed, recommended | Logs older than this are removed. 0 keeps them forever. Example: `90` |
+| `logs.min_keep_days` | number | 0 | 0 to 3650 | managed, recommended | Logs younger than this can't be deleted, by hand, by age or to make room. 0 lets them be deleted at any time. Example: `0` |
+| `logs.space_mb` | number | 2048 | 0 to 1000000 | managed, recommended | How much all session logs together may take. 0 means no limit. Example: `2048` |
+| `logs.when_full` | choice | `delete_oldest` | delete_oldest, stop | managed, recommended | Logs younger than the days to keep, and bookmarked ones, are never deleted to make room. Example: `stop` |
 
 ## SSH
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `ssh.keepalive_secs` | number | 60 | 0 to 86400 | managed, recommended | How often to send a keep-alive message. 0 turns it off. |
+| `ssh.keepalive_secs` | number | 60 | 0 to 86400 | managed, recommended | How often to send a keep-alive message. 0 turns it off. Example: `60` |
 | `ssh.auto_reconnect` | on/off | on |  | managed, recommended | Reconnects when a connection drops. |
-| `ssh.reconnect_max_delay_secs` | number | 60 | 1 to 3600 | managed, recommended | Waits get longer after each failed attempt, up to this limit. |
+| `ssh.reconnect_max_delay_secs` | number | 60 | 1 to 3600 | managed, recommended | Waits get longer after each failed attempt, up to this limit. Example: `60` |
 | `ssh.post_quantum` | on/off | on |  | managed, recommended | Prefers key exchange methods that resist future quantum computers. |
-| `ssh.kex` | list | mlkem768x25519-sha256, curve25519-sha256, curve25519-sha256@libssh.org, diffie-hellman-group-exchange-sha256, diffie-hellman-group18-sha512, diffie-hellman-group17-sha512, diffie-hellman-group16-sha512, diffie-hellman-group15-sha512, diffie-hellman-group14-sha256, diffie-hellman-group-exchange-sha1, diffie-hellman-group14-sha1, diffie-hellman-group1-sha1 |  | tightens only | SSH key exchange methods Shellglow may offer. Policy can only remove methods. The SHA-1 ones are offered only to hosts that allow older algorithms. |
-| `ssh.ciphers` | list | chacha20-poly1305@openssh.com, aes256-gcm@openssh.com, aes256-ctr, aes192-ctr, aes128-ctr, aes256-cbc, aes128-cbc |  | tightens only | SSH ciphers Shellglow may offer. Policy can only remove ciphers. The CBC ones are offered only to hosts that allow older algorithms. |
-| `ssh.host_key_algorithms` | list | ssh-ed25519, ecdsa-sha2-nistp256, ecdsa-sha2-nistp384, ecdsa-sha2-nistp521, rsa-sha2-512, rsa-sha2-256, ssh-rsa |  | tightens only | Kinds of server key Shellglow may accept. Policy can only remove kinds. ssh-rsa (RSA with SHA-1) is offered only to hosts that allow older algorithms. |
-| `ssh.macs` | list | hmac-sha2-512-etm@openssh.com, hmac-sha2-256-etm@openssh.com, hmac-sha2-512, hmac-sha2-256, hmac-sha1 |  | tightens only | SSH message authentication codes Shellglow may offer. Policy can only remove them. hmac-sha1 is offered only to hosts that allow older algorithms. |
+| `ssh.kex` | list | mlkem768x25519-sha256, curve25519-sha256, curve25519-sha256@libssh.org, diffie-hellman-group-exchange-sha256, diffie-hellman-group18-sha512, diffie-hellman-group17-sha512, diffie-hellman-group16-sha512, diffie-hellman-group15-sha512, diffie-hellman-group14-sha256, diffie-hellman-group-exchange-sha1, diffie-hellman-group14-sha1, diffie-hellman-group1-sha1 |  | tightens only | SSH key exchange methods Shellglow may offer. Policy can only remove methods. The SHA-1 ones are offered only to hosts that allow older algorithms. Example: `mlkem768x25519-sha256`, `curve25519-sha256` |
+| `ssh.ciphers` | list | chacha20-poly1305@openssh.com, aes256-gcm@openssh.com, aes256-ctr, aes192-ctr, aes128-ctr, aes256-cbc, aes128-cbc |  | tightens only | SSH ciphers Shellglow may offer. Policy can only remove ciphers. The CBC ones are offered only to hosts that allow older algorithms. Example: `chacha20-poly1305@openssh.com`, `aes256-gcm@openssh.com` |
+| `ssh.host_key_algorithms` | list | ssh-ed25519, ecdsa-sha2-nistp256, ecdsa-sha2-nistp384, ecdsa-sha2-nistp521, rsa-sha2-512, rsa-sha2-256, ssh-rsa |  | tightens only | Kinds of server key Shellglow may accept. Policy can only remove kinds. ssh-rsa (RSA with SHA-1) is offered only to hosts that allow older algorithms. Example: `ssh-ed25519`, `rsa-sha2-512` |
+| `ssh.macs` | list | hmac-sha2-512-etm@openssh.com, hmac-sha2-256-etm@openssh.com, hmac-sha2-512, hmac-sha2-256, hmac-sha1 |  | tightens only | SSH message authentication codes Shellglow may offer. Policy can only remove them. hmac-sha1 is offered only to hosts that allow older algorithms. Example: `hmac-sha2-512-etm@openssh.com`, `hmac-sha2-256-etm@openssh.com` |
 | `ssh.allow_legacy_algorithms` | on/off | off |  | managed, recommended | Lets users turn on old, weaker algorithms for hosts that need them. |
-| `ssh.strict_host_keys` | choice | `ask` | ask, accept_new, strict | managed, recommended | What to do with a host key not seen before. A changed key is never accepted silently. |
-| `ssh.agent` | choice | `system` | off, system | managed, recommended | Which SSH agent supplies keys. |
+| `ssh.strict_host_keys` | choice | `ask` | ask, accept_new, strict | managed, recommended | What to do with a host key not seen before. A changed key is never accepted silently. Example: `accept_new` |
+| `ssh.agent` | choice | `system` | off, system | managed, recommended | Which SSH agent supplies keys. Example: `off` |
 | `ssh.agent_forwarding` | on/off | off |  | managed, recommended | Lets remote hosts use keys from the local agent. |
 | `ssh.x11_forwarding` | on/off | off |  | managed, recommended | Shows remote graphical programs on an X server installed on this computer. |
 | `ssh.compression` | on/off | off |  | managed, recommended | Compresses SSH traffic. Useful on slow links. |
 | `ssh.monitoring` | on/off | on |  | managed, recommended | Shows processor, memory, disk and network use of the connected host. |
-| `ssh.monitoring_interval_secs` | number | 5 | 1 to 3600 | managed, recommended | How often remote monitoring figures are refreshed. Left alone, a little over once a second. |
+| `ssh.monitoring_interval_secs` | number | 5 | 1 to 3600 | managed, recommended | How often remote monitoring figures are refreshed. Left alone, a little over once a second. Example: `5` |
 
 ## Sessions
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. |
+| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
 | `sessions.disable_local_shell` | on/off | off |  | managed | Blocks terminals that run on this computer. |
 | `sessions.disable_serial` | on/off | off |  | managed | Blocks serial port sessions. |
 | `sessions.disable_browser` | on/off | off |  | managed | Blocks browser sessions. |
@@ -122,7 +122,7 @@ setting stricter.
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
 | `sftp.enabled` | on/off | on |  | managed, recommended | Allows the file browser and SFTP transfers. |
-| `sftp.max_parallel` | number | 4 | 1 to 32 | managed, recommended | How many files are transferred at the same time. |
+| `sftp.max_parallel` | number | 4 | 1 to 32 | managed, recommended | How many files are transferred at the same time. Example: `4` |
 | `sftp.preserve_dates` | on/off | on |  | managed, recommended | Keeps modification dates when transferring files. |
 | `sftp.confirm_overwrite` | on/off | on |  | managed, recommended | Asks before replacing a file that already exists. |
 | `sftp.show_hidden` | on/off | off |  | managed, recommended | Shows hidden files in the file browser. |
@@ -179,37 +179,37 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `vault.auto_lock_minutes` | number | 15 | 0 to 1440 | managed, recommended | Locks the vault after this long without use, or never. |
+| `vault.auto_lock_minutes` | number | 15 | 0 to 1440 | managed, recommended | Locks the vault after this long without use, or never. Example: `15` |
 | `vault.pin_first_open` | on/off | on |  | managed, recommended | Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts. |
-| `vault.pin_max_hours` | number | 12 | 1 to 720 | managed, recommended | After this many hours since the master password was typed, the PIN stops working until the master password is typed again. |
+| `vault.pin_max_hours` | number | 12 | 1 to 720 | managed, recommended | After this many hours since the master password was typed, the PIN stops working until the master password is typed again. Example: `12` |
 | `vault.pin_never_expires` | on/off | off |  | managed, recommended | The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too. |
 | `vault.require_user_binding` | on/off | on |  | managed, recommended | Refuses to create or open a vault that isn't tied to the signed-in account. Turn off only where the computer has no way to tie it. |
 | `vault.allow_os_unlock` | on/off | on |  | managed, recommended | Allows opening the vault with the signed-in account alone, without the master password. |
 | `vault.allow_recovery_code` | on/off | on |  | managed, recommended | Offers a recovery code when a vault is made. It opens the vault on any computer, for when the password or the account is lost. |
-| `vault.kdf_profile` | choice | `rfc9106-first` | rfc9106-first, rfc9106-second | managed, recommended | How hard the master password is to guess from a stolen vault file. Computers with less than 8 GiB of memory always use the second option. |
-| `vault.min_password_length` | number | 10 | 10 to 128 | managed, recommended | The fewest characters a new master password may have. |
+| `vault.kdf_profile` | choice | `rfc9106-first` | rfc9106-first, rfc9106-second | managed, recommended | How hard the master password is to guess from a stolen vault file. Computers with less than 8 GiB of memory always use the second option. Example: `rfc9106-second` |
+| `vault.min_password_length` | number | 10 | 10 to 128 | managed, recommended | The fewest characters a new master password may have. Example: `10` |
 | `vault.allow_pin` | on/off | on |  | managed, recommended | Allows a PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault, and beside it, encrypted, when it may open Shellglow at start. |
-| `vault.pin_min_length` | number | 4 | 4 to 12 | managed, recommended | The fewest characters a PIN may have, from 4 to 12. |
-| `vault.pin_attempts` | number | 5 | 1 to 10 | managed, recommended | Wrong PINs in a row before only the master password unlocks. |
+| `vault.pin_min_length` | number | 4 | 4 to 12 | managed, recommended | The fewest characters a PIN may have, from 4 to 12. Example: `4` |
+| `vault.pin_attempts` | number | 5 | 1 to 10 | managed, recommended | Wrong PINs in a row before only the master password unlocks. Example: `5` |
 | `vault.app_lock` | on/off | off |  | managed, recommended | Hides the whole application, not only the secrets, while the vault is locked. |
-| `vault.providers` | list | vault | vault, onepassword, protonpass, passbolt, bitwarden, keepassxc | managed, recommended | Where passwords may be read from. |
+| `vault.providers` | list | vault | vault, onepassword, protonpass, passbolt, bitwarden, keepassxc | managed, recommended | Where passwords may be read from. Example: `vault`, `onepassword` |
 | `vault.require_external_provider` | on/off | off |  | managed, recommended | Passwords are never kept in Shellglow's own vault: hosts read them from a password manager, or ask each time. |
-| `vault.required_providers` | list | empty | vault, onepassword, protonpass, passbolt, bitwarden, keepassxc | managed, recommended | Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed. |
-| `vault.onepassword_accounts` | list | empty |  | managed, recommended | Sign-in addresses (acme.1password.com) or account ids. Empty allows every account. |
-| `vault.onepassword_vaults` | list | empty |  | managed, recommended | Vault ids or names. A name allows any vault of that name, also one a person renames to it: list ids for a strict limit. A reference is checked as written, so list both when hosts use either. Empty allows every vault. |
-| `vault.protonpass_vaults` | list | empty |  | managed, recommended | Share ids, as in pass://share/item/field. Empty allows every vault. |
-| `vault.passbolt_address` | text | empty |  | managed, recommended | The https address of the Passbolt server passwords are read from. The account's key and passphrase are kept in the built-in vault, never here. |
+| `vault.required_providers` | list | empty | vault, onepassword, protonpass, passbolt, bitwarden, keepassxc | managed, recommended | Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed. Example: `vault`, `onepassword` |
+| `vault.onepassword_accounts` | list | empty |  | managed, recommended | Sign-in addresses (acme.1password.com) or account ids. Empty allows every account. Example: `acme.1password.com` |
+| `vault.onepassword_vaults` | list | empty |  | managed, recommended | Vault ids or names. A name allows any vault of that name, also one a person renames to it: list ids for a strict limit. A reference is checked as written, so list both when hosts use either. Empty allows every vault. Example: `Engineering`, `ckq3x7v2m5n8p4r6t9w1y0z2ab` |
+| `vault.protonpass_vaults` | list | empty |  | managed, recommended | Share ids, as in pass://share/item/field. Empty allows every vault. Example: `Lq6vT1pK0b8xYwZ2rN4mJ7sQ9cE3hF5g` |
+| `vault.passbolt_address` | text | empty |  | managed, recommended | The https address of the Passbolt server passwords are read from. The account's key and passphrase are kept in the built-in vault, never here. Example: `https://passbolt.example.com` |
 | `secrets.allow_installers` | on/off | on |  | managed, recommended | When a password manager's program is missing (Proton Pass's pass-cli), offers to run its maker's official installer in a terminal tab the person watches, after asking. Off hides that offer; the installation page and the command are still shown. |
-| `vault.provider_cache_seconds` | number | 0 | 0 to 86400 | managed, recommended | Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere. |
-| `vault.max_cache_seconds` | number | 3600 | 0 to 86400 | tightens only | The most Keep passwords from password managers may be set to, in seconds. 0 forbids keeping them. |
-| `vault.save_passwords` | choice | `ask` | ask, always, never | managed, recommended | Whether passwords typed when connecting are saved in the vault. |
+| `vault.provider_cache_seconds` | number | 0 | 0 to 86400 | managed, recommended | Seconds a password read from a password manager stays in memory, so it isn't asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere. Example: `0` |
+| `vault.max_cache_seconds` | number | 3600 | 0 to 86400 | tightens only | The most Keep passwords from password managers may be set to, in seconds. 0 forbids keeping them. Example: `3600` |
+| `vault.save_passwords` | choice | `ask` | ask, always, never | managed, recommended | Whether passwords typed when connecting are saved in the vault. Example: `always` |
 
 ## Hosts
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `hosts.managed_source` | text | empty |  | managed, recommended | Where the organisation's host list is: an https:// address, a local path or a shared folder (never http://). It follows policy/managed-hosts.schema.json and shows read-only under Managed by your organisation. Empty shows none. |
-| `hosts.managed_refresh_minutes` | number | 60 | 5 to 10080 | managed, recommended | Minutes between fetches of the managed host directory. The last good copy is used meanwhile, and at start. |
+| `hosts.managed_source` | text | empty |  | managed, recommended | Where the organisation's host list is: an https:// address, a local path or a shared folder (never http://). It follows policy/managed-hosts.schema.json and shows read-only under Managed by your organisation. Empty shows none. Example: `https://intranet.example.com/shellglow/hosts.json` |
+| `hosts.managed_refresh_minutes` | number | 60 | 5 to 10080 | managed, recommended | Minutes between fetches of the managed host directory. The last good copy is used meanwhile, and at start. Example: `60` |
 | `hosts.check_reachability` | on/off | on |  | managed, recommended | Now and then, Shellglow opens one connection to each saved host's port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer's shells are never checked. |
 | `hosts.hide_offline` | on/off | off |  | managed, recommended | Leaves hosts that don't answer out of the Hosts page. Set with Hide offline on that page. |
 | `hosts.hide_grouped` | on/off | off |  | managed, recommended | Hosts in a group show only inside their group, also while searching or filtering by tag. Set with Hide grouped on the Hosts page. |
@@ -219,71 +219,72 @@ setting stricter.
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
 | `ai_access.enabled` | on/off | off |  | tightens only | Lets AI tools use Shellglow through MCP. |
-| `ai_access.max_mode` | choice | `ask` | off, read, ask, ask_once, allow | tightens only | The most an AI tool may ever be given. |
-| `ai_access.allowed_tools` | list | \* |  | tightens only | What AI tools may use. \* means everything. Empty means nothing. |
-| `ai_access.allowed_tiers` | list | read, act, transfer | read, act, transfer | tightens only | read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files. |
-| `ai_access.local_folders` | list | empty |  | tightens only | Uploads must come from, and downloads go into, one of these folders. Empty means none. |
-| `ai_access.allowed_hosts` | list | \* |  | tightens only | Hosts AI tools may reach. \* means every host. Empty means none. |
-| `ai_access.denied_commands` | list | empty |  | tightens only | Commands AI tools may never run. \* matches any text. |
-| `ai_access.max_session_minutes` | number | 525600 | 1 to 525600 | tightens only | AI access stays on until you turn it off. A smaller number turns it off by itself after that long; 525600 is a year. |
+| `ai_access.max_mode` | choice | `ask` | off, read, ask, ask_once, allow | tightens only | The most an AI tool may ever be given. Example: `ask_once` |
+| `ai_access.allowed_tools` | list | \* |  | tightens only | What AI tools may use. \* means everything. Empty means nothing. Example: `list_hosts`, `read_terminal`, `run_command` |
+| `ai_access.allowed_tiers` | list | read, act, transfer | read, act, transfer | tightens only | read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files. Example: `read`, `act` |
+| `ai_access.allowed_programs` | list | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | tightens only | The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting. Example: `claude-code`, `claude` |
+| `ai_access.local_folders` | list | empty |  | tightens only | Uploads must come from, and downloads go into, one of these folders. Empty means none. Example: `C:\AI transfers`, `/srv/ai-transfers` |
+| `ai_access.allowed_hosts` | list | \* |  | tightens only | Hosts AI tools may reach. \* means every host. Empty means none. Example: `*.prod.example.com`, `10.20.0.*` |
+| `ai_access.denied_commands` | list | empty |  | tightens only | Commands AI tools may never run. \* matches any text. Example: `rm -rf *`, `shutdown`, `reboot` |
+| `ai_access.max_session_minutes` | number | 525600 | 1 to 525600 | tightens only | AI access stays on until you turn it off. A smaller number turns it off by itself after that long; 525600 is a year. Example: `525600` |
 | `notices.ai_questions` | on/off | on |  | managed, recommended | Shows a notification of the system when an AI program asks for something and Shellglow isn't in front. The question is answered in Shellglow. |
 | `ai_access.web_allowed` | on/off | off |  | tightens only | Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers. |
-| `ai_web.port` | number | 47821 | 1024 to 65535 | managed, recommended | Where Shellglow listens on this computer for your tunnel. Nothing outside this computer can reach it without one. |
+| `ai_web.port` | number | 47821 | 1024 to 65535 | managed, recommended | Where Shellglow listens on this computer for your tunnel. Nothing outside this computer can reach it without one. Example: `47821` |
 
 ## Assist
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
 | `ai_assist.enabled` | on/off | off |  | tightens only | Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter. |
-| `ai_assist.allowed_providers` | list | claude_code, codex, gemini, ollama, ollama_cloud | claude_code, codex, gemini, ollama, ollama_cloud | tightens only | The AI apps that AI Assist may send to. Policy can only remove apps. |
-| `ai_assist.allowed_models` | list | \* |  | tightens only | Models as app:model, for example ollama:qwen2.5-coder. \* matches any text. Empty means none. |
+| `ai_assist.allowed_providers` | list | claude_code, codex, gemini, ollama, ollama_cloud | claude_code, codex, gemini, ollama, ollama_cloud | tightens only | The AI apps that AI Assist may send to. Policy can only remove apps. Example: `claude_code`, `codex` |
+| `ai_assist.allowed_models` | list | \* |  | tightens only | Models as app:model, for example ollama:qwen2.5-coder. \* matches any text. Empty means none. Example: `ollama:qwen2.5-coder`, `claude_code:*` |
 | `ai_assist.autocomplete` | on/off | on |  | tightens only | Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it. |
 | `ai_assist.remarks` | on/off | on |  | tightens only | Shows a short note under the line when a command looks wrong or failed. |
-| `ai_assist.context_lines` | number | 10 | 0 to 200 | tightens only | How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type. |
+| `ai_assist.context_lines` | number | 10 | 0 to 200 | tightens only | How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type. Example: `10` |
 | `ai_assist.per_host_opt_in` | on/off | on |  | tightens only | AI Assist works only on the hosts you pick below. The robot button in a terminal's toolbar adds or removes that terminal's host. The local terminal counts as one. |
 | `ai_assist.log_content` | on/off | off |  | tightens only | Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes. |
-| `ai_assist.provider` | choice | `none` | none, claude_code, codex, gemini, ollama, ollama_cloud | managed, recommended | The AI app that AI Assist asks. It runs as you, signed in with your own account. |
-| `ai_assist.model` | text | empty |  | managed, recommended | The model the AI app uses. Empty uses the app's own choice. |
-| `ai_assist.effort` | text | empty |  | managed, recommended | How hard the model thinks, where the app and model let it be chosen. Empty uses the app's own choice. |
+| `ai_assist.provider` | choice | `none` | none, claude_code, codex, gemini, ollama, ollama_cloud | managed, recommended | The AI app that AI Assist asks. It runs as you, signed in with your own account. Example: `claude_code` |
+| `ai_assist.model` | text | empty |  | managed, recommended | The model the AI app uses. Empty uses the app's own choice. Example: `qwen2.5-coder` |
+| `ai_assist.effort` | text | empty |  | managed, recommended | How hard the model thinks, where the app and model let it be chosen. Empty uses the app's own choice. Example: `high` |
 
 ## Keyboard shortcuts
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `keyboard.shortcuts` | list | empty |  | managed, recommended | Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can't be changed. Settings, Keyboard shortcuts lists the actions. |
-| `ai_assist.accept_key` | choice | `right` | right, end, alt_right | managed, recommended | Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual. |
-| `ai_assist.accept_word_key` | choice | `ctrl_right` | ctrl_right, alt_f, none | managed, recommended | Takes the next word of a suggestion while one shows. |
-| `ai_assist.dismiss_key` | choice | `escape` | escape, none | managed, recommended | Closes a remark while one shows. A click, or changing the line, closes it too. |
-| `ai_assist.toggle_shortcut` | choice | `ctrl_shift_i` | ctrl_shift_i, ctrl_alt_i, none | managed, recommended | The same as the robot button in the terminal's toolbar. |
+| `keyboard.shortcuts` | list | empty |  | managed, recommended | Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can't be changed. Settings, Keyboard shortcuts lists the actions. Example: `app.palette=Ctrl+Shift+P`, `app.hosts=` |
+| `ai_assist.accept_key` | choice | `right` | right, end, alt_right | managed, recommended | Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual. Example: `end` |
+| `ai_assist.accept_word_key` | choice | `ctrl_right` | ctrl_right, alt_f, none | managed, recommended | Takes the next word of a suggestion while one shows. Example: `alt_f` |
+| `ai_assist.dismiss_key` | choice | `escape` | escape, none | managed, recommended | Closes a remark while one shows. A click, or changing the line, closes it too. Example: `none` |
+| `ai_assist.toggle_shortcut` | choice | `ctrl_shift_i` | ctrl_shift_i, ctrl_alt_i, none | managed, recommended | The same as the robot button in the terminal's toolbar. Example: `ctrl_alt_i` |
 
 ## Branding
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `branding.company_name` | text | empty |  | managed | Name shown in the application. |
-| `branding.accent` | text | empty | #RRGGBB or empty | managed | Accent colour as #RRGGBB. It is adjusted when its contrast is too low. Empty uses the theme's own accent. |
-| `branding.logo_path` | text | empty |  | managed | Where the company logo is: an https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it. |
-| `branding.logo_sha256` | text | empty | 64 hexadecimal characters or empty | managed | SHA-256 of the logo file. When it doesn't match, the default logo is used. Required for a logo from https://. |
-| `branding.splash_logo_path` | text | empty |  | managed | Logo shown for a moment while Shellglow opens. Same rules as the logo file. |
-| `branding.splash_logo_sha256` | text | empty | 64 hexadecimal characters or empty | managed | SHA-256 of the start-up logo. |
-| `branding.about_logo_path` | text | empty |  | managed | Logo shown on the About page, above Powered by Shellglow. Same rules as the logo file. |
-| `branding.about_logo_sha256` | text | empty | 64 hexadecimal characters or empty | managed | SHA-256 of the About logo. |
-| `branding.window_title_suffix` | text | empty |  | managed | Added to the window title after a dot, for example Shellglow · Acme. |
-| `branding.helpdesk_name` | text | empty |  | managed | Who helps people here; shown on the About page with the contact details below. |
-| `branding.helpdesk_email` | text | empty |  | managed | Helpdesk email address, shown on the About page. |
-| `branding.helpdesk_phone` | text | empty |  | managed | Helpdesk phone number, shown on the About page. |
+| `branding.company_name` | text | empty |  | managed | Name shown in the application. Example: `Acme` |
+| `branding.accent` | text | empty | #RRGGBB or empty | managed | Accent colour as #RRGGBB. It is adjusted when its contrast is too low. Empty uses the theme's own accent. Example: `#1E6FD9` |
+| `branding.logo_path` | text | empty |  | managed | Where the company logo is: an https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it. Example: `https://intranet.example.com/branding/logo.svg` |
+| `branding.logo_sha256` | text | empty | 64 hexadecimal characters or empty | managed | SHA-256 of the logo file. When it doesn't match, the default logo is used. Required for a logo from https://. Example: `9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08` |
+| `branding.splash_logo_path` | text | empty |  | managed | Logo shown for a moment while Shellglow opens. Same rules as the logo file. Example: `\\fileserver\branding\splash.png` |
+| `branding.splash_logo_sha256` | text | empty | 64 hexadecimal characters or empty | managed | SHA-256 of the start-up logo. Example: `9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08` |
+| `branding.about_logo_path` | text | empty |  | managed | Logo shown on the About page, above Powered by Shellglow. Same rules as the logo file. Example: `C:\ProgramData\Acme\about-logo.png` |
+| `branding.about_logo_sha256` | text | empty | 64 hexadecimal characters or empty | managed | SHA-256 of the About logo. Example: `9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08` |
+| `branding.window_title_suffix` | text | empty |  | managed | Added to the window title after a dot, for example Shellglow · Acme. Example: `Acme` |
+| `branding.helpdesk_name` | text | empty |  | managed | Who helps people here; shown on the About page with the contact details below. Example: `Acme IT Service Desk` |
+| `branding.helpdesk_email` | text | empty |  | managed | Helpdesk email address, shown on the About page. Example: `servicedesk@example.com` |
+| `branding.helpdesk_phone` | text | empty |  | managed | Helpdesk phone number, shown on the About page. Example: `+44 20 7946 0000` |
 | `branding.notice_must_accept` | on/off | off |  | managed | When on, the start-up notice must be accepted; declining it closes Shellglow. |
-| `branding.welcome_message` | text | empty |  | managed | A message shown once each time Shellglow starts, and on the About page. |
-| `branding.docs_links` | list | empty |  | managed | Links shown on the About page, each written as Label\|https://address. Entries that aren't https:// are left out. |
-| `branding.login_banner` | text | empty |  | managed | Text that users must acknowledge when the application starts. |
-| `branding.support_url` | text | empty | an https:// address or empty | managed | The helpdesk's web address, shown on the About page. It must start with https://. |
+| `branding.welcome_message` | text | empty |  | managed | A message shown once each time Shellglow starts, and on the About page. Example: `Welcome to Shellglow. Production hosts are under Managed by your organisation.` |
+| `branding.docs_links` | list | empty |  | managed | Links shown on the About page, each written as Label\|https://address. Entries that aren't https:// are left out. Example: `IT handbook\|https://intranet.example.com/it`, `Request access\|https://servicedesk.example.com/ssh` |
+| `branding.login_banner` | text | empty |  | managed | Text that users must acknowledge when the application starts. Example: `Authorised use only. Activity may be monitored and recorded.` |
+| `branding.support_url` | text | empty | an https:// address or empty | managed | The helpdesk's web address, shown on the About page. It must start with https://. Example: `https://help.example.com/shellglow` |
 
 ## Sharing
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
 | `sharing.enabled` | on/off | on |  | managed, recommended | Allows saving hosts and snippets to shared folders. Secrets are never included. |
-| `sharing.locations` | list | empty |  | managed, recommended | Folders that may be used for sharing. Empty allows any folder. |
+| `sharing.locations` | list | empty |  | managed, recommended | Folders that may be used for sharing. Empty allows any folder. Example: `\\fileserver\shared\shellglow`, `/srv/shared` |
 
 ## Updates
 

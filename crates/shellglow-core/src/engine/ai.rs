@@ -123,7 +123,17 @@ impl Core {
             denied_commands: s.list("ai_access.denied_commands"),
             max_session_minutes: u32::try_from(s.int("ai_access.max_session_minutes")).ok(),
             web_allowed: Some(s.bool("ai_access.web_allowed")),
+            allowed_programs: list("ai_access.allowed_programs"),
         }
+    }
+    /// Whether this program may use AI access at all (`None`: one without a key). What the AI access page offers
+    /// to connect follows it. Read from the settings by the gate's own rule, without building the gate, which
+    /// reads the whole record: the window asks this on its own thread.
+    pub fn program_allowed(&self, id: Option<&str>) -> bool {
+        let only = self.ai_policy().allowed_programs;
+        let mut p = PermissionSet::new();
+        drop(p.tighten(&AccessPolicy { allowed_programs: only, ..AccessPolicy::default() }));
+        p.policy_allows_program(id)
     }
     pub fn grants(&self) -> Vec<Grant> {
         self.store.setting("ai.grants").ok().flatten().unwrap_or_default()
@@ -248,6 +258,11 @@ impl Core {
         self.gate()?;
         if id == WEB && !self.settings.bool("ai_access.web_allowed") {
             return Err(Error::Denied("assistants on the web aren't allowed".into()));
+        }
+        if !self.program_allowed(Some(id)) {
+            return Err(Error::Denied(
+                "your organisation doesn't allow this program to use AI access".into(),
+            ));
         }
         let (program, key) = Program::connect(id, name, self.now())?;
         let mut all = self.programs();
@@ -774,6 +789,43 @@ mod tests {
         assert!(gate.closed_for(Some(WEB)).is_some());
         let r = gate.call_from("web", Some(WEB), "list_hosts", serde_json::json!({})).await;
         assert!(matches!(r, Err(Error::Denied(_))));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn asking_whether_a_program_is_allowed_does_not_open_the_record() {
+        let dir = profile();
+        let c = core(&dir);
+        let only = shellglow_policy::Value::List(vec!["codex".into()]);
+        c.settings.set("ai_access.allowed_programs", only).unwrap();
+        assert!(c.program_allowed(Some("codex")) && !c.program_allowed(Some("cursor")));
+        assert!(!c.program_allowed(None) && c.program_allowed(Some(WEB)));
+        // The gate reads the whole record when it is built: the window asks this on its own thread.
+        assert!(c.gate.get().is_none());
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[tokio::test]
+    async fn policy_can_keep_ai_access_to_the_programs_it_lists() {
+        let dir = profile();
+        let c = core(&dir);
+        c.set_ai(true).unwrap();
+        let only = shellglow_policy::Value::List(vec!["codex".into()]);
+        c.change_setting("ai_access.allowed_programs", only).unwrap();
+        assert!(c.program_allowed(Some("codex")) && !c.program_allowed(Some("cursor")));
+        assert!(!c.program_allowed(None));
+        // One left out can't be connected, and the gate refuses it and a program without a key, whatever they ask.
+        assert!(matches!(c.connect_program("cursor", "Cursor"), Err(Error::Denied(_))));
+        assert!(c.connect_program("codex", "Codex").is_ok());
+        let gate = c.gate().unwrap();
+        for who in [Some("cursor"), None] {
+            assert!(gate.closed_for(who).is_some());
+            assert!(gate.tools_for(None).is_empty());
+            let r = gate.call_from("x", who, "list_hosts", serde_json::json!({})).await;
+            assert!(matches!(r, Err(Error::Denied(_))), "{who:?}");
+        }
+        // Assistants on the web keep their own setting.
+        assert!(c.program_allowed(Some(WEB)));
         let _ = std::fs::remove_dir_all(dir);
     }
 }

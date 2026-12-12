@@ -101,7 +101,7 @@ La règle la plus proche l'emporte : la règle d'un hôte passe avant celle de s
 **Paramètres**, **Accès IA** contient des limites qui s'appliquent à toutes les règles :
 
 - **Permission IA maximale** : le maximum qu'une règle peut accorder. Elle vaut au départ **Demander à chaque fois** : une règle réglée sur **Autoriser** fait donc encore l'objet d'une question tant que vous ne la relevez pas.
-- **Hôtes que l'IA peut atteindre**, **Outils d'IA autorisés** et **Types d'outils d'IA autorisés**.
+- **Programmes d'IA autorisés**, **Hôtes que l'IA peut atteindre**, **Outils d'IA autorisés** et **Types d'outils d'IA autorisés**. Un programme que votre organisation exclut n'est pas proposé dans **Ajouter un programme d'IA**, et ses appels sont refusés.
 - **Commandes que l'IA ne peut jamais exécuter** : un astérisque remplace n'importe quel texte. Une commande est vérifiée en entier et morceau par morceau : elle ne peut donc pas être cachée dans une autre.
 - **Dossiers de cet ordinateur depuis et vers lesquels l'IA peut transférer** : vide signifie aucun.
 - **Désactiver l'accès IA après (minutes)** : l'accès IA se désactive de lui-même au bout de cette durée.

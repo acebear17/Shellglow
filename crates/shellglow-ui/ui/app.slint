@@ -1355,6 +1355,7 @@ export component App inherits Window {
         VerticalLayout {
             spacing: Theme.s1;
             if Api.ai-addable.length == 0 : Label { text: @tr("No other AI program was found on this computer."); color: Theme.faint; font-size: Theme.t-small; wrap: word-wrap; }
+            if Api.ai-limited : Label { text: @tr("Your organisation allows only some AI programs, so others aren't offered."); color: Theme.faint; font-size: Theme.t-small; wrap: word-wrap; }
             for p in Api.ai-addable : Line { plain: true; accessible-role: list-item; wrap: true;
                 icon: Icons.ai;
                 icon-tone: Theme.soft;
@@ -1384,7 +1385,7 @@ export component App inherits Window {
                     clicked => { Api.ai-add-open = false; Api.web-toggle(true); }
                 }
             }
-            Line { plain: true; accessible-role: list-item; wrap: true;
+            if Api.ai-keyless : Line { plain: true; accessible-role: list-item; wrap: true;
                 icon: Icons.copy;
                 icon-tone: Theme.soft;
                 title: @tr("Another program");
