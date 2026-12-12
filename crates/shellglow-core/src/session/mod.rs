@@ -121,6 +121,15 @@ pub trait Prompter: Send + Sync {
     fn ask(&self, q: Question) -> BoxFuture<'_, Answer>;
     /// A line for the connection log.
     fn log(&self, line: String);
+    /// One X11 program of a connection forwarding untrusted was turned away (no cookie could be made for it, or
+    /// the X server went away): programs already connected carry on, and later ones are tried again.
+    fn x11_program_refused(&self, why: x11::NoUntrusted) {
+        self.log(format!("An X11 program was turned away: {why}"));
+    }
+    /// Untrusted X11 forwarding was chosen and couldn't be set up, so nothing is forwarded.
+    fn x11_refused(&self, why: x11::NoUntrusted) {
+        self.log(format!("X11 forwarding is off: {why}"));
+    }
 }
 
 /// Whether a server's key is one we know.

@@ -429,6 +429,7 @@ mod tests {
             dialer: Arc::new(crate::session::net::Tcp::default()),
             known: Arc::new(crate::session::MemoryKnownHosts::default()),
             prompter: Arc::new(Quiet),
+            x11: Arc::new(crate::session::x11::ThisComputer),
         };
         (crate::session::ssh::connect(&target, &env).await.unwrap(), told)
     }

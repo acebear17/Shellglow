@@ -121,6 +121,11 @@ pub fn prepare(
     };
     cfg.read_only = !wanted.writes;
     let network = guard.allow_non_loopback;
+    // "Any free port" is only known once the server listens, which for other computers would be before the
+    // firewall is asked: on Windows nothing would keep Public networks out until then (ADR 0024).
+    if network && cfg.port == 0 {
+        return Err(Problem::Port);
+    }
     if network {
         cfg.bind = Ipv4Addr::UNSPECIFIED.into();
     }
@@ -186,6 +191,9 @@ mod tests {
         assert_eq!(prepare(ServerKind::Http, no_folder, &guard(false)).err(), Some(Problem::Folder));
         let port = Wanted { port: "99999".into(), ..wanted() };
         assert_eq!(prepare(ServerKind::Http, port, &guard(false)).err(), Some(Problem::Port));
+        let any = || Wanted { port: "0".into(), ..wanted() };
+        assert_eq!(prepare(ServerKind::Http, any(), &guard(true)).err(), Some(Problem::Port));
+        assert_eq!(prepare(ServerKind::Http, any(), &guard(false)).unwrap().port, 0);
         assert_eq!(prepare(ServerKind::Dhcp, wanted(), &guard(false)).err(), Some(Problem::Network));
         assert_eq!(prepare(ServerKind::Dhcp, wanted(), &guard(true)).err(), Some(Problem::Address));
         for bad in ["0", "16", "-1", "ten", "300"] {

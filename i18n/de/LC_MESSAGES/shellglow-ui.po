@@ -1637,8 +1637,8 @@ msgid "Other computers can't reach it: its port isn't open in the firewall."
 msgstr "Andere Computer erreichen ihn nicht: Sein Port ist in der Firewall nicht offen."
 
 msgctxt "Words"
-msgid "Blocked by a firewall rule you already have for {}. Shellglow leaves your rule as it is: change it in ufw if other computers should reach this server."
-msgstr "Durch eine Firewall-Regel blockiert, die Sie bereits für {} haben. Shellglow lässt Ihre Regel unverändert: Ändern Sie sie in ufw, wenn andere Computer diesen Server erreichen sollen."
+msgid "Blocked by a firewall rule you already have for {}. Some or all other computers are kept out. Shellglow leaves your rule as it is: change it in your firewall if they should reach this server."
+msgstr "Durch eine Firewall-Regel blockiert, die Sie bereits für {} haben. Einige oder alle anderen Computer bleiben draußen. Shellglow lässt Ihre Regel unverändert: Ändern Sie sie in Ihrer Firewall, wenn diese Computer den Server erreichen sollen."
 
 msgctxt "Words"
 msgid "Only this computer can reach it."
@@ -6037,6 +6037,42 @@ msgstr "{}%"
 msgctxt "ServersPage"
 msgid "{}  ×{}"
 msgstr "{}  ×{}"
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding needs an X server running on this computer."
+msgstr "Die X11-Weiterleitung ist aus: Für die nicht vertrauenswürdige Weiterleitung muss auf diesem Computer ein X-Server laufen."
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."
+msgstr "Die X11-Weiterleitung ist aus: Die nicht vertrauenswürdige Weiterleitung braucht das Programm xauth, das auf diesem Computer nicht gefunden wurde."
+
+msgctxt "Words"
+msgid "X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
+msgstr "Die X11-Weiterleitung ist aus: Die nicht vertrauenswürdige Weiterleitung konnte nicht eingerichtet werden. Dem X-Server fehlt möglicherweise die Erweiterung SECURITY (xauth: {})."
+
+msgctxt "HostSheet"
+msgid "Untrusted X11 forwarding"
+msgstr "Nicht vertrauenswürdige X11-Weiterleitung"
+
+msgctxt "HostSheet"
+msgid "Remote programs get less access to your screen and keyboard. Some may not work."
+msgstr "Entfernte Programme erhalten weniger Zugriff auf Bildschirm und Tastatur. Manche funktionieren dann nicht."
+
+msgctxt "SettingWords"
+msgid "Untrusted X11 forwarding"
+msgstr "Nicht vertrauenswürdige X11-Weiterleitung"
+
+msgctxt "SettingWords"
+msgid "Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up."
+msgstr "Schränkt ein, was weitergeleitete grafische Programme auf diesem Computer tun können. Das ist die Vorgabe für Hosts und Ordner ohne eigene Wahl: Einer, für den vertrauenswürdige Weiterleitung eingestellt ist, etwa ein mit ForwardX11Trusted yes importierter Host, bleibt vertrauenswürdig, solange keine Organisation diese Einstellung erzwingt. Lässt sich die Einschränkung nicht einrichten, wird nichts weitergeleitet."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no X server answers on this computer any more."
+msgstr "Ein X11-Programm wurde abgewiesen: Auf diesem Computer antwortet kein X-Server mehr."
+
+msgctxt "Words"
+msgid "An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}"
+msgstr "Ein X11-Programm wurde abgewiesen: Für es konnte kein nicht vertrauenswürdiges Cookie erzeugt werden. Bereits verbundene Programme laufen weiter. {}"
 
 msgctxt "PlainWords"
 msgid "Shellglow - SSH and terminal workspace\n\nUsage:\n  shellglow [options]\n  shellglow <script file>            run a saved script\n  shellglow <host.shellglow>         import a shared host\n  shellglow ssh user@host -p port    connect (also sftp, ftp, telnet, rlogin, mosh, vnc, rdp, serial)\n  shellglow ssh://user@host:port     connect\n\nWhat to do (one at a time):\n  --exec <command>                   run a command in a local tab\n  --new-tab <command>                open a tab running a command\n  --open <host label>                open a saved host\n  --connect <address>                connect without saving\n  --run-macro <name>                 run a macro\n  --open-folder <folder>             open a local tab in a folder\n  --edit <file>                      edit a file\n  --view <image>                     view a picture\n  --compare-files <a> <b>            compare two files\n  --compare-folders <a> <b>          compare two folders\n  --import <file>                    import hosts\n  --export <file>                    export hosts\n  --help, --version\n\nOptions:\n  --hidden                           start without showing the window\n  --profile <folder>                 keep settings in this folder\n  --dpi <96-240>                     screen density\n  --screenshot <file.png>            save a picture of the window, then quit\n  --startup-probe                    print how long starting took, then quit\n"
