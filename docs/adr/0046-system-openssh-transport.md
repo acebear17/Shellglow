@@ -1,15 +1,17 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0046 — An optional transport through the system's OpenSSH client
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-12)
 - **Date:** 2026-12-11
-- **Relates to:** ADR 0004 (policy), ADR 0045, ROADMAP "Hardware keys, smart cards, GSSAPI"
+- **Relates to:** ADR 0004 (policy), ADR 0045, ROADMAP "What only the system's `ssh` can do"
 
 ## Context
 
 Some configurations need what the native engine lacks: GSSAPI, PKCS#11, security keys, `BindInterface`, `Tunnel`. The computer's own `ssh` has them. It also has its own rules, so using it must not become a way round Shellglow's policy or its handling of secrets.
 
 ## Decision
+
+The long-term way is to add each missing feature to the native engine (ROADMAP, "Later"). The system client is an optional stopgap until then, and a feature that becomes native no longer needs it.
 
 The native engine stays the default and is unchanged. The system client is a second transport a person chooses for a host, and only where `ssh.system_client` allows it (off by default). Shellglow never switches between the two by itself, not even after a failure.
 
@@ -41,6 +43,6 @@ The native engine stays the default and is unchanged. The system client is a sec
 
 ## Alternatives
 
-- **Adding each missing feature to the native engine** is better for people and stays the long-term way (ROADMAP), but needs platform code for each.
+- **Only adding the missing features to the native engine** is the long-term way above. It needs platform code for each, so it can't serve people who need one of them soon.
 - **Passing the person's own file and only adding `-o`** is simpler, but runs `Match exec` and leaves jump hosts outside policy.
 - **Falling back when the native engine fails** would change who checks the server's key without the person noticing.

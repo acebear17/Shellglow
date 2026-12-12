@@ -44,3 +44,5 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0039](0039-vault-credentials-in-nfc.md) | Vault passwords and PINs in NFC | Accepted |
 | [0045](0045-openssh-configuration.md) | Reading and resolving OpenSSH configurations | Proposed |
 | [0046](0046-system-openssh-transport.md) | An optional transport through the system's OpenSSH client | Proposed |
+| [0045](0045-openssh-configuration.md) | Reading and resolving OpenSSH configurations | Accepted |
+| [0046](0046-system-openssh-transport.md) | An optional transport through the system's OpenSSH client | Accepted |

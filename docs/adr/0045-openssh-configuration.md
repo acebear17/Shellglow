@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0045 — Reading and resolving OpenSSH configurations
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-12)
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0004 (policy, budgets), ADR 0046, AGENTS.md "Policy", "Performance"
 
