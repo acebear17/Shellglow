@@ -443,6 +443,7 @@ fn world(policy: Vec<(&'static str, RawValue)>) -> World {
         passbolt: None,
         keepassxc: None,
         knock: None,
+        claims: None,
     })
     .unwrap();
     core.create_vault(&Secret::new("correct horse battery")).unwrap();
