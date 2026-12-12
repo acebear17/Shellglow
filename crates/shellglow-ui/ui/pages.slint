@@ -906,10 +906,10 @@ export component AiPage inherits Rectangle {
                     title: @tr("What AI programs may do");
                     vertical-stretch: 1;
                     min-height: 240px * Theme.scale;
+                    // The place gets a line of its own, so the two choices under it can be read in any language.
                     VerticalLayout {
                         padding: Theme.s-wide;
                         spacing: Theme.s-snug;
-                        // Where, on a line of its own: how much and for whom then have room to be read in any language.
                         Choice { hint: @tr("Where"); options: Api.scope-names; index <=> root.scope; }
                         HorizontalLayout {
                             spacing: Theme.s2;

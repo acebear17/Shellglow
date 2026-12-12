@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-12 22:55+0000\n"
+"POT-Creation-Date: 2026-12-12 22:56+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -7473,8 +7473,6 @@ msgctxt "AiPage"
 msgid "What AI programs may do"
 msgstr ""
 
-Where, on a line of its own: how much and for whom then have room to be 
-read in any language.
 #: ui/pages.slint:913
 msgctxt "AiPage"
 msgid "Where"
