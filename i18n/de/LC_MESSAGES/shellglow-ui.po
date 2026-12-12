@@ -6063,8 +6063,8 @@ msgid "Untrusted X11 forwarding"
 msgstr "Nicht vertrauenswürdige X11-Weiterleitung"
 
 msgctxt "SettingWords"
-msgid "Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up."
-msgstr "Schränkt ein, was weitergeleitete grafische Programme auf diesem Computer tun können. Lässt sich die Einschränkung nicht einrichten, wird nichts weitergeleitet."
+msgid "Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up."
+msgstr "Schränkt ein, was weitergeleitete grafische Programme auf diesem Computer tun können. Das ist die Vorgabe für Hosts und Ordner ohne eigene Wahl: Einer, für den vertrauenswürdige Weiterleitung eingestellt ist, etwa ein mit ForwardX11Trusted yes importierter Host, bleibt vertrauenswürdig, solange keine Organisation diese Einstellung erzwingt. Lässt sich die Einschränkung nicht einrichten, wird nichts weitergeleitet."
 
 msgctxt "Words"
 msgid "An X11 program was turned away: no X server answers on this computer any more."

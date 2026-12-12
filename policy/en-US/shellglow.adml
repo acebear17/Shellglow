@@ -319,7 +319,7 @@ Default: off
 
 When set, users cannot change it.</string>
       <string id="ssh_x11_forwarding">X11 forwarding</string>
-      <string id="ssh_x11_untrusted_help">Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up.
+      <string id="ssh_x11_untrusted_help">Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up.
 
 Default: off
 
@@ -1390,7 +1390,7 @@ Default: off
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_x11_forwarding_recommended">X11 forwarding</string>
-      <string id="ssh_x11_untrusted_recommended_help">Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up.
+      <string id="ssh_x11_untrusted_recommended_help">Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up.
 
 Default: off
 

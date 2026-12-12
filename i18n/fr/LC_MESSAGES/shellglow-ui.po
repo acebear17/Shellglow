@@ -6063,8 +6063,8 @@ msgid "Untrusted X11 forwarding"
 msgstr "Transfert X11 non fiable"
 
 msgctxt "SettingWords"
-msgid "Limits what forwarded graphical programs can do on this computer. Nothing is forwarded when the limit cannot be set up."
-msgstr "Limite ce que les programmes graphiques transférés peuvent faire sur cet ordinateur. Rien n'est transféré si la limite ne peut pas être mise en place."
+msgid "Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up."
+msgstr "Limite ce que les programmes graphiques transférés peuvent faire sur cet ordinateur. C'est le réglage par défaut des hôtes et des dossiers qui n'ont pas fait leur propre choix : un hôte réglé sur le transfert fiable, par exemple importé avec ForwardX11Trusted yes, reste fiable tant qu'une organisation n'impose pas ce réglage. Rien n'est transféré si la limite ne peut pas être mise en place."
 
 msgctxt "Words"
 msgid "An X11 program was turned away: no X server answers on this computer any more."

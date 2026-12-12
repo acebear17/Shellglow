@@ -7536,7 +7536,10 @@ msgstr ""
 #: ui/setting-words.slint:109
 msgctxt "SettingWords"
 msgid ""
-"Limits what forwarded graphical programs can do on this computer. Nothing is "
+"Limits what forwarded graphical programs can do on this computer. This is "
+"the default for hosts and folders with no choice of their own: one set to "
+"trusted forwarding, such as a host imported with ForwardX11Trusted yes, "
+"stays trusted unless an organisation enforces this setting. Nothing is "
 "forwarded when the limit cannot be set up."
 msgstr ""
 
