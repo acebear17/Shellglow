@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: GPL-3.0-only
 [workspace]
 resolver = "2"
-members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind", "crates/shellglow-script"]
+members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind", "crates/shellglow-script", "crates/shellglow-editor", "crates/shellglow-editor-ui", "crates/shellglow-editor-demo"]
 exclude = ["probe"]
-default-members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind", "crates/shellglow-script"]
+default-members = ["crates/shellglow-core", "crates/shellglow-ui", "crates/shellglow-mcp", "crates/shellglow-policy", "crates/shellglow-osbind", "crates/shellglow-script", "crates/shellglow-editor", "crates/shellglow-editor-ui", "crates/shellglow-editor-demo"]
 
 [workspace.package]
 version = "0.1.0"
@@ -20,6 +20,8 @@ shellglow-core = { path = "crates/shellglow-core" }
 shellglow-policy = { path = "crates/shellglow-policy" }
 shellglow-mcp = { path = "crates/shellglow-mcp" }
 shellglow-osbind = { path = "crates/shellglow-osbind" }
+shellglow-editor = { path = "crates/shellglow-editor" }
+shellglow-editor-ui = { path = "crates/shellglow-editor-ui" }
 shellglow-script = { path = "crates/shellglow-script" }
 slint = { version = "=1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-software", "accessibility", "unstable-winit-030"] }
 slint-build = "=1.19.1"
@@ -46,6 +48,9 @@ swash = "0.2"
 serialport = { version = "4", default-features = false }
 keyring = { version = "3.6", features = ["windows-native", "async-secret-service", "tokio", "crypto-rust"] }
 regex = "1"
+# The engine inside regex, for what regex doesn't show: searching part of a text that sees what is around it.
+regex-automata = "0.4"
+regex-syntax = "0.8"
 time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset"] }
 sha2 = "0.10"
 hmac = "0.12"
@@ -96,6 +101,13 @@ pgp = { version = "=0.21.1", default-features = false }
 # KeePassXC's browser protocol (ADR 0031): NaCl's crypto_box (X25519 + XSalsa20-Poly1305), pure Rust.
 # Pre-1.0: every update is reviewed by hand.
 crypto_box = { version = "=0.9.1", default-features = false, features = ["alloc", "salsa20"] }
+# The text editor and diff viewer (ADR 0055): a rope for the text, grapheme and display-width rules, and the
+# diff algorithms. Only LF, CR and CRLF end a line (no Unicode line separators), as in the files people edit.
+ropey = { version = "1.6", default-features = false, features = ["simd", "cr_lines"] }
+unicode-segmentation = "1.12"
+unicode-width = "0.2"
+similar = { version = "2", default-features = false, features = ["text", "inline"] }
+proptest = { version = "1", default-features = false, features = ["std"] }
 # Lua automation (ADR 0049): Lua 5.4 built from its source, never a system Lua.
 # Pinned: every update is reviewed by hand.
 mlua = { version = "=0.12.3", default-features = false, features = ["lua54", "vendored", "async", "serialize"] }

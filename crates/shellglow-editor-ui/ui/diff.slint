@@ -1,0 +1,172 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Two texts compared. It shows what a DiffSession says (src/diff_session.rs); both sides scroll as one.
+import { Theme } from "@shellglow/theme.slint";
+import { Icons } from "@shellglow/icons.slint";
+import { IconButton, Label, Icon, Chip, Spinner, Button } from "@shellglow/widgets.slint";
+import { EditorColors } from "colors.slint";
+import { EditorWords } from "words.slint";
+import { EditorBar, EditorApi } from "editor.slint";
+
+export struct DiffMark { hunk: int, y: int }
+export struct DiffSpan { start: float, size: float, kind: int }
+export struct DiffState {
+    old-title: string, new-title: string, unified: bool, busy: bool, identical: bool, degraded: string, note: string, current-result: bool,
+    added: int, removed: int, modified: int, hunks: int, current: int, whitespace: int, ignore-case: bool,
+    ignore-endings: bool, to-old: bool, to-new: bool, cell-h: int, top: float, shown: float, left: float, shown-across: float,
+}
+export struct DiffData { id: string, old-rows: [image], new-rows: [image], state: DiffState, marks: [DiffMark], overview: [DiffSpan] }
+
+export global DiffApi {
+    in property <[DiffData]> diffs;
+    callback key(string, string, bool, bool, bool, bool) -> bool;
+    // The room one side has.
+    callback resized(string, length, length);
+    callback focused(string, bool);
+    // Which side (0 old, 1 new), 0 pressed, 1 let go, 2 moved; x, y, Shift.
+    callback mouse(string, int, int, length, length, bool);
+    callback wheel(string, length, length, bool);
+    callback scroll-to(string, float);
+    callback scroll-across(string, float);
+    // Everything else, by name (DiffSession::act).
+    callback act(string, string, int);
+}
+
+component Side inherits Rectangle {
+    in property <DiffData> data;
+    in property <int> side;
+    in property <string> title;
+    in property <[image]> rows;
+    callback pressed();
+    clip: true;
+    for r[i] in root.rows : Image {
+        x: 0;
+        y: i * root.data.state.cell-h * 1phx;
+        width: r.width * 1phx;
+        height: r.height * 1phx;
+        source: r;
+        image-rendering: pixelated;
+        image-fit: fill;
+    }
+    TouchArea {
+        mouse-cursor: MouseCursor.text;
+        pointer-event(e) => {
+            if (e.kind == PointerEventKind.down) { root.pressed(); }
+            if (e.button == PointerEventButton.left || (e.kind == PointerEventKind.move && self.pressed)) {
+                DiffApi.mouse(root.data.id, root.side, e.kind == PointerEventKind.down ? 0 : e.kind == PointerEventKind.move ? 2 : 1, self.mouse-x, self.mouse-y, e.modifiers.shift);
+            }
+        }
+        scroll-event(e) => { DiffApi.wheel(root.data.id, e.delta-x, e.delta-y, e.modifiers.shift); accept }
+    }
+}
+
+export component DiffView inherits Rectangle {
+    in property <DiffData> data;
+    property <DiffState> s: data.state;
+    function act(what: string, n: int) { DiffApi.act(root.data.id, what, n); }
+    public function take-focus() { keys.focus(); DiffApi.focused(root.data.id, keys.has-focus); }
+    forward-focus: keys;
+    background: EditorColors.ground;
+    clip: true;
+    property <color> ground: EditorColors.ground;
+    property <color> accent: EditorColors.caret;
+    changed ground => { EditorApi.recoloured(); }
+    changed accent => { EditorApi.recoloured(); }
+    // Between the sides, where the arrows are.
+    property <length> lane: s.unified ? 0px : (s.to-old && s.to-new ? 50px : 28px) * Theme.scale;
+    property <length> side-w: max(0px, s.unified ? root.width - 14px : (root.width - 14px - root.lane) / 2);
+
+    VerticalLayout {
+        Rectangle {
+            height: 38px * Theme.scale;
+            background: Theme.panel;
+            clip: true;
+            HorizontalLayout {
+                padding-left: Theme.s2;
+                padding-right: Theme.s2;
+                spacing: Theme.s1;
+                VerticalLayout { alignment: center; IconButton { icon: Icons.up; tip: @tr("Previous change"); enabled: s.hunks > 0; clicked => { act("previous", 0); } } }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.down; tip: @tr("Next change"); enabled: s.hunks > 0; clicked => { act("next", 0); } } }
+                Label {
+                    text: s.busy ? @tr("Comparing…") : s.identical ? @tr("No differences")
+                        : s.current > 0 ? @tr("Change {} of {}", s.current, s.hunks) : @tr("{n} change" | "{n} changes" % s.hunks);
+                    accessible-live-region: polite;
+                }
+                if s.busy : VerticalLayout { alignment: center; Spinner { tone: Theme.soft; } }
+                if s.added + s.removed + s.modified > 0 : HorizontalLayout {
+                    padding-left: Theme.s2;
+                    spacing: Theme.s2;
+                    Label { text: "+" + s.added; color: Theme.good; font-size: Theme.t-small; accessible-label: @tr("{} lines added", s.added); }
+                    Label { text: "−" + s.removed; color: Theme.bad; font-size: Theme.t-small; accessible-label: @tr("{} lines removed", s.removed); }
+                    Label { text: "~" + s.modified; color: Theme.warn; font-size: Theme.t-small; accessible-label: @tr("{} lines changed", s.modified); }
+                }
+                if s.degraded != "" : Label { text: s.degraded == "too-large" ? @tr("Too large to compare line by line") : @tr("Compared roughly, to save time"); color: Theme.warn; font-size: Theme.t-small; }
+                if s.note != "" : Label { text: EditorWords.diff-note(s.note); color: Theme.warn; font-size: Theme.t-small; accessible-live-region: polite; }
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                VerticalLayout { alignment: center; Chip { text: s.whitespace == 1 ? @tr("Ignoring spaces at line ends") : s.whitespace == 2 ? @tr("Ignoring all spaces") : @tr("Ignore spaces"); on: s.whitespace > 0; clicked => { act("whitespace", 0); } } }
+                VerticalLayout { alignment: center; Chip { text: @tr("Ignore capitals"); on: s.ignore-case; clicked => { act("case", 0); } } }
+                VerticalLayout { alignment: center; Chip { text: @tr("Ignore line endings"); on: s.ignore-endings; clicked => { act("endings", 0); } } }
+                VerticalLayout { alignment: center; IconButton { icon: s.unified ? Icons.splitv : Icons.logs; tip: s.unified ? @tr("Side by side") : @tr("As one list"); clicked => { act("unified", 0); keys.focus(); } } }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.copy; tip: @tr("Copy this change"); enabled: s.current > 0 && s.current-result; clicked => { act("copy", 0); } } }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.snippets; tip: @tr("Copy the whole comparison"); enabled: s.hunks > 0 && s.current-result; clicked => { act("copy-all", 0); } } }
+            }
+        }
+        Rectangle {
+            height: Theme.h1;
+            background: Theme.raised;
+            Label { x: Theme.s3; width: root.side-w - 2 * Theme.s3; text: s.unified ? s.old-title + "  →  " + s.new-title : s.old-title; font-size: Theme.t-small; color: Theme.soft; }
+            if !s.unified : Label { x: root.side-w + root.lane + Theme.s3; width: root.side-w - 2 * Theme.s3; text: s.new-title; font-size: Theme.t-small; color: Theme.soft; }
+            Rectangle { y: parent.height - Theme.edge; height: Theme.edge; background: Theme.line; }
+        }
+        area := Rectangle {
+            vertical-stretch: 1;
+            min-height: 60px;
+            clip: true;
+            property <length> tall: max(0px, self.height - (s.shown-across < 0.999 ? 12px : 0px));
+            property <length> side-w: root.side-w;
+            changed side-w => { DiffApi.resized(root.data.id, self.side-w, self.tall); }
+            changed tall => { DiffApi.resized(root.data.id, self.side-w, self.tall); }
+            init => { DiffApi.resized(root.data.id, self.side-w, self.tall); }
+            property <length> dot: 1phx;
+            changed dot => { DiffApi.resized(root.data.id, self.side-w, self.tall); }
+            keys := FocusScope {
+                width: 100%;
+                height: 100%;
+                accessible-role: text-input;
+                accessible-label: @tr("Comparison of {} and {}", s.old-title, s.new-title);
+                key-pressed(e) => {
+                    if (DiffApi.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
+                    reject
+                }
+                changed has-focus => { DiffApi.focused(root.data.id, self.has-focus); }
+            }
+            Side { x: 0; y: 0; width: root.side-w; height: area.tall; data: root.data; side: 0; rows: root.data.old-rows; pressed => { keys.focus(); } }
+            if !s.unified : Side { x: root.side-w + root.lane; y: 0; width: root.side-w; height: area.tall; data: root.data; side: 1; rows: root.data.new-rows; pressed => { keys.focus(); } }
+            if !s.unified : Rectangle {
+                x: root.side-w;
+                y: 0;
+                width: root.lane;
+                height: area.tall;
+                background: Theme.panel;
+                clip: true;
+                for m in root.data.marks : HorizontalLayout {
+                    x: (root.lane - self.preferred-width) / 2;
+                    width: self.preferred-width;
+                    height: max(18px, s.cell-h * 1phx);
+                    y: m.y * 1phx;
+                    if s.to-new : IconButton { size: max(18px, s.cell-h * 1phx); icon: Icons.right; tip: @tr("Put the left side here"); enabled: s.current-result; clicked => { act("to-new", m.hunk); keys.focus(); } }
+                    if s.to-old : IconButton { size: max(18px, s.cell-h * 1phx); icon: Icons.left; tip: @tr("Put the right side here"); enabled: s.current-result; clicked => { act("to-old", m.hunk); keys.focus(); } }
+                }
+            }
+            // Where the changes are, beside the scroll bar.
+            for o in root.data.overview : Rectangle {
+                x: parent.width - 14px;
+                y: o.start * area.tall;
+                width: 3px;
+                height: max(2px, o.size * area.tall);
+                background: o.kind == 0 ? Theme.good : o.kind == 1 ? Theme.bad : Theme.warn;
+            }
+            EditorBar { x: parent.width - 11px; y: 0; width: 11px; height: area.tall; at: s.top; shown: s.shown; moved(p) => { DiffApi.scroll-to(root.data.id, p); } }
+            EditorBar { x: 0; y: parent.height - 12px; width: s.unified ? root.side-w : root.side-w * 2 + root.lane; height: 12px; across: true; at: s.left; shown: s.shown-across; moved(p) => { DiffApi.scroll-across(root.data.id, p); } }
+        }
+    }
+}

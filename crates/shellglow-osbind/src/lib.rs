@@ -8,6 +8,7 @@
 //!   in-memory stand-in for tests. [`SystemBindings`] picks the best one.
 //! - The vault's folder and its files' owner and access ([`vault_folder`], [`access`], [`make_private`]).
 //!   [`claims_folder`]: where the account's processes hold what they write to against each other.
+//! - On Windows, [`copy_access`]: a file that replaces another keeps the other's access list (ADR 0055).
 //! - On Windows, [`ProgramGroup`]: programs that end together, so what a password manager's program starts
 //!   is stopped with it (ADR 0015).
 //! - On Linux and macOS, [`own_session`] (or [`own_session_outliving`]) and [`stop_group`]: the same for a
@@ -31,6 +32,8 @@ mod windows;
 pub use binding::{
     BindingError, BindingKind, BindingSource, MemoryBinding, NoBinding, OneBinding, UserBinding,
 };
+#[cfg(windows)]
+pub use files::copy_access;
 pub use files::{Access, SystemBindings, access, claims_folder, make_private, memory_bytes, vault_folder};
 #[cfg(unix)]
 pub use unix_group::{effective_uid, own_session, own_session_outliving, stop_group};

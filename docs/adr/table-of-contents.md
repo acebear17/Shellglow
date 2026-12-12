@@ -49,3 +49,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0046](0046-system-openssh-transport.md) | An optional transport through the system's OpenSSH client | Accepted |
 | [0049](0049-lua-automation-engine.md) | Lua automation engine | Accepted |
 | [0054](0054-highlighting-profiles.md) | Highlighting profiles a person and an organisation can change | Proposed |
+| [0055](0055-native-text-editor-and-diff-viewer.md) | A native text editor, diff viewer and hex viewer, as crates of their own | Proposed |

@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// The editor's colours, every one worked out from Shellglow's theme, so a new look or a company's own colour
+// reaches the text without anything to change here. docs/editor/theming.md explains the choice of each.
+import { Theme, Look } from "@shellglow/theme.slint";
+
+export global EditorColors {
+    property <bool> l: Theme.look == Look.light;
+    property <bool> c: Theme.look == Look.contrast;
+    property <color> blue: Theme.assist-remark-info;
+
+    // the view
+    out property <color> ground: Theme.ground;
+    out property <color> text: Theme.text;
+    out property <color> gutter-text: c ? Theme.faint : Theme.faint.mix(Theme.ground, 0.85);
+    out property <color> gutter-current: Theme.text;
+    out property <color> current-line: c ? Theme.raised : Theme.hover.mix(Theme.ground, 0.4);
+    out property <color> selection: c ? Theme.accent : Theme.accent.mix(Theme.ground, l ? 0.24 : 0.30);
+    // In high contrast a selection is the accent itself, so its text takes the colour made to be read on it.
+    out property <bool> selection-text-on: c;
+    out property <color> selection-text: Theme.on-accent;
+    out property <color> caret: Theme.accent;
+    out property <color> find: c ? Theme.press : Theme.good.mix(Theme.ground, l ? 0.28 : 0.30);
+    out property <color> find-current: Theme.accent;
+    out property <color> find-current-text: Theme.on-accent;
+    out property <color> bracket: Theme.accent;
+    out property <color> whitespace: c ? Theme.faint : Theme.faint.mix(Theme.ground, 0.55);
+    out property <color> trailing: Theme.bad.mix(Theme.ground, 0.22);
+    out property <color> ruler: c ? Theme.faint : Theme.line;
+    out property <color> error: Theme.bad;
+    out property <color> warning: Theme.warn;
+    out property <color> info: blue;
+
+    // comparing
+    out property <color> added: Theme.good.mix(Theme.ground, c ? 0.22 : 0.14);
+    out property <color> removed: Theme.bad.mix(Theme.ground, c ? 0.22 : 0.14);
+    out property <color> modified: Theme.warn.mix(Theme.ground, c ? 0.20 : 0.12);
+    out property <color> added-strong: Theme.good.mix(Theme.ground, 0.32);
+    out property <color> removed-strong: Theme.bad.mix(Theme.ground, 0.34);
+
+    // tokens, one per kind of shellglow_editor::syntax::TokenKind, in its order
+    property <color> muted: Theme.soft;
+    property <color> teal: Theme.good.mix(blue, 0.5);
+    property <color> orange: Theme.bad.mix(Theme.warn, 0.5);
+    // The accent on the light ground is just short of 4.5 to 1, so it is darkened a little for words.
+    property <color> keyword: l ? Theme.accent.mix(Theme.text, 0.85) : Theme.accent;
+    out property <[color]> tokens: [
+        Theme.text,                         // plain
+        keyword,                       // keyword
+        teal,                               // type
+        blue,                               // function
+        blue.mix(Theme.text, 0.6),          // builtin
+        Theme.good,                         // string
+        teal,                               // escape
+        orange,                             // number
+        orange,                             // constant
+        muted,                              // comment
+        Theme.text.mix(muted, 0.5),         // operator
+        muted,                              // punctuation
+        blue.mix(Theme.text, 0.75),         // variable
+        teal.mix(Theme.text, 0.7),          // property
+        keyword,                       // tag
+        teal.mix(Theme.text, 0.7),          // attribute
+        keyword,                       // heading
+        Theme.text,                         // emphasis
+        blue,                               // link
+        keyword,                       // section
+        orange,                             // regex
+        Theme.bad,                          // error
+        Theme.warn,                         // warning
+        blue,                               // info
+        muted,                              // timestamp
+        Theme.bad,                          // invalid
+    ];
+}

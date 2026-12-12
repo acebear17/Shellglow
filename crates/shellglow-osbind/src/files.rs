@@ -40,6 +40,16 @@ pub fn make_private(path: &Path, folder: bool) -> io::Result<()> {
     return crate::linux::make_private(path, folder);
 }
 
+/// Gives the file `to` the access list of the file `from`, so a file that takes another's place lets in the same
+/// people.
+///
+/// # Errors
+/// When the system refuses.
+#[cfg(windows)]
+pub fn copy_access(from: &Path, to: &Path) -> io::Result<()> {
+    crate::windows::files::copy_access(from, to)
+}
+
 /// The folder of this account's vault (ADR 0020 D1): `%APPDATA%\Shellglow` on Windows; on Linux
 /// `$XDG_DATA_HOME/shellglow` inside the home folder of the effective user, else `~/.local/share/shellglow`.
 /// The home folder comes from the user database, never from `$HOME`.

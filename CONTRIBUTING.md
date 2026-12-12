@@ -94,6 +94,7 @@ The window is in English, European Portuguese, German and French. New words go i
 To add a language, say `es`:
 
 - copy `i18n/shellglow-ui.pot` to `i18n/es/LC_MESSAGES/shellglow-ui.po` and translate every entry;
+- do the same with the editor's words in `crates/shellglow-editor-ui/i18n/`, and add `es` to `LANGUAGES` in its `tests/i18n.rs`;
 - copy `crates/shellglow-ui/help/en/` to `crates/shellglow-ui/help/es/` and translate it, keeping every `{#id}`;
 - add `es` to `LANGUAGES` in `crates/shellglow-ui/src/help.rs` and `crates/shellglow-ui/tests/i18n.rs`, and the folder to the `chapter!` macro;
 - map the setting and the system language to the folder in `language` and `folder_for` (`crates/shellglow-ui/src/ui.rs`);

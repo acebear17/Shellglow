@@ -1,0 +1,1104 @@
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Shellglow VERSION\n"
+"POT-Creation-Date: 2026-12-12 03:41+0000\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+
+#: ui\diff.slint:87
+msgctxt "DiffView"
+msgid "Previous change"
+msgstr ""
+
+#: ui\diff.slint:88
+msgctxt "DiffView"
+msgid "Next change"
+msgstr ""
+
+#: ui\diff.slint:90
+msgctxt "DiffView"
+msgid "Comparing…"
+msgstr ""
+
+#: ui\diff.slint:90
+msgctxt "DiffView"
+msgid "No differences"
+msgstr ""
+
+#: ui\diff.slint:91
+msgctxt "DiffView"
+msgid "Change {} of {}"
+msgstr ""
+
+#: ui\diff.slint:91
+msgctxt "DiffView"
+msgid "{n} change"
+msgid_plural "{n} changes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\diff.slint:98
+msgctxt "DiffView"
+msgid "{} lines added"
+msgstr ""
+
+#: ui\diff.slint:99
+msgctxt "DiffView"
+msgid "{} lines removed"
+msgstr ""
+
+#: ui\diff.slint:100
+msgctxt "DiffView"
+msgid "{} lines changed"
+msgstr ""
+
+#: ui\diff.slint:102
+msgctxt "DiffView"
+msgid "Too large to compare line by line"
+msgstr ""
+
+#: ui\diff.slint:102
+msgctxt "DiffView"
+msgid "Compared roughly, to save time"
+msgstr ""
+
+#: ui\diff.slint:105
+msgctxt "DiffView"
+msgid "Ignoring spaces at line ends"
+msgstr ""
+
+#: ui\diff.slint:105
+msgctxt "DiffView"
+msgid "Ignoring all spaces"
+msgstr ""
+
+#: ui\diff.slint:105
+msgctxt "DiffView"
+msgid "Ignore spaces"
+msgstr ""
+
+#: ui\diff.slint:106
+msgctxt "DiffView"
+msgid "Ignore capitals"
+msgstr ""
+
+#: ui\diff.slint:107
+msgctxt "DiffView"
+msgid "Ignore line endings"
+msgstr ""
+
+#: ui\diff.slint:108
+msgctxt "DiffView"
+msgid "Side by side"
+msgstr ""
+
+#: ui\diff.slint:108
+msgctxt "DiffView"
+msgid "As one list"
+msgstr ""
+
+#: ui\diff.slint:109
+msgctxt "DiffView"
+msgid "Copy this change"
+msgstr ""
+
+#: ui\diff.slint:110
+msgctxt "DiffView"
+msgid "Copy the whole comparison"
+msgstr ""
+
+#: ui\diff.slint:135
+msgctxt "DiffView"
+msgid "Comparison of {} and {}"
+msgstr ""
+
+#: ui\diff.slint:156
+msgctxt "DiffView"
+msgid "Put the left side here"
+msgstr ""
+
+#: ui\diff.slint:157
+msgctxt "DiffView"
+msgid "Put the right side here"
+msgstr ""
+
+#: ui\editor.slint:147
+msgctxt "FindBar"
+msgid "Hide replacing"
+msgstr ""
+
+#: ui\editor.slint:147 ui\editor.slint:214
+msgctxt "FindBar"
+msgid "Replace"
+msgstr ""
+
+#: ui\editor.slint:156
+msgctxt "FindBar"
+msgid "Find"
+msgstr ""
+
+#: ui\editor.slint:173
+msgctxt "FindBar"
+msgid "Tell capitals from small letters"
+msgstr ""
+
+#: ui\editor.slint:174
+msgctxt "FindBar"
+msgid "Whole words only"
+msgstr ""
+
+#: ui\editor.slint:175
+msgctxt "FindBar"
+msgid "Regular expression"
+msgstr ""
+
+#: ui\editor.slint:176
+msgctxt "FindBar"
+msgid "Only in what is selected"
+msgstr ""
+
+#: ui\editor.slint:182
+msgctxt "FindBar"
+msgid "Looking…"
+msgstr ""
+
+#: ui\editor.slint:182
+msgctxt "FindBar"
+msgid "No matches"
+msgstr ""
+
+#: ui\editor.slint:183
+msgctxt "FindBar"
+msgid "{} of more than {}"
+msgstr ""
+
+#: ui\editor.slint:183
+msgctxt "FindBar"
+msgid "{} of {}"
+msgstr ""
+
+#: ui\editor.slint:186
+msgctxt "FindBar"
+msgid "Previous match"
+msgstr ""
+
+#: ui\editor.slint:187
+msgctxt "FindBar"
+msgid "Next match"
+msgstr ""
+
+#: ui\editor.slint:188
+msgctxt "FindBar"
+msgid "List all matches"
+msgstr ""
+
+#: ui\editor.slint:189
+msgctxt "FindBar"
+msgid "Close"
+msgstr ""
+
+#: ui\editor.slint:200
+msgctxt "FindBar"
+msgid "Replace with"
+msgstr ""
+
+#: ui\editor.slint:216
+msgctxt "FindBar"
+msgid "Stop"
+msgstr ""
+
+#: ui\editor.slint:216
+msgctxt "FindBar"
+msgid "Replace all"
+msgstr ""
+
+#: ui\editor.slint:260
+msgctxt "PickCard"
+msgid "Line, or line:column. Up to {}"
+msgstr ""
+
+#: ui\editor.slint:260
+msgctxt "PickCard"
+msgid "Type to narrow the list"
+msgstr ""
+
+#: ui\editor.slint:273
+msgctxt "PickCard"
+msgid "Nothing by that name"
+msgstr ""
+
+#: ui\editor.slint:336
+msgctxt "Panel"
+msgid "Output"
+msgstr ""
+
+#: ui\editor.slint:336
+msgctxt "Panel"
+msgid "Problems"
+msgstr ""
+
+#: ui\editor.slint:336
+msgctxt "Panel"
+msgid "Matches"
+msgstr ""
+
+#: ui\editor.slint:336
+msgctxt "Panel"
+msgid "Details"
+msgstr ""
+
+#: ui\editor.slint:349
+msgctxt "Panel"
+msgid "and {} more"
+msgstr ""
+
+#: ui\editor.slint:357
+msgctxt "Panel"
+msgid "Errors"
+msgstr ""
+
+#: ui\editor.slint:358
+msgctxt "Panel"
+msgid "Warnings"
+msgstr ""
+
+#: ui\editor.slint:359
+msgctxt "Panel"
+msgid "Notes"
+msgstr ""
+
+#: ui\editor.slint:360
+msgctxt "Panel"
+msgid "Hints"
+msgstr ""
+
+#: ui\editor.slint:362
+msgctxt "Panel"
+msgid "Find in the output"
+msgstr ""
+
+#: ui\editor.slint:363
+msgctxt "Panel"
+msgid "Clear"
+msgstr ""
+
+#: ui\editor.slint:364
+msgctxt "Panel"
+msgid "Copy all"
+msgstr ""
+
+#: ui\editor.slint:365
+msgctxt "Panel"
+msgid "Hide the panel"
+msgstr ""
+
+#: ui\editor.slint:372
+msgctxt "Panel"
+msgid "No output with that in it"
+msgstr ""
+
+#: ui\editor.slint:372
+msgctxt "Panel"
+msgid "No output"
+msgstr ""
+
+#: ui\editor.slint:372
+msgctxt "Panel"
+msgid "No problems found"
+msgstr ""
+
+#: ui\editor.slint:372
+msgctxt "Panel"
+msgid "No matches"
+msgstr ""
+
+#: ui\editor.slint:427
+msgctxt "StatusBar"
+msgid "Line {}, column {}"
+msgstr ""
+
+#: ui\editor.slint:428
+msgctxt "StatusBar"
+msgid "{} cursors"
+msgstr ""
+
+#: ui\editor.slint:429
+msgctxt "StatusBar"
+msgid "{} characters on {} lines selected"
+msgstr ""
+
+#: ui\editor.slint:429
+msgctxt "StatusBar"
+msgid "{} selected"
+msgstr ""
+
+#: ui\editor.slint:437
+msgctxt "StatusBar"
+msgid "Unsaved"
+msgstr ""
+
+#: ui\editor.slint:438
+msgctxt "StatusBar"
+msgid "Following"
+msgstr ""
+
+#: ui\editor.slint:439
+msgctxt "StatusBar"
+msgid "Tab moves on"
+msgstr ""
+
+#: ui\editor.slint:442
+msgctxt "StatusBar"
+msgid "Problems"
+msgstr ""
+
+#: ui\editor.slint:444 ui\editor.slint:445
+msgctxt "StatusBar"
+msgid "{n} error"
+msgid_plural "{n} errors"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\editor.slint:444 ui\editor.slint:446
+msgctxt "StatusBar"
+msgid "{n} warning"
+msgid_plural "{n} warnings"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\editor.slint:446
+msgctxt "StatusBar"
+msgid "{n} note"
+msgid_plural "{n} notes"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\editor.slint:449
+msgctxt "StatusBar"
+msgid "Reset the text size"
+msgstr ""
+
+#: ui\editor.slint:450
+msgctxt "StatusBar"
+msgid "{} spaces"
+msgstr ""
+
+#: ui\editor.slint:450
+msgctxt "StatusBar"
+msgid "Tabs, {} wide"
+msgstr ""
+
+#: ui\editor.slint:450
+msgctxt "StatusBar"
+msgid "Indentation"
+msgstr ""
+
+#: ui\editor.slint:451
+msgctxt "StatusBar"
+msgid "{} with a mark"
+msgstr ""
+
+#: ui\editor.slint:451
+msgctxt "StatusBar"
+msgid "Encoding"
+msgstr ""
+
+#: ui\editor.slint:452
+msgctxt "StatusBar"
+msgid "Mixed"
+msgstr ""
+
+#: ui\editor.slint:452
+msgctxt "StatusBar"
+msgid "Line endings"
+msgstr ""
+
+#: ui\editor.slint:453
+msgctxt "StatusBar"
+msgid "Language"
+msgstr ""
+
+#: ui\editor.slint:518
+msgctxt "EditorView"
+msgid "Dismiss"
+msgstr ""
+
+#: ui\editor.slint:662
+msgctxt "EditorView"
+msgid "Suggestions"
+msgstr ""
+
+#: ui\editor.slint:733
+msgctxt "EditorView"
+msgid "Save your changes to {}?"
+msgstr ""
+
+#: ui\editor.slint:737
+msgctxt "EditorView"
+msgid "They are lost if you don't."
+msgstr ""
+
+#: ui\editor.slint:741
+msgctxt "EditorView"
+msgid "Cancel"
+msgstr ""
+
+#: ui\editor.slint:742
+msgctxt "EditorView"
+msgid "Don't save"
+msgstr ""
+
+#: ui\editor.slint:743
+msgctxt "EditorView"
+msgid "Save"
+msgstr ""
+
+#: ui\hex.slint:55
+msgctxt "HexView"
+msgid "Bytes or \"text\""
+msgstr ""
+
+#: ui\hex.slint:63
+msgctxt "HexView"
+msgid "Go to place"
+msgstr ""
+
+#: ui\hex.slint:95
+msgctxt "HexView"
+msgid "Bytes of {}"
+msgstr ""
+
+#: ui\hex.slint:96
+msgctxt "HexView"
+msgid "From place {}"
+msgstr ""
+
+#: ui\words.slint:9
+msgctxt "EditorWords"
+msgid "New"
+msgstr ""
+
+#: ui\words.slint:9
+msgctxt "EditorWords"
+msgid "Open"
+msgstr ""
+
+#: ui\words.slint:9 ui\words.slint:109
+msgctxt "EditorWords"
+msgid "Save"
+msgstr ""
+
+#: ui\words.slint:10 ui\words.slint:110
+msgctxt "EditorWords"
+msgid "Save as"
+msgstr ""
+
+#: ui\words.slint:10 ui\words.slint:109
+msgctxt "EditorWords"
+msgid "Read again"
+msgstr ""
+
+#: ui\words.slint:11
+msgctxt "EditorWords"
+msgid "Undo"
+msgstr ""
+
+#: ui\words.slint:11
+msgctxt "EditorWords"
+msgid "Redo"
+msgstr ""
+
+#: ui\words.slint:11
+msgctxt "EditorWords"
+msgid "Find"
+msgstr ""
+
+#: ui\words.slint:12
+msgctxt "EditorWords"
+msgid "Replace"
+msgstr ""
+
+#: ui\words.slint:12 ui\words.slint:119
+msgctxt "EditorWords"
+msgid "Go to line"
+msgstr ""
+
+#: ui\words.slint:13
+msgctxt "EditorWords"
+msgid "Wrap long lines"
+msgstr ""
+
+#: ui\words.slint:13
+msgctxt "EditorWords"
+msgid "Tidy up the layout"
+msgstr ""
+
+#: ui\words.slint:14 ui\words.slint:117 ui\words.slint:133
+msgctxt "EditorWords"
+msgid "Language"
+msgstr ""
+
+#: ui\words.slint:14 ui\words.slint:117 ui\words.slint:134
+msgctxt "EditorWords"
+msgid "Encoding"
+msgstr ""
+
+#: ui\words.slint:15 ui\words.slint:118
+msgctxt "EditorWords"
+msgid "Line endings"
+msgstr ""
+
+#: ui\words.slint:15
+msgctxt "EditorWords"
+msgid "Close"
+msgstr ""
+
+#: ui\words.slint:16
+msgctxt "EditorWords"
+msgid "Cut"
+msgstr ""
+
+#: ui\words.slint:16
+msgctxt "EditorWords"
+msgid "Copy"
+msgstr ""
+
+#: ui\words.slint:16
+msgctxt "EditorWords"
+msgid "Paste"
+msgstr ""
+
+#: ui\words.slint:17
+msgctxt "EditorWords"
+msgid "Select all"
+msgstr ""
+
+#: ui\words.slint:17
+msgctxt "EditorWords"
+msgid "Go to definition"
+msgstr ""
+
+#: ui\words.slint:18
+msgctxt "EditorWords"
+msgid "Comment or uncomment"
+msgstr ""
+
+#: ui\words.slint:22
+msgctxt "EditorWords"
+msgid "Select line"
+msgstr ""
+
+#: ui\words.slint:22
+msgctxt "EditorWords"
+msgid "Select word"
+msgstr ""
+
+#: ui\words.slint:23
+msgctxt "EditorWords"
+msgid "Select the next one like it"
+msgstr ""
+
+#: ui\words.slint:24
+msgctxt "EditorWords"
+msgid "Select all like it"
+msgstr ""
+
+#: ui\words.slint:25
+msgctxt "EditorWords"
+msgid "Add a cursor above"
+msgstr ""
+
+#: ui\words.slint:25
+msgctxt "EditorWords"
+msgid "Add a cursor below"
+msgstr ""
+
+#: ui\words.slint:26
+msgctxt "EditorWords"
+msgid "Duplicate line"
+msgstr ""
+
+#: ui\words.slint:26
+msgctxt "EditorWords"
+msgid "Delete line"
+msgstr ""
+
+#: ui\words.slint:27
+msgctxt "EditorWords"
+msgid "Move line up"
+msgstr ""
+
+#: ui\words.slint:27
+msgctxt "EditorWords"
+msgid "Move line down"
+msgstr ""
+
+#: ui\words.slint:28
+msgctxt "EditorWords"
+msgid "Comment"
+msgstr ""
+
+#: ui\words.slint:28
+msgctxt "EditorWords"
+msgid "Uncomment"
+msgstr ""
+
+#: ui\words.slint:29
+msgctxt "EditorWords"
+msgid "Indent"
+msgstr ""
+
+#: ui\words.slint:29
+msgctxt "EditorWords"
+msgid "Outdent"
+msgstr ""
+
+#: ui\words.slint:30 ui\words.slint:128
+msgctxt "EditorWords"
+msgid "Turn tabs into spaces"
+msgstr ""
+
+#: ui\words.slint:30 ui\words.slint:128
+msgctxt "EditorWords"
+msgid "Turn spaces into tabs"
+msgstr ""
+
+#: ui\words.slint:31
+msgctxt "EditorWords"
+msgid "Remove spaces at line ends"
+msgstr ""
+
+#: ui\words.slint:32
+msgctxt "EditorWords"
+msgid "Go to the matching bracket"
+msgstr ""
+
+#: ui\words.slint:33
+msgctxt "EditorWords"
+msgid "Next match"
+msgstr ""
+
+#: ui\words.slint:33
+msgctxt "EditorWords"
+msgid "Previous match"
+msgstr ""
+
+#: ui\words.slint:37
+msgctxt "EditorWords"
+msgid "Show spaces and tabs"
+msgstr ""
+
+#: ui\words.slint:38
+msgctxt "EditorWords"
+msgid "Fold"
+msgstr ""
+
+#: ui\words.slint:38
+msgctxt "EditorWords"
+msgid "Unfold"
+msgstr ""
+
+#: ui\words.slint:39
+msgctxt "EditorWords"
+msgid "Fold all"
+msgstr ""
+
+#: ui\words.slint:39
+msgctxt "EditorWords"
+msgid "Unfold all"
+msgstr ""
+
+#: ui\words.slint:40
+msgctxt "EditorWords"
+msgid "Show suggestions"
+msgstr ""
+
+#: ui\words.slint:40
+msgctxt "EditorWords"
+msgid "Show parameters"
+msgstr ""
+
+#: ui\words.slint:41
+msgctxt "EditorWords"
+msgid "Next problem"
+msgstr ""
+
+#: ui\words.slint:41
+msgctxt "EditorWords"
+msgid "Previous problem"
+msgstr ""
+
+#: ui\words.slint:42
+msgctxt "EditorWords"
+msgid "Larger text"
+msgstr ""
+
+#: ui\words.slint:42
+msgctxt "EditorWords"
+msgid "Smaller text"
+msgstr ""
+
+#: ui\words.slint:43
+msgctxt "EditorWords"
+msgid "Normal text size"
+msgstr ""
+
+#: ui\words.slint:43
+msgctxt "EditorWords"
+msgid "Show or hide the panel"
+msgstr ""
+
+#: ui\words.slint:44
+msgctxt "EditorWords"
+msgid "Show information"
+msgstr ""
+
+#: ui\words.slint:44
+msgctxt "EditorWords"
+msgid "Tab moves between controls"
+msgstr ""
+
+#: ui\words.slint:49
+msgctxt "EditorWords"
+msgid "Plain text"
+msgstr ""
+
+#: ui\words.slint:49
+msgctxt "EditorWords"
+msgid "systemd unit"
+msgstr ""
+
+#: ui\words.slint:49
+msgctxt "EditorWords"
+msgid "Git settings"
+msgstr ""
+
+#: ui\words.slint:50
+msgctxt "EditorWords"
+msgid "nginx settings"
+msgstr ""
+
+#: ui\words.slint:50
+msgctxt "EditorWords"
+msgid "Apache settings"
+msgstr ""
+
+#: ui\words.slint:51
+msgctxt "EditorWords"
+msgid "OpenSSH settings"
+msgstr ""
+
+#: ui\words.slint:51
+msgctxt "EditorWords"
+msgid "Log file"
+msgstr ""
+
+#: ui\words.slint:55
+msgctxt "EditorWords"
+msgid "Nothing opens this {}"
+msgstr ""
+
+#: ui\words.slint:56
+msgctxt "EditorWords"
+msgid "Nothing closes this {}"
+msgstr ""
+
+#: ui\words.slint:60
+msgctxt "EditorWords"
+msgid "This is too long to search for."
+msgstr ""
+
+#: ui\words.slint:61
+msgctxt "EditorWords"
+msgid "This regular expression is too complex to search with."
+msgstr ""
+
+#: ui\words.slint:62
+msgctxt "EditorWords"
+msgid "This isn't a valid regular expression. {}"
+msgstr ""
+
+#: ui\words.slint:65
+msgctxt "EditorWords"
+msgid "Not copied: a patch can't hold lines that end the old Mac way."
+msgstr ""
+
+#: ui\words.slint:66
+msgctxt "EditorWords"
+msgid "Not copied: the clipboard can't be used now."
+msgstr ""
+
+#: ui\words.slint:67
+msgctxt "EditorWords"
+msgid "The comparison could not be made."
+msgstr ""
+
+#: ui\words.slint:81
+msgctxt "EditorWords"
+msgid "This file was changed somewhere else since it was opened."
+msgstr ""
+
+#: ui\words.slint:82
+msgctxt "EditorWords"
+msgid "This file was changed somewhere else, and you have unsaved changes here."
+msgstr ""
+
+#: ui\words.slint:83
+msgctxt "EditorWords"
+msgid "This file is no longer there. What you see is kept only here."
+msgstr ""
+
+#: ui\words.slint:84
+msgctxt "EditorWords"
+msgid "Not saved: the file was changed somewhere else since it was opened."
+msgstr ""
+
+#: ui\words.slint:85
+msgctxt "EditorWords"
+msgid "Not saved: the file can't be written to."
+msgstr ""
+
+#: ui\words.slint:86
+msgctxt "EditorWords"
+msgid ""
+"Some characters can't be written in this encoding, so nothing was changed. {}"
+msgstr ""
+
+#: ui\words.slint:87
+msgctxt "EditorWords"
+msgid ""
+"This file isn't valid in its encoding. Replacement characters stand for what "
+"could not be read, so it can't be edited."
+msgstr ""
+
+#: ui\words.slint:88
+msgctxt "EditorWords"
+msgid "This file doesn't look like text."
+msgstr ""
+
+#: ui\words.slint:89
+msgctxt "EditorWords"
+msgid "This file is too large to open as text ({})."
+msgstr ""
+
+#: ui\words.slint:90
+msgctxt "EditorWords"
+msgid "The file isn't there."
+msgstr ""
+
+#: ui\words.slint:91
+msgctxt "EditorWords"
+msgid "You aren't allowed to do that with this file."
+msgstr ""
+
+#: ui\words.slint:92
+msgctxt "EditorWords"
+msgid "This place can't do that."
+msgstr ""
+
+#: ui\words.slint:93
+msgctxt "EditorWords"
+msgid "That didn't work. {}"
+msgstr ""
+
+#: ui\words.slint:94
+msgctxt "EditorWords"
+msgid "This is a large file, so colours, wrapping and suggestions are off."
+msgstr ""
+
+#: ui\words.slint:95
+msgctxt "EditorWords"
+msgid "This file is too large to edit here. You can read and search it."
+msgstr ""
+
+#: ui\words.slint:96
+msgctxt "EditorWords"
+msgid "Reading the file again drops your unsaved changes."
+msgstr ""
+
+#: ui\words.slint:97
+msgctxt "EditorWords"
+msgid "This can't be changed: it is open for reading only."
+msgstr ""
+
+#: ui\words.slint:98
+msgctxt "EditorWords"
+msgid "Replacements made: {}"
+msgstr ""
+
+#: ui\words.slint:99
+msgctxt "EditorWords"
+msgid "More than {} matches, so nothing was replaced. Narrow the search down."
+msgstr ""
+
+#: ui\words.slint:100
+msgctxt "EditorWords"
+msgid "The replacements are too long, so nothing was replaced."
+msgstr ""
+
+#: ui\words.slint:101
+msgctxt "EditorWords"
+msgid "Nothing was replaced: the text changed meanwhile. Start again."
+msgstr ""
+
+#: ui\words.slint:102
+msgctxt "EditorWords"
+msgid "Nothing was copied: the clipboard can't be used now. {}"
+msgstr ""
+
+#: ui\words.slint:103
+msgctxt "EditorWords"
+msgid "No definition found."
+msgstr ""
+
+#: ui\words.slint:104
+msgctxt "EditorWords"
+msgid "Nothing here knows how to lay out this language."
+msgstr ""
+
+#: ui\words.slint:105
+msgctxt "EditorWords"
+msgid "This log has grown too large to follow any further."
+msgstr ""
+
+#: ui\words.slint:109
+msgctxt "EditorWords"
+msgid "Overwrite"
+msgstr ""
+
+#: ui\words.slint:110
+msgctxt "EditorWords"
+msgid "Try again"
+msgstr ""
+
+#: ui\words.slint:110
+msgctxt "EditorWords"
+msgid "Choose an encoding"
+msgstr ""
+
+#: ui\words.slint:111
+msgctxt "EditorWords"
+msgid "Show its bytes"
+msgstr ""
+
+#: ui\words.slint:111
+msgctxt "EditorWords"
+msgid "Show as text"
+msgstr ""
+
+#: ui\words.slint:114
+msgctxt "EditorWords"
+msgid "Preview only"
+msgstr ""
+
+#: ui\words.slint:114
+msgctxt "EditorWords"
+msgid "Too large to edit"
+msgstr ""
+
+#: ui\words.slint:114
+msgctxt "EditorWords"
+msgid "Read-only"
+msgstr ""
+
+#: ui\words.slint:118
+msgctxt "EditorWords"
+msgid "Indentation"
+msgstr ""
+
+#: ui\words.slint:123
+msgctxt "EditorWords"
+msgid "Read the file again as this"
+msgstr ""
+
+#: ui\words.slint:124
+msgctxt "EditorWords"
+msgid "Save as this"
+msgstr ""
+
+#: ui\words.slint:125
+msgctxt "EditorWords"
+msgid "Save as this, with a byte order mark"
+msgstr ""
+
+#: ui\words.slint:126
+msgctxt "EditorWords"
+msgid "Linux, macOS"
+msgstr ""
+
+#: ui\words.slint:126
+msgctxt "EditorWords"
+msgid "Windows"
+msgstr ""
+
+#: ui\words.slint:126
+msgctxt "EditorWords"
+msgid "Old Mac files"
+msgstr ""
+
+#: ui\words.slint:127
+msgctxt "EditorWords"
+msgid "Spaces, {} wide"
+msgstr ""
+
+#: ui\words.slint:127
+msgctxt "EditorWords"
+msgid "Tabs, {} wide"
+msgstr ""
+
+#: ui\words.slint:132
+msgctxt "EditorWords"
+msgid "Name"
+msgstr ""
+
+#: ui\words.slint:132
+msgctxt "EditorWords"
+msgid "Place"
+msgstr ""
+
+#: ui\words.slint:132
+msgctxt "EditorWords"
+msgid "Size"
+msgstr ""
+
+#: ui\words.slint:133
+msgctxt "EditorWords"
+msgid "Lines"
+msgstr ""
+
+#: ui\words.slint:133
+msgctxt "EditorWords"
+msgid "Characters"
+msgstr ""
+
+#: ui\words.slint:134
+msgctxt "EditorWords"
+msgid "Sensitive: no recovery copy is kept"
+msgstr ""
+
+#: ui\words.slint:138
+msgctxt "EditorWords"
+msgid "Not found from here on."
+msgstr ""
+
+#: ui\words.slint:139
+msgctxt "EditorWords"
+msgid "Type bytes as hexadecimal (de ad be ef), or text in quotes."
+msgstr ""
+
+#: ui\words.slint:140
+msgctxt "EditorWords"
+msgid "Type a place as hexadecimal (1f40), or decimal after # (#8000)."
+msgstr ""
+
+#: ui\words.slint:141
+msgctxt "EditorWords"
+msgid "These bytes could not be read. {}"
+msgstr ""
