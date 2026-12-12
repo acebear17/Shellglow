@@ -153,6 +153,7 @@ impl Core {
         let warn = |text: String| self.tell(Tell::Toast(Toast::Warning(text)));
         match keep(&self.transfers, &self.profile, self.me.clone()) {
             Ok(report) => {
+                self.follow_unsaved();
                 for problem in &report.problems {
                     crate::crash::note(&format!("transfers: {problem}"));
                 }
@@ -166,6 +167,29 @@ impl Core {
                 &[&words::error(&e)],
             )),
         }
+    }
+
+    /// Tells the person once when changes to the queue can't be written down, and once when they are.
+    fn follow_unsaved(&self) {
+        let Some(mut unsaved) = self.transfers.watch_unsaved() else { return };
+        let me = self.me.clone();
+        self.runtime.spawn(async move {
+            let mut told = false;
+            loop {
+                let why = unsaved.borrow_and_update().clone();
+                if why.is_some() != told {
+                    told = why.is_some();
+                    let Some(core) = me.upgrade() else { return };
+                    if let Some(why) = why {
+                        crate::crash::note(&format!("transfers: changes wait to be saved: {why}"));
+                    }
+                    core.tell(Tell::TransfersUnsaved(told));
+                }
+                if unsaved.changed().await.is_err() {
+                    return;
+                }
+            }
+        });
     }
 
     /// A server's files with policy before every change. A saved host can be found again after a restart.

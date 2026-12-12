@@ -57,7 +57,11 @@ impl Core {
     // ---- saved things ----
 
     /// Save a host after checking it.
-    pub fn save_host(&self, mut h: Host) -> Result<Id> {
+    pub fn save_host(&self, h: Host) -> Result<Id> {
+        self.save_host_undoable(h).map(|(id, _)| id)
+    }
+    /// [`Core::save_host`], with the change to undo; `None` when it was saved like that already.
+    pub fn save_host_undoable(&self, mut h: Host) -> Result<(Id, Option<u64>)> {
         refuse_managed(&h.id, h.group.as_deref())?;
         if let Some((field, why)) = hosts::validate(&h).first() {
             return Err(Error::Invalid(format!("{field}: {why}")));
@@ -73,9 +77,9 @@ impl Core {
             h.label = h.address.clone();
         }
         let label = format!("Saved {}", h.label);
-        let id = self.store.put_all(&[h], &label)?.into_iter().next().unwrap_or_default();
+        let (ids, change) = self.store.batch_undoable(&label, |b| b.put_all(&[h]))?;
         self.tell(Event::Saved);
-        Ok(id)
+        Ok((ids.into_iter().next().unwrap_or_default(), change))
     }
     /// A host goes into a group (`None`: the top level). Only its group is written: nothing else is checked
     /// again and a password typed for it stays. Returns the change to undo, `None` when it was there already.
@@ -88,8 +92,7 @@ impl Core {
         }
         h.group = group.map(str::to_string);
         let label = format!("Moved {}", h.label);
-        self.store.put_all(&[h], &label)?;
-        let change = self.store.newest_change();
+        let (_, change) = self.store.batch_undoable(&label, |b| b.put_all(&[h]))?;
         self.tell(Event::Saved);
         Ok(change)
     }
@@ -119,15 +122,20 @@ impl Core {
         }
         self.save_host(h)
     }
-    pub fn remove_hosts(&self, ids: &[Id]) -> Result<()> {
+    /// Returns the change to undo.
+    pub fn remove_hosts(&self, ids: &[Id]) -> Result<Option<u64>> {
         if ids.iter().any(|id| crate::managed::is_managed(id)) {
             return Err(managed_denied());
         }
-        self.store.remove::<Host>(ids, "Removed hosts")?;
+        let change = self.store.remove::<Host>(ids, "Removed hosts")?;
         self.tell(Event::Saved);
-        Ok(())
+        Ok(change)
     }
     pub fn save_group(&self, g: Group) -> Result<Id> {
+        self.save_group_undoable(g).map(|(id, _)| id)
+    }
+    /// [`Core::save_group`], with the change to undo; `None` when it was saved like that already.
+    pub fn save_group_undoable(&self, g: Group) -> Result<(Id, Option<u64>)> {
         refuse_managed(&g.id, g.parent.as_deref())?;
         if g.name.trim().is_empty() {
             return Err(Error::Invalid("a group needs a name".into()));
@@ -136,9 +144,9 @@ impl Core {
         if !g.id.is_empty() && hosts::would_loop(&g.id, g.parent.as_deref(), &self.groups()) {
             return Err(Error::Invalid("a group can't be inside itself".into()));
         }
-        let id = self.store.put_all(&[g], "Saved a group")?.into_iter().next().unwrap_or_default();
+        let (ids, change) = self.store.batch_undoable("Saved a group", |b| b.put_all(&[g]))?;
         self.tell(Event::Saved);
-        Ok(id)
+        Ok((ids.into_iter().next().unwrap_or_default(), change))
     }
     /// Remove a group; what was in it moves up.
     pub fn remove_group(&self, id: &str) -> Result<()> {
@@ -258,7 +266,7 @@ impl Core {
     }
     /// Read a file made by another program (or by us) and add what is in it.
     pub fn import(&self, path: &Path) -> Result<crate::import::MergeReport> {
-        self.add_import(self.read_import(path)?.found)
+        self.add_import(self.read_import(path)?.found).map(|(report, _)| report)
     }
     /// What a file holds, before anything is added.
     pub fn read_import(&self, path: &Path) -> Result<Preview> {
@@ -318,11 +326,15 @@ impl Core {
             found,
         })
     }
-    pub fn add_import(&self, new: crate::import::Imported) -> Result<crate::import::MergeReport> {
+    /// Returns what was added, and the change to undo.
+    pub fn add_import(
+        &self,
+        new: crate::import::Imported,
+    ) -> Result<(crate::import::MergeReport, Option<u64>)> {
         let mut all = self.bundle()?;
         let report = crate::import::merge(&mut all, crate::import::vet(new));
         // One step: a failure halfway leaves things as they were, and undoing takes all of it back.
-        self.store.batch("Imported hosts", |b| {
+        let (_, change) = self.store.batch_undoable("Imported hosts", |b| {
             b.put_all(&all.groups)?;
             b.put_all(&all.identities)?;
             b.put_all(&all.keys)?;
@@ -333,7 +345,7 @@ impl Core {
             b.put_all(&all.hosts)
         })?;
         self.tell(Event::Saved);
-        Ok(report)
+        Ok((report, change))
     }
     pub fn export(&self, path: &Path, strip: export::Strip) -> Result<()> {
         let mut b = self.bundle()?;

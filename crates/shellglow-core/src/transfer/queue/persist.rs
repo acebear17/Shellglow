@@ -23,6 +23,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
+use tokio::sync::watch;
 
 /// The newest layout of the file this build writes.
 const VERSION: i32 = 1;
@@ -264,7 +265,8 @@ pub struct QueueStore {
     tx: Mutex<Option<Sender<Op>>>,
     /// For reading, beside the writing thread's own connection.
     db: Mutex<Connection>,
-    problem: Arc<Mutex<Option<String>>>,
+    /// Why changes are waiting to be written, if any are.
+    problem: Arc<watch::Sender<Option<String>>>,
     /// Says when the writing thread has written everything and let go of the file.
     done: Mutex<Option<Receiver<()>>>,
 }
@@ -305,7 +307,7 @@ impl QueueStore {
         migrate(&mut reader)?;
         let writer = Writer { path: path.to_path_buf(), db: None };
         let (tx, rx) = channel();
-        let problem = Arc::new(Mutex::new(None));
+        let problem = Arc::new(watch::Sender::new(None));
         let told = problem.clone();
         let (finished, done) = channel();
         std::thread::Builder::new().name("transfer-queue-store".into()).spawn(move || {
@@ -323,26 +325,42 @@ impl QueueStore {
         }
     }
 
-    /// Writes what is left and lets go of the file. Waited for a moment only, and never by joining the thread:
-    /// when a process ends, Windows stops its other threads first, and this may run after that.
+    /// Writes what is left and lets go of the file; [`QueueStore::problem`] then says what couldn't be. Waited for
+    /// a moment only, and never by joining the thread: when a process ends, Windows stops its other threads first,
+    /// and this may run after that.
     pub(super) fn close(&self) {
         drop(self.tx.lock().unwrap_or_else(PoisonError::into_inner).take());
         if let Some(done) = self.done.lock().unwrap_or_else(PoisonError::into_inner).take() {
-            let _ = done.recv_timeout(Duration::from_secs(2));
+            // Once written, or given up, the writing thread has said how it went.
+            if matches!(done.recv_timeout(Duration::from_secs(2)), Err(RecvTimeoutError::Timeout)) {
+                self.problem.send_if_modified(|p| {
+                    let fresh = p.is_none();
+                    p.get_or_insert_with(|| "writing the last changes took too long".into());
+                    fresh
+                });
+            }
         }
     }
 
     /// Why changes are waiting to be written, if any are. The queue itself goes on meanwhile, and they are tried
     /// again until they are on disk.
     pub fn problem(&self) -> Option<String> {
-        self.problem.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.problem.borrow().clone()
+    }
+    /// Follows [`QueueStore::problem`].
+    pub(super) fn watch_problem(&self) -> watch::Receiver<Option<String>> {
+        self.problem.subscribe()
     }
 
-    /// Waits until everything asked for so far is on disk.
-    pub fn flush(&self) {
+    /// Waits until everything asked for so far was written, or tried.
+    ///
+    /// # Errors
+    /// When some of it is still waiting to be written. It is tried again by itself.
+    pub fn flush(&self) -> Result<()> {
         let (tx, rx) = channel();
         self.send(Op::Flush(tx));
         let _ = rx.recv();
+        self.problem().map_or(Ok(()), |why| Err(Error::Store(why)))
     }
 
     pub(super) fn put_job(&self, job: SavedJob) {
@@ -386,7 +404,8 @@ impl QueueStore {
     }
 
     fn read<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
-        self.flush();
+        // What couldn't be written yet doesn't hide the rest: that it waits is told by `problem`.
+        let _ = self.flush();
         let db = self.db.lock().unwrap_or_else(PoisonError::into_inner);
         f(&db)
     }
@@ -610,7 +629,7 @@ fn migrate(db: &mut Connection) -> Result<()> {
 /// Writes changes as they come, those waiting together in one transaction. One that can't be written (a full
 /// disk) stays, and so does everything after it about the same job: a later change to a job that isn't there would
 /// be lost without a word. They are tried again with the next change, and by themselves after a while.
-fn write_changes(mut writer: Writer, rx: &Receiver<Op>, problem: &Mutex<Option<String>>) {
+fn write_changes(mut writer: Writer, rx: &Receiver<Op>, problem: &watch::Sender<Option<String>>) {
     let mut owed: Vec<Op> = Vec::new();
     loop {
         let next = if owed.is_empty() {
@@ -652,7 +671,15 @@ fn write_changes(mut writer: Writer, rx: &Receiver<Op>, problem: &Mutex<Option<S
                 }
             }
         }
-        *problem.lock().unwrap_or_else(PoisonError::into_inner) = failed;
+        if owed.is_empty() {
+            // What failed was replaced or dropped since: nothing waits any more.
+            failed = None;
+        }
+        problem.send_if_modified(|p| {
+            let changed = *p != failed;
+            *p = failed;
+            changed
+        });
         for done in flushed {
             let _ = done.send(());
         }
@@ -979,6 +1006,38 @@ mod tests {
     }
 
     #[test]
+    fn whoever_waits_for_the_file_is_told_what_is_not_in_it() {
+        let dir = TempDir::new();
+        let other = {
+            let store = QueueStore::open(&path(&dir)).unwrap();
+            let other = Connection::open(path(&dir)).unwrap();
+            other
+                .execute_batch(
+                    "CREATE TRIGGER full BEFORE INSERT ON job WHEN NEW.id = 1 BEGIN SELECT RAISE(ABORT, 'full'); END;",
+                )
+                .unwrap();
+            store.put_job(job(1, 1));
+            store.put_job(job(2, 2));
+            assert!(matches!(store.flush(), Err(Error::Store(why)) if why.contains("full")));
+            // The file is let go of all the same, and what is missing from it is still known.
+            store.close();
+            assert!(store.problem().unwrap().contains("full"));
+            other
+        };
+        let store = QueueStore::open(&path(&dir)).unwrap();
+        assert_eq!(store.unfinished().unwrap().0.iter().map(|j| j.id).collect::<Vec<_>>(), [2]);
+        // Written with the last try, at the end: nothing is missing.
+        store.put_job(job(1, 1));
+        assert!(store.flush().is_err());
+        other.execute_batch("DROP TRIGGER full").unwrap();
+        store.close();
+        assert_eq!(store.problem(), None);
+        drop(store);
+        let store = QueueStore::open(&path(&dir)).unwrap();
+        assert_eq!(store.unfinished().unwrap().0.iter().map(|j| j.id).collect::<Vec<_>>(), [1, 2]);
+    }
+
+    #[test]
     fn what_waits_to_be_written_is_forgotten_when_nothing_may_be_kept() {
         let dir = TempDir::new();
         let store = QueueStore::open(&path(&dir)).unwrap();
@@ -987,9 +1046,9 @@ mod tests {
             .execute_batch("CREATE TRIGGER full BEFORE INSERT ON job BEGIN SELECT RAISE(ABORT, 'full'); END;")
             .unwrap();
         store.put_job(job(1, 1));
-        store.flush();
+        assert!(store.flush().is_err());
         store.remove_unfinished();
-        store.flush();
+        store.flush().unwrap();
         other.execute_batch("DROP TRIGGER full").unwrap();
         assert!(store.unfinished().unwrap().0.is_empty());
     }

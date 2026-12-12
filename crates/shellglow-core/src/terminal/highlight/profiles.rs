@@ -398,8 +398,8 @@ pub fn duplicate(store: &Store, settings: &Settings, entries: &[Entry], id: &str
     save(store, settings, copy)
 }
 
-/// Removes a person's profile. Can be undone.
-pub fn remove(store: &Store, settings: &Settings, id: &str) -> Result<()> {
+/// Removes a person's profile. Returns the change to undo.
+pub fn remove(store: &Store, settings: &Settings, id: &str) -> Result<Option<u64>> {
     allowed(settings, CUSTOM, "profiles of your own")?;
     if is_built_in(id) || id.starts_with(MANAGED_PREFIX) {
         return Err(Error::Denied("only profiles of your own can be deleted".into()));
@@ -411,7 +411,7 @@ pub fn remove(store: &Store, settings: &Settings, id: &str) -> Result<()> {
 pub fn restore(store: &Store, settings: &Settings, id: &str) -> Result<()> {
     allowed(settings, CUSTOM, "profiles of your own")?;
     if is_built_in(id) {
-        return store.remove::<Profile>(&[id.to_string()], "Restore highlighting profile");
+        return store.remove::<Profile>(&[id.to_string()], "Restore highlighting profile").map(|_| ());
     }
     let mut p = store.get::<Profile>(id)?.ok_or_else(|| Error::NotFound(id.into()))?;
     let b = p.based_on.as_deref().and_then(builtin::find).ok_or_else(|| Error::NotFound(id.into()))?;
@@ -420,13 +420,13 @@ pub fn restore(store: &Store, settings: &Settings, id: &str) -> Result<()> {
 }
 
 /// Takes profiles from a file as the person decided for each. All of it or nothing; can be undone as one step.
-/// Returns the ids the profiles were kept under.
+/// Returns the ids the profiles were kept under, and the change to undo.
 pub fn import(
     store: &Store,
     settings: &Settings,
     entries: &[Entry],
     chosen: &[(Planned, Resolution)],
-) -> Result<Vec<Id>> {
+) -> Result<(Vec<Id>, Option<u64>)> {
     allowed(settings, IMPORT, "importing profiles")?;
     allowed(settings, CUSTOM, "profiles of your own")?;
     let mut offered = entries.to_vec();
@@ -467,7 +467,7 @@ pub fn import(
         offered.push(Entry { profile: p.clone(), origin: Origin::Custom });
         keep.push(p);
     }
-    store.batch("Import highlighting profiles", |b| b.put_all(&keep))
+    store.batch_undoable("Import highlighting profiles", |b| b.put_all(&keep))
 }
 
 /// Where the organisation says its profiles are. Only policy says so: a place a person set would pass their own

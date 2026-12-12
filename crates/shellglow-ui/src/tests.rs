@@ -226,6 +226,43 @@ fn a_host_is_added_found_and_removed_with_undo() {
 }
 
 #[test]
+fn undo_takes_back_the_change_it_was_offered_for() {
+    let w = world();
+    let ui = &w.ui;
+    let host = |label: &str| shellglow_core::model::Host {
+        label: label.into(),
+        address: "web.example.com".into(),
+        ..Default::default()
+    };
+    // B is saved before the window gets to say that A was.
+    let (a, change) = ui.core.save_host_undoable(host("A")).unwrap();
+    let b = ui.core.save_host(host("B")).unwrap();
+    ui.toast_undo("Saved A", change);
+    ui.toast_action(ui.api().get_toasts().iter().last().unwrap().id);
+    assert!(ui.core.host(&a).is_none() && ui.core.host(&b).is_some());
+    // Nothing changed: nothing to undo, and no button that would undo something else.
+    ui.toast_undo("Saved B", ui.core.save_host_undoable(ui.core.host(&b).unwrap()).unwrap().1);
+    assert_eq!(ui.api().get_toasts().iter().last().unwrap().action, "");
+}
+
+#[test]
+fn what_can_not_be_saved_is_said_for_as_long_as_it_is_so() {
+    use shellglow_core::engine::Event;
+    let w = world();
+    let ui = &w.ui;
+    let shown = || ui.api().get_toasts().iter().map(|t| t.text.to_string()).collect::<Vec<_>>();
+    ui.event(Event::TransfersUnsaved(true));
+    ui.event(Event::TransfersUnsaved(true));
+    ui.event(Event::StopsUnsaved(true));
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(3600));
+    assert_eq!(shown(), [ui.say("transfers-unsaved", "", ""), ui.say("stops-unsaved", "", "")]);
+    ui.event(Event::TransfersUnsaved(false));
+    assert_eq!(shown(), [ui.say("stops-unsaved", "", "")]);
+    ui.event(Event::StopsUnsaved(false));
+    assert!(shown().is_empty());
+}
+
+#[test]
 fn portuguese_is_complete_in_the_window() {
     let w = world();
     slint::select_bundled_translation("pt_PT").unwrap();

@@ -5,13 +5,16 @@ use crate::store::Store;
 use crate::{Error, Result};
 use shellglow_policy::{Policy, Resolved, Schema, Value};
 use std::collections::BTreeMap;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
 #[derive(Clone)]
 pub struct Settings {
     store: Store,
     policy: Arc<Policy>,
     user: Arc<RwLock<BTreeMap<String, Value>>>,
+    /// Held over both halves of a change, the file's and this copy's: two changes at once would otherwise leave
+    /// one choice in the file and the other in use.
+    changing: Arc<Mutex<()>>,
 }
 
 impl Settings {
@@ -26,7 +29,12 @@ impl Settings {
                 user.insert(k, v);
             }
         }
-        Ok(Self { store: store.clone(), policy: Arc::new(policy), user: Arc::new(RwLock::new(user)) })
+        Ok(Self {
+            store: store.clone(),
+            policy: Arc::new(policy),
+            user: Arc::new(RwLock::new(user)),
+            changing: Arc::default(),
+        })
     }
     pub fn get(&self, key: &str) -> Resolved {
         let user = self.read().get(key).cloned();
@@ -50,17 +58,44 @@ impl Settings {
     }
     /// Change a setting. Refused when it is locked or the value doesn't fit.
     pub fn set(&self, key: &str, value: Value) -> Result<()> {
-        let s = Schema::embedded().setting(key).ok_or_else(|| Error::NotFound(key.into()))?;
-        s.check(&value).map_err(Error::Invalid)?;
-        if key.starts_with("branding.") || self.get(key).locked {
-            return Err(Error::Denied("your organisation manages this setting".into()));
-        }
+        self.may_set(key, &value)?;
+        let _one = self.one_at_a_time();
         self.store.set_setting(key, &value)?;
         self.write().insert(key.into(), value);
         Ok(())
     }
+    /// Turn something off that must be off from now on, whether or not that can be written down: after an error
+    /// from the file it is off all the same, and [`Settings::save_off`] writes it later.
+    pub fn turn_off(&self, key: &str) -> Result<()> {
+        let off = Value::Bool(false);
+        self.may_set(key, &off)?;
+        let _one = self.one_at_a_time();
+        self.write().insert(key.into(), off.clone());
+        self.store.set_setting(key, &off)
+    }
+    /// Write down what [`Settings::turn_off`] couldn't. Nothing is written when it was turned on again since.
+    pub fn save_off(&self, key: &str) -> Result<()> {
+        let _one = self.one_at_a_time();
+        let off = Value::Bool(false);
+        if self.own(key).as_ref() != Some(&off) {
+            return Ok(());
+        }
+        self.store.set_setting(key, &off)
+    }
+    fn one_at_a_time(&self) -> MutexGuard<'_, ()> {
+        self.changing.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    fn may_set(&self, key: &str, value: &Value) -> Result<()> {
+        let s = Schema::embedded().setting(key).ok_or_else(|| Error::NotFound(key.into()))?;
+        s.check(value).map_err(Error::Invalid)?;
+        if key.starts_with("branding.") || self.get(key).locked {
+            return Err(Error::Denied("your organisation manages this setting".into()));
+        }
+        Ok(())
+    }
     /// Go back to the default.
     pub fn reset(&self, key: &str) -> Result<()> {
+        let _one = self.one_at_a_time();
         self.store.clear_setting(key)?;
         self.write().remove(key);
         Ok(())
@@ -105,6 +140,22 @@ mod tests {
         assert_eq!(again.int("ssh.keepalive_secs"), 60);
         again.reset("terminal.font_size").unwrap();
         assert_eq!(again.own("terminal.font_size"), None);
+    }
+    #[test]
+    fn choices_made_at_once_are_the_same_in_use_and_in_the_file() {
+        const KEY: &str = "terminal.font_size";
+        let store = Store::memory().unwrap();
+        let s = Settings::load(&store, Policy::default()).unwrap();
+        for _ in 0..50 {
+            std::thread::scope(|t| {
+                for n in 10..14 {
+                    let s = s.clone();
+                    t.spawn(move || if n == 13 { s.reset(KEY) } else { s.set(KEY, Value::Int(n)) }.unwrap());
+                }
+            });
+            let again = Settings::load(&store, Policy::default()).unwrap();
+            assert_eq!(s.own(KEY), again.own(KEY));
+        }
     }
     #[test]
     fn a_choice_outlives_a_panic_while_the_lock_was_held() {

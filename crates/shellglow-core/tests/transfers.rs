@@ -453,3 +453,121 @@ fn a_kept_queue_that_can_not_be_read_is_said() {
     rt.shutdown_timeout(Duration::from_secs(5));
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// Waits until this holds.
+fn soon(what: &str, f: impl Fn() -> bool) {
+    for _ in 0..2000 {
+        if f() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(10));
+    }
+    panic!("never: {what}");
+}
+
+#[test]
+fn a_stop_of_ai_use_holds_and_is_saved_once_it_can_be() {
+    const SETTINGS: [&str; 2] = ["ai_access.enabled", "ai_assist.enabled"];
+    let root = root();
+    let rt = runtime();
+    let told = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let hears = told.clone();
+    let core = app_telling(
+        &root,
+        &rt,
+        Arc::new(move |e| {
+            if let Event::StopsUnsaved(on) = e {
+                hears.lock().unwrap().push(on);
+            }
+        }),
+    );
+    core.set_ai(true).unwrap();
+    core.settings.set("ai_assist.enabled", shellglow_policy::Value::Bool(true)).unwrap();
+    let file = root.join("profile/shellglow.db");
+    let other = rusqlite::Connection::open(&file).unwrap();
+    let block = "CREATE TRIGGER full BEFORE INSERT ON setting BEGIN SELECT RAISE(ABORT, 'full'); END;";
+    let saved = |key: &str| {
+        let again =
+            shellglow_core::settings::Settings::load(&Store::open(&file).unwrap(), Default::default());
+        again.unwrap().bool(key)
+    };
+    other.execute_batch(block).unwrap();
+    core.stop_ai().unwrap();
+    for key in SETTINGS {
+        assert!(!core.settings.bool(key), "{key} is off at once");
+        assert!(saved(key), "{key} can't be written yet");
+    }
+    assert!(core.stops_unsaved());
+    assert_eq!(*told.lock().unwrap(), [true], "said once for both");
+    // Written by itself once that works again.
+    other.execute_batch("DROP TRIGGER full").unwrap();
+    soon("saved", || !core.stops_unsaved());
+    assert!(SETTINGS.iter().all(|key| !saved(key)));
+    soon("told", || *told.lock().unwrap() == [true, false]);
+
+    // Turned on again meanwhile, by a person: nothing turns it off behind their back.
+    core.set_ai(true).unwrap();
+    other.execute_batch(block).unwrap();
+    core.set_ai(false).unwrap();
+    other.execute_batch("DROP TRIGGER full").unwrap();
+    core.set_ai(true).unwrap();
+    soon("nothing waits", || !core.stops_unsaved());
+    assert!(core.settings.bool(SETTINGS[0]) && saved(SETTINGS[0]));
+
+    // The end of the app is the last try.
+    other.execute_batch(block).unwrap();
+    core.set_ai(false).unwrap();
+    other.execute_batch("DROP TRIGGER full").unwrap();
+    rt.block_on(core.shut_down());
+    assert!(!core.stops_unsaved() && !saved(SETTINGS[0]));
+    core.transfers.close();
+    drop((core, other));
+    rt.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn changes_to_the_queue_that_can_not_be_saved_are_told_once() {
+    let root = root();
+    let rt = runtime();
+    let told = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let hears = told.clone();
+    let core = app_telling(
+        &root,
+        &rt,
+        Arc::new(move |e| {
+            if let Event::TransfersUnsaved(on) = e {
+                hears.lock().unwrap().push(on);
+            }
+        }),
+    );
+    std::fs::write(root.join("a"), "a").unwrap();
+    let local = |name: &str| root.join(name).to_string_lossy().replace('\\', "/");
+    let copy = |to: &str| TransferRequest {
+        from: core.local_files(),
+        from_path: local("a"),
+        to: core.local_files(),
+        to_path: local(to),
+        policy: ConflictPolicy::Ask,
+        preserve_dates: true,
+    };
+    let other = rusqlite::Connection::open(root.join("profile/transfers/queue.db")).unwrap();
+    let block = "CREATE TRIGGER full BEFORE INSERT ON job BEGIN SELECT RAISE(ABORT, 'full'); END;";
+    other.execute_batch(block).unwrap();
+    core.transfers.pause_all();
+    core.transfers.add(copy("b"));
+    soon("told", || *told.lock().unwrap() == [true]);
+    core.transfers.add(copy("c"));
+    assert!(core.transfers.unsaved().unwrap().contains("full"));
+    other.execute_batch("DROP TRIGGER full").unwrap();
+    soon("told that it is over", || *told.lock().unwrap() == [true, false]);
+    assert_eq!(core.transfers.unsaved(), None);
+    // What is lost at the end is known after it.
+    other.execute_batch(block).unwrap();
+    core.transfers.add(copy("d"));
+    core.transfers.close();
+    assert!(core.transfers.unsaved().is_some());
+    drop((core, other));
+    rt.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
+}

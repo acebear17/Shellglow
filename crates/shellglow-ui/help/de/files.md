@@ -49,6 +49,8 @@ Sie können auch Dateien von Ihrem Computer (zum Beispiel aus dem Windows-Explor
 
 Nicht abgeschlossene Übertragungen bleiben in der Liste, wenn Sie Shellglow schließen. Beim nächsten Öffnen sind sie pausiert: Klicken Sie auf **Fortsetzen**, um weiterzumachen. Bevor Shellglow eine halb kopierte Datei ergänzt, prüft es, ob die Datei und der Server noch dieselben sind. Wenn nicht, fragt es: **Ersetzen** kopiert die Datei noch einmal von Anfang an, **Überspringen** lässt sie aus.
 
+Wenn Änderungen an der Liste nicht gespeichert werden können, etwa weil der Datenträger voll ist, bleibt eine Warnung sichtbar, bis sie gespeichert sind. Übertragungen laufen inzwischen weiter. Wenn Sie Shellglow vorher schließen, ist die Liste beim nächsten Start möglicherweise veraltet.
+
 Ist eine Datei mit demselben Namen bereits vorhanden, fragt Shellglow: **Ersetzen**, **Überspringen** oder **Alle ersetzen**.
 
 Dateien aus Shellglow auf Ihren Desktop zu ziehen, ist noch nicht möglich: Verwenden Sie stattdessen **Kopieren** auf diesen Computer.

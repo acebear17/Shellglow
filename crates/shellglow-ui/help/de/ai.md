@@ -138,6 +138,8 @@ Um den KI-Zugriff sofort zu stoppen, klicken Sie oben auf der Seite **KI-Zugriff
 
 Das stoppt jeden laufenden Aufruf, lehnt jeden neuen ab und schaltet den KI-Zugriff aus. Ihre Regeln und verbundenen Programme bleiben erhalten. Der KI-Zugriff bleibt ausgeschaltet, bis Sie wieder auf **Einschalten** klicken.
 
+Wenn Shellglow nicht speichern kann, dass die KI-Nutzung ausgeschaltet ist, etwa weil der Datenträger voll ist, ist sie trotzdem ausgeschaltet, und eine Warnung bleibt sichtbar. Shellglow versucht weiter, es zu speichern. Wenn Sie Shellglow vorher schließen, ist die KI-Nutzung beim nächsten Start möglicherweise wieder eingeschaltet.
+
 **Ausschalten** oben auf der Seite schaltet den KI-Zugriff ebenfalls aus, ohne den Notstopp. Auch das Sperren von Shellglow lehnt alle KI-Aufrufe ab, bis Sie entsperren.
 
 @index: Notschalter; Alles sofort stoppen; KI-Zugriff stoppen; KI-Zugriff ausschalten; Notstopp; Notaus

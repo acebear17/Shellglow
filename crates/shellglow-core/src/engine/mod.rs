@@ -92,6 +92,12 @@ pub enum Event {
     Reach,
     /// The organisation's highlighting profiles changed: [`Core::highlight_profiles`] (ADR 0054).
     Highlighting,
+    /// `true`: AI use was stopped, but that couldn't be written down, so it could be on again after a restart.
+    /// It is tried again; `false` once it is written.
+    StopsUnsaved(bool),
+    /// `true`: changes to the transfers wait to be written to the queue's file (a full disk). They are tried
+    /// again; `false` once all of them are there.
+    TransfersUnsaved(bool),
 }
 
 /// How long a password manager's value is kept: the person's choice, within the organisation's limit.
@@ -290,6 +296,8 @@ pub struct Core {
     assist: crate::assist::Assist,
     /// Every action's keys, read from the settings at start and after each change (ADR 0033).
     shortcuts: std::sync::RwLock<Arc<crate::shortcuts::Shortcuts>>,
+    /// What was turned off for good and is off, but isn't written down yet.
+    unsaved_stops: Mutex<BTreeSet<&'static str>>,
 }
 
 /// The policy that says where the organisation's host directory is.
@@ -410,6 +418,7 @@ impl Core {
                 checks: online::Checks::default(),
                 assist: crate::assist::Assist::default(),
                 shortcuts: std::sync::RwLock::new(Arc::new(shortcuts)),
+                unsaved_stops: Mutex::default(),
             }
         });
         // Neither stops the app: transfers work the same without them, and only one copy of it can have them.
@@ -1727,6 +1736,7 @@ impl Core {
     }
     /// Close everything, for the end of the program.
     pub async fn shut_down(&self) {
+        self.save_stops();
         // First, while the connections they use are still there.
         self.transfers.stop().await;
         for s in self.sessions() {
