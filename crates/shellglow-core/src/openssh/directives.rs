@@ -158,7 +158,7 @@ pub const CATALOGUE: &[Directive] = &[
     d("ForwardAgent", Native, "yes and no are applied, unless policy decides it; a socket path turns it on with the system agent, not that socket.").policy("ssh.agent_forwarding").path(),
     d("ForwardX11", Native, "Applied, unless policy decides it.").policy("ssh.x11_forwarding"),
     d("ForwardX11Timeout", Preserved, "Not applied by the native engine."),
-    d("ForwardX11Trusted", Preserved, "Shellglow decides trust by its own X11 rules."),
+    d("ForwardX11Trusted", Native, "Applied. Policy can require untrusted forwarding, never trusted.").policy("ssh.x11_untrusted"),
     d("GatewayPorts", Governed, "Shellglow's forwarding settings decide who may connect.").policy("forwarding.allow_non_loopback_bind"),
     d("GlobalKnownHostsFile", Partial, "Resolved, so the files can be imported; the native engine keeps its own list of server keys.").tilde(),
     d("GSSAPIAuthentication", System, "Kerberos sign-in is left to the system client."),

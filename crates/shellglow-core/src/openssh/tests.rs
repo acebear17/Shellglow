@@ -923,6 +923,31 @@ fn programs_that_would_not_run_need_no_confirmation() {
 }
 
 #[test]
+fn policy_can_require_untrusted_x11_and_never_makes_it_trusted() {
+    use shellglow_policy::{Layer, Policy, RawValue, Source};
+    struct Org(bool);
+    impl Source for Org {
+        fn read(&self, layer: Layer) -> std::collections::BTreeMap<String, RawValue> {
+            let keys = [("ssh.x11_untrusted", self.0), ("ssh.system_client", true)];
+            let on = layer == Layer::MachineManaged;
+            keys.into_iter().filter(|_| on).map(|(k, v)| (k.to_string(), RawValue::Bool(v))).collect()
+        }
+    }
+    for (locked, trusted, changed) in [(true, "yes", true), (true, "no", false), (false, "no", false)] {
+        let policy = Policy::load(&Org(locked));
+        let r = Restrictions::read(|k| policy.resolve(k, None));
+        let mut e = effective(&format!("ForwardX11 yes\nForwardX11Trusted {trusted}\n"), "a");
+        e.apply_policy(&r);
+        let effect = e.get("ForwardX11Trusted").unwrap().restriction.as_ref().map(|x| x.effect.clone());
+        assert_eq!(effect, changed.then(|| Effect::Replaced("no".into())), "{locked} {trusted}");
+        let plan = system::plan(&e, &[], &r, Authorisation::default(), None).unwrap();
+        let forced = plan.options.contains(&("ForwardX11Trusted".to_string(), "no".to_string()));
+        assert_eq!(forced, locked, "{:?}", plan.options);
+        assert!(!plan.options.iter().any(|(k, v)| k == "ForwardX11Trusted" && v == "yes"));
+    }
+}
+
+#[test]
 fn a_jump_host_used_twice_with_different_settings_is_refused() {
     let plan = |jump: &str, extra: &str| {
         let text = format!("Host web\n ProxyJump {jump}\nHost edge\n HostName edge.example\n{extra}");

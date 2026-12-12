@@ -35,7 +35,7 @@ Os campos mais comuns aparecem primeiro:
 Mais abaixo há secções que se abrem clicando no nome:
 
 - **Como lá chegar**: servidores intermédios, proxies, **Manter ativa a cada (segundos)** e uma **Referência do gestor de palavras-passe** (consulte [Servidores intermédios e proxies](#hosts-jump)).
-- **SSH**: **Usar o agente SSH**, **Reencaminhar o agente**, **Reencaminhar X11**, **Compressão**, **Permitir algoritmos antigos** (só para equipamentos antigos; são fracos), **Mostrar carga do servidor**, **Executar em vez da linha de comandos** e **Ambiente (NOME=valor)**.
+- **SSH**: **Usar o agente SSH**, **Reencaminhar o agente**, **Reencaminhar X11**, **Reencaminhamento X11 não fidedigno** (visível quando o X11 é reencaminhado), **Compressão**, **Permitir algoritmos antigos** (só para equipamentos antigos; são fracos), **Mostrar carga do servidor**, **Executar em vez da linha de comandos** e **Ambiente (NOME=valor)**.
 - **Terminal**: **Cores**, **Realce**, **Executar ao ligar** (um excerto), **Tipo de terminal**, **Ligar de novo quando a ligação cair**, **Gravar a saída** e **Só leitura**.
 - **Notas e cor**: uma **Cor do separador** e as suas próprias **Notas**.
 

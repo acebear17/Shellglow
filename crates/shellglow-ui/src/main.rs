@@ -337,10 +337,13 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
     ui.remember_open();
     drop(guard);
     // The servers' ports close with Shellglow: one question, and only if one is open (ADR 0024). Not answered in
-    // time, it is left to the next start.
+    // time, it is left to the next start. The servers stop first, so nothing listens when the rule that keeps
+    // Public networks out goes. From here on no start gets a way in any more, and everything closes, also what
+    // a start still under way had opened.
     let keeper = core.firewall.clone();
+    let servers: Vec<_> = ui.state.borrow_mut().servers.drain().map(|(_, h)| h).collect();
     rt.block_on(async {
-        let closing = tokio::task::spawn_blocking(move || keeper.close_all());
+        let closing = shellglow_core::servers::stop_then_close_all(servers, keeper);
         let _ = tokio::time::timeout(Duration::from_secs(120), closing).await;
         let _ = tokio::time::timeout(Duration::from_secs(2), core.shut_down()).await;
     });
@@ -797,6 +800,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_new_host => |ui, p| ui.new_host(p);
         on_new_group => |ui| ui.new_group();
         on_save_form => |ui| ui.save_form();
+        on_form_group_picked => |ui, i| ui.form_group_picked(i);
         on_form_find_logins => |ui, words| ui.form_find_logins(&words);
         on_form_use_login => |ui, i| ui.form_use_login(i);
         on_pick_tab => |ui, id| { if let Some(i) = ui.tab_index(&id) { ui.pick_tab(i) } };

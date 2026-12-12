@@ -68,6 +68,7 @@ fn inherit(options: &mut Options, from: &Options) {
     }
     take!(port, username, identity, password, key, jump, proxy, env, startup_snippet, startup_macro, command);
     take!(keepalive_secs, compression, agent_auth, agent_forwarding, x11_forwarding, legacy_algorithms);
+    take!(x11_untrusted);
     take!(
         post_quantum,
         monitoring,

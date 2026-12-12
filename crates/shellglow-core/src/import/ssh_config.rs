@@ -31,7 +31,7 @@ const WRITTEN: &str = "ssh_config.written";
 
 /// Directives the host model holds itself (the first `IdentityFile` and `CertificateFile`, and forwards on
 /// TCP ports, too).
-const MAPPED: [&str; 11] = [
+const MAPPED: [&str; 12] = [
     "hostname",
     "port",
     "user",
@@ -39,6 +39,7 @@ const MAPPED: [&str; 11] = [
     "proxycommand",
     "forwardagent",
     "forwardx11",
+    "forwardx11trusted",
     "compression",
     "serveraliveinterval",
     "setenv",
@@ -285,6 +286,8 @@ fn make_host(b: &mut Builder, e: &Effective, name: &str) -> Option<Host> {
     }
     host.options.agent_forwarding = yes(e, "forwardagent");
     host.options.x11_forwarding = yes(e, "forwardx11");
+    // OpenSSH's untrusted default is not Shellglow's: only what the file says counts, either way.
+    host.options.x11_untrusted = yes(e, "forwardx11trusted").map(|trusted| !trusted);
     host.options.compression = yes(e, "compression");
     host.options.keepalive_secs = word(e, "serveraliveinterval").and_then(|s| s.parse().ok());
     let no_agent = word(e, "identityagent").is_some_and(|a| a.eq_ignore_ascii_case("none"))
@@ -622,6 +625,9 @@ fn write_host(
         ("Compression", o.compression),
     ] {
         line(key, value.map_or("", |v| if v { "yes" } else { "no" }));
+    }
+    if let Some(untrusted) = o.x11_untrusted {
+        line("ForwardX11Trusted", if untrusted { "no" } else { "yes" });
     }
     line("ServerAliveInterval", &o.keepalive_secs.map(|s| s.to_string()).unwrap_or_default());
     let term = o.term.map(|t| ("TERM".to_string(), t));

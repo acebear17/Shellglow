@@ -35,7 +35,7 @@ Die üblichen Felder kommen zuerst:
 Weiter unten folgen Abschnitte, die Sie durch Klick auf ihren Namen öffnen:
 
 - **Weg zum Host**: Jump-Hosts, Proxys, **Keep-Alive alle (Sekunden)** und eine **Referenz im Passwort-Manager** (siehe [Jump-Hosts und Proxys](#hosts-jump)).
-- **SSH**: **SSH-Agent verwenden**, **Agent weiterleiten**, **X11 weiterleiten**, **Komprimierung**, **Alte Algorithmen erlauben** (nur für alte Geräte; sie sind schwach), **Serverlast anzeigen**, **Statt der Shell ausführen** und **Umgebung (NAME=Wert)**.
+- **SSH**: **SSH-Agent verwenden**, **Agent weiterleiten**, **X11 weiterleiten**, **Nicht vertrauenswürdige X11-Weiterleitung** (sichtbar, wenn X11 weitergeleitet wird), **Komprimierung**, **Alte Algorithmen erlauben** (nur für alte Geräte; sie sind schwach), **Serverlast anzeigen**, **Statt der Shell ausführen** und **Umgebung (NAME=Wert)**.
 - **Terminal**: **Farben**, **Hervorhebung**, **Beim Verbinden ausführen** (ein Snippet), **Terminaltyp**, **Bei Verbindungsabbruch neu verbinden**, **Ausgabe aufzeichnen** und **Schreibgeschützt**.
 - **Notizen und Farbe**: eine **Tab-Farbe** und Ihre eigenen **Notizen**.
 

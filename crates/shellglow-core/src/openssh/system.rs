@@ -475,6 +475,9 @@ fn forced(r: &Restrictions, commands_allowed: bool) -> Vec<(String, String)> {
             force(key, word(on));
         }
     }
+    if r.x11_untrusted {
+        force("ForwardX11Trusted", "no");
+    }
     if r.forwarding == Some(false) {
         force("ClearAllForwardings", "yes");
         force("Tunnel", "no");

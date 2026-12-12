@@ -70,7 +70,7 @@ A directive missing from the table is reported as unknown and kept.
 | `ForwardAgent` | native |  | `ssh.agent_forwarding` | yes and no are applied, unless policy decides it; a socket path turns it on with the system agent, not that socket. |
 | `ForwardX11` | native |  | `ssh.x11_forwarding` | Applied, unless policy decides it. |
 | `ForwardX11Timeout` | preserved |  |  | Not applied by the native engine. |
-| `ForwardX11Trusted` | preserved |  |  | Shellglow decides trust by its own X11 rules. |
+| `ForwardX11Trusted` | native |  | `ssh.x11_untrusted` | Applied. Policy can require untrusted forwarding, never trusted. |
 | `GatewayPorts` | Shellglow setting |  | `forwarding.allow_non_loopback_bind` | Shellglow's forwarding settings decide who may connect. |
 | `GlobalKnownHostsFile` | partial |  |  | Resolved, so the files can be imported; the native engine keeps its own list of server keys. |
 | `GSSAPIAuthentication` | system client only |  |  | Kerberos sign-in is left to the system client. |

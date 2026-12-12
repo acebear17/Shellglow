@@ -22,6 +22,8 @@ pub enum CommandRule {
 pub struct Restrictions {
     pub agent_forwarding: Option<bool>,
     pub x11_forwarding: Option<bool>,
+    /// `ssh.x11_untrusted` is locked to on. Locked to off, it never makes a host trusted (ADR 0041).
+    pub x11_untrusted: bool,
     pub compression: Option<bool>,
     /// `forwarding.enabled`, when locked.
     pub forwarding: Option<bool>,
@@ -89,6 +91,7 @@ impl Restrictions {
         Self {
             agent_forwarding: flag("ssh.agent_forwarding"),
             x11_forwarding: flag("ssh.x11_forwarding"),
+            x11_untrusted: flag("ssh.x11_untrusted") == Some(true),
             compression: flag("ssh.compression"),
             forwarding: flag("forwarding.enabled"),
             non_loopback_bind: flag("forwarding.allow_non_loopback_bind"),
@@ -199,6 +202,11 @@ impl Effective {
                 ),
                 "forwardagent" => locked_flag(s, "ssh.agent_forwarding", r.agent_forwarding),
                 "forwardx11" => locked_flag(s, "ssh.x11_forwarding", r.x11_forwarding),
+                "forwardx11trusted" if r.x11_untrusted && yes(s.first()) => restriction(
+                    "ssh.x11_untrusted",
+                    Effect::Replaced("no".into()),
+                    "your organisation requires untrusted X11 forwarding".into(),
+                ),
                 "compression" => locked_flag(s, "ssh.compression", r.compression),
                 "identityagent" if r.agent_off && !s.first().eq_ignore_ascii_case("none") => restriction(
                     "ssh.agent",

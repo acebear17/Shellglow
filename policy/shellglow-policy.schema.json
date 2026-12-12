@@ -1533,6 +1533,15 @@
       "title": "X11 forwarding",
       "type": "boolean"
     },
+    "ssh.x11_untrusted": {
+      "default": false,
+      "description": "Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up.",
+      "examples": [
+        true
+      ],
+      "title": "Untrusted X11 forwarding",
+      "type": "boolean"
+    },
     "ssh_config.local_commands": {
       "default": "ask",
       "description": "ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec.",
