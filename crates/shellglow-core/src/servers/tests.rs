@@ -734,6 +734,31 @@ async fn sftp_holds_one_connection_to_its_share_of_open_files() {
     assert_eq!(files.read_dir("/").await.unwrap().count(), 152);
 }
 
+/// A client may ask for far more than it has been sent: the answers then wait for it to make room, and that
+/// news arrives behind its other requests. A server that stopped reading meanwhile would wait forever.
+#[tokio::test]
+async fn sftp_answers_a_client_that_asks_far_ahead() {
+    use russh_sftp::protocol::{FileAttributes, OpenFlags};
+    const PIECE: usize = 32 * 1024;
+    let place = Place::new();
+    std::fs::write(place.share().join("big"), vec![7; PIECE]).unwrap();
+    let handle = run(ssh_config(&place)).await;
+    let session = ssh(&handle, "pw").await.unwrap();
+    let channel = session.channel_open_session().await.unwrap();
+    channel.request_subsystem(true, "sftp").await.unwrap();
+    let files = Arc::new(russh_sftp::client::RawSftpSession::new(channel.into_stream()));
+    files.init().await.unwrap();
+    let file = files.open("/big", OpenFlags::READ, FileAttributes::empty()).await.unwrap().handle;
+    let mut asked = tokio::task::JoinSet::new();
+    for _ in 0..1000 {
+        let (files, file) = (files.clone(), file.clone());
+        asked.spawn(async move { files.read(file, 0, PIECE as u32).await.map(|d| d.data.len()) });
+    }
+    while let Some(answer) = asked.join_next().await {
+        assert_eq!(answer.unwrap().unwrap(), PIECE);
+    }
+}
+
 #[tokio::test]
 async fn sftp_refuses_to_leave_the_root() {
     let place = Place::new();

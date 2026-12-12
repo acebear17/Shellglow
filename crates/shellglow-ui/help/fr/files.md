@@ -47,6 +47,8 @@ Les transferts apparaissent dans une liste sous les deux côtés, chacun avec un
 - **Réessayer** relance un transfert qui a échoué.
 - **Arrêter ou effacer** arrête un transfert, ou retire de la liste un transfert terminé.
 
+Les transferts inachevés restent dans la liste quand vous fermez Shellglow. À l'ouverture suivante, ils sont en pause : cliquez sur **Reprendre** pour continuer. Avant de compléter un fichier à moitié copié, Shellglow vérifie que le fichier et le serveur sont toujours les mêmes. Sinon, il demande : **Remplacer** copie de nouveau le fichier depuis le début, **Ignorer** le laisse de côté.
+
 Quand un fichier du même nom existe déjà, Shellglow demande : **Remplacer**, **Ignorer** ou **Tout remplacer**.
 
 Faire glisser des fichiers hors de Shellglow vers votre bureau n'est pas encore possible : utilisez plutôt **Copier** vers cet ordinateur.

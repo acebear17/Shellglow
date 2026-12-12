@@ -74,7 +74,7 @@ impl Core {
                 let cfg = ftp::FtpConfig::new(&h.address, o.port.unwrap_or(usual), &user, pass, security);
                 let fs =
                     ftp::FtpFs::connect(cfg, self.dial_for(&h)?, tnet::Tls::new(None)?, tnet::system_clock());
-                Ok(Arc::new(fs.await?))
+                Ok(self.guarded(Arc::new(fs.await?), host))
             }
             Protocol::S3 => {
                 self.allowed(Protocol::S3)?;
@@ -89,13 +89,16 @@ impl Core {
                 };
                 cfg.bucket = Some(extra("bucket")).filter(|b| !b.is_empty());
                 let fs = s3::S3Fs::new(cfg, self.dial_for(&h)?, tnet::Tls::new(None)?, tnet::system_clock())?;
-                Ok(Arc::new(fs))
+                Ok(self.guarded(Arc::new(fs), host))
             }
-            _ => {
-                self.allowed(Protocol::Sftp)?;
-                Ok(Arc::new(Sftp::open(&self.ssh(host).await?, &h.label).await?))
-            }
+            _ => Ok(self.guarded(self.sftp(host).await?, host)),
         }
+    }
+    /// A saved host's files over SSH, without policy before its changes: only for [`Core::guarded`].
+    pub(super) async fn sftp(&self, host: &str) -> Result<Arc<dyn FileSystem>> {
+        self.allowed(Protocol::Sftp)?;
+        let label = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?.label;
+        Ok(Arc::new(Sftp::open(&self.ssh(host).await?, &label).await?))
     }
     /// The files of the server a terminal is on, over that terminal's own connection: nothing is asked again.
     pub async fn session_files(&self, session: &str) -> Result<Arc<dyn FileSystem>> {
@@ -103,7 +106,8 @@ impl Core {
         let live = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
         let c = crate::live::lock(&live.ssh).clone();
         let c = c.ok_or_else(|| Error::NotFound("an SSH connection".into()))?;
-        Ok(Arc::new(Sftp::open(&c, &live.title()).await?))
+        let fs = Sftp::open(&c, &live.title()).await?;
+        Ok(self.guarded(Arc::new(fs), live.host.as_deref().unwrap_or_default()))
     }
     /// The folder a terminal is in: told by its shell, or read from the server without typing anything.
     pub async fn session_folder(&self, session: &str) -> Option<String> {

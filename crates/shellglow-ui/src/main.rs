@@ -234,6 +234,8 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
             }
         }
     });
+    // Once somebody listens to what it puts back.
+    core.keep_transfers_soon();
     let blink = slint::Timer::default();
     blink.start(slint::TimerMode::Repeated, Duration::from_millis(530), || {
         with_ui(|ui| {
@@ -290,6 +292,8 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
             let _ = slint::quit_event_loop();
         });
         slint::run_event_loop()?;
+        // Its file is let go of here: no thread of it is left when the process ends.
+        core.transfers.close();
         return Ok(());
     }
     if let Some(file) = cli.screenshot.clone() {
@@ -310,6 +314,8 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
             }
         });
         slint::run_event_loop()?;
+        // Its file is let go of here: no thread of it is left when the process ends.
+        core.transfers.close();
         return Ok(());
     }
     // A vault that is there is checked first; what was asked for waits until the person is in.
@@ -349,8 +355,11 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
     rt.block_on(async {
         let closing = shellglow_core::servers::stop_then_close_all(servers, keeper);
         let _ = tokio::time::timeout(Duration::from_secs(120), closing).await;
+        // While the connections are still there, so every transfer ends where it can go on from.
+        core.transfers.stop().await;
         let _ = tokio::time::timeout(Duration::from_secs(2), core.shut_down()).await;
     });
+    core.transfers.close();
     Ui::end();
     rt.shutdown_timeout(Duration::from_millis(300));
     Ok(())

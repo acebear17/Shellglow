@@ -6,6 +6,7 @@ use crate::{FileRow, JobRow, SideData};
 use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
 use shellglow_core::model::{Id, Protocol};
 use shellglow_core::monitor::human;
+use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
     ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobState, TransferEvent, TransferRequest,
 };
@@ -436,6 +437,9 @@ impl Ui {
         } else {
             return;
         };
+        if let Err(no) = self.core.transfers.policy().check(Operation::ExternalDrag) {
+            return self.toast_error(&no.into());
+        }
         self.side(which, |s| s.pending.push(path));
         if page == "terminal" && !a.get_dock_open() {
             return self.toggle_dock();
@@ -443,7 +447,7 @@ impl Ui {
         self.send_pending(which);
     }
     /// Copy what was dropped, once there is a folder to copy to.
-    fn send_pending(&self, which: i32) {
+    pub(crate) fn send_pending(&self, which: i32) {
         let found = self.side(which, |s| {
             let fs = s.fs.clone().filter(|_| !s.path.is_empty() && !s.busy)?;
             Some((fs, s.path.clone(), std::mem::take(&mut s.pending)))
@@ -451,6 +455,10 @@ impl Ui {
         let Some(Some((to, folder, list))) = found else { return };
         if list.is_empty() {
             return;
+        }
+        // Looked at again: this may have waited for its side to open while the rules changed.
+        if let Err(no) = self.core.transfers.policy().check(Operation::ExternalDrag) {
+            return self.toast_error(&no.into());
         }
         let ask = self.core.settings.bool("sftp.confirm_overwrite");
         for p in list {
@@ -858,8 +866,10 @@ impl Ui {
             return self.open_file(std::path::Path::new(&p));
         }
         let temp = self.core.profile().join("editing");
+        let allowed = self.core.may_download();
         self.attempt(
             async move {
+                allowed?;
                 tokio::fs::create_dir_all(&temp).await?;
                 // Nothing cancels it from here; a file that never ends stops at the editing limit by itself.
                 EditSession::open(fs, &path, &temp, &shellglow_core::tools::Cancel::new()).await
@@ -885,7 +895,7 @@ impl Ui {
     pub fn transfer_event(self: &Rc<Self>, e: &TransferEvent) {
         // Progress comes many times a second: the list is drawn at most ten times a second, a change of state
         // at once.
-        let settled = matches!(e, TransferEvent::Changed(s) if s.state != JobState::Running);
+        let settled = matches!(e, TransferEvent::Changed(s) if !s.state.is_moving());
         if settled {
             self.refresh_jobs();
         } else if !self.jobs_soon.replace(true) {
@@ -897,7 +907,7 @@ impl Ui {
             });
         }
         if let TransferEvent::Changed(s) = e
-            && s.state == JobState::Done
+            && s.state == JobState::Completed
         {
             let all: Vec<i32> = self.state.borrow().sides.keys().copied().collect();
             for which in all {
@@ -910,23 +920,29 @@ impl Ui {
         }
     }
     pub fn refresh_jobs(&self) {
-        let rows = self
-            .core
-            .transfers
-            .jobs()
+        let jobs = self.core.transfers.jobs();
+        self.state.borrow_mut().job_asks = jobs.iter().filter_map(|j| Some((j.id, j.question?))).collect();
+        let rows = jobs
             .into_iter()
             .rev()
             .map(|j| {
                 let part = if j.total_bytes == 0 { 0.0 } else { j.bytes as f32 / j.total_bytes as f32 };
                 let state = match j.state {
-                    JobState::Queued | JobState::Running => 0,
-                    JobState::Done | JobState::Skipped => 1,
+                    JobState::Queued
+                    | JobState::Preparing
+                    | JobState::Running
+                    | JobState::Verifying
+                    | JobState::Finalising
+                    | JobState::AwaitingPolicyApproval => 0,
+                    JobState::Completed | JobState::Skipped => 1,
                     JobState::Failed | JobState::Cancelled => 2,
-                    JobState::Paused => 3,
-                    JobState::Waiting => 4,
+                    JobState::Paused | JobState::Interrupted | JobState::AwaitingAuthentication => 3,
+                    JobState::AwaitingConflictResolution => 4,
                 };
                 let detail = match (&j.error, state) {
-                    (Some(e), 2) => e.clone(),
+                    (Some(e), 2 | 3) => e.clone(),
+                    (Some(e), 1) if j.state == JobState::Skipped => e.clone(),
+                    (Some(e), 0) if j.state == JobState::AwaitingPolicyApproval => e.clone(),
                     (_, 0) => {
                         let eta = j.eta.map(|e| format!("  ·  {} s", e.as_secs())).unwrap_or_default();
                         format!(
@@ -954,7 +970,13 @@ impl Ui {
     pub fn job(&self, id: i32, what: &str) {
         let q = &self.core.transfers;
         let Some(id) = crate::ui::big(id) else { return };
-        let answer = |policy, for_all| q.answer(id, ConflictAnswer { policy, for_all });
+        // The same buttons answer a file in the way and a half-copied one that can't go on, but only the question
+        // that is on screen: when it was answered already, the list shows what is asked now.
+        let asked = self.state.borrow().job_asks.get(&id).copied();
+        let answer = |policy, for_all| match asked {
+            Some(question) => q.reply(id, question, ConflictAnswer { policy, for_all }).map(|_| ()),
+            None => Ok(()),
+        };
         let over = q.status(id).is_ok_and(|s| s.state.is_over());
         let r = match what {
             "pause" => q.pause(id),

@@ -47,6 +47,8 @@ Sie können auch Dateien von Ihrem Computer (zum Beispiel aus dem Windows-Explor
 - **Erneut versuchen** startet eine fehlgeschlagene neu.
 - **Stoppen oder leeren** stoppt eine Übertragung oder entfernt eine abgeschlossene aus der Liste.
 
+Nicht abgeschlossene Übertragungen bleiben in der Liste, wenn Sie Shellglow schließen. Beim nächsten Öffnen sind sie pausiert: Klicken Sie auf **Fortsetzen**, um weiterzumachen. Bevor Shellglow eine halb kopierte Datei ergänzt, prüft es, ob die Datei und der Server noch dieselben sind. Wenn nicht, fragt es: **Ersetzen** kopiert die Datei noch einmal von Anfang an, **Überspringen** lässt sie aus.
+
 Ist eine Datei mit demselben Namen bereits vorhanden, fragt Shellglow: **Ersetzen**, **Überspringen** oder **Alle ersetzen**.
 
 Dateien aus Shellglow auf Ihren Desktop zu ziehen, ist noch nicht möglich: Verwenden Sie stattdessen **Kopieren** auf diesen Computer.

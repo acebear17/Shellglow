@@ -22,6 +22,12 @@ struct Disk {
     /// Listings to end without TLS's goodbye, and where to cut the next of them.
     rude: u32,
     cut_listing: Option<usize>,
+    /// Renaming to a name that is taken is refused, as some servers do.
+    no_replace: bool,
+    /// Renamings to this name to refuse whatever is there.
+    refuse_name: Option<(&'static str, u32)>,
+    /// Names that begin with a dot are refused for writing.
+    no_hidden: bool,
 }
 
 #[derive(Clone, Copy)]
@@ -181,13 +187,26 @@ async fn serve(socket: TcpStream, disk: Arc<Mutex<Disk>>, o: Options) -> Result<
                 }
             }
             "RNFR" => {
+                say =
+                    if lock(&disk).files.contains_key(&arg) { "350 to?" } else { "550 no such file" }.into();
                 from = arg;
-                say = "350 to?".into();
             }
             "RNTO" => {
                 let mut d = lock(&disk);
-                let f = d.files.remove(&from).unwrap();
-                d.files.insert(arg, f);
+                let taken = d.no_replace && d.files.contains_key(&arg);
+                let refused = match &mut d.refuse_name {
+                    Some((name, left)) if *name == arg && *left > 0 => {
+                        *left -= 1;
+                        true
+                    }
+                    _ => false,
+                };
+                if taken || refused {
+                    say = "553 not that name".into();
+                } else {
+                    let f = d.files.remove(&from).unwrap();
+                    d.files.insert(arg, f);
+                }
             }
             "MLSD" | "LIST" | "RETR" | "STOR" => {
                 let offset = std::mem::take(&mut rest);
@@ -199,7 +218,11 @@ async fn serve(socket: TcpStream, disk: Arc<Mutex<Disk>>, o: Options) -> Result<
                         Some(d) if offset > 0 && offset >= d.len() => say = "554 bad restart".into(),
                         Some(d) => drop(d.drain(..offset)),
                     }
-                } else if verb != "STOR" {
+                } else if verb == "STOR" {
+                    if lock(&disk).no_hidden && arg.contains("/.") {
+                        say = "553 not that name".into();
+                    }
+                } else {
                     let folder = if verb == "MLSD" { &arg } else { &cwd };
                     body = Some(listing(&lock(&disk), folder, verb, o));
                 }
@@ -365,6 +388,79 @@ async fn an_unfinished_upload_never_replaces_the_file() {
 }
 
 #[tokio::test]
+async fn replacing_never_leaves_neither_file() {
+    let server = Server::start(ALL).await;
+    let fs = server.client().await;
+    let names = || lock(&server.disk).files.keys().cloned().collect::<Vec<_>>();
+    server.put("/f", b"old");
+    // The old one steps aside for the new one, and goes once that is there.
+    lock(&server.disk).no_replace = true;
+    fs.write("/f", 0, b"new").await.unwrap();
+    fs.finish("/f").await.unwrap();
+    assert_eq!((server.get("/f"), names()), (b"new".to_vec(), vec!["/f".to_string()]));
+    // The new one is refused twice, before and after the old one stepped aside: the old one comes back.
+    lock(&server.disk).no_replace = false;
+    lock(&server.disk).refuse_name = Some(("/f", 2));
+    fs.write("/f", 0, b"newer").await.unwrap();
+    assert!(fs.finish("/f").await.is_err());
+    assert_eq!(server.get("/f"), b"new");
+    assert_eq!(server.get("/.f.shellglow-part"), b"newer", "and what was sent is kept");
+    assert!(!server.log().contains(&"DELE /f".to_string()), "{:?}", server.log());
+    fs.finish("/f").await.unwrap();
+    assert_eq!((server.get("/f"), names()), (b"newer".to_vec(), vec!["/f".to_string()]));
+    // It can't come back either: the error says where it is.
+    lock(&server.disk).refuse_name = Some(("/f", 3));
+    fs.write("/f", 0, b"last").await.unwrap();
+    let told = fs.finish("/f").await.unwrap_err().to_string();
+    assert!(told.contains("/.f.shellglow-part-old"), "{told}");
+    assert_eq!(server.get("/.f.shellglow-part-old"), b"newer");
+}
+
+#[tokio::test]
+async fn an_upload_that_vanished_is_not_called_finished() {
+    let server = Server::start(ALL).await;
+    let fs = server.client().await;
+    server.put("/f", b"old");
+    fs.write("/f", 0, b"new").await.unwrap();
+    // End the upload, then take it away behind this connection's back.
+    let one = server.client().await;
+    while !lock(&server.disk).files.contains_key("/.f.shellglow-part") {
+        fs.write("/f", 3, b"").await.unwrap();
+        if let Some(t) = fs.unpark("/f", true) {
+            let conn = fs.end_upload(t).await.unwrap();
+            fs.release(conn);
+        }
+    }
+    one.simple("DELE /.f.shellglow-part".into()).await.unwrap();
+    assert!(fs.finish("/f").await.is_err());
+    assert_eq!(server.get("/f"), b"old");
+    // One sent whole before the app started again is put in place without writing more.
+    server.put("/.g.shellglow-part", b"whole");
+    one.finish("/g").await.unwrap();
+    assert_eq!(server.get("/g"), b"whole");
+    assert!(one.finish("/nothing").await.is_err());
+}
+
+#[tokio::test]
+async fn an_upload_into_the_file_itself_is_remembered_until_it_ends() {
+    let server = Server::start(ALL).await;
+    lock(&server.disk).no_hidden = true;
+    let fs = server.try_client(true, |c| c.max_connections = 1).await.unwrap();
+    fs.write("/f", 0, b"abc").await.unwrap();
+    assert!(fs.writes_in_place("/f").await);
+    // The only connection is needed for something else meanwhile.
+    fs.list("/").await.unwrap();
+    assert!(fs.writes_in_place("/f").await);
+    fs.write("/f", 3, b"def").await.unwrap();
+    fs.finish("/f").await.unwrap();
+    assert!(!fs.writes_in_place("/f").await);
+    assert_eq!(server.get("/f"), b"abcdef");
+    fs.write("/g", 0, b"abc").await.unwrap();
+    fs.discard_unfinished("/g").await.unwrap();
+    assert!(!fs.writes_in_place("/g").await, "given up");
+}
+
+#[tokio::test]
 async fn every_kind_of_listing_is_understood() {
     let old = Options { mlsd: false, epsv: false, ..ALL };
     for options in [ALL, old, Options { dos: true, ..old }] {
@@ -475,6 +571,12 @@ async fn text_mode_converts_line_endings() {
     fs.finish("/u").await.unwrap();
     assert_eq!(server.get("/u"), b"x\ny\nz\n");
     assert!(matches!(fs.read("/t", 2, 10).await, Err(Error::Unsupported(_))));
+    // What is refused is not promised.
+    let binary = server.client().await.capabilities();
+    for cap in [Capability::Resume, Capability::RandomAccess] {
+        assert_eq!(fs.capabilities().support(cap), crate::fs::Support::No);
+        assert!(binary.has(cap));
+    }
 }
 
 #[tokio::test]

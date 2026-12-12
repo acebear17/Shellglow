@@ -234,6 +234,9 @@ impl Core {
         if key == "vault.provider_cache_seconds" {
             self.secrets.set_provider_cache(super::provider_cache(&self.settings));
         }
+        if key.starts_with("transfer.") || key == "sftp.max_parallel" {
+            self.transfer_settings_changed();
+        }
         if key.starts_with("ai_assist.") {
             self.assist_setting_changed(key);
         }
@@ -454,7 +457,11 @@ impl Workspace for AiWorkspace {
         })
     }
     fn read_file<'a>(&'a self, host: &'a str, path: &'a str, max: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
-        Box::pin(async move { self.core()?.files(host).await?.read(path, 0, max).await })
+        Box::pin(async move {
+            let core = self.core()?;
+            core.may_download()?;
+            core.files(host).await?.read(path, 0, max).await
+        })
     }
     fn write_file<'a>(&'a self, host: &'a str, path: &'a str, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
@@ -561,6 +568,7 @@ impl Workspace for AiWorkspace {
         local: &'a std::path::Path,
     ) -> BoxFuture<'a, Result<u64>> {
         Box::pin(async move {
+            self.core()?.may_download()?;
             let fs = self.core()?.files(host).await?;
             let entry = fs.stat(remote).await?;
             if entry.kind != crate::fs::EntryKind::File {

@@ -48,5 +48,9 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0045](0045-openssh-configuration.md) | Reading and resolving OpenSSH configurations | Accepted |
 | [0046](0046-system-openssh-transport.md) | An optional transport through the system's OpenSSH client | Accepted |
 | [0049](0049-lua-automation-engine.md) | Lua automation engine | Accepted |
+| [0050](0050-transfer-capabilities-versions-and-durable-queue.md) | Transfer capabilities, file versions and a durable queue | Proposed |
+| [0051](0051-transfer-policy-limits-and-narrow-automation.md) | Transfer policy, fair limits and a narrow automation interface | Proposed |
+| [0052](0052-transfer-integrity-verification.md) | Transfer integrity verification | Proposed |
+| [0053](0053-transfers-scheduled-inside-the-app.md) | Transfers scheduled inside the app | Proposed |
 | [0054](0054-highlighting-profiles.md) | Highlighting profiles a person and an organisation can change | Proposed |
 | [0055](0055-native-text-editor-and-diff-viewer.md) | A native text editor, diff viewer and hex viewer, as crates of their own | Proposed |

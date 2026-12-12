@@ -4,7 +4,9 @@
 use super::http::{Endpoint, HttpClient, Request, Response};
 use super::local::unfinished_name;
 use super::net::{Clock, Dial, Tls, hex};
-use crate::fs::{BoxFuture, Entry, EntryKind, FileSystem, join, parent};
+use crate::fs::{
+    BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, Strength, VersionToken, join, parent,
+};
 use crate::secret::Secret;
 use crate::{Error, Result};
 use hmac::{Hmac, Mac};
@@ -549,18 +551,19 @@ impl S3Fs {
             .collect())
     }
 
-    async fn find(&self, path: &str) -> Result<Entry> {
+    /// What is at a path, and for an object its ETag, both from one answer.
+    async fn look(&self, path: &str) -> Result<(Entry, Option<String>)> {
         let (bucket, key) = split(path);
         if bucket.is_empty() {
-            return Ok(folder("/"));
+            return Ok((folder("/"), None));
         }
         if key.is_empty() {
             self.objects(bucket, "", true, Some(1)).await?;
-            return Ok(folder(bucket));
+            return Ok((folder(bucket), None));
         }
         let response = self.call("HEAD", (bucket, key), &[], &[], &[]).await?;
         if response.status == 200 {
-            return Ok(Entry {
+            let entry = Entry {
                 kind: EntryKind::File,
                 size: response.header("content-length").and_then(|v| v.parse().ok()).unwrap_or(0),
                 modified: response
@@ -568,7 +571,9 @@ impl S3Fs {
                     .and_then(|v| OffsetDateTime::parse(v, &Rfc2822).ok())
                     .map(OffsetDateTime::unix_timestamp),
                 ..folder(last_part(key))
-            });
+            };
+            let tag = response.header("etag").map(str::to_string).filter(|t| !t.is_empty());
+            return Ok((entry, tag));
         }
         if response.status != 404 && response.status != 403 {
             return Err(failure(response.status, &Xml::default(), path));
@@ -577,12 +582,16 @@ impl S3Fs {
         let denied = response.status == 403;
         match self.objects(bucket, &format!("{key}/"), true, Some(1)).await {
             Ok((objects, folders)) if !objects.is_empty() || !folders.is_empty() => {
-                Ok(folder(last_part(key)))
+                Ok((folder(last_part(key)), None))
             }
             Ok(_) if denied => Err(Error::Denied(path.into())),
             Ok(_) => Err(Error::NotFound(path.into())),
             Err(e) => Err(e),
         }
+    }
+
+    async fn find(&self, path: &str) -> Result<Entry> {
+        Ok(self.look(path).await?.0)
     }
 
     async fn open(&self, path: &str, offset: u64) -> Result<Option<Response>> {
@@ -710,7 +719,8 @@ impl S3Fs {
 
     async fn finish_upload(&self, path: &str) -> Result<()> {
         let at = object_path(path)?;
-        let Some(upload) = self.upload(path) else { return Ok(()) };
+        // Given up by someone meanwhile: the object there is still the old one.
+        let upload = self.upload(path).ok_or_else(|| crate::fs::vanished(path))?;
         {
             let mut upload = upload.lock().await;
             if upload.id.is_some() {
@@ -734,19 +744,39 @@ impl S3Fs {
             self.xml("PUT", to, &[], &[source], &[]).await?;
             return Ok(());
         }
+        self.copy_parts(from, to, size, COPY_PART).await
+    }
+
+    /// Copies a large object in parts of `part` bytes, all of one version of it: the server refuses a part once the
+    /// object has changed, and then there is no copy.
+    async fn copy_parts(&self, from: (&str, &str), to: (&str, &str), size: u64, part: u64) -> Result<()> {
+        let source = format!("/{}/{}", encode(from.0, false), encode(from.1, true));
+        let source = ("x-amz-copy-source".to_string(), source);
+        let path = format!("/{}/{}", from.0, from.1);
+        let (now, tag) = self.look(&path).await?;
+        if now.kind != EntryKind::File || now.size != size {
+            return Err(Error::Invalid(format!("{path} changed before it was copied")));
+        }
+        let tag = tag.ok_or_else(|| {
+            Error::Unsupported(
+                "this server can't copy a file this large without risk of mixing versions".into(),
+            )
+        })?;
+        let same = ("x-amz-copy-source-if-match".to_string(), tag);
         let id = self.xml("POST", to, &[("uploads", "")], &[], &[]).await?.value("UploadId").to_string();
         let parts = async {
             let mut tags = Vec::new();
             let mut start = 0;
             while start < size {
-                let end = (start + COPY_PART).min(size);
+                let end = start.saturating_add(part).min(size);
                 let range = (
                     "x-amz-copy-source-range".to_string(),
                     format!("bytes={start}-{}", end.saturating_sub(1)),
                 );
                 let number = (tags.len() + 1).to_string();
                 let query = [("partNumber", number.as_str()), ("uploadId", id.as_str())];
-                let xml = self.xml("PUT", to, &query, &[source.clone(), range], &[]).await?;
+                let extra = [source.clone(), same.clone(), range];
+                let xml = self.xml("PUT", to, &query, &extra, &[]).await?;
                 tags.push(xml.value("ETag").to_string());
                 start = end;
             }
@@ -853,6 +883,8 @@ fn failure(status: u16, xml: &Xml, what: &str) -> Error {
         }
         (_, "RequestTimeTooSkewed") => Error::Auth("this computer's clock differs from the server's".into()),
         (404, _) => Error::NotFound(what.into()),
+        // Asked for only where a file must still be the one that was looked at.
+        (412, _) => Error::Invalid(format!("{what} changed meanwhile")),
         (401 | 403, _) => Error::Denied(format!("{what}: {said}")),
         _ => Error::Protocol(format!("{what}: {said}")),
     }
@@ -862,6 +894,9 @@ impl FileSystem for S3Fs {
     fn label(&self) -> String {
         self.config.bucket.clone().unwrap_or_else(|| self.endpoint.host.clone())
     }
+    fn protocol(&self) -> &'static str {
+        "s3"
+    }
     /// The server, not the bucket's name, which another server may have too.
     fn identity(&self) -> String {
         let e = &self.endpoint;
@@ -869,6 +904,13 @@ impl FileSystem for S3Fs {
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async move { Ok(self.config.bucket.as_ref().map_or("/".into(), |b| format!("/{b}"))) })
+    }
+    /// Object storage has no links: a path leads where it says.
+    fn real_path<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
+        Box::pin(async move {
+            let (bucket, key) = split(path);
+            Ok(if key.is_empty() { format!("/{bucket}") } else { format!("/{bucket}/{key}") })
+        })
     }
     fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
         Box::pin(async move {
@@ -929,6 +971,39 @@ impl FileSystem for S3Fs {
     }
     fn set_modified<'a>(&'a self, _: &'a str, _: i64) -> BoxFuture<'a, Result<()>> {
         Box::pin(async { Err(Error::Unsupported("object storage sets its own dates".into())) })
+    }
+    fn capabilities(&self) -> Capabilities {
+        // An object appears whole when its upload completes, and the server copies objects itself. An upload is
+        // continued only within one connection's life (its parts are kept in memory), so Resume is not claimed.
+        // ETags are not checksums, and conditional writes (If-Match) are not sent, so neither is claimed.
+        Capabilities::basic().with([
+            Capability::RandomAccess,
+            Capability::AtomicReplace,
+            Capability::ServerSideCopy,
+            Capability::Multipart,
+        ])
+    }
+    fn version<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<VersionToken>> {
+        Box::pin(async move {
+            // A bucket and a folder, which is only the beginning of other names, have nothing but their kind.
+            let (entry, tag) = self.look(path).await?;
+            let strength =
+                if tag.is_some() { Strength::Strong } else { VersionToken::from_entry(&entry).strength };
+            Ok(VersionToken { tag, strength, ..VersionToken::from_entry(&entry) })
+        })
+    }
+    fn copy_within<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            let (source, target) = (object_path(from)?, object_path(to)?);
+            let size = self.find(from).await?.size;
+            // Looked at first; S3 has no copy that refuses to replace, so one written in between is replaced.
+            match self.find(to).await {
+                Err(Error::NotFound(_)) => {}
+                Ok(_) => return Err(Error::Invalid(format!("{to} already exists"))),
+                Err(e) => return Err(e),
+            }
+            self.copy(source, target, size).await
+        })
     }
 }
 
@@ -1028,6 +1103,8 @@ mod tests {
         busy: u32,
         /// Said instead of the real continuation token; empty leaves it out.
         token: Option<&'static str>,
+        /// Once this many parts were copied, this object changes.
+        change_after_parts: Option<(usize, &'static str)>,
     }
 
     /// A small S3 server: one bucket called `box`, path style, two keys per list page.
@@ -1115,6 +1192,9 @@ mod tests {
                 socket.write_all(&out).await.unwrap();
             }
         }
+        fn tag(data: &[u8]) -> String {
+            format!("\"{}\"", &hex(&Sha256::digest(data))[..16])
+        }
         fn answer(
             store: &Mutex<Store>,
             method: &str,
@@ -1196,8 +1276,9 @@ mod tests {
                     }
                     let extra = if method == "HEAD" {
                         format!(
-                            "Content-Length: {}\r\nLast-Modified: Wed, 28 Feb 2024 10:15:00 GMT\r\n",
-                            data.len()
+                            "Content-Length: {}\r\nLast-Modified: Wed, 28 Feb 2024 10:15:00 GMT\r\nETag: {}\r\n",
+                            data.len(),
+                            Self::tag(data)
                         )
                     } else {
                         String::new()
@@ -1214,6 +1295,27 @@ mod tests {
                     assert_eq!(listed, parts.len());
                     s.objects.insert(key, parts.into_values().flatten().collect());
                     ok("<CompleteMultipartUploadResult/>".into())
+                }
+                "PUT" if header("x-amz-copy-source-range").is_some() => {
+                    let from = decode(header("x-amz-copy-source").unwrap().strip_prefix("/box/").unwrap());
+                    let data = s.objects[&from].clone();
+                    if header("x-amz-copy-source-if-match").is_some_and(|t| t != Self::tag(&data)) {
+                        return error(412, "PreconditionFailed");
+                    }
+                    let range = header("x-amz-copy-source-range").unwrap();
+                    let (a, b) = range.strip_prefix("bytes=").unwrap().split_once('-').unwrap();
+                    let (a, b): (usize, usize) = (a.parse().unwrap(), b.parse().unwrap());
+                    let part: u32 = query["partNumber"].parse().unwrap();
+                    let parts = s.parts.get_mut(&query["uploadId"]).unwrap();
+                    parts.insert(part, data[a..=b].to_vec());
+                    let copied = parts.len();
+                    if let Some((after, name)) = s.change_after_parts
+                        && copied == after
+                    {
+                        let size = s.objects[name].len();
+                        s.objects.insert(name.into(), vec![b'!'; size]);
+                    }
+                    ok(format!("<CopyPartResult><ETag>\"p{part}\"</ETag></CopyPartResult>"))
                 }
                 "PUT" if query.contains_key("uploadId") => {
                     let part = query["partNumber"].parse().unwrap();
@@ -1323,6 +1425,53 @@ mod tests {
         fs.write("/box/gone", 0, b"0123456789ab").await.unwrap();
         fs.remove("/box/.gone.shellglow-part", false).await.unwrap();
         assert!(lock(&server.store).parts.is_empty());
+    }
+
+    #[tokio::test]
+    async fn a_large_copy_is_all_of_one_version_or_not_there() {
+        let server = Server::start().await;
+        let fs = server.client();
+        server.put("big", b"0123456789ab");
+        let copy = || fs.copy_parts(("box", "big"), ("box", "copy"), 12, 5);
+        copy().await.unwrap();
+        assert_eq!(lock(&server.store).objects["copy"], b"0123456789ab");
+        lock(&server.store).objects.remove("copy");
+        // Written over by someone, at the same size, while it is copied.
+        lock(&server.store).change_after_parts = Some((1, "big"));
+        let mixed = copy().await;
+        assert!(matches!(&mixed, Err(Error::Invalid(m)) if m.contains("changed")), "{mixed:?}");
+        let store = lock(&server.store);
+        assert!(!store.objects.contains_key("copy"));
+        assert!(store.parts.is_empty(), "the parts are given up on the server too");
+    }
+
+    #[tokio::test]
+    async fn folders_buckets_and_the_root_have_a_version_too() {
+        let server = Server::start().await;
+        server.put("dir/f", b"123");
+        let fs = server.client();
+        for path in ["/", "/box", "/box/dir"] {
+            let version = fs.version(path).await.unwrap();
+            assert_eq!(
+                (version.kind, version.tag, version.strength),
+                (EntryKind::Folder, None, Strength::None)
+            );
+        }
+        let file = fs.version("/box/dir/f").await.unwrap();
+        assert_eq!((file.kind, file.size, file.strength), (EntryKind::File, 3, Strength::Strong));
+        assert!(matches!(fs.version("/box/no").await, Err(Error::NotFound(_))));
+        assert_eq!(fs.real_path("/box/dir/f").await.unwrap(), "/box/dir/f");
+    }
+
+    #[tokio::test]
+    async fn an_upload_given_up_by_someone_is_not_called_finished() {
+        let server = Server::start().await;
+        server.put("f", b"old");
+        let fs = server.client();
+        fs.write("/box/f", 0, b"new").await.unwrap();
+        fs.remove("/box/.f.shellglow-part", false).await.unwrap();
+        assert!(fs.finish("/box/f").await.is_err());
+        assert_eq!(lock(&server.store).objects["f"], b"old");
     }
 
     #[tokio::test]

@@ -1106,6 +1106,238 @@ description = "Moves the file browser to the folder the terminal is in."
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "transfer.allow_upload"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "File transfer"
+title = "Allow uploads"
+description = "Allows copying files from this computer to servers."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.allow_download"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "File transfer"
+title = "Allow downloads"
+description = "Allows copying files from servers to this computer."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.allow_remote_to_remote"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "File transfer"
+title = "Allow transfers between servers"
+description = "Allows copying files from one server to another through this computer. Uploads and downloads must be allowed too."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.allow_remote_modify"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "File transfer"
+title = "Allow changing files on servers"
+description = "Allows renaming, creating folders and saving edited files on servers. Uploads have their own setting."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.allow_remote_delete"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "File transfer"
+title = "Allow deleting files on servers"
+description = "Allows removing files and folders from servers, including the source of a move."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.allow_permission_edit"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "File transfer"
+title = "Allow changing permissions on servers"
+description = "Allows changing the permissions of files on servers."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.keep_queue"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Keep transfers across restarts"
+description = "Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.history_days"
+type = "int"
+default = 30
+min = 0
+max = 3650
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Days to keep the transfer history"
+description = "How long finished transfers stay in the history. 0 keeps none."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.allow_scheduled"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "File transfer"
+title = "Allow scheduled transfers"
+description = "Allows transfers that start later or after another one. They run only while Shellglow is open."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.allow_external_drag"
+type = "bool"
+default = true
+enforced = true
+recommended = false
+show = false
+category = "File transfer"
+title = "Allow dragging files to and from other programs"
+description = "Allows files to be dragged between Shellglow and programs such as Explorer or a file manager."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.max_per_host"
+type = "int"
+default = 0
+min = 0
+max = 32
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Parallel transfers for each server"
+description = "How many files are transferred at the same time with one server. 0 means no limit of its own."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.bandwidth_kib"
+type = "int"
+default = 0
+min = 0
+max = 1048576
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Speed limit for all transfers (KiB/s)"
+description = "The most all transfers together may use. 0 means no limit."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.upload_kib"
+type = "int"
+default = 0
+min = 0
+max = 1048576
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Speed limit for uploads (KiB/s)"
+description = "The most all uploads together may use. 0 means no limit."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.download_kib"
+type = "int"
+default = 0
+min = 0
+max = 1048576
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Speed limit for downloads (KiB/s)"
+description = "The most all downloads together may use. 0 means no limit."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.host_bandwidth_kib"
+type = "int"
+default = 0
+min = 0
+max = 1048576
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Speed limit for each server (KiB/s)"
+description = "The most the transfers with one server may use together. 0 means no limit."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.minimum_verification"
+type = "enum"
+default = "never"
+values = ["never", "when_supported", "always"]
+labels = ["Only when asked", "When the server allows it", "Always"]
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Check copied files"
+description = "The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.retries"
+type = "int"
+default = 3
+min = 0
+max = 20
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Automatic retries"
+description = "How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "transfer.audit"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "File transfer"
+title = "Keep a record of transfers"
+description = "Writes down each transfer's places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "forwarding.enabled"
 type = "bool"
 default = true

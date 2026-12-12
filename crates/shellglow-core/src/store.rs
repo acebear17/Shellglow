@@ -77,7 +77,7 @@ pub(crate) fn make_private(folder: &Path) -> Result<()> {
 }
 
 /// Open a new file only the person can read: made that way, never changed to it afterwards.
-fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
+pub(crate) fn create_private(path: &Path) -> std::io::Result<std::fs::File> {
     let mut o = std::fs::OpenOptions::new();
     o.write(true).create_new(true);
     #[cfg(unix)]

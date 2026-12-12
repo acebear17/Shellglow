@@ -5232,6 +5232,116 @@ fn an_organisation_that_forbids_installers_gets_no_install_button() {
     assert!(!a.get_prompt_open());
 }
 
+/// A folder of this computer open on the right side, as if it were a server's.
+fn far_side(ui: &Ui, folder: &std::path::Path) {
+    std::fs::create_dir_all(folder).unwrap();
+    let mut state = ui.state.borrow_mut();
+    let side = state.sides.entry(1).or_default();
+    side.host = Some("far".into());
+    side.fs = Some(ui.core.local_files());
+    side.path = folder.to_string_lossy().replace('\\', "/");
+    side.busy = false;
+}
+
+#[test]
+fn files_dropped_from_other_programs_follow_the_organisation_s_rule() {
+    use shellglow_policy::Value;
+    let w = world();
+    let ui = &w.ui;
+    let dir = std::env::temp_dir().join(format!("sy-drop-{}", shellglow_core::model::new_id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("a.txt"), "a").unwrap();
+    ui.api().set_page("files".into());
+    let allow = |yes| {
+        ui.core.settings.set("transfer.allow_external_drag", Value::Bool(yes)).unwrap();
+        ui.core.transfer_settings_changed();
+    };
+    let held = || ui.state.borrow().sides.get(&1).map_or(0, |s| s.pending.len());
+    far_side(ui, &dir.join("to"));
+    allow(false);
+    ui.dropped(dir.join("a.txt"));
+    assert!(ui.core.transfers.jobs().is_empty());
+    assert_eq!(held(), 0, "nothing waits for the rule to change");
+    assert!(!ui.state.borrow().toasts.is_empty(), "and it is said");
+    // Dropped while that was allowed, before the side was open.
+    allow(true);
+    let fs = ui.state.borrow_mut().sides.entry(1).or_default().fs.take();
+    ui.dropped(dir.join("a.txt"));
+    assert_eq!(held(), 1);
+    allow(false);
+    ui.state.borrow_mut().sides.entry(1).or_default().fs = fs;
+    ui.send_pending(1);
+    assert!(ui.core.transfers.jobs().is_empty());
+    assert_eq!(held(), 0);
+    allow(true);
+    ui.dropped(dir.join("a.txt"));
+    assert_eq!(ui.core.transfers.jobs().len(), 1);
+    ui.core.transfers.close();
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_button_answers_the_question_it_was_shown_with() {
+    use shellglow_core::transfer::queue::{ConflictPolicy, TransferRequest};
+    let w = world();
+    let ui = &w.ui;
+    let dir = std::env::temp_dir().join(format!("sy-answer-{}", shellglow_core::model::new_id()));
+    for (folder, text) in [("from", "new"), ("to", "old")] {
+        std::fs::create_dir_all(dir.join(folder)).unwrap();
+        for name in ["1", "2"] {
+            std::fs::write(dir.join(folder).join(name), text).unwrap();
+        }
+    }
+    ui.core.transfers.set_parallel(1);
+    let at = |name: &str| dir.join(name).to_string_lossy().replace('\\', "/");
+    let id = ui.core.transfers.add(TransferRequest {
+        from: ui.core.local_files(),
+        from_path: at("from"),
+        to: ui.core.local_files(),
+        to_path: at("to"),
+        policy: ConflictPolicy::Ask,
+        preserve_dates: false,
+    });
+    let asked = |not: Option<u64>| {
+        for _ in 0..1_000 {
+            let now = ui.core.transfers.status(id).unwrap().question;
+            if now.is_some() && now != not {
+                return now;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        panic!("nothing is asked")
+    };
+    let first = asked(None);
+    ui.refresh_jobs();
+    ui.state.borrow_mut().job_asks.insert(id, first.unwrap());
+    let row = i32::try_from(id).unwrap();
+    ui.core
+        .transfers
+        .reply(
+            id,
+            first.unwrap(),
+            shellglow_core::transfer::queue::ConflictAnswer { policy: ConflictPolicy::Skip, for_all: false },
+        )
+        .unwrap();
+    let second = asked(first);
+    // Pressed for the first one, which was answered just before: the second is not answered unseen.
+    ui.state.borrow_mut().job_asks.insert(id, first.unwrap());
+    ui.job(row, "overwrite");
+    assert_eq!(ui.core.transfers.status(id).unwrap().question, second);
+    // Now that it is on screen, it is.
+    ui.job(row, "overwrite");
+    for _ in 0..1_000 {
+        if ui.core.transfers.status(id).unwrap().state.is_over() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    let s = ui.core.transfers.status(id).unwrap();
+    assert_eq!((s.files_done, s.files_skipped), (1, 1), "{s:?}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn the_x11_choices_in_the_host_form_follow_the_folder_picked() {
     let w = world();

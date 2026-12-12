@@ -834,6 +834,126 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="transfer_allow_upload" class="Both" displayName="$(string.transfer_allow_upload)" explainText="$(string.transfer_allow_upload_help)" presentation="$(presentation.transfer_allow_upload)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.allow_upload">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_allow_download" class="Both" displayName="$(string.transfer_allow_download)" explainText="$(string.transfer_allow_download_help)" presentation="$(presentation.transfer_allow_download)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.allow_download">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_allow_remote_to_remote" class="Both" displayName="$(string.transfer_allow_remote_to_remote)" explainText="$(string.transfer_allow_remote_to_remote_help)" presentation="$(presentation.transfer_allow_remote_to_remote)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.allow_remote_to_remote">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_allow_remote_modify" class="Both" displayName="$(string.transfer_allow_remote_modify)" explainText="$(string.transfer_allow_remote_modify_help)" presentation="$(presentation.transfer_allow_remote_modify)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.allow_remote_modify">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_allow_remote_delete" class="Both" displayName="$(string.transfer_allow_remote_delete)" explainText="$(string.transfer_allow_remote_delete_help)" presentation="$(presentation.transfer_allow_remote_delete)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.allow_remote_delete">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_allow_permission_edit" class="Both" displayName="$(string.transfer_allow_permission_edit)" explainText="$(string.transfer_allow_permission_edit_help)" presentation="$(presentation.transfer_allow_permission_edit)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.allow_permission_edit">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_keep_queue" class="Both" displayName="$(string.transfer_keep_queue)" explainText="$(string.transfer_keep_queue_help)" presentation="$(presentation.transfer_keep_queue)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.keep_queue">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_history_days" class="Both" displayName="$(string.transfer_history_days)" explainText="$(string.transfer_history_days_help)" presentation="$(presentation.transfer_history_days)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_history_days_value" valueName="transfer.history_days" required="true" minValue="0" maxValue="3650" />
+      </elements>
+    </policy>
+    <policy name="transfer_allow_scheduled" class="Both" displayName="$(string.transfer_allow_scheduled)" explainText="$(string.transfer_allow_scheduled_help)" presentation="$(presentation.transfer_allow_scheduled)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.allow_scheduled">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_allow_external_drag" class="Both" displayName="$(string.transfer_allow_external_drag)" explainText="$(string.transfer_allow_external_drag_help)" presentation="$(presentation.transfer_allow_external_drag)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.allow_external_drag">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_max_per_host" class="Both" displayName="$(string.transfer_max_per_host)" explainText="$(string.transfer_max_per_host_help)" presentation="$(presentation.transfer_max_per_host)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_max_per_host_value" valueName="transfer.max_per_host" required="true" minValue="0" maxValue="32" />
+      </elements>
+    </policy>
+    <policy name="transfer_bandwidth_kib" class="Both" displayName="$(string.transfer_bandwidth_kib)" explainText="$(string.transfer_bandwidth_kib_help)" presentation="$(presentation.transfer_bandwidth_kib)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_bandwidth_kib_value" valueName="transfer.bandwidth_kib" required="true" minValue="0" maxValue="1048576" />
+      </elements>
+    </policy>
+    <policy name="transfer_upload_kib" class="Both" displayName="$(string.transfer_upload_kib)" explainText="$(string.transfer_upload_kib_help)" presentation="$(presentation.transfer_upload_kib)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_upload_kib_value" valueName="transfer.upload_kib" required="true" minValue="0" maxValue="1048576" />
+      </elements>
+    </policy>
+    <policy name="transfer_download_kib" class="Both" displayName="$(string.transfer_download_kib)" explainText="$(string.transfer_download_kib_help)" presentation="$(presentation.transfer_download_kib)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_download_kib_value" valueName="transfer.download_kib" required="true" minValue="0" maxValue="1048576" />
+      </elements>
+    </policy>
+    <policy name="transfer_host_bandwidth_kib" class="Both" displayName="$(string.transfer_host_bandwidth_kib)" explainText="$(string.transfer_host_bandwidth_kib_help)" presentation="$(presentation.transfer_host_bandwidth_kib)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_host_bandwidth_kib_value" valueName="transfer.host_bandwidth_kib" required="true" minValue="0" maxValue="1048576" />
+      </elements>
+    </policy>
+    <policy name="transfer_minimum_verification" class="Both" displayName="$(string.transfer_minimum_verification)" explainText="$(string.transfer_minimum_verification_help)" presentation="$(presentation.transfer_minimum_verification)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="transfer_minimum_verification_value" valueName="transfer.minimum_verification" required="true">
+          <item displayName="$(string.transfer_minimum_verification_item0)"><value><string>never</string></value></item>
+          <item displayName="$(string.transfer_minimum_verification_item1)"><value><string>when_supported</string></value></item>
+          <item displayName="$(string.transfer_minimum_verification_item2)"><value><string>always</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="transfer_retries" class="Both" displayName="$(string.transfer_retries)" explainText="$(string.transfer_retries_help)" presentation="$(presentation.transfer_retries)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_retries_value" valueName="transfer.retries" required="true" minValue="0" maxValue="20" />
+      </elements>
+    </policy>
+    <policy name="transfer_audit" class="Both" displayName="$(string.transfer_audit)" explainText="$(string.transfer_audit_help)" presentation="$(presentation.transfer_audit)" key="SOFTWARE\Policies\Shellglow" valueName="transfer.audit">
+      <parentCategory ref="Cat_File_transfer" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
     <policy name="forwarding_enabled" class="Both" displayName="$(string.forwarding_enabled)" explainText="$(string.forwarding_enabled_help)" presentation="$(presentation.forwarding_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="forwarding.enabled">
       <parentCategory ref="Cat_Port_forwarding" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -2241,6 +2361,78 @@
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
     <policy name="sftp_follow_terminal_recommended" class="Both" displayName="$(string.sftp_follow_terminal_recommended)" explainText="$(string.sftp_follow_terminal_recommended_help)" presentation="$(presentation.sftp_follow_terminal_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="sftp.follow_terminal">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_keep_queue_recommended" class="Both" displayName="$(string.transfer_keep_queue_recommended)" explainText="$(string.transfer_keep_queue_recommended_help)" presentation="$(presentation.transfer_keep_queue_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="transfer.keep_queue">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="transfer_history_days_recommended" class="Both" displayName="$(string.transfer_history_days_recommended)" explainText="$(string.transfer_history_days_recommended_help)" presentation="$(presentation.transfer_history_days_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_history_days_recommended_value" valueName="transfer.history_days" required="true" minValue="0" maxValue="3650" />
+      </elements>
+    </policy>
+    <policy name="transfer_max_per_host_recommended" class="Both" displayName="$(string.transfer_max_per_host_recommended)" explainText="$(string.transfer_max_per_host_recommended_help)" presentation="$(presentation.transfer_max_per_host_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_max_per_host_recommended_value" valueName="transfer.max_per_host" required="true" minValue="0" maxValue="32" />
+      </elements>
+    </policy>
+    <policy name="transfer_bandwidth_kib_recommended" class="Both" displayName="$(string.transfer_bandwidth_kib_recommended)" explainText="$(string.transfer_bandwidth_kib_recommended_help)" presentation="$(presentation.transfer_bandwidth_kib_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_bandwidth_kib_recommended_value" valueName="transfer.bandwidth_kib" required="true" minValue="0" maxValue="1048576" />
+      </elements>
+    </policy>
+    <policy name="transfer_upload_kib_recommended" class="Both" displayName="$(string.transfer_upload_kib_recommended)" explainText="$(string.transfer_upload_kib_recommended_help)" presentation="$(presentation.transfer_upload_kib_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_upload_kib_recommended_value" valueName="transfer.upload_kib" required="true" minValue="0" maxValue="1048576" />
+      </elements>
+    </policy>
+    <policy name="transfer_download_kib_recommended" class="Both" displayName="$(string.transfer_download_kib_recommended)" explainText="$(string.transfer_download_kib_recommended_help)" presentation="$(presentation.transfer_download_kib_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_download_kib_recommended_value" valueName="transfer.download_kib" required="true" minValue="0" maxValue="1048576" />
+      </elements>
+    </policy>
+    <policy name="transfer_host_bandwidth_kib_recommended" class="Both" displayName="$(string.transfer_host_bandwidth_kib_recommended)" explainText="$(string.transfer_host_bandwidth_kib_recommended_help)" presentation="$(presentation.transfer_host_bandwidth_kib_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_host_bandwidth_kib_recommended_value" valueName="transfer.host_bandwidth_kib" required="true" minValue="0" maxValue="1048576" />
+      </elements>
+    </policy>
+    <policy name="transfer_minimum_verification_recommended" class="Both" displayName="$(string.transfer_minimum_verification_recommended)" explainText="$(string.transfer_minimum_verification_recommended_help)" presentation="$(presentation.transfer_minimum_verification_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="transfer_minimum_verification_recommended_value" valueName="transfer.minimum_verification" required="true">
+          <item displayName="$(string.transfer_minimum_verification_item0)"><value><string>never</string></value></item>
+          <item displayName="$(string.transfer_minimum_verification_item1)"><value><string>when_supported</string></value></item>
+          <item displayName="$(string.transfer_minimum_verification_item2)"><value><string>always</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="transfer_retries_recommended" class="Both" displayName="$(string.transfer_retries_recommended)" explainText="$(string.transfer_retries_recommended_help)" presentation="$(presentation.transfer_retries_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_File_transfer_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="transfer_retries_recommended_value" valueName="transfer.retries" required="true" minValue="0" maxValue="20" />
+      </elements>
+    </policy>
+    <policy name="transfer_audit_recommended" class="Both" displayName="$(string.transfer_audit_recommended)" explainText="$(string.transfer_audit_recommended_help)" presentation="$(presentation.transfer_audit_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="transfer.audit">
       <parentCategory ref="Cat_File_transfer_recommended" />
       <supportedOn ref="SUPPORTED_Shellglow" />
       <enabledValue><decimal value="1" /></enabledValue>

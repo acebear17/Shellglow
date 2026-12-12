@@ -49,3 +49,41 @@ fn command_line_mistakes_are_said_in_the_person_s_language() {
     assert_eq!(words::say("no such words"), "no such words");
     assert_eq!(words::fill("{} / {}", &["{}", "b"]), "{} / b");
 }
+
+/// What the transfer queue says about a file is in the person's language too, so each text it uses has to be in
+/// every catalogue, with as many places to fill.
+#[test]
+fn what_the_transfer_queue_says_is_translated() {
+    let sources = [
+        include_str!("../src/transfer/verify.rs"),
+        include_str!("../src/transfer/queue/work.rs"),
+        include_str!("../src/transfer/queue/persist.rs"),
+        include_str!("../src/transfer/queue/restore.rs"),
+        include_str!("../src/engine/transfers.rs"),
+    ];
+    let mut said = Vec::new();
+    for source in sources {
+        for call in ["say(", "fill("] {
+            for (at, _) in source.match_indices(call) {
+                let Some(text) = source[at + call.len()..].trim_start().strip_prefix('"') else { continue };
+                said.push(text.split('"').next().unwrap());
+            }
+        }
+    }
+    assert!(said.len() > 30, "they were found: {}", said.len());
+    let catalogues = [
+        include_str!("../../../i18n/de/LC_MESSAGES/shellglow-ui.po"),
+        include_str!("../../../i18n/fr/LC_MESSAGES/shellglow-ui.po"),
+        include_str!("../../../i18n/pt_PT/LC_MESSAGES/shellglow-ui.po"),
+    ];
+    for text in said {
+        for po in catalogues {
+            let po = po.replace("\r\n", "\n");
+            let entry = format!("msgctxt \"PlainWords\"\nmsgid \"{text}\"\nmsgstr \"");
+            let (_, rest) = po.split_once(&entry).unwrap_or_else(|| panic!("not translated: {text}"));
+            let translated = rest.lines().next().unwrap().trim_end_matches('"');
+            assert!(!translated.is_empty(), "{text}");
+            assert_eq!(translated.matches("{}").count(), text.matches("{}").count(), "{text}");
+        }
+    }
+}

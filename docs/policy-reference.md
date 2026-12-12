@@ -191,6 +191,24 @@ setting stricter.
 | `sftp.confirm_overwrite` | on/off | on |  | managed, recommended | Asks before replacing a file that already exists. |
 | `sftp.show_hidden` | on/off | off |  | managed, recommended | Shows hidden files in the file browser. |
 | `sftp.follow_terminal` | on/off | on |  | managed, recommended | Moves the file browser to the folder the terminal is in. |
+| `transfer.allow_upload` | on/off | on |  | managed | Allows copying files from this computer to servers. |
+| `transfer.allow_download` | on/off | on |  | managed | Allows copying files from servers to this computer. |
+| `transfer.allow_remote_to_remote` | on/off | on |  | managed | Allows copying files from one server to another through this computer. Uploads and downloads must be allowed too. |
+| `transfer.allow_remote_modify` | on/off | on |  | managed | Allows renaming, creating folders and saving edited files on servers. Uploads have their own setting. |
+| `transfer.allow_remote_delete` | on/off | on |  | managed | Allows removing files and folders from servers, including the source of a move. |
+| `transfer.allow_permission_edit` | on/off | on |  | managed | Allows changing the permissions of files on servers. |
+| `transfer.keep_queue` | on/off | on |  | managed, recommended | Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept. |
+| `transfer.history_days` | number | 30 | 0 to 3650 | managed, recommended | How long finished transfers stay in the history. 0 keeps none. Example: `30` |
+| `transfer.allow_scheduled` | on/off | on |  | managed | Allows transfers that start later or after another one. They run only while Shellglow is open. |
+| `transfer.allow_external_drag` | on/off | on |  | managed | Allows files to be dragged between Shellglow and programs such as Explorer or a file manager. |
+| `transfer.max_per_host` | number | 0 | 0 to 32 | managed, recommended | How many files are transferred at the same time with one server. 0 means no limit of its own. Example: `0` |
+| `transfer.bandwidth_kib` | number | 0 | 0 to 1048576 | managed, recommended | The most all transfers together may use. 0 means no limit. Example: `0` |
+| `transfer.upload_kib` | number | 0 | 0 to 1048576 | managed, recommended | The most all uploads together may use. 0 means no limit. Example: `0` |
+| `transfer.download_kib` | number | 0 | 0 to 1048576 | managed, recommended | The most all downloads together may use. 0 means no limit. Example: `0` |
+| `transfer.host_bandwidth_kib` | number | 0 | 0 to 1048576 | managed, recommended | The most the transfers with one server may use together. 0 means no limit. Example: `0` |
+| `transfer.minimum_verification` | choice | `never` | never, when_supported, always | managed, recommended | The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed. Example: `when_supported` |
+| `transfer.retries` | number | 3 | 0 to 20 | managed, recommended | How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries. Example: `3` |
+| `transfer.audit` | on/off | off |  | managed, recommended | Writes down each transfer's places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start. |
 
 ## Port forwarding
 
