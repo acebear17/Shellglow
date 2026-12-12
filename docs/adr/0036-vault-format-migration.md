@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0036 — Isolate a migrated vault from 0.1.0 writers
 
-- **Status:** Accepted
+- **Status:** Superseded by [ADR 0039](0039-vault-credentials-in-nfc.md) (2026-12-12): the migration was never built
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0020, ADR 0027, ADR 0035, issue #4
 

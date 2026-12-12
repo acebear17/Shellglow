@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0035 — Unicode input for vault passwords and PINs
 
-- **Status:** Accepted (2026-12-11)
+- **Status:** Superseded by [ADR 0039](0039-vault-credentials-in-nfc.md) (2026-12-12)
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0020, ADR 0027, issue #4
 
