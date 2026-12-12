@@ -378,6 +378,8 @@ pub enum Scope {
     WhileShown,
     /// In the help window.
     Help,
+    /// While a remote desktop has the keyboard. Every other key goes to the remote computer then.
+    Desktop,
 }
 
 /// The areas the Keyboard shortcuts page groups actions by, in its order.
@@ -390,11 +392,12 @@ pub enum Area {
     Terminal,
     Files,
     Assist,
+    Desktop,
     Help,
 }
 
 impl Area {
-    pub const ALL: [Self; 8] = [
+    pub const ALL: [Self; 9] = [
         Self::App,
         Self::Hosts,
         Self::Tabs,
@@ -402,6 +405,7 @@ impl Area {
         Self::Terminal,
         Self::Files,
         Self::Assist,
+        Self::Desktop,
         Self::Help,
     ];
     /// Its name, in English; the window translates it.
@@ -415,6 +419,7 @@ impl Area {
             Self::Terminal => "Terminal",
             Self::Files => "Files",
             Self::Assist => "AI Assist",
+            Self::Desktop => "Remote desktops",
             Self::Help => "Help window",
         }
     }
@@ -652,6 +657,30 @@ pub static ACTIONS: &[Action] = &[
         Some("Esc"),
         "Close a remark",
         "Closes a remark while one shows. A click, or changing the line, closes it too."
+    ),
+    act!(
+        "desktop.release_input",
+        Desktop,
+        Desktop,
+        Some("Ctrl+Alt+Home"),
+        "Give the keyboard back",
+        "Takes the keyboard away from a remote desktop, so keys work in Shellglow again. A click on the desktop gives it back."
+    ),
+    act!(
+        "desktop.fullscreen",
+        Desktop,
+        Desktop,
+        Some("Ctrl+Alt+Enter"),
+        "Full screen",
+        "Shows the remote desktop over the whole screen, or brings the window back."
+    ),
+    act!(
+        "desktop.ctrl_alt_del",
+        Desktop,
+        Desktop,
+        Some("Ctrl+Alt+End"),
+        "Send Ctrl+Alt+Del",
+        "Sends Ctrl+Alt+Del to the remote computer. This computer never sees it."
     ),
     act!("help.back", Help, Help, Some("Alt+Left"), "Back", "Goes back to the help page you saw before."),
     act!(

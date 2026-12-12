@@ -7,7 +7,7 @@ The page has two columns. On the left is the list of settings pages, in groups; 
 The groups and their pages, in order:
 
 - **General**: **Interface**, **Terminal** and **Keyboard shortcuts**.
-- **Connections**: **Hosts**, **SSH**, **File transfer** and **Port forwarding**.
+- **Connections**: **Hosts**, **SSH**, **Remote desktops**, **File transfer** and **Port forwarding**.
 - **Tools**: **Network tools** and **Local servers**.
 - **Data**: **History** and **Session logs**.
 - **Security**: **Vault**, **Password managers**, **AI access** and **AI Assist**.
@@ -128,6 +128,28 @@ How SSH connections are made. Most of these are the starting point for every hos
 - **Monitoring interval (seconds)**: left as it is, the figures refresh a little more than once a second; once you set a number, they refresh every that many seconds.
 
 @index: SSH; keep-alive; reconnect; post-quantum; legacy algorithms; host keys; SSH agent; X11; compression
+
+## Remote desktops {#settings-remote-desktops}
+
+How RDP and VNC hosts are opened and shown. Most of these are the starting point for every host, and a host can choose differently in its editor. They are used from the next connection on. See also [Remote desktops](#hosts-desktops).
+
+- **Open RDP and VNC in**: **In a Shellglow tab** (the default) uses Shellglow's own client; **The system's program** starts Remote Desktop Connection, FreeRDP or a VNC viewer installed on this computer.
+- **Require encryption**: refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted, so this is about VNC. Off by default: an unencrypted VNC connection is opened only after you confirm a warning.
+- **Require sign-in before the session (NLA)**: refuses RDP servers that only sign in on their own screen, after the session has started. Off by default.
+- **Only certificates this computer trusts**: refuses an RDP server whose certificate the system doesn't trust, instead of asking whether to accept it. Off by default. A changed certificate is never accepted without asking.
+- **Clipboard with remote desktops**: which way copied text may go. **Off** (the default), **To the remote computer**, **From the remote computer** or **Both ways**. Only text is shared, never files or pictures.
+- **Show the remote screen**: what happens when the remote screen isn't the size of its pane. **Fit the pane** (the default), **Actual size** or **Stretch to fill**.
+- **Remote screen size**: `window` (the default) makes the remote screen the size of its pane and follows it; or a fixed size such as `1920x1080`.
+- **Reconnect remote desktops automatically**: connects again when the connection drops, waiting longer after each try. On by default.
+- **Remote desktop connection timeout**: how many seconds each step of connecting may take. The default is 20.
+- **Ask before closing a connected desktop**: asks before closing a tab or pane with a connected remote desktop. On by default.
+- **Keep the Windows key on this computer**: the Windows (or Super) key acts on this computer instead of being sent to the remote desktop. Off by default.
+- **RDP colours**: **32-bit** (the default), **24-bit** or **16-bit**. Fewer needs less of the network.
+- **RDP quality**: **Best**, **Balanced** (the default) or **Low bandwidth**, which asks the server to leave out wallpaper, animations and smooth fonts.
+- **VNC colours**: **Millions of colours** (the default), **Thousands of colours** or **256 colours**.
+- **VNC encoding**: the picture encoding asked for first. **Automatic** (the default) prefers the best compression; **Raw** is the least work on a fast local network.
+
+@index: remote desktops; RDP; VNC; NLA; certificate; clipboard; remote screen size; scaling; Windows key
 
 ## File transfer {#settings-file-transfer}
 

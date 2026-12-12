@@ -87,6 +87,7 @@ fn a_b_c_the_settings_menu_has_its_groups_and_pages_in_order() {
         (true, "Connections"),
         (false, "Hosts"),
         (false, "SSH"),
+        (false, "Remote desktops"),
         (false, "File transfer"),
         (false, "Port forwarding"),
         (true, "Tools"),
@@ -132,7 +133,8 @@ fn a_b_c_the_settings_menu_has_its_groups_and_pages_in_order() {
 fn d_the_menu_s_headings_are_only_words_and_tab_skips_them() {
     let w = world();
     let ui = &w.ui;
-    // The whole menu fits the test window at the smallest text size.
+    // Tall enough for the whole menu at the smallest text size.
+    ui.app.window().set_size(slint::PhysicalSize::new(1280, 900));
     ui.set_setting("ui.text_scale_percent", "100");
     settings_at(ui, "Interface");
     for heading in ["General", "Connections", "Tools", "Data", "Security", "App"] {
