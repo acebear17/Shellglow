@@ -41,7 +41,7 @@ Bei Claude passiert das am leichtesten:
 - **Erlaubte KI-Programme** (ai_access.allowed_programs): **claude-code** ist Claude Code, und **claude** ist Claude Desktop.
 - KI-Apps, die der KI-Assistent verwenden darf (ai_assist.allowed_providers): **claude_code** ist Claude Code. Claude Desktop ist dort nicht verfügbar.
 
-Ein Beispiel: Damit nur Claude Code und Codex Shellglow verwenden dürfen, setzen Sie **Erlaubte KI-Programme** auf **claude-code** und **codex**, jeweils in einer eigenen Zeile. Prüfen Sie dann, ob die Richtlinie **Wirksam** und nicht **Ignoriert** ist: siehe [Die wirksamen Richtlinien ansehen](#policies-see).
+Ein Beispiel: Damit nur Claude Code und Codex Shellglow verwenden dürfen, setzen Sie **Erlaubte KI-Programme** auf **claude-code** und **codex**, jeweils in einer eigenen Zeile, und schalten Sie **Assistenten im Web erlauben** (ai_access.web_allowed) aus: Die Liste schränkt Assistenten im Web nicht ein. Prüfen Sie dann, ob beide Richtlinien **Wirksam** und nicht **Ignoriert** sind: siehe [Die wirksamen Richtlinien ansehen](#policies-see).
 
 @index: Vorrang; Reihenfolge; welcher Wert gilt; Computerrichtlinie; Benutzerrichtlinie; Richtlinie für KI-Zugriff; nur strenger; genaue Werte; falsch geschriebene Richtlinie; claude-code; claude_code
 

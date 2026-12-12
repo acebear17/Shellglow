@@ -41,7 +41,7 @@ Claude is where this is easiest to get wrong:
 - **AI programs allowed** (ai_access.allowed_programs): **claude-code** is Claude Code, and **claude** is Claude Desktop.
 - **AI apps that AI Assist may use** (ai_assist.allowed_providers): **claude_code** is Claude Code. Claude Desktop isn't available there.
 
-For example, to let only Claude Code and Codex use Shellglow, set **AI programs allowed** to **claude-code** and **codex**, each on its own line. Then check that the policy is **In effect**, not **Ignored**: see [Seeing the policies in effect](#policies-see).
+For example, to let only Claude Code and Codex use Shellglow, set **AI programs allowed** to **claude-code** and **codex**, each on its own line, and turn **Allow assistants on the web** (ai_access.web_allowed) off: the list doesn't limit assistants on the web. Then check that both policies are **In effect**, not **Ignored**: see [Seeing the policies in effect](#policies-see).
 
 @index: precedence; which value applies; machine policy; user policy; AI access policy; tightens only; exact values; misspelt policy; claude-code; claude_code
 

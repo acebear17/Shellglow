@@ -41,7 +41,7 @@ C'est avec Claude que l'erreur est la plus facile :
 - **Programmes d'IA autorisés** (ai_access.allowed_programs) : **claude-code** est Claude Code, et **claude** est Claude Desktop.
 - Applications d'IA que l'assistant IA peut utiliser (ai_assist.allowed_providers) : **claude_code** est Claude Code. Claude Desktop n'y est pas disponible.
 
-Par exemple, pour que seuls Claude Code et Codex puissent utiliser Shellglow, définissez **Programmes d'IA autorisés** sur **claude-code** et **codex**, chacun sur sa propre ligne. Vérifiez ensuite que la stratégie est **En vigueur** et non **Ignorée** : voir [Voir les stratégies en vigueur](#policies-see).
+Par exemple, pour que seuls Claude Code et Codex puissent utiliser Shellglow, définissez **Programmes d'IA autorisés** sur **claude-code** et **codex**, chacun sur sa propre ligne, et désactivez **Autoriser les assistants sur le web** (ai_access.web_allowed) : la liste ne limite pas les assistants sur le web. Vérifiez ensuite que les deux stratégies sont **En vigueur** et non **Ignorée** : voir [Voir les stratégies en vigueur](#policies-see).
 
 @index: priorité; quelle valeur s'applique; stratégie ordinateur; stratégie utilisateur; stratégie d'accès IA; plus strict uniquement; valeurs exactes; stratégie mal orthographiée; claude-code; claude_code
 

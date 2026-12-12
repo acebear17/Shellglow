@@ -41,7 +41,7 @@ Os valores têm de ser escritos exatamente como a explicação da política os m
 - **Programas de IA permitidos** (ai_access.allowed_programs): **claude-code** é o Claude Code e **claude** é o Claude Desktop.
 - Aplicações de IA que o assistente de IA pode usar (ai_assist.allowed_providers): **claude_code** é o Claude Code. O Claude Desktop não está disponível aí.
 
-Por exemplo, para que só o Claude Code e o Codex possam usar o Shellglow, defina **Programas de IA permitidos** como **claude-code** e **codex**, cada um na sua linha. Depois confirme que a política está **Em vigor** e não **Ignorada**: consulte [Ver as políticas em vigor](#policies-see).
+Por exemplo, para que só o Claude Code e o Codex possam usar o Shellglow, defina **Programas de IA permitidos** como **claude-code** e **codex**, cada um na sua linha, e desligue **Permitir assistentes na web** (ai_access.web_allowed): a lista não limita os assistentes na web. Depois confirme que ambas as políticas estão **Em vigor** e não **Ignorada**: consulte [Ver as políticas em vigor](#policies-see).
 
 @index: precedência; que valor se aplica; política do computador; política do utilizador; política de acesso de IA; só torna mais rigoroso; valores exatos; política mal escrita; claude-code; claude_code
 

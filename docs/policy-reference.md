@@ -37,8 +37,9 @@ In a list with fixed values, **one wrong entry makes Shellglow ignore the whole 
 entry. The policy then has no effect, so what it was meant to limit is not limited by it. Other policies
 and the user's own choice still apply, and Shellglow still starts.
 
-For example, to let only Claude Code use Shellglow, `ai_access.allowed_programs` must hold `claude-code`.
-With `claude_code` the policy is ignored and every program stays allowed, unless another policy or the
+For example, to let only Claude Code use Shellglow, set `ai_access.allowed_programs` to `claude-code` and
+`ai_access.web_allowed` to off: the list doesn't limit assistants on the web, which have that setting of their own.
+With `claude_code` in the list, that policy is ignored and every program on the computer stays allowed, unless another policy or the
 user's own choice says otherwise.
 
 | Program | `ai_access.allowed_programs` (MCP) | `ai_assist.allowed_providers` (AI Assist) |
@@ -245,7 +246,7 @@ setting stricter.
 | `ai_access.max_mode` | choice | `ask` | off, read, ask, ask_once, allow | tightens only | The most an AI tool may ever be given. Example: `ask_once` |
 | `ai_access.allowed_tools` | list | \* |  | tightens only | What AI tools may use. \* means everything. Empty means nothing. Example: `list_hosts`, `read_terminal`, `run_command` |
 | `ai_access.allowed_tiers` | list | read, act, transfer | `read` (Read), `act` (Act), `transfer` (Transfer) | tightens only | read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files. Example: `read`, `act` |
-| `ai_access.allowed_programs` | list | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | `claude-code` (Claude Code), `claude` (Claude Desktop), `codex` (Codex), `cursor` (Cursor), `gemini` (Gemini CLI), `lmstudio` (LM Studio), `vscode` (VS Code), `windsurf` (Windsurf), `other` (Other programs) | tightens only | The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting. Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in 'AI apps that AI Assist may use' it is written with an underscore (claude_code). Example: `claude-code`, `claude` |
+| `ai_access.allowed_programs` | list | claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other | `claude-code` (Claude Code), `claude` (Claude Desktop), `codex` (Codex), `cursor` (Cursor), `gemini` (Gemini CLI), `lmstudio` (LM Studio), `vscode` (VS Code), `windsurf` (Windsurf), `other` (Other programs) | tightens only | The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting. Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in 'AI apps that AI Assist may use' it is written with an underscore (claude_code). This list doesn't limit assistants on the web: to allow only the programs listed, also set 'Allow assistants on the web' (ai_access.web_allowed) to Disabled. Example: `claude-code`, `claude` |
 | `ai_access.local_folders` | list | empty |  | tightens only | Uploads must come from, and downloads go into, one of these folders. Empty means none. Example: `C:\AI transfers`, `/srv/ai-transfers` |
 | `ai_access.allowed_hosts` | list | \* |  | tightens only | Hosts AI tools may reach. \* means every host. Empty means none. Example: `*.prod.example.com`, `10.20.0.*` |
 | `ai_access.denied_commands` | list | empty |  | tightens only | Commands AI tools may never run. \* matches any text. Example: `rm -rf *`, `shutdown`, `reboot` |

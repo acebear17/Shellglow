@@ -973,7 +973,7 @@ It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers">Kinds of AI tools allowed</string>
       <string id="ai_access_allowed_programs_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
 
-Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in &apos;AI apps that AI Assist may use&apos; it is written with an underscore (claude_code).
+Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in &apos;AI apps that AI Assist may use&apos; it is written with an underscore (claude_code). This list doesn&apos;t limit assistants on the web: to allow only the programs listed, also set &apos;Allow assistants on the web&apos; (ai_access.web_allowed) to Disabled.
 
 Default: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
 Allowed, each written exactly as shown before the = sign:
@@ -2241,7 +2241,7 @@ It can only make the user&apos;s own choice stricter.</string>
       <string id="ai_access_allowed_tiers_recommended">Kinds of AI tools allowed</string>
       <string id="ai_access_allowed_programs_recommended_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
 
-Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in &apos;AI apps that AI Assist may use&apos; it is written with an underscore (claude_code).
+Claude Code and Claude Desktop are two programs with a value each: claude-code and claude. Here Claude Code is written with a hyphen (claude-code); in &apos;AI apps that AI Assist may use&apos; it is written with an underscore (claude_code). This list doesn&apos;t limit assistants on the web: to allow only the programs listed, also set &apos;Allow assistants on the web&apos; (ai_access.web_allowed) to Disabled.
 
 Default: claude-code, claude, codex, cursor, gemini, lmstudio, vscode, windsurf, other
 Allowed, each written exactly as shown before the = sign:

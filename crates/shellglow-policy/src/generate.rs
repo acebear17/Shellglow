@@ -601,8 +601,9 @@ In a list with fixed values, **one wrong entry makes Shellglow ignore the whole 
 entry. The policy then has no effect, so what it was meant to limit is not limited by it. Other policies
 and the user's own choice still apply, and Shellglow still starts.
 
-For example, to let only Claude Code use Shellglow, `ai_access.allowed_programs` must hold `claude-code`.
-With `claude_code` the policy is ignored and every program stays allowed, unless another policy or the
+For example, to let only Claude Code use Shellglow, set `ai_access.allowed_programs` to `claude-code` and
+`ai_access.web_allowed` to off: the list doesn't limit assistants on the web, which have that setting of their own.
+With `claude_code` in the list, that policy is ignored and every program on the computer stays allowed, unless another policy or the
 user's own choice says otherwise.
 
 | Program | `ai_access.allowed_programs` (MCP) | `ai_assist.allowed_providers` (AI Assist) |
