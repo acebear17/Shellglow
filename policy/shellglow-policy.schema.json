@@ -740,6 +740,142 @@
       "title": "Tell me when an AI program is waiting",
       "type": "boolean"
     },
+    "scripts.allow_create": {
+      "default": true,
+      "description": "Lets people write scripts of their own and copy the ones that come with Shellglow.",
+      "title": "Allow new scripts",
+      "type": "boolean"
+    },
+    "scripts.allow_edit": {
+      "default": true,
+      "description": "Lets people change, rename and delete scripts and modules in their library.",
+      "title": "Allow changing scripts",
+      "type": "boolean"
+    },
+    "scripts.allow_export": {
+      "default": true,
+      "description": "Lets people save scripts to files outside Shellglow.",
+      "title": "Allow exporting scripts",
+      "type": "boolean"
+    },
+    "scripts.allow_import": {
+      "default": true,
+      "description": "Lets people add scripts from files. An imported script still asks before it runs.",
+      "title": "Allow importing scripts",
+      "type": "boolean"
+    },
+    "scripts.allow_local_files": {
+      "default": true,
+      "description": "Lets an approved script use files in the folders it was approved for, and save reports and downloads there.",
+      "title": "Allow scripts to reach files on this computer",
+      "type": "boolean"
+    },
+    "scripts.allow_persistent_approvals": {
+      "default": true,
+      "description": "Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can't run on a schedule.",
+      "title": "Allow lasting approvals",
+      "type": "boolean"
+    },
+    "scripts.allow_remote_execution": {
+      "default": true,
+      "description": "Lets an approved script run commands on the servers it was approved for.",
+      "title": "Allow scripts to run commands on servers",
+      "type": "boolean"
+    },
+    "scripts.allow_remote_files": {
+      "default": true,
+      "description": "Lets an approved script read, write and copy files on the servers it was approved for.",
+      "title": "Allow scripts to reach files on servers",
+      "type": "boolean"
+    },
+    "scripts.allow_scheduled": {
+      "default": true,
+      "description": "Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand.",
+      "title": "Allow scheduled scripts",
+      "type": "boolean"
+    },
+    "scripts.allow_terminal_control": {
+      "default": true,
+      "description": "Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out.",
+      "title": "Allow scripts to use open terminals",
+      "type": "boolean"
+    },
+    "scripts.enabled": {
+      "default": true,
+      "description": "Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported.",
+      "title": "Allow scripts",
+      "type": "boolean"
+    },
+    "scripts.history_days": {
+      "default": 30,
+      "description": "How many days the list of finished runs is kept. It holds no output. 0 keeps none.",
+      "maximum": 3650,
+      "minimum": 0,
+      "title": "Keep script history",
+      "type": "integer"
+    },
+    "scripts.max_concurrency": {
+      "default": 16,
+      "description": "How many connections, commands and file operations one script may have running at the same time.",
+      "maximum": 64,
+      "minimum": 1,
+      "title": "Most operations at once",
+      "type": "integer"
+    },
+    "scripts.max_duration_secs": {
+      "default": 3600,
+      "description": "How long a script may run, in seconds, before it is stopped.",
+      "maximum": 86400,
+      "minimum": 1,
+      "title": "Longest script run",
+      "type": "integer"
+    },
+    "scripts.max_memory_mb": {
+      "default": 256,
+      "description": "How much memory one script may use, in megabytes.",
+      "maximum": 2048,
+      "minimum": 8,
+      "title": "Most memory for a script",
+      "type": "integer"
+    },
+    "scripts.max_output_kb": {
+      "default": 4096,
+      "description": "How much a script may write to its log, in kilobytes, before it is stopped.",
+      "maximum": 65536,
+      "minimum": 1,
+      "title": "Most output from a script",
+      "type": "integer"
+    },
+    "scripts.max_targets": {
+      "default": 500,
+      "description": "How many hosts one run of a script may reach.",
+      "maximum": 10000,
+      "minimum": 1,
+      "title": "Most hosts for a script",
+      "type": "integer"
+    },
+    "scripts.require_process_isolation": {
+      "default": false,
+      "description": "Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don't run.",
+      "title": "Run scripts in a separate process",
+      "type": "boolean"
+    },
+    "scripts.require_signed": {
+      "default": false,
+      "description": "Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions.",
+      "title": "Run only signed scripts",
+      "type": "boolean"
+    },
+    "scripts.trusted_signers": {
+      "default": [],
+      "description": "Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64.",
+      "items": {
+        "maxLength": 4096,
+        "type": "string"
+      },
+      "title": "Trusted script signers",
+      "type": "array"
+    },
     "secrets.allow_installers": {
       "default": true,
       "description": "When a password manager's program is missing (Proton Pass's pass-cli), offers to run its maker's official installer in a terminal tab the person watches, after asking. Off hides that offer; the installation page and the command are still shown.",
