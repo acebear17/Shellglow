@@ -75,8 +75,9 @@ jobs:
       # Compiled dependencies are kept between runs, one cache per platform and job. Only main saves them;
       # every pull request starts from main's. All of them together must stay well under the 10 GB GitHub keeps:
       # past that it drops some, and a job without its cache takes over twice as long (Windows: 40 minutes, not
-      # 15). So the short jobs (i18n, openssh) keep none. Check with `gh cache list` before adding one. What is
-      # left over from older dependencies adds up too: a new prefix-key, in both jobs, starts afresh.
+      # 15). So the short jobs (i18n, openssh, binding) keep none. Check with `gh cache list` before
+      # adding one. What is left over from older dependencies adds up too: a new prefix-key, in both jobs, starts
+      # afresh.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { prefix-key: v1-rust, key: "${{ matrix.name }}", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       # These read only the source, so one platform is enough.
@@ -276,8 +277,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with: { cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
       - name: build the tests
         run: |
           cargo test --locked -p shellglow-osbind --lib --no-run --message-format=json > "$RUNNER_TEMP/built.json"
