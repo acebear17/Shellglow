@@ -447,7 +447,7 @@ impl TransferQueue {
             if !owns(source, to.as_ref(), &partial, &found, target.left.as_ref()).await? {
                 continue;
             }
-            match to.remove(&partial, false).await {
+            match to.discard_unfinished(&target.path).await {
                 Ok(()) => removed += 1,
                 Err(Error::NotFound(_)) => {}
                 Err(e) => return Err(e),

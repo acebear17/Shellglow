@@ -50,7 +50,7 @@ pub struct SearchQuery {
     pub include_hidden: bool,
     /// How many folders below the root to go: 0 looks at the root's own entries only. At most [`MAX_DEPTH`].
     pub max_depth: Option<usize>,
-    /// Stop after this many finds.
+    /// Stop after this many finds; 0 looks for nothing.
     pub max_results: Option<usize>,
     /// Entries left out; a folder left out is not gone into.
     pub exclude: Option<Filter>,
@@ -132,8 +132,14 @@ pub async fn search(
 ) -> Result<SearchSummary> {
     let mut walk = Walker::new(fs, root, Some(query.max_depth.unwrap_or(MAX_DEPTH)), cancel);
     let mut summary = SearchSummary::default();
+    if query.max_results == Some(0) {
+        summary.stopped = true;
+        return Ok(summary);
+    }
     'walk: while let Some(listing) = walk.next().await? {
         for entry in &listing.entries {
+            // One folder can hold very many.
+            cancel.check()?;
             if !query.include_hidden && is_hidden(&entry.name) {
                 continue;
             }

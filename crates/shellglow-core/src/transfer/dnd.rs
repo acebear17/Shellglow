@@ -7,7 +7,7 @@
 //! folder when it runs.
 
 use crate::fs::{EntryKind, FileSystem, join, parent};
-use crate::transfer::local::{LocalFs, native};
+use crate::transfer::local::{LocalFs, native, with_slashes};
 use crate::transfer::queue::{ConflictPolicy, JobOptions, TransferRequest};
 use crate::{Error, Result};
 use std::path::{Path, PathBuf};
@@ -96,11 +96,12 @@ pub struct ExportRequest {
     pub local_folder: PathBuf,
 }
 
-/// A path of this computer as Shellglow writes it: `/` between names, `C:/…` on Windows.
+/// A path of this computer as Shellglow writes it: `/` between names, `C:/…` on Windows. On Unix a name may have
+/// a backslash in it, which stays.
 fn shellglow_path(path: &Path) -> Result<String> {
     let text =
         path.to_str().ok_or_else(|| Error::Invalid(format!("{} is not valid text", path.display())))?;
-    let text = text.replace('\\', "/");
+    let text = with_slashes(text);
     match native(&text)? {
         Some(_) => Ok(text),
         None => Err(Error::Invalid("the list of drives can't be dragged".into())),
@@ -250,6 +251,21 @@ mod tests {
             ]
         );
         assert!(DragPayload::from_local_paths(vec![dir.0.join("missing")]).await.is_err());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_backslash_in_a_unix_name_stays() {
+        let dir = TempDir::new();
+        std::fs::write(dir.0.join(r"a\b.txt"), b"hello").unwrap();
+        let payload = DragPayload::from_local_paths(vec![dir.0.join(r"a\b.txt")]).await.unwrap();
+        assert!(payload.items[0].path.ends_with(r"/a\b.txt"));
+        let fs: Arc<dyn FileSystem> = Arc::new(MemFs::new("server"));
+        let request = ExportRequest {
+            items: vec![item(&fs, "/logs/app.log", EntryKind::File)],
+            local_folder: dir.0.join(r"out\put"),
+        };
+        assert!(export_requests(&request).unwrap()[0].to_path.ends_with(r"/out\put/app.log"));
     }
 
     #[tokio::test]

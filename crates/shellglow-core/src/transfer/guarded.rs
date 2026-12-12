@@ -6,7 +6,6 @@
 //! A connection that is lost is made again here too, so a transfer that is tried again, and everything else that
 //! holds the place, finds it working.
 
-use super::local::unfinished_name;
 use super::policy::{Operation, TransferPolicy};
 use super::queue::Direction;
 use crate::fs::{BoxFuture, Capabilities, Entry, FileSystem, Space, VersionToken};
@@ -87,9 +86,11 @@ impl Guarded {
         Ok(next)
     }
 
-    /// Puts a written file in place, but only over the connection it was written over.
+    /// Puts a written file in place, but only over the connection it was written over, and only while policy
+    /// still allows writing: it may have changed since the first piece.
     async fn put_in_place(&self, path: &str, new: Option<Option<u32>>) -> Result<()> {
         let current = self.open().await?;
+        self.check_write()?;
         if lock(&self.writing).remove(path).is_some_and(|n| n != current.number) {
             return Err(lost());
         }
@@ -103,7 +104,8 @@ impl Guarded {
         Ok(self.policy.borrow().check(op)?)
     }
 
-    /// Writing is an upload, or a change to what is there: either being allowed is enough.
+    /// Writing is an upload, or a change to what is there: either being allowed is enough. An editor, which only
+    /// changes what is there, asks [`FileSystem::may_modify`] as well.
     fn check_write(&self) -> Result<()> {
         let policy = self.policy.borrow();
         match policy.check(Operation::Modify) {
@@ -162,6 +164,9 @@ impl FileSystem for Guarded {
     fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
         Box::pin(async move { self.open().await?.files.stat(path).await })
     }
+    fn stat_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        Box::pin(async move { self.open().await?.files.stat_link(path).await })
+    }
     // Not looked at here: checking an upload reads it back, which is no download. Who fetches a file for
     // someone asks policy first (the queue, the editor, the assistant's tools).
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
@@ -203,11 +208,28 @@ impl FileSystem for Guarded {
     fn finish_new<'a>(&'a self, path: &'a str, mode: Option<u32>) -> BoxFuture<'a, Result<()>> {
         Box::pin(self.put_in_place(path, Some(mode)))
     }
+    fn discard_unfinished<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        // Always allowed: what was never finished is no file of the server's. Removing a file that merely has
+        // such a name goes through `remove`.
+        Box::pin(async move {
+            lock(&self.writing).remove(path);
+            self.open().await?.files.discard_unfinished(path).await
+        })
+    }
     fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            self.check_write()?;
+            self.check(Operation::Modify)?;
             self.open().await?.files.mkdir(path).await
         })
+    }
+    fn make_destination<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.check_write()?;
+            self.open().await?.files.make_destination(path).await
+        })
+    }
+    fn may_modify(&self) -> Result<()> {
+        self.check(Operation::Modify)
     }
     fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
@@ -215,13 +237,16 @@ impl FileSystem for Guarded {
             self.open().await?.files.rename(from, to).await
         })
     }
+    fn rename_new<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            self.check(Operation::Modify)?;
+            self.open().await?.files.rename_new(from, to).await
+        })
+    }
     fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            // Shellglow's own unfinished files may always be tidied away.
-            let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or_default();
-            if is_folder || unfinished_name(name).is_none() {
-                self.check(Operation::Delete)?;
-            }
+            // Whatever it is called: anyone can give a file the name of an unfinished one.
+            self.check(Operation::Delete)?;
             lock(&self.writing).remove(path);
             self.open().await?.files.remove(path, is_folder).await
         })
@@ -233,7 +258,10 @@ impl FileSystem for Guarded {
         })
     }
     fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>> {
-        Box::pin(async move { self.open().await?.files.set_modified(path, seconds).await })
+        Box::pin(async move {
+            self.check_write()?;
+            self.open().await?.files.set_modified(path, seconds).await
+        })
     }
     fn capabilities(&self) -> Capabilities {
         self.inner().files.capabilities()
@@ -374,9 +402,128 @@ mod tests {
         denied(fs.chmod("/f", 0o600).await);
         denied(fs.copy_within("/f", "/h").await);
         assert_eq!(mem.get("/f").unwrap(), b"x");
-        fs.remove(&partial_path("/g"), false).await.unwrap();
+        // A name like that of an unfinished file is no way around it.
+        denied(fs.remove(&partial_path("/g"), false).await);
+        denied(fs.may_modify());
+        denied(fs.make_destination("/d").await);
+        denied(fs.rename_new("/f", "/h").await);
+        assert!(mem.get(&partial_path("/g")).is_some());
+        // Whoever was writing a file may always give it up.
+        fs.discard_unfinished("/g").await.unwrap();
+        assert!(mem.get(&partial_path("/g")).is_none());
         assert_eq!(fs.read("/f", 0, 9).await.unwrap(), b"x");
         tx.send_replace(TransferPolicy::default());
         fs.remove("/f", false).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn an_upload_makes_its_folders_but_nothing_else_is_changed_without_leave() {
+        let mem = Arc::new(MemFs::new("a"));
+        let (_tx, rx) =
+            watch::channel(TransferPolicy { allow_remote_modify: false, ..TransferPolicy::default() });
+        let fs = Guarded::new(mem.clone(), rx, None);
+        assert!(matches!(fs.mkdir("/d").await, Err(Error::Denied(_))));
+        assert!(matches!(fs.may_modify(), Err(Error::Denied(_))));
+        assert!(mem.paths().is_empty());
+        fs.make_destination("/d").await.unwrap();
+        fs.write("/d/f", 0, b"x").await.unwrap();
+        fs.finish("/d/f").await.unwrap();
+        assert_eq!(mem.get("/d/f").unwrap(), b"x");
+    }
+
+    #[tokio::test]
+    async fn the_queue_uploads_folders_and_tidies_up_with_only_uploads_allowed() {
+        use crate::transfer::queue::{ConflictPolicy, JobState, TransferQueue, TransferRequest};
+        let (from, mem) = (Arc::new(MemFs::new("here")), Arc::new(MemFs::new("a")));
+        mem.stage_writes();
+        from.put("/d/sub/f", b"x", 1);
+        let only_uploads = TransferPolicy {
+            allow_remote_modify: false,
+            allow_remote_delete: false,
+            ..TransferPolicy::default()
+        };
+        let (_tx, rx) = watch::channel(only_uploads);
+        let to: Arc<dyn FileSystem> = Arc::new(Guarded::new(mem.clone(), rx, None));
+        let queue = TransferQueue::new(1, tokio::runtime::Handle::current());
+        let copy = |to_path: &str| TransferRequest {
+            from: from.clone(),
+            from_path: "/d".into(),
+            to: to.clone(),
+            to_path: to_path.into(),
+            policy: ConflictPolicy::Overwrite,
+            preserve_dates: true,
+        };
+        let over = |id| {
+            let queue = queue.clone();
+            async move {
+                loop {
+                    let status = queue.status(id).unwrap();
+                    if status.state.is_over() {
+                        return status.state;
+                    }
+                    tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+                }
+            }
+        };
+        assert_eq!(over(queue.add(copy("/up"))).await, JobState::Completed);
+        assert_eq!(mem.get("/up/sub/f").unwrap(), b"x");
+        // One that fails half-way leaves nothing once it is cleared.
+        from.put("/d/sub/f", &[1; 600_000], 1);
+        mem.fail_writes_after(Some(300_000));
+        let id = queue.add(copy("/again"));
+        assert_eq!(over(id).await, JobState::Failed);
+        assert!(mem.has_partial("/again/sub/f"));
+        queue.clear_finished();
+        for _ in 0..400 {
+            if !mem.has_partial("/again/sub/f") {
+                return;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(5)).await;
+        }
+        panic!("what it left is still there: {:?}", mem.paths());
+    }
+
+    #[tokio::test]
+    async fn being_allowed_to_upload_is_not_being_allowed_to_edit() {
+        use crate::transfer::document::{RemoteDocument, SaveAsTarget, SaveOptions};
+        use crate::transfer::queue::EditSession;
+        use crate::transfer::testing::TempDir;
+        let mem = Arc::new(MemFs::new("a"));
+        mem.stage_writes();
+        mem.put("/f", b"old", 1);
+        let (tx, rx) =
+            watch::channel(TransferPolicy { allow_remote_modify: false, ..TransferPolicy::default() });
+        let fs: Arc<dyn FileSystem> = Arc::new(Guarded::new(mem.clone(), rx, None));
+        let mut doc = RemoteDocument::open(fs.clone(), "/f", 100).await.unwrap();
+        assert!(matches!(doc.save(b"new", SaveOptions::default()).await, Err(Error::Denied(_))));
+        let save_as = doc.save_as(fs.clone(), "/g", b"new", SaveAsTarget::New, SaveOptions::default()).await;
+        assert!(matches!(save_as, Err(Error::Denied(_))));
+        let dir = TempDir::new();
+        let cancel = crate::tools::Cancel::new();
+        let mut edit = EditSession::open(fs, "/f", &dir.0, &cancel).await.unwrap();
+        std::fs::write(edit.local_path(), b"new").unwrap();
+        assert!(matches!(edit.upload().await, Err(Error::Denied(_))));
+        assert_eq!((mem.get("/f").unwrap(), mem.get("/g")), (b"old".to_vec(), None));
+        assert!(!mem.has_partial("/f"));
+        tx.send_replace(TransferPolicy::default());
+        edit.upload().await.unwrap();
+        assert_eq!(mem.get("/f").unwrap(), b"new");
+    }
+
+    #[tokio::test]
+    async fn a_file_is_not_put_in_place_once_policy_forbids_it() {
+        let mem = Arc::new(MemFs::new("a"));
+        mem.stage_writes();
+        mem.put("/f", b"old", 1);
+        let (tx, rx) = watch::channel(TransferPolicy::default());
+        let fs = Guarded::new(mem.clone(), rx, None);
+        fs.write("/f", 0, b"new").await.unwrap();
+        fs.write("/g", 0, b"new").await.unwrap();
+        let strict =
+            TransferPolicy { allow_upload: false, allow_remote_modify: false, ..TransferPolicy::default() };
+        tx.send_replace(strict);
+        assert!(matches!(fs.finish("/f").await, Err(Error::Denied(_))));
+        assert!(matches!(fs.finish_new("/g", None).await, Err(Error::Denied(_))));
+        assert_eq!((mem.get("/f").unwrap(), mem.get("/g")), (b"old".to_vec(), None));
     }
 }

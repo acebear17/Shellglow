@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! What a file is, where a link leads, and reading or writing a whole file of bounded size.
 
-use crate::fs::{Capability, Entry, EntryKind, FileSystem, Space, Support, VersionToken, parent};
+use crate::fs::{Capability, Entry, EntryKind, FileSystem, Sameness, Space, Support, VersionToken, parent};
 use crate::transfer::local::is_hidden;
 use crate::transfer::queue::CHUNK;
 use crate::{Error, Result};
@@ -25,15 +25,25 @@ pub struct LinkInfo {
     pub resolves_to: Option<Entry>,
 }
 
-/// What is at `path`, its version, and where it points when it is a link.
+/// How often a file that changes between two looks at it is looked at again.
+const LOOKS: usize = 3;
+
+/// What is at `path`, its version, and where it points when it is a link. The entry and the version are of one
+/// and the same state of the file: where they differ it is looked at again, and one that keeps changing is an
+/// error.
 pub async fn metadata(fs: &dyn FileSystem, path: &str) -> Result<FileInfo> {
     let links = fs.capabilities().support(Capability::SymbolicLinks) != Support::No;
     let link_target = if links { fs.read_link(path).await.ok() } else { None };
-    match fs.stat(path).await {
-        Ok(entry) => {
-            let version = fs.version(path).await?;
-            Ok(FileInfo { entry, version, link_target })
+    let mut looked = look(fs, path).await;
+    for _ in 1..LOOKS {
+        if !matches!(looked, Ok(None)) {
+            break;
         }
+        looked = look(fs, path).await;
+    }
+    match looked {
+        Ok(Some((entry, version))) => Ok(FileInfo { entry, version, link_target }),
+        Ok(None) => Err(Error::Invalid(format!("{path} kept changing while it was looked at"))),
         // A link that leads nowhere is still there.
         Err(Error::NotFound(_)) if link_target.is_some() => {
             let name = path.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string();
@@ -44,6 +54,14 @@ pub async fn metadata(fs: &dyn FileSystem, path: &str) -> Result<FileInfo> {
         }
         Err(e) => Err(e),
     }
+}
+
+/// The entry and the version of a file, or `None` when it changed from the one to the other.
+async fn look(fs: &dyn FileSystem, path: &str) -> Result<Option<(Entry, VersionToken)>> {
+    let entry = fs.stat(path).await?;
+    let version = fs.version(path).await?;
+    let same = VersionToken::from_entry(&entry).compare(&version) != Sameness::Changed;
+    Ok(same.then_some((entry, version)))
 }
 
 /// Where the link at `path` points and what is there. Refused where the place has no links.
@@ -144,9 +162,11 @@ pub async fn read_bounded(fs: &dyn FileSystem, path: &str, max_bytes: u64) -> Re
     }
 }
 
-/// Writes `bytes` as the whole of the file at `path`. Each place writes it beside the old one and puts it in
-/// place only once it is complete, so a failure leaves the old file as it was. A new file ends with `mode`, or
-/// the place's usual permissions; one that replaces another keeps the old one's.
+/// Writes `bytes` as the whole of the file at `path`. Where a file can be made beside the old one, as nearly
+/// everywhere, it is put in place only once it is complete, so a failure leaves the old file as it was. Some
+/// folders on FTP and SFTP servers allow no other name: there the old file itself is written over, and a failure
+/// on the way says that it is incomplete now. A new file ends with `mode`, or the place's usual permissions; one
+/// that replaces another keeps the old one's.
 pub async fn write_whole(fs: &dyn FileSystem, path: &str, bytes: &[u8], mode: Option<u32>) -> Result<()> {
     let existed = match fs.stat(path).await {
         Ok(e) if e.kind == EntryKind::Folder => return Err(Error::Invalid(format!("{path} is a folder"))),
@@ -158,8 +178,20 @@ pub async fn write_whole(fs: &dyn FileSystem, path: &str, bytes: &[u8], mode: Op
         fs.write(path, 0, &[]).await?;
     }
     let mut at = 0u64;
+    let mut over_old = false;
     for piece in bytes.chunks(CHUNK) {
-        fs.write(path, at, piece).await?;
+        if let Err(e) = fs.write(path, at, piece).await {
+            return Err(if over_old {
+                Error::Invalid(format!(
+                    "{path} had to be written over in its place, and is incomplete now: {e}"
+                ))
+            } else {
+                e
+            });
+        }
+        if at == 0 {
+            over_old = existed && fs.writes_in_place(path).await;
+        }
         at = at.saturating_add(piece.len() as u64);
     }
     if existed { fs.finish(path).await } else { fs.finish_new(path, mode).await }

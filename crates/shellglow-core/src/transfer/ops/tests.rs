@@ -398,3 +398,155 @@ async fn a_tree_of_files_is_locked_down_from_the_inside_out() {
     assert_eq!(fs.stat(&join(&dir.path(), "a/b/g")).await.unwrap().mode, Some(0o640));
     assert_eq!(fs.stat(&join(&dir.path(), "a/b")).await.unwrap().mode.map(|m| m & 0o055), Some(0));
 }
+
+#[tokio::test]
+async fn a_root_that_is_a_link_is_not_followed() {
+    let fs = tree();
+    fs.link("/shortcut", "/p");
+    let cancel = Cancel::new();
+    let size = folder_size(&fs, "/shortcut", &cancel, &mut |_| {}).await.unwrap();
+    assert_eq!((size.links, size.files, size.bytes, size.complete), (1, 0, 0, true));
+    let change = PermissionChange::parse("700").unwrap();
+    let shown = preview_permissions(&fs, "/shortcut", &change, true, &cancel).await.unwrap();
+    assert_eq!((shown.links, shown.files, shown.folders, shown.unchanged), (1, 0, 0, 0));
+    let report = apply_permissions(&fs, "/shortcut", &change, true, &cancel, &mut |_| {}).await.unwrap();
+    assert_eq!((report.changed, report.failed_total), (0, 0));
+    assert_eq!(fs.stat("/p").await.unwrap().mode, Some(0o755));
+    assert_eq!(fs.stat("/p/README.md").await.unwrap().mode, Some(0o644));
+}
+
+#[tokio::test]
+async fn a_search_for_no_finds_gives_none_and_stops_inside_a_folder() {
+    let fs = tree();
+    let none = SearchQuery { max_results: Some(0), ..Default::default() };
+    let (found, summary) = find(&fs, none).await;
+    assert!(found.is_empty() && summary.stopped && summary.found == 0);
+    let cancel = Cancel::new();
+    let mut found = 0;
+    let result = search(&fs, "/p", &SearchQuery::default(), &cancel, &mut |_| {
+        found += 1;
+        cancel.cancel();
+        true
+    })
+    .await;
+    assert!(matches!(result, Err(Error::Cancelled)));
+    assert_eq!(found, 1, "the rest of the folder is left alone");
+}
+
+#[tokio::test]
+async fn what_is_known_about_a_file_is_of_one_moment() {
+    let fs = MemFs::new("a");
+    fs.put("/a", b"1", 1);
+    // It grows between the two looks, once.
+    fs.change_after_looks(1);
+    let info = metadata(&fs, "/a").await.unwrap();
+    assert_eq!((info.entry.size, info.version.size), (2, 2));
+    fs.change_after_looks(usize::MAX);
+    assert!(matches!(metadata(&fs, "/a").await, Err(Error::Invalid(m)) if m.contains("kept changing")));
+}
+
+#[tokio::test]
+async fn a_file_written_over_in_its_place_is_said_to_be_incomplete() {
+    let fs = MemFs::new("a");
+    fs.put("/a", b"old", 1);
+    fs.fail_writes_after(Some(300_000));
+    let failed = write_whole(&fs, "/a", &[1; 600_000], None).await;
+    assert!(matches!(failed, Err(Error::Invalid(m)) if m.contains("incomplete")));
+    // One that was not there before just isn't whole.
+    let failed = write_whole(&fs, "/b", &[1; 600_000], None).await;
+    assert!(matches!(failed, Err(Error::Io(_))));
+}
+
+#[tokio::test]
+async fn names_that_lead_out_of_the_folder_are_never_renamed() {
+    let fs = MemFs::new("a");
+    fs.put("/secret", b"1", 1);
+    fs.put("/r/a", b"1", 1);
+    let prefix = rules(&[RenameRule::Prefix("x-".into())]);
+    for from in ["../secret", "..", "", "sub/a"] {
+        let shown = preview(&fs, "/r", &names(&[from]), &prefix, RenameOptions::default()).await.unwrap();
+        assert!(matches!(shown[0].issue, Some(RenameIssue::InvalidName(_))), "{from:?}");
+    }
+    // A preview made by hand is looked at again.
+    for (from, to) in [("../secret", "b"), ("a", "../b"), ("a", "sub/b"), ("a", "..")] {
+        let made = [RenamePreview { from: from.into(), to: to.into(), issue: None }];
+        assert!(
+            matches!(apply(&fs, "/r", &made, &Cancel::new()).await, Err(Error::Invalid(_))),
+            "{from} {to}"
+        );
+    }
+    assert_eq!(fs.paths(), ["/r", "/r/a", "/secret"]);
+}
+
+#[tokio::test]
+async fn a_link_that_leads_nowhere_is_not_renamed_over() {
+    let fs = MemFs::new("a");
+    fs.put("/r/a", b"1", 1);
+    fs.put("/r/c", b"2", 1);
+    fs.link("/r/b", "/nowhere");
+    let prefix = RenameRule::FindReplace { find: "a".into(), replace: "b".into(), ignore_case: false };
+    let shown = preview(&fs, "/r", &names(&["a"]), &[prefix], RenameOptions::default()).await.unwrap();
+    assert_eq!(shown[0].issue, Some(RenameIssue::ExistsAlready));
+    // It came after the preview, also where a chain leads to it: `a` goes back where it was.
+    let made = |from: &str, to: &str| RenamePreview { from: from.into(), to: to.into(), issue: None };
+    let done = apply(&fs, "/r", &[made("a", "b"), made("c", "a")], &Cancel::new()).await.unwrap();
+    assert!(done[0].outcome.as_ref().is_err_and(|e| e.contains("put back")), "{done:?}");
+    assert!(done[1].outcome.is_err(), "its new name is taken again");
+    assert_eq!((fs.get("/r/a").unwrap(), fs.get("/r/c").unwrap()), (b"1".to_vec(), b"2".to_vec()));
+    assert_eq!(fs.read_link("/r/b").await.unwrap(), "/nowhere");
+    assert_eq!(fs.paths().len(), 4, "{:?}", fs.paths());
+}
+
+#[tokio::test]
+async fn only_the_letter_case_changes_unless_another_entry_has_the_name() {
+    let fs = MemFs::new("a");
+    fs.ignore_case();
+    fs.put("/r/a", b"1", 1);
+    let made = [RenamePreview { from: "a".into(), to: "A".into(), issue: None }];
+    assert!(apply(&fs, "/r", &made, &Cancel::new()).await.unwrap()[0].outcome.is_ok());
+    assert_eq!(fs.get("/r/A").unwrap(), b"1");
+    // One folder in which letter case counts after all.
+    fs.put("/r/a", b"2", 1);
+    assert!(apply(&fs, "/r", &made, &Cancel::new()).await.unwrap()[0].outcome.is_err());
+    assert_eq!((fs.get("/r/a").unwrap(), fs.get("/r/A").unwrap()), (b"2".to_vec(), b"1".to_vec()));
+}
+
+#[test]
+fn setting_permissions_ends_the_special_bits_it_does_not_name() {
+    let change = PermissionChange::parse("u=rw").unwrap();
+    assert_eq!(change.files.apply(Some(0o6755)), Some(0o2655), "no longer setuid");
+    assert_eq!(change.folders.apply(Some(0o6755)), Some(0o6655), "a folder keeps it, as with chmod");
+    let named = PermissionChange::parse("u=rws").unwrap();
+    assert_eq!(named.files.apply(Some(0o755)), Some(0o4655));
+    assert_eq!(named.folders.apply(Some(0o755)), Some(0o4655));
+    let group = PermissionChange::parse("g=s").unwrap();
+    assert_eq!(group.folders.apply(Some(0o2755)), Some(0o2705));
+}
+
+#[tokio::test]
+async fn what_is_left_alone_needs_no_known_permissions() {
+    let fs = MemFs::new("a");
+    fs.put("/w/a", b"1", 1);
+    fs.hide_modes();
+    let cancel = Cancel::new();
+    let change = PermissionChange { files: ModeChange::Keep, folders: ModeChange::add(0o100) };
+    let shown = preview_permissions(&fs, "/w", &change, true, &cancel).await.unwrap();
+    assert_eq!((shown.unchanged, shown.unknown), (1, 1));
+    let report = apply_permissions(&fs, "/w", &change, true, &cancel, &mut |_| {}).await.unwrap();
+    assert_eq!((report.unchanged, report.failed_total), (1, 1));
+}
+
+#[tokio::test]
+async fn folders_that_could_not_be_read_are_told_also_when_cancelled() {
+    let fs = MemFs::new("a");
+    for path in ["/w/b/1", "/w/b/2", "/w/z-closed/3"] {
+        fs.put(path, b"1", 1);
+    }
+    fs.refuse_list("/w/z-closed");
+    let cancel = Cancel::new();
+    let change = PermissionChange::parse("600").unwrap();
+    let report =
+        apply_permissions(&fs, "/w", &change, true, &cancel, &mut |_| cancel.cancel()).await.unwrap();
+    assert!(report.cancelled);
+    assert_eq!((report.changed, report.problems.total), (1, 1), "{report:?}");
+}

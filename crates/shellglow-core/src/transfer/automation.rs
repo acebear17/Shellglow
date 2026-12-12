@@ -10,7 +10,7 @@ use super::queue::{
     ConflictPolicy, Direction, FileResult, JobId, JobOptions, JobStatus, TransferQueue, TransferRequest,
 };
 use super::verify::{Verification, VerifyPolicy, check_copy, sha256_file};
-use crate::fs::{Entry, EntryKind, FileSystem, join};
+use crate::fs::{Entry, EntryKind, FileSystem, join, parent};
 use crate::tools::Cancel;
 use crate::{Error, Result};
 use std::collections::{BTreeMap, HashSet};
@@ -81,6 +81,24 @@ fn below(folder: &str, path: &str) -> Result<String> {
     Ok(if at.is_empty() { "/".into() } else { at })
 }
 
+/// Where `path` really leads or, for one that is not there yet, the nearest folder above it that is, down to
+/// `folder`. What is made below that folder later is inside it.
+async fn nearest(place: &dyn FileSystem, path: &str, folder: &str) -> Result<String> {
+    let mut at = path.to_string();
+    loop {
+        match place.real_path(&at).await {
+            Err(Error::NotFound(_)) if at != folder => {
+                // A link that leads nowhere now may lead anywhere later.
+                if place.stat_link(&at).await.is_ok() {
+                    return Err(Error::Denied(format!("it isn't certain where {at} leads")));
+                }
+                at = parent(&at);
+            }
+            other => return other,
+        }
+    }
+}
+
 impl Automation {
     pub fn new(queue: TransferQueue, grants: BTreeMap<String, Grant>) -> Self {
         Self { queue, grants, jobs: Mutex::default() }
@@ -90,17 +108,26 @@ impl Automation {
         self.jobs.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The grant and the real path. A link that leads out of the granted folder is refused where the place can
-    /// say where links lead; where it can't, only the names are looked at.
+    /// The grant and the path. A link that leads out of the granted folder is refused, and so is everything below
+    /// a granted folder of a place that can't say where its links lead (FTP): the names alone don't show it.
     async fn find(&self, at: &Location) -> Result<(&Grant, String)> {
         let grant = self
             .grants
             .get(&at.place)
             .ok_or_else(|| Error::Denied(format!("{} was not granted to this script", at.place)))?;
         let path = below(&grant.folder, &at.path)?;
-        if let Ok(root) = grant.place.real_path(&grant.folder).await
-            && let Ok(real) = grant.place.real_path(&path).await
-        {
+        // With the whole place granted, there is nothing outside.
+        if !grant.folder.trim_end_matches('/').is_empty() {
+            let unsure = |e| match e {
+                Error::Unsupported(_) => Error::Denied(format!(
+                    "{} can't say where its links lead, so nothing keeps a script below one folder of it",
+                    at.place
+                )),
+                e => e,
+            };
+            let root = grant.place.real_path(&grant.folder).await.map_err(unsure)?;
+            let real =
+                nearest(grant.place.as_ref(), &path, &below(&grant.folder, "")?).await.map_err(unsure)?;
             let root = root.trim_end_matches('/');
             if real.trim_end_matches('/') != root && !real.starts_with(&format!("{root}/")) {
                 return Err(Error::Denied(format!("{} leads out of the folder that was granted", at.path)));
@@ -157,13 +184,6 @@ impl Automation {
         }
         let way = super::policy::direction(source.place.as_ref(), target.place.as_ref());
         self.queue.policy().check(Operation::Transfer(way))?;
-        let going = {
-            let jobs = self.jobs();
-            jobs.iter().filter(|id| self.queue.status(**id).is_ok_and(|s| !s.state.is_over())).count()
-        };
-        if going >= MAX_JOBS {
-            return Err(Error::Invalid(format!("a script may have {MAX_JOBS} transfers going on at once")));
-        }
         let request = TransferRequest {
             from: source.place.clone(),
             from_path,
@@ -172,8 +192,16 @@ impl Automation {
             policy: options.conflict,
             preserve_dates: options.preserve_dates,
         };
-        let id = self.queue.add_with(request, JobOptions { verify: options.verify, ..JobOptions::default() });
-        self.jobs().insert(id);
+        let options = JobOptions { verify: options.verify, ..JobOptions::default() };
+        // Held from the count until the new one is in, or calls made together would all find room for one more.
+        let mut jobs = self.jobs();
+        let going =
+            jobs.iter().filter(|id| self.queue.status(**id).is_ok_and(|s| !s.state.is_over())).count();
+        if going >= MAX_JOBS {
+            return Err(Error::Invalid(format!("a script may have {MAX_JOBS} transfers going on at once")));
+        }
+        let id = self.queue.add_with(request, options);
+        jobs.insert(id);
         Ok(id)
     }
 
@@ -263,6 +291,74 @@ mod tests {
         assert!(s.read(&one("out"), 2).await.is_err(), "refused, not cut short");
         let same = s.verify(&one("in"), &one("out"), &Cancel::new()).await.unwrap();
         assert!(same.satisfies(VerifyPolicy::Always));
+    }
+
+    #[tokio::test]
+    async fn a_link_leads_it_nowhere_else_and_where_links_cant_be_told_it_gets_nothing() {
+        let (a, b, _, s) = script();
+        a.link("/in/out", "/");
+        a.link("/in/inside", "/in/logs");
+        b.link("/out/gone", "/elsewhere");
+        for path in ["out", "out/secret", "out/not/there"] {
+            assert!(matches!(s.metadata(&Location::new("in", path)).await, Err(Error::Denied(_))), "{path}");
+        }
+        assert_eq!(s.read(&Location::new("in", "inside/one"), 10).await.unwrap(), b"hello");
+        let one = Location::new("in", "logs/one");
+        let lost = s.start(&one, &Location::new("out", "gone"), StartOptions::default()).await;
+        assert!(matches!(lost, Err(Error::Denied(_))), "a link that leads nowhere yet: {lost:?}");
+        // A folder that has to be made first is below the grant all the same.
+        let (logs, deep) = (Location::new("in", "logs"), Location::new("out", "new"));
+        let id = s.start(&logs, &deep, StartOptions::default()).await.unwrap();
+        assert_eq!(s.wait(id).await.unwrap().state, JobState::Completed);
+        assert!(s.start(&one, &Location::new("out", "x/y/z"), StartOptions::default()).await.is_ok());
+        a.hide_real_paths();
+        assert!(matches!(s.metadata(&one).await, Err(Error::Denied(_))));
+    }
+
+    #[tokio::test]
+    async fn this_computers_folders_can_be_granted_and_hold_it_too() {
+        let dir = crate::transfer::testing::TempDir::new();
+        std::fs::create_dir(dir.0.join("in")).unwrap();
+        std::fs::write(dir.0.join("in/a"), b"1").unwrap();
+        std::fs::write(dir.0.join("secret"), b"no").unwrap();
+        let place: Arc<dyn FileSystem> = Arc::new(crate::transfer::local::LocalFs::new());
+        let grant = Grant { place, folder: join(&dir.path(), "in"), write: true };
+        let queue = TransferQueue::new(2, Handle::current());
+        let s = Automation::new(queue, BTreeMap::from([("here".to_string(), grant)]));
+        let at = |path| Location::new("here", path);
+        assert_eq!(s.read(&at("a"), 10).await.unwrap(), b"1");
+        let id = s.start(&at("a"), &at("b"), StartOptions::default()).await.unwrap();
+        assert_eq!(s.wait(id).await.unwrap().state, JobState::Completed);
+        assert_eq!(std::fs::read(dir.0.join("in/b")).unwrap(), b"1");
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(dir.0.join("secret"), dir.0.join("in/link")).unwrap();
+            assert!(matches!(s.read(&at("link"), 10).await, Err(Error::Denied(_))));
+        }
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+    async fn transfers_started_together_stay_within_the_most() {
+        let (a, _, queue, s) = script();
+        a.set_delay(std::time::Duration::from_secs(600));
+        let s = Arc::new(s);
+        let starting: Vec<_> = (0..MAX_JOBS + 20)
+            .map(|i| {
+                let s = s.clone();
+                tokio::spawn(async move {
+                    let (from, to) = (Location::new("in", "logs/one"), Location::new("out", &format!("{i}")));
+                    s.start(&from, &to, StartOptions::default()).await.is_ok()
+                })
+            })
+            .collect();
+        let mut started = 0;
+        for one in starting {
+            started += usize::from(one.await.unwrap());
+        }
+        assert_eq!(started, MAX_JOBS);
+        for id in s.jobs().iter() {
+            queue.cancel(*id).unwrap();
+        }
     }
 
     #[tokio::test]

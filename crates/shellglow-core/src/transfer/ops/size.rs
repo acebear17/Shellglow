@@ -20,13 +20,20 @@ pub struct FolderSize {
     pub complete: bool,
 }
 
-/// Adds up everything below `root`, hidden files included. `progress` hears the totals so far after each folder.
+/// Adds up everything below `root`, hidden files included. A `root` that is itself a link is counted as one and
+/// not followed either. `progress` hears the totals so far after each folder.
 pub async fn folder_size(
     fs: &dyn FileSystem,
     root: &str,
     cancel: &Cancel,
     progress: &mut (dyn FnMut(&FolderSize) + Send),
 ) -> Result<FolderSize> {
+    cancel.check()?;
+    if fs.stat_link(root).await?.kind == EntryKind::Link {
+        let size = FolderSize { links: 1, complete: true, ..FolderSize::default() };
+        progress(&size);
+        return Ok(size);
+    }
     let mut walk = Walker::new(fs, root, None, cancel);
     let mut size = FolderSize::default();
     while let Some(listing) = walk.next().await? {

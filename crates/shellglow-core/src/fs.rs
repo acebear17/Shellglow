@@ -82,6 +82,11 @@ pub trait FileSystem: Send + Sync {
     fn home(&self) -> BoxFuture<'_, Result<String>>;
     fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>>;
     fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>>;
+    /// What is at `path` itself: a link is told as [`EntryKind::Link`], one that leads nowhere too, and is not
+    /// followed. The default is [`FileSystem::stat`], for places that have no links.
+    fn stat_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+        self.stat(path)
+    }
     /// Read up to `len` bytes from `offset`; an empty result means the end.
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>>;
     /// Lets go of what [`FileSystem::read`] keeps open for the next piece of a file that is not read to its
@@ -91,7 +96,8 @@ pub trait FileSystem: Send + Sync {
     }
     /// Write at `offset`; offset 0 creates or truncates. Calls for one file arrive in order.
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>>;
-    /// Called once after the last write (upload protocols finish here).
+    /// Called once after the last write (upload protocols finish here). It fails when what was written beside the
+    /// file is gone by now, rather than take the old file for the new one.
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>>;
     /// `finish` for a file that wasn't there before: it ends with these Unix permissions, or the place's usual
     /// ones when None. Places that write a file privately first give it its own only once it is whole.
@@ -105,8 +111,35 @@ pub trait FileSystem: Send + Sync {
             Ok(())
         })
     }
+    /// Lets go of what was being written to `path` and never finished, the hidden file beside it included. Only
+    /// for whoever was writing it: policy counts it as giving up an upload, not as removing a file.
+    fn discard_unfinished<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move { self.remove(&crate::transfer::local::partial_path(path), false).await })
+    }
     fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>>;
+    /// Makes a folder that files being copied go into. It is [`FileSystem::mkdir`], except that policy counts it
+    /// as part of the upload rather than as a change of its own.
+    fn make_destination<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+        self.mkdir(path)
+    }
+    /// Whether policy lets files already here be changed now, as an editor does when it saves. Writing alone
+    /// doesn't ask that, because an upload writes too. Places no policy holds always allow it.
+    fn may_modify(&self) -> Result<()> {
+        Ok(())
+    }
     fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>>;
+    /// Gives a file or folder a name nothing has: refused when anything is called `to`, a link that leads nowhere
+    /// included. Where [`Capability::ExclusiveRename`] is not [`Support::Yes`] the name is only looked at just
+    /// before, and what is put there in that moment may be replaced.
+    fn rename_new<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+        Box::pin(async move {
+            match self.stat_link(to).await {
+                Err(crate::Error::NotFound(_)) => self.rename(from, to).await,
+                Ok(_) => Err(crate::Error::Invalid(format!("{to} already exists"))),
+                Err(e) => Err(e),
+            }
+        })
+    }
     /// Remove a file, or a folder and everything in it.
     fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>>;
     fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>>;
@@ -140,6 +173,11 @@ pub trait FileSystem: Send + Sync {
         Unavailable { capability, place: self.label(), support: self.capabilities().support(capability) }
             .into()
     }
+}
+
+/// What [`FileSystem::finish`] says when the file written beside `path` is no longer there.
+pub(crate) fn vanished(path: &str) -> crate::Error {
+    crate::Error::Invalid(format!("what was written for {path} is gone, so nothing was put in its place"))
 }
 
 /// [`FileSystem::finish`] on a task of its own. Putting a file in place may move the one it replaces out of the

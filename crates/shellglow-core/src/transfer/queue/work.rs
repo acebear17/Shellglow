@@ -476,7 +476,7 @@ pub(super) async fn clean_up(inner: &Inner, job: &Job, index: usize) -> Result<(
             if !all_along && !owns(source, to, &partial, &found, target.left.as_ref()).await? {
                 return Err(not_ours(&partial));
             }
-            gone(to.remove(&partial, false).await)?;
+            gone(to.discard_unfinished(&target.path).await)?;
         }
         // The file itself only when this job made it, and it is still the one this job made.
         if !target.existed && (target.direct || target.placed.is_some()) {
@@ -869,13 +869,13 @@ async fn plan(inner: &Inner, job: &Job) -> Result<()> {
                 _ if !folder.listed => None,
                 Some(None) => None,
                 // Inside a folder this job made, nothing can be in the way.
-                Some(Some(true)) => Some(r.to.mkdir(&folder.to).await.map(|()| true)),
+                Some(Some(true)) => Some(r.to.make_destination(&folder.to).await.map(|()| true)),
                 _ => Some(match find(r.to.as_ref(), &folder.to).await {
                     Ok(Some(e)) if e.kind == EntryKind::File => {
                         Err(Error::Invalid(fill("{} is a file, not a folder", &[&folder.to])))
                     }
                     Ok(Some(_)) => Ok(false),
-                    Ok(None) => r.to.mkdir(&folder.to).await.map(|()| true),
+                    Ok(None) => r.to.make_destination(&folder.to).await.map(|()| true),
                     Err(e) => Err(e),
                 }),
             };
@@ -1200,7 +1200,7 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Fini
         };
         if changed {
             // What was written is ours and goes; what someone else put there stays.
-            let _ = r.to.remove(&partial_path(&to), false).await;
+            let _ = r.to.discard_unfinished(&to).await;
             if let Some(item) = job.data().items.get_mut(index) {
                 item.target = None;
             }

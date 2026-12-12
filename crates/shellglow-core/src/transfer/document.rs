@@ -18,8 +18,7 @@
 //! with [`SaveOptions::claims`] keeps other Shellglow transfers and processes out of that moment; other programs
 //! are not kept out.
 
-use crate::fs::{Capability, FileSystem, Sameness, Strength, Support, VersionToken, finish_whole};
-use crate::transfer::local::partial_path;
+use crate::fs::{Capability, FileSystem, Sameness, Strength, Support, VersionToken};
 use crate::transfer::policy::Operation;
 use crate::transfer::queue::{CHUNK, TransferQueue};
 use crate::{Error, Result};
@@ -128,13 +127,26 @@ pub enum ConflictState {
 pub enum SaveOutcome {
     /// Written, and now this version. `atomic` says whether the place replaced the old file in one step.
     Saved { version: VersionToken, atomic: Support },
+    /// Written and in place, but which version it is now could not be learned (`why`), so whether someone else
+    /// writes it next can't be told. Until [`RemoteDocument::reload`], a save is a conflict unless the person
+    /// decides to write over what is there.
+    SavedUnconfirmed { why: String, atomic: Support },
     /// Nothing was written.
     Conflict(ConflictState),
 }
 
 /// What a save as did.
 pub enum SaveAsOutcome {
-    Saved { document: RemoteDocument, atomic: Support },
+    Saved {
+        document: RemoteDocument,
+        atomic: Support,
+    },
+    /// As [`SaveOutcome::SavedUnconfirmed`]: the document holds what was written, and no version.
+    SavedUnconfirmed {
+        document: RemoteDocument,
+        why: String,
+        atomic: Support,
+    },
     Conflict(ConflictState),
 }
 
@@ -175,6 +187,8 @@ pub struct RemoteDocument {
     path: String,
     bytes: Vec<u8>,
     version: VersionToken,
+    /// Why `version` is not that of `bytes`: they were written, and then the place could not be asked.
+    unconfirmed: Option<String>,
     /// Its Unix permissions when read, given back if it has to be made again.
     mode: Option<u32>,
     limit: usize,
@@ -199,7 +213,8 @@ impl RemoteDocument {
                 continue;
             }
             let mode = fs.stat(path).await?.mode;
-            return Ok(RemoteDocument { fs, path: path.to_string(), bytes, version: after, mode, limit });
+            let path = path.to_string();
+            return Ok(RemoteDocument { fs, path, bytes, version: after, unconfirmed: None, mode, limit });
         }
         Err(OpenError::ChangedWhileReading)
     }
@@ -210,9 +225,14 @@ impl RemoteDocument {
     pub fn contents(&self) -> &[u8] {
         &self.bytes
     }
-    /// The version held: the one read, or the one last saved.
+    /// The version held: the one read, or the one last saved. After a save whose version could not be learned it
+    /// proves nothing (see [`RemoteDocument::is_confirmed`]).
     pub fn version(&self) -> &VersionToken {
         &self.version
+    }
+    /// Whether the version held is known to be that of the contents held.
+    pub fn is_confirmed(&self) -> bool {
+        self.unconfirmed.is_none()
     }
     /// How well changes by others can be seen at this place.
     pub fn detection(&self) -> ConflictDetection {
@@ -225,11 +245,30 @@ impl RemoteDocument {
 
     /// How the file there now compares with the version held.
     pub async fn changed(&self) -> Result<ChangeState> {
-        state(self.fs.as_ref(), &self.path, &self.version).await
+        let state = state(self.fs.as_ref(), &self.path, &self.version).await?;
+        Ok(match state {
+            ChangeState::Changed { .. } | ChangeState::Unchanged if !self.is_confirmed() => {
+                ChangeState::Unknown { current: self.fs.version(&self.path).await? }
+            }
+            state => state,
+        })
+    }
+
+    /// A document that could not be opened again is not written either.
+    fn check_size(&self, bytes: &[u8]) -> Result<()> {
+        if bytes.len() > self.limit {
+            let (size, limit) = (bytes.len() as u64, self.limit);
+            return Err(Error::Invalid(format!(
+                "the file would have {size} bytes, more than the {limit} that can be opened again"
+            )));
+        }
+        Ok(())
     }
 
     /// Writes `bytes` over the file, only if it is still the version held (see the module's notes).
     pub async fn save(&mut self, bytes: &[u8], options: SaveOptions) -> Result<SaveOutcome> {
+        self.check_size(bytes)?;
+        self.fs.may_modify()?;
         let claim = match &options.claims {
             Some(queue) => {
                 queue.policy().check_change(self.fs.as_ref(), Operation::Modify)?;
@@ -246,15 +285,27 @@ impl RemoteDocument {
             }
             (ChangeState::Deleted, false) => return Ok(SaveOutcome::Conflict(ConflictState::Deleted)),
             (ChangeState::Unknown { .. }, false) => {
-                return Ok(SaveOutcome::Conflict(ConflictState::Unverifiable {
-                    reason: "this place gives nothing that shows whether the file changed".into(),
-                }));
+                let reason = match &self.unconfirmed {
+                    Some(why) => format!("what the last save left there could not be checked: {why}"),
+                    None => "this place gives nothing that shows whether the file changed".into(),
+                };
+                return Ok(SaveOutcome::Conflict(ConflictState::Unverifiable { reason }));
             }
         };
-        let version = write_whole(&self.fs, &self.path, bytes, existed, self.mode, claim).await?;
+        let written = write_whole(&self.fs, &self.path, bytes, existed, self.mode, claim).await?;
+        let atomic = self.fs.capabilities().support(Capability::AtomicReplace);
         self.bytes = bytes.to_vec();
-        self.version = version.clone();
-        Ok(SaveOutcome::Saved { version, atomic: self.fs.capabilities().support(Capability::AtomicReplace) })
+        match written {
+            Ok(version) => {
+                self.version = version.clone();
+                self.unconfirmed = None;
+                Ok(SaveOutcome::Saved { version, atomic })
+            }
+            Err(why) => {
+                self.unconfirmed = Some(why.clone());
+                Ok(SaveOutcome::SavedUnconfirmed { why, atomic })
+            }
+        }
     }
 
     /// Writes `bytes` as a file at `new_path` of `fs`. A file already there is replaced only when `target` says
@@ -267,6 +318,8 @@ impl RemoteDocument {
         target: SaveAsTarget,
         options: SaveOptions,
     ) -> Result<SaveAsOutcome> {
+        self.check_size(bytes)?;
+        fs.may_modify()?;
         let claim = match &options.claims {
             Some(queue) => {
                 queue.policy().check_change(fs.as_ref(), Operation::Modify)?;
@@ -301,18 +354,35 @@ impl RemoteDocument {
                 }
             },
         };
-        let version = write_whole(&fs, new_path, bytes, existed, self.mode, claim).await?;
+        let written = write_whole(&fs, new_path, bytes, existed, self.mode, claim).await?;
         let atomic = fs.capabilities().support(Capability::AtomicReplace);
         let mode = if existed { fs.stat(new_path).await.ok().and_then(|e| e.mode) } else { self.mode };
+        let (version, unconfirmed) = match written {
+            Ok(version) => (version, None),
+            // Only what was written is known, which proves nothing about what is there.
+            Err(why) => {
+                let size = bytes.len() as u64;
+                (VersionToken { size, modified: None, strength: Strength::None, ..self.bare() }, Some(why))
+            }
+        };
         let document = RemoteDocument {
             fs,
             path: new_path.to_string(),
             bytes: bytes.to_vec(),
             version,
+            unconfirmed: unconfirmed.clone(),
             mode,
             limit: self.limit,
         };
-        Ok(SaveAsOutcome::Saved { document, atomic })
+        Ok(match unconfirmed {
+            None => SaveAsOutcome::Saved { document, atomic },
+            Some(why) => SaveAsOutcome::SavedUnconfirmed { document, why, atomic },
+        })
+    }
+
+    /// The version held without what only this place gives.
+    fn bare(&self) -> VersionToken {
+        VersionToken { nanos: None, file_id: None, tag: None, ..self.version.clone() }
     }
 
     /// Reads the file again, dropping what is held.
@@ -363,8 +433,9 @@ async fn read_all(fs: &dyn FileSystem, path: &str, limit: usize) -> std::result:
     }
 }
 
-/// Writes a whole file and puts it in place; returns the version written. The place keeps the permissions of a
-/// file it replaces; one made anew gets `mode`.
+/// Writes a whole file and puts it in place. An error means it is not in place; once it is, the answer is the
+/// version written, or why that could not be learned. The place keeps the permissions of a file it replaces; one
+/// made anew gets `mode`.
 async fn write_whole<H: Send + 'static>(
     fs: &Arc<dyn FileSystem>,
     path: &str,
@@ -372,7 +443,7 @@ async fn write_whole<H: Send + 'static>(
     existed: bool,
     mode: Option<u32>,
     held: Option<H>,
-) -> Result<VersionToken> {
+) -> Result<std::result::Result<VersionToken, String>> {
     let mut at = 0usize;
     let written = async {
         loop {
@@ -380,7 +451,8 @@ async fn write_whole<H: Send + 'static>(
             fs.write(path, at as u64, piece).await?;
             at += piece.len();
             if at >= bytes.len() {
-                return Ok::<_, Error>(());
+                // Policy may have changed while a large file was sent.
+                return fs.may_modify();
             }
         }
     }
@@ -388,18 +460,28 @@ async fn write_whole<H: Send + 'static>(
     if let Err(e) = written {
         // What was written beside it is this save's own only while the file is held.
         if held.is_some() {
-            let _ = fs.remove(&partial_path(path), false).await;
+            let _ = fs.discard_unfinished(path).await;
         }
         return Err(e);
     }
-    if existed {
-        // Once begun it goes on to the end, so the old file is never left aside.
-        finish_whole(fs, path, held).await?;
-    } else {
-        fs.finish_new(path, mode.map(|m| m & 0o777)).await?;
+    // Once begun it goes on to the end whoever still waits, so the old file is never left aside. The file is held
+    // until its version is known: let go of earlier, another transfer's version could be taken for this one's.
+    let (fs, path, size) = (fs.clone(), path.to_owned(), bytes.len() as u64);
+    let placing = tokio::spawn(async move {
+        if existed {
+            fs.finish(&path).await?;
+        } else {
+            fs.finish_new(&path, mode.map(|m| m & 0o777)).await?;
+        }
+        let version = match fs.version(&path).await {
+            Ok(v) if v.size == size => Ok(v),
+            Ok(v) => Err(format!("{path} has {} bytes, not the {size} that were written", v.size)),
+            Err(e) => Err(e.to_string()),
+        };
         drop(held);
-    }
-    fs.version(path).await
+        Ok(version)
+    });
+    placing.await.map_err(|e| Error::Store(e.to_string()))?
 }
 
 #[cfg(test)]
@@ -419,7 +501,7 @@ mod tests {
     fn saved(outcome: SaveOutcome) -> VersionToken {
         match outcome {
             SaveOutcome::Saved { version, .. } => version,
-            SaveOutcome::Conflict(c) => panic!("not saved: {c:?}"),
+            other => panic!("not saved: {other:?}"),
         }
     }
 
@@ -586,6 +668,68 @@ mod tests {
         saved(doc.save(b"two", options).await.unwrap());
         // Let go again once saved.
         assert!(queue.keep(fs.as_ref(), "/a").is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_document_larger_than_its_limit_is_not_saved() {
+        let (memory, fs) = place();
+        memory.put("/a", b"one", 100);
+        let mut doc = RemoteDocument::open(fs.clone(), "/a", 4).await.unwrap();
+        assert!(doc.save(b"12345", SaveOptions::default()).await.is_err());
+        let copy = doc.save_as(fs, "/b", b"12345", SaveAsTarget::New, SaveOptions::default()).await;
+        assert!(copy.is_err());
+        assert_eq!((memory.get("/a").unwrap(), memory.get("/b")), (b"one".to_vec(), None));
+        saved(doc.save(b"1234", SaveOptions::default()).await.unwrap());
+        assert_eq!(memory.get("/a").unwrap(), b"1234");
+    }
+
+    #[tokio::test]
+    async fn a_save_in_place_whose_version_is_not_known_is_told_and_not_built_on() {
+        let (memory, fs) = place();
+        memory.put("/a", b"one", 100);
+        let mut doc = RemoteDocument::open(fs.clone(), "/a", 1024).await.unwrap();
+        memory.fail_looks_once_finished(true);
+        let outcome = doc.save(b"two", SaveOptions::default()).await.unwrap();
+        assert!(matches!(outcome, SaveOutcome::SavedUnconfirmed { .. }), "{outcome:?}");
+        assert_eq!(memory.get("/a").unwrap(), b"two");
+        assert!(!doc.is_confirmed());
+        assert_eq!(doc.contents(), b"two");
+        let copy = doc.save_as(fs.clone(), "/b", b"copy", SaveAsTarget::New, SaveOptions::default()).await;
+        assert!(copy.is_err(), "with the place still silent, whether /b is there isn't known");
+        memory.fail_looks_once_finished(false);
+        // Whatever is there now may be someone else's.
+        assert!(matches!(doc.changed().await.unwrap(), ChangeState::Unknown { .. }));
+        let outcome = doc.save(b"three", SaveOptions::default()).await.unwrap();
+        assert!(matches!(outcome, SaveOutcome::Conflict(ConflictState::Unverifiable { .. })), "{outcome:?}");
+        memory.fail_looks_once_finished(true);
+        let copy = doc.save_as(fs, "/b", b"copy", SaveAsTarget::New, SaveOptions::default()).await;
+        let Ok(SaveAsOutcome::SavedUnconfirmed { document, .. }) = copy else { panic!("not told") };
+        assert_eq!((document.contents(), document.is_confirmed()), (&b"copy"[..], false));
+        memory.fail_looks_once_finished(false);
+        doc.reload().await.unwrap();
+        assert!(doc.is_confirmed());
+        saved(doc.save(b"three", SaveOptions::default()).await.unwrap());
+    }
+
+    #[tokio::test]
+    async fn a_file_is_held_until_the_saved_version_is_known() {
+        for existed in [true, false] {
+            let (memory, fs) = place();
+            memory.put("/a", b"one", 100);
+            let mut doc = RemoteDocument::open(fs.clone(), "/a", 1024).await.unwrap();
+            if !existed {
+                fs_remove(&memory, "/a").await;
+            }
+            let queue = TransferQueue::new(2, Handle::current());
+            let options = SaveOptions { overwrite_changed: true, claims: Some(queue.clone()) };
+            let (started, release) = memory.hold_look_once_finished();
+            let saving = tokio::spawn(async move { doc.save(b"two", options).await });
+            started.notified().await;
+            assert!(queue.keep(fs.as_ref(), "/a").is_err(), "nobody else writes it yet");
+            release.notify_one();
+            saved(saving.await.unwrap().unwrap());
+            assert!(queue.keep(fs.as_ref(), "/a").is_ok());
+        }
     }
 
     #[tokio::test]

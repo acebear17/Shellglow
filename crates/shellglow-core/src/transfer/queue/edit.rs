@@ -168,6 +168,8 @@ impl EditSession {
     /// Sends the local file to the server, whatever is there now.
     pub async fn upload(&mut self) -> Result<()> {
         let stamp = self.look().await.ok_or_else(|| Error::NotFound(self.file.display().to_string()))?;
+        // A save changes a file that is there already, which being allowed to upload doesn't cover.
+        self.fs.may_modify()?;
         let mut file = tokio::fs::File::open(&self.file).await?;
         let mut at = 0;
         loop {
@@ -182,6 +184,7 @@ impl EditSession {
                 break;
             }
         }
+        self.fs.may_modify()?;
         self.fs.finish(&self.remote).await?;
         self.synced = stamp;
         self.reported = None;
