@@ -849,6 +849,46 @@ fn many_values_do_not_grow_without_end_together() {
 }
 
 #[test]
+fn every_expansion_uses_up_the_limit_even_one_that_fails() {
+    let long = "x".repeat(32 * 1024);
+    let values = TokenValues {
+        host: Some(long.clone()),
+        local_host: Some("pc".into()),
+        port: Some("22".into()),
+        remote_user: Some("ops".into()),
+        ..TokenValues::default()
+    };
+    let env = [("A".to_string(), long.clone())].into_iter().collect();
+    let used = |run: &dyn Fn(&mut usize) -> Result<String, Unexpanded>| {
+        let mut left = 1 << 20;
+        let why = run(&mut left).err();
+        ((1 << 20) - left, why)
+    };
+    let percent = |text: &str| used(&|left| expand::percent_within(text, Tokens::Full, &values, left));
+    assert_eq!(percent("%h"), (long.len(), None));
+    assert_eq!(percent("%h%Q"), (long.len(), Some(Unexpanded::UnknownToken('Q'))));
+    assert_eq!(percent("%h%i"), (long.len(), Some(Unexpanded::NoValue('i'))));
+    assert_eq!(percent("%h%"), (long.len(), Some(Unexpanded::Dangling)));
+    // Short once hashed, but all of it is hashed each time.
+    assert_eq!(percent("%C"), (long.len() + "pc22ops".len() + 40, None));
+    let variables = |text: &str| used(&|left| expand::variables_within(text, &env, left));
+    assert_eq!(variables("${A}${B}"), (long.len(), Some(Unexpanded::NoVariable("B".into()))));
+    assert_eq!(variables("${A}${B"), (long.len(), Some(Unexpanded::Unclosed)));
+    // Nothing is inserted once the limit is reached.
+    let mut left = long.len() - 1;
+    assert_eq!(expand::percent_within("%h", Tokens::Full, &values, &mut left), Err(Unexpanded::TooLong));
+    assert_eq!(left, 0);
+
+    // In a whole configuration, failing values leave nothing for those after them.
+    let text = format!("HostName {long}\nUserKnownHostsFile {}%h\n", "%h%Q ".repeat(40));
+    let e = effective(&text, "a");
+    assert_eq!(e.values("userknownhostsfile")[0].expanded.last().unwrap(), "%h");
+    // Failures that insert nothing do not.
+    let e = effective(&format!("HostName b\nUserKnownHostsFile {}%h\n", "%Q ".repeat(2000)), "a");
+    assert_eq!(e.values("userknownhostsfile")[0].expanded.last().unwrap(), "b");
+}
+
+#[test]
 fn an_empty_bind_address_is_every_address() {
     let r = Restrictions { non_loopback_bind: Some(false), ..system_ready() };
     for (bind, allowed) in [

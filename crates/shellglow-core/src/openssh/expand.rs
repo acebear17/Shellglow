@@ -34,21 +34,24 @@ pub struct TokenValues {
 }
 
 impl TokenValues {
-    /// `%C`: OpenSSH's SHA-1 of `%l%h%p%r%j`, in hexadecimal.
-    fn connection_hash(&self) -> Option<String> {
-        let text = format!(
-            "{}{}{}{}{}",
-            self.local_host.as_deref()?,
-            self.host.as_deref()?,
-            self.port.as_deref()?,
-            self.remote_user.as_deref()?,
-            self.jump.as_deref().unwrap_or_default()
-        );
-        let hash = ring::digest::digest(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY, text.as_bytes());
-        Some(hash.as_ref().iter().map(|b| format!("{b:02x}")).collect())
+    /// `%C`: OpenSSH's SHA-1 of `%l%h%p%r%j`, in hexadecimal. What is hashed is taken from `left`: the
+    /// result is short, the work may not be.
+    fn connection_hash(&self, left: &mut usize) -> Result<Option<String>, Unexpanded> {
+        let (Some(local), Some(host), Some(port), Some(user)) =
+            (&self.local_host, &self.host, &self.port, &self.remote_user)
+        else {
+            return Ok(None);
+        };
+        let mut hash = ring::digest::Context::new(&ring::digest::SHA1_FOR_LEGACY_USE_ONLY);
+        for part in [local, host, port, user, self.jump.as_deref().unwrap_or_default()] {
+            take(left, part.len())?;
+            hash.update(part.as_bytes());
+        }
+        Ok(Some(hash.finish().as_ref().iter().map(|b| format!("{b:02x}")).collect()))
     }
 
-    fn value(&self, token: char, allowed: Tokens) -> Result<Option<String>, ()> {
+    /// What a token stands for, except `%C`. `Err`: the directive does not accept it.
+    fn value(&self, token: char, allowed: Tokens) -> Result<Option<&str>, ()> {
         let full = matches!(allowed, Tokens::Full | Tokens::LocalCommand | Tokens::KnownHostsCommand);
         let known = match token {
             'h' => !matches!(allowed, Tokens::None),
@@ -60,18 +63,17 @@ impl TokenValues {
             return Err(());
         }
         Ok(match token {
-            'h' => self.host.clone(),
-            'n' => self.original.clone(),
-            'p' => self.port.clone(),
-            'r' => self.remote_user.clone(),
-            'u' => self.local_user.clone(),
-            'd' => self.home.clone(),
-            'i' => self.uid.clone(),
-            'l' => self.local_host.clone(),
-            'L' => self.local_short.clone(),
-            'k' => self.key_alias.clone(),
-            'j' => self.jump.clone(),
-            'C' => self.connection_hash(),
+            'h' => self.host.as_deref(),
+            'n' => self.original.as_deref(),
+            'p' => self.port.as_deref(),
+            'r' => self.remote_user.as_deref(),
+            'u' => self.local_user.as_deref(),
+            'd' => self.home.as_deref(),
+            'i' => self.uid.as_deref(),
+            'l' => self.local_host.as_deref(),
+            'L' => self.local_short.as_deref(),
+            'k' => self.key_alias.as_deref(),
+            'j' => self.jump.as_deref(),
             _ => None,
         })
     }
@@ -112,7 +114,7 @@ impl std::fmt::Display for Unexpanded {
 
 /// The longest a value may grow to, in bytes: a short line naming one long variable many times could
 /// otherwise fill the memory.
-pub(super) const LONGEST: usize = 64 * 1024;
+const LONGEST: usize = 64 * 1024;
 
 fn add(out: &mut String, more: &str) -> Result<(), Unexpanded> {
     if out.len().saturating_add(more.len()) > LONGEST {
@@ -122,8 +124,27 @@ fn add(out: &mut String, more: &str) -> Result<(), Unexpanded> {
     Ok(())
 }
 
-/// `%` tokens. On a problem the text comes back as written, with the reason.
+/// Use up part of what expansion may still insert. Taken before the work is done and never given back, so
+/// values that fail cost as much as values that work.
+fn take(left: &mut usize, bytes: usize) -> Result<(), Unexpanded> {
+    let rest = left.checked_sub(bytes);
+    *left = rest.unwrap_or(0);
+    rest.map(|_| ()).ok_or(Unexpanded::TooLong)
+}
+
+/// `%` tokens, or why they cannot be expanded.
 pub fn percent(text: &str, allowed: Tokens, values: &TokenValues) -> Result<String, Unexpanded> {
+    let mut left = usize::MAX;
+    percent_within(text, allowed, values, &mut left)
+}
+
+/// [`percent`], inserting no more than `left` bytes and taking what it inserts from it.
+pub(super) fn percent_within(
+    text: &str,
+    allowed: Tokens,
+    values: &TokenValues,
+    left: &mut usize,
+) -> Result<String, Unexpanded> {
     let mut out = String::new();
     let mut rest = text;
     while let Some((plain, after)) = rest.split_once('%') {
@@ -133,7 +154,15 @@ pub fn percent(text: &str, allowed: Tokens, values: &TokenValues) -> Result<Stri
             None => return Err(Unexpanded::Dangling),
             Some('%') => add(&mut out, "%")?,
             Some(token) => match values.value(token, allowed) {
-                Ok(Some(v)) => add(&mut out, &v)?,
+                Ok(Some(v)) => {
+                    take(left, v.len())?;
+                    add(&mut out, v)?;
+                }
+                Ok(None) if token == 'C' => {
+                    let hash = values.connection_hash(left)?.ok_or(Unexpanded::NoValue(token))?;
+                    take(left, hash.len())?;
+                    add(&mut out, &hash)?;
+                }
                 Ok(None) => return Err(Unexpanded::NoValue(token)),
                 Err(()) if later(token, allowed) => return Err(Unexpanded::NoValue(token)),
                 Err(()) => return Err(Unexpanded::UnknownToken(token)),
@@ -156,6 +185,16 @@ fn later(token: char, allowed: Tokens) -> bool {
 
 /// `${NAME}` from the environment given.
 pub fn variables(text: &str, env: &BTreeMap<String, String>) -> Result<String, Unexpanded> {
+    let mut left = usize::MAX;
+    variables_within(text, env, &mut left)
+}
+
+/// [`variables`], inserting no more than `left` bytes and taking what it inserts from it.
+pub(super) fn variables_within(
+    text: &str,
+    env: &BTreeMap<String, String>,
+    left: &mut usize,
+) -> Result<String, Unexpanded> {
     let mut out = String::new();
     let mut rest = text;
     while let Some(at) = rest.find("${") {
@@ -164,6 +203,7 @@ pub fn variables(text: &str, env: &BTreeMap<String, String>) -> Result<String, U
         let end = after.find('}').ok_or(Unexpanded::Unclosed)?;
         let name = after.get(..end).unwrap_or_default();
         let value = env.get(name).ok_or_else(|| Unexpanded::NoVariable(name.to_string()))?;
+        take(left, value.len())?;
         add(&mut out, value)?;
         rest = after.get(end + 1..).unwrap_or_default();
     }
@@ -173,6 +213,17 @@ pub fn variables(text: &str, env: &BTreeMap<String, String>) -> Result<String, U
 
 /// A leading `~` or `~/`, and `~user` for the signed-in user only.
 pub fn tilde(text: &str, home: Option<&Path>, local_user: Option<&str>) -> Result<String, Unexpanded> {
+    let mut left = usize::MAX;
+    tilde_within(text, home, local_user, &mut left)
+}
+
+/// [`tilde`], inserting no more than `left` bytes and taking what it inserts from it.
+pub(super) fn tilde_within(
+    text: &str,
+    home: Option<&Path>,
+    local_user: Option<&str>,
+    left: &mut usize,
+) -> Result<String, Unexpanded> {
     let Some(rest) = text.strip_prefix('~') else { return Ok(text.to_string()) };
     let (user, path) = match rest.find(['/', '\\']) {
         Some(at) => (rest.get(..at).unwrap_or_default(), rest.get(at..).unwrap_or_default()),
@@ -182,6 +233,7 @@ pub fn tilde(text: &str, home: Option<&Path>, local_user: Option<&str>) -> Resul
         return Err(Unexpanded::Tilde);
     }
     let home = home.ok_or(Unexpanded::Tilde)?.to_string_lossy();
+    take(left, home.len())?;
     if path.is_empty() {
         return Ok(home.into_owned());
     }

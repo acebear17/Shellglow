@@ -570,8 +570,8 @@ impl Resolver<'_> {
         // In `HostName`, `%h` is the name as asked for, not the one it becomes.
         let for_hostname = TokenValues { host: Some(self.request.host.clone()), ..values.clone() };
         let mut problems = Vec::new();
-        // How much longer than written all values together may still get.
-        let mut left = MOST_GROWTH;
+        // How much may still be inserted into all values together.
+        let mut left = MOST_INSERTED;
         for s in &mut self.out.settings {
             let Some(d) = s.directive else { continue };
             let values = if s.key == "hostname" { &for_hostname } else { &values };
@@ -592,31 +592,24 @@ impl Resolver<'_> {
                         }
                         let mut text = arg.clone();
                         if d.tilde {
-                            text = expand::tilde(&text, home.as_deref(), local_user.as_deref())?;
+                            text = expand::tilde_within(
+                                &text,
+                                home.as_deref(),
+                                local_user.as_deref(),
+                                &mut left,
+                            )?;
                         }
                         if d.env {
-                            text = expand::variables(&text, &self.cx.env)?;
+                            text = expand::variables_within(&text, &self.cx.env, &mut left)?;
                         }
                         if d.tokens != Tokens::None {
-                            text = expand::percent(&text, d.tokens, values)?;
-                        }
-                        // Never kept beyond the limit, and nothing more is tried after it.
-                        match left.checked_sub(text.len().saturating_sub(arg.len())) {
-                            Some(rest) => left = rest,
-                            None => {
-                                left = 0;
-                                return Err(expand::Unexpanded::TooLong);
-                            }
+                            text = expand::percent_within(&text, d.tokens, values, &mut left)?;
                         }
                         Ok::<String, expand::Unexpanded>(text)
                     })();
                     match step {
                         Ok(text) => out.push(text),
                         Err(why) => {
-                            if why == expand::Unexpanded::TooLong {
-                                // It took as much work as one that fits.
-                                left = left.saturating_sub(expand::LONGEST);
-                            }
                             // One line is reported once, for its first problem.
                             if v.unexpanded.is_none() {
                                 v.unexpanded = Some(why.to_string());
@@ -646,9 +639,9 @@ impl Resolver<'_> {
 /// quick. What is beyond it is reported.
 const MOST_LINES: usize = 1024;
 
-/// How many bytes expansion may add to one host's values together: many short values that each name one long
-/// one could otherwise fill the memory.
-const MOST_GROWTH: usize = 1 << 20;
+/// How many bytes expansion may insert into one host's values together, counting values that then fail: many
+/// short values that each name one long one could otherwise fill the memory or take for ever.
+const MOST_INSERTED: usize = 1 << 20;
 
 /// Add a line to a directive that adds up: the same value twice counts once, and `SendEnv -NAME` takes
 /// earlier names away, word by word. `false` when there are too many lines already.
