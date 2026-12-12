@@ -12,20 +12,22 @@ import { EditorWords } from "words.slint";
 export struct EditorTool { id: string, label: string, icon: string, shortcut: string, enabled: bool, gap: bool }
 export struct EditorFind {
     open: bool, replacing: bool, pattern: string, replacement: string, case: bool, word: bool, regex: bool,
-    selection: bool, current: int, count: int, more: bool, busy: bool, replacing-all: bool, problem: string,
+    selection: bool, current: int, count: int, more: bool, busy: bool, replacing-all: bool, problem: string, problem-detail: string,
     before: string, after: string, turn: int,
 }
-export struct EditorChoice { label: string, note: string, number: int, current: bool }
+export struct EditorChoice { id: string, label: string, note: string, number: int, current: bool }
 export struct EditorPick { open: bool, kind: string, query: string, items: [EditorChoice], selected: int, lines: int }
 export struct EditorCompletion { label: string, detail: string, sign: string, tone: string }
+// With a code, the editor has words for it.
+export struct EditorSaying { code: string, arg: string, text: string }
 export struct EditorHint {
     completing: bool, completions: [EditorCompletion], selected: int, doc: string,
     signature: bool, before: string, now: string, after: string, signature-doc: string,
-    hover: bool, hover-x: int, hover-y: int, hover-text: string,
+    hover: bool, hover-x: int, hover-y: int, sayings: [EditorSaying],
 }
-export struct EditorPanelLine { kind: int, text: string, detail: string, index: int }
+export struct EditorPanelLine { kind: int, text: string, code: string, arg: string, detail: string, index: int }
 export struct EditorPanel {
-    open: bool, tab: int, query: string, lines: [EditorPanelLine], more: int, status: string, status-kind: int,
+    open: bool, tab: int, query: string, lines: [EditorPanelLine], more: int, has-output: bool, status: string, status-kind: int,
     errors: bool, warnings: bool, information: bool, hints: bool,
 }
 export struct EditorState {
@@ -213,7 +215,7 @@ component FindBar inherits Rectangle {
             Button {
                 text: f.replacing-all ? @tr("Stop") : @tr("Replace all");
                 busy: f.replacing-all;
-                enabled: f.count > 0;
+                enabled: f.count > 0 || f.replacing-all;
                 clicked => { act(f.replacing-all ? "find-cancel" : "replace-all", "", 0); }
             }
             Label {
@@ -224,7 +226,7 @@ component FindBar inherits Rectangle {
                 text: f.before != "" ? f.before + "  →  " + f.after : "";
             }
         }
-        if f.problem != "" : HorizontalLayout { padding-left: Theme.s6; Label { horizontal-stretch: 1; text: f.problem; font-size: Theme.t-small; font-family: Theme.mono; color: Theme.bad; wrap: word-wrap; accessible-live-region: polite; } }
+        if f.problem != "" : HorizontalLayout { padding-left: Theme.s6; Label { horizontal-stretch: 1; text: EditorWords.pattern-problem(f.problem, f.problem-detail); font-size: Theme.t-small; color: Theme.bad; wrap: word-wrap; accessible-live-region: polite; } }
     }
     Rectangle { y: parent.height - Theme.edge; height: Theme.edge; background: Theme.line; }
 }
@@ -279,9 +281,10 @@ component PickCard inherits Rectangle {
                 changed at => { self.follow(); }
                 init => { self.follow(); }
                 for item[i] in p.items : Hit {
+                    property <string> label: p.kind == "editor.language" ? EditorWords.language(item.id, item.label) : item.label;
                     height: Theme.h2;
                     border-radius: Theme.r1;
-                    name: item.label;
+                    name: self.label;
                     description: EditorWords.pick-note(item.note, item.number);
                     background: i == p.selected ? Theme.tint : self.hot ? Theme.hover : transparent;
                     clicked => { act("pick-take", "", i); }
@@ -290,8 +293,8 @@ component PickCard inherits Rectangle {
                         padding-right: Theme.s2;
                         spacing: Theme.s2;
                         VerticalLayout { alignment: center; Icon { source: Icons.check; size: 13px * Theme.scale; tone: Theme.accent; visible: item.current; } }
-                        Label { text: item.label != "" ? item.label : EditorWords.pick-note(item.note, item.number); horizontal-stretch: 1; accessible-role: none; }
-                        Label { text: item.label != "" ? EditorWords.pick-note(item.note, item.number) : ""; color: Theme.soft; font-size: Theme.t-small; accessible-role: none; }
+                        Label { text: label != "" ? label : EditorWords.pick-note(item.note, item.number); horizontal-stretch: 1; accessible-role: none; }
+                        Label { text: label != "" ? EditorWords.pick-note(item.note, item.number) : ""; color: Theme.soft; font-size: Theme.t-small; accessible-role: none; }
                     }
                 }
             }
@@ -357,7 +360,7 @@ component Panel inherits Rectangle {
             Chip { text: @tr("Hints"); on: p.hints; clicked => { act("panel", "hints", 0); } }
         }
         if p.tab == 0 : Field { width: 180px * Theme.scale; height: Theme.control; placeholder: @tr("Find in the output"); text: p.query; edited(t) => { act("panel-query", t, 0); } }
-        if p.tab == 0 : VerticalLayout { alignment: center; IconButton { icon: Icons.trash; tip: @tr("Clear"); enabled: p.lines.length > 0; clicked => { act("panel", "clear", 0); } } }
+        if p.tab == 0 : VerticalLayout { alignment: center; IconButton { icon: Icons.trash; tip: @tr("Clear"); enabled: p.has-output; clicked => { act("panel", "clear", 0); } } }
         VerticalLayout { alignment: center; IconButton { icon: Icons.copy; tip: @tr("Copy all"); enabled: p.lines.length > 0; clicked => { act("panel", "copy", 0); } } }
         VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Hide the panel"); clicked => { act("panel", "close", 0); } } }
     }
@@ -366,7 +369,7 @@ component Panel inherits Rectangle {
         height: max(0px, parent.height - self.y);
         horizontal-alignment: center;
         color: Theme.soft;
-        text: p.tab == 0 ? @tr("No output") : p.tab == 1 ? @tr("No problems found") : @tr("No matches");
+        text: p.tab == 0 ? (p.has-output && p.query != "" ? @tr("No output with that in it") : @tr("No output")) : p.tab == 1 ? @tr("No problems found") : @tr("No matches");
     }
     if p.lines.length > 0 : list := ListView {
         x: 0px;
@@ -382,9 +385,10 @@ component Panel inherits Rectangle {
         init => { self.down(); }
         for l in p.lines : Hit {
             property <bool> goes: p.tab == 1 || p.tab == 2;
+            property <string> says: EditorWords.problem(l.code, l.arg, l.text);
             height: 22px * Theme.scale;
             inert: !self.goes;
-            name: p.tab == 3 ? EditorWords.fact(l.detail) + " " + l.text : l.text;
+            name: p.tab == 3 ? EditorWords.fact(l.detail) + " " + l.text : self.says;
             description: p.tab == 3 ? "" : l.detail;
             background: self.hot ? Theme.hover : transparent;
             clicked => { act("panel-line", "", l.index); }
@@ -396,7 +400,7 @@ component Panel inherits Rectangle {
                 if p.tab == 3 : Label { width: 130px * Theme.scale; text: EditorWords.fact(l.detail); color: Theme.soft; font-size: Theme.t-small; accessible-role: none; }
                 Label {
                     horizontal-stretch: 1;
-                    text: l.text;
+                    text: says;
                     font-family: p.tab == 0 || p.tab == 2 ? Theme.mono : "";
                     font-size: Theme.t-small;
                     font-italic: p.tab == 0 && l.kind == 2;
@@ -446,7 +450,7 @@ component StatusBar inherits Rectangle {
         Fact { text: s.spaces ? @tr("{} spaces", s.tab-width) : @tr("Tabs, {} wide", s.tab-width); says: @tr("Indentation"); clicked => { act("pick-open", "editor.indentation", 0); } }
         Fact { text: s.bom ? @tr("{} with a mark", s.encoding) : s.encoding; says: @tr("Encoding"); clicked => { act("pick-open", "editor.encoding", 0); } }
         Fact { text: s.mixed ? @tr("Mixed") : s.line-ending; tone: s.mixed ? Theme.warn : Theme.soft; says: @tr("Line endings"); enabled: s.read-only == ""; clicked => { act("pick-open", "editor.line_ending", 0); } }
-        Fact { text: s.language-id == "plain" ? @tr("Plain text") : s.language; says: @tr("Language"); clicked => { act("pick-open", "editor.language", 0); } }
+        Fact { text: EditorWords.language(s.language-id, s.language); says: @tr("Language"); clicked => { act("pick-open", "editor.language", 0); } }
     }
 }
 
@@ -631,7 +635,7 @@ export component EditorView inherits Rectangle {
                 at-x: h.hover-x * 1phx; at-y: h.hover-y * 1phx; line: area.line; room-w: view.width; room-h: view.height;
                 width: min(hover-words.preferred-width, 520px * Theme.scale, view.width);
                 height: min(hover-words.preferred-height, view.height / 2);
-                hover-words := VerticalLayout { padding: Theme.s2; Label { max-width: 500px * Theme.scale; text: h.hover-text; wrap: word-wrap; vertical-alignment: top; font-size: Theme.t-small; accessible-live-region: polite; } }
+                hover-words := VerticalLayout { padding: Theme.s2; for l in h.sayings : Label { max-width: 500px * Theme.scale; text: EditorWords.problem(l.code, l.arg, l.text); wrap: word-wrap; vertical-alignment: top; font-size: Theme.t-small; accessible-live-region: polite; } }
             }
             if h.signature && !h.completing && s.caret-on : Beside {
                 at-x: area.text-x; at-y: area.text-y; line: area.line; room-w: view.width; room-h: view.height;

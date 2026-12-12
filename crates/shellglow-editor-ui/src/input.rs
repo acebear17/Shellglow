@@ -39,7 +39,7 @@ impl EditorSession {
 
     /// A key press in the text. False when the editor has no use for it, so the window may.
     pub fn key(&mut self, k: &KeyPress) -> bool {
-        self.hover = None;
+        self.dismiss_hover();
         if self.completion.is_some() && self.completion_key(k) {
             return true;
         }
@@ -76,7 +76,7 @@ impl EditorSession {
             _ => return false,
         };
         self.after();
-        if self.completion.take().is_some() && *n == "Backspace" {
+        if self.dismiss_completion() && *n == "Backspace" {
             self.complete();
         }
         self.follow_signature();
@@ -103,7 +103,7 @@ impl EditorSession {
             self.narrow_completions();
             self.complete();
         } else {
-            self.completion = None;
+            self.dismiss_completion();
         }
         if self.services.signature_triggers(&self.language).contains(&c) {
             self.ask(Ask::Signature, head);
@@ -133,7 +133,9 @@ impl EditorSession {
             PressedKey::Named("PageDown") => list.selected = (list.selected + LIST_PAGE).min(last),
             PressedKey::Named("PageUp") => list.selected = list.selected.saturating_sub(LIST_PAGE),
             PressedKey::Named("Enter" | "Tab") => self.accept_completion(None),
-            PressedKey::Named("Esc") => self.completion = None,
+            PressedKey::Named("Esc") => {
+                self.dismiss_completion();
+            }
             _ => return false,
         }
         true
@@ -141,7 +143,9 @@ impl EditorSession {
 
     /// Escape closes one thing at a time: the parameters, the find bar, extra cursors and selections, a message.
     fn escape(&mut self) -> bool {
-        if self.signature.take().is_some() {
+        // Suggestions asked for and not here yet must not open after this.
+        self.dismiss_completion();
+        if self.dismiss_signature() {
             return true;
         }
         if self.find.open {
@@ -153,7 +157,7 @@ impl EditorSession {
             self.after();
             return true;
         }
-        self.banner.take().is_some()
+        self.clear_banner()
     }
 
     fn movement_key(&mut self, k: &KeyPress) -> bool {
@@ -185,7 +189,7 @@ impl EditorSession {
             _ => return false,
         };
         self.editor.move_cursors(m, k.shift);
-        self.completion = None;
+        self.dismiss_completion();
         self.after();
         self.follow_signature();
         true
@@ -195,8 +199,8 @@ impl EditorSession {
 
     pub fn scroll_rows(&mut self, rows: isize) {
         view::scroll_by(&self.editor, &mut self.vp, rows);
-        self.completion = None;
-        self.hover = None;
+        self.dismiss_completion();
+        self.dismiss_hover();
     }
 
     /// Puts a share of the document (0 to 1) at the top, for the scroll bar.
@@ -204,8 +208,8 @@ impl EditorSession {
         let lines = self.editor.text().len_lines();
         let line = (f64::from(at.clamp(0.0, 1.0)) * lines.saturating_sub(1) as f64).round() as usize;
         view::scroll_to_line(&self.editor, &mut self.vp, line);
-        self.completion = None;
-        self.hover = None;
+        self.dismiss_completion();
+        self.dismiss_hover();
     }
 
     pub fn scroll_sideways_to(&mut self, at: f32) {
@@ -268,9 +272,9 @@ impl EditorSession {
     /// A press of the main button. Twice selects a word, three times a line; Alt adds a cursor, Shift goes on
     /// from the last one, both with a drag select a rectangle, Ctrl goes to the definition.
     pub fn mouse_down(&mut self, x: f32, y: f32, ctrl: bool, alt: bool, shift: bool) {
-        self.completion = None;
-        self.signature = None;
-        self.hover = None;
+        self.dismiss_completion();
+        self.dismiss_signature();
+        self.dismiss_hover();
         self.pointer.hover_at = None;
         let now = Instant::now();
         let near = |a: f32, b: f32| (a - b).abs() < 4.0 * self.scale;
@@ -377,7 +381,10 @@ impl EditorSession {
         let says = self.services.has_hover(&self.language) || !self.diagnostics.is_empty();
         self.pointer.hover_at = at.filter(|_| says).map(|_| Instant::now() + HOVER_AFTER);
         if at.is_none() {
-            self.hover = None;
+            self.dismiss_hover();
+        } else {
+            // What was asked about is no longer under the pointer.
+            self.forget_hover();
         }
     }
 
@@ -385,7 +392,7 @@ impl EditorSession {
         let mut changed = false;
         if self.pointer.hover_at.is_some_and(|t| t <= now) {
             self.pointer.hover_at = None;
-            self.hover = None;
+            self.dismiss_hover();
             if let Some(pos) = self.pointer.resting.and_then(|(x, y)| self.over_text(x, y)) {
                 self.show_hover(pos);
             }

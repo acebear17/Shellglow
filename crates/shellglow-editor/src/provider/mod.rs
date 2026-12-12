@@ -17,8 +17,8 @@ pub use memory::{MemoryProvider, MockRemoteProvider, ReadOnlyProvider, RemoteFau
 use std::sync::Arc;
 use std::time::SystemTime;
 
-/// Identifies one version of a document where it is kept (a modification time and size, an ETag, a hash). The
-/// editor only compares tokens for equality.
+/// Identifies one version of a document where it is kept (a size and hash, an ETag). Only its provider looks
+/// inside: the editor hands back the one it was given.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub struct VersionToken(pub String);
 
@@ -62,6 +62,22 @@ pub struct Capabilities {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Loaded {
     pub bytes: Vec<u8>,
+    pub version: Option<VersionToken>,
+}
+
+/// A document written to a new place.
+pub struct SavedCopy {
+    /// Reads and writes it from now on.
+    pub provider: Arc<dyn DocumentProvider>,
+    /// The version these very bytes are, never one looked up afterwards (it could be someone else's).
+    pub version: Option<VersionToken>,
+}
+
+/// Bytes found after the ones already read.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Appended {
+    pub bytes: Vec<u8>,
+    /// The version that ends where `bytes` end; `None` when there is more to read, or it can't be told.
     pub version: Option<VersionToken>,
 }
 
@@ -114,8 +130,10 @@ pub trait DocumentProvider: Send + Sync {
     /// Reads the whole document.
     fn load(&self) -> Result<Loaded, ProviderError>;
 
-    /// Writes the whole document. With `expected`, refuses with [`ProviderError::Conflict`] when the stored
-    /// version is no longer that one; `None` writes regardless (after the person chose to overwrite).
+    /// Writes the whole document, and returns the version these bytes are. With `expected`, refuses with
+    /// [`ProviderError::Conflict`] when the stored version is no longer that one, or the document is gone;
+    /// `None` writes regardless (after the person chose to overwrite). A provider that can, compares and replaces
+    /// in one step; one that can't says how narrow the gap is.
     fn save(
         &self,
         bytes: &[u8],
@@ -124,7 +142,7 @@ pub trait DocumentProvider: Send + Sync {
 
     /// Writes the document somewhere new, named by a location this provider understands, and returns a provider
     /// for it.
-    fn save_as(&self, location: &str, bytes: &[u8]) -> Result<Arc<dyn DocumentProvider>, ProviderError> {
+    fn save_as(&self, location: &str, bytes: &[u8]) -> Result<SavedCopy, ProviderError> {
         let _ = (location, bytes);
         Err(ProviderError::Unsupported)
     }
@@ -135,11 +153,6 @@ pub trait DocumentProvider: Send + Sync {
         Err(ProviderError::Unsupported)
     }
 
-    /// The stored document's current version.
-    fn version_token(&self) -> Result<Option<VersionToken>, ProviderError> {
-        Ok(None)
-    }
-
     /// Up to `len` bytes from `offset`.
     fn read_range(&self, offset: u64, len: usize) -> Result<Vec<u8>, ProviderError> {
         let _ = (offset, len);
@@ -147,7 +160,7 @@ pub trait DocumentProvider: Send + Sync {
     }
 
     /// Bytes added after `from` (the length already read), at most `max`. Empty when nothing new.
-    fn read_appended(&self, from: u64, max: usize) -> Result<Vec<u8>, ProviderError> {
+    fn read_appended(&self, from: u64, max: usize) -> Result<Appended, ProviderError> {
         let _ = (from, max);
         Err(ProviderError::Unsupported)
     }

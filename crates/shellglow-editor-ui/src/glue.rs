@@ -84,6 +84,7 @@ macro_rules! bind_editor {
                 answers: Rc<VecModel<SharedString>>,
                 choices: Rc<VecModel<EditorChoice>>,
                 completions: Rc<VecModel<EditorCompletion>>,
+                sayings: Rc<VecModel<EditorSaying>>,
                 lines: Rc<VecModel<EditorPanelLine>>,
             }
 
@@ -120,6 +121,8 @@ macro_rules! bind_editor {
                 hex_model: Rc<VecModel<HexData>>,
                 timer: slint::Timer,
                 soon: Cell<bool>,
+                /// How many `with_` calls are running, one inside the other.
+                inside: Cell<u32>,
                 listener: RefCell<Option<Listener>>,
             }
 
@@ -264,7 +267,8 @@ macro_rules! bind_editor {
                         more: f.more,
                         busy: f.busy,
                         replacing_all: f.replacing_all,
-                        problem: s(&f.problem),
+                        problem: s(f.problem),
+                        problem_detail: s(&f.problem_detail),
                         before: s(&f.before),
                         after: s(&f.after),
                         turn: f.turn,
@@ -275,6 +279,7 @@ macro_rules! bind_editor {
                             p.items
                                 .iter()
                                 .map(|i| EditorChoice {
+                                    id: s(&i.id),
                                     label: s(&i.label),
                                     note: s(i.note),
                                     number: i.number,
@@ -315,7 +320,13 @@ macro_rules! bind_editor {
                     if let Some(h) = &v.hover {
                         d.hint.hover_x = h.x;
                         d.hint.hover_y = h.y;
-                        d.hint.hover_text = s(&h.text);
+                        sync(
+                            &self.sayings,
+                            h.lines
+                                .iter()
+                                .map(|l| EditorSaying { code: s(l.code), arg: s(&l.arg), text: s(&l.text) })
+                                .collect(),
+                        );
                     }
                     d.hint.hover = v.hover.is_some();
                     if let Some(p) = &v.panel {
@@ -326,6 +337,8 @@ macro_rules! bind_editor {
                                 .map(|l| EditorPanelLine {
                                     kind: l.kind,
                                     text: s(&l.text),
+                                    code: s(l.code),
+                                    arg: s(&l.arg),
                                     detail: s(&l.detail),
                                     index: l.index,
                                 })
@@ -334,6 +347,7 @@ macro_rules! bind_editor {
                         d.panel.tab = p.tab;
                         d.panel.query = s(&p.query);
                         d.panel.more = p.more;
+                        d.panel.has_output = p.has_output;
                         d.panel.status = s(&p.status);
                         d.panel.status_kind = p.status_kind;
                         d.panel.errors = p.errors;
@@ -373,6 +387,8 @@ macro_rules! bind_editor {
                         busy: v.busy,
                         identical: v.identical,
                         degraded: s(v.degraded),
+                        note: s(v.note),
+                        current_result: v.is_current,
                         added: v.added,
                         removed: v.removed,
                         modified: v.modified,
@@ -434,6 +450,7 @@ macro_rules! bind_editor {
                         hex_model: Rc::default(),
                         timer: slint::Timer::default(),
                         soon: Cell::new(false),
+                        inside: Cell::new(0),
                         listener: RefCell::default(),
                     });
                     hub.connect_editors(app);
@@ -462,12 +479,14 @@ macro_rules! bind_editor {
                         answers: Rc::default(),
                         choices: Rc::default(),
                         completions: Rc::default(),
+                        sayings: Rc::default(),
                         lines: Rc::default(),
                     };
                     slot.data.rows = ModelRc::from(slot.rows.clone());
                     slot.data.tools = ModelRc::from(slot.tools.clone());
                     slot.data.pick.items = ModelRc::from(slot.choices.clone());
                     slot.data.hint.completions = ModelRc::from(slot.completions.clone());
+                    slot.data.hint.sayings = ModelRc::from(slot.sayings.clone());
                     slot.data.panel.lines = ModelRc::from(slot.lines.clone());
                     slot.refresh(self.scale());
                     self.editor_model.push(slot.data.clone());
@@ -541,16 +560,20 @@ macro_rules! bind_editor {
                     Some(all.remove(i).session)
                 }
 
-                /// Uses an editor, then shows what came of it. None when there is none by that id.
+                /// Uses an editor, then shows what came of it. None when there is none by that id. Inside `f` a
+                /// comparison or a hex viewer can be used too, but not another editor: they are lent all at once.
+                /// What came of it is shown when the outermost of them is done.
                 pub fn with_editor<R>(
                     self: &Rc<Self>,
                     id: &str,
                     f: impl FnOnce(&mut EditorSession) -> R,
                 ) -> Option<R> {
+                    self.inside.set(self.inside.get() + 1);
                     let r = {
                         let mut all = self.editors.borrow_mut();
                         all.iter_mut().find(|e| e.data.id == id).map(|e| f(&mut e.session))
                     };
+                    self.inside.set(self.inside.get() - 1);
                     self.refresh();
                     r
                 }
@@ -560,10 +583,12 @@ macro_rules! bind_editor {
                     id: &str,
                     f: impl FnOnce(&mut DiffSession) -> R,
                 ) -> Option<R> {
+                    self.inside.set(self.inside.get() + 1);
                     let r = {
                         let mut all = self.diffs.borrow_mut();
                         all.iter_mut().find(|e| e.data.id == id).map(|e| f(&mut e.session))
                     };
+                    self.inside.set(self.inside.get() - 1);
                     self.refresh();
                     r
                 }
@@ -573,10 +598,12 @@ macro_rules! bind_editor {
                     id: &str,
                     f: impl FnOnce(&mut HexSession) -> R,
                 ) -> Option<R> {
+                    self.inside.set(self.inside.get() + 1);
                     let r = {
                         let mut all = self.hexes.borrow_mut();
                         all.iter_mut().find(|e| e.data.id == id).map(|e| f(&mut e.session))
                     };
+                    self.inside.set(self.inside.get() - 1);
                     self.refresh();
                     r
                 }
@@ -613,6 +640,9 @@ macro_rules! bind_editor {
                 /// Takes in what background work finished, draws what changed, tells the application what
                 /// happened, and sees to being woken when there is more to take in.
                 pub fn refresh(self: &Rc<Self>) {
+                    if self.inside.get() > 0 {
+                        return;
+                    }
                     let scale = self.scale();
                     let mut heard: Vec<(String, HubEvent)> = Vec::new();
                     let mut wake: Option<Duration> = None;

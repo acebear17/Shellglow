@@ -217,16 +217,16 @@ proptest! {
                     model.splice(p..p, pasted);
                 }
                 2 => {
-                    let from = e.text().prev_grapheme(p);
-                    e.backspace();
-                    if e.text().len_chars() == model.len() - (p - from) {
-                        model.drain(from..p);
+                    // In the indentation, back to the last tab stop; elsewhere one whole character.
+                    let spaces = model[..p].iter().rev().take_while(|c| **c == ' ').count();
+                    let at_start = p == spaces || matches!(model[p - spaces - 1], '\n' | '\r');
+                    let from = if spaces > 0 && at_start && e.config.insert_spaces {
+                        p - ((spaces - 1) % e.config.tab_width + 1)
                     } else {
-                        // Back in the indentation takes more than one space.
-                        let took = model.len() - e.text().len_chars();
-                        prop_assert!(model[p - took..p].iter().all(|c| *c == ' '));
-                        model.drain(p - took..p);
-                    }
+                        e.text().prev_grapheme(p)
+                    };
+                    e.backspace();
+                    model.drain(from..p);
                 }
                 _ => {
                     let to = e.text().next_grapheme(p);

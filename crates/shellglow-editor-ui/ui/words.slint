@@ -15,7 +15,56 @@ export global EditorWords {
         : id == "editor.line_ending" ? @tr("Line endings") : id == "editor.close" ? @tr("Close")
         : id == "editor.cut" ? @tr("Cut") : id == "editor.copy" ? @tr("Copy") : id == "editor.paste" ? @tr("Paste")
         : id == "editor.select_all" ? @tr("Select all") : id == "editor.go_to_definition" ? @tr("Go to definition")
-        : id == "editor.toggle_comment" ? @tr("Comment or uncomment") : given
+        : id == "editor.toggle_comment" ? @tr("Comment or uncomment") : command(id, given)
+    }
+    // The ones with no button of their own, which an application can give one.
+    pure function command(id: string, given: string) -> string {
+        id == "editor.select_line" ? @tr("Select line") : id == "editor.select_word" ? @tr("Select word")
+        : id == "editor.select_next_occurrence" ? @tr("Select the next one like it")
+        : id == "editor.select_all_occurrences" ? @tr("Select all like it")
+        : id == "editor.add_cursor_above" ? @tr("Add a cursor above") : id == "editor.add_cursor_below" ? @tr("Add a cursor below")
+        : id == "editor.duplicate_line" ? @tr("Duplicate line") : id == "editor.delete_line" ? @tr("Delete line")
+        : id == "editor.move_line_up" ? @tr("Move line up") : id == "editor.move_line_down" ? @tr("Move line down")
+        : id == "editor.comment" ? @tr("Comment") : id == "editor.uncomment" ? @tr("Uncomment")
+        : id == "editor.indent" ? @tr("Indent") : id == "editor.outdent" ? @tr("Outdent")
+        : id == "editor.indent_to_spaces" ? @tr("Turn tabs into spaces") : id == "editor.indent_to_tabs" ? @tr("Turn spaces into tabs")
+        : id == "editor.trim_trailing_whitespace" ? @tr("Remove spaces at line ends")
+        : id == "editor.jump_to_bracket" ? @tr("Go to the matching bracket")
+        : id == "editor.find_next" ? @tr("Next match") : id == "editor.find_previous" ? @tr("Previous match")
+        : view-command(id, given)
+    }
+    pure function view-command(id: string, given: string) -> string {
+        id == "editor.show_whitespace" ? @tr("Show spaces and tabs")
+        : id == "editor.fold" ? @tr("Fold") : id == "editor.unfold" ? @tr("Unfold")
+        : id == "editor.fold_all" ? @tr("Fold all") : id == "editor.unfold_all" ? @tr("Unfold all")
+        : id == "editor.complete" ? @tr("Show suggestions") : id == "editor.signature_help" ? @tr("Show parameters")
+        : id == "editor.next_problem" ? @tr("Next problem") : id == "editor.previous_problem" ? @tr("Previous problem")
+        : id == "editor.zoom_in" ? @tr("Larger text") : id == "editor.zoom_out" ? @tr("Smaller text")
+        : id == "editor.zoom_reset" ? @tr("Normal text size") : id == "editor.toggle_panel" ? @tr("Show or hide the panel")
+        : id == "editor.hover" ? @tr("Show information") : id == "editor.tab_moves_focus" ? @tr("Tab moves between controls")
+        : given
+    }
+    // Most languages are called by their own name everywhere; these are descriptions.
+    pure public function language(id: string, given: string) -> string {
+        id == "plain" ? @tr("Plain text") : id == "systemd" ? @tr("systemd unit") : id == "gitconfig" ? @tr("Git settings")
+        : id == "nginx" ? @tr("nginx settings") : id == "apache" ? @tr("Apache settings")
+        : id == "ssh_config" ? @tr("OpenSSH settings") : id == "log" ? @tr("Log file") : given
+    }
+    // A problem the editor itself found, or what whoever found it says. `d` is a bracket.
+    pure public function problem(code: string, d: string, given: string) -> string {
+        code == "unmatched-bracket" ? @tr("Nothing opens this {}", d)
+        : code == "unclosed-bracket" ? @tr("Nothing closes this {}", d) : given
+    }
+    // Why a search pattern can't be used. `d` is the parser's own explanation.
+    pure public function pattern-problem(code: string, d: string) -> string {
+        code == "too-long" ? @tr("This is too long to search for.")
+        : code == "too-complex" ? @tr("This regular expression is too complex to search with.")
+        : @tr("This isn't a valid regular expression. {}", d)
+    }
+    pure public function diff-note(code: string) -> string {
+        code == "no-patch" ? @tr("Not copied: a patch can't hold lines that end the old Mac way.")
+        : code == "not-copied" ? @tr("Not copied: the clipboard can't be used now.")
+        : @tr("The comparison could not be made.")
     }
     pure public function icon(n: string) -> image {
         n == "undo" ? @image-url("icons/undo.svg") : n == "redo" ? @image-url("icons/redo.svg")
@@ -48,6 +97,9 @@ export global EditorWords {
         : code == "read-only" ? @tr("This can't be changed: it is open for reading only.")
         : code == "replaced" ? @tr("Replacements made: {}", d)
         : code == "replace-too-many" ? @tr("More than {} matches, so nothing was replaced. Narrow the search down.", d)
+        : code == "replace-too-long" ? @tr("The replacements are too long, so nothing was replaced.")
+        : code == "replace-stopped" ? @tr("Nothing was replaced: the text changed meanwhile. Start again.")
+        : code == "not-copied" ? @tr("Nothing was copied: the clipboard can't be used now. {}", d)
         : code == "no-definition" ? @tr("No definition found.")
         : code == "cannot-format" ? @tr("Nothing here knows how to lay out this language.")
         : code == "follow-stopped" ? @tr("This log has grown too large to follow any further.")

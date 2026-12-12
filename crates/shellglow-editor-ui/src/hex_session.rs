@@ -10,7 +10,7 @@ use shellglow_editor::provider::{DocumentProvider, ProviderError};
 use shellglow_editor::syntax::TokenKind;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::mpsc::{Receiver, Sender, channel};
+use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 use std::time::Duration;
 
 const PER_ROW: usize = 16;
@@ -42,13 +42,15 @@ impl ByteSource for ProviderBytes {
 
 enum Ask {
     Rows(u64, usize),
-    Find(Vec<u8>, u64, Arc<AtomicBool>),
+    /// With the search's number, which its answer brings back.
+    Find(u64, Vec<u8>, u64, Arc<AtomicBool>),
 }
 
 enum Got {
     Len(u64),
-    Rows(u64, Vec<HexRow>),
-    Found(Option<u64>),
+    /// Rows from one on, and how long the source was then.
+    Rows(u64, Vec<HexRow>, u64),
+    Found(u64, std::io::Result<Option<u64>>),
     Failed(String),
 }
 
@@ -71,7 +73,9 @@ pub struct HexSession {
     /// Bytes found: where, and how many.
     found: Option<(u64, usize)>,
     needle: Vec<u8>,
-    searching: Option<Arc<AtomicBool>>,
+    /// The search whose answer is awaited. Any other answer is of one stopped or replaced.
+    searching: Option<(u64, Arc<AtomicBool>)>,
+    searches: u64,
     /// `not-found`, `bad-pattern` or `failed` (with the system's words in `detail`).
     note: (&'static str, String),
 }
@@ -96,7 +100,7 @@ impl HexSession {
         let painter = Painter::new(font.0, font.1, Palette::default(), config.font_path.as_deref())?;
         let (ask, questions) = channel::<Ask>();
         let (tell, got) = channel();
-        let _ = std::thread::Builder::new().name("editor-hex".into()).spawn(move || {
+        let worker = std::thread::Builder::new().name("editor-hex".into()).spawn(move || {
             let mut pages = Pages::new(source);
             let first = match pages.len() {
                 Ok(n) => Got::Len(n),
@@ -107,21 +111,21 @@ impl HexSession {
             }
             while let Ok(q) = questions.recv() {
                 let answer = match q {
-                    Ask::Rows(from, n) => match pages.rows(from, n) {
-                        Ok(r) => Got::Rows(from, r),
+                    Ask::Rows(from, n) => match pages.rows(from, n).and_then(|r| Ok((r, pages.len()?))) {
+                        Ok((r, len)) => Got::Rows(from, r, len),
                         Err(e) => Got::Failed(e.to_string()),
                     },
-                    Ask::Find(needle, from, cancel) => match pages.find_bytes(&needle, from, &cancel) {
-                        Ok(at) => Got::Found(at),
-                        Err(e) if e.kind() == std::io::ErrorKind::Interrupted => Got::Found(None),
-                        Err(e) => Got::Failed(e.to_string()),
-                    },
+                    Ask::Find(number, needle, from, cancel) => {
+                        Got::Found(number, pages.find_bytes(&needle, from, &cancel))
+                    }
                 };
                 if tell.send(answer).is_err() {
                     return;
                 }
             }
         });
+        // Without it nothing would ever be read.
+        worker.ok()?;
         Some(Self {
             title: title.into(),
             ask,
@@ -140,6 +144,7 @@ impl HexSession {
             found: None,
             needle: Vec::new(),
             searching: None,
+            searches: 0,
             note: ("", String::new()),
         })
     }
@@ -158,30 +163,49 @@ impl HexSession {
 
     pub fn pump(&mut self) -> bool {
         let mut changed = false;
-        while let Ok(g) = self.got.try_recv() {
+        loop {
+            let g = match self.got.try_recv() {
+                Ok(g) => g,
+                Err(TryRecvError::Empty) => break,
+                Err(TryRecvError::Disconnected) => {
+                    if self.waiting > 0 {
+                        self.waiting = 0;
+                        self.wanted = None;
+                        self.searching = None;
+                        self.note = ("failed", String::new());
+                        changed = true;
+                    }
+                    break;
+                }
+            };
             self.waiting = self.waiting.saturating_sub(1);
             changed = true;
             match g {
                 Got::Len(n) => self.len = Some(n),
-                Got::Rows(from, rows) => {
+                Got::Rows(from, rows, len) => {
+                    // It can have been cut short since: rows past its end are not asked for again.
+                    self.len = Some(len);
+                    self.top = self.top.min(self.last_top());
                     self.wanted = None;
                     self.first = from;
                     self.rows = rows;
                 }
-                Got::Found(at) => {
-                    let cancelled = self.searching.take().is_some_and(|c| c.load(Ordering::Relaxed));
+                Got::Found(number, at) => {
+                    if self.searching.as_ref().is_none_or(|(n, _)| *n != number) {
+                        continue;
+                    }
+                    self.searching = None;
                     match at {
-                        Some(at) => {
+                        Ok(Some(at)) => {
                             self.found = Some((at, self.needle.len()));
                             self.go_to(at);
                         }
-                        None if !cancelled => self.note = ("not-found", String::new()),
-                        None => {}
+                        Ok(None) => self.note = ("not-found", String::new()),
+                        Err(e) => self.note = ("failed", e.to_string()),
                     }
                 }
                 Got::Failed(e) => {
                     self.wanted = None;
-                    self.searching = None;
                     self.note = ("failed", e);
                 }
             }
@@ -206,8 +230,13 @@ impl HexSession {
         }
     }
 
+    /// The furthest down the top can be: the last rows stay in view.
+    fn last_top(&self) -> u64 {
+        self.total().saturating_sub(self.page() as u64 / 2 + 1)
+    }
+
     fn clamp(&mut self) {
-        self.top = self.top.min(self.total().saturating_sub(self.page() as u64 / 2 + 1));
+        self.top = self.top.min(self.last_top());
         self.want();
     }
 
@@ -217,7 +246,7 @@ impl HexSession {
     }
 
     pub fn scroll_to(&mut self, at: f32) {
-        self.top = (f64::from(at.clamp(0.0, 1.0)) * self.total() as f64) as u64;
+        self.top = (f64::from(at.clamp(0.0, 1.0)) * self.last_top() as f64).round() as u64;
         self.clamp();
     }
 
@@ -252,20 +281,22 @@ impl HexSession {
         };
         self.cancel_find();
         self.note = ("", String::new());
-        let from = match self.found {
-            Some((at, _)) if needle == self.needle => at + 1,
-            _ => self.top * PER_ROW as u64,
-        };
+        if needle != self.needle {
+            // What was found was another pattern's.
+            self.found = None;
+        }
+        let from = self.found.map_or(self.top * PER_ROW as u64, |(at, _)| at + 1);
         self.needle = needle.clone();
+        self.searches += 1;
         let cancel = Arc::new(AtomicBool::new(false));
-        if self.ask.send(Ask::Find(needle, from, cancel.clone())).is_ok() {
+        if self.ask.send(Ask::Find(self.searches, needle, from, cancel.clone())).is_ok() {
             self.waiting += 1;
-            self.searching = Some(cancel);
+            self.searching = Some((self.searches, cancel));
         }
     }
 
     pub fn cancel_find(&mut self) {
-        if let Some(c) = &self.searching {
+        if let Some((_, c)) = self.searching.take() {
             c.store(true, Ordering::Relaxed);
         }
     }
@@ -381,7 +412,7 @@ impl HexSession {
             size: crate::view_model::size_text(len),
             offset: shellglow_editor::hex::format_offset(self.top * PER_ROW as u64, len),
             cell_h: self.painter.metrics().cell_h as i32,
-            top: (self.top as f64 / total as f64) as f32,
+            top: (self.top as f64 / self.last_top().max(1) as f64) as f32,
             shown: (self.page() as f64 / total as f64).min(1.0) as f32,
             busy: self.searching.is_some() || self.len.is_none() && self.note.0.is_empty(),
             note: self.note.0,

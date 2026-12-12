@@ -478,6 +478,12 @@ impl Painter {
         for d in c.deco.diagnostics.iter().filter(|d| touches(d.range.start, d.range.end)) {
             (rel(d.range.start), rel(d.range.end), severity_rank(d.severity)).hash(&mut h);
         }
+        if r.segment == 0 && c.deco.tint != RowTint::Missing {
+            worst_on_line(c).map(severity_rank).hash(&mut h);
+        }
+        if c.editor.config.show_line_endings && r.last_segment {
+            c.editor.text().line_break(r.line).map(|b| b as u8).hash(&mut h);
+        }
         c.deco.tint.hash(&mut h);
         for x in &c.deco.changed {
             (rel(x.start), rel(x.end)).hash(&mut h);
@@ -530,11 +536,12 @@ impl Painter {
         // What is behind the text: trailing spaces, changes, matches and selections.
         let line_start = text.line_start(row.line);
         let line_end = text.line_end(row.line);
-        let trail_from = (cfg.highlight_trailing_whitespace && row.last_segment && !c.editor.is_read_only())
-            .then(|| trailing_from(text, row.line))
-            .flatten()
-            // Not while typing at the end of the line.
-            .filter(|_| sel.primary().head != line_end);
+        // Not while typing at the end of the line.
+        let trails = cfg.highlight_trailing_whitespace
+            && row.last_segment
+            && !c.editor.is_read_only()
+            && sel.primary().head != line_end;
+        let trail_from = if trails { trailing_from(text, row.line) } else { None };
         let sels: Vec<Range<usize>> = sel
             .ranges()
             .iter()
@@ -671,15 +678,8 @@ impl Painter {
         if row.segment != 0 || c.deco.tint == RowTint::Missing {
             return;
         }
-        let line_end = c.editor.text().line_end(row.line);
-        let worst = c
-            .deco
-            .diagnostics
-            .iter()
-            .filter(|d| d.range.start <= line_end && d.range.end >= row.start)
-            .min_by_key(|d| severity_rank(d.severity));
-        if let Some(d) = worst {
-            px.fill(0, 0, (cw / 3).max(2), ch, severity_color(&p, d.severity));
+        if let Some(severity) = worst_on_line(c) {
+            px.fill(0, 0, (cw / 3).max(2), ch, severity_color(&p, severity));
         }
         if !c.frame.line_numbers {
             return;
@@ -750,14 +750,21 @@ struct Ctx<'a> {
     current: bool,
 }
 
+/// The most spaces at a line's end that are told from the rest: looked for on every repaint of the row.
+const MOST_TRAILING: usize = 20_000;
+
 fn trailing_from(text: &shellglow_editor::text::Text, line: usize) -> Option<usize> {
-    let end = text.line_end(line);
-    let start = text.line_start(line);
-    let mut at = end;
-    while at > start && text.char_at(at - 1).is_some_and(|c| c == ' ' || c == '\t') {
-        at -= 1;
-    }
-    (at < end).then_some(at)
+    let (start, end) = (text.line_start(line), text.line_end(line));
+    let back = text.rope().chars_at(end).reversed().take((end - start).min(MOST_TRAILING));
+    let n = back.take_while(|c| matches!(c, ' ' | '\t')).count();
+    (n > 0).then(|| end - n)
+}
+
+/// The worst problem anywhere on a line, which the mark beside its first row is for.
+fn worst_on_line(c: &Ctx<'_>) -> Option<Severity> {
+    let end = c.editor.text().line_end(c.row.line);
+    let on_line = |d: &&Diagnostic| d.range.start <= end && d.range.end >= c.row.start;
+    c.deco.diagnostics.iter().filter(on_line).map(|d| d.severity).min_by_key(|s| severity_rank(*s))
 }
 
 fn col_in_row(row: &VisualRow, pos: usize) -> Option<usize> {

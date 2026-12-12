@@ -123,10 +123,11 @@ impl History {
         self.next_state += 1;
         let merge = !self.sealed
             && kind != EditKind::Other
-            && self
-                .entries
-                .last()
-                .is_some_and(|e| e.kind == kind && now.duration_since(e.at) <= MERGE_WINDOW);
+            && self.entries.last().is_some_and(|e| {
+                e.kind == kind
+                    && e.weight + weight <= self.limits.max_bytes
+                    && now.duration_since(e.at) <= MERGE_WINDOW
+            });
         match self.entries.last_mut() {
             Some(last) if merge => {
                 last.steps.push(Step { redo, undo });
@@ -151,8 +152,26 @@ impl History {
         self.trim();
     }
 
+    /// Uses other limits from now on.
+    pub fn set_limits(&mut self, limits: HistoryLimits) {
+        self.limits = limits;
+        self.trim();
+    }
+
+    /// Says where the cursors ended up after the change just recorded, for redo.
+    pub fn set_after(&mut self, after: Selection) {
+        if self.cursor == self.entries.len()
+            && let Some(e) = self.entries.last_mut()
+        {
+            e.after = after;
+        }
+    }
+
+    /// Forgets the oldest entries past the limits. The newest always stays, whole, whatever its size: it holds at
+    /// most what one edit took out and put in.
     fn trim(&mut self) {
-        while self.entries.len() > 1
+        while self.cursor > 0
+            && self.entries.len() > 1
             && (self.entries.len() > self.limits.max_entries || self.weight > self.limits.max_bytes)
         {
             let first = self.entries.remove(0);

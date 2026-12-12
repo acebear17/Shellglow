@@ -85,6 +85,7 @@ fn open(name: &str, text: String) -> (EditorSession, Duration, Duration) {
     s.set_focused(true);
     s.render();
     let bytes = text.into_bytes();
+    let size = bytes.len();
     let from = Instant::now();
     s.open(Arc::new(MemoryProvider::new(name, bytes)), OpenOptions::default());
     // The window's thread: the longest it was held up for.
@@ -98,6 +99,7 @@ fn open(name: &str, text: String) -> (EditorSession, Duration, Duration) {
         held = held.max(t.elapsed());
         std::thread::sleep(Duration::from_micros(200));
     }
+    assert_eq!((s.document().name(), s.document().text().len_bytes()), (name, size), "{:?}", s.banner());
     (s, from.elapsed(), held)
 }
 
@@ -181,8 +183,11 @@ fn very_long_lines() {
         s.run("editor.word_wrap");
         let wrapped = times((0..20).map(|_| key(&mut s, "x")).collect());
         println!("| {name} | {} | {} | {} | {} |", ms(opened), start, end, wrapped);
+        frame(&format!("{name}: a key at its start"), start.0);
+        frame(&format!("{name}: a key at its end"), end.0);
+        // 10 MB wrapped takes longer than a frame: docs/editor/performance.md says so.
         if bytes <= MB {
-            frame(&format!("{name}: a key at its start"), start.0);
+            frame(&format!("{name}: a key, wrapped"), wrapped.0);
         }
     }
 }
@@ -212,14 +217,18 @@ fn large_selections_clipboard_and_undo() {
         key(&mut s, "Ctrl+Z");
         steps += 1;
     }
-    row(&format!("Each of {steps} undos"), t.elapsed() / steps.max(1));
+    assert!(steps > 0);
+    let undo = t.elapsed() / steps;
+    row(&format!("Each of {steps} undos"), undo);
     let t = Instant::now();
     for _ in 0..steps {
         key(&mut s, "Ctrl+Y");
     }
-    row(&format!("Each of {steps} redos"), t.elapsed() / steps.max(1));
+    let redo = t.elapsed() / steps;
+    row(&format!("Each of {steps} redos"), redo);
     if RELEASE {
-        frame("a step of undo or redo", t.elapsed() / steps.max(1));
+        frame("a step of undo", undo);
+        frame("a step of redo", redo);
     }
 }
 
@@ -258,6 +267,7 @@ fn finding_and_replacing() {
         let (plain, a) = find(&mut s, "string.format");
         s.act("find-option", "regex", 0);
         let (regex, b) = find(&mut s, r"step_\d+5\(");
+        assert!(a.count > 0 && b.count > 0, "{name}: {} and {} found", a.count, b.count);
         let shown = |v: &shellglow_editor_ui::view_model::FindView| {
             format!("{}{}", v.count, if v.more { "+" } else { "" })
         };
@@ -266,11 +276,15 @@ fn finding_and_replacing() {
             let t = Instant::now();
             s.act("replace-all", "", 0);
             while s.view().find.replacing_all {
+                assert!(t.elapsed() < Duration::from_secs(60), "{name}: it never ends");
                 s.pump();
                 std::thread::sleep(Duration::from_micros(300));
             }
             s.render();
-            ms(t.elapsed())
+            let took = t.elapsed();
+            let made = s.document().text().to_string().matches("done(").count();
+            assert_eq!(made, b.count as usize, "{name}: replaced");
+            ms(took)
         } else {
             "read-only".into()
         };
@@ -338,6 +352,10 @@ fn comparing() {
         let t = Instant::now();
         let r = diff(&a, &b, &DiffOptions::default());
         let took = t.elapsed();
+        if RELEASE {
+            // Two seconds is when it settles for a coarser answer, and that has to be made too.
+            assert!(took < Duration::from_millis(2_500), "{name}: {}", ms(took));
+        }
         let mut s = DiffSession::new(
             DiffSide::read_only("a", &a),
             DiffSide::editable("b", &b),

@@ -152,8 +152,16 @@ impl EditorSession {
                     "crlf" => LineEnding::CrLf,
                     _ => LineEnding::Cr,
                 };
+                // Every break is rewritten, but the lines stay: so does the part that is searched.
+                let t = self.editor.text();
+                let part = self.find.within.clone().map(|w| (t.to_line_col(w.start), t.to_line_col(w.end)));
                 self.mixed_endings &= !self.editor.set_line_ending(to);
                 self.after();
+                if let Some((a, b)) = part {
+                    let t = self.editor.text();
+                    self.find.within = Some(t.from_line_col(a)..t.from_line_col(b));
+                    self.refresh_find();
+                }
             }
             _ => self.choose_indentation(&id),
         }
@@ -164,13 +172,8 @@ impl EditorSession {
         let (name, bom) = name.strip_suffix("+bom").map_or((name, false), |n| (n, true));
         let Some(encoding) = Encoding::from_id(name) else { return };
         if how == "read" {
-            if self.document().is_dirty() {
-                // Reading again would drop what was typed.
-                let actions = vec!["reload"];
-                self.say(Banner { code: "reload-dirty", detail: String::new(), actions, level: 1 });
-            } else {
-                self.reopen(Some(encoding));
-            }
+            // Asks first when that would drop what was typed.
+            self.ask_reopen(Some(encoding));
             return;
         }
         let bom = bom || matches!(encoding, Encoding::Utf16Le | Encoding::Utf16Be);

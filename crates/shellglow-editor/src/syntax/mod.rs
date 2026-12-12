@@ -276,9 +276,9 @@ impl LanguageRegistry {
             return Some(l);
         }
         let ext_is = |want: &[&str]| ext.is_some_and(|e| want.iter().any(|w| w.eq_ignore_ascii_case(e)));
-        let special = if base == "config" && parent == ".ssh" {
+        let special = if base_lower == "config" && parent.eq_ignore_ascii_case(".ssh") {
             Some("ssh_config")
-        } else if base == "config" && parent == ".git" {
+        } else if base_lower == "config" && parent.eq_ignore_ascii_case(".git") {
             Some("gitconfig")
         } else if base_lower.starts_with("dockerfile.") || base_lower.starts_with("containerfile.") {
             Some("dockerfile")

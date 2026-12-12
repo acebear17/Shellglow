@@ -5,14 +5,16 @@
 //! document's (through its provider). What changed is reported through [`EditorEvent`]s and line edits the
 //! embedding application drains after each command.
 
-use crate::change::{Assoc, ChangeSet, Edit, LineEdit};
+use crate::change::{Assoc, ChangeSet, Edit, LineEdit, Splice};
 use crate::config::EditorConfig;
 use crate::document::{Document, Mode, ReadOnlyError};
 use crate::folds::{self, Folds};
 use crate::history::EditKind;
+use crate::literal::Needle;
 use crate::rules::LanguageRules;
 use crate::selection::{Range, Selection};
 use crate::text::{LineCol, Text, is_word_char};
+use crate::view;
 use std::ops::Range as Span;
 
 /// How far bracket matching looks, in chars.
@@ -65,7 +67,8 @@ pub struct Editor {
 }
 
 impl Editor {
-    pub fn new(doc: Document, config: EditorConfig) -> Self {
+    pub fn new(mut doc: Document, config: EditorConfig) -> Self {
+        doc.set_history_limits(config.history);
         let was_dirty = doc.is_dirty();
         let mut e = Self {
             doc,
@@ -97,6 +100,7 @@ impl Editor {
     /// Takes a different document (or the same one after a reload).
     pub fn set_document(&mut self, doc: Document) {
         self.doc = doc;
+        self.doc.set_history_limits(self.config.history);
         self.document_replaced();
     }
 
@@ -104,7 +108,12 @@ impl Editor {
     pub fn document_replaced(&mut self) {
         self.sel = self.sel.clamp(self.doc.text().len_chars()).transform(|r| Range::new(r.anchor, r.head));
         self.folds.unfold_all();
-        self.line_edits.push(LineEdit { line: 0, removed: usize::MAX / 2, inserted: 0 });
+        self.line_edits.push(LineEdit {
+            line: 0,
+            removed: usize::MAX / 2,
+            inserted: 0,
+            chars: Splice { at: 0, removed: usize::MAX / 2, inserted: 0 },
+        });
         self.events.push(EditorEvent::TextChanged(self.doc.version()));
         self.check_dirty();
     }
@@ -193,6 +202,7 @@ impl Editor {
                 }
                 self.line_edits.extend(lines);
                 self.sel = self.whole(after);
+                self.doc.set_undo_after(self.sel.clone());
                 self.events.push(EditorEvent::TextChanged(self.doc.version()));
                 self.events.push(EditorEvent::SelectionChanged);
                 self.check_dirty();
@@ -225,14 +235,19 @@ impl Editor {
         let edits: Vec<Edit> =
             ranges.iter().zip(&texts).map(|(r, t)| Edit::new(r.span(), t.clone())).collect();
         let primary = self.sel.primary_index();
-        self.apply(
-            edits,
-            |cs| {
-                let rs = ranges.iter().map(|r| Range::point(cs.map(r.end(), Assoc::After))).collect();
-                Selection::new(rs, primary)
-            },
-            kind,
-        )
+        // Counted up rather than mapped: where one selection ends another may start, with a text of its own there.
+        let mut delta = 0isize;
+        let after = ranges
+            .iter()
+            .zip(&texts)
+            .map(|(r, t)| {
+                let n = t.chars().count();
+                let end = r.start().saturating_add_signed(delta) + n;
+                delta += n as isize - r.len() as isize;
+                Range::point(end)
+            })
+            .collect();
+        self.apply(edits, |_| Selection::new(after, primary), kind)
     }
 
     /// Types text at every cursor (with bracket closing and over-typing of closers).
@@ -576,7 +591,7 @@ impl Editor {
         let n = self.sel.len();
         let normalized = s.replace("\r\n", "\n").replace('\r', "\n");
         let nl = self.doc.line_ending().as_str();
-        let lines: Vec<&str> = normalized.trim_end_matches('\n').split('\n').collect();
+        let lines: Vec<&str> = normalized.strip_suffix('\n').unwrap_or(&normalized).split('\n').collect();
         let texts: Vec<String> = if n > 1 && lines.len() == n {
             lines.iter().map(|l| l.to_string()).collect()
         } else {
@@ -609,7 +624,7 @@ impl Editor {
             Movement::Bracket => (self.matching_bracket(r.head).unwrap_or(r.head), None),
             Movement::Up | Movement::Down | Movement::PageUp | Movement::PageDown => {
                 let line = t.line_of(r.head);
-                let goal = r.goal.unwrap_or_else(|| t.display_col(r.head, tab));
+                let goal = r.goal.unwrap_or_else(|| view::col_of(t, r.head, tab));
                 let steps =
                     if matches!(m, Movement::PageUp | Movement::PageDown) { self.page_rows } else { 1 };
                 let up = matches!(m, Movement::Up | Movement::PageUp);
@@ -636,7 +651,7 @@ impl Editor {
                         n
                     };
                 }
-                (t.pos_at_display_col(target, goal, tab), Some(goal))
+                (view::pos_at_col(t, target, goal, tab), Some(goal))
             }
         }
     }
@@ -781,8 +796,8 @@ impl Editor {
                 None => return,
             }
         };
-        let goal = p.goal.unwrap_or_else(|| t.display_col(p.head, tab));
-        let pos = t.pos_at_display_col(target, goal, tab);
+        let goal = p.goal.unwrap_or_else(|| view::col_of(t, p.head, tab));
+        let pos = t.snap(view::pos_at_col(t, target, goal, tab));
         let mut sel = self.sel.clone();
         sel.push(Range { anchor: pos, head: pos, goal: Some(goal) });
         self.set_selection(sel);
@@ -805,15 +820,21 @@ impl Editor {
             return;
         }
         let t = self.text();
-        let needle = t.slice_string(p.span());
-        let last_end = self.sel.ranges().iter().map(Range::end).max().unwrap_or(0);
-        let found = find_literal(t, &needle, last_end).or_else(|| find_literal(t, &needle, 0));
-        if let Some(start) = found {
-            let r = Range::new(start, start + needle.chars().count());
-            if !self.sel.ranges().iter().any(|x| x.span() == r.span()) {
-                let mut sel = self.sel.clone();
-                sel.push(r);
-                self.set_selection(sel);
+        let needle = Needle::new(t.slice(p.span()).chars().collect());
+        let taken: Vec<Range> = self.sel.ranges().to_vec();
+        // On from the last one selected, then from the top, past those selected already.
+        let last_end = taken.iter().map(Range::end).max().unwrap_or(0);
+        for (mut from, until) in [(last_end, t.len_chars()), (0, last_end)] {
+            while let Some(start) = find_literal(t, &needle, from).filter(|s| *s < until) {
+                let r = Range::new(start, start + needle.len());
+                let next = taken.partition_point(|x| x.end() <= start);
+                if taken.get(next).is_none_or(|x| x.start() >= r.end()) {
+                    let mut sel = self.sel.clone();
+                    sel.push(r);
+                    self.set_selection(sel);
+                    return;
+                }
+                from = taken.get(next).map_or(r.end(), Range::end);
             }
         }
     }
@@ -828,8 +849,8 @@ impl Editor {
             return;
         }
         let t = self.text();
-        let needle = t.slice_string(p.span());
-        let n = needle.chars().count();
+        let needle = Needle::new(t.slice(p.span()).chars().collect());
+        let n = needle.len();
         let mut ranges = Vec::new();
         let mut from = 0;
         let mut primary = 0;
@@ -968,8 +989,14 @@ impl Editor {
         let rs = ranges
             .iter()
             .map(|r| Range::new(t.from_line_col(moved(r.anchor)), t.from_line_col(moved(r.head))));
-        self.sel = self.whole(Selection::new(rs.collect(), primary));
+        self.put_cursors(Selection::new(rs.collect(), primary));
         true
+    }
+
+    /// Where the cursors end up after the change just made, now and when it is made again.
+    fn put_cursors(&mut self, sel: Selection) {
+        self.sel = self.whole(sel);
+        self.doc.set_undo_after(self.sel.clone());
     }
 
     /// Deletes the cursors' whole lines.
@@ -989,8 +1016,9 @@ impl Editor {
         }
         let primary = self.sel.primary_index();
         let goals: Vec<usize> =
-            self.sel.ranges().iter().map(|r| t.display_col(r.head, self.config.tab_width)).collect();
-        self.apply(
+            self.sel.ranges().iter().map(|r| view::col_of(t, r.head, self.config.tab_width)).collect();
+        let before = self.doc.version();
+        let done = self.apply(
             edits,
             |cs| {
                 Selection::new(
@@ -1000,15 +1028,19 @@ impl Editor {
             },
             EditKind::Other,
         );
+        if !done || self.doc.version() == before {
+            return done;
+        }
         // Keep the column on the line that took the deleted lines' place.
         let tab = self.config.tab_width;
         let t = self.text().clone();
         let goal = goals.get(primary).copied().unwrap_or(0);
-        self.sel = self.sel.transform(|r| {
+        let moved = self.sel.transform(|r| {
             let line = t.line_of(r.head);
             let line = if t.line_start(line) != r.head && line + 1 < t.len_lines() { line + 1 } else { line };
-            Range::point(t.pos_at_display_col(line, goal, tab))
+            Range::point(view::pos_at_col(&t, line, goal, tab))
         });
+        self.put_cursors(moved);
         true
     }
 
@@ -1051,6 +1083,10 @@ impl Editor {
                         let mv = |p: usize| {
                             let lc = t.to_line_col(p);
                             let line = if down { lc.line + 1 } else { lc.line.saturating_sub(1) };
+                            // A selection that ended where the next line starts, and has none after it now.
+                            if line >= t2.len_lines() {
+                                return t2.len_chars();
+                            }
                             t2.from_line_col(LineCol::new(line, lc.col))
                         };
                         Range::new(mv(r.anchor), mv(r.head))
@@ -1058,7 +1094,7 @@ impl Editor {
                     .collect(),
                 primary,
             );
-            self.sel = self.whole(moved);
+            self.put_cursors(moved);
         }
         ok
     }
@@ -1328,6 +1364,10 @@ impl Editor {
     // ---- folding ----
 
     pub fn toggle_fold(&mut self, line: usize) -> bool {
+        // One that is folded can always be opened.
+        if !self.folds.is_folded(line) && !self.may_fold() {
+            return false;
+        }
         let tab = self.config.tab_width;
         let changed = self.folds.toggle(self.doc.text(), line, tab);
         if changed {
@@ -1337,6 +1377,9 @@ impl Editor {
     }
 
     pub fn fold_all(&mut self) {
+        if !self.may_fold() {
+            return;
+        }
         let tab = self.config.tab_width;
         self.folds.fold_all(self.doc.text(), tab);
         self.move_out_of_folds();
@@ -1346,11 +1389,13 @@ impl Editor {
         self.folds.unfold_all();
     }
 
+    fn may_fold(&self) -> bool {
+        self.config.folding && self.full_features()
+    }
+
     /// Whether a line can fold.
     pub fn can_fold(&self, line: usize) -> bool {
-        self.config.folding
-            && self.full_features()
-            && folds::fold_end(self.text(), line, self.config.tab_width).is_some()
+        self.may_fold() && folds::fold_end(self.text(), line, self.config.tab_width).is_some()
     }
 
     fn move_out_of_folds(&mut self) {
@@ -1358,15 +1403,7 @@ impl Editor {
         let folds = &self.folds;
         self.sel = self.sel.transform(|r| {
             let line = t.line_of(r.head);
-            if folds.is_hidden(line) {
-                let mut l = line;
-                while folds.is_hidden(l) && l > 0 {
-                    l -= 1;
-                }
-                Range::point(t.line_end(l))
-            } else {
-                r
-            }
+            if folds.is_hidden(line) { Range::point(t.line_end(folds.shown_at(line))) } else { r }
         });
     }
 
@@ -1418,7 +1455,7 @@ impl Editor {
         let lc = t.to_line_col(p.head);
         let line_text = t.line(lc.line);
         // A very long line is counted in chars, as it is drawn (view.rs): counting characters takes the whole line.
-        let col_graphemes = if lc.col > crate::view::LONG_LINE {
+        let col_graphemes = if lc.col > view::LONG_LINE {
             lc.col
         } else {
             crate::text::graphemes(line_text.slice(..lc.col.min(line_text.len_chars()))).count()
@@ -1459,24 +1496,20 @@ pub struct Status {
     pub lines: usize,
 }
 
-/// The first occurrence of `needle` at or after `from` (a plain, case-sensitive search), of whole characters:
-/// an `e` isn't found in an `é` written as a letter and an accent.
-fn find_literal(t: &Text, needle: &str, from: usize) -> Option<usize> {
-    let first = needle.chars().next()?;
-    let n = needle.chars().count();
-    let len = t.len_chars();
-    let mut p = from;
-    let mut chars = t.rope().chars_at(from.min(len));
-    while p + n <= len {
-        let c = chars.next()?;
-        if c == first
-            && t.slice(p..p + n) == needle
-            && t.is_grapheme_boundary(p)
-            && t.is_grapheme_boundary(p + n)
-        {
-            return Some(p);
+/// The first occurrence at or after `from`, of whole characters: an `e` isn't found in an `é` written as a letter
+/// and an accent.
+fn find_literal(t: &Text, needle: &Needle<char>, from: usize) -> Option<usize> {
+    let from = from.min(t.len_chars());
+    let mut n = 0;
+    for (i, c) in t.rope().chars_at(from).enumerate() {
+        n = needle.step(n, &c);
+        if n > 0 && n == needle.len() {
+            let end = from + i + 1;
+            if t.is_grapheme_boundary(end - n) && t.is_grapheme_boundary(end) {
+                return Some(end - n);
+            }
+            n = needle.overlap();
         }
-        p += 1;
     }
     None
 }
@@ -1490,6 +1523,98 @@ mod tests {
         let mut d = Document::from_text("t", s);
         d.set_line_ending(crate::encoding::LineEnding::Lf, false, Selection::point(0)).expect("writable");
         Editor::new(d, c)
+    }
+
+    #[test]
+    fn neighbouring_selections_each_keep_their_cursor() {
+        let mut e = ed("ab");
+        e.set_selection(Selection::new(vec![Range::new(0, 1), Range::new(1, 2)], 0));
+        e.insert_text("x");
+        e.insert_text("y");
+        assert_eq!(e.text().to_string(), "xyxy");
+    }
+
+    #[test]
+    fn empty_rows_are_pasted_too() {
+        let mut e = ed("a\n");
+        e.set_selection(Selection::new(vec![Range::point(0), Range::point(2)], 0));
+        let copied = e.copy().expect("lines");
+        assert_eq!(copied, "a\n\n");
+        e.paste(&copied);
+        assert_eq!(e.text().to_string(), "aa\n");
+    }
+
+    #[test]
+    fn next_occurrence_goes_on_past_those_selected() {
+        let mut e = ed("foo foo foo foo");
+        e.set_selection(Selection::single(Range::new(8, 11)));
+        for _ in 0..5 {
+            e.select_next_occurrence();
+        }
+        let starts: Vec<usize> = e.selection().ranges().iter().map(Range::start).collect();
+        assert_eq!(starts, [0, 4, 8, 12]);
+    }
+
+    #[test]
+    fn nearly_matching_text_is_searched_in_one_pass() {
+        let mut s = "a".repeat(200_000);
+        s.push_str("xb");
+        s.push_str(&"a".repeat(50_000));
+        s.push('b');
+        let t = Text::from(s.as_str());
+        let l = Needle::new(std::iter::repeat_n('a', 50_000).chain(['b']).collect());
+        assert_eq!(find_literal(&t, &l, 0), Some(200_002));
+        let l = Needle::new("aab".chars().collect());
+        assert_eq!(find_literal(&Text::from("aaab"), &l, 0), Some(1));
+    }
+
+    #[test]
+    fn redo_puts_the_cursors_where_the_command_did() {
+        for what in 0..3 {
+            let mut e = ed("x\ny\nz");
+            let ok = match what {
+                0 => e.duplicate_lines(),
+                1 => e.move_lines(true),
+                _ => {
+                    e.set_selection(Selection::point(2));
+                    e.delete_lines()
+                }
+            };
+            assert!(ok);
+            let there = e.selection().clone();
+            e.undo();
+            e.redo();
+            assert_eq!(*e.selection(), there, "{what}");
+        }
+    }
+
+    #[test]
+    fn a_refused_deletion_moves_nothing() {
+        let mut e = ed("abc\ndef");
+        e.set_selection(Selection::point(1));
+        e.document_mut().set_read_only(true);
+        assert!(!e.delete_lines());
+        assert_eq!(*e.selection(), Selection::point(1));
+    }
+
+    #[test]
+    fn a_whole_line_moved_to_the_end_stays_selected() {
+        let mut e = ed("a\nb");
+        e.set_selection(Selection::single(Range::new(0, 2)));
+        assert!(e.move_lines(true));
+        assert_eq!(e.text().to_string(), "b\na");
+        assert_eq!(e.selection().primary().span(), 2..3);
+    }
+
+    #[test]
+    fn nothing_folds_where_folding_is_off() {
+        let mut e = ed("a\n  b\nc");
+        assert!(e.toggle_fold(0));
+        e.config.folding = false;
+        assert!(e.toggle_fold(0), "one that is folded opens");
+        assert!(!e.toggle_fold(0));
+        e.fold_all();
+        assert!(e.folds().is_empty());
     }
 
     fn with_rules(s: &str, comment: &str) -> Editor {

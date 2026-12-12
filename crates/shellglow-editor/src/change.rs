@@ -38,8 +38,39 @@ pub enum Assoc {
     After,
 }
 
+/// Characters taken out at a place, and how many came in their stead.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Splice {
+    pub at: usize,
+    pub removed: usize,
+    pub inserted: usize,
+}
+
+impl Splice {
+    /// Where a range that keeps its text (a search's scope, a match, a problem) is after this. What is put in at
+    /// either end stays outside it. `None` when the range was inside what was taken out: it is gone.
+    pub fn keep(&self, r: &Range<usize>) -> Option<Range<usize>> {
+        let end = self.at.saturating_add(self.removed);
+        let past = |p: usize| p - self.removed + self.inserted;
+        if self.removed > 0 && self.at <= r.start && r.end <= end && (self.at, end) != (r.start, r.end) {
+            return None;
+        }
+        let start = match r.start {
+            s if s < self.at || (s == self.at && self.removed > 0) => s,
+            s if s >= end => past(s),
+            _ => self.at + self.inserted,
+        };
+        let last = match r.end {
+            e if e <= self.at => e,
+            e if e >= end => past(e),
+            _ => self.at,
+        };
+        Some(start..last.max(start))
+    }
+}
+
 /// How one edit changed the lines, for whatever keeps per-line state (highlighting, folds, markers).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct LineEdit {
     /// The first line touched.
     pub line: usize,
@@ -47,6 +78,8 @@ pub struct LineEdit {
     pub removed: usize,
     /// Line breaks inserted.
     pub inserted: usize,
+    /// The same edit in characters.
+    pub chars: Splice,
 }
 
 /// Replacements made together, sorted and never overlapping, all in the coordinates of the text before.
@@ -65,6 +98,16 @@ fn breaks(s: &str) -> usize {
         }
     }
     n
+}
+
+/// Line breaks in `s` and in what it touches: a CR before it, a LF after it.
+fn breaks_between(cr: bool, s: &str, lf: bool) -> usize {
+    let mut n = breaks(s);
+    if s.is_empty() {
+        return if cr && lf { 1 } else { usize::from(cr) + usize::from(lf) };
+    }
+    n += usize::from(cr && !s.starts_with('\n'));
+    n + usize::from(lf && !s.ends_with('\r'))
 }
 
 impl ChangeSet {
@@ -114,20 +157,26 @@ impl ChangeSet {
         let mut lines = Vec::with_capacity(self.edits.len());
         // Where each edit lands in the new text: its start plus what the edits before it added.
         let mut shift: isize = 0;
-        let mut starts = Vec::with_capacity(self.edits.len());
+        let len = text.len_chars();
+        let mut places = Vec::with_capacity(self.edits.len());
         for e in &self.edits {
-            let start = e.range.start.saturating_add_signed(shift);
-            starts.push(start);
-            shift += e.inserted_chars() as isize - e.range.len() as isize;
-        }
-        for (e, &new_start) in self.edits.iter().zip(&starts).rev() {
-            let end = e.range.end.min(text.len_chars());
+            let end = e.range.end.min(len);
             let start = e.range.start.min(end);
-            let removed = text.slice_string(start..end);
-            let line = text.line_of(start);
-            lines.push(LineEdit { line, removed: breaks(&removed), inserted: breaks(&e.text) });
-            text.remove(start..end);
-            text.insert(start, &e.text);
+            places.push((start..end, start.saturating_add_signed(shift)));
+            shift += e.inserted_chars() as isize - (end - start) as isize;
+        }
+        for (e, (range, new_start)) in self.edits.iter().zip(places).rev() {
+            let removed = text.slice_string(range.clone());
+            // A CR just before and a LF just after can come together, or be parted, without being touched.
+            let cr = range.start > 0 && text.char_at(range.start - 1) == Some('\r');
+            let lf = text.char_at(range.end) == Some('\n');
+            let line = text.line_of(range.start);
+            let (old, new) = (breaks_between(cr, &removed, lf), breaks_between(cr, &e.text, lf));
+            let same = (old - breaks(&removed)).min(new - breaks(&e.text));
+            let chars = Splice { at: range.start, removed: range.len(), inserted: e.inserted_chars() };
+            lines.push(LineEdit { line, removed: old - same, inserted: new - same, chars });
+            text.remove(range.clone());
+            text.insert(range.start, &e.text);
             inverse.push(Edit { range: new_start..new_start + e.inserted_chars(), text: removed });
         }
         inverse.reverse();
@@ -181,6 +230,25 @@ impl ChangeSet {
 mod tests {
     use super::*;
 
+    fn counts(l: &[LineEdit]) -> Vec<(usize, usize, usize)> {
+        l.iter().map(|l| (l.line, l.removed, l.inserted)).collect()
+    }
+
+    #[test]
+    fn a_range_keeps_its_text() {
+        let after = |at, removed, inserted| Splice { at, removed, inserted }.keep(&(3..6));
+        assert_eq!(after(0, 1, 3), Some(5..8), "before it");
+        assert_eq!(after(3, 0, 2), Some(5..8), "put in at its start");
+        assert_eq!(after(4, 1, 3), Some(3..8), "inside it");
+        assert_eq!(after(6, 0, 2), Some(3..6), "put in at its end");
+        assert_eq!(after(7, 1, 0), Some(3..6), "after it");
+        assert_eq!(after(3, 3, 1), Some(3..4), "all of it written anew");
+        assert_eq!(after(5, 1, 4), Some(3..9), "its end written anew");
+        assert_eq!(after(1, 3, 1), Some(2..4), "over its start");
+        assert_eq!(after(5, 3, 1), Some(3..5), "over its end");
+        assert_eq!(after(2, 9, 5), None, "gone");
+    }
+
     #[test]
     fn apply_and_invert() {
         let mut t = Text::from("hello world");
@@ -202,10 +270,32 @@ mod tests {
     }
 
     #[test]
+    fn breaks_that_come_together_or_apart_are_counted() {
+        let mut t = Text::from("a\rx\nB");
+        let (undo, lines) = ChangeSet::single(Edit::delete(2..3)).apply(&mut t);
+        assert_eq!(counts(&lines), [(1, 1, 0)]);
+        let (_, lines) = undo.apply(&mut t);
+        assert_eq!(lines.iter().map(|l| (l.removed, l.inserted)).collect::<Vec<_>>(), [(0, 1)]);
+        assert_eq!(t.to_string(), "a\rx\nB");
+        // Nothing joins: an ordinary deletion has no breaks.
+        let (_, lines) = ChangeSet::single(Edit::delete(2..3)).apply(&mut Text::from("a\rxy\nB"));
+        assert_eq!(counts(&lines), [(1, 0, 0)]);
+    }
+
+    #[test]
+    fn an_edit_past_the_end_can_be_undone() {
+        let mut t = Text::from("abc");
+        let (undo, _) = ChangeSet::new(vec![Edit::insert(10, "X"), Edit::new(12..20, "Y")]).apply(&mut t);
+        assert_eq!(t.to_string(), "abcXY");
+        undo.apply(&mut t);
+        assert_eq!(t.to_string(), "abc");
+    }
+
+    #[test]
     fn line_edits_count_breaks() {
         let mut t = Text::from("a\nb\r\nc\nd");
         let (_, lines) = ChangeSet::single(Edit::new(2..5, "x\ny\nz")).apply(&mut t);
-        assert_eq!(lines, vec![LineEdit { line: 1, removed: 1, inserted: 2 }]);
+        assert_eq!(counts(&lines), [(1, 1, 2)]);
         assert_eq!(t.to_string(), "a\nx\ny\nzc\nd");
     }
 }

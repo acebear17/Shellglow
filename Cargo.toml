@@ -47,6 +47,9 @@ swash = "0.2"
 serialport = { version = "4", default-features = false }
 keyring = { version = "3.6", features = ["windows-native", "async-secret-service", "tokio", "crypto-rust"] }
 regex = "1"
+# The engine inside regex, for what regex doesn't show: searching part of a text that sees what is around it.
+regex-automata = "0.4"
+regex-syntax = "0.8"
 time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset"] }
 sha2 = "0.10"
 hmac = "0.12"

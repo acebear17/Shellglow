@@ -71,6 +71,14 @@ pub struct DiffSession {
     one: Vec<OneRow>,
     unified: bool,
     job: Option<(Job<DiffResult>, (u64, u64))>,
+    /// Something changed since the comparison that runs was started: another follows it. Only one runs at a time.
+    again: bool,
+    /// What is shown isn't of the texts as they are: the last comparison ended without an answer.
+    stale: bool,
+    stats: DiffStats,
+    /// Where changes are in the whole list, as the view gives them. Made once for each result and layout.
+    overview: Vec<(f32, f32, i32)>,
+    note: &'static str,
     /// Go to the first change once the comparison is known.
     first: bool,
     top: usize,
@@ -96,7 +104,11 @@ pub struct DiffView {
     pub new_title: String,
     pub unified: bool,
     pub busy: bool,
+    /// Whether what is shown is of the texts as they are now.
+    pub is_current: bool,
     pub identical: bool,
+    /// `no-patch`, `not-copied` or `failed`: something asked for that could not be done.
+    pub note: &'static str,
     /// `too-large` or `timed-out` when the comparison is coarser than it could be.
     pub degraded: &'static str,
     pub added: i32,
@@ -168,6 +180,11 @@ impl DiffSession {
             one: Vec::new(),
             unified: false,
             job: None,
+            again: false,
+            stale: true,
+            stats: DiffStats::default(),
+            overview: Vec::new(),
+            note: "",
             first: true,
             top: 0,
             widest: 0,
@@ -221,6 +238,12 @@ impl DiffSession {
     }
 
     fn compare(&mut self) {
+        self.note = "";
+        if self.job.is_some() {
+            self.again = true;
+            return;
+        }
+        self.again = false;
         let (a, b) = (self.old.editor.text().clone(), self.new.editor.text().clone());
         let options = self.options.clone();
         self.job = Some((Job::spawn("editor-diff", move || diff_text(&a, &b, &options)), self.versions()));
@@ -228,6 +251,17 @@ impl DiffSession {
 
     pub fn busy(&self) -> bool {
         self.job.is_some()
+    }
+
+    /// Whether what is shown is of the texts and options as they are now. Until it is, its changes say nothing
+    /// about where to copy from or what to bring over.
+    pub fn is_current(&self) -> bool {
+        self.job.is_none() && !self.stale
+    }
+
+    fn can_change(&self, side: Side) -> bool {
+        let p = self.pane(side);
+        p.editable && !p.editor.is_read_only()
     }
 
     pub fn next_wake(&self) -> Option<Duration> {
@@ -247,10 +281,13 @@ impl DiffSession {
             return changed;
         };
         self.job = None;
-        if at != self.versions() {
+        if self.again || at != self.versions() {
             self.compare();
         } else if let Some(r) = done {
             self.take(r);
+        } else {
+            self.stale = true;
+            self.note = "failed";
         }
         true
     }
@@ -259,7 +296,9 @@ impl DiffSession {
         self.rows = r.rows("", "");
         let widest = |p: &Pane| view::approx_max_width(p.editor.text(), p.editor.config.tab_width, 2_000);
         self.widest = widest(&self.old).max(widest(&self.new));
+        self.stats = r.stats();
         self.result = r;
+        self.stale = false;
         self.pair.clear();
         let mut before: Option<usize> = None;
         let mut n = 0;
@@ -285,6 +324,7 @@ impl DiffSession {
             }
             i = end;
         }
+        self.overview = self.make_overview();
         let hunks = self.result.hunks.len();
         self.current = self.current.filter(|_| hunks > 0).map(|c| c.min(hunks - 1));
         self.old.painter.invalidate();
@@ -311,6 +351,7 @@ impl DiffSession {
             "unified" => {
                 let hunk = self.current;
                 self.unified = !self.unified;
+                self.overview = self.make_overview();
                 self.old.painter.invalidate();
                 self.new.painter.invalidate();
                 self.clamp();
@@ -362,26 +403,30 @@ impl DiffSession {
     /// Brings a change into the old or the new text (which then has the other side's lines there), as one
     /// undoable edit. False when that side can't be changed, or the comparison is being made again.
     pub fn apply(&mut self, hunk: usize, into: Side) -> bool {
-        if self.busy() || !self.pane(into).editable {
+        if !self.is_current() || !self.can_change(into) {
             return false;
         }
         let direction = if into == Side::Old { ApplyDirection::NewToOld } else { ApplyDirection::OldToNew };
         let (a, b) = (self.old.editor.text().to_string(), self.new.editor.text().to_string());
         let Some(e) = self.result.hunk_edit(hunk, &a, &b, direction) else { return false };
         let done = self.pane_mut(into).editor.apply_edits(vec![(e.range, e.text)]);
-        self.edited(into);
+        if done {
+            self.edited(into);
+        } else {
+            let _ = self.pane_mut(into).editor.take_events();
+        }
         done
     }
 
     /// Takes back the last change brought into a side.
     pub fn undo(&mut self, side: Side) {
-        if self.pane_mut(side).editor.undo() {
+        if self.can_change(side) && self.pane_mut(side).editor.undo() {
             self.edited(side);
         }
     }
 
     pub fn redo(&mut self, side: Side) {
-        if self.pane_mut(side).editor.redo() {
+        if self.can_change(side) && self.pane_mut(side).editor.redo() {
             self.edited(side);
         }
     }
@@ -396,14 +441,21 @@ impl DiffSession {
         self.compare();
     }
 
-    /// The lines a change has on one side.
-    pub fn hunk_text(&self, hunk: usize, side: Side) -> String {
+    /// The lines a change has on one side. `None` while the comparison is being made again.
+    pub fn hunk_text(&self, hunk: usize, side: Side) -> Option<String> {
+        if !self.is_current() {
+            return None;
+        }
         let (a, b) = (self.old.editor.text().to_string(), self.new.editor.text().to_string());
-        self.result.hunk_text(hunk, &a, &b, side)
+        Some(self.result.hunk_text(hunk, &a, &b, side))
     }
 
-    /// The whole comparison as `diff -u` writes it.
-    pub fn unified_text(&self) -> String {
+    /// The whole comparison as `diff -u` writes it. `None` while it is being made again, or when a changed line
+    /// ends in a way a patch can't write (a carriage return alone).
+    pub fn unified_text(&self) -> Option<String> {
+        if !self.is_current() {
+            return None;
+        }
         let (a, b) = (self.old.editor.text().to_string(), self.new.editor.text().to_string());
         self.result.unified(&a, &b, &self.old.title, &self.new.title, 3)
     }
@@ -412,18 +464,25 @@ impl DiffSession {
     pub fn copy(&mut self) {
         let e = &self.pane(self.side).editor;
         let text = if e.selection().primary().is_empty() {
-            self.current.map(|h| self.hunk_text(h, self.side))
+            self.current.and_then(|h| self.hunk_text(h, self.side))
         } else {
             e.copy()
         };
         if let Some(t) = text.filter(|t| !t.is_empty()) {
-            self.clipboard.set(&t);
+            self.set_clipboard(&t);
         }
     }
 
     pub fn copy_unified(&mut self) {
-        let t = self.unified_text();
-        self.clipboard.set(&t);
+        match self.unified_text() {
+            Some(t) => self.set_clipboard(&t),
+            None if self.is_current() => self.note = "no-patch",
+            None => {}
+        }
+    }
+
+    fn set_clipboard(&mut self, text: &str) {
+        self.note = if self.clipboard.set(text).is_ok() { "" } else { "not-copied" };
     }
 
     // ---- moving ----
@@ -432,8 +491,13 @@ impl DiffSession {
         ((self.size.1 / self.old.painter.metrics().cell_h as f32) as usize).max(1)
     }
 
+    /// The furthest down the top can be: the last rows stay in view.
+    fn last_top(&self) -> usize {
+        self.len().saturating_sub(self.page() / 2)
+    }
+
     fn clamp(&mut self) {
-        self.top = self.top.min(self.len().saturating_sub(self.page() / 2));
+        self.top = self.top.min(self.last_top());
     }
 
     fn scroll(&mut self, rows: isize) {
@@ -442,7 +506,7 @@ impl DiffSession {
     }
 
     pub fn scroll_to(&mut self, at: f32) {
-        self.top = (f64::from(at.clamp(0.0, 1.0)) * self.len() as f64) as usize;
+        self.top = (f64::from(at.clamp(0.0, 1.0)) * self.last_top() as f64).round() as usize;
         self.clamp();
     }
 
@@ -482,7 +546,7 @@ impl DiffSession {
         let page = self.page().saturating_sub(1) as isize;
         let PressedKey::Named(n) = &k.key else {
             let PressedKey::Text(t) = &k.key else { return false };
-            let editable = self.pane(self.side).editable;
+            let editable = self.can_change(self.side);
             match (t.to_lowercase().as_str(), k.ctrl && !k.alt) {
                 ("c", true) => self.copy(),
                 ("a", true) => {
@@ -721,10 +785,11 @@ impl DiffSession {
     }
 
     pub fn view(&self) -> DiffView {
-        let DiffStats { added, removed, modified, hunks } = self.result.stats();
+        let DiffStats { added, removed, modified, hunks } = self.stats;
         let int = |n: usize| i32::try_from(n).unwrap_or(i32::MAX);
         let cell_h = self.old.painter.metrics().cell_h;
         let len = self.len().max(1) as f32;
+        let last = self.last_top().max(1) as f32;
         let hunk_at = |i: usize| self.base(i).and_then(|r| self.rows.get(r)).and_then(|r| r.hunk);
         let marks = (0..self.visible())
             .filter_map(|i| {
@@ -740,7 +805,9 @@ impl DiffSession {
             new_title: self.new.title.clone(),
             unified: self.unified,
             busy: self.busy(),
-            identical: self.result.identical && !self.busy(),
+            is_current: self.is_current(),
+            identical: self.result.identical && self.is_current(),
+            note: self.note,
             degraded: match self.result.degraded {
                 None => "",
                 Some(Degraded::TooLarge) => "too-large",
@@ -758,20 +825,21 @@ impl DiffSession {
             },
             ignore_case: self.options.ignore_case,
             ignore_endings: self.options.ignore_line_endings,
-            to_old: self.old.editable,
-            to_new: self.new.editable,
+            to_old: self.can_change(Side::Old),
+            to_new: self.can_change(Side::New),
             cell_h: int(cell_h),
-            top: self.top as f32 / len,
+            top: self.top as f32 / last,
             shown: (self.page() as f32 / len).min(1.0),
             left: if room == 0 { 0.0 } else { self.scroll_x as f32 / room as f32 },
             shown_across: self.cols() as f32 / (self.cols() + room) as f32,
             marks,
-            overview: self.overview(len),
+            overview: self.overview.clone(),
         }
     }
 
     /// At most 400 marks: a very different pair would otherwise fill the window with them.
-    fn overview(&self, len: f32) -> Vec<(f32, f32, i32)> {
+    fn make_overview(&self) -> Vec<(f32, f32, i32)> {
+        let len = self.len().max(1) as f32;
         let mut out: Vec<(f32, f32, i32)> = Vec::new();
         let mut i = 0;
         while i < self.len() && out.len() < 400 {

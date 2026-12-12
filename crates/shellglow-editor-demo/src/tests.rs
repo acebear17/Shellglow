@@ -330,7 +330,7 @@ fn the_panel_lists_problems_and_output() {
 #[test]
 fn a_change_is_brought_across_and_taken_back() {
     let b = Bench::new(1100, 600, 1.0);
-    b.demo.compare("old", samples::OLD, "new", samples::NEW, "nginx", true);
+    b.demo.compare("old", samples::OLD, "new", samples::NEW, "nginx");
     b.until("compared", |b| b.demo.hub.with_diff("diff-1", |d| !d.busy()).unwrap());
     let hunks = b.demo.hub.with_diff("diff-1", |d| d.result().hunks.len()).unwrap();
     b.demo.hub.with_diff("diff-1", |d| d.act("to-new", 0));

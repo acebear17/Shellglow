@@ -14,8 +14,9 @@ use windows_sys::Win32::Security::Authorization::{
     SE_FILE_OBJECT, SetNamedSecurityInfoW,
 };
 use windows_sys::Win32::Security::{
-    ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorDacl, GetSecurityDescriptorOwner,
-    OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION, PSECURITY_DESCRIPTOR, PSID,
+    ACL, DACL_SECURITY_INFORMATION, GetSecurityDescriptorControl, GetSecurityDescriptorDacl,
+    GetSecurityDescriptorOwner, OWNER_SECURITY_INFORMATION, PROTECTED_DACL_SECURITY_INFORMATION,
+    PSECURITY_DESCRIPTOR, PSID, SE_DACL_PROTECTED, UNPROTECTED_DACL_SECURITY_INFORMATION,
 };
 
 /// A path as Windows takes it: UTF-16, ending in a NUL.
@@ -190,6 +191,73 @@ pub(crate) fn make_private(path: &Path, folder: bool) -> io::Result<()> {
     Ok(())
 }
 
+/// The access list in a descriptor's text: whether it keeps the folder's entries out, and its entries.
+fn access_list(sddl: &str) -> Option<(bool, &str)> {
+    let list = sddl.get(sddl.find("D:")? + 2..)?;
+    // Without any entry there is nothing to compare by.
+    let (flags, entries) = list.split_at(list.find('(')?);
+    Some((flags.contains('P'), entries))
+}
+
+/// Gives `to` the access list `from` has: its own entries, and what the folder passes down if `from` takes that.
+/// If it has that list already nothing is set: on some shares a person may write files but not access lists.
+pub(crate) fn copy_access(from: &Path, to: &Path) -> io::Result<()> {
+    if let (Ok(wanted), Ok(have)) = (sddl(from), sddl(to))
+        && let (Some(wanted), Some(have)) = (access_list(&wanted), access_list(&have))
+        && wanted == have
+    {
+        return Ok(());
+    }
+    let name = wide(from);
+    let mut descriptor = Descriptor(std::ptr::null_mut());
+    let mut dacl: *mut ACL = std::ptr::null_mut();
+    // SAFETY: `name` ends in a NUL and lives for the call; what isn't wanted is null, as Windows allows; Windows
+    // writes a descriptor it allocated, which `Descriptor` frees, and a pointer into it into `dacl`.
+    let error = unsafe {
+        GetNamedSecurityInfoW(
+            name.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            &raw mut dacl,
+            std::ptr::null_mut(),
+            &raw mut descriptor.0,
+        )
+    };
+    if error != ERROR_SUCCESS {
+        return Err(io::Error::from_raw_os_error(i32::try_from(error).unwrap_or(i32::MAX)));
+    }
+    let (mut control, mut revision) = (0, 0);
+    // SAFETY: the descriptor is valid (above); Windows writes two numbers.
+    if unsafe { GetSecurityDescriptorControl(descriptor.0, &raw mut control, &raw mut revision) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let inherits = if control & SE_DACL_PROTECTED != 0 {
+        PROTECTED_DACL_SECURITY_INFORMATION
+    } else {
+        UNPROTECTED_DACL_SECURITY_INFORMATION
+    };
+    let name = wide(to);
+    // SAFETY: `name` ends in a NUL; `dacl` points into the descriptor, which lives until the end of this function
+    // (or is null, which is no list, as `from` has); the owner, group and audit list aren't changed.
+    let error = unsafe {
+        SetNamedSecurityInfoW(
+            name.as_ptr(),
+            SE_FILE_OBJECT,
+            DACL_SECURITY_INFORMATION | inherits,
+            std::ptr::null_mut(),
+            std::ptr::null_mut(),
+            dacl,
+            std::ptr::null(),
+        )
+    };
+    if error != ERROR_SUCCESS {
+        return Err(io::Error::from_raw_os_error(i32::try_from(error).unwrap_or(i32::MAX)));
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -261,8 +329,26 @@ mod tests {
         };
         assert_eq!(error, ERROR_SUCCESS);
         assert_eq!(access(&file).unwrap(), Access::Wider);
+        // A file beside it takes the same list, wide or private.
+        let beside = dir.join("beside");
+        std::fs::write(&beside, b"x").unwrap();
+        make_private(&beside, false).unwrap();
+        copy_access(&file, &beside).unwrap();
+        assert_eq!(access(&beside).unwrap(), Access::Wider);
         make_private(&file, false).unwrap();
         assert_eq!(access(&file).unwrap(), Access::Private);
+        copy_access(&file, &beside).unwrap();
+        assert_eq!(access(&beside).unwrap(), Access::Private);
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn access_lists_compare_without_the_owner() {
+        let a = access_list("O:BAD:AI(A;ID;FA;;;BA)");
+        assert_eq!(a, Some((false, "(A;ID;FA;;;BA)")));
+        assert_eq!(a, access_list("O:SYD:(A;ID;FA;;;BA)"));
+        assert_ne!(a, access_list("O:BAD:PAI(A;ID;FA;;;BA)"));
+        assert_ne!(a, access_list("O:BAD:(A;;FA;;;BA)"));
+        assert_eq!(access_list("O:BAD:NO_ACCESS_CONTROL"), None);
     }
 }

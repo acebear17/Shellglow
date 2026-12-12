@@ -4,13 +4,20 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::indexing_slicing, clippy::panic)]
 
 use shellglow_editor::config::{EditorConfig, LargeFileLimits};
+use shellglow_editor::diff::{DiffOptions, Side};
 use shellglow_editor::document::{Document, OpenOptions};
-use shellglow_editor::language::{LanguageServices, WordCompletionProvider};
+use shellglow_editor::hex::ByteSource;
+use shellglow_editor::language::{
+    CompletionItem, CompletionItemKind, CompletionProvider, DocumentContext, LanguageServices, ParameterInfo,
+    SignatureHelp, SignatureInfo, SignatureProvider, WordCompletionProvider,
+};
 use shellglow_editor::provider::{
     DocumentProvider, LocalFileProvider, MemoryProvider, MockRemoteProvider, RemoteFault,
 };
 use shellglow_editor::recovery::RecoveryStore;
-use shellglow_editor_ui::clipboard::MemoryClipboard;
+use shellglow_editor_ui::clipboard::{Clipboard, ClipboardError, MemoryClipboard};
+use shellglow_editor_ui::diff_session::{DiffSession, DiffSide};
+use shellglow_editor_ui::hex_session::HexSession;
 use shellglow_editor_ui::keys::KeyPress;
 use shellglow_editor_ui::session::{EditorSession, SessionEvent, SessionOptions};
 use std::path::PathBuf;
@@ -92,8 +99,8 @@ fn the_application_hears_what_happens_in_order() {
     assert_eq!(kinds(&mut s), ["dirty", "text"]);
     press(&mut s, "Ctrl+S");
     until(&mut s, "saved", |s| !s.busy());
-    let k = kinds(&mut s);
-    assert!(k.contains(&"clean") && k.contains(&"saved"), "{k:?}");
+    let order: Vec<_> = kinds(&mut s).into_iter().filter(|k| matches!(*k, "clean" | "saved")).collect();
+    assert_eq!(order, ["clean", "saved"]);
     assert_eq!(store.bytes(), b"xone\n");
     s.request_close();
     assert_eq!(kinds(&mut s), ["close"], "nothing to lose, nothing to ask");
@@ -177,7 +184,20 @@ fn a_log_is_followed_to_its_end() {
     until(&mut s, "it grows", |s| text(s).ends_with("two\ntwo\n"));
     let v = s.view();
     assert!(v.following && v.caret_on, "the end is in view");
-    assert!(!press(&mut s, "x") || text(&s).starts_with("one\n"), "it can't be typed in");
+    assert!(kinds(&mut s).contains(&"text"), "the application hears of it");
+    let before = text(&s);
+    press(&mut s, "x");
+    s.type_text("y");
+    assert_eq!(text(&s), before, "it can't be typed in");
+    // Stopped, nothing more comes in, not even what was already being read.
+    log.append_externally(b"three\n");
+    s.pump();
+    s.set_follow(false);
+    for _ in 0..50 {
+        std::thread::sleep(Duration::from_millis(5));
+        s.pump();
+    }
+    assert_eq!(text(&s), before);
 }
 
 #[test]
@@ -288,7 +308,8 @@ fn only_changed_rows_are_drawn_again() {
     s.render();
     assert!(s.render().is_empty(), "nothing changed, nothing is drawn");
     s.type_text("x");
-    assert!(s.render().len() <= 2, "a typed letter draws its own row");
+    let drawn: Vec<usize> = s.render().iter().map(|r| r.row).collect();
+    assert!(drawn.contains(&0) && drawn.len() <= 2, "a typed letter draws its own row: {drawn:?}");
 }
 
 /// Typing goes on while suggestions are looked up: Enter before the new ones are there replaces all that was
@@ -314,4 +335,314 @@ fn a_suggestion_taken_in_haste_replaces_the_whole_word() {
     s.type_text("x");
     press(&mut s, "Enter");
     assert!(text(&s).ends_with("\nwx\n"), "nothing fits, so Enter is Enter: {:?}", text(&s));
+}
+
+#[test]
+fn two_documents_without_a_name_keep_a_copy_each() {
+    let dir = folder("two");
+    let store = Arc::new(RecoveryStore::new(dir.clone()));
+    let with = || SessionOptions { recovery: Some(store.clone()), ..options() };
+    let mut a = session(Document::untitled("untitled"), with());
+    let mut b = session(Document::untitled("untitled"), with());
+    a.type_text("first");
+    b.type_text("second");
+    until(&mut a, "the first copy", |_| store.list().len() == 1);
+    until(&mut b, "the second copy", |_| store.list().len() == 2);
+    let mut kept: Vec<String> = store.list().iter().map(|e| store.read(e).unwrap()).collect();
+    kept.sort();
+    assert_eq!(kept, ["first", "second"]);
+
+    // Let go of, or undone to what it was, a document leaves no copy.
+    a.request_close();
+    a.answer_close("discard");
+    assert_eq!(store.list().len(), 1);
+    while b.document().can_undo() {
+        press(&mut b, "Ctrl+Z");
+    }
+    assert!(store.list().is_empty());
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn trying_again_opens_what_did_not_open() {
+    let mut s = opened(Arc::new(MemoryProvider::new("here.txt", "here\n")), options());
+    let remote = MockRemoteProvider::new("host", "/etc/there.conf", "there\n");
+    remote.set_fault(Some(RemoteFault::Unreachable));
+    s.open(Arc::new(remote.clone()), OpenOptions::default());
+    until(&mut s, "the failure is said", |s| s.banner().is_some());
+    assert_eq!(text(&s), "here\n", "what was open stays");
+    remote.set_fault(None);
+    s.answer_banner("retry");
+    until(&mut s, "it opens", |s| !s.busy());
+    assert_eq!(text(&s), "there\n");
+}
+
+#[test]
+fn reading_again_asks_before_it_drops_what_was_typed() {
+    let store = MemoryProvider::new("a.txt", "one\n");
+    let mut s = opened(Arc::new(store.clone()), options());
+    store.replace_externally("two\n");
+    s.check_external();
+    until(&mut s, "the change is said", |s| s.banner().is_some());
+    assert_eq!(s.banner().unwrap().code, "changed");
+    // Typed after it was said that nothing would be lost.
+    s.type_text("mine ");
+    s.answer_banner("reload");
+    assert_eq!(s.banner().unwrap().code, "reload-dirty");
+    assert_eq!(text(&s), "mine one\n");
+    s.answer_banner("reload");
+    until(&mut s, "it is read again", |s| !s.busy());
+    assert_eq!(text(&s), "two\n");
+    assert!(!s.document().is_dirty());
+}
+
+struct NoClipboard;
+impl Clipboard for NoClipboard {
+    fn get(&mut self) -> Option<String> {
+        None
+    }
+    fn set(&mut self, _: &str) -> Result<(), ClipboardError> {
+        Err(ClipboardError("held by another program".into()))
+    }
+}
+
+#[test]
+fn cutting_takes_nothing_out_that_was_not_copied() {
+    let o = SessionOptions { clipboard: Box::new(NoClipboard), ..options() };
+    let mut s = session(Document::from_text("a.txt", "keep me"), o);
+    press(&mut s, "Ctrl+A");
+    press(&mut s, "Ctrl+X");
+    assert_eq!(text(&s), "keep me");
+    assert_eq!(s.banner().unwrap().code, "not-copied");
+    assert_eq!(s.banner().unwrap().detail, "held by another program");
+}
+
+#[test]
+fn suggestions_put_away_stay_away() {
+    let mut services = LanguageServices::new();
+    services.register_completion("plain", Arc::new(WordCompletionProvider::default()));
+    let o = SessionOptions { services: Arc::new(services), ..options() };
+    let mut s = session(Document::from_text("a.txt", "writer reader wrong\n\n"), o);
+    s.select(21..21);
+    s.type_text("w");
+    s.complete();
+    // Escape before the answer is here.
+    press(&mut s, "Esc");
+    for _ in 0..60 {
+        std::thread::sleep(Duration::from_millis(5));
+        s.pump();
+    }
+    assert!(s.view().completion.is_none());
+}
+
+/// Suggests `value`, in place of everything between the quotes.
+struct InQuotes;
+impl CompletionProvider for InQuotes {
+    fn completions(&self, ctx: &DocumentContext<'_>, pos: usize) -> Vec<CompletionItem> {
+        let t = ctx.text.to_string();
+        let start = t.find('"').unwrap() + 1;
+        let end = t.rfind('"').unwrap();
+        assert!(start <= pos && pos <= end);
+        vec![CompletionItem {
+            replace: Some(start..end),
+            ..CompletionItem::new("value", CompletionItemKind::Value)
+        }]
+    }
+}
+
+#[test]
+fn a_suggestion_replaces_what_follows_the_cursor_too() {
+    let mut services = LanguageServices::new();
+    services.register_completion("plain", Arc::new(InQuotes));
+    let o = SessionOptions { services: Arc::new(services), ..options() };
+    let mut s = session(Document::from_text("a.txt", "\"vOLD\" end"), o);
+    s.select(2..2);
+    s.complete();
+    until(&mut s, "suggestions", |s| s.view().completion.is_some());
+    s.type_text("a");
+    press(&mut s, "Enter");
+    assert_eq!(text(&s), "\"value\" end");
+}
+
+/// A call whose second parameter's name is part of the first one's.
+struct Call;
+impl SignatureProvider for Call {
+    fn signature_trigger_characters(&self) -> &[char] {
+        &['(', ',']
+    }
+    fn signature_help(&self, _: &DocumentContext<'_>, _: usize) -> Option<SignatureHelp> {
+        let p = |label: &str| ParameterInfo { label: label.into(), documentation: None };
+        Some(SignatureHelp {
+            signatures: vec![SignatureInfo {
+                label: "path(pathname, path)".into(),
+                documentation: None,
+                parameters: vec![p("pathname"), p("path")],
+            }],
+            active_signature: 0,
+            active_parameter: 1,
+        })
+    }
+}
+
+#[test]
+fn the_parameter_shown_is_the_one_meant() {
+    let mut services = LanguageServices::new();
+    services.register_signature("plain", Arc::new(Call));
+    let o = SessionOptions { services: Arc::new(services), ..options() };
+    let mut s = session(Document::untitled("a"), o);
+    s.type_text("path(a,");
+    until(&mut s, "the call", |s| s.view().signature.is_some());
+    let v = s.view().signature.unwrap();
+    assert_eq!((v.before.as_str(), v.current.as_str(), v.after.as_str()), ("path(pathname, ", "path", ")"));
+}
+
+#[test]
+fn replacing_all_does_what_was_asked_when_it_was_asked() {
+    let mut s = session(Document::from_text("a.txt", &"old new\n".repeat(100)), options());
+    press(&mut s, "Ctrl+H");
+    s.act("find-text", "old", 0);
+    s.act("replace-text", "NEW", 0);
+    s.act("replace-all", "", 0);
+    // The bar already says something else.
+    s.act("find-text", "new", 0);
+    s.act("replace-text", "wrong", 0);
+    until(&mut s, "replaced", |s| !s.view().find.replacing_all);
+    assert_eq!(text(&s), "NEW new\n".repeat(100));
+}
+
+#[test]
+fn a_search_in_a_part_stays_in_it() {
+    let mut s = session(Document::from_text("a.txt", "x x\nx x\n"), options());
+    s.select(0..3);
+    press(&mut s, "Ctrl+F");
+    s.act("find-option", "selection", 0);
+    s.act("find-text", "x", 0);
+    assert_eq!(s.view().find.count, 2);
+    // Typed right after the part: it isn't part of it.
+    s.select(3..3);
+    s.type_text("x");
+    s.act("find-text", "x", 0);
+    until(&mut s, "found", |s| !s.view().find.busy);
+    assert_eq!(s.view().find.count, 2);
+}
+
+#[test]
+fn listed_matches_move_with_their_text() {
+    let mut s = session(Document::from_text("a.txt", "one\nhere\nhere\n"), options());
+    press(&mut s, "Ctrl+F");
+    s.act("find-text", "here", 0);
+    s.list_matches();
+    s.close_find();
+    s.select(0..0);
+    s.type_text("a line\n");
+    let panel = s.view().panel.unwrap();
+    assert_eq!(panel.lines.len(), 2);
+    s.open_panel_line(1);
+    assert_eq!(s.editor().copy().unwrap(), "here");
+    assert_eq!(s.editor().selection().primary().span(), 16..20);
+}
+
+fn compared(old: DiffSide, new: DiffSide) -> DiffSession {
+    let mut s = DiffSession::new(
+        old,
+        new,
+        DiffOptions::default(),
+        &EditorConfig::default(),
+        "plain",
+        &shellglow_editor::syntax::LanguageRegistry::builtin(),
+        Box::new(MemoryClipboard::default()),
+    )
+    .unwrap();
+    s.resize(400.0, 400.0, 1.0);
+    settle(&mut s);
+    s
+}
+
+fn settle(s: &mut DiffSession) {
+    let from = Instant::now();
+    while s.busy() {
+        assert!(from.elapsed() < Duration::from_secs(20));
+        std::thread::sleep(Duration::from_millis(2));
+        s.pump();
+    }
+}
+
+#[test]
+fn an_old_comparison_is_not_acted_on() {
+    let mut s = compared(DiffSide::read_only("a", "one\nTwo\n"), DiffSide::editable("b", "one\ntwo\n"));
+    assert_eq!(s.result().hunks.len(), 1);
+    assert!(s.unified_text().unwrap().contains("-Two\n+two\n"));
+    // Turned over and back before the first answer: the last of them counts.
+    s.toggle("case");
+    s.toggle("case");
+    s.toggle("case");
+    assert!(!s.is_current());
+    assert!(s.unified_text().is_none() && s.hunk_text(0, Side::Old).is_none());
+    assert!(!s.apply(0, Side::New));
+    settle(&mut s);
+    assert!(s.view().identical, "case is ignored");
+    s.toggle("case");
+    settle(&mut s);
+    assert!(s.apply(0, Side::New));
+    settle(&mut s);
+    assert_eq!(s.document(Side::New).text().to_string(), "one\nTwo\n");
+    // The side that can't be changed has nothing to take back.
+    s.undo(Side::Old);
+    assert!(s.is_current());
+    s.undo(Side::New);
+    settle(&mut s);
+    assert_eq!(s.document(Side::New).text().to_string(), "one\ntwo\n");
+}
+
+/// Bytes that can be cut short while they are shown.
+struct Shrinking(std::sync::Mutex<usize>);
+impl ByteSource for Shrinking {
+    fn len(&self) -> std::io::Result<u64> {
+        Ok(*self.0.lock().unwrap() as u64)
+    }
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = (*self.0.lock().unwrap()).saturating_sub(offset as usize).min(buf.len());
+        buf[..n].fill(7);
+        Ok(n)
+    }
+}
+
+#[test]
+fn bytes_cut_short_are_not_asked_for_for_ever() {
+    let source = Arc::new(Shrinking(std::sync::Mutex::new(2 * 1024 * 1024)));
+    let mut s = HexSession::new("a", source.clone(), &EditorConfig::default()).unwrap();
+    s.resize(800.0, 400.0, 1.0);
+    let quiet = |s: &mut HexSession| {
+        let from = Instant::now();
+        while s.next_wake().is_some() {
+            assert!(from.elapsed() < Duration::from_secs(20), "it never settles");
+            std::thread::sleep(Duration::from_millis(2));
+            s.pump();
+        }
+    };
+    quiet(&mut s);
+    *source.0.lock().unwrap() = 1_000;
+    s.scroll_to(1.0);
+    quiet(&mut s);
+    assert_eq!(s.view().size, shellglow_editor_ui::view_model::size_text(1_000));
+    assert!((s.view().top - 1.0).abs() < 0.01, "at its new end");
+
+    // Stopped, a search says nothing more, whatever its thread still answers.
+    s.find("07");
+    s.cancel_find();
+    let top = s.view().top;
+    quiet(&mut s);
+    assert!(!s.view().busy);
+    assert_eq!((s.view().note, s.view().top), ("", top));
+    s.find("ff");
+    quiet(&mut s);
+    assert_eq!(s.view().note, "not-found");
+}
+
+#[test]
+fn a_shifted_digit_finds_its_shortcut() {
+    // Ctrl+Shift+0 arrives as what Shift makes of the key.
+    let k = shellglow_editor_ui::keys::from_window(")", true, false, true, false).unwrap();
+    let zero = KeyPress::parse("Ctrl+Shift+0").unwrap().chords();
+    assert!(k.chords().iter().any(|c| zero.contains(c)), "{:?}", k.chords());
 }

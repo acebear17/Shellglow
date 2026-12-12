@@ -6,6 +6,7 @@ use shellglow_editor::language::{
     CompletionItem, Diagnostic, DocumentContext, Hover, LanguageServices, Location, SignatureHelp, TextEdit,
 };
 use shellglow_editor::text::Text;
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, TryRecvError, channel};
 
@@ -32,7 +33,7 @@ impl<T: Send + 'static> Job<T> {
     }
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Ask {
     Complete,
     Signature,
@@ -43,11 +44,12 @@ pub enum Ask {
 }
 
 pub struct Question {
-    pub ask: Ask,
     pub text: Text,
     pub language: String,
     pub uri: Option<String>,
     pub version: u64,
+    /// Which document, and which reading of it: versions of two can be the same number.
+    pub epoch: u64,
     pub pos: usize,
 }
 
@@ -62,21 +64,33 @@ pub enum Answer {
 
 pub struct Reply {
     pub answer: Answer,
-    /// The document's version and the position asked about, so an answer about older text is dropped.
+    /// What was asked about, so an answer about another text, language or document is dropped.
     pub version: u64,
+    pub epoch: u64,
+    pub language: String,
     pub pos: usize,
+}
+
+/// A question or its answer on the way, with its number. Without an answer: a newer question took its place.
+struct Numbered<T> {
+    ask: Ask,
+    number: u64,
+    what: T,
 }
 
 /// Asks the providers, one question at a time; of several waiting questions of a kind only the newest is asked.
 pub struct Asker {
-    to: Sender<Question>,
-    from: Receiver<Reply>,
+    to: Sender<Numbered<Question>>,
+    from: Receiver<Numbered<Option<Reply>>>,
     waiting: usize,
+    count: u64,
+    /// The question of each kind whose answer is still wanted.
+    wanted: HashMap<Ask, u64>,
 }
 
 impl Asker {
     pub fn new(services: Arc<LanguageServices>) -> Self {
-        let (to, questions) = channel::<Question>();
+        let (to, questions) = channel::<Numbered<Question>>();
         let (reply, from) = channel();
         let _ = std::thread::Builder::new().name("editor-language".into()).spawn(move || {
             while let Ok(q) = questions.recv() {
@@ -85,63 +99,73 @@ impl Asker {
                     queue.push(q);
                 }
                 for i in 0..queue.len() {
-                    let Some(q) = queue.get(i) else { break };
-                    let newer = queue.iter().skip(i + 1).any(|n| n.ask == q.ask);
-                    let answer = if newer { empty(q.ask) } else { ask(&services, q) };
-                    if reply.send(Reply { answer, version: q.version, pos: q.pos }).is_err() {
+                    let Some(Numbered { ask: kind, number, what: q }) = queue.get(i) else { break };
+                    let newer = queue.iter().skip(i + 1).any(|n| n.ask == *kind);
+                    let answer = (!newer).then(|| Reply {
+                        answer: ask(&services, *kind, q),
+                        version: q.version,
+                        epoch: q.epoch,
+                        language: q.language.clone(),
+                        pos: q.pos,
+                    });
+                    if reply.send(Numbered { ask: *kind, number: *number, what: answer }).is_err() {
                         return;
                     }
                 }
             }
         });
-        Self { to, from, waiting: 0 }
+        Self { to, from, waiting: 0, count: 0, wanted: HashMap::new() }
     }
 
-    pub fn ask(&mut self, q: Question) {
-        if self.to.send(q).is_ok() {
+    pub fn ask(&mut self, ask: Ask, q: Question) {
+        self.count += 1;
+        if self.to.send(Numbered { ask, number: self.count, what: q }).is_ok() {
             self.waiting += 1;
+            self.wanted.insert(ask, self.count);
         }
+    }
+
+    /// The answer to the last question of this kind is no longer wanted.
+    pub fn forget(&mut self, ask: Ask) {
+        self.wanted.remove(&ask);
     }
 
     pub fn busy(&self) -> bool {
         self.waiting > 0
     }
 
+    /// The next answer that is still wanted.
     pub fn poll(&mut self) -> Option<Reply> {
-        match self.from.try_recv() {
-            Ok(r) => {
-                self.waiting = self.waiting.saturating_sub(1);
-                Some(r)
-            }
-            Err(TryRecvError::Empty) => None,
-            Err(TryRecvError::Disconnected) => {
-                // A provider panicked: nothing more will come.
-                self.waiting = 0;
-                None
+        loop {
+            match self.from.try_recv() {
+                Ok(r) => {
+                    self.waiting = self.waiting.saturating_sub(1);
+                    if self.wanted.get(&r.ask) == Some(&r.number) {
+                        self.wanted.remove(&r.ask);
+                        if r.what.is_some() {
+                            return r.what;
+                        }
+                    }
+                }
+                Err(TryRecvError::Empty) => return None,
+                Err(TryRecvError::Disconnected) => {
+                    // A provider panicked: nothing more will come.
+                    self.waiting = 0;
+                    return None;
+                }
             }
         }
     }
 }
 
-fn empty(ask: Ask) -> Answer {
-    match ask {
-        Ask::Complete => Answer::Complete(Vec::new()),
-        Ask::Signature => Answer::Signature(None),
-        Ask::Hover => Answer::Hover(None),
-        Ask::Definition => Answer::Definition(Vec::new()),
-        Ask::Diagnostics => Answer::Diagnostics(Vec::new()),
-        Ask::Format => Answer::Format(None),
-    }
-}
-
-fn ask(s: &LanguageServices, q: &Question) -> Answer {
+fn ask(s: &LanguageServices, ask: Ask, q: &Question) -> Answer {
     let ctx = DocumentContext {
         text: &q.text,
         language_id: &q.language,
         uri: q.uri.as_deref(),
         version: q.version,
     };
-    match q.ask {
+    match ask {
         Ask::Complete => Answer::Complete(s.completions(&ctx, q.pos)),
         Ask::Signature => Answer::Signature(s.signature_help(&ctx, q.pos)),
         Ask::Hover => Answer::Hover(s.hover(&ctx, q.pos)),

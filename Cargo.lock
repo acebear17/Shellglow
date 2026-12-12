@@ -7269,10 +7269,12 @@ name = "shellglow-editor"
 version = "0.1.0"
 dependencies = [
  "proptest",
- "regex",
+ "regex-automata",
+ "regex-syntax",
  "ropey",
  "serde",
  "serde_json",
+ "shellglow-osbind",
  "similar",
  "thiserror 2.0.21",
  "unicode-segmentation",

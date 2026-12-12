@@ -75,6 +75,8 @@ mod syntax {
             ("Dockerfile", "dockerfile"),
             ("Dockerfile.prod", "dockerfile"),
             ("main.tf", "terraform"),
+            ("C:/Users/u/.SSH/Config", "ssh_config"),
+            ("repo/.Git/CONFIG", "gitconfig"),
             ("/etc/nginx/nginx.conf", "nginx"),
             ("/etc/nginx/conf.d/site.conf", "nginx"),
             ("/etc/apache2/ports.conf", "apache"),
@@ -207,6 +209,16 @@ mod syntax {
             check(id, "deploy() { NAME=x; }", 0, &[("deploy", Function), ("NAME", Property)]);
             assert!(!kinds(id, "a#b").contains(&Comment));
         }
+    }
+
+    #[test]
+    fn a_heredoc_ends_at_its_word_alone() {
+        check("bash", "cat <<EOF\nEOF \nEOF\nfi", 1, &[("EOF ", String)]);
+        check("bash", "cat <<EOF\nEOF \nEOF\nfi", 3, &[("fi", Keyword)]);
+        // Shells take off tabs, not spaces; Terraform takes off both.
+        check("bash", "cat <<-EOF\n  EOF\n\tEOF\nfi", 1, &[("  EOF", String)]);
+        check("bash", "cat <<-EOF\n  EOF\n\tEOF\nfi", 3, &[("fi", Keyword)]);
+        check("terraform", "a = <<-EOT\n  x\n  EOT\nb = 1", 3, &[("1", Number)]);
     }
 
     #[test]
@@ -451,6 +463,58 @@ mod syntax {
         let nested = "/* a /* b */\nc */ let x = 1u32;";
         check("rust", nested, 1, &[("c */", Comment), ("let", Keyword), ("1u32", Number)]);
         check("rust", "let s = r#\"a \" \\n\"# ;", 0, &[("r#\"a \" \\n\"#", String), (";", Punctuation)]);
+    }
+
+    #[test]
+    fn rust_raw_strings_attributes_and_deep_comments() {
+        check(
+            "rust",
+            r###"let s = r##"a "# b"## + 1;"###,
+            0,
+            &[(r###"r##"a "# b"##"###, String), ("1", Number)],
+        );
+        let long = "let s = br###\"a\n\"## b\n\"### ; let";
+        check("rust", long, 1, &[("\"## b", String)]);
+        check("rust", long, 2, &[("\"### ", String), ("let", Keyword)].map(|(w, k)| (w.trim_end(), k)));
+        check("rust", "let r#type = 1;", 0, &[("1", Number)]);
+        let attribute = r##"#[doc = "]"] fn"##;
+        check("rust", attribute, 0, &[(r##"#[doc = "]"]"##, Attribute), ("fn", Keyword)]);
+        let raw = r##"#[doc = r#"]"]"#] fn"##;
+        check("rust", raw, 0, &[(r##"#[doc = r#"]"]"#]"##, Attribute), ("fn", Keyword)]);
+        for depth in [2, 256, 257, 1_000] {
+            let closed = format!("{}\n{}let", "/*".repeat(depth), "*/".repeat(depth));
+            check("rust", &closed, 1, &[("let", Keyword)]);
+            let open = format!("{}\n{}let", "/*".repeat(depth), "*/".repeat(depth - 1));
+            assert!(!kinds("rust", "let").is_empty());
+            assert!(tokens("rust", &open)[1].iter().all(|(_, k)| *k == Comment), "{depth}");
+        }
+    }
+
+    #[test]
+    fn an_unclosed_template_does_not_hide_the_other_kind() {
+        check("ansible", "a: {{ x {% if y %}", 0, &[("{% if y %}", Variable)]);
+    }
+
+    #[test]
+    fn the_end_of_a_long_line_counts_for_the_next() {
+        let text = Text::from(format!("--[[ {} ]] x\nlocal", "y".repeat(20_000)));
+        let mut h = Highlighter::new(lang("lua"));
+        assert_eq!(h.spans(&text, 0), [Span::new(0, 10_000, Comment)]);
+        assert_eq!(h.spans(&text, 1), [Span::new(0, 5, Keyword)]);
+        // One too long to read leaves things as they were.
+        let text = Text::from(format!("{} --[[\nlocal", "y".repeat(200_000)));
+        let mut h = Highlighter::new(lang("lua"));
+        assert_eq!(h.spans(&text, 1), [Span::new(0, 5, Keyword)]);
+    }
+
+    #[test]
+    fn plain_text_is_not_lexed() {
+        let text = Text::from("x\n".repeat(5_000));
+        let mut h = Highlighter::new(lang("plain"));
+        assert!(h.spans(&text, 4_000).is_empty());
+        h.edited(0, 1, 2);
+        assert!(!h.pending());
+        assert_eq!(h.lexed_lines(), 0);
     }
 
     #[test]

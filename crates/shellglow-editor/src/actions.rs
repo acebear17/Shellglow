@@ -121,8 +121,8 @@ fn normalize_key(k: &str) -> String {
         _ => match k.to_ascii_lowercase().as_str() {
             "escape" => "Esc".into(),
             "return" => "Enter".into(),
-            "pgup" => "PageUp".into(),
-            "pgdn" | "pagedn" => "PageDown".into(),
+            "pgup" | "pageup" => "PageUp".into(),
+            "pgdn" | "pagedn" | "pagedown" => "PageDown".into(),
             "del" => "Delete".into(),
             "ins" => "Insert".into(),
             "spacebar" => "Space".into(),
@@ -311,7 +311,8 @@ impl ActionRegistry {
                 a = a.in_toolbar();
             }
             a = match id {
-                ids::SAVE => a.enabled_when(|s| s.dirty && !s.read_only),
+                // Never saved, it may be saved even while empty.
+                ids::SAVE => a.enabled_when(|s| (s.dirty || s.untitled) && !s.read_only),
                 ids::UNDO => a.enabled_when(|s| s.can_undo),
                 ids::REDO => a.enabled_when(|s| s.can_redo),
                 ids::RELOAD => a.enabled_when(|s| !s.untitled),
@@ -614,7 +615,7 @@ mod tests {
 
     #[test]
     fn chords_round_trip() {
-        for s in ["Ctrl+Shift+K", "F3", "Alt+Up", "Ctrl++", "Super+Enter"] {
+        for s in ["Ctrl+Shift+K", "F3", "Alt+Up", "Ctrl++", "Super+Enter", "Shift+PageUp", "PageDown"] {
             assert_eq!(Chord::parse(s).expect(s).to_string(), s);
         }
         assert_eq!(Chord::parse("ctrl+pgdn").expect("pgdn").key, "PageDown");

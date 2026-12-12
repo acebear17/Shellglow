@@ -4,8 +4,8 @@
 use proptest::prelude::*;
 use ropey::Rope;
 use shellglow_editor::search::{
-    CancelToken, SearchError, SearchHistory, SearchJob, SearchOutcomeError, SearchQuery, find_all, find_next,
-    find_prev, match_index, plan_replace_all, replacement_for,
+    CancelToken, SearchError, SearchHistory, SearchJob, SearchOutcomeError, SearchQuery, find_all,
+    match_index, plan_replace_all, replacement_at,
 };
 use shellglow_editor::text::Text;
 use std::ops::Range;
@@ -13,8 +13,8 @@ use std::time::{Duration, Instant};
 
 fn all(text: &str, query: &SearchQuery) -> Vec<Range<usize>> {
     find_all(&Rope::from_str(text), query, None, &CancelToken::new(), usize::MAX)
-        .map(|r| r.matches)
-        .unwrap_or_default()
+        .expect("a valid search")
+        .matches
 }
 
 fn apply(text: &str, edits: &[(Range<usize>, String)]) -> String {
@@ -36,11 +36,15 @@ fn regex_replace_expands_numbered_and_named_groups() {
     assert!(!plan.truncated);
     assert_eq!(apply(text, &plan.edits), "Smith John, Doe Jane");
 
-    assert_eq!(replacement_for(&q, "Ada Lovelace", "${2}_$$_$first").unwrap(), "Lovelace_$_Ada");
-    assert_eq!(replacement_for(&q, "Ada Lovelace", r"$2\n\t$first").unwrap(), "Lovelace\n\tAda");
+    let new = |q: &SearchQuery, text: &str, template: &str| {
+        let t = Text::from(text);
+        replacement_at(&t, 0..t.len_chars(), q, template).unwrap()
+    };
+    assert_eq!(new(&q, "Ada Lovelace", "${2}_$$_$first"), "Lovelace_$_Ada");
+    assert_eq!(new(&q, "Ada Lovelace", r"$2\n\t$first"), "Lovelace\n\tAda");
     // In literal mode the template is literal, escapes and all.
     let lit = SearchQuery::literal("Ada");
-    assert_eq!(replacement_for(&lit, "Ada", r"$1\n").unwrap(), r"$1\n");
+    assert_eq!(new(&lit, "Ada", r"$1\n"), r"$1\n");
 }
 
 #[test]
@@ -103,7 +107,9 @@ fn an_invalid_regex_is_an_error_without_document_text() {
     let err = find_all(&rope, &SearchQuery::regex("(unclosed"), None, &CancelToken::new(), 10).unwrap_err();
     let SearchOutcomeError::Invalid(SearchError::InvalidPattern(msg)) = err else { panic!("{err:?}") };
     assert!(!msg.contains("secret"));
-    assert!(find_next(&Text::from("x"), 0, &SearchQuery::regex("["), None, true).is_err());
+    let long = SearchQuery::literal(&"x".repeat(65 * 1024));
+    let err = find_all(&rope, &long, None, &CancelToken::new(), 10).unwrap_err();
+    assert_eq!(err, SearchOutcomeError::Invalid(SearchError::PatternTooLong));
 }
 
 #[test]
@@ -124,28 +130,6 @@ fn the_limit_truncates() {
 }
 
 #[test]
-fn stepping_forward_and_back_wraps() {
-    let t = Text::from("one two one two one");
-    let q = SearchQuery::literal("one");
-    assert_eq!(find_next(&t, 1, &q, None, false).unwrap(), Some(8..11));
-    assert_eq!(find_next(&t, 17, &q, None, false).unwrap(), None);
-    assert_eq!(find_next(&t, 17, &q, None, true).unwrap(), Some(0..3));
-    assert_eq!(find_prev(&t, 16, &q, None, false).unwrap(), Some(8..11));
-    assert_eq!(find_prev(&t, 0, &q, None, false).unwrap(), None);
-    assert_eq!(find_prev(&t, 0, &q, None, true).unwrap(), Some(16..19));
-    assert_eq!(find_next(&t, 0, &q, Some(4..19), false).unwrap(), Some(8..11));
-}
-
-#[test]
-fn stepping_crosses_the_first_window() {
-    let s = format!("{}needle{}", "x".repeat(200_000), "y".repeat(200_000));
-    let t = Text::from(s);
-    let q = SearchQuery::literal("needle");
-    assert_eq!(find_next(&t, 0, &q, None, false).unwrap(), Some(200_000..200_006));
-    assert_eq!(find_prev(&t, t.len_chars(), &q, None, false).unwrap(), Some(200_000..200_006));
-}
-
-#[test]
 fn match_index_says_which_match() {
     let m = all("ab ab ab", &SearchQuery::literal("ab"));
     assert_eq!(m.len(), 3);
@@ -162,16 +146,6 @@ fn cancelled_before_it_starts() {
     let q = SearchQuery::literal("a");
     assert_eq!(find_all(&rope, &q, None, &cancel, 10), Err(SearchOutcomeError::Cancelled));
     assert_eq!(plan_replace_all(&rope, &q, "b", None, &cancel, 10), Err(SearchOutcomeError::Cancelled));
-}
-
-#[test]
-fn a_job_cancelled_while_running_plans_nothing() {
-    // 50 MB with ten million matches: far more work than the time before the cancel below.
-    let rope = Rope::from_str(&"word ".repeat(10_000_000));
-    let job = SearchJob::spawn_replace(rope, SearchQuery::literal("word"), "w".to_string(), None, usize::MAX);
-    std::thread::sleep(Duration::from_millis(5));
-    job.cancel();
-    assert_eq!(job.wait(), Err(SearchOutcomeError::Cancelled));
 }
 
 #[test]
@@ -271,20 +245,66 @@ fn matches_across_segment_edges_are_found_whole() {
 }
 
 #[test]
-fn a_match_at_the_very_end_is_found_backwards() {
-    let t = Text::from(format!("{}end", "x ".repeat(200_000)));
-    let q = SearchQuery::literal("end");
-    assert_eq!(find_prev(&t, 0, &q, None, true).unwrap(), Some(400_000..400_003));
-}
-
-#[test]
 fn replacements_keep_the_pattern_as_written() {
     // A verbose pattern ending in a comment, and one that needs the text around the match.
     let verbose = SearchQuery::regex("(?x) (a+) # letters");
-    assert_eq!(replacement_for(&verbose, "aa", "<$1>").unwrap(), "<aa>");
+    assert_eq!(replacement_at(&Text::from("aa"), 0..2, &verbose, "<$1>").unwrap(), "<aa>");
     let inside = SearchQuery::regex(r"\B(b)");
-    assert_eq!(replacement_for(&inside, "b", "<$1>").unwrap(), "b");
+    let t = Text::from("ab b");
+    assert_eq!(replacement_at(&t, 1..2, &inside, "<$1>").unwrap(), "<b>");
+    assert_eq!(replacement_at(&t, 3..4, &inside, "<$1>").unwrap(), "b", "no match there");
     let plan =
         plan_replace_all(&Rope::from_str("ab b"), &inside, "<$1>", None, &CancelToken::new(), 9).unwrap();
     assert_eq!(plan.edits, vec![(1..2, "<b>".to_string())]);
+}
+
+#[test]
+fn a_break_of_two_characters_is_one_break() {
+    let q = SearchQuery::literal("foo\n\nbar");
+    assert!(all("foo\r\nbar", &q).is_empty());
+    assert_eq!(all("foo\r\n\r\nbar foo\n\nbar foo\r\rbar", &q), vec![0..10, 11..19, 20..28]);
+    assert_eq!(all("a\r\nb\rc\n", &SearchQuery::literal("\n")), vec![1..3, 4..5, 6..7]);
+}
+
+#[test]
+fn a_selection_ends_the_match_and_not_the_line() {
+    let find = |text: &str, pattern: &str, within: Range<usize>| {
+        find_all(&Rope::from_str(text), &SearchQuery::regex(pattern), Some(within), &CancelToken::new(), 9)
+            .unwrap()
+            .matches
+    };
+    assert!(find("foobar", "foo$", 0..3).is_empty());
+    assert!(find("foobar", r"foo\b", 0..3).is_empty());
+    assert!(find("xfoo", "^foo", 1..4).is_empty());
+    assert_eq!(find("foo\r\nbar", "foo$", 0..3), vec![0..3]);
+    assert_eq!(find("aaaa", "a+", 1..3), vec![1..3]);
+}
+
+#[test]
+fn whole_words_are_found_in_one_pass() {
+    let text = format!("x{}! aa", "a".repeat(100_000));
+    let q = SearchQuery { whole_word: true, ..SearchQuery::regex("a+") };
+    let t = Instant::now();
+    assert_eq!(all(&text, &q), vec![100_003..100_005]);
+    assert!(t.elapsed() < Duration::from_secs(5));
+    let either = SearchQuery { whole_word: true, ..SearchQuery::regex("foo|foobar") };
+    assert_eq!(all("foobar", &either), vec![0..6]);
+}
+
+#[test]
+fn a_match_longer_than_the_window_ends_the_search_well() {
+    let n = 5 * 1024 * 1024 + 2;
+    assert_eq!(all(&"a".repeat(n), &SearchQuery::regex("a+")), vec![0..n]);
+}
+
+#[test]
+fn a_plan_too_big_to_hold_is_refused() {
+    let rope = Rope::from_str(&"a".repeat(100_000));
+    let long = "b".repeat(4096);
+    let plan = |q: &SearchQuery, template: &str| {
+        plan_replace_all(&rope, q, template, None, &CancelToken::new(), usize::MAX)
+    };
+    assert_eq!(plan(&SearchQuery::literal("a"), &long), Err(SearchOutcomeError::TooMuchText));
+    assert_eq!(plan(&SearchQuery::regex("a+"), &"$0".repeat(3_000)), Err(SearchOutcomeError::TooMuchText));
+    assert_eq!(plan(&SearchQuery::regex("(a)"), "$1$1").unwrap().edits.len(), 100_000);
 }

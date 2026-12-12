@@ -41,7 +41,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 use std::time::Duration;
 use window::editor_hub::{Hub, HubEvent};
-use window::{DemoTab, DemoWindow};
+use window::{DemoTab, DemoWindow, DemoWords};
 
 const EDITOR: i32 = 0;
 const DIFF: i32 = 1;
@@ -76,20 +76,20 @@ pub struct Demo {
     log: MemoryProvider,
 }
 
-/// The application's own buttons, beside the standard ones.
-fn actions() -> ActionRegistry {
+/// The application's own buttons, beside the standard ones, with their names in the person's language.
+fn actions(say: impl Fn(&str) -> String) -> ActionRegistry {
     let mut a = ActionRegistry::standard();
     let lua = |s: &shellglow_editor::actions::ActionState| s.language == "lua";
     a.register(
-        Action::new("demo.run", "Run", "script")
+        Action::new("demo.run", &say("run"), "script")
             .icon("play")
-            .tooltip("Run (only pretends to)")
+            .tooltip(&say("run-tip"))
             .in_toolbar()
             .visible_when(lua),
         Some("F5"),
     );
     a.register(
-        Action::new("demo.stop", "Stop", "script")
+        Action::new("demo.stop", &say("stop"), "script")
             .icon("stop")
             .in_toolbar()
             .visible_when(lua)
@@ -97,11 +97,11 @@ fn actions() -> ActionRegistry {
         Some("Shift+F5"),
     );
     a.register(
-        Action::new("demo.compare", "Compare with what is saved", "compare").icon("compare").in_toolbar(),
+        Action::new("demo.compare", &say("compare"), "compare").icon("compare").in_toolbar(),
         Some("Ctrl+Alt+D"),
     );
     a.register(
-        Action::new("demo.elsewhere", "Change it on the server", "remote")
+        Action::new("demo.elsewhere", &say("elsewhere"), "remote")
             .icon("cloud")
             .in_toolbar()
             .visible_when(|s| s.flag("remote")),
@@ -115,13 +115,15 @@ impl Demo {
         let app = DemoWindow::new()?;
         let hub = Hub::attach(&app);
         let model = Rc::new(VecModel::default());
+        let word = |code: &str| app.global::<DemoWords>().invoke_say(code.into(), "".into()).to_string();
+        let services = samples::services([word("left-to-do"), word("deprecated"), word("not-allowed")]);
         app.set_tabs(ModelRc::from(model.clone()));
         let demo = Rc::new(Self {
             app,
             hub,
             tabs: RefCell::default(),
             model,
-            services: Arc::new(samples::services()),
+            services: Arc::new(services),
             languages: Arc::new(LanguageRegistry::builtin()),
             recovery: recovery.map(Arc::new),
             made: Cell::new(0),
@@ -157,10 +159,15 @@ impl Demo {
         Ok(demo)
     }
 
+    /// The demo's own words, in the person's language. `d` is data that goes in them.
+    fn say(&self, code: &str, d: &str) -> String {
+        self.app.global::<DemoWords>().invoke_say(code.into(), d.into()).to_string()
+    }
+
     fn options(&self) -> SessionOptions {
         SessionOptions {
             config: EditorConfig::default(),
-            actions: actions(),
+            actions: actions(|code| self.say(code, "")),
             languages: self.languages.clone(),
             services: self.services.clone(),
             clipboard: Box::new(SystemClipboard::default()),
@@ -229,16 +236,21 @@ impl Demo {
         if let Some(id) = self.open("service.log", Arc::new(self.log.clone()), viewer, &[]) {
             self.hub.with_editor(&id, |e| e.set_follow(true));
         }
-        self.compare("nginx.conf, old", samples::OLD, "nginx.conf, new", samples::NEW, "nginx", true);
+        let (old, new) = (self.say("old", "nginx.conf"), self.say("new", "nginx.conf"));
+        self.compare(&old, samples::OLD, &new, samples::NEW, "nginx");
         self.bytes("program.bin", Arc::new(MemoryProvider::new("program.bin", samples::bytes())));
         self.app.set_tab(0);
     }
 
-    fn compare(&self, old: &str, a: &str, new: &str, b: &str, language: &str, both: bool) {
-        let left = if both { DiffSide::editable(old, a) } else { DiffSide::read_only(old, a) };
+    fn compare(&self, old: &str, a: &str, new: &str, b: &str, language: &str) {
+        self.compare_sides(DiffSide::editable(old, a), DiffSide::editable(new, b), language);
+    }
+
+    fn compare_sides(&self, old: DiffSide, new: DiffSide, language: &str) {
+        let title = format!("{} ↔ {}", old.title, new.title);
         let session = DiffSession::new(
-            left,
-            DiffSide::editable(new, b),
+            old,
+            new,
             DiffOptions::default(),
             &EditorConfig::default(),
             language,
@@ -248,7 +260,7 @@ impl Demo {
         let Some(session) = session else { return };
         let id = self.id("diff");
         self.hub.add_diff(&id, session);
-        self.add_tab(DIFF, &id, &format!("{old} ↔ {new}"));
+        self.add_tab(DIFF, &id, &title);
     }
 
     fn bytes(&self, name: &str, provider: Arc<dyn shellglow_editor::provider::DocumentProvider>) {
@@ -278,7 +290,7 @@ impl Demo {
     fn heard(&self, id: &str, e: HubEvent) {
         match e {
             HubEvent::Editor(SessionEvent::NewRequested) => {
-                self.add_document(Document::untitled("untitled"), &[]);
+                self.add_document(Document::untitled(self.say("untitled", "")), &[]);
             }
             HubEvent::Editor(SessionEvent::OpenRequested) => self.choose_file(),
             HubEvent::Editor(SessionEvent::SaveAsRequested) => {
@@ -322,42 +334,47 @@ impl Demo {
     fn act(&self, id: &str, action: &str) {
         match action {
             "demo.run" => {
+                let (intro, running) = (self.say("no-scripts", ""), self.say("running", ""));
+                let missing = self.say("not-there", "/var/log/report.txt");
+                let lines = self.hub.with_editor(id, |e| e.document().text().len_lines()).unwrap_or(0);
+                let read = self.say("lines-read", &lines.to_string());
                 self.hub.with_editor(id, |e| {
-                    let lines = e.document().text().len_lines();
                     e.set_flag("running", true);
                     e.show_panel(PanelTab::Output);
                     let out = &mut e.panel.output;
-                    out.line(
-                        OutputKind::Status,
-                        "The demo has nothing to run scripts with. This is what output looks like:",
-                    );
-                    out.line(OutputKind::Normal, &format!("read {lines} lines"));
-                    out.line(OutputKind::Error, "/var/log/report.txt: not there, trying again");
-                    e.panel.status = Some(("running…".into(), OutputKind::Status));
+                    out.line(OutputKind::Status, &intro);
+                    out.line(OutputKind::Normal, &read);
+                    out.line(OutputKind::Error, &missing);
+                    e.panel.status = Some((running, OutputKind::Status));
                 });
             }
             "demo.stop" => {
+                let stopped = self.say("stopped", "");
                 self.hub.with_editor(id, |e| {
                     e.set_flag("running", false);
-                    e.panel.output.line(OutputKind::Status, "stopped");
-                    e.panel.status = Some(("stopped".into(), OutputKind::Error));
+                    e.panel.output.line(OutputKind::Status, &stopped);
+                    e.panel.status = Some((stopped, OutputKind::Error));
                 });
             }
             "demo.compare" => {
                 let found = self.hub.with_editor(id, |e| {
                     let d = e.document();
-                    let language = e.language().to_string();
-                    (d.name().to_string(), d.provider().cloned(), d.text().to_string(), language)
+                    (d.name().to_string(), d.provider().cloned(), d.snapshot(), e.language().to_string())
                 });
-                let Some((name, provider, text, language)) = found else { return };
+                let Some((name, provider, now, language)) = found else { return };
+                let id = id.to_string();
                 // A server can take its time to answer, so it is asked on a thread of its own.
                 std::thread::spawn(move || {
-                    let saved = provider.and_then(|p| p.load().ok());
-                    let saved =
-                        saved.map(|l| String::from_utf8_lossy(&l.bytes).into_owned()).unwrap_or_default();
-                    on_window(move |d| {
-                        d.compare(&format!("{name}, saved"), &saved, &name, &text, &language, false);
-                    });
+                    // Read as the editor reads it: in the document's encoding, and not more than it would open.
+                    let options =
+                        OpenOptions { encoding: Some(now.format.encoding), ..OpenOptions::default() };
+                    // One never saved has nothing there yet.
+                    let saved = provider.map_or_else(
+                        || Ok(Document::untitled(name.clone())),
+                        |p| Document::open(p, &options).map_err(|e| e.to_string()),
+                    );
+                    let now = Document::from_text(name.clone(), &now.text.to_string());
+                    on_window(move |d| d.compare_saved(&id, &name, saved, now, &language));
                 });
             }
             "demo.elsewhere" => {
@@ -366,6 +383,31 @@ impl Demo {
                 self.hub.with_editor(id, |e| e.check_external());
             }
             _ => {}
+        }
+    }
+
+    /// Shows what is saved beside what is in the editor, or says why it can't be read.
+    fn compare_saved(
+        &self,
+        id: &str,
+        name: &str,
+        saved: Result<Document, String>,
+        now: Document,
+        language: &str,
+    ) {
+        match saved {
+            Ok(document) => {
+                let old = DiffSide { title: self.say("saved", name), document, editable: false };
+                let new = DiffSide { title: name.into(), document: now, editable: true };
+                self.compare_sides(old, new, language);
+            }
+            Err(why) => {
+                let said = self.say("not-compared", &why);
+                self.hub.with_editor(id, |e| {
+                    e.show_panel(PanelTab::Output);
+                    e.panel.output.line(OutputKind::Error, &said);
+                });
+            }
         }
     }
 

@@ -65,7 +65,7 @@ session.open(Arc::new(LocalFileProvider::new(path)), OpenOptions::default());
 hub.add_editor("notes", session);
 ```
 
-`open` returns at once and reads on a worker. `SessionEvent::Opened` says when the text is there. The id is the application's own. Reach the session again with `hub.with_editor("notes", |e| …)`, which also brings the window up to date afterwards.
+`open` returns at once and reads on a worker. `SessionEvent::Opened` says when the text is there. The id is the application's own. Reach the session again with `hub.with_editor("notes", |e| …)`, which also brings the window up to date afterwards. Inside it `with_diff` and `with_hex` can be used too, but not another editor.
 
 `SessionOptions` has the configuration (`EditorConfig`), the actions, the languages, the language services, the clipboard, the recovery store, and whether the toolbar, status bar and panel are there. Read-only: `OpenOptions { read_only: true, .. }`. Following a log: `e.set_follow(true)`. Text that isn't in a file: `Document::from_text(name, text)`.
 
@@ -79,14 +79,14 @@ Implement `shellglow_editor::provider::DocumentProvider` for a place documents a
 |---|---|---|
 | `metadata` | yes | Name, location, size, read-only, sensitivity |
 | `capabilities` | yes | Which of the rest work. Must answer at once |
-| `load` | yes | The whole document, with its version token |
-| `save` | yes | Writes it. With `expected`, returns `Conflict` if the stored version is another one |
-| `save_as` | | Writes elsewhere, and returns a provider for the new place |
-| `check_external_changes`, `version_token` | | Whether it changed elsewhere |
+| `load` | yes | `Loaded`: the whole document, with its version token |
+| `save` | yes | Writes it, and returns the version these bytes are. With `expected`, returns `Conflict` if the stored version is another one or the document is gone |
+| `save_as` | | Writes elsewhere, and returns a `SavedCopy`: a provider for the new place, and the version written |
+| `check_external_changes` | | Whether it changed elsewhere |
 | `read_range` | | Part of it, for the hex viewer and for recognising binary files before reading them whole |
-| `read_appended` | | What was added at the end, for following |
+| `read_appended` | | `Appended`: what was added at the end, for following, and the version if that is all there is |
 
-A version token is any text that changes when the document does: a time and size, an ETag, a hash. Messages in errors are shown to the person, so keep document contents out of them.
+A version token is any text that changes when the document does: an ETag, or a length and hash. A time alone can miss a change. Take the version from the read or the write itself. One looked up afterwards may be someone else's. Messages in errors are shown to the person, so keep document contents out of them.
 
 **Mark what comes from a server `Sensitivity::Sensitive`.** Such a document never gets a recovery copy, and the buffers it is read from and written out of are wiped. The default is `Ordinary`, so this is the provider's duty.
 
@@ -116,9 +116,9 @@ hub.on_event(|hub, id, event| match event {
 | `Action(id)` | Runs one of the application's own actions |
 | `OpenLocation(location)` | Opens another document at a place |
 
-**Saving.** Ctrl+S, the button and `e.save(false)` are the same. The session writes on a worker, and deals with conflicts, failures and characters that can't be encoded itself.
+**Saving.** Ctrl+S, the button and `e.save(false)` are the same. The session writes on a worker, and deals with conflicts, failures and characters that can't be encoded itself. It says what went wrong above the text, and "Try again" repeats exactly what failed.
 
-**Closing.** Never just remove an editor. Call `e.request_close()`. With nothing unsaved, `CloseRequested` comes at once. Otherwise the person is asked first. To quit, do this for each id in `hub.unsaved()`, and keep the window open until the list is empty or `CloseCancelled` comes.
+**Closing.** Never just remove an editor, or show another document in it with `set_document`: that drops what isn't saved, and its recovery copy. Call `e.request_close()`. With nothing unsaved, `CloseRequested` comes at once. Otherwise the person is asked first. To quit, do this for each id in `hub.unsaved()`, and keep the window open until the list is empty or `CloseCancelled` comes.
 
 ## Toolbar actions
 
@@ -193,6 +193,10 @@ hub.add_diff("compare", session.ok_or("the font could not be read")?);
 
 Changes can be brought into an editable side. `DiffEvent::Changed(side)` says so, and `d.document(side)` has the text, which the application puts where it belongs: a comparison doesn't save.
 
+After an edit or a changed option the comparison is made again. Until it is there (`d.is_current()`), `apply` does nothing, and `hunk_text` and `unified_text` give `None`, since the changes shown may not fit the texts. `unified_text` also gives `None` when a changed line ends in a carriage return alone, which a patch can't write.
+
+To compare with what is saved, open it with `Document::open` on a thread, in the encoding of the document it is compared with. The demo does this (`demo.compare`).
+
 ## Bytes
 
 ```rust
@@ -203,7 +207,13 @@ It reads only what it shows, so size doesn't matter. It can't edit.
 
 ## Recovery copies
 
-Give `SessionOptions::recovery` a `RecoveryStore::new(folder)` to keep unsaved ordinary documents. **The copies are plain text**, so use a folder inside the person's profile, and tell them first. At start, `store.list()` has what was left, `store.read(&entry)` its text, and `store.discard(&entry.key)` forgets it. Offering them to the person is the application's part.
+Give `SessionOptions::recovery` a `RecoveryStore::new(folder)` to keep unsaved ordinary documents. **The copies are plain text**, which only the person, the system and administrators can read. Tell them first. At start, `store.list()` has what was left, `store.read(&entry)` its text, and `store.discard(&entry.key)` forgets it. Offering them to the person is the application's part.
+
+The key names one open document, not its place, so two untitled documents each have their own. An application that writes copies itself takes `store.ticket(&key)` when it decides to, and passes it to `store.keep` on a thread. A copy that comes after a newer ticket or a discard is not written.
+
+## The clipboard
+
+`SessionOptions::clipboard` takes anything that implements `Clipboard`, so the application's own rules hold in the editor too. `set` says whether it worked. When it didn't, Cut takes nothing out, and the person is told.
 
 ## Words and translations
 

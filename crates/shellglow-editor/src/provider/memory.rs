@@ -3,8 +3,8 @@
 //! demonstration (the real remote providers are built on the transfer engine, outside this crate).
 
 use super::{
-    Capabilities, DocumentProvider, ExternalChange, Loaded, Metadata, ProviderError, Sensitivity,
-    VersionToken,
+    Appended, Capabilities, DocumentProvider, ExternalChange, Loaded, Metadata, ProviderError, SavedCopy,
+    Sensitivity, VersionToken,
 };
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
@@ -109,11 +109,8 @@ impl DocumentProvider for MemoryProvider {
     ) -> Result<Option<VersionToken>, ProviderError> {
         let mut s = lock(&self.stored);
         let current = Self::token(s.version);
-        if let Some(e) = expected
-            && *e != current
-            && !s.deleted
-        {
-            return Err(ProviderError::Conflict { current: Some(current) });
+        if expected.is_some_and(|e| *e != current || s.deleted) {
+            return Err(ProviderError::Conflict { current: (!s.deleted).then_some(current) });
         }
         s.bytes = bytes.to_vec();
         s.version += 1;
@@ -121,9 +118,11 @@ impl DocumentProvider for MemoryProvider {
         Ok(Some(Self::token(s.version)))
     }
 
-    fn save_as(&self, location: &str, bytes: &[u8]) -> Result<Arc<dyn DocumentProvider>, ProviderError> {
+    fn save_as(&self, location: &str, bytes: &[u8]) -> Result<SavedCopy, ProviderError> {
         let name = location.strip_prefix("memory:").unwrap_or(location);
-        Ok(Arc::new(MemoryProvider::new(name, bytes.to_vec())))
+        let copy =
+            MemoryProvider { sensitivity: self.sensitivity, ..MemoryProvider::new(name, bytes.to_vec()) };
+        Ok(SavedCopy { provider: Arc::new(copy), version: Some(Self::token(1)) })
     }
 
     fn check_external_changes(&self, known: Option<&VersionToken>) -> Result<ExternalChange, ProviderError> {
@@ -135,19 +134,27 @@ impl DocumentProvider for MemoryProvider {
         Ok(if known == Some(&now) { ExternalChange::Unchanged } else { ExternalChange::Modified(Some(now)) })
     }
 
-    fn version_token(&self) -> Result<Option<VersionToken>, ProviderError> {
-        Ok(Some(Self::token(lock(&self.stored).version)))
-    }
-
     fn read_range(&self, offset: u64, len: usize) -> Result<Vec<u8>, ProviderError> {
         let s = lock(&self.stored);
+        if s.deleted {
+            return Err(ProviderError::NotFound);
+        }
         let start = usize::try_from(offset).unwrap_or(usize::MAX).min(s.bytes.len());
         let end = start.saturating_add(len).min(s.bytes.len());
         Ok(s.bytes.get(start..end).unwrap_or_default().to_vec())
     }
 
-    fn read_appended(&self, from: u64, max: usize) -> Result<Vec<u8>, ProviderError> {
-        self.read_range(from, max)
+    fn read_appended(&self, from: u64, max: usize) -> Result<Appended, ProviderError> {
+        let s = lock(&self.stored);
+        if s.deleted {
+            return Err(ProviderError::NotFound);
+        }
+        let start = usize::try_from(from).unwrap_or(usize::MAX).min(s.bytes.len());
+        let end = start.saturating_add(max).min(s.bytes.len());
+        Ok(Appended {
+            bytes: s.bytes.get(start..end).unwrap_or_default().to_vec(),
+            version: (end == s.bytes.len()).then(|| Self::token(s.version)),
+        })
     }
 }
 
@@ -175,15 +182,11 @@ impl<P: DocumentProvider> DocumentProvider for ReadOnlyProvider<P> {
         self.0.check_external_changes(known)
     }
 
-    fn version_token(&self) -> Result<Option<VersionToken>, ProviderError> {
-        self.0.version_token()
-    }
-
     fn read_range(&self, offset: u64, len: usize) -> Result<Vec<u8>, ProviderError> {
         self.0.read_range(offset, len)
     }
 
-    fn read_appended(&self, from: u64, max: usize) -> Result<Vec<u8>, ProviderError> {
+    fn read_appended(&self, from: u64, max: usize) -> Result<Appended, ProviderError> {
         self.0.read_appended(from, max)
     }
 }
@@ -249,6 +252,14 @@ impl MockRemoteProvider {
             _ => Ok(()),
         }
     }
+
+    fn wait_to_save(&self) -> Result<(), ProviderError> {
+        self.wait()?;
+        if *lock(&self.fault) == Some(RemoteFault::DropOnSave) {
+            return Err(ProviderError::Other("the connection dropped while saving".into()));
+        }
+        Ok(())
+    }
 }
 
 impl DocumentProvider for MockRemoteProvider {
@@ -272,28 +283,20 @@ impl DocumentProvider for MockRemoteProvider {
         bytes: &[u8],
         expected: Option<&VersionToken>,
     ) -> Result<Option<VersionToken>, ProviderError> {
-        self.wait()?;
-        if *lock(&self.fault) == Some(RemoteFault::DropOnSave) {
-            return Err(ProviderError::Other("the connection dropped while saving".into()));
-        }
+        self.wait_to_save()?;
         self.inner.save(bytes, expected)
     }
 
-    fn save_as(&self, location: &str, bytes: &[u8]) -> Result<Arc<dyn DocumentProvider>, ProviderError> {
-        self.wait()?;
+    fn save_as(&self, location: &str, bytes: &[u8]) -> Result<SavedCopy, ProviderError> {
+        self.wait_to_save()?;
         let copy =
             MockRemoteProvider::new(self.host.clone(), location, bytes.to_vec()).with_latency(self.latency);
-        Ok(Arc::new(copy))
+        Ok(SavedCopy { provider: Arc::new(copy), version: Some(MemoryProvider::token(1)) })
     }
 
     fn check_external_changes(&self, known: Option<&VersionToken>) -> Result<ExternalChange, ProviderError> {
         self.wait()?;
         self.inner.check_external_changes(known)
-    }
-
-    fn version_token(&self) -> Result<Option<VersionToken>, ProviderError> {
-        self.wait()?;
-        self.inner.version_token()
     }
 
     fn read_range(&self, offset: u64, len: usize) -> Result<Vec<u8>, ProviderError> {

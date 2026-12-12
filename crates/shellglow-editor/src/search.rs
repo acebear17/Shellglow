@@ -3,15 +3,16 @@
 //!
 //! Every position is a `char` index from the start of the document, like everywhere else in the editor.
 //!
-//! **How a search runs.** The searched range of the rope is copied into one `String` (plus the one character
-//! before it, so `^` and word boundaries see what precedes the range), and the regex engine runs over that
-//! string in segments of a few MiB, checking the [`CancelToken`] between segments and every few hundred
-//! matches. Byte offsets are turned into `char` offsets in one forward pass. For a large document this copy
-//! and the scan are meant to run off the UI thread on a clone of the rope (cheap: ropes share their nodes),
+//! **How a search runs.** The searched range of the rope is copied into one `String`, with the characters just
+//! before and after it: a match never takes them in, but `^`, `$` and word boundaries see them. The regex engine
+//! runs over that string in segments of a few MiB, checking the [`CancelToken`] between segments and every few
+//! hundred matches. Byte offsets are turned into `char` offsets in one forward pass. For a large document this
+//! copy and the scan are meant to run off the UI thread on a clone of the rope (cheap: ropes share their nodes),
 //! which is what [`SearchJob`] does.
 //!
 //! **Literal searches are exact.** A literal pattern (the default) is matched exactly as typed, Unicode-aware
-//! when case is ignored, and a line break in it matches any line break in the text (`\n`, `\r\n` or `\r`).
+//! when case is ignored, and a line break in it matches any line break in the text (`\n`, `\r\n` or `\r`), whole:
+//! never half of a `\r\n`.
 //! **Regex searches** use the `regex` crate's syntax with `^` and `$` per line (CRLF aware). A regex match
 //! longer than [`REGEX_OVERLAP`] bytes that runs across a segment edge can be shortened or missed; nothing
 //! people search for interactively comes close.
@@ -22,9 +23,13 @@
 //!
 //! Document text is never logged and never part of an error.
 
-use crate::text::{Text, is_word_char};
-use regex::{Regex, RegexBuilder};
+use crate::text::Text;
+use regex_automata::meta::{Config, Regex};
+use regex_automata::{Anchored, Input};
+use regex_syntax::ParserBuilder;
+use regex_syntax::hir::{Hir, Look};
 use ropey::Rope;
+use std::cell::Cell;
 use std::collections::VecDeque;
 use std::ops::{ControlFlow, Range};
 use std::sync::Arc;
@@ -45,8 +50,8 @@ const SIZE_LIMIT: usize = 8 * 1024 * 1024;
 const DFA_SIZE_LIMIT: usize = 16 * 1024 * 1024;
 /// How deeply groups and repetitions may nest.
 const NEST_LIMIT: u32 = 128;
-/// The first window [`find_next`] and [`find_prev`] search, in chars, before searching further.
-const STEP_WINDOW: usize = 64 * 1024;
+/// The text a replace plan puts in may take at most this much memory.
+const MAX_REPLACEMENT: usize = 256 * 1024 * 1024;
 
 /// What to look for.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -74,6 +79,12 @@ impl SearchQuery {
 pub enum SearchError {
     #[error("invalid search pattern: {0}")]
     InvalidPattern(String),
+    /// Longer than [`MAX_PATTERN_LEN`].
+    #[error("the search pattern is too long")]
+    PatternTooLong,
+    /// It would take too much memory to run.
+    #[error("the search pattern is too complex")]
+    PatternTooComplex,
 }
 
 /// Why a search or a replace plan produced no result.
@@ -83,6 +94,9 @@ pub enum SearchOutcomeError {
     Cancelled,
     #[error(transparent)]
     Invalid(#[from] SearchError),
+    /// The replacements together are longer than a plan may hold.
+    #[error("the replacements are too long")]
+    TooMuchText,
     /// The job's result was already taken by [`SearchJob::poll`], or its thread stopped without one.
     #[error("the search result is no longer available")]
     Unavailable,
@@ -145,21 +159,27 @@ pub fn match_index(matches: &[Range<usize>], cursor: usize) -> Option<usize> {
 /// A query compiled for searching.
 struct Matcher {
     regex: Regex,
-    whole_word: bool,
     /// How far past a segment a match may run, in bytes.
     overlap: usize,
 }
 
 fn build(source: &str, query: &SearchQuery) -> Result<Regex, SearchError> {
-    RegexBuilder::new(source)
+    let hir = ParserBuilder::new()
         .case_insensitive(!query.match_case)
         .multi_line(true)
         .crlf(true)
-        .size_limit(SIZE_LIMIT)
-        .dfa_size_limit(DFA_SIZE_LIMIT)
         .nest_limit(NEST_LIMIT)
         .build()
-        .map_err(|e| SearchError::InvalidPattern(e.to_string()))
+        .parse(source)
+        .map_err(|e| SearchError::InvalidPattern(e.to_string()))?;
+    let hir = if query.whole_word {
+        // Part of the pattern, so no time goes to matches that start or end inside a word.
+        Hir::concat(vec![Hir::look(Look::WordStartHalfUnicode), hir, Hir::look(Look::WordEndHalfUnicode)])
+    } else {
+        hir
+    };
+    let config = Config::new().nfa_size_limit(Some(SIZE_LIMIT)).hybrid_cache_capacity(DFA_SIZE_LIMIT);
+    Regex::builder().configure(config).build_from_hir(&hir).map_err(|_| SearchError::PatternTooComplex)
 }
 
 impl Matcher {
@@ -168,7 +188,7 @@ impl Matcher {
             return Ok(None);
         }
         if query.pattern.len() > MAX_PATTERN_LEN {
-            return Err(SearchError::InvalidPattern("the pattern is too long".to_string()));
+            return Err(SearchError::PatternTooLong);
         }
         let (source, overlap) = if query.regex {
             (query.pattern.clone(), REGEX_OVERLAP)
@@ -177,20 +197,26 @@ impl Matcher {
             (literal_source(&query.pattern), query.pattern.chars().count() * 4 + 16)
         };
         let regex = build(&source, query)?;
-        Ok(Some(Self { regex, whole_word: query.whole_word, overlap }))
+        Ok(Some(Self { regex, overlap }))
     }
 }
 
-/// The regex for a literal pattern: escaped, with each line break matching any line break.
+/// The regex for a literal pattern: escaped, with each line break matching any line break. `^` and `$` don't
+/// match between a `\r` and its `\n`, which keeps half of one from counting as a break.
 fn literal_source(pattern: &str) -> String {
     let normalized = pattern.replace("\r\n", "\n").replace('\r', "\n");
-    normalized.split('\n').map(regex::escape).collect::<Vec<_>>().join(r"(?:\r\n|\n|\r)")
+    normalized.split('\n').map(regex_syntax::escape).collect::<Vec<_>>().join(r"(?:\r\n|$\n|\r^)")
+}
+
+/// A text as a regex that matches exactly it.
+pub fn escape(text: &str) -> String {
+    regex_syntax::escape(text)
 }
 
 /// One match, as the scan hands it over.
 struct Found<'h> {
     chars: Range<usize>,
-    /// The haystack the match was found in, and where in it, for capture groups.
+    /// What was searched, with what is around it, and where in it the match is, for capture groups.
     hay: &'h str,
     bytes: Range<usize>,
 }
@@ -239,12 +265,6 @@ fn clamp_range(rope: &Rope, within: Option<Range<usize>>) -> Range<usize> {
     }
 }
 
-fn is_whole_word(rope: &Rope, chars: &Range<usize>) -> bool {
-    let before = chars.start.checked_sub(1).and_then(|p| rope.get_char(p));
-    let after = rope.get_char(chars.end);
-    !before.is_some_and(is_word_char) && !after.is_some_and(is_word_char)
-}
-
 /// Runs `matcher` over `range` of the rope, calling `f` with each accepted match in order until it breaks.
 fn scan(
     rope: &Rope,
@@ -256,59 +276,51 @@ fn scan(
     if cancel.is_cancelled() {
         return Err(SearchOutcomeError::Cancelled);
     }
-    // One char of context before the range, so `^` and `\b` see what precedes it.
-    let ctx_start = range.start.saturating_sub(1);
-    let s = rope.slice(ctx_start..range.end).to_string();
-    let len = s.len();
-    let mut pos = if range.start > ctx_start { next_char_len(&s, 0).min(len) } else { 0 };
-    let mut counter = CharCounter { s: &s, byte: 0, chars: 0 };
+    let (s, inside) = with_context(rope, &range);
+    let end = inside.end;
+    let mut pos = inside.start;
+    let mut counter = CharCounter { s: &s, byte: pos, chars: range.start };
     let mut seen = 0usize;
-    while pos < len {
-        if cancel.is_cancelled() {
-            return Err(SearchOutcomeError::Cancelled);
+    while pos < end {
+        let seg_end = ceil_boundary(&s, pos.saturating_add(SEGMENT)).min(end);
+        let window = pos..ceil_boundary(&s, seg_end.saturating_add(matcher.overlap)).min(end);
+        let mut found = matcher.regex.find(Input::new(&s).span(window.clone()));
+        if let Some(m) = found.filter(|m| m.end() == window.end && window.end < end) {
+            // It reaches the end of the window and may go on after it.
+            found = matcher.regex.find(Input::new(&s).span(m.start()..end)).or(found);
         }
-        let seg_end = ceil_boundary(&s, pos.saturating_add(SEGMENT));
-        let hay_end = ceil_boundary(&s, seg_end.saturating_add(matcher.overlap));
-        let window = s.get(..hay_end).unwrap_or(&s);
-        let mut next_segment = seg_end;
-        while let Some(mut m) = matcher.regex.find_at(window, pos) {
-            let mut hay = window;
-            if m.end() == hay_end && hay_end < len {
-                // The match reaches the end of the window: it may be longer, or an artefact of the window's
-                // end. Find it again in the whole text.
-                hay = &s;
-                match matcher.regex.find_at(&s, m.start()) {
-                    Some(full) => m = full,
-                    None => break,
-                }
-            }
-            if m.start() >= seg_end {
-                next_segment = m.start();
-                break;
-            }
-            seen += 1;
-            if seen.is_multiple_of(CHECK_EVERY) && cancel.is_cancelled() {
+        // One that starts past the segment was found with less to see ahead than it should have.
+        let Some(m) = found.filter(|m| m.start() < seg_end) else {
+            pos = seg_end;
+            if cancel.is_cancelled() {
                 return Err(SearchOutcomeError::Cancelled);
             }
-            if m.is_empty() {
-                pos = m.start() + next_char_len(&s, m.start());
-                continue;
-            }
-            let start = ctx_start + counter.chars_at(m.start());
-            let end = ctx_start + counter.chars_at(m.end());
-            let chars = start..end;
-            if matcher.whole_word && !is_whole_word(rope, &chars) {
-                pos = m.start() + next_char_len(&s, m.start());
-                continue;
-            }
-            pos = m.end();
-            if f(Found { chars, hay, bytes: m.start()..m.end() }).is_break() {
-                return Ok(());
-            }
+            continue;
+        };
+        seen += 1;
+        if seen.is_multiple_of(CHECK_EVERY) && cancel.is_cancelled() {
+            return Err(SearchOutcomeError::Cancelled);
         }
-        pos = pos.max(next_segment);
+        if m.is_empty() {
+            pos = m.start() + next_char_len(&s, m.start());
+            continue;
+        }
+        pos = m.end();
+        let chars = counter.chars_at(m.start())..counter.chars_at(m.end());
+        if f(Found { chars, hay: &s, bytes: m.range() }).is_break() {
+            break;
+        }
     }
-    Ok(())
+    // Stopped while the last of it was searched: what was found may not be all.
+    if cancel.is_cancelled() { Err(SearchOutcomeError::Cancelled) } else { Ok(()) }
+}
+
+/// A range of the text with the characters beside it, and where in that the range is, in bytes.
+fn with_context(rope: &Rope, range: &Range<usize>) -> (String, Range<usize>) {
+    let from = range.start.saturating_sub(1);
+    let to = range.end.saturating_add(1).min(rope.len_chars());
+    let byte = |p: usize| rope.char_to_byte(p) - rope.char_to_byte(from);
+    (rope.slice(from..to).to_string(), byte(range.start)..byte(range.end))
 }
 
 /// Every match of `query` in `within` (or the whole rope), at most `limit` of them.
@@ -335,102 +347,6 @@ pub fn find_all(
     Ok(out)
 }
 
-/// The first match at or after `from` (and inside `within`); with `wrap`, the first match from the start
-/// when there is none after `from`.
-///
-/// For interactive stepping: it searches a window after `from` first and widens it only when needed.
-pub fn find_next(
-    text: &Text,
-    from: usize,
-    query: &SearchQuery,
-    within: Option<Range<usize>>,
-    wrap: bool,
-) -> Result<Option<Range<usize>>, SearchError> {
-    let Some(matcher) = Matcher::new(query)? else { return Ok(None) };
-    let rope = text.rope();
-    let range = clamp_range(rope, within);
-    let from = from.clamp(range.start, range.end);
-    if let Some(m) = first_from(rope, &matcher, from, range.end) {
-        return Ok(Some(m));
-    }
-    if wrap && from > range.start {
-        return Ok(first_from(rope, &matcher, range.start, range.end));
-    }
-    Ok(None)
-}
-
-/// The last match that starts before `from` (and inside `within`); with `wrap`, the last match of all when
-/// there is none before `from`.
-pub fn find_prev(
-    text: &Text,
-    from: usize,
-    query: &SearchQuery,
-    within: Option<Range<usize>>,
-    wrap: bool,
-) -> Result<Option<Range<usize>>, SearchError> {
-    let Some(matcher) = Matcher::new(query)? else { return Ok(None) };
-    let rope = text.rope();
-    let range = clamp_range(rope, within);
-    let from = from.clamp(range.start, range.end);
-    if let Some(m) = last_before(rope, &matcher, range.clone(), from) {
-        return Ok(Some(m));
-    }
-    if wrap && from < range.end {
-        return Ok(last_before(rope, &matcher, range.clone(), range.end.saturating_add(1)));
-    }
-    Ok(None)
-}
-
-/// The first match in `from..end`, searching growing windows.
-fn first_from(rope: &Rope, matcher: &Matcher, from: usize, end: usize) -> Option<Range<usize>> {
-    let never = CancelToken::new();
-    let mut size = STEP_WINDOW;
-    loop {
-        let window_end = from.saturating_add(size).min(end);
-        let mut first = None;
-        // The token is never cancelled, so the scan cannot fail.
-        let _ = scan(rope, matcher, from..window_end, &never, |found| {
-            first = Some(found.chars);
-            ControlFlow::Break(())
-        });
-        match first {
-            // A match that reaches the window's edge may go on past it: look again with a wider window.
-            Some(m) if m.end < window_end || window_end == end => return Some(m),
-            None if window_end == end => return None,
-            _ => size = size.saturating_mul(4),
-        }
-    }
-}
-
-/// The last match in `range` that starts before `before`, searching growing windows around it.
-fn last_before(rope: &Rope, matcher: &Matcher, range: Range<usize>, before: usize) -> Option<Range<usize>> {
-    let never = CancelToken::new();
-    let mut size = STEP_WINDOW;
-    loop {
-        let window_start = before.saturating_sub(size).max(range.start);
-        let window_end = before.saturating_add(size).min(range.end);
-        let mut last = None;
-        let _ = scan(rope, matcher, window_start..window_end, &never, |found| {
-            if found.chars.start >= before {
-                return ControlFlow::Break(());
-            }
-            last = Some(found.chars);
-            ControlFlow::Continue(())
-        });
-        let whole = window_start == range.start && window_end == range.end;
-        match last {
-            // A match at the window's start may really start earlier, and one at its end may go on further.
-            Some(m)
-                if whole || (m.start > window_start && (m.end < window_end || window_end == range.end)) =>
-            {
-                return Some(m);
-            }
-            None if whole => return None,
-            _ => size = size.saturating_mul(4),
-        }
-    }
-}
-
 /// Turns `\n`, `\t` and `\\` in a regex-mode replacement into a line break, a tab and a backslash. Any other
 /// backslash stays as it is.
 fn unescape_template(template: &str) -> String {
@@ -455,31 +371,52 @@ fn unescape_template(template: &str) -> String {
     out
 }
 
-/// What replaces `matched` (a match of `query`) given the user's `template`.
+/// What replaces the match of `query` at `range`, given the user's `template`.
 ///
 /// In regex mode, `$1`, `${1}`, `${name}` and `$$` refer to capture groups (as in `regex::Captures::expand`;
 /// write `${1}a`, since `$1a` names a group called `1a`), and `\n`, `\t`, `\\` are a line break, a tab and a
-/// backslash. In literal mode the template is used as it is.
-///
-/// Only `matched` is seen, not the text around it. A pattern that needs that text (such as `\Bfoo`) gives
-/// `matched` back unchanged; [`plan_replace_all`] sees the whole text and handles those.
-pub fn replacement_for(query: &SearchQuery, matched: &str, template: &str) -> Result<String, SearchError> {
+/// backslash. In literal mode the template is used as it is. Where the query doesn't match, the text stays.
+pub fn replacement_at(
+    text: &Text,
+    range: Range<usize>,
+    query: &SearchQuery,
+    template: &str,
+) -> Result<String, SearchOutcomeError> {
     if !query.regex {
         return Ok(template.to_string());
     }
     let Some(matcher) = Matcher::new(query)? else { return Ok(template.to_string()) };
-    Ok(match matcher.regex.captures(matched) {
-        Some(caps) => {
-            let mut out = String::new();
-            caps.expand(&unescape_template(template), &mut out);
-            out
-        }
-        None => matched.to_string(),
-    })
+    let range = clamp_range(text.rope(), Some(range));
+    let (hay, inside) = with_context(text.rope(), &range);
+    expand(&matcher, &hay, inside.clone(), &unescape_template(template), MAX_REPLACEMENT)
+        .map(|new| new.unwrap_or_else(|| hay.get(inside).unwrap_or_default().to_string()))
+}
+
+/// The template with the groups of the match at `bytes` put in. `None` when there is no such match.
+fn expand(
+    matcher: &Matcher,
+    hay: &str,
+    bytes: Range<usize>,
+    template: &str,
+    room: usize,
+) -> Result<Option<String>, SearchOutcomeError> {
+    // The most it can come to, before any of it is written: every group is at most the whole match.
+    let groups = template.bytes().filter(|b| *b == b'$').count();
+    if groups.saturating_mul(bytes.len()).saturating_add(template.len()) > room {
+        return Err(SearchOutcomeError::TooMuchText);
+    }
+    let mut caps = matcher.regex.create_captures();
+    matcher.regex.captures(Input::new(hay).span(bytes).anchored(Anchored::Yes), &mut caps);
+    if !caps.is_match() {
+        return Ok(None);
+    }
+    let mut out = String::new();
+    caps.interpolate_string_into(hay, template, &mut out);
+    Ok(Some(out))
 }
 
 /// Plans replacing every match of `query` in `within` (or the whole rope) with `template` (see
-/// [`replacement_for`]), at most `limit` edits.
+/// [`replacement_at`]), at most `limit` edits and 256 MiB of text put in.
 ///
 /// Nothing is changed here: the editor applies the returned plan as one undo group. If the plan is cancelled
 /// it returns [`SearchOutcomeError::Cancelled`] and no edits, so a cancelled replace-all changes nothing.
@@ -494,29 +431,34 @@ pub fn plan_replace_all(
     let Some(matcher) = Matcher::new(query)? else { return Ok(ReplacePlan::default()) };
     let template = if query.regex { unescape_template(template) } else { template.to_string() };
     let mut plan = ReplacePlan::default();
+    let mut room = MAX_REPLACEMENT;
+    let mut failed = None;
     scan(rope, &matcher, clamp_range(rope, within), cancel, |found| {
         if plan.edits.len() >= limit {
             plan.truncated = true;
             return ControlFlow::Break(());
         }
         let replacement = if query.regex {
-            let mut out = String::new();
-            // The match was just found at this place, so the groups are always there.
-            let Some(caps) = matcher.regex.captures_at(found.hay, found.bytes.start) else {
-                return ControlFlow::Continue(());
-            };
-            caps.expand(&template, &mut out);
-            out
+            match expand(&matcher, found.hay, found.bytes, &template, room) {
+                Ok(Some(new)) => new,
+                // It was just found there.
+                Ok(None) => return ControlFlow::Continue(()),
+                Err(e) => {
+                    failed = Some(e);
+                    return ControlFlow::Break(());
+                }
+            }
+        } else if template.len() > room {
+            failed = Some(SearchOutcomeError::TooMuchText);
+            return ControlFlow::Break(());
         } else {
             template.clone()
         };
+        room -= replacement.len();
         plan.edits.push((found.chars, replacement));
         ControlFlow::Continue(())
     })?;
-    if cancel.is_cancelled() {
-        return Err(SearchOutcomeError::Cancelled);
-    }
-    Ok(plan)
+    failed.map_or(Ok(plan), Err)
 }
 
 /// Recent search (or replace) strings, most recent first, without repeats.
@@ -572,6 +514,8 @@ impl SearchHistory {
 pub struct SearchJob<T> {
     cancel: CancelToken,
     rx: mpsc::Receiver<Result<T, SearchOutcomeError>>,
+    /// The result, or that there is none, was handed over.
+    over: Cell<bool>,
 }
 
 impl<T: Send + 'static> SearchJob<T> {
@@ -585,12 +529,22 @@ impl<T: Send + 'static> SearchJob<T> {
             // The receiver is gone if the job was dropped: then nobody wants the result.
             let _ = tx.send(f(&token));
         });
-        Self { cancel, rx }
+        Self { cancel, rx, over: Cell::new(false) }
     }
 
-    /// The result, if the job has finished. It is handed over once; later calls return `None`.
+    /// The result, if the job has finished. It is handed over once; later calls return `None`. A job whose thread
+    /// died, or never started, ends with [`SearchOutcomeError::Unavailable`].
     pub fn poll(&self) -> Option<Result<T, SearchOutcomeError>> {
-        self.rx.try_recv().ok()
+        if self.over.get() {
+            return None;
+        }
+        let result = match self.rx.try_recv() {
+            Ok(r) => r,
+            Err(mpsc::TryRecvError::Empty) => return None,
+            Err(mpsc::TryRecvError::Disconnected) => Err(SearchOutcomeError::Unavailable),
+        };
+        self.over.set(true);
+        Some(result)
     }
 
     /// Asks the job to stop. It then finishes with [`SearchOutcomeError::Cancelled`] (unless it had already
@@ -648,6 +602,49 @@ mod tests {
         assert_eq!(match_index(&m, 5), None);
         assert_eq!(match_index(&m, 12), Some(2));
         assert_eq!(match_index(&m, 13), None);
+    }
+
+    /// Cancelled in the middle, by the search's own first match: nothing depends on how fast anything is.
+    #[test]
+    fn cancelled_in_the_middle_it_gives_nothing() {
+        let rope = Rope::from_str(&"word ".repeat(10));
+        let matcher = Matcher::new(&SearchQuery::literal("word")).unwrap().unwrap();
+        let cancel = CancelToken::new();
+        let mut seen = 0;
+        let r = scan(&rope, &matcher, 0..rope.len_chars(), &cancel, |_| {
+            seen += 1;
+            cancel.cancel();
+            ControlFlow::Continue(())
+        });
+        assert_eq!((r, seen > 0), (Err(SearchOutcomeError::Cancelled), true));
+    }
+
+    #[test]
+    fn a_job_cancelled_while_running_plans_nothing() {
+        let (started, wait_started) = mpsc::channel();
+        let (go_on, wait_go_on) = mpsc::channel();
+        let job = SearchJob::spawn(move |cancel| {
+            started.send(()).unwrap();
+            wait_go_on.recv().unwrap();
+            plan_replace_all(&Rope::from_str("a"), &SearchQuery::literal("a"), "b", None, cancel, 9)
+        });
+        wait_started.recv().unwrap();
+        job.cancel();
+        go_on.send(()).unwrap();
+        assert_eq!(job.wait(), Err(SearchOutcomeError::Cancelled));
+    }
+
+    #[test]
+    fn a_job_that_dies_says_so_once() {
+        let job: SearchJob<()> = SearchJob::spawn(|_| std::panic::resume_unwind(Box::new(())));
+        let result = loop {
+            if let Some(r) = job.poll() {
+                break r;
+            }
+            std::thread::yield_now();
+        };
+        assert_eq!(result, Err(SearchOutcomeError::Unavailable));
+        assert!(job.poll().is_none());
     }
 
     #[test]

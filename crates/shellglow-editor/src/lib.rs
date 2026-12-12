@@ -14,6 +14,7 @@ pub mod folds;
 pub mod hex;
 pub mod history;
 pub mod language;
+mod literal;
 pub mod panels;
 pub mod provider;
 pub mod recovery;

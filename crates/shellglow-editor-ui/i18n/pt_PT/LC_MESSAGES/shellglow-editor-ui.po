@@ -239,6 +239,10 @@ msgid "Hide the panel"
 msgstr "Esconder o painel"
 
 msgctxt "Panel"
+msgid "No output with that in it"
+msgstr "Nenhuma saída com isso"
+
+msgctxt "Panel"
 msgid "No output"
 msgstr "Sem saída"
 
@@ -331,10 +335,6 @@ msgstr "Misturados"
 msgctxt "StatusBar"
 msgid "Line endings"
 msgstr "Fins de linha"
-
-msgctxt "StatusBar"
-msgid "Plain text"
-msgstr "Texto simples"
 
 msgctxt "StatusBar"
 msgid "Language"
@@ -473,6 +473,206 @@ msgid "Comment or uncomment"
 msgstr "Comentar ou descomentar"
 
 msgctxt "EditorWords"
+msgid "Select line"
+msgstr "Selecionar a linha"
+
+msgctxt "EditorWords"
+msgid "Select word"
+msgstr "Selecionar a palavra"
+
+msgctxt "EditorWords"
+msgid "Select the next one like it"
+msgstr "Selecionar o próximo igual"
+
+msgctxt "EditorWords"
+msgid "Select all like it"
+msgstr "Selecionar todos os iguais"
+
+msgctxt "EditorWords"
+msgid "Add a cursor above"
+msgstr "Adicionar um cursor acima"
+
+msgctxt "EditorWords"
+msgid "Add a cursor below"
+msgstr "Adicionar um cursor abaixo"
+
+msgctxt "EditorWords"
+msgid "Duplicate line"
+msgstr "Duplicar a linha"
+
+msgctxt "EditorWords"
+msgid "Delete line"
+msgstr "Eliminar a linha"
+
+msgctxt "EditorWords"
+msgid "Move line up"
+msgstr "Mover a linha para cima"
+
+msgctxt "EditorWords"
+msgid "Move line down"
+msgstr "Mover a linha para baixo"
+
+msgctxt "EditorWords"
+msgid "Comment"
+msgstr "Comentar"
+
+msgctxt "EditorWords"
+msgid "Uncomment"
+msgstr "Descomentar"
+
+msgctxt "EditorWords"
+msgid "Indent"
+msgstr "Aumentar o avanço"
+
+msgctxt "EditorWords"
+msgid "Outdent"
+msgstr "Diminuir o avanço"
+
+msgctxt "EditorWords"
+msgid "Turn tabs into spaces"
+msgstr "Converter tabulações em espaços"
+
+msgctxt "EditorWords"
+msgid "Turn spaces into tabs"
+msgstr "Converter espaços em tabulações"
+
+msgctxt "EditorWords"
+msgid "Remove spaces at line ends"
+msgstr "Remover os espaços no fim das linhas"
+
+msgctxt "EditorWords"
+msgid "Go to the matching bracket"
+msgstr "Ir para o parêntese correspondente"
+
+msgctxt "EditorWords"
+msgid "Next match"
+msgstr "Resultado seguinte"
+
+msgctxt "EditorWords"
+msgid "Previous match"
+msgstr "Resultado anterior"
+
+msgctxt "EditorWords"
+msgid "Show spaces and tabs"
+msgstr "Mostrar espaços e tabulações"
+
+msgctxt "EditorWords"
+msgid "Fold"
+msgstr "Recolher"
+
+msgctxt "EditorWords"
+msgid "Unfold"
+msgstr "Expandir"
+
+msgctxt "EditorWords"
+msgid "Fold all"
+msgstr "Recolher tudo"
+
+msgctxt "EditorWords"
+msgid "Unfold all"
+msgstr "Expandir tudo"
+
+msgctxt "EditorWords"
+msgid "Show suggestions"
+msgstr "Mostrar sugestões"
+
+msgctxt "EditorWords"
+msgid "Show parameters"
+msgstr "Mostrar parâmetros"
+
+msgctxt "EditorWords"
+msgid "Next problem"
+msgstr "Problema seguinte"
+
+msgctxt "EditorWords"
+msgid "Previous problem"
+msgstr "Problema anterior"
+
+msgctxt "EditorWords"
+msgid "Larger text"
+msgstr "Texto maior"
+
+msgctxt "EditorWords"
+msgid "Smaller text"
+msgstr "Texto menor"
+
+msgctxt "EditorWords"
+msgid "Normal text size"
+msgstr "Tamanho de texto normal"
+
+msgctxt "EditorWords"
+msgid "Show or hide the panel"
+msgstr "Mostrar ou ocultar o painel"
+
+msgctxt "EditorWords"
+msgid "Show information"
+msgstr "Mostrar informações"
+
+msgctxt "EditorWords"
+msgid "Tab moves between controls"
+msgstr "Tab muda de controlo"
+
+msgctxt "EditorWords"
+msgid "Plain text"
+msgstr "Texto simples"
+
+msgctxt "EditorWords"
+msgid "systemd unit"
+msgstr "Unidade do systemd"
+
+msgctxt "EditorWords"
+msgid "Git settings"
+msgstr "Definições do Git"
+
+msgctxt "EditorWords"
+msgid "nginx settings"
+msgstr "Definições do nginx"
+
+msgctxt "EditorWords"
+msgid "Apache settings"
+msgstr "Definições do Apache"
+
+msgctxt "EditorWords"
+msgid "OpenSSH settings"
+msgstr "Definições do OpenSSH"
+
+msgctxt "EditorWords"
+msgid "Log file"
+msgstr "Ficheiro de registo"
+
+msgctxt "EditorWords"
+msgid "Nothing opens this {}"
+msgstr "Nada abre este {}"
+
+msgctxt "EditorWords"
+msgid "Nothing closes this {}"
+msgstr "Nada fecha este {}"
+
+msgctxt "EditorWords"
+msgid "This is too long to search for."
+msgstr "Isto é demasiado longo para procurar."
+
+msgctxt "EditorWords"
+msgid "This regular expression is too complex to search with."
+msgstr "Esta expressão regular é demasiado complexa para procurar."
+
+msgctxt "EditorWords"
+msgid "This isn't a valid regular expression. {}"
+msgstr "Esta expressão regular não é válida. {}"
+
+msgctxt "EditorWords"
+msgid "Not copied: a patch can't hold lines that end the old Mac way."
+msgstr "Não copiado: um patch não pode conter linhas que terminam como no Mac antigo."
+
+msgctxt "EditorWords"
+msgid "Not copied: the clipboard can't be used now."
+msgstr "Não copiado: não é possível usar a área de transferência agora."
+
+msgctxt "EditorWords"
+msgid "The comparison could not be made."
+msgstr "Não foi possível fazer a comparação."
+
+msgctxt "EditorWords"
 msgid "This file was changed somewhere else since it was opened."
 msgstr "Este ficheiro foi alterado noutro sítio desde que foi aberto."
 
@@ -547,6 +747,18 @@ msgstr "Substituições feitas: {}"
 msgctxt "EditorWords"
 msgid "More than {} matches, so nothing was replaced. Narrow the search down."
 msgstr "Mais de {} resultados, por isso nada foi substituído. Restrinja a procura."
+
+msgctxt "EditorWords"
+msgid "The replacements are too long, so nothing was replaced."
+msgstr "As substituições são demasiado longas, por isso nada foi substituído."
+
+msgctxt "EditorWords"
+msgid "Nothing was replaced: the text changed meanwhile. Start again."
+msgstr "Nada foi substituído: o texto mudou entretanto. Comece de novo."
+
+msgctxt "EditorWords"
+msgid "Nothing was copied: the clipboard can't be used now. {}"
+msgstr "Nada foi copiado: não é possível usar a área de transferência agora. {}"
 
 msgctxt "EditorWords"
 msgid "No definition found."
@@ -627,14 +839,6 @@ msgstr "Espaços, largura {}"
 msgctxt "EditorWords"
 msgid "Tabs, {} wide"
 msgstr "Tabulações, largura {}"
-
-msgctxt "EditorWords"
-msgid "Turn tabs into spaces"
-msgstr "Converter tabulações em espaços"
-
-msgctxt "EditorWords"
-msgid "Turn spaces into tabs"
-msgstr "Converter espaços em tabulações"
 
 msgctxt "EditorWords"
 msgid "Name"

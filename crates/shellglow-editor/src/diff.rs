@@ -353,13 +353,14 @@ fn gaps<T: Eq + std::hash::Hash + Ord>(
     (out, matched)
 }
 
-/// Changed regions `(old lines, new lines)`, in order, with equal runs between them.
+/// Changed regions `(old lines, new lines)`, in order, with equal runs between them, and whether they were matched
+/// line by line at all.
 fn changes(
     a: &[u32],
     b: &[u32],
     o: &DiffOptions,
     deadline: Option<Instant>,
-) -> (Vec<Region>, Option<Degraded>) {
+) -> (Vec<Region>, Option<Degraded>, bool) {
     let prefix = a.iter().zip(b).take_while(|(x, y)| x == y).count();
     let suffix = a
         .iter()
@@ -371,18 +372,18 @@ fn changes(
     let old_mid = prefix..a.len() - suffix;
     let new_mid = prefix..b.len() - suffix;
     if old_mid.is_empty() && new_mid.is_empty() {
-        return (Vec::new(), None);
+        return (Vec::new(), None, true);
     }
     let too_large = a.len() > o.max_lines || b.len() > o.max_lines;
     let degraded = too_large.then_some(Degraded::TooLarge);
     if old_mid.is_empty() || new_mid.is_empty() || old_mid.len() > o.max_lines || new_mid.len() > o.max_lines
     {
         // A pure insertion or deletion, or too much to match line by line: one region.
-        return (vec![(old_mid, new_mid)], degraded);
+        return (vec![(old_mid, new_mid)], degraded, false);
     }
     let (out, _) = gaps(o.algorithm.similar(), a, old_mid, b, new_mid, deadline);
     let timed_out = deadline.is_some_and(|d| Instant::now() >= d);
-    (out, degraded.or(timed_out.then_some(Degraded::TimedOut)))
+    (out, degraded.or(timed_out.then_some(Degraded::TimedOut)), true)
 }
 
 /// Graphemes of `s`, and the `char` offset where each starts plus the total at the end.
@@ -440,7 +441,7 @@ pub fn diff(old: &str, new: &str, options: &DiffOptions) -> DiffResult {
     let a = Lines::split(old);
     let b = Lines::split(new);
     let (ka, kb) = intern(&a, &b, options);
-    let (regions, mut degraded) = changes(&ka, &kb, options, deadline);
+    let (regions, mut degraded, matched) = changes(&ka, &kb, options, deadline);
     drop((ka, kb));
     let fits = |s: &str| {
         s.len() <= options.max_inline_line_chars || s.chars().count() <= options.max_inline_line_chars
@@ -458,7 +459,8 @@ pub fn diff(old: &str, new: &str, options: &DiffOptions) -> DiffResult {
             let old_i = (i < ro.len()).then_some(ro.start + i);
             let new_i = (i < rn.len()).then_some(rn.start + i);
             let mut pair = LinePair { old: old_i, new: new_i, ..LinePair::default() };
-            if let (true, Some(oi), Some(ni)) = (options.inline, old_i, new_i) {
+            // Lines only paired by number say nothing about each other.
+            if let (true, Some(oi), Some(ni)) = (options.inline && matched, old_i, new_i) {
                 let lo = a.lines.get(oi).map_or("", |l| l.text);
                 let ln = b.lines.get(ni).map_or("", |l| l.text);
                 if fits(lo) && fits(ln) {
@@ -506,8 +508,9 @@ fn range_header(start: usize, count: usize) -> String {
     }
 }
 
-fn push_unified_line(out: &mut String, prefix: char, line: Option<&Line<'_>>) {
-    let Some(l) = line else { return };
+/// False for a line the format can't hold: one that ends with `\r` alone.
+fn push_unified_line(out: &mut String, prefix: char, line: Option<&Line<'_>>) -> bool {
+    let Some(l) = line else { return true };
     out.push(prefix);
     out.push_str(l.text);
     if l.brk.is_empty() {
@@ -515,6 +518,7 @@ fn push_unified_line(out: &mut String, prefix: char, line: Option<&Line<'_>>) {
     } else {
         out.push_str(l.brk);
     }
+    l.brk != "\r"
 }
 
 impl DiffResult {
@@ -554,13 +558,22 @@ impl DiffResult {
     }
 
     /// A unified diff, as `diff -u` writes it, with `context` equal lines around each change. Empty when the
-    /// texts are identical. Line breaks are written as they are in the texts.
-    pub fn unified(&self, old: &str, new: &str, old_name: &str, new_name: &str, context: usize) -> String {
+    /// texts are identical. Line breaks are written as they are in the texts. `None` when a line in it ends with
+    /// `\r` alone, as on old Macs: the format has no such lines, and `patch` would misread them.
+    pub fn unified(
+        &self,
+        old: &str,
+        new: &str,
+        old_name: &str,
+        new_name: &str,
+        context: usize,
+    ) -> Option<String> {
         if self.hunks.is_empty() {
-            return String::new();
+            return Some(String::new());
         }
         let a = Lines::split(old);
         let b = Lines::split(new);
+        let mut fits = true;
         let mut out = format!("--- {old_name}\n+++ {new_name}\n");
         let mut groups: Vec<Range<usize>> = Vec::new();
         for (h, hunk) in self.hunks.iter().enumerate() {
@@ -588,21 +601,21 @@ impl DiffResult {
             let mut at = old_start;
             for hunk in hunks {
                 for i in at..hunk.old.start {
-                    push_unified_line(&mut out, ' ', a.lines.get(i));
+                    fits &= push_unified_line(&mut out, ' ', a.lines.get(i));
                 }
                 for i in hunk.old.clone() {
-                    push_unified_line(&mut out, '-', a.lines.get(i));
+                    fits &= push_unified_line(&mut out, '-', a.lines.get(i));
                 }
                 for i in hunk.new.clone() {
-                    push_unified_line(&mut out, '+', b.lines.get(i));
+                    fits &= push_unified_line(&mut out, '+', b.lines.get(i));
                 }
                 at = hunk.old.end;
             }
             for i in at..old_end {
-                push_unified_line(&mut out, ' ', a.lines.get(i));
+                fits &= push_unified_line(&mut out, ' ', a.lines.get(i));
             }
         }
-        out
+        fits.then_some(out)
     }
 
     /// The edit that makes one side's lines of `hunk` equal to the other side's. Apply several from the last
@@ -621,7 +634,7 @@ impl DiffResult {
             ApplyDirection::NewToOld => (&a, &h.old, &b, &h.new),
             ApplyDirection::OldToNew => (&b, &h.new, &a, &h.old),
         };
-        let range = target.char_range(target_lines);
+        let mut range = target.char_range(target_lines);
         let mut text = source.concat(source_lines);
         if !text.is_empty() {
             // With line endings ignored, the target's last line may lack a break the source has, or the other
@@ -638,6 +651,23 @@ impl DiffResult {
             }
             if range.end < target.len_chars && !text.ends_with(['\n', '\r']) {
                 text.push_str(brk);
+            }
+        }
+        // A `\r` and a `\n` put side by side become one break: give each its own other half.
+        let before = target_lines.start.checked_sub(1).and_then(|i| target.lines.get(i));
+        let after_lf = target.lines.get(target_lines.end).is_some_and(|l| l.text.is_empty() && l.brk == "\n");
+        let before_cr = before.is_some_and(|l| l.brk == "\r");
+        if text.is_empty() {
+            if before_cr && after_lf && !range.is_empty() {
+                range.end += 1;
+                text.push_str("\r\n");
+            }
+        } else {
+            if before_cr && text.starts_with('\n') {
+                text.insert(0, '\r');
+            }
+            if after_lf && text.ends_with('\r') {
+                text.push('\n');
             }
         }
         Some(HunkEdit { range, text })

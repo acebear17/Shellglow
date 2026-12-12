@@ -51,6 +51,13 @@ fn words_near_the_cursor_complete() {
 }
 
 #[test]
+fn a_word_completed_from_its_middle_is_replaced_whole() {
+    let items = complete(&WordCompletionProvider::default(), "text", "helmet hel|p");
+    assert_eq!(items[0].label, "helmet");
+    assert_eq!(items[0].replace, Some(7..11));
+}
+
+#[test]
 fn the_word_being_typed_is_left_out_even_from_its_middle() {
     assert!(complete(&WordCompletionProvider::default(), "text", "val|ue").is_empty());
     assert!(complete(&WordCompletionProvider::default(), "text", "value |").is_empty());
@@ -150,6 +157,10 @@ fn catalog_members_complete_after_a_dot() {
     let items = complete(&example(), "lua", "example.fs.re|");
     assert_eq!(labels(&items), vec!["read", "remove", "readall"]);
     assert_eq!(items[0].replace, Some(11..13));
+
+    // From the middle of a name, all of it goes.
+    let items = complete(&example(), "lua", "example.fs.re|ad(x)");
+    assert_eq!(items[0].replace, Some(11..15));
 }
 
 #[test]
@@ -181,6 +192,10 @@ fn signature_help_finds_the_call_and_the_parameter() {
     assert_eq!(help("example.log.info(example.fs.read(a, |").unwrap().signatures[0].parameters.len(), 2);
     assert_eq!(help("example.log.info(example.fs.read(a), |").unwrap().active_parameter, 0);
     assert!(help("example.fs.write(a)|").is_none());
+    let long = help("example.fs.write([[a, (b]], [=[ ]], ]=], |").unwrap();
+    assert_eq!((long.active_parameter, long.signatures[0].parameters.len()), (2, 3));
+    assert_eq!(help("example.fs.write(a, --[[ b, ( ]] |").unwrap().active_parameter, 1);
+    assert_eq!(help("example.fs.write(t[i], |").unwrap().active_parameter, 1);
     assert!(help("unknown(|").is_none());
 }
 

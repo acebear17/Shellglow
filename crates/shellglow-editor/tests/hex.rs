@@ -141,3 +141,43 @@ fn memory_and_file_give_the_same_rows() {
     drop(file);
     std::fs::remove_file(&path).unwrap();
 }
+
+/// Counts the bytes read.
+struct Counted(MemoryBytes, std::sync::atomic::AtomicU64);
+
+impl ByteSource for Counted {
+    fn len(&self) -> std::io::Result<u64> {
+        self.0.len()
+    }
+
+    fn read_at(&self, offset: u64, buf: &mut [u8]) -> std::io::Result<usize> {
+        let n = self.0.read_at(offset, buf)?;
+        self.1.fetch_add(n as u64, std::sync::atomic::Ordering::Relaxed);
+        Ok(n)
+    }
+}
+
+#[test]
+fn rows_never_read_more_than_the_cache_holds() {
+    for (bpr, page, pages, first) in [(8, 9, 1, 1), (32, 32, 2, 3), (16, 100, 3, 5)] {
+        let source = Arc::new(Counted(MemoryBytes(Arc::from(vec![7u8; 10_000])), 0.into()));
+        let mut view = HexView::with_layout(source.clone(), bpr, page, pages);
+        let rows = view.rows(first, 1_000).unwrap();
+        assert!(!rows.is_empty());
+        let read = source.1.load(std::sync::atomic::Ordering::Relaxed);
+        assert!(read <= (view.page_size() * view.max_pages()) as u64, "{read}");
+    }
+}
+
+#[test]
+fn a_long_pattern_that_nearly_matches_is_found_in_one_pass() {
+    let mut data = vec![b'A'; 4 << 20];
+    data.push(b'B');
+    let mut needle = vec![b'A'; 2 << 20];
+    needle.push(b'B');
+    let mut view = HexView::new(memory(&data));
+    let t = std::time::Instant::now();
+    let found = view.find_bytes(&needle, 0, &AtomicBool::new(false)).unwrap();
+    assert_eq!(found, Some(2 << 20));
+    assert!(t.elapsed() < std::time::Duration::from_secs(20));
+}

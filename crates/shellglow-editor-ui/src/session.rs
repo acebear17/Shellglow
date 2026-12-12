@@ -13,19 +13,20 @@ use crate::painter::{Frame, Painter, Palette, RowDeco, RowImage};
 use crate::pick::Pick;
 use crate::worker::{Answer, Ask, Asker, Job, Question};
 use shellglow_editor::actions::{ActionRegistry, ActionState, ids, run_editing};
+use shellglow_editor::change::LineEdit;
 use shellglow_editor::config::EditorConfig;
 use shellglow_editor::document::{
-    CloseCheck, Document, ExternalStatus, OpenError, OpenOptions, ReadOnlyReason, SaveAsJob, SaveError,
-    SaveJob, SavedAs,
+    CloseCheck, Document, OpenError, OpenOptions, ReadOnlyReason, SaveAsJob, SaveError, SaveJob, SavedAs,
+    Written,
 };
 use shellglow_editor::editor::{Editor, EditorEvent, Movement};
 use shellglow_editor::encoding::Encoding;
-use shellglow_editor::language::{
-    CompletionItem, Diagnostic, Hover, LanguageServices, Location, SignatureHelp,
-};
+use shellglow_editor::language::{CompletionItem, Diagnostic, LanguageServices, Location, SignatureHelp};
 use shellglow_editor::panels::{OutputKind, OutputPanel, ProblemsPanel};
-use shellglow_editor::provider::{DocumentProvider, ProviderError, Sensitivity, VersionToken};
-use shellglow_editor::recovery::RecoveryStore;
+use shellglow_editor::provider::{
+    Appended, DocumentProvider, ExternalChange, ProviderError, Sensitivity, VersionToken,
+};
+use shellglow_editor::recovery::{RecoveryStore, new_key};
 use shellglow_editor::rules::LanguageRules;
 use shellglow_editor::selection::{Range as Cursor, Selection};
 use shellglow_editor::syntax::{Highlighter, LanguageRegistry};
@@ -42,6 +43,8 @@ const FOLLOW_EVERY: Duration = Duration::from_secs(1);
 const NOTE_FOR: Duration = Duration::from_secs(5);
 /// While something runs elsewhere, how often its answer is looked for.
 const POLL: Duration = Duration::from_millis(12);
+/// The most places moved along with an edit: past it they are dropped, and looked for again.
+pub(crate) const MOST_MOVES: usize = 2_000_000;
 /// The most a follow step reads at once.
 const FOLLOW_STEP: usize = 4 * 1024 * 1024;
 
@@ -135,6 +138,21 @@ pub struct Panel {
     pub status: Option<(String, OutputKind)>,
 }
 
+/// Something said about a place in the text. With a code, the window has words for it, and `arg` is what it is
+/// about; without one, `text` is said as it is.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Saying {
+    pub code: &'static str,
+    pub arg: String,
+    pub text: String,
+}
+
+/// What is said of the place the pointer (or the cursor) rests on.
+pub(crate) struct HoverBox {
+    pub lines: Vec<Saying>,
+    pub at: usize,
+}
+
 pub(crate) struct CompletionList {
     pub items: Vec<CompletionItem>,
     pub selected: usize,
@@ -146,7 +164,10 @@ impl CompletionList {
     /// What an item replaces now, with everything typed since the list was asked for.
     fn replaces(&self, item: &CompletionItem, head: usize) -> std::ops::Range<usize> {
         match &item.replace {
-            Some(r) if r.start <= self.at && r.end >= self.at => r.start..r.end.max(head),
+            // What was typed went in at `at`, so what stood after it has moved along.
+            Some(r) if r.start <= self.at && r.end >= self.at => {
+                r.start..r.end + head.saturating_sub(self.at)
+            }
             _ => self.at.min(head)..head,
         }
     }
@@ -158,8 +179,37 @@ fn could_be(word: &str, typed: &str) -> bool {
     typed.chars().flat_map(char::to_lowercase).all(|c| rest.any(|w| w == c))
 }
 
-/// A finished save, with what it was and how it went.
-type SaveDone = (SaveJob, Result<Option<VersionToken>, ProviderError>);
+/// Something asked for that can fail, kept so that trying again does that very thing.
+#[derive(Clone)]
+enum Request {
+    Open {
+        provider: Arc<dyn DocumentProvider>,
+        options: OpenOptions,
+        keep_place: bool,
+    },
+    Save {
+        overwrite: bool,
+    },
+    SaveAs {
+        via: Arc<dyn DocumentProvider>,
+        location: String,
+    },
+    /// Reading the document again, once it is agreed to drop what isn't saved.
+    ReadAgain(Option<Encoding>),
+}
+
+/// A save on its thread: what was asked for, and its answer with the job it came from.
+struct Running<J, T> {
+    request: Request,
+    job: Job<(J, Result<T, SaveError>)>,
+}
+
+/// What a provider said of the stored document, and what it was asked about.
+struct Checked {
+    epoch: u64,
+    token: Option<VersionToken>,
+    found: Result<ExternalChange, ProviderError>,
+}
 
 pub struct EditorSession {
     pub(crate) editor: Editor,
@@ -187,9 +237,11 @@ pub struct EditorSession {
     pub(crate) pick: Option<Pick>,
     pub(crate) completion: Option<CompletionList>,
     pub(crate) signature: Option<SignatureHelp>,
-    pub(crate) hover: Option<(Hover, usize)>,
+    pub(crate) hover: Option<HoverBox>,
     pub(crate) banner: Option<Banner>,
     banner_until: Option<Instant>,
+    /// What the banner is about: its answers are for this and nothing else.
+    failed: Option<Request>,
     /// Asking whether to save before closing.
     pub(crate) closing: bool,
     close_after_save: bool,
@@ -198,19 +250,21 @@ pub struct EditorSession {
     pub(crate) tab_leaves: bool,
     pub(crate) pointer: crate::input::Pointer,
     source: Option<(Arc<dyn DocumentProvider>, OpenOptions)>,
-    loading: Option<(Job<Result<Document, OpenError>>, bool)>,
-    saving: Option<Job<SaveDone>>,
-    saving_as: Option<Job<(SaveAsJob, Result<SavedAs, ProviderError>)>>,
-    checking: Option<Job<Result<ExternalStatus, ProviderError>>>,
+    loading: Option<(Job<Result<Document, OpenError>>, Request)>,
+    saving: Option<Running<SaveJob, Written>>,
+    saving_as: Option<Running<SaveAsJob, SavedAs>>,
+    checking: Option<Job<Checked>>,
     follow: bool,
-    /// To follow the document being loaded, once it is here.
-    follow_next: bool,
+    /// Whether to follow the document being loaded, if that was asked for before it is here.
+    follow_next: Option<bool>,
     follow_at: Instant,
-    following: Option<Job<Result<Followed, ProviderError>>>,
+    /// With the text it was asked for: an answer about another one is dropped.
+    following: Option<(Job<Result<Followed, ProviderError>>, u64)>,
     diagnose_at: Option<Instant>,
     recover_at: Option<Instant>,
+    /// What this document's recovery copy is kept under: its own, so two without a name don't share one.
+    recovery_key: String,
     recovered: bool,
-    last_len: usize,
     pub(crate) mixed_endings: bool,
     events: Vec<SessionEvent>,
     /// The widest line seen, in cells, for the sideways scroll bar.
@@ -218,7 +272,8 @@ pub struct EditorSession {
 }
 
 enum Followed {
-    More(Vec<u8>, Option<VersionToken>),
+    /// What was found past this many bytes.
+    More(u64, Appended),
     /// The document is now shorter than what was read: it was started over (a rotated log).
     Restarted,
 }
@@ -262,6 +317,7 @@ impl EditorSession {
             hover: None,
             banner: None,
             banner_until: None,
+            failed: None,
             closing: false,
             close_after_save: false,
             diagnostics: Rc::new(Vec::new()),
@@ -273,13 +329,13 @@ impl EditorSession {
             saving_as: None,
             checking: None,
             follow: false,
-            follow_next: false,
+            follow_next: None,
             follow_at: Instant::now(),
             following: None,
             diagnose_at: None,
             recover_at: None,
+            recovery_key: new_key(),
             recovered: false,
-            last_len: 0,
             mixed_endings: false,
             events: Vec::new(),
             widest: 0,
@@ -320,18 +376,22 @@ impl EditorSession {
 
     /// Opens a document, off the window's thread. What is shown stays until it arrives.
     pub fn open(&mut self, provider: Arc<dyn DocumentProvider>, options: OpenOptions) {
-        self.source = Some((provider.clone(), options.clone()));
         self.load(provider, options, false);
     }
 
     fn load(&mut self, provider: Arc<dyn DocumentProvider>, options: OpenOptions, keep_place: bool) {
-        self.banner = None;
+        self.clear_banner();
+        let request = Request::Open { provider: provider.clone(), options: options.clone(), keep_place };
         let job = Job::spawn("editor-load", move || Document::open(provider, &options));
-        self.loading = Some((job, keep_place));
+        self.loading = Some((job, request));
     }
 
-    /// Shows another document.
+    /// Shows another document. What wasn't saved of the one before is dropped with its recovery copy, as after a
+    /// discard: ask first ([`Self::request_close`]).
     pub fn set_document(&mut self, doc: Document) {
+        self.drop_recovery();
+        self.recovery_key = new_key();
+        self.source = None;
         self.editor.set_document(doc);
         self.editor.set_selection(Selection::point(0));
         if self.editor.config.detect_indentation {
@@ -341,8 +401,9 @@ impl EditorSession {
         self.vp.top_row = 0;
         self.vp.scroll_x = 0;
         self.follow = false;
+        self.following = None;
         self.document_arrived();
-        if std::mem::take(&mut self.follow_next) {
+        if self.follow_next.take() == Some(true) {
             self.set_follow(true);
         }
     }
@@ -360,14 +421,9 @@ impl EditorSession {
             Some(l) => l.to_string(),
             None => self.languages.detect(Some(path), &first).id.to_string(),
         };
-        self.completion = None;
-        self.signature = None;
-        self.hover = None;
+        self.dismiss_popups();
         self.find.forget();
         self.set_diagnostics(Vec::new());
-        self.recovered = false;
-        self.last_len = self.editor.text().len_chars();
-        self.find.len = self.last_len;
         self.mixed_endings = self.document().read_with_mixed_line_endings();
         self.widest = view::approx_max_width(self.editor.text(), self.editor.config.tab_width, 2_000);
         let _ = self.editor.take_line_edits();
@@ -391,10 +447,11 @@ impl EditorSession {
     pub fn set_language(&mut self, id: &str) {
         self.editor.document_mut().set_language(Some(id.to_string()));
         self.apply_language(id);
-        self.diagnose_at = Some(Instant::now());
     }
 
     fn apply_language(&mut self, id: &str) {
+        self.dismiss_popups();
+        self.diagnose_at = Some(Instant::now());
         let lang = self.languages.get(id).unwrap_or_else(|| self.languages.plain()).clone();
         self.language = lang.id.to_string();
         self.editor.set_rules(LanguageRules::from(&lang));
@@ -421,13 +478,15 @@ impl EditorSession {
         }
         match self.editor.document().prepare_save(overwrite) {
             Ok(job) => {
-                self.banner = None;
-                self.saving = Some(Job::spawn("editor-save", move || {
+                self.clear_banner();
+                let run = move || {
                     let result = job.run();
                     (job, result)
-                }));
+                };
+                let request = Request::Save { overwrite };
+                self.saving = Some(Running { request, job: Job::spawn("editor-save", run) });
             }
-            Err(e) => self.save_failed(e),
+            Err(e) => self.save_failed(e, Request::Save { overwrite }),
         }
     }
 
@@ -436,15 +495,17 @@ impl EditorSession {
         if self.saving.is_some() || self.saving_as.is_some() {
             return;
         }
+        let request = Request::SaveAs { via: via.clone(), location: location.into() };
         match self.editor.document().prepare_save_as(via, location) {
             Ok(job) => {
-                self.banner = None;
-                self.saving_as = Some(Job::spawn("editor-save", move || {
+                self.clear_banner();
+                let run = move || {
                     let result = job.run();
                     (job, result)
-                }));
+                };
+                self.saving_as = Some(Running { request, job: Job::spawn("editor-save", run) });
             }
-            Err(e) => self.save_failed(e),
+            Err(e) => self.save_failed(e, request),
         }
     }
 
@@ -459,11 +520,19 @@ impl EditorSession {
         }
     }
 
-    fn save_failed(&mut self, e: SaveError) {
+    fn save_failed(&mut self, e: SaveError, request: Request) {
         let (code, detail, actions): (_, _, Vec<&'static str>) = match &e {
             SaveError::NeedsLocation => {
                 self.event(SessionEvent::SaveAsRequested);
                 return;
+            }
+            // Another document is shown by now, or this one was read again: there is nothing to say about it.
+            SaveError::Superseded => {
+                self.stay_open();
+                return;
+            }
+            SaveError::Conflict if matches!(request, Request::SaveAs { .. }) => {
+                ("conflict", String::new(), vec!["retry", "save-as"])
             }
             SaveError::Conflict => ("conflict", String::new(), vec!["overwrite", "reload", "save-as"]),
             SaveError::ReadOnly(_) => ("save-read-only", String::new(), vec!["save-as"]),
@@ -471,13 +540,16 @@ impl EditorSession {
             SaveError::Provider(p) => (provider_code(p), provider_detail(p), vec!["retry", "save-as"]),
         };
         self.stay_open();
-        self.say(Banner { code, detail, actions, level: 2 });
+        self.say_about(Banner { code, detail, actions, level: 2 }, request);
     }
 
     fn saved(&mut self) {
         self.editor.refresh_dirty();
-        self.recover_at = None;
         self.drop_recovery();
+        if self.recovery.is_some() && self.document().is_dirty() {
+            // Typed on while it was being saved: that is kept in its turn.
+            self.recover_at = Some(Instant::now() + RECOVER_AFTER);
+        }
         // The name may be another now, and with it the language.
         if self.document().language().is_none() {
             let path = self.document().location().unwrap_or_else(|| self.document().name());
@@ -486,8 +558,8 @@ impl EditorSession {
                 self.apply_language(id);
             }
         }
-        self.event(SessionEvent::Saved);
         self.after();
+        self.event(SessionEvent::Saved);
         if std::mem::take(&mut self.close_after_save) {
             // Typed on while it was being saved: ask again rather than lose that.
             self.request_close();
@@ -515,20 +587,30 @@ impl EditorSession {
         self.load(provider, options, true);
     }
 
+    /// Reads the document again if nothing is lost by it, otherwise asks first.
+    pub(crate) fn ask_reopen(&mut self, encoding: Option<Encoding>) {
+        if self.document().is_dirty() {
+            let actions = vec!["reload"];
+            let b = Banner { code: "reload-dirty", detail: String::new(), actions, level: 1 };
+            self.say_about(b, Request::ReadAgain(encoding));
+        } else {
+            self.reopen(encoding);
+        }
+    }
+
     /// Asks the provider whether the document changed where it is kept: done when the keyboard comes back.
     pub fn check_external(&mut self) {
         let busy = self.checking.is_some() || self.busy() || self.follow;
         let doc = self.editor.document();
         let Some(p) = doc.provider().filter(|p| !busy && p.capabilities().detect_changes) else { return };
-        let (p, token, dirty) = (p.clone(), doc.version_token().cloned(), doc.is_dirty());
+        let (p, token, epoch) = (p.clone(), doc.version_token().cloned(), doc.epoch());
+        // Without a version there is nothing to compare with.
+        if token.is_none() {
+            return;
+        }
         self.checking = Some(Job::spawn("editor-check", move || {
-            use shellglow_editor::provider::ExternalChange as E;
-            Ok(match p.check_external_changes(token.as_ref())? {
-                E::Unchanged => ExternalStatus::Unchanged,
-                E::Deleted => ExternalStatus::Deleted,
-                E::Modified(_) if dirty => ExternalStatus::ChangedWhileDirty,
-                E::Modified(_) => ExternalStatus::ChangedClean,
-            })
+            let found = p.check_external_changes(token.as_ref());
+            Checked { epoch, token, found }
         }));
     }
 
@@ -536,9 +618,10 @@ impl EditorSession {
     /// cursor is there. Needs a document without unsaved changes; it is read-only from then on.
     pub fn set_follow(&mut self, on: bool) {
         if self.loading.is_some() {
-            self.follow_next = on;
+            self.follow_next = Some(on);
             return;
         }
+        self.following = None;
         let can = self.document().provider().is_some_and(|p| p.capabilities().follow);
         self.follow = on && can && !self.document().is_dirty();
         self.follow_at = Instant::now();
@@ -557,7 +640,10 @@ impl EditorSession {
     /// otherwise asks first.
     pub fn request_close(&mut self) {
         match self.document().close_check() {
-            CloseCheck::Clean => self.event(SessionEvent::CloseRequested),
+            CloseCheck::Clean => {
+                self.drop_recovery();
+                self.event(SessionEvent::CloseRequested);
+            }
             CloseCheck::Unsaved => self.closing = true,
         }
     }
@@ -591,10 +677,6 @@ impl EditorSession {
 
     // ---- recovery ----
 
-    fn recovery_key(&self) -> String {
-        self.document().location().unwrap_or_else(|| self.document().name()).to_string()
-    }
-
     fn keep_recovery(&mut self) {
         let doc = self.editor.document();
         let Some(store) = self.recovery.clone() else { return };
@@ -602,18 +684,22 @@ impl EditorSession {
             return;
         }
         let (name, snap, sens) = (doc.name().to_string(), doc.snapshot(), doc.sensitivity());
-        let key = self.recovery_key();
+        let location = doc.location().map(str::to_string);
         self.recovered = true;
+        // Its place in line is taken here: a copy that is late never comes after a newer one, or a discard.
+        let ticket = store.ticket(&self.recovery_key);
         let _ = std::thread::Builder::new().name("editor-recovery".into()).spawn(move || {
-            let _ = store.keep(&key, &name, &snap, sens);
+            let _ = store.keep(&ticket, location.as_deref(), &name, &snap, sens);
         });
     }
 
+    /// Nothing is unsaved any more, or the person let it go: no copy stays, and none is on its way.
     fn drop_recovery(&mut self) {
+        self.recover_at = None;
         if std::mem::take(&mut self.recovered)
             && let Some(store) = &self.recovery
         {
-            let _ = store.discard(&self.recovery_key());
+            let _ = store.discard(&self.recovery_key);
         }
     }
 
@@ -622,11 +708,24 @@ impl EditorSession {
     pub(crate) fn say(&mut self, b: Banner) {
         self.banner = Some(b);
         self.banner_until = None;
+        self.failed = None;
+    }
+
+    /// Says something that went wrong with a request, or waits for a yes to it.
+    fn say_about(&mut self, b: Banner, request: Request) {
+        self.say(b);
+        self.failed = Some(request);
+    }
+
+    pub(crate) fn clear_banner(&mut self) -> bool {
+        self.banner_until = None;
+        self.failed = None;
+        self.banner.take().is_some()
     }
 
     /// Something worth saying once; it goes by itself.
     pub(crate) fn note(&mut self, code: &'static str, detail: String, level: i32) {
-        self.banner = Some(Banner { code, detail, actions: Vec::new(), level });
+        self.say(Banner { code, detail, actions: Vec::new(), level });
         self.banner_until = Some(Instant::now() + NOTE_FOR);
     }
 
@@ -636,18 +735,28 @@ impl EditorSession {
 
     /// One of the banner's actions, or `dismiss`.
     pub fn answer_banner(&mut self, action: &str) {
-        let source = self.source.clone();
-        let opened = self.document().provider().is_some() || self.document().is_dirty();
-        self.banner = None;
-        match (action, source) {
-            ("retry", Some((p, o))) if !opened => self.load(p, o, false),
-            ("retry", _) => self.save(false),
+        let failed = self.failed.take();
+        let warned = self.banner.as_ref().is_some_and(|b| matches!(b.code, "reload-dirty" | "changed-dirty"));
+        self.clear_banner();
+        match (action, failed) {
+            ("retry", Some(Request::Open { provider, options, keep_place })) => {
+                self.load(provider, options, keep_place);
+            }
+            ("retry", Some(Request::Save { overwrite })) => self.save(overwrite),
+            ("retry", Some(Request::SaveAs { via, location })) => self.save_as(via, &location),
             ("overwrite" | "save", _) => self.save(true),
-            ("reload", _) => self.reload(),
+            // Something may have been typed since it was asked: only who was told so drops that.
+            ("reload", Some(Request::ReadAgain(encoding))) => self.reopen(encoding),
+            ("reload", _) if warned => self.reload(),
+            ("reload", _) => self.ask_reopen(Some(self.document().format().encoding)),
             ("save-as", _) => self.event(SessionEvent::SaveAsRequested),
             ("encoding", _) => self.open_pick(ids::ENCODING),
-            ("hex", Some((p, _))) => self.event(SessionEvent::HexRequested(p)),
-            ("as-text", Some((p, o))) => self.load(p, OpenOptions { force_text: true, ..o }, false),
+            ("hex", Some(Request::Open { provider, .. })) => {
+                self.event(SessionEvent::HexRequested(provider));
+            }
+            ("as-text", Some(Request::Open { provider, options, .. })) => {
+                self.load(provider, OpenOptions { force_text: true, ..options }, false);
+            }
             _ => {}
         }
     }
@@ -672,6 +781,8 @@ impl EditorSession {
         self.vp.rows = ((self.size.1 / m.cell_h as f32).floor() as usize).max(1);
         self.vp.cols = ((self.size.0 / m.cell_w as f32).floor() as usize).saturating_sub(gutter).max(1);
         self.editor.set_page_rows(self.vp.rows);
+        // Another width or height can leave the top on a row that isn't there any more.
+        view::settle(&self.editor, &mut self.vp);
     }
 
     fn apply_font(&mut self) {
@@ -698,9 +809,36 @@ impl EditorSession {
         }
         self.focused = on;
         if !on {
-            self.completion = None;
-            self.signature = None;
+            self.dismiss_completion();
+            self.dismiss_signature();
         }
+    }
+
+    // What was asked for and isn't here yet goes too: dismissed, it must not come back by itself.
+    pub(crate) fn dismiss_completion(&mut self) -> bool {
+        self.quick.forget(Ask::Complete);
+        self.completion.take().is_some()
+    }
+
+    pub(crate) fn dismiss_signature(&mut self) -> bool {
+        self.quick.forget(Ask::Signature);
+        self.signature.take().is_some()
+    }
+
+    pub(crate) fn dismiss_hover(&mut self) {
+        self.forget_hover();
+        self.hover = None;
+    }
+
+    /// What is shown may stay; an answer still on its way isn't for this place.
+    pub(crate) fn forget_hover(&mut self) {
+        self.quick.forget(Ask::Hover);
+    }
+
+    fn dismiss_popups(&mut self) {
+        self.dismiss_completion();
+        self.dismiss_signature();
+        self.dismiss_hover();
     }
 
     /// The rows in view and the one cut off at the bottom.
@@ -762,6 +900,7 @@ impl EditorSession {
     /// After anything that may have changed the text or the cursors.
     pub(crate) fn after(&mut self) {
         let edits = self.editor.take_line_edits();
+        self.follow_edits(&edits);
         if edits.len() > 2_000 || edits.iter().any(|e| e.removed > usize::MAX / 4) {
             self.highlighter.reset();
         } else {
@@ -785,31 +924,41 @@ impl EditorSession {
         if moved {
             let head = self.editor.selection().primary().head;
             view::reveal(&self.editor, &mut self.vp, head);
-            self.hover = None;
+            self.dismiss_hover();
             self.find.cursor_moved(self.editor.selection().primary().span());
         }
     }
 
+    /// Moves what belongs to a part of the text along with it, until it is looked for again.
+    fn follow_edits(&mut self, edits: &[LineEdit]) {
+        if edits.is_empty() {
+            return;
+        }
+        self.find.follow(edits);
+        if self.diagnostics.is_empty() {
+            return;
+        }
+        let problems = Rc::make_mut(&mut self.diagnostics);
+        if edits.len().saturating_mul(problems.len()) > MOST_MOVES {
+            problems.clear();
+        }
+        problems.retain_mut(|d| {
+            let kept = edits.iter().try_fold(d.range.clone(), |r, e| e.chars.keep(&r));
+            if let Some(r) = &kept {
+                d.range = r.clone();
+            }
+            kept.is_some()
+        });
+        self.panel.problems.set(self.diagnostics.to_vec());
+    }
+
     fn text_changed(&mut self) {
         let now = Instant::now();
-        // Problems stay on their text until they are looked for again.
-        let len = self.editor.text().len_chars();
-        let delta = len as isize - self.last_len as isize;
-        self.last_len = len;
-        if !self.diagnostics.is_empty() {
-            let head = self.editor.selection().primary().head;
-            let from = if delta > 0 { head.saturating_sub(delta.unsigned_abs()) } else { head };
-            let shift = |p: usize| {
-                let moved = if p > from { p.saturating_add_signed(delta).max(from) } else { p };
-                moved.min(len)
-            };
-            for d in Rc::make_mut(&mut self.diagnostics) {
-                d.range = shift(d.range.start)..shift(d.range.end);
-            }
-            self.panel.problems.set(self.diagnostics.to_vec());
-        }
         self.diagnose_at = Some(now + DIAGNOSE_AFTER);
-        if self.recovery.is_some() && self.document().is_dirty() {
+        if !self.document().is_dirty() {
+            // Undone back to what is stored.
+            self.drop_recovery();
+        } else if self.recovery.is_some() {
             self.recover_at = Some(now + RECOVER_AFTER);
         }
         self.refresh_find();
@@ -856,80 +1005,88 @@ impl EditorSession {
             self.keep_recovery();
         }
         if self.banner_until.is_some_and(|t| t <= now) {
-            self.banner_until = None;
-            self.banner = None;
-            changed = true;
+            changed |= self.clear_banner();
         }
         changed | self.pump_pointer(now)
     }
 
     fn pump_documents(&mut self, _now: Instant) -> bool {
         let mut changed = false;
-        if let Some((done, keep)) = self.loading.as_ref().and_then(|(j, k)| j.poll().map(|d| (d, *k))) {
-            self.loading = None;
+        if let Some(done) = self.loading.as_ref().and_then(|(j, _)| j.poll())
+            && let Some((_, request)) = self.loading.take()
+        {
             changed = true;
             match done {
-                Some(Ok(doc)) => self.loaded(doc, keep),
-                Some(Err(e)) => self.open_failed(e),
+                Some(Ok(doc)) => self.loaded(doc, request),
+                Some(Err(e)) => self.open_failed(e, request),
                 None => {
-                    let actions = vec!["retry"];
-                    self.say(Banner { code: "failed", detail: String::new(), actions, level: 2 });
+                    self.follow_next = None;
+                    self.say_about(lost(), request);
                 }
             }
         }
-        if let Some(done) = self.saving.as_ref().and_then(Job::poll) {
-            self.saving = None;
+        if let Some(done) = self.saving.as_ref().and_then(|r| r.job.poll())
+            && let Some(Running { request, .. }) = self.saving.take()
+        {
             changed = true;
-            if let Some((job, result)) = done {
-                match self.editor.document_mut().finish_save(&job, result) {
-                    Ok(()) => self.saved(),
-                    Err(e) => self.save_failed(e),
-                }
+            match done.map(|(job, result)| self.editor.document_mut().finish_save(&job, result)) {
+                Some(Ok(())) => self.saved(),
+                Some(Err(e)) => self.save_failed(e, request),
+                None => self.save_lost(request),
             }
         }
-        if let Some(done) = self.saving_as.as_ref().and_then(Job::poll) {
-            self.saving_as = None;
+        if let Some(done) = self.saving_as.as_ref().and_then(|r| r.job.poll())
+            && let Some(Running { request, .. }) = self.saving_as.take()
+        {
             changed = true;
-            if let Some((job, result)) = done {
-                let old = self.recovery_key();
-                match self.editor.document_mut().finish_save_as(&job, result) {
-                    Ok(()) => {
-                        if let Some(store) = self.recovery.as_ref().filter(|_| self.recovered) {
-                            let _ = store.discard(&old);
-                        }
-                        self.source = self.document().provider().map(|p| (p.clone(), OpenOptions::default()));
-                        self.saved();
-                    }
-                    Err(e) => self.save_failed(e),
+            match done.map(|(job, result)| self.editor.document_mut().finish_save_as(&job, result)) {
+                Some(Ok(())) => {
+                    self.source = self.document().provider().map(|p| (p.clone(), OpenOptions::default()));
+                    self.saved();
                 }
+                Some(Err(e)) => self.save_failed(e, request),
+                None => self.save_lost(request),
             }
         }
         if let Some(done) = self.checking.as_ref().and_then(Job::poll) {
             self.checking = None;
-            let say = match done {
-                Some(Ok(ExternalStatus::ChangedClean)) => Some(("changed", vec!["reload"])),
-                Some(Ok(ExternalStatus::ChangedWhileDirty)) => {
-                    Some(("changed-dirty", vec!["reload", "save-as"]))
-                }
-                Some(Ok(ExternalStatus::Deleted)) => Some(("deleted", vec!["save", "save-as"])),
-                _ => None,
-            };
-            if let Some((code, actions)) = say {
-                self.say(Banner { code, detail: String::new(), actions, level: 1 });
-                changed = true;
-            }
+            changed |= done.is_some_and(|c| self.checked(c));
         }
         changed
     }
 
+    /// The thread that saved ended without a word. A close that waited for it doesn't happen.
+    fn save_lost(&mut self, request: Request) {
+        self.stay_open();
+        self.say_about(lost(), request);
+    }
+
+    /// Says what was found of the stored document, if it is still the one shown.
+    fn checked(&mut self, c: Checked) -> bool {
+        let doc = self.document();
+        if c.epoch != doc.epoch() || c.token.as_ref() != doc.version_token() || self.busy() {
+            return false;
+        }
+        let (code, actions) = match c.found {
+            Ok(ExternalChange::Modified(_)) if doc.is_dirty() => ("changed-dirty", vec!["reload", "save-as"]),
+            Ok(ExternalChange::Modified(_)) => ("changed", vec!["reload"]),
+            Ok(ExternalChange::Deleted) => ("deleted", vec!["save", "save-as"]),
+            Ok(ExternalChange::Unchanged) | Err(_) => return false,
+        };
+        self.say(Banner { code, detail: String::new(), actions, level: 1 });
+        true
+    }
+
     fn pump_follow(&mut self, now: Instant) -> bool {
         let mut changed = false;
-        if let Some(done) = self.following.as_ref().and_then(Job::poll) {
+        if let Some((done, epoch)) = self.following.as_ref().and_then(|(j, e)| j.poll().map(|d| (d, *e))) {
             self.following = None;
             self.follow_at = now + FOLLOW_EVERY;
             match done {
-                Some(Ok(Followed::More(bytes, token))) if !bytes.is_empty() && self.follow => {
-                    self.appended(&bytes, token, now);
+                // Stopped meanwhile, or the document was read again.
+                _ if !self.follow || epoch != self.document().epoch() => {}
+                Some(Ok(Followed::More(from, more))) if !more.bytes.is_empty() => {
+                    self.appended(from, more, now);
                     changed = true;
                 }
                 Some(Ok(Followed::Restarted)) => self.reload(),
@@ -945,27 +1102,32 @@ impl EditorSession {
         if self.follow && self.following.is_none() && self.loading.is_none() && self.follow_at <= now {
             let doc = self.editor.document();
             let Some(p) = doc.provider().cloned() else { return changed };
-            let from = doc.loaded_len();
-            self.following = Some(Job::spawn("editor-follow", move || {
+            let (from, epoch) = (doc.loaded_len(), doc.epoch());
+            let job = Job::spawn("editor-follow", move || {
                 if p.metadata()?.size.is_some_and(|s| s < from) {
                     return Ok(Followed::Restarted);
                 }
-                let bytes = p.read_appended(from, FOLLOW_STEP)?;
-                Ok(Followed::More(bytes, p.version_token().ok().flatten()))
-            }));
+                Ok(Followed::More(from, p.read_appended(from, FOLLOW_STEP)?))
+            });
+            self.following = Some((job, epoch));
         }
         changed
     }
 
-    fn appended(&mut self, bytes: &[u8], token: Option<VersionToken>, now: Instant) {
+    fn appended(&mut self, from: u64, more: Appended, now: Instant) {
         let at_end = self.editor.selection().primary().head == self.editor.text().len_chars();
-        if bytes.len() == FOLLOW_STEP {
+        if more.bytes.len() == FOLLOW_STEP {
             self.follow_at = now;
         }
         let last = self.editor.text().len_lines().saturating_sub(1);
-        let added = self.editor.document_mut().take_appended(bytes, token);
+        let before = self.document().version();
+        let added = self.editor.document_mut().take_appended(from, more);
+        let version = self.document().version();
+        if version == before {
+            return;
+        }
         self.highlighter.edited(last, 1, added + 1);
-        self.last_len = self.editor.text().len_chars();
+        self.event(SessionEvent::TextChanged(version));
         self.refresh_find();
         if at_end {
             self.editor.move_cursors(Movement::DocEnd, false);
@@ -977,8 +1139,10 @@ impl EditorSession {
         }
     }
 
-    fn loaded(&mut self, doc: Document, keep_place: bool) {
+    fn loaded(&mut self, doc: Document, request: Request) {
+        let Request::Open { provider, options, keep_place } = request else { return };
         if keep_place {
+            self.drop_recovery();
             // The same document again: the cursor, the view and a chosen language stay.
             let language = self.document().language().map(str::to_string);
             let head = self.editor.selection().primary().head;
@@ -988,42 +1152,54 @@ impl EditorSession {
             self.editor.set_selection(Selection::point(head));
             self.document_arrived();
             view::scroll_to_line(&self.editor, &mut self.vp, top);
-            if self.follow {
+            self.following = None;
+            let follow = self.follow_next.take().unwrap_or(self.follow);
+            if follow != self.follow {
+                self.set_follow(follow);
+            } else if follow {
                 self.editor.document_mut().set_read_only(true);
             }
         } else {
             self.set_document(doc);
         }
+        self.source = Some((provider, options));
         self.event(SessionEvent::Opened);
     }
 
-    fn open_failed(&mut self, e: OpenError) {
+    fn open_failed(&mut self, e: OpenError, request: Request) {
+        // What was asked of the document that didn't come; of the one still here, it holds.
+        if let (Some(on), Request::Open { keep_place: true, .. }) = (self.follow_next.take(), &request) {
+            self.set_follow(on);
+        }
         let (code, detail, actions, level): (_, _, Vec<&'static str>, _) = match e {
             OpenError::Binary { .. } => ("binary", String::new(), vec!["hex", "as-text"], 1),
             OpenError::TooLarge { size } => ("too-large", crate::view_model::size_text(size), vec!["hex"], 1),
             OpenError::Decode { preview, .. } => {
                 self.set_document(*preview);
+                if let Request::Open { provider, options, .. } = &request {
+                    self.source = Some((provider.clone(), options.clone()));
+                }
                 ("decode", String::new(), vec!["encoding", "hex"], 1)
             }
             OpenError::Provider(p) => (provider_code(&p), provider_detail(&p), vec!["retry"], 2),
         };
-        self.say(Banner { code, detail, actions, level });
+        self.say_about(Banner { code, detail, actions, level }, request);
     }
 
     // ---- language services ----
 
     pub(crate) fn ask(&mut self, ask: Ask, pos: usize) {
         let q = Question {
-            ask,
             text: self.editor.text().clone(),
             language: self.language.clone(),
             uri: self.document().location().map(str::to_string),
             version: self.document().version(),
+            epoch: self.document().epoch(),
             pos,
         };
         match ask {
-            Ask::Diagnostics | Ask::Format => self.slow.ask(q),
-            _ => self.quick.ask(q),
+            Ask::Diagnostics | Ask::Format => self.slow.ask(ask, q),
+            _ => self.quick.ask(ask, q),
         }
     }
 
@@ -1043,7 +1219,8 @@ impl EditorSession {
         }
         let mut changed = false;
         while let Some(r) = self.quick.poll().or_else(|| self.slow.poll()) {
-            if r.version != self.document().version() {
+            let here = (self.document().epoch(), self.document().version(), self.language.as_str());
+            if (r.epoch, r.version, r.language.as_str()) != here {
                 continue;
             }
             changed = true;
@@ -1056,7 +1233,8 @@ impl EditorSession {
                 Answer::Signature(s) if r.pos == head => self.signature = s,
                 Answer::Hover(Some(h)) => {
                     let at = h.range.as_ref().map_or(r.pos, |g| g.start);
-                    self.hover = Some((h, at));
+                    let text = h.contents;
+                    self.hover = Some(HoverBox { lines: vec![Saying { text, ..Saying::default() }], at });
                 }
                 Answer::Definition(places) => match places.into_iter().next() {
                     Some(p) if p.uri.is_none() || p.uri.as_deref() == self.document().location() => {
@@ -1084,15 +1262,31 @@ impl EditorSession {
         self.diagnostics = Rc::new(self.panel.problems.all().to_vec());
     }
 
+    /// A problem as the window says it. The editor's own ones have codes; a provider's come in its words.
+    pub(crate) fn saying(&self, d: &Diagnostic) -> Saying {
+        let code = match d.code.as_deref() {
+            Some("unmatched-bracket") => "unmatched-bracket",
+            Some("unclosed-bracket") => "unclosed-bracket",
+            _ => "",
+        };
+        let arg = if code.is_empty() {
+            String::new()
+        } else {
+            let len = self.document().text().len_chars();
+            self.document().text().slice_string(d.range.start.min(len)..d.range.end.min(len))
+        };
+        Saying { code, arg, text: d.message.clone() }
+    }
+
     pub(crate) fn show_hover(&mut self, pos: usize) {
-        let here: Vec<&str> = self
+        let here: Vec<Saying> = self
             .diagnostics
             .iter()
             .filter(|d| d.range.start <= pos && pos < d.range.end.max(d.range.start + 1))
-            .map(|d| d.message.as_str())
+            .map(|d| self.saying(d))
             .collect();
         if !here.is_empty() {
-            self.hover = Some((Hover { contents: here.join("\n"), range: None }, pos));
+            self.hover = Some(HoverBox { lines: here, at: pos });
         } else if self.services.has_hover(&self.language) {
             self.ask(Ask::Hover, pos);
         }
@@ -1108,10 +1302,11 @@ impl EditorSession {
 
     fn go_to_problem(&mut self, forward: bool) {
         let from = self.editor.selection().primary().start();
-        if let Some(d) = self.panel.problems.next_from(from, forward).cloned() {
+        if let Some(d) = self.panel.problems.go(from, forward).cloned() {
             let at = d.range.start;
+            let said = self.saying(&d);
             self.select(d.range);
-            self.hover = Some((Hover { contents: d.message, range: None }, at));
+            self.hover = Some(HoverBox { lines: vec![said], at });
         }
     }
 
@@ -1140,6 +1335,7 @@ impl EditorSession {
     /// Puts a completion in: item `i` of the list, or the selected one.
     pub fn accept_completion(&mut self, i: Option<usize>) {
         let Some(list) = self.completion.take() else { return };
+        self.dismiss_completion();
         let Some(item) = list.items.get(i.unwrap_or(list.selected)) else { return };
         let head = self.editor.selection().primary().head;
         let range = list.replaces(item, head);
@@ -1166,7 +1362,7 @@ impl EditorSession {
         if self.actions.get(id).is_none() || !self.actions.is_enabled(id, &self.action_state()) {
             return false;
         }
-        self.completion = None;
+        self.dismiss_completion();
         let zoom = self.editor.config.zoom;
         if run_editing(&mut self.editor, id).is_some() {
             if (self.editor.config.zoom - zoom).abs() > f32::EPSILON {
@@ -1181,22 +1377,21 @@ impl EditorSession {
             ids::OPEN => self.event(SessionEvent::OpenRequested),
             ids::SAVE => self.save(false),
             ids::SAVE_AS => self.event(SessionEvent::SaveAsRequested),
-            ids::RELOAD if self.document().is_dirty() => {
-                let actions = vec!["reload"];
-                self.say(Banner { code: "reload-dirty", detail: String::new(), actions, level: 1 });
-            }
-            ids::RELOAD => self.reload(),
+            ids::RELOAD => self.ask_reopen(Some(self.document().format().encoding)),
             ids::CLOSE => self.request_close(),
             ids::COPY => {
                 if let Some(t) = self.editor.copy() {
-                    self.clipboard.set(&t);
+                    self.set_clipboard(&t);
                 }
             }
             ids::CUT => {
-                if let Some(t) = self.editor.cut() {
-                    self.clipboard.set(&t);
+                // Only what is safely copied is taken out.
+                if let Some(t) = self.editor.copy()
+                    && self.set_clipboard(&t)
+                {
+                    self.editor.cut();
+                    self.after();
                 }
-                self.after();
             }
             ids::PASTE => {
                 if let Some(t) = self.clipboard.get().filter(|t| !t.is_empty()) {
@@ -1223,9 +1418,21 @@ impl EditorSession {
         true
     }
 
-    pub(crate) fn set_clipboard(&mut self, text: &str) {
-        self.clipboard.set(text);
+    /// Copies a text, or says that it couldn't be.
+    pub(crate) fn set_clipboard(&mut self, text: &str) -> bool {
+        match self.clipboard.set(text) {
+            Ok(()) => true,
+            Err(e) => {
+                self.note("not-copied", e.0, 2);
+                false
+            }
+        }
     }
+}
+
+/// A thread ended without an answer.
+fn lost() -> Banner {
+    Banner { code: "failed", detail: String::new(), actions: vec!["retry"], level: 2 }
 }
 
 /// A provider's failure as a code the window has words for.

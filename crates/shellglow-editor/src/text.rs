@@ -376,17 +376,31 @@ impl Text {
     /// The position on a line drawn at or just before the cell `col`, never inside a grapheme.
     pub fn pos_at_display_col(&self, line: usize, col: usize, tab: usize) -> usize {
         let start = self.line_start(line);
-        let mut cell = 0;
-        let mut chars = 0;
-        for g in graphemes(self.line(line)) {
-            let w = if g.starts_with('\t') { tab_width(cell, tab) } else { grapheme_width(&g) };
-            if cell + w > col {
-                return start + chars;
+        let whole = self.line(line);
+        let len = whole.len_chars();
+        // A piece of the line at a time: the cell asked for is usually near its start, whatever its length.
+        let (mut done, mut cell) = (0, 0);
+        let mut piece = col.saturating_add(2).saturating_mul(2).max(64);
+        while done < len {
+            let end = done.saturating_add(piece).min(len);
+            let mut chars = done;
+            for g in graphemes(whole.slice(done..end)) {
+                let n = g.chars().count();
+                // The last of the piece may go on in the next one.
+                if chars + n == end && end < len && chars > done {
+                    break;
+                }
+                let w = if g.starts_with('\t') { tab_width(cell, tab) } else { grapheme_width(&g) };
+                if cell + w > col {
+                    return start + chars;
+                }
+                cell += w;
+                chars += n;
             }
-            cell += w;
-            chars += g.chars().count();
+            done = chars;
+            piece = piece.saturating_mul(2);
         }
-        start + chars
+        start + done
     }
 }
 

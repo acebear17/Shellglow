@@ -12,6 +12,24 @@ import { EditorColors } from "@shellglow-editor/colors.slint";
 
 export { Theme, Look, EditorApi, DiffApi, HexApi, EditorColors }
 
+// What the demo itself says, from the codes its Rust side gives. An application's own actions and messages are
+// put into words this way, so they can be translated with the rest.
+export global DemoWords {
+    pure public function say(code: string, d: string) -> string {
+        code == "run" ? @tr("Run") : code == "run-tip" ? @tr("Run (only pretends to)") : code == "stop" ? @tr("Stop")
+        : code == "compare" ? @tr("Compare with what is saved") : code == "elsewhere" ? @tr("Change it on the server")
+        : code == "untitled" ? @tr("untitled")
+        : code == "old" ? @tr("{}, old", d) : code == "new" ? @tr("{}, new", d) : code == "saved" ? @tr("{}, saved", d)
+        : code == "no-scripts" ? @tr("The demo has nothing to run scripts with. This is what output looks like:")
+        : code == "lines-read" ? @tr("{} lines read", d) : code == "not-there" ? @tr("{}: not there, trying again", d)
+        : code == "running" ? @tr("Running…") : code == "stopped" ? @tr("Stopped")
+        : code == "not-compared" ? @tr("What is saved could not be read, so there is nothing to compare with. {}", d)
+        : code == "left-to-do" ? @tr("Something left to do") : code == "deprecated" ? @tr("readall is deprecated: use read")
+        : code == "not-allowed" ? @tr("goto isn't allowed here")
+        : code
+    }
+}
+
 // What a tab shows: 0 an editor, 1 a comparison, 2 bytes, and which of those.
 export struct DemoTab { title: string, kind: int, index: int }
 

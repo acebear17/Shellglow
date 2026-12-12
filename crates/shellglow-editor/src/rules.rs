@@ -14,6 +14,10 @@ pub struct LanguageRules {
     pub indent_after: Vec<String>,
     /// A line starting with one of these goes back one level when typed.
     pub dedent_words: Vec<String>,
+    /// What text in quotes is in: a comment sign inside is no comment.
+    pub quotes: Vec<char>,
+    /// A comment starts the line or follows a space (`#` in shells).
+    pub comment_needs_space: bool,
 }
 
 impl Default for LanguageRules {
@@ -25,6 +29,8 @@ impl Default for LanguageRules {
             auto_close: vec![('(', ')'), ('[', ']'), ('{', '}'), ('"', '"'), ('\'', '\'')],
             indent_after: vec!["{".into(), "(".into(), "[".into()],
             dedent_words: vec!["}".into(), ")".into(), "]".into()],
+            quotes: vec!['"', '\''],
+            comment_needs_space: false,
         }
     }
 }
@@ -39,6 +45,8 @@ impl From<&crate::syntax::Language> for LanguageRules {
             auto_close: l.auto_close.to_vec(),
             indent_after: all(l.indent_after),
             dedent_words: all(l.dedent_words),
+            quotes: l.lexical.strings.iter().filter_map(|s| s.open.parse().ok()).collect(),
+            comment_needs_space: l.lexical.comment_needs_space,
         }
     }
 }
@@ -66,16 +74,38 @@ impl LanguageRules {
         self.auto_close.iter().any(|&(_, cl)| cl == c)
     }
 
+    /// Where the comment at the end of a line starts.
+    fn comment_start(&self, line: &str) -> Option<usize> {
+        let sign = self.line_comment.as_deref().filter(|s| !s.is_empty())?;
+        let mut past = 0;
+        let mut last = ' ';
+        for (i, c) in line.char_indices() {
+            let before = std::mem::replace(&mut last, c);
+            if i < past {
+                continue;
+            }
+            let rest = line.get(i..)?;
+            if rest.starts_with(sign) && (!self.comment_needs_space || before.is_whitespace()) {
+                return Some(i);
+            }
+            if self.quotes.contains(&c) {
+                // One that isn't closed is an apostrophe.
+                let mut escaped = true;
+                let close = rest.char_indices().find(|&(_, x)| {
+                    let here = x == c && !escaped;
+                    escaped = x == '\\' && !escaped;
+                    here
+                });
+                past = close.map_or(0, |(n, _)| i + n + 1);
+            }
+        }
+        None
+    }
+
     /// Whether a line (without its indentation) asks the next line to indent.
     pub fn indents_after(&self, line: &str) -> bool {
         let t = line.trim_end();
-        let t = match &self.line_comment {
-            Some(c) => match t.find(c.as_str()) {
-                Some(i) => t.get(..i).unwrap_or(t).trim_end(),
-                None => t,
-            },
-            None => t,
-        };
+        let t = t.get(..self.comment_start(t).unwrap_or(t.len())).unwrap_or(t).trim_end();
         if t.is_empty() {
             return false;
         }
@@ -99,5 +129,21 @@ impl LanguageRules {
                         .and_then(|r| r.chars().next())
                         .is_some_and(crate::text::is_word_char))
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_comment_sign_in_quotes_is_text() {
+        let r = LanguageRules::from(&crate::syntax::languages::PYTHON);
+        for line in [r##"if x == "#":"##, "if x: # why", r##"if x == "\"#": # it's"##, "if x == '#':"] {
+            assert!(r.indents_after(line), "{line}");
+        }
+        assert!(!r.indents_after("x = 1 # if:"));
+        let sh = LanguageRules::from(&crate::syntax::languages::BASH);
+        assert!(sh.indents_after("if [ $# -eq 0 ]; then"));
     }
 }

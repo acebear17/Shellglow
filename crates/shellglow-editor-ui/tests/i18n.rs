@@ -22,10 +22,19 @@ fn entries(file: &str) -> Vec<(String, String, Vec<String>)> {
             "msgid" if !out.is_empty() => out.last_mut().unwrap().1 = words.into(),
             k if k.starts_with("msgstr") && !out.is_empty() => out.last_mut().unwrap().2.push(words.into()),
             "" if at == "msgid" && !out.is_empty() => out.last_mut().unwrap().1.push_str(words),
+            "" if at == "msgstr" && !out.is_empty() => {
+                if let Some(t) = out.last_mut().unwrap().2.last_mut() {
+                    t.push_str(words);
+                }
+            }
             _ => {}
         }
         if !key.is_empty() {
-            at = if key == "msgid" { "msgid" } else { "other" };
+            at = match key {
+                "msgid" => "msgid",
+                k if k.starts_with("msgstr") => "msgstr",
+                _ => "other",
+            };
         }
     }
     out

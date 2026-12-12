@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Find and replace: the bar's state, and the searches it runs on their own threads.
 
-use crate::session::{EditorSession, PanelTab};
+use crate::session::{EditorSession, MOST_MOVES, PanelTab};
+use shellglow_editor::change::LineEdit;
 use shellglow_editor::search::{
-    CancelToken, ReplacePlan, SearchHistory, SearchJob, SearchOutcomeError, SearchQuery, SearchResults,
-    find_all, replacement_for,
+    CancelToken, ReplacePlan, SearchError, SearchHistory, SearchJob, SearchOutcomeError, SearchQuery,
+    SearchResults, escape, find_all, replacement_at,
 };
 use std::ops::Range;
 use std::rc::Rc;
@@ -14,6 +15,8 @@ use std::rc::Rc;
 pub const MATCH_LIMIT: usize = 200_000;
 /// The most replacements one Replace all makes. More than this it refuses, rather than doing some.
 pub const REPLACE_LIMIT: usize = 2_000_000;
+/// The longest match, in characters, whose replacement is shown before it is made.
+const PREVIEW_MOST: usize = 64 * 1024;
 /// Below this many bytes a search is quick enough to do at once, so highlights never lag behind typing.
 const AT_ONCE: usize = 128 * 1024;
 
@@ -28,18 +31,27 @@ pub(crate) struct FindBar {
     results: Rc<Vec<Range<usize>>>,
     pub truncated: bool,
     pub current: Option<usize>,
-    /// The pattern can't be read (a regular expression half typed), in the regex parser's words.
-    pub problem: Option<String>,
+    /// Why the pattern can't be used, as a code the window has words for, and the regex parser's own words.
+    pub problem: Option<(&'static str, String)>,
     job: Option<SearchJob<SearchResults>>,
-    replace_job: Option<(SearchJob<ReplacePlan>, u64)>,
+    replace_job: Option<ReplaceAll>,
     /// Go to a match as soon as they are known: the first from the cursor, the next or the one before.
     go: Option<Go>,
     pub history: SearchHistory,
     pub replace_history: SearchHistory,
-    /// The text's length when the matches were last looked for.
-    pub len: usize,
     /// Counts openings, so the window knows to put the keyboard in the field again.
     pub turn: i32,
+}
+
+/// A Replace all being worked out, with what it was started with: what is typed in the bar meanwhile isn't for it.
+struct ReplaceAll {
+    job: SearchJob<ReplacePlan>,
+    version: u64,
+    query: SearchQuery,
+    template: String,
+    within: Option<Range<usize>>,
+    /// The part of the text it was kept to is gone.
+    lost: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -77,6 +89,26 @@ impl FindBar {
         self.go = None;
     }
 
+    /// Moves the matches and the part searched along with edits, so what is listed stays on its text.
+    pub fn follow(&mut self, edits: &[LineEdit]) {
+        let kept = |r: &Range<usize>| edits.iter().try_fold(r.clone(), |r, e| e.chars.keep(&r));
+        self.within = self.within.take().and_then(|w| kept(&w));
+        if let Some(all) = &mut self.replace_job
+            && let Some(w) = &all.within
+        {
+            let moved = kept(w);
+            all.lost |= moved.is_none();
+            all.within = moved.or_else(|| all.within.take());
+        }
+        if self.results.is_empty() {
+            return;
+        }
+        let most = edits.len().saturating_mul(self.results.len()) > MOST_MOVES;
+        let moved = if most { Vec::new() } else { self.results.iter().filter_map(kept).collect() };
+        self.results = Rc::new(moved);
+        self.current = None;
+    }
+
     /// The current match is the one selected, if one is.
     pub fn cursor_moved(&mut self, selected: Range<usize>) {
         let i = self.results.partition_point(|m| m.start < selected.start);
@@ -92,7 +124,7 @@ impl EditorSession {
         if !r.is_empty() && r.len() <= 1_000 && t.line_of(r.start()) == t.line_of(r.end()) {
             self.find.query.pattern = if self.find.query.regex {
                 // As a pattern it has to match itself.
-                escape_regex(&t.slice_string(r.span()))
+                escape(&t.slice_string(r.span()))
             } else {
                 t.slice_string(r.span())
             };
@@ -170,9 +202,10 @@ impl EditorSession {
         f.go = go.or(f.go);
         f.problem = None;
         f.job = None;
+        // The matches of another pattern, or in another part, are nothing to go to or replace.
+        f.results = Rc::default();
+        f.current = None;
         if f.query.pattern.is_empty() {
-            f.results = Rc::default();
-            f.current = None;
             f.truncated = false;
             f.go = None;
             return;
@@ -191,22 +224,10 @@ impl EditorSession {
         }
     }
 
-    /// The text changed: matches are looked for again, without moving the cursor.
+    /// The text changed: matches are looked for again, without moving the cursor. While the bar is closed, those
+    /// listed only move along with their text.
     pub(crate) fn refresh_find(&mut self) {
-        let len = self.editor.text().len_chars();
-        let before = std::mem::replace(&mut self.find.len, len);
-        if let Some(w) = &mut self.find.within {
-            // Where the search is kept to grows and moves with the text.
-            let moved = |p: usize| (p + len).saturating_sub(before).min(len);
-            let typed_before = self.editor.selection().primary().head < w.start;
-            *w = if typed_before { moved(w.start)..moved(w.end) } else { w.start.min(len)..moved(w.end) };
-        }
         if self.find.open && !self.find.query.pattern.is_empty() {
-            if self.editor.text().len_bytes() > AT_ONCE {
-                // The old places are wrong until the new ones are known.
-                self.find.results = Rc::default();
-                self.find.current = None;
-            }
             self.start_find(None);
         }
     }
@@ -226,10 +247,10 @@ impl EditorSession {
                 f.results = Rc::default();
                 f.current = None;
                 f.go = None;
-                f.problem = Some(e.to_string());
+                f.problem = Some(problem(e));
             }
             Err(SearchOutcomeError::Cancelled) => {}
-            Err(SearchOutcomeError::Unavailable) => f.go = None,
+            Err(SearchOutcomeError::Unavailable | SearchOutcomeError::TooMuchText) => f.go = None,
         }
     }
 
@@ -286,8 +307,13 @@ impl EditorSession {
             return None;
         }
         let r = self.find.results.get(self.find.current?)?;
-        let matched = self.editor.text().slice_string(r.start..r.end.min(r.start + 2_000));
-        let new = replacement_for(&self.find.query, &matched, &self.find.replacement).ok()?;
+        if r.len() > PREVIEW_MOST {
+            return None;
+        }
+        // From the whole match where it stands, or it could show something else than what will be put in.
+        let text = self.editor.text();
+        let new = replacement_at(text, r.clone(), &self.find.query, &self.find.replacement).ok()?;
+        let matched = text.slice_string(r.start..r.end.min(r.start + 100));
         Some((one_line(&matched), one_line(&new)))
     }
 
@@ -297,8 +323,15 @@ impl EditorSession {
             self.find_step(true);
             return;
         };
-        let matched = self.editor.text().slice_string(r.clone());
-        let Ok(new) = replacement_for(&self.find.query, &matched, &self.find.replacement) else { return };
+        let made = replacement_at(self.editor.text(), r.clone(), &self.find.query, &self.find.replacement);
+        let new = match made {
+            Ok(new) => new,
+            Err(SearchOutcomeError::TooMuchText) => {
+                self.note("replace-too-long", String::new(), 1);
+                return;
+            }
+            Err(_) => return,
+        };
         self.find.replace_history.push(&self.find.replacement.clone());
         let end = r.start + new.chars().count();
         if self.editor.apply_edits(vec![(r, new)]) {
@@ -316,14 +349,20 @@ impl EditorSession {
         }
         self.find.history.push(&self.find.query.pattern.clone());
         self.find.replace_history.push(&self.find.replacement.clone());
+        let f = &self.find;
+        self.start_replace(f.query.clone(), f.replacement.clone(), f.within.clone());
+    }
+
+    fn start_replace(&mut self, query: SearchQuery, template: String, within: Option<Range<usize>>) {
         let job = SearchJob::spawn_replace(
             self.editor.text().rope().clone(),
-            self.find.query.clone(),
-            self.find.replacement.clone(),
-            self.find.within.clone(),
+            query.clone(),
+            template.clone(),
+            within.clone(),
             REPLACE_LIMIT,
         );
-        self.find.replace_job = Some((job, self.document().version()));
+        let version = self.document().version();
+        self.find.replace_job = Some(ReplaceAll { job, version, query, template, within, lost: false });
     }
 
     /// Stops a search or a Replace all that is still being worked out. Nothing was changed by it.
@@ -340,28 +379,32 @@ impl EditorSession {
             self.take_results(r);
             changed = true;
         }
-        let Some((r, version)) = self.find.replace_job.as_ref().and_then(|(j, v)| j.poll().map(|r| (r, *v)))
-        else {
-            return changed;
-        };
-        self.find.replace_job = None;
-        if version != self.document().version() {
-            // Typed on meanwhile: the plan is for another text.
-            self.replace_all();
+        let Some(r) = self.find.replace_job.as_ref().and_then(|a| a.job.poll()) else { return changed };
+        let Some(all) = self.find.replace_job.take() else { return changed };
+        if all.version != self.document().version() {
+            // Typed on meanwhile: the plan is for another text. The same is worked out again for this one.
+            if all.lost || self.editor.is_read_only() {
+                self.note("replace-stopped", String::new(), 1);
+            } else {
+                self.start_replace(all.query, all.template, all.within);
+            }
             return true;
         }
         match r {
             Ok(plan) if plan.truncated => self.note("replace-too-many", REPLACE_LIMIT.to_string(), 1),
             Ok(plan) => {
                 let n = plan.edits.len();
-                if n > 0 {
-                    self.editor.apply_edits(plan.edits);
-                    self.after();
+                // Refused, the document says why itself.
+                let done = n == 0 || self.editor.apply_edits(plan.edits);
+                self.after();
+                if done {
+                    self.note("replaced", n.to_string(), 0);
                 }
-                self.note("replaced", n.to_string(), 0);
             }
-            Err(SearchOutcomeError::Invalid(e)) => self.find.problem = Some(e.to_string()),
-            Err(_) => {}
+            Err(SearchOutcomeError::Invalid(e)) => self.find.problem = Some(problem(e)),
+            Err(SearchOutcomeError::TooMuchText) => self.note("replace-too-long", String::new(), 1),
+            Err(SearchOutcomeError::Unavailable) => self.note("replace-stopped", String::new(), 1),
+            Err(SearchOutcomeError::Cancelled) => {}
         }
         true
     }
@@ -375,16 +418,13 @@ impl EditorSession {
     }
 }
 
-/// A text as a pattern that matches exactly it.
-fn escape_regex(s: &str) -> String {
-    let mut out = String::with_capacity(s.len());
-    for c in s.chars() {
-        if "\\.+*?()|[]{}^$#&-~".contains(c) {
-            out.push('\\');
-        }
-        out.push(c);
+/// What is wrong with a pattern: a code, and the parser's own words.
+fn problem(e: SearchError) -> (&'static str, String) {
+    match e {
+        SearchError::InvalidPattern(why) => ("invalid", why),
+        SearchError::PatternTooLong => ("too-long", String::new()),
+        SearchError::PatternTooComplex => ("too-complex", String::new()),
     }
-    out
 }
 
 /// A short text on one line, for a preview.

@@ -4,7 +4,7 @@
 
 use crate::find::one_line;
 use crate::pick::PickItem;
-use crate::session::{Banner, EditorSession, PanelTab};
+use crate::session::{Banner, EditorSession, PanelTab, Saying};
 use shellglow_editor::actions::{ToolbarItem, ids};
 use shellglow_editor::document::ReadOnlyReason;
 use shellglow_editor::editor::Status;
@@ -86,7 +86,9 @@ pub struct FindView {
     pub more: bool,
     pub busy: bool,
     pub replacing_all: bool,
-    pub problem: String,
+    /// What is wrong with the pattern, as a code, and the parser's own words.
+    pub problem: &'static str,
+    pub problem_detail: String,
     /// The current match and what it would become.
     pub before: String,
     pub after: String,
@@ -132,7 +134,7 @@ pub struct SignatureView {
 pub struct HoverView {
     pub x: i32,
     pub y: i32,
-    pub text: String,
+    pub lines: Vec<Saying>,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -142,6 +144,8 @@ pub struct PanelView {
     pub lines: Vec<PanelLine>,
     /// Lines there are but that are not listed.
     pub more: i32,
+    /// There is output, listed or not.
+    pub has_output: bool,
     pub status: String,
     pub status_kind: i32,
     pub errors: bool,
@@ -155,6 +159,9 @@ pub struct PanelLine {
     /// Output: 0 normal, 1 error, 2 a note. Problems: 1 error, 2 warning, 3 information. Facts: 0.
     pub kind: i32,
     pub text: String,
+    /// When the window has words for it, what it is and what about; `text` is the same in English.
+    pub code: &'static str,
+    pub arg: String,
     /// A place (`12:5`), who found it, or a fact's code.
     pub detail: String,
     pub index: i32,
@@ -282,9 +289,10 @@ impl EditorSession {
             }),
             completion: self.completion_view(),
             signature: self.signature_view(),
-            hover: self.hover.as_ref().and_then(|(h, pos)| {
-                let (x, y) = self.place(*pos)?;
-                Some(HoverView { x, y, text: plain(&h.contents) })
+            hover: self.hover.as_ref().and_then(|h| {
+                let (x, y) = self.place(h.at)?;
+                let lines = h.lines.iter().map(|l| Saying { text: plain(&l.text), ..l.clone() }).collect();
+                Some(HoverView { x, y, lines })
             }),
             banner: self.banner.clone(),
             closing: self.closing,
@@ -311,7 +319,8 @@ impl EditorSession {
             more: f.truncated,
             busy: f.busy(),
             replacing_all: f.replacing_all(),
-            problem: f.problem.clone().unwrap_or_default(),
+            problem: f.problem.as_ref().map_or("", |p| p.0),
+            problem_detail: f.problem.as_ref().map(|p| p.1.clone()).unwrap_or_default(),
             before,
             after,
             turn: f.turn,
@@ -342,18 +351,27 @@ impl EditorSession {
         let help = self.signature.as_ref()?;
         let s = help.signatures.get(help.active_signature).or_else(|| help.signatures.first())?;
         let current = s.parameters.get(help.active_parameter);
-        let label = one_line(&s.label);
-        // The parameter's name inside the call, looked for after the opening bracket.
-        let open = label.find('(').map_or(0, |i| i + 1);
-        let found = current
-            .and_then(|p| label.get(open..)?.find(p.label.as_str()).map(|i| (open + i, p.label.len())))
-            .unwrap_or((label.len(), 0));
-        let (from, len) = found;
+        // Found in their order, after the opening bracket: one's name can be part of another's.
+        let mut from = s.label.find('(').map_or(0, |i| i + 1);
+        let mut now = (s.label.len(), s.label.len());
+        for (i, p) in s.parameters.iter().enumerate().take(help.active_parameter + 1) {
+            let Some(at) = s.label.get(from..).and_then(|rest| rest.find(p.label.as_str())) else { break };
+            let start = from + at;
+            from = start + p.label.len();
+            if i == help.active_parameter {
+                now = (start, from);
+            }
+        }
+        // In characters: the label is cut to one short line after.
+        let chars = |byte: usize| s.label.get(..byte).map_or(0, |t| t.chars().count());
+        let (from, to) = (chars(now.0), chars(now.1));
+        let label: Vec<char> = one_line(&s.label).chars().collect();
+        let part = |a: usize, b: usize| -> String { label.iter().skip(a).take(b - a).collect() };
         let doc = current.and_then(|p| p.documentation.as_deref()).or(s.documentation.as_deref());
         Some(SignatureView {
-            before: label.get(..from).unwrap_or_default().into(),
-            current: label.get(from..from + len).unwrap_or_default().into(),
-            after: label.get(from + len..).unwrap_or_default().into(),
+            before: part(0, from),
+            current: part(from, to),
+            after: part(to, usize::MAX),
             doc: doc.map(plain).unwrap_or_default(),
         })
     }
@@ -372,22 +390,26 @@ impl EditorSession {
                         OutputKind::Status => 2,
                     },
                     text: l.text.clone(),
-                    detail: String::new(),
                     index: int(i),
+                    ..PanelLine::default()
                 });
                 (lines.collect(), all)
             }
             PanelTab::Problems => {
                 let lines = p.problems.shown().take(PANEL_LINES).enumerate().map(|(i, d)| {
                     let at = t.to_line_col(d.range.start);
-                    let by = d.source.as_deref().map(|s| format!("{s} ")).unwrap_or_default();
+                    let said = self.saying(d);
+                    let by = d.source.as_deref().filter(|_| said.code.is_empty());
+                    let by = by.map(|s| format!("{s} ")).unwrap_or_default();
                     PanelLine {
                         kind: match d.severity {
                             Severity::Error => 1,
                             Severity::Warning => 2,
                             Severity::Information | Severity::Hint => 3,
                         },
-                        text: one_line(&d.message),
+                        text: one_line(&said.text),
+                        code: said.code,
+                        arg: said.arg,
                         detail: format!("{by}{}:{}", at.line + 1, at.col + 1),
                         index: int(i),
                     }
@@ -402,6 +424,7 @@ impl EditorSession {
                     text: r.preview.trim_start().replace('\t', " "),
                     detail: format!("{}:{}", r.line, r.column),
                     index: int(i),
+                    ..PanelLine::default()
                 });
                 (lines.collect(), found.len())
             }
@@ -421,6 +444,7 @@ impl EditorSession {
             },
             query: p.query.clone(),
             more: int(total.saturating_sub(lines.len())),
+            has_output: !p.output.is_empty() || p.status.is_some(),
             lines,
             status,
             status_kind: i32::from(kind == OutputKind::Error),

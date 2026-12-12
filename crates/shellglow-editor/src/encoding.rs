@@ -8,6 +8,7 @@
 
 use crate::text::{Break, Text};
 use std::fmt;
+use zeroize::Zeroize;
 
 /// The encodings a document can be read and written in.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
@@ -294,14 +295,24 @@ pub fn decode(bytes: &[u8], encoding: Option<Encoding>) -> Result<Decoded, Decod
         },
         Encoding::Utf16Le | Encoding::Utf16Be => {
             let start = if bom { 2 } else { 0 };
-            if body.len() % 2 != 0 {
-                return Err(DecodeError::Invalid { encoding, offset: start + body.len() - 1 });
-            }
             let units = body.as_chunks::<2>().0.iter().map(|p| match (encoding, p) {
                 (Encoding::Utf16Le, [a, b]) => u16::from_le_bytes([*a, *b]),
                 (_, [a, b]) => u16::from_be_bytes([*a, *b]),
             });
-            let mut s = String::with_capacity(body.len() / 2);
+            // Room for all of it from the start: text that moves leaves a copy behind.
+            let room = units
+                .clone()
+                .map(|u| {
+                    if u < 0x80 {
+                        1
+                    } else if u < 0x800 {
+                        2
+                    } else {
+                        3
+                    }
+                })
+                .sum();
+            let mut s = String::with_capacity(room);
             let mut unit = 0;
             for c in char::decode_utf16(units) {
                 match c {
@@ -309,20 +320,34 @@ pub fn decode(bytes: &[u8], encoding: Option<Encoding>) -> Result<Decoded, Decod
                         s.push(c);
                         unit += c.len_utf16();
                     }
-                    Err(_) => return Err(DecodeError::Invalid { encoding, offset: start + unit * 2 }),
+                    Err(_) => {
+                        s.zeroize();
+                        return Err(DecodeError::Invalid { encoding, offset: start + unit * 2 });
+                    }
                 }
+            }
+            if body.len() % 2 != 0 {
+                s.zeroize();
+                return Err(DecodeError::Invalid { encoding, offset: start + body.len() - 1 });
             }
             s
         }
-        Encoding::Latin1 => body.iter().map(|&b| char::from(b)).collect(),
+        Encoding::Latin1 => {
+            let mut s = String::with_capacity(body.len() + body.iter().filter(|b| **b >= 0x80).count());
+            s.extend(body.iter().map(|&b| char::from(b)));
+            s
+        }
         Encoding::Windows1252 => {
-            let mut s = String::with_capacity(body.len());
+            let mut s = String::with_capacity(body.len() + 2 * body.iter().filter(|b| **b >= 0x80).count());
             for (i, &b) in body.iter().enumerate() {
                 let c = if (0x80..0xA0).contains(&b) {
                     let code = CP1252_HIGH.get(usize::from(b - 0x80)).copied().unwrap_or(0);
                     match char::from_u32(u32::from(code)) {
                         Some(c) if code != 0 => c,
-                        _ => return Err(DecodeError::Invalid { encoding, offset: i }),
+                        _ => {
+                            s.zeroize();
+                            return Err(DecodeError::Invalid { encoding, offset: i });
+                        }
                     }
                 } else {
                     char::from(b)
@@ -339,6 +364,76 @@ pub fn decode(bytes: &[u8], encoding: Option<Encoding>) -> Result<Decoded, Decod
 /// the preview says so and can never be saved.
 pub fn decode_lossy_preview(bytes: &[u8]) -> String {
     String::from_utf8_lossy(bytes).into_owned()
+}
+
+/// What was added to a text already being read: no byte order mark is looked for, and a character cut off at the
+/// end is left for next time. Returns the text, the bytes used, and whether something invalid was replaced (what
+/// holds it can't be saved).
+pub fn decode_appended(bytes: &[u8], encoding: Encoding) -> (String, usize, bool) {
+    match encoding {
+        Encoding::Utf8 => {
+            let used = match std::str::from_utf8(bytes) {
+                Ok(s) => return (s.to_owned(), bytes.len(), false),
+                Err(e) if e.error_len().is_none() => e.valid_up_to(),
+                // Something invalid: all but a character cut off at the end.
+                Err(_) => {
+                    let tail = (1..4.min(bytes.len() + 1)).find(|n| {
+                        let end = bytes.get(bytes.len() - n..).unwrap_or_default();
+                        end.first().is_some_and(|b| *b >= 0xC0)
+                            && std::str::from_utf8(end).is_err_and(|e| e.error_len().is_none())
+                    });
+                    bytes.len() - tail.unwrap_or(0)
+                }
+            };
+            let s = String::from_utf8_lossy(bytes.get(..used).unwrap_or_default());
+            let lossy = matches!(s, std::borrow::Cow::Owned(_));
+            (s.into_owned(), used, lossy)
+        }
+        Encoding::Utf16Le | Encoding::Utf16Be => {
+            let mut units: Vec<u16> = bytes
+                .as_chunks::<2>()
+                .0
+                .iter()
+                .map(|p| {
+                    if encoding == Encoding::Utf16Le {
+                        u16::from_le_bytes(*p)
+                    } else {
+                        u16::from_be_bytes(*p)
+                    }
+                })
+                .collect();
+            if units.last().is_some_and(|u| (0xD800..0xDC00).contains(u)) {
+                units.pop();
+            }
+            let mut lossy = false;
+            let text = char::decode_utf16(units.iter().copied())
+                .map(|c| {
+                    c.unwrap_or_else(|_| {
+                        lossy = true;
+                        char::REPLACEMENT_CHARACTER
+                    })
+                })
+                .collect();
+            (text, units.len() * 2, lossy)
+        }
+        Encoding::Latin1 => (bytes.iter().map(|&b| char::from(b)).collect(), bytes.len(), false),
+        Encoding::Windows1252 => {
+            let mut lossy = false;
+            let text = bytes
+                .iter()
+                .map(|b| {
+                    decode(std::slice::from_ref(b), Some(encoding))
+                        .ok()
+                        .and_then(|d| d.text.chars().next())
+                        .unwrap_or_else(|| {
+                            lossy = true;
+                            char::REPLACEMENT_CHARACTER
+                        })
+                })
+                .collect();
+            (text, bytes.len(), lossy)
+        }
+    }
 }
 
 fn encode_char(encoding: Encoding, c: char, out: &mut Vec<u8>) -> bool {
@@ -379,7 +474,12 @@ fn encode_char(encoding: Encoding, c: char, out: &mut Vec<u8>) -> bool {
 /// encoding can't hold is an error: nothing is replaced.
 pub fn encode(text: &Text, format: Format) -> Result<Vec<u8>, EncodeError> {
     let encoding = format.encoding;
-    let mut out = Vec::with_capacity(text.len_bytes() + 3);
+    can_encode(text, encoding)?;
+    let size = match encoding {
+        Encoding::Utf16Le | Encoding::Utf16Be => text.rope().len_utf16_cu() * 2,
+        _ => text.len_bytes(),
+    };
+    let mut out = Vec::with_capacity(size + 3);
     if format.bom {
         out.extend_from_slice(encoding.bom());
     }
@@ -389,28 +489,57 @@ pub fn encode(text: &Text, format: Format) -> Result<Vec<u8>, EncodeError> {
         }
         return Ok(out);
     }
-    let mut bad: Option<(char, usize)> = None;
-    let mut count = 0;
-    for (i, c) in text.rope().chars().enumerate() {
-        if !encode_char(encoding, c, &mut out) {
-            count += 1;
-            bad.get_or_insert((c, i));
-        }
+    for c in text.rope().chars() {
+        encode_char(encoding, c, &mut out);
     }
-    match bad {
-        Some((first, position)) => Err(EncodeError::Unrepresentable { encoding, first, position, count }),
-        None => Ok(out),
-    }
+    Ok(out)
 }
 
 /// Whether every character of the text can be written in `encoding`.
 pub fn can_encode(text: &Text, encoding: Encoding) -> Result<(), EncodeError> {
-    encode(text, Format { encoding, bom: false }).map(|_| ())
+    let fits = |c: char| match encoding {
+        Encoding::Utf8 | Encoding::Utf16Le | Encoding::Utf16Be => true,
+        Encoding::Latin1 => u32::from(c) < 0x100,
+        Encoding::Windows1252 => {
+            let code = u32::from(c);
+            code < 0x80
+                || (0xA0..0x100).contains(&code)
+                || CP1252_HIGH.iter().any(|&h| h != 0 && u32::from(h) == code)
+        }
+    };
+    if matches!(encoding, Encoding::Utf8 | Encoding::Utf16Le | Encoding::Utf16Be) {
+        return Ok(());
+    }
+    let mut bad = text.rope().chars().enumerate().filter(|(_, c)| !fits(*c));
+    match bad.next() {
+        Some((position, first)) => {
+            Err(EncodeError::Unrepresentable { encoding, first, position, count: 1 + bad.count() })
+        }
+        None => Ok(()),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_first_thing_wrong_is_the_one_named() {
+        let e = decode(&[0x00, 0xD8, 0x41, 0x00, 0x61], Some(Encoding::Utf16Le));
+        assert!(matches!(e, Err(DecodeError::Invalid { offset: 0, .. })));
+        let e = decode(&[0x41, 0x00, 0x61], Some(Encoding::Utf16Le));
+        assert!(matches!(e, Err(DecodeError::Invalid { offset: 2, .. })));
+    }
+
+    #[test]
+    fn what_is_added_is_read_without_a_mark_and_never_in_half() {
+        let a = decode_appended(&[0xFF, 0xFE, 0x62, 0x00], Encoding::Utf16Le);
+        assert_eq!(a, ("\u{FEFF}b".into(), 4, false));
+        assert_eq!(decode_appended(&[0x62, 0x00, 0x3D, 0xD8], Encoding::Utf16Le), ("b".into(), 2, false));
+        assert_eq!(decode_appended(b"a\xc3", Encoding::Utf8), ("a".into(), 1, false));
+        assert_eq!(decode_appended(b"\xffa\xc3", Encoding::Utf8), ("\u{FFFD}a".into(), 2, true));
+        assert_eq!(decode_appended(b"a\x81", Encoding::Windows1252), ("a\u{FFFD}".into(), 2, true));
+    }
 
     fn round(bytes: &[u8]) {
         let d = decode(bytes, None).expect("decodes");

@@ -4,12 +4,13 @@ import { Theme } from "@shellglow/theme.slint";
 import { Icons } from "@shellglow/icons.slint";
 import { IconButton, Label, Icon, Chip, Spinner, Button } from "@shellglow/widgets.slint";
 import { EditorColors } from "colors.slint";
+import { EditorWords } from "words.slint";
 import { EditorBar, EditorApi } from "editor.slint";
 
 export struct DiffMark { hunk: int, y: int }
 export struct DiffSpan { start: float, size: float, kind: int }
 export struct DiffState {
-    old-title: string, new-title: string, unified: bool, busy: bool, identical: bool, degraded: string,
+    old-title: string, new-title: string, unified: bool, busy: bool, identical: bool, degraded: string, note: string, current-result: bool,
     added: int, removed: int, modified: int, hunks: int, current: int, whitespace: int, ignore-case: bool,
     ignore-endings: bool, to-old: bool, to-new: bool, cell-h: int, top: float, shown: float, left: float, shown-across: float,
 }
@@ -99,13 +100,14 @@ export component DiffView inherits Rectangle {
                     Label { text: "~" + s.modified; color: Theme.warn; font-size: Theme.t-small; accessible-label: @tr("{} lines changed", s.modified); }
                 }
                 if s.degraded != "" : Label { text: s.degraded == "too-large" ? @tr("Too large to compare line by line") : @tr("Compared roughly, to save time"); color: Theme.warn; font-size: Theme.t-small; }
+                if s.note != "" : Label { text: EditorWords.diff-note(s.note); color: Theme.warn; font-size: Theme.t-small; accessible-live-region: polite; }
                 Rectangle { horizontal-stretch: 1; min-width: 0px; }
                 VerticalLayout { alignment: center; Chip { text: s.whitespace == 1 ? @tr("Ignoring spaces at line ends") : s.whitespace == 2 ? @tr("Ignoring all spaces") : @tr("Ignore spaces"); on: s.whitespace > 0; clicked => { act("whitespace", 0); } } }
                 VerticalLayout { alignment: center; Chip { text: @tr("Ignore capitals"); on: s.ignore-case; clicked => { act("case", 0); } } }
                 VerticalLayout { alignment: center; Chip { text: @tr("Ignore line endings"); on: s.ignore-endings; clicked => { act("endings", 0); } } }
                 VerticalLayout { alignment: center; IconButton { icon: s.unified ? Icons.splitv : Icons.logs; tip: s.unified ? @tr("Side by side") : @tr("As one list"); clicked => { act("unified", 0); keys.focus(); } } }
-                VerticalLayout { alignment: center; IconButton { icon: Icons.copy; tip: @tr("Copy this change"); enabled: s.current > 0; clicked => { act("copy", 0); } } }
-                VerticalLayout { alignment: center; IconButton { icon: Icons.snippets; tip: @tr("Copy the whole comparison"); enabled: s.hunks > 0; clicked => { act("copy-all", 0); } } }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.copy; tip: @tr("Copy this change"); enabled: s.current > 0 && s.current-result; clicked => { act("copy", 0); } } }
+                VerticalLayout { alignment: center; IconButton { icon: Icons.snippets; tip: @tr("Copy the whole comparison"); enabled: s.hunks > 0 && s.current-result; clicked => { act("copy-all", 0); } } }
             }
         }
         Rectangle {
@@ -151,8 +153,8 @@ export component DiffView inherits Rectangle {
                     width: self.preferred-width;
                     height: max(18px, s.cell-h * 1phx);
                     y: m.y * 1phx;
-                    if s.to-new : IconButton { size: max(18px, s.cell-h * 1phx); icon: Icons.right; tip: @tr("Put the left side here"); enabled: !s.busy; clicked => { act("to-new", m.hunk); keys.focus(); } }
-                    if s.to-old : IconButton { size: max(18px, s.cell-h * 1phx); icon: Icons.left; tip: @tr("Put the right side here"); enabled: !s.busy; clicked => { act("to-old", m.hunk); keys.focus(); } }
+                    if s.to-new : IconButton { size: max(18px, s.cell-h * 1phx); icon: Icons.right; tip: @tr("Put the left side here"); enabled: s.current-result; clicked => { act("to-new", m.hunk); keys.focus(); } }
+                    if s.to-old : IconButton { size: max(18px, s.cell-h * 1phx); icon: Icons.left; tip: @tr("Put the right side here"); enabled: s.current-result; clicked => { act("to-old", m.hunk); keys.focus(); } }
                 }
             }
             // Where the changes are, beside the scroll bar.
@@ -164,7 +166,7 @@ export component DiffView inherits Rectangle {
                 background: o.kind == 0 ? Theme.good : o.kind == 1 ? Theme.bad : Theme.warn;
             }
             EditorBar { x: parent.width - 11px; y: 0; width: 11px; height: area.tall; at: s.top; shown: s.shown; moved(p) => { DiffApi.scroll-to(root.data.id, p); } }
-            EditorBar { x: 0; y: parent.height - 12px; width: root.side-w * 2 + root.lane; height: 12px; across: true; at: s.left; shown: s.shown-across; moved(p) => { DiffApi.scroll-across(root.data.id, p); } }
+            EditorBar { x: 0; y: parent.height - 12px; width: s.unified ? root.side-w : root.side-w * 2 + root.lane; height: 12px; across: true; at: s.left; shown: s.shown-across; moved(p) => { DiffApi.scroll-across(root.data.id, p); } }
         }
     }
 }

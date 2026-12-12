@@ -152,6 +152,10 @@ pub struct Lexical {
     pub lua_long_brackets: bool,
     /// Heredocs: `<<EOF`, `<<-'EOF'`.
     pub heredocs: bool,
+    /// `<<-` lets spaces stand before the closing word too (Terraform), not only tabs (shells).
+    pub heredoc_spaces: bool,
+    /// `r#"..."#` with any number of `#` (Rust).
+    pub raw_hashes: bool,
     /// `$x`, `${x}`, `$1`, `$?`.
     pub dollar_vars: bool,
     /// `$env:NAME` (PowerShell scopes).
@@ -213,6 +217,8 @@ impl Lexical {
         jinja: false,
         lua_long_brackets: false,
         heredocs: false,
+        heredoc_spaces: false,
+        raw_hashes: false,
         dollar_vars: false,
         dollar_scope: false,
         percent_vars: false,
@@ -240,13 +246,15 @@ enum Inner {
     #[default]
     Normal,
     /// Inside block comment rule `rule`, `depth` levels deep beyond the first.
-    Comment { rule: u8, depth: u8 },
+    Comment { rule: u8, depth: u32 },
     /// Inside a Lua long bracket of `level` `=` signs.
     LongBracket { level: u8, comment: bool },
     /// Inside multi-line string rule `rule`.
     Str { rule: u8, raw: bool },
+    /// Inside a Rust raw string closed by a quote and `hashes` `#`.
+    RawStr { hashes: u8 },
     /// Inside a heredoc whose delimiter hashes to `hash`.
-    Heredoc { hash: u32, strip: bool, raw: bool },
+    Heredoc { hash: u32, strip: Strip, raw: bool },
     /// Inside an XML/HTML tag, among its attributes.
     Tag,
     /// Inside `<![CDATA[`.
@@ -255,6 +263,14 @@ enum Inner {
     Fence { tick: bool, len: u8 },
     /// Inside a YAML block scalar whose parent sits at column `indent`.
     YamlBlock { indent: u16 },
+}
+
+/// What may stand before a heredoc's closing word.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+enum Strip {
+    Nothing,
+    Tabs,
+    Blanks,
 }
 
 impl State {
@@ -287,7 +303,7 @@ pub fn lex_line(lang: &Language, line: &str, state: State, out: &mut Vec<Span>) 
         heredoc: None,
         arithmetic: false,
         regex_failed: false,
-        jinja_failed: false,
+        jinja_failed: [false; 2],
         finds: Vec::new(),
     };
     State(scanner.run(state.0))
@@ -339,9 +355,9 @@ struct Scanner<'a> {
     heredoc: Option<Inner>,
     /// Inside a shell's `(( ... ))`, where `<<` shifts.
     arithmetic: bool,
-    /// Nothing further on this line closes a regular expression or a template: don't search again.
+    /// Nothing further on this line closes a regular expression, or a `{{` or `{%`: don't search again.
     regex_failed: bool,
-    jinja_failed: bool,
+    jinja_failed: [bool; 2],
     /// The last position found for a character (`None`: there is no more), so searches for closers stay linear.
     finds: Vec<(char, Option<usize>)>,
 }
@@ -541,6 +557,7 @@ impl Scanner<'_> {
                     st
                 }
             }
+            Inner::RawStr { hashes } => self.raw_string(hashes, 0),
             Inner::Heredoc { hash, strip, raw } => self.heredoc_line(hash, strip, raw),
             _ => Inner::Normal,
         }
@@ -691,7 +708,7 @@ impl Scanner<'_> {
     }
 
     /// Scans a block comment from the cursor, marking from `start`.
-    fn block_comment(&mut self, rule: u8, depth: u8, start: usize) -> Inner {
+    fn block_comment(&mut self, rule: u8, depth: u32, start: usize) -> Inner {
         let Some((open, close)) = self.lex.block_comments.get(usize::from(rule)) else {
             return Inner::Normal;
         };
@@ -755,6 +772,39 @@ impl Scanner<'_> {
         }
         self.rest(start, kind);
         Inner::LongBracket { level, comment }
+    }
+
+    /// Scans a Rust raw string's text from the cursor, marking from `start`.
+    fn raw_string(&mut self, hashes: u8, start: usize) -> Inner {
+        self.after_value = true;
+        match self.raw_string_end(self.i, usize::from(hashes)) {
+            Some(end) => {
+                self.i = end;
+                self.push(start, end, TokenKind::String);
+                Inner::Normal
+            }
+            None => {
+                self.rest(start, TokenKind::String);
+                Inner::RawStr { hashes }
+            }
+        }
+    }
+
+    /// Just past the quote and `hashes` `#` that close a raw string whose text starts at `j`.
+    fn raw_string_end(&self, j: usize, hashes: usize) -> Option<usize> {
+        let mut k = j;
+        while k < self.len() {
+            if !self.is(k, '"') {
+                k += 1;
+                continue;
+            }
+            let end = self.skip_max(k + 1, hashes, |c| c == '#');
+            if end - k - 1 == hashes {
+                return Some(end);
+            }
+            k = end;
+        }
+        None
     }
 
     fn string_rule_at(&self, j: usize) -> Option<(u8, &'static StringRule)> {
@@ -828,16 +878,22 @@ impl Scanner<'_> {
 
     /// The end of the `{{ ... }}` or `{% ... %}` at `j`, if it closes on this line.
     fn jinja_end(&mut self, j: usize) -> Option<usize> {
-        if !self.lex.jinja || self.jinja_failed || !self.is(j, '{') {
+        if !self.lex.jinja || !self.is(j, '{') {
             return None;
         }
-        let close = match self.c(j + 1) {
-            Some('{') => "}}",
-            Some('%') => "%}",
+        let (close, block) = match self.c(j + 1) {
+            Some('{') => ("}}", false),
+            Some('%') => ("%}", true),
             _ => return None,
         };
+        let [value_failed, block_failed] = self.jinja_failed;
+        if if block { block_failed } else { value_failed } {
+            return None;
+        }
         let end = (j + 2..self.len()).find(|&k| self.at(k, close)).map(|k| k + 2);
-        self.jinja_failed = end.is_none();
+        if end.is_none() {
+            self.jinja_failed = [value_failed || !block, block_failed || block];
+        }
         end
     }
 
@@ -933,6 +989,15 @@ impl Scanner<'_> {
         let end = self.skip(start + 1, |c| self.ident_char(c));
         let word = self.collect(start, end);
 
+        if lex.raw_hashes && matches!(word.as_str(), "r" | "br" | "cr") {
+            let quote = self.skip(end, |c| c == '#');
+            if self.is(quote, '"')
+                && let Ok(hashes) = u8::try_from(quote - end)
+            {
+                self.i = quote + 1;
+                return still_open(self.raw_string(hashes, start));
+            }
+        }
         if lex.string_prefixes.iter().any(|p| p.eq_ignore_ascii_case(&word))
             && let Some((rule, r)) = self.string_rule_at(end)
         {
@@ -995,13 +1060,38 @@ impl Scanner<'_> {
         while let Some(c) = self.c(j) {
             j += 1;
             match c {
+                '"' => j = self.quoted_end(j),
+                // A character, `']'`, and not a lifetime.
+                '\'' if self.is(j, '\\') => j = self.skip(j + 2, |c| c != '\'') + 1,
+                '\'' if self.is(j + 1, '\'') => j += 2,
                 '[' => depth += 1,
                 ']' if depth <= 1 => break,
                 ']' => depth -= 1,
                 _ => {}
             }
         }
-        j
+        j.min(self.len())
+    }
+
+    /// Where the Rust string whose text starts at `j` ends, raw or not.
+    fn quoted_end(&self, j: usize) -> usize {
+        let quote = j - 1;
+        let mut hashes = 0;
+        while hashes < quote && self.is(quote - hashes - 1, '#') {
+            hashes += 1;
+        }
+        if self.before(quote - hashes) == Some('r') {
+            return self.raw_string_end(j, hashes).unwrap_or(self.len());
+        }
+        let mut k = j;
+        while let Some(c) = self.c(k) {
+            k += match c {
+                '"' => return k + 1,
+                '\\' => 2,
+                _ => 1,
+            };
+        }
+        self.len()
     }
 
     /// The end of the regular expression at `i`, if it closes on this line.
@@ -1033,8 +1123,13 @@ impl Scanner<'_> {
         if self.arithmetic || !self.at(i, "<<") || self.is(i + 2, '<') || self.before(i) == Some('<') {
             return false;
         }
-        let strip = matches!(self.c(i + 2), Some('-' | '~'));
-        let op_end = if strip { i + 3 } else { i + 2 };
+        let strip = match self.c(i + 2) {
+            Some('-') if self.lex.heredoc_spaces => Strip::Blanks,
+            Some('-') => Strip::Tabs,
+            Some('~') => Strip::Blanks,
+            _ => Strip::Nothing,
+        };
+        let op_end = if strip == Strip::Nothing { i + 2 } else { i + 3 };
         let open = self.skip_ws(op_end);
         let quote = self.c(open).filter(|c| matches!(c, '\'' | '"'));
         let name = if quote.is_some() { open + 1 } else { open };
@@ -1055,9 +1150,14 @@ impl Scanner<'_> {
         true
     }
 
-    fn heredoc_line(&mut self, hash: u32, strip: bool, raw: bool) -> Inner {
-        let start = if strip { self.skip_ws(0) } else { 0 };
-        let end = self.trim_end(start, self.len());
+    fn heredoc_line(&mut self, hash: u32, strip: Strip, raw: bool) -> Inner {
+        let start = match strip {
+            Strip::Nothing => 0,
+            Strip::Tabs => self.skip(0, |c| c == '\t'),
+            Strip::Blanks => self.skip_ws(0),
+        };
+        // The closing word is the whole line: with a space after it, it is text.
+        let end = self.len();
         if end > start && fnv(&self.collect(start, end)) == hash {
             self.rest(0, TokenKind::String);
             return Inner::Normal;

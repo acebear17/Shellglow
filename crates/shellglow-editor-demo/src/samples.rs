@@ -121,7 +121,7 @@ pub fn bytes() -> Vec<u8> {
 }
 
 /// Completion, signatures and hover from the example API; problems, definitions and tidying up from below.
-pub fn services() -> LanguageServices {
+pub fn services(words: [String; 3]) -> LanguageServices {
     let mut s = LanguageServices::new();
     if let Ok(catalog) =
         ApiCatalog::from_json(include_str!("../../shellglow-editor/examples/lua-api.example.json"))
@@ -131,7 +131,7 @@ pub fn services() -> LanguageServices {
         s.register_signature("lua", api.clone());
         s.register_hover("lua", api);
     }
-    let lua = Arc::new(Example);
+    let lua = Arc::new(Example { words });
     s.register_diagnostics("lua", lua.clone());
     s.register_definition("lua", lua.clone());
     s.register_formatting("lua", lua);
@@ -139,7 +139,10 @@ pub fn services() -> LanguageServices {
 }
 
 /// A few lines standing in for a real language server.
-struct Example;
+struct Example {
+    /// What it says of `TODO`, `readall` and `goto`, in the person's language.
+    words: [String; 3],
+}
 
 impl DiagnosticsProvider for Example {
     fn diagnostics(&self, ctx: &DocumentContext<'_>) -> Vec<Diagnostic> {
@@ -147,17 +150,18 @@ impl DiagnosticsProvider for Example {
         for line in 0..ctx.text.len_lines() {
             let start = ctx.text.line_start(line);
             let text = ctx.text.slice_string(start..ctx.text.line_end(line));
+            let [left, deprecated, refused] = &self.words;
             for (what, severity, message) in [
-                ("TODO", Severity::Information, "Something left to do"),
-                ("readall", Severity::Warning, "readall is deprecated: use read"),
-                ("goto", Severity::Error, "goto isn't allowed here"),
+                ("TODO", Severity::Information, left),
+                ("readall", Severity::Warning, deprecated),
+                ("goto", Severity::Error, refused),
             ] {
                 if let Some(at) = text.find(what) {
                     let from = start + text.get(..at).map_or(0, |t| t.chars().count());
                     found.push(Diagnostic {
                         range: from..from + what.len(),
                         severity,
-                        message: message.into(),
+                        message: message.clone(),
                         source: Some("example".into()),
                         code: None,
                     });

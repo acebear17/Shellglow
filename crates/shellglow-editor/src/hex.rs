@@ -5,6 +5,7 @@
 //! looking at the end of a huge file reads only the pages shown. Nothing here edits; contents are untrusted
 //! and never logged.
 
+use crate::literal::Needle;
 use std::fs::File;
 use std::io::{self, Read, Seek, SeekFrom};
 use std::path::Path;
@@ -160,8 +161,8 @@ impl HexView {
         )
     }
 
-    /// A view with its own layout. `bytes_per_row` other than 8, 16 or 32 gives 16; a page holds at least one
-    /// row and at least one page is cached.
+    /// A view with its own layout. `bytes_per_row` other than 8, 16 or 32 gives 16; a page is a multiple of 32
+    /// bytes (so no row is on two of them) and at least one page is cached.
     pub fn with_layout(
         source: Arc<dyn ByteSource>,
         bytes_per_row: usize,
@@ -172,7 +173,7 @@ impl HexView {
         Self {
             source,
             bytes_per_row,
-            page_size: page_size.max(bytes_per_row),
+            page_size: page_size.max(1).next_multiple_of(32),
             max_pages: max_pages.max(1),
             pages: Vec::new(),
             tick: 0,
@@ -189,10 +190,6 @@ impl HexView {
             return false;
         }
         self.bytes_per_row = n;
-        if self.page_size < n {
-            self.page_size = n;
-            self.pages.clear();
-        }
         true
     }
 
@@ -231,10 +228,9 @@ impl HexView {
     pub fn rows(&mut self, first_row: u64, count: usize) -> io::Result<Vec<HexRow>> {
         let len = self.len()?;
         let bpr = self.bytes_per_row as u64;
-        // A run of rows can straddle one more page than it fills.
-        let cap = (self.max_pages.saturating_sub(1).max(1).saturating_mul(self.page_size)
-            / self.bytes_per_row)
-            .max(1);
+        // From where the first row is in its page.
+        let into = usize::try_from(first_row.saturating_mul(bpr) % self.page_size as u64).unwrap_or(0);
+        let cap = (self.max_pages.saturating_mul(self.page_size) - into) / self.bytes_per_row;
         let total = len.div_ceil(bpr);
         let available = total.saturating_sub(first_row);
         let count = (count.min(cap) as u64).min(available);
@@ -296,8 +292,7 @@ impl HexView {
     }
 
     /// The offset of the first occurrence of `needle` at or after `from`. Reads page by page, straight from the
-    /// source (the cache is left as it is), keeping the tail of each page so a match across a page boundary is
-    /// found. An empty needle matches at `from`. Setting `cancel` stops the search with
+    /// source (the cache is left as it is), each byte once, whatever is looked for. An empty needle matches at `from`. Setting `cancel` stops the search with
     /// [`io::ErrorKind::Interrupted`].
     pub fn find_bytes(&mut self, needle: &[u8], from: u64, cancel: &AtomicBool) -> io::Result<Option<u64>> {
         let len = self.len()?;
@@ -307,10 +302,9 @@ impl HexView {
         if needle.is_empty() {
             return Ok(Some(from));
         }
-        let keep_max = needle.len() - 1;
-        let mut window: Vec<u8> = Vec::with_capacity(self.page_size + keep_max);
+        let needle = Needle::new(needle.to_vec());
+        let mut matched = 0;
         let mut chunk = vec![0u8; self.page_size];
-        let mut window_start = from;
         let mut next = from;
         while next < len {
             if cancel.load(Ordering::Relaxed) {
@@ -324,14 +318,13 @@ impl HexView {
             if got == 0 {
                 break;
             }
-            window.extend_from_slice(chunk.get(..got).unwrap_or(&[]));
-            if let Some(pos) = window.windows(needle.len()).position(|w| w == needle) {
-                return Ok(Some(window_start + pos as u64));
+            for (i, b) in chunk.iter().take(got).enumerate() {
+                matched = needle.step(matched, b);
+                if matched == needle.len() {
+                    return Ok(Some(next + i as u64 + 1 - matched as u64));
+                }
             }
             next += got as u64;
-            let keep = keep_max.min(window.len());
-            window.drain(..window.len() - keep);
-            window_start = next - keep as u64;
         }
         Ok(None)
     }

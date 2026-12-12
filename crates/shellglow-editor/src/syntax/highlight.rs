@@ -7,7 +7,7 @@
 //! unless the line between is in `dirty`. So when a line lexed again ends in the state it ended in before, every
 //! state up to the next dirty line is right too, and the work stops there.
 
-use super::{Language, Span, State, lex_line};
+use super::{Language, Mode, Span, State, lex_line};
 use crate::text::Text;
 use std::collections::HashMap;
 
@@ -17,6 +17,9 @@ pub const DEFAULT_BUDGET: usize = 1_000;
 pub const DEFAULT_MAX_LINE_CHARS: usize = 10_000;
 /// Lines whose spans are kept.
 const CACHED_LINES: usize = 4_096;
+/// How many characters of a line are read to know how the next line starts (a comment may close far along a line
+/// whose end is plain). A longer line is taken to leave things as it found them.
+const MAX_STATE_CHARS: usize = 200_000;
 /// Separate dirty ranges kept before they are joined into one.
 const MAX_DIRTY_RANGES: usize = 256;
 
@@ -90,7 +93,7 @@ impl Highlighter {
         self.budget = lines.max(1);
     }
 
-    /// How many characters of a line are lexed; the rest is plain.
+    /// How many characters of a line are coloured; the rest is plain.
     pub fn set_max_line_chars(&mut self, chars: usize) {
         if self.max_line_chars != chars {
             self.max_line_chars = chars;
@@ -110,11 +113,16 @@ impl Highlighter {
         self.disabled
     }
 
+    /// Whether there is nothing to do: every line is plain, whatever is before it.
+    fn idle(&self) -> bool {
+        self.disabled || self.language.lexical.mode == Mode::Plain
+    }
+
     /// Reports that lines `first_line..first_line + old_lines` became `first_line..first_line + new_lines`.
     /// Both counts include a line that changed only in part: typing in a line is `(line, 1, 1)`, pressing Enter
     /// in it is `(line, 1, 2)`. Report several edits one by one, in the order they were applied.
     pub fn edited(&mut self, first_line: usize, old_lines: usize, new_lines: usize) {
-        if self.disabled {
+        if self.idle() {
             return;
         }
         let old_end = first_line.saturating_add(old_lines);
@@ -155,7 +163,7 @@ impl Highlighter {
     /// The spans of a line, lexing forward from the last line known. Empty (plain) when that is more than the
     /// budget away: then [`pending`](Self::pending) is true until [`advance`](Self::advance) has caught up.
     pub fn spans(&mut self, text: &Text, line: usize) -> Vec<Span> {
-        if self.disabled || line >= text.len_lines() {
+        if self.idle() || line >= text.len_lines() {
             return Vec::new();
         }
         self.clock += 1;
@@ -212,9 +220,20 @@ impl Highlighter {
     fn lex(&mut self, text: &Text, line: usize) {
         self.lexed += 1;
         self.line.clear();
-        self.line.extend(text.line(line).chars().take(self.max_line_chars));
+        let whole = text.line(line);
+        let known = whole.len_chars() <= MAX_STATE_CHARS.max(self.max_line_chars);
+        self.line.extend(whole.chars().take(if known { usize::MAX } else { self.max_line_chars }));
         let start = self.states.get(line).copied().unwrap_or_default();
-        let end = lex_line(&self.language, &self.line, start, &mut self.scratch);
+        let mut end = lex_line(&self.language, &self.line, start, &mut self.scratch);
+        if !known {
+            end = start;
+        }
+        // Only the start of a long line is coloured.
+        let max = self.max_line_chars;
+        self.scratch.retain(|s| s.start < max);
+        if let Some(last) = self.scratch.last_mut() {
+            last.end = last.end.min(max);
+        }
         let next = line + 1;
         if next != self.valid {
             return; // Known already.

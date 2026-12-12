@@ -30,8 +30,8 @@ Nothing in the application uses the editor yet. `docs/editor/embedding.md` says 
 - The text is a rope (`ropey`), so an edit costs about the same anywhere in a large file, and a copy for a worker is immediate.
 - A position is a char index. A cursor never rests inside a character as people see it: not between a letter and its accent, nor inside CRLF.
 - Undo keeps the differences, at most 10,000 steps or 256 MB. "Unsaved" compares the state with the one saved, so undoing back to it is clean again.
-- Documents come from a `DocumentProvider`, a blocking interface called on a worker. A save says which version it replaces. If the stored one is another, nothing is written and the person is asked.
-- A local save writes a temporary file beside the target, flushes it, and swaps it in. An interrupted save leaves the old file whole.
+- Documents come from a `DocumentProvider`, a blocking interface called on a worker. A save says which version it replaces. If the stored one is another, or gone, nothing is written and the person is asked. A save answers with the version it wrote, and not one looked up afterwards, which could be someone else's.
+- A local save writes a temporary file beside the target, flushes it, and swaps it in. An interrupted save leaves the old file whole. On Windows the new file first gets the old one's access list, through `shellglow-osbind`. A file's version is its length and a hash of its contents, since times can stay the same over a change. It is checked just before the swap. Neither Windows nor Linux has a "replace if unchanged", so a save by another program in the moment between the two would be lost.
 
 ### Encodings
 
@@ -68,7 +68,8 @@ Licences are from the crates' manifests. Findings on the libraries not chosen ar
 | `ropey` 1.6 | MIT | Rope with char, line and UTF-16 indexes, and cheap copies. Brings one small crate (`str_indices`). | **Yes** |
 | `similar` 2 | Apache-2.0 | Myers, patience and LCS with a deadline, which is what makes a hopeless comparison stop. Brings nothing new. | **Yes** |
 | `unicode-segmentation`, `unicode-width` | MIT OR Apache-2.0 | The Unicode rules for characters and their widths. Already in the tree. | **Yes** |
-| `swash`, `arboard`, `regex` | as today | Already used. `regex` takes time linear in the text, so a pattern can't hang a search. | **Yes** |
+| `swash`, `arboard` | as today | Already used by the terminal and the application. | **Yes** |
+| `regex-automata` 0.4, `regex-syntax` 0.8 | MIT OR Apache-2.0 | What the `regex` crate is made of, so already in the tree. Used directly because a search has to run over part of a text while `^`, `$` and word boundaries see what is around it. Time stays linear in the text, so a pattern can't hang a search. | **Yes** |
 | `proptest` 1 | MIT OR Apache-2.0 | For tests only, not in what is shipped. | **Yes** |
 | `tree-sitter` | MIT | The best structure, and truly incremental. But the runtime and each grammar are C to compile, with large generated tables and a maintainer per language, and it brings unsafe code at the edges. | No |
 | `syntect` | MIT | Sublime's grammars. A regular expression engine per token is slow on long lines, the bundle of grammars is large, and its licences are many. | No |
@@ -83,10 +84,10 @@ New in what would be shipped: `ropey`, `str_indices` and `similar`. None needs a
 - The editor writes no log. Errors carry a kind, a place or the system's message, not the text. The one exception is a character that can't be encoded, which is shown to the person.
 - Whether a document is sensitive is for its provider to say. A sensitive one never gets a recovery copy. The buffers it is read from and written out of are wiped after use, and its undo history when it is closed. The text being edited is **not** wiped: the rope gives no way to overwrite its memory.
 - A document saved somewhere else takes the new place's sensitivity. Saving a server's file onto this computer with the plain local provider makes it an ordinary one, unless the application passes `LocalFileProvider::sensitive()`.
-- Recovery copies of ordinary documents are kept only if the application gives a folder. They are plain text. On Linux only the owner can read them. On Windows they take the folder's access list, so the folder must be inside the person's profile.
+- Recovery copies of ordinary documents are kept only if the application gives a folder. They are plain text that only the owner can read (on Windows, also the system and administrators). Each open document has a key of its own, so two without a name don't share a copy. Saving, discarding or undoing back to what is saved removes the copy, and stops one still being written.
 - While a file is being replaced, the new text is never open to more people than the old file is.
 - Sizes are bounded: text to open, undo, matches, line length that is coloured, catalogs, patterns, output. `docs/editor/performance.md` lists them.
-- No unsafe code of our own.
+- No unsafe code in these crates. Reading and setting access lists on Windows is in `shellglow-osbind`, as ADR 0021 asks.
 
 ## Alternatives
 

@@ -13,11 +13,16 @@ ropey.workspace = true
 unicode-segmentation.workspace = true
 unicode-width.workspace = true
 similar.workspace = true
-regex.workspace = true
+regex-automata.workspace = true
+regex-syntax.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 zeroize.workspace = true
+
+# Keeping a file's access list when it is replaced (ADR 0045).
+[target.'cfg(windows)'.dependencies]
+shellglow-osbind.workspace = true
 
 [dev-dependencies]
 proptest.workspace = true

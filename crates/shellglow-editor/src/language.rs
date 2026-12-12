@@ -517,8 +517,10 @@ impl CompletionProvider for WordCompletionProvider {
             return Vec::new();
         }
         // The whole word being typed, including any part after the cursor.
-        let rest = text.rope().chars_at(pos).take(MAX_WORD).take_while(|&c| is_word_char(c));
-        let typed: String = prefix.chars().chain(rest).collect();
+        let rest: String =
+            text.rope().chars_at(pos).take(MAX_WORD).take_while(|&c| is_word_char(c)).collect();
+        let end = pos + rest.chars().count();
+        let typed = format!("{prefix}{rest}");
         let prefix_lower = prefix.to_lowercase();
         let here = text.line_of(pos);
         let half = self.max_lines / 2;
@@ -551,7 +553,7 @@ impl CompletionProvider for WordCompletionProvider {
             .into_iter()
             .map(|(distance, word)| CompletionItem {
                 sort_text: Some(format!("{distance:010}{word}")),
-                replace: Some(start..pos),
+                replace: Some(start..end),
                 ..CompletionItem::new(&word, CompletionItemKind::Text)
             })
             .collect()
@@ -559,7 +561,8 @@ impl CompletionProvider for WordCompletionProvider {
 }
 
 /// Reports brackets that are never closed or never opened, as errors. Brackets inside quotes on the same line
-/// are ignored, a cheap heuristic that works for most languages.
+/// are ignored, a cheap heuristic that works for most languages. The codes are `unmatched-bracket` and
+/// `unclosed-bracket`, with the bracket where the range is, for a window to say it in the person's language.
 #[derive(Clone, Debug)]
 pub struct BracketDiagnostics {
     /// Larger documents are not checked.
@@ -573,13 +576,13 @@ impl Default for BracketDiagnostics {
     }
 }
 
-fn bracket_error(at: usize, message: String) -> Diagnostic {
+fn bracket_error(at: usize, message: String, code: &str) -> Diagnostic {
     Diagnostic {
         range: at..at + 1,
         severity: Severity::Error,
         message,
         source: Some("brackets".to_string()),
-        code: None,
+        code: Some(code.to_string()),
     }
 }
 
@@ -622,7 +625,7 @@ impl DiagnosticsProvider for BracketDiagnostics {
                         if open.last().is_some_and(|&(o, _)| o == opener) {
                             open.pop();
                         } else {
-                            out.push(bracket_error(pos, format!("Unmatched '{c}'")));
+                            out.push(bracket_error(pos, format!("Unmatched '{c}'"), "unmatched-bracket"));
                         }
                     }
                     _ => {}
@@ -631,7 +634,7 @@ impl DiagnosticsProvider for BracketDiagnostics {
             prev = Some(c);
         }
         for (c, pos) in open.into_iter().take(self.max_diagnostics.saturating_sub(out.len())) {
-            out.push(bracket_error(pos, format!("Unclosed '{c}'")));
+            out.push(bracket_error(pos, format!("Unclosed '{c}'"), "unclosed-bracket"));
         }
         out.sort_by_key(|d| d.range.start);
         out

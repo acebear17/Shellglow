@@ -90,20 +90,22 @@ pub fn segments(text: &Text, line: usize, tab: usize, wrap: Option<usize>) -> Ve
     let mut out = Vec::new();
     let mut seg_start = 0;
     let mut col = 0;
-    let mut cells = 0;
+    // Cells from the start of the line, as tabs are drawn (`line_cells`), and where the row started.
+    let (mut cells, mut row_cells) = (0, 0);
     // The last place a row may break: after a space.
     let mut last_break: Option<(usize, usize)> = None;
     for g in graphemes(text.line(line)) {
         let n = g.chars().count();
         let w = if g.starts_with('\t') { tab_width(cells, tab) } else { grapheme_width(&g) };
-        if cells + w > width && col > seg_start {
+        // Broken at a space, what is left may still not fit with this: then it breaks right here too.
+        while cells + w - row_cells > width && col > seg_start {
             let (brk, brk_cells) = match last_break {
                 Some(b) if b.0 > seg_start => b,
                 _ => (col, cells),
             };
             out.push((seg_start, brk));
             seg_start = brk;
-            cells -= brk_cells;
+            row_cells = brk_cells;
             last_break = None;
         }
         cells += w;
@@ -194,15 +196,15 @@ pub fn layout(editor: &Editor, vp: &Viewport) -> Vec<VisualRow> {
     let folds = editor.folds();
     let n_lines = text.len_lines();
     let mut out = Vec::with_capacity(vp.rows);
-    let mut line = vp.top_line.min(n_lines.saturating_sub(1));
-    while folds.is_hidden(line) && line > 0 {
-        line -= 1;
-    }
-    let mut skip = vp.top_row;
+    let top = vp.top_line.min(n_lines.saturating_sub(1));
+    let mut line = folds.shown_at(top);
+    let mut skip = if line == top { vp.top_row } else { 0 };
     let max_col = if wrap.is_some() { usize::MAX } else { vp.scroll_x + vp.cols + 1 };
     while out.len() < vp.rows && line < n_lines {
         let segs = segments(text, line, tab, wrap);
         let count = segs.len();
+        // Fewer rows than when the view was put there (it is wider now).
+        skip = skip.min(count.saturating_sub(1));
         let line_start = text.line_start(line);
         for (i, &(from, to)) in segs.iter().enumerate().skip(skip) {
             if out.len() >= vp.rows {
@@ -210,8 +212,10 @@ pub fn layout(editor: &Editor, vp: &Viewport) -> Vec<VisualRow> {
             }
             // Without wrap, only the cells in view (and a long line's start is found by arithmetic).
             let visible_from = if wrap.is_none() {
-                let first = pos_at_col(text, line, vp.scroll_x, tab) - line_start;
-                from.max(first.saturating_sub(1))
+                // One whole character before, which may reach into view.
+                let first = pos_at_col(text, line, vp.scroll_x, tab);
+                let before = if to > LONG_LINE { first.saturating_sub(1) } else { text.prev_grapheme(first) };
+                from.max(before.saturating_sub(line_start))
             } else {
                 from
             };
@@ -321,10 +325,23 @@ pub fn scroll_by(editor: &Editor, vp: &mut Viewport, delta: isize) {
     }
 }
 
+/// Keeps the top of the view on a row there is, after the width, the wrapping or the folds changed.
+pub fn settle(editor: &Editor, vp: &mut Viewport) {
+    let top = vp.top_line.min(editor.text().len_lines().saturating_sub(1));
+    let shown = editor.folds().shown_at(top);
+    if shown != vp.top_line {
+        vp.top_line = shown;
+        vp.top_row = 0;
+    } else if vp.top_row > 0 {
+        vp.top_row = vp.top_row.min(row_count(editor, vp, shown).saturating_sub(1));
+    }
+}
+
 /// Puts a line at the top (scroll bar), the last lines filling the view at most.
 pub fn scroll_to_line(editor: &Editor, vp: &mut Viewport, line: usize) {
     let n = editor.text().len_lines();
-    vp.top_line = line.min(n.saturating_sub(vp.rows.max(1) / 2)).min(n.saturating_sub(1));
+    let line = line.min(n.saturating_sub(vp.rows.max(1) / 2)).min(n.saturating_sub(1));
+    vp.top_line = editor.folds().shown_at(line);
     vp.top_row = 0;
 }
 
@@ -408,6 +425,48 @@ mod tests {
     fn ed(s: &str, wrap: bool) -> Editor {
         let config = EditorConfig { word_wrap: wrap, detect_indentation: false, ..EditorConfig::default() };
         Editor::new(Document::from_text("v", s), config)
+    }
+
+    #[test]
+    fn no_row_is_wider_than_the_view() {
+        for (s, width) in [("ab cdefgh\tX", 8), (" bbbbbbb漢", 8), ("\t\tab\tc de\tfgh", 9)] {
+            let e = ed(s, true);
+            for (from, to) in segments(e.text(), 0, 4, Some(width)) {
+                let cells = line_cells(e.text(), 0, from, to, 4, usize::MAX);
+                let wide: usize = cells.iter().map(|c| c.width).sum();
+                assert!(wide <= width, "{s:?}: {wide}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_wider_view_still_shows_the_line_it_was_on() {
+        let e = ed("one two three four five six", true);
+        let mut vp = Viewport { rows: 5, cols: 80, top_row: 2, ..Viewport::default() };
+        assert_eq!(layout(&e, &vp).len(), 1);
+        settle(&e, &mut vp);
+        assert_eq!(vp.top_row, 0);
+    }
+
+    #[test]
+    fn scrolled_sideways_it_starts_at_a_whole_character() {
+        let e = ed("a\u{301}x", false);
+        let vp = Viewport { rows: 1, cols: 10, scroll_x: 1, ..Viewport::default() };
+        let rows = layout(&e, &vp);
+        assert_eq!(rows[0].cells.iter().map(|c| c.pos).collect::<Vec<_>>(), [0, 2]);
+        assert_eq!(hit_test(&e, &vp, &rows, 0, 0.0), 2);
+    }
+
+    #[test]
+    fn a_jump_into_a_fold_goes_to_its_start() {
+        let s = format!("a\n{}b\n{}", "  x\n".repeat(50), "y\n".repeat(50));
+        let mut e = ed(&s, false);
+        assert!(e.toggle_fold(0));
+        let mut vp = Viewport { rows: 10, cols: 80, ..Viewport::default() };
+        scroll_to_line(&e, &mut vp, 30);
+        assert_eq!(vp.top_line, 0);
+        scroll_by(&e, &mut vp, 1);
+        assert_eq!(vp.top_line, 51);
     }
 
     #[test]

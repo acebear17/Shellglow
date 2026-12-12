@@ -13,11 +13,12 @@ use crate::encoding::{
 };
 use crate::history::{EditKind, History, HistoryLimits};
 use crate::provider::{
-    DocumentProvider, ExternalChange, Loaded, Metadata, ProviderError, Sensitivity, VersionToken,
+    Appended, DocumentProvider, ExternalChange, Loaded, Metadata, ProviderError, Sensitivity, VersionToken,
 };
 use crate::selection::Selection;
 use crate::text::Text;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use zeroize::Zeroize;
 
 /// Why a document can't be changed.
@@ -76,6 +77,19 @@ pub enum SaveError {
     Conflict,
     #[error(transparent)]
     Provider(ProviderError),
+    /// The document was read again or replaced while this ran: what was written is no longer what is shown.
+    #[error("the document was replaced while it was being saved")]
+    Superseded,
+}
+
+impl From<ProviderError> for SaveError {
+    fn from(e: ProviderError) -> Self {
+        match e {
+            ProviderError::Conflict { .. } => SaveError::Conflict,
+            ProviderError::ReadOnly => SaveError::ReadOnly(ReadOnlyError(ReadOnlyReason::Provider)),
+            e => SaveError::Provider(e),
+        }
+    }
 }
 
 /// What an external check found, in terms of what to do.
@@ -119,22 +133,35 @@ pub struct Snapshot {
     pub format: Format,
 }
 
-/// Bytes ready to be written, and where. Built without blocking; `run` it on a worker thread, then hand the
-/// result to [`Document::finish_save`].
+/// What to write, and where. Built without blocking; `run` it on a worker thread, then hand the result to
+/// [`Document::finish_save`].
 pub struct SaveJob {
-    pub bytes: Vec<u8>,
+    snapshot: Snapshot,
     provider: Arc<dyn DocumentProvider>,
     expected: Option<VersionToken>,
-    state: u64,
-    format: Format,
+    epoch: u64,
     /// Wipe the bytes when the save is over.
     sensitive: bool,
 }
 
-impl Drop for SaveJob {
-    fn drop(&mut self) {
-        wipe(&mut self.bytes, self.sensitive);
-    }
+/// What a save wrote.
+#[derive(Clone, Debug)]
+pub struct Written {
+    version: Option<VersionToken>,
+    len: u64,
+}
+
+/// Encodes a snapshot for `write`, and wipes the bytes after if they are sensitive.
+fn encoded<T>(
+    snapshot: &Snapshot,
+    sensitive: bool,
+    write: impl FnOnce(&[u8]) -> Result<T, ProviderError>,
+) -> Result<(T, u64), SaveError> {
+    let mut bytes = encoding::encode(&snapshot.text, snapshot.format)?;
+    let written = write(&bytes);
+    let len = bytes.len() as u64;
+    wipe(&mut bytes, sensitive);
+    Ok((written?, len))
 }
 
 /// Wipes a buffer that held a sensitive document, before its memory is let go.
@@ -152,52 +179,51 @@ fn taken_in(mut text: String, sensitive: bool) -> Text {
 }
 
 impl SaveJob {
-    pub fn run(&self) -> Result<Option<VersionToken>, ProviderError> {
-        self.provider.save(&self.bytes, self.expected.as_ref())
+    /// Encodes and writes; blocks.
+    pub fn run(&self) -> Result<Written, SaveError> {
+        let write = |bytes: &[u8]| self.provider.save(bytes, self.expected.as_ref());
+        let (version, len) = encoded(&self.snapshot, self.sensitive, write)?;
+        Ok(Written { version, len })
     }
 }
 
-/// Bytes ready to be written to a new place; like [`SaveJob`], for [`Document::finish_save_as`].
+/// What to write to a new place; like [`SaveJob`], for [`Document::finish_save_as`].
 pub struct SaveAsJob {
-    pub bytes: Vec<u8>,
+    snapshot: Snapshot,
     via: Arc<dyn DocumentProvider>,
     location: String,
-    state: u64,
-    format: Format,
+    epoch: u64,
     sensitive: bool,
-}
-
-impl Drop for SaveAsJob {
-    fn drop(&mut self) {
-        wipe(&mut self.bytes, self.sensitive);
-    }
 }
 
 /// Where a document now is.
 pub struct SavedAs {
     provider: Arc<dyn DocumentProvider>,
     meta: Option<Metadata>,
-    token: Option<VersionToken>,
+    written: Written,
 }
 
 impl SaveAsJob {
-    pub fn run(&self) -> Result<SavedAs, ProviderError> {
-        let provider = self.via.save_as(&self.location, &self.bytes)?;
-        let meta = provider.metadata().ok();
-        let token = provider.version_token().ok().flatten();
-        Ok(SavedAs { provider, meta, token })
+    /// Encodes and writes; blocks.
+    pub fn run(&self) -> Result<SavedAs, SaveError> {
+        let write = |bytes: &[u8]| self.via.save_as(&self.location, bytes);
+        let (copy, len) = encoded(&self.snapshot, self.sensitive, write)?;
+        let meta = copy.provider.metadata().ok();
+        Ok(SavedAs { provider: copy.provider, meta, written: Written { version: copy.version, len } })
     }
 }
 
-/// The result of a finished [`SaveJob`].
-pub struct SaveOutcome {
-    state: u64,
-    format: Format,
-    result: Result<Option<VersionToken>, ProviderError>,
+/// Numbers the texts documents hold, so work started for one is never taken for another's.
+static EPOCHS: AtomicU64 = AtomicU64::new(1);
+
+fn new_epoch() -> u64 {
+    EPOCHS.fetch_add(1, Ordering::Relaxed)
 }
 
 pub struct Document {
     text: Text,
+    /// Which text this is: another number after the document is read again or replaced, the same through edits.
+    epoch: u64,
     format: Format,
     /// What a new line break is (the most common ending in the file, or the system's for a new document).
     line_ending: LineEnding,
@@ -211,7 +237,10 @@ pub struct Document {
     version: u64,
     read_only: Option<ReadOnlyReason>,
     mode: Mode,
+    /// How it was opened: reading it again keeps to the same limits.
+    options: OpenOptions,
     provider: Option<Arc<dyn DocumentProvider>>,
+    /// The stored version this text came from or was written as. `None` when the provider didn't say.
     token: Option<VersionToken>,
     name: String,
     location: Option<String>,
@@ -242,11 +271,15 @@ impl Document {
 
     /// A document with this text, kept only in memory until saved somewhere.
     pub fn from_text(name: impl Into<String>, text: &str) -> Self {
-        let text = Text::from(text);
+        Self::unsaved(name.into(), Text::from(text))
+    }
+
+    fn unsaved(name: String, text: Text) -> Self {
         let endings = LineEndings::count(&text);
         let line_ending = endings.dominant(LineEnding::native());
         Self {
             text,
+            epoch: new_epoch(),
             format: Format::default(),
             line_ending,
             read_mixed: endings.mixed(),
@@ -256,9 +289,10 @@ impl Document {
             version: 0,
             read_only: None,
             mode: Mode::Full,
+            options: OpenOptions::default(),
             provider: None,
             token: None,
-            name: name.into(),
+            name,
             location: None,
             sensitivity: Sensitivity::Ordinary,
             loaded_len: 0,
@@ -274,8 +308,10 @@ impl Document {
             return Err(OpenError::TooLarge { size });
         }
         if !options.force_text && provider.capabilities().read_range {
-            let prefix = provider.read_range(0, encoding::SNIFF_LEN)?;
-            if options.encoding.is_none() && encoding::looks_binary(&prefix) {
+            let mut prefix = provider.read_range(0, encoding::SNIFF_LEN)?;
+            let binary = options.encoding.is_none() && encoding::looks_binary(&prefix);
+            wipe(&mut prefix, meta.sensitivity == Sensitivity::Sensitive);
+            if binary {
                 return Err(OpenError::Binary { size: meta.size });
             }
         }
@@ -318,8 +354,9 @@ impl Document {
             }
             Err(DecodeError::Binary) => return Err(OpenError::Binary { size: Some(size) }),
             Err(error) => {
-                let mut preview =
-                    Self::from_text(meta.name.clone(), &encoding::decode_lossy_preview(&loaded.bytes));
+                let text = encoding::decode_lossy_preview(&loaded.bytes);
+                let text = taken_in(text, meta.sensitivity == Sensitivity::Sensitive);
+                let mut preview = Self::unsaved(meta.name.clone(), text);
                 preview.read_only = Some(ReadOnlyReason::DecodePreview);
                 preview.location = Some(meta.location.clone());
                 preview.sensitivity = meta.sensitivity;
@@ -343,9 +380,9 @@ impl Document {
         } else {
             None
         };
-        let mode = if size > options.limits.reduced_bytes { Mode::Reduced } else { Mode::Full };
         Ok(Self {
             text,
+            epoch: new_epoch(),
             format: decoded.format,
             line_ending,
             read_mixed: endings.mixed(),
@@ -354,7 +391,8 @@ impl Document {
             saved_format: decoded.format,
             version: 0,
             read_only,
-            mode,
+            mode: mode_for(size, &options.limits),
+            options: options.clone(),
             provider: Some(provider),
             token: loaded.version.clone(),
             name: meta.name,
@@ -409,6 +447,28 @@ impl Document {
 
     pub fn provider(&self) -> Option<&Arc<dyn DocumentProvider>> {
         self.provider.as_ref()
+    }
+
+    /// Which text this is. It changes when the document is read again or replaced, not when it is edited: what was
+    /// started for one number and ends under another is about something no longer here.
+    pub fn epoch(&self) -> u64 {
+        self.epoch
+    }
+
+    /// The limits and choices it was opened with.
+    pub fn options(&self) -> &OpenOptions {
+        &self.options
+    }
+
+    /// How much undo is kept from now on.
+    pub fn set_history_limits(&mut self, limits: HistoryLimits) {
+        self.options.history = limits;
+        self.history.set_limits(limits);
+    }
+
+    /// Where the cursors go when the last change is made again, if that isn't where it was told.
+    pub fn set_undo_after(&mut self, after: Selection) {
+        self.history.set_after(after);
     }
 
     pub fn version_token(&self) -> Option<&VersionToken> {
@@ -545,19 +605,8 @@ impl Document {
     /// Reads the stored bytes again in another encoding, dropping unsaved changes (after the person agreed).
     pub fn reopen_with_encoding(&mut self, encoding: Encoding) -> Result<(), OpenError> {
         let provider = self.provider.clone().ok_or(OpenError::Provider(ProviderError::Unsupported))?;
-        let mut loaded = provider.load()?;
-        let len = loaded.bytes.len() as u64;
-        let decoded = encoding::decode(&loaded.bytes, Some(encoding));
-        wipe(&mut loaded.bytes, self.sensitivity == Sensitivity::Sensitive);
-        let decoded = decoded
-            .map_err(|error| OpenError::Decode { error, preview: Box::new(Document::untitled("")) })?;
-        self.replace_from_storage(decoded.text, loaded.version, len);
-        self.format = decoded.format;
-        self.saved_format = decoded.format;
-        if self.read_only == Some(ReadOnlyReason::DecodePreview) {
-            self.read_only = None;
-        }
-        Ok(())
+        let loaded = provider.load()?;
+        self.take_stored(loaded, encoding)
     }
 
     /// What new line breaks are, and with `convert`, rewrites every existing one (one undoable edit).
@@ -567,15 +616,19 @@ impl Document {
         convert: bool,
         selection: Selection,
     ) -> Result<Vec<LineEdit>, ReadOnlyError> {
-        self.line_ending = ending;
+        self.writable()?;
         if !convert {
+            self.line_ending = ending;
             return Ok(Vec::new());
         }
         let converted = convert_line_endings(&self.text, ending);
-        if converted == self.text.to_string() {
-            return Ok(Vec::new());
-        }
-        self.replace_all_text(&converted, selection)
+        let lines = if self.text.to_string() == converted {
+            Vec::new()
+        } else {
+            self.replace_all_text(&converted, selection)?
+        };
+        self.line_ending = ending;
+        Ok(lines)
     }
 
     /// The bytes to store.
@@ -583,42 +636,47 @@ impl Document {
         encoding::encode(&self.text, self.format)
     }
 
-    /// Prepares a save to the document's own place. `overwrite` saves even if it was changed elsewhere.
+    /// Whether the provider can tell that the stored document changed, but couldn't say which version this is.
+    fn unverified(&self) -> bool {
+        self.token.is_none() && self.provider.as_ref().is_some_and(|p| p.capabilities().detect_changes)
+    }
+
+    /// Prepares a save to the document's own place. `overwrite` saves even if it was changed elsewhere; without
+    /// it, a document whose stored version isn't known is a conflict too, not a quiet overwrite.
     pub fn prepare_save(&self, overwrite: bool) -> Result<SaveJob, SaveError> {
         self.writable()?;
         let provider = self.provider.clone().ok_or(SaveError::NeedsLocation)?;
         if !provider.capabilities().save {
             return Err(SaveError::ReadOnly(ReadOnlyError(ReadOnlyReason::Provider)));
         }
-        let bytes = self.encode()?;
+        if !overwrite && self.unverified() {
+            return Err(SaveError::Conflict);
+        }
         let expected = if overwrite { None } else { self.token.clone() };
         let sensitive = self.sensitivity == Sensitivity::Sensitive;
-        Ok(SaveJob { bytes, provider, expected, state: self.state(), format: self.format, sensitive })
+        Ok(SaveJob { snapshot: self.snapshot(), provider, expected, epoch: self.epoch, sensitive })
     }
 
     /// Takes the result of a save job run elsewhere. Edits made while it ran stay unsaved.
     pub fn finish_save(
         &mut self,
         job: &SaveJob,
-        result: Result<Option<VersionToken>, ProviderError>,
+        result: Result<Written, SaveError>,
     ) -> Result<(), SaveError> {
-        self.finish(SaveOutcome { state: job.state, format: job.format, result }, job.bytes.len() as u64)
+        if job.epoch != self.epoch {
+            return Err(SaveError::Superseded);
+        }
+        self.stored(&job.snapshot, result?);
+        Ok(())
     }
 
-    fn finish(&mut self, outcome: SaveOutcome, len: u64) -> Result<(), SaveError> {
-        match outcome.result {
-            Ok(token) => {
-                self.token = token;
-                self.saved_state = Some(outcome.state);
-                self.saved_format = outcome.format;
-                self.loaded_len = len;
-                self.history.seal();
-                Ok(())
-            }
-            Err(ProviderError::Conflict { .. }) => Err(SaveError::Conflict),
-            Err(ProviderError::ReadOnly) => Err(SaveError::ReadOnly(ReadOnlyError(ReadOnlyReason::Provider))),
-            Err(e) => Err(SaveError::Provider(e)),
-        }
+    /// What is stored is now `snapshot`.
+    fn stored(&mut self, snapshot: &Snapshot, written: Written) {
+        self.token = written.version;
+        self.loaded_len = written.len;
+        self.saved_state = Some(snapshot.state);
+        self.saved_format = snapshot.format;
+        self.history.seal();
     }
 
     /// Saves, blocking.
@@ -638,11 +696,10 @@ impl Document {
             return Err(SaveError::ReadOnly(ReadOnlyError(ReadOnlyReason::DecodePreview)));
         }
         Ok(SaveAsJob {
-            bytes: self.encode()?,
+            snapshot: self.snapshot(),
             via,
             location: location.into(),
-            state: self.state(),
-            format: self.format,
+            epoch: self.epoch,
             sensitive: self.sensitivity == Sensitivity::Sensitive,
         })
     }
@@ -651,20 +708,19 @@ impl Document {
     pub fn finish_save_as(
         &mut self,
         job: &SaveAsJob,
-        result: Result<SavedAs, ProviderError>,
+        result: Result<SavedAs, SaveError>,
     ) -> Result<(), SaveError> {
-        let saved = result.map_err(SaveError::Provider)?;
-        self.token = saved.token;
+        if job.epoch != self.epoch {
+            return Err(SaveError::Superseded);
+        }
+        let saved = result?;
         if let Some(m) = saved.meta {
             self.name = m.name;
             self.location = Some(m.location);
             self.sensitivity = m.sensitivity;
         }
         self.provider = Some(saved.provider);
-        self.saved_state = Some(job.state);
-        self.saved_format = job.format;
-        self.loaded_len = job.bytes.len() as u64;
-        self.history.seal();
+        self.stored(&job.snapshot, saved.written);
         if self.read_only == Some(ReadOnlyReason::Provider) {
             self.read_only = None;
         }
@@ -684,6 +740,8 @@ impl Document {
         Ok(match p.check_external_changes(self.token.as_ref())? {
             ExternalChange::Unchanged => ExternalStatus::Unchanged,
             ExternalChange::Deleted => ExternalStatus::Deleted,
+            // Nothing to compare with.
+            ExternalChange::Modified(_) if self.token.is_none() => ExternalStatus::Unchanged,
             ExternalChange::Modified(_) if self.is_dirty() => ExternalStatus::ChangedWhileDirty,
             ExternalChange::Modified(_) => ExternalStatus::ChangedClean,
         })
@@ -698,17 +756,44 @@ impl Document {
     }
 
     /// Takes freshly loaded bytes as the document's text (the second half of a reload run on a worker thread).
-    pub fn reload_from(&mut self, mut loaded: Loaded) -> Result<(), OpenError> {
-        let len = loaded.bytes.len() as u64;
-        let decoded = encoding::decode(&loaded.bytes, Some(self.format.encoding));
-        wipe(&mut loaded.bytes, self.sensitivity == Sensitivity::Sensitive);
+    pub fn reload_from(&mut self, loaded: Loaded) -> Result<(), OpenError> {
+        self.take_stored(loaded, self.format.encoding)
+    }
+
+    /// Makes what was read the document's text, under the limits it was opened with. On failure nothing changes.
+    fn take_stored(&mut self, mut loaded: Loaded, encoding: Encoding) -> Result<(), OpenError> {
+        let size = loaded.bytes.len() as u64;
+        let sensitive = self.sensitivity == Sensitivity::Sensitive;
+        if size > self.options.limits.max_text_bytes {
+            wipe(&mut loaded.bytes, sensitive);
+            return Err(OpenError::TooLarge { size });
+        }
+        let decoded = encoding::decode(&loaded.bytes, Some(encoding));
+        wipe(&mut loaded.bytes, sensitive);
         let decoded = decoded.map_err(|error| OpenError::Decode {
             error,
             preview: Box::new(Document::untitled(self.name.clone())),
         })?;
-        self.replace_from_storage(decoded.text, loaded.version, len);
+        self.text = taken_in(decoded.text, sensitive);
+        self.epoch = new_epoch();
+        let endings = LineEndings::count(&self.text);
+        self.line_ending = endings.dominant(self.line_ending);
+        self.read_mixed = endings.mixed();
+        self.saved_state = Some(self.history.reset_to_new_state());
         self.format = decoded.format;
         self.saved_format = decoded.format;
+        self.token = loaded.version.take();
+        self.loaded_len = size;
+        self.version += 1;
+        self.mode = mode_for(size, &self.options.limits);
+        self.read_only = match self.read_only {
+            // Chosen by the application or the provider: still so.
+            r @ Some(ReadOnlyReason::Viewer | ReadOnlyReason::Provider) => r,
+            // Now that it could be read, what it would have been.
+            Some(ReadOnlyReason::DecodePreview) if self.options.read_only => Some(ReadOnlyReason::Viewer),
+            _ if size > self.options.limits.read_only_bytes => Some(ReadOnlyReason::TooLarge),
+            _ => None,
+        };
         Ok(())
     }
 
@@ -717,29 +802,15 @@ impl Document {
         self.reload()
     }
 
-    fn replace_from_storage(&mut self, text: String, token: Option<VersionToken>, len: u64) {
-        self.text = taken_in(text, self.sensitivity == Sensitivity::Sensitive);
-        let endings = LineEndings::count(&self.text);
-        self.line_ending = endings.dominant(self.line_ending);
-        self.read_mixed = endings.mixed();
-        let state = self.history.reset_to_new_state();
-        self.saved_state = Some(state);
-        self.token = token;
-        self.loaded_len = len;
-        self.version += 1;
-    }
-
     /// Adds what was appended to the stored document since it was read (following a log). Only for documents
-    /// without unsaved changes; returns the lines added. The appended bytes must be UTF-8 (or the document's
-    /// single-byte encoding); a UTF-8 sequence cut at the end is kept for the next call.
+    /// without unsaved changes; returns the lines added.
     pub fn follow(&mut self, max: usize) -> Result<usize, ProviderError> {
         let Some(p) = self.provider.clone() else { return Ok(0) };
         if self.is_dirty() {
             return Ok(0);
         }
-        let bytes = p.read_appended(self.loaded_len, max)?;
-        let token = p.version_token().ok().flatten();
-        Ok(self.take_appended(&bytes, token))
+        let more = p.read_appended(self.loaded_len, max)?;
+        Ok(self.take_appended(self.loaded_len, more))
     }
 
     /// How many of the stored document's bytes were read, where following goes on from.
@@ -747,43 +818,51 @@ impl Document {
         self.loaded_len
     }
 
-    /// Adds bytes a provider read past [`loaded_len`](Self::loaded_len) (the second half of following, so the
-    /// read can run on a worker thread). Returns the lines added.
-    pub fn take_appended(&mut self, bytes: &[u8], token: Option<VersionToken>) -> usize {
-        if self.is_dirty() {
+    /// Adds what a provider read past `from`, the [`loaded_len`](Self::loaded_len) it was asked for (the second
+    /// half of following, so the read can run on a worker thread). A character cut off at the end waits for the
+    /// next call. Bytes that aren't valid are shown replaced, and the document can't be saved from then on.
+    /// Returns the lines added.
+    pub fn take_appended(&mut self, from: u64, mut more: Appended) -> usize {
+        if self.is_dirty() || from != self.loaded_len {
             return 0;
         }
-        if bytes.is_empty() {
+        let sensitive = self.sensitivity == Sensitivity::Sensitive;
+        let (mut text, used, lossy) = encoding::decode_appended(&more.bytes, self.format.encoding);
+        let whole = used == more.bytes.len();
+        wipe(&mut more.bytes, sensitive);
+        // The version this text now is; while more is to come it stays the old one, which no longer matches.
+        if whole && more.version.is_some() {
+            self.token = more.version;
+        }
+        if text.is_empty() {
             return 0;
         }
-        let (text, used) = match self.format.encoding {
-            Encoding::Utf8 => match std::str::from_utf8(bytes) {
-                Ok(s) => (s.to_owned(), bytes.len()),
-                Err(e) if e.error_len().is_none() => {
-                    let ok = bytes.get(..e.valid_up_to()).unwrap_or_default();
-                    (String::from_utf8_lossy(ok).into_owned(), e.valid_up_to())
-                }
-                Err(_) => (String::from_utf8_lossy(bytes).into_owned(), bytes.len()),
-            },
-            enc => match encoding::decode(bytes, Some(enc)) {
-                Ok(d) => (d.text, bytes.len()),
-                Err(_) => return 0,
-            },
-        };
         let before = self.text.len_lines();
         self.text.insert(self.text.len_chars(), &text);
+        wipe(&mut text, sensitive);
         self.loaded_len += used as u64;
+        if lossy {
+            self.read_only = Some(ReadOnlyReason::DecodePreview);
+        }
         // The text matches storage again: a new clean state.
         let state = self.history.reset_to_new_state();
         self.saved_state = Some(state);
-        self.token = token;
         self.version += 1;
-        self.text.len_lines() - before
+        self.text.len_lines().saturating_sub(before)
     }
 
     /// Whether closing would lose anything.
     pub fn close_check(&self) -> CloseCheck {
-        if self.is_dirty() && self.read_only.is_none() { CloseCheck::Unsaved } else { CloseCheck::Clean }
+        let edited =
+            || self.history.can_undo() || self.history.can_redo() || self.saved_format != self.format;
+        let lost = match self.read_only {
+            None => self.is_dirty(),
+            // Replacement characters: there is nothing here that could be saved.
+            Some(ReadOnlyReason::DecodePreview) => false,
+            // Edited before it was made read-only.
+            Some(_) => self.is_dirty() && edited(),
+        };
+        if lost { CloseCheck::Unsaved } else { CloseCheck::Clean }
     }
 
     /// Empties the document and wipes the text its undo history held. The text itself is let go but not wiped:
@@ -792,8 +871,13 @@ impl Document {
     pub fn clear_sensitive(&mut self) {
         self.history.clear();
         self.text = Text::new();
+        self.epoch = new_epoch();
         self.version += 1;
     }
+}
+
+fn mode_for(size: u64, limits: &LargeFileLimits) -> Mode {
+    if size > limits.reduced_bytes { Mode::Reduced } else { Mode::Full }
 }
 
 #[cfg(test)]
@@ -946,6 +1030,94 @@ mod tests {
         d.follow(1 << 20).expect("follow");
         assert_eq!(d.text().to_string(), "one\ntwo\nthree\n");
         assert!(!d.is_dirty());
+    }
+
+    #[test]
+    fn what_was_started_for_another_text_is_refused() {
+        let p = MemoryProvider::new("s.txt", "a");
+        let mut d = open(p.clone());
+        type_at(&mut d, 1, "b");
+        let job = d.prepare_save(false).expect("job");
+        d.reload().expect("reload");
+        type_at(&mut d, 0, "x");
+        let r = job.run();
+        assert!(matches!(d.finish_save(&job, r), Err(SaveError::Superseded)));
+        assert!(d.is_dirty(), "x was never saved");
+        assert!(matches!(d.save(false), Err(SaveError::Conflict)), "nor may it replace what was");
+    }
+
+    #[test]
+    fn a_deleted_document_is_not_brought_back_unasked() {
+        let p = MemoryProvider::new("s.txt", "a");
+        let mut d = open(p.clone());
+        type_at(&mut d, 1, "b");
+        p.delete_externally();
+        assert!(matches!(d.save(false), Err(SaveError::Conflict)));
+        d.save(true).expect("asked");
+        assert_eq!(p.bytes(), b"ab");
+    }
+
+    #[test]
+    fn reading_again_keeps_to_the_same_limits() {
+        let limits = LargeFileLimits {
+            reduced_bytes: 4,
+            read_only_bytes: 8,
+            max_text_bytes: 16,
+            ..LargeFileLimits::default()
+        };
+        let o = OpenOptions { limits, ..OpenOptions::default() };
+        let p = MemoryProvider::new("l.txt", "a");
+        let mut d = Document::open(Arc::new(p.clone()), &o).expect("opens");
+        p.replace_externally("123456");
+        d.reload().expect("reload");
+        assert_eq!((d.mode(), d.read_only()), (Mode::Reduced, None));
+        p.replace_externally("1234567890");
+        d.reload().expect("reload");
+        assert_eq!(d.read_only(), Some(ReadOnlyReason::TooLarge));
+        p.replace_externally("12345678901234567");
+        assert!(matches!(d.reload(), Err(OpenError::TooLarge { size: 17 })));
+        assert_eq!(d.text().to_string(), "1234567890");
+        p.replace_externally("ab");
+        d.reload().expect("reload");
+        assert_eq!((d.mode(), d.read_only()), (Mode::Full, None));
+    }
+
+    #[test]
+    fn following_never_cuts_or_guesses() {
+        let mut bytes = vec![0xFF, 0xFE, b'a', 0];
+        let p = MemoryProvider::new("log", bytes.clone());
+        let mut d = open(p.clone());
+        // Half of a character, then the other half.
+        p.append_externally(&[0x3D, 0xD8]);
+        d.follow(1 << 20).expect("follow");
+        assert_eq!(d.text().to_string(), "a");
+        p.append_externally(&[0x00, 0xDE]);
+        d.follow(1 << 20).expect("follow");
+        assert_eq!(d.text().to_string(), "a\u{1F600}");
+        bytes.extend([0x3D, 0xD8, 0x00, 0xDE]);
+        assert_eq!(d.encode().expect("encodes"), bytes);
+        assert_eq!(d.check_external().expect("check"), ExternalStatus::Unchanged);
+        // Something invalid: shown, never saved.
+        p.append_externally(&[0x00, 0xDC, b'b', 0]);
+        d.follow(1 << 20).expect("follow");
+        assert_eq!(d.text().to_string(), "a\u{1F600}\u{FFFD}b");
+        assert_eq!(d.read_only(), Some(ReadOnlyReason::DecodePreview));
+    }
+
+    #[test]
+    fn a_refused_change_changes_nothing() {
+        let mut d = Document::from_text("a", "a\nb");
+        d.set_read_only(true);
+        assert!(d.set_line_ending(LineEnding::CrLf, true, Selection::point(0)).is_err());
+        assert_eq!(d.line_ending(), LineEnding::Lf);
+    }
+
+    #[test]
+    fn edits_count_after_it_is_made_read_only() {
+        let mut d = open(MemoryProvider::new("r.txt", "a"));
+        type_at(&mut d, 1, "b");
+        d.set_read_only(true);
+        assert_eq!(d.close_check(), CloseCheck::Unsaved);
     }
 
     #[test]

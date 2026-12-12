@@ -32,9 +32,17 @@ pub struct OutputPanel {
     dropped: usize,
     /// Text of an unfinished last line (output arrives in pieces).
     open: bool,
+    /// That line was cut: what comes after the cut is left out too.
+    cut: bool,
 }
 
 const MAX_LINE: usize = 16 * 1024;
+
+/// As much of the start of `s` as fits in `room` bytes, in whole characters.
+fn fitting(s: &str, room: usize) -> &str {
+    let end = (0..=room.min(s.len())).rev().find(|&i| s.is_char_boundary(i)).unwrap_or(0);
+    s.get(..end).unwrap_or_default()
+}
 
 impl Default for OutputPanel {
     fn default() -> Self {
@@ -44,7 +52,7 @@ impl Default for OutputPanel {
 
 impl OutputPanel {
     pub fn new(max_lines: usize) -> Self {
-        Self { lines: Default::default(), max_lines: max_lines.max(1), dropped: 0, open: false }
+        Self { lines: Default::default(), max_lines: max_lines.max(1), dropped: 0, open: false, cut: false }
     }
 
     /// Adds output as it arrives: pieces are joined into lines.
@@ -55,24 +63,23 @@ impl OutputPanel {
             let continues = self.open && self.lines.back().is_some_and(|l| l.kind == kind);
             match self.lines.back_mut() {
                 Some(l) if continues => {
-                    if l.text.len() < MAX_LINE {
-                        l.text.push_str(body);
+                    if !self.cut {
+                        let piece = fitting(body, MAX_LINE.saturating_sub(l.text.len()));
+                        l.text.push_str(piece);
+                        self.cut = piece.len() < body.len();
                     }
                 }
                 _ => {
-                    let mut text = body.to_string();
-                    if text.len() > MAX_LINE {
-                        let cut = (0..=MAX_LINE).rev().find(|&i| text.is_char_boundary(i)).unwrap_or(0);
-                        text.truncate(cut);
+                    let text = fitting(body, MAX_LINE).to_string();
+                    self.cut = text.len() < body.len();
+                    if self.lines.len() >= self.max_lines {
+                        self.lines.pop_front();
+                        self.dropped += 1;
                     }
                     self.lines.push_back(OutputLine { kind, text });
                 }
             }
             self.open = !ended;
-        }
-        while self.lines.len() > self.max_lines {
-            self.lines.pop_front();
-            self.dropped += 1;
         }
     }
 
@@ -142,6 +149,8 @@ impl SeverityFilter {
 #[derive(Clone, Debug, Default)]
 pub struct ProblemsPanel {
     all: Vec<Diagnostic>,
+    /// The one last gone to, by its place in `all`: several can be at one position.
+    current: Option<usize>,
     pub filter: SeverityFilter,
 }
 
@@ -149,6 +158,7 @@ impl ProblemsPanel {
     pub fn set(&mut self, mut diagnostics: Vec<Diagnostic>) {
         diagnostics.sort_by_key(|d| (d.range.start, d.range.end));
         self.all = diagnostics;
+        self.current = None;
     }
 
     pub fn all(&self) -> &[Diagnostic] {
@@ -166,14 +176,21 @@ impl ProblemsPanel {
         (n(Severity::Error), n(Severity::Warning), n(Severity::Information) + n(Severity::Hint))
     }
 
-    /// The next (or previous) shown problem from a position, going round at the ends.
-    pub fn next_from(&self, pos: usize, forward: bool) -> Option<&Diagnostic> {
-        let shown: Vec<&Diagnostic> = self.shown().collect();
-        if forward {
-            shown.iter().find(|d| d.range.start > pos).or_else(|| shown.first()).copied()
+    /// The next (or previous) shown problem from a position, going round at the ends. From the one last gone to,
+    /// if the position is still there, those beside it come next.
+    pub fn go(&mut self, pos: usize, forward: bool) -> Option<&Diagnostic> {
+        let shown = |i: usize| self.all.get(i).is_some_and(|d| self.filter.shows(d.severity));
+        let n = self.all.len();
+        let here = self.current.filter(|&i| self.all.get(i).is_some_and(|d| d.range.start == pos));
+        let found = if forward {
+            let from = here.map_or_else(|| self.all.partition_point(|d| d.range.start <= pos), |i| i + 1);
+            (from..n).chain(0..from).find(|&i| shown(i))
         } else {
-            shown.iter().rev().find(|d| d.range.start < pos).or_else(|| shown.last()).copied()
-        }
+            let to = here.unwrap_or_else(|| self.all.partition_point(|d| d.range.start < pos));
+            (0..to).rev().chain((to..n).rev()).find(|&i| shown(i))
+        };
+        self.current = found;
+        self.all.get(found?)
     }
 }
 
@@ -234,6 +251,13 @@ mod tests {
         assert_eq!(o.copy("BAD"), "bad");
         o.clear();
         assert!(o.is_empty());
+        // A line that goes on is cut where one written at once is, and nothing is added after the cut.
+        o.write(OutputKind::Normal, "x");
+        o.write(OutputKind::Normal, &"é".repeat(MAX_LINE));
+        o.write(OutputKind::Normal, "y\nnext\n");
+        let lines: Vec<&str> = o.lines("").map(|l| l.text.as_str()).collect();
+        assert!(lines[0].len() <= MAX_LINE && lines[0].ends_with('é'));
+        assert_eq!(lines[1], "next");
     }
 
     #[test]
@@ -249,11 +273,29 @@ mod tests {
         p.set(vec![d(Severity::Warning, 10), d(Severity::Error, 2), d(Severity::Hint, 5)]);
         assert_eq!(p.counts(), (1, 1, 1));
         assert_eq!(p.shown().count(), 2);
-        assert_eq!(p.next_from(2, true).map(|d| d.range.start), Some(10));
-        assert_eq!(p.next_from(10, true).map(|d| d.range.start), Some(2));
-        assert_eq!(p.next_from(2, false).map(|d| d.range.start), Some(10));
+        assert_eq!(p.go(2, true).map(|d| d.range.start), Some(10));
+        assert_eq!(p.go(10, true).map(|d| d.range.start), Some(2));
+        assert_eq!(p.go(2, false).map(|d| d.range.start), Some(10));
+        p.set(vec![
+            d(Severity::Error, 2),
+            d(Severity::Warning, 2),
+            d(Severity::Error, 2),
+            d(Severity::Error, 7),
+        ]);
+        let (e, w) = (Some((2, Severity::Error)), Some((2, Severity::Warning)));
+        // From elsewhere, past all at the position; round to the first, then through the ties.
+        assert_eq!(p.go(2, true).map(|d| d.range.start), Some(7));
+        p.go(7, true);
+        assert_eq!(
+            [
+                p.go(2, true).cloned().map(|d| (d.range.start, d.severity)),
+                p.go(2, true).cloned().map(|d| (d.range.start, d.severity))
+            ],
+            [w, e]
+        );
+        assert_eq!(p.go(2, false).map(|d| (d.range.start, d.severity)), w);
         p.filter.warnings = false;
-        assert_eq!(p.shown().count(), 1);
+        assert_eq!(p.shown().count(), 3);
     }
 
     #[test]

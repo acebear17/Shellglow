@@ -13,7 +13,7 @@ use crate::language::{
 };
 use crate::text::{Text, is_word_char};
 use serde::{Deserialize, Serialize};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::ops::Range;
 
 /// The catalog format this editor reads.
@@ -308,9 +308,15 @@ impl CompletionProvider for CatalogProvider {
             Some((q, p)) => (q, p),
             None => ("", name.as_str()),
         };
-        let replace = Some(start + name.chars().count() - partial.chars().count()..pos);
+        // All of this part of the name, also what is after the cursor.
+        let rest = ctx.text.rope().chars_at(pos).take(MAX_WORD).take_while(|&c| is_word_char(c)).count();
+        let replace = Some(start + name.chars().count() - partial.chars().count()..pos + rest);
         let mut items = Vec::new();
         let mut seen = HashSet::new();
+        let mut docs: HashMap<&str, Option<&String>> = HashMap::new();
+        for m in self.modules(lang) {
+            docs.entry(m.name.as_str()).or_insert(m.doc.as_ref());
+        }
         // Modules below the qualifier, one segment at a time.
         let below = if qualifier.is_empty() { String::new() } else { format!("{qualifier}.") };
         for m in self.modules(lang) {
@@ -323,7 +329,7 @@ impl CompletionProvider for CatalogProvider {
                 continue;
             }
             let module_name = format!("{below}{segment}");
-            let doc = self.modules(lang).find(|m| m.name == module_name).and_then(|m| m.doc.clone());
+            let doc = docs.get(module_name.as_str()).copied().flatten().cloned();
             items.push(CompletionItem {
                 documentation: doc,
                 sort_text: Some(format!("0{segment}")),
@@ -362,16 +368,41 @@ impl CompletionProvider for CatalogProvider {
     }
 }
 
+/// What follows `[[` or `[=[` at the start of `s`, and what closes it.
+fn long_bracket(s: &str) -> Option<(&str, String)> {
+    let rest = s.strip_prefix('[')?;
+    let text = rest.trim_start_matches('=');
+    let level = rest.len() - text.len();
+    Some((text.strip_prefix('[')?, format!("]{}]", "=".repeat(level))))
+}
+
 /// The innermost unclosed `(` before the end of `s` (its byte offset), and how many commas directly inside it
-/// precede the end. Strings (`"..."`, `'...'`) and `--` comments are skipped; brackets nest.
-fn open_call(s: &str) -> Option<(usize, usize)> {
+/// precede the end. Strings (`"..."`, `'...'`) and `--` comments are skipped, and in Lua `[[...]]` ones; brackets
+/// nest.
+fn open_call(s: &str, lua: bool) -> Option<(usize, usize)> {
     // (byte offset of the bracket, the bracket, commas seen directly inside it)
     let mut stack: Vec<(usize, char, usize)> = Vec::new();
     let mut quote: Option<char> = None;
     let mut escaped = false;
     let mut comment = false;
     let mut prev = '\0';
+    let mut past = 0;
     for (i, c) in s.char_indices() {
+        if i < past {
+            continue;
+        }
+        let code = quote.is_none() && !comment;
+        // `--[[` too: a comment over several lines.
+        let long = if lua && code { s.get(i..).map(|r| r.strip_prefix("--").unwrap_or(r)) } else { None };
+        if let Some((body, close)) = long.and_then(long_bracket) {
+            match body.find(&close) {
+                Some(end) => past = s.len() - body.len() + end + close.len(),
+                // The end of `s` is inside it.
+                None => break,
+            }
+            prev = ']';
+            continue;
+        }
         if c == '\n' || c == '\r' {
             (quote, escaped, comment) = (None, false, false);
         } else if comment {
@@ -420,7 +451,7 @@ impl SignatureProvider for CatalogProvider {
         let from =
             text.line_start(line.saturating_sub(SIGNATURE_LINES)).max(pos.saturating_sub(SIGNATURE_CHARS));
         let before = text.slice_string(from..pos);
-        let (paren, commas) = open_call(&before)?;
+        let (paren, commas) = open_call(&before, lang.eq_ignore_ascii_case("lua"))?;
         let callee = before.get(..paren)?.trim_end();
         let name_start = callee.rfind(|c: char| !is_name_char(c)).map_or(0, |i| i + 1);
         let name = callee.get(name_start..)?;
@@ -498,9 +529,9 @@ mod tests {
 
     #[test]
     fn open_call_counts_top_level_commas() {
-        assert_eq!(open_call("f(a, {1, 2}, \"x,y\", "), Some((1, 3)));
-        assert_eq!(open_call("f(a) "), None);
-        assert_eq!(open_call("f(g(1, 2), "), Some((1, 1)));
-        assert_eq!(open_call("f(a, -- b, c\n"), Some((1, 1)));
+        assert_eq!(open_call("f(a, {1, 2}, \"x,y\", ", true), Some((1, 3)));
+        assert_eq!(open_call("f(a) ", true), None);
+        assert_eq!(open_call("f(g(1, 2), ", true), Some((1, 1)));
+        assert_eq!(open_call("f(a, -- b, c\n", true), Some((1, 1)));
     }
 }

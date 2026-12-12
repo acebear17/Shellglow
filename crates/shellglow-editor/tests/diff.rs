@@ -2,7 +2,7 @@
 //! The diff engine: hunks, rows, unified output, applying hunks, options and limits.
 #![allow(clippy::unwrap_used, clippy::indexing_slicing, clippy::single_range_in_vec_init)]
 
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use proptest::prelude::*;
 use shellglow_editor::diff::{
@@ -64,7 +64,7 @@ fn identical_inputs() {
     assert!(d.hunks.is_empty());
     assert_eq!((d.old_lines, d.new_lines), (2, 2));
     assert_eq!(d.degraded, None);
-    assert_eq!(d.unified("a\nb\n", "a\nb\n", "a", "b", 3), "");
+    assert_eq!(d.unified("a\nb\n", "a\nb\n", "a", "b", 3).as_deref(), Some(""));
     assert_eq!(d.stats(), DiffStats::default());
     let d = diff("", "", &DiffOptions::default());
     assert!(d.identical);
@@ -78,12 +78,18 @@ fn empty_against_non_empty() {
     assert_eq!(d.hunks.len(), 1);
     let h = &d.hunks[0];
     assert_eq!((h.old.clone(), h.new.clone(), h.kind), (0..0, 0..2, ChangeKind::Added));
-    assert_eq!(d.unified("", new, "old", "new", 3), "--- old\n+++ new\n@@ -0,0 +1,2 @@\n+a\n+b\n");
+    assert_eq!(
+        d.unified("", new, "old", "new", 3).as_deref(),
+        Some("--- old\n+++ new\n@@ -0,0 +1,2 @@\n+a\n+b\n")
+    );
     assert_eq!(d.stats(), DiffStats { added: 2, removed: 0, modified: 0, hunks: 1 });
 
     let d = diff(new, "", &DiffOptions::default());
     assert_eq!(d.hunks[0].kind, ChangeKind::Removed);
-    assert_eq!(d.unified(new, "", "old", "new", 3), "--- old\n+++ new\n@@ -1,2 +0,0 @@\n-a\n-b\n");
+    assert_eq!(
+        d.unified(new, "", "old", "new", 3).as_deref(),
+        Some("--- old\n+++ new\n@@ -1,2 +0,0 @@\n-a\n-b\n")
+    );
     let e = d.hunk_edit(0, new, "", ApplyDirection::NewToOld).unwrap();
     assert_eq!((e.range, e.text.as_str()), (0..4, ""));
     let e = d.hunk_edit(0, new, "", ApplyDirection::OldToNew).unwrap();
@@ -113,7 +119,7 @@ fn unified_matches_hand_checked_output() {
 +k
 \\ No newline at end of file
 ";
-    assert_eq!(d.unified(old, new, "a/file", "b/file", 3), expected);
+    assert_eq!(d.unified(old, new, "a/file", "b/file", 3).as_deref(), Some(expected));
 
     // Close hunks share one header.
     let expected = "\
@@ -134,18 +140,21 @@ fn unified_matches_hand_checked_output() {
 +k
 \\ No newline at end of file
 ";
-    assert_eq!(d.unified(old, new, "a/file", "b/file", 4), expected);
+    assert_eq!(d.unified(old, new, "a/file", "b/file", 4).as_deref(), Some(expected));
 
     // Only the missing final newline differs.
     let d = diff("x\ny", "x\ny\n", &DiffOptions::default());
     assert_eq!(
-        d.unified("x\ny", "x\ny\n", "o", "n", 3),
-        "--- o\n+++ n\n@@ -1,2 +1,2 @@\n x\n-y\n\\ No newline at end of file\n+y\n"
+        d.unified("x\ny", "x\ny\n", "o", "n", 3).as_deref(),
+        Some("--- o\n+++ n\n@@ -1,2 +1,2 @@\n x\n-y\n\\ No newline at end of file\n+y\n")
     );
 
     // Zero context: a deletion names the line before it.
     let d = diff("a\nb\nc\n", "a\nc\n", &DiffOptions::default());
-    assert_eq!(d.unified("a\nb\nc\n", "a\nc\n", "o", "n", 0), "--- o\n+++ n\n@@ -2 +1,0 @@\n-b\n");
+    assert_eq!(
+        d.unified("a\nb\nc\n", "a\nc\n", "o", "n", 0).as_deref(),
+        Some("--- o\n+++ n\n@@ -2 +1,0 @@\n-b\n")
+    );
 }
 
 #[test]
@@ -280,13 +289,11 @@ fn numbered(n: usize) -> String {
 }
 
 #[test]
-fn large_input_with_few_changes_is_fast() {
+fn large_input_with_few_changes_is_exact() {
     let old = numbered(200_000);
     let new = old.replacen("line 10\n", "line ten\n", 1).replacen("line 150000\n", "", 1) + "tail\n";
-    let started = Instant::now();
-    let d = diff(&old, &new, &DiffOptions::default());
-    let took = started.elapsed();
-    assert!(took < Duration::from_secs(2), "took {took:?}");
+    // How long it takes is checked with the other limits, in the window's release tests.
+    let d = diff(&old, &new, &DiffOptions { timeout: None, ..DiffOptions::default() });
     assert_eq!(d.degraded, None);
     assert_eq!(d.hunks.len(), 3);
     assert_eq!(d.stats(), DiffStats { added: 1, removed: 1, modified: 1, hunks: 3 });
@@ -313,4 +320,46 @@ fn deadline_gives_a_coarse_but_correct_diff() {
     assert_eq!(d.degraded, Some(Degraded::TimedOut));
     assert_eq!(apply_all(&d, &old, &new, ApplyDirection::NewToOld), new);
     check_rows(&d, &old, &new);
+}
+
+#[test]
+fn lines_ending_in_cr_alone_have_no_patch() {
+    let whole = |old: &str, new: &str| diff(old, new, &DiffOptions::default()).unified(old, new, "o", "n", 3);
+    assert_eq!(whole("a\rb\r", "a\rc\r"), None);
+    assert!(whole("a\r\nb\r\n", "a\r\nc\r\n").is_some());
+}
+
+#[test]
+fn unmatched_lines_are_not_compared_inside() {
+    let old: String = (0..50).map(|i| format!("old {i}\n")).collect();
+    let new: String = (0..50).map(|i| format!("new {i}\n")).collect();
+    let d = diff(&old, &new, &DiffOptions { max_lines: 10, timeout: None, ..DiffOptions::default() });
+    assert_eq!(d.hunks.len(), 1);
+    assert!(d.hunks[0].lines.iter().all(|l| l.inline_old.is_empty() && l.inline_new.is_empty()));
+}
+
+/// Applied to lines that end another way, breaks that would join stay two.
+#[test]
+fn applying_never_joins_two_breaks() {
+    let options = DiffOptions { ignore_line_endings: true, ..DiffOptions::default() };
+    for (target, source) in [
+        ("a\rb", "a\n\nb"),
+        ("a\rb", "a\n\n\nb"),
+        ("a\rx\n\nb", "a\r\r\nb"),
+        ("x\n\nb", "x\r\r\rb"),
+        ("a\n\nb", "a\rc\r\rb"),
+    ] {
+        let d = diff(target, source, &options);
+        let mut t = Text::from(target);
+        for h in (0..d.hunks.len()).rev() {
+            let e = d.hunk_edit(h, target, source, ApplyDirection::NewToOld).unwrap();
+            t.remove(e.range.clone());
+            t.insert(e.range.start, &e.text);
+        }
+        assert!(
+            diff(&t.to_string(), source, &options).identical,
+            "{target:?} {source:?} {:?}",
+            t.to_string()
+        );
+    }
 }
