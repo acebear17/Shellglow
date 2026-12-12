@@ -138,6 +138,8 @@ Pour arrêter immédiatement l'accès IA, appuyez sur **Tout arrêter maintenant
 
 Cela arrête tous les appels en cours, refuse tous les nouveaux et désactive l'accès IA. Vos règles et vos programmes connectés sont conservés. L'accès IA reste désactivé jusqu'à ce que vous appuyiez de nouveau sur **Activer**.
 
+Si Shellglow ne peut pas enregistrer que l'utilisation de l'IA est désactivée, par exemple parce que le disque est plein, elle est tout de même désactivée et un avertissement reste affiché. Shellglow continue d'essayer de l'enregistrer. Si vous fermez Shellglow avant, l'utilisation de l'IA sera peut-être de nouveau activée au prochain démarrage.
+
 **Désactiver** en haut de la page désactive aussi l'accès IA, sans l'arrêt d'urgence. Verrouiller Shellglow refuse aussi tous les appels d'IA, jusqu'à ce que vous déverrouilliez.
 
 @index: arrêt d'urgence; coupe-circuit; Tout arrêter maintenant; Arrêter l'accès IA; désactiver l'accès IA

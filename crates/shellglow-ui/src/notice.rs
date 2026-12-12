@@ -90,6 +90,25 @@ pub fn question(title: &str, body: &str, open: &str) {
     });
 }
 
+/// Show what must be known as Shellglow ends. Waited for a moment only: the program ends right after.
+pub fn last(body: &str) {
+    let body = body.to_string();
+    let (done, shown) = std::sync::mpsc::channel();
+    let _ = std::thread::Builder::new().name("notice".into()).spawn(move || {
+        #[cfg(all(unix, not(target_os = "macos")))]
+        let body = body_for(&body, notify_rust::get_capabilities());
+        let mut n = Notification::new();
+        n.summary("Shellglow").body(&body).appname("Shellglow");
+        #[cfg(windows)]
+        n.app_id(APP_ID);
+        #[cfg(all(unix, not(target_os = "macos")))]
+        n.icon("shellglow").hint(notify_rust::Hint::DesktopEntry("shellglow".into()));
+        let _ = n.show();
+        let _ = done.send(());
+    });
+    let _ = shown.recv_timeout(std::time::Duration::from_secs(2));
+}
+
 #[cfg(test)]
 mod tests {
     use super::{body_for, plain_markup, short};

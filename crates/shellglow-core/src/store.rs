@@ -174,41 +174,52 @@ impl Store {
     /// Save several kinds of things as one step: all of it or, when `f` fails, nothing. Undone as one step
     /// (when `label` is given).
     pub fn batch<R>(&self, label: &str, f: impl FnOnce(&mut Batch<'_>) -> Result<R>) -> Result<R> {
+        self.batch_undoable(label, f).map(|(r, _)| r)
+    }
+    /// [`Store::batch`], with the number to give [`Store::undo`] to put this step back; `None` when it changed
+    /// nothing.
+    pub fn batch_undoable<R>(
+        &self,
+        label: &str,
+        f: impl FnOnce(&mut Batch<'_>) -> Result<R>,
+    ) -> Result<(R, Option<u64>)> {
         self.with(|db| {
             let tx = db.unchecked_transaction()?;
             let mut b = Batch { db: &tx, rows: Vec::new() };
             let r = f(&mut b)?;
             let rows = b.rows;
             tx.commit()?;
-            self.keep_undo(label, rows);
-            Ok(r)
+            Ok((r, self.keep_undo(label, rows)))
         })
     }
-    /// Remove; can be undone.
-    pub fn remove<T: Item>(&self, ids: &[Id], label: &str) -> Result<()> {
+    /// Remove; can be undone, with the number this returns (`None` when nothing was there to remove).
+    pub fn remove<T: Item>(&self, ids: &[Id], label: &str) -> Result<Option<u64>> {
         self.with(|db| {
             let tx = db.unchecked_transaction()?;
             let mut rows = Vec::new();
             for id in ids {
-                rows.push((T::KIND.to_string(), id.clone(), read_row(&tx, T::KIND, id)?));
+                let Some(old) = read_row(&tx, T::KIND, id)? else { continue };
+                rows.push((T::KIND.to_string(), id.clone(), Some(old)));
                 tx.execute("DELETE FROM item WHERE kind = ?1 AND id = ?2", params![T::KIND, id])?;
             }
             tx.commit()?;
-            self.keep_undo(label, rows);
-            Ok(())
+            Ok(self.keep_undo(label, rows))
         })
     }
-    fn keep_undo(&self, label: &str, rows: Vec<(String, String, Option<String>)>) {
-        if !label.is_empty()
-            && let Ok(mut u) = self.undo.lock()
-        {
-            let n = self.undos.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
-            u.push(Undo { n, label: label.into(), rows });
-            let extra = u.len().saturating_sub(50);
-            u.drain(..extra);
+    /// Keeps how to put a step back. Returns its number, which is this step's alone whatever is saved next.
+    fn keep_undo(&self, label: &str, rows: Vec<(String, String, Option<String>)>) -> Option<u64> {
+        if label.is_empty() || rows.is_empty() {
+            return None;
         }
+        let mut u = self.undo.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let n = self.undos.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+        u.push(Undo { n, label: label.into(), rows });
+        let extra = u.len().saturating_sub(50);
+        u.drain(..extra);
+        Some(n)
     }
-    /// The number of the newest change that can be put back.
+    /// The number of the newest change that can be put back, whoever made it. To undo a certain change, use the
+    /// number that change returned: another may have been made since.
     pub fn newest_change(&self) -> Option<u64> {
         self.undo.lock().ok()?.last().map(|u| u.n)
     }
@@ -674,6 +685,20 @@ mod tests {
         assert_eq!(s.check("other", 22, "ssh-ed25519", "K9"), Known::Yes);
         assert_eq!(s.check("new", 22, "ssh-ed25519", "K1"), Known::New);
         assert_eq!(s.algorithms("other", 22), ["ssh-ed25519"]);
+    }
+    #[test]
+    fn each_change_is_undone_by_its_own_number() {
+        let s = Store::memory().unwrap();
+        let host = |name: &str| Host { id: name.into(), label: name.into(), ..Host::default() };
+        let (_, a) = s.batch_undoable("a", |b| b.put_all(&[host("a")])).unwrap();
+        let (_, b) = s.batch_undoable("b", |b| b.put_all(&[host("b")])).unwrap();
+        // What a change returned is its own, also once another came after it.
+        assert_eq!(s.undo(a.unwrap()).unwrap().as_deref(), Some("a"));
+        assert!(s.get::<Host>("a").unwrap().is_none() && s.get::<Host>("b").unwrap().is_some());
+        // What changes nothing offers nothing, least of all the change before it.
+        assert_eq!(s.batch_undoable("again", |t| t.put_all(&[host("b")])).unwrap().1, None);
+        assert_eq!(s.remove::<Host>(&["gone".into()], "nothing").unwrap(), None);
+        assert_eq!(s.newest_change(), b);
     }
     #[test]
     fn a_failed_undo_can_be_tried_again() {

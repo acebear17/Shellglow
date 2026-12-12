@@ -1481,6 +1481,16 @@ impl TransferQueue {
         self.inner.store.get().is_some()
     }
 
+    /// Why some changes aren't in the queue's file yet, if any are waiting. They are tried again by themselves
+    /// until [`TransferQueue::close`]; after it, this says what was lost.
+    pub fn unsaved(&self) -> Option<String> {
+        self.inner.store.get().and_then(|s| s.problem())
+    }
+    /// Follows [`TransferQueue::unsaved`]; `None` when the queue isn't kept in a file.
+    pub fn watch_unsaved(&self) -> Option<watch::Receiver<Option<String>>> {
+        self.inner.store.get().map(|s| s.watch_problem())
+    }
+
     /// Goes on with an interrupted job although its places changed identity since: a person said so.
     pub fn resume_anyway(&self, id: JobId) -> Result<()> {
         if restore::go_on(self, id, true) {

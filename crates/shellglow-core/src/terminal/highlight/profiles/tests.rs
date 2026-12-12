@@ -285,7 +285,7 @@ fn an_import_shows_conflicts_and_does_what_was_chosen_for_each() {
         (plans[2].clone(), Resolution::Replace),
         (plans[3].clone(), Resolution::Skip),
     ];
-    let ids = import(&store, &settings, &e, &chosen).unwrap();
+    let (ids, _) = import(&store, &settings, &e, &chosen).unwrap();
     assert_eq!(ids.len(), 3);
     let e = offered(&store, &settings);
     let names: Vec<_> =
@@ -391,7 +391,7 @@ fn two_profiles_of_a_file_can_t_replace_the_same_one() {
     let r = import(&store, &settings, &e, &as_chosen(Resolution::Replace));
     assert!(matches!(r, Err(Error::Invalid(_))), "{r:?}");
     assert_eq!(offered(&store, &settings), e, "nothing was kept");
-    let ids = import(&store, &settings, &e, &as_chosen(Resolution::KeepBoth)).unwrap();
+    let (ids, _) = import(&store, &settings, &e, &as_chosen(Resolution::KeepBoth)).unwrap();
     assert!(ids.len() == 2 && ids.first() == Some(&id) && ids.last() != Some(&id));
 }
 

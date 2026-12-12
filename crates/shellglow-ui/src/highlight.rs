@@ -538,8 +538,8 @@ impl Ui {
         true
     }
     /// Say what was done, and offer to undo it until something else is kept.
-    fn hl_toast_undo(&self, text: &str) {
-        self.toast_undo(text);
+    fn hl_toast_undo(&self, text: &str, change: Option<u64>) {
+        self.toast_undo(text, change);
         let mut st = self.state.borrow_mut();
         st.highlight.undo = Some(st.next);
     }
@@ -686,10 +686,10 @@ impl Ui {
         }
         let Some(p) = self.state.borrow().highlight.shown.clone() else { return };
         match profiles::remove(&self.core.store, &self.core.settings, &p.id) {
-            Ok(()) => {
+            Ok(change) => {
                 self.hl_show("");
                 self.rehighlight();
-                self.hl_toast_undo(&self.hl_say("deleted", &p.name));
+                self.hl_toast_undo(&self.hl_say("deleted", &p.name), change);
             }
             Err(e) => self.toast_error(&e),
         }
@@ -894,11 +894,11 @@ impl Ui {
         if yes {
             let entries = self.core.highlight_profiles();
             match profiles::import(&self.core.store, &self.core.settings, &entries, &chosen) {
-                Ok(ids) => {
+                Ok((ids, change)) => {
                     if let Some(id) = ids.first() {
                         self.hl_show(id);
                         self.rehighlight();
-                        self.hl_toast_undo(&self.hl_say("imported", &ids.len().to_string()));
+                        self.hl_toast_undo(&self.hl_say("imported", &ids.len().to_string()), change);
                     }
                 }
                 // The file stays on the page, to choose otherwise.

@@ -211,10 +211,10 @@ async fn an_import_is_undone_as_one_step() {
         ..Host::default()
     };
     let found = Imported { hosts: vec![host("web"), host("db")], groups: vec![group], ..Imported::default() };
-    let report = core.add_import(found).unwrap();
+    let (report, change) = core.add_import(found).unwrap();
     assert_eq!(report.added.len(), 2);
     assert_eq!((core.hosts().len(), core.groups().len()), (2, 1));
-    let step = core.store.newest_change().unwrap();
+    let step = change.unwrap();
     core.undo(step).unwrap();
     assert_eq!((core.hosts().len(), core.groups().len()), (0, 0));
     assert_eq!(core.store.newest_change(), None, "nothing else was left to undo");

@@ -502,29 +502,37 @@ impl Ui {
                 }
                 let kept = h.options.password.clone();
                 let saved = if is_group {
-                    core.save_group(Group { id: h.id, name: h.label, parent: h.group, options: h.options })
+                    core.save_group_undoable(Group {
+                        id: h.id,
+                        name: h.label,
+                        parent: h.group,
+                        options: h.options,
+                    })
                 } else {
-                    core.save_host(h)
+                    core.save_host_undoable(h)
                 };
-                saved.map(|_| ()).map_err(|e| (e, kept))
+                saved.map(|(_, change)| change).map_err(|e| (e, kept))
             },
-            move |ui: &Rc<Ui>, done: Result<(), (Error, Option<SecretRef>)>| {
+            move |ui: &Rc<Ui>, done: Result<Option<u64>, (Error, Option<SecretRef>)>| {
                 ui.state.borrow_mut().saving = false;
-                if let Err((e, kept)) = done {
-                    // The password is already in the vault: the form keeps where, so pressing Save again
-                    // doesn't lose it.
-                    let a = slint::ComponentHandle::global::<crate::Api>(&ui.app);
-                    let mut f = a.get_form();
-                    let same = ui.state.borrow().form_turn == turn;
-                    if let Some(r @ SecretRef::Vault(_)) = kept.filter(|_| same) {
-                        ui.state.borrow_mut().form_host.options.password = Some(r);
-                        f.has_password = true;
-                        a.set_form(f);
+                let change = match done {
+                    Ok(change) => change,
+                    Err((e, kept)) => {
+                        // The password is already in the vault: the form keeps where, so pressing Save again
+                        // doesn't lose it.
+                        let a = slint::ComponentHandle::global::<crate::Api>(&ui.app);
+                        let mut f = a.get_form();
+                        let same = ui.state.borrow().form_turn == turn;
+                        if let Some(r @ SecretRef::Vault(_)) = kept.filter(|_| same) {
+                            ui.state.borrow_mut().form_host.options.password = Some(r);
+                            f.has_password = true;
+                            a.set_form(f);
+                        }
+                        return ui.toast_error(&e);
                     }
-                    return ui.toast_error(&e);
-                }
+                };
                 ui.form_saved(turn);
-                ui.toast_undo(&ui.say("saved", &name, ""));
+                ui.toast_undo(&ui.say("saved", &name, ""), change);
                 ui.refresh_hosts();
             },
         );

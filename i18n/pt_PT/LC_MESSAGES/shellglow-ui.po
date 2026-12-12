@@ -1889,6 +1889,22 @@ msgid "A download an AI program started didn't finish, and what it had fetched c
 msgstr "Uma transferência iniciada por um programa de IA não terminou, e o que já tinha sido obtido não pôde ser removido. Está em {}"
 
 msgctxt "Words"
+msgid "AI use is stopped, but that couldn't be saved. Shellglow keeps trying. If you close it before then, AI use may be on again the next time it starts."
+msgstr "A utilização de IA está parada, mas não foi possível guardar essa alteração. O Shellglow continua a tentar. Se o fechar antes disso, a utilização de IA pode voltar a estar ligada no próximo arranque."
+
+msgctxt "Words"
+msgid "AI use was stopped, but that couldn't be saved. It may be on again the next time Shellglow starts."
+msgstr "A utilização de IA foi parada, mas não foi possível guardar essa alteração. Pode voltar a estar ligada no próximo arranque do Shellglow."
+
+msgctxt "Words"
+msgid "Changes to the transfer list can't be saved. Shellglow keeps trying. If you close it before then, the list may be out of date the next time it starts."
+msgstr "Não é possível guardar as alterações à lista de transferências. O Shellglow continua a tentar. Se o fechar antes disso, a lista pode estar desatualizada no próximo arranque."
+
+msgctxt "Words"
+msgid "The last changes to the transfer list couldn't be saved. The list may be out of date the next time Shellglow starts."
+msgstr "Não foi possível guardar as últimas alterações à lista de transferências. A lista pode estar desatualizada no próximo arranque do Shellglow."
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Não permitido. {}"
 

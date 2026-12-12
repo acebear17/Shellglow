@@ -12,11 +12,14 @@ use crate::fs::BoxFuture;
 use crate::model::{Forward, Snippet};
 use crate::{Error, Result, hosts, tunnel};
 use std::collections::BTreeSet;
-use std::sync::{Arc, Mutex, PoisonError, Weak};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError, Weak};
 use std::time::Duration;
 
 /// When the person last turned AI access on.
 const TURNED_ON: &str = "ai.turned_on";
+const ENABLED: &str = "ai_access.enabled";
+/// How long until a stop that couldn't be written down is tried again.
+const SAVE_AGAIN: Duration = Duration::from_secs(5);
 /// Commands allowed for good.
 const STANDING: &str = "ai.standing";
 /// The AI programs a person connected.
@@ -167,8 +170,12 @@ impl Core {
     }
     /// Turn AI access on or off. Policy still decides how far it goes.
     pub fn set_ai(&self, on: bool) -> Result<()> {
-        self.settings.set("ai_access.enabled", shellglow_policy::Value::Bool(on))?;
-        self.store.set_setting(TURNED_ON, &self.now())?;
+        if on {
+            self.settings.set(ENABLED, shellglow_policy::Value::Bool(true))?;
+            self.store.set_setting(TURNED_ON, &self.now())?;
+        } else {
+            self.stay_off(ENABLED)?;
+        }
         let (fresh, problems) = self.permissions(self.grants());
         let gate = self.gate()?;
         note_problems(&gate, problems);
@@ -256,6 +263,56 @@ impl Core {
         // The kill switch stops Assist too, and it stays off (ADR 0032 §1).
         self.assist_kill();
         self.set_ai(false)
+    }
+    /// Turns an AI setting off so that it stays off. It is off at once, even when the file can't be written; then
+    /// the person is told, and it is tried again until it is written or turned on again.
+    pub(super) fn stay_off(&self, key: &'static str) -> Result<()> {
+        match self.settings.turn_off(key) {
+            Ok(()) => return Ok(()),
+            Err(e @ (Error::Denied(_) | Error::Invalid(_) | Error::NotFound(_))) => return Err(e),
+            Err(e) => crate::crash::note(&format!("{key} is off, but that couldn't be saved: {e}")),
+        }
+        let first = {
+            let mut waiting = self.waiting_stops();
+            let first = waiting.is_empty();
+            waiting.insert(key);
+            // Told while nobody else can change it, so that the last thing told is how it is.
+            if first {
+                self.tell(super::Event::StopsUnsaved(true));
+            }
+            first
+        };
+        if first {
+            let me = self.me.clone();
+            self.runtime.spawn(async move {
+                loop {
+                    tokio::time::sleep(SAVE_AGAIN).await;
+                    if me.upgrade().is_none_or(|core| core.save_stops()) {
+                        return;
+                    }
+                }
+            });
+        }
+        Ok(())
+    }
+    /// Writes down the stops that couldn't be before. Whether none is left.
+    pub(super) fn save_stops(&self) -> bool {
+        let mut waiting = self.waiting_stops();
+        if waiting.is_empty() {
+            return true;
+        }
+        waiting.retain(|key| self.settings.save_off(key).is_err());
+        if waiting.is_empty() {
+            self.tell(super::Event::StopsUnsaved(false));
+        }
+        waiting.is_empty()
+    }
+    fn waiting_stops(&self) -> MutexGuard<'_, BTreeSet<&'static str>> {
+        self.unsaved_stops.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+    /// Whether AI use was stopped and that isn't written down yet.
+    pub fn stops_unsaved(&self) -> bool {
+        !self.waiting_stops().is_empty()
     }
     /// Whether the record of what assistants did is still whole.
     pub fn audit_problem(&self) -> Option<String> {
@@ -415,8 +472,10 @@ impl Workspace for AiWorkspace {
     }
     fn stopped(&self) {
         if let Some(c) = self.0.upgrade() {
-            // Stays off until a person turns it on, also after the app was closed.
-            let _ = c.settings.set("ai_access.enabled", shellglow_policy::Value::Bool(false));
+            // As when a person stops it: Assist too (ADR 0032 §1), until a person turns them on, also after the
+            // app was closed. Refused only where policy has it off already.
+            c.assist_kill();
+            let _ = c.stay_off(ENABLED);
         }
     }
     fn locked(&self) -> bool {
@@ -1169,6 +1228,20 @@ mod tests {
                 .unwrap();
         drop(download);
         std::fs::remove_dir_all(dir).unwrap();
+    }
+    #[tokio::test]
+    async fn after_the_gate_stops_itself_all_ai_use_stays_off_after_a_restart() {
+        let dir = profile();
+        let c = core_telling(&dir, Arc::new(|_| {}));
+        c.set_ai(true).unwrap();
+        c.settings.set("ai_assist.enabled", shellglow_policy::Value::Bool(true)).unwrap();
+        AiWorkspace(c.me.clone()).stopped();
+        let file = crate::settings::Settings::load(&c.store, Default::default()).unwrap();
+        for key in [ENABLED, "ai_assist.enabled"] {
+            assert!(!c.settings.bool(key) && !file.bool(key), "{key}");
+        }
+        assert!(!c.stops_unsaved());
+        let _ = std::fs::remove_dir_all(dir);
     }
     #[tokio::test]
     async fn a_download_that_stayed_reaches_the_person_and_the_record() {

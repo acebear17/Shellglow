@@ -2996,6 +2996,34 @@ msgid ""
 "couldn't be removed. It is at {}"
 msgstr ""
 
+#: ui/api.slint:1302
+msgctxt "Words"
+msgid ""
+"AI use is stopped, but that couldn't be saved. Shellglow keeps trying. If "
+"you close it before then, AI use may be on again the next time it starts."
+msgstr ""
+
+#: ui/api.slint:1303
+msgctxt "Words"
+msgid ""
+"AI use was stopped, but that couldn't be saved. It may be on again the next "
+"time Shellglow starts."
+msgstr ""
+
+#: ui/api.slint:1304
+msgctxt "Words"
+msgid ""
+"Changes to the transfer list can't be saved. Shellglow keeps trying. If you "
+"close it before then, the list may be out of date the next time it starts."
+msgstr ""
+
+#: ui/api.slint:1305
+msgctxt "Words"
+msgid ""
+"The last changes to the transfer list couldn't be saved. The list may be out "
+"of date the next time Shellglow starts."
+msgstr ""
+
 #: ui/api.slint:1301
 msgctxt "Words"
 msgid "Not allowed. {}"

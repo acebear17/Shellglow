@@ -138,6 +138,8 @@ To stop AI access at once, press **Stop everything now** at the top of the **AI 
 
 This stops every call in progress, refuses every new one, and turns AI access off. Your rules and connected programs are kept. AI access stays off until you press **Turn on** again.
 
+If Shellglow can't save that AI use is off, for example because the disk is full, it is off all the same and a warning stays on screen. Shellglow keeps trying to save it. If you close Shellglow before then, AI use may be on again the next time it starts.
+
 **Turn off** at the top of the page also turns AI access off, without the emergency stop. Locking Shellglow refuses all AI calls too, until you unlock.
 
 @index: kill switch; Stop everything now; Stop AI access; turn AI access off; emergency stop
