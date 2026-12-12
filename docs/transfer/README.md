@@ -85,7 +85,8 @@ they may lead out of the grant; the job lists each one it left out (`JobOptions:
 `transfer::diff::compare` only reads. `diff::plan` turns its results into copies, never into a removal. Each
 planned copy keeps the versions of both files as they were compared: if either has changed by the time the queue
 reaches it, nothing is replaced. Where the place dates its files only to the second, a change could go unseen, so
-the queue asks before it replaces that file (`PlannedOperation::asks`). Links and entries that could not be
+the queue asks before it replaces that file (`PlannedOperation::asks`). A finer date still misses a second change
+of the same size within the same few milliseconds. Links and entries that could not be
 compared are listed as problems in the preview.
 
 ## Remaining visual integration (not done here, by design)

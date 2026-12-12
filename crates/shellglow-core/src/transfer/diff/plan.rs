@@ -284,7 +284,8 @@ pub fn plan(results: &[ComparedEntry], rules: &PlanRules) -> Plan {
 }
 
 /// Whether a change soon after the comparison could go unseen: a date to the second, or none. A finer date is
-/// enough, also on Windows, where the file's own number isn't available.
+/// enough, also on Windows, where the file's own number isn't available: it misses only a change of the same size
+/// within the same few milliseconds as the one before.
 fn coarse(v: &VersionToken) -> bool {
     v.strength < Strength::Moderate && v.nanos.is_none()
 }

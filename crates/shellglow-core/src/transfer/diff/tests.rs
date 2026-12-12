@@ -513,7 +513,9 @@ async fn a_planned_copy_keeps_its_source_and_only_replaces_what_was_compared() {
         let p = plan(&found, &different());
         assert!(!p.operations[0].asks, "this computer can tell one version from another");
         let planned = p.requests(fs.clone(), &a.path(), fs.clone(), &b.path(), true).remove(0);
-        // The same size, so only the version tells.
+        // The same size, so only the version tells. A system's clock for files moves in steps (some 16 ms on
+        // Windows), and two writes within one step have the same date.
+        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
         match changed {
             "destination" => std::fs::write(&to, b"odd").unwrap(),
             "source" => std::fs::write(&from, b"older").unwrap(),
