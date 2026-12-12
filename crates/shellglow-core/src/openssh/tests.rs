@@ -939,7 +939,7 @@ fn policy_can_require_untrusted_x11_and_never_makes_it_trusted() {
         let mut e = effective(&format!("ForwardX11 yes\nForwardX11Trusted {trusted}\n"), "a");
         e.apply_policy(&r);
         let effect = e.get("ForwardX11Trusted").unwrap().restriction.as_ref().map(|x| x.effect.clone());
-        assert_eq!(effect, changed.then(|| Effect::Replaced("no".into())), "{locked} {trusted}");
+        assert_eq!(effect, changed.then(|| Effect::Replaced("no".into())));
         let plan = system::plan(&e, &[], &r, Authorisation::default(), None).unwrap();
         let forced = plan.options.contains(&("ForwardX11Trusted".to_string(), "no".to_string()));
         assert_eq!(forced, locked, "{:?}", plan.options);
