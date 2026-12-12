@@ -67,8 +67,8 @@ pub struct Page {
     incoming: Vec<Planned>,
     /// Counts the files asked for, and leaving the page: one read since is no longer waited for.
     pub reading: u32,
-    /// The message that offers to undo what was last done here, gone once something else is kept.
-    undo: Option<i32>,
+    /// The messages that offer to undo what was done here, gone once something else is kept.
+    undo: Vec<i32>,
     sample: Option<String>,
     renderer: Option<Renderer>,
     /// The rules the renderer has, to compile them only when they change.
@@ -522,26 +522,30 @@ impl Ui {
             return refused;
         }
         let entries = self.core.highlight_profiles();
-        let undo = {
+        {
             let mut st = self.state.borrow_mut();
             let p = &mut st.highlight;
             p.dirty = false;
             p.base = find(&entries, &id).map(|e| e.profile.clone());
             p.entries = entries;
-            p.undo.take()
-        };
-        // Undoing what was done before this would take this away with it.
-        if let Some(n) = undo {
-            self.close_toast(n);
         }
+        self.hl_no_undo();
         self.rehighlight();
         true
+    }
+    /// Something was kept: undoing what was done before would take it away too, so that is no longer offered.
+    fn hl_no_undo(&self) {
+        let offered = std::mem::take(&mut self.state.borrow_mut().highlight.undo);
+        for n in offered {
+            self.close_toast(n);
+        }
     }
     /// Say what was done, and offer to undo it until something else is kept.
     fn hl_toast_undo(&self, text: &str) {
         self.toast_undo(text);
         let mut st = self.state.borrow_mut();
-        st.highlight.undo = Some(st.next);
+        let n = st.next;
+        st.highlight.undo.push(n);
     }
     /// The rules on the page changed: shown at once, kept when `now` or once typing stops.
     fn hl_edit(&self, now: bool, change: impl FnOnce(&mut Vec<Rule>, &mut Option<usize>)) {
@@ -616,6 +620,7 @@ impl Ui {
     fn hl_done(&self, r: shellglow_core::Result<String>) {
         match r {
             Ok(id) => {
+                self.hl_no_undo();
                 self.hl_show(&id);
                 self.rehighlight();
             }
