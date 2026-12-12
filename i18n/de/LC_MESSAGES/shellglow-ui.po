@@ -6878,6 +6878,11 @@ msgctxt "PlainWords"
 msgid "the token file belongs to someone else on this computer"
 msgstr "die Token-Datei gehört jemand anderem auf diesem Computer"
 
+#: ui/plain-words.slint:139
+msgctxt "PlainWords"
+msgid "the token file couldn't be made private"
+msgstr "die Token-Datei konnte nicht auf Ihr Konto beschränkt werden"
+
 #: ui/plain-words.slint:96
 msgctxt "PlainWords"
 msgid "this profile was made by a newer Shellglow"

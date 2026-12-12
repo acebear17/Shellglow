@@ -5,7 +5,7 @@ The vault is where Shellglow keeps your secrets: the passwords you choose to rem
 The vault is one file, kept in your own account's data folder:
 
 - On Windows: **%APPDATA%\Shellglow\vault.sgv**.
-- On Linux: **~/.local/share/shellglow/vault.sgv** (or the shellglow folder in your XDG data folder).
+- On Linux: **~/.local/share/shellglow/vault.sgv** (or the shellglow folder in **$XDG_DATA_HOME**, when that is a folder inside your home folder).
 
 There is no way to point Shellglow at another vault file, and a portable copy of Shellglow keeps only its settings beside it, never your secrets.
 
