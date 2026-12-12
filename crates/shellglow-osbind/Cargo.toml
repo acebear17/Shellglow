@@ -15,7 +15,7 @@ thiserror.workspace = true
 [target.'cfg(windows)'.dependencies]
 tokio = { workspace = true, features = ["net"] }
 # The access list of the AI pipe (ADR 0018), DPAPI (ADR 0020 D4), program groups (ADR 0015) and the pipe a second
-# start talks to (ADR 0058): the same version tokio already brings.
+# start talks to (ADR 0057): the same version tokio already brings.
 windows-sys = { version = "=0.61.2", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Cryptography", "Win32_Security_Isolation", "Win32_System_Threading", "Win32_System_JobObjects", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Memory", "Win32_System_SystemInformation", "Win32_System_Pipes", "Win32_System_RemoteDesktop", "Win32_UI_WindowsAndMessaging"] }
 # This computer's id (ADR 0020 D5).
 winreg.workspace = true

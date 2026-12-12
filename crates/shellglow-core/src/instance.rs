@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! One running Shellglow for each account (ADR 0058). The first one holds a lock file in a folder of the account
+//! One running Shellglow for each account (ADR 0057). The first one holds a lock file in a folder of the account
 //! for as long as it runs; the system lets go of it however the program ends. A second start finds it held, hands
 //! what it was asked for to the first one, over a pipe or socket only this account reaches, and ends.
 

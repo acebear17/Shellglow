@@ -117,7 +117,7 @@ fn main() {
         Action::Version => return println!("Shellglow {}", env!("CARGO_PKG_VERSION")),
         _ => {}
     }
-    // One for each account (ADR 0058), before anything of the profile is touched. Held until the very end, when
+    // One for each account (ADR 0057), before anything of the profile is touched. Held until the very end, when
     // nothing of this one is at work in the profile any more.
     let only = match only_one(&cli, &args) {
         Ok(only) => only,
@@ -349,7 +349,7 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
     }
     // A vault that is there is checked first; what was asked for waits until the person is in.
     ui.start_vault(cli.action.clone());
-    // Other starts leave what they were asked for here from now on (ADR 0058).
+    // Other starts leave what they were asked for here from now on (ADR 0057).
     let listening = only.and_then(|only| {
         let tell = Arc::new(|handed| {
             let _ = slint::invoke_from_event_loop(move || with_ui(|ui| ui.handed(handed)));

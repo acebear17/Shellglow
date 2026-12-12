@@ -273,7 +273,7 @@ pub struct Ui {
     pub carry: RefCell<Option<Carry>>,
     /// What panes show that isn't a terminal, and the kinds of it that exist (see `content.rs`).
     pub contents: RefCell<crate::content::Contents>,
-    /// What the command line asked for, and other starts since (ADR 0058), until the person has unlocked.
+    /// What the command line asked for, and other starts since (ADR 0057), until the person has unlocked.
     pub waiting: RefCell<Vec<shellglow_core::cli::Action>>,
     /// A PIN was offered this run (ADR 0020 D12): it is offered once.
     pub pin_offered: Cell<bool>,
@@ -662,7 +662,7 @@ impl Ui {
             }),
         );
     }
-    /// Another start of Shellglow left this here and ended (ADR 0058): the window comes forward and does it, or
+    /// Another start of Shellglow left this here and ended (ADR 0057): the window comes forward and does it, or
     /// first asks to be unlocked.
     pub fn handed(self: &Rc<Self>, handed: shellglow_core::instance::Handed) {
         if !handed.hidden {

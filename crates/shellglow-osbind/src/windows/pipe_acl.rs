@@ -42,7 +42,7 @@ impl PipeAccess {
     }
 
     /// The same, and only for programs with at least this process's rights: one that runs as an administrator
-    /// isn't reached by the same account's ordinary programs, which the access list alone would let in (ADR 0058).
+    /// isn't reached by the same account's ordinary programs, which the access list alone would let in (ADR 0057).
     ///
     /// # Errors
     /// As [`PipeAccess::new`].
@@ -136,7 +136,7 @@ pub fn pipe_server_is_mine(pipe: &NamedPipeClient) -> io::Result<bool> {
 }
 
 /// Whether the program at the other end of a pipe runs in the same sign-in session as this one, so its window is on
-/// the screen the person is looking at (ADR 0058).
+/// the screen the person is looking at (ADR 0057).
 ///
 /// # Errors
 /// When Windows can't say who made the pipe, or the session of either program.
@@ -145,7 +145,7 @@ pub fn pipe_server_shares_my_session(pipe: &NamedPipeClient) -> io::Result<bool>
 }
 
 /// Lets the program at the other end of a pipe bring its window to the front. Windows allows that only to the
-/// program the person just used, which is the one they started, and that one may pass it on (ADR 0058).
+/// program the person just used, which is the one they started, and that one may pass it on (ADR 0057).
 ///
 /// # Errors
 /// When Windows can't say who made the pipe, or this program may not take the front itself.

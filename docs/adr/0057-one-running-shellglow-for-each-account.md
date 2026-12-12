@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# ADR 0058 — One running Shellglow for each account
+# ADR 0057 — One running Shellglow for each account
 
-- **Status:** Proposed (D1 was decided by the maintainer; D2 to D5 are for approval)
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Relates to:** ADR 0014 (tray), ADR 0018 (AI pipe's access list), ADR 0019 (updates), ADR 0021 R9 (unsafe code), ADR 0034 (Windows setup)
 

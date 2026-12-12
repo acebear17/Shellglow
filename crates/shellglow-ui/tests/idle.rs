@@ -65,7 +65,7 @@ fn an_idle_window_with_one_shell_uses_under_half_a_percent_of_one_core() {
         .unwrap();
     let pid = child.id();
     std::thread::sleep(Duration::from_secs(5));
-    // Only one runs for each account (ADR 0058).
+    // Only one runs for each account (ADR 0057).
     assert!(
         child.try_wait().unwrap().is_none(),
         "it ended: close the Shellglow that is open, then try again"
