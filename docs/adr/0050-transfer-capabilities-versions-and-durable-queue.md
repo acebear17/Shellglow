@@ -40,6 +40,9 @@ and S3. They differ widely, and more will come.
   the queue says until then that it is not all kept (`is_kept`). If the file cannot be opened at start-up, or
   another running copy holds it, transfers still work, unsaved, and the person is told; kept jobs that cannot be
   read are counted and said too.
+- **Opened beside the first window.** The app opens the file on a thread of its own, because the first window need
+  not wait for the disk (`Core::keep_transfers_soon`). A transfer added in that moment waits for it, so it gets a
+  number and a place in the order after those in the file.
 - **Keeping can change while the app runs.** When policy stops allowing it, unfinished jobs are removed from
   the file. When policy allows it again, every live job is written anew, also if the app was started while it
   was not allowed.

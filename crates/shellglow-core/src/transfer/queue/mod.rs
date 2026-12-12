@@ -39,7 +39,7 @@ use slots::{Order, Slots, Ticket};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::time::Duration;
 use tokio::runtime::Handle;
 use tokio::sync::{broadcast, oneshot, watch};
@@ -576,6 +576,9 @@ struct Inner {
     /// true last, and nothing is written after policy said to keep nothing. Taken before `restored`, `jobs` and
     /// a job's data, never after.
     keeping: Mutex<()>,
+    /// The queue's file is being opened on another thread, and what rings when it no longer is.
+    opening: Mutex<bool>,
+    opened: Condvar,
     /// The app is ending: nothing new begins.
     stopping: AtomicBool,
     /// How many things are being done that must come to their end first.
@@ -584,6 +587,17 @@ struct Inner {
 
 /// How long the end of the app waits for what is on its way.
 const STOPPING: Duration = Duration::from_secs(5);
+
+/// While it lives, the queue's file is being opened: new jobs wait for it, because their numbers and their place in
+/// the order come after those in the file.
+pub struct Opening(TransferQueue);
+
+impl Drop for Opening {
+    fn drop(&mut self) {
+        *lock(&self.0.inner.opening) = false;
+        self.0.inner.opened.notify_all();
+    }
+}
 
 /// The queue. Cloning gives another handle to the same queue.
 #[derive(Clone)]
@@ -922,6 +936,8 @@ impl TransferQueue {
                 audit: OnceLock::new(),
                 clock: OnceLock::new(),
                 keeping: Mutex::default(),
+                opening: Mutex::default(),
+                opened: Condvar::new(),
                 stopping: AtomicBool::new(false),
                 moving: watch::channel(0).0,
             }),
@@ -1061,6 +1077,7 @@ impl TransferQueue {
             };
             options.endpoints = name(&request.from).zip(name(&request.to));
         }
+        self.wait_opened();
         let id = self.inner.last_id.fetch_add(1, Ordering::SeqCst) + 1;
         let after = match &options.start {
             Start::After(id) => vec![*id],
@@ -1444,6 +1461,21 @@ impl TransferQueue {
         restore::restore(self, store, resolver, go_on)
     }
 
+    /// Says that another thread is about to open the queue's file, until what this gives is dropped. To be called
+    /// before that thread starts.
+    pub fn opening(&self) -> Opening {
+        *lock(&self.inner.opening) = true;
+        Opening(self.clone())
+    }
+
+    /// Waits until the queue's file is open, or can't be, when that is going on.
+    pub fn wait_opened(&self) {
+        let mut opening = lock(&self.inner.opening);
+        while *opening {
+            opening = self.inner.opened.wait(opening).unwrap_or_else(PoisonError::into_inner);
+        }
+    }
+
     /// Whether there is a file the queue is kept in.
     pub fn is_kept(&self) -> bool {
         self.inner.store.get().is_some()
@@ -1478,6 +1510,7 @@ impl TransferQueue {
     /// Stops like [`TransferQueue::stop`], for whoever can't wait for that, then writes down what is left to write
     /// and lets go of the queue's file. Nothing is kept after this.
     pub fn close(&self) {
+        self.wait_opened();
         self.inner.stopping.store(true, Ordering::SeqCst);
         // On a runtime with a single thread nothing would move while this waits on it.
         let alone = Handle::try_current()

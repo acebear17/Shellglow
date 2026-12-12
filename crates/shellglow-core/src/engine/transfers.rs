@@ -124,6 +124,7 @@ pub(super) fn record(
 impl Core {
     /// Applies changed transfer settings to the queue, what is in it included.
     pub fn transfer_settings_changed(&self) {
+        self.transfers.wait_opened();
         let keeps = || self.transfers.policy().check(Operation::Persist).is_ok();
         let kept = keeps();
         apply(&self.transfers, &self.settings);
@@ -133,9 +134,22 @@ impl Core {
         }
     }
 
+    /// [`Core::keep_transfers`] on a thread of its own, for the start of the app: opening the file takes some
+    /// milliseconds that the first window need not wait for. A transfer added meanwhile does wait.
+    pub fn keep_transfers_soon(self: &Arc<Self>) {
+        let (core, opening) = (self.clone(), self.transfers.opening());
+        let thread = std::thread::Builder::new().name("transfer-queue-open".into()).spawn(move || {
+            core.keep_transfers();
+            drop(opening);
+        });
+        if thread.is_err() {
+            self.keep_transfers();
+        }
+    }
+
     /// Puts kept transfers back and keeps new ones. That it can't be done stops nothing, but the person is told:
     /// transfers they count on would otherwise be gone without a word.
-    pub(super) fn keep_transfers(&self) {
+    pub fn keep_transfers(&self) {
         let warn = |text: String| self.tell(Tell::Toast(Toast::Warning(text)));
         match keep(&self.transfers, &self.profile, self.me.clone()) {
             Ok(report) => {

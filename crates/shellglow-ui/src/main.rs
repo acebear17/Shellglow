@@ -232,6 +232,8 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
             }
         }
     });
+    // Once somebody listens to what it puts back.
+    core.keep_transfers_soon();
     let blink = slint::Timer::default();
     blink.start(slint::TimerMode::Repeated, Duration::from_millis(530), || {
         with_ui(|ui| {

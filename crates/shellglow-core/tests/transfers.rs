@@ -36,6 +36,13 @@ fn app(root: &Path, rt: &Runtime) -> Arc<Core> {
 }
 
 fn app_telling(root: &Path, rt: &Runtime, tell: Arc<dyn Fn(Event) + Send + Sync>) -> Arc<Core> {
+    let core = app_not_keeping(root, rt, tell);
+    core.keep_transfers();
+    core
+}
+
+/// The app before it has opened the queue's file.
+fn app_not_keeping(root: &Path, rt: &Runtime, tell: Arc<dyn Fn(Event) + Send + Sync>) -> Arc<Core> {
     std::fs::create_dir_all(root.join("profile")).unwrap();
     let _in = rt.enter();
     let core = Core::new(Parts {
@@ -368,6 +375,54 @@ fn keeping_transfers_can_be_turned_on_later() {
 
     let core = app(&root, &rt);
     assert_eq!(core.transfers.status(id).unwrap().state, JobState::Paused);
+    core.transfers.close();
+    drop(core);
+    rt.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_transfer_added_while_the_kept_ones_are_read_comes_after_them() {
+    let root = root();
+    let rt = runtime();
+    let local = |name: &str| root.join(name).to_string_lossy().replace('\\', "/");
+    let copy = |core: &Core, to: &str| TransferRequest {
+        from: core.local_files(),
+        from_path: local("a"),
+        to: core.local_files(),
+        to_path: local(to),
+        policy: ConflictPolicy::Ask,
+        preserve_dates: true,
+    };
+    let core = app(&root, &rt);
+    std::fs::write(root.join("a"), "a").unwrap();
+    core.transfers.pause_all();
+    let old = core.transfers.add(copy(&core, "b"));
+    core.transfers.close();
+    drop(core);
+
+    let core = app_not_keeping(&root, &rt, Arc::new(|_| {}));
+    core.transfers.pause_all();
+    let opening = core.transfers.opening();
+    let adding = std::thread::spawn({
+        let (queue, request) = (core.transfers.clone(), copy(&core, "c"));
+        move || queue.add(request)
+    });
+    std::thread::sleep(Duration::from_millis(50));
+    assert!(!adding.is_finished(), "it waits for the file");
+    core.keep_transfers();
+    drop(opening);
+    let new = adding.join().unwrap();
+    assert!(new > old, "{new} after {old}");
+    assert!(core.transfers.status(old).is_ok() && core.transfers.status(new).is_ok());
+    core.transfers.close();
+    drop(core);
+
+    // As the app itself starts.
+    let core = app_not_keeping(&root, &rt, Arc::new(|_| {}));
+    core.keep_transfers_soon();
+    core.transfers.wait_opened();
+    assert!(core.transfers.status(old).is_ok() && core.transfers.status(new).is_ok());
     core.transfers.close();
     drop(core);
     rt.shutdown_timeout(Duration::from_secs(5));

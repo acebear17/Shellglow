@@ -417,6 +417,7 @@ fn app(root: &Path) -> Arc<Core> {
         knock: None,
     })
     .unwrap();
+    core.keep_transfers();
     let c = Arc::downgrade(&core);
     tokio::spawn(async move {
         while let Some(core) = c.upgrade() {

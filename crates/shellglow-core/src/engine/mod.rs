@@ -395,7 +395,6 @@ impl Core {
         if let Err(e) = recorded {
             crate::crash::note(&format!("transfers: {e}"));
         }
-        core.keep_transfers();
         Ok(core)
     }
 
