@@ -56,7 +56,7 @@ fn an_idle_window_with_one_shell_uses_under_half_a_percent_of_one_core() {
     }
     let profile = std::env::temp_dir().join(format!("shellglow-idle-{}", std::process::id()));
     let folder = std::env::temp_dir();
-    let child = Command::new(env!("CARGO_BIN_EXE_shellglow"))
+    let mut child = Command::new(env!("CARGO_BIN_EXE_shellglow"))
         .arg("--profile")
         .arg(&profile)
         .arg("--open-folder")
@@ -65,6 +65,11 @@ fn an_idle_window_with_one_shell_uses_under_half_a_percent_of_one_core() {
         .unwrap();
     let pid = child.id();
     std::thread::sleep(Duration::from_secs(5));
+    // Only one runs for each account (ADR 0058).
+    assert!(
+        child.try_wait().unwrap().is_none(),
+        "it ended: close the Shellglow that is open, then try again"
+    );
     let before = cpu_ms(pid);
     std::thread::sleep(Duration::from_secs(30));
     let used = cpu_ms(pid) - before;

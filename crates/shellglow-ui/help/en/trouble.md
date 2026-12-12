@@ -170,6 +170,21 @@ Without a vault, Shellglow still works, but passwords you type aren't saved. If 
 
 @index: Linux; keyring; Secret Service; GNOME Keyring; KWallet; KeePassXC; systemd-creds; vault can't be checked
 
+## One Shellglow at a time {#trouble-one}
+
+Each account runs one Shellglow. Starting it again brings the open window to the front, also from the tray. What you asked for, such as a host, a script or a folder, opens in that window; while it is locked, it waits until you unlock.
+
+Sometimes it can't do that, and says why:
+
+- **Shellglow is already open with another data folder.** You started it with another **--profile**. Close the open one first.
+- **Shellglow is already open in another sign-in session of this account.** It is open on another desktop, for example over Remote Desktop. Close it there.
+- **Shellglow is already open as administrator.** Programs without those rights can't send it anything. Use its window, or close it and start it normally.
+- **Shellglow is already open but doesn't answer.** It may still be closing. Wait a moment; if it stays like this, end Shellglow in the system's task manager.
+
+If a message says that **Shellglow was updated, but this window is still the earlier version**, close Shellglow and open it again.
+
+@index: one window; second window; already open; already running; start twice; single instance
+
 ## Where Shellglow keeps your data {#trouble-data}
 
 Shellglow keeps everything on this computer, in its data folder (also called the profile):

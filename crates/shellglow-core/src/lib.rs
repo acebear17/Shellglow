@@ -15,6 +15,7 @@ pub mod export;
 pub mod fs;
 pub mod hosts;
 pub mod import;
+pub mod instance;
 pub mod launch;
 pub mod legacy;
 pub mod live;

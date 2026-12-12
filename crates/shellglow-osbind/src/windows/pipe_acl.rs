@@ -8,13 +8,14 @@
 //! makes it sound.
 
 use std::io;
-use tokio::net::windows::named_pipe::{NamedPipeServer, ServerOptions};
+use tokio::net::windows::named_pipe::{NamedPipeClient, NamedPipeServer, ServerOptions};
 use windows_sys::Win32::Foundation::{CloseHandle, HANDLE, LocalFree};
 use windows_sys::Win32::Security::Authorization::{
     ConvertSidToStringSidW, ConvertStringSecurityDescriptorToSecurityDescriptorW, SDDL_REVISION_1,
 };
 use windows_sys::Win32::Security::{
-    GetTokenInformation, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, TOKEN_QUERY, TOKEN_USER, TokenUser,
+    GetTokenInformation, PSECURITY_DESCRIPTOR, SECURITY_ATTRIBUTES, SID_AND_ATTRIBUTES,
+    TOKEN_INFORMATION_CLASS, TOKEN_QUERY, TokenIntegrityLevel, TokenUser,
 };
 use windows_sys::Win32::System::Threading::{GetCurrentProcess, OpenProcessToken};
 
@@ -37,7 +38,23 @@ impl PipeAccess {
     pub fn new() -> io::Result<Self> {
         let sid = account()?;
         // Protected (P), so nothing is inherited, with one entry: all access (GA) for this account.
-        let text = format!("O:{sid}D:P(A;;GA;;;{sid})");
+        Self::from_text(&format!("O:{sid}D:P(A;;GA;;;{sid})"))
+    }
+
+    /// The same, and only for programs with at least this process's rights: one that runs as an administrator
+    /// isn't reached by the same account's ordinary programs, which the access list alone would let in (ADR 0058).
+    ///
+    /// # Errors
+    /// As [`PipeAccess::new`].
+    pub fn for_my_level() -> io::Result<Self> {
+        let sid = account()?;
+        // SAFETY: GetCurrentProcess gives a handle to this process that needs no closing.
+        let level = sid_of(unsafe { GetCurrentProcess() }, TokenIntegrityLevel)?;
+        // The label: nothing below this level may write to it (NW) or read from it (NR).
+        Self::from_text(&format!("O:{sid}D:P(A;;GA;;;{sid})S:(ML;;NWNR;;;{level})"))
+    }
+
+    fn from_text(text: &str) -> io::Result<Self> {
         let wide: Vec<u16> = text.encode_utf16().chain([0]).collect();
         let mut descriptor: PSECURITY_DESCRIPTOR = std::ptr::null_mut();
         // SAFETY: `wide` ends in a NUL and lives for the call; Windows writes a pointer it allocated into
@@ -106,15 +123,9 @@ pub(crate) fn account() -> io::Result<String> {
 ///
 /// # Errors
 /// When Windows can't say who made the pipe, or who that program runs as.
-pub fn pipe_server_is_mine(pipe: &tokio::net::windows::named_pipe::NamedPipeClient) -> io::Result<bool> {
-    use std::os::windows::io::AsRawHandle;
-    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+pub fn pipe_server_is_mine(pipe: &NamedPipeClient) -> io::Result<bool> {
     use windows_sys::Win32::System::Threading::{OpenProcess, PROCESS_QUERY_LIMITED_INFORMATION};
-    let mut id = 0u32;
-    // SAFETY: the handle is the pipe's, open for as long as `pipe` is borrowed; Windows writes one u32 into `id`.
-    if unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &raw mut id) } == 0 {
-        return Err(io::Error::last_os_error());
-    }
+    let id = server_of(pipe)?;
     // SAFETY: OpenProcess only reads its arguments; the handle it gives is closed by `Handle`.
     let process = unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, 0, id) };
     if process.is_null() {
@@ -124,8 +135,63 @@ pub fn pipe_server_is_mine(pipe: &tokio::net::windows::named_pipe::NamedPipeClie
     Ok(account_of(process.0)? == account()?)
 }
 
+/// Whether the program at the other end of a pipe runs in the same sign-in session as this one, so its window is on
+/// the screen the person is looking at (ADR 0058).
+///
+/// # Errors
+/// When Windows can't say who made the pipe, or the session of either program.
+pub fn pipe_server_shares_my_session(pipe: &NamedPipeClient) -> io::Result<bool> {
+    Ok(session_of(server_of(pipe)?)? == session_of(std::process::id())?)
+}
+
+/// Lets the program at the other end of a pipe bring its window to the front. Windows allows that only to the
+/// program the person just used, which is the one they started, and that one may pass it on (ADR 0058).
+///
+/// # Errors
+/// When Windows can't say who made the pipe, or this program may not take the front itself.
+pub fn let_pipe_server_come_forward(pipe: &NamedPipeClient) -> io::Result<()> {
+    use windows_sys::Win32::UI::WindowsAndMessaging::AllowSetForegroundWindow;
+    let id = server_of(pipe)?;
+    // SAFETY: takes a number and touches no memory of this process.
+    if unsafe { AllowSetForegroundWindow(id) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(())
+}
+
+/// The id of the process that made a pipe.
+fn server_of(pipe: &NamedPipeClient) -> io::Result<u32> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::System::Pipes::GetNamedPipeServerProcessId;
+    let mut id = 0u32;
+    // SAFETY: the handle is the pipe's, open for as long as `pipe` is borrowed; Windows writes one u32 into `id`.
+    if unsafe { GetNamedPipeServerProcessId(pipe.as_raw_handle(), &raw mut id) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(id)
+}
+
+fn session_of(process: u32) -> io::Result<u32> {
+    use windows_sys::Win32::System::RemoteDesktop::ProcessIdToSessionId;
+    let mut session = 0u32;
+    // SAFETY: Windows only writes one u32 into `session`.
+    if unsafe { ProcessIdToSessionId(process, &raw mut session) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    Ok(session)
+}
+
 /// The account a process runs as, as text such as `S-1-5-21-…-1001`.
 fn account_of(process: HANDLE) -> io::Result<String> {
+    sid_of(process, TokenUser)
+}
+
+/// The account (`TokenUser`) or the level of rights (`TokenIntegrityLevel`) of a process, as text. No other kind
+/// may be asked for: only these two are answered with a structure that is one SID_AND_ATTRIBUTES.
+fn sid_of(process: HANDLE, what: TOKEN_INFORMATION_CLASS) -> io::Result<String> {
+    if what != TokenUser && what != TokenIntegrityLevel {
+        return Err(io::ErrorKind::InvalidInput.into());
+    }
     let mut token: HANDLE = std::ptr::null_mut();
     // SAFETY: `process` is a valid process handle for the call; on success Windows writes a token handle into
     // `token`, which `Handle` closes.
@@ -135,22 +201,20 @@ fn account_of(process: HANDLE) -> io::Result<String> {
     let token = Handle(token);
     let mut size = 0u32;
     // SAFETY: with no buffer, Windows only writes the size it needs into `size` (and says the buffer is too small).
-    unsafe { GetTokenInformation(token.0, TokenUser, std::ptr::null_mut(), 0, &raw mut size) };
+    unsafe { GetTokenInformation(token.0, what, std::ptr::null_mut(), 0, &raw mut size) };
     let wanted = usize::try_from(size).unwrap_or(0);
-    if wanted < size_of::<TOKEN_USER>() {
+    if wanted < size_of::<SID_AND_ATTRIBUTES>() {
         return Err(io::Error::last_os_error());
     }
-    // u64s, so the TOKEN_USER at its start is aligned as it has to be.
+    // u64s, so the structure at its start is aligned as it has to be.
     let mut buffer = vec![0u64; wanted.div_ceil(size_of::<u64>())];
     // SAFETY: `buffer` holds at least `size` bytes, and Windows writes no more than that.
-    if unsafe { GetTokenInformation(token.0, TokenUser, buffer.as_mut_ptr().cast(), size, &raw mut size) }
-        == 0
-    {
+    if unsafe { GetTokenInformation(token.0, what, buffer.as_mut_ptr().cast(), size, &raw mut size) } == 0 {
         return Err(io::Error::last_os_error());
     }
-    // SAFETY: on success the buffer starts with a TOKEN_USER (aligned, as checked by its size above), whose SID
-    // points further into the same buffer, which lives until the end of this function.
-    let sid = unsafe { (*buffer.as_ptr().cast::<TOKEN_USER>()).User.Sid };
+    // SAFETY: on success the buffer starts with a TOKEN_USER or a TOKEN_MANDATORY_LABEL (checked above), each of
+    // which is one SID_AND_ATTRIBUTES (aligned, and as big as checked above), whose SID points further into the same buffer, which lives until the end of this function.
+    let sid = unsafe { (*buffer.as_ptr().cast::<SID_AND_ATTRIBUTES>()).Sid };
     let mut text: windows_sys::core::PWSTR = std::ptr::null_mut();
     // SAFETY: `sid` is valid (above); Windows writes a NUL-ended string it allocated into `text`.
     if unsafe { ConvertSidToStringSidW(sid, &raw mut text) } == 0 || text.is_null() {
@@ -192,5 +256,42 @@ mod tests {
             // And its server is known to run as this account (ADR 0031: KeePassXC's pipe).
             assert!(pipe_server_is_mine(&client).unwrap());
         });
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)] // A test: a failure is the finding.
+    fn a_pipe_for_this_level_is_labelled_and_its_own_level_gets_in() {
+        // SAFETY: GetCurrentProcess gives a handle to this process that needs no closing.
+        let level = sid_of(unsafe { GetCurrentProcess() }, TokenIntegrityLevel).unwrap();
+        assert!(level.starts_with("S-1-16-"), "{level}");
+        let only = PipeAccess::for_my_level().unwrap();
+        let address = format!(r"\\.\pipe\shellglow-test-my-level-{}", std::process::id());
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        runtime.block_on(async {
+            let _server = only.create(ServerOptions::new().first_pipe_instance(true), &address).unwrap();
+            let client = tokio::net::windows::named_pipe::ClientOptions::new().open(&address).unwrap();
+            assert!(pipe_server_is_mine(&client).unwrap());
+            assert!(pipe_server_shares_my_session(&client).unwrap());
+        });
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)] // A test: a failure is the finding.
+    fn the_list_for_this_level_holds_its_label() {
+        // That Windows then keeps programs below the level out can't be tried here: no process can give a label
+        // above its own level, and a lower one would need a second program.
+        let only = PipeAccess::for_my_level().unwrap();
+        let mut present = 0;
+        let (mut list, mut defaulted) = (std::ptr::null_mut(), 0);
+        // SAFETY: the descriptor is valid while `only` is; Windows writes the three answers.
+        let read = unsafe {
+            windows_sys::Win32::Security::GetSecurityDescriptorSacl(
+                only.descriptor,
+                &raw mut present,
+                &raw mut list,
+                &raw mut defaulted,
+            )
+        };
+        assert!(read != 0 && present != 0 && !list.is_null());
     }
 }

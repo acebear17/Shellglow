@@ -15,7 +15,9 @@
 //!   program started in a session of its own (ADR 0015); [`effective_uid`]: the user this process runs as, to check a socket's other end (ADR 0031);
 //!   [`rename_no_replace`]: another name for a file or folder only while nothing has that name.
 //! - On Windows, [`PipeAccess`]: makes the AI pipe with an access list that lets in this account only (ADR 0018);
-//!   [`pipe_server_is_mine`]: whether a pipe opened was made by a program of this account (ADR 0031).
+//!   [`pipe_server_is_mine`]: whether a pipe opened was made by a program of this account (ADR 0031);
+//!   [`pipe_server_shares_my_session`] and [`let_pipe_server_come_forward`]: for a second start, which hands over
+//!   to the Shellglow already running (ADR 0058).
 //! - [`ContainedProgram`] on Windows and [`contained_start`] on Linux: the process a script runs in, shut in by
 //!   the system (ADR 0056).
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
@@ -50,4 +52,6 @@ pub use windows::contain::{ContainedPipes, ContainedProgram};
 #[cfg(windows)]
 pub use windows::job::{ProgramGroup, START_PAUSED};
 #[cfg(windows)]
-pub use windows::pipe_acl::{PipeAccess, pipe_server_is_mine};
+pub use windows::pipe_acl::{
+    PipeAccess, let_pipe_server_come_forward, pipe_server_is_mine, pipe_server_shares_my_session,
+};

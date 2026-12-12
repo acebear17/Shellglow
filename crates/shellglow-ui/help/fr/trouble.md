@@ -170,6 +170,21 @@ Sans coffre, Shellglow fonctionne toujours, mais les mots de passe que vous sais
 
 @index: Linux; trousseau; Secret Service; GNOME Keyring; KWallet; KeePassXC; systemd-creds; le coffre ne peut pas être vérifié
 
+## Un seul Shellglow à la fois {#trouble-one}
+
+Chaque compte exécute un seul Shellglow. Si vous le démarrez à nouveau, la fenêtre ouverte passe au premier plan, même depuis la zone de notification. Ce que vous avez demandé, comme un hôte, un script ou un dossier, s'ouvre dans cette fenêtre ; tant qu'elle est verrouillée, la demande attend que vous la déverrouilliez.
+
+Parfois ce n'est pas possible, et Shellglow dit pourquoi :
+
+- **Shellglow est déjà ouvert avec un autre dossier de données.** Vous l'avez démarré avec un autre **--profile**. Fermez d'abord celui qui est ouvert.
+- **Shellglow est déjà ouvert dans une autre session de ce compte.** Il est ouvert sur un autre bureau, par exemple via le Bureau à distance. Fermez-le là-bas.
+- **Shellglow est déjà ouvert en tant qu'administrateur.** Les programmes sans ces droits ne peuvent rien lui envoyer. Utilisez sa fenêtre, ou fermez-le et démarrez-le normalement.
+- **Shellglow est déjà ouvert mais ne répond pas.** Il est peut-être encore en train de se fermer. Attendez un instant ; si cela persiste, arrêtez Shellglow dans le gestionnaire des tâches du système.
+
+Si un message indique que **Shellglow a été mis à jour, mais cette fenêtre est encore la version précédente**, fermez Shellglow et rouvrez-le.
+
+@index: une seule fenêtre; deuxième fenêtre; déjà ouvert; déjà en cours d'exécution; démarrer deux fois; instance unique
+
 ## Où Shellglow conserve vos données {#trouble-data}
 
 Shellglow conserve tout sur cet ordinateur, dans son dossier de données (aussi appelé profil) :

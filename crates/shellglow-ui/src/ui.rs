@@ -273,8 +273,8 @@ pub struct Ui {
     pub carry: RefCell<Option<Carry>>,
     /// What panes show that isn't a terminal, and the kinds of it that exist (see `content.rs`).
     pub contents: RefCell<crate::content::Contents>,
-    /// What the command line asked for, until the person has unlocked.
-    pub waiting: RefCell<Option<shellglow_core::cli::Action>>,
+    /// What the command line asked for, and other starts since (ADR 0058), until the person has unlocked.
+    pub waiting: RefCell<Vec<shellglow_core::cli::Action>>,
     /// A PIN was offered this run (ADR 0020 D12): it is offered once.
     pub pin_offered: Cell<bool>,
     /// A PIN offer is on screen or waiting: a lock that takes it away means it wasn't really made.
@@ -661,6 +661,21 @@ impl Ui {
                 }
             }),
         );
+    }
+    /// Another start of Shellglow left this here and ended (ADR 0058): the window comes forward and does it, or
+    /// first asks to be unlocked.
+    pub fn handed(self: &Rc<Self>, handed: shellglow_core::instance::Handed) {
+        if !handed.hidden {
+            self.show_main();
+        }
+        if handed.updated {
+            self.toast(&self.say("handed-updated", "", ""), 1);
+        }
+        if self.is_locked() {
+            self.waiting.borrow_mut().push(handed.action);
+        } else {
+            self.in_main(|| crate::start_action(self, &handed.action));
+        }
     }
     /// What the tray's menu asked for.
     pub fn tray_do(self: &Rc<Self>, what: &str) {
