@@ -906,21 +906,26 @@ impl Shared {
         }
 
         // The text.
-        let (source, file_name, signature, builtin) = match &run.request.source {
+        let (source, file_name, signature, origin) = match &run.request.source {
             ScriptSource::Library(id) => {
                 let s = self
                     .parts
                     .library
                     .get(id)
                     .map_err(|e| Refusal::failed(code::NOT_FOUND, e.to_string()))?;
-                (s.source, s.info.file_name, s.signature, s.info.origin == Origin::Builtin)
+                (s.source, s.info.file_name, s.signature, s.info.origin)
             }
             ScriptSource::Text { id, name, source } => {
                 let may = if id.is_some() { policy.allow_edit } else { policy.allow_create };
                 if !may || scheduled {
                     return Err(Refusal::policy("only scripts saved in the library may run here"));
                 }
-                (source.clone(), name.clone(), None, false)
+                // Unsaved changes to someone else's script don't make it the person's own.
+                let origin = match id {
+                    Some(id) => self.parts.library.get(id).map_or(Origin::Found, |s| s.info.origin),
+                    None => Origin::Created,
+                };
+                (source.clone(), name.clone(), None, origin)
             }
         };
         let hash = content_hash(source.as_bytes());
@@ -966,12 +971,19 @@ impl Shared {
                 crate::signing::verify(text.as_bytes(), sig, &policy.trusted_signers)
                     .map_err(|e| Refusal::policy(format!("{what} can't be used: {e}")))
             };
-            if !builtin {
+            if origin != Origin::Builtin {
                 check("the script", &source, signature.as_ref())?;
             }
             for (name, m) in &modules {
                 check(&format!("module '{name}'"), &m.source, m.signature.as_ref())?;
             }
+        }
+
+        if !origin.is_own() && self.parts.worker.is_none() {
+            return Err(Refusal::failed(
+                code::UNSUPPORTED,
+                "a script that wasn't written here runs only in a process of its own, and this Shellglow has none",
+            ));
         }
 
         let signed_by = signature

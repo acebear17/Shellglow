@@ -56,16 +56,21 @@ impl PipeAccess {
         Ok(Self { descriptor })
     }
 
+    /// The same list for another thing Windows makes. Valid while `self` is.
+    pub(crate) fn attributes(&self) -> SECURITY_ATTRIBUTES {
+        SECURITY_ATTRIBUTES {
+            nLength: u32::try_from(size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(u32::MAX),
+            lpSecurityDescriptor: self.descriptor,
+            bInheritHandle: 0,
+        }
+    }
+
     /// Makes the pipe with this access list in place of the default one.
     ///
     /// # Errors
     /// What Windows says when the pipe can't be made (for one, `PermissionDenied` when the name is taken).
     pub fn create(&self, options: &ServerOptions, address: &str) -> io::Result<NamedPipeServer> {
-        let mut attributes = SECURITY_ATTRIBUTES {
-            nLength: u32::try_from(size_of::<SECURITY_ATTRIBUTES>()).unwrap_or(u32::MAX),
-            lpSecurityDescriptor: self.descriptor,
-            bInheritHandle: 0,
-        };
+        let mut attributes = self.attributes();
         // SAFETY: `attributes` is a whole SECURITY_ATTRIBUTES that lives for the call, and its descriptor is valid
         // for as long as `self` is; Windows copies what it needs before returning.
         unsafe { options.create_with_security_attributes_raw(address, (&raw mut attributes).cast()) }
