@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-12 03:41+0000\n"
+"POT-Creation-Date: 2026-12-12 19:48+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -485,22 +485,22 @@ msgctxt "EditorWords"
 msgid "New"
 msgstr ""
 
-#: ui\words.slint:9
+#: ui\words.slint:9 ui\words.slint:112
 msgctxt "EditorWords"
 msgid "Open"
 msgstr ""
 
-#: ui\words.slint:9 ui\words.slint:109
+#: ui\words.slint:9 ui\words.slint:110
 msgctxt "EditorWords"
 msgid "Save"
 msgstr ""
 
-#: ui\words.slint:10 ui\words.slint:110
+#: ui\words.slint:10 ui\words.slint:111
 msgctxt "EditorWords"
 msgid "Save as"
 msgstr ""
 
-#: ui\words.slint:10 ui\words.slint:109
+#: ui\words.slint:10 ui\words.slint:110
 msgctxt "EditorWords"
 msgid "Read again"
 msgstr ""
@@ -525,7 +525,7 @@ msgctxt "EditorWords"
 msgid "Replace"
 msgstr ""
 
-#: ui\words.slint:12 ui\words.slint:119
+#: ui\words.slint:12 ui\words.slint:120
 msgctxt "EditorWords"
 msgid "Go to line"
 msgstr ""
@@ -540,17 +540,17 @@ msgctxt "EditorWords"
 msgid "Tidy up the layout"
 msgstr ""
 
-#: ui\words.slint:14 ui\words.slint:117 ui\words.slint:133
+#: ui\words.slint:14 ui\words.slint:118 ui\words.slint:134
 msgctxt "EditorWords"
 msgid "Language"
 msgstr ""
 
-#: ui\words.slint:14 ui\words.slint:117 ui\words.slint:134
+#: ui\words.slint:14 ui\words.slint:118 ui\words.slint:135
 msgctxt "EditorWords"
 msgid "Encoding"
 msgstr ""
 
-#: ui\words.slint:15 ui\words.slint:118
+#: ui\words.slint:15 ui\words.slint:119
 msgctxt "EditorWords"
 msgid "Line endings"
 msgstr ""
@@ -660,12 +660,12 @@ msgctxt "EditorWords"
 msgid "Outdent"
 msgstr ""
 
-#: ui\words.slint:30 ui\words.slint:128
+#: ui\words.slint:30 ui\words.slint:129
 msgctxt "EditorWords"
 msgid "Turn tabs into spaces"
 msgstr ""
 
-#: ui\words.slint:30 ui\words.slint:128
+#: ui\words.slint:30 ui\words.slint:129
 msgctxt "EditorWords"
 msgid "Turn spaces into tabs"
 msgstr ""
@@ -925,180 +925,185 @@ msgstr ""
 
 #: ui\words.slint:97
 msgctxt "EditorWords"
-msgid "This can't be changed: it is open for reading only."
+msgid "Opening the other file drops what you typed here."
 msgstr ""
 
 #: ui\words.slint:98
 msgctxt "EditorWords"
-msgid "Replacements made: {}"
+msgid "This can't be changed: it is open for reading only."
 msgstr ""
 
 #: ui\words.slint:99
 msgctxt "EditorWords"
-msgid "More than {} matches, so nothing was replaced. Narrow the search down."
+msgid "Replacements made: {}"
 msgstr ""
 
 #: ui\words.slint:100
 msgctxt "EditorWords"
-msgid "The replacements are too long, so nothing was replaced."
+msgid "More than {} matches, so nothing was replaced. Narrow the search down."
 msgstr ""
 
 #: ui\words.slint:101
 msgctxt "EditorWords"
-msgid "Nothing was replaced: the text changed meanwhile. Start again."
+msgid "The replacements are too long, so nothing was replaced."
 msgstr ""
 
 #: ui\words.slint:102
 msgctxt "EditorWords"
-msgid "Nothing was copied: the clipboard can't be used now. {}"
+msgid "Nothing was replaced: the text changed meanwhile. Start again."
 msgstr ""
 
 #: ui\words.slint:103
 msgctxt "EditorWords"
-msgid "No definition found."
+msgid "Nothing was copied: the clipboard can't be used now. {}"
 msgstr ""
 
 #: ui\words.slint:104
 msgctxt "EditorWords"
-msgid "Nothing here knows how to lay out this language."
+msgid "No definition found."
 msgstr ""
 
 #: ui\words.slint:105
 msgctxt "EditorWords"
+msgid "Nothing here knows how to lay out this language."
+msgstr ""
+
+#: ui\words.slint:106
+msgctxt "EditorWords"
 msgid "This log has grown too large to follow any further."
 msgstr ""
 
-#: ui\words.slint:109
+#: ui\words.slint:110
 msgctxt "EditorWords"
 msgid "Overwrite"
 msgstr ""
 
-#: ui\words.slint:110
+#: ui\words.slint:111
 msgctxt "EditorWords"
 msgid "Try again"
 msgstr ""
 
-#: ui\words.slint:110
+#: ui\words.slint:111
 msgctxt "EditorWords"
 msgid "Choose an encoding"
 msgstr ""
 
-#: ui\words.slint:111
+#: ui\words.slint:112
 msgctxt "EditorWords"
 msgid "Show its bytes"
 msgstr ""
 
-#: ui\words.slint:111
+#: ui\words.slint:112
 msgctxt "EditorWords"
 msgid "Show as text"
 msgstr ""
 
-#: ui\words.slint:114
+#: ui\words.slint:115
 msgctxt "EditorWords"
 msgid "Preview only"
 msgstr ""
 
-#: ui\words.slint:114
+#: ui\words.slint:115
 msgctxt "EditorWords"
 msgid "Too large to edit"
 msgstr ""
 
-#: ui\words.slint:114
+#: ui\words.slint:115
 msgctxt "EditorWords"
 msgid "Read-only"
 msgstr ""
 
-#: ui\words.slint:118
+#: ui\words.slint:119
 msgctxt "EditorWords"
 msgid "Indentation"
 msgstr ""
 
-#: ui\words.slint:123
+#: ui\words.slint:124
 msgctxt "EditorWords"
 msgid "Read the file again as this"
 msgstr ""
 
-#: ui\words.slint:124
+#: ui\words.slint:125
 msgctxt "EditorWords"
 msgid "Save as this"
 msgstr ""
 
-#: ui\words.slint:125
+#: ui\words.slint:126
 msgctxt "EditorWords"
 msgid "Save as this, with a byte order mark"
 msgstr ""
 
-#: ui\words.slint:126
+#: ui\words.slint:127
 msgctxt "EditorWords"
 msgid "Linux, macOS"
 msgstr ""
 
-#: ui\words.slint:126
+#: ui\words.slint:127
 msgctxt "EditorWords"
 msgid "Windows"
 msgstr ""
 
-#: ui\words.slint:126
+#: ui\words.slint:127
 msgctxt "EditorWords"
 msgid "Old Mac files"
 msgstr ""
 
-#: ui\words.slint:127
+#: ui\words.slint:128
 msgctxt "EditorWords"
 msgid "Spaces, {} wide"
 msgstr ""
 
-#: ui\words.slint:127
+#: ui\words.slint:128
 msgctxt "EditorWords"
 msgid "Tabs, {} wide"
 msgstr ""
 
-#: ui\words.slint:132
+#: ui\words.slint:133
 msgctxt "EditorWords"
 msgid "Name"
 msgstr ""
 
-#: ui\words.slint:132
+#: ui\words.slint:133
 msgctxt "EditorWords"
 msgid "Place"
 msgstr ""
 
-#: ui\words.slint:132
+#: ui\words.slint:133
 msgctxt "EditorWords"
 msgid "Size"
 msgstr ""
 
-#: ui\words.slint:133
+#: ui\words.slint:134
 msgctxt "EditorWords"
 msgid "Lines"
 msgstr ""
 
-#: ui\words.slint:133
+#: ui\words.slint:134
 msgctxt "EditorWords"
 msgid "Characters"
 msgstr ""
 
-#: ui\words.slint:134
+#: ui\words.slint:135
 msgctxt "EditorWords"
 msgid "Sensitive: no recovery copy is kept"
 msgstr ""
 
-#: ui\words.slint:138
+#: ui\words.slint:139
 msgctxt "EditorWords"
 msgid "Not found from here on."
 msgstr ""
 
-#: ui\words.slint:139
+#: ui\words.slint:140
 msgctxt "EditorWords"
 msgid "Type bytes as hexadecimal (de ad be ef), or text in quotes."
 msgstr ""
 
-#: ui\words.slint:140
+#: ui\words.slint:141
 msgctxt "EditorWords"
 msgid "Type a place as hexadecimal (1f40), or decimal after # (#8000)."
 msgstr ""
 
-#: ui\words.slint:141
+#: ui\words.slint:142
 msgctxt "EditorWords"
 msgid "These bytes could not be read. {}"
 msgstr ""

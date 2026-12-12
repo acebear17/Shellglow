@@ -105,7 +105,8 @@ impl Guarded {
     }
 
     /// Writing is an upload, or a change to what is there: either being allowed is enough. An editor, which only
-    /// changes what is there, asks [`FileSystem::may_modify`] as well.
+    /// changes what is there, asks [`FileSystem::may_modify`] as well, and so does an AI program's write over a
+    /// file that is there.
     fn check_write(&self) -> Result<()> {
         let policy = self.policy.borrow();
         match policy.check(Operation::Modify) {

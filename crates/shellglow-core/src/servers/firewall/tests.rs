@@ -315,7 +315,10 @@ fn only_blocking_rules_that_would_win_are_taken_away() {
     );
     let rules = [
         // What Windows' own "Cancel" leaves.
-        "(Fake-Rule 'cancel-tcp' 'Block' 'Private' 'TCP' 'Any' 'Any')",
+        "(Fake-Rule 'TCP Query User{1-2}C:\\x.exe' 'Block' 'Private' 'TCP' 'Any' 'Any')",
+        "(Fake-Rule 'TCP Query User{3-4}C:\\x.exe' 'Block' 'Private, Public' 'TCP' 'Any' 'Any')",
+        // The same made by the person, who wants nobody in: it keeps out of every other port as well.
+        "(Fake-Rule '{0f-5e}' 'Block' 'Private' 'TCP' 'Any' 'Any')",
         "(Fake-Rule 'everything' 'Block' 'Private, Public' 'Any' 'Any' 'Any')",
         "(Fake-Rule 'any-profile' 'Block' 'Any' 'TCP' '21' 'Any')",
         "(Fake-Rule 'in-range' 'Block' 'Domain' 'TCP' '50150-50160' 'Any')",
@@ -349,12 +352,11 @@ fn only_blocking_rules_that_would_win_are_taken_away() {
     assert_eq!(
         said,
         [
-            "removed cancel-tcp",
+            "removed TCP Query User{1-2}C:\\x.exe",
             "removed in-range",
             "removed numbered",
-            "set any-profile Public",
-            "set everything Public",
-            "set numbered-wide Public"
+            "set TCP Query User{3-4}C:\\x.exe Public",
+            "set any-profile Public"
         ]
     );
 }

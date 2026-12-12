@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-12 22:05+0000\n"
+"POT-Creation-Date: 2026-12-12 22:17+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -8304,6 +8304,11 @@ msgstr ""
 #: ui/plain-words.slint:138
 msgctxt "PlainWords"
 msgid "left out: it is a link"
+msgstr ""
+
+#: ui/plain-words.slint:139
+msgctxt "PlainWords"
+msgid "the token file couldn't be made private"
 msgstr ""
 
 #: ui/setting-words.slint:7

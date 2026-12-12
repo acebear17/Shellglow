@@ -189,7 +189,7 @@ Une copie portable utilise un dossier nommé **Shellglow-Data** à côté du pro
 - **editing** : les copies des fichiers de serveurs pendant que vous les modifiez.
 - **assets** : les images et la liste d'hôtes de votre organisation, si elle en a.
 
-Les mots de passe et les clés n'y sont jamais stockés en clair. Ils se trouvent dans le fichier chiffré du coffre, **vault.sgv**, qui est toujours dans le dossier de votre propre compte : **%APPDATA%\Shellglow** sous Windows, **~/.local/share/shellglow** sous Linux. Une copie portable n'emporte pas le coffre.
+Les mots de passe et les clés n'y sont jamais stockés en clair. Ils se trouvent dans le fichier chiffré du coffre, **vault.sgv**, qui est toujours dans le dossier de votre propre compte : **%APPDATA%\Shellglow** sous Windows, **~/.local/share/shellglow** sous Linux (ou le dossier shellglow dans **$XDG_DATA_HOME** ; un dossier situé hors de votre dossier personnel est ignoré). Une copie portable n'emporte pas le coffre.
 
 Les stratégies définies par votre organisation sont conservées ailleurs (voir [Stratégies](#policies)).
 

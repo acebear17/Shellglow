@@ -237,6 +237,8 @@ pub struct Document {
     version: u64,
     read_only: Option<ReadOnlyReason>,
     mode: Mode,
+    /// Its place can't be written to, whatever else keeps it read-only.
+    unwritable: bool,
     /// How it was opened: reading it again keeps to the same limits.
     options: OpenOptions,
     provider: Option<Arc<dyn DocumentProvider>>,
@@ -289,6 +291,7 @@ impl Document {
             version: 0,
             read_only: None,
             mode: Mode::Full,
+            unwritable: false,
             options: OpenOptions::default(),
             provider: None,
             token: None,
@@ -368,12 +371,13 @@ impl Document {
         let line_ending = endings.dominant(LineEnding::native());
         let mut history = History::new(options.history);
         let state = history.reset_to_new_state();
+        let unwritable = meta.read_only || !provider.capabilities().save;
         let read_only = if lossy {
             // Replacement characters stand in for bytes: saving this would damage the file.
             Some(ReadOnlyReason::DecodePreview)
         } else if options.read_only {
             Some(ReadOnlyReason::Viewer)
-        } else if meta.read_only || !provider.capabilities().save {
+        } else if unwritable {
             Some(ReadOnlyReason::Provider)
         } else if size > options.limits.read_only_bytes {
             Some(ReadOnlyReason::TooLarge)
@@ -392,6 +396,7 @@ impl Document {
             version: 0,
             read_only,
             mode: mode_for(size, &options.limits),
+            unwritable,
             options: options.clone(),
             provider: Some(provider),
             token: loaded.version.clone(),
@@ -714,10 +719,23 @@ impl Document {
             return Err(SaveError::Superseded);
         }
         let saved = result?;
-        if let Some(m) = saved.meta {
-            self.name = m.name;
-            self.location = Some(m.location);
-            self.sensitivity = m.sensitivity;
+        let writable = saved.provider.capabilities().save;
+        match saved.meta {
+            Some(m) => {
+                self.name = m.name;
+                self.location = Some(m.location);
+                self.sensitivity = m.sensitivity;
+                self.unwritable = m.read_only || !writable;
+            }
+            // It is stored there, but nothing could be learnt about it: the place asked for is its own from now
+            // on, and it is taken to be sensitive until it is read again, so no copy of it is left in the clear.
+            None => {
+                let name = job.location.rsplit(['/', '\\']).find(|part| !part.is_empty());
+                self.name = name.unwrap_or(&job.location).to_string();
+                self.location = Some(job.location.clone());
+                self.sensitivity = Sensitivity::Sensitive;
+                self.unwritable = !writable;
+            }
         }
         self.provider = Some(saved.provider);
         self.stored(&job.snapshot, saved.written);
@@ -791,6 +809,7 @@ impl Document {
             r @ Some(ReadOnlyReason::Viewer | ReadOnlyReason::Provider) => r,
             // Now that it could be read, what it would have been.
             Some(ReadOnlyReason::DecodePreview) if self.options.read_only => Some(ReadOnlyReason::Viewer),
+            Some(ReadOnlyReason::DecodePreview) if self.unwritable => Some(ReadOnlyReason::Provider),
             _ if size > self.options.limits.read_only_bytes => Some(ReadOnlyReason::TooLarge),
             _ => None,
         };
@@ -831,7 +850,8 @@ impl Document {
         let whole = used == more.bytes.len();
         wipe(&mut more.bytes, sensitive);
         // The version this text now is; while more is to come it stays the old one, which no longer matches.
-        if whole && more.version.is_some() {
+        // Nothing new with another version is another text of the same length or less: that one wasn't read.
+        if whole && used > 0 && more.version.is_some() {
             self.token = more.version;
         }
         if text.is_empty() {
@@ -894,6 +914,62 @@ mod tests {
         let cs = ChangeSet::single(Edit::insert(at, s));
         let after = Selection::point(at + s.chars().count());
         d.apply(&cs, Selection::point(at), after, EditKind::Typing).expect("writable");
+    }
+
+    /// Stores what it is given, then can't say anything about it.
+    struct Silent(MemoryProvider);
+
+    impl DocumentProvider for Silent {
+        fn metadata(&self) -> Result<Metadata, ProviderError> {
+            Err(ProviderError::Unsupported)
+        }
+        fn capabilities(&self) -> crate::provider::Capabilities {
+            self.0.capabilities()
+        }
+        fn load(&self) -> Result<Loaded, ProviderError> {
+            self.0.load()
+        }
+        fn save(
+            &self,
+            bytes: &[u8],
+            at: Option<&VersionToken>,
+        ) -> Result<Option<VersionToken>, ProviderError> {
+            self.0.save(bytes, at)
+        }
+        fn save_as(&self, _: &str, bytes: &[u8]) -> Result<crate::provider::SavedCopy, ProviderError> {
+            let version = self.0.save(bytes, None)?;
+            Ok(crate::provider::SavedCopy { provider: Arc::new(Silent(self.0.clone())), version })
+        }
+    }
+
+    #[test]
+    fn a_new_place_nothing_is_known_of_is_taken_to_be_sensitive() {
+        let mut d = Document::from_text("notes.txt", "a");
+        assert_eq!(d.sensitivity(), Sensitivity::Ordinary);
+        d.save_as(Arc::new(Silent(MemoryProvider::new("x", ""))), "/etc/keys/secret.conf").expect("saved");
+        assert_eq!((d.name(), d.location()), ("secret.conf", Some("/etc/keys/secret.conf")));
+        assert_eq!(d.sensitivity(), Sensitivity::Sensitive);
+        assert!(!d.is_dirty());
+    }
+
+    #[test]
+    fn a_preview_read_again_is_still_kept_from_writing_where_its_place_is() {
+        let store = MemoryProvider::new("a", vec![0u8, 1, 2, 0, 0, 0]);
+        let options = OpenOptions { force_text: true, ..OpenOptions::default() };
+        let mut d = Document::open(Arc::new(ReadOnlyProvider(store.clone())), &options).expect("a preview");
+        assert_eq!(d.read_only(), Some(ReadOnlyReason::DecodePreview));
+        store.replace_externally("text now\n");
+        d.reload().expect("reads");
+        assert_eq!(d.read_only(), Some(ReadOnlyReason::Provider));
+    }
+
+    #[test]
+    fn following_never_takes_another_text_of_the_same_length_for_this_one() {
+        let log = MemoryProvider::new("a.log", "one\n");
+        let mut d = open(log.clone());
+        log.replace_externally("two\n");
+        assert_eq!(d.follow(100).expect("reads"), 0);
+        assert_eq!(d.check_external().expect("asks"), ExternalStatus::ChangedClean);
     }
 
     #[test]

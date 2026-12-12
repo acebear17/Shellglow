@@ -312,6 +312,23 @@ async fn a_move_removes_the_source_only_after_the_copy_passed() {
     assert_eq!((f.a.get("/held").unwrap(), f.b.get("/held")), (b"x".to_vec(), None));
 }
 
+/// Another file takes the checked copy's place right before it is put there: it isn't the copy that passed.
+#[tokio::test]
+async fn a_move_keeps_its_source_when_another_file_took_the_checked_copy_s_place() {
+    let f = fixture();
+    f.a.put("/f", &bytes(300_000), 1);
+    f.b.put("/f", b"old", 1);
+    let (reached, go) = f.b.hold_finish();
+    let options = JobOptions { move_source: true, verify: VerifyPolicy::Always, ..JobOptions::default() };
+    let id = f.add("/f", ConflictPolicy::Overwrite, options);
+    reached.notified().await;
+    f.b.put(&partial_path("/f"), &vec![1; 300_000], 99);
+    go.notify_one();
+    f.b.release_finish();
+    over(&f.queue, id).await;
+    assert_eq!(f.a.get("/f"), Some(bytes(300_000)), "the only good copy");
+}
+
 // ---- going on ----
 
 /// A job for `path` that stopped half-way, whose source is another file by now, and which asks what to do.

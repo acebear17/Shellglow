@@ -183,10 +183,19 @@ pub(crate) fn vanished(path: &str) -> crate::Error {
 /// [`FileSystem::finish`] on a task of its own. Putting a file in place may move the one it replaces out of the
 /// way for a moment, so once begun it goes on to the end even when whoever asked is dropped, as an AI program's
 /// call is when it is cancelled or no longer allowed. `held` is let go of only then.
-pub async fn finish_whole<H: Send + 'static>(fs: &Arc<dyn FileSystem>, path: &str, held: H) -> Result<()> {
+/// With `new`, as [`FileSystem::finish_new`] with those permissions: nothing that came there meanwhile is replaced.
+pub async fn finish_whole<H: Send + 'static>(
+    fs: &Arc<dyn FileSystem>,
+    path: &str,
+    new: Option<u32>,
+    held: H,
+) -> Result<()> {
     let (fs, path) = (fs.clone(), path.to_owned());
     let done = tokio::spawn(async move {
-        let done = fs.finish(&path).await;
+        let done = match new {
+            None => fs.finish(&path).await,
+            Some(mode) => fs.finish_new(&path, Some(mode)).await,
+        };
         drop(held);
         done
     });
@@ -251,7 +260,7 @@ mod finishing {
         let fs: Arc<dyn FileSystem> = memory.clone();
         let held = Arc::new(());
         let (kept, waiting) = (held.clone(), fs.clone());
-        let caller = tokio::spawn(async move { finish_whole(&waiting, "/a", kept).await });
+        let caller = tokio::spawn(async move { finish_whole(&waiting, "/a", None, kept).await });
         started.notified().await;
         caller.abort();
         assert!(caller.await.is_err());

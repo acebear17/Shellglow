@@ -6894,6 +6894,11 @@ msgctxt "PlainWords"
 msgid "the token file belongs to someone else on this computer"
 msgstr "le fichier du jeton appartient à une autre personne sur cet ordinateur"
 
+#: ui/plain-words.slint:139
+msgctxt "PlainWords"
+msgid "the token file couldn't be made private"
+msgstr "le fichier du jeton n'a pas pu être rendu privé"
+
 #: ui/plain-words.slint:96
 msgctxt "PlainWords"
 msgid "this profile was made by a newer Shellglow"

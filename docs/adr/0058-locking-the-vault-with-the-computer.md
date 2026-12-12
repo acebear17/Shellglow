@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# ADR 0057 — Locking the vault with the computer
+# ADR 0058 — Locking the vault with the computer
 
 - **Status:** Proposed
 - **Date:** 2026-12-12

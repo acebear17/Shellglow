@@ -1989,23 +1989,29 @@ fn names_of(list: &[Opening], public: bool) -> String {
     list.iter().map(Opening::rule_name).chain(public).map(|n| format!("'{n}'")).collect::<Vec<_>>().join(",")
 }
 
+/// The internal name of each rule Windows' own question makes, the same in every language: the rest is an id and
+/// the program's path. A rule made by hand has an id alone, or the name it was given.
+const ASKED: &str = r"^(TCP|UDP) Query User\{";
+
 /// Find the rules that would win over Shellglow's own for `new`: those that block this program on private and
 /// work networks, for a protocol and port being opened, from any address (Windows makes such when its own question
 /// is answered "Cancel"). They are kept in `$gone` for [`UNBLOCK`]. Any other blocking rule over these ports stays
-/// as it is, kept in `$kept`: one for only some addresses, and one that also names ports that aren't being opened
-/// (a rule of the person's own: taking it away, or narrowing it, would let in more than was asked for). Only
-/// reads: nothing is changed before everything has been read.
+/// as it is, kept in `$kept`: one for only some addresses, and one that also covers ports that aren't being opened
+/// (a rule of the person's own: taking it away, or narrowing it, would let in more than was asked for). A rule for
+/// every port covers others too, so it goes only when Windows' own question made it ([`ASKED`]). Only reads:
+/// nothing is changed before everything has been read.
 fn find_blocks(new: &[Opening]) -> String {
     format!(
         "$want = @({}); {OVERLAPS} \
-         $more ={{ param($f) foreach ($l in @($f.LocalPort)) {{ if ([string]$l -eq 'Any') {{ continue }}; \
+         $more = {{ param($f, $r) foreach ($l in @($f.LocalPort)) {{ if ([string]$l -eq 'Any') {{ \
+         if ([string]$r.Name -match '{ASKED}') {{ continue }}; return $true }}; \
          $e = ([string]$l).Split('-'); $in = $false; foreach ($w in $want) {{ \
          if (@($w.t, $w.n) -contains [string]$f.Protocol -and $e[0] -match '^[0-9]+$' -and [int]$e[0] -ge $w.a \
          -and [int]$e[-1] -le $w.b) {{ $in = $true }} }}; if (-not $in) {{ return $true }} }}; return $false }}; \
          $blocks = @($mine | Where-Object {{ $_.Action -eq 'Block' -and [string]$_.Profile -match \
          'Any|Private|Domain' }} | ForEach-Object {{ $f = $_ | Get-NetFirewallPortFilter; \
          if (& $overlaps $f) {{ [pscustomobject]@{{ r = $_; wins = \
-         ([string]($_ | Get-NetFirewallAddressFilter).RemoteAddress -eq 'Any') -and -not (& $more $f) }} }} }}); \
+         ([string]($_ | Get-NetFirewallAddressFilter).RemoteAddress -eq 'Any') -and -not (& $more $f $_) }} }} }}); \
          $gone = @($blocks | Where-Object {{ $_.wins }} | ForEach-Object {{ $_.r }}); \
          $kept = @($blocks | Where-Object {{ -not $_.wins }});",
         wanted_list(new)

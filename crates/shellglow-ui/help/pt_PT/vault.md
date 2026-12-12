@@ -5,7 +5,7 @@ O cofre é onde o Shellglow guarda os seus segredos: as palavras-passe que decid
 O cofre é um único ficheiro, guardado na pasta de dados da sua própria conta:
 
 - No Windows: **%APPDATA%\Shellglow\vault.sgv**.
-- No Linux: **~/.local/share/shellglow/vault.sgv** (ou a pasta shellglow na sua pasta de dados XDG).
+- No Linux: **~/.local/share/shellglow/vault.sgv** (ou a pasta shellglow em **$XDG_DATA_HOME**, quando é uma pasta dentro da sua pasta pessoal).
 
 Não há forma de apontar o Shellglow para outro ficheiro de cofre, e uma cópia portátil do Shellglow guarda a seu lado apenas as definições, nunca os seus segredos.
 

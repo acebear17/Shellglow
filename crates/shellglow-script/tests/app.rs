@@ -279,3 +279,35 @@ async fn cancelling_closes_only_the_scripts_own_connection() {
         assert!(live.send(b"still here".to_vec()));
     }
 }
+
+/// Stopped in the middle of sending a file, a script leaves nothing of it on the server.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_a_script_was_still_sending_is_cleaned_up() {
+    let a = app().await;
+    trusting(&a.core);
+    let body = "local f, big = s:files(), string.rep('x', 8 * 1024 * 1024)\n\
+        while true do f:write_text('/big.bin', big, { overwrite = true }) end";
+    let others = || {
+        let all = std::fs::read_dir(a.files.path("srv")).unwrap().map(|e| e.unwrap().file_name());
+        all.filter(|n| n != "hello.txt" && n != "big.bin").count()
+    };
+    let (id, _) = a.bed.engine.launch(on(text(&format!("{CONNECT}{body}")), &[a.host.as_str()])).unwrap();
+    a.bed.engine.decide(&id, Decision::AllowExecution, &[]).unwrap();
+    a.bed.engine.start(&id).unwrap();
+    let begun = tokio::time::timeout(Duration::from_secs(20), async {
+        while others() == 0 {
+            tokio::time::sleep(Duration::from_millis(1)).await;
+        }
+    });
+    begun.await.expect("it sends");
+    a.bed.engine.cancel(&id).unwrap();
+    let end = tokio::time::timeout(Duration::from_secs(10), a.bed.engine.wait(&id)).await;
+    assert_eq!(end.expect("it ends").unwrap().status, Status::Cancelled);
+    for _ in 0..200 {
+        if others() == 0 {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(25)).await;
+    }
+    panic!("what was sent stays on the server");
+}

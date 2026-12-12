@@ -189,7 +189,7 @@ Inside it:
 - **editing**: copies of files from servers while you edit them.
 - **assets**: your organisation's pictures and host list, if it has any.
 
-Passwords and keys are never stored there in plain text. They are in the encrypted vault file, **vault.sgv**, which is always in your own account's folder: **%APPDATA%\Shellglow** on Windows, **~/.local/share/shellglow** on Linux. A portable copy doesn't carry the vault.
+Passwords and keys are never stored there in plain text. They are in the encrypted vault file, **vault.sgv**, which is always in your own account's folder: **%APPDATA%\Shellglow** on Windows, **~/.local/share/shellglow** on Linux (or the shellglow folder in **$XDG_DATA_HOME**; one outside your home folder is ignored). A portable copy doesn't carry the vault.
 
 Policies set by your organisation are kept elsewhere (see [Policies](#policies)).
 

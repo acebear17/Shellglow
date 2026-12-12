@@ -526,8 +526,21 @@ impl Workspace for AiWorkspace {
             let fs = core.files(host).await?;
             // Kept until the file is in place, which goes on even when this call is cancelled.
             let held = core.transfers.keep(&*fs, path)?;
+            // Where policy allows uploads but no changes, only a file that isn't there yet may be written: what
+            // is there, a link included, stays, and so does what comes there meanwhile.
+            let new = match fs.may_modify() {
+                Ok(()) => None,
+                Err(refused) => match fs.stat_link(path).await {
+                    Err(Error::NotFound(_)) => Some(0o600),
+                    _ => return Err(refused),
+                },
+            };
             fs.write(path, 0, data).await?;
-            crate::fs::finish_whole(&fs, path, held).await
+            let done = crate::fs::finish_whole(&fs, path, new, held).await;
+            if done.is_err() && new.is_some() {
+                let _ = fs.discard_unfinished(path).await;
+            }
+            done
         })
     }
     fn list_forwards(&self) -> BoxFuture<'_, Result<Vec<ForwardInfo>>> {
@@ -614,7 +627,7 @@ impl Workspace for AiWorkspace {
             if sent == 0 {
                 fs.write(remote, 0, &[]).await?;
             }
-            crate::fs::finish_whole(&fs, remote, held).await?;
+            crate::fs::finish_whole(&fs, remote, None, held).await?;
             Ok(sent)
         })
     }

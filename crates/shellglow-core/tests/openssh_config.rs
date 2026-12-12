@@ -345,6 +345,23 @@ async fn a_watched_source_reports_a_change_once_it_settles() {
 
 // ---- importing and exporting ----
 
+/// Imported again, a host gets the directives the file gained. What it had stays, so a changed value isn't taken.
+#[test]
+fn importing_again_adds_the_directives_a_host_lacked() {
+    use shellglow_core::import::merge;
+    let mut all = shellglow_core::export::Bundle::default();
+    merge(&mut all, import_ssh_config("Host web\n HostName 10.0.0.1\n IPQoS lowdelay\n SendEnv LANG\n"));
+    let more = "Host web\n HostName 10.0.0.1\n IPQoS throughput\n SendEnv LANG\n SendEnv EDITOR\n \
+        RekeyLimit 1G\n LocalCommand echo hi\n";
+    let report = merge(&mut all, import_ssh_config(more));
+    assert_eq!((all.hosts.len(), report.updated.len()), (1, 1), "{report:?}");
+    let kept: Vec<&str> = all.hosts[0].extra[PRESERVED].lines().collect();
+    assert_eq!(kept, ["IPQoS lowdelay", "SendEnv LANG", "SendEnv EDITOR", "RekeyLimit 1G"]);
+    assert_eq!(all.hosts[0].extra[INACTIVE], "LocalCommand echo hi");
+    let report = merge(&mut all, import_ssh_config(more));
+    assert_eq!((report.updated.len(), report.skipped.len()), (0, 1), "{report:?}");
+}
+
 #[test]
 fn an_import_from_files_keeps_provenance_and_what_has_no_field() {
     let home = fixtures().join("home");
