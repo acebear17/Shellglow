@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! The queue on disk, so transfers outlive a restart or a crash (ADR 0045).
+//! The queue on disk, so transfers outlive a restart or a crash (ADR 0050).
 //!
 //! An SQLite file of its own, in write-ahead mode: every change is a transaction that is there whole or not at
 //! all after a crash. Each change writes only the row it is about (a job, or one file of it), never the whole

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Putting the queue back after a restart or a crash (ADR 0045).
+//! Putting the queue back after a restart or a crash (ADR 0050).
 //!
 //! Nothing goes on by itself unless the app says so: jobs come back interrupted, without their places. Going on
 //! opens both places again, checks that they are the ones the job was made for, and only then hands the job to

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Checking that a copy holds what was sent (ADR 0047).
+//! Checking that a copy holds what was sent (ADR 0052).
 //!
 //! Two different things are kept apart. The *transfer digest* is SHA-256 of the bytes as they were read from the
 //! source and sent; it says what was sent, not what arrived. *Independent verification* reads the committed

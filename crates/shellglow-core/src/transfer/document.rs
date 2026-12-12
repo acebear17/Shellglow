@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! A file from any place, opened for an editor: read whole and bounded, saved back only over the version that
-//! was read (ADR 0045). This is what an editor builds on; it is not an editor.
+//! was read (ADR 0050). This is what an editor builds on; it is not an editor.
 //!
 //! Each document keeps the [`VersionToken`] of the version it holds. Saving looks at the version there now and
 //! refuses ([`SaveOutcome::Conflict`]) when someone else changed or removed the file, unless the person decided to

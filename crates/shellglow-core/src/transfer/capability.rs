@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! What a place that holds files can do, as found out from the place itself (ADR 0045).
+//! What a place that holds files can do, as found out from the place itself (ADR 0050).
 //!
 //! Each [`crate::fs::FileSystem`] reports a [`Capabilities`] value. A capability is [`Support::Yes`] only when the
 //! place is known to do it, [`Support::No`] when it is known not to, and [`Support::Unknown`] when the only way to

@@ -251,7 +251,9 @@ impl Sftp {
     }
     /// Ends the writing of a file: everything sent has arrived. Returns the name it has until it is in place.
     async fn written(&self, path: &str) -> Result<String> {
-        if let Some(w) = self.writing.lock().await.remove(path) {
+        // Taken out first: the lock is not held while the server answers, or other files would wait for this one.
+        let kept = self.writing.lock().await.remove(path);
+        if let Some(w) = kept {
             // Waits for what is still on its way, too.
             w.file.close().await?;
             return Ok(w.place);

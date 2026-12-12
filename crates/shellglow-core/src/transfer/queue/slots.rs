@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Who copies next (ADR 0046): a slot for each file being copied, given out by priority, then to the job that has
+//! Who copies next (ADR 0051): a slot for each file being copied, given out by priority, then to the job that has
 //! the fewest running, then by place in the queue, within limits for everything, for each server and for each
 //! protocol. A job with many files never takes every slot from one that has a single small file.
 

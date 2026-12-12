@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! What a script may do with files (ADR 0046). A script never gets a connection or a path of its own choosing:
+//! What a script may do with files (ADR 0051). A script never gets a connection or a path of its own choosing:
 //! the app grants it named places, each below one folder, and it asks for things by name. Everything it starts
 //! goes through the queue, so limits, policy, conflicts and the record apply as they do to a person. There is
 //! nothing here to remove or rename a file, and nothing about any script language.

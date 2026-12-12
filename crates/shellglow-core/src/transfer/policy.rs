@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! What enterprise policy allows the transfer engine to do (ADR 0046). The values come from the settings, where
+//! What enterprise policy allows the transfer engine to do (ADR 0051). The values come from the settings, where
 //! machine and user policy already outrank a person's own choices; here they are only applied. A refused transfer
 //! waits in `AwaitingPolicyApproval` rather than failing, so a later policy that allows it lets it go on, and a
 //! later one that forbids it stops queued and restored transfers before they start their next file.

@@ -106,7 +106,7 @@ pub trait FileSystem: Send + Sync {
     fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>>;
     /// Set the modified time, where supported.
     fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>>;
-    /// What this place can do, as far as is known now (ADR 0045). The default is only what every place does.
+    /// What this place can do, as far as is known now (ADR 0050). The default is only what every place does.
     fn capabilities(&self) -> Capabilities {
         Capabilities::basic()
     }

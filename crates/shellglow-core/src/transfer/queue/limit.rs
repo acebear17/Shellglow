@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! How fast bytes may go: limits for everything, for uploads and downloads, for each server and for each job
-//! (ADR 0046). Each limit is a token bucket that may run into debt: a piece takes what it needs and the next one
+//! (ADR 0051). Each limit is a token bucket that may run into debt: a piece takes what it needs and the next one
 //! waits until the debt is paid, so the average holds however many copies share it and however big the pieces.
 
 use std::collections::HashMap;

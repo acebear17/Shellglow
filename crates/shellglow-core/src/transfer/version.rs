@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! Which version of a file is where: the strongest identity each kind of place can give (ADR 0045).
+//! Which version of a file is where: the strongest identity each kind of place can give (ADR 0050).
 //!
 //! A [`VersionToken`] is taken when a file is read and compared when it is about to be written over. How much the
 //! comparison proves depends on the place, and [`Strength`] says so: an S3 ETag changes with every write; a local

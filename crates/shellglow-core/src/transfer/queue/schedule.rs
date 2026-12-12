@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! When a queued transfer may start (ADR 0048). Only while Shellglow runs: nothing is installed in the system
+//! When a queued transfer may start (ADR 0053). Only while Shellglow runs: nothing is installed in the system
 //! and nothing is handed to a server to run later.
 
 use super::JobId;

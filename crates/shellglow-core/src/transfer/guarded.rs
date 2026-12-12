@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-only
-//! A server's files behind policy (ADR 0046): whoever holds the place, the file manager, an editor, an assistant
+//! A server's files behind policy (ADR 0051): whoever holds the place, the file manager, an editor, an assistant
 //! or a script, changes nothing on it that policy does not allow now. The transfer queue asks policy itself
 //! before each file; this is for everything that reaches the place without the queue.
 //!
