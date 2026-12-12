@@ -2206,6 +2206,7 @@ platforms = ["windows", "linux"]
 key = "scripts.trusted_signers"
 type = "string_list"
 default = []
+example = ["t+/+A+CGpDHW1gCxHi0XXatOEFoOF9ZfntqEUA6cUpw="]
 enforced = true
 recommended = false
 show = false

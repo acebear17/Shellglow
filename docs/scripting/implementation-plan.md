@@ -23,5 +23,4 @@
 3. **Editor.** Register the catalogue and the diagnostics adapter once `feat/editor` is merged.
 4. **Transfers.** The `FileTransfers` adapter once `feat/transfer-engine` is merged.
 5. **Packaging.** Ship and sign `shellglow-script-worker`, and then decide whether the worker is the default.
-6. **Policy examples.** `feat/policy-examples` gives settings an `example`. `scripts.trusted_signers` needs one when both are merged.
-7. **ADR number.** See the note in the ADR.
+6. **ADR number.** See the note in the ADR.

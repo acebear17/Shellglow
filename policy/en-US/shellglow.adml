@@ -1344,84 +1344,99 @@ When set, users cannot change it.</string>
       <string id="scripts_enabled_help">Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_enabled">Allow scripts</string>
       <string id="scripts_allow_create_help">Lets people write scripts of their own and copy the ones that come with Shellglow.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_create">Allow new scripts</string>
       <string id="scripts_allow_edit_help">Lets people change, rename and delete scripts and modules in their library.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_edit">Allow changing scripts</string>
       <string id="scripts_allow_import_help">Lets people add scripts from files. An imported script still asks before it runs.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_import">Allow importing scripts</string>
       <string id="scripts_allow_export_help">Lets people save scripts to files outside Shellglow.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_export">Allow exporting scripts</string>
       <string id="scripts_allow_scheduled_help">Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_scheduled">Allow scheduled scripts</string>
       <string id="scripts_allow_remote_execution_help">Lets an approved script run commands on the servers it was approved for.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_remote_execution">Allow scripts to run commands on servers</string>
       <string id="scripts_allow_terminal_control_help">Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_terminal_control">Allow scripts to use open terminals</string>
       <string id="scripts_allow_remote_files_help">Lets an approved script read, write and copy files on the servers it was approved for.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_remote_files">Allow scripts to reach files on servers</string>
       <string id="scripts_allow_local_files_help">Lets an approved script use files in the folders it was approved for, and save reports and downloads there.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_local_files">Allow scripts to reach files on this computer</string>
       <string id="scripts_allow_persistent_approvals_help">Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can&apos;t run on a schedule.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_allow_persistent_approvals">Allow lasting approvals</string>
       <string id="scripts_require_signed_help">Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_require_signed">Run only signed scripts</string>
       <string id="scripts_trusted_signers_help">Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64.
 
 Default: empty
+Enter each entry on its own line. Example:
+t+/+A+CGpDHW1gCxHi0XXatOEFoOF9ZfntqEUA6cUpw=
 
 When set, users cannot change it.</string>
       <string id="scripts_trusted_signers">Trusted script signers</string>
       <string id="scripts_require_process_isolation_help">Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don&apos;t run.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="scripts_require_process_isolation">Run scripts in a separate process</string>
@@ -1429,6 +1444,7 @@ When set, users cannot change it.</string>
 
 Default: 3600
 Allowed: 1 to 86400
+Example: 3600
 
 When set, users cannot change it.</string>
       <string id="scripts_max_duration_secs">Longest script run</string>
@@ -1436,6 +1452,7 @@ When set, users cannot change it.</string>
 
 Default: 256
 Allowed: 8 to 2048
+Example: 256
 
 When set, users cannot change it.</string>
       <string id="scripts_max_memory_mb">Most memory for a script</string>
@@ -1443,6 +1460,7 @@ When set, users cannot change it.</string>
 
 Default: 16
 Allowed: 1 to 64
+Example: 16
 
 When set, users cannot change it.</string>
       <string id="scripts_max_concurrency">Most operations at once</string>
@@ -1450,6 +1468,7 @@ When set, users cannot change it.</string>
 
 Default: 500
 Allowed: 1 to 10000
+Example: 500
 
 When set, users cannot change it.</string>
       <string id="scripts_max_targets">Most hosts for a script</string>
@@ -1457,6 +1476,7 @@ When set, users cannot change it.</string>
 
 Default: 4096
 Allowed: 1 to 65536
+Example: 4096
 
 When set, users cannot change it.</string>
       <string id="scripts_max_output_kb">Most output from a script</string>
@@ -1464,6 +1484,7 @@ When set, users cannot change it.</string>
 
 Default: 30
 Allowed: 0 to 3650
+Example: 30
 
 When set, users cannot change it.</string>
       <string id="scripts_history_days">Keep script history</string>
@@ -2612,78 +2633,91 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="scripts_enabled_recommended_help">Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_enabled_recommended">Allow scripts</string>
       <string id="scripts_allow_create_recommended_help">Lets people write scripts of their own and copy the ones that come with Shellglow.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_create_recommended">Allow new scripts</string>
       <string id="scripts_allow_edit_recommended_help">Lets people change, rename and delete scripts and modules in their library.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_edit_recommended">Allow changing scripts</string>
       <string id="scripts_allow_import_recommended_help">Lets people add scripts from files. An imported script still asks before it runs.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_import_recommended">Allow importing scripts</string>
       <string id="scripts_allow_export_recommended_help">Lets people save scripts to files outside Shellglow.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_export_recommended">Allow exporting scripts</string>
       <string id="scripts_allow_scheduled_recommended_help">Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_scheduled_recommended">Allow scheduled scripts</string>
       <string id="scripts_allow_remote_execution_recommended_help">Lets an approved script run commands on the servers it was approved for.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_remote_execution_recommended">Allow scripts to run commands on servers</string>
       <string id="scripts_allow_terminal_control_recommended_help">Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_terminal_control_recommended">Allow scripts to use open terminals</string>
       <string id="scripts_allow_remote_files_recommended_help">Lets an approved script read, write and copy files on the servers it was approved for.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_remote_files_recommended">Allow scripts to reach files on servers</string>
       <string id="scripts_allow_local_files_recommended_help">Lets an approved script use files in the folders it was approved for, and save reports and downloads there.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_local_files_recommended">Allow scripts to reach files on this computer</string>
       <string id="scripts_allow_persistent_approvals_recommended_help">Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can&apos;t run on a schedule.
 
 Default: on
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_allow_persistent_approvals_recommended">Allow lasting approvals</string>
       <string id="scripts_require_signed_recommended_help">Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_require_signed_recommended">Run only signed scripts</string>
       <string id="scripts_require_process_isolation_recommended_help">Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don&apos;t run.
 
 Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_require_process_isolation_recommended">Run scripts in a separate process</string>
@@ -2691,6 +2725,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 3600
 Allowed: 1 to 86400
+Example: 3600
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_max_duration_secs_recommended">Longest script run</string>
@@ -2698,6 +2733,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 256
 Allowed: 8 to 2048
+Example: 256
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_max_memory_mb_recommended">Most memory for a script</string>
@@ -2705,6 +2741,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 16
 Allowed: 1 to 64
+Example: 16
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_max_concurrency_recommended">Most operations at once</string>
@@ -2712,6 +2749,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 500
 Allowed: 1 to 10000
+Example: 500
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_max_targets_recommended">Most hosts for a script</string>
@@ -2719,6 +2757,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 4096
 Allowed: 1 to 65536
+Example: 4096
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_max_output_kb_recommended">Most output from a script</string>
@@ -2726,6 +2765,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 
 Default: 30
 Allowed: 0 to 3650
+Example: 30
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="scripts_history_days_recommended">Keep script history</string>
