@@ -2,18 +2,38 @@
 //! A server's files behind policy (ADR 0046): whoever holds the place, the file manager, an editor, an assistant
 //! or a script, changes nothing on it that policy does not allow now. The transfer queue asks policy itself
 //! before each file; this is for everything that reaches the place without the queue.
+//!
+//! A connection that is lost is made again here too, so a transfer that is tried again, and everything else that
+//! holds the place, finds it working.
 
 use super::local::unfinished_name;
 use super::policy::{Operation, TransferPolicy};
 use super::queue::Direction;
-use crate::Result;
 use crate::fs::{BoxFuture, Capabilities, Entry, FileSystem, Space, VersionToken};
-use std::sync::Arc;
+use crate::{Error, Result};
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use tokio::sync::watch;
+
+/// Makes the connection to the same place again.
+pub type Reopen = Box<dyn Fn() -> BoxFuture<'static, Result<Arc<dyn FileSystem>>> + Send + Sync>;
+
+/// The connection in use, and how many there were before it.
+#[derive(Clone)]
+struct Current {
+    files: Arc<dyn FileSystem>,
+    number: u64,
+}
 
 /// A place whose changes are looked at by policy first. Only for servers: this computer's files are the person's.
 pub struct Guarded {
-    inner: Arc<dyn FileSystem>,
+    current: Mutex<Current>,
+    reopen: Option<Reopen>,
+    /// One at a time makes the connection again.
+    reopening: tokio::sync::Mutex<()>,
+    /// The connection each file is being written over. What was sent over a lost one may not have arrived, so
+    /// such a file is not simply written on over the next one, nor put in place by it.
+    writing: Mutex<HashMap<String, u64>>,
     policy: watch::Receiver<TransferPolicy>,
     /// How the app finds the place again after a restart.
     endpoint: Option<(String, String)>,
@@ -25,7 +45,58 @@ impl Guarded {
         policy: watch::Receiver<TransferPolicy>,
         endpoint: Option<(String, String)>,
     ) -> Self {
-        Self { inner, policy, endpoint }
+        Self {
+            current: Mutex::new(Current { files: inner, number: 0 }),
+            reopen: None,
+            reopening: tokio::sync::Mutex::default(),
+            writing: Mutex::default(),
+            policy,
+            endpoint,
+        }
+    }
+
+    /// Makes a lost connection again with this, the next time the place is needed.
+    pub fn reopened_by(mut self, reopen: Reopen) -> Self {
+        self.reopen = Some(reopen);
+        self
+    }
+
+    fn inner(&self) -> Current {
+        lock(&self.current).clone()
+    }
+
+    /// The place, connected again if the connection was lost.
+    async fn open(&self) -> Result<Current> {
+        let current = self.inner();
+        let Some(reopen) = self.reopen.as_ref().filter(|_| current.files.is_closed()) else {
+            return Ok(current);
+        };
+        let _turn = self.reopening.lock().await;
+        let current = self.inner();
+        if !current.files.is_closed() {
+            return Ok(current);
+        }
+        let files = reopen().await?;
+        if files.identity() != current.files.identity() {
+            return Err(Error::Denied(
+                "the server is not the one it was before the connection was lost".into(),
+            ));
+        }
+        let next = Current { files, number: current.number.saturating_add(1) };
+        *lock(&self.current) = next.clone();
+        Ok(next)
+    }
+
+    /// Puts a written file in place, but only over the connection it was written over.
+    async fn put_in_place(&self, path: &str, new: Option<Option<u32>>) -> Result<()> {
+        let current = self.open().await?;
+        if lock(&self.writing).remove(path).is_some_and(|n| n != current.number) {
+            return Err(lost());
+        }
+        match new {
+            None => current.files.finish(path).await,
+            Some(mode) => current.files.finish_new(path, mode).await,
+        }
     }
 
     fn check(&self, op: Operation) -> Result<()> {
@@ -42,74 +113,96 @@ impl Guarded {
     }
 }
 
+fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+    m.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+fn lost() -> Error {
+    Error::Connect("the connection was lost while the file was being written".into())
+}
+
 // Every method is passed on, those with a default too: one left out would quietly do less than the place can.
 impl FileSystem for Guarded {
     fn label(&self) -> String {
-        self.inner.label()
+        self.inner().files.label()
     }
     fn identity(&self) -> String {
-        self.inner.identity()
+        self.inner().files.identity()
     }
     fn other_identities(&self) -> Vec<String> {
-        self.inner.other_identities()
+        self.inner().files.other_identities()
     }
     fn endpoint(&self) -> Option<(String, String)> {
         self.endpoint.clone()
     }
     fn real_path<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
-        self.inner.real_path(path)
+        Box::pin(async move { self.open().await?.files.real_path(path).await })
     }
     fn protocol(&self) -> &'static str {
-        self.inner.protocol()
+        self.inner().files.protocol()
     }
     fn writes_in_place<'a>(&'a self, path: &'a str) -> BoxFuture<'a, bool> {
-        self.inner.writes_in_place(path)
+        Box::pin(async move { self.inner().files.writes_in_place(path).await })
+    }
+    fn is_closed(&self) -> bool {
+        self.inner().files.is_closed()
     }
     fn ignores_case(&self) -> bool {
-        self.inner.ignores_case()
+        self.inner().files.ignores_case()
     }
     fn is_this_computer(&self) -> bool {
-        self.inner.is_this_computer()
+        self.inner().files.is_this_computer()
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
-        self.inner.home()
+        Box::pin(async move { self.open().await?.files.home().await })
     }
     fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
-        self.inner.list(path)
+        Box::pin(async move { self.open().await?.files.list(path).await })
     }
     fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
-        self.inner.stat(path)
+        Box::pin(async move { self.open().await?.files.stat(path).await })
     }
     // Not looked at here: checking an upload reads it back, which is no download. Who fetches a file for
     // someone asks policy first (the queue, the editor, the assistant's tools).
     fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
-        self.inner.read(path, offset, len)
+        Box::pin(async move { self.open().await?.files.read(path, offset, len).await })
     }
     fn done_reading<'a>(&'a self, path: &'a str) -> BoxFuture<'a, ()> {
-        self.inner.done_reading(path)
+        Box::pin(async move { self.inner().files.done_reading(path).await })
     }
     fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             self.check_write()?;
-            self.inner.write(path, offset, data).await
+            let current = self.open().await?;
+            let over = lock(&self.writing).insert(path.to_string(), current.number);
+            let done = if offset > 0 && over.is_some_and(|n| n != current.number) {
+                Err(lost())
+            } else {
+                current.files.write(path, offset, data).await
+            };
+            if done.is_err() {
+                // Whoever goes on with it looks at what arrived first.
+                lock(&self.writing).remove(path);
+            }
+            done
         })
     }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
-        self.inner.finish(path)
+        Box::pin(self.put_in_place(path, None))
     }
     fn finish_new<'a>(&'a self, path: &'a str, mode: Option<u32>) -> BoxFuture<'a, Result<()>> {
-        self.inner.finish_new(path, mode)
+        Box::pin(self.put_in_place(path, Some(mode)))
     }
     fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             self.check_write()?;
-            self.inner.mkdir(path).await
+            self.open().await?.files.mkdir(path).await
         })
     }
     fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             self.check(Operation::Modify)?;
-            self.inner.rename(from, to).await
+            self.open().await?.files.rename(from, to).await
         })
     }
     fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>> {
@@ -119,35 +212,36 @@ impl FileSystem for Guarded {
             if is_folder || unfinished_name(name).is_none() {
                 self.check(Operation::Delete)?;
             }
-            self.inner.remove(path, is_folder).await
+            lock(&self.writing).remove(path);
+            self.open().await?.files.remove(path, is_folder).await
         })
     }
     fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             self.check(Operation::ChangePermissions)?;
-            self.inner.chmod(path, mode).await
+            self.open().await?.files.chmod(path, mode).await
         })
     }
     fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>> {
-        self.inner.set_modified(path, seconds)
+        Box::pin(async move { self.open().await?.files.set_modified(path, seconds).await })
     }
     fn capabilities(&self) -> Capabilities {
-        self.inner.capabilities()
+        self.inner().files.capabilities()
     }
     fn version<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<VersionToken>> {
-        self.inner.version(path)
+        Box::pin(async move { self.open().await?.files.version(path).await })
     }
     fn copy_within<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
             self.check_write()?;
-            self.inner.copy_within(from, to).await
+            self.open().await?.files.copy_within(from, to).await
         })
     }
     fn read_link<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<String>> {
-        self.inner.read_link(path)
+        Box::pin(async move { self.open().await?.files.read_link(path).await })
     }
     fn space<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Space>> {
-        self.inner.space(path)
+        Box::pin(async move { self.open().await?.files.space(path).await })
     }
 }
 
@@ -157,6 +251,96 @@ mod tests {
     use crate::Error;
     use crate::transfer::local::partial_path;
     use crate::transfer::testing::MemFs;
+
+    /// A connection that can be lost.
+    struct Line(Arc<MemFs>, std::sync::atomic::AtomicBool);
+    impl Line {
+        fn new(mem: &Arc<MemFs>) -> Arc<Self> {
+            Arc::new(Self(mem.clone(), Default::default()))
+        }
+        fn cut(&self) {
+            self.1.store(true, std::sync::atomic::Ordering::SeqCst);
+        }
+        fn up(&self) -> Result<()> {
+            if self.is_closed() { Err(Error::Connect("lost".into())) } else { Ok(()) }
+        }
+    }
+    impl FileSystem for Line {
+        fn label(&self) -> String {
+            self.0.label()
+        }
+        fn is_closed(&self) -> bool {
+            self.1.load(std::sync::atomic::Ordering::SeqCst)
+        }
+        fn home(&self) -> BoxFuture<'_, Result<String>> {
+            self.0.home()
+        }
+        fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Vec<Entry>>> {
+            self.0.list(path)
+        }
+        fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<Entry>> {
+            Box::pin(async move {
+                self.up()?;
+                self.0.stat(path).await
+            })
+        }
+        fn read<'a>(&'a self, path: &'a str, offset: u64, len: usize) -> BoxFuture<'a, Result<Vec<u8>>> {
+            self.0.read(path, offset, len)
+        }
+        fn write<'a>(&'a self, path: &'a str, offset: u64, data: &'a [u8]) -> BoxFuture<'a, Result<()>> {
+            Box::pin(async move {
+                self.up()?;
+                self.0.write(path, offset, data).await
+            })
+        }
+        fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+            self.0.finish(path)
+        }
+        fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
+            self.0.mkdir(path)
+        }
+        fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, Result<()>> {
+            self.0.rename(from, to)
+        }
+        fn remove<'a>(&'a self, path: &'a str, is_folder: bool) -> BoxFuture<'a, Result<()>> {
+            self.0.remove(path, is_folder)
+        }
+        fn chmod<'a>(&'a self, path: &'a str, mode: u32) -> BoxFuture<'a, Result<()>> {
+            self.0.chmod(path, mode)
+        }
+        fn set_modified<'a>(&'a self, path: &'a str, seconds: i64) -> BoxFuture<'a, Result<()>> {
+            self.0.set_modified(path, seconds)
+        }
+    }
+
+    #[tokio::test]
+    async fn a_lost_connection_is_made_again_but_never_writes_on_blindly() {
+        let mem = Arc::new(MemFs::new("a"));
+        mem.stage_writes();
+        let lines = Arc::new([Line::new(&mem), Line::new(&mem), Line::new(&Arc::new(MemFs::new("other")))]);
+        let (next, all) = (Arc::new(std::sync::atomic::AtomicUsize::new(1)), lines.clone());
+        let reopen: Reopen = Box::new(move || {
+            let n = next.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+            let line: Arc<dyn FileSystem> = all[n].clone();
+            Box::pin(async move { Ok(line) })
+        });
+        let (_tx, rx) = watch::channel(TransferPolicy::default());
+        let fs = Guarded::new(lines[0].clone(), rx, None).reopened_by(reopen);
+        fs.write("/f", 0, b"half").await.unwrap();
+        fs.write("/g", 0, b"whole").await.unwrap();
+        lines[0].cut();
+        // Nothing says all that was sent arrived: neither is it written on, nor taken for whole.
+        assert!(matches!(fs.write("/f", 4, b" more").await, Err(Error::Connect(_))));
+        assert!(matches!(fs.finish("/g").await, Err(Error::Connect(_))));
+        assert_eq!((mem.get("/f"), mem.get("/g")), (None, None));
+        // Once it was looked at, it goes on over the new connection.
+        fs.write("/f", 4, b" more").await.unwrap();
+        fs.finish("/f").await.unwrap();
+        assert_eq!(mem.get("/f").unwrap(), b"half more");
+        // Another server at the same address gets nothing.
+        lines[1].cut();
+        assert!(matches!(fs.stat("/f").await, Err(Error::Denied(_))));
+    }
 
     #[tokio::test]
     async fn policy_holds_every_change_and_follows_at_once() {

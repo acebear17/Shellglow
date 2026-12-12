@@ -95,12 +95,14 @@ impl Core {
                 let fs = s3::S3Fs::new(cfg, self.dial_for(&h)?, tnet::Tls::new(None)?, tnet::system_clock())?;
                 Ok(self.guarded(Arc::new(fs), host))
             }
-            _ => {
-                self.allowed(Protocol::Sftp)?;
-                let fs = Sftp::open(&self.ssh(host).await?, &h.label).await?;
-                Ok(self.guarded(Arc::new(fs), host))
-            }
+            _ => Ok(self.guarded(self.sftp(host).await?, host)),
         }
+    }
+    /// A saved host's files over SSH, without policy before its changes: only for [`Core::guarded`].
+    pub(super) async fn sftp(&self, host: &str) -> Result<Arc<dyn FileSystem>> {
+        self.allowed(Protocol::Sftp)?;
+        let label = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?.label;
+        Ok(Arc::new(Sftp::open(&self.ssh(host).await?, &label).await?))
     }
     /// The files of the server a terminal is on, over that terminal's own connection: nothing is asked again.
     pub async fn session_files(&self, session: &str) -> Result<Arc<dyn FileSystem>> {

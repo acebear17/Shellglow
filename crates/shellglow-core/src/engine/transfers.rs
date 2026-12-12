@@ -128,7 +128,20 @@ impl Core {
     pub(super) fn guarded(&self, fs: Arc<dyn FileSystem>, host: &str) -> Arc<dyn FileSystem> {
         let saved = self.store.get::<Host>(host).is_ok_and(|h| h.is_some());
         let endpoint = saved.then(|| (HOST.to_string(), host.to_string()));
-        Arc::new(Guarded::new(fs, self.transfers.policy_changes(), endpoint))
+        let again = saved && fs.protocol() == "sftp";
+        let files = Guarded::new(fs, self.transfers.policy_changes(), endpoint);
+        if !again {
+            // The others connect again by themselves; a server that isn't saved can't be found again.
+            return Arc::new(files);
+        }
+        let (core, host) = (self.me.clone(), host.to_string());
+        Arc::new(files.reopened_by(Box::new(move || {
+            let (core, host) = (core.clone(), host.clone());
+            Box::pin(async move {
+                let core = core.upgrade().ok_or(Error::Cancelled)?;
+                core.sftp(&host).await
+            })
+        })))
     }
 
     /// Fetching what a server's file holds, other than by a transfer, is a download too.

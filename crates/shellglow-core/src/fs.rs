@@ -52,6 +52,10 @@ pub trait FileSystem: Send + Sync {
     fn endpoint(&self) -> Option<(String, String)> {
         None
     }
+    /// The connection to this place is gone for good, and nothing more can be done through it.
+    fn is_closed(&self) -> bool {
+        false
+    }
     /// How files there are reached: `local`, `sftp`, `ftp`, `ftps`, `s3`, or `other`.
     fn protocol(&self) -> &'static str {
         "other"

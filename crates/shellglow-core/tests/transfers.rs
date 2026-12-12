@@ -86,12 +86,16 @@ fn root() -> PathBuf {
 }
 
 fn host(core: &Core, server: &ServerHandle) -> String {
+    host_at(core, server.addr().port())
+}
+
+fn host_at(core: &Core, port: u16) -> String {
     core.save_host(Host {
         label: "test".into(),
         address: "127.0.0.1".into(),
         protocol: Protocol::Sftp,
         options: Options {
-            port: Some(server.addr().port()),
+            port: Some(port),
             username: Some("ana".into()),
             agent_auth: Some(false),
             ..Options::default()
@@ -165,6 +169,70 @@ fn an_upload_goes_on_after_the_app_ended_in_the_middle() {
     assert!(!kept.windows(PASSWORD.len()).any(|w| w == PASSWORD.as_bytes()));
     drop(core);
     second.shutdown_timeout(Duration::from_secs(5));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+/// A way to the server that can be cut: its port, and what cuts every connection there is.
+fn cuttable(port: u16, rt: &Runtime) -> (u16, Arc<tokio::sync::Notify>) {
+    let cut = Arc::new(tokio::sync::Notify::new());
+    let listener = rt.block_on(tokio::net::TcpListener::bind("127.0.0.1:0")).unwrap();
+    let (at, cut2) = (listener.local_addr().unwrap().port(), cut.clone());
+    rt.spawn(async move {
+        while let Ok((mut near, _)) = listener.accept().await {
+            let cut = cut2.clone();
+            tokio::spawn(async move {
+                let mut far = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
+                tokio::select! {
+                    _ = tokio::io::copy_bidirectional(&mut near, &mut far) => {}
+                    () = cut.notified() => {}
+                }
+            });
+        }
+    });
+    (at, cut)
+}
+
+#[test]
+fn a_connection_lost_in_the_middle_is_made_again_and_the_file_goes_on() {
+    let root = root();
+    let servers = runtime();
+    let server = server(&root, &servers);
+    let data: Vec<u8> = (0..12_000_000u32).map(|i| (i % 253) as u8).collect();
+    std::fs::write(root.join("big.bin"), &data).unwrap();
+    let (port, cut) = cuttable(server.addr().port(), &servers);
+    let rt = runtime();
+    let core = app(&root, &rt);
+    let host = host_at(&core, port);
+    let down = |core: &Arc<Core>| {
+        rt.block_on(async {
+            let from = core.files(&host).await.unwrap();
+            TransferRequest {
+                from_path: join(&from.home().await.unwrap(), "big.bin"),
+                from,
+                to: core.local_files(),
+                to_path: root.join("back.bin").to_string_lossy().replace('\\', "/"),
+                policy: ConflictPolicy::Ask,
+                preserve_dates: true,
+            }
+        })
+    };
+    for up in [true, false] {
+        let request = if up { rt.block_on(upload(&core, &host, &root.join("big.bin"))) } else { down(&core) };
+        core.transfers.set_bandwidth(Bandwidth { total: 4_000_000, ..Bandwidth::default() });
+        let options = JobOptions { verify: VerifyPolicy::Always, ..JobOptions::default() };
+        let id = core.transfers.add_with(request, options);
+        until(&core, id, |s| s.bytes > 3_000_000);
+        cut.notify_waiters();
+        until(&core, id, |s| s.next_try.is_some() || s.state.is_over());
+        core.transfers.set_bandwidth(Bandwidth::default());
+        let s = until(&core, id, |s| s.state.is_over());
+        assert_eq!((s.state, s.verification.verified), (JobState::Completed, 1), "{up}: {:?}", s.error);
+        assert_eq!(s.bytes, 12_000_000);
+    }
+    assert!(std::fs::read(root.join("srv/big.bin")).unwrap() == data);
+    assert!(std::fs::read(root.join("back.bin")).unwrap() == data);
+    drop(core);
+    rt.shutdown_timeout(Duration::from_secs(5));
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -7,14 +7,14 @@ use crate::session::ssh::{Ssh, Target};
 use crate::transfer::local::{partial_path as partial, unfinished_name};
 use crate::transfer::tree::{Tree, remove_tree};
 use crate::{Error, Result};
-use russh_sftp::client::SftpSession;
 use russh_sftp::client::error::Error as SftpError;
 use russh_sftp::client::fs::{File, Metadata};
+use russh_sftp::client::{Config, SftpSession};
 use russh_sftp::protocol::{OpenFlags, StatusCode};
 use std::collections::HashMap;
 use std::pin::Pin;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU8, AtomicU64, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, AtomicUsize, Ordering};
 use std::task::{Context, Poll};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncSeekExt, AsyncWrite, AsyncWriteExt, ReadBuf};
 use tokio::sync::{Mutex, Notify};
@@ -37,6 +37,10 @@ pub struct Sftp {
     atomic: AtomicU8,
     statvfs: AtomicU8,
 }
+
+/// Parts of 32 KiB sent before the first is confirmed: 2 MiB, about what SSH servers take in at once. With fewer,
+/// a far server waits for this one most of the time.
+const WRITES_AHEAD: usize = 64;
 
 /// The most bytes a folder may take to list.
 const MAX_LISTING: u64 = 64 << 20;
@@ -63,6 +67,8 @@ struct Arrivals {
     bytes: AtomicU64,
     listing: AtomicUsize,
     more: Notify,
+    /// Nothing comes in any more: the connection is gone.
+    ended: AtomicBool,
 }
 
 impl Arrivals {
@@ -105,6 +111,9 @@ impl AsyncRead for Counted {
         let before = buf.filled().len();
         let done = Pin::new(&mut self.stream).poll_read(cx, buf);
         let n = buf.filled().len().saturating_sub(before) as u64;
+        if n == 0 && done.is_ready() && buf.remaining() > 0 {
+            self.read.ended.store(true, Ordering::SeqCst);
+        }
         if n > 0 {
             self.read.bytes.fetch_add(n, Ordering::Relaxed);
             if self.read.listing.load(Ordering::SeqCst) > 0 {
@@ -199,7 +208,14 @@ impl Sftp {
         if offset > 0 {
             // Only a plain file waiting beside it is continued: a link someone else put there never is.
             let waiting = self.session.symlink_metadata(beside.as_str()).await.ok().filter(plain);
-            let place = if waiting.and_then(|m| m.size) == Some(offset) { beside } else { path.to_string() };
+            let place = match waiting.and_then(|m| m.size) {
+                Some(size) if size == offset => beside,
+                // Part of what was sent before did not arrive. Whoever goes on with it has to look first.
+                Some(_) => {
+                    return Err(Error::Connect("the unfinished file is not as long as it should be".into()));
+                }
+                None => path.to_string(),
+            };
             let flags = OpenFlags::CREATE | OpenFlags::WRITE;
             let mut file = self
                 .session
@@ -209,24 +225,41 @@ impl Sftp {
             file.seek(std::io::SeekFrom::Start(offset)).await?;
             return Ok(Writing { file, at: offset, place });
         }
+        // Always a new file beside it: one someone else put there, or a link, is never written through. Asked
+        // together with what is there now: over a far connection every answer waited for counts.
+        let flags = OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE;
+        let make = || self.session.open_with_flags_and_attributes(beside.as_str(), flags, private());
+        let (there, made) = tokio::join!(self.session.symlink_metadata(path), make());
         // A link, or something that is no file, is written through as it always was.
-        if self.session.symlink_metadata(path).await.map_or(true, |m| plain(&m)) {
-            // Always a new file beside it: one someone else put there, or a link, is never written through.
-            let flags = OpenFlags::CREATE | OpenFlags::EXCLUDE | OpenFlags::WRITE;
-            for again in [false, true] {
-                if again && self.session.remove_file(beside.as_str()).await.is_err() {
-                    break;
-                }
-                let made = self.session.open_with_flags_and_attributes(beside.as_str(), flags, private());
-                if let Ok(file) = made.await {
-                    return Ok(Writing { file, at: 0, place: beside });
-                }
+        if there.map_or(true, |m| plain(&m)) {
+            let made = match made {
+                Ok(file) => Ok(file),
+                Err(_) if self.session.remove_file(beside.as_str()).await.is_ok() => make().await,
+                Err(e) => Err(e),
+            };
+            if let Ok(file) = made {
+                return Ok(Writing { file, at: 0, place: beside });
             }
             // Where no such name may be made, the file itself is written.
+        } else if let Ok(file) = made {
+            let _ = file.close().await;
+            let _ = self.session.remove_file(beside.as_str()).await;
         }
         let flags = OpenFlags::CREATE | OpenFlags::WRITE | OpenFlags::TRUNCATE;
         let file = self.session.open_with_flags_and_attributes(path, flags, private()).await.map_err(oops)?;
         Ok(Writing { file, at: 0, place: path.into() })
+    }
+    /// Ends the writing of a file: everything sent has arrived. Returns the name it has until it is in place.
+    async fn written(&self, path: &str) -> Result<String> {
+        if let Some(w) = self.writing.lock().await.remove(path) {
+            // Waits for what is still on its way, too.
+            w.file.close().await?;
+            return Ok(w.place);
+        }
+        // Written by an earlier connection: what waits beside it still has to be put in place.
+        let beside = partial(path);
+        let waits = self.session.symlink_metadata(beside.as_str()).await;
+        Ok(if waits.is_ok_and(|m| !m.is_dir() && !m.is_symlink()) { beside } else { path.to_string() })
     }
     /// Put a finished file in the place of the one it replaces.
     async fn put_in_place(&self, place: &str, path: &str) -> Result<()> {
@@ -288,8 +321,9 @@ impl Sftp {
     pub async fn over(stream: crate::session::net::AnyStream, label: &str) -> Result<Self> {
         let received = Arc::new(Arrivals::default());
         let stream = Counted { stream, read: received.clone() };
-        let session = SftpSession::new(stream).await.map_err(oops)?;
-        session.set_timeout(30);
+        let config =
+            Config { max_concurrent_writes: WRITES_AHEAD, request_timeout_secs: 30, ..Config::default() };
+        let session = SftpSession::new_with_config(stream, config).await.map_err(oops)?;
         Ok(Self {
             label: label.into(),
             server: label.into(),
@@ -308,6 +342,9 @@ impl Sftp {
 impl FileSystem for Sftp {
     fn label(&self) -> String {
         self.label.clone()
+    }
+    fn is_closed(&self) -> bool {
+        self.received.ended.load(Ordering::SeqCst)
     }
     fn protocol(&self) -> &'static str {
         "sftp"
@@ -425,24 +462,7 @@ impl FileSystem for Sftp {
     }
     fn finish<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            let kept = self.writing.lock().await.remove(path);
-            let place = match kept {
-                Some(mut w) => {
-                    w.file.flush().await?;
-                    w.file.close().await?;
-                    w.place
-                }
-                // Written by an earlier connection: what waits beside it still has to be put in place.
-                None => {
-                    let beside = partial(path);
-                    let waits = self
-                        .session
-                        .symlink_metadata(beside.as_str())
-                        .await
-                        .is_ok_and(|m| !m.is_dir() && !m.is_symlink());
-                    if waits { beside } else { path.to_string() }
-                }
-            };
+            let place = self.written(path).await?;
             if place != path {
                 return self.put_in_place(&place, path).await;
             }
@@ -451,9 +471,27 @@ impl FileSystem for Sftp {
     }
     fn finish_new<'a>(&'a self, path: &'a str, mode: Option<u32>) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
-            self.finish(path).await?;
+            let place = self.written(path).await?;
             // It was made private; servers usually give new files 644.
-            let _ = self.chmod(path, mode.unwrap_or(0o644)).await;
+            let mode = mode.unwrap_or(0o644);
+            if place == path {
+                self.session.symlink_metadata(path).await.map_err(oops)?;
+                let _ = self.chmod(path, mode).await;
+                return Ok(());
+            }
+            // Asked together, as every answer waited for counts over a far connection.
+            let (opened, moved) = tokio::join!(self.chmod(&place, mode), self.session.rename(&place, path));
+            if let Err(e) = moved {
+                // Renaming never replaces anything, so a file that came there meanwhile is still whole.
+                return Err(match self.session.symlink_metadata(path).await {
+                    Ok(_) => Error::Invalid(format!("{path} was put there by someone else meanwhile")),
+                    Err(_) => oops(e),
+                });
+            }
+            if opened.is_err() {
+                // A server that does both at once may have moved it first.
+                let _ = self.chmod(path, mode).await;
+            }
             Ok(())
         })
     }
