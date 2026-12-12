@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # Integrating the scripting engine
 
-For whoever connects `shellglow-script` to the app, the editor or the transfer engine. The decisions are in [the ADR](../adr/proposed-lua-automation-engine.md). What is done and what is left is in [the plan](implementation-plan.md).
+For whoever connects `shellglow-script` to the app, the editor or the transfer engine. The decisions are in [ADR 0049](../adr/0049-lua-automation-engine.md). What is done and what is left is in [the plan](implementation-plan.md).
 
 ## The parts
 

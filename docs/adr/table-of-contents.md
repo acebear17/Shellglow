@@ -43,3 +43,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0037](0037-ai-access-programs-policy-allows.md) | Policy can choose which AI programs may use AI access | Accepted |
 | [0039](0039-vault-credentials-in-nfc.md) | Vault passwords and PINs in NFC | Accepted |
 | [—](proposed-lua-automation-engine.md) | Lua automation engine (number given when merged) | Proposed |
+| [0049](0049-lua-automation-engine.md) | Lua automation engine | Accepted |

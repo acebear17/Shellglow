@@ -22,5 +22,4 @@
 2. **Screens.** Library, permission dialog, run output, schedules. The words in the engine's messages are English and have to become translatable there.
 3. **Editor.** Register the catalogue and the diagnostics adapter once `feat/editor` is merged.
 4. **Transfers.** The `FileTransfers` adapter once `feat/transfer-engine` is merged.
-5. **Packaging.** Ship and sign `shellglow-script-worker`, and then decide whether the worker is the default.
-6. **ADR number.** See the note in the ADR.
+5. **Packaging.** Ship and sign `shellglow-script-worker`, and make the worker the default in the same change (ADR 0049, D3).

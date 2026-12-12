@@ -76,7 +76,7 @@ pgp = { version = "=0.21.1", default-features = false }
 # KeePassXC's browser protocol (ADR 0031): NaCl's crypto_box (X25519 + XSalsa20-Poly1305), pure Rust.
 # Pre-1.0: every update is reviewed by hand.
 crypto_box = { version = "=0.9.1", default-features = false, features = ["alloc", "salsa20"] }
-# Lua automation (ADR "Lua automation engine"): Lua 5.4 built from its source, never a system Lua.
+# Lua automation (ADR 0049): Lua 5.4 built from its source, never a system Lua.
 # Pinned: every update is reviewed by hand.
 mlua = { version = "=0.12.3", default-features = false, features = ["lua54", "vendored", "async", "serialize"] }
 # Time zone rules for script schedules on Linux, read from the system's tz database.

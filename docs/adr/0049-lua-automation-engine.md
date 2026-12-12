@@ -1,13 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
-# ADR (number to be given) — Lua automation engine
+# ADR 0049 — Lua automation engine
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-12
 - **Relates to:** ADR 0002 (platforms), ADR 0003, ADR 0004 (policy, budgets), ADR 0013 (audit record), ADR 0020 (vault), ADR 0021 R9 (unsafe code), ADR 0029 (snippets)
-
-> **Numbering.** Numbers 0037 to 0048 are used or mentioned on other open branches. This file takes the next free number when it is merged: rename it, change the title, and update `table-of-contents.md`, `docs/scripting/integration.md` and the comments in `Cargo.toml` and `crates/shellglow-script/Cargo.toml` that say "Lua automation engine".
-
-> **Built before acceptance.** The maintainer asked for the plan, the decisions and the implementation together. Accepting this ADR accepts the code on `feat/lua-runtime`.
 
 ## Context
 
@@ -50,7 +46,7 @@ The same protocol runs over a pipe, so a script can run in a **worker process** 
 
 **What isn't promised.** The worker isn't an operating-system sandbox: it runs as the same user. Someone who breaks out of Lua there has that user's rights, though none of Shellglow's grants or its memory. Restricting it further (AppContainer, seccomp, Landlock) is a later decision.
 
-In-process is the default until installers ship the worker. After that, I propose making the worker the default. `scripts.require_process_isolation` already insists on it.
+In-process is the default until installers ship the signed worker. From then on the worker is the default. `scripts.require_process_isolation` already insists on it.
 
 ### D4 — Permissions are for exact text
 

@@ -6,7 +6,7 @@
 //!
 //! What this adds over a thread: a crash, a runaway pattern match or a hang inside Lua's C code ends with the
 //! process, which the app can always kill. What it isn't: an operating-system sandbox. The worker runs as the
-//! same user (see the ADR).
+//! same user (see ADR 0049).
 //!
 //! Frames are a 4-byte little-endian length and that many bytes of JSON.
 

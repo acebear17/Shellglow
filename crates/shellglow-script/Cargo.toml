@@ -34,7 +34,7 @@ shellglow-policy.workspace = true
 [lints]
 workspace = true
 
-# The isolated worker process that runs one script (see ADR "Lua automation engine", D2).
+# The isolated worker process that runs one script (see ADR 0049, D3).
 [[bin]]
 name = "shellglow-script-worker"
 path = "src/bin/worker.rs"
