@@ -136,9 +136,11 @@ A schedule runs only with a kept approval for its exact text and scope; a script
 
 With `worker: None` a script runs on a thread of its own. With a `WorkerCommand` it runs in `shellglow-script-worker`, which is built with this crate. Installers have to ship it beside the app, signed like the app. `scripts.require_process_isolation` refuses to run anything without it.
 
+The worker is a process of its own, not a sandbox: it has the person's rights. Don't offer to run scripts from others until [ADR 0056](../adr/0056-containing-the-script-worker.md) is decided and built.
+
 ## Testing against it
 
-`MockWorld::fleet()` is a small set of hosts with no network. `reply` sets what a command prints, `log` says what the script did. `tests/common/mod.rs` builds an engine on it, `tests/examples.rs` shows fixtures, and `tests/app.rs` runs scripts through the real core and an SSH server on this computer.
+`MockWorld::fleet()` is a small set of hosts with no network. `reply` sets what a command prints, `log` says what the script did. `tests/common/mod.rs` builds an engine on it, `tests/examples.rs` shows fixtures, `tests/hostile_worker.rs` puts a program that breaks the rules in the worker's place, and `tests/app.rs` runs scripts through the real core and an SSH server on this computer.
 
 After changing the API, edit `src/api.txt` and the code in `src/vm/`, then run:
 

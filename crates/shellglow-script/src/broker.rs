@@ -211,7 +211,9 @@ impl HostBroker {
                 }));
             }
             VmEvent::Progress { done, total, message } => {
-                let message = message.map(|m| self.scrubbed(&m).chars().take(500).collect());
+                // Only its beginning is shown, so no more than plenty is cleaned.
+                let some = |m: String| m.chars().take(MAX_TEXT).collect::<String>();
+                let message = message.map(|m| self.scrubbed(&some(m)).chars().take(500).collect());
                 (self.s.emit)(EventKind::Progress { done, total, message });
             }
         }
@@ -301,8 +303,16 @@ impl HostBroker {
     /// afterwards (see [`local_open`]).
     fn real(&self, cap: Capability, path: &str) -> PResult<PathBuf> {
         self.holds(cap)?;
-        crate::permissions::resolve_local(Path::new(path))
-            .map_err(|_| ScriptError::new(code::PERMISSION_DENIED, "that local path isn't allowed"))
+        // Before anything looks at the path: that alone would sign the person in to a server the script names.
+        // Where a person allowed something, they chose the server.
+        let share = crate::permissions::network_share(Path::new(path));
+        if share.is_some_and(|s| !lock(&self.grants).names_share(&s)) {
+            let m = "a script can't name a network share that nobody chose for it";
+            return Err(ScriptError::new(code::PERMISSION_DENIED, m));
+        }
+        crate::permissions::resolve_local(Path::new(path)).map_err(|e| {
+            ScriptError::new(code::PERMISSION_DENIED, format!("that local path isn't allowed: {e}"))
+        })
     }
 
     async fn local(&self, cap: Capability, path: &str) -> PResult<PathBuf> {
@@ -614,6 +624,10 @@ impl HostBroker {
         };
         let end = tokio::time::Instant::now() + self.within(timeout_ms);
         loop {
+            // It may have been locked while this waited.
+            if self.s.providers.environment.vault_locked() {
+                return Err(ScriptError::new(code::VAULT_LOCKED, "Shellglow is locked"));
+            }
             let text = self.s.providers.terminals.read(id, 200)?;
             let hit = match &re {
                 Some(r) => r.find(&text).map(|m| m.as_str().to_string()),

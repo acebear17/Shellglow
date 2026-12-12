@@ -924,6 +924,22 @@ impl Terminal {
     pub fn cursor_text(&self) -> String {
         self.line_text(self.term.grid().cursor.point.line)
     }
+    /// The same with the rows before it that it wraps over: in a narrow window a question takes several.
+    pub fn question_text(&self) -> String {
+        let end = self.term.grid().cursor.point.line;
+        let oldest = Line(-(self.history() as i32));
+        let mut start = end;
+        while start > oldest && (end - start).0 < 64 && self.wraps(start - 1) {
+            start -= 1;
+        }
+        let mut s = String::new();
+        while start <= end {
+            self.push_row(start, &mut s);
+            start += 1;
+        }
+        s.truncate(s.trim_end().len());
+        s
+    }
     fn line_text(&self, line: Line) -> String {
         let mut s = String::with_capacity(self.size.cols);
         self.push_row(line, &mut s);

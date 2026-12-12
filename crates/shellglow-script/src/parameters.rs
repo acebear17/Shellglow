@@ -227,6 +227,11 @@ impl Parameter {
         }
         if let Some(d) = raw_default {
             let v = p.coerce(&Value::String(d)).map_err(|e| format!("default of '{name}': {e}"))?;
+            // Paths are looked at before anyone approves the script, and looking at this one signs in there.
+            let path = matches!(p.kind, ParamKind::File | ParamKind::Directory).then(|| v.as_str()).flatten();
+            if path.is_some_and(|s| crate::permissions::network_share(std::path::Path::new(s)).is_some()) {
+                return Err(format!("default of '{name}': a script can't name a network share"));
+            }
             p.default = Some(v);
         }
         Ok(p)

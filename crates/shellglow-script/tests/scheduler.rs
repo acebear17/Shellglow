@@ -417,3 +417,42 @@ async fn bad_schedules_are_refused() {
     n.script_id = "gone".into();
     assert!(matches!(c.s.create(n), Err(Error::NotFound(_))));
 }
+
+/// The app is gone in the middle of a run: what it wrote down before the run began is all the next one knows.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_crash_in_the_middle_of_a_run_repeats_nothing() {
+    let mut c = clocked();
+    let script = c.script("while true do shellglow.sleep(1) end");
+    c.plan(&script, EIGHT, Missed::RunOnce);
+    c.go("2026-06-01T08:00:01+02:00");
+    assert!(matches!(c.next().await, Outcome::Started { .. }));
+    let left = std::fs::read(c.bed.folder.path("schedules.json")).unwrap();
+    c.bed.engine.cancel_all();
+
+    let file = c.bed.folder.path("after/schedules.json");
+    std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+    // A write that was cut off leaves its own file, never half of the real one.
+    std::fs::write(file.with_file_name(".0123.tmp"), "[{").unwrap();
+    std::fs::write(&file, &left).unwrap();
+    let open = |file: &std::path::Path| {
+        Scheduler::with(c.bed.engine.clone(), Some(file.into()), c.clock.clone(), Arc::new(Berlin)).unwrap()
+    };
+    let after = open(&file);
+    let mut heard = after.subscribe();
+    for now in ["2026-06-01T08:00:20+02:00", "2026-06-01T23:00:00+02:00"] {
+        c.clock.0.store(at(now), Ordering::SeqCst);
+        after.tick();
+    }
+    assert!(heard.try_recv().is_err(), "the same time isn't run again");
+    c.clock.0.store(at("2026-06-02T08:00:01+02:00"), Ordering::SeqCst);
+    after.tick();
+    assert!(matches!(heard.recv().await.unwrap().outcome, Outcome::Started { .. }));
+    c.bed.engine.cancel_all();
+
+    // Half a file, should a disk still lose some of it, is set aside and runs nothing.
+    // (In a place of its own: the scheduler above still writes down how its run ended.)
+    let file = c.bed.folder.path("after/half.json");
+    std::fs::write(&file, &left[..left.len() / 2]).unwrap();
+    assert!(open(&file).list().is_empty());
+    assert!(file.with_extension("json.damaged").exists());
+}

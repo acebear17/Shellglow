@@ -9,7 +9,7 @@ use crate::policy::hex;
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::{Component, Path, PathBuf};
+use std::path::{Component, Path, PathBuf, Prefix};
 use std::sync::Mutex;
 
 /// One thing a script may be allowed to do.
@@ -234,14 +234,88 @@ pub enum Check {
 #[derive(Clone, Debug, Default)]
 pub struct Forbidden(pub Vec<PathBuf>);
 
+/// The server and share a Windows path names, in lower case. Windows signs in to the server with the person's
+/// own account as soon as anything looks at such a path.
+pub fn network_share(path: &Path) -> Option<(String, String)> {
+    let Some(Component::Prefix(p)) = path.components().next() else { return None };
+    match p.kind() {
+        Prefix::UNC(server, share) | Prefix::VerbatimUNC(server, share) => {
+            Some((server.to_string_lossy().to_lowercase(), share.to_string_lossy().to_lowercase()))
+        }
+        _ => None,
+    }
+}
+
+/// Whether a server's name plainly means this computer. Its shares are another way to the same files, which
+/// couldn't be told from the folders no script may reach.
+fn is_this_computer(server: &str) -> bool {
+    let server = server.trim_end_matches('.');
+    let first = server.split('.').next().unwrap_or_default();
+    let own = std::env::var("COMPUTERNAME").unwrap_or_default().to_lowercase();
+    server == "localhost"
+        || server.ends_with(".localhost")
+        || server == "--1.ipv6-literal.net"
+        || server == "0-0-0-0-0-0-0-1.ipv6-literal.net"
+        || server.parse::<std::net::IpAddr>().is_ok_and(|a| a.is_loopback() || a.is_unspecified())
+        || (!own.is_empty() && first == own)
+}
+
+/// Why Windows would take a path for something else than the file it seems to name. Elsewhere a name is a name.
+fn misread(path: &Path) -> Option<&'static str> {
+    if !cfg!(windows) {
+        return None;
+    }
+    for c in path.components() {
+        match c {
+            Component::Prefix(p) => match p.kind() {
+                Prefix::DeviceNS(_) | Prefix::Verbatim(_) => return Some("a device isn't a file"),
+                _ => {}
+            },
+            Component::Normal(name) => {
+                let name = name.to_string_lossy();
+                // `a.txt:b` is a hidden part of `a.txt`, and `folder::$INDEX_ALLOCATION` is the folder itself.
+                if name.contains(':') {
+                    return Some("a name can't hold ':'");
+                }
+                // Only after `\\?\`, where it would be part of the name until the path is used without that.
+                if name.contains('/') {
+                    return Some("a name can't hold '/'");
+                }
+                if name.ends_with(['.', ' ']) {
+                    return Some("a name can't end in a dot or a space");
+                }
+                if is_device(&name) {
+                    return Some("a device isn't a file");
+                }
+            }
+            Component::RootDir | Component::CurDir | Component::ParentDir => {}
+        }
+    }
+    None
+}
+
+/// The names Windows keeps for devices in every folder, whatever extension follows.
+fn is_device(name: &str) -> bool {
+    let stem = name.split('.').next().unwrap_or_default().trim_end().to_uppercase();
+    if ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"].contains(&stem.as_str()) {
+        return true;
+    }
+    let number = stem.strip_prefix("COM").or_else(|| stem.strip_prefix("LPT"));
+    let mut number = number.unwrap_or_default().chars();
+    matches!((number.next(), number.next()), (Some('0'..='9' | '¹' | '²' | '³'), None))
+}
+
 /// Resolves a local path the way the operating system will: absolute, `..` refused, links in the part that
-/// exists followed.
+/// exists followed. A path Windows would read in a way of its own is refused.
 pub fn resolve_local(path: &Path) -> Result<PathBuf> {
     if !path.is_absolute() {
         return Err(Error::Invalid("a local path must be absolute".into()));
     }
     if path.components().any(|c| matches!(c, Component::ParentDir)) {
         return Err(Error::Invalid("a local path may not contain '..'".into()));
+    }
+    if let Some(why) = misread(path) {
+        return Err(Error::Invalid(why.into()));
     }
     let mut existing = path.to_path_buf();
     let mut rest: Vec<std::ffi::OsString> = Vec::new();
@@ -313,6 +387,10 @@ impl Grants {
             let Ok(real) = resolve_local(p) else {
                 return Check::Denied("that local path isn't allowed".into());
             };
+            // Asked here too: a drive letter may stand for such a share.
+            if network_share(&real).is_some_and(|(server, _)| is_this_computer(&server)) {
+                return Check::Denied("a share of this computer isn't reachable by scripts".into());
+            }
             if forbidden.0.iter().any(|f| same_or_inside(&real, f)) {
                 return Check::Denied("Shellglow's own files are never reachable by scripts".into());
             }
@@ -364,6 +442,11 @@ impl Grants {
             _ => false,
         };
         if matches!(answer, Check::Ask(_)) && extra(&answered) { Check::Allowed } else { answer }
+    }
+
+    /// Whether a person allowed anything on this network share.
+    pub fn names_share(&self, share: &(String, String)) -> bool {
+        self.local_read.iter().chain(&self.local_write).any(|p| network_share(p).as_ref() == Some(share))
     }
 
     /// Adds one resource after a person allowed it mid-run, for the capability they were asked about and no
@@ -552,4 +635,42 @@ impl ApprovalStore {
 /// SHA-256 of some bytes, as lowercase hex.
 pub fn content_hash(bytes: &[u8]) -> String {
     hex(&Sha256::digest(bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn device_names() {
+        for n in ["nul", "CON.txt", "Aux .log", "com1", "LPT9.a.b", "COM¹", "conin$"] {
+            assert!(is_device(n), "{n}");
+        }
+        for n in ["null", "console", "com", "com10", "lpt", "a.con", "コン", ""] {
+            assert!(!is_device(n), "{n}");
+        }
+    }
+
+    #[test]
+    fn this_computer_by_name() {
+        for n in ["localhost", "localhost.", "127.0.0.1", "127.8.9.1", "0.0.0.0", "--1.ipv6-literal.net"] {
+            assert!(is_this_computer(n), "{n}");
+        }
+        for n in ["nas", "10.0.0.1", "localhost.example.org", ""] {
+            assert!(!is_this_computer(n), "{n}");
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn shares_are_one_however_they_are_written() {
+        let nas = Some(("nas".to_string(), "data".to_string()));
+        for p in [r"\\nas\data\x", "//NAS/Data/x", r"\\?\UNC\nas\data\x"] {
+            assert_eq!(network_share(Path::new(p)), nas, "{p}");
+        }
+        assert_eq!(network_share(Path::new(r"C:\nas\data")), None);
+        let g = Grants { local_write: vec![r"\\?\UNC\nas\data\work".into()], ..Grants::default() };
+        assert!(g.names_share(&("nas".into(), "data".into())));
+        assert!(!g.names_share(&("nas".into(), "other".into())));
+    }
 }
