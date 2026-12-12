@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-11 22:50+0000\n"
+"POT-Creation-Date: 2026-12-12 01:59+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -6494,27 +6494,27 @@ msgctxt "ShortcutsPage"
 msgid "No action has those words or keys."
 msgstr ""
 
-#: ui/pages.slint:1142 ui/pages.slint:1149
+#: ui/pages.slint:1143 ui/pages.slint:1151
 msgctxt "ShortcutsPage"
 msgid "None"
 msgstr ""
 
-#: ui/pages.slint:1149
+#: ui/pages.slint:1151
 msgctxt "ShortcutsPage"
 msgid "Change"
 msgstr ""
 
-#: ui/pages.slint:1150
+#: ui/pages.slint:1152
 msgctxt "ShortcutsPage"
 msgid "Remove"
 msgstr ""
 
-#: ui/pages.slint:1151
+#: ui/pages.slint:1153
 msgctxt "ShortcutsPage"
 msgid "Reset"
 msgstr ""
 
-#: ui/pages.slint:1193
+#: ui/pages.slint:1195
 msgctxt "SettingsPage"
 msgid "Settings"
 msgstr ""
@@ -7000,6 +7000,11 @@ msgstr ""
 #: ui/plain-words.slint:96
 msgctxt "PlainWords"
 msgid "this profile was made by a newer Shellglow"
+msgstr ""
+
+#: ui/plain-words.slint:97
+msgctxt "PlainWords"
+msgid "your organisation doesn't allow this program to use AI access"
 msgstr ""
 
 #: ui/setting-words.slint:7

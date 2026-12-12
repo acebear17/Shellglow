@@ -331,10 +331,36 @@ fn presentation(out: &mut String, setting: &Setting, form: Form) {
 }
 
 fn help(setting: &Setting, form: Form) -> String {
-    let mut text = format!("{}\n\nDefault: {}", setting.description, shown(&setting.default));
-    if let Some(allowed) = allowed(setting) {
+    let mut text = setting.description.clone();
+    if let Some(note) = &setting.note {
+        text.push_str("\n\n");
+        text.push_str(note);
+    }
+    text.push_str("\n\nDefault: ");
+    text.push_str(&shown(&setting.default));
+    if fixed_list(setting) {
+        let labelled = named(setting).any(|(_, label)| label.is_some());
+        text.push_str("\nAllowed, each written exactly as shown");
+        text.push_str(if labelled { " before the = sign:" } else { ":" });
+        for (value, label) in named(setting) {
+            text.push('\n');
+            text.push_str(value);
+            if let Some(label) = label {
+                text.push_str(" = ");
+                text.push_str(label);
+            }
+        }
+    } else if let Some(allowed) = allowed(setting) {
         text.push_str("\nAllowed: ");
         text.push_str(&allowed);
+    }
+    if let Some(how) = example_help(setting) {
+        text.push('\n');
+        text.push_str(&how);
+    }
+    if fixed_list(setting) {
+        text.push_str("\n\n");
+        text.push_str(IF_WRONG);
     }
     text.push_str("\n\n");
     text.push_str(match (setting.tighten, form) {
@@ -347,6 +373,24 @@ fn help(setting: &Setting, form: Form) -> String {
     text
 }
 
+/// What one wrong entry does to a list with fixed values (`Policy::load`).
+const IF_WRONG: &str = "If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow \
+ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not \
+limited by it. Other policies and the user's own choice still apply, and Shellglow still starts. To check, open \
+Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.";
+
+/// Whether it is a list whose entries can only be certain values.
+fn fixed_list(setting: &Setting) -> bool {
+    setting.kind == Kind::StringList && !setting.values.is_empty()
+}
+
+/// Each allowed value, with what people see for it when that is different.
+fn named(setting: &Setting) -> impl Iterator<Item = (&str, Option<&str>)> {
+    setting.values.iter().enumerate().map(|(at, value)| {
+        (value.as_str(), setting.labels.get(at).map(String::as_str).filter(|label| label != value))
+    })
+}
+
 /// A value as people read it.
 fn shown(value: &Value) -> String {
     match value {
@@ -357,6 +401,64 @@ fn shown(value: &Value) -> String {
         Value::Str(text) => text.replace('\t', "\\t"),
         Value::List(items) if items.is_empty() => "empty".to_owned(),
         Value::List(items) => items.join(", "),
+    }
+}
+
+/// A value an administrator could set, to show the syntax: the schema's own example, or one made from the
+/// setting's type. Text and lists whose entries aren't fixed have none unless the schema gives one, and a test
+/// makes sure it does.
+#[must_use]
+pub fn example(setting: &Setting) -> Option<Value> {
+    if let Some(example) = &setting.example {
+        return Some(example.clone());
+    }
+    let text = |t: &str| Some(Value::Str(t.to_owned()));
+    match setting.kind {
+        Kind::Bool => Some(Value::Bool(true)),
+        Kind::Int => Some(setting.default.clone()),
+        // The choice after the default, so it shows something to change it to.
+        Kind::Enum => {
+            let at = setting.values.iter().position(|v| setting.default == Value::Str(v.clone()));
+            let next = at.map_or(0, |at| (at + 1) % setting.values.len().max(1));
+            setting.values.get(next).map(|v| Value::Str(v.clone()))
+        }
+        Kind::String => match setting.format {
+            Some(Format::HexColor) => text("#1E6FD9"),
+            Some(Format::HttpsUrl) => text("https://help.example.com/shellglow"),
+            Some(Format::Sha256) => text("9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08"),
+            None => None,
+        },
+        Kind::StringList => (!setting.values.is_empty())
+            .then(|| Value::List(setting.values.iter().take(2).cloned().collect())),
+    }
+}
+
+/// The example as the policy's explanation says it, in the words of the Group Policy editor and Intune.
+fn example_help(setting: &Setting) -> Option<String> {
+    let example = example(setting)?;
+    Some(match (setting.kind, &example) {
+        (Kind::Bool, _) => "Example: Enabled (1) turns it on; Disabled (0) turns it off.".to_owned(),
+        (_, Value::List(items)) => {
+            format!("Enter each entry on its own line. Example:\n{}", items.join("\n").replace('\t', "\\t"))
+        }
+        (Kind::Enum, Value::Str(value)) => match setting.values.iter().position(|v| v == value) {
+            Some(at) if !setting.labels.is_empty() => {
+                format!("Example: {value} ({})", setting.labels.get(at).map_or("", String::as_str))
+            }
+            _ => format!("Example: {value}"),
+        },
+        _ => format!("Example: {}", shown(&example)),
+    })
+}
+
+/// The example as the reference shows it: each value as code. On and off need none.
+fn example_cell(setting: &Setting) -> Option<String> {
+    let code = |t: &str| format!("`{}`", t.replace('\t', "\\t").replace('|', "\\|"));
+    match example(setting)? {
+        Value::Bool(_) => None,
+        Value::Int(number) => Some(code(&number.to_string())),
+        Value::Str(text) => Some(code(&text)),
+        Value::List(items) => Some(items.iter().map(|i| code(i)).collect::<Vec<_>>().join(", ")),
     }
 }
 
@@ -406,6 +508,9 @@ fn json_property(setting: &Setting) -> Json {
         Kind::StringList => "array",
     };
     property.insert("type", json!(kind));
+    if let Some(example) = example(setting) {
+        property.insert("examples", json!([example]));
+    }
     if let Some(min) = setting.min {
         property.insert("minimum", json!(min));
     }
@@ -487,6 +592,36 @@ The first of these that is set:
 
 A value that is not allowed is ignored and reported. It never stops Shellglow.
 
+## Values must be exact
+
+Write each value exactly as the Allowed column shows it, in code: spelling, hyphens, underscores and
+upper or lower case all count. The name in brackets only explains it.
+
+In a list with fixed values, **one wrong entry makes Shellglow ignore the whole policy**, not only that
+entry. The policy then has no effect, so what it was meant to limit is not limited by it. Other policies
+and the user's own choice still apply, and Shellglow still starts.
+
+For example, to let only Claude Code reach Shellglow through MCP, set `ai_access.allowed_programs` to `claude-code` and
+`ai_access.web_allowed` to off: the list doesn't limit assistants on the web, which have that setting of their own.
+With `claude_code` in the list, that policy is ignored and every program on the computer stays allowed, unless another policy or the
+user's own choice says otherwise.
+
+That example doesn't limit AI Assist, which sends to AI apps itself: set `ai_assist.allowed_providers` for that, or
+`ai_assist.enabled` to off.
+
+Programs are told apart by a key in their own settings, which other software run by the same user can read. The
+list keeps out programs that aren't approved; it is no protection against hostile software.
+
+| Program | `ai_access.allowed_programs` (MCP) | `ai_assist.allowed_providers` (AI Assist) |
+|---|---|---|
+| Claude Code | `claude-code` | `claude_code` |
+| Claude Desktop | `claude` | not available |
+
+After deploying a policy, open Settings, About, Policies on one computer. Each value is listed as In effect,
+Not in effect or Ignored, with the reason.
+
+## AI access policies
+
 AI access is different. Every policy that is set applies, and each can only make the user's own
 setting stricter.
 ";
@@ -532,13 +667,29 @@ fn row(out: &mut String, setting: &Setting) {
         (false, true) => "recommended",
         (false, false) => "none",
     };
+    let example = example_cell(setting).map(|e| format!(" Example: {e}")).unwrap_or_default();
     line!(
         out,
-        "| `{}` | {kind} | {default} | {} | {policy} | {} |",
+        "| `{}` | {kind} | {default} | {} | {policy} | {}{example} |",
         setting.key,
-        cell(&allowed(setting).unwrap_or_default()),
-        cell(&setting.description)
+        allowed_cell(setting),
+        cell(&match &setting.note {
+            Some(note) => format!("{} {note}", setting.description),
+            None => setting.description.clone(),
+        })
     );
+}
+
+/// The allowed values for the reference: those of a list as code, each with its name.
+fn allowed_cell(setting: &Setting) -> String {
+    if !fixed_list(setting) {
+        return cell(&allowed(setting).unwrap_or_default());
+    }
+    let one = |(value, label): (&str, Option<&str>)| match label {
+        Some(label) => format!("`{value}` ({})", cell(label)),
+        None => format!("`{value}`"),
+    };
+    named(setting).map(one).collect::<Vec<_>>().join(", ")
 }
 
 /// Text that is safe in a Markdown table.
@@ -554,6 +705,39 @@ mod tests {
     fn text_is_escaped() {
         assert_eq!(escape("a<b>&\"c'"), "a&lt;b&gt;&amp;&quot;c&apos;");
         assert_eq!(cell("a|b\n*<c"), "a\\|b \\*&lt;c");
+    }
+
+    #[test]
+    fn every_policy_explains_its_syntax_with_an_example() {
+        for setting in Schema::embedded().settings() {
+            let example = example(setting);
+            assert!(example.is_some(), "{} needs an example in policy/schema.toml", setting.key);
+            if let Some(Value::Str(text)) = &example {
+                assert!(!text.trim().is_empty(), "{}", setting.key);
+            }
+            if let Some(Value::List(items)) = &example {
+                assert!(!items.is_empty(), "{}", setting.key);
+            }
+            let help = help(setting, Form::Managed);
+            assert!(help.contains("Example"), "{}", setting.key);
+            if setting.kind == Kind::StringList {
+                assert!(help.contains("on its own line"), "{}", setting.key);
+            }
+        }
+    }
+
+    #[test]
+    fn a_list_with_fixed_values_names_each_and_says_what_a_wrong_one_does() {
+        let lists = Schema::embedded().settings().iter().filter(|s| fixed_list(s));
+        for setting in lists {
+            let help = help(setting, Form::Managed);
+            assert!(help.contains("ignores this whole policy"), "{}", setting.key);
+            assert!(setting.values.iter().all(|v| help.lines().any(|l| l.split(" = ").next() == Some(v))));
+        }
+        let text = |key: &str| help(Schema::embedded().setting(key).unwrap(), Form::Managed);
+        let programs = text("ai_access.allowed_programs");
+        assert!(programs.contains("\nclaude-code = Claude Code\nclaude = Claude Desktop\n"), "{programs}");
+        assert!(text("ai_assist.allowed_providers").contains("\nclaude_code = Claude Code\n"));
     }
 
     #[test]

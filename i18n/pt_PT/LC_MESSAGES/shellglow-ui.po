@@ -6919,3 +6919,7 @@ msgstr "Outros programas"
 msgctxt "App"
 msgid "Your organisation allows only some AI programs, so others aren't offered."
 msgstr "A sua organização só permite alguns programas de IA, por isso os outros não são oferecidos."
+
+msgctxt "PlainWords"
+msgid "your organisation doesn't allow this program to use AI access"
+msgstr "a sua organização não permite que este programa use o acesso de IA"

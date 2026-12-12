@@ -28,11 +28,24 @@ Shellglow verwendet den ersten dieser Werte, der festgelegt ist:
 
 #### Beim KI-Zugriff ist es anders
 
-Beim KI-Zugriff gilt jede festgelegte Richtlinie gleichzeitig, und jede kann die Dinge nur strenger machen als Ihre eigene Einstellung: eine niedrigere **Höchste KI-Berechtigung**, weniger Hosts, Werkzeuge oder Ordner, mehr Befehle, die die KI nie ausführen darf, oder eine kürzere Zeit, bis sich der KI-Zugriff selbst ausschaltet. Eine Richtlinie kann den KI-Zugriff ausschalten, aber nie einschalten: Das können nur Sie. Eine Regel, die sich nicht lesen lässt, schaltet den KI-Zugriff aus. Siehe [Regeln](#ai-rules).
+Beim KI-Zugriff gilt jede festgelegte Richtlinie gleichzeitig, und jede kann die Dinge nur strenger machen als Ihre eigene Einstellung: eine niedrigere **Höchste KI-Berechtigung**, weniger KI-Programme, Hosts, Werkzeuge oder Ordner, mehr Befehle, die die KI nie ausführen darf, oder eine kürzere Zeit, bis sich der KI-Zugriff selbst ausschaltet. Eine Richtlinie kann den KI-Zugriff ausschalten, aber nie einschalten: Das können nur Sie. Eine Regel, die sich nicht lesen lässt, schaltet den KI-Zugriff aus. Siehe [Regeln](#ai-rules).
 
 Einige Sicherheitslisten funktionieren genauso, etwa die SSH-Algorithmen, die Shellglow anbieten darf: Eine Richtlinie kann nur etwas daraus entfernen.
 
-@index: Vorrang; Reihenfolge; welcher Wert gilt; Computerrichtlinie; Benutzerrichtlinie; Richtlinie für KI-Zugriff; nur strenger
+#### Werte müssen genau stimmen
+
+Werte müssen genau so geschrieben werden, wie die Erklärung der Richtlinie sie zeigt: Schreibweise, Bindestriche, Unterstriche sowie Groß- und Kleinschreibung zählen. In einer Liste mit festen Werten führt ein einziger falscher Eintrag dazu, dass Shellglow die ganze Richtlinie ignoriert, nicht nur diesen Eintrag. Die Richtlinie ist dann wirkungslos: Was sie einschränken sollte, wird durch sie nicht eingeschränkt. Andere Richtlinien und Ihre eigenen Einstellungen gelten weiterhin, und Shellglow startet trotzdem.
+
+Bei Claude passiert das am leichtesten:
+
+- **Erlaubte KI-Programme** (ai_access.allowed_programs): **claude-code** ist Claude Code, und **claude** ist Claude Desktop.
+- KI-Apps, die der KI-Assistent verwenden darf (ai_assist.allowed_providers): **claude_code** ist Claude Code. Claude Desktop ist dort nicht verfügbar.
+
+Ein Beispiel: Damit nur Claude Code und Codex Shellglow über MCP erreichen, setzen Sie **Erlaubte KI-Programme** auf **claude-code** und **codex**, jeweils in einer eigenen Zeile, und schalten Sie **Assistenten im Web erlauben** (ai_access.web_allowed) aus: Die Liste schränkt Assistenten im Web nicht ein. Prüfen Sie dann, ob beide Richtlinien **Wirksam** und nicht **Ignoriert** sind: siehe [Die wirksamen Richtlinien ansehen](#policies-see).
+
+Das schränkt den KI-Assistenten nicht ein: Er hat eine eigene Liste (ai_assist.allowed_providers) und lässt sich ausschalten (ai_assist.enabled). Programme werden an einem Schlüssel in ihren eigenen Einstellungen unterschieden, den andere von Ihnen ausgeführte Software lesen kann: Die Liste hält nicht genehmigte Programme fern, schützt aber nicht vor bösartiger Software.
+
+@index: Vorrang; Reihenfolge; welcher Wert gilt; Computerrichtlinie; Benutzerrichtlinie; Richtlinie für KI-Zugriff; nur strenger; genaue Werte; falsch geschriebene Richtlinie; claude-code; claude_code
 
 ## Unter Windows {#policies-windows}
 
