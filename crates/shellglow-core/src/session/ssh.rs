@@ -1208,9 +1208,9 @@ impl Ssh {
                 };
                 let _ = ch.request_x11(false, false, x11::COOKIE, cookie.as_str(), u32::from(0u8)).await;
             } else {
-                self.env
-                    .prompter
-                    .log("X11 forwarding is off: no X server is running on this computer".into());
+                self.env.prompter.log(
+                    "This terminal has no X11 forwarding: no X server is running on this computer".into(),
+                );
             }
         }
         ch.request_pty(false, &req.term, u32::from(req.cols), u32::from(req.rows), 0, 0, &[]).await?;

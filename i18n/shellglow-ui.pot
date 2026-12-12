@@ -2,7 +2,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Shellglow VERSION\n"
-"POT-Creation-Date: 2026-12-12 12:19+0000\n"
+"POT-Creation-Date: 2026-12-12 14:45+0000\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -677,22 +677,22 @@ msgstr ""
 #: ui/api.slint:857
 msgctxt "Words"
 msgid ""
-"X11 forwarding is off: untrusted forwarding needs an X server running on "
-"this computer."
+"This terminal has no X11 forwarding: untrusted forwarding needs an X server "
+"running on this computer."
 msgstr ""
 
 #: ui/api.slint:858
 msgctxt "Words"
 msgid ""
-"X11 forwarding is off: untrusted forwarding needs the xauth program, which "
-"wasn't found on this computer."
+"This terminal has no X11 forwarding: untrusted forwarding needs the xauth "
+"program, which wasn't found on this computer."
 msgstr ""
 
 #: ui/api.slint:859
 msgctxt "Words"
 msgid ""
-"X11 forwarding is off: untrusted forwarding couldn't be set up. The X server "
-"may not have the SECURITY extension (xauth: {})."
+"This terminal has no X11 forwarding: untrusted forwarding couldn't be set "
+"up. The X server may not have the SECURITY extension (xauth: {})."
 msgstr ""
 
 #: ui/api.slint:860

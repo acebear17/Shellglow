@@ -6472,16 +6472,16 @@ msgid "{}  ×{}"
 msgstr "{}  ×{}"
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding needs an X server running on this computer."
-msgstr "O reencaminhamento X11 está desligado: o reencaminhamento não fidedigno precisa de um servidor X a correr neste computador."
+msgid "This terminal has no X11 forwarding: untrusted forwarding needs an X server running on this computer."
+msgstr "Este terminal não tem reencaminhamento X11: o reencaminhamento não fidedigno precisa de um servidor X a correr neste computador."
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding needs the xauth program, which wasn't found on this computer."
-msgstr "O reencaminhamento X11 está desligado: o reencaminhamento não fidedigno precisa do programa xauth, que não foi encontrado neste computador."
+msgid "This terminal has no X11 forwarding: untrusted forwarding needs the xauth program, which wasn't found on this computer."
+msgstr "Este terminal não tem reencaminhamento X11: o reencaminhamento não fidedigno precisa do programa xauth, que não foi encontrado neste computador."
 
 msgctxt "Words"
-msgid "X11 forwarding is off: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
-msgstr "O reencaminhamento X11 está desligado: não foi possível configurar o reencaminhamento não fidedigno. O servidor X pode não ter a extensão SECURITY (xauth: {})."
+msgid "This terminal has no X11 forwarding: untrusted forwarding couldn't be set up. The X server may not have the SECURITY extension (xauth: {})."
+msgstr "Este terminal não tem reencaminhamento X11: não foi possível configurar o reencaminhamento não fidedigno. O servidor X pode não ter a extensão SECURITY (xauth: {})."
 
 msgctxt "HostSheet"
 msgid "Untrusted X11 forwarding"
