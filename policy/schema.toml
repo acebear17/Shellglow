@@ -2310,3 +2310,256 @@ category = "Updates"
 title = "Check for updates"
 description = "Looks for a new version on the project's GitHub page once a day, and offers it in the title bar."
 platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.enabled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow scripts"
+description = "Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_create"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow new scripts"
+description = "Lets people write scripts of their own and copy the ones that come with Shellglow."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_edit"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow changing scripts"
+description = "Lets people change, rename and delete scripts and modules in their library."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_import"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow importing scripts"
+description = "Lets people add scripts from files. An imported script still asks before it runs."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_export"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow exporting scripts"
+description = "Lets people save scripts to files outside Shellglow."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_scheduled"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow scheduled scripts"
+description = "Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_remote_execution"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow scripts to run commands on servers"
+description = "Lets an approved script run commands on the servers it was approved for."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_terminal_control"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow scripts to use open terminals"
+description = "Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_remote_files"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow scripts to reach files on servers"
+description = "Lets an approved script read, write and copy files on the servers it was approved for."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_local_files"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow scripts to reach files on this computer"
+description = "Lets an approved script use files in the folders it was approved for, and save reports and downloads there."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.allow_persistent_approvals"
+type = "bool"
+default = true
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Allow lasting approvals"
+description = "Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can't run on a schedule."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.require_signed"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Run only signed scripts"
+description = "Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.trusted_signers"
+type = "string_list"
+default = []
+example = ["t+/+A+CGpDHW1gCxHi0XXatOEFoOF9ZfntqEUA6cUpw="]
+enforced = true
+recommended = false
+show = false
+category = "Scripting"
+title = "Trusted script signers"
+description = "Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.require_process_isolation"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Run scripts in a separate process"
+description = "Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don't run."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.max_duration_secs"
+type = "int"
+default = 3600
+min = 1
+max = 86400
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Longest script run"
+description = "How long a script may run, in seconds, before it is stopped."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.max_memory_mb"
+type = "int"
+default = 256
+min = 8
+max = 2048
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Most memory for a script"
+description = "How much memory one script may use, in megabytes."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.max_concurrency"
+type = "int"
+default = 16
+min = 1
+max = 64
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Most operations at once"
+description = "How many connections, commands and file operations one script may have running at the same time."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.max_targets"
+type = "int"
+default = 500
+min = 1
+max = 10000
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Most hosts for a script"
+description = "How many hosts one run of a script may reach."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.max_output_kb"
+type = "int"
+default = 4096
+min = 1
+max = 65536
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Most output from a script"
+description = "How much a script may write to its log, in kilobytes, before it is stopped."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "scripts.history_days"
+type = "int"
+default = 30
+min = 0
+max = 3650
+enforced = true
+recommended = true
+show = false
+category = "Scripting"
+title = "Keep script history"
+description = "How many days the list of finished runs is kept. It holds no output. 0 keeps none."
+platforms = ["windows", "linux"]

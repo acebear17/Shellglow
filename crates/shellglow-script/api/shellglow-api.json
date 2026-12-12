@@ -1,0 +1,3814 @@
+{
+  "api_version": 1,
+  "functions": [
+    {
+      "name": "shellglow.hosts.list",
+      "namespace": "shellglow.hosts",
+      "method": false,
+      "description": "Lists the saved hosts.",
+      "params": [],
+      "returns": [
+        {
+          "name": "hosts",
+          "type": "Host[]",
+          "optional": true,
+          "description": "every saved host"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "hosts.read"
+      ],
+      "example": "local hosts = shellglow.hosts.list()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.hosts.find",
+      "namespace": "shellglow.hosts",
+      "method": false,
+      "description": "Finds saved hosts by name, group, tags, protocol or state.",
+      "params": [
+        {
+          "name": "filter",
+          "type": "HostFilter",
+          "optional": true,
+          "description": "every field given must match"
+        }
+      ],
+      "returns": [
+        {
+          "name": "hosts",
+          "type": "Host[]",
+          "optional": true,
+          "description": "the hosts that match"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "hosts.read"
+      ],
+      "example": "local web = shellglow.hosts.find({ group = \"Production\", tags = { \"web\" } })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.hosts.get",
+      "namespace": "shellglow.hosts",
+      "method": false,
+      "description": "Finds one saved host.",
+      "params": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "description": "a host's id, name or address"
+        }
+      ],
+      "returns": [
+        {
+          "name": "host",
+          "type": "Host",
+          "optional": true,
+          "description": "the host"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "hosts.read"
+      ],
+      "example": "local host, err = shellglow.hosts.get(\"web01\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.hosts.selected",
+      "namespace": "shellglow.hosts",
+      "method": false,
+      "description": "The hosts the person chose for this run, those named by parameters included.",
+      "params": [],
+      "returns": [
+        {
+          "name": "hosts",
+          "type": "Host[]",
+          "optional": true,
+          "description": "the chosen hosts"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "for _, host in ipairs(shellglow.hosts.selected()) do print(host.name) end",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.groups.list",
+      "namespace": "shellglow.groups",
+      "method": false,
+      "description": "Lists the host groups.",
+      "params": [],
+      "returns": [
+        {
+          "name": "groups",
+          "type": "Group[]",
+          "optional": true,
+          "description": "every group"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "groups.read"
+      ],
+      "example": "local groups = shellglow.groups.list()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.sessions.connect",
+      "namespace": "shellglow.sessions",
+      "method": false,
+      "description": "Opens a session of the script's own, signed in with the host's saved login. It is closed when the script ends, if not before.",
+      "params": [
+        {
+          "name": "host",
+          "type": "Host|string",
+          "optional": false,
+          "description": "a host, or its id or name"
+        },
+        {
+          "name": "options",
+          "type": "ConnectOptions",
+          "optional": true,
+          "description": "how to connect"
+        }
+      ],
+      "returns": [
+        {
+          "name": "session",
+          "type": "Session",
+          "optional": true,
+          "description": "the open session"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.connect"
+      ],
+      "example": "local session, err = shellglow.sessions.connect(\"web01\", { timeout = 10 })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Session:execute",
+      "namespace": "Session",
+      "method": true,
+      "description": "Runs a command and waits for it. A command that ends with an error code is still a result: check `exit_code`.",
+      "params": [
+        {
+          "name": "command",
+          "type": "string",
+          "optional": false,
+          "description": "the command line"
+        },
+        {
+          "name": "options",
+          "type": "ExecuteOptions",
+          "optional": true,
+          "description": "limits"
+        }
+      ],
+      "returns": [
+        {
+          "name": "result",
+          "type": "CommandResult",
+          "optional": true,
+          "description": "what it printed and its exit code"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.execute"
+      ],
+      "example": "local out, err = session:execute(\"uptime\", { timeout = 10 })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Session:status",
+      "namespace": "Session",
+      "method": true,
+      "description": "Whether the session is still open.",
+      "params": [],
+      "returns": [
+        {
+          "name": "status",
+          "type": "string",
+          "optional": true,
+          "description": "`open` or `closed`"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "if session:status() == \"closed\" then return end",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Session:disconnect",
+      "namespace": "Session",
+      "method": true,
+      "description": "Closes the session. A connection a terminal shares stays open for it.",
+      "params": [],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "session:disconnect()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Session:files",
+      "namespace": "Session",
+      "method": true,
+      "description": "The host's files, over the same sign-in.",
+      "params": [],
+      "returns": [
+        {
+          "name": "files",
+          "type": "Files",
+          "optional": false,
+          "description": "the host's files"
+        }
+      ],
+      "permissions": [],
+      "example": "local files = session:files()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:list",
+      "namespace": "Files",
+      "method": true,
+      "description": "Lists a folder on the server.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute folder"
+        }
+      ],
+      "returns": [
+        {
+          "name": "entries",
+          "type": "FileEntry[]",
+          "optional": true,
+          "description": "what is in it"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.remote.read"
+      ],
+      "example": "local entries = files:list(\"/etc\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:stat",
+      "namespace": "Files",
+      "method": true,
+      "description": "Details of one file or folder. The error is `not_found` when there is none.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        }
+      ],
+      "returns": [
+        {
+          "name": "entry",
+          "type": "FileEntry",
+          "optional": true,
+          "description": "its details"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.remote.read"
+      ],
+      "example": "local entry = files:stat(\"/etc/hosts\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:read_text",
+      "namespace": "Files",
+      "method": true,
+      "description": "Reads a file as text. A file larger than allowed is refused, never cut.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        },
+        {
+          "name": "options",
+          "type": "ReadOptions",
+          "optional": true,
+          "description": "limits"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "description": "the whole file"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.remote.read"
+      ],
+      "example": "local text, err = files:read_text(\"/etc/hosts\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:write_text",
+      "namespace": "Files",
+      "method": true,
+      "description": "Creates a file. An existing one is replaced only with `overwrite`.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the new content"
+        },
+        {
+          "name": "options",
+          "type": "WriteOptions",
+          "optional": true,
+          "description": "whether to replace"
+        }
+      ],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.remote.write"
+      ],
+      "example": "files:write_text(\"/tmp/note\", \"hello\", { overwrite = true })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:mkdir",
+      "namespace": "Files",
+      "method": true,
+      "description": "Creates a folder.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        }
+      ],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.remote.write"
+      ],
+      "example": "files:mkdir(\"/tmp/reports\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:rename",
+      "namespace": "Files",
+      "method": true,
+      "description": "Renames or moves a file. Nothing is replaced.",
+      "params": [
+        {
+          "name": "from",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        },
+        {
+          "name": "to",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        }
+      ],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.remote.write"
+      ],
+      "example": "files:rename(\"/tmp/a\", \"/tmp/b\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:checksum",
+      "namespace": "Files",
+      "method": true,
+      "description": "SHA-256 of a file. Shellglow reads the file and works it out itself, so it needs no program on the server.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        }
+      ],
+      "returns": [
+        {
+          "name": "sha256",
+          "type": "string",
+          "optional": true,
+          "description": "lowercase hex"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.remote.read"
+      ],
+      "example": "local sum = files:checksum(\"/etc/hosts\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:download",
+      "namespace": "Files",
+      "method": true,
+      "description": "Copies a file from the server to this computer.",
+      "params": [
+        {
+          "name": "remote",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path on the server"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path on this computer"
+        },
+        {
+          "name": "options",
+          "type": "WriteOptions",
+          "optional": true,
+          "description": "whether to replace"
+        }
+      ],
+      "returns": [
+        {
+          "name": "transfer",
+          "type": "Transfer",
+          "optional": true,
+          "description": "what was copied"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "transfers.download"
+      ],
+      "example": "files:download(\"/etc/hosts\", shellglow.params.folder .. \"/hosts\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Files:upload",
+      "namespace": "Files",
+      "method": true,
+      "description": "Copies a file from this computer to the server.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path on this computer"
+        },
+        {
+          "name": "remote",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path on the server"
+        },
+        {
+          "name": "options",
+          "type": "WriteOptions",
+          "optional": true,
+          "description": "whether to replace"
+        }
+      ],
+      "returns": [
+        {
+          "name": "transfer",
+          "type": "Transfer",
+          "optional": true,
+          "description": "what was copied"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "transfers.upload"
+      ],
+      "example": "files:upload(shellglow.params.file, \"/tmp/upload\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.terminal.list",
+      "namespace": "shellglow.terminal",
+      "method": false,
+      "description": "The open terminals the person chose for this run. Others are never shown.",
+      "params": [],
+      "returns": [
+        {
+          "name": "terminals",
+          "type": "TerminalInfo[]",
+          "optional": true,
+          "description": "the chosen terminals"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.output",
+        "sessions.interactive"
+      ],
+      "example": "local terminals = shellglow.terminal.list()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.terminal.attach",
+      "namespace": "shellglow.terminal",
+      "method": false,
+      "description": "Takes control of a chosen terminal. Its tab shows that a script is using it.",
+      "params": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "description": "from `shellglow.terminal.list`"
+        }
+      ],
+      "returns": [
+        {
+          "name": "terminal",
+          "type": "Terminal",
+          "optional": true,
+          "description": "the terminal"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.output",
+        "sessions.interactive"
+      ],
+      "example": "local t = shellglow.terminal.attach(shellglow.terminal.list()[1].id)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Terminal:send",
+      "namespace": "Terminal",
+      "method": true,
+      "description": "Types text. Refused while the terminal asks for a password.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "what to type"
+        }
+      ],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.interactive"
+      ],
+      "example": "t:send(\"q\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Terminal:send_line",
+      "namespace": "Terminal",
+      "method": true,
+      "description": "Types text and Enter. Refused while the terminal asks for a password.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "what to type"
+        }
+      ],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.interactive"
+      ],
+      "example": "t:send_line(\"show version\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Terminal:read",
+      "namespace": "Terminal",
+      "method": true,
+      "description": "Reads what the terminal shows.",
+      "params": [
+        {
+          "name": "options",
+          "type": "TerminalReadOptions",
+          "optional": true,
+          "description": "how much"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "description": "the last lines as plain text"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.output"
+      ],
+      "example": "local text = t:read({ lines = 20 })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Terminal:wait_for",
+      "namespace": "Terminal",
+      "method": true,
+      "description": "Waits until the terminal shows some text.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text to wait for"
+        },
+        {
+          "name": "options",
+          "type": "WaitOptions",
+          "optional": true,
+          "description": "how long"
+        }
+      ],
+      "returns": [
+        {
+          "name": "found",
+          "type": "TerminalMatch",
+          "optional": true,
+          "description": "the text and the screen"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.output"
+      ],
+      "example": "t:wait_for(\"$ \", { timeout = 10 })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Terminal:wait_for_pattern",
+      "namespace": "Terminal",
+      "method": true,
+      "description": "Waits until the terminal shows a match.",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "string",
+          "optional": false,
+          "description": "a regular expression"
+        },
+        {
+          "name": "options",
+          "type": "WaitOptions",
+          "optional": true,
+          "description": "how long"
+        }
+      ],
+      "returns": [
+        {
+          "name": "found",
+          "type": "TerminalMatch",
+          "optional": true,
+          "description": "what matched and the screen"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "sessions.output"
+      ],
+      "example": "t:wait_for_pattern(\"[#$] $\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Terminal:release",
+      "namespace": "Terminal",
+      "method": true,
+      "description": "Gives the terminal back. It stays open.",
+      "params": [],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "t:release()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.fs.list",
+      "namespace": "shellglow.fs",
+      "method": false,
+      "description": "Lists an approved folder on this computer.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute folder on this computer"
+        }
+      ],
+      "returns": [
+        {
+          "name": "entries",
+          "type": "FileEntry[]",
+          "optional": true,
+          "description": "what is in it"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.local.read"
+      ],
+      "example": "local entries = shellglow.fs.list(shellglow.params.folder)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.fs.read_text",
+      "namespace": "shellglow.fs",
+      "method": false,
+      "description": "Reads a file in an approved folder.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        },
+        {
+          "name": "options",
+          "type": "ReadOptions",
+          "optional": true,
+          "description": "limits"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "description": "the whole file"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.local.read"
+      ],
+      "example": "local text = shellglow.fs.read_text(shellglow.params.file)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.fs.write_text",
+      "namespace": "shellglow.fs",
+      "method": false,
+      "description": "Creates a file in an approved folder. An existing one is replaced only with `overwrite`.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "an absolute path"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the new content"
+        },
+        {
+          "name": "options",
+          "type": "WriteOptions",
+          "optional": true,
+          "description": "whether to replace"
+        }
+      ],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "files.local.write"
+      ],
+      "example": "shellglow.fs.write_text(shellglow.params.folder .. \"/out.txt\", \"hello\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.input",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks for text. Never ask for a password: scripts can't use one.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        },
+        {
+          "name": "default",
+          "type": "string",
+          "optional": true,
+          "description": "filled in already"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": true,
+          "description": "the answer"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local name = shellglow.ui.input(\"Service name\", \"sshd\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.number",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks for a number.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        },
+        {
+          "name": "default",
+          "type": "number",
+          "optional": true,
+          "description": "filled in already"
+        },
+        {
+          "name": "options",
+          "type": "NumberOptions",
+          "optional": true,
+          "description": "the range"
+        }
+      ],
+      "returns": [
+        {
+          "name": "number",
+          "type": "number",
+          "optional": true,
+          "description": "the answer"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local days = shellglow.ui.number(\"Days\", 30, { min = 1 })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.select",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks to choose one.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        },
+        {
+          "name": "options",
+          "type": "string[]",
+          "optional": false,
+          "description": "what to choose from"
+        },
+        {
+          "name": "default",
+          "type": "string",
+          "optional": true,
+          "description": "chosen already"
+        }
+      ],
+      "returns": [
+        {
+          "name": "choice",
+          "type": "string",
+          "optional": true,
+          "description": "the answer"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local env = shellglow.ui.select(\"Environment\", { \"dev\", \"prod\" })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.multi_select",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks to choose any number.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        },
+        {
+          "name": "options",
+          "type": "string[]",
+          "optional": false,
+          "description": "what to choose from"
+        },
+        {
+          "name": "default",
+          "type": "string[]",
+          "optional": true,
+          "description": "chosen already"
+        }
+      ],
+      "returns": [
+        {
+          "name": "choices",
+          "type": "string[]",
+          "optional": true,
+          "description": "the answers"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local picked = shellglow.ui.multi_select(\"Checks\", { \"cpu\", \"disk\" })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.checkbox",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks for yes or no with a checkbox.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        },
+        {
+          "name": "default",
+          "type": "boolean",
+          "optional": true,
+          "description": "ticked already"
+        }
+      ],
+      "returns": [
+        {
+          "name": "on",
+          "type": "boolean",
+          "optional": true,
+          "description": "the answer"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local all = shellglow.ui.checkbox(\"Include snapshots\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.confirm",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks to confirm.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        }
+      ],
+      "returns": [
+        {
+          "name": "yes",
+          "type": "boolean",
+          "optional": true,
+          "description": "the answer"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "if not shellglow.ui.confirm(\"Go on?\") then return end",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.file",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks for a file to read. Choosing it allows the script to read it, if it has files.local.read.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        }
+      ],
+      "returns": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "the file"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local path = shellglow.ui.file(\"Host list\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.save_file",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks where to save. Choosing it allows the script to write it, if it has files.local.write.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        },
+        {
+          "name": "suggested",
+          "type": "string",
+          "optional": true,
+          "description": "a file name"
+        }
+      ],
+      "returns": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "the file"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local path = shellglow.ui.save_file(\"Save as\", \"report.txt\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.directory",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Asks for a folder. Choosing it allows the script to use it, for what it may already do.",
+      "params": [
+        {
+          "name": "prompt",
+          "type": "string",
+          "optional": false,
+          "description": "the question"
+        }
+      ],
+      "returns": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "the folder"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local folder = shellglow.ui.directory(\"Output folder\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.notify",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Shows a notification.",
+      "params": [
+        {
+          "name": "message",
+          "type": "string",
+          "optional": false,
+          "description": "what to say"
+        }
+      ],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "notifications.show"
+      ],
+      "example": "shellglow.ui.notify(\"Finished\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.table",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Shows rows as a table.",
+      "params": [
+        {
+          "name": "rows",
+          "type": "table[]",
+          "optional": false,
+          "description": "one table per row"
+        },
+        {
+          "name": "options",
+          "type": "ReportOptions",
+          "optional": true,
+          "description": "title and column order"
+        }
+      ],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "shellglow.ui.table({ { host = \"web01\", up = true } })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.ui.progress",
+      "namespace": "shellglow.ui",
+      "method": false,
+      "description": "Shows progress. The same as `shellglow.progress`.",
+      "params": [
+        {
+          "name": "done",
+          "type": "number",
+          "optional": false,
+          "description": "how much is done, or a fraction from 0 to 1 without a total"
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "optional": true,
+          "description": "out of how much"
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": true,
+          "description": "what is happening"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "shellglow.ui.progress(3, 10, \"Checking web03\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.progress",
+      "namespace": "shellglow",
+      "method": false,
+      "description": "Shows progress.",
+      "params": [
+        {
+          "name": "done",
+          "type": "number",
+          "optional": false,
+          "description": "how much is done, or a fraction from 0 to 1 without a total"
+        },
+        {
+          "name": "total",
+          "type": "number",
+          "optional": true,
+          "description": "out of how much"
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": true,
+          "description": "what is happening"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "shellglow.progress(0.5)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.log.debug",
+      "namespace": "shellglow.log",
+      "method": false,
+      "description": "Writes a debug line to the execution's output.",
+      "params": [
+        {
+          "name": "message",
+          "type": "any",
+          "optional": false,
+          "description": "what to say"
+        },
+        {
+          "name": "fields",
+          "type": "table",
+          "optional": true,
+          "description": "details, where `host` names the host it is about"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "shellglow.log.debug(\"raw\", { value = 3 })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.log.info",
+      "namespace": "shellglow.log",
+      "method": false,
+      "description": "Writes a line to the execution's output.",
+      "params": [
+        {
+          "name": "message",
+          "type": "any",
+          "optional": false,
+          "description": "what to say"
+        },
+        {
+          "name": "fields",
+          "type": "table",
+          "optional": true,
+          "description": "details, where `host` names the host it is about"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "shellglow.log.info(\"checked\", { host = host.name })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.log.warn",
+      "namespace": "shellglow.log",
+      "method": false,
+      "description": "Writes a warning to the execution's output.",
+      "params": [
+        {
+          "name": "message",
+          "type": "any",
+          "optional": false,
+          "description": "what to say"
+        },
+        {
+          "name": "fields",
+          "type": "table",
+          "optional": true,
+          "description": "details, where `host` names the host it is about"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "shellglow.log.warn(\"disk is filling up\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.log.error",
+      "namespace": "shellglow.log",
+      "method": false,
+      "description": "Writes an error to the execution's output. The script goes on.",
+      "params": [
+        {
+          "name": "message",
+          "type": "any",
+          "optional": false,
+          "description": "what to say"
+        },
+        {
+          "name": "fields",
+          "type": "table",
+          "optional": true,
+          "description": "details, where `host` names the host it is about"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "shellglow.log.error(err.message)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.report.new",
+      "namespace": "shellglow.report",
+      "method": false,
+      "description": "Starts a report.",
+      "params": [
+        {
+          "name": "options",
+          "type": "ReportOptions",
+          "optional": true,
+          "description": "title and column order"
+        }
+      ],
+      "returns": [
+        {
+          "name": "report",
+          "type": "Report",
+          "optional": false,
+          "description": "an empty report"
+        }
+      ],
+      "permissions": [],
+      "example": "local report = shellglow.report.new({ title = \"Uptime\", columns = { \"host\", \"uptime\" } })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Report:add",
+      "namespace": "Report",
+      "method": true,
+      "description": "Adds a row.",
+      "params": [
+        {
+          "name": "row",
+          "type": "table<string, any>",
+          "optional": false,
+          "description": "column name to value"
+        }
+      ],
+      "returns": [
+        {
+          "name": "count",
+          "type": "integer",
+          "optional": false,
+          "description": "rows so far"
+        }
+      ],
+      "permissions": [],
+      "example": "report:add({ host = \"web01\", uptime = 12 })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Report:columns",
+      "namespace": "Report",
+      "method": true,
+      "description": "Sets which columns are shown, and their order.",
+      "params": [
+        {
+          "name": "names",
+          "type": "string[]",
+          "optional": false,
+          "description": "in order"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "report:columns({ \"host\", \"uptime\" })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Report:rows",
+      "namespace": "Report",
+      "method": true,
+      "description": "The rows so far.",
+      "params": [],
+      "returns": [
+        {
+          "name": "rows",
+          "type": "table[]",
+          "optional": false,
+          "description": "every row"
+        }
+      ],
+      "permissions": [],
+      "example": "local rows = report:rows()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Report:show",
+      "namespace": "Report",
+      "method": true,
+      "description": "Shows the report as a table.",
+      "params": [],
+      "returns": [
+        {
+          "name": "done",
+          "type": "boolean",
+          "optional": true,
+          "description": "true"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "report:show()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Report:export_csv",
+      "namespace": "Report",
+      "method": true,
+      "description": "Saves as CSV. Text a spreadsheet would run as a formula is made harmless.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "an absolute path (without one a save dialog asks)"
+        }
+      ],
+      "returns": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "where it was saved"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "reports.export"
+      ],
+      "example": "report:export_csv()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Report:export_json",
+      "namespace": "Report",
+      "method": true,
+      "description": "Saves as JSON.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "an absolute path (without one a save dialog asks)"
+        }
+      ],
+      "returns": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "where it was saved"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "reports.export"
+      ],
+      "example": "report:export_json()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Report:export_markdown",
+      "namespace": "Report",
+      "method": true,
+      "description": "Saves as a Markdown table.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "an absolute path (without one a save dialog asks)"
+        }
+      ],
+      "returns": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "where it was saved"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "reports.export"
+      ],
+      "example": "report:export_markdown()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Report:export_html",
+      "namespace": "Report",
+      "method": true,
+      "description": "Saves as an HTML page without scripts.",
+      "params": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "an absolute path (without one a save dialog asks)"
+        }
+      ],
+      "returns": [
+        {
+          "name": "path",
+          "type": "string",
+          "optional": true,
+          "description": "where it was saved"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [
+        "reports.export"
+      ],
+      "example": "report:export_html()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.parallel",
+      "namespace": "shellglow",
+      "method": false,
+      "description": "Runs a function for each item, several at a time. Items take turns while they wait for servers: no two run Lua at the same moment.",
+      "params": [
+        {
+          "name": "items",
+          "type": "any[]",
+          "optional": false,
+          "description": "what to work on"
+        },
+        {
+          "name": "options",
+          "type": "ParallelOptions|nil",
+          "optional": false,
+          "description": "how"
+        },
+        {
+          "name": "fn",
+          "type": "fun(item: any): any",
+          "optional": false,
+          "description": "called once per item"
+        }
+      ],
+      "returns": [
+        {
+          "name": "results",
+          "type": "any[]",
+          "optional": false,
+          "description": "what `fn` returned, in the order of the items (a failed item is `{ ok = false, index, error }`)"
+        },
+        {
+          "name": "summary",
+          "type": "ParallelSummary",
+          "optional": false,
+          "description": "the counts"
+        }
+      ],
+      "permissions": [],
+      "example": "local results, summary = shellglow.parallel(hosts, { concurrency = 5, timeout = 30 }, check)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.json.encode",
+      "namespace": "shellglow.json",
+      "method": false,
+      "description": "Turns a value into JSON.",
+      "params": [
+        {
+          "name": "value",
+          "type": "any",
+          "optional": false,
+          "description": "what to write"
+        },
+        {
+          "name": "options",
+          "type": "JsonOptions",
+          "optional": true,
+          "description": "how"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "JSON"
+        }
+      ],
+      "permissions": [],
+      "example": "local text = shellglow.json.encode({ a = 1 })",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.json.decode",
+      "namespace": "shellglow.json",
+      "method": false,
+      "description": "Reads JSON.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "JSON"
+        }
+      ],
+      "returns": [
+        {
+          "name": "value",
+          "type": "any",
+          "optional": true,
+          "description": "the value"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local value, err = shellglow.json.decode(out.stdout)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.csv.parse",
+      "namespace": "shellglow.csv",
+      "method": false,
+      "description": "Reads CSV.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "CSV"
+        },
+        {
+          "name": "options",
+          "type": "CsvOptions",
+          "optional": true,
+          "description": "how"
+        }
+      ],
+      "returns": [
+        {
+          "name": "rows",
+          "type": "table[]",
+          "optional": true,
+          "description": "by column name, or by number without a header"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local rows = shellglow.csv.parse(text)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.csv.encode",
+      "namespace": "shellglow.csv",
+      "method": false,
+      "description": "Writes CSV, with formulas made harmless.",
+      "params": [
+        {
+          "name": "rows",
+          "type": "table[]",
+          "optional": false,
+          "description": "one table per row, whose keys are the column names (a row from `csv.parse` with `header = false` has numbers for keys: name its fields first)"
+        },
+        {
+          "name": "options",
+          "type": "ReportOptions",
+          "optional": true,
+          "description": "column order"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "CSV"
+        }
+      ],
+      "permissions": [],
+      "example": "local text = shellglow.csv.encode(rows)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.time.now",
+      "namespace": "shellglow.time",
+      "method": false,
+      "description": "The time now.",
+      "params": [],
+      "returns": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": false,
+          "description": "since 1970, with a fraction"
+        }
+      ],
+      "permissions": [],
+      "example": "local t = shellglow.time.now()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.time.unix",
+      "namespace": "shellglow.time",
+      "method": false,
+      "description": "The time now, in whole seconds.",
+      "params": [],
+      "returns": [
+        {
+          "name": "seconds",
+          "type": "integer",
+          "optional": false,
+          "description": "since 1970"
+        }
+      ],
+      "permissions": [],
+      "example": "local t = shellglow.time.unix()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.time.format",
+      "namespace": "shellglow.time",
+      "method": false,
+      "description": "Formats a time.",
+      "params": [
+        {
+          "name": "time",
+          "type": "number",
+          "optional": true,
+          "description": "seconds since 1970, now without it"
+        },
+        {
+          "name": "format",
+          "type": "string",
+          "optional": true,
+          "description": "as `strftime`, with `%Y %y %m %d %e %H %I %M %S %p %j %a %A %b %B %F %T %X %x %c %z %Z %%`. Any other conversion is an error"
+        },
+        {
+          "name": "options",
+          "type": "TimeOptions",
+          "optional": true,
+          "description": "in which zone"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the formatted time"
+        }
+      ],
+      "permissions": [],
+      "example": "local day = shellglow.time.format(nil, \"%Y-%m-%d\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.time.iso",
+      "namespace": "shellglow.time",
+      "method": false,
+      "description": "Formats a time for machines.",
+      "params": [
+        {
+          "name": "time",
+          "type": "number",
+          "optional": true,
+          "description": "seconds since 1970, now without it"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "as RFC 3339, in UTC"
+        }
+      ],
+      "permissions": [],
+      "example": "local stamp = shellglow.time.iso()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.time.parse",
+      "namespace": "shellglow.time",
+      "method": false,
+      "description": "Reads a date and time.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "RFC 3339, or `2026-01-31 12:00` in UTC"
+        }
+      ],
+      "returns": [
+        {
+          "name": "seconds",
+          "type": "integer",
+          "optional": true,
+          "description": "since 1970"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local t = shellglow.time.parse(\"2026-01-31T12:00:00Z\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.split",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Splits text at a plain separator.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        },
+        {
+          "name": "separator",
+          "type": "string",
+          "optional": true,
+          "description": "`,` without it"
+        }
+      ],
+      "returns": [
+        {
+          "name": "parts",
+          "type": "string[]",
+          "optional": false,
+          "description": "the parts"
+        }
+      ],
+      "permissions": [],
+      "example": "local parts = shellglow.str.split(\"a,b\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.trim",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Removes space from both ends.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        }
+      ],
+      "returns": [
+        {
+          "name": "trimmed",
+          "type": "string",
+          "optional": false,
+          "description": "without space around it"
+        }
+      ],
+      "permissions": [],
+      "example": "local name = shellglow.str.trim(\" a \")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.ltrim",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Removes space from the start.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        }
+      ],
+      "returns": [
+        {
+          "name": "trimmed",
+          "type": "string",
+          "optional": false,
+          "description": "without space before it"
+        }
+      ],
+      "permissions": [],
+      "example": "local name = shellglow.str.ltrim(\" a\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.rtrim",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Removes space from the end.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        }
+      ],
+      "returns": [
+        {
+          "name": "trimmed",
+          "type": "string",
+          "optional": false,
+          "description": "without space after it"
+        }
+      ],
+      "permissions": [],
+      "example": "local name = shellglow.str.rtrim(\"a \")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.starts_with",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Whether text starts with a prefix.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        },
+        {
+          "name": "prefix",
+          "type": "string",
+          "optional": false,
+          "description": "what to look for"
+        }
+      ],
+      "returns": [
+        {
+          "name": "yes",
+          "type": "boolean",
+          "optional": false,
+          "description": "whether it does"
+        }
+      ],
+      "permissions": [],
+      "example": "local web = shellglow.str.starts_with(host.name, \"web\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.ends_with",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Whether text ends with a suffix.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        },
+        {
+          "name": "suffix",
+          "type": "string",
+          "optional": false,
+          "description": "what to look for"
+        }
+      ],
+      "returns": [
+        {
+          "name": "yes",
+          "type": "boolean",
+          "optional": false,
+          "description": "whether it does"
+        }
+      ],
+      "permissions": [],
+      "example": "local lua = shellglow.str.ends_with(\"a.lua\", \".lua\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.contains",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Whether text holds a part, as plain text.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        },
+        {
+          "name": "part",
+          "type": "string",
+          "optional": false,
+          "description": "what to look for"
+        }
+      ],
+      "returns": [
+        {
+          "name": "yes",
+          "type": "boolean",
+          "optional": false,
+          "description": "whether it does"
+        }
+      ],
+      "permissions": [],
+      "example": "local dotted = shellglow.str.contains(\"a.b\", \".\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.lines",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Splits text into lines.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        }
+      ],
+      "returns": [
+        {
+          "name": "lines",
+          "type": "string[]",
+          "optional": false,
+          "description": "without line ends"
+        }
+      ],
+      "permissions": [],
+      "example": "for _, line in ipairs(shellglow.str.lines(out.stdout)) do print(line) end",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.str.pad",
+      "namespace": "shellglow.str",
+      "method": false,
+      "description": "Fills text with spaces to a width.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        },
+        {
+          "name": "width",
+          "type": "integer",
+          "optional": false,
+          "description": "in characters"
+        },
+        {
+          "name": "right",
+          "type": "boolean",
+          "optional": true,
+          "description": "fill after the text (true)"
+        }
+      ],
+      "returns": [
+        {
+          "name": "padded",
+          "type": "string",
+          "optional": false,
+          "description": "the filled text"
+        }
+      ],
+      "permissions": [],
+      "example": "local cell = shellglow.str.pad(\"a\", 10)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.re.is_match",
+      "namespace": "shellglow.re",
+      "method": false,
+      "description": "Whether a regular expression matches. Runs in linear time.",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "string",
+          "optional": false,
+          "description": "a regular expression"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        }
+      ],
+      "returns": [
+        {
+          "name": "yes",
+          "type": "boolean",
+          "optional": false,
+          "description": "whether it matches"
+        }
+      ],
+      "permissions": [],
+      "example": "local web = shellglow.re.is_match(\"^web\\\\d+$\", host.name)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.re.find",
+      "namespace": "shellglow.re",
+      "method": false,
+      "description": "The first match and where it is.",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "string",
+          "optional": false,
+          "description": "a regular expression"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        }
+      ],
+      "returns": [
+        {
+          "name": "match",
+          "type": "RegexMatch",
+          "optional": true,
+          "description": "nil without a match"
+        }
+      ],
+      "permissions": [],
+      "example": "local m = shellglow.re.find(\"\\\\d+\", \"web01\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.re.find_all",
+      "namespace": "shellglow.re",
+      "method": false,
+      "description": "Every match.",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "string",
+          "optional": false,
+          "description": "a regular expression"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "optional": true,
+          "description": "at most this many"
+        }
+      ],
+      "returns": [
+        {
+          "name": "matches",
+          "type": "string[]",
+          "optional": false,
+          "description": "the text of each match"
+        }
+      ],
+      "permissions": [],
+      "example": "local numbers = shellglow.re.find_all(\"\\\\d+\", \"1 2 3\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.re.captures",
+      "namespace": "shellglow.re",
+      "method": false,
+      "description": "The groups of the first match.",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "string",
+          "optional": false,
+          "description": "a regular expression"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        }
+      ],
+      "returns": [
+        {
+          "name": "groups",
+          "type": "table",
+          "optional": true,
+          "description": "by number and by name, with all of it in `match` (nil without a match)"
+        }
+      ],
+      "permissions": [],
+      "example": "local c = shellglow.re.captures(\"(?<major>\\\\d+)\\\\.(\\\\d+)\", \"5.4\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.re.replace",
+      "namespace": "shellglow.re",
+      "method": false,
+      "description": "Replaces matches.",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "string",
+          "optional": false,
+          "description": "a regular expression"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        },
+        {
+          "name": "with",
+          "type": "string",
+          "optional": false,
+          "description": "the new text, where `$1` and `$name` are groups"
+        },
+        {
+          "name": "limit",
+          "type": "integer",
+          "optional": true,
+          "description": "at most this many"
+        }
+      ],
+      "returns": [
+        {
+          "name": "replaced",
+          "type": "string",
+          "optional": false,
+          "description": "the new text"
+        }
+      ],
+      "permissions": [],
+      "example": "local one = shellglow.re.replace(\"\\\\s+\", \"a  b\", \" \")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.re.split",
+      "namespace": "shellglow.re",
+      "method": false,
+      "description": "Splits text at each match.",
+      "params": [
+        {
+          "name": "pattern",
+          "type": "string",
+          "optional": false,
+          "description": "a regular expression"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "the text"
+        }
+      ],
+      "returns": [
+        {
+          "name": "parts",
+          "type": "string[]",
+          "optional": false,
+          "description": "the parts"
+        }
+      ],
+      "permissions": [],
+      "example": "local words = shellglow.re.split(\"\\\\s+\", line)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.base64.encode",
+      "namespace": "shellglow.base64",
+      "method": false,
+      "description": "Writes Base64.",
+      "params": [
+        {
+          "name": "data",
+          "type": "string",
+          "optional": false,
+          "description": "any bytes"
+        }
+      ],
+      "returns": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "Base64"
+        }
+      ],
+      "permissions": [],
+      "example": "local text = shellglow.base64.encode(\"hi\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.base64.decode",
+      "namespace": "shellglow.base64",
+      "method": false,
+      "description": "Reads Base64.",
+      "params": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "Base64"
+        }
+      ],
+      "returns": [
+        {
+          "name": "data",
+          "type": "string",
+          "optional": true,
+          "description": "the bytes"
+        },
+        {
+          "name": "err",
+          "type": "ScriptError",
+          "optional": true,
+          "description": "why it failed, when the first value is nil"
+        }
+      ],
+      "permissions": [],
+      "example": "local data = shellglow.base64.decode(\"aGk=\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.uuid",
+      "namespace": "shellglow",
+      "method": false,
+      "description": "A new random UUID.",
+      "params": [],
+      "returns": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "description": "version 4"
+        }
+      ],
+      "permissions": [],
+      "example": "local id = shellglow.uuid()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.hash.sha256",
+      "namespace": "shellglow.hash",
+      "method": false,
+      "description": "SHA-256.",
+      "params": [
+        {
+          "name": "data",
+          "type": "string",
+          "optional": false,
+          "description": "any bytes"
+        }
+      ],
+      "returns": [
+        {
+          "name": "hex",
+          "type": "string",
+          "optional": false,
+          "description": "lowercase hex"
+        }
+      ],
+      "permissions": [],
+      "example": "local sum = shellglow.hash.sha256(text)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.hash.sha512",
+      "namespace": "shellglow.hash",
+      "method": false,
+      "description": "SHA-512.",
+      "params": [
+        {
+          "name": "data",
+          "type": "string",
+          "optional": false,
+          "description": "any bytes"
+        }
+      ],
+      "returns": [
+        {
+          "name": "hex",
+          "type": "string",
+          "optional": false,
+          "description": "lowercase hex"
+        }
+      ],
+      "permissions": [],
+      "example": "local sum = shellglow.hash.sha512(text)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.sleep",
+      "namespace": "shellglow",
+      "method": false,
+      "description": "Waits. Cancelling ends it at once.",
+      "params": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": false,
+          "description": "at most 60 at once"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "shellglow.sleep(1)",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.timer",
+      "namespace": "shellglow",
+      "method": false,
+      "description": "Starts a timer.",
+      "params": [],
+      "returns": [
+        {
+          "name": "timer",
+          "type": "Timer",
+          "optional": false,
+          "description": "running"
+        }
+      ],
+      "permissions": [],
+      "example": "local t = shellglow.timer()",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Timer:elapsed",
+      "namespace": "Timer",
+      "method": true,
+      "description": "Seconds since the timer started.",
+      "params": [],
+      "returns": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "optional": false,
+          "description": "with a fraction"
+        }
+      ],
+      "permissions": [],
+      "example": "print(t:elapsed())",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "Timer:elapsed_ms",
+      "namespace": "Timer",
+      "method": true,
+      "description": "Milliseconds since the timer started.",
+      "params": [],
+      "returns": [
+        {
+          "name": "milliseconds",
+          "type": "integer",
+          "optional": false,
+          "description": "in whole numbers"
+        }
+      ],
+      "permissions": [],
+      "example": "print(t:elapsed_ms())",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.error",
+      "namespace": "shellglow",
+      "method": false,
+      "description": "Raises an error with a code. It never returns.",
+      "params": [
+        {
+          "name": "code",
+          "type": "string",
+          "optional": false,
+          "description": "a stable code"
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": true,
+          "description": "for people"
+        }
+      ],
+      "returns": [],
+      "permissions": [],
+      "example": "shellglow.error(\"not_ready\", \"the service isn't up\")",
+      "since": 1,
+      "deprecated": null
+    },
+    {
+      "name": "shellglow.errors.of",
+      "namespace": "shellglow.errors",
+      "method": false,
+      "description": "Any caught error as a code and a message.",
+      "params": [
+        {
+          "name": "caught",
+          "type": "any",
+          "optional": false,
+          "description": "what `pcall` gave"
+        }
+      ],
+      "returns": [
+        {
+          "name": "error",
+          "type": "ScriptError",
+          "optional": false,
+          "description": "its code and message"
+        }
+      ],
+      "permissions": [],
+      "example": "local ok, e = pcall(check); if not ok then print(shellglow.errors.of(e).code) end",
+      "since": 1,
+      "deprecated": null
+    }
+  ],
+  "classes": [
+    {
+      "name": "ScriptError",
+      "description": "Why something failed.",
+      "fields": [
+        {
+          "name": "code",
+          "type": "string",
+          "optional": false,
+          "description": "stable, see the error codes"
+        },
+        {
+          "name": "message",
+          "type": "string",
+          "optional": false,
+          "description": "for people"
+        }
+      ]
+    },
+    {
+      "name": "Host",
+      "description": "A saved host. Never a login.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "description": "stable"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "description": "as saved"
+        },
+        {
+          "name": "address",
+          "type": "string",
+          "optional": false,
+          "description": "name or IP"
+        },
+        {
+          "name": "protocol",
+          "type": "string",
+          "optional": false,
+          "description": "`ssh`, `telnet` and so on"
+        },
+        {
+          "name": "groups",
+          "type": "string[]",
+          "optional": false,
+          "description": "group names from the top down"
+        },
+        {
+          "name": "group_ids",
+          "type": "string[]",
+          "optional": false,
+          "description": "their ids"
+        },
+        {
+          "name": "tags",
+          "type": "string[]",
+          "optional": false,
+          "description": "its tags"
+        },
+        {
+          "name": "os",
+          "type": "string",
+          "optional": false,
+          "description": "as detected"
+        },
+        {
+          "name": "favorite",
+          "type": "boolean",
+          "optional": false,
+          "description": "marked as one"
+        },
+        {
+          "name": "connected",
+          "type": "boolean",
+          "optional": false,
+          "description": "a terminal to it is open"
+        }
+      ]
+    },
+    {
+      "name": "HostFilter",
+      "description": "What `shellglow.hosts.find` looks for.",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": true,
+          "description": "part of the name or address"
+        },
+        {
+          "name": "group",
+          "type": "string",
+          "optional": true,
+          "description": "a group's name or id, groups inside it included"
+        },
+        {
+          "name": "tags",
+          "type": "string[]",
+          "optional": true,
+          "description": "all of them"
+        },
+        {
+          "name": "protocol",
+          "type": "string",
+          "optional": true,
+          "description": "`ssh` and so on"
+        },
+        {
+          "name": "state",
+          "type": "string",
+          "optional": true,
+          "description": "`connected` or `disconnected`"
+        },
+        {
+          "name": "favorite",
+          "type": "boolean",
+          "optional": true,
+          "description": "only these"
+        },
+        {
+          "name": "selected",
+          "type": "boolean",
+          "optional": true,
+          "description": "only hosts chosen for this run"
+        }
+      ]
+    },
+    {
+      "name": "Group",
+      "description": "A host group.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "description": "stable"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "description": "as saved"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "with its parents"
+        },
+        {
+          "name": "parent",
+          "type": "string",
+          "optional": true,
+          "description": "the parent's id"
+        }
+      ]
+    },
+    {
+      "name": "ConnectOptions",
+      "description": "How to connect.",
+      "fields": [
+        {
+          "name": "timeout",
+          "type": "number",
+          "optional": true,
+          "description": "seconds (30)"
+        },
+        {
+          "name": "reuse",
+          "type": "boolean",
+          "optional": true,
+          "description": "use a connection that is open already (false)"
+        }
+      ]
+    },
+    {
+      "name": "ExecuteOptions",
+      "description": "Limits of a command.",
+      "fields": [
+        {
+          "name": "timeout",
+          "type": "number",
+          "optional": true,
+          "description": "seconds (60)"
+        }
+      ]
+    },
+    {
+      "name": "Session",
+      "description": "A session the script opened.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "integer",
+          "optional": false,
+          "description": "its number in this run"
+        },
+        {
+          "name": "host",
+          "type": "Host",
+          "optional": false,
+          "description": "where it goes"
+        }
+      ]
+    },
+    {
+      "name": "CommandResult",
+      "description": "What a command did.",
+      "fields": [
+        {
+          "name": "stdout",
+          "type": "string",
+          "optional": false,
+          "description": "what it printed"
+        },
+        {
+          "name": "stderr",
+          "type": "string",
+          "optional": false,
+          "description": "its errors"
+        },
+        {
+          "name": "exit_code",
+          "type": "integer",
+          "optional": true,
+          "description": "0 is success"
+        },
+        {
+          "name": "duration_ms",
+          "type": "integer",
+          "optional": false,
+          "description": "how long it took"
+        },
+        {
+          "name": "truncated",
+          "type": "boolean",
+          "optional": false,
+          "description": "it printed more than is kept"
+        }
+      ]
+    },
+    {
+      "name": "Files",
+      "description": "Files on a host.",
+      "fields": []
+    },
+    {
+      "name": "FileEntry",
+      "description": "A file or folder.",
+      "fields": [
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "description": "without the folder"
+        },
+        {
+          "name": "path",
+          "type": "string",
+          "optional": false,
+          "description": "absolute"
+        },
+        {
+          "name": "kind",
+          "type": "string",
+          "optional": false,
+          "description": "`file`, `folder` or `link`"
+        },
+        {
+          "name": "size",
+          "type": "integer",
+          "optional": false,
+          "description": "bytes"
+        },
+        {
+          "name": "modified",
+          "type": "integer",
+          "optional": true,
+          "description": "seconds since 1970"
+        },
+        {
+          "name": "mode",
+          "type": "integer",
+          "optional": true,
+          "description": "Unix permissions"
+        }
+      ]
+    },
+    {
+      "name": "ReadOptions",
+      "description": "Limits of a read.",
+      "fields": [
+        {
+          "name": "max",
+          "type": "integer",
+          "optional": true,
+          "description": "bytes (a larger file is refused)"
+        }
+      ]
+    },
+    {
+      "name": "WriteOptions",
+      "description": "How to write.",
+      "fields": [
+        {
+          "name": "overwrite",
+          "type": "boolean",
+          "optional": true,
+          "description": "replace an existing file (false)"
+        }
+      ]
+    },
+    {
+      "name": "Transfer",
+      "description": "What was copied.",
+      "fields": [
+        {
+          "name": "bytes",
+          "type": "integer",
+          "optional": false,
+          "description": "its size"
+        },
+        {
+          "name": "sha256",
+          "type": "string",
+          "optional": false,
+          "description": "of the content"
+        }
+      ]
+    },
+    {
+      "name": "TerminalInfo",
+      "description": "An open terminal chosen for this run.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "description": "for `shellglow.terminal.attach`"
+        },
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "description": "of its tab"
+        },
+        {
+          "name": "host",
+          "type": "string",
+          "optional": true,
+          "description": "its host's id"
+        },
+        {
+          "name": "protocol",
+          "type": "string",
+          "optional": false,
+          "description": "`ssh` and so on"
+        }
+      ]
+    },
+    {
+      "name": "Terminal",
+      "description": "A terminal the script controls.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "description": "as in the list"
+        }
+      ]
+    },
+    {
+      "name": "TerminalReadOptions",
+      "description": "How much to read.",
+      "fields": [
+        {
+          "name": "lines",
+          "type": "integer",
+          "optional": true,
+          "description": "the last lines (50)"
+        }
+      ]
+    },
+    {
+      "name": "WaitOptions",
+      "description": "How long to wait.",
+      "fields": [
+        {
+          "name": "timeout",
+          "type": "number",
+          "optional": true,
+          "description": "seconds (30)"
+        }
+      ]
+    },
+    {
+      "name": "TerminalMatch",
+      "description": "What a wait found.",
+      "fields": [
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "what matched"
+        },
+        {
+          "name": "screen",
+          "type": "string",
+          "optional": false,
+          "description": "what the terminal showed"
+        }
+      ]
+    },
+    {
+      "name": "NumberOptions",
+      "description": "The range of a number.",
+      "fields": [
+        {
+          "name": "min",
+          "type": "number",
+          "optional": true,
+          "description": "the least"
+        },
+        {
+          "name": "max",
+          "type": "number",
+          "optional": true,
+          "description": "the most"
+        }
+      ]
+    },
+    {
+      "name": "ReportOptions",
+      "description": "How a report looks.",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": true,
+          "description": "shown above it"
+        },
+        {
+          "name": "columns",
+          "type": "string[]",
+          "optional": true,
+          "description": "in order"
+        }
+      ]
+    },
+    {
+      "name": "Report",
+      "description": "Rows with named columns.",
+      "fields": [
+        {
+          "name": "title",
+          "type": "string",
+          "optional": false,
+          "description": "shown above it"
+        },
+        {
+          "name": "count",
+          "type": "integer",
+          "optional": false,
+          "description": "rows so far"
+        }
+      ]
+    },
+    {
+      "name": "ParallelOptions",
+      "description": "How `shellglow.parallel` works.",
+      "fields": [
+        {
+          "name": "concurrency",
+          "type": "integer",
+          "optional": true,
+          "description": "at once (5, up to the limit)"
+        },
+        {
+          "name": "timeout",
+          "type": "number",
+          "optional": true,
+          "description": "seconds per item"
+        },
+        {
+          "name": "overall_timeout",
+          "type": "number",
+          "optional": true,
+          "description": "seconds for all"
+        },
+        {
+          "name": "stop_on_error",
+          "type": "boolean",
+          "optional": true,
+          "description": "stop at the first error"
+        },
+        {
+          "name": "sequential",
+          "type": "boolean",
+          "optional": true,
+          "description": "one after another"
+        }
+      ]
+    },
+    {
+      "name": "ParallelSummary",
+      "description": "How the items ended.",
+      "fields": [
+        {
+          "name": "total",
+          "type": "integer",
+          "optional": false,
+          "description": "all of them"
+        },
+        {
+          "name": "completed",
+          "type": "integer",
+          "optional": false,
+          "description": "returned"
+        },
+        {
+          "name": "failed",
+          "type": "integer",
+          "optional": false,
+          "description": "raised an error"
+        },
+        {
+          "name": "timed_out",
+          "type": "integer",
+          "optional": false,
+          "description": "took too long"
+        },
+        {
+          "name": "cancelled",
+          "type": "integer",
+          "optional": false,
+          "description": "didn't get to the end"
+        },
+        {
+          "name": "overall_timed_out",
+          "type": "boolean",
+          "optional": false,
+          "description": "all of it took too long"
+        }
+      ]
+    },
+    {
+      "name": "JsonOptions",
+      "description": "How JSON is written.",
+      "fields": [
+        {
+          "name": "pretty",
+          "type": "boolean",
+          "optional": true,
+          "description": "with line breaks (false)"
+        }
+      ]
+    },
+    {
+      "name": "CsvOptions",
+      "description": "How CSV is read.",
+      "fields": [
+        {
+          "name": "header",
+          "type": "boolean",
+          "optional": true,
+          "description": "the first row names the columns (true)"
+        },
+        {
+          "name": "separator",
+          "type": "string",
+          "optional": true,
+          "description": "one character (a comma)"
+        }
+      ]
+    },
+    {
+      "name": "TimeOptions",
+      "description": "How a time is shown.",
+      "fields": [
+        {
+          "name": "utc",
+          "type": "boolean",
+          "optional": true,
+          "description": "in UTC, not local time (false)"
+        }
+      ]
+    },
+    {
+      "name": "RegexMatch",
+      "description": "A match.",
+      "fields": [
+        {
+          "name": "start",
+          "type": "integer",
+          "optional": false,
+          "description": "first byte, from 1"
+        },
+        {
+          "name": "stop",
+          "type": "integer",
+          "optional": false,
+          "description": "last byte"
+        },
+        {
+          "name": "text",
+          "type": "string",
+          "optional": false,
+          "description": "what matched"
+        }
+      ]
+    },
+    {
+      "name": "Timer",
+      "description": "A running timer.",
+      "fields": []
+    },
+    {
+      "name": "ScriptInfo",
+      "description": "The running script.",
+      "fields": [
+        {
+          "name": "id",
+          "type": "string",
+          "optional": false,
+          "description": "in the library"
+        },
+        {
+          "name": "name",
+          "type": "string",
+          "optional": false,
+          "description": "its name"
+        },
+        {
+          "name": "version",
+          "type": "string",
+          "optional": false,
+          "description": "its version"
+        },
+        {
+          "name": "execution_id",
+          "type": "string",
+          "optional": false,
+          "description": "this run"
+        }
+      ]
+    }
+  ],
+  "values": [
+    {
+      "name": "api_version",
+      "type": "integer",
+      "optional": false,
+      "description": "the API version"
+    },
+    {
+      "name": "version",
+      "type": "string",
+      "optional": false,
+      "description": "the engine's version"
+    },
+    {
+      "name": "script",
+      "type": "ScriptInfo",
+      "optional": false,
+      "description": "the running script"
+    },
+    {
+      "name": "params",
+      "type": "table<string, any>",
+      "optional": false,
+      "description": "the parameters' values"
+    },
+    {
+      "name": "interactive",
+      "type": "boolean",
+      "optional": false,
+      "description": "whether someone is there to answer questions"
+    }
+  ],
+  "capabilities": [
+    {
+      "capability": "hosts.read",
+      "authority": "low",
+      "description": "See saved hosts: names, addresses, protocols, groups and tags (never passwords or keys)"
+    },
+    {
+      "capability": "groups.read",
+      "authority": "low",
+      "description": "See host groups"
+    },
+    {
+      "capability": "sessions.connect",
+      "authority": "medium",
+      "description": "Open its own connections to the approved hosts"
+    },
+    {
+      "capability": "sessions.execute",
+      "authority": "high",
+      "description": "Run any command on the approved hosts, with your account there"
+    },
+    {
+      "capability": "sessions.interactive",
+      "authority": "high",
+      "description": "Type into the terminal sessions you selected"
+    },
+    {
+      "capability": "sessions.output",
+      "authority": "medium",
+      "description": "Read what the terminal sessions you selected show"
+    },
+    {
+      "capability": "files.remote.read",
+      "authority": "medium",
+      "description": "Read files on the approved hosts"
+    },
+    {
+      "capability": "files.remote.write",
+      "authority": "high",
+      "description": "Create, change and rename files on the approved hosts"
+    },
+    {
+      "capability": "files.local.read",
+      "authority": "medium",
+      "description": "Read files in the approved folders on this computer"
+    },
+    {
+      "capability": "files.local.write",
+      "authority": "high",
+      "description": "Create and change files in the approved folders on this computer"
+    },
+    {
+      "capability": "transfers.upload",
+      "authority": "high",
+      "description": "Send files from the approved folders to the approved hosts"
+    },
+    {
+      "capability": "transfers.download",
+      "authority": "medium",
+      "description": "Fetch files from the approved hosts into the approved folders"
+    },
+    {
+      "capability": "reports.export",
+      "authority": "medium",
+      "description": "Save reports to a file"
+    },
+    {
+      "capability": "notifications.show",
+      "authority": "low",
+      "description": "Show notifications"
+    },
+    {
+      "capability": "schedules.create",
+      "authority": "high",
+      "description": "Nothing yet: kept for a later version, when a script may ask to run on a schedule"
+    }
+  ],
+  "metadata": [
+    {
+      "name": "id",
+      "type": "text",
+      "optional": true,
+      "description": "stable, for imports to find the same script"
+    },
+    {
+      "name": "name",
+      "type": "text",
+      "optional": false,
+      "description": "shown in lists"
+    },
+    {
+      "name": "description",
+      "type": "text",
+      "optional": true,
+      "description": "may be repeated"
+    },
+    {
+      "name": "author",
+      "type": "text",
+      "optional": true,
+      "description": "who wrote it"
+    },
+    {
+      "name": "version",
+      "type": "version",
+      "optional": true,
+      "description": "like `1.0.0`"
+    },
+    {
+      "name": "shellglow",
+      "type": "version",
+      "optional": true,
+      "description": "the oldest Shellglow it runs on"
+    },
+    {
+      "name": "api",
+      "type": "integer",
+      "optional": true,
+      "description": "the API version it was written for"
+    },
+    {
+      "name": "permission",
+      "type": "list",
+      "optional": true,
+      "description": "what it needs"
+    },
+    {
+      "name": "optional_permission",
+      "type": "list",
+      "optional": true,
+      "description": "what it can do without"
+    },
+    {
+      "name": "protocol",
+      "type": "list",
+      "optional": true,
+      "description": "the only protocols it works with"
+    },
+    {
+      "name": "tag",
+      "type": "list",
+      "optional": true,
+      "description": "for searching"
+    },
+    {
+      "name": "parameter",
+      "type": "parameter",
+      "optional": true,
+      "description": "`name type default key=value`"
+    },
+    {
+      "name": "example",
+      "type": "text",
+      "optional": true,
+      "description": "how to use it"
+    },
+    {
+      "name": "readonly",
+      "type": "flag",
+      "optional": true,
+      "description": "it changes nothing on servers (information only)"
+    }
+  ],
+  "parameter_types": [
+    "string",
+    "integer",
+    "number",
+    "boolean",
+    "choice",
+    "multi",
+    "host",
+    "group",
+    "file",
+    "directory",
+    "duration"
+  ],
+  "error_codes": [
+    "permission.denied",
+    "policy.denied",
+    "limit.memory",
+    "limit.instructions",
+    "limit.output",
+    "limit.targets",
+    "limit.nesting",
+    "limit.files",
+    "limit.calls",
+    "too_large",
+    "cancelled",
+    "timed_out",
+    "timeout",
+    "not_found",
+    "invalid_argument",
+    "connection.failed",
+    "command.failed",
+    "file.exists",
+    "file.failed",
+    "interaction.unavailable",
+    "interaction.cancelled",
+    "vault.locked",
+    "terminal.secret_input",
+    "unsupported",
+    "syntax",
+    "runtime",
+    "script.invalid",
+    "script.signature",
+    "approval.required",
+    "internal"
+  ]
+}
