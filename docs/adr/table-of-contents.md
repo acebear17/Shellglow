@@ -50,3 +50,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0051](0051-transfer-policy-limits-and-narrow-automation.md) | Transfer policy, fair limits and a narrow automation interface | Proposed |
 | [0052](0052-transfer-integrity-verification.md) | Transfer integrity verification | Proposed |
 | [0053](0053-transfers-scheduled-inside-the-app.md) | Transfers scheduled inside the app | Proposed |
+| [0054](0054-highlighting-profiles.md) | Highlighting profiles a person and an organisation can change | Proposed |

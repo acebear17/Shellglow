@@ -13,6 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod desktops;
+mod highlight;
 mod shortcuts;
 
 struct World {
@@ -65,6 +66,7 @@ fn world_full(
     app.window().set_size(slint::PhysicalSize::new(1280, 820));
     let ui = Ui::start(core, app);
     crate::wire(ui.app.global::<Api>(), 0);
+    crate::wire_highlight(ui.app.global::<crate::Highlight>());
     crate::wire_keys(&ui.app);
     ui.dress();
     ui.refresh_hosts();

@@ -1,0 +1,8 @@
+date=2026-12-11 time=10:00:01 devname="fw1" type="traffic" level="notice" srcip=10.0.0.5 srcintf="port2" dstip=198.51.100.20 action="deny" policyid=0
+date=2026-12-11 time=10:00:02 devname="fw1" type="traffic" level="notice" srcip=10.0.0.6 srcintf="port2" dstip=198.51.100.21 action="accept" policyid=4
+date=2026-12-11 time=10:00:03 devname="fw1" type="event" level="warning" msg="Disk usage high"
+== [ port1 ]
+name: port1   mode: static    ip: 192.0.2.1 255.255.255.0   status: up    type: physical
+FGVM01(updated 2 seconds ago): in-sync
+FGVM02(updated 3 seconds ago): out-of-sync
+Command fail. Return code -61

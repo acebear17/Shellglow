@@ -2,7 +2,7 @@
 //! Draws the grid: one picture per row, and only the rows that changed.
 
 use super::Terminal;
-use super::highlight::Highlighter;
+use super::highlight::{Colour, Highlighter, Style};
 use super::theme::{Rgb, TermTheme};
 use alacritty_terminal::index::{Column, Line, Point};
 use alacritty_terminal::term::TermMode;
@@ -84,6 +84,9 @@ struct Glyph {
     alpha: Vec<u8>,
 }
 
+/// Characters of a row and how highlighting draws them.
+type Spans = Vec<(std::ops::Range<usize>, Style)>;
+
 /// A row's pixels, 3 bytes each (red, green, blue).
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct RowImage {
@@ -121,6 +124,8 @@ pub struct Renderer {
     last_overlay: Overlay,
     last_offset: usize,
     last_history: usize,
+    /// Which rows went on in the one below them when last painted.
+    last_joined: Vec<bool>,
 }
 
 impl Renderer {
@@ -165,6 +170,7 @@ impl Renderer {
             last_overlay: Overlay::default(),
             last_offset: 0,
             last_history: 0,
+            last_joined: Vec::new(),
         })
     }
     /// A cell's width and height in pixels.
@@ -301,16 +307,74 @@ impl Renderer {
         }
         list.sort_unstable();
         list.dedup();
+        // New text can finish a word that began on the row above, or change one that goes on below: the rows of
+        // one wrapped line are drawn together, those that were part of it until now included.
+        let joined: Vec<bool> = if self.highlighter.is_some() && !t.alt_screen() {
+            (0..rows).map(|r| t.goes_on(r)).collect()
+        } else {
+            Vec::new()
+        };
+        if !joined.is_empty() && list.len() < rows {
+            let on = |r: usize| [&joined, &self.last_joined].into_iter().any(|j| j.get(r) == Some(&true));
+            let far = super::highlight::MAX_LINE / t.size().cols.max(1) + 1;
+            let mut all = Vec::new();
+            for r in list {
+                let first = (r.saturating_sub(far)..r).rev().take_while(|a| on(*a)).last().unwrap_or(r);
+                let last = (r..rows - 1).take(far).take_while(|a| on(*a)).last().map_or(r, |a| a + 1);
+                all.extend(first..=last);
+            }
+            list = all;
+            list.sort_unstable();
+            list.dedup();
+        }
+        self.last_joined = joined;
         self.last_cursor = cursor_row;
         self.last_overlay = overlay;
         self.last_offset = offset;
         self.last_history = history;
-        let out = list.into_iter().map(|r| self.paint_row(t, r, overlay)).collect();
+        // A line wrapped over several rows is looked at once for all of them.
+        let mut lines = Vec::new();
+        let out = list.into_iter().map(|r| self.paint_row(t, r, overlay, &mut lines)).collect();
         t.unseen = false;
         out
     }
 
-    fn paint_row(&mut self, t: &Terminal, row: usize, overlay: Overlay) -> RowImage {
+    /// What highlighting gives a row's characters: found in the whole line the row is part of, so a word cut by
+    /// the window's edge is still found, then cut to the row. Lines already looked at in this frame are kept in
+    /// `lines`. Only the drawing changes: the terminal's text is never touched.
+    fn row_spans(&self, t: &Terminal, row: usize, lines: &mut Vec<(i32, Spans)>) -> Spans {
+        let Some(h) = self.highlighter.as_ref().filter(|_| !t.alt_screen()) else { return Vec::new() };
+        let (start, text, at) = t.wrapped_row_text(row, super::highlight::MAX_LINE);
+        // Too long to look at whole: the row on its own, as before.
+        if text.len() > super::highlight::MAX_LINE {
+            return h.spans(&t.row_text(row));
+        }
+        let known = lines.iter().position(|(s, _)| *s == start).unwrap_or_else(|| {
+            lines.push((start, h.spans(&text)));
+            lines.len() - 1
+        });
+        let Some((_, all)) = lines.get(known) else { return Vec::new() };
+        let end = at + t.size().cols;
+        all.iter()
+            .filter(|(r, _)| r.start < end && r.end > at)
+            .map(|(r, s)| (r.start.max(at) - at..r.end.min(end) - at, *s))
+            .collect()
+    }
+
+    fn colour(&self, c: Colour) -> Rgb {
+        match c {
+            Colour::Palette(i) => self.theme.color(usize::from(i)),
+            Colour::Rgb(r, g, b) => (r, g, b),
+        }
+    }
+
+    fn paint_row(
+        &mut self,
+        t: &Terminal,
+        row: usize,
+        overlay: Overlay,
+        lines: &mut Vec<(i32, Spans)>,
+    ) -> RowImage {
         let cols = t.size().cols;
         let (cw, ch) = (self.cell_w, self.cell_h);
         let width = cols * cw;
@@ -322,11 +386,10 @@ impl Renderer {
         let cur = content.cursor;
         let shown = cur.shape != CursorShape::Hidden && t.term.mode().contains(TermMode::SHOW_CURSOR);
         let cursor_col = (cur.point.line == line && shown).then_some(cur.point.column.0);
-        let spans = match &self.highlighter {
-            Some(h) if !t.alt_screen() => h.spans(&t.row_text(row)),
-            _ => Vec::new(),
-        };
+        let spans = self.row_spans(t, row, lines);
         let data = &t.term.grid()[line];
+        // From left to right, as the cells are.
+        let mut spans = spans.into_iter().peekable();
         let mut text_col = 0usize;
         for col in 0..cols {
             let cell = &data[Column(col)];
@@ -336,11 +399,24 @@ impl Renderer {
             let w = if cell.flags.contains(Flags::WIDE_CHAR) { 2 * cw } else { cw };
             let pt = Point::new(line, Column(col));
             let (mut fg, mut cbg) = self.cell_colors(cell, t, overlay.bold_is_bright);
-            if matches!(cell.fg, Color::Named(NamedColor::Foreground))
-                && !cell.flags.contains(Flags::INVERSE)
-                && let Some((_, c)) = spans.iter().find(|(r, _)| r.contains(&text_col))
+            // Highlighting never shows hidden text, nor colours reversed text (how programs draw bars); text a
+            // program coloured itself keeps its colours unless the rule says otherwise.
+            while spans.next_if(|(r, _)| r.end <= text_col).is_some() {}
+            let mut hl = Style::default();
+            if !cell.flags.intersects(Flags::INVERSE | Flags::HIDDEN)
+                && let Some((_, s)) = spans.peek().filter(|(r, _)| r.contains(&text_col))
             {
-                fg = self.theme.color(usize::from(*c));
+                let plain_fg = matches!(cell.fg, Color::Named(NamedColor::Foreground));
+                let plain_bg = matches!(cell.bg, Color::Named(NamedColor::Background));
+                if plain_fg || !s.keep {
+                    hl = *s;
+                    if let Some(c) = s.fg {
+                        fg = self.colour(c);
+                    }
+                }
+                if let Some(c) = s.bg.filter(|_| plain_bg || !s.keep) {
+                    cbg = self.colour(c);
+                }
             }
             text_col += 1;
             if selection.is_some_and(|s| s.contains(pt)) {
@@ -370,8 +446,8 @@ impl Renderer {
                 fill(&mut px, width, (x0, 0, w, ch), cbg);
             }
             if cell.c != ' ' && cell.c != '\t' && !draw_block(&mut px, width, x0, cw, ch, cell.c, fg) {
-                let style = u8::from(cell.flags.contains(Flags::BOLD))
-                    | (u8::from(cell.flags.contains(Flags::ITALIC)) << 1);
+                let style = u8::from(cell.flags.contains(Flags::BOLD) || hl.bold)
+                    | (u8::from(cell.flags.contains(Flags::ITALIC) || hl.italic) << 1);
                 let ascent = self.ascent;
                 for c in
                     std::iter::once(cell.c).chain(cell.zerowidth().unwrap_or(&[]).iter().copied().take(8))
@@ -382,7 +458,7 @@ impl Renderer {
                 }
             }
             let thin = (ch / 16).max(1);
-            if cell.flags.intersects(Flags::ALL_UNDERLINES) || cell.hyperlink().is_some() {
+            if cell.flags.intersects(Flags::ALL_UNDERLINES) || cell.hyperlink().is_some() || hl.underline {
                 let uc = cell.underline_color().map_or(fg, |c| self.rgb(c, t));
                 let y = (self.ascent as usize + 2).min(ch - 1);
                 fill(&mut px, width, (x0, y, w, thin), uc);
@@ -643,5 +719,140 @@ mod tests {
         let (mut t, mut r) = setup(20, 4);
         r.paint(&mut t, ON);
         assert_eq!(r.paint(&mut t, Overlay { focused: false, ..ON }).len(), 1);
+    }
+
+    // ---- highlighting (ADR 0054) ----
+
+    use super::super::highlight::{Rule, built_in};
+    const DULL: Overlay = Overlay { focused: true, cursor_on: false, bold_is_bright: false };
+    fn dressed(cols: usize, rows: usize, rules: &[Rule]) -> (Terminal, Renderer) {
+        let (t, mut r) = setup(cols, rows);
+        r.set_highlighter(Some(Highlighter::new(rules).0));
+        (t, r)
+    }
+    /// One cell's pixels.
+    fn cell(r: &Renderer, rows: &[RowImage], row: usize, col: usize) -> Vec<[u8; 3]> {
+        let (w, _) = r.cell();
+        let img = rows.iter().find(|x| x.row == row).unwrap();
+        img.rgb
+            .chunks_exact(img.width as usize * 3)
+            .flat_map(|l| l[col * w * 3..(col + 1) * w * 3].as_chunks::<3>().0.to_vec())
+            .collect()
+    }
+    fn red(name: &str, pattern: &str) -> Rule {
+        Rule { color: Some(Colour::Rgb(255, 0, 0)), ..Rule::new(name, pattern, 1) }
+    }
+    const RED: [u8; 3] = [255, 0, 0];
+
+    #[test]
+    fn a_rule_draws_its_colours_and_formatting() {
+        let back = Colour::Rgb(1, 2, 250);
+        let rule = Rule { background: Some(back), underline: true, ..red("x", "X") };
+        let (mut t, mut r) = dressed(10, 2, std::slice::from_ref(&rule));
+        t.feed(b"aXa");
+        let rows = r.paint(&mut t, DULL);
+        let x = cell(&r, &rows, 0, 1);
+        assert!(x.contains(&RED) && x.contains(&[1, 2, 250]));
+        assert!(!cell(&r, &rows, 0, 0).contains(&[1, 2, 250]) && !cell(&r, &rows, 0, 2).contains(&RED));
+        // The underline goes all the way across the cell.
+        let (w, _) = r.cell();
+        assert!(x.chunks(w).any(|l| l.iter().all(|p| *p == RED)));
+        // Bold and italic are other glyphs than plain.
+        let glyph = |rule: &Rule| {
+            let (mut t, mut r) = dressed(10, 2, std::slice::from_ref(rule));
+            t.feed(b"aXa");
+            let rows = r.paint(&mut t, DULL);
+            cell(&r, &rows, 0, 1)
+        };
+        let plain = glyph(&red("x", "X"));
+        assert_ne!(glyph(&Rule { bold: true, ..red("x", "X") }), plain);
+        assert_ne!(glyph(&Rule { italic: true, ..red("x", "X") }), plain);
+    }
+    #[test]
+    fn text_a_program_coloured_hid_or_reversed_is_left_alone() {
+        let line = b"\x1b[32mX\x1b[0m \x1b[8mX\x1b[0m \x1b[7mX\x1b[0m \x1b[44mX\x1b[0m";
+        let keep = Rule { background: Some(Colour::Rgb(1, 2, 250)), ..red("x", "X") };
+        let (mut t, mut r) = dressed(10, 2, std::slice::from_ref(&keep));
+        t.feed(line);
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&RED), "its own colour stays");
+        assert!(!cell(&r, &rows, 0, 2).contains(&RED), "hidden text stays hidden");
+        assert!(!cell(&r, &rows, 0, 4).contains(&RED), "reversed text stays");
+        assert!(!cell(&r, &rows, 0, 6).contains(&[1, 2, 250]), "its own background stays");
+        let over = Rule { keep_program_colours: false, background: None, ..keep };
+        let (mut t, mut r) = dressed(10, 2, &[over]);
+        t.feed(line);
+        let rows = r.paint(&mut t, DULL);
+        assert!(cell(&r, &rows, 0, 0).contains(&RED), "unless the rule colours over it");
+        assert!(!cell(&r, &rows, 0, 2).contains(&RED) && !cell(&r, &rows, 0, 4).contains(&RED));
+    }
+    #[test]
+    fn a_word_cut_by_the_edge_is_coloured_on_both_rows() {
+        let (mut t, mut r) = dressed(10, 4, &[red("e", "ERROR")]);
+        t.feed("漢字abERRORxy".as_bytes());
+        assert_eq!((t.row_text(0), t.row_text(1)), ("漢字abERRO".into(), "Rxy".into()));
+        let rows = r.paint(&mut t, DULL);
+        let on = |row, col| cell(&r, &rows, row, col).iter().any(|p| p[0] > 150 && p[1] < 60 && p[2] < 60);
+        assert!(!on(0, 5) && on(0, 6) && on(0, 9) && on(1, 0) && !on(1, 1));
+        // Two lines that only follow each other are not one.
+        let (mut t, mut r) = dressed(10, 4, &[red("e", "ERROR")]);
+        t.feed(b"ERR\r\nOR");
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&RED));
+        // Typing the rest of a word that wrapped colours the row it began on, too.
+        let (mut t, mut r) = dressed(10, 4, &[red("e", "ERROR")]);
+        t.feed(b"abcdefERRO");
+        r.paint(&mut t, DULL);
+        t.feed(b"R");
+        let rows = r.paint(&mut t, DULL);
+        assert!(cell(&r, &rows, 0, 6).contains(&RED) && cell(&r, &rows, 1, 0).contains(&RED));
+        // So does changing its end, when the same row is also drawn again for the cursor.
+        let (mut t, mut r) = dressed(10, 3, &[red("e", "ERROR")]);
+        t.feed(b"abcdefERROX\x1b[2;1H");
+        r.paint(&mut t, DULL);
+        t.feed(b"R\x1b[2;1H");
+        let rows = r.paint(&mut t, Overlay { cursor_on: true, ..DULL });
+        assert!(cell(&r, &rows, 0, 6).contains(&RED));
+        // And where the line stops going on, what was its next row is drawn without it.
+        let (mut t, mut r) = dressed(10, 3, &[red("e", "ERROR")]);
+        t.feed(b"abcdefERROR\x1b[1;10H");
+        r.paint(&mut t, DULL);
+        t.feed(b"\x1b[K");
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 6).contains(&RED) && !cell(&r, &rows, 1, 0).contains(&RED));
+    }
+    #[test]
+    fn highlighting_changes_nothing_but_the_drawing() {
+        let text = "ERROR 10.0.0.1 漢字 \x1b[31mred\x1b[0m warning é\r\nok";
+        let (mut plain, mut p) = setup(60, 4);
+        let (mut t, mut r) = dressed(60, 4, &built_in("log"));
+        for (t, r) in [(&mut plain, &mut p), (&mut t, &mut r)] {
+            t.feed(text.as_bytes());
+            r.paint(t, DULL);
+        }
+        // What is copied, kept, searched, and where the cursor is.
+        assert_eq!(t.all_text(), plain.all_text());
+        assert_eq!(t.cursor(), plain.cursor());
+        assert_eq!(t.search("warning", false, false).unwrap(), 1);
+        plain.select_all();
+        t.select_all();
+        assert!(t.selected_text().is_some());
+        assert_eq!(t.selected_text(), plain.selected_text());
+        // Selected and found text look like they do without highlighting's background.
+        let loud = Rule { background: Some(Colour::Rgb(1, 2, 250)), ..red("x", "ERROR") };
+        let (mut t, mut r) = dressed(60, 4, &[loud]);
+        t.feed(text.as_bytes());
+        t.select_all();
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&[1, 2, 250]));
+        t.select_clear();
+        t.search("ERROR", false, false).unwrap();
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&[1, 2, 250]));
+        // Full-screen programs draw for themselves.
+        t.search_clear();
+        t.feed(b"\x1b[?1049hERROR");
+        let rows = r.paint(&mut t, DULL);
+        assert!(!cell(&r, &rows, 0, 0).contains(&RED));
     }
 }

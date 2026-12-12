@@ -1,0 +1,18 @@
+On branch main
+Your branch is behind 'origin/main' by 3 commits.
+	modified:   src/lib.rs
+	deleted:    src/old.rs
+	new file:   src/new.rs
+diff --git a/src/lib.rs b/src/lib.rs
+index 1234567..89abcde 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -10,7 +10,7 @@ fn main() {
+     let a = 1;
+-    let b = 2;
++    let b = 3;
+commit 4f9d2c1b3a5e6f708192a3b4c5d6e7f8091a2b3c (HEAD -> main)
+* 383ed7d feat: add profiles
+CONFLICT (content): Merge conflict in src/lib.rs
+ ! [rejected]        main -> main (non-fast-forward)
+fatal: not a git repository

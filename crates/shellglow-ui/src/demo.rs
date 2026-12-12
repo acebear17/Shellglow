@@ -80,6 +80,11 @@ pub fn fill(ui: &Rc<Ui>) {
         "about" => ui.open_settings("about"),
         "terminal-settings" => ui.open_settings("Terminal"),
         "logs" => ui.open_settings("Logs"),
+        "highlighting" => ui.open_settings(crate::nav::HIGHLIGHTING),
+        "highlighting-rule" => {
+            ui.open_settings(crate::nav::HIGHLIGHTING);
+            ui.highlight_rule_pick(0);
+        }
         "update" => {
             ui.core.update_example();
             ui.update_show();

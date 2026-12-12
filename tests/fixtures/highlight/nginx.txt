@@ -1,0 +1,7 @@
+192.0.2.7 - - [11/Dec/2026:10:00:01 +0000] "GET /index.html HTTP/1.1" 200 5120 "-" "Mozilla/5.0"
+192.0.2.8 - - [11/Dec/2026:10:00:02 +0000] "POST /login HTTP/2.0" 404 153 "-" "curl/8.5.0"
+2001:db8::9 - ana [11/Dec/2026:10:00:03 +0000] "GET /api/v1/items HTTP/1.1" 502 157 "-" "curl/8.5.0"
+2026/12/11 10:00:03 [error] 31#31: *42 upstream timed out (110: Connection timed out) while reading response header from upstream, client: 192.0.2.7
+2026/12/11 10:00:04 [warn] 31#31: *43 an upstream response is buffered to a temporary file /var/cache/nginx/proxy_temp/1
+nginx: the configuration file /etc/nginx/nginx.conf syntax is ok
+nginx: [emerg] unknown directive "servr" in /etc/nginx/conf.d/site.conf:3

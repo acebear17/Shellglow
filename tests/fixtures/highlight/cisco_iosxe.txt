@@ -1,0 +1,9 @@
+Switch#   Role    Mac Address     Priority Version  State
+*1       Active   0011.2233.4400     15     V01     Ready
+ 2       Standby  0011.2233.4500     14     V01     Ready
+ 3       Member   0000.0000.0000     0      V01     Removed
+TwentyFiveGigE1/0/1    unassigned      YES unset  up                    up
+TenGigabitEthernet1/1/4 unassigned     YES unset  down                  down
+Dec 11 10:00:01.123: %PLATFORM-4-ELEMENT_WARNING: Switch 1 R0/0: smand: Used Memory value 91% exceeds warning level 88%
+Dec 11 10:02:00.000: %PM-4-ERR_DISABLE: bpduguard error detected on Te1/1/4, putting Te1/1/4 in err-disable state
+Cisco IOS XE Software, Version 17.09.04a

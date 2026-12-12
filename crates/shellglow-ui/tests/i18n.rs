@@ -14,6 +14,8 @@ const NAMES: &[&str] = &[
     "Whois",
     "Ctrl K",
     "JetBrains Mono",
+    // A specimen of how a highlighting rule looks.
+    "Aa",
     "…",
     "  …",
     "  ✓",

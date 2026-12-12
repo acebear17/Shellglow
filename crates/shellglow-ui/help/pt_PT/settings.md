@@ -72,7 +72,6 @@ O aspeto dos terminais e o comportamento de copiar e colar. Consulte também [Te
 - **Colagem delimitada**: marca o texto colado para que os programas que a entendem não o executem como se fosse escrito. Ligado por predefinição.
 - **Delimitadores de palavras**: os carateres que terminam uma palavra ao selecionar com duplo clique. Por predefinição: espaço, tabulação, parênteses, aspas, vírgula, ponto e vírgula e a barra vertical.
 - **Mostrar texto a negrito em cores vivas**: desligado por predefinição.
-- **Realçar palavras-chave**: dá cor a palavras como "error" e "warning", e a endereços. Ligado por predefinição.
 - **Acesso à área de transferência por programas remotos**: se os programas num terminal, ou num ecrã remoto, podem usar a sua área de transferência. **Desligado**, **Só copiar** (o predefinido) ou **Copiar e colar**.
 - **Ligações clicáveis**: torna clicáveis as ligações na saída. Ligado por predefinição.
 - **Marcar separadores com saída nova**: põe uma marca nos separadores em segundo plano com saída nova. Ligado por predefinição.
@@ -101,6 +100,48 @@ Os programas num terminal usam muitas teclas (o **Ctrl+A**, **Ctrl+R** ou **Alt+
 As teclas do **Assistente IA** (aceitar uma sugestão ou uma palavra, fechar uma observação) só atuam enquanto há uma sugestão ou observação. Quando a sua organização define teclas, as linhas dizem **Definido pela sua organização** e não podem ser alteradas; quando gere a lista inteira, a página di-lo.
 
 @index: atalhos de teclado; alterar atalho; mudar teclas; repor atalhos; remover atalho; teclas reservadas; conflito de teclas
+
+## Realce {#settings-highlighting}
+
+As palavras que os terminais colorem. Só muda o que vê: o que copia, procura ou grava fica exatamente como o programa o escreveu, e os programas de ecrã inteiro mantêm as suas cores. Consulte também [Terminais](#terminal).
+
+- **Realçar palavras-chave**: liga ou desliga o realce. Ligado por predefinição. Desligado, um servidor ou uma sessão com um perfil próprio continua a usá-lo: escolha aí **Nenhum** para não colorir nada.
+- **Perfil para os terminais**: o conjunto de regras que os terminais usam. Por predefinição, **Padrão**.
+
+Um perfil é uma lista de regras. O Shellglow traz perfis para shells, registos, SQL e muitos sistemas e ferramentas, como Cisco IOS, MikroTik RouterOS, Proxmox, Docker, Kubernetes e Terraform.
+
+#### Que perfil usa um terminal
+
+1. O escolhido para essa sessão: clique com o botão direito no terminal (Ctrl+botão direito enquanto **Colar com o botão direito** estiver ligado) e escolha **Realce…**. Dura até a sessão fechar.
+2. O escolhido para o servidor, no editor do servidor, em **Terminal**.
+3. O de **Perfil para os terminais**, enquanto **Realçar palavras-chave** estiver ligado.
+
+Se a sua organização definir o perfil, todos os terminais usam esse.
+
+#### Adaptar um perfil
+
+- **Perfil a ver ou alterar** mostra as regras de um perfil. As alterações são guardadas à medida que as faz, e os terminais abertos acompanham-nas.
+- **Novo** começa um perfil vazio; **Duplicar** parte do que está a ser mostrado.
+- Também pode alterar os perfis que vêm com o Shellglow. **Repor predefinições** traz de volta as regras originais.
+- **Eliminar** remove um perfil criado por si. Os terminais que o usavam passam à escolha seguinte da lista acima.
+
+#### Regras
+
+Quando duas regras correspondem ao mesmo texto, a de cima é que o colore: use as setas para mover uma regra. O interruptor desliga uma regra sem a perder. Clique no lápis para a alterar:
+
+- **Procurar**: o que encontrar. Uma **Expressão regular** descreve-o; **Texto exato** encontra os carateres tal como os escreve. Se a expressão não puder ser usada, o motivo aparece por baixo, e as outras regras continuam a funcionar.
+- **Grupo a colorir**: colore só essa parte de uma expressão regular. Em **user=(\w+)**, o grupo 1 é só o nome. Vazio, colore tudo.
+- **Só palavras inteiras** e **Distinguir maiúsculas** restringem o que é encontrado.
+- **Cor do texto** e **Fundo**: uma das dezasseis cores do esquema de cores do terminal, um número até 255, ou uma cor exata como #ff8800.
+- **Manter as cores dos programas**: o texto que um programa já coloriu fica como está.
+
+A **Pré-visualização** mostra as regras a funcionar, desenhadas como num terminal. Cole o seu próprio texto na caixa por cima para as experimentar.
+
+#### Partilhar perfis
+
+**Exportar** guarda num ficheiro o perfil mostrado. **Importar** lê um ficheiro e mostra o que contém antes de mudar seja o que for: onde já tiver um perfil com esse nome, escolha **Substituir**, **Manter ambos** ou **Ignorar**. Estes ficheiros só contêm regras, nunca algo que seja executado.
+
+@index: realce; realçar palavras-chave; perfis; regras; expressão regular; cores no terminal; importar perfis; exportar perfis
 
 ## Servidores {#settings-hosts}
 

@@ -72,7 +72,6 @@ L'apparence des terminaux et le comportement du copier-coller. Voir aussi [Termi
 - **Collage encadré (bracketed paste)** : marque le texte collé pour que les programmes qui le comprennent ne l'exécutent pas comme s'il avait été tapé. Activé par défaut.
 - **Délimiteurs de mots** : les caractères qui terminent un mot quand vous double-cliquez pour sélectionner. Par défaut : l'espace, la tabulation, les parenthèses et crochets, les guillemets, la virgule, le point-virgule et la barre verticale.
 - **Afficher le texte en gras en couleurs vives** : désactivé par défaut.
-- **Surligner les mots-clés** : colore des mots comme « error » et « warning », ainsi que les adresses. Activé par défaut.
 - **Accès au presse-papiers par les programmes distants** : si les programmes d'un terminal, ou d'un écran distant, peuvent utiliser votre presse-papiers. **Désactivé**, **Copie seulement** (par défaut) ou **Copier et coller**.
 - **Liens cliquables** : rend cliquables les liens de la sortie. Activé par défaut.
 - **Marquer les onglets avec une nouvelle sortie** : place une marque sur les onglets en arrière-plan qui ont une nouvelle sortie. Activé par défaut.
@@ -101,6 +100,48 @@ Les programmes d'un terminal utilisent eux-mêmes beaucoup de touches (**Ctrl+A*
 Les touches de l'**Assistant IA** (accepter une suggestion ou un mot, fermer une remarque) n'agissent que lorsqu'une suggestion ou une remarque est affichée. Quand votre organisation définit des touches, leurs lignes indiquent **Défini par votre organisation** et ne peuvent pas être modifiées ; quand elle gère toute la liste, la page le dit.
 
 @index: raccourcis clavier; modifier un raccourci; réattribuer des touches; réinitialiser les raccourcis; supprimer un raccourci; touches réservées; conflit de touches
+
+## Surlignage {#settings-highlighting}
+
+Les mots que les terminaux colorent. Seul l'affichage change : ce que vous copiez, cherchez ou enregistrez reste exactement tel que le programme l'a écrit, et les programmes en plein écran gardent leurs couleurs. Voir aussi [Terminaux](#terminal).
+
+- **Surligner les mots-clés** : active ou désactive le surlignage. Activé par défaut. Désactivé, un hôte ou une session qui a son propre profil l'utilise toujours : choisissez-y **Aucun** pour ne rien colorer.
+- **Profil des terminaux** : les règles que les terminaux utilisent. Par défaut, **Standard**.
+
+Un profil est une liste de règles. Shellglow en fournit pour les shells, les journaux, SQL et de nombreux systèmes et outils, comme Cisco IOS, MikroTik RouterOS, Proxmox, Docker, Kubernetes et Terraform.
+
+#### Quel profil utilise un terminal
+
+1. Celui choisi pour cette session : faites un clic droit dans le terminal (Ctrl+clic droit tant que **Coller avec le clic droit** est activé) et choisissez **Surlignage…**. Il dure jusqu'à la fermeture de la session.
+2. Celui choisi pour son hôte, dans l'éditeur de l'hôte, sous **Terminal**.
+3. Celui de **Profil des terminaux**, tant que **Surligner les mots-clés** est activé.
+
+Si votre organisation définit le profil, tous les terminaux utilisent celui-là.
+
+#### Adapter un profil
+
+- **Profil à voir ou à modifier** montre les règles d'un profil. Vos modifications sont gardées au fur et à mesure, et les terminaux ouverts les suivent.
+- **Nouveau** commence un profil vide ; **Dupliquer** part de celui qui est affiché.
+- Vous pouvez aussi modifier les profils fournis avec Shellglow. **Rétablir les valeurs par défaut** ramène leurs propres règles.
+- **Supprimer** retire un de vos profils. Les terminaux qui l'utilisaient passent au choix suivant de la liste ci-dessus.
+
+#### Règles
+
+Quand deux règles correspondent au même texte, celle du haut le colore : utilisez les flèches pour déplacer une règle. L'interrupteur désactive une règle sans la perdre. Cliquez sur le crayon pour la modifier :
+
+- **Rechercher** : ce qu'il faut trouver. Une **Expression régulière** le décrit ; **Texte exact** trouve les caractères tels que vous les saisissez. Si le motif ne peut pas être utilisé, la raison s'affiche dessous, et les autres règles continuent de fonctionner.
+- **Groupe à colorer** : ne colore que cette partie d'une expression régulière. Dans **user=(\w+)**, le groupe 1 est le nom seul. Vide, tout est coloré.
+- **Mots entiers seulement** et **Respecter la casse** restreignent ce qui est trouvé.
+- **Couleur du texte** et **Arrière-plan** : une des seize couleurs du jeu de couleurs du terminal, un nombre jusqu'à 255, ou une couleur exacte comme #ff8800.
+- **Garder les couleurs des programmes** : le texte qu'un programme a coloré lui-même reste tel quel.
+
+L'**Aperçu** montre les règles à l'œuvre, dessinées comme dans un terminal. Collez votre propre texte dans la zone au-dessus pour les essayer.
+
+#### Partager des profils
+
+**Exporter** enregistre le profil affiché dans un fichier. **Importer** en lit un et montre son contenu avant tout changement : là où vous avez déjà un profil de ce nom, choisissez **Remplacer**, **Garder les deux** ou **Ignorer**. Ces fichiers ne contiennent que des règles, jamais rien qui s'exécute.
+
+@index: surlignage; surligner les mots-clés; profils; règles; expression régulière; couleurs dans la sortie; importer des profils; exporter des profils
 
 ## Hôtes {#settings-hosts}
 

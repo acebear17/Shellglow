@@ -8,7 +8,7 @@ The toolbar above the terminal holds, from left to right: **Split right**, **Spl
 
 - **Ctrl+Shift+C** copies the selected text, and **Ctrl+Shift+V** or **Shift+Insert** pastes.
 - Select text with the mouse; double-click selects a word. A middle click pastes.
-- Right-click for a menu: **Copy**, **Paste**, **Select all**, **Find**, **Split right**, **Split down**, **Files on this host**, **Read only**, **Clear scrollback**, **Reset terminal** and **Save text to a file**.
+- Right-click for a menu: **Copy**, **Paste**, **Select all**, **Find**, **Split right**, **Split down**, **Files on this host**, **Highlighting…**, **Read only**, **Clear scrollback**, **Reset terminal** and **Save text to a file**.
 - **Shift+Page Up** and **Shift+Page Down** scroll back through earlier output. When you have scrolled up, **Back to now** appears in the toolbar and takes you to the bottom; typing does too.
 - **Ctrl+=** and **Ctrl+-** make the text bigger or smaller.
 - **Ctrl+Space** suggests commands you typed before.

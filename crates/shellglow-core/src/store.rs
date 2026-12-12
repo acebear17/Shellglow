@@ -27,7 +27,8 @@ macro_rules! item {
     )*};
 }
 item! { Host => "host", Group => "group", Identity => "identity", Key => "key", Snippet => "snippet",
-Forward => "forward", Macro => "macro", KnownHost => "known_host", crate::workspace::Workspace => "workspace", crate::workspace::Visit => "visit" }
+Forward => "forward", Macro => "macro", KnownHost => "known_host", crate::workspace::Workspace => "workspace", crate::workspace::Visit => "visit",
+crate::terminal::highlight::profiles::Profile => "highlight_profile" }
 
 /// One undoable step: how to put things back.
 struct Undo {
