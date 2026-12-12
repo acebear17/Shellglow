@@ -229,8 +229,9 @@ impl Ui {
                 agent: flag(o.agent_auth, "ssh.agent")
                     || (o.agent_auth.is_none() && set.text("ssh.agent") != "off"),
                 agent_forward: flag(o.agent_forwarding, "ssh.agent_forwarding"),
-                x11: flag(o.x11_forwarding, "ssh.x11_forwarding"),
-                // As the connection decides it, folders included.
+                // Both as the connection decides them, folders included: the choice of untrusted forwarding shows
+                // whenever X11 is forwarded, also when a folder is what turns it on.
+                x11: self.core.x11_forwarding(&h),
                 x11_untrusted: self.core.x11_untrusted(&h),
                 compression: flag(o.compression, "ssh.compression"),
                 legacy: flag(o.legacy_algorithms, "ssh.allow_legacy_algorithms"),
@@ -307,7 +308,7 @@ impl Ui {
         let agent_on = set.text("ssh.agent") != "off";
         o.agent_auth = if o.agent_auth.is_some() || f.agent != agent_on { Some(f.agent) } else { None };
         o.agent_forwarding = keep(f.agent_forward, o.agent_forwarding, "ssh.agent_forwarding");
-        o.x11_forwarding = keep(f.x11, o.x11_forwarding, "ssh.x11_forwarding");
+        o.x11_forwarding = self.core.x11_forwarding_to_save(&shown, f.x11);
         o.x11_untrusted = self.core.x11_untrusted_to_save(&shown, f.x11_untrusted);
         o.compression = keep(f.compression, o.compression, "ssh.compression");
         o.legacy_algorithms = keep(f.legacy, o.legacy_algorithms, "ssh.allow_legacy_algorithms");

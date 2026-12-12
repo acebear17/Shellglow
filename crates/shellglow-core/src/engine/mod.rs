@@ -811,6 +811,19 @@ impl Core {
         Ok(KeyMaterial { label: k.label, private, passphrase, certificate: k.certificate })
     }
 
+    /// Whether X11 is forwarded for this host, as a connection decides it: what an organisation decided, else the
+    /// host's own choice, else its folders', else the setting.
+    pub fn x11_forwarding(&self, h: &Host) -> bool {
+        self.decided(hosts::effective(h, &self.groups()).x11_forwarding, "ssh.x11_forwarding")
+    }
+
+    /// What to write down as the host's own choice when the form, which showed [`Self::x11_forwarding`] of
+    /// `shown`, is saved with `chosen`: nothing new when it wasn't touched, so a folder or the setting can still
+    /// decide.
+    pub fn x11_forwarding_to_save(&self, shown: &Host, chosen: bool) -> Option<bool> {
+        if chosen == self.x11_forwarding(shown) { shown.options.x11_forwarding } else { Some(chosen) }
+    }
+
     /// Whether this host's X11 programs are untrusted, as a connection decides it: a host or an organisation that
     /// asks for it wins, otherwise what its folders and the setting say.
     pub fn x11_untrusted(&self, h: &Host) -> bool {

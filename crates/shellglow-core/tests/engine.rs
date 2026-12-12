@@ -617,3 +617,30 @@ async fn the_x11_mode_shown_and_saved_is_the_one_the_connection_uses() {
     assert_eq!(w.core.x11_untrusted_to_save(&h, true), Some(true));
     assert_eq!(w.core.x11_untrusted_to_save(&h, false), Some(false));
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn x11_forwarding_a_folder_turns_on_is_shown_and_saved_as_the_folder_s() {
+    use shellglow_core::model::Group;
+    let w = world().await;
+    // The setting says no; the host's folder says yes, and the host itself says nothing.
+    let g = w
+        .core
+        .save_group(Group {
+            name: "lab".into(),
+            options: Options { x11_forwarding: Some(true), ..Options::default() },
+            ..Group::default()
+        })
+        .unwrap();
+    let mut h = w.core.host(&w.host).unwrap();
+    h.group = Some(g.clone());
+    assert!(w.core.target(&h, 0).await.unwrap().x11);
+    // The form shows what the connection does, so the choice of untrusted forwarding is offered with it.
+    assert!(w.core.x11_forwarding(&h), "the folder decides what is shown");
+    // Untouched, nothing is written down: the folder still decides. Changed, the host's own choice is.
+    assert_eq!(w.core.x11_forwarding_to_save(&h, true), None);
+    assert_eq!(w.core.x11_forwarding_to_save(&h, false), Some(false));
+    h.options.x11_forwarding = Some(false);
+    assert!(!w.core.x11_forwarding(&h));
+    assert_eq!(w.core.x11_forwarding_to_save(&h, false), Some(false));
+    assert_eq!(w.core.x11_forwarding_to_save(&h, true), Some(true));
+}
