@@ -18,6 +18,7 @@ use crate::provider::{
 use crate::selection::Selection;
 use crate::text::Text;
 use std::sync::Arc;
+use zeroize::Zeroize;
 
 /// Why a document can't be changed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -126,6 +127,28 @@ pub struct SaveJob {
     expected: Option<VersionToken>,
     state: u64,
     format: Format,
+    /// Wipe the bytes when the save is over.
+    sensitive: bool,
+}
+
+impl Drop for SaveJob {
+    fn drop(&mut self) {
+        wipe(&mut self.bytes, self.sensitive);
+    }
+}
+
+/// Wipes a buffer that held a sensitive document, before its memory is let go.
+fn wipe(buffer: &mut impl Zeroize, sensitive: bool) {
+    if sensitive {
+        buffer.zeroize();
+    }
+}
+
+/// The text just read, wiping the buffer it came in if it is sensitive.
+fn taken_in(mut text: String, sensitive: bool) -> Text {
+    let t = Text::from(text.as_str());
+    wipe(&mut text, sensitive);
+    t
 }
 
 impl SaveJob {
@@ -141,6 +164,13 @@ pub struct SaveAsJob {
     location: String,
     state: u64,
     format: Format,
+    sensitive: bool,
+}
+
+impl Drop for SaveAsJob {
+    fn drop(&mut self) {
+        wipe(&mut self.bytes, self.sensitive);
+    }
 }
 
 /// Where a document now is.
@@ -257,7 +287,19 @@ impl Document {
     pub fn from_loaded(
         provider: Arc<dyn DocumentProvider>,
         meta: Metadata,
-        loaded: Loaded,
+        mut loaded: Loaded,
+        options: &OpenOptions,
+    ) -> Result<Self, OpenError> {
+        let sensitive = meta.sensitivity == Sensitivity::Sensitive;
+        let document = Self::read(provider, meta, &loaded, options);
+        wipe(&mut loaded.bytes, sensitive);
+        document
+    }
+
+    fn read(
+        provider: Arc<dyn DocumentProvider>,
+        meta: Metadata,
+        loaded: &Loaded,
         options: &OpenOptions,
     ) -> Result<Self, OpenError> {
         let size = loaded.bytes.len() as u64;
@@ -284,7 +326,7 @@ impl Document {
                 return Err(OpenError::Decode { error, preview: Box::new(preview) });
             }
         };
-        let text = Text::from(decoded.text);
+        let text = taken_in(decoded.text, meta.sensitivity == Sensitivity::Sensitive);
         let endings = LineEndings::count(&text);
         let line_ending = endings.dominant(LineEnding::native());
         let mut history = History::new(options.history);
@@ -314,7 +356,7 @@ impl Document {
             read_only,
             mode,
             provider: Some(provider),
-            token: loaded.version,
+            token: loaded.version.clone(),
             name: meta.name,
             location: Some(meta.location),
             sensitivity: meta.sensitivity,
@@ -503,10 +545,13 @@ impl Document {
     /// Reads the stored bytes again in another encoding, dropping unsaved changes (after the person agreed).
     pub fn reopen_with_encoding(&mut self, encoding: Encoding) -> Result<(), OpenError> {
         let provider = self.provider.clone().ok_or(OpenError::Provider(ProviderError::Unsupported))?;
-        let loaded = provider.load()?;
-        let decoded = encoding::decode(&loaded.bytes, Some(encoding))
+        let mut loaded = provider.load()?;
+        let len = loaded.bytes.len() as u64;
+        let decoded = encoding::decode(&loaded.bytes, Some(encoding));
+        wipe(&mut loaded.bytes, self.sensitivity == Sensitivity::Sensitive);
+        let decoded = decoded
             .map_err(|error| OpenError::Decode { error, preview: Box::new(Document::untitled("")) })?;
-        self.replace_from_storage(decoded.text, loaded.version, loaded.bytes.len() as u64);
+        self.replace_from_storage(decoded.text, loaded.version, len);
         self.format = decoded.format;
         self.saved_format = decoded.format;
         if self.read_only == Some(ReadOnlyReason::DecodePreview) {
@@ -547,7 +592,8 @@ impl Document {
         }
         let bytes = self.encode()?;
         let expected = if overwrite { None } else { self.token.clone() };
-        Ok(SaveJob { bytes, provider, expected, state: self.state(), format: self.format })
+        let sensitive = self.sensitivity == Sensitivity::Sensitive;
+        Ok(SaveJob { bytes, provider, expected, state: self.state(), format: self.format, sensitive })
     }
 
     /// Takes the result of a save job run elsewhere. Edits made while it ran stay unsaved.
@@ -597,6 +643,7 @@ impl Document {
             location: location.into(),
             state: self.state(),
             format: self.format,
+            sensitive: self.sensitivity == Sensitivity::Sensitive,
         })
     }
 
@@ -651,11 +698,15 @@ impl Document {
     }
 
     /// Takes freshly loaded bytes as the document's text (the second half of a reload run on a worker thread).
-    pub fn reload_from(&mut self, loaded: Loaded) -> Result<(), OpenError> {
-        let decoded = encoding::decode(&loaded.bytes, Some(self.format.encoding)).map_err(|error| {
-            OpenError::Decode { error, preview: Box::new(Document::untitled(self.name.clone())) }
+    pub fn reload_from(&mut self, mut loaded: Loaded) -> Result<(), OpenError> {
+        let len = loaded.bytes.len() as u64;
+        let decoded = encoding::decode(&loaded.bytes, Some(self.format.encoding));
+        wipe(&mut loaded.bytes, self.sensitivity == Sensitivity::Sensitive);
+        let decoded = decoded.map_err(|error| OpenError::Decode {
+            error,
+            preview: Box::new(Document::untitled(self.name.clone())),
         })?;
-        self.replace_from_storage(decoded.text, loaded.version, loaded.bytes.len() as u64);
+        self.replace_from_storage(decoded.text, loaded.version, len);
         self.format = decoded.format;
         self.saved_format = decoded.format;
         Ok(())
@@ -667,7 +718,7 @@ impl Document {
     }
 
     fn replace_from_storage(&mut self, text: String, token: Option<VersionToken>, len: u64) {
-        self.text = Text::from(text);
+        self.text = taken_in(text, self.sensitivity == Sensitivity::Sensitive);
         let endings = LineEndings::count(&self.text);
         self.line_ending = endings.dominant(self.line_ending);
         self.read_mixed = endings.mixed();
@@ -735,13 +786,12 @@ impl Document {
         if self.is_dirty() && self.read_only.is_none() { CloseCheck::Unsaved } else { CloseCheck::Clean }
     }
 
-    /// Empties the document and wipes the text its undo history held. Ropes don't promise to wipe freed memory,
-    /// so this is a best effort; providers of secrets should also keep documents short-lived.
+    /// Empties the document and wipes the text its undo history held. The text itself is let go but not wiped:
+    /// the rope that holds it gives no way to overwrite its memory. The buffers a sensitive document is read
+    /// from and written out of are wiped as soon as they have been used.
     pub fn clear_sensitive(&mut self) {
         self.history.clear();
-        let mut wiped = self.text.to_string();
         self.text = Text::new();
-        zeroize::Zeroize::zeroize(&mut wiped);
         self.version += 1;
     }
 }

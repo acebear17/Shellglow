@@ -53,13 +53,36 @@ pub fn atomic_write(
     bytes: &[u8],
     before_replace: impl FnOnce() -> io::Result<()>,
 ) -> io::Result<()> {
+    swap_in(path, bytes, false, before_replace)
+}
+
+/// As [`atomic_write`], for a file only its owner may read (on Unix; on Windows a new file takes the folder's
+/// access list, and the folder is the caller's to choose).
+pub fn atomic_write_private(path: &Path, bytes: &[u8]) -> io::Result<()> {
+    swap_in(path, bytes, true, || Ok(()))
+}
+
+fn swap_in(
+    path: &Path,
+    bytes: &[u8],
+    private: bool,
+    before_replace: impl FnOnce() -> io::Result<()>,
+) -> io::Result<()> {
+    let old = fs::metadata(path).ok();
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    // The new text must never be open to more people than the old file is, not even while it is being written.
+    #[cfg(unix)]
+    if private || old.is_some() {
+        std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    }
     let dir = path.parent().filter(|p| !p.as_os_str().is_empty()).unwrap_or(Path::new("."));
     let name =
         path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "document".into());
     let mut tmp = None;
     for n in 0..100u32 {
         let candidate = dir.join(format!(".{name}.{}-{n}.shellglow-save", std::process::id()));
-        match OpenOptions::new().write(true).create_new(true).open(&candidate) {
+        match options.open(&candidate) {
             Ok(f) => {
                 tmp = Some((candidate, f));
                 break;
@@ -74,7 +97,7 @@ pub fn atomic_write(
     let result = (|| {
         file.write_all(bytes)?;
         file.sync_all()?;
-        if let Ok(meta) = fs::metadata(path) {
+        if let Some(meta) = old.filter(|_| !private) {
             fs::set_permissions(&tmp_path, meta.permissions())?;
         }
         drop(file);
@@ -192,6 +215,25 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
         fs::create_dir_all(&d).expect("temp dir");
         d
+    }
+
+    /// Nobody else may read the new text while it waits beside the old, nor after.
+    #[cfg(unix)]
+    #[test]
+    fn a_private_file_is_private_all_along() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("shellglow-private-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&d);
+        fs::create_dir_all(&d).expect("folder");
+        let mode = |p: &Path| fs::metadata(p).expect("there").permissions().mode() & 0o777;
+        let p = d.join("key");
+        fs::write(&p, b"old").expect("write");
+        fs::set_permissions(&p, fs::Permissions::from_mode(0o640)).expect("chmod");
+        atomic_write(&p, b"new", || Ok(())).expect("save");
+        assert_eq!(mode(&p), 0o640, "the file keeps its own");
+        atomic_write_private(&d.join("copy"), b"text").expect("save");
+        assert_eq!(mode(&d.join("copy")), 0o600);
+        let _ = fs::remove_dir_all(&d);
     }
 
     #[test]

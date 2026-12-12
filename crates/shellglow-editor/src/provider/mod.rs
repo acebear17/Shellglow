@@ -11,7 +11,7 @@
 mod local;
 mod memory;
 
-pub use local::{LocalFileProvider, atomic_write};
+pub use local::{LocalFileProvider, atomic_write, atomic_write_private};
 pub use memory::{MemoryProvider, MockRemoteProvider, ReadOnlyProvider, RemoteFault};
 
 use std::sync::Arc;

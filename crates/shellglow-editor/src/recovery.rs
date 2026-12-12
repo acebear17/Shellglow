@@ -11,7 +11,7 @@
 
 use crate::document::Snapshot;
 use crate::encoding::{Encoding, Format};
-use crate::provider::{Sensitivity, atomic_write};
+use crate::provider::{Sensitivity, atomic_write_private};
 use serde::{Deserialize, Serialize};
 use std::io;
 use std::path::{Path, PathBuf};
@@ -94,14 +94,7 @@ impl RecoveryStore {
             out.extend_from_slice(chunk.as_bytes());
         }
         let path = self.path_for(key);
-        #[cfg(unix)]
-        let existed = path.exists();
-        atomic_write(&path, &out, || Ok(()))?;
-        #[cfg(unix)]
-        if !existed {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o600))?;
-        }
+        atomic_write_private(&path, &out)?;
         Ok(())
     }
 
