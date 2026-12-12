@@ -18,6 +18,10 @@ pub struct LanguageRules {
     pub quotes: Vec<char>,
     /// A comment starts the line or follows a space (`#` in shells).
     pub comment_needs_space: bool,
+    /// `'` starts a character only when one follows and it is closed; otherwise it is a lifetime (Rust).
+    pub lifetimes: bool,
+    /// `[[...]]` and `[=[...]=]` are strings (Lua).
+    pub long_brackets: bool,
 }
 
 impl Default for LanguageRules {
@@ -31,6 +35,8 @@ impl Default for LanguageRules {
             dedent_words: vec!["}".into(), ")".into(), "]".into()],
             quotes: vec!['"', '\''],
             comment_needs_space: false,
+            lifetimes: false,
+            long_brackets: false,
         }
     }
 }
@@ -47,8 +53,18 @@ impl From<&crate::syntax::Language> for LanguageRules {
             dedent_words: all(l.dedent_words),
             quotes: l.lexical.strings.iter().filter_map(|s| s.open.parse().ok()).collect(),
             comment_needs_space: l.lexical.comment_needs_space,
+            lifetimes: l.lexical.lifetimes,
+            long_brackets: l.id == "lua",
         }
     }
+}
+
+/// What follows `[[` or `[=[` at the start of `s`, and what closes it.
+pub(crate) fn long_bracket(s: &str) -> Option<(&str, String)> {
+    let rest = s.strip_prefix('[')?;
+    let text = rest.trim_start_matches('=');
+    let level = rest.len() - text.len();
+    Some((text.strip_prefix('[')?, format!("]{}]", "=".repeat(level))))
 }
 
 impl LanguageRules {
@@ -87,6 +103,21 @@ impl LanguageRules {
             let rest = line.get(i..)?;
             if rest.starts_with(sign) && (!self.comment_needs_space || before.is_whitespace()) {
                 return Some(i);
+            }
+            if self.long_brackets
+                && let Some((body, close)) = long_bracket(rest)
+            {
+                // One that isn't closed goes on past the line: nothing after it is a comment.
+                let end = body.find(&close)?;
+                past = line.len() - body.len() + end + close.len();
+                continue;
+            }
+            if c == '\'' && self.lifetimes {
+                let mut after = rest.chars().skip(1);
+                let one = after.next().is_some_and(|x| x != '\\') && after.next() == Some('\'');
+                if !one && !rest.starts_with("'\\") {
+                    continue;
+                }
             }
             if self.quotes.contains(&c) {
                 // One that isn't closed is an apostrophe.
@@ -135,6 +166,21 @@ impl LanguageRules {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn strings_and_lifetimes_do_not_hide_what_a_line_asks() {
+        let lua = LanguageRules::from(&crate::syntax::languages::LUA);
+        assert!(lua.indents_after("f([[ -- ]], function()") == lua.indents_after("f(x, function()"));
+        assert!(lua.indents_after("if x == [=[ -- ]] ]=] then"));
+        assert!(lua.indents_after("if t[a[1]] then -- why"));
+        assert!(!lua.indents_after("x = 1 --[[ then"));
+        let rust = LanguageRules::from(&crate::syntax::languages::RUST);
+        for line in ["impl Foo<'a> { // don't", "if c == '/' { // it's", r"if c == '\'' { // it's", "{ // 'a"]
+        {
+            assert!(rust.indents_after(line), "{line}");
+        }
+        assert!(!rust.indents_after("let a: &'a str; // isn't {"));
+    }
 
     #[test]
     fn a_comment_sign_in_quotes_is_text() {

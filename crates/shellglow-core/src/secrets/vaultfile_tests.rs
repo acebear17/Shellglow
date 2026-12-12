@@ -1472,7 +1472,11 @@ fn a_start_file_from_before_the_pin_changed_opens_nothing() {
 }
 
 /// Holds the vault's lock file so a write waits, locks meanwhile, and lets the write go on.
-fn lock_during(v: &Arc<VaultFile>, w: &World, change: impl FnOnce(&VaultFile) -> Result<()> + Send + 'static) {
+fn lock_during(
+    v: &Arc<VaultFile>,
+    w: &World,
+    change: impl FnOnce(&VaultFile) -> Result<()> + Send + 'static,
+) {
     let probe = std::fs::OpenOptions::new().write(true).open(w.folder.join(LOCK)).unwrap();
     probe.lock().unwrap();
     let copy = v.clone();
