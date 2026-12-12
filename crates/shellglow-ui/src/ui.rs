@@ -347,8 +347,10 @@ pub struct PaletteItem {
 const KEPT: &str = "kept:";
 /// Whether the toast with this action stays until it is closed, rather than going by itself after a while.
 fn stays(action: &str) -> bool {
-    action.starts_with(KEPT)
+    action.starts_with(KEPT) || action.starts_with(WHILE)
 }
+/// How the action of a toast starts that is shown for as long as something is so; what it is about follows.
+const WHILE: &str = "while:";
 pub fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(v))
 }
@@ -814,6 +816,19 @@ impl Ui {
         self.state.borrow_mut().kept_folders.insert(n, folder);
     }
 
+    /// Shows a warning for as long as `on`: once, however often it is said, and gone when it no longer holds.
+    fn warn_while(&self, about: &str, words: &str, on: bool) {
+        let id = format!("{WHILE}{about}");
+        let shown = self.state.borrow().toasts.iter().find(|t| t.4 == id).map(|t| t.0);
+        match (on, shown) {
+            (true, None) => {
+                self.toast_with(&self.say(words, "", ""), 1, "", &id);
+            }
+            (false, Some(n)) => self.close_toast(n),
+            _ => {}
+        }
+    }
+
     /// Begin a run of some kind of work; older ones don't count any more.
     pub fn begin_run(&self, kind: &'static str) -> u32 {
         let mut runs = self.runs.borrow_mut();
@@ -885,9 +900,10 @@ impl Ui {
     pub fn toast_error(&self, e: &Error) {
         self.toast(&self.explain(e), 2);
     }
-    pub fn toast_undo(&self, text: &str) {
-        // Its own change, whatever else is changed before the button is pressed.
-        let Some(n) = self.core.store.newest_change() else { return self.toast(text, 0) };
+    /// Says what was done, with a button to undo it. `change` is the number the change itself returned: another
+    /// may have been saved by the time this is shown. Without one there is nothing to undo.
+    pub fn toast_undo(&self, text: &str, change: Option<u64>) {
+        let Some(n) = change else { return self.toast(text, 0) };
         self.toast_with(text, 0, &self.say("undo", "", ""), &format!("undo:{n}"));
     }
     pub fn toast_with(&self, text: &str, kind: i32, action: &str, id: &str) -> i32 {
@@ -1412,14 +1428,14 @@ impl Ui {
         h.group = to;
         let name = h.label.clone();
         // The organisation's hosts and groups are refused here, as everywhere (ADR 0004 M4).
-        match self.core.save_host(h) {
-            Ok(_) => {
+        match self.core.save_host_undoable(h) {
+            Ok((_, change)) => {
                 let said = if place.is_empty() {
                     self.say("moved-out", &name, "")
                 } else {
                     self.say("moved-in", &name, &place)
                 };
-                self.toast_undo(&said);
+                self.toast_undo(&said, change);
                 self.refresh_hosts();
             }
             Err(e) => self.toast_error(&e),
@@ -1798,6 +1814,8 @@ impl Ui {
             Event::Toast(Toast::Warning(t)) => self.toast(&t, 1),
             Event::Toast(Toast::LeftBehind { partial, at }) => self.left_behind(partial, &at),
             Event::Toast(Toast::Error(t)) => self.toast(&t, 2),
+            Event::StopsUnsaved(on) => self.warn_while("stops", "stops-unsaved", on),
+            Event::TransfersUnsaved(on) => self.warn_while("transfers", "transfers-unsaved", on),
             Event::Locked => {
                 // What the password managers listed goes with the lock.
                 self.forget_form_logins();
@@ -2417,9 +2435,9 @@ impl Ui {
     pub fn remove_host(&self, id: &str) {
         let name = self.core.host(id).map(|h| h.label).unwrap_or_default();
         match self.core.remove_hosts(&[id.to_string()]) {
-            Ok(()) => {
+            Ok(change) => {
                 self.close_sheet();
-                self.toast_undo(&self.say("removed", &name, ""));
+                self.toast_undo(&self.say("removed", &name, ""), change);
             }
             Err(e) => self.toast_error(&e),
         }

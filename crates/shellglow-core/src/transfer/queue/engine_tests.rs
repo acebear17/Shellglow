@@ -518,7 +518,7 @@ async fn interrupted(f: &Fixture, dir: &TempDir, options: JobOptions) -> JobId {
     f.a.set_delay(Duration::from_millis(30));
     let id = f.add("/f", ConflictPolicy::Ask, options);
     until(&f.queue, id, |s| s.bytes > 600_000).await;
-    f.queue.inner.store.get().unwrap().flush();
+    f.queue.inner.store.get().unwrap().flush().unwrap();
     std::fs::create_dir_all(dir.0.join("crash")).unwrap();
     for name in ["transfers.db", "transfers.db-wal"] {
         let live = dir.0.join("live").join(name);

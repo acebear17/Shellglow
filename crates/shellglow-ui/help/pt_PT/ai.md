@@ -138,6 +138,8 @@ Para parar o acesso de IA de imediato, prima **Parar tudo já** no topo da pági
 
 Isto para todos os pedidos em curso, recusa todos os novos e desliga o acesso de IA. As suas regras e os programas ligados mantêm-se. O acesso de IA fica desligado até premir **Ligar** de novo.
 
+Se o Shellglow não conseguir guardar que a utilização de IA está desligada, por exemplo porque o disco está cheio, ela fica desligada na mesma e um aviso permanece no ecrã. O Shellglow continua a tentar guardar. Se fechar o Shellglow antes disso, a utilização de IA pode voltar a estar ligada no próximo arranque.
+
 **Desligar** no topo da página também desliga o acesso de IA, sem a paragem de emergência. Bloquear o Shellglow também recusa todos os pedidos de IA, até desbloquear.
 
 @index: interruptor de emergência; Parar tudo já; Parar o acesso de IA; desligar o acesso de IA; paragem de emergência

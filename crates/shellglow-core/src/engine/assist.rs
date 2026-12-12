@@ -290,7 +290,8 @@ impl Core {
     /// The kill switch: every request stops, the apps end, and Assist stays off (ADR 0032 §1).
     pub(crate) fn assist_kill(&self) {
         self.assist.live.store(false, Ordering::Release);
-        let _ = self.settings.set("ai_assist.enabled", Value::Bool(false));
+        // Refused only where policy has it off already.
+        let _ = self.stay_off("ai_assist.enabled");
         self.assist_stop_apps();
         self.assist_control("enabled", "false (kill switch)".into());
         self.assist_refresh();

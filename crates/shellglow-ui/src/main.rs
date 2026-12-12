@@ -360,6 +360,13 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
         let _ = tokio::time::timeout(Duration::from_secs(2), core.shut_down()).await;
     });
     core.transfers.close();
+    // No window is left to say it in, and nothing tries again after this.
+    if core.transfers.unsaved().is_some() {
+        notice::last(&ui.say("transfers-lost", "", ""));
+    }
+    if core.stops_unsaved() {
+        notice::last(&ui.say("stops-lost", "", ""));
+    }
     Ui::end();
     rt.shutdown_timeout(Duration::from_millis(300));
     Ok(())
@@ -978,7 +985,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_workspace_open => |ui, id| ui.workspace_open(&id);
         on_workspace_remove => |ui, id| {
             match ui.core.store.remove::<shellglow_core::workspace::Workspace>(&[id.to_string()], "Removed a workspace") {
-                Ok(()) => ui.toast_undo(&ui.say("removed", "", "")),
+                Ok(change) => ui.toast_undo(&ui.say("removed", "", ""), change),
                 Err(e) => ui.toast_error(&e),
             }
             ui.refresh_workspaces()

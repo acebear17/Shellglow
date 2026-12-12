@@ -255,8 +255,8 @@ impl Ui {
         let name = self.core.store.get::<Forward>(id).ok().flatten().map(|f| f.label).unwrap_or_default();
         let (core, owned) = (self.core.clone(), id.to_string());
         self.core.runtime.spawn(async move { core.stop_forward(&owned).await });
-        if self.core.store.remove::<Forward>(&[id.to_string()], "Removed a rule").is_ok() {
-            self.toast_undo(&self.say("removed", &name, ""));
+        if let Ok(change) = self.core.store.remove::<Forward>(&[id.to_string()], "Removed a rule") {
+            self.toast_undo(&self.say("removed", &name, ""), change);
         }
         self.refresh_forwards();
     }
@@ -330,8 +330,8 @@ impl Ui {
     }
     pub fn snippet_remove(&self, id: &str) {
         let name = self.core.store.get::<Snippet>(id).ok().flatten().map(|s| s.label).unwrap_or_default();
-        if self.core.store.remove::<Snippet>(&[id.to_string()], "Removed a snippet").is_ok() {
-            self.toast_undo(&self.say("removed", &name, ""));
+        if let Ok(change) = self.core.store.remove::<Snippet>(&[id.to_string()], "Removed a snippet") {
+            self.toast_undo(&self.say("removed", &name, ""), change);
         }
         self.refresh_snippets();
     }
@@ -439,8 +439,8 @@ impl Ui {
     }
     pub fn macro_remove(&self, id: &str) {
         let name = self.core.store.get::<Macro>(id).ok().flatten().map(|m| m.label).unwrap_or_default();
-        if self.core.store.remove::<Macro>(&[id.to_string()], "Removed a macro").is_ok() {
-            self.toast_undo(&self.say("removed", &name, ""));
+        if let Ok(change) = self.core.store.remove::<Macro>(&[id.to_string()], "Removed a macro") {
+            self.toast_undo(&self.say("removed", &name, ""), change);
         }
         self.refresh_snippets();
     }
@@ -592,8 +592,8 @@ impl Ui {
     pub fn key_remove(&self, id: &str) {
         if let Ok(Some(k)) = self.core.store.get::<Key>(id) {
             // The secret itself stays in the vault, so the removal can be undone.
-            if self.core.store.remove::<Key>(&[id.to_string()], "Removed a key").is_ok() {
-                self.toast_undo(&self.say("removed", &k.label, ""));
+            if let Ok(change) = self.core.store.remove::<Key>(&[id.to_string()], "Removed a key") {
+                self.toast_undo(&self.say("removed", &k.label, ""), change);
             }
         }
         self.refresh_keys();
@@ -625,7 +625,7 @@ impl Ui {
             _ => self.core.store.remove::<KnownHost>(&ids, "Forgot a server"),
         };
         match r {
-            Ok(()) => self.toast_undo(&self.say("removed", "", "")),
+            Ok(change) => self.toast_undo(&self.say("removed", "", ""), change),
             Err(e) => self.toast_error(&e),
         }
         self.refresh_keys();
@@ -3240,9 +3240,9 @@ impl Ui {
             return;
         }
         match self.core.add_import(found) {
-            Ok(r) => {
+            Ok((r, change)) => {
                 let text = self.say("imported", &r.added.len().to_string(), &r.updated.len().to_string());
-                self.toast_undo(&text);
+                self.toast_undo(&text, change);
                 self.refresh_hosts();
             }
             Err(e) => self.toast_error(&e),

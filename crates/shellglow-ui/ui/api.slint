@@ -1305,6 +1305,10 @@ export global Words {
         if (id == "not-answering") { return @tr("{} isn't answering: too many requests are still waiting for an answer", a); }
         if (id == "left-beside") { return @tr("Something else took the name of a download an AI program cancelled, and couldn't be moved back to it. It was kept, and is at {}", a); }
         if (id == "left-partial") { return @tr("A download an AI program started didn't finish, and what it had fetched couldn't be removed. It is at {}", a); }
+        if (id == "stops-unsaved") { return @tr("AI use is stopped, but that couldn't be saved. Shellglow keeps trying. If you close it before then, AI use may be on again the next time it starts."); }
+        if (id == "stops-lost") { return @tr("AI use was stopped, but that couldn't be saved. It may be on again the next time Shellglow starts."); }
+        if (id == "transfers-unsaved") { return @tr("Changes to the transfer list can't be saved. Shellglow keeps trying. If you close it before then, the list may be out of date the next time it starts."); }
+        if (id == "transfers-lost") { return @tr("The last changes to the transfer list couldn't be saved. The list may be out of date the next time Shellglow starts."); }
         if (id == "fail-denied") { return @tr("Not allowed. {}", a); }
         if (id == "fail") { return @tr("That didn't work. {}", a); }
         if (id == "update-restart") { return @tr("Shellglow was updated. Restart Windows to finish replacing the files that were in use."); }
