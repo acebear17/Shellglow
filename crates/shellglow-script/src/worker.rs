@@ -55,9 +55,21 @@ enum ToWorker {
 #[derive(Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 enum FromWorker {
-    Call { id: u64, request: Request },
-    Event { event: VmEvent },
-    Done { outcome: VmOutcome, usage: VmUsage },
+    Call {
+        id: u64,
+        request: Request,
+    },
+    /// Nobody waits for that call any more: what hasn't been done of it isn't to be.
+    Drop {
+        id: u64,
+    },
+    Event {
+        event: VmEvent,
+    },
+    Done {
+        outcome: VmOutcome,
+        usage: VmUsage,
+    },
 }
 
 fn frame<T: Serialize>(m: &T) -> std::io::Result<Vec<u8>> {
@@ -145,7 +157,8 @@ pub async fn run(
     });
     let _ = to_worker.send(ToWorker::Start { job: Box::new(job) }).await;
 
-    let mut calls = tokio::task::JoinSet::new();
+    let mut calls: tokio::task::JoinSet<u64> = tokio::task::JoinSet::new();
+    let mut open: HashMap<u64, tokio::task::AbortHandle> = HashMap::new();
     let deadline = tokio::time::sleep(limit);
     tokio::pin!(deadline);
     let mut kill_at: Option<tokio::time::Instant> = None;
@@ -158,15 +171,28 @@ pub async fn run(
         };
         tokio::select! {
             m = incoming.recv() => match m {
+                // Stopped, it begins nothing more, whatever the worker still asks for.
+                Some(FromWorker::Call { .. }) if control.is_stopped() => {}
                 Some(FromWorker::Call { id, request }) => {
-                    if calls.len() >= MAX_WAITING {
+                    // A second call under an open id isn't anything our worker does.
+                    if calls.len() >= MAX_WAITING || open.contains_key(&id) {
                         break None;
                     }
-                    let (b, reply) = (broker.clone(), to_worker.clone());
-                    calls.spawn(async move {
-                        let result = b.handle(request).await;
+                    let (b, reply, c) = (broker.clone(), to_worker.clone(), control.clone());
+                    let task = calls.spawn(async move {
+                        let result = match c.reason() {
+                            Some(why) => Err(why),
+                            None => b.handle(request).await,
+                        };
                         let _ = reply.send(ToWorker::Reply { id, result }).await;
+                        id
                     });
+                    open.insert(id, task);
+                }
+                Some(FromWorker::Drop { id }) => {
+                    if let Some(task) = open.remove(&id) {
+                        task.abort();
+                    }
                 }
                 Some(FromWorker::Event { event }) => broker.event(event),
                 Some(FromWorker::Done { outcome, usage }) => {
@@ -177,7 +203,11 @@ pub async fn run(
                 }
                 None => break None,
             },
-            Some(_) = calls.join_next() => {}
+            Some(ended) = calls.join_next() => {
+                if let Ok(id) = ended {
+                    open.remove(&id);
+                }
+            }
             () = control.stopped(), if kill_at.is_none() => {
                 // Work in hand stops now; the worker gets a moment to say how it ended.
                 calls.abort_all();
@@ -192,11 +222,12 @@ pub async fn run(
             () = give_up => break None,
         }
     };
-    calls.shutdown().await;
+    // First of all: told to die, it does nothing more, whatever is still being waited for here. A busy system
+    // may take seconds to clear it away: nobody waits for that.
+    let _ = child.start_kill();
     writer.abort();
     reader.abort();
-    // Told to die, it does nothing more. A busy system may take seconds to clear it away: nobody waits for that.
-    let _ = child.start_kill();
+    let _ = tokio::time::timeout(GRACE, calls.shutdown()).await;
     tokio::spawn(async move {
         let _ = child.wait().await;
     });
@@ -232,19 +263,35 @@ struct PipeBroker {
     waiting: Waiting,
 }
 
+/// One call that waits for its answer. Given up before that, the app is told.
+struct Call {
+    id: u64,
+    waiting: Waiting,
+    answer: oneshot::Receiver<Result<Value, ScriptError>>,
+}
+
+impl Drop for Call {
+    fn drop(&mut self) {
+        if self.waiting.borrow_mut().remove(&self.id).is_some() {
+            let _ = say(&FromWorker::Drop { id: self.id });
+        }
+    }
+}
+
 impl VmBroker for PipeBroker {
     fn call(&self, request: Request) -> LocalBoxFuture<'static, Result<Value, ScriptError>> {
         let id = self.next.get();
         self.next.set(id + 1);
-        let (tx, rx) = oneshot::channel();
+        if let Err(e) = say(&FromWorker::Call { id, request }) {
+            let e = ScriptError::new(code::LIMIT_SIZE, e.to_string());
+            return Box::pin(std::future::ready(Err(e)));
+        }
+        let (tx, answer) = oneshot::channel();
         self.waiting.borrow_mut().insert(id, tx);
-        let (waiting, sent) = (self.waiting.clone(), say(&FromWorker::Call { id, request }));
+        let mut call = Call { id, waiting: self.waiting.clone(), answer };
         Box::pin(async move {
-            if let Err(e) = sent {
-                waiting.borrow_mut().remove(&id);
-                return Err(ScriptError::new(code::LIMIT_SIZE, e.to_string()));
-            }
-            rx.await.unwrap_or_else(|_| Err(ScriptError::new(code::INTERNAL, "the execution is ending")))
+            let r = (&mut call.answer).await;
+            r.unwrap_or_else(|_| Err(ScriptError::new(code::INTERNAL, "the execution is ending")))
         })
     }
     fn event(&self, event: VmEvent) {

@@ -55,6 +55,40 @@ pub mod code {
     pub const SIGNATURE: &str = "script.signature";
     pub const APPROVAL_REQUIRED: &str = "approval.required";
     pub const INTERNAL: &str = "internal";
+
+    /// Every one of them. Any other code is a script's own.
+    pub const ALL: &[&str] = &[
+        PERMISSION_DENIED,
+        POLICY_DENIED,
+        LIMIT_MEMORY,
+        LIMIT_INSTRUCTIONS,
+        LIMIT_OUTPUT,
+        LIMIT_TARGETS,
+        LIMIT_NESTING,
+        LIMIT_FILES,
+        LIMIT_CALLS,
+        LIMIT_SIZE,
+        CANCELLED,
+        TIMED_OUT,
+        TIMEOUT,
+        NOT_FOUND,
+        INVALID_ARGUMENT,
+        CONNECTION_FAILED,
+        COMMAND_FAILED,
+        FILE_EXISTS,
+        FILE_FAILED,
+        INTERACTION_UNAVAILABLE,
+        INTERACTION_CANCELLED,
+        VAULT_LOCKED,
+        SECRET_INPUT,
+        UNSUPPORTED,
+        SYNTAX,
+        RUNTIME,
+        INVALID_SCRIPT,
+        SIGNATURE,
+        APPROVAL_REQUIRED,
+        INTERNAL,
+    ];
 }
 
 /// What the Rust API returns.
@@ -81,6 +115,18 @@ pub enum Error {
 impl From<serde_json::Error> for Error {
     fn from(e: serde_json::Error) -> Self {
         Self::Store(e.to_string())
+    }
+}
+
+impl From<Error> for ScriptError {
+    fn from(e: Error) -> Self {
+        let c = match &e {
+            Error::Script(s) => return s.clone(),
+            Error::Policy(_) => code::POLICY_DENIED,
+            Error::NotFound(_) => code::NOT_FOUND,
+            _ => code::INTERNAL,
+        };
+        Self::new(c, e.to_string())
     }
 }
 

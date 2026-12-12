@@ -96,6 +96,9 @@ async fn memory_is_bounded() {
     }
     // Other executions aren't touched.
     assert_eq!(b.ok(text("return 1")).await, 1);
+    // Catching it doesn't make it a success.
+    let r = b.lua("pcall(function() local s = 'x' while true do s = s .. s end end) return 1").await;
+    assert_eq!((r.status, code(&r)), (Status::Failed, "limit.memory"));
 }
 
 #[tokio::test(flavor = "multi_thread")]

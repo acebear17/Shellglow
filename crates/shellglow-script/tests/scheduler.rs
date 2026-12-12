@@ -134,7 +134,7 @@ fn clocked() -> Clocked {
     let bed = bed();
     let clock = Arc::new(Hand(AtomicI64::new(at(START))));
     let file = bed.folder.path("schedules.json");
-    let s = Scheduler::with(bed.engine.clone(), Some(file), clock.clone(), Arc::new(Berlin));
+    let s = Scheduler::with(bed.engine.clone(), Some(file), clock.clone(), Arc::new(Berlin)).unwrap();
     let events = s.subscribe();
     Clocked { bed, clock, s, events }
 }
@@ -197,16 +197,71 @@ async fn a_due_schedule_runs_once() {
         Some(c.bed.folder.path("schedules.json")),
         c.clock.clone(),
         Arc::new(Berlin),
-    );
+    )
+    .unwrap();
     assert_eq!(again.list(), c.s.list());
+    let mut heard = again.subscribe();
     again.tick();
-    assert!(c.quiet());
+    assert!(heard.try_recv().is_err());
     c.s.set_enabled(&s.id, false).unwrap();
     c.go("2026-06-03T08:00:01+02:00");
     assert!(c.quiet());
     assert_eq!(c.s.next_run(&s.id).unwrap(), None);
     c.s.delete(&s.id).unwrap();
     assert!(matches!(c.s.get(&s.id), Err(Error::NotFound(_))));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_clock_set_back_days_repeats_nothing() {
+    let mut c = clocked();
+    let script = c.script("return 1");
+    c.plan(&script, EIGHT, Missed::Skip);
+    for day in ["2026-06-01", "2026-06-02", "2026-06-03"] {
+        c.go(&format!("{day}T08:00:01+02:00"));
+        assert!(matches!(c.next().await, Outcome::Started { .. }));
+        assert!(matches!(c.next().await, Outcome::Finished { .. }));
+    }
+    c.go("2026-06-01T07:00:00+02:00");
+    for day in ["2026-06-01", "2026-06-02", "2026-06-03"] {
+        c.go(&format!("{day}T08:00:01+02:00"));
+    }
+    assert!(c.quiet());
+    c.go("2026-06-04T08:00:01+02:00");
+    assert!(matches!(c.next().await, Outcome::Started { .. }));
+    // A clock that was wrong by a year doesn't cost the year between.
+    assert!(matches!(c.next().await, Outcome::Finished { .. }));
+    c.go("2027-06-04T08:00:01+01:00");
+    assert!(matches!(c.next().await, Outcome::Started { .. }));
+    assert!(matches!(c.next().await, Outcome::Finished { .. }));
+    c.go("2026-06-05T07:00:00+02:00");
+    c.go("2026-06-05T08:00:01+02:00");
+    assert!(matches!(c.next().await, Outcome::Started { .. }));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_cannot_be_saved_did_not_happen() {
+    let c = clocked();
+    let script = c.script("return 1");
+    let s = c.plan(&script, EIGHT, Missed::Skip);
+    // A folder in its place: nothing can replace that.
+    let file = c.bed.folder.path("schedules.json");
+    let text = std::fs::read(&file).unwrap();
+    std::fs::remove_file(&file).unwrap();
+    std::fs::create_dir_all(file.join("x")).unwrap();
+    assert!(c.s.delete(&s.id).is_err() && c.s.set_enabled(&s.id, false).is_err());
+    assert_eq!(c.s.list(), std::slice::from_ref(&s));
+    // And one that can't be read isn't an empty one.
+    let open =
+        || Scheduler::with(c.bed.engine.clone(), Some(file.clone()), c.clock.clone(), Arc::new(Berlin));
+    assert!(open().is_err());
+    // A time that was never valid is turned off.
+    std::fs::remove_dir_all(&file).unwrap();
+    let text = String::from_utf8(text).unwrap();
+    let bad = text.replace("\"hour\": 8", "\"hour\": 24");
+    assert_ne!(text, bad);
+    std::fs::write(&file, bad).unwrap();
+    let s = open().unwrap().list().remove(0);
+    assert!(!s.enabled && matches!(s.last, Some(Outcome::Failed { .. })));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -217,7 +272,7 @@ async fn missed_runs_are_skipped_or_run_once() {
     c.go("2026-06-04T12:00:00+02:00");
     assert!(matches!(c.next().await, Outcome::Missed { .. }));
     // Asleep for days and awake just in time: this one isn't missed.
-    c.go("2026-06-09T08:00:30+02:00");
+    c.go("2026-06-09T08:02:00+02:00");
     assert!(matches!(c.next().await, Outcome::Started { .. }));
 
     let mut c = clocked();
@@ -235,6 +290,8 @@ async fn missed_runs_are_skipped_or_run_once() {
     c.go("2026-06-05T00:00:01+02:00");
     assert!(matches!(c.next().await, Outcome::Started { .. }));
     assert!(!c.s.get(&once.id).unwrap().enabled);
+    assert!(matches!(c.s.set_when(&once.id, When::Once { at: 1 }, Missed::Skip), Err(Error::Invalid(_))));
+    assert!(matches!(c.s.set_enabled(&once.id, true), Err(Error::Invalid(_))));
 }
 
 #[tokio::test(flavor = "multi_thread")]

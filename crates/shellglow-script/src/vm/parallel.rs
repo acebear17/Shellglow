@@ -5,7 +5,7 @@
 //! finish in.
 
 use super::api::{ctx, err_table, fatal};
-use super::{halted, script_error_of};
+use super::{Place, Placed, halted, script_error_of};
 use crate::error::{ScriptError, code};
 use crate::protocol::VmEvent;
 use mlua::{Function, Lua, Table, Value};
@@ -26,15 +26,20 @@ pub(super) fn install(lua: &Lua, sg: &Table) -> mlua::Result<()> {
     sg.set("parallel", lua.create_async_function(parallel)?)
 }
 
-fn depth_of(lua: &Lua) -> mlua::Result<usize> {
-    let key = lua.current_thread().to_pointer() as usize;
-    Ok(ctx(lua)?.depth.borrow().get(&key).copied().unwrap_or(0))
+/// Seconds as a duration. Longer than time can be counted is no limit at all.
+fn duration(name: &str, seconds: Option<f64>) -> mlua::Result<Option<Duration>> {
+    match seconds {
+        Some(s) if s.is_nan() => Err(mlua::Error::runtime(format!("{name} must be a number of seconds"))),
+        Some(s) if s > 0.0 => Ok(Duration::try_from_secs_f64(s).ok()),
+        _ => Ok(None),
+    }
 }
 
 async fn parallel(lua: Lua, (items, o, f): (Table, Option<Table>, Function)) -> mlua::Result<(Table, Table)> {
     halted(&lua)?;
     let limits = ctx(&lua)?.limits().clone();
-    let depth = depth_of(&lua)? + 1;
+    let here = Place::now(&lua)?;
+    let depth = here.as_ref().map_or(0, |p| p.depth) + 1;
     if depth > limits.max_nesting {
         return Err(fatal(
             &lua,
@@ -71,26 +76,28 @@ async fn parallel(lua: Lua, (items, o, f): (Table, Option<Table>, Function)) -> 
     } else {
         num(get("concurrency")?).map_or(5, |c| c.max(1.0) as usize).min(limits.max_concurrency).max(1)
     };
-    let per_item = num(get("timeout")?).filter(|s| *s > 0.0).map(Duration::from_secs_f64);
-    let overall = num(get("overall_timeout")?)
-        .filter(|s| *s > 0.0)
-        .map(|s| tokio::time::Instant::now() + Duration::from_secs_f64(s));
+    let per_item = duration("timeout", num(get("timeout")?))?;
+    let overall = duration("overall_timeout", num(get("overall_timeout")?))?
+        .and_then(|d| tokio::time::Instant::now().checked_add(d));
 
     let mut slots: Vec<Option<Value>> = vec![None; n];
     let mut running: Vec<Running> = Vec::new();
-    let mut threads: Vec<usize> = Vec::new();
     let (mut next, mut stopping, mut overall_hit) = (0usize, false, false);
     let (mut ok, mut failed, mut timed_out, mut done) = (0u64, 0u64, 0u64, 0u64);
     loop {
         while !stopping && running.len() < width && next < n {
             let item: Value = items.raw_get(next + 1)?;
             let th = lua.create_thread(f.clone())?;
-            let key = th.to_pointer() as usize;
-            ctx(&lua)?.depth.borrow_mut().insert(key, depth);
-            threads.push(key);
+            let place = Place {
+                depth,
+                module: here.as_ref().and_then(|p| p.module.clone()),
+                scope: here.as_ref().map(|p| p.scope.child()).unwrap_or_default(),
+            };
+            let placed = Placed::new(&lua, &th, place)?;
             let fut = th.into_async::<Value>(item)?;
             let idx = next;
             running.push(Box::pin(async move {
+                let _placed = placed;
                 let end = match per_item {
                     Some(d) => match tokio::time::timeout(d, fut).await {
                         Ok(Ok(v)) => Ended::Value(v),
@@ -164,13 +171,6 @@ async fn parallel(lua: Lua, (items, o, f): (Table, Option<Table>, Function)) -> 
             *s = Some(value);
         }
         ctx(&lua)?.broker.event(VmEvent::Progress { done, total: Some(n as u64), message: None });
-    }
-    {
-        let c = ctx(&lua)?;
-        let mut d = c.depth.borrow_mut();
-        for k in threads {
-            d.remove(&k);
-        }
     }
     let results = lua.create_table_with_capacity(n, 0)?;
     let mut cancelled = 0u64;

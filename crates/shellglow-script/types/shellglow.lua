@@ -898,7 +898,7 @@ function shellglow.csv.parse(text, options) end
 ---```lua
 ---local text = shellglow.csv.encode(rows)
 ---```
----@param rows table[] one table per row
+---@param rows table[] one table per row, whose keys are the column names (a row from `csv.parse` with `header = false` has numbers for keys: name its fields first)
 ---@param options? shellglow.ReportOptions column order
 ---@return string text # CSV
 function shellglow.csv.encode(rows, options) end
@@ -925,7 +925,7 @@ function shellglow.time.unix() end
 ---local day = shellglow.time.format(nil, "%Y-%m-%d")
 ---```
 ---@param time? number seconds since 1970, now without it
----@param format? string as `strftime`
+---@param format? string as `strftime`, with `%Y %y %m %d %e %H %I %M %S %p %j %a %A %b %B %F %T %X %x %c %z %Z %%`. Any other conversion is an error
 ---@param options? shellglow.TimeOptions in which zone
 ---@return string text # the formatted time
 function shellglow.time.format(time, format, options) end

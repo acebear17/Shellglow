@@ -2024,7 +2024,7 @@
           "name": "rows",
           "type": "table[]",
           "optional": false,
-          "description": "one table per row"
+          "description": "one table per row, whose keys are the column names (a row from `csv.parse` with `header = false` has numbers for keys: name its fields first)"
         },
         {
           "name": "options",
@@ -2100,7 +2100,7 @@
           "name": "format",
           "type": "string",
           "optional": true,
-          "description": "as `strftime`"
+          "description": "as `strftime`, with `%Y %y %m %d %e %H %I %M %S %p %j %a %A %b %B %F %T %X %x %c %z %Z %%`. Any other conversion is an error"
         },
         {
           "name": "options",

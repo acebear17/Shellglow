@@ -428,7 +428,7 @@ eg local rows = shellglow.csv.parse(text)
 
 fn shellglow.csv.encode
 Writes CSV, with formulas made harmless.
-in rows:table[]=one table per row; options?:ReportOptions=column order
+in rows:table[]=one table per row, whose keys are the column names (a row from `csv.parse` with `header = false` has numbers for keys: name its fields first); options?:ReportOptions=column order
 out text:string=CSV
 eg local text = shellglow.csv.encode(rows)
 
@@ -444,7 +444,7 @@ eg local t = shellglow.time.unix()
 
 fn shellglow.time.format
 Formats a time.
-in time?:number=seconds since 1970, now without it; format?:string=as `strftime`; options?:TimeOptions=in which zone
+in time?:number=seconds since 1970, now without it; format?:string=as `strftime`, with `%Y %y %m %d %e %H %I %M %S %p %j %a %A %b %B %F %T %X %x %c %z %Z %%`. Any other conversion is an error; options?:TimeOptions=in which zone
 out text:string=the formatted time
 eg local day = shellglow.time.format(nil, "%Y-%m-%d")
 

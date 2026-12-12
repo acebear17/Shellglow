@@ -1088,7 +1088,7 @@ Writes CSV, with formulas made harmless.
 
 Parameters:
 
-- `rows` (`table[]`): one table per row
+- `rows` (`table[]`): one table per row, whose keys are the column names (a row from `csv.parse` with `header = false` has numbers for keys: name its fields first)
 - `options` (`ReportOptions`, optional): column order
 
 Returns:
@@ -1132,7 +1132,7 @@ Formats a time.
 Parameters:
 
 - `time` (`number`, optional): seconds since 1970, now without it
-- `format` (`string`, optional): as `strftime`
+- `format` (`string`, optional): as `strftime`, with `%Y %y %m %d %e %H %I %M %S %p %j %a %A %b %B %F %T %X %x %c %z %Z %%`. Any other conversion is an error
 - `options` (`TimeOptions`, optional): in which zone
 
 Returns:

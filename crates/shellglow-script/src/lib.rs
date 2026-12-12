@@ -15,6 +15,7 @@ pub mod error;
 pub mod events;
 pub mod execution;
 pub mod history;
+mod lexer;
 pub mod limits;
 pub mod metadata;
 pub mod modules;

@@ -14,7 +14,7 @@
 //! Cancelling stops the script and what it was waiting for. It can't undo what a server already did.
 
 use crate::audit::{AuditEvent, AuditRecord, ScriptAudit};
-use crate::broker::{BrokerSetup, HostBroker, LocalBroker, RuntimeApprover};
+use crate::broker::{BrokerSetup, HostBroker, LocalBroker, RuntimeApprover, TerminalUse};
 use crate::error::{Error, Result, ScriptError, code, lock};
 use crate::events::{EventKind, ExecutionEvent, LogEntry, LogFilter, now_ms};
 use crate::history::{History, HistoryEntry, HistoryQuery};
@@ -105,6 +105,8 @@ pub struct ExecutionRequest {
     pub trigger: Trigger,
     /// Whether a person is there to answer questions. Scheduled runs never ask, whatever this says.
     pub interactive: bool,
+    /// Only run the script when its text still has this hash: the version a schedule was made for.
+    pub expected_hash: Option<String>,
 }
 
 impl ExecutionRequest {
@@ -119,6 +121,7 @@ impl ExecutionRequest {
             max_duration: None,
             trigger: Trigger::Manual,
             interactive: true,
+            expected_hash: None,
         }
     }
     pub fn script(id: &str) -> Self {
@@ -241,6 +244,25 @@ struct Shared {
     events: broadcast::Sender<ExecutionEvent>,
     slots: Semaphore,
     closing: AtomicBool,
+    terminal_use: TerminalUse,
+}
+
+/// An execution held on to: its end can be waited for even when the engine has forgotten it since.
+pub(crate) struct Handle(Arc<Run>);
+
+impl Handle {
+    pub(crate) fn record(&self) -> ExecutionRecord {
+        snapshot(&self.0)
+    }
+    pub(crate) async fn ended(&self) -> ExecutionRecord {
+        ended(&self.0).await
+    }
+}
+
+async fn ended(run: &Run) -> ExecutionRecord {
+    let mut rx = run.status.subscribe();
+    let _ = rx.wait_for(|s| s.is_final()).await;
+    snapshot(run)
 }
 
 /// Why an execution never got to run.
@@ -283,6 +305,7 @@ impl ScriptEngine {
             runs: Mutex::new(HashMap::new()),
             events: broadcast::Sender::new(4096),
             closing: AtomicBool::new(false),
+            terminal_use: TerminalUse::default(),
             parts,
         }))
     }
@@ -532,35 +555,58 @@ impl ScriptEngine {
         Ok(())
     }
 
-    /// Creates and validates, and starts at once when there is nothing to ask.
+    /// Creates and validates, and starts at once when there is nothing to ask. When it can't start, the
+    /// execution is over: nobody was told its id.
     pub fn launch(&self, request: ExecutionRequest) -> Result<(String, Validation)> {
+        let (h, v) = self.launch_held(request)?;
+        Ok((h.record().id, v))
+    }
+
+    pub(crate) fn launch_held(&self, request: ExecutionRequest) -> Result<(Handle, Validation)> {
         let id = self.create(request)?;
+        let run = self.run(&id)?;
         let v = self.validate(&id)?;
-        if v.status == Status::Pending {
-            self.start(&id)?;
+        if v.status == Status::Pending
+            && let Err(e) = self.start(&id)
+        {
+            let e = ScriptError::from(e);
+            let status = if e.code == code::POLICY_DENIED { Status::PolicyDenied } else { Status::Failed };
+            self.0.finish(&run, status, None, Some(e.clone()));
+            return Err(e.into());
         }
-        Ok((id, v))
+        Ok((Handle(run), v))
     }
 
     /// Stops an execution. What a server already did stays done; sessions a person opened stay open.
     pub fn cancel(&self, id: &str) -> Result<Status> {
         let run = self.run(id)?;
-        let status = *run.status.borrow();
-        if status.is_final() {
-            return Ok(status);
+        let was = {
+            // Decided in one go: what is running ends itself, once, when all of it has been tidied up.
+            let mut s = lock(&run.state);
+            let was = s.record.status;
+            if !was.is_final() {
+                run.control.cancel();
+            }
+            if was == Status::Running {
+                s.record.status = Status::Cancelling;
+                run.status.send_replace(Status::Cancelling);
+            }
+            was
+        };
+        match was {
+            Status::Running => {
+                self.0.emit(&run, EventKind::Status { status: Status::Cancelling });
+                self.0.note(&run, AuditEvent::CancelRequested);
+                Ok(Status::Cancelling)
+            }
+            Status::Cancelling => Ok(was),
+            _ if was.is_final() => Ok(was),
+            _ => {
+                let e = ScriptError::new(code::CANCELLED, "the execution was cancelled before it ran");
+                self.0.finish(&run, Status::Cancelled, None, Some(e));
+                Ok(Status::Cancelled)
+            }
         }
-        // Told first: a task about to begin sees it, whatever it was doing.
-        run.control.cancel();
-        if self.0.step(&run, &[Status::Running], Status::Cancelling).is_ok() {
-            self.0.note(&run, AuditEvent::CancelRequested);
-            return Ok(Status::Cancelling);
-        }
-        if status != Status::Cancelling {
-            let e = ScriptError::new(code::CANCELLED, "the execution was cancelled before it ran");
-            self.0.finish(&run, Status::Cancelled, None, Some(e));
-        }
-        let now = *run.status.borrow();
-        Ok(now)
     }
 
     /// The emergency stop: every execution, now. Returns how many were told to stop.
@@ -587,10 +633,7 @@ impl ScriptEngine {
 
     /// Waits for the end of an execution.
     pub async fn wait(&self, id: &str) -> Result<ExecutionRecord> {
-        let run = self.run(id)?;
-        let mut rx = run.status.subscribe();
-        let _ = rx.wait_for(|s| s.is_final()).await;
-        Ok(snapshot(&run))
+        Ok(ended(&*self.run(id)?).await)
     }
 
     pub fn get(&self, id: &str) -> Result<ExecutionRecord> {
@@ -735,16 +778,28 @@ impl Shared {
     fn grant(&self, run: &Run, prepared: &Arc<Prepared>, granted: BTreeSet<Capability>) {
         let mut s = lock(&run.state);
         s.record.granted = granted.iter().copied().collect();
-        s.grants = Some(Grants { capabilities: granted, ..prepared.scope.clone() });
+        let mut grants = prepared.scope.clone();
+        grants.capabilities = granted;
+        s.grants = Some(grants);
         s.prepared = Some(prepared.clone());
     }
 
     /// Ends an execution, once.
-    fn finish(&self, run: &Arc<Run>, status: Status, result: Option<Value>, error: Option<ScriptError>) {
+    fn finish(
+        &self,
+        run: &Arc<Run>,
+        mut status: Status,
+        mut result: Option<Value>,
+        mut error: Option<ScriptError>,
+    ) {
         let entry = {
             let mut s = lock(&run.state);
             if s.record.status.is_final() {
                 return;
+            }
+            if s.record.status == Status::Cancelling && status == Status::Completed {
+                // The person was told it is being cancelled, while the last of it was tidied up.
+                (status, result, error) = (Status::Cancelled, None, Some(cancelled()));
             }
             let now = now_ms();
             let r = &mut s.record;
@@ -868,6 +923,13 @@ impl Shared {
                 (source.clone(), name.clone(), None, false)
             }
         };
+        let hash = content_hash(source.as_bytes());
+        if run.request.expected_hash.as_ref().is_some_and(|h| *h != hash) {
+            return Err(Refusal::failed(
+                code::APPROVAL_REQUIRED,
+                "the script changed since it was scheduled; confirm the schedule to use the new version",
+            ));
+        }
         if source.len() > crate::registry::MAX_SOURCE {
             return Err(Refusal::failed(code::INVALID_SCRIPT, "a script may be at most 1 MiB"));
         }
@@ -875,7 +937,7 @@ impl Shared {
         diagnostics.extend(found);
         {
             let mut s = lock(&run.state);
-            s.record.content_hash = content_hash(source.as_bytes());
+            s.record.content_hash = hash;
             s.record.script_version = meta.version.clone();
             s.record.script_name = if meta.name.is_empty() { file_name.clone() } else { meta.name.clone() };
         }
@@ -945,7 +1007,8 @@ impl Shared {
                 limits.max_duration_ms.min(u64::try_from(d.as_millis()).unwrap_or(u64::MAX)).max(1);
         }
 
-        let mut scope = Grants { capabilities, ..Grants::default() };
+        let mut scope = Grants::default();
+        scope.capabilities = capabilities;
         let selected = self.targets(run, &meta, &params, &policy, &limits, &mut scope)?;
         self.folders(run, &meta, &params, &mut scope)?;
         if scheduled && !run.request.terminals.is_empty() {
@@ -1088,6 +1151,24 @@ impl Shared {
             // `cancel` ends it.
             () = run.control.stopped() => return,
         };
+        // It may have waited long for its turn. One that runs already keeps the policy it started with.
+        let refused = if self.closing.load(Ordering::SeqCst) {
+            Some((Status::Cancelled, ScriptError::new(code::CANCELLED, "Shellglow is closing")))
+        } else if self.parts.policy.current() != p.policy {
+            let m = "policy changed while this waited for its turn; run the script again";
+            Some((Status::PolicyDenied, ScriptError::new(code::POLICY_DENIED, m)))
+        } else if self.parts.providers.environment.vault_locked() {
+            let m = "Shellglow was locked while this waited for its turn";
+            Some((Status::Failed, ScriptError::new(code::VAULT_LOCKED, m)))
+        } else {
+            None
+        };
+        if let Some((status, e)) = refused {
+            if status == Status::PolicyDenied {
+                self.note(&run, AuditEvent::PolicyDenied { reason: e.message.clone() });
+            }
+            return self.finish(&run, status, None, Some(e));
+        }
         let scheduled = run.request.trigger != Trigger::Manual;
         let isolated = self.parts.worker.is_some();
         let started = AuditEvent::Started { capabilities: record.granted.clone(), scheduled, isolated };
@@ -1095,10 +1176,17 @@ impl Shared {
             let e = ScriptError::new(code::INTERNAL, format!("it can't be recorded, so it didn't run: {e}"));
             return self.finish(&run, Status::Failed, None, Some(e));
         }
-        lock(&run.state).record.started_at = Some(now_ms());
-        if self.step(&run, &[Status::Pending], Status::Running).is_err() {
-            return;
+        {
+            let mut s = lock(&run.state);
+            // `cancel` stops the control under this lock, and ends what it finds not running yet.
+            if s.record.status != Status::Pending || run.control.is_stopped() {
+                return;
+            }
+            s.record.started_at = Some(now_ms());
+            s.record.status = Status::Running;
+            run.status.send_replace(Status::Running);
         }
+        self.emit(&run, EventKind::Status { status: Status::Running });
         let interactive = run.request.interactive && !scheduled;
         let (me, r) = (Arc::downgrade(&self), run.clone());
         let emit = move |kind: EventKind| {
@@ -1126,6 +1214,7 @@ impl Shared {
             approver: self.parts.approver.clone(),
             scrub: self.parts.scrub.clone(),
             emit: Arc::new(emit),
+            terminal_use: self.terminal_use.clone(),
             stop: Arc::new(move |why| {
                 control.stop(why);
             }),
@@ -1164,10 +1253,7 @@ impl Shared {
             }
             VmOutcome::Completed { result } => (Status::Completed, Some(broker.scrub_value(result)), None),
             VmOutcome::Failed { error } => (Status::Failed, None, Some(broker.scrub_error(error))),
-            VmOutcome::Cancelled => {
-                let m = "cancelled; what servers had already done stays done";
-                (Status::Cancelled, None, Some(ScriptError::new(code::CANCELLED, m)))
-            }
+            VmOutcome::Cancelled => (Status::Cancelled, None, Some(cancelled())),
             VmOutcome::TimedOut => {
                 let m = format!(
                     "stopped after {} seconds, the most it may take",
@@ -1178,6 +1264,10 @@ impl Shared {
         };
         self.finish(&run, status, result, error);
     }
+}
+
+fn cancelled() -> ScriptError {
+    ScriptError::new(code::CANCELLED, "cancelled; what servers had already done stays done")
 }
 
 /// Runs the VM on a thread of its own inside this process.
@@ -1231,29 +1321,29 @@ fn module_problems(meta: &ScriptMeta, found: &BTreeMap<String, Module>) -> Vec<D
 /// Why this Shellglow can't run the script, when it is older than the script wants.
 fn too_old(app: &str, meta: &ScriptMeta) -> Option<String> {
     let want = meta.min_shellglow.as_ref()?;
-    let parts = |v: &str| -> Vec<u64> {
-        let core = v.split(['-', '+']).next().unwrap_or("");
-        let mut n: Vec<u64> = core.split('.').map(|p| p.parse().unwrap_or(0)).collect();
-        n.resize(3, 0);
-        n
-    };
-    (parts(app) < parts(want)).then(|| format!("the script needs Shellglow {want} or newer; this is {app}"))
+    let parts = crate::metadata::version_parts;
+    // A version nobody can read isn't known to be old enough or new enough: it doesn't run.
+    let enough = parts(app).zip(parts(want)).is_some_and(|(have, need)| have >= need);
+    (!enough).then(|| format!("the script needs Shellglow {want} or newer; this is {app}"))
 }
 
-/// An error as history keeps it: a script's or server's own words are output, and output isn't kept.
+/// An error as history keeps it: the code, and words of our own for it. A script chooses its errors' codes as
+/// well as their messages, so no code makes a message safe to keep, and a code we don't know isn't kept either.
 pub(crate) fn without_output(e: ScriptError) -> ScriptError {
-    let ours = e.is_fatal()
-        || matches!(
-            e.code.as_str(),
-            code::POLICY_DENIED
-                | code::APPROVAL_REQUIRED
-                | code::PERMISSION_DENIED
-                | code::VAULT_LOCKED
-                | code::INTERNAL
-        );
-    if ours {
-        e
-    } else {
-        ScriptError::new(&e.code, "the script failed; its output isn't kept in the history")
-    }
+    let m = match e.code.as_str() {
+        code::POLICY_DENIED => "policy doesn't allow it",
+        code::APPROVAL_REQUIRED => "this version of the script isn't approved for this",
+        code::PERMISSION_DENIED => "a permission it needs was refused",
+        code::VAULT_LOCKED => "Shellglow was locked",
+        code::CANCELLED => "cancelled",
+        code::TIMED_OUT => "it ran longer than allowed",
+        code::INVALID_SCRIPT | code::SYNTAX | code::UNSUPPORTED => "the script can't run here",
+        c if c.starts_with("limit.") && code::ALL.contains(&c) => "it went over a limit",
+        c if code::ALL.contains(&c) => "the script failed; its output isn't kept in the history",
+        _ => {
+            let m = "the script failed with an error of its own; its output isn't kept in the history";
+            return ScriptError::new(code::RUNTIME, m);
+        }
+    };
+    ScriptError::new(&e.code, m)
 }

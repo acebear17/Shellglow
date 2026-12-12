@@ -98,8 +98,11 @@ pub fn over(o: Options, providers: shellglow_script::providers::Providers) -> Be
         approvals: o
             .data
             .as_ref()
-            .map_or_else(ApprovalStore::memory, |d| ApprovalStore::open(d.join("approvals.json"))),
-        history: o.data.as_ref().map_or_else(History::memory, |d| History::open(d.join("history.json"))),
+            .map_or_else(ApprovalStore::memory, |d| ApprovalStore::open(d.join("approvals.json")).unwrap()),
+        history: o
+            .data
+            .as_ref()
+            .map_or_else(History::memory, |d| History::open(d.join("history.json")).unwrap()),
         audit: o.audit,
         scrub: Arc::new(NoScrub),
         forbidden: Forbidden(vec![folder.path("vault")]),

@@ -29,6 +29,9 @@ local function run(session, command)
         local why = shellglow.str.trim(out.stderr)
         shellglow.error("command.failed", why ~= "" and why or "exit code " .. tostring(out.exit_code))
     end
+    if out.truncated then
+        shellglow.error("command.failed", "the output was too long, and part of it is missing")
+    end
     return out.stdout
 end
 
@@ -81,7 +84,8 @@ local names = table.concat(wanted, " ")
 local report = shellglow.report.new({ title = "Packages", columns = { "host", "package", "version", "status", "manager" } })
 
 -- Each manager prints one package per line; what isn't installed goes to the error output or has no version.
-local command = "if command -v dpkg-query >/dev/null 2>&1; then echo dpkg; dpkg-query -W -f='${Package} ${Version}\\n' " .. names
+-- dpkg still knows packages that were removed, so it is asked for their state too.
+local command = "if command -v dpkg-query >/dev/null 2>&1; then echo dpkg; dpkg-query -W -f='${Package} ${Version} ${db:Status-Abbrev}\\n' " .. names
     .. "; elif command -v rpm >/dev/null 2>&1; then echo rpm; rpm -q --qf '%{NAME} %{VERSION}-%{RELEASE}\\n' " .. names
     .. "; elif command -v pacman >/dev/null 2>&1; then echo pacman; pacman -Q " .. names
     .. "; elif command -v apk >/dev/null 2>&1; then echo apk; apk info -v -e " .. names
@@ -97,7 +101,16 @@ local function collect(session)
     for i = 2, #lines do
         local name, version
         if manager == "apk" then
-            name, version = lines[i]:match("^(.-)%-(%d%S*)$") -- openssl-3.1.4-r5
+            -- openssl-3.1.4-r5: a name may have `-` and digits too, so look for the ones asked for.
+            for _, want in ipairs(wanted) do
+                if lines[i]:sub(1, #want + 1) == want .. "-" then
+                    local rest = lines[i]:sub(#want + 2):match("^%d[^%s%-]*%-r%d+$")
+                    if rest then name, version = want, rest end
+                end
+            end
+        elseif manager == "dpkg" then
+            -- The second letter of its state is `i` when it is installed (`ii`, or `hi` when held).
+            name, version = lines[i]:match("^(%S+) (%S+) %Si%s*$")
         else
             name, version = lines[i]:match("^(%S+) (%S+)$")
         end

@@ -236,37 +236,37 @@
           "fields": [
             {
               "name": "name",
-              "type": "string",
+              "type": "string?",
               "doc": "part of the name or address"
             },
             {
               "name": "group",
-              "type": "string",
+              "type": "string?",
               "doc": "a group's name or id, groups inside it included"
             },
             {
               "name": "tags",
-              "type": "string[]",
+              "type": "string[]?",
               "doc": "all of them"
             },
             {
               "name": "protocol",
-              "type": "string",
+              "type": "string?",
               "doc": "`ssh` and so on"
             },
             {
               "name": "state",
-              "type": "string",
+              "type": "string?",
               "doc": "`connected` or `disconnected`"
             },
             {
               "name": "favorite",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "only these"
             },
             {
               "name": "selected",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "only hosts chosen for this run"
             }
           ],
@@ -293,7 +293,7 @@
             },
             {
               "name": "parent",
-              "type": "string",
+              "type": "string?",
               "doc": "the parent's id"
             }
           ],
@@ -305,12 +305,12 @@
           "fields": [
             {
               "name": "timeout",
-              "type": "number",
+              "type": "number?",
               "doc": "seconds (30)"
             },
             {
               "name": "reuse",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "use a connection that is open already (false)"
             }
           ],
@@ -322,7 +322,7 @@
           "fields": [
             {
               "name": "timeout",
-              "type": "number",
+              "type": "number?",
               "doc": "seconds (60)"
             }
           ],
@@ -435,7 +435,7 @@
             },
             {
               "name": "exit_code",
-              "type": "integer",
+              "type": "integer?",
               "doc": "0 is success"
             },
             {
@@ -739,12 +739,12 @@
             },
             {
               "name": "modified",
-              "type": "integer",
+              "type": "integer?",
               "doc": "seconds since 1970"
             },
             {
               "name": "mode",
-              "type": "integer",
+              "type": "integer?",
               "doc": "Unix permissions"
             }
           ],
@@ -756,7 +756,7 @@
           "fields": [
             {
               "name": "max",
-              "type": "integer",
+              "type": "integer?",
               "doc": "bytes (a larger file is refused)"
             }
           ],
@@ -768,7 +768,7 @@
           "fields": [
             {
               "name": "overwrite",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "replace an existing file (false)"
             }
           ],
@@ -807,7 +807,7 @@
             },
             {
               "name": "host",
-              "type": "string",
+              "type": "string?",
               "doc": "its host's id"
             },
             {
@@ -980,7 +980,7 @@
           "fields": [
             {
               "name": "lines",
-              "type": "integer",
+              "type": "integer?",
               "doc": "the last lines (50)"
             }
           ],
@@ -992,7 +992,7 @@
           "fields": [
             {
               "name": "timeout",
-              "type": "number",
+              "type": "number?",
               "doc": "seconds (30)"
             }
           ],
@@ -1021,12 +1021,12 @@
           "fields": [
             {
               "name": "min",
-              "type": "number",
+              "type": "number?",
               "doc": "the least"
             },
             {
               "name": "max",
-              "type": "number",
+              "type": "number?",
               "doc": "the most"
             }
           ],
@@ -1038,12 +1038,12 @@
           "fields": [
             {
               "name": "title",
-              "type": "string",
+              "type": "string?",
               "doc": "shown above it"
             },
             {
               "name": "columns",
-              "type": "string[]",
+              "type": "string[]?",
               "doc": "in order"
             }
           ],
@@ -1226,27 +1226,27 @@
           "fields": [
             {
               "name": "concurrency",
-              "type": "integer",
+              "type": "integer?",
               "doc": "at once (5, up to the limit)"
             },
             {
               "name": "timeout",
-              "type": "number",
+              "type": "number?",
               "doc": "seconds per item"
             },
             {
               "name": "overall_timeout",
-              "type": "number",
+              "type": "number?",
               "doc": "seconds for all"
             },
             {
               "name": "stop_on_error",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "stop at the first error"
             },
             {
               "name": "sequential",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "one after another"
             }
           ],
@@ -1295,7 +1295,7 @@
           "fields": [
             {
               "name": "pretty",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "with line breaks (false)"
             }
           ],
@@ -1307,12 +1307,12 @@
           "fields": [
             {
               "name": "header",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "the first row names the columns (true)"
             },
             {
               "name": "separator",
-              "type": "string",
+              "type": "string?",
               "doc": "one character (a comma)"
             }
           ],
@@ -1324,7 +1324,7 @@
           "fields": [
             {
               "name": "utc",
-              "type": "boolean",
+              "type": "boolean?",
               "doc": "in UTC, not local time (false)"
             }
           ],
@@ -2231,7 +2231,7 @@
             {
               "name": "rows",
               "type": "table[]",
-              "doc": "one table per row",
+              "doc": "one table per row, whose keys are the column names (a row from `csv.parse` with `header = false` has numbers for keys: name its fields first)",
               "optional": false
             },
             {
@@ -2291,7 +2291,7 @@
             {
               "name": "format",
               "type": "string",
-              "doc": "as `strftime`",
+              "doc": "as `strftime`, with `%Y %y %m %d %e %H %I %M %S %p %j %a %A %b %B %F %T %X %x %c %z %Z %%`. Any other conversion is an error",
               "optional": true
             },
             {

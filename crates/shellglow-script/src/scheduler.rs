@@ -2,13 +2,14 @@
 //! Schedules. They run only while Shellglow runs (its tray icon is enough): there is no system service.
 //!
 //! A schedule grants nothing. When it is due, the engine checks the script again with today's policy and only
-//! runs it when a person already approved this exact version for this scope; nobody is asked anything. Each due
-//! time is written down before it runs, so a crash or restart never runs it twice.
+//! runs it when a person already approved this exact version for this scope; nobody is asked anything. (A script
+//! that asks for no permission has nothing to approve, and runs as scheduled.) Each due time is written down
+//! before it runs, so a crash or restart never runs it twice.
 
 use crate::audit::{AuditEvent, AuditRecord};
 use crate::error::{Error, Result, ScriptError, code, lock};
 use crate::events::now_ms;
-use crate::execution::{ExecutionRequest, ScriptEngine, Status, Trigger};
+use crate::execution::{ExecutionRequest, Handle, ScriptEngine, Status, Trigger};
 use crate::registry::Values;
 use crate::zone::{LocalZone, Zone, to_unix};
 use serde::{Deserialize, Serialize};
@@ -24,6 +25,8 @@ const LATE: i64 = 120;
 /// The longest wait before looking at the clock again, so sleep and clock changes are noticed.
 const LOOK: u64 = 20;
 const DAY: i64 = 86_400;
+/// Stretches of due times remembered for when the clock is set back.
+const STRETCHES: usize = 32;
 
 /// When a schedule runs. Times are local, as the clock on the wall shows them.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -84,12 +87,16 @@ pub struct Schedule {
     pub local_write: Vec<PathBuf>,
     pub when: When,
     pub missed: Missed,
-    pub max_duration_secs: Option<u64>,
+    pub max_duration_ms: Option<u64>,
     pub enabled: bool,
     pub created_at: i64,
     /// Every due time up to here was dealt with.
     pub done_until: i64,
     pub last_due: Option<i64>,
+    /// Due times that were dealt with, as stretches without a gap between them: after the clock is set back the
+    /// same times come again, and don't run again.
+    #[serde(default)]
+    pub dealt: Vec<(i64, i64)>,
     pub last: Option<Outcome>,
 }
 
@@ -158,8 +165,8 @@ pub struct Scheduler {
     clock: Arc<dyn Clock>,
     zone: Arc<dyn Zone>,
     schedules: Mutex<Vec<Schedule>>,
-    /// Schedule id → its last execution.
-    running: Mutex<HashMap<String, String>>,
+    /// Schedule id → its execution, until that ends.
+    running: Mutex<HashMap<String, Arc<Handle>>>,
     /// Schedules already said to wait for the vault.
     waiting: Mutex<HashSet<String>>,
     events: broadcast::Sender<ScheduleEvent>,
@@ -168,8 +175,10 @@ pub struct Scheduler {
 }
 
 impl Scheduler {
-    /// Reads the schedules kept in `path`. A damaged file is set aside: nothing runs on guesswork.
-    pub fn open(engine: ScriptEngine, path: Option<PathBuf>) -> Arc<Self> {
+    /// Reads the schedules kept in `path`. A damaged file is set aside: nothing runs on guesswork. One that
+    /// can't be read is an error, so it is never mistaken for an empty one and written over. A schedule whose
+    /// time isn't valid is turned off, and says so as its last outcome.
+    pub fn open(engine: ScriptEngine, path: Option<PathBuf>) -> Result<Arc<Self>> {
         Self::with(engine, path, Arc::new(SystemClock), Arc::new(LocalZone))
     }
 
@@ -178,17 +187,19 @@ impl Scheduler {
         path: Option<PathBuf>,
         clock: Arc<dyn Clock>,
         zone: Arc<dyn Zone>,
-    ) -> Arc<Self> {
-        let schedules = match path.as_ref().map(std::fs::read) {
-            Some(Ok(b)) => serde_json::from_slice(&b).unwrap_or_else(|_| {
-                if let Some(p) = &path {
-                    let _ = std::fs::rename(p, p.with_extension("json.damaged"));
-                }
-                Vec::new()
-            }),
-            _ => Vec::new(),
+    ) -> Result<Arc<Self>> {
+        let mut schedules: Vec<Schedule> = match &path {
+            Some(p) => crate::registry::read_store(p)?,
+            None => Vec::new(),
         };
-        Arc::new_cyclic(|me| Self {
+        for s in &mut schedules {
+            if let Err(e) = check(&s.when) {
+                s.enabled = false;
+                let reason = ScriptError::new(code::INVALID_ARGUMENT, format!("its time isn't valid: {e}"));
+                s.last = Some(Outcome::Failed { execution: None, reason });
+            }
+        }
+        Ok(Arc::new_cyclic(|me| Self {
             engine,
             path,
             clock,
@@ -199,7 +210,7 @@ impl Scheduler {
             events: broadcast::Sender::new(256),
             changed: Notify::new(),
             me: me.clone(),
-        })
+        }))
     }
 
     /// Runs schedules until the returned task is dropped or aborted, or the scheduler is.
@@ -233,17 +244,23 @@ impl Scheduler {
     /// When it runs next, for an enabled schedule.
     pub fn next_run(&self, id: &str) -> Result<Option<i64>> {
         let s = self.get(id)?;
-        Ok(if s.enabled { next(&s.when, s.created_at, self.clock.now(), &*self.zone) } else { None })
+        Ok(if s.enabled { self.after(&s, self.clock.now()) } else { None })
+    }
+
+    /// The first due time after `t` that wasn't dealt with yet.
+    fn after(&self, s: &Schedule, t: i64) -> Option<i64> {
+        let mut due = next(&s.when, s.created_at, t, &*self.zone)?;
+        while let Some((_, last)) = s.dealt.iter().find(|(a, b)| (*a..=*b).contains(&due)) {
+            due = next(&s.when, s.created_at, *last, &*self.zone)?;
+        }
+        Some(due)
     }
 
     /// Adds a schedule. It runs nothing that isn't approved: see [`request`](Self::request).
     pub fn create(&self, n: NewSchedule) -> Result<Schedule> {
         self.allowed()?;
         let now = self.clock.now();
-        check(&n.when)?;
-        if next(&n.when, now, now, &*self.zone).is_none() {
-            return Err(Error::Invalid("that never comes due".into()));
-        }
+        self.comes_due(&n.when, now, now)?;
         let script = self.engine.library().get(&n.script_id)?;
         crate::parameters::resolve(&script.info.meta.parameters, &n.params)
             .map_err(|e| Error::Invalid(e.join("; ")))?;
@@ -258,19 +275,28 @@ impl Scheduler {
             local_write: n.local_write,
             when: n.when,
             missed: n.missed,
-            max_duration_secs: n.max_duration.map(|d| d.as_secs().max(1)),
+            max_duration_ms: n.max_duration.map(|d| u64::try_from(d.as_millis()).unwrap_or(u64::MAX).max(1)),
             enabled: true,
             created_at: now,
             done_until: now,
             last_due: None,
+            dealt: Vec::new(),
             last: None,
         };
-        let mut all = lock(&self.schedules);
-        all.push(s.clone());
-        self.save(&all)?;
-        drop(all);
-        self.changed.notify_one();
+        self.edit(|all| {
+            all.push(s.clone());
+            Ok(())
+        })?;
         Ok(s)
+    }
+
+    /// Whether the time is valid and lies ahead.
+    fn comes_due(&self, when: &When, anchor: i64, now: i64) -> Result<()> {
+        check(when)?;
+        match next(when, anchor, now, &*self.zone) {
+            Some(_) => Ok(()),
+            None => Err(Error::Invalid("that never comes due".into())),
+        }
     }
 
     fn allowed(&self) -> Result<()> {
@@ -278,14 +304,23 @@ impl Scheduler {
         if p.enabled && p.allow_scheduled { Ok(()) } else { Err(Error::Policy("scheduled scripts".into())) }
     }
 
-    fn change(&self, id: &str, f: impl FnOnce(&mut Schedule)) -> Result<()> {
+    /// Changes the schedules, on disk first: what couldn't be saved didn't happen.
+    fn edit<T>(&self, f: impl FnOnce(&mut Vec<Schedule>) -> Result<T>) -> Result<T> {
         let mut all = lock(&self.schedules);
-        let s = all.iter_mut().find(|s| s.id == id);
-        f(s.ok_or_else(|| Error::NotFound(format!("schedule {id}")))?);
-        self.save(&all)?;
+        let mut new = all.clone();
+        let out = f(&mut new)?;
+        self.save(&new)?;
+        *all = new;
         drop(all);
         self.changed.notify_one();
-        Ok(())
+        Ok(out)
+    }
+
+    fn change(&self, id: &str, f: impl FnOnce(&mut Schedule) -> Result<()>) -> Result<()> {
+        self.edit(|all| {
+            let s = all.iter_mut().find(|s| s.id == id);
+            f(s.ok_or_else(|| Error::NotFound(format!("schedule {id}")))?)
+        })
     }
 
     /// Turns a schedule on or off. What came due while it was off isn't made up for.
@@ -295,36 +330,45 @@ impl Scheduler {
         }
         let now = self.clock.now();
         self.change(id, |s| {
+            if on {
+                self.comes_due(&s.when, s.created_at, now)?;
+            }
             s.enabled = on;
             s.done_until = now;
+            Ok(())
         })
     }
 
     pub fn set_when(&self, id: &str, when: When, missed: Missed) -> Result<()> {
         self.allowed()?;
-        check(&when)?;
         let now = self.clock.now();
         self.change(id, |s| {
+            self.comes_due(&when, s.created_at, now)?;
+            if s.when != when {
+                s.dealt.clear();
+            }
             s.when = when;
             s.missed = missed;
             s.done_until = now;
+            Ok(())
         })
     }
 
     /// Accepts the script's present text for this schedule. Approving that text is still the engine's question.
     pub fn confirm(&self, id: &str) -> Result<()> {
         let hash = self.engine.library().get(&self.get(id)?.script_id)?.info.content_hash;
-        self.change(id, |s| s.content_hash = hash)
+        self.change(id, |s| {
+            s.content_hash = hash;
+            Ok(())
+        })
     }
 
     pub fn delete(&self, id: &str) -> Result<()> {
-        let mut all = lock(&self.schedules);
-        let before = all.len();
-        all.retain(|s| s.id != id);
-        if all.len() == before {
-            return Err(Error::NotFound(format!("schedule {id}")));
-        }
-        self.save(&all)
+        self.edit(|all| {
+            let before = all.len();
+            all.retain(|s| s.id != id);
+            if all.len() == before { Err(Error::NotFound(format!("schedule {id}"))) } else { Ok(()) }
+        })
     }
 
     /// What the schedule runs, as a manual request. The app validates it when a schedule is made, so a person
@@ -344,26 +388,75 @@ impl Scheduler {
     pub fn tick(&self) -> Option<i64> {
         let now = self.clock.now();
         let mut soonest = None;
-        for s in self.list().into_iter().filter(|s| s.enabled) {
-            let mut from = s.done_until;
-            if from > now + LATE {
-                // The clock was set back: what was planned from here on is ahead again.
-                from = now;
-                let _ = self.change(&s.id, |s| s.done_until = now);
+        for mut s in self.list().into_iter().filter(|s| s.enabled) {
+            if s.done_until > now + LATE {
+                // The clock was set back: what was planned from here on is ahead again, except for what was
+                // dealt with already.
+                s.done_until = now;
+                let _ = self.change(&s.id, |s| {
+                    s.done_until = now;
+                    Ok(())
+                });
             }
-            let after = |t: i64| next(&s.when, s.created_at, t, &*self.zone);
-            // After the clock was set back the same time comes again; it was already dealt with.
-            let first = after(from).and_then(|d| if Some(d) == s.last_due { after(d) } else { Some(d) });
-            if let Some(first) = first.filter(|d| *d <= now) {
+            if let Some(first) = self.after(&s, s.done_until).filter(|d| *d <= now) {
                 // Of several, the one that is on time, so days of sleep don't cost this one too.
-                let on_time = after((now - LATE).max(first - 1)).filter(|d| *d <= now);
+                let on_time = self.after(&s, (now - LATE).max(first) - 1).filter(|d| *d <= now);
                 self.due(&s, on_time.unwrap_or(first), now);
             }
-            if let Some(n) = after(now) {
+            if let Some(n) = self.after(&s, now) {
                 soonest = Some(soonest.map_or(n, |x: i64| x.min(n)));
             }
         }
         soonest
+    }
+
+    /// Notes that `due` is dealt with, unless someone else did or the schedule changed since `s` was read.
+    /// Returns the schedule as it is now.
+    fn claim(&self, s: &Schedule, due: i64, now: i64) -> Result<Option<Schedule>> {
+        self.edit(|all| {
+            let found = all.iter_mut().find(|x| x.id == s.id && x.enabled && same(x, s));
+            Ok(found.map(|x| {
+                x.done_until = now;
+                x.last_due = Some(due);
+                // The next one after a stretch makes it longer; anything else begins a new one.
+                let before = x
+                    .dealt
+                    .iter_mut()
+                    .find(|(_, last)| next(&s.when, s.created_at, *last, &*self.zone) == Some(due));
+                match before {
+                    Some((_, last)) => *last = due,
+                    None => x.dealt.push((due, due)),
+                }
+                if x.dealt.len() > STRETCHES {
+                    x.dealt.remove(0);
+                }
+                if matches!(x.when, When::Once { .. }) {
+                    x.enabled = false;
+                }
+                x.clone()
+            }))
+        })
+    }
+
+    /// Takes a claim back, because the vault was locked before the script began: it is due again once the vault
+    /// is open. Not when the schedule was changed meanwhile.
+    fn wait_for_vault(&self, before: &Schedule, claimed: &Schedule) {
+        let back = self.edit(|all| {
+            let found = all.iter_mut().find(|x| same(x, claimed));
+            Ok(found.is_some_and(|x| {
+                *x = Schedule { last: x.last.clone(), ..before.clone() };
+                true
+            }))
+        });
+        match back {
+            Ok(true) => {
+                if lock(&self.waiting).insert(before.id.clone()) {
+                    self.tell(before, Outcome::Locked);
+                }
+            }
+            Ok(false) => {}
+            Err(e) => self.failed(before, None, ScriptError::new(code::INTERNAL, e.to_string())),
+        }
     }
 
     fn due(&self, s: &Schedule, due: i64, now: i64) {
@@ -373,65 +466,69 @@ impl Scheduler {
             }
             return;
         }
-        lock(&self.waiting).remove(&s.id);
-        let dealt_with = self.change(&s.id, |s| {
-            s.done_until = now;
-            s.last_due = Some(due);
-            if matches!(s.when, When::Once { .. }) {
-                s.enabled = false;
-            }
-        });
-        if let Err(e) = dealt_with {
+        let claimed = match self.claim(s, due, now) {
+            Ok(Some(c)) => c,
+            Ok(None) => return,
             // Not written down, it might run again after a restart. Not running is the safer mistake.
-            return self.failed(s, None, ScriptError::new(code::INTERNAL, e.to_string()));
-        }
+            Err(e) => return self.failed(s, None, ScriptError::new(code::INTERNAL, e.to_string())),
+        };
+        lock(&self.waiting).remove(&s.id);
         if now - due > LATE && s.missed == Missed::Skip {
             return self.tell(s, Outcome::Missed { due });
         }
         let before = lock(&self.running).get(&s.id).cloned();
-        if before.and_then(|e| self.engine.get(&e).ok()).is_some_and(|r| !r.status.is_final()) {
+        if before.is_some_and(|h| !h.record().status.is_final()) {
             return self.tell(s, Outcome::Overlap);
         }
-        if let Err(e) = self.start(s) {
-            let e = match e {
-                Error::Script(e) => e,
-                Error::Policy(m) => ScriptError::new(code::POLICY_DENIED, m),
-                other => ScriptError::new(code::INTERNAL, other.to_string()),
-            };
+        if let Err(e) = self.start(s, &claimed) {
+            let e = ScriptError::from(e);
+            if e.code == code::VAULT_LOCKED && s.missed == Missed::RunOnce {
+                return self.wait_for_vault(s, &claimed);
+            }
             self.failed(s, None, e);
         }
     }
 
-    fn start(&self, s: &Schedule) -> Result<()> {
+    fn start(&self, s: &Schedule, claimed: &Schedule) -> Result<()> {
         if self.engine.vault_locked() {
             return Err(ScriptError::new(code::VAULT_LOCKED, "Shellglow was locked").into());
-        }
-        if self.engine.library().get(&s.script_id)?.info.content_hash != s.content_hash {
-            let m = "the script changed since it was scheduled; confirm the schedule to use the new version";
-            return Err(ScriptError::new(code::APPROVAL_REQUIRED, m).into());
         }
         let mut r = request(s);
         r.trigger = Trigger::Scheduled { schedule: s.id.clone() };
         r.interactive = false;
-        let (id, v) = self.engine.launch(r)?;
+        // The engine compares it with the text it really runs.
+        r.expected_hash = Some(s.content_hash.clone());
+        let (held, v) = self.engine.launch_held(r)?;
+        let record = held.record();
+        let id = record.id;
         if v.status != Status::Pending {
-            let e = self.engine.get(&id)?.error;
-            self.failed(
-                s,
-                Some(id),
-                e.unwrap_or_else(|| ScriptError::new(code::INTERNAL, "it didn't start")),
-            );
+            let e = record.error.unwrap_or_else(|| ScriptError::new(code::INTERNAL, "it didn't start"));
+            self.failed(s, Some(id), e);
             return Ok(());
         }
-        lock(&self.running).insert(s.id.clone(), id.clone());
+        let held = Arc::new(held);
+        lock(&self.running).insert(s.id.clone(), held.clone());
         self.tell(s, Outcome::Started { execution: id.clone() });
-        let (engine, me, s) = (self.engine.clone(), self.me.clone(), s.clone());
+        let (me, s, claimed) = (self.me.clone(), s.clone(), claimed.clone());
         self.engine.runtime().spawn(async move {
-            let Ok(r) = engine.wait(&id).await else { return };
+            let r = held.ended().await;
             let Some(me) = me.upgrade() else { return };
-            match r.error {
-                Some(e) if r.status != Status::Completed => me.failed(&s, Some(id), e),
-                _ => me.tell(&s, Outcome::Finished { execution: id, status: r.status }),
+            let locked = r.error.as_ref().is_some_and(|e| e.code == code::VAULT_LOCKED);
+            let end = match r.error {
+                Some(reason) if r.status != Status::Completed => {
+                    Outcome::Failed { execution: Some(id.clone()), reason }
+                }
+                _ => Outcome::Finished { execution: id.clone(), status: r.status },
+            };
+            me.say(&s, end, Some(&id));
+            {
+                let mut running = lock(&me.running);
+                if running.get(&s.id).is_some_and(|h| Arc::ptr_eq(h, &held)) {
+                    running.remove(&s.id);
+                }
+            }
+            if locked && r.started_at.is_none() && s.missed == Missed::RunOnce {
+                me.wait_for_vault(&s, &claimed);
             }
         });
         Ok(())
@@ -442,6 +539,12 @@ impl Scheduler {
     }
 
     fn tell(&self, s: &Schedule, outcome: Outcome) {
+        self.say(s, outcome, None);
+    }
+
+    /// Tells who listens, and keeps it as the last outcome. The end of an execution (`of`) is only kept while
+    /// its start is still the last thing that happened.
+    fn say(&self, s: &Schedule, outcome: Outcome, of: Option<&str>) {
         let why = match &outcome {
             Outcome::Missed { .. } => Some("missed"),
             Outcome::Overlap => Some("the run before hasn't ended"),
@@ -467,7 +570,10 @@ impl Scheduler {
             *reason = crate::execution::without_output(reason.clone());
         }
         let mut all = lock(&self.schedules);
-        if let Some(x) = all.iter_mut().find(|x| x.id == s.id) {
+        let newest = |x: &Schedule| {
+            of.is_none_or(|id| matches!(&x.last, Some(Outcome::Started { execution }) if execution == id))
+        };
+        if let Some(x) = all.iter_mut().find(|x| x.id == s.id && newest(x)) {
             x.last = Some(kept);
             let _ = self.save(&all);
         }
@@ -476,13 +582,18 @@ impl Scheduler {
     }
 }
 
+/// Whether nothing but the last outcome differs.
+fn same(a: &Schedule, b: &Schedule) -> bool {
+    *a == Schedule { last: a.last.clone(), ..b.clone() }
+}
+
 fn request(s: &Schedule) -> ExecutionRequest {
     let mut r = ExecutionRequest::script(&s.script_id);
     r.params = s.params.clone();
     r.hosts = s.hosts.clone();
     r.local_read = s.local_read.clone();
     r.local_write = s.local_write.clone();
-    r.max_duration = s.max_duration_secs.map(Duration::from_secs);
+    r.max_duration = s.max_duration_ms.map(Duration::from_millis);
     r
 }
 

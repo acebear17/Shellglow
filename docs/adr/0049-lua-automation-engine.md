@@ -50,13 +50,13 @@ In-process is the default until installers ship the signed worker. From then on 
 
 ### D4 — Permissions are for exact text
 
-A script asks for capabilities in its header; the header grants nothing. A person allows them for this run, or keeps the approval. A kept approval matches only the same script text, module texts, requested capabilities and policy, and hosts and folders no wider than before. What runs is the text that was validated, not the file read again. During a run, reaching outside the scope asks again, or is refused when nobody is there.
+A script asks for capabilities in its header; the header grants nothing. A person allows them for this run, or keeps the approval. A kept approval matches only the same script text, module texts, requested capabilities and policy, and hosts and folders no wider than before. What runs is the text that was validated, not the file read again. During a run, reaching outside the scope asks again, or is refused when nobody is there. The answer holds for that run, and only for the capability that was asked about.
 
 The vault, the profile folder and the script library can't be reached through any approval. `sessions.execute` is marked as high authority and described as "any command": a read-only script is a promise by its author, not something Shellglow can check.
 
 ### D5 — Sessions belong to whoever opened them
 
-A script's connections are its own and end with it. An open terminal can be used only if the person chose it for that run, is marked while in use, is never closed by the script, and can't be read or typed into while it asks for a password. Host keys and sign-in questions go to the person.
+A script's connections are its own and end with it. An open terminal can be used only if the person chose it for that run, is marked until the last script using it lets go, is never closed by the script, and can't be read or typed into while it asks for a password. Host keys and sign-in questions go to the person. In a run with nobody there they aren't asked: the connection fails. With `reuse`, a script may share a connection the app already has, and doesn't close it.
 
 ### D6 — Limits and stopping
 
@@ -64,11 +64,11 @@ Every limit is enforced in Rust. Policy lowers limits and can't raise them. Canc
 
 ### D7 — Storage
 
-Everything is under `scripts/` in the profile: scripts as plain `.lua` files under `library/` and `modules/`, earlier versions under `versions/`, and `index.json`, `approvals.json`, `history.json`, `schedules.json` and `audit.jsonl`. Files are replaced whole. A damaged one is set aside, and for approvals that means asking again.
+Everything is under `scripts/` in the profile: scripts as plain `.lua` files under `library/` and `modules/`, earlier versions under `versions/`, and `index.json`, `approvals.json`, `history.json`, `schedules.json` and `audit.jsonl`. Files are replaced whole. A damaged one is set aside, and for approvals that means asking again. One that can't be read is an error, so it is never taken for an empty one and written over. A change that couldn't be saved didn't happen.
 
 Plain files, not the database: people keep scripts in version control and edit them elsewhere. A text changed on disk has another hash, so it needs a new approval.
 
-The audit record follows ADR 0013 and is a separate file. It holds who ran what, where, with which permissions, and how it ended. It never holds commands, parameters or output. A run that can't be recorded doesn't start. History keeps the same for people, for `scripts.history_days`.
+The audit record follows ADR 0013 and is a separate file. It holds who ran what, where, with which permissions, and how it ended. It never holds commands, parameters or output. A run that can't be recorded doesn't start. History keeps the same for people, for `scripts.history_days`. Of an error both keep the code and words of our own, never the script's message: it may quote a server, whatever code the script gave it.
 
 ### D8 — Signatures
 
@@ -76,7 +76,7 @@ A detached Ed25519 signature (RFC 8032) over the script's bytes, checked with `r
 
 ### D9 — Schedules run only while the app is open
 
-No service and no system scheduler. A due script needs a kept approval that covers it, and never asks anyone. Times follow the computer's time zone through clock changes: a time that is skipped runs at the first moment after, and one that happens twice runs once. On Linux the rules come from the system's time zone files through `tz-rs` (MIT or Apache-2.0, pure Rust), because the `time` crate can't read them safely there. Core's crontab parser works in a fixed offset from UTC, so the scheduler has its own.
+No service and no system scheduler. A due script needs a kept approval that covers it, and never asks anyone. A script that asks for no permission has nothing to approve: it reaches no host, file or terminal, and runs as scheduled. Either way it runs only the text it was scheduled with. A due time that was dealt with isn't repeated when the clock is set back. Times follow the computer's time zone through clock changes: a time that is skipped runs at the first moment after, and one that happens twice runs once. On Linux the rules come from the system's time zone files through `tz-rs` (MIT or Apache-2.0, pure Rust), because the `time` crate can't read them safely there. Core's crontab parser works in a fixed offset from UTC, so the scheduler has its own.
 
 ### D10 — Policy
 
@@ -93,5 +93,5 @@ A script names the API version it was written for. Version 1 doesn't change mean
 - A C interpreter joins the build: new crates are `mlua`, `mlua-sys`, `lua-src`, `luajit-src` (a build dependency of `mlua-sys`, not compiled), `bstr`, `erased-serde`, `serde-value`, `typeid`, `maybe-dangling`, `which` and, on Linux, `tz-rs`.
 - Security fixes in Lua reach people only through a new Shellglow.
 - In-process, an approved script that finds a memory bug in Lua could reach the app's memory. People who run scripts from strangers should wait for the worker, and organisations can require it.
-- Local paths are checked after links are resolved and then opened. Another program running as the same user could change a link in between. Such a program already has that user's files.
-- Policy is read when a run starts. A change doesn't end a run in progress.
+- Local paths are resolved first; the resolved path is the one approved, checked and opened, and what was opened is compared with it afterwards. Writing and listing can only compare just before. Another program running as the same user could still change a link in that moment. Such a program already has that user's files.
+- Policy is read when a run starts, after it has waited for its turn. A change doesn't end a run in progress.

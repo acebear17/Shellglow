@@ -20,9 +20,10 @@ use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::future::Future;
 use std::pin::Pin;
-use std::rc::Rc;
+use std::rc::{Rc, Weak};
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+use std::task::Poll;
 use std::time::{Duration, Instant};
 
 pub type LocalBoxFuture<'a, T> = Pin<Box<dyn Future<Output = T> + 'a>>;
@@ -114,10 +115,109 @@ pub(crate) struct Ctx {
     pub control: Arc<VmControl>,
     pub job: VmJob,
     pub started: Instant,
-    /// Nesting depth of `shellglow.parallel` per coroutine.
-    pub depth: RefCell<HashMap<usize, usize>>,
-    /// Modules being loaded (to refuse circular `require`) and loaded.
-    pub loading: RefCell<Vec<String>>,
+    /// What the engine knows about the coroutines it started, by address.
+    places: RefCell<HashMap<usize, Place>>,
+    /// Modules being loaded.
+    pub loading: RefCell<HashMap<String, api::Loading>>,
+}
+
+type Answer = Result<Value, ScriptError>;
+/// A call to the broker that hasn't been answered, until it is or nobody waits for it any more.
+type OpenCall = RefCell<Option<LocalBoxFuture<'static, Answer>>>;
+
+/// The calls made on behalf of a coroutine and of those it started. Lua keeps what an abandoned coroutine was
+/// doing until its garbage is collected, and a call kept that long could take a turn another one waits for, or
+/// be carried out after all. So they are ended here, at once.
+#[derive(Default)]
+pub(crate) struct Scope {
+    open: RefCell<Vec<Weak<OpenCall>>>,
+    inner: RefCell<Vec<Weak<Scope>>>,
+}
+
+impl Scope {
+    pub fn child(&self) -> Rc<Self> {
+        let new = Rc::new(Self::default());
+        let mut inner = self.inner.borrow_mut();
+        inner.retain(|s| s.strong_count() > 0);
+        inner.push(Rc::downgrade(&new));
+        new
+    }
+
+    /// Waits for an answer, unless the scope ends first: then the call is over, and nobody is here to be told.
+    pub async fn wait(&self, call: LocalBoxFuture<'static, Answer>) -> Answer {
+        let call: Rc<OpenCall> = Rc::new(RefCell::new(Some(call)));
+        {
+            let mut open = self.open.borrow_mut();
+            open.retain(|c| c.strong_count() > 0);
+            open.push(Rc::downgrade(&call));
+        }
+        std::future::poll_fn(|cx| {
+            let mut c = call.borrow_mut();
+            let answer = match c.as_mut() {
+                Some(f) => f.as_mut().poll(cx),
+                None => Poll::Pending,
+            };
+            if answer.is_ready() {
+                *c = None;
+            }
+            answer
+        })
+        .await
+    }
+
+    fn end(&self) {
+        for c in self.open.take().iter().filter_map(Weak::upgrade) {
+            let call = c.try_borrow_mut().ok().and_then(|mut c| c.take());
+            drop(call);
+        }
+        for s in self.inner.take().iter().filter_map(Weak::upgrade) {
+            s.end();
+        }
+    }
+}
+
+/// Where in the script a coroutine belongs.
+#[derive(Clone, Default)]
+pub(crate) struct Place {
+    /// How many `shellglow.parallel` it is inside of.
+    pub depth: usize,
+    /// The module whose loading it is part of.
+    pub module: Option<String>,
+    pub scope: Rc<Scope>,
+}
+
+impl Place {
+    /// The running coroutine's. `None` for one the script made itself.
+    pub fn now(lua: &mlua::Lua) -> mlua::Result<Option<Self>> {
+        let key = lua.current_thread().to_pointer() as usize;
+        Ok(api::ctx(lua)?.places.borrow().get(&key).cloned())
+    }
+}
+
+/// Remembers a coroutine's place for as long as it runs. It is forgotten however the coroutine ends, dropped
+/// halfway too: the next one may be at the same address. What it still waited for ends with it.
+pub(crate) struct Placed {
+    lua: mlua::Lua,
+    key: usize,
+    scope: Rc<Scope>,
+}
+
+impl Placed {
+    pub fn new(lua: &mlua::Lua, th: &mlua::Thread, place: Place) -> mlua::Result<Self> {
+        let key = th.to_pointer() as usize;
+        let scope = place.scope.clone();
+        api::ctx(lua)?.places.borrow_mut().insert(key, place);
+        Ok(Self { lua: lua.clone(), key, scope })
+    }
+}
+
+impl Drop for Placed {
+    fn drop(&mut self) {
+        self.scope.end();
+        if let Ok(c) = api::ctx(&self.lua) {
+            c.places.borrow_mut().remove(&self.key);
+        }
+    }
 }
 
 impl Ctx {
@@ -163,7 +263,7 @@ pub async fn run(job: VmJob, broker: Rc<dyn VmBroker>, control: Arc<VmControl>) 
     let deadline = tokio::time::Instant::now() + Duration::from_millis(job.limits.max_duration_ms);
     let lua = match sandbox::new_state(&job.limits, control.clone(), deadline.into_std()) {
         Ok(l) => l,
-        Err(e) => return VmOutcome::Failed { error: ScriptError::new(code::INTERNAL, e.to_string()) },
+        Err(e) => return VmOutcome::Failed { error: setup_error(&e) },
     };
     if job.source.as_bytes().first() == Some(&0x1b) {
         return VmOutcome::Failed {
@@ -177,11 +277,11 @@ pub async fn run(job: VmJob, broker: Rc<dyn VmBroker>, control: Arc<VmControl>) 
         control: control.clone(),
         job,
         started: Instant::now(),
-        depth: RefCell::new(HashMap::new()),
-        loading: RefCell::new(Vec::new()),
+        places: RefCell::default(),
+        loading: RefCell::default(),
     });
     if let Err(e) = api::install(&lua) {
-        return VmOutcome::Failed { error: ScriptError::new(code::INTERNAL, e.to_string()) };
+        return VmOutcome::Failed { error: setup_error(&e) };
     }
     let main = match lua
         .load(source)
@@ -192,7 +292,14 @@ pub async fn run(job: VmJob, broker: Rc<dyn VmBroker>, control: Arc<VmControl>) 
         Ok(f) => f,
         Err(e) => return VmOutcome::Failed { error: script_error_of(&e) },
     };
-    let work = main.call_async::<mlua::Value>(());
+    let begun = lua.create_thread(main).and_then(|th| {
+        let placed = Placed::new(&lua, &th, Place::default())?;
+        Ok((placed, th.into_async::<mlua::Value>(())?))
+    });
+    let (_placed, work) = match begun {
+        Ok(b) => b,
+        Err(e) => return VmOutcome::Failed { error: setup_error(&e) },
+    };
     let ended = tokio::select! {
         r = work => Some(r),
         () = control.stopped() => None,
@@ -203,12 +310,20 @@ pub async fn run(job: VmJob, broker: Rc<dyn VmBroker>, control: Arc<VmControl>) 
     };
     let outcome = match (control.reason(), ended) {
         (Some(r), _) => outcome_of(r),
-        (None, Some(Ok(v))) => match convert::to_json(&v) {
-            Ok(result) => VmOutcome::Completed { result },
-            Err(e) => VmOutcome::Failed {
-                error: ScriptError::new(code::RUNTIME, format!("the script's result: {e}")),
-            },
-        },
+        (None, Some(Ok(v))) => {
+            let result = convert::to_json(&v);
+            // A large result takes time too, and it may have been stopped meanwhile.
+            if tokio::time::Instant::now() >= deadline {
+                control.stop(ScriptError::new(code::TIMED_OUT, "the script ran longer than allowed"));
+            }
+            match (control.reason(), result) {
+                (Some(r), _) => outcome_of(r),
+                (None, Ok(result)) => VmOutcome::Completed { result },
+                (None, Err(e)) => VmOutcome::Failed {
+                    error: ScriptError::new(code::RUNTIME, format!("the script's result: {e}")),
+                },
+            }
+        }
         (None, Some(Err(e))) if is_memory(&e) => VmOutcome::Failed {
             error: ScriptError::new(code::LIMIT_MEMORY, "the script used more memory than allowed"),
         },
@@ -217,6 +332,15 @@ pub async fn run(job: VmJob, broker: Rc<dyn VmBroker>, control: Arc<VmControl>) 
     };
     control.peak_memory.fetch_max(lua.used_memory() as u64, Ordering::Relaxed);
     outcome
+}
+
+/// Why a script couldn't begin: too little memory allowed for it, or a fault of ours.
+fn setup_error(e: &mlua::Error) -> ScriptError {
+    if is_memory(e) {
+        ScriptError::new(code::LIMIT_MEMORY, "a script needs more memory than is allowed to begin at all")
+    } else {
+        ScriptError::new(code::INTERNAL, e.to_string())
+    }
 }
 
 /// How an execution that was stopped for `why` ended.

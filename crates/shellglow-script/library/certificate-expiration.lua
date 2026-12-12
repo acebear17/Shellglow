@@ -30,6 +30,9 @@ local function run(session, command)
         local why = shellglow.str.trim(out.stderr)
         shellglow.error("command.failed", why ~= "" and why or "exit code " .. tostring(out.exit_code))
     end
+    if out.truncated then
+        shellglow.error("command.failed", "the output was too long, and part of it is missing")
+    end
     return out.stdout
 end
 
@@ -77,14 +80,22 @@ local function quoted(text)
     return "'" .. text:gsub("'", "'\\''") .. "'"
 end
 
--- Only the public certificate is read: openssl prints nothing but its end date.
-local command = "find -L " .. quoted(shellglow.params.folder)
-    .. [[ -maxdepth 3 -type f \( -name '*.pem' -o -name '*.crt' -o -name '*.cer' \) | head -n 200 | ]]
-    .. [[while IFS= read -r f; do e=$(openssl x509 -noout -enddate -in "$f" 2>/dev/null) && printf '%s\t%s\n' "$e" "$f"; done; true]]
+-- A folder whose name starts with `-` mustn't be read as an option of `find`.
+local folder = shellglow.params.folder:gsub("^%-", "./-")
+
+-- Only the public certificate is read: openssl prints nothing but its end date. A folder that can't be searched
+-- fails, rather than looking like one without certificates. After 200 files it stops, and says so.
+local command = [[command -v openssl >/dev/null 2>&1 || { echo "openssl isn't installed" >&2; exit 1; }; ]]
+    .. "l=$(find -L " .. quoted(folder)
+    .. [[ -maxdepth 3 -type f \( -name '*.pem' -o -name '*.crt' -o -name '*.cer' \)) || exit 1; n=0; ]]
+    .. [[printf '%s\n' "$l" | while IFS= read -r f; do [ -n "$f" ] || continue; ]]
+    .. [[n=$((n+1)); if [ $n -gt 200 ]; then echo more; break; fi; ]]
+    .. [[e=$(openssl x509 -noout -enddate -in "$f" 2>/dev/null) && printf '%s\t%s\n' "$e" "$f"; done; true]]
 
 local function collect(session)
-    local rows = {}
+    local rows, more = {}, false
     for _, line in ipairs(shellglow.str.lines(run(session, command))) do
+        more = more or line == "more"
         -- notAfter=Mar  3 12:00:00 2027 GMT
         local month, day, clock, year, file = line:match("^notAfter=(%a+)%s+(%d+)%s+(%S+)%s+(%d+)%s+GMT\t(.+)$")
         if month and months[month] then
@@ -101,6 +112,9 @@ local function collect(session)
     end
     if #rows == 0 then
         rows[1] = { status = "no certificates found" }
+    end
+    if more then
+        rows[#rows + 1] = { status = "incomplete: only the first 200 files were read" }
     end
     return rows
 end

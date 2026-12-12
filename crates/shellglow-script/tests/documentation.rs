@@ -22,13 +22,38 @@ fn the_committed_files_are_current() {
         ("../../docs/scripting/api.md", docs::markdown()),
     ] {
         let path = root.join(file);
-        if std::env::var_os("SHELLGLOW_WRITE_API").is_some() {
+        if std::env::var("SHELLGLOW_WRITE_API").is_ok_and(|v| v == "1") {
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
             std::fs::write(&path, &want).unwrap();
         }
         let have = std::fs::read_to_string(&path).unwrap_or_default().replace("\r\n", "\n");
         assert!(have == want, "{file} is out of date: see the top of src/documentation.rs");
     }
+}
+
+/// The methods the VM registers, read from where it does: scripts can't list those of a userdata.
+fn registered() -> BTreeSet<String> {
+    let source = include_str!("../src/vm/api.rs");
+    let method = regex::Regex::new(r#"\.add_(?:async_)?method(?:_mut)?\(\s*"(\w+)""#).unwrap();
+    // The exports are registered in a loop over these.
+    let export = regex::Regex::new(r#"\("(\w+)", ReportFormat::"#).unwrap();
+    let mut out = BTreeSet::new();
+    for part in source.split("impl UserData for ").skip(1) {
+        let (class, rest) = part.split_once(" {").unwrap();
+        let body = &rest[..rest.find("\n}").unwrap()];
+        let names = method.captures_iter(body).chain(export.captures_iter(body));
+        out.extend(names.map(|c| format!("{class}:{}", &c[1])));
+    }
+    out
+}
+
+#[test]
+fn every_method_is_described() {
+    let described: BTreeSet<String> =
+        docs::api().functions.iter().filter(|f| f.method).map(|f| f.name.clone()).collect();
+    // A timer is a plain table; the script below looks at that one.
+    let userdata = described.into_iter().filter(|n| !n.starts_with("Timer:")).collect::<BTreeSet<_>>();
+    assert_eq!(registered(), userdata);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -57,7 +82,9 @@ local missing = {}
 for _, m in ipairs(shellglow.json.decode(METHODS)) do
     if type(objects[m[1]][m[2]]) ~= "function" then missing[#missing + 1] = m[1] .. ":" .. m[2] end
 end
-return { names = names, missing = missing, nothing = #missing == 0, values = values }
+local timer = {}
+for k in pairs(objects.Timer) do timer[#timer + 1] = "Timer:" .. k end
+return { names = names, missing = missing, nothing = #missing == 0, values = values, timer = timer }
 "#;
     let methods: Vec<_> =
         docs::api().functions.iter().filter(|f| f.method).map(|f| f.name.split_once(':').unwrap()).collect();
@@ -66,10 +93,14 @@ return { names = names, missing = missing, nothing = #missing == 0, values = val
     r.terminals = vec!["t1".into()];
     let out = b.ok(r).await;
     assert_eq!(out["nothing"], true, "{}", out["missing"]);
-    let installed: BTreeSet<&str> =
-        out["names"].as_array().unwrap().iter().map(|n| n.as_str().unwrap()).collect();
-    let described: BTreeSet<&str> =
-        docs::api().functions.iter().filter(|f| !f.method).map(|f| f.name.as_str()).collect();
+    let names = |v: &serde_json::Value| -> BTreeSet<String> {
+        v.as_array().unwrap().iter().map(|n| n.as_str().unwrap().to_string()).collect()
+    };
+    let timer = docs::api().functions.iter().map(|f| f.name.clone()).filter(|n| n.starts_with("Timer:"));
+    assert_eq!(names(&out["timer"]), timer.collect());
+    let installed = names(&out["names"]);
+    let described: BTreeSet<String> =
+        docs::api().functions.iter().filter(|f| !f.method).map(|f| f.name.clone()).collect();
     assert_eq!(installed, described);
     for v in &docs::api().values {
         assert_eq!(out["values"][&v.name], true, "{}", v.name);

@@ -26,8 +26,8 @@ let engine = ScriptEngine::new(EngineParts {
     library: Arc::new(ScriptLibrary::open(dir.clone(), policy.clone())?),
     providers: CoreProviders::new(core.clone()).providers(interact, None),
     policy,
-    approvals: ApprovalStore::open(dir.join("approvals.json")),
-    history: History::open(dir.join("history.json")),
+    approvals: ApprovalStore::open(dir.join("approvals.json"))?,
+    history: History::open(dir.join("history.json"))?,
     audit: ScriptAudit::new(Arc::new(FileSink::open(&dir.join("audit.jsonl"))?)),
     scrub: core.secrets.clone(),
     forbidden: Forbidden(vec![profile.clone(), vault_folder]),
@@ -39,11 +39,11 @@ let engine = ScriptEngine::new(EngineParts {
     max_running: 8,
 });
 engine.prune_history()?;
-let schedules = Scheduler::open(engine.clone(), Some(dir.join("schedules.json")));
+let schedules = Scheduler::open(engine.clone(), Some(dir.join("schedules.json")))?;
 let running = schedules.run();
 ```
 
-`AppPolicy` is two lines: `current()` returns `ScriptPolicy::read(&self.0)`. The engine asks again before each validation and each start, so a change of policy applies at once. A run that has started keeps the policy it started under; call `cancel_all` if it has to end.
+`AppPolicy` is two lines: `current()` returns `ScriptPolicy::read(&self.0)`. The engine asks again before each validation and each start, so a change of policy applies at once, also to runs that wait for their turn. A run that has started keeps the policy it started under; call `cancel_all` if it has to end.
 
 `forbidden` must name every folder with Shellglow's own data. No approval reaches into it. The library's folder is added by the engine.
 
@@ -79,7 +79,7 @@ The permission dialog shows everything in `PermissionRequest`: each capability's
 
 - **`Interact`**: shows a script's questions, notifications and tables. Every call carries a `ScriptOrigin`; show the script's name so nobody takes the question for Shellglow's own. Return `Answer::Dismissed` when the question is closed. A chosen path comes back as `Answer::Path` and is approved for that run.
 - **`RuntimeApprover`**: asked when a script reaches for a host or folder outside what was approved. Without one, such calls are refused.
-- **The mark on a controlled terminal**: `EventKind::TerminalControl { terminal, active }`.
+- **The mark on a controlled terminal**: `EventKind::TerminalControl { terminal, active }`. `active: false` comes only when the last script that used the terminal lets go of it, so the last event says how it is.
 
 Neither is asked during a scheduled run.
 
@@ -130,7 +130,7 @@ let s = schedules.create(NewSchedule { /* ... */ })?;
 let (run, v) = engine.launch(schedules.request(&s.id)?)?; // to ask for approval, at a time someone is there
 ```
 
-A schedule runs only with a kept approval for its exact text and scope. Otherwise it reports `approval.required` through `Scheduler::subscribe`, and nothing runs. `Scheduler::confirm` accepts changed text; the permission is still asked. Nothing runs while the app is closed. `Missed` says what happens to runs that were due then.
+A schedule runs only with a kept approval for its exact text and scope; a script that asks for no permission needs none. Otherwise it reports `approval.required` through `Scheduler::subscribe`, and nothing runs. `Scheduler::confirm` accepts changed text; the permission is still asked. Nothing runs while the app is closed. `Missed` says what happens to runs that were due then. A stored schedule whose time isn't valid is turned off when it is read, and its `last` outcome says why.
 
 ## The worker program
 

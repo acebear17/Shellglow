@@ -13,6 +13,7 @@ use shellglow_script::error::Error;
 use shellglow_script::events::{EventKind, LogFilter};
 use shellglow_script::execution::{ExecutionRequest, Status, Trigger};
 use shellglow_script::history::HistoryQuery;
+use shellglow_script::limits::Limits;
 use shellglow_script::permissions::{Authority, Capability, Decision};
 use shellglow_script::protocol::{Answer, Level};
 use shellglow_script::providers::mock::Reply;
@@ -377,6 +378,90 @@ async fn cancel_all_and_shutdown_end_everything() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn what_waits_for_its_turn_is_checked_again() {
+    let b = with(Options { max_running: 1, ..Options::default() });
+    let (first, _) = b.engine.launch(text("while true do shellglow.sleep(1) end")).unwrap();
+    soon(|| b.engine.get(&first).unwrap().status == Status::Running).await;
+    let (second, _) = b.engine.launch(text("print('ran')")).unwrap();
+    b.policy.lock().unwrap().enabled = false;
+    b.engine.cancel(&first).unwrap();
+    let r = b.engine.wait(&second).await.unwrap();
+    assert_eq!((r.status, code(&r), r.started_at), (Status::PolicyDenied, "policy.denied", None));
+    assert!(b.output(&second).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_launch_that_cannot_start_leaves_nothing_waiting() {
+    let b = bed();
+    b.world.lock_vault(true);
+    assert!(b.engine.launch(text("return 1")).is_err());
+    assert!(b.engine.list().iter().all(|r| r.status.is_final()));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn cancelling_twice_waits_for_the_end() {
+    let b = bed();
+    let (id, _) = b.engine.launch(text("print('in') while true do shellglow.sleep(1) end")).unwrap();
+    soon(|| !b.output(&id).is_empty()).await;
+    let engines: Vec<_> = (0..8).map(|_| (b.engine.clone(), id.clone())).collect();
+    let all: Vec<_> =
+        engines.into_iter().map(|(e, id)| std::thread::spawn(move || e.cancel(&id).unwrap())).collect();
+    for t in all {
+        t.join().unwrap();
+    }
+    let r = b.engine.wait(&id).await.unwrap();
+    assert_eq!(r.status, Status::Cancelled);
+    assert!(r.error.unwrap().message.contains("stays done"), "the run ended it, not the second cancel");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_terminal_stays_marked_until_the_last_script_lets_go() {
+    let b = bed();
+    b.world.add_terminal("t1", Some("web01"), "$ ");
+    let hold = |s: &str| {
+        let src = format!(
+            "-- @permission sessions.interactive\nlocal t = shellglow.terminal.attach('t1') print('in') shellglow.sleep({s}) t:release()"
+        );
+        let mut r = text(&src);
+        r.terminals = vec!["t1".into()];
+        let (id, _) = b.engine.launch(r).unwrap();
+        b.engine.decide(&id, Decision::AllowExecution, &[]).unwrap();
+        b.engine.start(&id).unwrap();
+        id
+    };
+    let long = hold("30");
+    soon(|| !b.output(&long).is_empty()).await;
+    let short = hold("0");
+    b.engine.wait(&short).await.unwrap();
+    assert!(b.world.controlled().iter().all(|(_, on)| *on), "{:?}", b.world.controlled());
+    b.engine.cancel(&long).unwrap();
+    b.engine.wait(&long).await.unwrap();
+    assert_eq!(b.world.controlled().last(), Some(&("t1".to_string(), false)));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_script_cannot_choose_what_history_keeps() {
+    let b = bed();
+    b.lua("shellglow.error('policy.denied', 'what the server said')").await;
+    b.lua("shellglow.error('what the server said', 'x')").await;
+    let h = format!("{:?}", b.engine.history(&HistoryQuery::default()));
+    assert!(h.contains("policy.denied") && !h.contains("what the server said"), "{h}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn items_share_the_loading_of_a_module_and_circles_are_refused() {
+    let b = bed();
+    let lib = b.engine.library();
+    lib.save_module("slow", "shellglow.sleep(0.05) print('loaded') return { n = 1 }", None).unwrap();
+    lib.save_module("a", "return (pcall(require, 'b'))", None).unwrap();
+    lib.save_module("b", "return require('a')", None).unwrap();
+    let src = "local r = shellglow.parallel({ 1, 2, 3 }, {}, function() return require('slow').n end) return { r[1], r[2], r[3], require('a') }";
+    let r = b.lua(src).await;
+    assert_eq!(r.result, Some(json!([1, 1, 1, false])), "{:?}", r.error);
+    assert_eq!(b.output(&r.id), ["loaded"]);
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn a_locked_vault_stops_scripts() {
     let b = uptime_bed();
     let (id, _) = b.engine.launch(on(text(UPTIME), &["web01"])).unwrap();
@@ -524,6 +609,18 @@ return { out = out, n = { summary.completed, summary.failed, summary.timed_out }
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn an_item_that_timed_out_holds_no_turn() {
+    let limits = Limits { max_concurrency: 1, ..Limits::default() };
+    let b = with(Options { limits, ..Options::default() });
+    b.world.reply("*", "slow", Reply { delay: Duration::from_secs(60), ..Reply::ok("") });
+    b.world.reply("*", "quick", Reply::ok("done"));
+    let src = "-- @permission sessions.connect\n-- @permission sessions.execute\nlocal s = shellglow.sessions.connect('web01')\nshellglow.parallel({ 1, 2 }, { timeout = 0.05 }, function() return s:execute('slow') end)\nreturn s:execute('quick', { timeout = 5 }).stdout";
+    let t = Instant::now();
+    assert_eq!(b.ok(on(text(src), &["web01"])).await, "done");
+    assert!(t.elapsed() < Duration::from_secs(5), "{:?}", t.elapsed());
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn secrets_are_cleaned_from_everything_shown() {
     let b = bed();
     let src = "local s = 'password=hunter2hunter2' print(s) shellglow.log.info('x', { v = s }) return { s }";
@@ -592,5 +689,7 @@ async fn the_editors_check_runs_nothing() {
     let d = b.engine.check("shellglow.hosts.list()\nlocal x =\n");
     assert!(d.iter().any(|d| d.code == "syntax"));
     assert!(d.iter().any(|d| d.code == "permission" && d.line == 1), "{d:?}");
+    let d = b.engine.check("return 'shellglow.hosts.list(' -- shellglow.hosts.list()\n");
+    assert!(!d.iter().any(|d| d.code == "permission"), "{d:?}");
     assert!(b.engine.list().is_empty());
 }

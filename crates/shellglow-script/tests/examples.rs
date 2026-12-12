@@ -14,9 +14,9 @@ use shellglow_script::registry::EXAMPLES;
 
 const HOSTS: &[&str] = &["web01", "web02", "db01"];
 
-const CERTIFICATES: &str = "find -L '/etc/letsencrypt/live' -maxdepth 3 -type f \\( -name '*.pem' -o -name '*.crt' -o -name '*.cer' \\) | head -n 200 | while IFS= read -r f; do e=$(openssl x509 -noout -enddate -in \"$f\" 2>/dev/null) && printf '%s\\t%s\\n' \"$e\" \"$f\"; done; true";
+const CERTIFICATES: &str = r#"command -v openssl >/dev/null 2>&1 || { echo "openssl isn't installed" >&2; exit 1; }; l=$(find -L '/etc/letsencrypt/live' -maxdepth 3 -type f \( -name '*.pem' -o -name '*.crt' -o -name '*.cer' \)) || exit 1; n=0; printf '%s\n' "$l" | while IFS= read -r f; do [ -n "$f" ] || continue; n=$((n+1)); if [ $n -gt 200 ]; then echo more; break; fi; e=$(openssl x509 -noout -enddate -in "$f" 2>/dev/null) && printf '%s\t%s\n' "$e" "$f"; done; true"#;
 
-const PACKAGES: &str = "if command -v dpkg-query >/dev/null 2>&1; then echo dpkg; dpkg-query -W -f='${Package} ${Version}\\n' openssl openssh-server curl; elif command -v rpm >/dev/null 2>&1; then echo rpm; rpm -q --qf '%{NAME} %{VERSION}-%{RELEASE}\\n' openssl openssh-server curl; elif command -v pacman >/dev/null 2>&1; then echo pacman; pacman -Q openssl openssh-server curl; elif command -v apk >/dev/null 2>&1; then echo apk; apk info -v -e openssl openssh-server curl; else echo none; fi 2>/dev/null; true";
+const PACKAGES: &str = "if command -v dpkg-query >/dev/null 2>&1; then echo dpkg; dpkg-query -W -f='${Package} ${Version} ${db:Status-Abbrev}\\n' openssl openssh-server curl; elif command -v rpm >/dev/null 2>&1; then echo rpm; rpm -q --qf '%{NAME} %{VERSION}-%{RELEASE}\\n' openssl openssh-server curl; elif command -v pacman >/dev/null 2>&1; then echo pacman; pacman -Q openssl openssh-server curl; elif command -v apk >/dev/null 2>&1; then echo apk; apk info -v -e openssl openssh-server curl; else echo none; fi 2>/dev/null; true";
 
 const MEMINFO: &str = "MemTotal:       16384000 kB\nMemFree:         1024000 kB\nMemAvailable:    4096000 kB\nBuffers:          200000 kB\nCached:          2800000 kB\nSwapTotal:       2048000 kB\nSwapFree:        1024000 kB\n";
 
@@ -125,6 +125,10 @@ async fn linux_health() {
         r[0],
         json!({"host": "web01", "status": "high load", "load": 3.6, "cpus": 4, "memory_percent": 75, "disk_percent": 52, "uptime_days": 10})
     );
+    let mut old = fixture;
+    old[2].1 = "MemTotal: 1000 kB\nMemFree: 20 kB\nBuffers: 5 kB\nCached: 5 kB\nSwapCached: 900 kB\n";
+    let r = rows(&old, "linux-health").await;
+    assert_eq!((&r[0]["status"], &r[0]["memory_percent"]), (&json!("high load, memory"), &json!(97)));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -173,6 +177,9 @@ async fn os_inventory() {
     )
     .await;
     assert_eq!((&r[0]["name"], &r[0]["version"]), (&json!("Arch Linux"), &json!("rolling")));
+    let quoted = "NAME='Example Linux'\nVERSION_ID=\"1\\\"2\\\\\"\n";
+    let r = rows(&[("cat /etc/os-release", quoted), ("uname -rm", "6.9 x86_64\n")], "os-inventory").await;
+    assert_eq!((&r[0]["name"], &r[0]["version"]), (&json!("Example Linux"), &json!("1\"2\\")));
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -200,12 +207,16 @@ async fn network_interfaces() {
 #[tokio::test(flavor = "multi_thread")]
 async fn service_status() {
     let show = "LoadState=loaded\nActiveState=active\nSubState=running\nUnitFileState=enabled\n";
-    let command = "systemctl show --property=LoadState,ActiveState,SubState,UnitFileState -- ssh";
+    let command = "systemctl show --property=LoadState,ActiveState,SubState,UnitFileState -- 'ssh'";
     let r = rows(&[(command, show)], "service-status").await;
     assert_eq!(
         r[0],
         json!({"host": "web01", "status": "active", "detail": "running", "starts_with_system": "enabled", "found": true})
     );
+    let world = MockWorld::fleet();
+    world.reply("*", &command.replace("ssh", r"example@disk\x2did.service"), Reply::ok(show));
+    let r = rows_with(world, "service-status", json!({"service": r"example@disk\x2did.service"})).await;
+    assert_eq!(r[0]["status"], "active");
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -214,6 +225,7 @@ async fn names_that_would_change_the_command_are_refused() {
     for (script, params) in [
         ("service-status", json!({"service": "ssh; reboot"})),
         ("service-status", json!({"service": "--now"})),
+        ("service-status", json!({"service": r"a\x2"})),
         ("package-inventory", json!({"packages": "curl $(reboot)"})),
         ("package-inventory", json!({"packages": "-e"})),
     ] {
@@ -236,6 +248,14 @@ async fn certificate_expiration() {
     assert_eq!(r[1]["file"], "/etc/letsencrypt/live/new site/cert.pem");
     let r = rows(&[(CERTIFICATES, "")], "certificate-expiration").await;
     assert_eq!(r[0]["status"], "no certificates found");
+    let r = rows(
+        &[(CERTIFICATES, "notAfter=Jan 10 00:00:00 2099 GMT\t/a.pem\nmore\n")],
+        "certificate-expiration",
+    );
+    assert_eq!(r.await[1]["status"], "incomplete: only the first 200 files were read");
+    let bed = bed();
+    bed.run(request("certificate-expiration", &["web01"], json!({"folder": "-delete"}))).await;
+    assert!(bed.world.log().iter().any(|l| l.contains("find -L './-delete' ")), "{:?}", bed.world.log());
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -249,6 +269,11 @@ async fn docker_inventory() {
     );
     let r = rows(&[(command, "")], "docker-inventory").await;
     assert_eq!(r[0]["status"], "no containers");
+    // Part of a list isn't a list.
+    let world = MockWorld::fleet();
+    world.reply("*", command, Reply { truncated: true, ..Reply::ok(out) });
+    let bed = with(Options { world, ..Options::default() });
+    assert_eq!(bed.ok(request("docker-inventory", &["web01"], json!({}))).await["failed"], 1);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -304,9 +329,10 @@ async fn ssh_latency() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn mounted_filesystems() {
-    let mounts = "sysfs /sys sysfs rw,nosuid 0 0\n/dev/sda1 / ext4 rw,relatime,errors=remount-ro 0 0\n/dev/sr0 /media/my\\040disc iso9660 ro,nosuid 0 0\n";
+    let mounts = "sysfs /sys sysfs rw,nosuid 0 0\n/dev/sda1 / ext4 rw,relatime,errors=remount-ro 0 0\n/dev/sr0 /media/my\\040disc iso9660 ro,nosuid 0 0\n/dev/loop0 /snap/core squashfs ro 0 0\n";
     let r = rows(&[("cat /proc/mounts", mounts)], "mounted-filesystems").await;
-    assert_eq!(r.len(), 4);
+    assert_eq!(r.len(), 6);
+    assert_eq!(r[2]["type"], "squashfs");
     assert_eq!(
         r[0],
         json!({"host": "web01", "mount": "/", "device": "/dev/sda1", "type": "ext4", "access": "read-write", "status": "ok"})
@@ -350,7 +376,12 @@ async fn failed_services() {
 #[tokio::test(flavor = "multi_thread")]
 async fn package_inventory() {
     let outputs = [
-        ("dpkg", "dpkg\nopenssl 3.0.11-1~deb12u2\ncurl 7.88.1-10+deb12u5\n", "3.0.11-1~deb12u2"),
+        // Removed, but not its configuration.
+        (
+            "dpkg",
+            "dpkg\nopenssl 3.0.11-1~deb12u2 ii \nopenssh-server 1:9.2p1-2 rc \ncurl 7.88.1-10+deb12u5 hi \n",
+            "3.0.11-1~deb12u2",
+        ),
         (
             "rpm",
             "rpm\nopenssl 3.0.7-27.el9\npackage openssh-server is not installed\ncurl 7.76.1-29.el9\n",
@@ -372,6 +403,11 @@ async fn package_inventory() {
         );
         assert_eq!(r[2]["status"], "installed", "{manager}");
     }
+    let world = MockWorld::fleet();
+    let command = PACKAGES.replace("openssl openssh-server curl", "xf86-video xf86-video-3dfx");
+    world.reply("*", &command, Reply::ok("apk\nxf86-video-3dfx-1.0-r0\n"));
+    let r = rows_with(world, "package-inventory", json!({"packages": "xf86-video xf86-video-3dfx"})).await;
+    assert_eq!((&r[0]["status"], &r[1]["version"]), (&json!("not installed"), &json!("1.0-r0")));
 }
 
 #[tokio::test(flavor = "multi_thread")]

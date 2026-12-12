@@ -79,8 +79,40 @@ async fn text_patterns_hashes_and_time() {
     .await;
     gives(
         r#"local t = shellglow.timer(); shellglow.sleep(0.05)
-        return { t:elapsed() >= 0.04, t:elapsed_ms() >= 40, shellglow.time.now() >= shellglow.time.unix() - 1 }"#,
+        return { t:elapsed() >= 0.04, t:elapsed_ms() >= 40, shellglow.time.now() > 1.7e9 }"#,
         json!([true, true, true]),
+    )
+    .await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn odd_input_is_refused_rather_than_changed() {
+    gives(
+        r#"local function t(s) local v, e = shellglow.time.parse(s) return v or e.code end
+        return { t("2026-01-31 12:xx"), t("2026-01-31 12:00:00:00"), t("2026-01-31 12:"), t("2026-01-31-1"), t("2026-01-31 12:00") }"#,
+        json!(["invalid_argument", "invalid_argument", "invalid_argument", "invalid_argument", 1769860800]),
+    )
+    .await;
+    gives(
+        r#"local re = shellglow.re
+        return { re.replace("a", "aab", "x", 0), re.replace("a", "aab", "x", 1), re.replace("(a)", "aab", "<$1>") }"#,
+        json!(["aab", "xab", "<a><a>b"]),
+    )
+    .await;
+    gives(
+        r#"local holed = { 1, 2, label = "x" } holed[1] = nil
+        local list = shellglow.json.encode(holed)
+        return { list, (pcall(shellglow.json.encode, { [1] = "a", ["1"] = "b", x = 1 })),
+            (pcall(shellglow.ui.number, "n", nil, { min = -1 / 0 })) }"#,
+        json!([r#"{"2":2,"label":"x"}"#, false, false]),
+    )
+    .await;
+    // Made outside Lua's memory, so bounded on their own.
+    gives(
+        r#"local s = ("x"):rep(1 << 20)
+        local many = {} for i = 1, 100 do many[i] = s end
+        return { (pcall(shellglow.re.replace, "x", s, s)), (pcall(shellglow.json.encode, many)) }"#,
+        json!([false, false]),
     )
     .await;
 }

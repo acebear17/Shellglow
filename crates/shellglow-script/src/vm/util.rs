@@ -132,6 +132,36 @@ fn now() -> f64 {
     OffsetDateTime::now_utc().unix_timestamp_nanos() as f64 / 1e9
 }
 
+/// The most text one of these functions makes: it is made outside Lua's own memory, where its limit would
+/// count it.
+const MAX_TEXT: usize = 32 << 20;
+
+/// Replaces the first `limit` matches, or every one.
+fn replace(r: &regex::Regex, text: &str, with: &str, limit: Option<usize>) -> Result<String, String> {
+    let too_long = || format!("the text would be longer than {MAX_TEXT} bytes");
+    // Each reference adds at most the match it is about.
+    let refs = with.matches('$').count();
+    let mut out = String::new();
+    let mut from = 0;
+    for c in r.captures_iter(text).take(limit.unwrap_or(usize::MAX)) {
+        let Some(m) = c.get(0) else { continue };
+        let before = text.get(from..m.start()).unwrap_or_default();
+        let most = refs.saturating_mul(m.len()).saturating_add(with.len() + before.len());
+        if out.len().saturating_add(most) > MAX_TEXT {
+            return Err(too_long());
+        }
+        out.push_str(before);
+        c.expand(with, &mut out);
+        from = m.end();
+    }
+    let rest = text.get(from..).unwrap_or_default();
+    if out.len() + rest.len() > MAX_TEXT.max(text.len()) {
+        return Err(too_long());
+    }
+    out.push_str(rest);
+    Ok(out)
+}
+
 /// RFC 3339, or `YYYY-MM-DD[ HH:MM[:SS]]` read as UTC.
 fn parse_time(text: &str) -> Option<i64> {
     let t = text.trim();
@@ -139,11 +169,15 @@ fn parse_time(text: &str) -> Option<i64> {
         return Some(d.unix_timestamp());
     }
     let (date, clock) = t.split_once([' ', 'T']).unwrap_or((t, "00:00:00"));
-    let mut dp = date.split('-').map(|p| p.parse::<i32>().ok());
-    let (y, m, d) = (dp.next()??, dp.next()??, dp.next()??);
-    let mut cp = clock.trim_end_matches('Z').split(':').map(|p| p.parse::<u8>().ok());
-    let (hh, mm) = (cp.next().flatten().unwrap_or(0), cp.next().flatten().unwrap_or(0));
-    let ss = cp.next().flatten().unwrap_or(0);
+    let number = |p: &str| p.bytes().all(|b| b.is_ascii_digit()).then(|| p.parse::<i32>().ok()).flatten();
+    let [y, m, d] = *date.split('-').map(number).collect::<Option<Vec<i32>>>()? else { return None };
+    let clock = clock.strip_suffix('Z').unwrap_or(clock).split(':');
+    let clock = clock.map(|p| u8::try_from(number(p)?).ok()).collect::<Option<Vec<u8>>>()?;
+    let (hh, mm, ss) = match *clock {
+        [h, m] => (h, m, 0),
+        [h, m, s] => (h, m, s),
+        _ => return None,
+    };
     let date = time::Date::from_calendar_date(
         y,
         time::Month::try_from(u8::try_from(m).ok()?).ok()?,
@@ -265,19 +299,23 @@ pub(super) fn install(lua: &Lua, sg: &Table) -> mlua::Result<()> {
             if let Some(cols) = o.map(|t| t.get::<Option<Vec<String>>>("columns")).transpose()?.flatten() {
                 data.columns = cols;
             }
+            let mut size = 0usize;
             for r in rows.sequence_values::<Value>() {
-                match to_json(&r?).map_err(mlua::Error::runtime)? {
-                    serde_json::Value::Object(m) => data.rows.push(m),
-                    _ => return Err(mlua::Error::runtime("csv.encode takes a list of tables")),
+                let serde_json::Value::Object(m) = to_json(&r?).map_err(mlua::Error::runtime)? else {
+                    let m = "csv.encode takes a list of rows whose keys are the column names";
+                    return Err(mlua::Error::runtime(m));
+                };
+                size += m.iter().map(|(k, v)| k.len() + v.as_str().map_or(8, str::len)).sum::<usize>();
+                if size > MAX_TEXT {
+                    return Err(mlua::Error::runtime(format!("the rows have more than {MAX_TEXT} bytes")));
                 }
+                data.rows.push(m);
             }
             if data.columns.is_empty() {
-                let mut cols: Vec<String> = data.rows.iter().flat_map(|r| r.keys().cloned()).collect();
-                cols.sort();
-                cols.dedup();
-                data.columns = cols;
+                data.columns = super::api::columns(&data.rows);
             }
-            Ok(crate::report::to_csv(&data))
+            crate::report::to_csv(&data, MAX_TEXT)
+                .map_err(|_| mlua::Error::runtime(format!("the CSV would be longer than {MAX_TEXT} bytes")))
         })?,
     )?;
     sg.set("csv", csv)?;
@@ -405,7 +443,7 @@ pub(super) fn install(lua: &Lua, sg: &Table) -> mlua::Result<()> {
         "replace",
         lua.create_function(|_, (p, text, with, limit): (String, String, String, Option<usize>)| {
             let r = regex(&p).map_err(mlua::Error::runtime)?;
-            Ok(r.replacen(&text, limit.unwrap_or(0), with.as_str()).into_owned())
+            replace(&r, &text, &with, limit).map_err(mlua::Error::runtime)
         })?,
     )?;
     re.set(

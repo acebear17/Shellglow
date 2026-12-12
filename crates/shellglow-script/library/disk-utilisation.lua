@@ -29,6 +29,9 @@ local function run(session, command)
         local why = shellglow.str.trim(out.stderr)
         shellglow.error("command.failed", why ~= "" and why or "exit code " .. tostring(out.exit_code))
     end
+    if out.truncated then
+        shellglow.error("command.failed", "the output was too long, and part of it is missing")
+    end
     return out.stdout
 end
 

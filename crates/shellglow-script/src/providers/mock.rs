@@ -3,8 +3,8 @@
 //! Nothing here touches the network or the disk. It records what scripts did, so tests can check it.
 
 use super::{
-    BoxFuture, Channel, Environment, Interact, Inventory, PResult, RemoteFiles, ScriptOrigin, Sessions,
-    Terminals,
+    BoxFuture, Channel, Connect, Environment, Interact, Inventory, PResult, RemoteFiles, ScriptOrigin,
+    Sessions, Terminals, secret_asked,
 };
 use crate::error::{ScriptError, code, lock};
 use crate::protocol::{
@@ -21,6 +21,8 @@ pub struct Reply {
     pub stdout: String,
     pub stderr: String,
     pub exit_code: i64,
+    /// It printed more than was kept.
+    pub truncated: bool,
     /// How long the command "runs".
     pub delay: Duration,
 }
@@ -216,13 +218,9 @@ struct MockChannel {
 }
 
 impl Sessions for MockWorld {
-    fn connect<'a>(
-        &'a self,
-        host: &'a str,
-        reuse: bool,
-        timeout: Duration,
-    ) -> BoxFuture<'a, PResult<Arc<dyn Channel>>> {
+    fn connect<'a>(&'a self, host: &'a str, how: Connect) -> BoxFuture<'a, PResult<Arc<dyn Channel>>> {
         Box::pin(async move {
+            let Connect { reuse, timeout, .. } = how;
             let (bad, delay) = {
                 let s = lock(&self.state);
                 (s.unreachable.contains(host), s.connect_delay.get(host).copied())
@@ -296,7 +294,7 @@ impl Channel for MockChannel {
                 stderr,
                 exit_code: Some(r.exit_code),
                 duration_ms: u64::try_from(r.delay.as_millis()).unwrap_or(u64::MAX),
-                truncated: t1 || t2,
+                truncated: r.truncated || t1 || t2,
             })
         })
     }
@@ -392,8 +390,11 @@ impl RemoteFiles for MockFiles {
             Ok(d.into_iter().take(max).collect())
         })
     }
-    fn write<'a>(&'a self, path: &'a str, data: &'a [u8]) -> BoxFuture<'a, PResult<()>> {
+    fn write<'a>(&'a self, path: &'a str, data: &'a [u8], overwrite: bool) -> BoxFuture<'a, PResult<()>> {
         Box::pin(async move {
+            if !overwrite && self.world.file(&self.host, path).is_some() {
+                return Err(ScriptError::new(code::FILE_EXISTS, format!("{path} exists already")));
+            }
             self.world.note(format!("write {} {path}", self.host));
             self.world.put_file(&self.host, path, data);
             Ok(())
@@ -426,6 +427,9 @@ impl Terminals for MockWorld {
     }
     fn read(&self, id: &str, lines: usize) -> PResult<String> {
         let s = lock(&self.state);
+        if s.secret_prompt.contains(id) {
+            return Err(secret_asked());
+        }
         let screen =
             s.screens.get(id).ok_or_else(|| ScriptError::new(code::NOT_FOUND, "that terminal isn't open"))?;
         let all: Vec<&str> = screen.lines().collect();
@@ -435,6 +439,9 @@ impl Terminals for MockWorld {
         let mut s = lock(&self.state);
         if !s.screens.contains_key(id) {
             return Err(ScriptError::new(code::NOT_FOUND, "that terminal isn't open"));
+        }
+        if s.secret_prompt.contains(id) {
+            return Err(secret_asked());
         }
         s.log.push(format!("send {id} {}", text.escape_debug()));
         let extra: Vec<String> = s
@@ -451,9 +458,7 @@ impl Terminals for MockWorld {
         }
         Ok(())
     }
-    fn asks_secret(&self, id: &str) -> bool {
-        lock(&self.state).secret_prompt.contains(id)
-    }
+
     fn controlled(&self, id: &str, by: Option<&ScriptOrigin>) {
         lock(&self.state).controlled.push((id.to_string(), by.is_some()));
     }

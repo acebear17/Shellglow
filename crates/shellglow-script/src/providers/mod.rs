@@ -34,16 +34,19 @@ pub trait Inventory: Send + Sync {
     fn groups(&self) -> PResult<Vec<GroupView>>;
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Connect {
+    /// Run over a connection that is already open to the host, a terminal's included, when there is one. Without
+    /// it the script always gets a connection of its own. Either way the terminal itself is never touched.
+    pub reuse: bool,
+    pub timeout: Duration,
+    /// A person is there. Without one, an unknown server or a sign-in that needs an answer is refused, never asked.
+    pub attended: bool,
+}
+
 /// Opens execution channels: connections a script owns, separate from any terminal a person has open.
 pub trait Sessions: Send + Sync {
-    /// `reuse`: run over a connection that is already open to the host (a terminal's included) instead of a
-    /// connection of the script's own. Either way the terminal itself is never touched.
-    fn connect<'a>(
-        &'a self,
-        host: &'a str,
-        reuse: bool,
-        timeout: Duration,
-    ) -> BoxFuture<'a, PResult<Arc<dyn Channel>>>;
+    fn connect<'a>(&'a self, host: &'a str, how: Connect) -> BoxFuture<'a, PResult<Arc<dyn Channel>>>;
 }
 
 /// One execution channel. Dropping a returned future stops the work.
@@ -55,9 +58,9 @@ pub trait Channel: Send + Sync {
         limit: usize,
     ) -> BoxFuture<'a, PResult<CommandResult>>;
     fn is_open(&self) -> bool;
-    /// The host's files, over the same sign-in.
+    /// The host's files, over this very connection: never another host's, however the saved one was changed since.
     fn files(&self) -> BoxFuture<'_, PResult<Arc<dyn RemoteFiles>>>;
-    /// Lets the connection go. A connection a terminal also uses stays open for it.
+    /// Ends the script's own connection. One it only used along with a terminal stays open.
     fn close(&self) -> BoxFuture<'_, ()>;
 }
 
@@ -67,8 +70,9 @@ pub trait RemoteFiles: Send + Sync {
     /// `not_found` when there is nothing at `path`.
     fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, PResult<FileEntry>>;
     fn read<'a>(&'a self, path: &'a str, max: usize) -> BoxFuture<'a, PResult<Vec<u8>>>;
-    /// Creates or replaces the whole file.
-    fn write<'a>(&'a self, path: &'a str, data: &'a [u8]) -> BoxFuture<'a, PResult<()>>;
+    /// Puts a whole file at `path`, or leaves what was there as it was. Without `overwrite` it is `file.exists`
+    /// when something is there by the time the file is put in place.
+    fn write<'a>(&'a self, path: &'a str, data: &'a [u8], overwrite: bool) -> BoxFuture<'a, PResult<()>>;
     fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, PResult<()>>;
     fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, PResult<()>>;
 }
@@ -108,13 +112,21 @@ pub trait FileTransfers: Send + Sync {
 /// Terminal sessions a person has open.
 pub trait Terminals: Send + Sync {
     fn list(&self) -> PResult<Vec<TerminalView>>;
-    /// The last `lines` lines as plain text.
+    /// The last `lines` lines as plain text. While the terminal asks for a password this is
+    /// [`secret_asked`]: the check and the reading must be one step, with no output in between.
     fn read(&self, id: &str, lines: usize) -> PResult<String>;
+    /// Types text, or [`secret_asked`] in the same way.
     fn send(&self, id: &str, text: &str) -> PResult<()>;
-    /// Whether the terminal is asking for a password now: nothing may be typed or read then.
-    fn asks_secret(&self, id: &str) -> bool;
     /// A script started (`Some`) or stopped (`None`) controlling a terminal, so its tab can show that.
     fn controlled(&self, _id: &str, _by: Option<&ScriptOrigin>) {}
+}
+
+/// While a terminal asks for a password, a script neither types there nor sees what is typed.
+pub fn secret_asked() -> ScriptError {
+    ScriptError::new(
+        crate::error::code::SECRET_INPUT,
+        "the terminal is asking for a password; scripts stay out of that",
+    )
 }
 
 /// Questions, notifications and tables for the person. Implemented by the UI as structured requests; the engine

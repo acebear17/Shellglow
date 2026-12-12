@@ -30,6 +30,7 @@ pub enum AuditEvent {
     RuntimePermission {
         decision: Decision,
         capability: Capability,
+        /// Which host, or that it was a file here. Never the path: a script may have put anything in it.
         resource: String,
     },
     Started {

@@ -28,6 +28,9 @@ local function run(session, command)
         local why = shellglow.str.trim(out.stderr)
         shellglow.error("command.failed", why ~= "" and why or "exit code " .. tostring(out.exit_code))
     end
+    if out.truncated then
+        shellglow.error("command.failed", "the output was too long, and part of it is missing")
+    end
     return out.stdout
 end
 
@@ -69,11 +72,22 @@ local report = shellglow.report.new({
     columns = { "host", "name", "version", "kernel", "architecture", "status" },
 })
 
+-- A value of os-release as a shell would read it, without giving it to one.
+local function unquoted(value)
+    local quote = value:sub(1, 1)
+    if #value >= 2 and (quote == '"' or quote == "'") and value:sub(-1) == quote then
+        value = value:sub(2, -2)
+        if quote == '"' then value = value:gsub('\\([\\"$`])', "%1") end
+        return value
+    end
+    return (value:gsub("\\(.)", "%1"))
+end
+
 local function collect(session)
     local release = {}
     for _, line in ipairs(shellglow.str.lines(run(session, "cat /etc/os-release"))) do
-        local key, value = line:match('^([%w_]+)="?(.-)"?$')
-        if key then release[key] = value end
+        local key, value = line:match("^([%w_]+)=(.-)%s*$")
+        if key then release[key] = unquoted(value) end
     end
     local kernel, architecture = run(session, "uname -rm"):match("(%S+)%s+(%S+)")
     return { {

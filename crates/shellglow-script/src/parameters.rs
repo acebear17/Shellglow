@@ -185,6 +185,12 @@ impl Parameter {
             description: String::new(),
         };
         let mut raw_default = None;
+        let bound = |which: &str, v: &str| -> Result<Option<f64>, String> {
+            match v.parse::<f64>() {
+                Ok(n) if n.is_finite() => Ok(Some(n)),
+                _ => Err(format!("{which} '{v}' isn't a number")),
+            }
+        };
         for t in it {
             match t.split_once('=') {
                 Some(("options", v)) => {
@@ -195,8 +201,8 @@ impl Parameter {
                         .map(str::to_string)
                         .collect();
                 }
-                Some(("min", v)) => p.min = Some(v.parse().map_err(|_| format!("min '{v}' isn't a number"))?),
-                Some(("max", v)) => p.max = Some(v.parse().map_err(|_| format!("max '{v}' isn't a number"))?),
+                Some(("min", v)) => p.min = bound("min", v)?,
+                Some(("max", v)) => p.max = bound("max", v)?,
                 Some(("label", v)) => p.label = v.to_string(),
                 Some(("description", v)) => p.description = v.to_string(),
                 Some(("default", v)) => raw_default = Some(v.to_string()),
@@ -208,6 +214,11 @@ impl Parameter {
         }
         if matches!(kind, ParamKind::Choice | ParamKind::Multi) && p.options.is_empty() {
             return Err(format!("parameter '{name}' needs options=a|b|c"));
+        }
+        if p.options.iter().any(|o| looks_secret_value(o)) {
+            return Err(format!(
+                "an option of parameter '{name}' looks like a secret; parameters can't hold secrets"
+            ));
         }
         if looks_secret_name(&p.label) {
             return Err(format!(
@@ -248,10 +259,10 @@ impl Parameter {
                 Value::String(s)
             }
             ParamKind::Integer => {
+                // From -2^63 up to, not including, 2^63: outside it there is no such whole number to pass on.
+                let whole = |f: &f64| f.fract() == 0.0 && (-(2f64.powi(63))..2f64.powi(63)).contains(f);
                 let n = match v {
-                    Value::Number(n) => {
-                        n.as_i64().or_else(|| n.as_f64().filter(|f| f.fract() == 0.0).map(|f| f as i64))
-                    }
+                    Value::Number(n) => n.as_i64().or_else(|| n.as_f64().filter(whole).map(|f| f as i64)),
                     Value::String(s) => s.trim().parse::<i64>().ok(),
                     _ => None,
                 }
@@ -299,7 +310,9 @@ impl Parameter {
             }
             ParamKind::Multi => {
                 let items: Vec<String> = match v {
-                    Value::Array(a) => a.iter().filter_map(text).collect(),
+                    Value::Array(a) => {
+                        a.iter().map(text).collect::<Option<_>>().ok_or("expected a list of options")?
+                    }
                     Value::String(s) => {
                         s.split(',').map(str::trim).filter(|x| !x.is_empty()).map(str::to_string).collect()
                     }

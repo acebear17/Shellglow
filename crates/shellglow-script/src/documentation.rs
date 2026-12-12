@@ -6,11 +6,13 @@
 //!
 //! Regenerate them with `SHELLGLOW_WRITE_API=1 cargo test -p shellglow-script --test documentation`.
 
+use crate::lexer::{Token, tokens};
 use crate::metadata::{API_VERSION, Diagnostic, ScriptMeta};
 use crate::parameters::ParamKind;
 use crate::permissions::{Capability, CapabilityInfo};
 use serde::Serialize;
 use serde_json::json;
+use std::collections::HashSet;
 use std::fmt::Write;
 use std::sync::LazyLock;
 
@@ -166,26 +168,43 @@ pub fn completions(prefix: &str) -> Vec<&'static Function> {
     API.functions.iter().filter(|f| f.name.starts_with(prefix)).collect()
 }
 
-/// Calls in a script whose permission its header doesn't ask for. Found in the text, so a call made in an
-/// unusual way is missed; the broker checks the call itself either way.
+/// Calls in a script whose permission its header doesn't ask for. Found in the code, outside comments and text;
+/// a call made in an unusual way is missed, and the broker checks the call itself either way.
 pub(crate) fn undeclared(source: &str, meta: &ScriptMeta) -> Vec<Diagnostic> {
     let asked = meta.requested();
     let mut out: Vec<Diagnostic> = Vec::new();
-    for (i, line) in source.lines().enumerate() {
-        let text = line.split("--").next().unwrap_or("");
-        for f in API.functions.iter().filter(|f| !f.permissions.is_empty()) {
-            // A method's name alone says little (`x:list`), except for this one.
-            let called = match f.name.as_str() {
-                "Session:execute" => text.contains(":execute("),
-                _ if f.method => false,
-                name => text.contains(&format!("{name}(")),
-            };
+    let mut warned: HashSet<&str> = HashSet::new();
+    // The name being read, such as `shellglow.hosts.list` or `s:execute`, and the line it ends on.
+    let (mut name, mut line) = (String::new(), 0);
+    for (at, token) in tokens(source) {
+        match token {
+            Token::Name(n) => {
+                if !name.ends_with(['.', ':']) {
+                    name.clear();
+                }
+                name.push_str(n);
+                line = at;
+                continue;
+            }
+            Token::Sign(c @ ('.' | ':')) if !name.is_empty() && !name.ends_with(['.', ':']) => {
+                name.push(c);
+                continue;
+            }
+            // `f(x)`, `f "x"` and `f { x }` are calls.
+            Token::Sign('(' | '{') | Token::Text(_) => {}
+            Token::Sign(_) => name.clear(),
+        }
+        // A method's name alone says little (`x:list`), except for this one.
+        let called = if name.ends_with(":execute") { "Session:execute" } else { name.as_str() };
+        let f = API.functions.iter().find(|f| f.name == called && !f.permissions.is_empty());
+        if let Some(f) = f.filter(|f| !f.method || called == "Session:execute") {
             let held = f.permissions.iter().any(|p| asked.iter().any(|a| a.name() == p));
-            let message = format!("{} needs '-- @permission {}'", f.name, f.permissions.join("' or '"));
-            if called && !held && !out.iter().any(|d| d.message == message) {
-                out.push(Diagnostic::warning(u32::try_from(i + 1).unwrap_or(0), "permission", message));
+            if !held && warned.insert(&f.name) {
+                let message = format!("{} needs '-- @permission {}'", f.name, f.permissions.join("' or '"));
+                out.push(Diagnostic::warning(line, "permission", message));
             }
         }
+        name.clear();
     }
     out
 }
@@ -199,14 +218,14 @@ pub fn json() -> String {
 /// `crates/shellglow-editor/docs/lua-api-catalog.md`), so the editor needs no code of ours to complete it.
 pub fn editor_catalog() -> String {
     let a = api();
-    let described = |i: &Item| json!({ "name": i.name, "type": i.kind, "doc": i.description });
+    let optional = |i: &Item| format!("{}{}", i.kind, if i.optional { "?" } else { "" });
+    let described = |i: &Item| json!({ "name": i.name, "type": optional(i), "doc": i.description });
     let function = |f: &Function| {
         let mut doc = f.description.clone();
         if !f.permissions.is_empty() {
             let _ = write!(doc, "\n\nNeeds `{}`.", f.permissions.join("` or `"));
         }
         let _ = write!(doc, "\n\n```lua\n{}\n```", f.example);
-        let optional = |i: &Item| format!("{}{}", i.kind, if i.optional { "?" } else { "" });
         json!({
             "name": f.name.rsplit([':', '.']).next(),
             "doc": doc,

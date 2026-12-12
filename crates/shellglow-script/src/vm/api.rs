@@ -6,11 +6,12 @@
 //! `err = { code = "...", message = "..." }`. Cancellation and limits are raised instead, and can't be caught.
 
 use super::convert::{to_cell, to_json, to_lua};
-use super::{Ctx, halted, script_error_of};
+use super::{Ctx, Place, Placed, halted, script_error_of};
 use crate::error::{ScriptError, code};
 use crate::protocol::{HostFilter, Interaction, Level, ReportData, ReportFormat, Request, VmEvent};
 use mlua::{Function, Lua, MultiValue, Table, UserData, UserDataFields, UserDataMethods, Value};
 use serde_json::Value as Json;
+use std::collections::{BTreeSet, HashMap};
 use std::sync::atomic::Ordering;
 
 pub(crate) fn ctx(lua: &Lua) -> mlua::Result<mlua::AppDataRef<'_, Ctx>> {
@@ -80,9 +81,13 @@ pub(crate) async fn call(lua: &Lua, req: Request) -> Result<Json, ScriptError> {
     if control.calls.fetch_add(1, Ordering::Relaxed) >= max {
         return Err(ScriptError::new(code::LIMIT_CALLS, "the script made more calls than allowed"));
     }
+    let place = Place::now(lua).map_err(|e| ScriptError::new(code::INTERNAL, e.to_string()))?;
     let fut = broker.call(req);
     drop(broker);
-    fut.await
+    match place {
+        Some(p) => p.scope.wait(fut).await,
+        None => fut.await,
+    }
 }
 
 async fn call_respond(lua: Lua, req: Request) -> mlua::Result<MultiValue> {
@@ -296,19 +301,16 @@ impl Report {
     fn columns(&self) -> ReportData {
         let mut d = self.data.clone();
         if d.columns.is_empty() {
-            let mut cols: Vec<String> = Vec::new();
-            for r in &d.rows {
-                for k in r.keys() {
-                    if !cols.contains(k) {
-                        cols.push(k.clone());
-                    }
-                }
-            }
-            cols.sort();
-            d.columns = cols;
+            d.columns = columns(&d.rows);
         }
         d
     }
+}
+
+/// Every column any row has, in order.
+pub(super) fn columns(rows: &[serde_json::Map<String, Json>]) -> Vec<String> {
+    let all: BTreeSet<&String> = rows.iter().flat_map(|r| r.keys()).collect();
+    all.into_iter().cloned().collect()
 }
 
 async fn export(
@@ -488,6 +490,9 @@ pub(super) fn install(lua: &Lua) -> mlua::Result<()> {
         "number",
         |lua, (prompt, default, o): (String, Option<f64>, Option<Table>)| async move {
             let (min, max) = (opt::<f64>(&o, "min")?, opt::<f64>(&o, "max")?);
+            if [default, min, max].into_iter().flatten().any(|n| !n.is_finite()) {
+                return Err(mlua::Error::runtime("ui.number: default, min and max must be finite numbers"));
+            }
             ask(lua, Interaction::Number { prompt, default, min, max }).await
         },
     )?;
@@ -620,6 +625,74 @@ fn progress(lua: &Lua, (done, total, message): (f64, Option<f64>, Option<String>
     Ok(())
 }
 
+/// A module being loaded.
+pub(crate) struct Loading {
+    /// The modules its code waits for now.
+    needs: Vec<String>,
+    /// Closed once it is loaded, or failed to.
+    done: tokio::sync::watch::Receiver<()>,
+}
+
+/// Ends a module's loading however it ends, dropped halfway too.
+struct Load {
+    lua: Lua,
+    name: String,
+    _done: tokio::sync::watch::Sender<()>,
+}
+
+impl Drop for Load {
+    fn drop(&mut self) {
+        if let Ok(c) = ctx(&self.lua) {
+            c.loading.borrow_mut().remove(&self.name);
+        }
+    }
+}
+
+/// Notes that the code of `module` waits for another module, until it doesn't.
+struct Need {
+    lua: Lua,
+    module: Option<String>,
+    name: String,
+}
+
+impl Need {
+    fn new(lua: &Lua, module: Option<String>, name: &str) -> mlua::Result<Self> {
+        if let Some(m) = &module
+            && let Some(l) = ctx(lua)?.loading.borrow_mut().get_mut(m)
+        {
+            l.needs.push(name.to_string());
+        }
+        Ok(Self { lua: lua.clone(), module, name: name.to_string() })
+    }
+}
+
+impl Drop for Need {
+    fn drop(&mut self) {
+        let (Some(m), Ok(c)) = (&self.module, ctx(&self.lua)) else { return };
+        if let Some(l) = c.loading.borrow_mut().get_mut(m)
+            && let Some(i) = l.needs.iter().position(|n| *n == self.name)
+        {
+            l.needs.swap_remove(i);
+        }
+    }
+}
+
+/// Whether loading `from` waits, however indirectly, for `to`.
+fn waits_for(all: &HashMap<String, Loading>, from: &str, to: &str) -> bool {
+    let (mut seen, mut left) = (BTreeSet::new(), vec![from]);
+    while let Some(n) = left.pop() {
+        if n == to {
+            return true;
+        }
+        if seen.insert(n)
+            && let Some(l) = all.get(n)
+        {
+            left.extend(l.needs.iter().map(String::as_str));
+        }
+    }
+    false
+}
+
 /// `require(name)`: only modules the engine resolved, checked and hashed before the run.
 async fn require(lua: Lua, name: String) -> mlua::Result<Value> {
     halted(&lua)?;
@@ -634,14 +707,31 @@ async fn require(lua: Lua, name: String) -> mlua::Result<Value> {
             t
         }
     };
-    if let Some(v) = loaded.get::<Option<Value>>(name.as_str())? {
-        return Ok(v);
+    let place = Place::now(&lua)?;
+    let module = place.as_ref().and_then(|p| p.module.clone());
+    loop {
+        if let Some(v) = loaded.get::<Option<Value>>(name.as_str())? {
+            return Ok(v);
+        }
+        let mut done = {
+            let c = ctx(&lua)?;
+            let all = c.loading.borrow();
+            let Some(l) = all.get(&name) else { break };
+            // Two that wait for each other would wait for ever. In a coroutine the script made, nobody knows
+            // what it is part of, so it never waits.
+            if place.is_none() || module.as_ref().is_some_and(|m| waits_for(&all, &name, m)) {
+                return Err(mlua::Error::runtime(format!("module '{name}' requires itself")));
+            }
+            l.done.clone()
+        };
+        // Another item of `shellglow.parallel` is loading it: wait for that. If it fails, this one tries too.
+        let need = Need::new(&lua, module.clone(), &name)?;
+        while done.changed().await.is_ok() {}
+        drop(need);
+        halted(&lua)?;
     }
     let source = {
         let c = ctx(&lua)?;
-        if c.loading.borrow().contains(&name) {
-            return Err(mlua::Error::runtime(format!("module '{name}' requires itself")));
-        }
         match c.job.modules.get(&name) {
             Some(s) => s.clone(),
             None => {
@@ -651,19 +741,28 @@ async fn require(lua: Lua, name: String) -> mlua::Result<Value> {
             }
         }
     };
-    ctx(&lua)?.loading.borrow_mut().push(name.clone());
+    let _need = Need::new(&lua, module, &name)?;
+    let (tx, done) = tokio::sync::watch::channel(());
+    ctx(&lua)?.loading.borrow_mut().insert(name.clone(), Loading { needs: Vec::new(), done });
+    let load = Load { lua: lua.clone(), name: name.clone(), _done: tx };
     let f: Function = lua
         .load(source)
         .set_name(format!("=module:{name}"))
         .set_mode(mlua::chunk::ChunkMode::Text)
         .into_function()?;
-    let r = f.call_async::<Value>(name.clone()).await;
-    ctx(&lua)?.loading.borrow_mut().retain(|n| n != &name);
-    let v = match r? {
+    let th = lua.create_thread(f)?;
+    let inner = Place {
+        depth: place.as_ref().map_or(0, |p| p.depth),
+        module: Some(name.clone()),
+        scope: place.map(|p| p.scope.child()).unwrap_or_default(),
+    };
+    let _placed = Placed::new(&lua, &th, inner)?;
+    let v = match th.into_async::<Value>(name.clone())?.await? {
         Value::Nil => Value::Boolean(true),
         v => v,
     };
     loaded.set(name.as_str(), v.clone())?;
+    drop(load);
     Ok(v)
 }
 

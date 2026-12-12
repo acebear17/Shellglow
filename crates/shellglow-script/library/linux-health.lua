@@ -29,6 +29,9 @@ local function run(session, command)
         local why = shellglow.str.trim(out.stderr)
         shellglow.error("command.failed", why ~= "" and why or "exit code " .. tostring(out.exit_code))
     end
+    if out.truncated then
+        shellglow.error("command.failed", "the output was too long, and part of it is missing")
+    end
     return out.stdout
 end
 
@@ -75,12 +78,14 @@ local function collect(session)
     local load = tonumber(run(session, "cat /proc/loadavg"):match("^(%S+)"))
     local cpus = tonumber(run(session, "nproc"):match("%d+"))
     local meminfo = run(session, "cat /proc/meminfo")
-    local total = tonumber(meminfo:match("MemTotal:%s+(%d+)"))
-    local available = tonumber(meminfo:match("MemAvailable:%s+(%d+)"))
+    local function kb(name) return tonumber(meminfo:match("%f[%w]" .. name .. ":%s+(%d+)")) end
+    -- Kernels before 3.14 have no MemAvailable.
+    local available = kb("MemAvailable") or (kb("MemFree") or 0) + (kb("Buffers") or 0) + (kb("Cached") or 0)
     local disk = tonumber(run(session, "df -P /"):match("(%d+)%%"))
     local uptime = tonumber(run(session, "cat /proc/uptime"):match("^(%S+)"))
 
-    local memory = total and available and math.floor((total - available) * 100 / total + 0.5)
+    local total = kb("MemTotal")
+    local memory = total and math.floor((total - available) * 100 / total + 0.5)
     local high = {}
     if load and cpus and load * 100 / cpus >= warn then high[#high + 1] = "load" end
     if memory and memory >= warn then high[#high + 1] = "memory" end

@@ -16,11 +16,13 @@ use crate::metadata::{Diagnostic, ScriptMeta};
 use crate::modules::{Module, valid_name};
 use crate::permissions::content_hash;
 use crate::policy::PolicySource;
+use crate::signing::MAX_SIGNATURE;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use std::collections::BTreeMap;
-use std::io::Write;
+use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// The largest script or module.
@@ -30,19 +32,72 @@ const MAX_VERSIONS: usize = 50;
 const MAX_DEPTH: usize = 8;
 const BUILTIN: &str = "builtin:";
 
+/// Reads a list Shellglow keeps as JSON. Nothing there is an empty one. A damaged file is set aside first; when
+/// that or the reading fails it is an error, because whoever started empty would write over what is there.
+pub(crate) fn read_store<T: Default + serde::de::DeserializeOwned>(path: &Path) -> Result<T> {
+    let bytes = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(T::default()),
+        Err(e) => return Err(e.into()),
+    };
+    match serde_json::from_slice(&bytes) {
+        Ok(v) => Ok(v),
+        Err(_) => {
+            std::fs::rename(path, path.with_extension("json.damaged"))?;
+            Ok(T::default())
+        }
+    }
+}
+
+/// Writes a file only if nothing is there, whoever else writes at the same moment. `false`: something was.
+pub fn write_new(path: &Path, data: &[u8]) -> Result<bool> {
+    let dir = path.parent().ok_or_else(|| Error::Invalid("that path has no folder".into()))?;
+    std::fs::create_dir_all(dir)?;
+    let tmp = write_aside(dir, data)?;
+    // A second name for the finished file, which no system gives when the name is taken.
+    let linked = std::fs::hard_link(&tmp, path);
+    let _ = std::fs::remove_file(&tmp);
+    match linked {
+        Ok(()) => return Ok(true),
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
+        // A disk without such names (FAT, some network shares): straight to the file, if it can be made anew.
+        Err(_) => {}
+    }
+    let mut f = match std::fs::OpenOptions::new().write(true).create_new(true).open(path) {
+        Ok(f) => f,
+        Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => return Ok(false),
+        Err(e) => return Err(e.into()),
+    };
+    if let Err(e) = f.write_all(data).and_then(|()| f.sync_all()) {
+        drop(f);
+        let _ = std::fs::remove_file(path);
+        return Err(e.into());
+    }
+    Ok(true)
+}
+
+/// A finished temporary file in `dir`, with a short name whatever the real one is.
+fn write_aside(dir: &Path, data: &[u8]) -> Result<PathBuf> {
+    let tmp = dir.join(format!(".{}.tmp", random_id()?));
+    let write = || -> std::io::Result<()> {
+        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
+        f.write_all(data)?;
+        f.sync_all()
+    };
+    if let Err(e) = write() {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.into());
+    }
+    Ok(tmp)
+}
+
 /// Writes a file so that a crash leaves the old content or the new, never half of either.
 pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     let dir = path.parent().ok_or_else(|| Error::Invalid("that path has no folder".into()))?;
     std::fs::create_dir_all(dir)?;
-    let name = path.file_name().ok_or_else(|| Error::Invalid("that path names no file".into()))?;
-    let tmp = dir.join(format!(".{}.{}.tmp", name.to_string_lossy(), random_id()?));
-    let written = (|| -> std::io::Result<()> {
-        let mut f = std::fs::OpenOptions::new().write(true).create_new(true).open(&tmp)?;
-        f.write_all(data)?;
-        f.sync_all()?;
-        drop(f);
-        replace(&tmp, path)
-    })();
+    path.file_name().ok_or_else(|| Error::Invalid("that path names no file".into()))?;
+    let tmp = write_aside(dir, data)?;
+    let written = replace(&tmp, path);
     if written.is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
@@ -157,6 +212,8 @@ pub enum OnConflict {
     KeepBoth,
     /// Replace it, if it is still what the person saw (its content hash). The old text stays as a version.
     Replace {
+        /// The library's id of the script the person was shown.
+        id: String,
         expected_hash: String,
     },
 }
@@ -230,6 +287,10 @@ local results = shellglow.parallel(hosts, { concurrency = 4, timeout = 30 }, fun
     local out, failed = session:execute("uname -sr", { timeout = 10 })
     session:disconnect()
     if not out then return { ok = false, error = failed } end
+    if out.exit_code ~= 0 then
+        local code = tostring(out.exit_code or "nothing")
+        return { ok = false, error = { message = "the command ended with " .. code .. ": " .. out.stderr } }
+    end
     return { ok = true, text = shellglow.str.trim(out.stdout) }
 end)
 
@@ -248,6 +309,8 @@ pub struct ScriptLibrary {
     root: PathBuf,
     policy: Arc<dyn PolicySource>,
     index: Mutex<Index>,
+    /// The index in memory is ahead of the file: the last save failed.
+    unsaved: AtomicBool,
 }
 
 impl ScriptLibrary {
@@ -257,15 +320,8 @@ impl ScriptLibrary {
         std::fs::create_dir_all(root.join("library"))?;
         std::fs::create_dir_all(root.join("modules"))?;
         let path = root.join("index.json");
-        let index = match std::fs::read(&path) {
-            Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|_| {
-                let _ = std::fs::rename(&path, path.with_extension("json.damaged"));
-                Index::default()
-            }),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Index::default(),
-            Err(e) => return Err(e.into()),
-        };
-        let lib = Self { root, policy, index: Mutex::new(index) };
+        let index = read_store(&path)?;
+        let lib = Self { root, policy, index: Mutex::new(index), unsaved: AtomicBool::new(false) };
         lib.refresh()?;
         Ok(lib)
     }
@@ -276,7 +332,9 @@ impl ScriptLibrary {
     }
 
     fn save_index(&self, i: &Index) -> Result<()> {
-        write_atomic(&self.root.join("index.json"), &serde_json::to_vec_pretty(i)?)
+        let saved = write_atomic(&self.root.join("index.json"), &serde_json::to_vec_pretty(i)?);
+        self.unsaved.store(saved.is_err(), Ordering::SeqCst);
+        saved
     }
 
     fn file(&self, rel: &str) -> PathBuf {
@@ -285,7 +343,8 @@ impl ScriptLibrary {
 
     /// Looks at the folder again: new files get an id, files that are gone lose theirs.
     pub fn refresh(&self) -> Result<()> {
-        let mut i = lock(&self.index);
+        let mut live = lock(&self.index);
+        let mut i = live.clone();
         let mut found = Vec::new();
         walk(&self.root.join("library"), "", 0, &mut found, &mut Vec::new())?;
         let before = i.scripts.len();
@@ -297,7 +356,12 @@ impl ScriptLibrary {
                 changed = true;
             }
         }
-        if changed { self.save_index(&i) } else { Ok(()) }
+        // Tried again as long as it fails, so nobody is given an id that is gone after a restart.
+        if changed || self.unsaved.load(Ordering::SeqCst) {
+            self.save_index(&i)?;
+            *live = i;
+        }
+        Ok(())
     }
 
     /// Every script, built-in ones last. One that can't be read is left out.
@@ -322,7 +386,7 @@ impl ScriptLibrary {
         drop(i);
         let path = self.file(&e.path);
         let source = read_source(&path)?;
-        let signature = std::fs::read_to_string(sig_path(&path)).ok();
+        let signature = read_signature(&path);
         Ok(build(id, &e.path, e.origin, source, signature, marks))
     }
 
@@ -346,6 +410,7 @@ impl ScriptLibrary {
         origin: Origin,
     ) -> Result<ScriptInfo> {
         fits(source)?;
+        signature_fits(sig)?;
         let folder = clean_folder(folder)?;
         let stem = file_stem(name);
         let mut i = lock(&self.index);
@@ -379,6 +444,7 @@ impl ScriptLibrary {
 
     fn replace_text(&self, id: &str, source: &str, sig: Option<&str>, expected: &str) -> Result<ScriptInfo> {
         fits(source)?;
+        signature_fits(sig)?;
         let mut i = lock(&self.index);
         let entry = editable(&mut i, id)?;
         let path = self.file(&entry.path);
@@ -432,11 +498,25 @@ impl ScriptLibrary {
                 std::fs::create_dir_all(dir)?;
             }
             replace(&from, &to)?;
-            if sig_path(&from).exists() {
-                replace(&sig_path(&from), &sig_path(&to))?;
+            let old = std::mem::replace(&mut entry.path, rel);
+            let signed = sig_path(&from).exists();
+            let mut rest: Result<()> =
+                if signed { replace(&sig_path(&from), &sig_path(&to)).map_err(Error::from) } else { Ok(()) };
+            let moved = signed && rest.is_ok();
+            if rest.is_ok() {
+                rest = self.save_index(&i);
             }
-            entry.path = rel;
-            self.save_index(&i)?;
+            if let Err(e) = rest {
+                // All of it moves or none does: the script stays where its id says.
+                if moved {
+                    let _ = replace(&sig_path(&to), &sig_path(&from));
+                }
+                let back = replace(&to, &from);
+                if back.is_ok() {
+                    editable(&mut i, id)?.path = old;
+                }
+                return Err(e);
+            }
         }
         drop(i);
         Ok(self.get(id)?.info)
@@ -478,19 +558,26 @@ impl ScriptLibrary {
         let name = file_name.strip_suffix(".lua").unwrap_or(file_name);
         let (meta, _) = crate::metadata::parse(source);
         let there = join(&clean_folder(folder)?, &format!("{}.lua", file_stem(name)));
-        let twin = self.list()?.into_iter().filter(|s| s.origin != Origin::Builtin).find(|s| {
+        let mut twins = self.list()?.into_iter().filter(|s| s.origin != Origin::Builtin).filter(|s| {
             meta.id.is_some() && s.meta.id == meta.id
                 || join(&s.folder, &s.file_name).eq_ignore_ascii_case(&there)
         });
-        match (twin, on_conflict) {
-            (Some(t), OnConflict::Stop) => {
-                Err(Error::Conflict(format!("the library already has '{}' (script {})", t.name, t.id)))
-            }
-            (Some(t), OnConflict::Replace { expected_hash }) => {
+        match on_conflict {
+            OnConflict::Replace { id, expected_hash } => {
                 self.allowed(|p| p.allow_edit, "editing scripts")?;
-                self.replace_text(&t.id, source, signature, expected_hash)
+                // The very script the person saw, not another that looks the same.
+                if !twins.any(|t| t.id == *id) {
+                    return Err(Error::Conflict("the script to replace isn't there any more".into()));
+                }
+                self.replace_text(id, source, signature, expected_hash)
             }
-            _ => self.add(name, folder, source, signature, Origin::Imported),
+            OnConflict::Stop => match twins.next() {
+                Some(t) => {
+                    Err(Error::Conflict(format!("the library already has '{}' (script {})", t.name, t.id)))
+                }
+                None => self.add(name, folder, source, signature, Origin::Imported),
+            },
+            OnConflict::KeepBoth => self.add(name, folder, source, signature, Origin::Imported),
         }
     }
 
@@ -620,8 +707,9 @@ impl ScriptLibrary {
     // ---- modules ----
 
     fn module_file(&self, name: &str) -> Result<PathBuf> {
-        // `require("shellglow")` is the API itself, so a module of that name could never be loaded.
-        if !valid_name(name) || name == "shellglow" {
+        // `require("shellglow")` is the API itself, so a module of that name could never be loaded. Deeper than
+        // the list looks, it would never be seen.
+        if !valid_name(name) || name == "shellglow" || name.split('.').count() > MAX_DEPTH + 1 {
             return Err(Error::Invalid(format!("'{name}' isn't a module name")));
         }
         let p = name.split('.').fold(self.root.join("modules"), |p, part| p.join(part));
@@ -637,12 +725,13 @@ impl ScriptLibrary {
         if !real.starts_with(root) {
             return Err(missing());
         }
-        Ok(Module { source: read_source(&path)?, signature: std::fs::read_to_string(sig_path(&path)).ok() })
+        Ok(Module { source: read_source(&path)?, signature: read_signature(&path) })
     }
 
     pub fn save_module(&self, name: &str, source: &str, signature: Option<&str>) -> Result<()> {
         self.allowed(|p| p.allow_edit, "editing scripts")?;
         fits(source)?;
+        signature_fits(signature)?;
         let path = self.module_file(name)?;
         remove_if_there(&sig_path(&path))?;
         write_atomic(&path, source.as_bytes())?;
@@ -663,9 +752,10 @@ impl ScriptLibrary {
     pub fn modules(&self) -> Result<Vec<String>> {
         let mut found = Vec::new();
         walk(&self.root.join("modules"), "", 0, &mut found, &mut Vec::new())?;
-        let mut names: Vec<String> =
-            found.iter().filter_map(|f| f.strip_suffix(".lua")).map(|f| f.replace('/', ".")).collect();
-        names.retain(|n| valid_name(n));
+        // A file whose own name holds a dot isn't where `require` would look for it.
+        let named = found.iter().filter_map(|f| f.strip_suffix(".lua")).filter(|f| !f.contains('.'));
+        let mut names: Vec<String> = named.map(|f| f.replace('/', ".")).collect();
+        names.retain(|n| self.module_file(n).is_ok());
         names.sort();
         Ok(names)
     }
@@ -753,12 +843,33 @@ fn fits(source: &str) -> Result<()> {
     Ok(())
 }
 
+/// At most `max` bytes and one more, which tells a longer file, whatever its size was said to be.
+fn read_up_to(path: &Path, max: usize) -> std::io::Result<Vec<u8>> {
+    let mut out = Vec::new();
+    std::fs::File::open(path)?.take((max as u64).saturating_add(1)).read_to_end(&mut out)?;
+    Ok(out)
+}
+
 fn read_source(path: &Path) -> Result<String> {
-    let size = std::fs::metadata(path)?.len();
-    if size > MAX_SOURCE as u64 {
+    let bytes = read_up_to(path, MAX_SOURCE)?;
+    if bytes.len() > MAX_SOURCE {
         return Err(Error::Invalid("the script is larger than 1 MiB".into()));
     }
-    String::from_utf8(std::fs::read(path)?).map_err(|_| Error::Invalid("the script isn't UTF-8 text".into()))
+    String::from_utf8(bytes).map_err(|_| Error::Invalid("the script isn't UTF-8 text".into()))
+}
+
+/// The signature file next to a script or module. One that is too large comes back cut, still too large, and is
+/// refused when it is checked.
+fn read_signature(path: &Path) -> Option<String> {
+    let bytes = read_up_to(&sig_path(path), MAX_SIGNATURE).ok()?;
+    Some(String::from_utf8_lossy(&bytes).into_owned())
+}
+
+fn signature_fits(sig: Option<&str>) -> Result<()> {
+    match sig {
+        Some(s) if s.len() > MAX_SIGNATURE => Err(Error::Invalid("the signature file is too large".into())),
+        _ => Ok(()),
+    }
 }
 
 fn sig_path(path: &Path) -> PathBuf {
@@ -800,7 +911,11 @@ fn file_stem(name: &str) -> String {
     if stem.is_empty() {
         "script".into()
     } else if matches!(device.as_str(), "CON" | "PRN" | "AUX" | "NUL") || numbered("COM") || numbered("LPT") {
-        format!("{stem}-script")
+        // Windows goes by what stands before the first dot.
+        match stem.split_once('.') {
+            Some((device, rest)) => format!("{}-script.{rest}", device.trim_end()),
+            None => format!("{stem}-script"),
+        }
     } else {
         stem
     }

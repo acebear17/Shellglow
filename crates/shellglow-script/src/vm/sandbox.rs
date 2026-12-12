@@ -26,12 +26,15 @@ local concat, pack = table.concat, table.pack
 -- Errors raised by the API are caught as the `{ code, message }` the API returns elsewhere.
 local function pass(ok, ...)
   if ok then return ok, ... end
-  if tripped() then raw_error((...), 0) end
+  if tripped((...)) then raw_error((...), 0) end
   return ok, plain((...))
 end
 pcall = function(f, ...) return pass(raw_pcall(f, ...)) end
 xpcall = function(f, h, ...)
-  return pass(raw_xpcall(f, function(e) return h(plain(e)) end, ...))
+  return pass(raw_xpcall(f, function(e)
+    if tripped(e) then return e end
+    return h(plain(e))
+  end, ...))
 end
 coroutine.resume = function(co, ...) return pass(raw_resume(co, ...)) end
 -- Such an error raised again keeps its code.
@@ -116,7 +119,19 @@ pub(super) fn new_state(limits: &Limits, control: Arc<VmControl>, deadline: Inst
     }
 
     let c = control.clone();
-    let tripped = lua.create_function(move |_, ()| Ok(c.is_stopped()))?;
+    let tripped = lua.create_function(move |_, e: Value| {
+        // Out of memory is a limit like the others, only it is Lua that notices.
+        let memory = match &e {
+            Value::Error(e) => super::is_memory(e),
+            // Lua's own words for it, when it raises the error itself.
+            Value::String(s) => *s.as_bytes() == *b"not enough memory",
+            _ => false,
+        };
+        if memory {
+            c.stop(ScriptError::new(code::LIMIT_MEMORY, "the script used more memory than allowed"));
+        }
+        Ok(c.is_stopped())
+    })?;
     let max_subject = limits.max_pattern_subject;
     let check_pattern = lua.create_function(move |_, (s, p): (Value, Value)| {
         let len = match &s {

@@ -100,13 +100,15 @@ async fn with_signing_required_nothing_else_runs() {
 #[tokio::test(flavor = "multi_thread")]
 async fn a_signature_grants_nothing() {
     let (ours, trusted) = key();
-    let policy = ScriptPolicy { trusted_signers: vec![trusted], ..ScriptPolicy::default() };
+    let policy =
+        ScriptPolicy { require_signed: true, trusted_signers: vec![trusted], ..ScriptPolicy::default() };
     let bed = with(Options { policy, ..Options::default() });
     let source = "-- @name s\n-- @api 1\n-- @permission sessions.connect\nreturn 1";
     let sig = sign(source.as_bytes(), &ours).unwrap();
     let s = bed.engine.library().import("s.lua", "", source, Some(&sig), &OnConflict::Stop).unwrap();
     let (_, v) =
         bed.engine.launch(on(ExecutionRequest::new(ScriptSource::Library(s.id)), &["web01"])).unwrap();
-    assert!(v.request.is_some(), "it still asks");
+    assert_eq!(v.status, Status::AwaitingPermission, "verified, it still asks");
+    assert!(v.request.is_some());
     bed.engine.cancel_all();
 }

@@ -3,17 +3,20 @@
 //! entirely inside core; a script only ever names a host.
 
 use super::{
-    BoxFuture, Channel, Environment, Inventory, PResult, RemoteFiles, ScriptOrigin, Sessions, Terminals,
+    BoxFuture, Channel, Connect, Environment, Inventory, PResult, RemoteFiles, ScriptOrigin, Sessions,
+    Terminals, secret_asked,
 };
-use crate::error::{ScriptError, code};
+use crate::error::{ScriptError, code, lock};
 use crate::protocol::{CommandResult, FileEntry, GroupView, HostView, TerminalView};
 use shellglow_core::engine::Core;
 use shellglow_core::fs::{EntryKind, FileSystem};
 use shellglow_core::live::State;
 use shellglow_core::model::Protocol;
 use shellglow_core::session::ssh::Ssh;
-use std::sync::Arc;
+use shellglow_core::transfer::sftp::Sftp;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
+use tokio::task::JoinSet;
 use zeroize::Zeroizing;
 
 /// A core error, as scripts see it. Core's messages are written for people and hold no secrets.
@@ -120,17 +123,20 @@ impl Inventory for CoreProviders {
 
 struct CoreChannel {
     core: Arc<Core>,
-    host: String,
+    label: String,
     ssh: Ssh,
+    /// Nobody else uses the connection, so it ends with the channel.
+    own: bool,
+    tidying: Tidying,
 }
 
+/// Work to finish before the connection goes: a file being put in place, or a half-written one being removed.
+type Tidying = Arc<Mutex<JoinSet<()>>>;
+/// How long closing waits for it.
+const TIDY: Duration = Duration::from_secs(3);
+
 impl Sessions for CoreProviders {
-    fn connect<'a>(
-        &'a self,
-        host: &'a str,
-        reuse: bool,
-        timeout: Duration,
-    ) -> BoxFuture<'a, PResult<Arc<dyn Channel>>> {
+    fn connect<'a>(&'a self, host: &'a str, how: Connect) -> BoxFuture<'a, PResult<Arc<dyn Channel>>> {
         Box::pin(async move {
             let h = self
                 .core
@@ -143,13 +149,19 @@ impl Sessions for CoreProviders {
                 ));
             }
             self.core.allowed(Protocol::Ssh).map_err(from_core)?;
-            let work =
-                async { if reuse { self.core.ssh(host).await } else { self.core.ssh_apart(host).await } };
-            let ssh = tokio::time::timeout(timeout, work)
-                .await
-                .map_err(|_| ScriptError::new(code::TIMEOUT, format!("{} took too long to answer", h.label)))?
-                .map_err(from_core)?;
-            Ok(Arc::new(CoreChannel { core: self.core.clone(), host: host.to_string(), ssh })
+            let ready = if how.reuse { self.core.ssh_ready(host) } else { None };
+            let own = ready.is_none();
+            let ssh = match ready {
+                Some(c) => c,
+                None => tokio::time::timeout(how.timeout, self.core.ssh_own(host, how.attended))
+                    .await
+                    .map_err(|_| {
+                        ScriptError::new(code::TIMEOUT, format!("{} took too long to answer", h.label))
+                    })?
+                    .map_err(from_core)?,
+            };
+            let tidying = Tidying::default();
+            Ok(Arc::new(CoreChannel { core: self.core.clone(), label: h.label, ssh, own, tidying })
                 as Arc<dyn Channel>)
         })
     }
@@ -187,17 +199,49 @@ impl Channel for CoreChannel {
     }
     fn files(&self) -> BoxFuture<'_, PResult<Arc<dyn RemoteFiles>>> {
         Box::pin(async move {
-            let fs = self.core.files(&self.host).await.map_err(from_core)?;
-            Ok(Arc::new(CoreFiles(fs)) as Arc<dyn RemoteFiles>)
+            self.core.allowed(Protocol::Sftp).map_err(from_core)?;
+            let fs = Sftp::open(&self.ssh, &self.label).await.map_err(from_core)?;
+            Ok(Arc::new(CoreFiles { fs: Arc::new(fs), tidying: self.tidying.clone() })
+                as Arc<dyn RemoteFiles>)
         })
     }
     fn close(&self) -> BoxFuture<'_, ()> {
-        // Core shares connections between users of a host; dropping our handle lets go of our part only.
-        Box::pin(async {})
+        Box::pin(async move {
+            let mut rest = std::mem::take(&mut *lock(&self.tidying));
+            let done = tokio::time::timeout(TIDY, async { while rest.join_next().await.is_some() {} }).await;
+            if done.is_err() {
+                rest.detach_all();
+            }
+            if self.own {
+                self.ssh.close().await;
+            }
+        })
     }
 }
 
-struct CoreFiles(Arc<dyn FileSystem>);
+struct CoreFiles {
+    fs: Arc<Sftp>,
+    tidying: Tidying,
+}
+
+/// A file being written under a name of its own. Dropped before it is put in place, it is removed.
+struct Staged {
+    fs: Arc<Sftp>,
+    tidying: Tidying,
+    place: Option<String>,
+}
+
+impl Drop for Staged {
+    fn drop(&mut self) {
+        let Some(place) = self.place.take() else { return };
+        let Ok(rt) = tokio::runtime::Handle::try_current() else { return };
+        let fs = self.fs.clone();
+        let remove = async move {
+            let _ = fs.remove(&place, false).await;
+        };
+        lock(&self.tidying).spawn_on(remove, &rt);
+    }
+}
 
 fn view(path: &str, e: shellglow_core::fs::Entry) -> FileEntry {
     FileEntry {
@@ -218,7 +262,7 @@ fn view(path: &str, e: shellglow_core::fs::Entry) -> FileEntry {
 impl RemoteFiles for CoreFiles {
     fn list<'a>(&'a self, path: &'a str) -> BoxFuture<'a, PResult<Vec<FileEntry>>> {
         Box::pin(async move {
-            let all = self.0.list(path).await.map_err(from_files)?;
+            let all = self.fs.list(path).await.map_err(from_files)?;
             Ok(all
                 .into_iter()
                 .map(|e| {
@@ -229,14 +273,14 @@ impl RemoteFiles for CoreFiles {
         })
     }
     fn stat<'a>(&'a self, path: &'a str) -> BoxFuture<'a, PResult<FileEntry>> {
-        Box::pin(async move { self.0.stat(path).await.map(|e| view(path, e)).map_err(from_files) })
+        Box::pin(async move { self.fs.stat(path).await.map(|e| view(path, e)).map_err(from_files) })
     }
     fn read<'a>(&'a self, path: &'a str, max: usize) -> BoxFuture<'a, PResult<Vec<u8>>> {
         Box::pin(async move {
             let mut out = Vec::new();
             while out.len() < max {
                 let part = self
-                    .0
+                    .fs
                     .read(path, out.len() as u64, (max - out.len()).min(256 * 1024))
                     .await
                     .map_err(from_files)?;
@@ -248,25 +292,71 @@ impl RemoteFiles for CoreFiles {
             Ok(out)
         })
     }
-    fn write<'a>(&'a self, path: &'a str, data: &'a [u8]) -> BoxFuture<'a, PResult<()>> {
+    fn write<'a>(&'a self, path: &'a str, data: &'a [u8], overwrite: bool) -> BoxFuture<'a, PResult<()>> {
         Box::pin(async move {
+            let exists = || ScriptError::new(code::FILE_EXISTS, format!("{path} exists already"));
+            let there = match self.fs.stat(path).await {
+                Ok(e) if e.kind == EntryKind::Folder => {
+                    return Err(ScriptError::new(code::FILE_FAILED, format!("{path} is a folder")));
+                }
+                Ok(_) if !overwrite => return Err(exists()),
+                Ok(_) => true,
+                Err(shellglow_core::Error::NotFound(_)) => false,
+                Err(e) => return Err(from_files(e)),
+            };
+            // What a link points to is replaced, not the link.
+            let dest = if there { self.fs.real_path(path).await.map_err(from_files)? } else { path.into() };
+            // Written whole under a name nobody else uses, then put in place in one step. Two writers never
+            // mix, and one that fails or is stopped halfway leaves what was there.
+            let id =
+                crate::registry::random_id().map_err(|e| ScriptError::new(code::INTERNAL, e.to_string()))?;
+            let name = shellglow_core::transfer::local::partial_name(&id);
+            let place = shellglow_core::fs::join(&shellglow_core::fs::parent(&dest), &name);
+            let mut staged =
+                Staged { fs: self.fs.clone(), tidying: self.tidying.clone(), place: Some(place.clone()) };
             let mut off = 0usize;
             for chunk in data.chunks(256 * 1024) {
-                self.0.write(path, off as u64, chunk).await.map_err(from_files)?;
+                self.fs.write(&place, off as u64, chunk).await.map_err(from_files)?;
                 off += chunk.len();
             }
             if data.is_empty() {
-                self.0.write(path, 0, &[]).await.map_err(from_files)?;
+                self.fs.write(&place, 0, &[]).await.map_err(from_files)?;
             }
-            // Once begun, putting the file in place goes on to the end, even if the script is cancelled.
-            shellglow_core::fs::finish_whole(&self.0, path, ()).await.map_err(from_files)
+            // One that replaces another gets that one's permissions as it takes its place.
+            if there {
+                self.fs.finish(&place).await.map_err(from_files)?;
+            } else {
+                self.fs.finish_new(&place, None).await.map_err(from_files)?;
+            }
+            // Once begun, this goes on to the end, even if the script is cancelled.
+            staged.place = None;
+            let (fs, (tx, rx)) = (self.fs.clone(), tokio::sync::oneshot::channel());
+            let commit = async move {
+                // SFTP's plain rename never replaces: the server refuses a name that was taken meanwhile.
+                let done = match overwrite {
+                    true => fs.put_in_place(&place, &dest).await,
+                    false => fs.rename(&place, &dest).await,
+                };
+                let taken = done.is_err() && !overwrite && fs.stat(&dest).await.is_ok();
+                if done.is_err() {
+                    let _ = fs.remove(&place, false).await;
+                }
+                let _ = tx.send((done, taken));
+            };
+            lock(&self.tidying).spawn(commit);
+            match rx.await {
+                Ok((Ok(()), _)) => Ok(()),
+                Ok((Err(_), true)) => Err(exists()),
+                Ok((Err(e), false)) => Err(from_files(e)),
+                Err(_) => Err(ScriptError::new(code::FILE_FAILED, "the connection is ending")),
+            }
         })
     }
     fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, PResult<()>> {
-        Box::pin(async move { self.0.mkdir(path).await.map_err(from_files) })
+        Box::pin(async move { self.fs.mkdir(path).await.map_err(from_files) })
     }
     fn rename<'a>(&'a self, from: &'a str, to: &'a str) -> BoxFuture<'a, PResult<()>> {
-        Box::pin(async move { self.0.rename(from, to).await.map_err(from_files) })
+        Box::pin(async move { self.fs.rename(from, to).await.map_err(from_files) })
     }
 }
 
@@ -290,22 +380,18 @@ impl Terminals for CoreProviders {
             .session(id)
             .ok_or_else(|| ScriptError::new(code::NOT_FOUND, "that terminal isn't open"))?;
         // Lines the terminal wrapped are joined again, so a secret can't hide by being split in two.
-        Ok(s.with(|t| t.tail_text(lines)))
+        s.tail_unless_secret(lines).ok_or_else(secret_asked)
     }
     fn send(&self, id: &str, text: &str) -> PResult<()> {
         let s = self
             .core
             .session(id)
             .ok_or_else(|| ScriptError::new(code::NOT_FOUND, "that terminal isn't open"))?;
-        if s.send(text.as_bytes().to_vec()) {
-            Ok(())
-        } else {
-            Err(ScriptError::new(code::CONNECTION_FAILED, "the terminal isn't connected"))
+        match s.send_unless_secret(text.as_bytes()) {
+            Some(true) => Ok(()),
+            Some(false) => Err(ScriptError::new(code::CONNECTION_FAILED, "the terminal isn't connected")),
+            None => Err(secret_asked()),
         }
-    }
-    fn asks_secret(&self, id: &str) -> bool {
-        // When in doubt, it is.
-        self.core.session(id).is_none_or(|s| s.asks_secret())
     }
     fn controlled(&self, _id: &str, _by: Option<&ScriptOrigin>) {
         // The UI shows this from the engine's TerminalControl events (see docs/scripting/integration.md).

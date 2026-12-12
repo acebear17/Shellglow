@@ -7,6 +7,7 @@
 use crate::parameters::{ParamKind, Parameter};
 use crate::permissions::Capability;
 use serde::{Deserialize, Serialize};
+use std::collections::HashSet;
 
 /// The newest API version this engine offers.
 pub const API_VERSION: u32 = 1;
@@ -104,11 +105,22 @@ pub(crate) fn tokens(text: &str) -> Result<Vec<String>, String> {
     Ok(out)
 }
 
+/// The numbers of a version like `1.2.0` or `1.2-beta`, the missing ones 0. `None` when it isn't one, or holds
+/// a number too large to compare.
+pub(crate) fn version_parts(v: &str) -> Option<[u64; 3]> {
+    let mut out = [0; 3];
+    let mut places = out.iter_mut();
+    for p in v.split(['-', '+']).next()?.split('.') {
+        if !p.chars().all(|c| c.is_ascii_digit()) {
+            return None;
+        }
+        *places.next()? = p.parse().ok()?;
+    }
+    Some(out)
+}
+
 fn valid_version(v: &str) -> bool {
-    let core = v.split(['-', '+']).next().unwrap_or("");
-    let parts: Vec<&str> = core.split('.').collect();
-    (1..=3).contains(&parts.len())
-        && parts.iter().all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_digit()))
+    version_parts(v).is_some()
 }
 
 fn valid_id(id: &str) -> bool {
@@ -122,6 +134,8 @@ pub fn parse(source: &str) -> (ScriptMeta, Vec<Diagnostic>) {
     let mut meta = ScriptMeta { api: API_VERSION, ..ScriptMeta::default() };
     let mut diags = Vec::new();
     let mut saw_api = false;
+    // A header can declare very many: looked up, not searched.
+    let mut names = HashSet::new();
     for (i, raw) in source.lines().enumerate() {
         let line_no = u32::try_from(i + 1).unwrap_or(u32::MAX);
         let line = raw.trim();
@@ -132,7 +146,7 @@ pub fn parse(source: &str) -> (ScriptMeta, Vec<Diagnostic>) {
             continue;
         }
         let Some(comment) = line.strip_prefix("--") else { break };
-        if comment.starts_with('[') {
+        if crate::lexer::long_bracket(comment).is_some() {
             // A block comment ends the header.
             break;
         }
@@ -169,7 +183,10 @@ pub fn parse(source: &str) -> (ScriptMeta, Vec<Diagnostic>) {
                 let optional = key != "permission";
                 for name in value.split([',', ' ']).filter(|s| !s.is_empty()) {
                     match Capability::parse(name) {
-                        Some(c) if optional => meta.optional_permissions.push(c),
+                        Some(c) if optional && !meta.optional_permissions.contains(&c) => {
+                            meta.optional_permissions.push(c);
+                        }
+                        Some(_) if optional => {}
                         Some(c) if !meta.permissions.contains(&c) => meta.permissions.push(c),
                         Some(_) => {}
                         None => bad(format!("'{name}' isn't a permission")),
@@ -186,7 +203,7 @@ pub fn parse(source: &str) -> (ScriptMeta, Vec<Diagnostic>) {
             "readonly" | "read-only" => meta.read_only = true,
             "parameter" | "param" => {
                 match tokens(value).map_err(|e| e.to_string()).and_then(|t| Parameter::parse(&t)) {
-                    Ok(p) if meta.parameters.iter().any(|q| q.name == p.name) => {
+                    Ok(p) if !names.insert(p.name.clone()) => {
                         bad(format!("parameter '{}' is declared twice", p.name));
                     }
                     Ok(p) => meta.parameters.push(p),

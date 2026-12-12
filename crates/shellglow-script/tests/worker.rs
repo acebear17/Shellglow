@@ -61,11 +61,40 @@ async fn a_worker_that_cannot_stop_is_killed() {
 async fn cancelling_reaches_the_worker() {
     let b = worker(Limits::default());
     let (id, _) = b.engine.launch(text("print('in') while true do end")).unwrap();
-    while b.output(&id).is_empty() {
-        tokio::time::sleep(Duration::from_millis(5)).await;
-    }
+    let begun = async {
+        while b.output(&id).is_empty() {
+            let r = b.engine.get(&id).unwrap();
+            assert!(!r.status.is_final(), "it ended before it began: {:?}", r.error);
+            tokio::time::sleep(Duration::from_millis(5)).await;
+        }
+    };
+    tokio::time::timeout(Duration::from_secs(60), begun).await.expect("the worker starts");
     b.engine.cancel(&id).unwrap();
     assert_eq!(b.engine.wait(&id).await.unwrap().status, Status::Cancelled);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn what_an_item_gave_up_on_is_not_done_later() {
+    let b = worker(Limits { max_concurrency: 2, max_nesting: 3, ..Limits::default() });
+    b.world.reply("*", "slow", Reply { delay: Duration::from_millis(600), ..Reply::ok("") });
+    let src = r#"
+-- @permission sessions.connect
+-- @permission sessions.execute
+local s = shellglow.sessions.connect('web01')
+-- Two slow commands take both turns, and nobody waits long enough for the third to get one.
+local late
+shellglow.parallel({ 1, 2 }, {}, function(i)
+    if i == 1 then return s:execute('slow') end
+    shellglow.parallel({ 1, 2 }, {}, function(j)
+        if j == 1 then return s:execute('slow') end
+        late = shellglow.parallel({ 1 }, { timeout = 0.1 }, function() return s:execute('late') end)
+    end)
+end)
+return late[1].error.code
+"#;
+    let r = b.run(on(text(src), &["web01"])).await;
+    assert_eq!(r.result, Some(json!("timeout")), "{:?}", r.error);
+    assert!(!b.world.log().iter().any(|l| l.contains("late")), "{:?}", b.world.log());
 }
 
 #[tokio::test(flavor = "multi_thread")]

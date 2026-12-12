@@ -29,6 +29,9 @@ local function run(session, command)
         local why = shellglow.str.trim(out.stderr)
         shellglow.error("command.failed", why ~= "" and why or "exit code " .. tostring(out.exit_code))
     end
+    if out.truncated then
+        shellglow.error("command.failed", "the output was too long, and part of it is missing")
+    end
     return out.stdout
 end
 
@@ -66,8 +69,9 @@ local function each_host(report, collect)
 end
 
 local service = shellglow.params.service
--- The name goes into a command line, so only what a unit name can hold is accepted.
-if not service:match("^[%w@._:][%w@._:%-]*$") then
+-- The name goes into a command line, so only what a unit name can hold is accepted: letters, digits, a few
+-- signs, and other characters as systemd writes them (`\x2d`).
+if not service:gsub("\\x%x%x", "_"):match("^[%w@._:][%w@._:%-]*$") then
     shellglow.error("invalid_argument", "that isn't a service name")
 end
 local report = shellglow.report.new({
@@ -76,7 +80,7 @@ local report = shellglow.report.new({
 })
 
 local function collect(session)
-    local command = "systemctl show --property=LoadState,ActiveState,SubState,UnitFileState -- " .. service
+    local command = "systemctl show --property=LoadState,ActiveState,SubState,UnitFileState -- '" .. service .. "'"
     local state = {}
     for key, value in run(session, command):gmatch("(%w+)=([^\n]*)") do
         state[key] = value

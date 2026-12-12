@@ -22,8 +22,14 @@ pub struct Signature {
     pub signature: String,
 }
 
+/// The largest signature file: several times what one needs, spaces included.
+pub const MAX_SIGNATURE: usize = 4096;
+
 /// Checks a signature file against a script. Returns the trusted key that signed it.
 pub fn verify(content: &[u8], signature_file: &str, trusted: &[String]) -> Result<String, String> {
+    if signature_file.len() > MAX_SIGNATURE {
+        return Err("its signature file is too large".into());
+    }
     let s: Signature =
         serde_json::from_str(signature_file).map_err(|_| "its signature file can't be read".to_string())?;
     if s.algorithm != "ed25519" {

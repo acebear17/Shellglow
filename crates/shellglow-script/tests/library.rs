@@ -157,7 +157,7 @@ fn names_cannot_lead_out_of_the_library() {
     for (name, file) in [
         ("../../evil", "-..-evil.lua"),
         ("nul", "nul-script.lua"),
-        ("COM1.x", "COM1.x-script.lua"),
+        ("COM1.x", "COM1-script.x.lua"),
         ("  ", "script.lua"),
         ("a\0b\n", "a-b.lua"),
         ("dots...", "dots.lua"),
@@ -184,9 +184,11 @@ fn importing_asks_about_what_is_there_already() {
     let both = s.lib.import("one.lua", "", TWO, None, &OnConflict::KeepBoth).unwrap();
     assert_eq!(both.file_name, "one 2.lua");
     s.lib.delete(&both.id).unwrap();
-    let stale = OnConflict::Replace { expected_hash: content_hash(b"something else") };
+    let stale = OnConflict::Replace { id: a.id.clone(), expected_hash: content_hash(b"something else") };
     assert!(matches!(s.lib.import("one.lua", "", TWO, None, &stale), Err(Error::Conflict(_))));
-    let seen = OnConflict::Replace { expected_hash: a.content_hash.clone() };
+    let other = OnConflict::Replace { id: "another".into(), expected_hash: a.content_hash.clone() };
+    assert!(matches!(s.lib.import("one.lua", "", TWO, None, &other), Err(Error::Conflict(_))));
+    let seen = OnConflict::Replace { id: a.id.clone(), expected_hash: a.content_hash.clone() };
     let new = s.lib.import("one.lua", "", TWO, Some("{}"), &seen).unwrap();
     assert_eq!((new.id.as_str(), new.signed), (a.id.as_str(), true));
     assert_eq!(s.lib.versions(&a.id).unwrap().len(), 1);
@@ -271,7 +273,7 @@ fn policy_decides_what_may_be_done_to_scripts() {
     refused(s.lib.delete(&a.id));
     refused(s.lib.save_module("m", "return 1", None));
     // An import can't be a way round it.
-    let replace = OnConflict::Replace { expected_hash: a.content_hash.clone() };
+    let replace = OnConflict::Replace { id: a.id.clone(), expected_hash: a.content_hash.clone() };
     refused(s.lib.import("one.lua", "", TWO, None, &replace).map(drop));
     set(|p| p.allow_import = false);
     refused(s.lib.import("x.lua", "", "return 1", None, &OnConflict::Stop).map(drop));
@@ -313,7 +315,9 @@ async fn approvals_and_history_survive_a_restart_and_keep_no_output() {
         assert!(v.request.is_some(), "the first run asks");
         bed.engine.decide(&run, Decision::AllowVersion, &[]).unwrap();
         bed.engine.start(&run).unwrap();
-        assert_eq!(bed.engine.wait(&run).await.unwrap().status, Status::Failed);
+        let r = bed.engine.wait(&run).await.unwrap();
+        assert_eq!(r.status, Status::Failed);
+        assert!(r.error.unwrap().message.contains("secret answer"), "whoever watches sees it");
         id
     };
     let bed = open();
@@ -336,6 +340,7 @@ async fn approvals_and_history_survive_a_restart_and_keep_no_output() {
     bed.engine.cancel_all();
 
     let kept = std::fs::read_to_string(data.path("d/history.json")).unwrap();
+    assert!(kept.contains(&id) && kept.contains("\"runtime\""), "{kept}");
     assert!(!kept.contains("secret answer"), "{kept}");
     bed.engine.delete_script(&id).unwrap();
     assert!(bed.engine.approvals().is_empty());

@@ -67,13 +67,15 @@ impl Limits {
     pub fn within(&self, policy: &ScriptPolicy) -> Self {
         let mut l = self.clone();
         let mb = usize::try_from(policy.max_memory_mb).unwrap_or(usize::MAX).saturating_mul(1 << 20);
-        l.memory_bytes = l.memory_bytes.min(mb).max(1 << 20);
-        l.max_duration_ms = l.max_duration_ms.min(policy.max_duration_secs.saturating_mul(1000)).max(1);
+        // Not 0, which Lua takes for "no limit". Too little to start Lua with, and the script fails to start.
+        l.memory_bytes = l.memory_bytes.min(mb).max(1);
+        l.max_duration_ms = l.max_duration_ms.min(policy.max_duration_secs.saturating_mul(1000));
+        // One at a time is the least there is.
         l.max_concurrency = l.max_concurrency.min(policy.max_concurrency).max(1);
-        l.max_targets = l.max_targets.min(policy.max_targets).max(1);
+        l.max_targets = l.max_targets.min(policy.max_targets);
         let out = usize::try_from(policy.max_output_kb).unwrap_or(usize::MAX).saturating_mul(1024);
         l.max_output_bytes = l.max_output_bytes.min(out);
-        l.max_nesting = l.max_nesting.clamp(1, 8);
+        l.max_nesting = l.max_nesting.min(8);
         l
     }
 }

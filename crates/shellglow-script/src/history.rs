@@ -53,23 +53,21 @@ impl History {
         Self { path: None, entries: Mutex::new(Vec::new()) }
     }
 
-    /// A damaged file is set aside, never written over.
-    pub fn open(path: PathBuf) -> Self {
-        let entries = match std::fs::read(&path) {
-            Ok(b) => serde_json::from_slice(&b).unwrap_or_else(|_| {
-                let _ = std::fs::rename(&path, path.with_extension("json.damaged"));
-                Vec::new()
-            }),
-            Err(_) => Vec::new(),
-        };
-        Self { path: Some(path), entries: Mutex::new(entries) }
+    /// A damaged file is set aside, never written over. One that is there but can't be read is an error, since
+    /// starting empty would replace it.
+    pub fn open(path: PathBuf) -> Result<Self> {
+        let mut entries: Vec<HistoryEntry> = crate::registry::read_store(&path)?;
+        entries.sort_by_key(|e| e.finished_at);
+        Ok(Self { path: Some(path), entries: Mutex::new(entries) })
     }
 
     /// Adds one and drops what is older than `days`; 0 days keeps nothing.
     pub fn add(&self, e: HistoryEntry, days: u64) -> Result<()> {
-        let now = e.finished_at;
         let mut all = lock(&self.entries);
-        all.push(e);
+        // In the order they finished, whoever gets here first.
+        let at = all.partition_point(|x| x.finished_at <= e.finished_at);
+        all.insert(at, e);
+        let now = all.last().map_or(0, |e| e.finished_at);
         self.trim(&mut all, days, now)
     }
 

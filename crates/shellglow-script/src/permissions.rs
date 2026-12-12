@@ -216,6 +216,9 @@ pub struct Grants {
     /// Folders (absolute, links followed) and everything in them.
     pub local_read: Vec<PathBuf>,
     pub local_write: Vec<PathBuf>,
+    /// What a person allowed during the run: each for the one capability they were asked about.
+    #[serde(skip)]
+    extra: Vec<(Capability, Resource)>,
 }
 
 /// The answer of a permission check.
@@ -319,14 +322,19 @@ impl Grants {
                 Check::Ask(format!("'{}' is outside the approved folders", real.display()))
             }
         };
+        // Allowed during the run, for this capability only.
+        let extra = |covers: &dyn Fn(&Resource) -> bool| -> bool {
+            self.extra.iter().any(|(c, r)| *c == cap && covers(r))
+        };
+        let in_extra = |p: &Path, root: &Path| resolve_local(p).is_ok_and(|p| same_or_inside(&p, root));
         let host_ok = |h: &str| -> Check {
-            if self.hosts.contains(h) {
+            if self.hosts.contains(h) || extra(&|r| matches!(r, Resource::Host(x) if x == h)) {
                 Check::Allowed
             } else {
                 Check::Ask(format!("host '{h}' wasn't approved for this script"))
             }
         };
-        match (cap.scope(), resource) {
+        let answer = match (cap.scope(), resource) {
             (ScopeKind::None, _) => Check::Allowed,
             (ScopeKind::Host, Resource::Host(h)) => host_ok(h),
             (ScopeKind::Terminal, Resource::Terminal { session }) => {
@@ -346,32 +354,32 @@ impl Grants {
                 both(host_ok(host), inside_local(path, &self.local_write))
             }
             _ => Check::Denied(format!("'{cap}' was used on the wrong kind of thing")),
-        }
+        };
+        // Only a question can have been answered before; a refusal stays one.
+        let answered = |r: &Resource| match (r, resource) {
+            (Resource::LocalPath(root), Resource::LocalPath(p)) => in_extra(p, root),
+            (Resource::HostAndPath { host: h, path: root }, Resource::HostAndPath { host, path }) => {
+                h == host && in_extra(path, root)
+            }
+            _ => false,
+        };
+        if matches!(answer, Check::Ask(_)) && extra(&answered) { Check::Allowed } else { answer }
     }
 
-    /// Adds one resource after a person allowed it mid-run.
+    /// Adds one resource after a person allowed it mid-run, for the capability they were asked about and no
+    /// other: a host allowed for connecting is still a question when a command is to run there.
     pub fn widen(&mut self, cap: Capability, resource: &Resource) {
-        match resource {
-            Resource::Host(h) => {
-                self.hosts.insert(h.clone());
-            }
-            Resource::LocalPath(p) => {
-                let p = resolve_local(p).unwrap_or_else(|_| p.clone());
-                match cap.scope() {
-                    ScopeKind::LocalRead => self.local_read.push(p),
-                    _ => self.local_write.push(p),
-                }
-            }
+        let real = |p: &PathBuf| resolve_local(p).unwrap_or_else(|_| p.clone());
+        let r = match resource {
+            Resource::Host(h) => Resource::Host(h.clone()),
+            Resource::LocalPath(p) => Resource::LocalPath(real(p)),
             Resource::HostAndPath { host, path } => {
-                self.hosts.insert(host.clone());
-                let p = resolve_local(path).unwrap_or_else(|_| path.clone());
-                match cap.scope() {
-                    ScopeKind::HostAndLocalRead => self.local_read.push(p),
-                    _ => self.local_write.push(p),
-                }
+                Resource::HostAndPath { host: host.clone(), path: real(path) }
             }
-            Resource::None | Resource::Terminal { .. } => {}
-        }
+            // Never a question.
+            Resource::None | Resource::Terminal { .. } => return,
+        };
+        self.extra.push((cap, r));
     }
 }
 
@@ -488,16 +496,11 @@ impl ApprovalStore {
         Self { path: None, records: Mutex::new(Vec::new()) }
     }
 
-    /// Loads `path`. A damaged file is set aside and nothing is approved, which only means asking again.
-    pub fn open(path: PathBuf) -> Self {
-        let records = match std::fs::read(&path) {
-            Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| {
-                let _ = std::fs::rename(&path, path.with_extension("json.damaged"));
-                Vec::new()
-            }),
-            Err(_) => Vec::new(),
-        };
-        Self { path: Some(path), records: Mutex::new(records) }
+    /// Loads `path`. A damaged file is set aside and nothing is approved, which only means asking again. One
+    /// that is there but can't be read is an error, since starting empty would replace it.
+    pub fn open(path: PathBuf) -> Result<Self> {
+        let records = crate::registry::read_store(&path)?;
+        Ok(Self { path: Some(path), records: Mutex::new(records) })
     }
 
     pub fn find(&self, key: &ApprovalKey<'_>) -> Option<ApprovalRecord> {
@@ -507,7 +510,8 @@ impl ApprovalStore {
     /// Keeps an approval. Approvals of other versions of the script go (they no longer match); ones of the same
     /// version with another scope stay, since a schedule may rely on them.
     pub fn keep(&self, record: ApprovalRecord) -> Result<()> {
-        let mut all = lock(&self.records);
+        let mut live = lock(&self.records);
+        let mut all = live.clone();
         all.retain(|r| {
             let same_version = r.content_hash == record.content_hash
                 && r.dependencies == record.dependencies
@@ -518,16 +522,20 @@ impl ApprovalStore {
             r.script_id != record.script_id || (same_version && !same_scope)
         });
         all.push(record);
-        self.save(&all)
+        self.save(&all)?;
+        // Counts only once it is written: an approval that couldn't be kept was never given.
+        *live = all;
+        Ok(())
     }
 
-    /// Forgets every approval of a script. Returns how many there were.
+    /// Forgets every approval of a script. Returns how many there were. On an error all of them still stand,
+    /// in memory and on disk, so it can be tried again.
     pub fn revoke(&self, script_id: &str) -> Result<usize> {
-        let mut all = lock(&self.records);
-        let before = all.len();
-        all.retain(|r| r.script_id != script_id);
-        let gone = before - all.len();
+        let mut live = lock(&self.records);
+        let all: Vec<_> = live.iter().filter(|r| r.script_id != script_id).cloned().collect();
+        let gone = live.len() - all.len();
         self.save(&all)?;
+        *live = all;
         Ok(gone)
     }
 

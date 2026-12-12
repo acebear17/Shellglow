@@ -43,20 +43,29 @@ impl Zone for LocalZone {
 /// Skipped by a clock change (02:30 when 02:00 becomes 03:00): the first moment after the gap. Shown twice: the
 /// first time, so what is planned for it happens once.
 pub fn to_unix(zone: &dyn Zone, local: i64) -> i64 {
-    const DAY: i64 = 86_400;
-    let fits = |near: i64| {
-        let offset = i64::from(zone.offset_at(near));
-        (i64::from(zone.offset_at(local - offset)) == offset).then_some(local - offset)
-    };
-    if let Some(t) = [fits(local - DAY), fits(local + DAY)].into_iter().flatten().min() {
+    const HOUR: i64 = 3600;
+    let offset = |t: i64| i64::from(zone.offset_at(t));
+    // Every offset in force within a day either way, which is further than any zone is from UTC. Looking each
+    // hour also finds one that came and went in between.
+    let hours: Vec<(i64, i64)> = (-24..=24).map(|h| local + h * HOUR).map(|t| (t, offset(t))).collect();
+    let fits = hours.iter().map(|(_, o)| local - o).filter(|t| t + offset(*t) == local).min();
+    if let Some(t) = fits {
         return t;
     }
-    // In a gap: find the change itself.
-    let (mut lo, mut hi) = (local - DAY, local + DAY);
-    let old = zone.offset_at(lo);
-    while hi - lo > 1 {
-        let mid = lo + (hi - lo) / 2;
-        if zone.offset_at(mid) == old { lo = mid } else { hi = mid }
+    // In a gap: the change whose old offset shows a time before it and whose new one shows a time after it.
+    for w in hours.windows(2) {
+        let [(mut lo, old), (mut hi, new)] = *w else { continue };
+        if old == new {
+            continue;
+        }
+        while hi - lo > 1 {
+            let mid = lo + (hi - lo) / 2;
+            if offset(mid) == old { lo = mid } else { hi = mid }
+        }
+        if (hi + old..hi + new).contains(&local) {
+            return hi;
+        }
     }
-    hi
+    // Rules no clock follows: the nearest there is.
+    local - offset(local)
 }

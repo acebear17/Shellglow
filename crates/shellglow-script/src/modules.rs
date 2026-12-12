@@ -3,10 +3,10 @@
 //! library and nothing else: no search path, no native modules, no absolute paths. What a script can load is
 //! fixed and hashed before anyone approves it, so a module can't change underneath an approval.
 
+use crate::lexer::{Token, tokens};
 use crate::permissions::content_hash;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeMap, VecDeque};
-use std::sync::LazyLock;
+use std::collections::{BTreeMap, HashSet, VecDeque};
 
 /// The most modules one script may bring in, its modules' own included.
 pub const MAX_MODULES: usize = 64;
@@ -18,28 +18,43 @@ pub struct Module {
     pub signature: Option<String>,
 }
 
-static REQUIRE: LazyLock<Option<regex::Regex>> =
-    LazyLock::new(|| regex::Regex::new(r#"\brequire\s*\(?\s*(?:"([^"\n]*)"|'([^'\n]*)')"#).ok());
-
 /// Dot-separated parts of letters, digits and `_`: nothing that could climb out of the modules folder.
 pub fn valid_name(name: &str) -> bool {
     name.len() <= 200
         && name.split('.').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || c == '_'))
 }
 
-/// The names a source asks for, in order, once each. A name worked out at run time isn't found, and `require`
-/// refuses it then.
+/// The names a source asks for, in order, once each: `require("a.b")` and `require "a.b"`, wherever the lines
+/// break, outside comments and text. A name worked out at run time isn't found, and `require` refuses it then.
+///
+/// It stops looking after one more than [`MAX_MODULES`], which is already too many.
 pub fn required(source: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
-    let Some(re) = REQUIRE.as_ref() else { return out };
-    for line in source.lines().filter(|l| !l.trim_start().starts_with("--")) {
-        for c in re.captures_iter(line) {
-            if let Some(m) = c.get(1).or_else(|| c.get(2)) {
-                let name = m.as_str().to_string();
-                // The API itself, which every script already has.
-                if name != "shellglow" && !out.contains(&name) {
-                    out.push(name);
-                }
+    let mut seen: HashSet<&str> = HashSet::new();
+    let mut code = tokens(source).map(|(_, t)| t).peekable();
+    // The two tokens before this one. `x.require` is something else; `a .. require` isn't.
+    let mut before = [None, None];
+    while let Some(t) = code.next() {
+        let member = match before {
+            [Some(Token::Sign('.')) | Some(Token::Name("_G")), Some(Token::Sign('.'))] => false,
+            [_, last] => matches!(last, Some(Token::Sign('.' | ':'))),
+        };
+        before = [before[1], Some(t)];
+        if t != Token::Name("require") || member {
+            continue;
+        }
+        let bracket = code.next_if_eq(&Token::Sign('(')).is_some();
+        let Some(Token::Text(name)) = code.next_if(|t| matches!(t, Token::Text(_))) else { continue };
+        before = [None, Some(Token::Text(name))];
+        // `require("a" .. b)` is worked out at run time.
+        if bracket && code.peek() != Some(&Token::Sign(')')) {
+            continue;
+        }
+        // The API itself is there already.
+        if name != "shellglow" && seen.insert(name) {
+            out.push(name.to_string());
+            if out.len() > MAX_MODULES {
+                break;
             }
         }
     }

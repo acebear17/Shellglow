@@ -29,6 +29,9 @@ local function run(session, command)
         local why = shellglow.str.trim(out.stderr)
         shellglow.error("command.failed", why ~= "" and why or "exit code " .. tostring(out.exit_code))
     end
+    if out.truncated then
+        shellglow.error("command.failed", "the output was too long, and part of it is missing")
+    end
     return out.stdout
 end
 
@@ -72,7 +75,7 @@ local report = shellglow.report.new({
 -- Filesystems with no storage behind them.
 local virtual = {}
 for name in ([[autofs binfmt_misc bpf cgroup cgroup2 configfs debugfs devpts devtmpfs efivarfs fusectl hugetlbfs
-    mqueue nsfs overlay proc pstore ramfs rpc_pipefs securityfs squashfs sysfs tmpfs tracefs]]):gmatch("%S+") do
+    mqueue nsfs overlay proc pstore ramfs rpc_pipefs securityfs sysfs tmpfs tracefs]]):gmatch("%S+") do
     virtual[name] = true
 end
 

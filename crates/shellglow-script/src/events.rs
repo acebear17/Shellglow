@@ -50,7 +50,9 @@ pub fn export_log(entries: &[LogEntry]) -> String {
             .and_then(|d| d.format(&time::format_description::well_known::Rfc3339).ok())
             .unwrap_or_default();
         let level = format!("{:?}", e.level).to_uppercase();
-        let host = e.host.as_ref().map(|h| format!(" [{h}]")).unwrap_or_default();
+        // On one line, whatever the script called the host.
+        let host = e.host.as_ref().map(|h| format!(" [{}]", h.replace('\n', "\\n").replace('\r', "\\r")));
+        let host = host.unwrap_or_default();
         let message = e.message.replace('\n', "\n    ");
         out.push_str(&format!("{when} {level:<5}{host} {message}\n"));
     }
@@ -83,6 +85,7 @@ pub enum EventKind {
     /// A permission decision made during the run.
     Permission {
         capability: Capability,
+        /// Which host, or that it was a file here; the question itself named the path.
         resource: String,
         decision: Decision,
     },
