@@ -6,11 +6,15 @@ mod handshake;
 #[cfg(test)]
 mod tests;
 
+pub use crate::desktop::{Cursor, Frame, Rect};
+use crate::desktop::{MAX_PIXELS, Screen};
 use crate::secret::Secret;
 use crate::transfer::net::{BoxStream, Tls, in_time};
 use crate::{Error, Result};
 use decode::Decoder;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+pub use decode::Depth;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt, BufReader, ReadHalf};
 use tokio::sync::mpsc;
@@ -20,6 +24,51 @@ const MAX_CURSOR: u16 = 512;
 /// More clipboard text than this is read and thrown away.
 const MAX_CLIPBOARD: usize = 1024 * 1024;
 const MAX_SKIPPED: usize = 64 * 1024 * 1024;
+
+/// The picture encoding asked for first. The others stay on offer, so a server without it still works.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Encoding {
+    /// The best compression first: for most networks.
+    #[default]
+    Auto,
+    Zrle,
+    Trle,
+    Hextile,
+    Zlib,
+    /// No compression: least work for both computers, for a fast local network.
+    Raw,
+}
+
+impl Encoding {
+    /// As settings name it; anything unknown is `Auto`.
+    pub fn from_setting(text: &str) -> Self {
+        match text {
+            "zrle" => Self::Zrle,
+            "trle" => Self::Trle,
+            "hextile" => Self::Hextile,
+            "zlib" => Self::Zlib,
+            "raw" => Self::Raw,
+            _ => Self::Auto,
+        }
+    }
+    /// The encodings to offer, most wanted first.
+    fn order(self) -> Vec<i32> {
+        let usual = [decode::ZRLE, decode::TRLE, decode::HEXTILE, decode::ZLIB, decode::RRE, decode::RAW];
+        let first = match self {
+            Self::Auto => None,
+            Self::Zrle => Some(decode::ZRLE),
+            Self::Trle => Some(decode::TRLE),
+            Self::Hextile => Some(decode::HEXTILE),
+            Self::Zlib => Some(decode::ZLIB),
+            Self::Raw => Some(decode::RAW),
+        };
+        // Copying a part of the screen costs nothing whatever else is chosen.
+        let mut order = vec![decode::COPY_RECT];
+        order.extend(first);
+        order.extend(usual.into_iter().filter(|e| Some(*e) != first));
+        order
+    }
+}
 
 /// How to sign in and what to ask for.
 #[derive(Clone)]
@@ -39,6 +88,12 @@ pub struct VncOptions {
     /// The largest screen that is accepted.
     pub max_pixels: usize,
     pub timeout: Duration,
+    /// How many colours to ask for.
+    pub depth: Depth,
+    /// The picture encoding to ask for first.
+    pub encoding: Encoding,
+    /// The screen to draw on, when one is there already (a session made again); otherwise a new one.
+    pub screen: Option<Arc<Screen>>,
 }
 
 impl VncOptions {
@@ -51,36 +106,13 @@ impl VncOptions {
             view_only: false,
             tls: None,
             require_encryption: false,
-            max_pixels: 7680 * 4320,
+            max_pixels: MAX_PIXELS,
             timeout: Duration::from_secs(20),
+            depth: Depth::True,
+            encoding: Encoding::Auto,
+            screen: None,
         }
     }
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rect {
-    pub x: u16,
-    pub y: u16,
-    pub width: u16,
-    pub height: u16,
-}
-
-/// A picture of the remote screen.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Frame {
-    pub width: u16,
-    pub height: u16,
-    /// Red, green, blue, alpha for each pixel, row by row.
-    pub rgba: Vec<u8>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Cursor {
-    pub hot_x: u16,
-    pub hot_y: u16,
-    pub width: u16,
-    pub height: u16,
-    pub rgba: Vec<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -129,18 +161,19 @@ impl Exposure {
     }
 }
 
-struct Screen {
-    frame: Mutex<Frame>,
+/// The screen the server said it has, as it must be named when asking for another size.
+#[derive(Clone, Copy, Debug, Default)]
+struct Layout {
+    id: u32,
+    flags: u32,
 }
 
-impl Screen {
-    fn lock(&self) -> MutexGuard<'_, Frame> {
-        self.frame.lock().unwrap_or_else(PoisonError::into_inner)
-    }
-    fn size(&self) -> (u16, u16) {
-        let f = self.lock();
-        (f.width, f.height)
-    }
+/// What the server lets this session change about its screen.
+#[derive(Default)]
+struct Resizing {
+    /// The server sends the size with its screens, so it can be asked for another.
+    offered: AtomicBool,
+    layout: Mutex<Layout>,
 }
 
 /// A running session. Dropping it closes the connection.
@@ -148,34 +181,11 @@ pub struct VncSession {
     screen: Arc<Screen>,
     name: String,
     exposure: Exposure,
-    view_only: bool,
+    /// Only looking: set when connecting, and changed while it runs.
+    view_only: AtomicBool,
+    resizing: Arc<Resizing>,
     out: mpsc::Sender<Vec<u8>>,
     tasks: [JoinHandle<()>; 2],
-}
-
-fn blank(width: u16, height: u16, max_pixels: usize) -> Result<Frame> {
-    let pixels = usize::from(width) * usize::from(height);
-    if pixels > max_pixels {
-        return Err(Error::Protocol(format!("the screen is too large ({width} x {height})")));
-    }
-    let mut rgba = vec![0; pixels * 4];
-    for p in rgba.as_chunks_mut::<4>().0 {
-        p[3] = 255;
-    }
-    Ok(Frame { width, height, rgba })
-}
-
-/// Make `frame` a black screen of the new size, keeping its memory when the size hasn't changed: a server may
-/// say the size again and again, and each time a new screen would be up to `max_pixels` large.
-fn resize(frame: &mut Frame, width: u16, height: u16, max_pixels: usize) -> Result<()> {
-    if (frame.width, frame.height) != (width, height) {
-        *frame = blank(width, height, max_pixels)?;
-        return Ok(());
-    }
-    for p in frame.rgba.as_chunks_mut::<4>().0 {
-        *p = [0, 0, 0, 255];
-    }
-    Ok(())
 }
 
 fn update_request(incremental: bool, (width, height): (u16, u16)) -> Vec<u8> {
@@ -185,22 +195,20 @@ fn update_request(incremental: bool, (width, height): (u16, u16)) -> Vec<u8> {
     m
 }
 
-/// Asks for 32-bit pixels that are red, green, blue, unused in memory, and for the known encodings.
-fn setup() -> Vec<u8> {
-    let mut m = vec![0, 0, 0, 0, 32, 24, 0, 1, 0, 255, 0, 255, 0, 255, 0, 8, 16, 0, 0, 0];
-    let encodings = [
-        decode::COPY_RECT,
-        decode::ZRLE,
-        decode::TRLE,
-        decode::HEXTILE,
-        decode::ZLIB,
-        decode::RRE,
-        decode::RAW,
+/// Asks for pixels of the wanted depth (at full depth: red, green, blue, unused in memory), and for the known
+/// encodings, the preferred one first.
+fn setup(depth: Depth, encoding: Encoding) -> Vec<u8> {
+    let mut m = vec![0, 0, 0, 0];
+    m.extend_from_slice(&depth.format());
+    let mut encodings = encoding.order();
+    encodings.extend([
         decode::CURSOR,
         decode::DESKTOP_SIZE,
+        decode::EXTENDED_DESKTOP_SIZE,
         decode::LAST_RECT,
-    ];
-    m.extend_from_slice(&[2, 0, 0, 10]);
+    ]);
+    m.extend_from_slice(&[2, 0]);
+    m.extend_from_slice(&u16::try_from(encodings.len()).unwrap_or(0).to_be_bytes());
     for e in encodings {
         m.extend_from_slice(&e.to_be_bytes());
     }
@@ -211,12 +219,26 @@ impl VncSession {
     /// Signs in over a stream that is already connected, and starts receiving the screen.
     pub async fn connect(stream: BoxStream, options: VncOptions) -> Result<(Self, mpsc::Receiver<VncEvent>)> {
         let start = in_time(options.timeout, "signing in", handshake::start(stream, &options)).await?;
-        let frame = blank(start.width, start.height, options.max_pixels)?;
-        let screen = Arc::new(Screen { frame: Mutex::new(frame) });
+        let screen = match options.screen.clone() {
+            // A screen that is already shown: black, at the size the server has now.
+            Some(screen) => {
+                let pixels = usize::from(start.width) * usize::from(start.height);
+                if pixels > options.max_pixels {
+                    return Err(Error::Protocol(format!(
+                        "the screen is too large ({} x {})",
+                        start.width, start.height
+                    )));
+                }
+                screen.resize(start.width, start.height)?;
+                screen
+            }
+            None => Arc::new(Screen::new(start.width, start.height, options.max_pixels)?),
+        };
+        let resizing = Arc::new(Resizing::default());
         let (out, mut outgoing) = mpsc::channel::<Vec<u8>>(1024);
         let (tell, events) = mpsc::channel(256);
         let (read, mut write) = tokio::io::split(start.stream);
-        let mut first = setup();
+        let mut first = setup(options.depth, options.encoding);
         first.extend(update_request(false, (start.width, start.height)));
         let writer = tokio::spawn(async move {
             let mut next = Some(first);
@@ -230,8 +252,9 @@ impl VncSession {
         });
         let mut receiver = Receiver {
             stream: BufReader::with_capacity(64 * 1024, read),
-            decoder: Decoder::new(),
+            decoder: Decoder::new(options.depth),
             screen: screen.clone(),
+            resizing: resizing.clone(),
             max_pixels: options.max_pixels,
             out: out.clone(),
             tell,
@@ -250,7 +273,8 @@ impl VncSession {
             screen,
             name: start.name,
             exposure: start.exposure,
-            view_only: options.view_only,
+            view_only: AtomicBool::new(options.view_only),
+            resizing,
             out,
             tasks: [writer, reader],
         };
@@ -269,6 +293,21 @@ impl VncSession {
     pub fn exposure(&self) -> Exposure {
         self.exposure
     }
+    /// The screen this session draws on, with what changed on it.
+    pub fn screen(&self) -> &Arc<Screen> {
+        &self.screen
+    }
+    /// Whether the server can be asked for another screen size.
+    pub fn resizes(&self) -> bool {
+        self.resizing.offered.load(Ordering::Relaxed)
+    }
+    /// Only look, or touch too, from now on.
+    pub fn set_view_only(&self, on: bool) {
+        self.view_only.store(on, Ordering::Relaxed);
+    }
+    pub fn is_view_only(&self) -> bool {
+        self.view_only.load(Ordering::Relaxed)
+    }
     /// A copy of the whole screen.
     pub fn frame(&self) -> Frame {
         self.screen.lock().clone()
@@ -282,10 +321,33 @@ impl VncSession {
         self.out.try_send(message).map_err(|_| Error::Connect("the remote screen is not answering".into()))
     }
     fn touch(&self, message: Vec<u8>) -> Result<()> {
-        if self.view_only {
+        if self.is_view_only() {
             return Err(Error::Denied("this session is for viewing only".into()));
         }
         self.send(message)
+    }
+
+    /// Asks the server to make its screen this size. Only where the server offers it, and never when only
+    /// looking: it changes the screen for everyone connected.
+    pub fn set_size(&self, width: u16, height: u16) -> Result<()> {
+        if !self.resizes() {
+            return Err(Error::Unsupported("this server can't change its screen's size".into()));
+        }
+        if usize::from(width) * usize::from(height) > self.screen.max_pixels() || width == 0 || height == 0 {
+            return Err(Error::Invalid("that screen size".into()));
+        }
+        let layout = *self.resizing.layout.lock().unwrap_or_else(PoisonError::into_inner);
+        let mut m = vec![251, 0];
+        m.extend_from_slice(&width.to_be_bytes());
+        m.extend_from_slice(&height.to_be_bytes());
+        // One screen, as large as all of it.
+        m.extend_from_slice(&[1, 0]);
+        m.extend_from_slice(&layout.id.to_be_bytes());
+        m.extend_from_slice(&[0, 0, 0, 0]);
+        m.extend_from_slice(&width.to_be_bytes());
+        m.extend_from_slice(&height.to_be_bytes());
+        m.extend_from_slice(&layout.flags.to_be_bytes());
+        self.touch(m)
     }
 
     /// Presses or releases a key, by its X11 keysym.
@@ -338,6 +400,7 @@ struct Receiver {
     stream: BufReader<ReadHalf<BoxStream>>,
     decoder: Decoder,
     screen: Arc<Screen>,
+    resizing: Arc<Resizing>,
     max_pixels: usize,
     out: mpsc::Sender<Vec<u8>>,
     tell: mpsc::Sender<VncEvent>,
@@ -420,7 +483,41 @@ impl Receiver {
                 }
                 decode::DESKTOP_SIZE => {
                     resizes += 1;
-                    resize(&mut self.screen.lock(), rect.width, rect.height, self.max_pixels)?;
+                    self.new_size(rect.width, rect.height)?;
+                    damage.clear();
+                    resized = true;
+                    self.event(VncEvent::Resized { width: rect.width, height: rect.height }).await;
+                }
+                decode::EXTENDED_DESKTOP_SIZE => {
+                    let screens = usize::from(self.stream.read_u8().await?);
+                    let mut pad = [0; 3];
+                    self.stream.read_exact(&mut pad).await?;
+                    let mut first = None;
+                    for _ in 0..screens {
+                        let mut one = [0; 16];
+                        self.stream.read_exact(&mut one).await?;
+                        let [a, b, c, d, .., e, f, g, h] = one;
+                        first.get_or_insert(Layout {
+                            id: u32::from_be_bytes([a, b, c, d]),
+                            flags: u32::from_be_bytes([e, f, g, h]),
+                        });
+                    }
+                    // `x` says who asked (1: this session) and `y` whether it was done (0: yes). A refusal of
+                    // what this session asked for changes nothing.
+                    if rect.x == 1 && rect.y != 0 {
+                        continue;
+                    }
+                    *self.resizing.layout.lock().unwrap_or_else(PoisonError::into_inner) =
+                        first.unwrap_or_default();
+                    self.resizing.offered.store(true, Ordering::Relaxed);
+                    if (rect.width, rect.height) == self.screen.size() {
+                        continue;
+                    }
+                    if resizes >= MAX_RESIZES {
+                        return Err(Error::Protocol("the screen changes size too often".into()));
+                    }
+                    resizes += 1;
+                    self.new_size(rect.width, rect.height)?;
                     damage.clear();
                     resized = true;
                     self.event(VncEvent::Resized { width: rect.width, height: rect.height }).await;
@@ -447,11 +544,22 @@ impl Receiver {
             }
         }
         if !damage.is_empty() {
+            for r in &damage {
+                self.screen.damage(*r);
+            }
             self.event(VncEvent::Damage(damage)).await;
         }
         // The next update is only asked for now, so a slow viewer is never flooded.
         let request = update_request(!resized, self.screen.size());
         self.out.send(request).await.map_err(|_| Error::Connect("the connection was lost".into()))
+    }
+
+    /// The server's screen has another size: a black one of that size, unless it is too large.
+    fn new_size(&self, width: u16, height: u16) -> Result<()> {
+        if usize::from(width) * usize::from(height) > self.max_pixels {
+            return Err(Error::Protocol(format!("the screen is too large ({width} x {height})")));
+        }
+        self.screen.resize(width, height)
     }
 
     fn check(&self, r: Rect) -> Result<()> {

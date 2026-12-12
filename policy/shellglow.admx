@@ -28,6 +28,9 @@
     <category name="Cat_Sessions" displayName="$(string.Cat_Sessions)">
       <parentCategory ref="Shellglow" />
     </category>
+    <category name="Cat_Remote_desktops" displayName="$(string.Cat_Remote_desktops)">
+      <parentCategory ref="Shellglow" />
+    </category>
     <category name="Cat_File_transfer" displayName="$(string.Cat_File_transfer)">
       <parentCategory ref="Shellglow" />
     </category>
@@ -86,6 +89,9 @@
       <parentCategory ref="Shellglow_recommended" />
     </category>
     <category name="Cat_Sessions_recommended" displayName="$(string.Cat_Sessions_recommended)">
+      <parentCategory ref="Shellglow_recommended" />
+    </category>
+    <category name="Cat_Remote_desktops_recommended" displayName="$(string.Cat_Remote_desktops_recommended)">
       <parentCategory ref="Shellglow_recommended" />
     </category>
     <category name="Cat_File_transfer_recommended" displayName="$(string.Cat_File_transfer_recommended)">
@@ -559,6 +565,166 @@
       <supportedOn ref="SUPPORTED_Shellglow" />
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_client" class="Both" displayName="$(string.desktop_client)" explainText="$(string.desktop_client_help)" presentation="$(presentation.desktop_client)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_client_value" valueName="desktop.client" required="true">
+          <item displayName="$(string.desktop_client_item0)"><value><string>embedded</string></value></item>
+          <item displayName="$(string.desktop_client_item1)"><value><string>system</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_allow_embedded_rdp" class="Both" displayName="$(string.desktop_allow_embedded_rdp)" explainText="$(string.desktop_allow_embedded_rdp_help)" presentation="$(presentation.desktop_allow_embedded_rdp)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.allow_embedded_rdp">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_allow_embedded_vnc" class="Both" displayName="$(string.desktop_allow_embedded_vnc)" explainText="$(string.desktop_allow_embedded_vnc_help)" presentation="$(presentation.desktop_allow_embedded_vnc)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.allow_embedded_vnc">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_allow_external_clients" class="Both" displayName="$(string.desktop_allow_external_clients)" explainText="$(string.desktop_allow_external_clients_help)" presentation="$(presentation.desktop_allow_external_clients)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.allow_external_clients">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_require_encryption" class="Both" displayName="$(string.desktop_require_encryption)" explainText="$(string.desktop_require_encryption_help)" presentation="$(presentation.desktop_require_encryption)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.require_encryption">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_rdp_require_nla" class="Both" displayName="$(string.desktop_rdp_require_nla)" explainText="$(string.desktop_rdp_require_nla_help)" presentation="$(presentation.desktop_rdp_require_nla)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.rdp_require_nla">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_require_certificate_verification" class="Both" displayName="$(string.desktop_require_certificate_verification)" explainText="$(string.desktop_require_certificate_verification_help)" presentation="$(presentation.desktop_require_certificate_verification)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.require_certificate_verification">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_allow_clipboard" class="Both" displayName="$(string.desktop_allow_clipboard)" explainText="$(string.desktop_allow_clipboard_help)" presentation="$(presentation.desktop_allow_clipboard)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.allow_clipboard">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_clipboard" class="Both" displayName="$(string.desktop_clipboard)" explainText="$(string.desktop_clipboard_help)" presentation="$(presentation.desktop_clipboard)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_clipboard_value" valueName="desktop.clipboard" required="true">
+          <item displayName="$(string.desktop_clipboard_item0)"><value><string>off</string></value></item>
+          <item displayName="$(string.desktop_clipboard_item1)"><value><string>to_remote</string></value></item>
+          <item displayName="$(string.desktop_clipboard_item2)"><value><string>from_remote</string></value></item>
+          <item displayName="$(string.desktop_clipboard_item3)"><value><string>both</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_allow_saved_passwords" class="Both" displayName="$(string.desktop_allow_saved_passwords)" explainText="$(string.desktop_allow_saved_passwords_help)" presentation="$(presentation.desktop_allow_saved_passwords)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.allow_saved_passwords">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_scaling" class="Both" displayName="$(string.desktop_scaling)" explainText="$(string.desktop_scaling_help)" presentation="$(presentation.desktop_scaling)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_scaling_value" valueName="desktop.scaling" required="true">
+          <item displayName="$(string.desktop_scaling_item0)"><value><string>fit</string></value></item>
+          <item displayName="$(string.desktop_scaling_item1)"><value><string>original</string></value></item>
+          <item displayName="$(string.desktop_scaling_item2)"><value><string>stretch</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_resolution" class="Both" displayName="$(string.desktop_resolution)" explainText="$(string.desktop_resolution_help)" presentation="$(presentation.desktop_resolution)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="desktop_resolution_value" valueName="desktop.resolution" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="desktop_auto_reconnect" class="Both" displayName="$(string.desktop_auto_reconnect)" explainText="$(string.desktop_auto_reconnect_help)" presentation="$(presentation.desktop_auto_reconnect)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.auto_reconnect">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_connect_timeout_seconds" class="Both" displayName="$(string.desktop_connect_timeout_seconds)" explainText="$(string.desktop_connect_timeout_seconds_help)" presentation="$(presentation.desktop_connect_timeout_seconds)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="desktop_connect_timeout_seconds_value" valueName="desktop.connect_timeout_seconds" required="true" minValue="5" maxValue="120" />
+      </elements>
+    </policy>
+    <policy name="desktop_confirm_close" class="Both" displayName="$(string.desktop_confirm_close)" explainText="$(string.desktop_confirm_close_help)" presentation="$(presentation.desktop_confirm_close)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.confirm_close">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_keep_windows_key_local" class="Both" displayName="$(string.desktop_keep_windows_key_local)" explainText="$(string.desktop_keep_windows_key_local_help)" presentation="$(presentation.desktop_keep_windows_key_local)" key="SOFTWARE\Policies\Shellglow" valueName="desktop.keep_windows_key_local">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_rdp_color_depth" class="Both" displayName="$(string.desktop_rdp_color_depth)" explainText="$(string.desktop_rdp_color_depth_help)" presentation="$(presentation.desktop_rdp_color_depth)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_rdp_color_depth_value" valueName="desktop.rdp_color_depth" required="true">
+          <item displayName="$(string.desktop_rdp_color_depth_item0)"><value><string>32</string></value></item>
+          <item displayName="$(string.desktop_rdp_color_depth_item1)"><value><string>24</string></value></item>
+          <item displayName="$(string.desktop_rdp_color_depth_item2)"><value><string>16</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_rdp_quality" class="Both" displayName="$(string.desktop_rdp_quality)" explainText="$(string.desktop_rdp_quality_help)" presentation="$(presentation.desktop_rdp_quality)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_rdp_quality_value" valueName="desktop.rdp_quality" required="true">
+          <item displayName="$(string.desktop_rdp_quality_item0)"><value><string>best</string></value></item>
+          <item displayName="$(string.desktop_rdp_quality_item1)"><value><string>balanced</string></value></item>
+          <item displayName="$(string.desktop_rdp_quality_item2)"><value><string>low</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_vnc_color_depth" class="Both" displayName="$(string.desktop_vnc_color_depth)" explainText="$(string.desktop_vnc_color_depth_help)" presentation="$(presentation.desktop_vnc_color_depth)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_vnc_color_depth_value" valueName="desktop.vnc_color_depth" required="true">
+          <item displayName="$(string.desktop_vnc_color_depth_item0)"><value><string>true</string></value></item>
+          <item displayName="$(string.desktop_vnc_color_depth_item1)"><value><string>high</string></value></item>
+          <item displayName="$(string.desktop_vnc_color_depth_item2)"><value><string>low</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_vnc_encoding" class="Both" displayName="$(string.desktop_vnc_encoding)" explainText="$(string.desktop_vnc_encoding_help)" presentation="$(presentation.desktop_vnc_encoding)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Remote_desktops" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_vnc_encoding_value" valueName="desktop.vnc_encoding" required="true">
+          <item displayName="$(string.desktop_vnc_encoding_item0)"><value><string>auto</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item1)"><value><string>zrle</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item2)"><value><string>trle</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item3)"><value><string>hextile</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item4)"><value><string>zlib</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item5)"><value><string>raw</string></value></item>
+        </enum>
+      </elements>
     </policy>
     <policy name="sftp_enabled" class="Both" displayName="$(string.sftp_enabled)" explainText="$(string.sftp_enabled_help)" presentation="$(presentation.sftp_enabled)" key="SOFTWARE\Policies\Shellglow" valueName="sftp.enabled">
       <parentCategory ref="Cat_File_transfer" />
@@ -1655,6 +1821,136 @@
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
         <multiText id="sessions_allowed_protocols_recommended_value" valueName="sessions.allowed_protocols" />
+      </elements>
+    </policy>
+    <policy name="desktop_client_recommended" class="Both" displayName="$(string.desktop_client_recommended)" explainText="$(string.desktop_client_recommended_help)" presentation="$(presentation.desktop_client_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_client_recommended_value" valueName="desktop.client" required="true">
+          <item displayName="$(string.desktop_client_item0)"><value><string>embedded</string></value></item>
+          <item displayName="$(string.desktop_client_item1)"><value><string>system</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_require_encryption_recommended" class="Both" displayName="$(string.desktop_require_encryption_recommended)" explainText="$(string.desktop_require_encryption_recommended_help)" presentation="$(presentation.desktop_require_encryption_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="desktop.require_encryption">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_rdp_require_nla_recommended" class="Both" displayName="$(string.desktop_rdp_require_nla_recommended)" explainText="$(string.desktop_rdp_require_nla_recommended_help)" presentation="$(presentation.desktop_rdp_require_nla_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="desktop.rdp_require_nla">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_require_certificate_verification_recommended" class="Both" displayName="$(string.desktop_require_certificate_verification_recommended)" explainText="$(string.desktop_require_certificate_verification_recommended_help)" presentation="$(presentation.desktop_require_certificate_verification_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="desktop.require_certificate_verification">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_clipboard_recommended" class="Both" displayName="$(string.desktop_clipboard_recommended)" explainText="$(string.desktop_clipboard_recommended_help)" presentation="$(presentation.desktop_clipboard_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_clipboard_recommended_value" valueName="desktop.clipboard" required="true">
+          <item displayName="$(string.desktop_clipboard_item0)"><value><string>off</string></value></item>
+          <item displayName="$(string.desktop_clipboard_item1)"><value><string>to_remote</string></value></item>
+          <item displayName="$(string.desktop_clipboard_item2)"><value><string>from_remote</string></value></item>
+          <item displayName="$(string.desktop_clipboard_item3)"><value><string>both</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_scaling_recommended" class="Both" displayName="$(string.desktop_scaling_recommended)" explainText="$(string.desktop_scaling_recommended_help)" presentation="$(presentation.desktop_scaling_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_scaling_recommended_value" valueName="desktop.scaling" required="true">
+          <item displayName="$(string.desktop_scaling_item0)"><value><string>fit</string></value></item>
+          <item displayName="$(string.desktop_scaling_item1)"><value><string>original</string></value></item>
+          <item displayName="$(string.desktop_scaling_item2)"><value><string>stretch</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_resolution_recommended" class="Both" displayName="$(string.desktop_resolution_recommended)" explainText="$(string.desktop_resolution_recommended_help)" presentation="$(presentation.desktop_resolution_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="desktop_resolution_recommended_value" valueName="desktop.resolution" maxLength="4096" />
+      </elements>
+    </policy>
+    <policy name="desktop_auto_reconnect_recommended" class="Both" displayName="$(string.desktop_auto_reconnect_recommended)" explainText="$(string.desktop_auto_reconnect_recommended_help)" presentation="$(presentation.desktop_auto_reconnect_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="desktop.auto_reconnect">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_connect_timeout_seconds_recommended" class="Both" displayName="$(string.desktop_connect_timeout_seconds_recommended)" explainText="$(string.desktop_connect_timeout_seconds_recommended_help)" presentation="$(presentation.desktop_connect_timeout_seconds_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="desktop_connect_timeout_seconds_recommended_value" valueName="desktop.connect_timeout_seconds" required="true" minValue="5" maxValue="120" />
+      </elements>
+    </policy>
+    <policy name="desktop_confirm_close_recommended" class="Both" displayName="$(string.desktop_confirm_close_recommended)" explainText="$(string.desktop_confirm_close_recommended_help)" presentation="$(presentation.desktop_confirm_close_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="desktop.confirm_close">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_keep_windows_key_local_recommended" class="Both" displayName="$(string.desktop_keep_windows_key_local_recommended)" explainText="$(string.desktop_keep_windows_key_local_recommended_help)" presentation="$(presentation.desktop_keep_windows_key_local_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="desktop.keep_windows_key_local">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="desktop_rdp_color_depth_recommended" class="Both" displayName="$(string.desktop_rdp_color_depth_recommended)" explainText="$(string.desktop_rdp_color_depth_recommended_help)" presentation="$(presentation.desktop_rdp_color_depth_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_rdp_color_depth_recommended_value" valueName="desktop.rdp_color_depth" required="true">
+          <item displayName="$(string.desktop_rdp_color_depth_item0)"><value><string>32</string></value></item>
+          <item displayName="$(string.desktop_rdp_color_depth_item1)"><value><string>24</string></value></item>
+          <item displayName="$(string.desktop_rdp_color_depth_item2)"><value><string>16</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_rdp_quality_recommended" class="Both" displayName="$(string.desktop_rdp_quality_recommended)" explainText="$(string.desktop_rdp_quality_recommended_help)" presentation="$(presentation.desktop_rdp_quality_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_rdp_quality_recommended_value" valueName="desktop.rdp_quality" required="true">
+          <item displayName="$(string.desktop_rdp_quality_item0)"><value><string>best</string></value></item>
+          <item displayName="$(string.desktop_rdp_quality_item1)"><value><string>balanced</string></value></item>
+          <item displayName="$(string.desktop_rdp_quality_item2)"><value><string>low</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_vnc_color_depth_recommended" class="Both" displayName="$(string.desktop_vnc_color_depth_recommended)" explainText="$(string.desktop_vnc_color_depth_recommended_help)" presentation="$(presentation.desktop_vnc_color_depth_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_vnc_color_depth_recommended_value" valueName="desktop.vnc_color_depth" required="true">
+          <item displayName="$(string.desktop_vnc_color_depth_item0)"><value><string>true</string></value></item>
+          <item displayName="$(string.desktop_vnc_color_depth_item1)"><value><string>high</string></value></item>
+          <item displayName="$(string.desktop_vnc_color_depth_item2)"><value><string>low</string></value></item>
+        </enum>
+      </elements>
+    </policy>
+    <policy name="desktop_vnc_encoding_recommended" class="Both" displayName="$(string.desktop_vnc_encoding_recommended)" explainText="$(string.desktop_vnc_encoding_recommended_help)" presentation="$(presentation.desktop_vnc_encoding_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Remote_desktops_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <enum id="desktop_vnc_encoding_recommended_value" valueName="desktop.vnc_encoding" required="true">
+          <item displayName="$(string.desktop_vnc_encoding_item0)"><value><string>auto</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item1)"><value><string>zrle</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item2)"><value><string>trle</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item3)"><value><string>hextile</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item4)"><value><string>zlib</string></value></item>
+          <item displayName="$(string.desktop_vnc_encoding_item5)"><value><string>raw</string></value></item>
+        </enum>
       </elements>
     </policy>
     <policy name="sftp_enabled_recommended" class="Both" displayName="$(string.sftp_enabled_recommended)" explainText="$(string.sftp_enabled_recommended_help)" presentation="$(presentation.sftp_enabled_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="sftp.enabled">
