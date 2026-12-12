@@ -25,6 +25,8 @@ Pode alterar o tipo de letra, as cores, o cursor e o histórico do ecrã nas [De
 
 Cada sessão abre num separador na barra de título. Um ponto no separador mostra o estado: verde quando está ligado, âmbar enquanto liga ou tenta de novo, vermelho quando terminou. Um separador com saída nova que ainda não viu aparece a negrito, com um pequeno ponto.
 
+A marca de um separador distingue-se pela forma além da cor: um ponto cheio quando está ligado, um anel enquanto liga ou tenta de novo e uma cruz quando terminou. Com o teclado, **Tab** chega ao separador da frente; **Esquerda** e **Direita** percorrem os separadores, **Enter** abre um, **F2** muda-lhe o nome, **Delete** fecha-o e **Shift+F10** abre o menu. Num terminal, que fica com essas teclas, encontre **Mudar o nome do separador** e **Menu do separador** com **Ctrl+K**, ou atribua-lhes teclas em [Atalhos de teclado](#shortcuts).
+
 #### Abrir e fechar
 
 - **Ctrl+T** ou o botão **+** (**Novo separador**) abre um novo separador com os seus servidores, pronto para escolher um ou escrever um endereço.

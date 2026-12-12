@@ -25,6 +25,8 @@ Vous pouvez changer la police, les couleurs, le curseur et l'historique de défi
 
 Chaque session s'ouvre dans un onglet le long de la barre de titre. Un point sur l'onglet indique son état : vert quand il est connecté, orange pendant la connexion ou une nouvelle tentative, rouge quand la session est terminée. Un onglet avec une nouvelle sortie que vous n'avez pas vue est affiché en gras, avec un petit point.
 
+La marque d'un onglet se distingue par sa forme autant que par sa couleur : un point plein quand la session est connectée, un anneau pendant la connexion ou une nouvelle tentative, et une croix quand elle est terminée. Au clavier, **Tab** atteint l'onglet affiché ; **Gauche** et **Droite** passent d'un onglet à l'autre, **Entrée** en ouvre un, **F2** le renomme, **Suppr** le ferme et **Maj+F10** ouvre son menu. Dans un terminal, qui garde ces touches, trouvez **Renommer l'onglet** et **Menu de l'onglet** avec **Ctrl+K**, ou attribuez-leur des touches dans [Raccourcis clavier](#shortcuts).
+
 #### Ouvrir et fermer
 
 - **Ctrl+T** ou le bouton **+** (**Nouvel onglet**) ouvre un nouvel onglet avec vos hôtes, prêt pour que vous en choisissiez un ou saisissiez une adresse.

@@ -25,6 +25,8 @@ Faça duplo clique numa pasta para a abrir, e duplo clique num ficheiro para o e
 
 Clique num ficheiro para o escolher. Mantenha **Ctrl** premido e clique para escolher vários, ou **Shift** para escolher uma sequência. O fundo do lado mostra quantos itens há, ou quantos estão escolhidos.
 
+Com o teclado, prima **Tab** até uma lista ter o teclado. As setas, **Home**, **End**, **Page Up** e **Page Down** movem-se na lista e escolhem o ficheiro onde está. Mantenha **Shift** premido para escolher uma sequência, ou **Ctrl** para se mover sem escolher e prima **Espaço** para juntar um. **Enter** abre, **Delete** elimina (o Shellglow pergunta primeiro) e a tecla **Menu** ou **Shift+F10** abre o menu. Os títulos das colunas também se alcançam com **Tab**.
+
 Se uma pasta não puder ser lida, o lado diz **Não foi possível abrir esta pasta**, com o motivo e **Tentar de novo**.
 
 @index: dois lados; sítios; Este computador; Subir; Atualizar; Pasta; escolher ficheiros

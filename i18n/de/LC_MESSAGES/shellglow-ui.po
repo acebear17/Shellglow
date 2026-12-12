@@ -2804,34 +2804,6 @@ msgctxt "Side"
 msgid "Choose"
 msgstr "Auswählen"
 
-msgctxt "FilesPage"
-msgid "Pause"
-msgstr "Pausieren"
-
-msgctxt "FilesPage"
-msgid "Go on"
-msgstr "Fortsetzen"
-
-msgctxt "FilesPage"
-msgid "Try again"
-msgstr "Erneut versuchen"
-
-msgctxt "FilesPage"
-msgid "Replace"
-msgstr "Ersetzen"
-
-msgctxt "FilesPage"
-msgid "Skip"
-msgstr "Überspringen"
-
-msgctxt "FilesPage"
-msgid "Replace all"
-msgstr "Alle ersetzen"
-
-msgctxt "FilesPage"
-msgid "Stop or clear"
-msgstr "Stoppen oder leeren"
-
 msgctxt "HelpWindow"
 msgid "Shellglow Help"
 msgstr "Shellglow-Hilfe"
@@ -6429,26 +6401,6 @@ msgid "Connect over SSH and the server's files appear here."
 msgstr "Verbinden Sie sich über SSH, dann erscheinen hier die Dateien des Servers."
 
 msgctxt "TerminalPage"
-msgid "Try again"
-msgstr "Erneut versuchen"
-
-msgctxt "TerminalPage"
-msgid "Replace"
-msgstr "Ersetzen"
-
-msgctxt "TerminalPage"
-msgid "Skip"
-msgstr "Überspringen"
-
-msgctxt "TerminalPage"
-msgid "Replace all"
-msgstr "Alle ersetzen"
-
-msgctxt "TerminalPage"
-msgid "Stop or clear"
-msgstr "Stoppen oder leeren"
-
-msgctxt "TerminalPage"
 msgid "Follow terminal folder"
 msgstr "Dem Terminalordner folgen"
 
@@ -7930,3 +7882,107 @@ msgstr "Verlauf gelöscht"
 msgctxt "HostSheet"
 msgid "http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."
 msgstr "http:// ist nicht verschlüsselt: Jeder im Netzwerk kann die Dateien und ihre Namen lesen. Verwenden Sie https://, wo der Server es anbietet."
+
+msgctxt "Side"
+msgid "File list"
+msgstr "Dateiliste"
+
+msgctxt "ForwardsPage"
+msgid "Running"
+msgstr "Läuft"
+
+msgctxt "Overlays"
+msgid "Error"
+msgstr "Fehler"
+
+msgctxt "Overlays"
+msgid "Warning"
+msgstr "Warnung"
+
+msgctxt "Overlays"
+msgid "Done"
+msgstr "Erledigt"
+
+msgctxt "ServersPage"
+msgid "Running"
+msgstr "Läuft"
+
+msgctxt "ServersPage"
+msgid "Stopped"
+msgstr "Angehalten"
+
+msgctxt "Words"
+msgid "Rename tab"
+msgstr "Tab umbenennen"
+
+msgctxt "Words"
+msgid "Tab menu"
+msgstr "Tab-Menü"
+
+msgctxt "KeyWords"
+msgid "Rename tab"
+msgstr "Tab umbenennen"
+
+msgctxt "KeyWords"
+msgid "Gives the tab in front a new name."
+msgstr "Gibt dem vorderen Tab einen neuen Namen."
+
+msgctxt "KeyWords"
+msgid "Tab menu"
+msgstr "Tab-Menü"
+
+msgctxt "KeyWords"
+msgid "Opens the menu of the tab in front."
+msgstr "Öffnet das Menü des vorderen Tabs."
+
+msgctxt "Head"
+msgid "Sorted ascending"
+msgstr "Aufsteigend sortiert"
+
+msgctxt "Head"
+msgid "Sorted descending"
+msgstr "Absteigend sortiert"
+
+msgctxt "JobList"
+msgid "Pause"
+msgstr "Pausieren"
+
+msgctxt "JobList"
+msgid "Go on"
+msgstr "Fortsetzen"
+
+msgctxt "JobList"
+msgid "Try again"
+msgstr "Erneut versuchen"
+
+msgctxt "JobList"
+msgid "Stop or clear"
+msgstr "Stoppen oder leeren"
+
+msgctxt "JobList"
+msgid "Replace"
+msgstr "Ersetzen"
+
+msgctxt "JobList"
+msgid "Skip"
+msgstr "Überspringen"
+
+msgctxt "JobList"
+msgid "Replace all"
+msgstr "Alle ersetzen"
+
+msgctxt "Dot"
+msgid "Connecting"
+msgstr "Verbindet"
+
+msgctxt "Dot"
+msgid "Connected"
+msgstr "Verbunden"
+
+msgctxt "Dot"
+msgid "Reconnecting"
+msgstr "Verbindet erneut"
+
+msgctxt "Dot"
+msgid "Disconnected"
+msgstr "Getrennt"

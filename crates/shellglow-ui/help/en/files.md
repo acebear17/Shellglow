@@ -25,6 +25,8 @@ Double-click a folder to open it, and double-click a file to edit it (see [Editi
 
 Click a file to choose it. Hold **Ctrl** and click to choose several, or **Shift** to choose a run of them. The bottom of the side shows how many items there are, or how many are chosen.
 
+From the keyboard, press **Tab** until a list has the keyboard. The arrow keys, **Home**, **End**, **Page Up** and **Page Down** move in it and choose the file you are on. Hold **Shift** to choose a run of files, or **Ctrl** to move without choosing and press **Space** to add one. **Enter** opens, **Delete** deletes (Shellglow asks first) and the **Menu** key or **Shift+F10** opens the menu. The column headings can be reached with **Tab** too.
+
 If a folder can't be read, the side says **Couldn't open this folder**, with the reason and **Try again**.
 
 @index: two sides; places; This computer; Up; Refresh; Folder; choosing files

@@ -14,6 +14,8 @@ Below, the page lists your **Groups**, your **Hosts**, the shells of **This comp
 
 Click a host to connect. The dot on a host is the same as the dot on its tab: green when it is connected now, amber while it is connecting or trying again, and red when its session couldn't connect or the connection dropped. A greyed-out icon means the host doesn't answer (see [Offline hosts](#hosts-offline)), and a star means it is a favourite. The pencil button opens the host editor, and the **More** button (or a right-click) opens a menu with **Connect**, **Files on this host**, **Edit**, **Duplicate**, **Favourite**, **Copy link** and **Delete**. A deleted host can be brought back with **Undo** for a few seconds.
 
+From the keyboard, **Tab** goes to a list of cards and the arrow keys move between them. **Enter** connects, and the **Menu** key or **Shift+F10** opens the menu.
+
 You can also press **Ctrl+Shift+H** from anywhere to come back to this page.
 
 @index: hosts; host list; address book; servers; Ctrl+Shift+H

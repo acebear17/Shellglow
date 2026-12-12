@@ -4,7 +4,7 @@ import { Palette } from "std-widgets.slint";
 import { Theme, Look } from "theme.slint";
 import { Api, Words, TabRow, HostForm } from "api.slint";
 import { Icons } from "icons.slint";
-import { Button, IconButton, Field, Choice, Toggle, Label, Icon, Dialog, Line, Tip, TipLayer, Hit, Spinner, Keys, Dot, Ghost } from "widgets.slint";
+import { Button, IconButton, Field, Choice, Toggle, Label, Icon, Dialog, Line, Tip, TipLayer, Hit, Spinner, Keys, Dot, Ghost, Status, Roving } from "widgets.slint";
 import { HostsPage, HostSheet } from "hosts.slint";
 import { TerminalPage } from "terminal.slint";
 import { FilesPage, Side } from "files.slint";
@@ -82,6 +82,45 @@ component Tab inherits Rectangle {
     accessible-label: data.title;
     accessible-item-selected: data.active;
     accessible-action-default => { Api.pick-tab(root.data.id); }
+    // The strip is one stop for the keyboard, on the tab in front; the arrows move along it.
+    in-out property <int> cursor: -1;
+    property <bool> wanted: cursor == index;
+    property <bool> stop: cursor >= 0 ? wanted : data.active;
+    // Its menu or a question is over it: the keyboard comes back after.
+    property <bool> lent;
+    property <bool> covered: Api.menu-open || Api.prompt-open;
+    changed covered => { if (!root.covered && root.lent) { root.lent = false; root.cursor = root.index; keys.focus(); } }
+    changed wanted => { if (root.wanted) { keys.focus(); } }
+    keys := FocusScope {
+        x: 0;
+        width: 0px;
+        enabled: root.stop;
+        changed has-focus => {
+            if (self.has-focus) { root.cursor = root.index; Keys.show(root.absolute-position.y, root.height); }
+            else if (root.cursor == root.index) { root.cursor = -1; }
+        }
+        key-pressed(e) => {
+            if (e.text == " " || e.text == "\n") { if (!e.repeat) { Api.pick-tab(root.data.id); } return accept; }
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) {
+                Api.point(root.absolute-position.x, root.absolute-position.y + root.height);
+                root.lent = true;
+                Api.tab-menu(root.data.id);
+                return accept;
+            }
+            if (e.text == Key.F2) {
+                // What its menu's Rename does, for this tab, without the menu.
+                root.lent = true;
+                Api.tab-menu(root.data.id);
+                Api.menu-open = false;
+                Api.menu-pick("rename");
+                return accept;
+            }
+            if (e.text == Key.Delete) { Api.close-tab(root.data.id); return accept; }
+            if (Roving.to(e.text, root.index, root.count, root.count, 1) < 0) { return reject; }
+            root.cursor = Roving.to(e.text, root.index, root.count, root.count, 1);
+            accept
+        }
+    }
     t := TouchArea {
         pointer-event(e) => {
             if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) {
@@ -160,7 +199,8 @@ component Tab inherits Rectangle {
         }
         double-clicked => { Api.menu-pick("rename-tab"); }
     }
-    Rectangle { x: Theme.s-wide * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: root.data.state < 0 ? Theme.faint : Dot.tone(root.data.state); }
+    Status { x: Theme.s-wide * Theme.scale; y: (parent.height - self.height) / 2; size: 8px * Theme.scale; state: root.data.state; name: Dot.name(root.data.state); }
+    if keys.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
     // Sessions an AI program used carry its mark until they close (ADR 0003 #4).
     if root.data.ai-used : Icon {
         x: Theme.s5 * Theme.scale;
@@ -527,6 +567,15 @@ component Overlays inherits Rectangle {
                 padding-left: Theme.s4;
                 padding-right: Theme.s-snug;
                 spacing: Theme.s2;
+                VerticalLayout {
+                    alignment: center;
+                    Icon {
+                        source: t.kind == 2 ? Icons.close : t.kind == 1 ? Icons.warn : Icons.check;
+                        tone: t.kind == 2 ? Theme.bad : t.kind == 1 ? Theme.warn : Theme.good;
+                        accessible-role: image;
+                        accessible-label: t.kind == 2 ? @tr("Error") : t.kind == 1 ? @tr("Warning") : @tr("Done");
+                    }
+                }
                 tx := Label { text: t.text; wrap: word-wrap; horizontal-stretch: 1; }
                 if t.action != "" : VerticalLayout { alignment: center; Button { quiet: true; text: t.action; clicked => { Api.toast-action(t.id); } } }
                 VerticalLayout { alignment: center; IconButton { icon: Icons.close; tip: @tr("Dismiss"); clicked => { Api.toast-close(t.id); } } }
@@ -663,6 +712,8 @@ component Strip inherits Flickable {
     // A tab carried and held over another one for a moment shows that one, so it can be dropped into it.
     property <int> held-over: -1;
     property <int> ticks;
+    // The tab the keyboard is on; -1 when the strip doesn't have it.
+    property <int> cursor: -1;
     Timer {
         interval: 150ms;
         running: Api.drag-from >= 0;
@@ -676,7 +727,7 @@ component Strip inherits Flickable {
             }
         }
     }
-    for t[i] in Api.tabs : Tab { data: t; index: i; count: Api.tabs.length; height: root.height; slot: root.slot; }
+    for t[i] in Api.tabs : Tab { data: t; index: i; count: Api.tabs.length; height: root.height; slot: root.slot; cursor <=> root.cursor; }
     if Api.drop-at >= 0 : Rectangle { x: Api.drop-at * root.slot + 8px; y: Theme.s-hair; width: 3px; height: root.height - 4px; border-radius: 1.5px; background: Theme.accent; }
     if root.adding && Api.drag-from < 0 && Api.drop-at < 0 : IconButton { x: Api.tabs.length * root.slot; size: 32px * Theme.scale; icon: Icons.plus; tip: @tr("New tab"); clicked => { Api.new-tab(); } }
 }

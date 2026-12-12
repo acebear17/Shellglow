@@ -85,6 +85,8 @@ pub struct Side {
     pub busy: bool,
     pub problem: String,
     pub last: usize,
+    /// The entry the keyboard is on.
+    pub cursor: Option<usize>,
     /// The terminal whose server this shows.
     pub session: Option<Id>,
     /// Dropped, and waiting for a folder to go to.
@@ -2249,6 +2251,8 @@ impl Ui {
             ("split-down", "splith", "panes.split_down"),
             ("find", "search", "terminal.find"),
             ("save-space", "save", "tabs.save_workspace"),
+            ("rename-tab", "edit", "tabs.rename"),
+            ("tab-menu", "more", "tabs.menu"),
             ("settings", "settings", "app.settings"),
             ("lock", "lock", "app.lock"),
         ] {
@@ -2325,6 +2329,8 @@ impl Ui {
             "split-down" => self.split(false),
             "find" => self.term_action("find"),
             "save-space" => self.term_action("workspace"),
+            "rename-tab" => self.ask_rename_tab(),
+            "tab-menu" => self.front_tab_menu(),
             "settings" => self.go("settings"),
             "lock" => self.lock_app(),
             _ => {}

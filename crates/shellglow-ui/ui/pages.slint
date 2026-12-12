@@ -3,7 +3,7 @@ import { Theme } from "theme.slint";
 import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Highlight, HighlightPage } from "highlight.slint";
-import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper } from "widgets.slint";
+import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status } from "widgets.slint";
 
 component Panel inherits Rectangle {
     in property <string> title;
@@ -41,7 +41,8 @@ export component ForwardsPage inherits Rectangle {
                 spacing: Theme.s1;
                 for f in Api.forwards : Line {
                     icon: Icons.forward;
-                    dot: f.running ? Theme.good : transparent;
+                    state: f.running ? 1 : -2;
+                    state-name: f.running ? @tr("Running") : "";
                     title: f.title;
                     detail: f.note != "" ? f.detail + "  ·  " + f.note : f.detail;
                     room: 200px * Theme.scale;
@@ -380,7 +381,7 @@ export component ToolsPage inherits Rectangle {
                     VerticalLayout {
                         alignment: start;
                         padding: Theme.s-snug;
-                        for t[i] in root.list : Button { height: Theme.h3; leading: true; quiet: i != root.at; text: t.name; clicked => { root.at = i; } }
+                        for t[i] in root.list : NavItem { height: Theme.h3; current: i == root.at; text: t.name; clicked => { root.at = i; } }
                     }
                 }
             }
@@ -532,13 +533,13 @@ export component ServersPage inherits Rectangle {
                     VerticalLayout {
                         alignment: start;
                         padding: Theme.s-snug;
-                        for s[i] in Api.servers : Button {
+                        for s[i] in Api.servers : NavItem {
                             height: Theme.h3;
-                            leading: true;
-                            quiet: i != root.server;
+                            current: i == root.server;
                             text: s.title;
+                            description: !s.enabled ? "" : s.running ? @tr("Running") : @tr("Stopped");
                             clicked => { root.server = i; }
-                            if s.enabled : Rectangle { x: parent.width - 22px * Theme.scale; width: 8px * Theme.scale; height: self.width; border-radius: self.width / 2; background: s.running ? Theme.good : Theme.faint; }
+                            if s.enabled : Status { x: parent.width - 22px * Theme.scale; y: (parent.height - self.height) / 2; size: 8px * Theme.scale; state: s.running ? 1 : -1; name: s.running ? @tr("Running") : @tr("Stopped"); }
                         }
                     }
                 }
@@ -905,14 +906,15 @@ export component AiPage inherits Rectangle {
                     title: @tr("What AI programs may do");
                     vertical-stretch: 1;
                     min-height: 240px * Theme.scale;
+                    // The place gets a line of its own, so the two choices under it can be read in any language.
                     VerticalLayout {
                         padding: Theme.s-wide;
                         spacing: Theme.s-snug;
+                        Choice { hint: @tr("Where"); options: Api.scope-names; index <=> root.scope; }
                         HorizontalLayout {
                             spacing: Theme.s2;
-                            Choice { horizontal-stretch: 2; min-width: 110px * Theme.scale; hint: @tr("Where"); options: Api.scope-names; index <=> root.scope; }
-                            Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; max-width: 180px * Theme.scale; hint: @tr("How much"); options: [@tr("Look only"), @tr("Ask me each time"), @tr("Ask once per session"), @tr("Allow")]; index <=> root.mode; }
-                            Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; max-width: 180px * Theme.scale; hint: @tr("For"); options: Api.program-names; index <=> root.program; }
+                            Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; hint: @tr("How much"); options: [@tr("Look only"), @tr("Ask me each time"), @tr("Ask once per session"), @tr("Allow")]; index <=> root.mode; }
+                            Choice { horizontal-stretch: 1; min-width: 90px * Theme.scale; hint: @tr("For"); options: Api.program-names; index <=> root.program; }
                             Button { text: @tr("Add"); icon: Icons.plus; clicked => { Api.grant-add(root.scope, root.mode, root.program); } }
                         }
                         if Api.grants.length == 0 : Label { text: @tr("Nothing is shared yet. Choose where, how much and for which program, then press Add."); color: Theme.soft; font-size: Theme.t-small; wrap: word-wrap; }
@@ -1187,7 +1189,7 @@ export component SettingsPage inherits Rectangle {
                         accessible-role: text;
                         accessible-label: n.label;
                     } }
-                    if !n.heading : Button { leading: true; quiet: n.page != Api.setting-group; checkable: true; checked: n.page == Api.setting-group; text: n.label; clicked => { Api.pick-setting-group(n.page); } }
+                    if !n.heading : NavItem { current: n.page == Api.setting-group; text: n.label; clicked => { Api.pick-setting-group(n.page); } }
                 }
             }
         }

@@ -19,6 +19,25 @@ export component Label inherits Text {
     overflow: elide;
 }
 
+// The keys that move about a list, a grid or a strip, the same in all of them.
+export global Roving {
+    // Where `key` takes the keyboard from `at`, in `count` things laid out in `columns`, `page` rows to a page.
+    // -1 when the key doesn't move.
+    pure public function to(key: string, at: int, count: int, columns: int, page: int) -> int {
+        if (count <= 0) { return -1; }
+        if (key == Key.Home) { return 0; }
+        if (key == Key.End) { return count - 1; }
+        if (key == Key.UpArrow) { return at >= columns ? at - columns : at; }
+        // Down from the row above a short last row goes to its end.
+        if (key == Key.DownArrow) { return floor(at / columns) < floor((count - 1) / columns) ? min(count - 1, at + columns) : at; }
+        if (key == Key.LeftArrow && columns > 1) { return max(0, at - 1); }
+        if (key == Key.RightArrow && columns > 1) { return min(count - 1, at + 1); }
+        if (key == Key.PageUp) { return max(0, at - page * columns); }
+        if (key == Key.PageDown) { return min(count - 1, at + page * columns); }
+        -1
+    }
+}
+
 // A control that can be clicked, reached with Tab and named for a screen reader.
 export component Hit inherits Rectangle {
     in property <string> name;
@@ -29,6 +48,12 @@ export component Hit inherits Rectangle {
     in property <bool> checkable;
     // Shows something without doing anything when pressed: no hover, no Tab stop.
     in property <bool> inert;
+    // One of a group reached as one stop (a card in a grid): Tab passes it by, the arrows bring the keyboard.
+    in property <bool> skipped;
+    // Something it opened from the keyboard is over it (a menu, a question): the keyboard comes back after.
+    in property <bool> covered;
+    property <bool> lent;
+    changed covered => { if (!root.covered && root.lent) { root.lent = false; focus.focus(); } }
     out property <bool> hot: touch.has-hover && enabled && !inert;
     out property <bool> down: touch.pressed && enabled && !inert;
     out property <bool> focused: focus.has-focus;
@@ -90,13 +115,15 @@ export component Hit inherits Rectangle {
     focus := FocusScope {
         x: 0;
         width: 0px;
-        enabled: root.enabled && !root.inert;
+        enabled: root.enabled && !root.inert && !root.skipped;
         key-pressed(e) => {
             // A key held down presses once: a busy button would otherwise be taken back and started again.
             if (e.repeat && (e.text == " " || e.text == "\n")) { return accept; }
             if (root.carried && e.text == Key.Escape) { root.let-go(false); return accept; }
             if (e.text == " " || e.text == "\n") { root.clicked(); return accept; }
             if (root.key(e)) { return accept; }
+            // As a right-click would.
+            if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { root.lent = true; root.menu(root.width / 2, root.height); return accept; }
             reject
         }
     }
@@ -188,19 +215,58 @@ export component Button inherits Hit {
             alignment: center;
             Icon { source: root.icon; size: 15px * Theme.scale; tone: root.primary ? Theme.on-accent : root.danger ? Theme.bad : Theme.soft; }
         }
-        Label {
+        words := Label {
             text: root.text;
             color: root.primary ? Theme.on-accent : root.danger ? Theme.bad : Theme.text;
             font-weight: root.primary ? 600 : 500;
-            overflow: clip;
         }
     }
+    // Cut short, it says all of itself when pointed at or reached.
+    property <int> shown;
+    property <bool> looked-at: root.hot || root.focused;
+    changed looked-at => {
+        if (root.looked-at && words.preferred-width > words.width + 0.5px) { root.shown = Tip.show(root.text, root.absolute-position.x + root.width / 2, root.absolute-position.y, root.height); }
+        else { Tip.hide(root.shown); }
+    }
+    changed down => { if (root.down) { Tip.hide(root.shown); } }
 }
 
-// A session's dot, the same on its tab and on its host's card: 0 connecting, 1 ready, 2 retrying, 3 ended.
+// An item of a page's list of pages, tools or servers: the one that is open is checked, not only lit.
+export component NavItem inherits Button {
+    in property <bool> current;
+    leading: true;
+    // As wide as its list: a longer name is cut with an ellipsis, not left to run out of it.
+    min-width: 0px;
+    quiet: !current;
+    checkable: true;
+    checked: current;
+}
+
+// How a session or a server is doing, told apart by shape as well as colour and named for a screen reader:
+// -1 off or none, 0 connecting, 1 ready, 2 retrying, 3 ended.
+export component Status inherits Rectangle {
+    in property <int> state;
+    // Said by a screen reader; nothing when it is only decoration.
+    in property <string> name;
+    in property <length> size: 9px * Theme.scale;
+    width: size;
+    height: size;
+    // Ready: a full dot.
+    if state == 1 : Rectangle { border-radius: self.width / 2; background: Theme.good; }
+    // Connecting or retrying: a ring. Off: a quieter one.
+    if state == 0 || state == 2 || state < 0 : Rectangle { border-radius: self.width / 2; border-width: max(1.5px, root.size / 5); border-color: root.state < 0 ? Theme.faint : Theme.warn; }
+    // Ended: a cross.
+    if state == 3 : Icon { source: Icons.close; tone: Theme.bad; size: root.size * 1.5; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2; }
+    if name != "" : Rectangle { accessible-role: image; accessible-label: root.name; }
+}
+
+// A session's state, the same on its tab and on its host's card: 0 connecting, 1 ready, 2 retrying, 3 ended.
 export global Dot {
     pure public function tone(state: int) -> color {
         state == 1 ? Theme.good : state == 3 ? Theme.bad : Theme.warn
+    }
+    pure public function name(state: int) -> string {
+        state == 0 ? @tr("Connecting") : state == 1 ? @tr("Connected") : state == 2 ? @tr("Reconnecting") : state == 3 ? @tr("Disconnected") : ""
     }
 }
 
@@ -581,12 +647,19 @@ export component Choice inherits Rectangle {
             if (e.text == Key.DownArrow && root.index + 1 < root.options.length) { root.index += 1; root.picked(root.index); return true; }
             false
         }
-        Label {
+        chosen := Label {
             x: Theme.s-wide;
             width: max(0px, parent.width - 20px - 14px * Theme.scale);
             text: root.index >= 0 && root.index < root.options.length ? root.options[root.index] : "";
         }
         Icon { x: parent.width - self.width - 10px; source: Icons.chevron; tone: Theme.soft; size: 14px * Theme.scale; }
+        // Cut short, it says all of what is chosen when pointed at or reached.
+        property <int> shown;
+        property <bool> looked-at: self.hot || self.focused;
+        changed looked-at => {
+            if (self.looked-at && chosen.preferred-width > chosen.width + 0.5px) { self.shown = Tip.show(chosen.text, self.absolute-position.x + self.width / 2, self.absolute-position.y, self.height); }
+            else { Tip.hide(self.shown); }
+        }
     }
     pop := PopupWindow {
         x: 0;
@@ -816,7 +889,9 @@ export component Line inherits Hit {
     in property <string> detail;
     in property <image> icon;
     in property <bool> selected;
-    in property <color> dot: transparent;
+    // A `Status` over the icon; -2 for none. `state-name` says it.
+    in property <int> state: -2;
+    in property <string> state-name;
     in property <color> icon-tone: Theme.accent;
     in property <length> room: 0px;
     // Only shows something; its buttons, if any, do the work.
@@ -827,7 +902,8 @@ export component Line inherits Hit {
     in property <string> status;
     inert: plain;
     name: title;
-    description: status == "" ? detail : detail == "" ? status : detail + ". " + status;
+    property <string> said: status == "" ? detail : detail == "" ? status : detail + ". " + status;
+    description: state-name == "" ? said : said == "" ? state-name : said + ". " + state-name;
     height: max(52px * Theme.scale, words.preferred-height + 16px);
     border-radius: Theme.r2;
     background: selected ? Theme.tint : root.down ? Theme.press : root.hot ? Theme.hover : transparent;
@@ -839,7 +915,7 @@ export component Line inherits Hit {
         background: Theme.raised;
         visible: root.icon.width > 0;
         Icon { source: root.icon; tone: root.icon-tone; size: 17px * Theme.scale; }
-        Rectangle { x: parent.width - 8px; y: parent.height - 8px; width: 9px; height: 9px; border-radius: 4.5px; background: root.dot; }
+        if root.state > -2 : Status { x: parent.width - 8px; y: parent.height - 8px; state: root.state; }
         // Over the icon, the status as a tip; a press still goes to the line, and so does carrying it.
         if root.status != "" : TouchArea {
             property <int> shown;

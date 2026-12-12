@@ -25,6 +25,8 @@ Double-cliquez sur un dossier pour l'ouvrir, et double-cliquez sur un fichier po
 
 Cliquez sur un fichier pour le choisir. Maintenez **Ctrl** et cliquez pour en choisir plusieurs, ou **Maj** pour en choisir une suite. Le bas du côté indique combien d'éléments il y a, ou combien sont choisis.
 
+Au clavier, appuyez sur **Tab** jusqu'à ce qu'une liste ait le clavier. Les flèches, **Origine**, **Fin**, **Page précédente** et **Page suivante** s'y déplacent et choisissent le fichier où vous êtes. Maintenez **Maj** pour choisir une suite, ou **Ctrl** pour vous déplacer sans choisir et appuyez sur **Espace** pour en ajouter un. **Entrée** ouvre, **Suppr** supprime (Shellglow demande d'abord) et la touche **Menu** ou **Maj+F10** ouvre le menu. Les titres des colonnes sont aussi accessibles avec **Tab**.
+
 Si un dossier ne peut pas être lu, le côté indique **Impossible d'ouvrir ce dossier**, avec la raison et **Réessayer**.
 
 @index: deux côtés; emplacements; Cet ordinateur; Dossier parent; Actualiser; Dossier; choisir des fichiers

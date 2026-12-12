@@ -940,6 +940,8 @@ fn wire(a: Api<'_>, win: u32) {
         on_take_suggestion => |ui, t| ui.take_suggestion(&t);
         on_file_open => |ui, l, i| ui.file_open(ui.which(l), i);
         on_file_pick => |ui, l, i, c, s| ui.file_pick(ui.which(l), i, c, s);
+        on_file_cursor => |ui, l, i, c, s| ui.file_cursor(ui.which(l), i, c, s);
+        on_point => |ui, x, y| ui.pointer.set((x, y));
         on_file_up => |ui, l| ui.file_up(ui.which(l));
         on_file_go => |ui, l, p| ui.file_go(ui.which(l), &p);
         on_file_refresh => |ui, l| ui.file_refresh(ui.which(l));

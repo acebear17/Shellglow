@@ -26,7 +26,7 @@ export struct ServerForm { list: string, folder: string, password: string, port:
 export struct MarkRow { line: int, start: int, len: int, gone: bool }
 export struct MeterRow { text: string, level: int, value: float, system: string }
 export struct FileRow { name: string, kind: int, size: string, date: string, mode: string, chosen: bool, hidden: bool }
-export struct SideData { host: string, path: string, files: [FileRow], busy: bool, problem: string, chosen: int, filter: string, hidden: bool, sort: int, down: bool, place: int }
+export struct SideData { host: string, path: string, files: [FileRow], busy: bool, problem: string, chosen: int, filter: string, hidden: bool, sort: int, down: bool, place: int, cursor: int }
 export struct JobRow { id: int, title: string, detail: string, part: float, state: int }
 export struct ForwardRow { id: string, title: string, detail: string, kind: int, running: bool, note: string }
 export struct SnippetRow { id: string, title: string, detail: string, package: string }
@@ -337,6 +337,10 @@ export global Api {
     in property <[JobRow]> jobs;
     callback file-open(int, int);
     callback file-pick(int, int, bool, bool);
+    // The keys moved to a row: with Ctrl nothing is chosen, with Shift the run from where it started.
+    callback file-cursor(int, int, bool, bool);
+    // Where a menu opened from the keyboard goes.
+    callback point(length, length);
     callback file-up(int);
     callback file-go(int, string);
     callback file-refresh(int);
@@ -1289,6 +1293,8 @@ export global Words {
         if (id == "fail-key") { return @tr("The server's identity isn't trusted: {}", a); }
         if (id == "settings") { return @tr("Settings"); }
         if (id == "save-space") { return @tr("Save workspace"); }
+        if (id == "rename-tab") { return @tr("Rename tab"); }
+        if (id == "tab-menu") { return @tr("Tab menu"); }
         if (id == "space-name") { return @tr("Workspace name"); }
         if (id == "lock") { return @tr("Lock"); }
         if (id == "nothing-chosen") { return @tr("Choose something first"); }

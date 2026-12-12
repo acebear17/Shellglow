@@ -25,6 +25,8 @@ Schriftart, Farben, Cursor und Verlauf können Sie in den [Einstellungen](#setti
 
 Jede Sitzung öffnet sich in einem Tab in der Titelleiste. Ein Punkt auf dem Tab zeigt seinen Zustand: grün, wenn verbunden, gelb, während die Verbindung aufgebaut oder erneut versucht wird, rot, wenn sie beendet ist. Ein Tab mit neuer Ausgabe, die Sie noch nicht gesehen haben, erscheint fett, mit einem kleinen Punkt.
 
+Das Zeichen eines Tabs unterscheidet sich in Form und Farbe: ein voller Punkt bei bestehender Verbindung, ein Ring beim Verbinden oder erneuten Versuch und ein Kreuz, wenn die Sitzung beendet ist. Mit der Tastatur erreicht **Tab** den vorderen Tab; **Links** und **Rechts** wechseln zwischen den Tabs, **Eingabe** öffnet einen, **F2** benennt ihn um, **Entf** schließt ihn und **Umschalt+F10** öffnet sein Menü. In einem Terminal, das diese Tasten selbst braucht, finden Sie **Tab umbenennen** und **Tab-Menü** mit **Strg+K**, oder Sie geben ihnen unter [Tastenkombinationen](#shortcuts) eigene Tasten.
+
 #### Öffnen und schließen
 
 - **Strg+T** oder die Schaltfläche **+** (**Neuer Tab**) öffnet einen neuen Tab mit Ihren Hosts, in dem Sie einen auswählen oder eine Adresse eingeben können.

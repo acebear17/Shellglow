@@ -25,6 +25,8 @@ Doppelklicken Sie auf einen Ordner, um ihn zu öffnen, und auf eine Datei, um si
 
 Klicken Sie auf eine Datei, um sie auszuwählen. Halten Sie **Strg** gedrückt und klicken Sie, um mehrere auszuwählen, oder **Umschalt**, um eine zusammenhängende Reihe auszuwählen. Unten auf der Seite steht, wie viele Elemente es gibt oder wie viele ausgewählt sind.
 
+Mit der Tastatur drücken Sie **Tab**, bis eine Liste die Tastatur hat. Die Pfeiltasten, **Pos1**, **Ende**, **Bild auf** und **Bild ab** bewegen sich darin und wählen die Datei aus, auf der Sie stehen. Halten Sie **Umschalt** gedrückt, um eine zusammenhängende Reihe auszuwählen, oder **Strg**, um sich ohne Auswahl zu bewegen, und drücken Sie **Leertaste**, um eine Datei hinzuzufügen. **Eingabe** öffnet, **Entf** löscht (Shellglow fragt vorher) und die **Menü**-Taste oder **Umschalt+F10** öffnet das Menü. Auch die Spaltenüberschriften erreichen Sie mit **Tab**.
+
 Kann ein Ordner nicht gelesen werden, zeigt die Seite **Dieser Ordner konnte nicht geöffnet werden**, mit dem Grund und **Erneut versuchen**.
 
 @index: zwei Seiten; Orte; Dieser Computer; Nach oben; Aktualisieren; Ordner; Dateien auswählen

@@ -1,0 +1,352 @@
+// SPDX-License-Identifier: GPL-3.0-only
+//! Lists, grids, tabs and what they show of their state, driven by keys alone and read the way a screen reader
+//! reads them.
+
+use super::{World, labelled, press, three_tabs, titles, world};
+use crate::ui::Ui;
+use crate::{JobRow, Keys};
+use i_slint_backend_testing::{AccessibleRole, ElementHandle, ElementQuery};
+use slint::platform::{Key, WindowEvent as E};
+use slint::{ComponentHandle, Model};
+use std::rc::Rc;
+
+fn key(ui: &Ui, key: impl Into<slint::SharedString>) {
+    with(ui, &[], key);
+}
+
+/// A key pressed with others held: the modifiers first, let go of last.
+fn with(ui: &Ui, held: &[Key], key: impl Into<slint::SharedString>) {
+    let win = ui.app.window();
+    let key: slint::SharedString = key.into();
+    for m in held {
+        win.dispatch_event(E::KeyPressed { text: (*m).into() });
+    }
+    win.dispatch_event(E::KeyPressed { text: key.clone() });
+    win.dispatch_event(E::KeyReleased { text: key });
+    for m in held.iter().rev() {
+        win.dispatch_event(E::KeyReleased { text: (*m).into() });
+    }
+    i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+}
+
+/// Tab until the keyboard is on what is at `element`.
+fn tab_to(ui: &Ui, element: &ElementHandle) {
+    let (y, tall) = (element.absolute_position().y, element.size().height);
+    for _ in 0..120 {
+        key(ui, Key::Tab);
+        let k = ui.app.global::<Keys>();
+        if (k.get_at() - y).abs() < 0.5 && (k.get_tall() - tall).abs() < 0.5 {
+            return;
+        }
+    }
+    panic!("Tab never reaches the element at {y}, {tall} high: {:?}", element.accessible_label());
+}
+
+/// The keyboard's stop in the left side's file list, which says it is the file list.
+fn file_list(ui: &Ui) -> ElementHandle {
+    ElementQuery::from_root(&ui.app)
+        .match_predicate(|e| e.accessible_description().is_some_and(|d| d == "File list"))
+        .find_first()
+        .expect("no file list to stop at")
+}
+
+/// The Files page with a folder of this computer on the left: `sub/`, `a.txt`, `b.txt`, `c.txt`.
+fn files(w: &World) -> std::path::PathBuf {
+    let _in = w._rt.enter();
+    let ui = &w.ui;
+    let dir = std::env::temp_dir().join(format!("sy-keys-{}", shellglow_core::model::new_id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    for name in ["a.txt", "b.txt", "c.txt"] {
+        std::fs::write(dir.join(name), name).unwrap();
+    }
+    ui.go("files");
+    let fs = ui.core.local_files();
+    let path = dir.to_string_lossy().replace('\\', "/");
+    let listed = w._rt.block_on(fs.list(&path)).unwrap();
+    {
+        let mut state = ui.state.borrow_mut();
+        let side = state.sides.entry(0).or_default();
+        side.fs = Some(fs);
+        side.path = path;
+        side.files = listed;
+        side.busy = false;
+        side.problem.clear();
+        side.chosen.clear();
+    }
+    ui.show_side(0);
+    dir
+}
+
+fn chosen(ui: &Ui) -> Vec<String> {
+    ui.api().get_left().files.iter().filter(|f| f.chosen).map(|f| f.name.to_string()).collect()
+}
+
+#[test]
+fn files_are_chosen_with_the_keyboard_alone() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files(&w);
+    tab_to(ui, &file_list(ui));
+    key(ui, Key::DownArrow);
+    assert_eq!(chosen(ui), ["a.txt"]);
+    with(ui, &[Key::Shift], Key::DownArrow);
+    assert_eq!(chosen(ui), ["a.txt", "b.txt"]);
+    // Back again with Shift takes it out again.
+    with(ui, &[Key::Shift], Key::UpArrow);
+    assert_eq!(chosen(ui), ["a.txt"]);
+    // Ctrl moves without choosing; Space adds the one the keys are on.
+    with(ui, &[Key::Control], Key::DownArrow);
+    with(ui, &[Key::Control], Key::DownArrow);
+    assert_eq!(chosen(ui), ["a.txt"]);
+    key(ui, " ");
+    assert_eq!(chosen(ui), ["a.txt", "c.txt"]);
+    key(ui, Key::Home);
+    assert_eq!(chosen(ui), ["sub"]);
+    key(ui, Key::End);
+    assert_eq!(chosen(ui), ["c.txt"]);
+    key(ui, Key::PageUp);
+    assert_eq!(chosen(ui), ["sub"]);
+    key(ui, Key::PageDown);
+    assert_eq!(chosen(ui), ["c.txt"]);
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn files_are_opened_deleted_and_have_their_menu_from_the_keyboard() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files(&w);
+    tab_to(ui, &file_list(ui));
+    key(ui, Key::DownArrow);
+    with(ui, &[Key::Shift], Key::F10);
+    assert!(ui.api().get_menu_open(), "Shift+F10 opens the menu");
+    assert!(ui.api().get_menu().iter().any(|m| m.id == "delete"));
+    key(ui, Key::Escape);
+    assert!(!ui.api().get_menu_open());
+    key(ui, Key::Menu);
+    assert!(ui.api().get_menu_open(), "so does the Menu key, and the list has the keyboard still");
+    key(ui, Key::Escape);
+    key(ui, Key::Delete);
+    assert!(ui.api().get_prompt_open(), "Delete asks first");
+    key(ui, Key::Escape);
+    assert!(!ui.api().get_prompt_open());
+    key(ui, Key::Home);
+    let _in = w._rt.enter();
+    key(ui, "\n");
+    assert!(ui.state.borrow().sides.get(&0).is_some_and(|s| s.busy), "Enter opens the folder");
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+#[test]
+fn columns_are_sorted_from_the_keyboard_and_rows_say_they_are_selected() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = files(&w);
+    let head = labelled(ui, "Name").into_iter().next().unwrap();
+    tab_to(ui, &head);
+    assert!(!ui.api().get_left().down);
+    key(ui, "\n");
+    assert!(ui.api().get_left().down, "the column sorts");
+    let row = || {
+        labelled(ui, "a.txt")
+            .into_iter()
+            .find(|e| e.accessible_item_selectable() == Some(true))
+            .expect("a row that can be selected")
+    };
+    assert_eq!(row().accessible_item_selected(), Some(false));
+    let at = ui.api().get_left().files.iter().position(|f| f.name == "a.txt").unwrap();
+    ui.file_pick(0, at as i32, false, false);
+    assert_eq!(row().accessible_item_selected(), Some(true));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
+fn hosts(w: &World, names: &[&str]) {
+    let _in = w._rt.enter();
+    for name in names {
+        let h = shellglow_core::model::Host {
+            label: (*name).into(),
+            address: format!("{name}.example"),
+            ..Default::default()
+        };
+        w.ui.core.save_host(h).unwrap();
+    }
+    w.ui.go("hosts");
+    w.ui.refresh_hosts();
+}
+
+fn card(ui: &Ui, name: &str) -> ElementHandle {
+    labelled(ui, name).into_iter().next().unwrap_or_else(|| panic!("no card {name}"))
+}
+
+#[test]
+fn arrows_move_between_host_cards_and_the_grid_is_one_stop() {
+    const NAMES: [&str; 4] = ["alpha", "bravo", "charlie", "delta"];
+    let w = world();
+    let ui = &w.ui;
+    hosts(&w, &NAMES);
+    let first = card(ui, "alpha");
+    let top = first.absolute_position().y;
+    let columns = NAMES.iter().filter(|n| card(ui, n).absolute_position().y == top).count();
+    assert!((2..4).contains(&columns), "two rows of cards: {columns}");
+    let below = card(ui, NAMES[columns]).absolute_position().y;
+    tab_to(ui, &first);
+    let at = || ui.app.global::<Keys>().get_at();
+    // Down a row, and up again.
+    key(ui, Key::DownArrow);
+    assert_eq!(at(), below);
+    key(ui, Key::UpArrow);
+    assert_eq!(at(), top);
+    // Past its Edit and More buttons, Tab leaves the grid: no other card is a stop.
+    for _ in 0..3 {
+        key(ui, Key::Tab);
+    }
+    assert!((at() - top).abs() > 1.0 && (at() - below).abs() > 1.0, "{}", at());
+    for _ in 0..3 {
+        key(ui, Key::Backtab);
+    }
+    let _in = w._rt.enter();
+    key(ui, Key::RightArrow);
+    key(ui, "\n");
+    assert_eq!(titles(ui), ["bravo"], "Right went to the next card, and Enter opened it");
+}
+
+fn tab_element(ui: &Ui, title: &str) -> ElementHandle {
+    labelled(ui, title).into_iter().find(|e| e.accessible_role() == Some(AccessibleRole::Tab)).unwrap()
+}
+
+fn active(ui: &Ui) -> Vec<String> {
+    ui.api().get_tabs().iter().filter(|t| t.active).map(|t| t.title.to_string()).collect()
+}
+
+#[test]
+fn tabs_are_picked_renamed_and_closed_from_the_keyboard() {
+    let w = world();
+    let ui = &w.ui;
+    three_tabs(&w);
+    ui.go("keys");
+    assert_eq!(active(ui), ["three"]);
+    // One stop, on the tab in front; arrows move along the strip.
+    tab_to(ui, &tab_element(ui, "three"));
+    key(ui, Key::LeftArrow);
+    key(ui, "\n");
+    assert_eq!(active(ui), ["two"]);
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "two"));
+    with(ui, &[Key::Shift], Key::F10);
+    assert!(ui.api().get_menu_open(), "Shift+F10 opens the tab's menu");
+    assert!(ui.api().get_menu().iter().any(|m| m.id == "rename"));
+    key(ui, Key::Escape);
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "two"));
+    key(ui, Key::F2);
+    assert!(ui.api().get_prompt_open(), "F2 asks for the new name");
+    assert_eq!(ui.api().get_prompt_text(), "two");
+    key(ui, Key::Escape);
+    ui.go("keys");
+    tab_to(ui, &tab_element(ui, "two"));
+    let _in = w._rt.enter();
+    key(ui, Key::Delete);
+    assert_eq!(titles(ui), ["one", "three"]);
+}
+
+/// The palette and the shortcuts page offer what the tab's menu does, so a terminal's keys can't keep it away.
+#[test]
+fn renaming_a_tab_can_be_given_keys_and_is_in_the_palette() {
+    let w = world();
+    let ui = &w.ui;
+    three_tabs(&w);
+    for id in ["tabs.rename", "tabs.menu"] {
+        assert!(shellglow_core::shortcuts::action(id).is_some(), "{id}");
+    }
+    ui.palette_search("rename tab");
+    let found: Vec<String> = ui.api().get_palette().iter().map(|p| p.title.to_string()).collect();
+    assert!(found.iter().any(|t| t == "Rename tab"), "{found:?}");
+}
+
+#[test]
+fn states_are_named_not_only_coloured() {
+    let w = world();
+    let ui = &w.ui;
+    three_tabs(&w);
+    assert!(!labelled(ui, "Connected").is_empty(), "a tab says how its session is doing");
+    ui.toast("Something happened", 2);
+    assert!(!labelled(ui, "Error").is_empty(), "a toast says it is an error");
+    ui.toast("Something else", 1);
+    assert!(!labelled(ui, "Warning").is_empty());
+}
+
+/// Which of these is said to be checked.
+fn checked(ui: &Ui, names: &[String]) -> Vec<bool> {
+    names
+        .iter()
+        .map(|n| {
+            labelled(ui, n)
+                .into_iter()
+                .find(|e| e.accessible_checkable() == Some(true))
+                .unwrap_or_else(|| panic!("{n} can't be checked"))
+                .accessible_checked()
+                == Some(true)
+        })
+        .collect()
+}
+
+#[test]
+fn the_tool_and_server_lists_say_which_is_selected() {
+    let w = world();
+    let ui = &w.ui;
+    ui.go("tools");
+    let tools = ["Port scan".to_string(), "Network scan".to_string()];
+    assert_eq!(checked(ui, &tools), [true, false]);
+    press(ui, "Network scan");
+    assert_eq!(checked(ui, &tools), [false, true]);
+    ui.go("servers");
+    let servers: Vec<String> = ui.api().get_servers().iter().take(2).map(|s| s.title.to_string()).collect();
+    assert_eq!(checked(ui, &servers), [true, false]);
+}
+
+/// A transfer running, one paused and one that failed, seen from the file pane beside a terminal.
+#[test]
+fn the_dock_s_transfers_can_be_paused_resumed_and_say_why_they_failed() {
+    let w = world();
+    let ui = &w.ui;
+    three_tabs(&w);
+    ui.toggle_dock();
+    let job = |id, detail: &str, state| JobRow {
+        id,
+        title: format!("file{id}  →  far").into(),
+        detail: detail.into(),
+        part: 0.5,
+        state,
+    };
+    let jobs = vec![job(1, "half", 0), job(2, "half", 3), job(3, "No room left", 2)];
+    ui.api().set_jobs(Rc::new(slint::VecModel::from(jobs)).into());
+    for button in ["Pause", "Go on", "Try again"] {
+        assert!(!labelled(ui, button).is_empty(), "{button}");
+    }
+    assert!(!labelled(ui, "No room left").is_empty(), "the reason is shown");
+}
+
+/// A long label is cut with an ellipsis, never mid-word, and pointing at it says all of it.
+#[test]
+fn a_cut_label_says_all_of_it_when_pointed_at() {
+    use slint::LogicalPosition;
+    let w = world();
+    let ui = &w.ui;
+    ui.app.show().unwrap();
+    slint::select_bundled_translation("fr").unwrap();
+    ui.go("settings");
+    let name = "Gestionnaires de mots de passe";
+    let before = labelled(ui, name);
+    let item = before
+        .iter()
+        .find(|e| e.accessible_role() == Some(AccessibleRole::Button))
+        .expect("the page in the menu");
+    let (at, size) = (item.absolute_position(), item.size());
+    let position = LogicalPosition::new(at.x + size.width / 2.0, at.y + size.height / 2.0);
+    ui.app.window().dispatch_event(E::PointerMoved { position });
+    for ms in [50, 400, 50] {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(ms));
+    }
+    assert_eq!(labelled(ui, name).len(), before.len() + 1, "said in full beside it");
+    slint::select_bundled_translation("en").unwrap();
+}

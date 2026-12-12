@@ -2,17 +2,17 @@
 import { Theme } from "theme.slint";
 import { Api, SideData } from "api.slint";
 import { Icons } from "icons.slint";
-import { Button, IconButton, Field, Choice, Empty, Label, Icon } from "widgets.slint";
+import { Button, IconButton, Field, Choice, Empty, Label, Icon, Hit, Roving, Keys } from "widgets.slint";
 
-component Head inherits Rectangle {
+component Head inherits Hit {
     in property <string> text;
     in property <int> mark;
-    callback clicked();
-    accessible-role: button;
-    accessible-label: text;
-    accessible-action-default => { root.clicked(); }
-    background: t.has-hover ? Theme.hover : transparent;
-    t := TouchArea { clicked => { root.clicked(); } }
+    // What it does; a column that doesn't sort is only words.
+    in property <bool> sorts: true;
+    name: text;
+    description: mark == 1 ? @tr("Sorted ascending") : mark == 2 ? @tr("Sorted descending") : "";
+    inert: !sorts;
+    background: self.hot ? Theme.hover : transparent;
     Label { x: Theme.s2; width: parent.width - 10px; text: root.text + (root.mark == 1 ? " ↑" : root.mark == 2 ? " ↓" : ""); font-size: Theme.t-small; color: Theme.soft; }
 }
 
@@ -62,7 +62,7 @@ export component Side inherits Rectangle {
                 Head { width: root.w-name; text: @tr("Name"); mark: root.data.sort == 0 ? (root.data.down ? 2 : 1) : 0; clicked => { Api.file-sort(root.which, 0); } }
                 if root.w-date > 0 : Head { width: root.w-date; text: @tr("Changed"); mark: root.data.sort == 1 ? (root.data.down ? 2 : 1) : 0; clicked => { Api.file-sort(root.which, 1); } }
                 Head { width: root.w-size; text: @tr("Size"); mark: root.data.sort == 2 ? (root.data.down ? 2 : 1) : 0; clicked => { Api.file-sort(root.which, 2); } }
-                if root.w-mode > 0 : Head { width: root.w-mode; text: @tr("Permissions"); }
+                if root.w-mode > 0 : Head { width: root.w-mode; text: @tr("Permissions"); sorts: false; }
             }
         }
         Rectangle {
@@ -71,29 +71,84 @@ export component Side inherits Rectangle {
             if root.data.problem != "" : Empty { icon: Icons.warn; title: @tr("Couldn't open this folder"); note: root.data.problem; Button { text: @tr("Try again"); clicked => { Api.file-refresh(root.which); } } }
             if root.data.busy && root.data.problem == "" : Label { x: Theme.s4; y: Theme.s3; text: @tr("Loading…"); color: Theme.soft; }
             if !root.data.busy && root.data.problem == "" && root.data.files.length == 0 : Label { x: Theme.s4; y: Theme.s3; text: @tr("Nothing here"); color: Theme.soft; }
-            flick := Flickable {
-                content-height: root.data.files.length * root.tall + 8px;
-                property <int> first: max(0, floor(-self.content-y / root.tall) - 2);
-                for f[i] in root.data.files : Rectangle {
-                    property <bool> near: i >= flick.first && i <= flick.first + ceil(flick.height / root.tall) + 4;
-                    y: i * root.tall;
-                    height: root.tall;
-                    width: 100%;
-                    background: f.chosen ? Theme.tint : t.has-hover ? Theme.hover : transparent;
-                    accessible-role: list-item;
-                    accessible-label: f.name;
-                    t := TouchArea {
-                        pointer-event(e) => {
-                            if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { Api.file-pick(root.which, i, e.modifiers.control, e.modifiers.shift); }
-                            if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { if (!root.picker) { if (!f.chosen) { Api.file-pick(root.which, i, false, false); } Api.menu-pick("files-" + root.which); } }
-                        }
-                        double-clicked => { Api.file-open(root.which, i); }
+            // The list is one stop for the keyboard. The arrows, Home, End and Page Up and Down move in it, Shift
+            // chooses a run, Ctrl moves without choosing, Space ticks, Enter opens, Delete deletes and the Menu
+            // key (or Shift+F10) opens the menu.
+            list := FocusScope {
+                property <int> count: root.data.files.length;
+                property <int> at: clamp(root.data.cursor, 0, max(0, self.count - 1));
+                property <bool> on-one: self.at < self.count;
+                // Something opened over the list (its menu, a question): the keyboard comes back once it closes.
+                property <bool> lent;
+                property <bool> covered: Api.menu-open || Api.prompt-open;
+                changed covered => { if (!self.covered && self.lent) { self.lent = false; self.focus(); } }
+                changed has-focus => { if (self.has-focus) { Keys.show(self.absolute-position.y, self.height); } }
+                function reveal(i: int) {
+                    if (i * root.tall + flick.content-y < 0px) { flick.content-y = -i * root.tall; }
+                    if ((i + 1) * root.tall + flick.content-y > flick.height) { flick.content-y = min(0px, flick.height - (i + 1) * root.tall); }
+                }
+                function menu() {
+                    if (root.picker || !self.on-one) { return; }
+                    if (!root.data.files[self.at].chosen) { Api.file-pick(root.which, self.at, false, false); }
+                    Api.point(self.absolute-position.x + 34px * Theme.scale, self.absolute-position.y + max(0px, (self.at + 1) * root.tall + flick.content-y));
+                    self.lent = true;
+                    Api.menu-pick("files-" + root.which);
+                }
+                accessible-role: list-item;
+                accessible-label: self.on-one ? root.data.files[self.at].name : "";
+                accessible-description: @tr("File list");
+                accessible-item-selectable: self.on-one;
+                accessible-item-selected: self.on-one && root.data.files[self.at].chosen;
+                accessible-item-index: self.at;
+                accessible-action-default => { if (self.on-one) { Api.file-open(root.which, self.at); } }
+                key-pressed(e) => {
+                    if (e.text == Key.Menu || (e.text == Key.F10 && e.modifiers.shift)) { self.menu(); return accept; }
+                    if (!self.on-one) { return reject; }
+                    if (e.text == " ") { Api.file-pick(root.which, self.at, true, false); return accept; }
+                    if (e.text == "\n") { if (!e.repeat) { Api.file-open(root.which, self.at); } return accept; }
+                    if (e.text == Key.Delete && !root.picker) {
+                        if (root.data.chosen == 0) { Api.file-pick(root.which, self.at, false, false); }
+                        self.lent = true;
+                        Api.file-remove(root.which);
+                        return accept;
                     }
-                    if near : Icon { x: Theme.s-wide * Theme.scale; source: f.kind == 0 ? Icons.folder : f.kind == 2 ? Icons.link : Icons.file; tone: f.kind == 0 ? Theme.accent : Theme.soft; size: 15px * Theme.scale; opacity: f.hidden ? 0.55 : 1; }
-                    if near : Label { x: 34px * Theme.scale; width: root.w-name - 38px * Theme.scale; text: f.name; opacity: f.hidden ? 0.6 : 1; }
-                    if near && root.w-date > 0 : Label { x: root.w-name + 8px; width: root.w-date - 10px; text: f.date; color: Theme.soft; font-size: Theme.t-small; }
-                    if near : Label { x: root.w-name + root.w-date + 8px; width: root.w-size - 10px; text: f.size; color: Theme.soft; font-size: Theme.t-small; }
-                    if near && root.w-mode > 0 : Label { x: root.w-name + root.w-date + root.w-size + 8px; width: root.w-mode - 10px; text: f.mode; color: Theme.faint; font-size: Theme.t-small; font-family: Theme.mono; }
+                    if (e.text == Key.Escape) { return reject; }
+                    if (Roving.to(e.text, self.at, self.count, 1, max(1, floor(flick.height / root.tall) - 1)) < 0) { return reject; }
+                    self.reveal(Roving.to(e.text, self.at, self.count, 1, max(1, floor(flick.height / root.tall) - 1)));
+                    Api.file-cursor(root.which, Roving.to(e.text, self.at, self.count, 1, max(1, floor(flick.height / root.tall) - 1)), e.modifiers.control, e.modifiers.shift);
+                    accept
+                }
+                flick := Flickable {
+                    content-height: root.data.files.length * root.tall + 8px;
+                    property <int> first: max(0, floor(-self.content-y / root.tall) - 2);
+                    for f[i] in root.data.files : Rectangle {
+                        property <bool> near: i >= flick.first && i <= flick.first + ceil(flick.height / root.tall) + 4;
+                        y: i * root.tall;
+                        height: root.tall;
+                        width: 100%;
+                        background: f.chosen ? Theme.tint : t.has-hover ? Theme.hover : transparent;
+                        accessible-role: list-item;
+                        accessible-label: f.name;
+                        accessible-item-selectable: true;
+                        accessible-item-selected: f.chosen;
+                        accessible-item-index: i;
+                        accessible-action-default => { Api.file-open(root.which, i); }
+                        t := TouchArea {
+                            pointer-event(e) => {
+                                if (e.kind == PointerEventKind.down) { list.focus(); }
+                                if (e.kind == PointerEventKind.down && e.button == PointerEventButton.left) { Api.file-pick(root.which, i, e.modifiers.control, e.modifiers.shift); }
+                                if (e.kind == PointerEventKind.up && e.button == PointerEventButton.right) { if (!root.picker) { if (!f.chosen) { Api.file-pick(root.which, i, false, false); } list.lent = true; Api.menu-pick("files-" + root.which); } }
+                            }
+                            double-clicked => { Api.file-open(root.which, i); }
+                        }
+                        // Where the keys are.
+                        if list.has-focus && i == list.at : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
+                        if near : Icon { x: Theme.s-wide * Theme.scale; source: f.kind == 0 ? Icons.folder : f.kind == 2 ? Icons.link : Icons.file; tone: f.kind == 0 ? Theme.accent : Theme.soft; size: 15px * Theme.scale; opacity: f.hidden ? 0.55 : 1; }
+                        if near : Label { x: 34px * Theme.scale; width: root.w-name - 38px * Theme.scale; text: f.name; opacity: f.hidden ? 0.6 : 1; }
+                        if near && root.w-date > 0 : Label { x: root.w-name + 8px; width: root.w-date - 10px; text: f.date; color: Theme.soft; font-size: Theme.t-small; }
+                        if near : Label { x: root.w-name + root.w-date + 8px; width: root.w-size - 10px; text: f.size; color: Theme.soft; font-size: Theme.t-small; }
+                        if near && root.w-mode > 0 : Label { x: root.w-name + root.w-date + root.w-size + 8px; width: root.w-mode - 10px; text: f.mode; color: Theme.faint; font-size: Theme.t-small; font-family: Theme.mono; }
+                    }
                 }
             }
         }
@@ -115,6 +170,71 @@ export component Side inherits Rectangle {
     }
 }
 
+// How far a transfer is. Its state is also in words beside it.
+component Bar inherits Rectangle {
+    in property <float> part;
+    in property <int> state;
+    height: 6px * Theme.scale;
+    border-radius: self.height / 2;
+    background: Theme.press;
+    Rectangle { x: 0; height: 100%; border-radius: parent.border-radius; width: parent.width * clamp(root.part, 0, 1); background: root.state == 1 ? Theme.good : root.state == 2 ? Theme.bad : Theme.accent; animate width { duration: Theme.m-press; } }
+}
+
+// The transfers and what can be done with each: on the Files page, and (`compact`) in the terminal's file pane.
+export component JobList inherits Flickable {
+    in property <bool> compact;
+    // As tall as its transfers, for whoever shows it to limit.
+    out property <length> full: jobs.preferred-height;
+    content-height: jobs.preferred-height;
+    jobs := VerticalLayout {
+        width: root.width;
+        height: self.preferred-height;
+        alignment: start;
+        for j in Api.jobs : VerticalLayout {
+            padding-left: Theme.s3;
+            padding-right: Theme.s2;
+            padding-top: Theme.s1;
+            padding-bottom: Theme.s1;
+            spacing: Theme.s1;
+            HorizontalLayout {
+                spacing: Theme.s2;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: Theme.s-hair;
+                    Label { text: j.title; font-size: root.compact ? Theme.t-small : Theme.t-body; }
+                    Label { text: j.detail; font-size: Theme.t-small; color: j.state == 2 ? Theme.bad : Theme.soft; wrap: j.state == 2 ? word-wrap : no-wrap; }
+                }
+                if !root.compact : VerticalLayout {
+                    alignment: center;
+                    width: parent.width * 0.3;
+                    Bar { part: j.part; state: j.state; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: Theme.s1;
+                        alignment: end;
+                        if j.state == 0 : IconButton { icon: Icons.pause; tip: @tr("Pause"); clicked => { Api.job(j.id, "pause"); } }
+                        if j.state == 3 : IconButton { icon: Icons.play; tip: @tr("Go on"); clicked => { Api.job(j.id, "resume"); } }
+                        if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
+                        if j.state != 4 : IconButton { icon: Icons.close; tip: @tr("Stop or clear"); clicked => { Api.job(j.id, "cancel"); } }
+                    }
+                }
+            }
+            // A file in the way is asked about in words, on a line of their own.
+            if j.state == 4 : HorizontalLayout {
+                spacing: Theme.s1;
+                alignment: end;
+                Button { height: Theme.h1; text: @tr("Replace"); clicked => { Api.job(j.id, "overwrite"); } }
+                Button { height: Theme.h1; quiet: true; text: @tr("Skip"); clicked => { Api.job(j.id, "skip"); } }
+                Button { height: Theme.h1; quiet: true; text: @tr("Replace all"); clicked => { Api.job(j.id, "overwrite-all"); } }
+            }
+            if root.compact : Bar { part: j.part; state: j.state; }
+        }
+    }
+}
+
 export component FilesPage inherits Rectangle {
     VerticalLayout {
         padding: Theme.s3;
@@ -126,50 +246,13 @@ export component FilesPage inherits Rectangle {
             Side { data <=> Api.right; which: 1; horizontal-stretch: 1; preferred-width: 100px; }
         }
         if Api.jobs.length > 0 : Rectangle {
-            height: min(4, Api.jobs.length) * 44px * Theme.scale + 12px;
+            height: min(list.full, 4 * Theme.h4) + 2 * Theme.s-snug;
             background: Theme.panel;
             border-radius: Theme.r2;
             border-width: Theme.edge;
             border-color: Theme.line;
             clip: true;
-            Flickable {
-                y: Theme.s-snug;
-                height: parent.height - 12px;
-                content-height: Api.jobs.length * 44px * Theme.scale;
-                VerticalLayout {
-                    for j in Api.jobs : Rectangle {
-                        height: Theme.h4;
-                        Label { x: 14px * Theme.scale; y: Theme.s1 * Theme.scale; height: 18px * Theme.scale; width: max(0px, acts.x - self.x - 8px * Theme.scale); text: j.title; }
-                        Label { x: 14px * Theme.scale; y: 22px * Theme.scale; height: 16px * Theme.scale; width: max(0px, min(parent.width * 0.6 - 8px * Theme.scale, acts.x) - self.x - 8px * Theme.scale); text: j.detail; font-size: Theme.t-small; color: j.state == 2 ? Theme.bad : Theme.soft; }
-                        Rectangle {
-                            x: parent.width * 0.6;
-                            y: 26px * Theme.scale;
-                            // The bar gives way to the buttons, however many there are.
-                            width: max(0px, acts.x - self.x - 12px * Theme.scale);
-                            height: 6px * Theme.scale;
-                            border-radius: self.height / 2;
-                            background: Theme.press;
-                            Rectangle { x: 0; height: 100%; border-radius: parent.border-radius; width: parent.width * clamp(j.part, 0, 1); background: j.state == 1 ? Theme.good : j.state == 2 ? Theme.bad : Theme.accent; animate width { duration: Theme.m-press; } }
-                        }
-                        acts := HorizontalLayout {
-                            x: parent.width - self.preferred-width - 8px * Theme.scale;
-                            width: self.preferred-width;
-                            height: parent.height;
-                            alignment: end;
-                            spacing: Theme.s1 * Theme.scale;
-                            padding-top: (parent.height - 28px * Theme.scale) / 2;
-                            padding-bottom: self.padding-top;
-                            if j.state == 0 : IconButton { icon: Icons.pause; tip: @tr("Pause"); clicked => { Api.job(j.id, "pause"); } }
-                            if j.state == 3 : IconButton { icon: Icons.play; tip: @tr("Go on"); clicked => { Api.job(j.id, "resume"); } }
-                            if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
-                            if j.state == 4 : Button { height: Theme.h1; text: @tr("Replace"); clicked => { Api.job(j.id, "overwrite"); } }
-                            if j.state == 4 : Button { height: Theme.h1; quiet: true; text: @tr("Skip"); clicked => { Api.job(j.id, "skip"); } }
-                            if j.state == 4 : Button { height: Theme.h1; quiet: true; text: @tr("Replace all"); clicked => { Api.job(j.id, "overwrite-all"); } }
-                            if j.state != 4 : IconButton { icon: Icons.close; tip: @tr("Stop or clear"); clicked => { Api.job(j.id, "cancel"); } }
-                        }
-                    }
-                }
-            }
+            list := JobList { y: Theme.s-snug; height: parent.height - 2 * Theme.s-snug; }
         }
     }
 }
