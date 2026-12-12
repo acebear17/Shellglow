@@ -16,12 +16,16 @@
 //!   [`rename_no_replace`]: another name for a file or folder only while nothing has that name.
 //! - On Windows, [`PipeAccess`]: makes the AI pipe with an access list that lets in this account only (ADR 0018);
 //!   [`pipe_server_is_mine`]: whether a pipe opened was made by a program of this account (ADR 0031).
+//! - [`ContainedProgram`] on Windows and [`contained_start`] on Linux: the process a script runs in, shut in by
+//!   the system (ADR 0056).
 #![deny(unsafe_op_in_unsafe_fn, clippy::undocumented_unsafe_blocks)]
 
 mod binding;
 mod files;
 #[cfg(not(windows))]
 mod linux;
+#[cfg(target_os = "linux")]
+mod linux_contain;
 #[cfg(unix)]
 mod unix_group;
 #[cfg(unix)]
@@ -35,10 +39,14 @@ pub use binding::{
 #[cfg(windows)]
 pub use files::copy_access;
 pub use files::{Access, SystemBindings, access, claims_folder, make_private, memory_bytes, vault_folder};
+#[cfg(target_os = "linux")]
+pub use linux_contain::contained_start;
 #[cfg(unix)]
 pub use unix_group::{effective_uid, own_session, own_session_outliving, stop_group};
 #[cfg(unix)]
 pub use unix_rename::rename_no_replace;
+#[cfg(windows)]
+pub use windows::contain::{ContainedPipes, ContainedProgram};
 #[cfg(windows)]
 pub use windows::job::{ProgramGroup, START_PAUSED};
 #[cfg(windows)]

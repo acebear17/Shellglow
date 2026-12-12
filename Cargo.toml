@@ -111,6 +111,9 @@ proptest = { version = "1", default-features = false, features = ["std"] }
 # Lua automation (ADR 0049): Lua 5.4 built from its source, never a system Lua.
 # Pinned: every update is reviewed by hand.
 mlua = { version = "=0.12.3", default-features = false, features = ["lua54", "vendored", "async", "serialize"] }
+# Shutting the script worker in on Linux (ADR 0056). Pinned: every update is reviewed by hand.
+landlock = "=0.4.8"
+seccompiler = { version = "=0.5.0", default-features = false }
 # Time zone rules for script schedules on Linux, read from the system's tz database.
 tz-rs = "=0.7.3"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "tokio"] }
