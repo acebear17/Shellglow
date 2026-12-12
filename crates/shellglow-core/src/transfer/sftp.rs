@@ -264,7 +264,7 @@ impl Sftp {
         Ok(if waits.is_ok_and(|m| !m.is_dir() && !m.is_symlink()) { beside } else { path.to_string() })
     }
     /// Put a finished file in the place of the one it replaces.
-    async fn put_in_place(&self, place: &str, path: &str) -> Result<()> {
+    pub async fn put_in_place(&self, place: &str, path: &str) -> Result<()> {
         let Ok(old) = self.session.metadata(path).await else {
             return self.session.rename(place, path).await.map_err(oops);
         };

@@ -1,0 +1,736 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The Lua API, version 1. Read by documentation.rs; blocks are separated by one empty line.
+# fn <name>      description, then: in <parameters>, out <returns>, err (also returns the usual error),
+#                needs <permissions, any one of them>, eg <example>
+# class <name>   description, then: field <fields>
+# list <name>    field <entries>
+# Parameters, returns and fields are `name?:type=description; ...` ('?' for optional).
+
+fn shellglow.hosts.list
+Lists the saved hosts.
+out hosts?:Host[]=every saved host
+err
+needs hosts.read
+eg local hosts = shellglow.hosts.list()
+
+fn shellglow.hosts.find
+Finds saved hosts by name, group, tags, protocol or state.
+in filter?:HostFilter=every field given must match
+out hosts?:Host[]=the hosts that match
+err
+needs hosts.read
+eg local web = shellglow.hosts.find({ group = "Production", tags = { "web" } })
+
+fn shellglow.hosts.get
+Finds one saved host.
+in name:string=a host's id, name or address
+out host?:Host=the host
+err
+needs hosts.read
+eg local host, err = shellglow.hosts.get("web01")
+
+fn shellglow.hosts.selected
+The hosts the person chose for this run, those named by parameters included.
+out hosts?:Host[]=the chosen hosts
+err
+eg for _, host in ipairs(shellglow.hosts.selected()) do print(host.name) end
+
+fn shellglow.groups.list
+Lists the host groups.
+out groups?:Group[]=every group
+err
+needs groups.read
+eg local groups = shellglow.groups.list()
+
+fn shellglow.sessions.connect
+Opens a session of the script's own, signed in with the host's saved login. It is closed when the script ends, if not before.
+in host:Host|string=a host, or its id or name; options?:ConnectOptions=how to connect
+out session?:Session=the open session
+err
+needs sessions.connect
+eg local session, err = shellglow.sessions.connect("web01", { timeout = 10 })
+
+fn Session:execute
+Runs a command and waits for it. A command that ends with an error code is still a result: check `exit_code`.
+in command:string=the command line; options?:ExecuteOptions=limits
+out result?:CommandResult=what it printed and its exit code
+err
+needs sessions.execute
+eg local out, err = session:execute("uptime", { timeout = 10 })
+
+fn Session:status
+Whether the session is still open.
+out status?:string=`open` or `closed`
+err
+eg if session:status() == "closed" then return end
+
+fn Session:disconnect
+Closes the session. A connection a terminal shares stays open for it.
+out done?:boolean=true
+err
+eg session:disconnect()
+
+fn Session:files
+The host's files, over the same sign-in.
+out files:Files=the host's files
+eg local files = session:files()
+
+fn Files:list
+Lists a folder on the server.
+in path:string=an absolute folder
+out entries?:FileEntry[]=what is in it
+err
+needs files.remote.read
+eg local entries = files:list("/etc")
+
+fn Files:stat
+Details of one file or folder. The error is `not_found` when there is none.
+in path:string=an absolute path
+out entry?:FileEntry=its details
+err
+needs files.remote.read
+eg local entry = files:stat("/etc/hosts")
+
+fn Files:read_text
+Reads a file as text. A file larger than allowed is refused, never cut.
+in path:string=an absolute path; options?:ReadOptions=limits
+out text?:string=the whole file
+err
+needs files.remote.read
+eg local text, err = files:read_text("/etc/hosts")
+
+fn Files:write_text
+Creates a file. An existing one is replaced only with `overwrite`.
+in path:string=an absolute path; text:string=the new content; options?:WriteOptions=whether to replace
+out done?:boolean=true
+err
+needs files.remote.write
+eg files:write_text("/tmp/note", "hello", { overwrite = true })
+
+fn Files:mkdir
+Creates a folder.
+in path:string=an absolute path
+out done?:boolean=true
+err
+needs files.remote.write
+eg files:mkdir("/tmp/reports")
+
+fn Files:rename
+Renames or moves a file. Nothing is replaced.
+in from:string=an absolute path; to:string=an absolute path
+out done?:boolean=true
+err
+needs files.remote.write
+eg files:rename("/tmp/a", "/tmp/b")
+
+fn Files:checksum
+SHA-256 of a file. Shellglow reads the file and works it out itself, so it needs no program on the server.
+in path:string=an absolute path
+out sha256?:string=lowercase hex
+err
+needs files.remote.read
+eg local sum = files:checksum("/etc/hosts")
+
+fn Files:download
+Copies a file from the server to this computer.
+in remote:string=an absolute path on the server; path:string=an absolute path on this computer; options?:WriteOptions=whether to replace
+out transfer?:Transfer=what was copied
+err
+needs transfers.download
+eg files:download("/etc/hosts", shellglow.params.folder .. "/hosts")
+
+fn Files:upload
+Copies a file from this computer to the server.
+in path:string=an absolute path on this computer; remote:string=an absolute path on the server; options?:WriteOptions=whether to replace
+out transfer?:Transfer=what was copied
+err
+needs transfers.upload
+eg files:upload(shellglow.params.file, "/tmp/upload")
+
+fn shellglow.terminal.list
+The open terminals the person chose for this run. Others are never shown.
+out terminals?:TerminalInfo[]=the chosen terminals
+err
+needs sessions.output sessions.interactive
+eg local terminals = shellglow.terminal.list()
+
+fn shellglow.terminal.attach
+Takes control of a chosen terminal. Its tab shows that a script is using it.
+in id:string=from `shellglow.terminal.list`
+out terminal?:Terminal=the terminal
+err
+needs sessions.output sessions.interactive
+eg local t = shellglow.terminal.attach(shellglow.terminal.list()[1].id)
+
+fn Terminal:send
+Types text. Refused while the terminal asks for a password.
+in text:string=what to type
+out done?:boolean=true
+err
+needs sessions.interactive
+eg t:send("q")
+
+fn Terminal:send_line
+Types text and Enter. Refused while the terminal asks for a password.
+in text:string=what to type
+out done?:boolean=true
+err
+needs sessions.interactive
+eg t:send_line("show version")
+
+fn Terminal:read
+Reads what the terminal shows.
+in options?:TerminalReadOptions=how much
+out text?:string=the last lines as plain text
+err
+needs sessions.output
+eg local text = t:read({ lines = 20 })
+
+fn Terminal:wait_for
+Waits until the terminal shows some text.
+in text:string=the text to wait for; options?:WaitOptions=how long
+out found?:TerminalMatch=the text and the screen
+err
+needs sessions.output
+eg t:wait_for("$ ", { timeout = 10 })
+
+fn Terminal:wait_for_pattern
+Waits until the terminal shows a match.
+in pattern:string=a regular expression; options?:WaitOptions=how long
+out found?:TerminalMatch=what matched and the screen
+err
+needs sessions.output
+eg t:wait_for_pattern("[#$] $")
+
+fn Terminal:release
+Gives the terminal back. It stays open.
+out done?:boolean=true
+err
+eg t:release()
+
+fn shellglow.fs.list
+Lists an approved folder on this computer.
+in path:string=an absolute folder on this computer
+out entries?:FileEntry[]=what is in it
+err
+needs files.local.read
+eg local entries = shellglow.fs.list(shellglow.params.folder)
+
+fn shellglow.fs.read_text
+Reads a file in an approved folder.
+in path:string=an absolute path; options?:ReadOptions=limits
+out text?:string=the whole file
+err
+needs files.local.read
+eg local text = shellglow.fs.read_text(shellglow.params.file)
+
+fn shellglow.fs.write_text
+Creates a file in an approved folder. An existing one is replaced only with `overwrite`.
+in path:string=an absolute path; text:string=the new content; options?:WriteOptions=whether to replace
+out done?:boolean=true
+err
+needs files.local.write
+eg shellglow.fs.write_text(shellglow.params.folder .. "/out.txt", "hello")
+
+fn shellglow.ui.input
+Asks for text. Never ask for a password: scripts can't use one.
+in prompt:string=the question; default?:string=filled in already
+out text?:string=the answer
+err
+eg local name = shellglow.ui.input("Service name", "sshd")
+
+fn shellglow.ui.number
+Asks for a number.
+in prompt:string=the question; default?:number=filled in already; options?:NumberOptions=the range
+out number?:number=the answer
+err
+eg local days = shellglow.ui.number("Days", 30, { min = 1 })
+
+fn shellglow.ui.select
+Asks to choose one.
+in prompt:string=the question; options:string[]=what to choose from; default?:string=chosen already
+out choice?:string=the answer
+err
+eg local env = shellglow.ui.select("Environment", { "dev", "prod" })
+
+fn shellglow.ui.multi_select
+Asks to choose any number.
+in prompt:string=the question; options:string[]=what to choose from; default?:string[]=chosen already
+out choices?:string[]=the answers
+err
+eg local picked = shellglow.ui.multi_select("Checks", { "cpu", "disk" })
+
+fn shellglow.ui.checkbox
+Asks for yes or no with a checkbox.
+in prompt:string=the question; default?:boolean=ticked already
+out on?:boolean=the answer
+err
+eg local all = shellglow.ui.checkbox("Include snapshots")
+
+fn shellglow.ui.confirm
+Asks to confirm.
+in prompt:string=the question
+out yes?:boolean=the answer
+err
+eg if not shellglow.ui.confirm("Go on?") then return end
+
+fn shellglow.ui.file
+Asks for a file to read. Choosing it allows the script to read it, if it has files.local.read.
+in prompt:string=the question
+out path?:string=the file
+err
+eg local path = shellglow.ui.file("Host list")
+
+fn shellglow.ui.save_file
+Asks where to save. Choosing it allows the script to write it, if it has files.local.write.
+in prompt:string=the question; suggested?:string=a file name
+out path?:string=the file
+err
+eg local path = shellglow.ui.save_file("Save as", "report.txt")
+
+fn shellglow.ui.directory
+Asks for a folder. Choosing it allows the script to use it, for what it may already do.
+in prompt:string=the question
+out path?:string=the folder
+err
+eg local folder = shellglow.ui.directory("Output folder")
+
+fn shellglow.ui.notify
+Shows a notification.
+in message:string=what to say
+out done?:boolean=true
+err
+needs notifications.show
+eg shellglow.ui.notify("Finished")
+
+fn shellglow.ui.table
+Shows rows as a table.
+in rows:table[]=one table per row; options?:ReportOptions=title and column order
+out done?:boolean=true
+err
+eg shellglow.ui.table({ { host = "web01", up = true } })
+
+fn shellglow.ui.progress
+Shows progress. The same as `shellglow.progress`.
+in done:number=how much is done, or a fraction from 0 to 1 without a total; total?:number=out of how much; message?:string=what is happening
+eg shellglow.ui.progress(3, 10, "Checking web03")
+
+fn shellglow.progress
+Shows progress.
+in done:number=how much is done, or a fraction from 0 to 1 without a total; total?:number=out of how much; message?:string=what is happening
+eg shellglow.progress(0.5)
+
+fn shellglow.log.debug
+Writes a debug line to the execution's output.
+in message:any=what to say; fields?:table=details, where `host` names the host it is about
+eg shellglow.log.debug("raw", { value = 3 })
+
+fn shellglow.log.info
+Writes a line to the execution's output.
+in message:any=what to say; fields?:table=details, where `host` names the host it is about
+eg shellglow.log.info("checked", { host = host.name })
+
+fn shellglow.log.warn
+Writes a warning to the execution's output.
+in message:any=what to say; fields?:table=details, where `host` names the host it is about
+eg shellglow.log.warn("disk is filling up")
+
+fn shellglow.log.error
+Writes an error to the execution's output. The script goes on.
+in message:any=what to say; fields?:table=details, where `host` names the host it is about
+eg shellglow.log.error(err.message)
+
+fn shellglow.report.new
+Starts a report.
+in options?:ReportOptions=title and column order
+out report:Report=an empty report
+eg local report = shellglow.report.new({ title = "Uptime", columns = { "host", "uptime" } })
+
+fn Report:add
+Adds a row.
+in row:table<string, any>=column name to value
+out count:integer=rows so far
+eg report:add({ host = "web01", uptime = 12 })
+
+fn Report:columns
+Sets which columns are shown, and their order.
+in names:string[]=in order
+eg report:columns({ "host", "uptime" })
+
+fn Report:rows
+The rows so far.
+out rows:table[]=every row
+eg local rows = report:rows()
+
+fn Report:show
+Shows the report as a table.
+out done?:boolean=true
+err
+eg report:show()
+
+fn Report:export_csv
+Saves as CSV. Text a spreadsheet would run as a formula is made harmless.
+in path?:string=an absolute path (without one a save dialog asks)
+out path?:string=where it was saved
+err
+needs reports.export
+eg report:export_csv()
+
+fn Report:export_json
+Saves as JSON.
+in path?:string=an absolute path (without one a save dialog asks)
+out path?:string=where it was saved
+err
+needs reports.export
+eg report:export_json()
+
+fn Report:export_markdown
+Saves as a Markdown table.
+in path?:string=an absolute path (without one a save dialog asks)
+out path?:string=where it was saved
+err
+needs reports.export
+eg report:export_markdown()
+
+fn Report:export_html
+Saves as an HTML page without scripts.
+in path?:string=an absolute path (without one a save dialog asks)
+out path?:string=where it was saved
+err
+needs reports.export
+eg report:export_html()
+
+fn shellglow.parallel
+Runs a function for each item, several at a time. Items take turns while they wait for servers: no two run Lua at the same moment.
+in items:any[]=what to work on; options:ParallelOptions|nil=how; fn:fun(item: any): any=called once per item
+out results:any[]=what `fn` returned, in the order of the items (a failed item is `{ ok = false, index, error }`); summary:ParallelSummary=the counts
+eg local results, summary = shellglow.parallel(hosts, { concurrency = 5, timeout = 30 }, check)
+
+fn shellglow.json.encode
+Turns a value into JSON.
+in value:any=what to write; options?:JsonOptions=how
+out text:string=JSON
+eg local text = shellglow.json.encode({ a = 1 })
+
+fn shellglow.json.decode
+Reads JSON.
+in text:string=JSON
+out value?:any=the value
+err
+eg local value, err = shellglow.json.decode(out.stdout)
+
+fn shellglow.csv.parse
+Reads CSV.
+in text:string=CSV; options?:CsvOptions=how
+out rows?:table[]=by column name, or by number without a header
+err
+eg local rows = shellglow.csv.parse(text)
+
+fn shellglow.csv.encode
+Writes CSV, with formulas made harmless.
+in rows:table[]=one table per row, whose keys are the column names (a row from `csv.parse` with `header = false` has numbers for keys: name its fields first); options?:ReportOptions=column order
+out text:string=CSV
+eg local text = shellglow.csv.encode(rows)
+
+fn shellglow.time.now
+The time now.
+out seconds:number=since 1970, with a fraction
+eg local t = shellglow.time.now()
+
+fn shellglow.time.unix
+The time now, in whole seconds.
+out seconds:integer=since 1970
+eg local t = shellglow.time.unix()
+
+fn shellglow.time.format
+Formats a time.
+in time?:number=seconds since 1970, now without it; format?:string=as `strftime`, with `%Y %y %m %d %e %H %I %M %S %p %j %a %A %b %B %F %T %X %x %c %z %Z %%`. Any other conversion is an error; options?:TimeOptions=in which zone
+out text:string=the formatted time
+eg local day = shellglow.time.format(nil, "%Y-%m-%d")
+
+fn shellglow.time.iso
+Formats a time for machines.
+in time?:number=seconds since 1970, now without it
+out text:string=as RFC 3339, in UTC
+eg local stamp = shellglow.time.iso()
+
+fn shellglow.time.parse
+Reads a date and time.
+in text:string=RFC 3339, or `2026-01-31 12:00` in UTC
+out seconds?:integer=since 1970
+err
+eg local t = shellglow.time.parse("2026-01-31T12:00:00Z")
+
+fn shellglow.str.split
+Splits text at a plain separator.
+in text:string=the text; separator?:string=`,` without it
+out parts:string[]=the parts
+eg local parts = shellglow.str.split("a,b")
+
+fn shellglow.str.trim
+Removes space from both ends.
+in text:string=the text
+out trimmed:string=without space around it
+eg local name = shellglow.str.trim(" a ")
+
+fn shellglow.str.ltrim
+Removes space from the start.
+in text:string=the text
+out trimmed:string=without space before it
+eg local name = shellglow.str.ltrim(" a")
+
+fn shellglow.str.rtrim
+Removes space from the end.
+in text:string=the text
+out trimmed:string=without space after it
+eg local name = shellglow.str.rtrim("a ")
+
+fn shellglow.str.starts_with
+Whether text starts with a prefix.
+in text:string=the text; prefix:string=what to look for
+out yes:boolean=whether it does
+eg local web = shellglow.str.starts_with(host.name, "web")
+
+fn shellglow.str.ends_with
+Whether text ends with a suffix.
+in text:string=the text; suffix:string=what to look for
+out yes:boolean=whether it does
+eg local lua = shellglow.str.ends_with("a.lua", ".lua")
+
+fn shellglow.str.contains
+Whether text holds a part, as plain text.
+in text:string=the text; part:string=what to look for
+out yes:boolean=whether it does
+eg local dotted = shellglow.str.contains("a.b", ".")
+
+fn shellglow.str.lines
+Splits text into lines.
+in text:string=the text
+out lines:string[]=without line ends
+eg for _, line in ipairs(shellglow.str.lines(out.stdout)) do print(line) end
+
+fn shellglow.str.pad
+Fills text with spaces to a width.
+in text:string=the text; width:integer=in characters; right?:boolean=fill after the text (true)
+out padded:string=the filled text
+eg local cell = shellglow.str.pad("a", 10)
+
+fn shellglow.re.is_match
+Whether a regular expression matches. Runs in linear time.
+in pattern:string=a regular expression; text:string=the text
+out yes:boolean=whether it matches
+eg local web = shellglow.re.is_match("^web\\d+$", host.name)
+
+fn shellglow.re.find
+The first match and where it is.
+in pattern:string=a regular expression; text:string=the text
+out match?:RegexMatch=nil without a match
+eg local m = shellglow.re.find("\\d+", "web01")
+
+fn shellglow.re.find_all
+Every match.
+in pattern:string=a regular expression; text:string=the text; limit?:integer=at most this many
+out matches:string[]=the text of each match
+eg local numbers = shellglow.re.find_all("\\d+", "1 2 3")
+
+fn shellglow.re.captures
+The groups of the first match.
+in pattern:string=a regular expression; text:string=the text
+out groups?:table=by number and by name, with all of it in `match` (nil without a match)
+eg local c = shellglow.re.captures("(?<major>\\d+)\\.(\\d+)", "5.4")
+
+fn shellglow.re.replace
+Replaces matches.
+in pattern:string=a regular expression; text:string=the text; with:string=the new text, where `$1` and `$name` are groups; limit?:integer=at most this many
+out replaced:string=the new text
+eg local one = shellglow.re.replace("\\s+", "a  b", " ")
+
+fn shellglow.re.split
+Splits text at each match.
+in pattern:string=a regular expression; text:string=the text
+out parts:string[]=the parts
+eg local words = shellglow.re.split("\\s+", line)
+
+fn shellglow.base64.encode
+Writes Base64.
+in data:string=any bytes
+out text:string=Base64
+eg local text = shellglow.base64.encode("hi")
+
+fn shellglow.base64.decode
+Reads Base64.
+in text:string=Base64
+out data?:string=the bytes
+err
+eg local data = shellglow.base64.decode("aGk=")
+
+fn shellglow.uuid
+A new random UUID.
+out id:string=version 4
+eg local id = shellglow.uuid()
+
+fn shellglow.hash.sha256
+SHA-256.
+in data:string=any bytes
+out hex:string=lowercase hex
+eg local sum = shellglow.hash.sha256(text)
+
+fn shellglow.hash.sha512
+SHA-512.
+in data:string=any bytes
+out hex:string=lowercase hex
+eg local sum = shellglow.hash.sha512(text)
+
+fn shellglow.sleep
+Waits. Cancelling ends it at once.
+in seconds:number=at most 60 at once
+eg shellglow.sleep(1)
+
+fn shellglow.timer
+Starts a timer.
+out timer:Timer=running
+eg local t = shellglow.timer()
+
+fn Timer:elapsed
+Seconds since the timer started.
+out seconds:number=with a fraction
+eg print(t:elapsed())
+
+fn Timer:elapsed_ms
+Milliseconds since the timer started.
+out milliseconds:integer=in whole numbers
+eg print(t:elapsed_ms())
+
+fn shellglow.error
+Raises an error with a code. It never returns.
+in code:string=a stable code; message?:string=for people
+eg shellglow.error("not_ready", "the service isn't up")
+
+fn shellglow.errors.of
+Any caught error as a code and a message.
+in caught:any=what `pcall` gave
+out error:ScriptError=its code and message
+eg local ok, e = pcall(check); if not ok then print(shellglow.errors.of(e).code) end
+
+class ScriptError
+Why something failed.
+field code:string=stable, see the error codes; message:string=for people
+
+class Host
+A saved host. Never a login.
+field id:string=stable; name:string=as saved; address:string=name or IP; protocol:string=`ssh`, `telnet` and so on; groups:string[]=group names from the top down; group_ids:string[]=their ids; tags:string[]=its tags; os:string=as detected; favorite:boolean=marked as one; connected:boolean=a terminal to it is open
+
+class HostFilter
+What `shellglow.hosts.find` looks for.
+field name?:string=part of the name or address; group?:string=a group's name or id, groups inside it included; tags?:string[]=all of them; protocol?:string=`ssh` and so on; state?:string=`connected` or `disconnected`; favorite?:boolean=only these; selected?:boolean=only hosts chosen for this run
+
+class Group
+A host group.
+field id:string=stable; name:string=as saved; path:string=with its parents; parent?:string=the parent's id
+
+class ConnectOptions
+How to connect.
+field timeout?:number=seconds (30); reuse?:boolean=use a connection that is open already (false)
+
+class ExecuteOptions
+Limits of a command.
+field timeout?:number=seconds (60)
+
+class Session
+A session the script opened.
+field id:integer=its number in this run; host:Host=where it goes
+
+class CommandResult
+What a command did.
+field stdout:string=what it printed; stderr:string=its errors; exit_code?:integer=0 is success; duration_ms:integer=how long it took; truncated:boolean=it printed more than is kept
+
+class Files
+Files on a host.
+
+class FileEntry
+A file or folder.
+field name:string=without the folder; path:string=absolute; kind:string=`file`, `folder` or `link`; size:integer=bytes; modified?:integer=seconds since 1970; mode?:integer=Unix permissions
+
+class ReadOptions
+Limits of a read.
+field max?:integer=bytes (a larger file is refused)
+
+class WriteOptions
+How to write.
+field overwrite?:boolean=replace an existing file (false)
+
+class Transfer
+What was copied.
+field bytes:integer=its size; sha256:string=of the content
+
+class TerminalInfo
+An open terminal chosen for this run.
+field id:string=for `shellglow.terminal.attach`; title:string=of its tab; host?:string=its host's id; protocol:string=`ssh` and so on
+
+class Terminal
+A terminal the script controls.
+field id:string=as in the list
+
+class TerminalReadOptions
+How much to read.
+field lines?:integer=the last lines (50)
+
+class WaitOptions
+How long to wait.
+field timeout?:number=seconds (30)
+
+class TerminalMatch
+What a wait found.
+field text:string=what matched; screen:string=what the terminal showed
+
+class NumberOptions
+The range of a number.
+field min?:number=the least; max?:number=the most
+
+class ReportOptions
+How a report looks.
+field title?:string=shown above it; columns?:string[]=in order
+
+class Report
+Rows with named columns.
+field title:string=shown above it; count:integer=rows so far
+
+class ParallelOptions
+How `shellglow.parallel` works.
+field concurrency?:integer=at once (5, up to the limit); timeout?:number=seconds per item; overall_timeout?:number=seconds for all; stop_on_error?:boolean=stop at the first error; sequential?:boolean=one after another
+
+class ParallelSummary
+How the items ended.
+field total:integer=all of them; completed:integer=returned; failed:integer=raised an error; timed_out:integer=took too long; cancelled:integer=didn't get to the end; overall_timed_out:boolean=all of it took too long
+
+class JsonOptions
+How JSON is written.
+field pretty?:boolean=with line breaks (false)
+
+class CsvOptions
+How CSV is read.
+field header?:boolean=the first row names the columns (true); separator?:string=one character (a comma)
+
+class TimeOptions
+How a time is shown.
+field utc?:boolean=in UTC, not local time (false)
+
+class RegexMatch
+A match.
+field start:integer=first byte, from 1; stop:integer=last byte; text:string=what matched
+
+class Timer
+A running timer.
+
+class ScriptInfo
+The running script.
+field id:string=in the library; name:string=its name; version:string=its version; execution_id:string=this run
+
+list values
+field api_version:integer=the API version; version:string=the engine's version; script:ScriptInfo=the running script; params:table<string, any>=the parameters' values; interactive:boolean=whether someone is there to answer questions
+
+list metadata
+field id?:text=stable, for imports to find the same script; name:text=shown in lists; description?:text=may be repeated; author?:text=who wrote it; version?:version=like `1.0.0`; shellglow?:version=the oldest Shellglow it runs on; api?:integer=the API version it was written for; permission?:list=what it needs; optional_permission?:list=what it can do without; protocol?:list=the only protocols it works with; tag?:list=for searching; parameter?:parameter=`name type default key=value`; example?:text=how to use it; readonly?:flag=it changes nothing on servers (information only)
+
+list error_codes
+field permission.denied; policy.denied; limit.memory; limit.instructions; limit.output; limit.targets; limit.nesting; limit.files; limit.calls; too_large; cancelled; timed_out; timeout; not_found; invalid_argument; connection.failed; command.failed; file.exists; file.failed; interaction.unavailable; interaction.cancelled; vault.locked; terminal.secret_input; unsupported; syntax; runtime; script.invalid; script.signature; approval.required; internal

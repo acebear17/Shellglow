@@ -969,6 +969,28 @@ impl Core {
             None => self.ssh_apart(host).await,
         }
     }
+    /// A connection to the host that is open already, a terminal's or one shared in the background. Never makes one.
+    pub fn ssh_ready(&self, host: &str) -> Option<Ssh> {
+        let h = self.host(host)?;
+        let good = |c: &Ssh| !c.is_closed() && self.fits(c, &h);
+        let sessions = self.sessions();
+        let live = sessions.iter().filter(|s| s.host.as_deref() == Some(host));
+        let open = live.filter_map(|s| lock(&s.ssh).clone()).find(good);
+        open.or_else(|| lock(&self.shared).get(host).filter(|c| good(c)).cloned())
+    }
+    /// A connection only the caller has, and closes. Not `attended`: nobody is there, so a server whose key isn't
+    /// known or a sign-in that needs an answer fails instead of asking.
+    pub async fn ssh_own(&self, host: &str, attended: bool) -> Result<Ssh> {
+        let h = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?;
+        let t = forward_target(self.target(&h, 0).await?);
+        if attended {
+            return self.connect_ssh(&t, "", CONNECT_TIMEOUT).await;
+        }
+        let env = Env { prompter: Arc::new(Nobody), ..self.env("") };
+        tokio::time::timeout(CONNECT_TIMEOUT, ssh::connect(&t, &env))
+            .await
+            .map_err(|_| Error::Connect(format!("{} took too long", t.host)))?
+    }
     /// The same, but never the connection a terminal is using.
     pub async fn ssh_apart(&self, host: &str) -> Result<Ssh> {
         let h = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?;
@@ -1693,6 +1715,15 @@ impl Drop for Forget {
             core.tell(Event::Ask(self.1));
         }
     }
+}
+
+/// Answers every question with "cancel": nobody is there.
+struct Nobody;
+impl Prompter for Nobody {
+    fn ask(&self, _: Question) -> BoxFuture<'_, Answer> {
+        Box::pin(async { Answer::Cancel })
+    }
+    fn log(&self, _: String) {}
 }
 
 struct Asker {
