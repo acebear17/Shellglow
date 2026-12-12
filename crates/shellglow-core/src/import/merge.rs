@@ -6,6 +6,7 @@ use crate::export::{Bundle, Lookup};
 use crate::model::{
     Forward, Group, Host, Id, Identity, Key, KnownHost, Macro, MacroStep, Options, Protocol, Snippet, new_id,
 };
+use crate::openssh::{directives, lexer};
 use std::collections::{HashMap, HashSet, VecDeque};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -560,6 +561,25 @@ fn same_settings(a: &Options, b: &Options) -> bool {
     plain(a) == plain(b)
 }
 
+/// The directives kept for a host, one a line, and after them those of `new` it lacks. Of a directive that has one
+/// value the one that was there stays, as a file never changes what a host has; one that adds up gets the lines
+/// that aren't there yet.
+fn with_new_lines(had: &str, new: &str) -> String {
+    let key = |line: &str| lexer::split(line).ok().flatten().map(|l| directives::key_of(&l.key));
+    let adds_up = |key: &str| {
+        directives::lookup(key).is_some_and(|d| d.multiplicity == directives::Multiplicity::Accumulate)
+    };
+    let there: HashSet<String> = had.lines().filter_map(key).collect();
+    let mut lines: Vec<&str> = had.lines().collect();
+    for line in new.lines() {
+        let lacks = key(line).is_some_and(|k| adds_up(&k) || !there.contains(&k));
+        if lacks && !lines.contains(&line) {
+            lines.push(line);
+        }
+    }
+    lines.join("\n")
+}
+
 /// Give a host what it lacks. Returns true when something changed.
 fn fill(target: &mut Host, host: Host) -> bool {
     let before = target.clone();
@@ -580,8 +600,11 @@ fn fill(target: &mut Host, host: Host) -> bool {
     }
     // Settings kept only to be written back: nothing here uses them.
     for key in [super::ssh_config::PRESERVED, super::ssh_config::INACTIVE] {
-        if let Some(kept) = host.extra.get(key).filter(|_| !target.extra.contains_key(key)) {
-            target.extra.insert(key.to_string(), kept.clone());
+        let Some(new) = host.extra.get(key) else { continue };
+        let had = target.extra.get(key).map(String::as_str).unwrap_or_default();
+        let kept = with_new_lines(had, new);
+        if kept != had {
+            target.extra.insert(key.to_string(), kept);
         }
     }
     let (t, h) = (&mut target.options, host.options);

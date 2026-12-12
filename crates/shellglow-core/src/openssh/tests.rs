@@ -973,6 +973,16 @@ fn accounts_are_read_from_the_system_list() {
 }
 
 #[test]
+fn a_stray_user_variable_is_not_the_account_on_windows() {
+    let env = |list: &[(&str, &str)]| list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+    let both = env(&[("USER", "git"), ("USERNAME", "ana")]);
+    assert_eq!(named_in(&both, true).as_deref(), Some("ana"));
+    assert_eq!(named_in(&both, false).as_deref(), Some("git"));
+    assert_eq!(named_in(&env(&[("USER", "ana"), ("USERNAME", "")]), true).as_deref(), Some("ana"));
+    assert_eq!(named_in(&env(&[]), true), None);
+}
+
+#[test]
 fn a_jump_host_is_resolved_for_the_user_and_port_it_is_given() {
     let text = "Host web\n ProxyJump ops@edge:2222\nHost edge\n User gate\n\
                 Match host edge user ops\n IdentityFile /ops-key\n";
