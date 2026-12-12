@@ -47,6 +47,8 @@ As transferências aparecem numa lista por baixo dos dois lados, cada uma com um
 - **Tentar de novo** recomeça uma que falhou.
 - **Parar ou limpar** para uma transferência, ou tira da lista uma que terminou.
 
+As transferências por terminar ficam na lista quando fecha o Shellglow. Da próxima vez que o abrir, estão em pausa: clique em **Retomar** para continuar. Antes de completar um ficheiro copiado a meio, o Shellglow verifica se o ficheiro e o servidor ainda são os mesmos. Se não forem, pergunta: **Substituir** copia o ficheiro de novo desde o início, **Ignorar** deixa-o de fora.
+
 Quando já existe um ficheiro com o mesmo nome, o Shellglow pergunta: **Substituir**, **Ignorar** ou **Substituir tudo**.
 
 Ainda não é possível arrastar ficheiros do Shellglow para o seu ambiente de trabalho: use antes **Copiar** para este computador.
