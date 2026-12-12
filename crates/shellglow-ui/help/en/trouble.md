@@ -184,7 +184,10 @@ Inside it:
 - **shellglow.db** (a profile from before the program was renamed keeps **shellyard.db**): your hosts, groups, snippets, settings, history and known server keys.
 - **logs**: session logs, and terminal logs unless you chose another **Terminal log folder**.
 - **crashes**: crash reports.
-- **audit.jsonl**: the record of what AI programs did (see [The AI record](#ai-record)).
+- **audit.jsonl**: the record of what AI programs did (see [The AI record](#ai-record)). It is never shortened or deleted by itself; to start a new one, close Shellglow and delete the file.
+- **transfers**: the transfer queue, and finished transfers for as long as Settings say. **transfer-audit.jsonl** beside it is only there if you or your organisation turned the transfer record on.
+- **editing**: copies of files from servers while you edit them.
+- **assets**: your organisation's pictures and host list, if it has any.
 
 Passwords and keys are never stored there in plain text. They are in the encrypted vault file, **vault.sgv**, which is always in your own account's folder: **%APPDATA%\Shellglow** on Windows, **~/.local/share/shellglow** on Linux (or the shellglow folder in **$XDG_DATA_HOME**; one outside your home folder is ignored). A portable copy doesn't carry the vault.
 

@@ -250,6 +250,7 @@ Then one switch per server, all off by default. A server can only be started whi
 ## History {#settings-history}
 
 - **Keep connection and command history**: keeps a local history of your connections and of the commands you type, which Shellglow uses to suggest them again. On by default. The history never leaves this computer.
+- **Clear history**: choose **Clear** to forget the sessions you opened and the commands you typed.
 
 @index: history; command history; connection history
 

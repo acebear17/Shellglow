@@ -250,6 +250,7 @@ Depois há um interruptor por servidor, todos desligados por predefinição. Um 
 ## Histórico {#settings-history}
 
 - **Guardar o histórico de ligações e comandos**: guarda um histórico local das suas ligações e dos comandos que escreve, que o Shellglow usa para os voltar a sugerir. Ligado por predefinição. O histórico nunca sai deste computador.
+- **Limpar histórico**: escolha **Limpar** para esquecer as sessões que abriu e os comandos que escreveu.
 
 @index: histórico; histórico de comandos; histórico de ligações
 

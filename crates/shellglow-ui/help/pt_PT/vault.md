@@ -68,6 +68,7 @@ Quando o Shellglow está bloqueado, todas as janelas ficam tapadas pelo ecrã de
 
 - O Shellglow bloqueia-se sozinho ao fim de um tempo sem uso: **Bloquear o cofre ao fim de (minutos)** em **Definições**, **Cofre** (15 de início, ou **Nunca**). Só conta o que o utilizador faz: as ligações que leem uma palavra-passe não o mantêm aberto.
 - Para bloquear já, escolha **Bloquear** em **Ir para ou executar…** (**Ctrl+K**), ou **Bloquear** no menu da área de notificação no Windows.
+- Bloquear o computador não bloqueia o Shellglow: o tempo do próprio Shellglow continua a contar. Para bloquear os dois, bloqueie primeiro o Shellglow ou escolha um tempo mais curto.
 
 Bloquear apaga da memória o cofre aberto e as palavras-passe lidas dos gestores de palavras-passe.
 

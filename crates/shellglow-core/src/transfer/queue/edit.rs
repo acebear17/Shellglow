@@ -6,9 +6,10 @@ use crate::fs::FileSystem;
 use crate::model::new_id;
 use crate::tools::Cancel;
 use crate::{Error, Result};
+use std::io::{Read as _, Seek as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, Instant, SystemTime};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -26,6 +27,94 @@ type Stamp = (Option<SystemTime>, u64);
 /// How much more than its size a file may turn out to hold while it is fetched for editing.
 const GROWTH: u64 = 4 * CHUNK as u64;
 
+/// What the private folders are called, and the note kept beside each.
+const FOLDER: &str = "shellglow-edit-";
+const NOTE: &str = ".state";
+/// In the note while the file is still being fetched: nobody can have changed it yet.
+const FETCHING: &str = "fetching";
+
+/// The note beside a private folder: what the local file looked like when it last matched the server. It stays
+/// locked while the file is edited, so that after a crash [`clear_left_edits`] can tell a copy nobody needs from
+/// one that is in use or holds a save the server never got.
+struct Note {
+    path: PathBuf,
+    file: std::fs::File,
+}
+
+impl Note {
+    fn new(folder: &Path) -> std::io::Result<Self> {
+        let path = beside(folder);
+        let file = std::fs::OpenOptions::new().read(true).write(true).create_new(true).open(&path)?;
+        let mut note = Self { path, file };
+        // Where a disk can't lock files, nothing is ever cleared there either.
+        let _ = note.file.lock();
+        note.write(FETCHING)?;
+        Ok(note)
+    }
+    fn write(&mut self, text: &str) -> std::io::Result<()> {
+        self.file.rewind()?;
+        self.file.set_len(0)?;
+        self.file.write_all(text.as_bytes())?;
+        self.file.sync_data()
+    }
+    /// The local file and the server's are the same now.
+    fn synced(&mut self, stamp: Stamp) -> std::io::Result<()> {
+        self.write(&stamp_text(stamp).unwrap_or_default())
+    }
+}
+
+fn beside(folder: &Path) -> PathBuf {
+    let mut name = folder.as_os_str().to_owned();
+    name.push(NOTE);
+    name.into()
+}
+
+/// `None` when there is no date to compare: such a file is never taken for an unchanged one.
+fn stamp_text((modified, len): Stamp) -> Option<String> {
+    let since = modified?.duration_since(UNIX_EPOCH).ok()?;
+    Some(format!("{len} {}", since.as_nanos()))
+}
+
+/// Removes the copies of remote files an earlier Shellglow left in `temp` because it ended without closing them.
+/// One that is being edited now, that holds a save the server never got, or that can't be judged is kept.
+pub fn clear_left_edits(temp: &Path) {
+    let Ok(all) = std::fs::read_dir(temp) else { return };
+    for entry in all.flatten() {
+        let name = entry.file_name();
+        let Some(name) = name.to_str() else { continue };
+        if let Some(folder) = name.strip_suffix(NOTE).filter(|n| n.starts_with(FOLDER)) {
+            let _ = clear_left_edit(&temp.join(folder), &entry.path());
+        }
+    }
+}
+
+fn clear_left_edit(folder: &Path, note: &Path) -> std::io::Result<()> {
+    let mut file = std::fs::OpenOptions::new().read(true).write(true).open(note)?;
+    if file.try_lock().is_err() {
+        return Ok(());
+    }
+    let mut text = String::new();
+    (&mut file).take(256).read_to_string(&mut text)?;
+    if folder.is_dir() {
+        if text != FETCHING && !only_unchanged(folder, &text)? {
+            return Ok(());
+        }
+        std::fs::remove_dir_all(folder)?;
+    }
+    std::fs::remove_file(note)
+}
+
+/// Whether the folder holds the one file as it was when it last matched the server. Anything beside it may be an
+/// editor's own copy of changes that were never saved.
+fn only_unchanged(folder: &Path, synced: &str) -> std::io::Result<bool> {
+    let mut files = std::fs::read_dir(folder)?;
+    let Some(first) = files.next() else { return Ok(true) };
+    let m = first?.metadata()?;
+    Ok(files.next().is_none()
+        && m.is_file()
+        && stamp_text((m.modified().ok(), m.len())).is_some_and(|now| now == synced))
+}
+
 /// One file being edited. Its private folder is removed when the session ends, unless a save in it
 /// was never uploaded.
 pub struct EditSession {
@@ -33,6 +122,7 @@ pub struct EditSession {
     remote: String,
     folder: PathBuf,
     file: PathBuf,
+    note: Note,
     /// The local file as last downloaded or uploaded.
     synced: Stamp,
     /// The local file at the last look.
@@ -59,13 +149,18 @@ impl EditSession {
         }
         // On Windows `COM1` or `nul.txt` would open a device, whatever folder it is in.
         let safe = if crate::servers::is_device_name(safe) { format!("_{safe}") } else { safe.to_string() };
-        let folder = temp.join(format!("shellglow-edit-{}", new_id()));
-        private_folder(&folder).await?;
+        let folder = temp.join(format!("{FOLDER}{}", new_id()));
+        let note = Note::new(&folder)?;
+        if let Err(e) = private_folder(&folder).await {
+            let _ = std::fs::remove_file(&note.path);
+            return Err(e);
+        }
         let mut session = Self {
             fs,
             remote: remote.into(),
             file: folder.join(safe),
             folder,
+            note,
             synced: (None, 0),
             seen: (None, 0),
             server: None,
@@ -73,8 +168,7 @@ impl EditSession {
             cleaned: false,
         };
         if let Err(e) = session.download(cancel).await {
-            let _ = tokio::fs::remove_dir_all(&session.folder).await;
-            session.cleaned = true;
+            session.tidy().await;
             return Err(e);
         }
         Ok(session)
@@ -116,7 +210,17 @@ impl EditSession {
         self.server = Some(server);
         self.synced = self.look().await.unwrap_or((None, 0));
         self.seen = self.synced;
+        // Not written, the note would still say that nobody can have changed the file.
+        self.note.synced(self.synced)?;
         Ok(())
+    }
+
+    /// Removes the private folder and its note.
+    async fn tidy(&mut self) {
+        if tokio::fs::remove_dir_all(&self.folder).await.is_ok() {
+            let _ = tokio::fs::remove_file(&self.note.path).await;
+        }
+        self.cleaned = true;
     }
 
     /// `None` while an editor has the file replaced half-way.
@@ -187,6 +291,8 @@ impl EditSession {
         self.fs.may_modify()?;
         self.fs.finish(&self.remote).await?;
         self.synced = stamp;
+        // Left as it was, the file only looks changed, and is kept.
+        let _ = self.note.synced(stamp);
         self.reported = None;
         self.server = self.on_server().await.ok();
         Ok(())
@@ -226,16 +332,15 @@ impl EditSession {
             }
         }
         if self.look().await.is_none_or(|s| s == self.synced) {
-            let _ = tokio::fs::remove_dir_all(&self.folder).await;
-            self.cleaned = true;
+            self.tidy().await;
         }
     }
 }
 
 impl Drop for EditSession {
     fn drop(&mut self) {
-        if !self.cleaned && !self.has_unsent_changes() {
-            let _ = std::fs::remove_dir_all(&self.folder);
+        if !self.cleaned && !self.has_unsent_changes() && std::fs::remove_dir_all(&self.folder).is_ok() {
+            let _ = std::fs::remove_file(&self.note.path);
         }
     }
 }
@@ -246,7 +351,7 @@ async fn private_folder(path: &Path) -> Result<()> {
 }
 #[cfg(not(unix))]
 async fn private_folder(path: &Path) -> Result<()> {
-    // The person's temp folder is already private to them on Windows.
+    // The profile is already private to the person on Windows.
     Ok(tokio::fs::create_dir(path).await?)
 }
 

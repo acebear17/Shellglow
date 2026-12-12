@@ -404,6 +404,7 @@ export component HostSheet inherits Rectangle {
                         Choice { label: @tr("Sign-in"); options: Api.identity-names; index <=> Api.form.identity; }
                     }
                     if root.p == 8 : Choice { label: @tr("Encryption"); options: [@tr("Required"), @tr("From the start"), @tr("None: nothing is hidden")]; index <=> root.ftp-security; picked(i) => { Api.form.extra-a = i == 1 ? "implicit" : i == 2 ? "plain" : "explicit"; } }
+                    if root.p == 9 && !Api.form.is-group && Api.s3-plain(Api.form.address) : Label { wrap: word-wrap; text: @tr("http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."); font-size: Theme.t-small; color: Theme.warn; }
                     if root.p == 9 : HorizontalLayout {
                         spacing: Theme.s2;
                         Field { label: @tr("Region"); text <=> Api.form.extra-a; placeholder: "us-east-1"; accepted => { Api.save-form(); } }

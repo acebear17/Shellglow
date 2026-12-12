@@ -700,3 +700,85 @@ async fn names_shaped_like_unfinished_files_are_not_copied() {
     assert!(results.iter().any(|r| said(&r.outcome)), "{results:?}");
     assert_eq!(results.iter().filter(|r| r.outcome == Outcome::Copied).count(), 1);
 }
+
+/// As a crash leaves them: the note is there, nothing holds it, and nothing was tidied.
+fn left_behind(edit: EditSession, dir: &TempDir) -> std::path::PathBuf {
+    let copy = dir.0.join("as-left");
+    let (folder, note) = {
+        let folder = edit.local_path().parent().unwrap().to_path_buf();
+        let mut note = folder.clone().into_os_string();
+        note.push(".state");
+        (folder, std::path::PathBuf::from(note))
+    };
+    let file = edit.local_path().to_path_buf();
+    let modified = std::fs::metadata(&file).unwrap().modified().unwrap();
+    std::fs::create_dir_all(&copy).unwrap();
+    std::fs::rename(&file, copy.join("file")).unwrap();
+    // The lock keeps others from reading the note on Windows, so it is moved out of the way first.
+    let kept = dir.0.join("note");
+    std::fs::rename(&note, &kept).unwrap();
+    drop(edit);
+    std::fs::create_dir_all(&folder).unwrap();
+    std::fs::rename(copy.join("file"), &file).unwrap();
+    assert_eq!(std::fs::metadata(&file).unwrap().modified().unwrap(), modified);
+    std::fs::rename(&kept, &note).unwrap();
+    std::fs::remove_dir(&copy).unwrap();
+    file
+}
+
+#[tokio::test]
+async fn copies_a_crash_left_are_cleared_but_never_unsent_work() {
+    let f = fixture(1);
+    f.a.put("/app.conf", b"one", 1);
+    let open = async |dir: &TempDir| {
+        EditSession::open(f.a.clone(), "/app.conf", &dir.0, &Cancel::new()).await.unwrap()
+    };
+    let count = |dir: &TempDir| std::fs::read_dir(&dir.0).unwrap().count();
+
+    // Nothing was changed: the copy goes, and its note with it.
+    let dir = TempDir::new();
+    let file = left_behind(open(&dir).await, &dir);
+    assert!(file.exists());
+    clear_left_edits(&dir.0);
+    assert_eq!(count(&dir), 0);
+
+    // A save the server never got stays, at this start and every later one.
+    let file = left_behind(open(&dir).await, &dir);
+    std::fs::write(&file, b"my own words").unwrap();
+    clear_left_edits(&dir.0);
+    clear_left_edits(&dir.0);
+    assert_eq!(std::fs::read(&file).unwrap(), b"my own words");
+
+    // So does what an editor kept beside the file.
+    let dir = TempDir::new();
+    let file = left_behind(open(&dir).await, &dir);
+    std::fs::write(file.with_file_name(".app.conf.swp"), b"not saved yet").unwrap();
+    clear_left_edits(&dir.0);
+    assert!(file.exists());
+
+    // One being edited now, by this Shellglow or another, isn't touched.
+    let dir = TempDir::new();
+    let edit = open(&dir).await;
+    clear_left_edits(&dir.0);
+    assert!(edit.local_path().exists());
+    drop(edit);
+    assert_eq!(count(&dir), 0, "closing it tidies up as before");
+
+    // Half a download was never opened by anybody. A folder without a note, or with a damaged one, can't be judged.
+    let left = |name: &str, note: Option<&str>| {
+        let folder = dir.0.join(name);
+        std::fs::create_dir_all(&folder).unwrap();
+        std::fs::write(folder.join("x"), b"part").unwrap();
+        if let Some(note) = note {
+            std::fs::write(dir.0.join(format!("{name}.state")), note).unwrap();
+        }
+        folder
+    };
+    let half = left("shellglow-edit-1", Some("fetching"));
+    let bare = left("shellglow-edit-2", None);
+    let damaged = left("shellglow-edit-3", Some(""));
+    let other = left("somebody-else", Some("fetching"));
+    clear_left_edits(&dir.0);
+    assert!(!half.exists());
+    assert!(bare.exists() && damaged.exists() && other.exists());
+}

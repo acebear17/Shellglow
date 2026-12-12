@@ -7886,3 +7886,23 @@ msgstr "Zlib"
 msgctxt "SettingWords"
 msgid "Raw"
 msgstr "Raw"
+
+msgctxt "Words"
+msgid "Clear history"
+msgstr "Verlauf löschen"
+
+msgctxt "Words"
+msgid "Forget the sessions you opened and the commands you typed."
+msgstr "Vergisst die Sitzungen, die Sie geöffnet haben, und die Befehle, die Sie getippt haben."
+
+msgctxt "Words"
+msgid "Clear"
+msgstr "Löschen"
+
+msgctxt "Words"
+msgid "History cleared"
+msgstr "Verlauf gelöscht"
+
+msgctxt "HostSheet"
+msgid "http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."
+msgstr "http:// ist nicht verschlüsselt: Jeder im Netzwerk kann die Dateien und ihre Namen lesen. Verwenden Sie https://, wo der Server es anbietet."

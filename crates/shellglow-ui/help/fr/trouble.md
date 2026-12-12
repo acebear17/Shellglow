@@ -184,7 +184,10 @@ Une copie portable utilise un dossier nommé **Shellglow-Data** à côté du pro
 - **shellglow.db** (un profil antérieur au changement de nom du programme conserve **shellyard.db**) : vos hôtes, groupes, extraits, paramètres, historique et clés des serveurs connus.
 - **logs** : les journaux de session, et les journaux de terminal sauf si vous avez choisi un autre **Dossier des journaux de terminal**.
 - **crashes** : les rapports de plantage.
-- **audit.jsonl** : le registre de ce qu'ont fait les programmes d'IA (voir [Le registre de l'IA](#ai-record)).
+- **audit.jsonl** : le registre de ce qu'ont fait les programmes d'IA (voir [Le registre de l'IA](#ai-record)). Il n'est jamais raccourci ni supprimé de lui-même ; pour en commencer un nouveau, fermez Shellglow et supprimez le fichier.
+- **transfers** : la file des transferts, et les transferts terminés aussi longtemps que les paramètres le prévoient. **transfer-audit.jsonl**, à côté, n'existe que si vous ou votre organisation avez activé le registre des transferts.
+- **editing** : les copies des fichiers de serveurs pendant que vous les modifiez.
+- **assets** : les images et la liste d'hôtes de votre organisation, si elle en a.
 
 Les mots de passe et les clés n'y sont jamais stockés en clair. Ils se trouvent dans le fichier chiffré du coffre, **vault.sgv**, qui est toujours dans le dossier de votre propre compte : **%APPDATA%\Shellglow** sous Windows, **~/.local/share/shellglow** sous Linux (ou le dossier shellglow dans **$XDG_DATA_HOME** ; un dossier situé hors de votre dossier personnel est ignoré). Une copie portable n'emporte pas le coffre.
 

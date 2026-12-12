@@ -57,7 +57,7 @@ A lista **Tipo** no editor do servidor oferece estes tipos de ligação. Os camp
 - Porta série: um dispositivo numa porta COM ou num adaptador USB, com **Porta série**, **Velocidade**, **Bits de dados**, **Paridade**, **Bits de paragem** e **Controlo de fluxo**. Deixe a porta em **Escolher ao iniciar** para a escolher de cada vez.
 - Linha de comandos local: um terminal neste computador. **Programa** é a linha de comandos a executar (vazio para a **Linha de comandos predefinida**).
 - **WSL**: uma distribuição Linux instalada no Windows, escolhida em **Distribuição**.
-- **SFTP**, **FTP** e **S3**: armazenamento de ficheiros, aberto na página [Ficheiros](#files). O FTP tem uma escolha de **Encriptação**; o S3 tem **Chave de acesso**, **Chave secreta**, **Região** e **Contentor**.
+- **SFTP**, **FTP** e **S3**: armazenamento de ficheiros, aberto na página [Ficheiros](#files). O FTP tem uma escolha de **Encriptação**; o S3 tem **Chave de acesso**, **Chave secreta**, **Região** e **Contentor**. Um servidor cujo endereço começa por http:// não é encriptado.
 - **VNC** e **RDP**: o ecrã de outro computador, num separador ou num painel ao lado dos seus terminais. Veja [Ambientes de trabalho remotos](#hosts-desktops).
 - **XDMCP**: um ambiente de trabalho X remoto, aberto com um servidor X instalado no seu computador.
 - Página Web, e ficheiro, pasta ou ligação: abertos com o seu navegador ou com o programa que o sistema usa.
@@ -87,7 +87,7 @@ A barra por cima da imagem indica como a ligação está protegida e contém as 
 
 Da primeira vez que se liga a um servidor RDP cujo certificado o seu computador ainda não reconhece como fidedigno, o Shellglow mostra a impressão digital do certificado e pergunta antes de iniciar sessão. Se esse certificado mudar mais tarde, o Shellglow avisa antes de enviar o que quer que seja, tal como faz com uma chave SSH que mudou. Aceite-o apenas se souber por que mudou.
 
-Uma ligação VNC está **Encriptado**, **Através de um túnel SSH** ou **Não encriptado**, e a barra indica sempre qual. Antes de mostrar um ecrã não encriptado, o Shellglow pergunta. Para o proteger, dê ao servidor um servidor intermédio (veja [Servidores intermédios e proxies](#hosts-jump)).
+Uma ligação VNC está **Encriptado**, **Através de um túnel SSH** ou **Não encriptado**, e a barra indica sempre qual. Antes de mostrar um ecrã não encriptado, o Shellglow pergunta. Nessa altura já iniciou sessão: se o servidor pedir uma palavra-passe, alguém na rede poderia descobri-la. Não use essa palavra-passe em mais lado nenhum. Para o proteger, dê ao servidor um servidor intermédio (veja [Servidores intermédios e proxies](#hosts-jump)).
 
 Quando o Shellglow se bloqueia, os ambientes de trabalho remotos continuam ligados, mas nada deles é mostrado, e nada lhes é enviado, até o utilizador voltar.
 
@@ -233,7 +233,7 @@ A escolha de ordenação oferece também **Por última utilização** e **Por en
 
 No fundo da página **Servidores**, **Histórico** mostra as sessões que abriu recentemente, incluindo ligações rápidas que nunca guardou. Clique numa para a abrir de novo.
 
-Clique com o botão direito numa entrada para ver **Ligar** e **Remover do histórico**. **Limpar histórico** esvazia a lista toda.
+Clique com o botão direito numa entrada para ver **Ligar** e **Remover do histórico**. **Limpar histórico** esvazia a lista toda e esquece também os comandos que escreveu.
 
 #### Guardar uma ligação rápida
 
@@ -241,7 +241,7 @@ Uma ligação rápida pode ser guardada como servidor enquanto está aberta: cli
 
 #### Comandos que escreveu
 
-O Shellglow também se lembra dos comandos que escreve, para os poder sugerir: num terminal, prima **Ctrl+Espaço** para ver uma lista, depois use as setas e **Enter**. As palavras-passe e outros segredos nunca ficam neste histórico.
+O Shellglow também se lembra dos comandos que escreve, para os poder sugerir: num terminal, prima **Ctrl+Espaço** para ver uma lista, depois use as setas e **Enter**. As palavras-passe e outros segredos nunca ficam neste histórico. Guarda os 5000 comandos mais recentes; **Limpar histórico**, aqui ou em **Definições** › **Histórico**, esquece-os todos.
 
 A sua organização pode desligar o histórico. Nesse caso, a secção **Histórico** não aparece.
 

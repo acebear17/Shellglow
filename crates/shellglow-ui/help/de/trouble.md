@@ -184,7 +184,10 @@ Darin:
 - **shellglow.db** (ein Profil aus der Zeit vor der Umbenennung des Programms behält **shellyard.db**): Ihre Hosts, Gruppen, Snippets, Einstellungen, der Verlauf und die bekannten Serverschlüssel.
 - **logs**: Sitzungsprotokolle sowie Terminalprotokolle, sofern Sie keinen anderen **Ordner für Terminalprotokolle** gewählt haben.
 - **crashes**: Absturzberichte.
-- **audit.jsonl**: die Aufzeichnung dessen, was KI-Programme getan haben (siehe [Die Aufzeichnung](#ai-record)).
+- **audit.jsonl**: die Aufzeichnung dessen, was KI-Programme getan haben (siehe [Die Aufzeichnung](#ai-record)). Sie wird nie von selbst gekürzt oder gelöscht; um eine neue zu beginnen, schließen Sie Shellglow und löschen Sie die Datei.
+- **transfers**: die Übertragungswarteschlange und abgeschlossene Übertragungen, solange die Einstellungen es vorsehen. **transfer-audit.jsonl** daneben gibt es nur, wenn Sie oder Ihre Organisation die Aufzeichnung der Übertragungen eingeschaltet haben.
+- **editing**: Kopien von Dateien auf Servern, während Sie sie bearbeiten.
+- **assets**: Bilder und Hostliste Ihrer Organisation, falls es welche gibt.
 
 Passwörter und Schlüssel werden dort nie im Klartext gespeichert. Sie liegen in der verschlüsselten Tresordatei **vault.sgv**, die immer im Ordner Ihres eigenen Kontos liegt: **%APPDATA%\Shellglow** unter Windows, **~/.local/share/shellglow** unter Linux (oder der Ordner shellglow in **$XDG_DATA_HOME**; ein Ordner außerhalb Ihres Home-Verzeichnisses wird ignoriert). Eine portable Kopie nimmt den Tresor nicht mit.
 

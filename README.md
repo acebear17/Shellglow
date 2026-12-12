@@ -43,7 +43,24 @@ Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD; 
 | Arch and others | `Shellglow-<version>-<arch>.AppImage` | `chmod +x <file>`, then run it |
 
 The Windows installers are not code-signed, so SmartScreen may warn: choose **More info**, then **Run anyway**.
-To check a download, compare its SHA-256 with its line in `SHA256SUMS`.
+
+#### Check a download
+
+Each release is signed. With `SHA256SUMS` and `SHA256SUMS.sig` from the release beside the file you downloaded, check that the project made the list (Linux, or Git Bash on Windows; OpenSSL 3):
+
+```
+printf -- '-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAtivY6MEilmd1KNmYGu0ao8IGsrI4KtPRCC6KlyCPfN0=\n-----END PUBLIC KEY-----\n' > shellglow.pem
+base64 -d SHA256SUMS.sig > SHA256SUMS.bin
+openssl pkeyutl -verify -pubin -inkey shellglow.pem -rawin -in SHA256SUMS -sigfile SHA256SUMS.bin
+```
+
+It has to say `Signature Verified Successfully`. Then check that the file is the one on the list:
+
+```
+sha256sum --ignore-missing -c SHA256SUMS
+```
+
+Shellglow's own updates do both by themselves. Releases after 0.1.0 also record how they were built: `gh attestation verify <file> --repo acebear17/Shellglow`.
 
 To uninstall, open Windows **Settings > Apps > Installed apps**, select **Shellglow**, and choose **Uninstall**.
 
