@@ -33,9 +33,18 @@ pub enum Break {
     Cr,
 }
 
-/// Characters that count towards a word, for word movement, whole-word search and double-click.
+/// Characters that count towards a word, for word movement, whole-word search and double-click. Accents and
+/// vowel signs written as characters of their own belong to the word they are in.
 pub fn is_word_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_'
+    c.is_alphanumeric() || c == '_' || is_mark(c)
+}
+
+/// A mark that goes on the letter before it. Not the invisible characters that separate or direct text, nor
+/// what picks how an emoji is drawn.
+fn is_mark(c: char) -> bool {
+    c > '\u{2ff}'
+        && !matches!(c, '\u{200b}'..='\u{206f}' | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{e0000}'..)
+        && unicode_width::UnicodeWidthChar::width(c) == Some(0)
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -286,7 +295,8 @@ impl Text {
         if self.is_grapheme_boundary(pos) { pos } else { self.prev_grapheme(pos) }
     }
 
-    fn snap_forward(&self, pos: usize) -> usize {
+    /// `pos`, moved on to a grapheme boundary if it is inside a cluster.
+    pub fn snap_forward(&self, pos: usize) -> usize {
         if self.is_grapheme_boundary(pos) { pos } else { self.next_grapheme(pos) }
     }
 
@@ -354,7 +364,7 @@ impl Text {
         while fwd.next().is_some_and(is_word_char) {
             end += 1;
         }
-        start..end
+        self.snap(start)..self.snap_forward(end)
     }
 
     /// The cell a position on its line is drawn at, with tabs to the next multiple of `tab`.

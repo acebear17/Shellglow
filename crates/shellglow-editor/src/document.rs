@@ -484,8 +484,6 @@ impl Document {
         let format = Format { encoding, bom: bom && encoding.can_have_bom() };
         if format != self.format {
             self.format = format;
-            // Stored bytes would differ now: unsaved.
-            self.saved_state = None;
             self.version += 1;
         }
         Ok(())

@@ -192,7 +192,7 @@ impl Editor {
                     self.folds.edited(*l);
                 }
                 self.line_edits.extend(lines);
-                self.sel = after.clamp(self.text().len_chars());
+                self.sel = self.whole(after);
                 self.events.push(EditorEvent::TextChanged(self.doc.version()));
                 self.events.push(EditorEvent::SelectionChanged);
                 self.check_dirty();
@@ -203,6 +203,20 @@ impl Editor {
                 false
             }
         }
+    }
+
+    /// The cursors, off the inside of characters: an edit can join what was beside it to it (a letter typed
+    /// before an accent, a carriage return before a line feed).
+    fn whole(&self, sel: Selection) -> Selection {
+        let t = self.text();
+        sel.clamp(t.len_chars()).transform(|r| {
+            let (start, end) = (t.snap(r.start()), t.snap_forward(r.end()));
+            match r.anchor.cmp(&r.head) {
+                std::cmp::Ordering::Equal => Range::point(end),
+                std::cmp::Ordering::Less => Range::new(start, end),
+                std::cmp::Ordering::Greater => Range::new(end, start),
+            }
+        })
     }
 
     /// Replaces each cursor's selection with a text; the cursor goes after it.
@@ -954,7 +968,7 @@ impl Editor {
         let rs = ranges
             .iter()
             .map(|r| Range::new(t.from_line_col(moved(r.anchor)), t.from_line_col(moved(r.head))));
-        self.sel = Selection::new(rs.collect(), primary);
+        self.sel = self.whole(Selection::new(rs.collect(), primary));
         true
     }
 
@@ -1030,7 +1044,7 @@ impl Editor {
         let ok = self.apply(edits, |_| Selection::new(ranges.clone(), primary), EditKind::Other);
         if ok {
             let t2 = self.text().clone();
-            self.sel = Selection::new(
+            let moved = Selection::new(
                 ranges
                     .iter()
                     .map(|r| {
@@ -1044,6 +1058,7 @@ impl Editor {
                     .collect(),
                 primary,
             );
+            self.sel = self.whole(moved);
         }
         ok
     }
@@ -1269,7 +1284,7 @@ impl Editor {
             self.folds.edited(*l);
         }
         self.line_edits.extend(lines);
-        self.sel = sel;
+        self.sel = self.whole(sel);
         self.reveal_cursors();
         self.events.push(EditorEvent::TextChanged(self.doc.version()));
         self.events.push(EditorEvent::SelectionChanged);
@@ -1297,7 +1312,7 @@ impl Editor {
             Ok(lines) => {
                 let at = self.sel.ranges().iter().map(|r| r.head).next().unwrap_or(0);
                 self.line_edits.extend(lines);
-                self.sel = Selection::point(at).clamp(self.text().len_chars());
+                self.sel = self.whole(Selection::point(at));
                 self.events.push(EditorEvent::TextChanged(self.doc.version()));
                 self.events.push(EditorEvent::SelectionChanged);
                 self.check_dirty();
@@ -1440,7 +1455,8 @@ pub struct Status {
     pub lines: usize,
 }
 
-/// The first occurrence of `needle` at or after `from` (a plain, case-sensitive search).
+/// The first occurrence of `needle` at or after `from` (a plain, case-sensitive search), of whole characters:
+/// an `e` isn't found in an `é` written as a letter and an accent.
 fn find_literal(t: &Text, needle: &str, from: usize) -> Option<usize> {
     let first = needle.chars().next()?;
     let n = needle.chars().count();
@@ -1449,7 +1465,11 @@ fn find_literal(t: &Text, needle: &str, from: usize) -> Option<usize> {
     let mut chars = t.rope().chars_at(from.min(len));
     while p + n <= len {
         let c = chars.next()?;
-        if c == first && t.slice(p..p + n) == needle {
+        if c == first
+            && t.slice(p..p + n) == needle
+            && t.is_grapheme_boundary(p)
+            && t.is_grapheme_boundary(p + n)
+        {
             return Some(p);
         }
         p += 1;
