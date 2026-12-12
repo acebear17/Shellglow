@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// What the editor says, from the codes the session gives. Nothing the editor itself says is written anywhere
+// else; an application's own actions bring their words with them.
+import { Icons } from "@shellglow/icons.slint";
+
+export global EditorWords {
+    // An action's name, or what the application called it.
+    pure public function action(id: string, given: string) -> string {
+        id == "editor.new" ? @tr("New") : id == "editor.open" ? @tr("Open") : id == "editor.save" ? @tr("Save")
+        : id == "editor.save_as" ? @tr("Save as") : id == "editor.reload" ? @tr("Read again")
+        : id == "editor.undo" ? @tr("Undo") : id == "editor.redo" ? @tr("Redo") : id == "editor.find" ? @tr("Find")
+        : id == "editor.replace" ? @tr("Replace") : id == "editor.go_to_line" ? @tr("Go to line")
+        : id == "editor.word_wrap" ? @tr("Wrap long lines") : id == "editor.format" ? @tr("Tidy up the layout")
+        : id == "editor.language" ? @tr("Language") : id == "editor.encoding" ? @tr("Encoding")
+        : id == "editor.line_ending" ? @tr("Line endings") : id == "editor.close" ? @tr("Close")
+        : id == "editor.cut" ? @tr("Cut") : id == "editor.copy" ? @tr("Copy") : id == "editor.paste" ? @tr("Paste")
+        : id == "editor.select_all" ? @tr("Select all") : id == "editor.go_to_definition" ? @tr("Go to definition")
+        : id == "editor.toggle_comment" ? @tr("Comment or uncomment") : given
+    }
+    pure public function icon(n: string) -> image {
+        n == "undo" ? @image-url("icons/undo.svg") : n == "redo" ? @image-url("icons/redo.svg")
+        : n == "replace" ? @image-url("icons/replace.svg") : n == "goto" ? @image-url("icons/goto.svg")
+        : n == "wrap" ? @image-url("icons/wrap.svg") : n == "save-as" ? @image-url("icons/save-as.svg")
+        : n == "format" ? @image-url("icons/format.svg") : n == "new" ? Icons.plus : n == "open" ? Icons.folder
+        : n == "reload" ? Icons.refresh : n == "find" ? Icons.search : n == "play" ? Icons.play
+        : n == "stop" ? Icons.stop : n == "up" ? Icons.up : n == "check" ? Icons.check : n == "more" ? Icons.more
+        : n == "history" ? Icons.logs : n == "compare" ? Icons.splitv : Icons.named(n)
+    }
+
+    // What is said above the text. `d` is data: a count, a size, the system's own message.
+    pure public function banner(code: string, d: string) -> string {
+        code == "changed" ? @tr("This file was changed somewhere else since it was opened.")
+        : code == "changed-dirty" ? @tr("This file was changed somewhere else, and you have unsaved changes here.")
+        : code == "deleted" ? @tr("This file is no longer there. What you see is kept only here.")
+        : code == "conflict" ? @tr("Not saved: the file was changed somewhere else since it was opened.")
+        : code == "save-read-only" ? @tr("Not saved: the file can't be written to.")
+        : code == "cannot-encode" ? @tr("Some characters can't be written in this encoding, so nothing was changed. {}", d)
+        : code == "decode" ? @tr("This file isn't valid in its encoding. Replacement characters stand for what could not be read, so it can't be edited.")
+        : code == "binary" ? @tr("This file doesn't look like text.")
+        : code == "too-large" ? @tr("This file is too large to open as text ({}).", d)
+        : code == "not-found" ? @tr("The file isn't there.")
+        : code == "denied" ? @tr("You aren't allowed to do that with this file.")
+        : code == "unsupported" ? @tr("This place can't do that.")
+        : code == "failed" ? @tr("That didn't work. {}", d)
+        : code == "reduced" ? @tr("This is a large file, so colours, wrapping and suggestions are off.")
+        : code == "large-read-only" ? @tr("This file is too large to edit here. You can read and search it.")
+        : code == "reload-dirty" ? @tr("Reading the file again drops your unsaved changes.")
+        : code == "read-only" ? @tr("This can't be changed: it is open for reading only.")
+        : code == "replaced" ? @tr("Replacements made: {}", d)
+        : code == "replace-too-many" ? @tr("More than {} matches, so nothing was replaced. Narrow the search down.", d)
+        : code == "no-definition" ? @tr("No definition found.")
+        : code == "cannot-format" ? @tr("Nothing here knows how to lay out this language.")
+        : code == "follow-stopped" ? @tr("This log has grown too large to follow any further.")
+        : d
+    }
+    pure public function answer(a: string) -> string {
+        a == "reload" ? @tr("Read again") : a == "overwrite" ? @tr("Overwrite") : a == "save" ? @tr("Save")
+        : a == "save-as" ? @tr("Save as") : a == "retry" ? @tr("Try again") : a == "encoding" ? @tr("Choose an encoding")
+        : a == "hex" ? @tr("Show its bytes") : a == "as-text" ? @tr("Show as text") : a
+    }
+    pure public function read-only(why: string) -> string {
+        why == "preview" ? @tr("Preview only") : why == "too-large" ? @tr("Too large to edit") : @tr("Read-only")
+    }
+    pure public function pick-title(kind: string) -> string {
+        kind == "editor.language" ? @tr("Language") : kind == "editor.encoding" ? @tr("Encoding")
+        : kind == "editor.line_ending" ? @tr("Line endings") : kind == "editor.indentation" ? @tr("Indentation")
+        : @tr("Go to line")
+    }
+    // What a choice means, beside (or instead of) its name.
+    pure public function pick-note(code: string, n: int) -> string {
+        code == "read-as" ? @tr("Read the file again as this")
+        : code == "save-as-encoding" ? @tr("Save as this")
+        : code == "save-with-bom" ? @tr("Save as this, with a byte order mark")
+        : code == "lf" ? @tr("Linux, macOS") : code == "crlf" ? @tr("Windows") : code == "cr" ? @tr("Old Mac files")
+        : code == "indent-spaces" ? @tr("Spaces, {} wide", n) : code == "indent-tabs" ? @tr("Tabs, {} wide", n)
+        : code == "convert-spaces" ? @tr("Turn tabs into spaces") : code == "convert-tabs" ? @tr("Turn spaces into tabs")
+        : ""
+    }
+    pure public function fact(code: string) -> string {
+        code == "name" ? @tr("Name") : code == "place" ? @tr("Place") : code == "size" ? @tr("Size")
+        : code == "lines" ? @tr("Lines") : code == "characters" ? @tr("Characters") : code == "language" ? @tr("Language")
+        : code == "encoding" ? @tr("Encoding") : code == "sensitive" ? @tr("Sensitive: no recovery copy is kept")
+        : code
+    }
+    pure public function hex-note(code: string, d: string) -> string {
+        code == "not-found" ? @tr("Not found from here on.")
+        : code == "bad-pattern" ? @tr("Type bytes as hexadecimal (de ad be ef), or text in quotes.")
+        : code == "bad-place" ? @tr("Type a place as hexadecimal (1f40), or decimal after # (#8000).")
+        : code == "failed" ? @tr("These bytes could not be read. {}", d) : ""
+    }
+}

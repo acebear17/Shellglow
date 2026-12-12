@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: GPL-3.0-only
+[package]
+name = "shellglow-editor-ui"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+description = "Shellglow's text editor, diff and hex viewers as Slint components, drawn over shellglow-editor."
+
+[dependencies]
+shellglow-editor.workspace = true
+slint.workspace = true
+swash.workspace = true
+arboard.workspace = true
+
+[lints]
+workspace = true

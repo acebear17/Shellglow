@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// Bytes as offset, hexadecimal and characters, for reading. It shows what a HexSession says
+// (src/hex_session.rs).
+import { Theme } from "@shellglow/theme.slint";
+import { Icons } from "@shellglow/icons.slint";
+import { Field, Label, Spinner, IconButton } from "@shellglow/widgets.slint";
+import { EditorColors } from "colors.slint";
+import { EditorWords } from "words.slint";
+import { EditorBar, EditorApi } from "editor.slint";
+
+export struct HexState {
+    title: string, size: string, offset: string, cell-h: int, top: float, shown: float, busy: bool, note: string,
+    detail: string,
+}
+export struct HexData { id: string, rows: [image], state: HexState }
+
+export global HexApi {
+    in property <[HexData]> hexes;
+    callback key(string, string, bool, bool, bool, bool) -> bool;
+    callback resized(string, length, length);
+    callback wheel(string, length);
+    callback scroll-to(string, float);
+    // `find`, `stop` or `go`, with what was typed.
+    callback act(string, string, string);
+}
+
+export component HexView inherits Rectangle {
+    in property <HexData> data;
+    property <HexState> s: data.state;
+    public function take-focus() { keys.focus(); }
+    forward-focus: keys;
+    background: EditorColors.ground;
+    clip: true;
+    property <color> ground: EditorColors.ground;
+    property <color> accent: EditorColors.caret;
+    changed ground => { EditorApi.recoloured(); }
+    changed accent => { EditorApi.recoloured(); }
+    VerticalLayout {
+        Rectangle {
+            height: 42px * Theme.scale;
+            background: Theme.panel;
+            HorizontalLayout {
+                padding: (42px * Theme.scale - Theme.control) / 2;
+                padding-left: Theme.s3;
+                spacing: Theme.s2;
+                Label { text: s.title; max-width: 260px * Theme.scale; }
+                Label { text: s.size; color: Theme.soft; font-size: Theme.t-small; }
+                if s.busy : VerticalLayout { alignment: center; Spinner { tone: Theme.soft; } }
+                Label { horizontal-stretch: 1; text: EditorWords.hex-note(s.note, s.detail); color: Theme.warn; font-size: Theme.t-small; accessible-live-region: polite; }
+                find := Field {
+                    width: 220px * Theme.scale;
+                    height: Theme.control;
+                    icon: Icons.search;
+                    mono: true;
+                    placeholder: @tr("Bytes or \"text\"");
+                    accepted(t) => { HexApi.act(root.data.id, "find", t); }
+                    key(e) => { if (e.text == Key.Escape) { HexApi.act(root.data.id, "stop", ""); keys.focus(); return true; } false }
+                }
+                Field {
+                    width: 120px * Theme.scale;
+                    height: Theme.control;
+                    mono: true;
+                    placeholder: @tr("Go to place");
+                    accepted(t) => { HexApi.act(root.data.id, "go", t); keys.focus(); }
+                }
+            }
+            Rectangle { y: parent.height - Theme.edge; height: Theme.edge; background: Theme.line; }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: 60px;
+            clip: true;
+            view := Rectangle {
+                x: Theme.s3;
+                y: Theme.s1;
+                width: max(0px, parent.width - 12px - Theme.s3);
+                height: max(0px, parent.height - Theme.s1);
+                clip: true;
+                changed width => { HexApi.resized(root.data.id, self.width, self.height); }
+                changed height => { HexApi.resized(root.data.id, self.width, self.height); }
+                init => { HexApi.resized(root.data.id, self.width, self.height); }
+                property <length> dot: 1phx;
+                changed dot => { HexApi.resized(root.data.id, self.width, self.height); }
+                for r[i] in root.data.rows : Image {
+                    x: 0;
+                    y: i * s.cell-h * 1phx;
+                    width: r.width * 1phx;
+                    height: r.height * 1phx;
+                    source: r;
+                    image-rendering: pixelated;
+                    image-fit: fill;
+                }
+                keys := FocusScope {
+                    accessible-role: text-input;
+                    accessible-label: @tr("Bytes of {}", s.title);
+                    accessible-description: @tr("From place {}", s.offset);
+                    accessible-read-only: true;
+                    key-pressed(e) => {
+                        if (HexApi.key(root.data.id, e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) { return accept; }
+                        reject
+                    }
+                    TouchArea {
+                        clicked => { keys.focus(); }
+                        scroll-event(e) => { HexApi.wheel(root.data.id, e.delta-y); accept }
+                    }
+                }
+            }
+            EditorBar { x: parent.width - 12px; y: 0; width: 12px; height: parent.height; at: s.top; shown: s.shown; moved(p) => { HexApi.scroll-to(root.data.id, p); } }
+        }
+    }
+}

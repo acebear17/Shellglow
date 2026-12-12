@@ -1,0 +1,71 @@
+{
+  "format": 1,
+  "language": "lua",
+  "name": "Example scripting API",
+  "version": "0.1.0",
+  "modules": [
+    {
+      "name": "example.fs",
+      "doc": "Fictional file functions, for tests and demos.",
+      "functions": [
+        {
+          "name": "read",
+          "doc": "Reads a whole file as text.",
+          "params": [
+            { "name": "path", "type": "string", "doc": "The file to read." },
+            { "name": "encoding", "type": "string", "doc": "The text encoding; UTF-8 when absent.", "optional": true }
+          ],
+          "returns": [{ "type": "string", "doc": "The file's contents." }]
+        },
+        {
+          "name": "write",
+          "doc": "Writes text to a file, replacing it.",
+          "params": [
+            { "name": "path", "type": "string" },
+            { "name": "contents", "type": "string" },
+            { "name": "options", "type": "table", "optional": true }
+          ],
+          "returns": [{ "type": "boolean" }]
+        },
+        {
+          "name": "remove",
+          "doc": "Deletes a file.",
+          "params": [{ "name": "path", "type": "string" }]
+        },
+        {
+          "name": "readall",
+          "doc": "Reads a whole file.",
+          "params": [{ "name": "path", "type": "string" }],
+          "returns": [{ "type": "string" }],
+          "deprecated": "Use example.fs.read instead."
+        }
+      ],
+      "constants": [
+        { "name": "SEPARATOR", "type": "string", "doc": "The path separator.", "value": "\"/\"" }
+      ]
+    },
+    {
+      "name": "example.log",
+      "doc": "Fictional logging functions.",
+      "functions": [
+        {
+          "name": "info",
+          "doc": "Logs a message.",
+          "params": [{ "name": "message", "type": "string" }]
+        },
+        {
+          "name": "error",
+          "doc": "Logs an error.",
+          "params": [{ "name": "message", "type": "string" }]
+        }
+      ]
+    }
+  ],
+  "globals": [
+    {
+      "name": "example_version",
+      "doc": "The version of the example API.",
+      "returns": [{ "type": "string" }]
+    }
+  ]
+}
