@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 # Release CI check of both installers for one architecture: silent install, start, uninstall for each scope; the
-# per-user package asks for no administrator; the per-machine properties land as recommended policy values.
+# pages a person sees (pages.ps1); the per-user package asks for no administrator; the per-machine properties land
+# as recommended policy values.
 # Runs on a throwaway CI machine: it installs and removes Shellglow.
 param(
     [Parameter(Mandatory)] [string] $Version,
@@ -56,8 +57,22 @@ Test-PolicyTemplates (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow')
 Invoke-Msi @('/x', "`"$user`"", '/qn')
 if (Test-Path (Join-Path $env:LOCALAPPDATA 'Programs\Shellglow')) { throw 'the per-user folder stayed after uninstall' }
 
-# The per-machine package, with the three properties.
+# The same package opened by a person: every page, then Shellglow starts.
+& (Join-Path $PSScriptRoot 'pages.ps1') -Msi $user -Until Done
+$exe = Join-Path $env:LOCALAPPDATA 'Programs\Shellglow\shellglow.exe'
+$end = (Get-Date).AddSeconds(30)
+while (-not ($open = Get-Process shellglow -ErrorAction SilentlyContinue | Where-Object Path -eq $exe)) {
+    if ((Get-Date) -gt $end) { throw 'the last page did not start Shellglow' }
+    Start-Sleep -Milliseconds 200
+}
+$open | Stop-Process -Force
+$open | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+Invoke-Msi @('/x', "`"$user`"", '/qn')
+
+# The per-machine package: its pages, up to the last one before Windows asks for an administrator; then a silent
+# install with the three properties.
 $machine = (Resolve-Path (Join-Path $Dist "Shellglow-$Version-$Arch.msi")).Path
+& (Join-Path $PSScriptRoot 'pages.ps1') -Msi $machine
 Invoke-Msi @('/i', "`"$machine`"", '/qn', 'SHELLGLOW_UPDATES_CHECK=0', 'SHELLGLOW_AI_ACCESS=1', 'SHELLGLOW_LANGUAGE=pt-PT',
     '/l*v', "`"$env:RUNNER_TEMP\machine.log`"")
 Test-Starts (Join-Path $env:ProgramFiles 'Shellglow\shellglow.exe')
