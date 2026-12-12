@@ -1,0 +1,10 @@
+‹14:PLAY [Web servers]› *************************************************************
+‹14:TASK [Gathering Facts]› *********************************************************
+‹10:ok: [web01]›
+‹11:changed: [web02]›
+‹8:skipping: [web03]›
+‹9:fatal: [web04]: UNREACHABLE!› => {"changed": false, "msg": "Failed to connect", "unreachable": true}
+‹11:[WARNING]:› Platform linux on host web01 is using the discovered Python interpreter
+‹14:PLAY RECAP› *********************************************************************
+web01                      : ok=12   changed=0    unreachable=0    failed=0    skipped=2
+web04                      : ok=0    ‹11:changed=3›    ‹9:unreachable=1›    ‹9:failed=2›    skipped=0

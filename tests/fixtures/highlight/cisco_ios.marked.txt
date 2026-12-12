@@ -1,0 +1,13 @@
+Interface              IP-Address      ‹10:OK›? Method Status                Protocol
+‹14:GigabitEthernet0/1›     ‹13:10.1.1.1›        YES NVRAM  ‹10:up›                    ‹10:up›
+‹14:GigabitEthernet0/2›     unassigned      YES NVRAM  ‹9:administratively down› ‹9:down›
+‹14:Vlan10›                 ‹13:10.1.10.1›       YES manual ‹10:up›                    ‹10:up›
+*‹8:Dec 11 10:00:01.123›: ‹12:%LINEPROTO-5-UPDOWN›: Line protocol on Interface ‹14:GigabitEthernet0/1›, changed state to ‹10:up›
+*‹8:Dec 11 10:00:05.001›: ‹9:%SYS-2-MALLOCFAIL›: Memory allocation of 65536 bytes ‹9:failed› from 0x60
+     0 input errors, 0 CRC, 0 frame, 0 overrun, 0 ignored
+     ‹11:27 input errors›, ‹11:12 CRC›, 0 frame
+‹13:10.1.1.2›          1   ‹10:FULL›/DR         ‹8:00:00:33›    ‹13:10.1.1.2›        ‹14:GigabitEthernet0/1›
+‹13:192.0.2.9›       4        65010     120     118        0    0    0 ‹8:00:10:02› ‹11:Idle›
+ no shutdown
+‹9:% Invalid input detected at '^' marker.›
+   1    ‹13:0011.2233.4455›    DYNAMIC     ‹14:Gi0/3›

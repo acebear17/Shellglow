@@ -1,0 +1,10 @@
+Port       Name     Status       Vlan     Duplex Speed  Type
+‹14:Et1›        uplink   ‹10:connected›    trunk    full   10G    10GBASE-SR
+‹14:Et2›                 ‹9:notconnect›   1        auto   auto   1000BASE-T
+‹14:Et3›                 ‹9:errdisabled›  1        auto   auto   1000BASE-T
+‹8:Dec 11 10:00:01› leaf1 Ebra: ‹12:%LINEPROTO-5-UPDOWN›: Line protocol on Interface ‹14:Ethernet1›, changed state to ‹10:up›
+‹8:Dec 11 10:00:04› leaf1 Stp: ‹9:%SPANTREE-2-BLOCK_BPDUGUARD›: Received BPDU on port ‹14:Ethernet3›
+state                              :              ‹10:Active›
+peer-link status                   :                ‹9:Down›
+  ‹13:10.0.0.2› 4 65002           1200      1198    0    0    1d02h ‹10:Estab›   14     14
+‹14:Port-Channel10› is ‹10:up›, line protocol is ‹10:up› (‹10:connected›)

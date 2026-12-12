@@ -1,0 +1,11 @@
+‹8:Dec 11 10:00:01› web01 sshd[812]: ‹9:Failed password› for invalid user admin from ‹13:192.0.2.44› port 51514 ssh2
+‹8:Dec 11 10:00:09› web01 sshd[815]: ‹10:Accepted publickey› for ana from ‹13:2001:db8::15› port 40022 ssh2: ED25519
+‹8:Dec 11 10:01:00› web01 kernel: ‹9:Out of memory›: Killed process 4242 (java) total-vm:8123456kB
+2: ‹14:enp3s0›: <BROADCAST,MULTICAST,‹10:UP›,LOWER_UP> mtu 1500 qdisc fq_codel state ‹10:UP› group default qlen 1000
+    link/ether ‹13:52:54:00:ab:cd:ef› brd ‹13:ff:ff:ff:ff:ff:ff›
+    inet ‹13:10.20.0.5/24› brd ‹13:10.20.0.255› scope global ‹14:enp3s0›
+3: ‹14:eth1›: <‹9:NO-CARRIER›,BROADCAST,MULTICAST,‹10:UP›> mtu 1500 ‹9:state DOWN›
+‹12:/dev/sda2›        98G   93G  1.2G  ‹11:97%› ‹12:/var/lib/docker›
+‹12:/dev/sdb1›       200G   80G  120G  40% ‹12:/srv/data›
+cat: ‹12:/etc/missing.conf›: ‹9:No such file or directory›
+drwxr-xr-x 2 ana ana 4096 Dec 11 10:00 projects

@@ -1,0 +1,6 @@
+192.0.2.7 - - [11/Dec/2026:10:00:01 +0000] "GET / HTTP/1.1" 304 -
+192.0.2.7 - frank [11/Dec/2026:10:00:02 +0000] "DELETE /item/7 HTTP/1.1" 500 612
+[Fri Dec 11 10:00:03.123456 2026] [core:error] [pid 1234:tid 5678] [client 192.0.2.7:51000] AH00037: Symbolic link not allowed
+[Fri Dec 11 10:00:04.123456 2026] [mpm_event:notice] [pid 1200:tid 1200] AH00489: Apache/2.4.62 configured -- resuming normal operations
+[Fri Dec 11 10:00:05.123456 2026] [ssl:warn] [pid 1200:tid 1200] AH01909: server certificate does NOT include an ID
+Syntax OK

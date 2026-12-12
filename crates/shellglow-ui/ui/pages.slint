@@ -2,6 +2,7 @@
 import { Theme } from "theme.slint";
 import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
+import { Highlight, HighlightPage } from "highlight.slint";
 import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper } from "widgets.slint";
 
 component Panel inherits Rectangle {
@@ -1196,7 +1197,8 @@ export component SettingsPage inherits Rectangle {
             if Api.about-shown && !Api.policies-open : About { vertical-stretch: 1; horizontal-stretch: 1; }
             if Api.about-shown && Api.policies-open : PoliciesView { vertical-stretch: 1; horizontal-stretch: 1; }
             if Api.shortcuts-shown : ShortcutsPage { vertical-stretch: 1; horizontal-stretch: 1; }
-            if !Api.about-shown && !Api.shortcuts-shown : Flickable {
+            if Highlight.shown : HighlightPage { vertical-stretch: 1; horizontal-stretch: 1; }
+            if !Api.about-shown && !Api.shortcuts-shown && !Highlight.shown : Flickable {
                 vertical-stretch: 1;
                 content-height: list.preferred-height + 30px;
                 list := VerticalLayout {

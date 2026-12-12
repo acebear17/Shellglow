@@ -1,0 +1,9 @@
+I 12/11/26 ‹8:10:00:01› 00076 ports: port 1 is now on-line
+‹11:W› 12/11/26 ‹8:10:00:05› 00564 ports: port 3 PD Invalid Signature indication
+‹9:M› 12/11/26 ‹8:10:00:07› 00070 system: Power supply ‹9:failure›
+‹8:2026-12-11T10:00:01.123+00:00› sw1 intfd[812]: Event|403|LOG_INFO|AMM|1/1|Link status for interface ‹14:1/1/1› is ‹10:up›
+‹8:2026-12-11T10:00:09.001+00:00› sw1 hpe-fand[700]: Event|201|‹9:LOG_ERR›|AMM|1/1|Fan fault
+  1      100/1000T  | No        Yes     ‹10:Up›     1000FDx    MDIX off  0
+‹14:1/1/5›          1       access 1GbT           yes     ‹9:down›    Waiting for link          --
+‹13:001122-334455›  5     ‹14:vlan10›
+‹9:Invalid input: shwo›

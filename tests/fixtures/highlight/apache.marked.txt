@@ -1,0 +1,6 @@
+‹13:192.0.2.7› - - [‹8:11/Dec/2026:10:00:01 +0000›] "‹14:GET› / HTTP/1.1" ‹10:304› -
+‹13:192.0.2.7› - frank [‹8:11/Dec/2026:10:00:02 +0000›] "‹14:DELETE› ‹12:/item/7› HTTP/1.1" ‹9:500› 612
+[‹8:Fri Dec 11 10:00:03.123456 2026›] ‹9:[core:error]› [pid 1234:tid 5678] [client ‹13:192.0.2.7:51000›] ‹14:AH00037›: Symbolic link not allowed
+[‹8:Fri Dec 11 10:00:04.123456 2026›] ‹12:[mpm_event:notice]› [pid 1200:tid 1200] ‹14:AH00489›: Apache/2.4.62 configured -- resuming normal operations
+[‹8:Fri Dec 11 10:00:05.123456 2026›] ‹11:[ssl:warn]› [pid 1200:tid 1200] ‹14:AH01909›: server certificate does NOT include an ID
+‹10:Syntax OK›

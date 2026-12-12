@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Shellglow highlighting profiles",
+  "description": "What Settings, Highlighting exports and imports, and what policy terminal.highlight_managed_source points at. Only data: a file with a field not listed here, a pattern that can't be used or anything over a limit is refused whole. At most 512 KB.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "version", "profiles"],
+  "properties": {
+    "format": { "const": "shellglow-highlighting" },
+    "version": { "const": 1 },
+    "profiles": { "type": "array", "minItems": 1, "maxItems": 64, "items": { "$ref": "#/$defs/profile" } }
+  },
+  "$defs": {
+    "colour": {
+      "description": "A number of the terminal theme's palette (0 to 15 follow the theme), or an exact colour.",
+      "oneOf": [
+        { "type": "integer", "minimum": 0, "maximum": 255 },
+        { "type": "string", "pattern": "^#[0-9A-Fa-f]{6}$" }
+      ]
+    },
+    "profile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "name"],
+      "properties": {
+        "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9_-]{0,63}$", "description": "Unique in the file. Hosts and policy refer to it, so it stays when the name changes. An organisation's profile is offered as managed:<id>." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 500 },
+        "based_on": { "type": "string", "description": "Not read from files." },
+        "rules": { "type": "array", "maxItems": 200, "items": { "$ref": "#/$defs/rule" }, "description": "In order: where two match the same text, the earlier one colours it." }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "pattern"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "description": { "type": "string", "maxLength": 500 },
+        "pattern": { "type": "string", "minLength": 1, "maxLength": 1000, "description": "Rust regex syntax (no look-around, no back-references), or the text itself when mode is literal." },
+        "mode": { "enum": ["regex", "literal"], "default": "regex" },
+        "whole_word": { "type": "boolean", "default": false },
+        "case_sensitive": { "type": "boolean", "default": true },
+        "group": { "type": "integer", "minimum": 0, "maximum": 255, "default": 0, "description": "The capture group to colour; 0 is the whole match." },
+        "color": { "$ref": "#/$defs/colour" },
+        "background": { "$ref": "#/$defs/colour" },
+        "bold": { "type": "boolean", "default": false },
+        "italic": { "type": "boolean", "default": false },
+        "underline": { "type": "boolean", "default": false },
+        "enabled": { "type": "boolean", "default": true },
+        "keep_program_colours": { "type": "boolean", "default": true, "description": "Leave text a program coloured itself as it is." }
+      }
+    }
+  },
+  "examples": [
+    {
+      "format": "shellglow-highlighting",
+      "version": 1,
+      "profiles": [
+        {
+          "id": "noc",
+          "name": "Network operations",
+          "rules": [
+            { "name": "ticket", "pattern": "\\bINC\\d{6}\\b", "color": 14, "underline": true },
+            { "name": "core switch", "pattern": "core-sw", "mode": "literal", "case_sensitive": false, "color": "#ff8800", "bold": true }
+          ]
+        }
+      ]
+    }
+  ]
+}

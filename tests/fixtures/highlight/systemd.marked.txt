@@ -1,0 +1,13 @@
+● ‹14:nginx.service› - A high performance web server
+     Loaded: loaded (/usr/lib/systemd/system/‹14:nginx.service›; enabled; preset: enabled)
+     Active: ‹10:active (running)› since Fri ‹8:2026-12-11 10:00:01› UTC; 2h ago
+● ‹14:backup.service› - Nightly backup
+     Active: ‹9:failed (Result: exit-code)› since Fri ‹8:2026-12-11 03:00:09› UTC
+    Process: 911 ExecStart=‹12:/usr/local/bin/backup› (code=exited, ‹9:status=1/FAILURE›)
+    Process: 912 ExecStart=‹12:/usr/bin/true› (code=exited, ‹10:status=0/SUCCESS›)
+○ ‹14:cups.service› - CUPS Scheduler
+     Active: ‹11:inactive (dead)›
+     Active: ‹10:active (exited)› since Fri ‹8:2026-12-11 09:00:00› UTC
+‹8:Dec 11 10:00:01› web01 systemd[1]: ‹10:Started› ‹14:nginx.service› - A high performance web server.
+‹8:Dec 11 10:00:03› web01 systemd[1]: ‹14:backup.service›: ‹9:Failed with result› 'exit-code'.
+‹8:Dec 11 10:00:04› web01 systemd[1]: ‹9:Dependency failed› for ‹14:data.mount› - /data.

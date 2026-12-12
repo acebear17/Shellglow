@@ -1,0 +1,9 @@
+filterlog[512]: 82,,,0,igb0,match,block,in,4,0x0,,64,0,0,DF,6,tcp,60,203.0.113.5,192.0.2.1,51000,23,0,S
+filterlog[512]: 90,,,0,igb1,match,pass,out,4,0x0,,64,0,0,DF,17,udp,76,192.0.2.1,198.51.100.53,12000,53,56
+block drop in log quick on igb0 inet from 10.0.0.0/8 to any
+pass out on igb0 inet all flags S/SA keep state
+igb1: link state changed to DOWN
+igb1: link state changed to UP
+dpinger: GATEWAY ALARM: WAN_DHCP (Addr: 192.0.2.254 Alarm: 1 RTT: 0ms Loss: 100%)
+vtnet0: flags=8843<UP,BROADCAST,RUNNING> metric 0 mtu 1500
+	status: no carrier

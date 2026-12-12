@@ -1,0 +1,9 @@
+Switch#   Role    Mac Address     Priority Version  State
+*1       ‹10:Active›   ‹13:0011.2233.4400›     15     V01     ‹10:Ready›
+ 2       Standby  ‹13:0011.2233.4500›     14     V01     ‹10:Ready›
+ 3       Member   ‹13:0000.0000.0000›     0      V01     ‹9:Removed›
+‹14:TwentyFiveGigE1/0/1›    unassigned      YES unset  ‹10:up›                    ‹10:up›
+‹14:TenGigabitEthernet1/1/4› unassigned     YES unset  ‹9:down›                  ‹9:down›
+‹8:Dec 11 10:00:01.123›: ‹11:%PLATFORM-4-ELEMENT_WARNING›: Switch 1 R0/0: smand: Used Memory value 91% exceeds ‹11:warning› level 88%
+‹8:Dec 11 10:02:00.000›: ‹11:%PM-4-ERR_DISABLE›: bpduguard ‹9:error› detected on ‹14:Te1/1/4›, putting ‹14:Te1/1/4› in err-disable state
+Cisco IOS XE Software, Version 17.09.04a
