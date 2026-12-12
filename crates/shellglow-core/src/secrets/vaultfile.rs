@@ -1914,6 +1914,9 @@ impl VaultFile {
                 Ok(p) if !same_key_as(p, &o.dek, &o.bound).unwrap_or(false) => return true,
                 // Read whole and newer, or as new as this run knows: what it keeps is the PIN.
                 Ok(p) if p.header.counter >= seen => kept_pin(&o.dek, &p.header, self.place.floor),
+                // Couldn't be read just now (another program holds it, say): the file there stays. It opens
+                // nothing unless its PIN is the one the vault keeps then.
+                Err(Error::Io(e)) if still && e.kind() != std::io::ErrorKind::NotFound => return true,
                 // Gone, damaged, or an older copy put back: nothing is opened by it.
                 _ => None,
             };

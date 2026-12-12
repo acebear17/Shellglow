@@ -1565,3 +1565,21 @@ fn a_new_vault_is_refused_where_another_copy_made_one_since() {
     assert!(matches!(refused, Err(Error::Vault(VaultError::ChangedElsewhere))));
     w.start().unlock(&s(MASTER)).unwrap();
 }
+
+#[test]
+fn a_vault_that_can_t_be_read_for_a_moment_leaves_the_start_file() {
+    let w = start_pin_world("pin-unread", no_master_first());
+    let v = w.start_with(no_master_first());
+    v.unlock(&s(MASTER)).unwrap();
+    let (vault, aside) = (v.path(), w.folder.join("aside"));
+    std::fs::rename(&vault, &aside).unwrap();
+    // A folder in its place can't be read as a file on any system.
+    std::fs::create_dir(&vault).unwrap();
+    v.set_rules(no_master_first());
+    assert!(w.folder.join(START_PIN).exists());
+    std::fs::remove_dir(&vault).unwrap();
+    std::fs::rename(&aside, &vault).unwrap();
+    let next = w.start_with(no_master_first());
+    assert_eq!(next.check(), VaultStatus::PinReady);
+    next.unlock_pin(&s("246810")).unwrap();
+}
