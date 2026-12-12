@@ -8459,3 +8459,8 @@ msgstr ""
 msgctxt "App"
 msgid "Your organisation allows only some AI programs, so others aren't offered."
 msgstr ""
+
+#: ui/plain-words.slint:97
+msgctxt "PlainWords"
+msgid "your organisation doesn't allow this program to use AI access"
+msgstr ""

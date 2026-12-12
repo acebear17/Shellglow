@@ -155,7 +155,9 @@ async fn welcome<S>(
     let program = program.flatten();
     drop(place);
     // A place among the assistants only for one that showed who it is: strangers can't take them.
-    let welcome = known && !unknown_key && gate.closed().is_none();
+    // Nor can a program policy leaves out, which could use nothing anyway.
+    let shut = gate.closed_for(program.as_ref().map(|p| p.id.as_str()));
+    let welcome = known && !unknown_key && shut.is_none();
     let seat = if welcome { room.try_acquire_owned().ok() } else { None };
     // The bridge shows these to the person, so they are in the person's language.
     let no = |why: String| format!("{NO}{why}\n");
@@ -167,6 +169,9 @@ async fn welcome<S>(
         ))
     } else if let Some(why) = gate.closed() {
         no(words::fill("{}; turn it on in Shellglow's settings", &[&words::say(why)]))
+    } else if let Some(why) = shut {
+        // Open, but not to this program: there is nothing the person could turn on.
+        no(words::say(why))
     } else if seat.is_none() {
         no(words::say("too many assistants are connected"))
     } else {

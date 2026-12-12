@@ -509,6 +509,26 @@ mod end_to_end {
         assert!(refused(bridge::connect(&place.profile, Some(web_key.as_str())).await).is_some());
     }
 
+    #[tokio::test]
+    async fn a_program_policy_leaves_out_is_turned_away_and_takes_no_place() {
+        let (w, place) = (world(Mode::Allow, &Tool::ALL), Place::new());
+        let _endpoint = place.start(&w).await.unwrap();
+        let (codex, codex_key) = Program::connect("codex", "Codex", 0).unwrap();
+        let (cursor, cursor_key) = Program::connect("cursor", "Cursor", 0).unwrap();
+        w.gate.set_programs(vec![codex, cursor]);
+        let only =
+            AccessPolicy { allowed_programs: Some(["codex".into()].into()), ..AccessPolicy::default() };
+        w.gate.update(|p| drop(p.tighten(&only)));
+        // More often than there are places, by its key and without one: each is told why.
+        for key in [Some(cursor_key.as_str()), None].into_iter().cycle().take(10) {
+            let why = refused(bridge::connect(&place.profile, key).await).unwrap();
+            assert!(why.contains("your organisation doesn't allow this program"), "{why}");
+            assert!(!why.contains("turn it on"), "{why}");
+        }
+        assert!(!w.gate.has_seen("cursor"), "it never came in");
+        assert!(bridge::connect(&place.profile, Some(codex_key.as_str())).await.is_ok());
+    }
+
     /// One plain HTTP request to the web door; the status code it answers with.
     async fn ask_web(port: u16, path: &str) -> u16 {
         let mut s = tokio::net::TcpStream::connect(("127.0.0.1", port)).await.unwrap();
