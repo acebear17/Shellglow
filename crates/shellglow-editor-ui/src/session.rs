@@ -39,8 +39,6 @@ use std::time::{Duration, Instant};
 /// How long typing rests before problems are looked for, and before a recovery copy is kept.
 const DIAGNOSE_AFTER: Duration = Duration::from_millis(300);
 const RECOVER_AFTER: Duration = Duration::from_secs(2);
-/// Typing that never rests doesn't put a copy off for longer than this.
-const RECOVER_AT_MOST: Duration = Duration::from_secs(20);
 const FOLLOW_EVERY: Duration = Duration::from_secs(1);
 const NOTE_FOR: Duration = Duration::from_secs(5);
 /// While something runs elsewhere, how often its answer is looked for.
@@ -95,6 +93,8 @@ pub struct SessionOptions {
     pub clipboard: Box<dyn Clipboard>,
     /// Where copies of unsaved ordinary documents are kept. Without one, none are. Sensitive documents never are.
     pub recovery: Option<Arc<RecoveryStore>>,
+    /// Typing that never rests doesn't put a recovery copy off for longer than this.
+    pub recover_at_most: Duration,
     pub toolbar: bool,
     pub status_bar: bool,
     /// Whether the panel under the text can be opened.
@@ -110,6 +110,7 @@ impl Default for SessionOptions {
             services: Arc::new(LanguageServices::new()),
             clipboard: Box::new(crate::clipboard::SystemClipboard::default()),
             recovery: None,
+            recover_at_most: Duration::from_secs(20),
             toolbar: true,
             status_bar: true,
             panels: true,
@@ -231,6 +232,7 @@ pub struct EditorSession {
     pub(crate) focused: bool,
     clipboard: Box<dyn Clipboard>,
     recovery: Option<Arc<RecoveryStore>>,
+    recover_at_most: Duration,
     pub show_toolbar: bool,
     pub show_status: bool,
     pub panels: bool,
@@ -322,6 +324,7 @@ impl EditorSession {
             focused: false,
             clipboard: options.clipboard,
             recovery: options.recovery,
+            recover_at_most: options.recover_at_most,
             show_toolbar: options.toolbar,
             show_status: options.status_bar,
             panels: options.panels,
@@ -1014,7 +1017,7 @@ impl EditorSession {
             // Undone back to what is stored.
             self.drop_recovery();
         } else if self.recovery.is_some() {
-            let by = *self.recover_by.get_or_insert(now + RECOVER_AT_MOST);
+            let by = *self.recover_by.get_or_insert(now + self.recover_at_most);
             self.recover_at = Some(by.min(now + RECOVER_AFTER));
         }
         self.refresh_find();

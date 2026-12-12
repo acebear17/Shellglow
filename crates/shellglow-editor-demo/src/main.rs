@@ -172,6 +172,7 @@ impl Demo {
             services: self.services.clone(),
             clipboard: Box::new(SystemClipboard::default()),
             recovery: self.recovery.clone(),
+            recover_at_most: std::time::Duration::from_secs(20),
             toolbar: true,
             status_bar: true,
             panels: true,
