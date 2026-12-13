@@ -815,3 +815,25 @@ fn every_program_an_import_would_run_is_named_first() {
         assert!(found.warnings[i].contains(&format!("run-{i} ")), "{}", found.warnings[i]);
     }
 }
+
+#[test]
+fn nested_alias_refresh_keeps_the_last_good_negation_and_precedence_together() {
+    let f = Folder::new("alias-refresh");
+    f.write(".ssh/config", "Include team.conf\nHost *\n User fallback\n");
+    f.write(".ssh/team.conf", "Include details.conf\nHost team-* !team-backup\n User team\n");
+    f.write(".ssh/details.conf", "Host team-db\n User database\n");
+    let mut source = LocalSource::user(&f.0, cx(&f.0));
+    let check = |source: &LocalSource, db: &str| {
+        for (alias, user) in [("team-db", db), ("team-web", "team"), ("team-backup", "fallback")] {
+            assert_eq!(source.resolve(&Request::host(alias)).unwrap().user(), Some(user), "{alias}");
+        }
+    };
+    source.refresh();
+    check(&source, "database");
+    f.write(".ssh/details.conf", "Host team-db\n User \"partial\n");
+    assert!(source.refresh().kept_previous);
+    check(&source, "database");
+    f.write(".ssh/details.conf", "Host team-db\n User recovered\n");
+    assert!(!source.refresh().kept_previous);
+    check(&source, "recovered");
+}

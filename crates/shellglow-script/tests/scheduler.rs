@@ -456,3 +456,40 @@ async fn a_crash_in_the_middle_of_a_run_repeats_nothing() {
     assert!(open(&file).list().is_empty());
     assert!(file.with_extension("json.damaged").exists());
 }
+
+#[tokio::test]
+async fn joined_driver_stays_stopped_until_restart_and_dispatches_one_missed_run() {
+    let mut c = clocked();
+    let script = c.script("return 1");
+    c.plan(&script, EIGHT, Missed::RunOnce);
+    let task = c.s.run();
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    c.clock.0.store(at("2026-06-03T09:00:00+02:00"), Ordering::SeqCst);
+    assert!(c.quiet());
+    let restarted = c.s.run();
+    tokio::time::timeout(std::time::Duration::from_secs(10), async {
+        assert!(matches!(c.next().await, Outcome::Started { .. }));
+        assert!(matches!(c.next().await, Outcome::Finished { .. }));
+    })
+    .await
+    .unwrap();
+    restarted.abort();
+    assert!(restarted.await.unwrap_err().is_cancelled());
+    c.s.tick();
+    assert!(c.quiet());
+}
+
+#[tokio::test]
+#[ignore = "issue #55: enable if dropping the handle becomes the supported stop sequence"]
+async fn dropping_a_driver_handle_stops_it_while_the_scheduler_is_owned() {
+    let c = clocked();
+    let task = c.s.run();
+    let observer = task.abort_handle();
+    drop(task);
+    // A current-thread runtime polls a newly spawned task after this task yields.
+    tokio::task::yield_now().await;
+    let stopped = observer.is_finished();
+    observer.abort();
+    assert!(stopped, "the driver was detached");
+}

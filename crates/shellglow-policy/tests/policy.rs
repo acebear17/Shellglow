@@ -713,3 +713,41 @@ fn values_round_trip_as_plain_json() {
         assert_eq!(serde_json::from_str::<Value>(json).unwrap(), value);
     }
 }
+
+#[test]
+fn published_defaults_types_and_boundaries_agree_with_runtime_validation() {
+    let schema = Schema::embedded();
+    let document: serde_json::Value = serde_json::from_str(&generate::json_schema(schema)).unwrap();
+    for setting in schema.settings() {
+        let key = &setting.key;
+        let spec = &document["properties"][key];
+        let default: Value = serde_json::from_value(spec["default"].clone()).unwrap();
+        assert_eq!(default, setting.default, "{key}");
+        let ty = match default {
+            Value::Bool(_) => "boolean",
+            Value::Int(_) => "integer",
+            Value::Str(_) => "string",
+            Value::List(_) => {
+                assert_eq!(spec["items"]["type"], "string", "{key}");
+                "array"
+            }
+        };
+        assert_eq!(spec["type"], ty, "{key}");
+        assert_eq!(spec["minimum"].as_i64(), setting.min, "{key}");
+        assert_eq!(spec["maximum"].as_i64(), setting.max, "{key}");
+        if let Some(min) = setting.min {
+            assert!(setting.check(&Value::Int(min)).is_ok(), "{key}");
+            assert!(setting.check(&Value::Int(min - 1)).is_err(), "{key}");
+        }
+        if let Some(max) = setting.max {
+            assert!(setting.check(&Value::Int(max)).is_ok(), "{key}");
+            if let Some(above) = max.checked_add(1) {
+                assert!(setting.check(&Value::Int(above)).is_err(), "{key}");
+            }
+        }
+        if !setting.values.is_empty() {
+            let options = if ty == "array" { &spec["items"]["enum"] } else { &spec["enum"] };
+            assert_eq!(options, &serde_json::json!(setting.values), "{key}");
+        }
+    }
+}

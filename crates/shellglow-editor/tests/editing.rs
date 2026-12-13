@@ -331,3 +331,31 @@ fn bytes_shown_as_text_can_never_be_saved_over() {
     assert!(e.document_mut().save(true).is_err());
     assert_eq!(store.bytes(), raw);
 }
+
+proptest! {
+    #![proptest_config(ProptestConfig {
+        cases: 48,
+        rng_seed: proptest::test_runner::RngSeed::Fixed(0x5e11),
+        ..ProptestConfig::default()
+    })]
+    #[test]
+    fn external_change_preserves_both_the_new_file_and_the_undo_history(
+        body in text(), suffix in text()
+    ) {
+        let original = format!("base\r\n{body}");
+        let (store,mut editor) = open(original.as_bytes());
+        let before = editor.text().to_string();
+        prop_assert!(editor.insert_text("東京🦀"));
+        let edited = editor.text().to_string();
+        let other = format!("external\n{suffix}");
+        store.replace_externally(other.as_bytes().to_vec());
+        prop_assert!(editor.document_mut().save(false).is_err());
+        prop_assert!(editor.document().is_dirty());
+        prop_assert_eq!(editor.text().to_string(), edited.clone());
+        prop_assert!(editor.undo());
+        prop_assert_eq!(editor.text().to_string(),before);
+        prop_assert!(editor.redo());
+        prop_assert_eq!(editor.text().to_string(),edited);
+        prop_assert_eq!(store.bytes(),other.as_bytes());
+    }
+}
