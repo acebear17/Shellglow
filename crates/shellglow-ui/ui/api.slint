@@ -1274,6 +1274,13 @@ export global Words {
         if (id == "assist-model-free") { return @tr("Type a model name, or leave it empty for the app's own choice. Names it knows: {}", a); }
         if (id == "assist-effort-title") { return @tr("Reasoning effort"); }
         if (id == "assist-effort-note") { return @tr("How hard the model thinks. Lower answers sooner."); }
+        if (id == "assist-quick-name") { return @tr("Force the model to answer quickly"); }
+        if (id == "assist-quick-note") { return @tr("Tells the model to answer without thinking first. Not recommended: its answers can get much worse."); }
+        if (id == "assist-quick-title") { return @tr("Force the model to answer quickly?"); }
+        if (id == "assist-quick-warning") { return @tr("This isn't recommended. The model answers without thinking first, which can make AI Assist much worse: it may miss mistakes and risky commands, or suggest wrong ones."); }
+        if (id == "assist-quick-first") { return @tr("Try a lower reasoning effort first, if your model has that setting."); }
+        if (id == "assist-quick-varies") { return @tr("How much faster it gets differs from model to model. Check for yourself that it helps with yours."); }
+        if (id == "assist-quick-yes") { return @tr("I understand, turn it on"); }
         if (id == "assist-test-title") { return @tr("Try the model"); }
         if (id == "assist-test-note") { return @tr("Sends one short made-up line, never your terminal's text, to see that the model answers."); }
         if (id == "assist-test") { return @tr("Test"); }

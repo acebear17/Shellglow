@@ -9,7 +9,7 @@ use crate::assist::provider::{AssistProvider, CODEX, Call, GEMINI, Kind, Models,
 use crate::assist::screen::{self, Quiet};
 use crate::assist::{
     Assist, Ghost, GhostAt, KeyOutcome, Level, Missing, Pressed, RemarkAt, Shown, Slot, Toggle, TurnOn, View,
-    Why, completion, fits, fits_row, remark,
+    Why, both, completion, fits, fits_row, remark,
 };
 use crate::live::Live;
 use crate::terminal::input::{Key, Mods};
@@ -26,6 +26,11 @@ const HOSTS: &str = "assist.hosts";
 pub const LOCAL: &str = "local";
 /// Output must have stopped this long for a line to be a prompt, when the shell sends no marks.
 const QUIET: Duration = Duration::from_millis(150);
+/// How long typing must pause before an app is asked, at the least: what a key the screen doesn't show yet, or
+/// Tab, always gets.
+const PAUSE: Duration = Duration::from_millis(300);
+/// The same for an app asked for both together, which keeps running between requests.
+const SHORT_PAUSE: Duration = Duration::from_millis(150);
 /// Nothing is asked for a line shorter than this.
 const SHORTEST: usize = 2;
 
@@ -37,6 +42,8 @@ struct Choice {
     app: Arc<dyn AssistProvider>,
     model: String,
     effort: String,
+    /// Told to answer without thinking first.
+    quick: bool,
 }
 
 /// What a request is about, read from the screen once (ADR 0032 §7).
@@ -109,7 +116,8 @@ impl Core {
             return Err(TurnOn::Off);
         }
         let app = self.assist_app(&app).ok_or(TurnOn::NeedsSetup)?;
-        Ok(Choice { app, model, effort: self.settings.text("ai_assist.effort") })
+        let effort = self.settings.text("ai_assist.effort");
+        Ok(Choice { app, model, effort, quick: self.settings.bool("ai_assist.answer_quickly") })
     }
 
     /// Read the settings again: whether Assist may act at all.
@@ -300,6 +308,7 @@ impl Core {
                 | "ai_assist.provider"
                 | "ai_assist.model"
                 | "ai_assist.effort"
+                | "ai_assist.answer_quickly"
                 | "ai_assist.log_content"
                 | "ai_assist.autocomplete"
                 | "ai_assist.remarks"
@@ -408,6 +417,7 @@ impl Core {
             kind: Kind::Complete,
             model: c.model.clone(),
             effort: c.effort.clone(),
+            quick: c.quick,
             text: Zeroizing::new("System: linux\nPrompt: $ \nTyped: ech\n".into()),
         };
         let id = self.assist_call_id();
@@ -706,7 +716,13 @@ impl Core {
         };
         let text = context::request(&facts, &names, self.secrets.as_ref());
         Some(Asking {
-            call: Call { kind, model: choice.model.clone(), effort: choice.effort.clone(), text },
+            call: Call {
+                kind,
+                model: choice.model.clone(),
+                effort: choice.effort.clone(),
+                quick: choice.quick,
+                text,
+            },
             before: area.before,
             input: line.input,
             col: area.col,
@@ -851,69 +867,124 @@ impl Core {
         ));
         let device = self.assist_device(live, slot);
         let mut st = Assist::state(slot);
-        match kind {
-            Kind::Complete => {
-                let s = completion(&text, &asking.input, device);
-                // Nothing to add, an answer that isn't a completion, or a line the remark already says is wrong:
-                // nothing shows, and nothing from before stays. (One that wouldn't fit before the row's end is
-                // kept but never shown: see `assist_view_of`.)
-                let wrong = st
-                    .remark
-                    .as_ref()
-                    .is_some_and(|r| r.before == asking.before && r.remark.level == Level::Error);
-                st.ghost = (!s.is_empty() && !wrong).then_some(Ghost {
-                    text: s,
-                    before: asking.before,
-                    col: asking.col,
-                    row: asking.row,
-                });
+        let (suggestion, note) = match kind {
+            Kind::Complete => (Some(text.as_str()), None),
+            Kind::Remark => (None, Some(text.as_str())),
+            Kind::Both => {
+                let (suggestion, note) = both(&text);
+                (Some(suggestion), Some(note))
             }
-            Kind::Remark => {
-                // The line has a mistake: the remark says so, and a suggestion to finish it would only mislead.
-                let found = remark(&text);
-                if found.as_ref().is_some_and(|r| r.level == Level::Error) {
-                    st.ghost = st.ghost.take().filter(|g| g.before != asking.before);
-                }
-                st.remark = found.map(|r| Shown { remark: r, before: asking.before });
+        };
+        // The remark first: a line with a mistake gets no suggestion, which would only mislead.
+        if let Some(note) = note {
+            let found = remark(note);
+            if found.as_ref().is_some_and(|r| r.level == Level::Error) {
+                st.ghost = st.ghost.take().filter(|g| g.before != asking.before);
             }
+            st.remark = found.map(|r| Shown { remark: r, before: asking.before.clone() });
+        }
+        if let Some(suggestion) = suggestion {
+            let s = completion(suggestion, &asking.input, device);
+            // Nothing to add, an answer that isn't a completion, or a line the remark already says is wrong:
+            // nothing shows, and nothing from before stays. (One that wouldn't fit before the row's end is
+            // kept but never shown: see `assist_view_of`.)
+            let wrong = st
+                .remark
+                .as_ref()
+                .is_some_and(|r| r.before == asking.before && r.remark.level == Level::Error);
+            st.ghost = (!s.is_empty() && !wrong).then_some(Ghost {
+                text: s,
+                before: asking.before,
+                col: asking.col,
+                row: asking.row,
+            });
         }
         drop(st);
         live.assist_changed();
         Round::Done
     }
 
-    /// One round of a tab's work: wait for typing to pause, then suggest, then remark.
-    async fn assist_round(&self, live: &Live, slot: &Slot) -> Round {
+    /// The app chosen, started before it is needed: while the person types, and after an answer that used the
+    /// last one up. It is sent nothing.
+    async fn assist_warm(&self, live: &Live, choice: &Choice) {
+        if !self.assist_acts()
+            || !self.assist_host_on(&host_of(live))
+            || live.with(|t| t.input_area()).is_none()
+        {
+            return;
+        }
+        tokio::select! {
+            biased;
+            () = self.assist_halted() => {}
+            () = choice.app.warm(&choice.model, &choice.effort, choice.quick) => {}
+        }
+    }
+
+    /// One round of a tab's work, the app getting ready meanwhile. `typed_over`: the last request was given up.
+    async fn assist_round(&self, live: &Live, slot: &Slot, typed_over: bool) -> Round {
         let Ok(choice) = self.assist_choice() else { return Round::Done };
         if !self.assist_acts() {
             return Round::Done;
         }
-        let slow = matches!(choice.app.id(), CODEX | GEMINI);
-        let suggest = Duration::from_millis(if slow { 600 } else { 300 });
-        let note = Duration::from_millis(700);
+        let asks = self.assist_asks(live, slot, &choice, typed_over);
+        let (r, ()) = tokio::join!(asks, self.assist_warm(live, &choice));
+        if matches!(r, Round::Done) {
+            self.assist_warm(live, &choice).await;
+        }
+        r
+    }
+
+    /// Wait for typing to pause, then suggest, then remark: in one request where the app takes both.
+    async fn assist_asks(&self, live: &Live, slot: &Slot, choice: &Choice, typed_over: bool) -> Round {
+        let together = choice.app.together();
+        let suggest = match choice.app.id() {
+            CODEX | GEMINI => 2 * PAUSE,
+            // Someone typing slowly would otherwise have a request sent and given up at almost every key.
+            _ if together && !typed_over => SHORT_PAUSE,
+            _ => PAUSE,
+        };
         let failure = Assist::state(slot).failed.is_some();
+        // A failed command's remark waits for the next prompt, which may take a moment to come.
+        let note = if together && !failure { suggest } else { Duration::from_millis(700) };
+        if together
+            && !failure
+            && self.settings.bool("ai_assist.autocomplete")
+            && self.settings.bool("ai_assist.remarks")
+        {
+            match pause(live, slot, suggest).await {
+                Round::Done => {}
+                r => return r,
+            }
+            return match self.assist_read(live, slot, Kind::Both, choice, suggest) {
+                Some(a) => self.assist_ask(live, slot, choice, a).await,
+                None => Round::Done,
+            };
+        }
         // A failed command gets its remark first, once the next prompt shows.
         if !failure && self.settings.bool("ai_assist.autocomplete") {
             match pause(live, slot, suggest).await {
                 Round::Done => {}
                 r => return r,
             }
-            if let Some(a) = self.assist_read(live, slot, Kind::Complete, &choice, suggest) {
-                match self.assist_ask(live, slot, &choice, a).await {
+            if let Some(a) = self.assist_read(live, slot, Kind::Complete, choice, suggest) {
+                match self.assist_ask(live, slot, choice, a).await {
                     Round::Done => {}
                     r => return r,
                 }
             }
         }
         if self.settings.bool("ai_assist.remarks") {
-            let left =
-                if failure || !self.settings.bool("ai_assist.autocomplete") { note } else { note - suggest };
+            let left = if failure || !self.settings.bool("ai_assist.autocomplete") {
+                note
+            } else {
+                note.saturating_sub(suggest)
+            };
             match pause(live, slot, left).await {
                 Round::Done => {}
                 r => return r,
             }
-            if let Some(a) = self.assist_read(live, slot, Kind::Remark, &choice, note) {
-                return self.assist_ask(live, slot, &choice, a).await;
+            if let Some(a) = self.assist_read(live, slot, Kind::Remark, choice, note) {
+                return self.assist_ask(live, slot, choice, a).await;
             }
         }
         Round::Done
@@ -935,10 +1006,29 @@ async fn pause(live: &Live, slot: &Slot, wait: Duration) -> Round {
             () = tokio::time::sleep(wait) => {}
             () = live.until_closed() => return Round::Closed,
         }
+        // What echoes slowly isn't taken for echo turned off, and a completion list gets the time to show.
+        if wait < PAUSE && g == slot.generation.load(Ordering::Acquire) && unsettled(live, slot) {
+            tokio::select! {
+                () = tokio::time::sleep(PAUSE - wait) => {}
+                () = live.until_closed() => return Round::Closed,
+            }
+        }
         if g == slot.generation.load(Ordering::Acquire) && live.quiet_for() >= QUIET {
             return Round::Done;
         }
     }
+}
+
+/// Whether Tab was just pressed, or the last key typed isn't on the screen yet.
+fn unsettled(live: &Live, slot: &Slot) -> bool {
+    let (tab_at, probe) = {
+        let st = Assist::state(slot);
+        (st.tab_at, st.probe.clone())
+    };
+    tab_at.is_some_and(|t| t.elapsed() < PAUSE)
+        || probe.is_some_and(|(before, col)| {
+            live.with(|t| t.input_area()).is_some_and(|a| a.before == before && a.col == col)
+        })
 }
 
 /// A tab's work: it sleeps until a key or a command's end wakes it, so an idle tab costs nothing.
@@ -952,16 +1042,19 @@ async fn work(me: Weak<Core>, live: Arc<Live>, slot: Arc<Slot>) {
                 () = live.until_closed() => break,
             }
         }
-        woken = false;
         let Some(core) = me.upgrade() else { break };
         let g = slot.generation.load(Ordering::Acquire);
         if done == Some(g) {
+            woken = false;
             continue;
         }
-        match core.assist_round(&live, &slot).await {
+        match core.assist_round(&live, &slot, woken).await {
             Round::Woken => woken = true,
             Round::Closed => break,
-            Round::Done => done = Some(g),
+            Round::Done => {
+                woken = false;
+                done = Some(g);
+            }
         }
     }
     slot.working.store(false, Ordering::Release);

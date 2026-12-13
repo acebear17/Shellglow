@@ -4,7 +4,7 @@
 use crate::fs::BoxFuture;
 use crate::{Error, Result};
 use std::collections::{BTreeMap, VecDeque};
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use zeroize::Zeroizing;
@@ -34,6 +34,9 @@ pub enum Kind {
     Complete,
     /// A short note on the line, or on a command that failed.
     Remark,
+    /// Both for the line typed so far, in one answer: only for an app that takes them
+    /// [together](AssistProvider::together).
+    Both,
 }
 
 impl Kind {
@@ -42,6 +45,7 @@ impl Kind {
         match self {
             Self::Complete => "assist.complete",
             Self::Remark => "assist.remark",
+            Self::Both => "assist.both",
         }
     }
 }
@@ -53,6 +57,8 @@ pub struct Call {
     pub model: String,
     /// Empty: the app's own choice.
     pub effort: String,
+    /// Told to answer without thinking first (`ai_assist.answer_quickly`).
+    pub quick: bool,
     /// What is sent, already cleaned of secrets and names (ADR 0032 §3).
     pub text: Zeroizing<String>,
 }
@@ -92,6 +98,15 @@ pub trait AssistProvider: Send + Sync {
     fn models(&self) -> BoxFuture<'_, Models>;
     /// The reasoning efforts the model can be given; empty when the app or the model has no such choice.
     fn efforts<'a>(&'a self, model: &'a str) -> BoxFuture<'a, Vec<String>>;
+    /// Whether it is asked for a suggestion and a remark in one request ([`Kind::Both`]), after a short pause: an
+    /// app that keeps running between requests, so one given up costs little.
+    fn together(&self) -> bool {
+        false
+    }
+    /// Get it running before it is asked, so the first answer doesn't wait for its start. Sends it nothing.
+    fn warm<'a>(&'a self, _model: &'a str, _effort: &'a str, _quick: bool) -> BoxFuture<'a, ()> {
+        Box::pin(async {})
+    }
     fn ask(&self, call: Call) -> BoxFuture<'_, Result<Reply>>;
     /// End whatever it keeps running (the kill switch, Assist turned off, the model changed).
     fn stop(&self);
@@ -120,6 +135,7 @@ pub struct Asked {
     pub kind: Kind,
     pub model: String,
     pub effort: String,
+    pub quick: bool,
     pub text: String,
 }
 
@@ -136,6 +152,8 @@ pub struct Fake {
     answer: Mutex<Answer>,
     asked: Mutex<VecDeque<Asked>>,
     stops: AtomicUsize,
+    together: AtomicBool,
+    warmed: AtomicUsize,
 }
 
 fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
@@ -156,6 +174,8 @@ impl Fake {
             })),
             asked: Mutex::new(VecDeque::new()),
             stops: AtomicUsize::new(0),
+            together: AtomicBool::new(false),
+            warmed: AtomicUsize::new(0),
         })
     }
     pub fn answer(&self, f: impl Fn(&Asked) -> Result<Reply> + Send + Sync + 'static) {
@@ -174,6 +194,14 @@ impl Fake {
     /// What it was asked, oldest first.
     pub fn asked(&self) -> Vec<Asked> {
         lock(&self.asked).iter().cloned().collect()
+    }
+    /// Asked for suggestions and remarks together from now on.
+    pub fn set_together(&self) {
+        self.together.store(true, Ordering::SeqCst);
+    }
+    /// How many times it was told to get ready.
+    pub fn warmed(&self) -> usize {
+        self.warmed.load(Ordering::SeqCst)
     }
     pub fn stops(&self) -> usize {
         self.stops.load(Ordering::SeqCst)
@@ -196,11 +224,19 @@ impl AssistProvider for Fake {
         let e = lock(&self.efforts).clone();
         Box::pin(async move { e })
     }
+    fn together(&self) -> bool {
+        self.together.load(Ordering::SeqCst)
+    }
+    fn warm<'a>(&'a self, _model: &'a str, _effort: &'a str, _quick: bool) -> BoxFuture<'a, ()> {
+        self.warmed.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async {})
+    }
     fn ask(&self, call: Call) -> BoxFuture<'_, Result<Reply>> {
         let asked = Asked {
             kind: call.kind,
             model: call.model.clone(),
             effort: call.effort.clone(),
+            quick: call.quick,
             text: call.text.as_str().to_string(),
         };
         let delay = *lock(&self.delay);

@@ -81,6 +81,7 @@ async fn world_full(policy: Policy, broken_record: bool) -> World {
             }
             Kind::Remark if a.text.contains("Exit code: 1") => "WARNING: the last command failed".into(),
             Kind::Remark => "OK".into(),
+            Kind::Both => "NO_SUGGESTION\nOK".into(),
         }))
     });
     core.set_assist_providers(Providers::default().with(fake.clone()));
@@ -849,4 +850,73 @@ async fn a_failed_command_gets_a_remark_at_the_next_prompt() {
     assert!(v.lift);
     assert_eq!(v.remark.map(|r| r.row), Some(6));
     assert_eq!(w.live.with(|t| t.size().rows), 6);
+}
+
+/// An app that takes both in one request: one request a line, and both parts of its answer show.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_that_takes_both_is_asked_once_and_both_show() {
+    let mut w = world().await;
+    w.fake.set_together();
+    w.fake.answer(|_| Ok(Reply::Text("tus\nWARNING: slow on a big tree".into())));
+    w.show(PROMPT).await;
+    w.type_text("git sta").await;
+    assert_eq!(w.wait_ghost().await, "tus");
+    let v = w.core.assist_view(&w.live.id);
+    assert_eq!(v.remark.map(|r| r.remark.level), Some(Level::Warning));
+    w.settle().await;
+    let last = w.fake.asked().into_iter().filter(|a| a.text.contains("Typed: git sta\n")).collect::<Vec<_>>();
+    assert_eq!(last.iter().map(|a| (a.kind, a.quick)).collect::<Vec<_>>(), [(Kind::Both, false)]);
+    let lines = w.core.gate().unwrap().audit().query(&AuditFilter::default()).unwrap();
+    assert!(lines.iter().any(|l| l.tool == "assist.both" && l.event == Audited::Finished));
+    // A mistake: the remark alone.
+    w.fake.answer(|_| Ok(Reply::Text("tus\nERROR: no such command".into())));
+    w.type_text("x").await;
+    until(|| w.core.assist_view(&w.live.id).remark.is_some()).await;
+    assert!(w.ghost().is_none());
+}
+
+/// Only one of the two wanted: only that one is asked for.
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_that_takes_both_is_asked_only_for_what_is_on() {
+    for (off, kind) in [("ai_assist.remarks", Kind::Complete), ("ai_assist.autocomplete", Kind::Remark)] {
+        let mut w = world().await;
+        w.fake.set_together();
+        w.core.change_setting(off, Value::Bool(false)).unwrap();
+        w.core.change_setting("ai_assist.answer_quickly", Value::Bool(true)).unwrap();
+        w.show(PROMPT).await;
+        w.type_text("git sta").await;
+        w.settle().await;
+        let asked = w.fake.asked();
+        assert!(!asked.is_empty() && asked.iter().all(|a| a.kind == kind && a.quick), "{asked:?}");
+    }
+}
+
+/// The app gets ready while the person types, but never for a host Assist is off for.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_app_gets_ready_at_the_first_key_where_assist_is_on() {
+    let mut w = world().await;
+    w.show(PROMPT).await;
+    assert_eq!(w.fake.warmed(), 0);
+    w.core.set_assist_host("local", false).unwrap();
+    w.type_text("g").await;
+    w.settle().await;
+    assert_eq!(w.fake.warmed(), 0);
+    w.core.set_assist_host("local", true).unwrap();
+    w.type_text("i").await;
+    until(|| w.fake.warmed() > 0).await;
+}
+
+/// The short pause isn't taken for echo turned off when the host shows keys late.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_host_that_echoes_late_still_gets_suggestions() {
+    let mut w = world().await;
+    w.fake.set_together();
+    w.fake.answer(|_| Ok(Reply::Text("tus\nOK".into())));
+    w.show(PROMPT).await;
+    w.type_text("git st").await;
+    w.settle().await;
+    w.key(Key::Text("a".into()), PLAIN);
+    tokio::time::sleep(Duration::from_millis(220)).await;
+    w.show("a").await;
+    assert_eq!(w.wait_ghost().await, "tus");
 }
