@@ -209,6 +209,9 @@ impl Core {
             )));
         }
         self.settings.set(key, value)?;
+        if key == crate::scrollback::SETTING {
+            self.fit_scrollback();
+        }
         if key.starts_with("ai_access.") {
             let gate = self.gate()?;
             let now = gate.permissions();

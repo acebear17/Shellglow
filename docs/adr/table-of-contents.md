@@ -57,4 +57,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0056](0056-containing-the-script-worker.md) | Containing the script worker | Accepted |
 | [0057](0057-one-running-shellglow-for-each-account.md) | One running Shellglow for each account | Accepted |
 | [0058](0058-locking-the-vault-with-the-computer.md) | Locking the vault with the computer | Proposed |
-| [0059](0059-one-memory-limit-for-all-scrollback.md) | One memory limit for all scrollback, with old lines kept compactly | Proposed |
+| [0059](0059-one-memory-limit-for-all-scrollback.md) | One memory limit for all scrollback, with old lines kept compactly | Accepted |

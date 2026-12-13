@@ -119,6 +119,19 @@ description = "How many lines each terminal keeps after they scroll off the top.
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "terminal.scrollback_memory_mb"
+type = "int"
+default = 1024
+min = 128
+max = 65536
+enforced = true
+recommended = true
+category = "Terminal"
+title = "Scrollback memory"
+description = "How much memory the scrollback of all terminals together may take, in MB. Near it, older lines are kept in a compact form. Only when that isn't enough are the oldest lines let go."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "terminal.cursor_shape"
 type = "enum"
 default = "block"

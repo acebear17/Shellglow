@@ -61,6 +61,7 @@ L'apparence des terminaux et le comportement du copier-coller. Voir aussi [Termi
 - **Police du terminal** : la police des terminaux. **JetBrains Mono** (par défaut) est toujours fournie avec Shellglow ; la liste propose aussi des polices à chasse fixe connues installées sur cet ordinateur.
 - **Taille de police du terminal** : en points, de 6 à 72. La valeur par défaut est 13. **Texte plus grand** et **Texte plus petit** (**Ctrl+=** et **Ctrl+-** sauf si vous les avez modifiés) la changent aussi.
 - **Lignes d'historique de défilement** : le nombre de lignes que chaque terminal garde après qu'elles sont sorties par le haut. La valeur par défaut est 100000.
+- **Mémoire de l'historique de défilement** : la mémoire que l'historique de tous les terminaux réunis peut occuper, en Mo, de 128 à 65536. La valeur par défaut est 1024. À l'approche de cette limite, Shellglow garde les lignes anciennes sous une forme compacte ; vous pouvez toujours les parcourir, y chercher et les copier. Les plus anciennes ne sont supprimées que si cela ne suffit pas, et le terminal l'indique quand vous remontez jusqu'à la plus ancienne ligne.
 - **Forme du curseur** : **Bloc** (par défaut), **Barre** ou **Souligné**.
 - **Curseur clignotant** : fait clignoter le curseur. Désactivé par défaut.
 - **Jeu de couleurs du terminal** : **Automatique** (par défaut) suit le thème de l'interface ; la liste contient aussi des jeux intégrés comme Yard Night, Yard Day, Nord, Dracula et Solarized.

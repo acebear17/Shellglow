@@ -79,6 +79,7 @@ setting stricter.
 | `terminal.font_family` | text | `JetBrains Mono` |  | managed, recommended | Font used in terminals. Example: `Cascadia Mono` |
 | `terminal.font_size` | number | 13 | 6 to 72 | managed, recommended | Size of terminal text, in points. Example: `13` |
 | `terminal.scrollback_lines` | number | 100000 | 0 to 1000000 | managed, recommended | How many lines each terminal keeps after they scroll off the top. Example: `100000` |
+| `terminal.scrollback_memory_mb` | number | 1024 | 128 to 65536 | managed, recommended | How much memory the scrollback of all terminals together may take, in MB. Near it, older lines are kept in a compact form. Only when that isn't enough are the oldest lines let go. Example: `1024` |
 | `terminal.cursor_shape` | choice | `block` | block, bar, underline | managed, recommended | Shape of the terminal cursor. Example: `bar` |
 | `terminal.cursor_blink` | on/off | off |  | managed, recommended | Makes the terminal cursor blink. |
 | `terminal.theme` | text | `auto` |  | managed, recommended | Colours used in terminals. Auto matches the interface theme. Example: `Yard Night` |

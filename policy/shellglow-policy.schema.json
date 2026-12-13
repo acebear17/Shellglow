@@ -2026,6 +2026,17 @@
       "title": "Scrollback lines",
       "type": "integer"
     },
+    "terminal.scrollback_memory_mb": {
+      "default": 1024,
+      "description": "How much memory the scrollback of all terminals together may take, in MB. Near it, older lines are kept in a compact form. Only when that isn't enough are the oldest lines let go.",
+      "examples": [
+        1024
+      ],
+      "maximum": 65536,
+      "minimum": 128,
+      "title": "Scrollback memory",
+      "type": "integer"
+    },
     "terminal.theme": {
       "default": "auto",
       "description": "Colours used in terminals. Auto matches the interface theme.",

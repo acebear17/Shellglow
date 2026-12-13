@@ -5,8 +5,9 @@ use super::Terminal;
 use super::highlight::{Colour, Highlighter, Style};
 use super::theme::{Rgb, TermTheme};
 use alacritty_terminal::index::{Column, Line, Point};
-use alacritty_terminal::term::TermMode;
+use alacritty_terminal::selection::SelectionRange;
 use alacritty_terminal::term::cell::{Cell, Flags};
+use alacritty_terminal::term::{RenderableCursor, TermMode};
 use alacritty_terminal::vte::ansi::{Color, CursorShape, NamedColor};
 use std::collections::HashMap;
 use std::sync::OnceLock;
@@ -334,7 +335,8 @@ impl Renderer {
         self.last_history = history;
         // A line wrapped over several rows is looked at once for all of them.
         let mut lines = Vec::new();
-        let out = list.into_iter().map(|r| self.paint_row(t, r, overlay, &mut lines)).collect();
+        let marks = (t.selection(), t.term.renderable_content().cursor);
+        let out = list.into_iter().map(|r| self.paint_row(t, r, overlay, &marks, &mut lines)).collect();
         t.unseen = false;
         out
     }
@@ -373,6 +375,7 @@ impl Renderer {
         t: &Terminal,
         row: usize,
         overlay: Overlay,
+        (selection, cur): &(Option<SelectionRange>, RenderableCursor),
         lines: &mut Vec<(i32, Spans)>,
     ) -> RowImage {
         let cols = t.size().cols;
@@ -381,13 +384,10 @@ impl Renderer {
         let bg = self.theme.background;
         let mut px = [bg.0, bg.1, bg.2].repeat(width * ch);
         let line = Line(row as i32 - t.offset() as i32);
-        let content = t.term.renderable_content();
-        let selection = content.selection;
-        let cur = content.cursor;
         let shown = cur.shape != CursorShape::Hidden && t.term.mode().contains(TermMode::SHOW_CURSOR);
         let cursor_col = (cur.point.line == line && shown).then_some(cur.point.column.0);
         let spans = self.row_spans(t, row, lines);
-        let data = &t.term.grid()[line];
+        let data = t.row(line);
         // From left to right, as the cells are.
         let mut spans = spans.into_iter().peekable();
         let mut text_col = 0usize;

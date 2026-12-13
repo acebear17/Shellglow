@@ -5473,6 +5473,18 @@ msgid "How many lines each terminal keeps after they scroll off the top."
 msgstr "Wie viele Zeilen jedes Terminal behält, nachdem sie oben hinausgescrollt sind."
 
 msgctxt "SettingWords"
+msgid "Scrollback memory"
+msgstr "Speicher für den Verlauf"
+
+msgctxt "SettingWords"
+msgid "How much memory the scrollback of all terminals together may take, in MB. Near it, older lines are kept in a compact form. Only when that isn't enough are the oldest lines let go."
+msgstr "Wie viel Speicher der Verlauf aller Terminals zusammen belegen darf, in MB. Kurz davor werden ältere Zeilen in kompakter Form behalten. Erst wenn das nicht reicht, werden die ältesten Zeilen verworfen."
+
+msgctxt "Pane"
+msgid "Older lines were let go to save memory"
+msgstr "Ältere Zeilen wurden verworfen, um Speicher zu sparen"
+
+msgctxt "SettingWords"
 msgid "Cursor shape"
 msgstr "Cursorform"
 

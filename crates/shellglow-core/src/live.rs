@@ -6,6 +6,7 @@ use crate::logs::Recorder;
 use crate::macros;
 use crate::model::{Id, Protocol};
 use crate::monitor::Sample;
+use crate::scrollback::Scrollback;
 use crate::session::ssh::Ssh;
 use crate::session::{FromRemote, Link, ToRemote};
 use crate::terminal::{TermEvent, TermOptions, Terminal};
@@ -78,6 +79,27 @@ pub struct Live {
     tell: Tell,
     /// The AI program that used this session, by the name people see (empty when unknown). Until it closes.
     ai: Mutex<Option<String>>,
+    /// Where its scrollback counts (ADR 0059), and how much it counted last.
+    memory: std::sync::OnceLock<Arc<Scrollback>>,
+    weight: AtomicUsize,
+    shown: Mutex<Shown>,
+}
+
+/// When a terminal was on the screen; in order, the one to compact first comes first.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Shown {
+    #[default]
+    Never,
+    Until(Instant),
+    Now,
+}
+
+impl Drop for Live {
+    fn drop(&mut self) {
+        if let Some(m) = self.memory.get() {
+            m.changed(self.weight.load(Ordering::Relaxed), 0);
+        }
+    }
 }
 
 /// How long the size must stay still before the server is told (a trailing debounce). Short enough that a
@@ -130,6 +152,9 @@ impl Live {
             started: Instant::now(),
             last_output: std::sync::atomic::AtomicU64::new(0),
             ai: Mutex::new(None),
+            memory: std::sync::OnceLock::new(),
+            weight: AtomicUsize::new(0),
+            shown: Mutex::default(),
             closed: watch::channel(false).0,
             tell,
         })
@@ -140,7 +165,58 @@ impl Live {
         self.waiting.fetch_add(1, Ordering::AcqRel);
         let mut t = lock(&self.term);
         self.waiting.fetch_sub(1, Ordering::AcqRel);
-        f(&mut t)
+        let out = f(&mut t);
+        self.weigh(&t);
+        out
+    }
+    /// Count its scrollback towards this limit from now on.
+    pub fn count_in(&self, memory: &Arc<Scrollback>) {
+        let _ = self.memory.set(memory.clone());
+        self.with(|_| ());
+    }
+    /// Tell what it takes now. With the terminal held, so the numbers come in order.
+    fn weigh(&self, t: &Terminal) {
+        if let Some(m) = self.memory.get() {
+            let now = t.weight();
+            m.changed(self.weight.swap(now, Ordering::Relaxed), now);
+        }
+    }
+    /// Whether the terminal is on the screen now.
+    pub fn on_screen(&self, on: bool) {
+        let mut s = lock(&self.shown);
+        *s = match *s {
+            _ if on => Shown::Now,
+            Shown::Now => Shown::Until(Instant::now()),
+            before => before,
+        };
+    }
+    pub fn shown(&self) -> Shown {
+        *lock(&self.shown)
+    }
+    /// Change the terminal in the background: whoever wants it goes first.
+    fn step(&self, f: impl FnOnce(&mut Terminal) -> bool) -> bool {
+        for _ in 0..50 {
+            if self.waiting.load(Ordering::Acquire) == 0 {
+                break;
+            }
+            std::thread::sleep(Duration::from_micros(200));
+        }
+        let mut t = lock(&self.term);
+        let did = f(&mut t);
+        self.weigh(&t);
+        did
+    }
+    /// One step of [`Terminal::compact`].
+    pub(crate) fn compact(&self, fresh: usize) -> bool {
+        self.step(|t| t.compact(fresh))
+    }
+    /// One step of [`Terminal::let_oldest_go`].
+    pub(crate) fn let_oldest_go(&self) -> bool {
+        let did = self.step(Terminal::let_oldest_go);
+        if did && !self.dirty.swap(true, Ordering::AcqRel) {
+            (self.tell)(&self.id, Notice::Output);
+        }
+        did
     }
     /// Call before painting: the next output sends a notice again.
     pub fn painting(&self) {
@@ -299,6 +375,7 @@ impl Live {
         let events = {
             let mut t = lock(&self.term);
             t.feed(bytes);
+            self.weigh(&t);
             t.take_events()
         };
         let ms = u64::try_from(self.started.elapsed().as_millis()).unwrap_or(u64::MAX);
@@ -371,6 +448,12 @@ impl Live {
                     let mut spins = 0;
                     while self.waiting.load(Ordering::Acquire) > 0 && spins < 20 {
                         tokio::time::sleep(Duration::from_micros(200)).await;
+                        spins += 1;
+                    }
+                    // So does making room, when the scrollback of all terminals is over its limit.
+                    spins = 0;
+                    while self.memory.get().is_some_and(|m| m.full()) && spins < 25 {
+                        tokio::time::sleep(Duration::from_millis(1)).await;
                         spins += 1;
                     }
                     tokio::task::yield_now().await;

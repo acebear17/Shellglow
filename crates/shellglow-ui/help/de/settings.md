@@ -61,6 +61,7 @@ Wie Terminals aussehen und wie sich Kopieren und Einfügen verhalten. Siehe auch
 - **Terminalschrift**: die Schriftart der Terminals. **JetBrains Mono** (der Standard) wird immer mit Shellglow geliefert; die Liste bietet außerdem bekannte Festbreitenschriften an, die auf diesem Computer installiert sind.
 - **Schriftgröße im Terminal**: in Punkt, von 6 bis 72. Der Standard ist 13. **Größere Schrift** und **Kleinere Schrift** (**Strg+=** und **Strg+-**, sofern Sie sie nicht geändert haben) ändern sie ebenfalls.
 - **Verlaufszeilen**: wie viele Zeilen jedes Terminal behält, nachdem sie oben hinausgerollt sind. Der Standard ist 100000.
+- **Speicher für den Verlauf**: wie viel Speicher der Verlauf aller Terminals zusammen belegen darf, in MB, von 128 bis 65536. Der Standard ist 1024. Kurz davor behält Shellglow ältere Zeilen in kompakter Form; Sie können weiterhin in ihnen blättern, suchen und kopieren. Erst wenn das nicht reicht, werden die ältesten Zeilen verworfen, und das Terminal sagt es, wenn Sie bis zur ältesten Zeile blättern.
 - **Cursorform**: **Block** (der Standard), **Balken** oder **Unterstrich**.
 - **Blinkender Cursor**: lässt den Cursor blinken. Standardmäßig aus.
 - **Terminal-Farbschema**: **Automatisch** (der Standard) passt zum Farbschema der Oberfläche; die Liste enthält außerdem eingebaute Schemata wie Yard Night, Yard Day, Nord, Dracula und Solarized.
