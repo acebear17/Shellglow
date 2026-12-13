@@ -256,6 +256,15 @@
       "title": "AI apps that AI Assist may use",
       "type": "array"
     },
+    "ai_assist.answer_quickly": {
+      "default": false,
+      "description": "Tells the model to answer without thinking first. Not recommended: it can make AI Assist much worse, and how much faster it gets differs from model to model. Try a lower reasoning effort first.",
+      "examples": [
+        true
+      ],
+      "title": "Force the model to answer quickly",
+      "type": "boolean"
+    },
     "ai_assist.autocomplete": {
       "default": true,
       "description": "Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it.",

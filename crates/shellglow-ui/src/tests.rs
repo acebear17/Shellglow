@@ -5084,6 +5084,36 @@ fn an_ai_app_that_cant_answer_is_named_with_what_it_lacks() {
     assert!(says("claude_code", Missing::SignedOut).contains("run claude auth login in a terminal"));
 }
 
+#[test]
+fn forcing_quick_answers_warns_first_and_cancel_leaves_it_off() {
+    const QUICK: &str = "ai_assist.answer_quickly";
+    let w = world();
+    let ui = &w.ui;
+    fake_app(ui);
+    ui.core.change_setting("ai_assist.provider", shellglow_policy::Value::Str("claude_code".into())).unwrap();
+    ui.open_settings("Assist");
+    let shown = || ui.api().get_settings().iter().find(|s| s.key == QUICK).expect("its row").on;
+    assert!(!shown());
+    ui.set_setting(QUICK, "true");
+    assert!(ui.api().get_prompt_open());
+    let note = ui.api().get_prompt_note();
+    for words in
+        ["isn't recommended", "much worse", "lower reasoning effort first", "differs from model to model"]
+    {
+        assert!(note.contains(words), "{words}: {note}");
+    }
+    assert!(!ui.core.settings.bool(QUICK));
+    press(ui, "Cancel");
+    assert!(!ui.core.settings.bool(QUICK) && !shown());
+    ui.set_setting(QUICK, "true");
+    press(ui, "I understand, turn it on");
+    assert!(ui.core.settings.bool(QUICK) && shown());
+    // Off again at once.
+    ui.set_setting(QUICK, "false");
+    assert!(!ui.api().get_prompt_open());
+    assert!(!ui.core.settings.bool(QUICK) && !shown());
+}
+
 /// The organisation turned Assist off.
 struct AssistOff;
 impl shellglow_policy::Source for AssistOff {

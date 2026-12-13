@@ -2956,7 +2956,7 @@ impl Ui {
         rows
     }
 
-    fn setting_row(&self, s: &shellglow_policy::Setting) -> SettingRow {
+    pub(crate) fn setting_row(&self, s: &shellglow_policy::Setting) -> SettingRow {
         let r = self.core.settings.get(&s.key);
         // The organisation updates this copy: looking for updates isn't the person's to turn on (ADR 0021 R11).
         let updates_managed = s.key == "updates.check" && self.core.update_view().managed;
@@ -3107,6 +3107,10 @@ impl Ui {
         }
         if self.assist_setting(key, text) {
             return;
+        }
+        // Asked about first; off needs no question.
+        if key == crate::assist::QUICK && text == "true" && !self.core.settings.bool(key) {
+            return self.assist_offer_quick();
         }
         let Some(s) = Schema::embedded().setting(key) else { return };
         let text = text.trim();
