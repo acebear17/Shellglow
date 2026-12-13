@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v3.json
+version: 3
+reviews:
+  output:
+    walkthrough:
+      review_status: false
