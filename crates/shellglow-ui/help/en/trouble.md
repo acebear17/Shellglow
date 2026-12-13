@@ -85,17 +85,18 @@ The keys Shellglow remembers are listed under **Known servers** on the **Keys** 
 
 ## Sign-in keeps failing {#trouble-sign-in}
 
-The message **Sign-in failed.** is followed by the user, the server and what was tried, for example "admin on web1 (tried key, agent, password)":
+When a server doesn't let you in, the message names the server and the user, then says what didn't work and what to do, for example "web1 didn't accept the sign-in for admin. Your SSH key didn't work, and the server doesn't allow passwords. Check the username, or add your key to the server.":
 
-- **key**: the key chosen in the host.
-- **agent**: the keys of your system's SSH agent.
-- **password**: a password, typed or saved.
-- **questions**: questions the server asked, such as a one-time code.
-- "nothing to sign in with": the server accepts none of the ways Shellglow had. Give the host a key or a password.
+- **Your SSH key**: the key chosen in the host. If you closed the question about its passphrase, the message says it wasn't tried.
+- **The keys in your SSH agent**: the keys your system's SSH agent holds.
+- **The server doesn't allow passwords**: it only takes keys, so Shellglow didn't ask for a password.
+- **The server's questions**: what the server asked, such as a one-time code.
+- **The server accepted part of the sign-in, but asks for more**: it wants two ways to sign in, and Shellglow couldn't give the second.
 
 What to try:
 
 - Check the username in the host. When a password is wrong, Shellglow asks again with "That didn't work. Check the username and password."
+- On the server, check that the account may use SSH. Some systems, such as OPNsense, refuse an account that has no login shell or isn't in an allowed group, even with the right key.
 - For a key with a passphrase, "the passphrase is wrong, or the key is damaged" means the passphrase didn't open it.
 - A password saved in the vault or read from a password manager may be out of date: change it in the host's editor.
 - Servers hang up after a few failed tries. If you then see "the server closed the connection", wait before trying again.

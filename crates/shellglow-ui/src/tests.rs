@@ -2361,6 +2361,19 @@ fn what_could_not_be_opened_outside_is_said_by_the_window() {
 }
 
 #[test]
+fn a_refused_sign_in_says_what_to_do_instead_of_what_was_tried() {
+    use shellglow_core::Error;
+    let w = world();
+    let said = "web-01 didn't accept the sign-in for ana. Your SSH key didn't work, and the server doesn't allow passwords. Check the username, or add your key to the server.";
+    let e = Error::Auth(said.into());
+    assert_eq!(w.ui.explain(&e), said);
+    // A session that couldn't start for it says the same.
+    assert_eq!(w.ui.why(&e.to_string()), said);
+    // Other reasons keep their words.
+    assert_eq!(w.ui.why("sign-in failed: web-01 keeps asking"), "Sign-in failed. web-01 keeps asking");
+}
+
+#[test]
 fn a_server_that_owes_too_many_answers_is_said_by_the_window() {
     use shellglow_core::Error;
     let w = world();

@@ -5,6 +5,7 @@ pub mod local;
 pub mod net;
 pub mod plain;
 pub mod record;
+pub mod refused;
 pub mod serial;
 pub mod ssh;
 pub mod x11;

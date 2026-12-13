@@ -2,6 +2,7 @@
 //! SSH: connecting (through proxies and other hosts), proving who we are, and opening channels.
 
 use super::net::{self, AnyStream, Dialer};
+use super::refused::Refused;
 use super::{Answer, FromRemote, Known, KnownHosts, Link, Prompter, Question, ToRemote, link, x11};
 use crate::secret::Secret;
 use crate::{Error, Result};
@@ -682,7 +683,7 @@ impl Who {
     async fn ask(&mut self, h: &Handle<Client>, t: &Target, env: &Env) -> Result<bool> {
         self.asks += 1;
         if self.asks > MAX_ASKS {
-            return Err(Error::Auth(format!("{} on {} (tried password)", self.user, t.host)));
+            return Err(Refused::password(&self.user, &t.host).into());
         }
         let before = self.user.clone();
         let q = Question::SignIn {
@@ -824,13 +825,14 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
     }
     let user = who.user.clone();
     who.used = None;
-    let mut tried: Vec<&str> = Vec::new();
+    let mut refused = Refused { host: t.host.clone(), user: user.clone(), ..Refused::default() };
     // Asking with nothing tells us what the server accepts (and shows its banner).
     let mut methods = match h.authenticate_none(&user).await? {
         AuthResult::Success => return Ok(true),
         AuthResult::Failure { remaining_methods, .. } => remaining_methods,
     };
     let allows = |m: &russh::MethodSet, k: russh::MethodKind| m.is_empty() || m.contains(&k);
+    refused.allows_keys = allows(&methods, russh::MethodKind::PublicKey);
     let rsa = h.best_supported_rsa_hash().await.ok().flatten().flatten().or(Some(HashAlg::Sha512));
 
     // The host's own key first: it is the one the person chose.
@@ -838,9 +840,11 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
         if !allows(&methods, russh::MethodKind::PublicKey) {
             break;
         }
-        tried.push("key");
         env.prompter.log(format!("Trying the key {}", k.label));
-        let Some(key) = unlock_key(k, env).await? else { continue };
+        let Some(key) = unlock_key(k, env).await? else {
+            refused.locked = true;
+            continue;
+        };
         let key = Arc::new(key);
         let r = match &k.certificate {
             Some(c) => match russh::keys::Certificate::from_openssh(c) {
@@ -851,13 +855,16 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
         };
         match r {
             AuthResult::Success => return Ok(true),
-            AuthResult::Failure { remaining_methods, .. } => methods = remaining_methods,
+            AuthResult::Failure { remaining_methods, partial_success } => {
+                methods = remaining_methods;
+                refused.partly |= partial_success;
+                refused.key |= !partial_success;
+            }
         }
     }
     if t.agent != Agent::Off && allows(&methods, russh::MethodKind::PublicKey) {
         match agent_client().await {
             Ok(mut agent) => {
-                tried.push("agent");
                 // Servers hang up after about six tries, so leave room for the password.
                 for id in
                     agent.request_identities().await.unwrap_or_default().into_iter().take(MAX_AGENT_KEYS)
@@ -878,8 +885,10 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
                         Ok(AuthResult::Failure { remaining_methods, partial_success }) => {
                             methods = remaining_methods;
                             if partial_success {
+                                refused.partly = true;
                                 break;
                             }
+                            refused.agent = true;
                         }
                         Err(e) => env.prompter.log(format!("The agent could not sign: {e}")),
                     }
@@ -888,6 +897,8 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
             Err(e) => env.prompter.log(e.to_string()),
         }
     }
+    refused.allows_passwords = allows(&methods, russh::MethodKind::Password)
+        || allows(&methods, russh::MethodKind::KeyboardInteractive);
     if allows(&methods, russh::MethodKind::Password) {
         for _ in 0..3 {
             let p = match who.password.take() {
@@ -900,9 +911,6 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
                 }
             };
             who.tried = true;
-            if tried.last() != Some(&"password") {
-                tried.push("password");
-            }
             match h.authenticate_password(&user, p.expose()).await? {
                 AuthResult::Success => {
                     who.used = Some(p);
@@ -910,6 +918,8 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
                 }
                 AuthResult::Failure { remaining_methods, partial_success } => {
                     methods = remaining_methods;
+                    refused.partly |= partial_success;
+                    refused.password |= !partial_success;
                     if partial_success || !allows(&methods, russh::MethodKind::Password) {
                         break;
                     }
@@ -918,15 +928,19 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
         }
     }
     if allows(&methods, russh::MethodKind::KeyboardInteractive) {
-        tried.push("questions");
         let mut rounds = 0;
         for _ in 0..3 {
             let mut r = h.authenticate_keyboard_interactive_start(&user, None::<String>).await?;
+            let mut answered = false;
             loop {
                 match r {
                     KeyboardInteractiveAuthResponse::Success => return Ok(true),
-                    KeyboardInteractiveAuthResponse::Failure { .. } => {
-                        who.used = None;
+                    KeyboardInteractiveAuthResponse::Failure { partial_success, .. } => {
+                        // A password asked for as a question is still a password.
+                        let password = who.used.take().is_some();
+                        refused.partly |= partial_success;
+                        refused.password |= password && !partial_success;
+                        refused.questions |= answered && !password && !partial_success;
                         break;
                     }
                     KeyboardInteractiveAuthResponse::InfoRequest { name, instructions, prompts } => {
@@ -935,6 +949,7 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
                         if rounds > MAX_ROUNDS {
                             return Err(Error::Auth(format!("{} keeps asking", t.host)));
                         }
+                        answered |= !prompts.is_empty();
                         let found = answer_prompts(h, t, env, who, (name, instructions), prompts).await?;
                         let Some(answers) = found else { return Ok(false) };
                         // The SSH library takes answers only as plain strings: `answers` is wiped when this
@@ -947,13 +962,7 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
             }
         }
     }
-    tried.dedup();
-    let how = if tried.is_empty() {
-        "nothing to sign in with".into()
-    } else {
-        format!("tried {}", tried.join(", "))
-    };
-    Err(Error::Auth(format!("{user} on {} ({how})", t.host)))
+    Err(refused.into())
 }
 
 /// Answers to the server's questions; none means: connect again.

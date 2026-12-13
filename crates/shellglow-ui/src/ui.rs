@@ -853,13 +853,17 @@ impl Ui {
         let t = e.to_string();
         let rest = |p: &str| t.strip_prefix(p).unwrap_or(&t).to_string();
         match e {
-            Error::Auth(_) => self.say("fail-auth", &rest("sign-in failed: "), ""),
+            Error::Auth(m) => self.sign_in_words(m),
             Error::Connect(_) => {
                 self.say("fail-connect", &self.connect_words(&rest("could not connect: ")), "")
             }
             Error::Denied(_) => self.say("fail-denied", &rest("not allowed: "), ""),
             _ => self.say("fail", &shellglow_core::words::error(e), ""),
         }
+    }
+    /// Why a sign-in failed, in the person's language where the engine's words for it are known.
+    pub fn sign_in_words(&self, why: &str) -> String {
+        shellglow_core::session::refused::translated(why).unwrap_or_else(|| self.say("fail-auth", why, ""))
     }
     /// Why a connection couldn't be made, in the person's language where the engine's words for it are known.
     pub fn connect_words(&self, why: &str) -> String {

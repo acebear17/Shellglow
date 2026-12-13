@@ -85,17 +85,18 @@ Les clés que Shellglow mémorise sont listées sous **Serveurs connus** dans la
 
 ## L'identification échoue sans cesse {#trouble-sign-in}
 
-Le message **Échec de l'identification.** est suivi de l'utilisateur, du serveur et de ce qui a été essayé, par exemple "admin on web1 (tried key, agent, password)" :
+Quand un serveur ne vous laisse pas entrer, le message nomme le serveur et l'utilisateur, puis dit ce qui n'a pas fonctionné et quoi faire, par exemple "web1 n'a pas accepté l'identification de admin. Votre clé SSH n'a pas fonctionné, et le serveur n'autorise pas les mots de passe. Vérifiez le nom d'utilisateur, ou ajoutez votre clé au serveur." :
 
-- **key** : la clé choisie dans l'hôte.
-- **agent** : les clés de l'agent SSH de votre système.
-- **password** : un mot de passe, saisi ou enregistré.
-- **questions** : des questions posées par le serveur, comme un code à usage unique.
-- "nothing to sign in with" : le serveur n'accepte aucune des méthodes dont disposait Shellglow. Donnez une clé ou un mot de passe à l'hôte.
+- **Votre clé SSH** : la clé choisie dans l'hôte. Si vous avez fermé la demande de sa phrase secrète, le message dit qu'elle n'a pas été essayée.
+- **Les clés de votre agent SSH** : les clés que détient l'agent SSH de votre système.
+- **Le serveur n'autorise pas les mots de passe** : il n'accepte que des clés, Shellglow n'a donc pas demandé de mot de passe.
+- **Les questions du serveur** : ce que le serveur a demandé, comme un code à usage unique.
+- **Le serveur a accepté une partie de l'identification, mais en demande davantage** : il veut deux méthodes d'identification, et Shellglow n'a pas pu fournir la seconde.
 
 Que faire :
 
 - Vérifiez le nom d'utilisateur dans l'hôte. Quand un mot de passe est erroné, Shellglow redemande avec « Cela n'a pas fonctionné. Vérifiez le nom d'utilisateur et le mot de passe. »
+- Sur le serveur, vérifiez que le compte a le droit d'utiliser SSH. Certains systèmes, comme OPNsense, refusent un compte sans shell de connexion ou hors d'un groupe autorisé, même avec la bonne clé.
 - Pour une clé avec phrase secrète, "the passphrase is wrong, or the key is damaged" signifie que la phrase secrète ne l'a pas ouverte.
 - Un mot de passe enregistré dans le coffre ou lu dans un gestionnaire de mots de passe peut être périmé : modifiez-le dans l'éditeur de l'hôte.
 - Les serveurs raccrochent après quelques tentatives échouées. Si vous voyez ensuite "the server closed the connection", attendez avant de réessayer.

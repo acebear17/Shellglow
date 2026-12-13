@@ -5,6 +5,7 @@
 //! `shellglow-ui/ui/plain-words.slint`.
 
 use crate::Error;
+use crate::session::refused;
 use std::collections::HashMap;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
@@ -80,6 +81,7 @@ pub fn error(e: &Error) -> String {
         Error::Cancelled => return say("cancelled"),
         Error::Vault(v) => return error(&v.plain()),
         Error::Connect(m) => ("could not connect: {}", m),
+        Error::Auth(m) if let Some(said) = refused::translated(m) => return said,
         Error::Auth(m) => ("sign-in failed: {}", m),
         Error::HostKey(m) => ("the server's identity is not trusted: {}", m),
         Error::NotFound(m) => ("not found: {}", m),

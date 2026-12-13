@@ -6899,6 +6899,82 @@ msgctxt "PlainWords"
 msgid "Shellglow is already open but doesn't answer. Wait a moment and try again."
 msgstr "Shellglow est déjà ouvert mais ne répond pas. Attendez un instant et réessayez."
 
+msgctxt "PlainWords"
+msgid "{} didn't accept the sign-in for {}."
+msgstr "{} n'a pas accepté l'identification de {}."
+
+msgctxt "PlainWords"
+msgid "Your SSH key didn't work."
+msgstr "Votre clé SSH n'a pas fonctionné."
+
+msgctxt "PlainWords"
+msgid "The keys in your SSH agent didn't work."
+msgstr "Les clés de votre agent SSH n'ont pas fonctionné."
+
+msgctxt "PlainWords"
+msgid "Your SSH key and the keys in your SSH agent didn't work."
+msgstr "Votre clé SSH et les clés de votre agent SSH n'ont pas fonctionné."
+
+msgctxt "PlainWords"
+msgid "Your SSH key didn't work, and the server doesn't allow passwords."
+msgstr "Votre clé SSH n'a pas fonctionné, et le serveur n'autorise pas les mots de passe."
+
+msgctxt "PlainWords"
+msgid "The keys in your SSH agent didn't work, and the server doesn't allow passwords."
+msgstr "Les clés de votre agent SSH n'ont pas fonctionné, et le serveur n'autorise pas les mots de passe."
+
+msgctxt "PlainWords"
+msgid "Your SSH key and the keys in your SSH agent didn't work, and the server doesn't allow passwords."
+msgstr "Votre clé SSH et les clés de votre agent SSH n'ont pas fonctionné, et le serveur n'autorise pas les mots de passe."
+
+msgctxt "PlainWords"
+msgid "Your SSH key wasn't unlocked, so it wasn't tried."
+msgstr "Votre clé SSH n'a pas été déverrouillée, elle n'a donc pas été essayée."
+
+msgctxt "PlainWords"
+msgid "The server doesn't allow passwords."
+msgstr "Le serveur n'autorise pas les mots de passe."
+
+msgctxt "PlainWords"
+msgid "There was no SSH key to try, and the server doesn't allow passwords."
+msgstr "Il n'y avait aucune clé SSH à essayer, et le serveur n'autorise pas les mots de passe."
+
+msgctxt "PlainWords"
+msgid "It offers no way to sign in that Shellglow could use."
+msgstr "Il ne propose aucune méthode d'identification que Shellglow pouvait utiliser."
+
+msgctxt "PlainWords"
+msgid "The password didn't work."
+msgstr "Le mot de passe n'a pas fonctionné."
+
+msgctxt "PlainWords"
+msgid "The answers to the server's questions didn't work."
+msgstr "Les réponses aux questions du serveur n'ont pas fonctionné."
+
+msgctxt "PlainWords"
+msgid "The server accepted part of the sign-in, but asks for more."
+msgstr "Le serveur a accepté une partie de l'identification, mais en demande davantage."
+
+msgctxt "PlainWords"
+msgid "Check the username, or add your key to the server."
+msgstr "Vérifiez le nom d'utilisateur, ou ajoutez votre clé au serveur."
+
+msgctxt "PlainWords"
+msgid "Check the username and password."
+msgstr "Vérifiez le nom d'utilisateur et le mot de passe."
+
+msgctxt "PlainWords"
+msgid "Check the username and your answers."
+msgstr "Vérifiez le nom d'utilisateur et vos réponses."
+
+msgctxt "PlainWords"
+msgid "Connect again and enter its passphrase."
+msgstr "Reconnectez-vous et saisissez sa phrase secrète."
+
+msgctxt "PlainWords"
+msgid "Choose a key for this host."
+msgstr "Choisissez une clé pour cet hôte."
+
 #: ui/plain-words.slint:96
 msgctxt "PlainWords"
 msgid "this profile was made by a newer Shellglow"
