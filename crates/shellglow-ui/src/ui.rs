@@ -327,7 +327,9 @@ pub struct Ui {
 /// What the hosts page searches through.
 pub struct HostCache {
     pub hosts: Vec<Host>,
-    pub groups: Vec<shellglow_core::model::Group>,
+    pub groups: hosts::GroupTree,
+    /// How many hosts each group and the groups inside it hold; one without any isn't named.
+    counts: HashMap<Id, usize>,
     /// Sessions opened before: (id, title, where, icon, when). Only what is shown is kept.
     pub visits: Vec<(String, String, String, &'static str, i64)>,
     /// Shells and WSL systems of this computer: (id, name, kind).
@@ -1503,7 +1505,7 @@ impl Ui {
         }
     }
     /// Whether a host answers (0 unknown, 1 online, 2 offline), and its last check in words.
-    fn reach_of(&self, h: &Host, groups: &[shellglow_core::model::Group]) -> (i32, String) {
+    fn reach_of(&self, h: &Host, groups: &impl hosts::Groups) -> (i32, String) {
         use shellglow_core::online::{Found, Reach};
         // On this computer: whether its program is there, not a check over the network.
         if let Some(r) = self.core.local_reach(h) {
@@ -1562,6 +1564,7 @@ impl Ui {
         for g in groups.iter_mut().filter(|g| g.id == shellglow_core::managed::GROUP) {
             g.name = self.say("managed-group", "", "");
         }
+        let groups = hosts::GroupTree::new(groups);
         let visits = self
             .core
             .visits()
@@ -1575,7 +1578,9 @@ impl Ui {
                 (v.id, v.title, what, icon, v.at)
             })
             .collect();
-        let c = Rc::new(HostCache { hosts: self.core.hosts(), groups, visits, local: self.local_rows() });
+        let hosts = self.core.hosts();
+        let counts = groups.counts(&hosts);
+        let c = Rc::new(HostCache { hosts, groups, counts, visits, local: self.local_rows() });
         *self.host_cache.borrow_mut() = Some(c.clone());
         c
     }
@@ -1648,12 +1653,13 @@ impl Ui {
         a.set_history(model(rows));
         let searching = !filter.text.trim().is_empty();
         let sub: Vec<GroupRow> = groups
+            .list()
             .iter()
             .filter(|g| !searching && g.parent == st.group)
             .map(|g| GroupRow {
                 id: g.id.as_str().into(),
                 name: g.name.as_str().into(),
-                count: hosts::hosts_in(&g.id, all, groups).len() as i32,
+                count: cache.counts.get(&g.id).map_or(0, |n| i32::try_from(*n).unwrap_or(i32::MAX)),
             })
             .collect();
         a.set_groups(model(sub));
@@ -2518,7 +2524,7 @@ impl Ui {
 }
 
 /// "ana@10.0.0.4" or what there is to say.
-pub fn detail(ui: &Ui, h: &Host, groups: &[shellglow_core::model::Group]) -> String {
+pub fn detail(ui: &Ui, h: &Host, groups: &impl hosts::Groups) -> String {
     let o = hosts::effective(h, groups);
     let user = o.username.unwrap_or_default();
     let at = match h.protocol {
