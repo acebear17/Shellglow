@@ -278,15 +278,20 @@ impl Block {
     /// One line's cells as they were, without the marks of where it was wrapped.
     fn cells(&self, (e, text, runs): Place) -> impl Iterator<Item = Cell> {
         let mut chars = self.text.get(text..e.text as usize).unwrap_or_default().chars();
-        self.runs.get(runs..e.runs as usize).unwrap_or_default().iter().flat_map(move |r| {
-            let mut like = Cell::default();
-            if let Some(look) = self.looks.get(r.look as usize) {
-                (like.fg, like.bg, like.flags) = (look.fg, look.bg, look.flags);
-                like.extra = (look.extra as usize).checked_sub(1).and_then(|i| self.extras.get(i)).cloned();
-            }
-            let mut made = Vec::with_capacity(r.cells as usize);
-            for _ in 0..r.cells {
-                let mut cell = like.clone();
+        let runs = self.runs.get(runs..e.runs as usize).unwrap_or_default();
+        // Stream each run straight into the destination row. Scrolling can expand a
+        // thousand lines at once, with several changes of colour on each line.
+        runs.iter()
+            .flat_map(|r| {
+                let mut like = Cell::default();
+                if let Some(look) = self.looks.get(r.look as usize) {
+                    (like.fg, like.bg, like.flags) = (look.fg, look.bg, look.flags);
+                    like.extra =
+                        (look.extra as usize).checked_sub(1).and_then(|i| self.extras.get(i)).cloned();
+                }
+                std::iter::repeat_n(like, r.cells as usize)
+            })
+            .map(move |mut cell| {
                 match chars.next() {
                     Some(SPACER) => {
                         cell.flags.remove(Flags::WIDE_CHAR);
@@ -296,10 +301,8 @@ impl Block {
                     Some(c) => cell.c = c,
                     None => {}
                 }
-                made.push(cell);
-            }
-            made
-        })
+                cell
+            })
     }
 
     /// One line's rows at `cols`, all of them `cols` long.
@@ -313,14 +316,20 @@ impl Block {
             false if solid <= cols => cells.min(cols),
             false => solid,
         };
-        let mut finish = |row: &mut Vec<Cell>, on: bool| {
+        let mut finish = |mut row: Vec<Cell>, on: bool| {
             row.resize(cols, Cell::default());
             if let Some(last) = row.last_mut().filter(|_| on) {
                 last.flags.insert(Flags::WRAPLINE);
             }
-            out.push(Row::from_vec(std::mem::replace(row, Vec::with_capacity(cols)), cols));
+            out.push(Row::from_vec(row, cols));
         };
         let mut row: Vec<Cell> = Vec::with_capacity(cols);
+        // Most lines still fit their original row. No reflow or lookahead is needed.
+        if same && cells <= cols {
+            self.cells(line).for_each(|cell| row.push(cell));
+            finish(row, e.open);
+            return;
+        }
         let mut cells = self.cells(line).take(take).peekable();
         while let Some(mut cell) = cells.next() {
             if !same {
@@ -336,11 +345,12 @@ impl Block {
                 }
             }
             if row.len() == cols {
-                finish(&mut row, true);
+                finish(row, true);
+                row = Vec::with_capacity(cols);
             }
             row.push(cell);
         }
-        finish(&mut row, e.open);
+        finish(row, e.open);
     }
 
     /// The rows at `cols`, oldest first.
