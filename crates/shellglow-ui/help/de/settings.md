@@ -46,13 +46,14 @@ Wie das Fenster aussieht.
 
 - **Anzeigesprache**: die Sprache des Fensters. **Automatisch** (der Standard) folgt dem System; Sie können auch **Englisch (UK)**, **Portugiesisch (Portugal)**, **Deutsch** oder **Französisch** wählen. Die Änderung erscheint sofort.
 - **Farbschema**: die Farben des Fensters. **Automatisch** (der Standard) folgt dem hellen oder dunklen Modus des Systems; Sie können auch **Dunkel**, **Hell** oder **Hoher Kontrast** wählen.
+- **Akzentfarbe**: die Farbe von Schaltflächen, Auswahl und anderen Hervorhebungen. Wählen Sie eine der Farben oder geben Sie eine als **#RRGGBB** ein. Die erste, **Die des Farbschemas**, ist der Standard, ebenso ein leeres Feld. Eine schlecht lesbare Farbe wird heller oder dunkler gemacht. Hat Ihre Organisation eine gewählt, lässt sie sich nicht ändern.
 - **Bewegung reduzieren**: schaltet Animationen der Oberfläche aus. Standardmäßig aus. Verlangt Ihr Betriebssystem weniger Bewegung, tut Shellglow das ohnehin.
 - **Beim Schließen des Fensters** (nur Windows): was die Schließen-Schaltfläche tut. Beim ersten Schließen fragt Shellglow und merkt sich Ihre Antwort. **Fragen** fragt jedes Mal; **Im Infobereich weiterlaufen** hält Shellglow im Infobereich, sodass Verbindungen, Weiterleitungen und Server weiterlaufen; **Beenden** schließt Shellglow.
 - **Textgröße**: die Größe des Oberflächentexts. **Klein** (100 %), **Mittel** (110 %, die Vorgabe), **Groß** (125 %) oder **Sehr groß** (150 %). Legt Ihre Organisation eine andere Größe fest, wird sie als Prozentwert angezeigt.
 
 Die Größe des Texts in Terminals wird stattdessen auf der Seite [Terminal](#settings-terminal) festgelegt.
 
-@index: Sprache; Anzeigesprache; Farbschema; Design; dunkler Modus; Dunkelmodus; hoher Kontrast; Animationen; Infobereich; Textgröße; Schriftgröße
+@index: Sprache; Anzeigesprache; Farbschema; Akzentfarbe; Design; dunkler Modus; Dunkelmodus; hoher Kontrast; Animationen; Infobereich; Textgröße; Schriftgröße
 
 ## Terminal {#settings-terminal}
 
@@ -98,7 +99,7 @@ Auf Tastaturen, bei denen **AltGr** wie **Strg+Alt** wirkt, wird eine **Strg+Alt
 
 Programme in einem Terminal verwenden selbst viele Tasten (**Strg+A**, **Strg+R** oder **Alt+B** einer Shell, **F2** bis **F12** eines Editors, die Pfeiltasten). Wenn Sie eine davon einer Aktion geben, warnt Sie das Fenster, dass das Terminal sie nicht mehr erhält. Solche Tasten gehören dem Terminal, solange es die Tastatur hat, es sei denn, Sie haben sie selbst einer Aktion gegeben: **Strg+K** öffnet die Befehlspalette von überall sonst, erreicht in einem Terminal aber die Shell, bis Sie es für die Palette aufzeichnen.
 
-Die Tasten unter **KI-Assistent** (einen Vorschlag oder ein Wort übernehmen, einen Hinweis schließen) wirken nur, solange ein Vorschlag oder Hinweis angezeigt wird. Legt Ihre Organisation Tasten fest, zeigen deren Zeilen **Von Ihrer Organisation festgelegt** und lassen sich nicht ändern; verwaltet sie die ganze Liste, sagt die Seite das.
+Die Tasten unter **KI-Assistent** (einen Vorschlag oder ein Wort übernehmen, einen Hinweis schließen) wirken nur, solange ein Vorschlag oder Hinweis angezeigt wird. Legt Ihre Organisation Tasten fest, zeigen deren Zeilen **Von Ihrer Organisation verwaltet** und lassen sich nicht ändern; verwaltet sie die ganze Liste, sagt die Seite das.
 
 @index: Tastenkürzel; Tastenkombination; Shortcut; Tastenkürzel ändern; Tasten neu belegen; Tastenkürzel zurücksetzen; Tastenkürzel entfernen; reservierte Tasten; Tastenkonflikt
 

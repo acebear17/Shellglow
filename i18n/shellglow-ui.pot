@@ -17,6 +17,11 @@ msgctxt "Words"
 msgid "{} (says: {})"
 msgstr ""
 
+#: ui\api.slint:749
+msgctxt "Words"
+msgid "Managed by {}"
+msgstr ""
+
 #: ui\api.slint:742
 msgctxt "Words"
 msgid "Saved {}"
@@ -52,11 +57,6 @@ msgstr ""
 #: ui\api.slint:749
 msgctxt "Words"
 msgid "You pressed {}, which can't be used. {} Press other keys."
-msgstr ""
-
-#: ui\api.slint:750
-msgctxt "Words"
-msgid "Set by your organisation"
 msgstr ""
 
 #: ui\api.slint:751
@@ -1923,9 +1923,20 @@ msgctxt "Words"
 msgid "This computer"
 msgstr ""
 
+#: ui\api.slint:1138
+msgctxt "Words"
+msgid ""
+"Hosts managed by {} can't be changed. Duplicate one to make your own copy."
+msgstr ""
+
 #: ui\api.slint:1108 ui\api.slint:1112
 msgctxt "Words"
 msgid "Managed by your organisation"
+msgstr ""
+
+#: ui\api.slint:752
+msgctxt "Words"
+msgid "Updates are managed by {}"
 msgstr ""
 
 #: ui\api.slint:1109
@@ -3176,6 +3187,11 @@ msgstr ""
 #: ui\app.slint:214
 msgctxt "Tab"
 msgid "Close tab"
+msgstr ""
+
+#: ui\app.slint:311
+msgctxt "Overlays"
+msgid "Decline and quit"
 msgstr ""
 
 #: ui\app.slint:307 ui\app.slint:315 ui\app.slint:416 ui\app.slint:519
@@ -4816,11 +4832,6 @@ msgstr ""
 
 #: ui\highlight.slint:259
 msgctxt "HighlightPage"
-msgid "Set by your organisation"
-msgstr ""
-
-#: ui\highlight.slint:259
-msgctxt "HighlightPage"
 msgid "Only what you see changes: what is copied or recorded stays as it was."
 msgstr ""
 
@@ -4829,9 +4840,9 @@ msgctxt "HighlightPage"
 msgid "Profile for terminals"
 msgstr ""
 
-#: ui\highlight.slint:261
+#: ui\highlight.slint:262
 msgctxt "HighlightPage"
-msgid "Set by your organisation: hosts and sessions use it too."
+msgid "{}: hosts and sessions use it too."
 msgstr ""
 
 #: ui\highlight.slint:261
@@ -5552,11 +5563,6 @@ msgstr ""
 #: ui\hosts.slint:572
 msgctxt "HostSheet"
 msgid "Highlighting"
-msgstr ""
-
-#: ui\hosts.slint:573
-msgctxt "HostSheet"
-msgid "Set by your organisation"
 msgstr ""
 
 #: ui\hosts.slint:574
@@ -7159,11 +7165,6 @@ msgstr ""
 
 #: ui\pages.slint:577
 msgctxt "ServersPage"
-msgid "Set by your organisation"
-msgstr ""
-
-#: ui\pages.slint:577
-msgctxt "ServersPage"
 msgid "It only runs once you press Start."
 msgstr ""
 
@@ -7617,11 +7618,6 @@ msgstr ""
 #: ui\pages.slint:1037
 msgctxt "About"
 msgid "Policies"
-msgstr ""
-
-#: ui\pages.slint:1038
-msgctxt "About"
-msgid "Updates are managed by your organisation"
 msgstr ""
 
 #: ui\pages.slint:1039
@@ -8627,6 +8623,48 @@ msgstr ""
 #: ui\setting-words.slint:19
 msgctxt "SettingWords"
 msgid "High contrast"
+msgstr ""
+
+#: ui\setting-words.slint:20
+msgctxt "SettingWords"
+msgid "Accent colour"
+msgstr ""
+
+#: ui\setting-words.slint:21
+msgctxt "SettingWords"
+msgid ""
+"Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses "
+"the theme's own. One that would be hard to read is adjusted."
+msgstr ""
+
+#: ui\setting-words.slint:22
+msgctxt "SettingWords"
+msgid "Theme's own"
+msgstr ""
+
+#: ui\setting-words.slint:23
+msgctxt "SettingWords"
+msgid "Blue"
+msgstr ""
+
+#: ui\setting-words.slint:24
+msgctxt "SettingWords"
+msgid "Teal"
+msgstr ""
+
+#: ui\setting-words.slint:25
+msgctxt "SettingWords"
+msgid "Green"
+msgstr ""
+
+#: ui\setting-words.slint:26
+msgctxt "SettingWords"
+msgid "Purple"
+msgstr ""
+
+#: ui\setting-words.slint:27
+msgctxt "SettingWords"
+msgid "Pink"
 msgstr ""
 
 #: ui\setting-words.slint:20

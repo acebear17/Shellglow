@@ -13,6 +13,10 @@ msgid "{} (says: {})"
 msgstr "{} (sagt: {})"
 
 msgctxt "Words"
+msgid "Managed by {}"
+msgstr "Von {} verwaltet"
+
+msgctxt "Words"
 msgid "Saved {}"
 msgstr "{} gespeichert"
 
@@ -39,10 +43,6 @@ msgstr "Programme im Terminal verwenden diese Tasten: Wenn Sie sie dieser Aktion
 msgctxt "Words"
 msgid "You pressed {}, which can't be used. {} Press other keys."
 msgstr "Sie haben {} gedrückt, das nicht verwendet werden kann. {} Drücken Sie andere Tasten."
-
-msgctxt "Words"
-msgid "Set by your organisation"
-msgstr "Von Ihrer Organisation festgelegt"
 
 msgctxt "Words"
 msgid "Changed. By default: {}"
@@ -1225,8 +1225,16 @@ msgid "This computer"
 msgstr "Dieser Computer"
 
 msgctxt "Words"
+msgid "Hosts managed by {} can't be changed. Duplicate one to make your own copy."
+msgstr "Von {} verwaltete Hosts können nicht geändert werden. Duplizieren Sie einen, um eine eigene Kopie zu erhalten."
+
+msgctxt "Words"
 msgid "Managed by your organisation"
 msgstr "Von Ihrer Organisation verwaltet"
+
+msgctxt "Words"
+msgid "Updates are managed by {}"
+msgstr "Updates werden von {} verwaltet"
 
 msgctxt "Words"
 msgid "Hosts managed by your organisation can't be changed. Duplicate one to make your own copy."
@@ -2115,6 +2123,10 @@ msgstr "Von {} verwendet"
 msgctxt "Tab"
 msgid "Close tab"
 msgstr "Tab schließen"
+
+msgctxt "Overlays"
+msgid "Decline and quit"
+msgstr "Ablehnen und beenden"
 
 msgctxt "Overlays"
 msgid "Cancel"
@@ -3249,10 +3261,6 @@ msgid "Highlight keywords"
 msgstr "Schlüsselwörter hervorheben"
 
 msgctxt "HighlightPage"
-msgid "Set by your organisation"
-msgstr "Von Ihrer Organisation festgelegt"
-
-msgctxt "HighlightPage"
 msgid "Only what you see changes: what is copied or recorded stays as it was."
 msgstr "Nur die Anzeige ändert sich: Was kopiert oder aufgezeichnet wird, bleibt unverändert."
 
@@ -3261,8 +3269,8 @@ msgid "Profile for terminals"
 msgstr "Profil für Terminals"
 
 msgctxt "HighlightPage"
-msgid "Set by your organisation: hosts and sessions use it too."
-msgstr "Von Ihrer Organisation festgelegt: Auch Hosts und Sitzungen verwenden es."
+msgid "{}: hosts and sessions use it too."
+msgstr "{}: Auch Hosts und Sitzungen verwenden es."
 
 msgctxt "HighlightPage"
 msgid "A host can have its own, and so can a session, from the terminal's menu."
@@ -3739,10 +3747,6 @@ msgstr "Farben"
 msgctxt "HostSheet"
 msgid "Highlighting"
 msgstr "Hervorhebung"
-
-msgctxt "HostSheet"
-msgid "Set by your organisation"
-msgstr "Von Ihrer Organisation festgelegt"
 
 msgctxt "HostSheet"
 msgid "Default"
@@ -4941,10 +4945,6 @@ msgid "Turn this server on"
 msgstr "Diesen Server einschalten"
 
 msgctxt "ServersPage"
-msgid "Set by your organisation"
-msgstr "Von Ihrer Organisation festgelegt"
-
-msgctxt "ServersPage"
 msgid "It only runs once you press Start."
 msgstr "Er läuft erst, wenn Sie auf Starten klicken."
 
@@ -5297,10 +5297,6 @@ msgid "Policies"
 msgstr "Richtlinien"
 
 msgctxt "About"
-msgid "Updates are managed by your organisation"
-msgstr "Updates werden von Ihrer Organisation verwaltet"
-
-msgctxt "About"
 msgid "Check for updates"
 msgstr "Nach Updates suchen"
 
@@ -5427,6 +5423,38 @@ msgstr "Hell"
 msgctxt "SettingWords"
 msgid "High contrast"
 msgstr "Hoher Kontrast"
+
+msgctxt "SettingWords"
+msgid "Accent colour"
+msgstr "Akzentfarbe"
+
+msgctxt "SettingWords"
+msgid "Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme's own. One that would be hard to read is adjusted."
+msgstr "Farbe von Schaltflächen, Auswahl und anderen Hervorhebungen, als #RRGGBB. Leer verwendet die des Farbschemas. Eine schlecht lesbare Farbe wird angepasst."
+
+msgctxt "SettingWords"
+msgid "Theme's own"
+msgstr "Die des Farbschemas"
+
+msgctxt "SettingWords"
+msgid "Blue"
+msgstr "Blau"
+
+msgctxt "SettingWords"
+msgid "Teal"
+msgstr "Blaugrün"
+
+msgctxt "SettingWords"
+msgid "Green"
+msgstr "Grün"
+
+msgctxt "SettingWords"
+msgid "Purple"
+msgstr "Violett"
+
+msgctxt "SettingWords"
+msgid "Pink"
+msgstr "Rosa"
 
 msgctxt "SettingWords"
 msgid "Reduce motion"

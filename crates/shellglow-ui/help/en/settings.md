@@ -46,13 +46,14 @@ How the window looks.
 
 - **Display language**: the language of the window. **Auto** (the default) follows the system; you can also choose **English (UK)**, **European Portuguese**, **German** or **French**. The change shows at once.
 - **Colour theme**: the window's colours. **Auto** (the default) follows the system's light or dark mode; you can also choose **Dark**, **Light** or **High contrast**.
+- **Accent colour**: the colour of buttons, selections and other highlights. Pick one of the colours, or type one as **#RRGGBB**. **Theme's own**, the first, is the default; so is an empty field. A colour that would be hard to read is made lighter or darker. It can't be changed when your organisation chose one.
 - **Reduce motion**: turns off interface animations. Off by default. If your operating system asks for less motion, Shellglow does so anyway.
 - **When the window is closed** (Windows only): what the close button does. The first time you close it, Shellglow asks and remembers your answer. **Ask** asks every time; **Keep running in the tray** keeps Shellglow in the system tray, so connections, forwarding and servers stay on; **Quit** closes Shellglow.
 - **Text size**: the size of the interface text. **Small** (100%), **Medium** (110%, the default), **Large** (125%) or **Extra large** (150%). If your organisation sets another size, it is shown as its percentage.
 
 The size of the text in terminals is set on the [Terminal](#settings-terminal) page instead.
 
-@index: language; theme; dark mode; high contrast; animations; system tray; text size
+@index: language; theme; accent colour; dark mode; high contrast; animations; system tray; text size
 
 ## Terminal {#settings-terminal}
 
@@ -98,7 +99,7 @@ On keyboards where **AltGr** works as **Ctrl+Alt**, a **Ctrl+Alt** key that AltG
 
 Programs in a terminal use many keys themselves (a shell's **Ctrl+A**, **Ctrl+R** or **Alt+B**, an editor's **F2** to **F12**, the arrows). When you give one of them to an action, the window warns you that the terminal won't get it any more. Keys like these stay the terminal's while it has the keyboard, unless you gave them to an action yourself: **Ctrl+K** opens the command palette from anywhere else, but in a terminal it reaches the shell until you record it for the palette.
 
-The keys of **AI Assist** (taking a suggestion or a word, closing a remark) only act while a suggestion or remark shows. When your organisation sets keys, their rows say **Set by your organisation** and can't be changed; when it manages the whole list, the page says so.
+The keys of **AI Assist** (taking a suggestion or a word, closing a remark) only act while a suggestion or remark shows. When your organisation sets keys, their rows say **Managed by your organisation** and can't be changed; when it manages the whole list, the page says so.
 
 @index: keyboard shortcuts; change shortcut; rebind keys; reset shortcuts; remove shortcut; reserved keys; key conflict
 

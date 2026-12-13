@@ -20,7 +20,7 @@ What's available:
 ## Starting and stopping a server {#servers-start}
 
 1. Click the server in the list on the left.
-2. Switch on **Turn this server on**. If your organisation decides this, the switch is greyed and says **Set by your organisation**.
+2. Switch on **Turn this server on**. If your organisation decides this, the switch is greyed and says **Managed by your organisation**.
 3. Fill in what it needs: most servers ask for a **Folder** (press **Choose** to pick one), and some for a password or a list.
 4. If you want, type a **Port**; the grey number in the field is the one used when it's left empty.
 5. Press **Start**.

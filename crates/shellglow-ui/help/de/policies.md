@@ -4,7 +4,7 @@ Eine Organisation kann Shellglow für die Menschen einrichten, die es verwenden:
 
 Es gibt zwei Arten:
 
-- **Verwaltete** Richtlinien entscheiden eine Einstellung. Sie zeigt **Von Ihrer Organisation festgelegt** oder **Von Ihrer Organisation verwaltet** und kann in Shellglow nicht geändert werden.
+- **Verwaltete** Richtlinien entscheiden eine Einstellung. Sie zeigt **Von Ihrer Organisation verwaltet** (oder statt „Ihrer Organisation“ deren Namen) und kann in Shellglow nicht geändert werden.
 - **Empfohlene** Richtlinien wählen nur den Anfangswert. Sie können ihn in den **Einstellungen** weiterhin ändern.
 
 Richtlinien können für den ganzen Computer oder für eine Person gelten. Fast jede Einstellung in Shellglow kann per Richtlinie festgelegt werden, und manche, etwa die Regeln des Tresors und die Liste der erlaubten Passwort-Manager, nur per Richtlinie.
@@ -13,7 +13,7 @@ Ein Wert, den Shellglow nicht verwenden kann (außerhalb des Bereichs, falsch ge
 
 Nur eine Richtlinie, die Updates ausschaltet, hindert Shellglow daran, sich selbst zu aktualisieren; andere Richtlinien lassen Updates unverändert. Siehe [Von Ihrer Organisation verwaltete Updates](#updates-managed).
 
-@index: Richtlinien; Policies; Organisation; verwaltet; empfohlen; Administrator; Von Ihrer Organisation festgelegt; Gruppenrichtlinie; Group Policy
+@index: Richtlinien; Policies; Organisation; verwaltet; empfohlen; Administrator; Von Ihrer Organisation verwaltet; Gruppenrichtlinie; Group Policy
 
 ## Welcher Wert gilt {#policies-order}
 
@@ -99,11 +99,11 @@ Klicken Sie auf **Zurück**, um zu **Über** zurückzukehren. Einstellungen, die
 
 Eine Organisation kann Shellglow zu ihrem eigenen machen. Jedes dieser Elemente erscheint nur, wenn es festgelegt ist:
 
-- Ihr **Name**, im Fenstertitel (**Shellglow für** Ihre Organisation) und oben in der Leiste links.
-- Eine **Akzentfarbe**. Eine zu blasse, schlecht lesbare Farbe wird angepasst.
-- Ein **Logo** in der Leiste links, ein Logo, das kurz beim Öffnen von Shellglow gezeigt wird, und eines auf der Seite **Über**.
+- Ihr **Name**: Er steht dann überall dort, wo Shellglow sonst **Von Ihrer Organisation verwaltet** sagt, zum Beispiel **Von Acme verwaltet**. Auch der Fenstertitel enthält ihn (**Shellglow für** Ihre Organisation).
+- Eine **Akzentfarbe** anstelle der in den **Einstellungen** gewählten. Eine zu blasse, schlecht lesbare Farbe wird angepasst.
+- Ein **Logo** oben in der Leiste links, anstelle des Logos von Shellglow (ein quadratisches passt am besten), ein Logo, das kurz beim Öffnen von Shellglow gezeigt wird, und eines auf der Seite **Über**.
 - Ein Zusatz zum Fenstertitel.
-- Ein **Hinweis**, der bei jedem Start von Shellglow gezeigt wird, mit dem Titel **Ein Hinweis Ihrer Organisation**. Muss er akzeptiert werden, schließt sich Shellglow, wenn Sie ihn ablehnen.
+- Ein **Hinweis**, der bei jedem Start von Shellglow gezeigt wird, mit dem Titel **Ein Hinweis Ihrer Organisation**. Muss er akzeptiert werden, bleibt er stehen, bis Sie **Akzeptieren** oder **Ablehnen und beenden** wählen; Letzteres schließt Shellglow. Auch das Schließen des Fensters lehnt ihn ab.
 - Eine Willkommensnachricht, einmal bei jedem Start und auf der Seite **Über** gezeigt.
 - Helpdesk-Angaben auf der Seite **Über**: ein Name, eine E-Mail-Adresse, eine Telefonnummer und eine **Helpdesk-Website**, dazu nützliche Links.
 

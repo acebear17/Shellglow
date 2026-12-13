@@ -20,7 +20,7 @@ Ce qui est disponible :
 ## Démarrer et arrêter un serveur {#servers-start}
 
 1. Cliquez sur le serveur dans la liste de gauche.
-2. Activez **Activer ce serveur**. Si votre organisation en décide, l'interrupteur est grisé et indique **Défini par votre organisation**.
+2. Activez **Activer ce serveur**. Si votre organisation en décide, l'interrupteur est grisé et indique **Géré par votre organisation**.
 3. Renseignez ce dont il a besoin : la plupart des serveurs demandent un **Dossier** (appuyez sur **Choisir** pour en sélectionner un), et certains un mot de passe ou une liste.
 4. Si vous le souhaitez, saisissez un **Port** ; le nombre en gris dans le champ est celui utilisé quand il reste vide.
 5. Appuyez sur **Démarrer**.

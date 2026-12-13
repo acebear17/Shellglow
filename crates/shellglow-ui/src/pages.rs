@@ -2957,7 +2957,9 @@ impl Ui {
     }
 
     pub(crate) fn setting_row(&self, s: &shellglow_policy::Setting) -> SettingRow {
-        let r = self.core.settings.get(&s.key);
+        let accent = s.key == "ui.accent";
+        // The organisation's branding decides the accent colour over the person's own.
+        let r = if accent { self.core.settings.accent() } else { self.core.settings.get(&s.key) };
         // The organisation updates this copy: looking for updates isn't the person's to turn on (ADR 0021 R11).
         let updates_managed = s.key == "updates.check" && self.core.update_view().managed;
         let text = value_text(&r.value);
@@ -3007,13 +3009,19 @@ impl Ui {
             picked: model(picked),
             kind: match s.kind {
                 _ if few => 6,
+                _ if accent => 7,
                 _ if !values.is_empty() => 3,
                 Kind::Bool => 0,
                 Kind::Int => 1,
                 Kind::StringList => 4,
                 Kind::String | Kind::Enum => 2,
             },
-            index: values.iter().position(|v| *v == text).unwrap_or(0) as i32,
+            // A colour that isn't one of those offered is none of them.
+            index: values
+                .iter()
+                .position(|v| v.eq_ignore_ascii_case(&text))
+                .map_or(if accent { -1 } else { 0 }, |i| i as i32),
+            colors: model(if accent { self.accent_colors() } else { Vec::new() }),
             options: strings(shown.iter().map(|l| self.setting_word(l)).collect::<Vec<_>>()),
             text: if never { self.say("never", "", "").into() } else { text.into() },
             // Shown as it really is: off, when the organisation's hours rule Never out.
@@ -3024,6 +3032,11 @@ impl Ui {
             action: "".into(),
             free_action: false,
         }
+    }
+    /// The accent colours offered, as the window's look shows them. The first, the look's own, is the theme's to say.
+    fn accent_colors(&self) -> Vec<slint::Color> {
+        let look = slint::ComponentHandle::global::<crate::Theme>(&self.app).get_look();
+        ACCENTS.iter().map(|c| crate::ui::readable(c, look).unwrap_or_default()).collect()
     }
     /// What a button for choosing any of a few says: the ones chosen, or how many when that is too long.
     pub(crate) fn picked_summary(&self, chosen: &[String]) -> String {
@@ -3360,6 +3373,7 @@ fn mode_word(m: Mode) -> &'static str {
 }
 
 /// The text sizes offered, in percent, named by the schema's labels for the setting (Small, Medium, Large, Extra large).
+const ACCENTS: [&str; 6] = ["", "#4c8dff", "#2fb5a6", "#5fae57", "#a57bff", "#ec6fb0"];
 const TEXT_SIZES: [&str; 4] = ["100", "110", "125", "150"];
 
 /// The values a setting offers, and what each is called. Empty when anything may be typed.
@@ -3377,6 +3391,9 @@ fn choices(s: &shellglow_policy::Setting, now: &str) -> (Vec<String>, Vec<String
             shown.push(format!("{now}%"));
         }
         return (values, shown);
+    }
+    if s.key == "ui.accent" {
+        return (ACCENTS.iter().map(ToString::to_string).collect(), s.labels.clone());
     }
     if s.key == "terminal.font_family" {
         let mut v = shellglow_core::terminal::fonts::names();

@@ -419,7 +419,7 @@
     },
     "branding.accent": {
       "default": "",
-      "description": "Accent colour as #RRGGBB. It is adjusted when its contrast is too low. Empty uses the theme's own accent.",
+      "description": "Accent colour as #RRGGBB, for everyone: people can't choose their own while it is set. It is adjusted when its contrast is too low. Empty leaves the choice to them.",
       "examples": [
         "#1E6FD9"
       ],
@@ -430,7 +430,7 @@
     },
     "branding.company_name": {
       "default": "",
-      "description": "Name shown in the application.",
+      "description": "Your organisation's name. Where Shellglow would say Managed by your organisation it says Managed by and this name. It is also added to the window title; it never replaces the name Shellglow.",
       "examples": [
         "Acme"
       ],
@@ -496,7 +496,7 @@
     },
     "branding.logo_path": {
       "default": "",
-      "description": "Where the company logo is: an https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it.",
+      "description": "Where the company logo is, shown in place of Shellglow's at the top of the bar on the left. A square image (1:1) is recommended: the space is small and square, so a wide logo is shown whole but very small. An https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it.",
       "examples": [
         "https://intranet.example.com/branding/logo.svg"
       ],
@@ -2282,6 +2282,17 @@
       "minimum": 0,
       "title": "Speed limit for uploads (KiB/s)",
       "type": "integer"
+    },
+    "ui.accent": {
+      "default": "",
+      "description": "Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme's own. One that would be hard to read is adjusted.",
+      "examples": [
+        "#1E6FD9"
+      ],
+      "maxLength": 4096,
+      "pattern": "^(#[0-9A-Fa-f]{6})?$",
+      "title": "Accent colour",
+      "type": "string"
     },
     "ui.close_to_tray": {
       "default": "ask",

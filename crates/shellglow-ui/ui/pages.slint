@@ -3,7 +3,7 @@ import { Theme } from "theme.slint";
 import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Highlight, HighlightPage } from "highlight.slint";
-import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status } from "widgets.slint";
+import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status, Hit } from "widgets.slint";
 
 component Panel inherits Rectangle {
     in property <string> title;
@@ -575,7 +575,7 @@ export component ServersPage inherits Rectangle {
                         }
                     }
                     Rectangle { height: Theme.edge; background: Theme.line; }
-                    Toggle { text: @tr("Turn this server on"); note: root.chosen.locked ? @tr("Set by your organisation") : root.chosen.enabled ? @tr("It only runs once you press Start.") : @tr("Turn this on first, then press Start."); enabled: !root.chosen.locked && root.chosen.id != ""; value: root.chosen.enabled; changed(v) => { Api.server-enable(root.chosen.id, v); } }
+                    Toggle { text: @tr("Turn this server on"); note: root.chosen.locked ? Words.managed() : root.chosen.enabled ? @tr("It only runs once you press Start.") : @tr("Turn this on first, then press Start."); enabled: !root.chosen.locked && root.chosen.id != ""; value: root.chosen.enabled; changed(v) => { Api.server-enable(root.chosen.id, v); } }
                     if root.chosen.folder : HorizontalLayout {
                         spacing: Theme.s2;
                         Field { horizontal-stretch: 1; label: @tr("Folder"); text <=> Api.server-form.folder; placeholder: @tr("Choose a folder first"); }
@@ -1036,7 +1036,7 @@ component About inherits Rectangle {
             spacing: Theme.s2;
             Button { icon: Icons.globe; text: @tr("GitHub"); clicked => { Api.open-web(Api.about-link); } }
             if Api.policies.length > 0 : Button { icon: Icons.lock; text: @tr("Policies"); clicked => { Api.policies-open = true; } }
-            if Api.update-managed : Label { text: @tr("Updates are managed by your organisation"); color: Theme.soft; font-size: Theme.t-small; }
+            if Api.update-managed : Label { text: Words.updates-managed(); color: Theme.soft; font-size: Theme.t-small; }
             if Api.update-allowed && Api.update-version == "" : Button { icon: Icons.refresh; text: @tr("Check for updates"); busy: Api.update-step == 1; enabled: Api.update-step != 1; clicked => { Api.update-check(); } }
             if Api.update-version != "" && Api.update-step != 9 : Button { primary: true; icon: Icons.down; text: @tr("Update to {}", Api.update-version); clicked => { Api.update-show(); } }
         }
@@ -1219,7 +1219,7 @@ export component SettingsPage inherits Rectangle {
                         init => { self.show-target(); }
                         changed target => { self.show-target(); }
                         changed y => { self.show-target(); }
-                        height: max(62px * Theme.scale, words.preferred-height + 18px);
+                        height: max(62px * Theme.scale, words.preferred-height + 18px, s.kind == 7 ? Theme.chip + Theme.s-snug + Theme.control + 18px : 0px);
                         border-radius: Theme.r2;
                         background: Theme.panel;
                         border-width: Theme.edge;
@@ -1237,7 +1237,7 @@ export component SettingsPage inherits Rectangle {
                                 // No room beside the switch (large text, a small window): the button goes under the words.
                                 if root.tight && (s.kind == 0 || s.kind == 5) && s.action != "" : HorizontalLayout { alignment: start; padding-top: Theme.s1; Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked || s.free-action; clicked => { Api.setting-action(s.key); } } }
                             }
-                            VerticalLayout {
+                            side := VerticalLayout {
                                 alignment: center;
                                 // A switch whose button went under the words needs only room for itself.
                                 width: root.tight && s.kind == 0 ? 60px * Theme.scale : root.tight && s.kind == 5 ? 0px : min(230px * Theme.scale, root.width * 0.3);
@@ -1260,6 +1260,40 @@ export component SettingsPage inherits Rectangle {
                                     changed has-focus => { if (!self.has-focus && self.text != s.text) { Api.set-setting(s.key, self.text); } }
                                 }
                                 if s.kind == 3 : Choice { hint: s.title; options: s.options; index <=> s.index; enabled: !s.locked; picked(i) => { Api.pick-setting(s.key, i); } }
+                                // Colours to pick from, and one typed under them.
+                                if s.kind == 7 : VerticalLayout {
+                                    spacing: Theme.s-snug;
+                                    HorizontalLayout {
+                                        alignment: start;
+                                        spacing: Theme.s1;
+                                        for c[i] in s.colors : Hit {
+                                            width: min(Theme.chip, (side.width - (s.colors.length - 1) * Theme.s1) / s.colors.length);
+                                            height: Theme.chip;
+                                            enabled: !s.locked;
+                                            opacity: self.enabled ? 1 : 0.5;
+                                            name: s.title + ": " + s.options[i];
+                                            checkable: true;
+                                            checked: s.index == i;
+                                            border-radius: Theme.r0;
+                                            background: i == 0 ? Theme.own-accent : c;
+                                            border-width: self.checked ? Theme.edge-strong : Theme.edge;
+                                            border-color: self.checked ? Theme.text : Theme.line;
+                                            clicked => { Api.pick-setting(s.key, i); }
+                                        }
+                                    }
+                                    Field {
+                                        accessible-label: s.title;
+                                        mono: true;
+                                        placeholder: "#ff8800";
+                                        text: s.text;
+                                        // As above: a value set afterwards shows still.
+                                        property <string> told: s.text;
+                                        changed told => { self.text = self.told; }
+                                        enabled: !s.locked;
+                                        accepted(t) => { Api.set-setting(s.key, t); }
+                                        changed has-focus => { if (!self.has-focus && self.text != s.text) { Api.set-setting(s.key, self.text); } }
+                                    }
+                                }
                                 if s.kind == 6 : MultiSelect { hint: s.title; options: s.options; picked: s.picked; summary: s.text; enabled: !s.locked; toggled(i, on) => { Api.tick-setting(s.key, i, on); } }
                             }
                         }

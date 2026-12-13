@@ -86,7 +86,7 @@ L'aide comporte un sommaire, un index des mots et une zone de recherche. Les lie
 
 À la première ouverture, Shellglow va directement à la page **Hôtes**. Votre liste est vide : la page indique donc **Votre parc est vide** et propose **Nouvel hôte** et **Importer**.
 
-Si votre organisation a un avis à vous communiquer, il est affiché en premier : lisez-le et choisissez **Accepter**.
+Si votre organisation a un avis à vous communiquer, il est affiché en premier : lisez-le et choisissez **Accepter**. S'il doit être accepté, **Refuser et quitter** ferme Shellglow.
 
 #### Configurer le coffre
 

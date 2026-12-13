@@ -86,7 +86,7 @@ Die Hilfe hat ein Inhaltsverzeichnis, einen Index der Begriffe und ein Suchfeld.
 
 Beim ersten Öffnen geht Shellglow direkt zur Seite **Hosts**. Ihre Liste ist leer, daher steht auf der Seite **Noch keine Hosts**, und sie bietet **Neuer Host** und **Importieren** an.
 
-Hat Ihre Organisation einen Hinweis für Sie, wird er zuerst angezeigt: Lesen Sie ihn und wählen Sie **Akzeptieren**.
+Hat Ihre Organisation einen Hinweis für Sie, wird er zuerst angezeigt: Lesen Sie ihn und wählen Sie **Akzeptieren**. Muss er akzeptiert werden, schließt **Ablehnen und beenden** Shellglow.
 
 #### Den Tresor einrichten
 

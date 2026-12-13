@@ -281,7 +281,7 @@ component Overlays inherits Rectangle {
         // Something typed isn't thrown away by a click beside it.
         keep: Api.prompt-field;
         // Shown once (a recovery code): only its own button closes it.
-        dismissed => { if (!Api.prompt-held) { Api.prompt-done(false); } }
+        dismissed => { if (!Api.prompt-held && !Api.prompt-must) { Api.prompt-done(false); } }
         // Enter answers yes when there is nothing to type, unless it is the dangerous answer. Never for a code shown
         // once: only its own button says it was written down.
         accepted => { if (!Api.prompt-field && !Api.prompt-danger) { Api.prompt-done(true); } }
@@ -308,7 +308,7 @@ component Overlays inherits Rectangle {
         if Api.prompt-other == "" : HorizontalLayout {
             alignment: end;
             spacing: Theme.s2;
-            if !Api.prompt-held : Button { text: @tr("Cancel"); clicked => { Api.prompt-done(false); } }
+            if !Api.prompt-held : Button { text: Api.prompt-must ? @tr("Decline and quit") : @tr("Cancel"); clicked => { Api.prompt-done(false); } }
             Button { text: Api.prompt-yes; primary: !Api.prompt-danger; danger: Api.prompt-danger; enabled: !Api.prompt-secret || Api.prompt-text != ""; clicked => { Api.prompt-done(true); } }
         }
         // Two ways forward: one under the other, the first one first, so longer words never squeeze.
@@ -869,8 +869,8 @@ export component App inherits Window {
                     Rectangle {
                         height: 48px * Theme.scale;
                         logo-grip := Grip { clicked => { if (!self.gone) { Api.rail-open = !Api.rail-open; } } }
-                        Image { x: Theme.s1; width: Theme.h1; height: Theme.h1; source: Api.company-logo.width > 0 ? Api.company-logo : Icons.logo; }
-                        if rail.wide : Label { x: 42px * Theme.scale; width: parent.width - self.x; text: Api.company != "" ? Api.company : "Shellglow"; font-size: Theme.t-strong + 2px; font-weight: 700; letter-spacing: -0.2px; }
+                        Image { x: Theme.s1; width: Theme.h1; height: Theme.h1; source: Api.company-logo.width > 0 ? Api.company-logo : Icons.logo; image-fit: contain; }
+                        if rail.wide : Label { x: 42px * Theme.scale; width: parent.width - self.x; text: "Shellglow"; font-size: Theme.t-strong + 2px; font-weight: 700; letter-spacing: -0.2px; }
                     }
                     Rectangle {
                         vertical-stretch: 1;
@@ -1561,6 +1561,8 @@ export component App inherits Window {
 
     // Menus, prompts, toasts and tips go over every dialog.
     Overlays { width: 100%; height: 100%; visible: !Api.locked; }
+    // While the organisation's notice waits for its answer, the window can still be moved, made smaller or closed.
+    if Api.prompt-open && Api.prompt-must && !Api.locked : LockBar { }
     if Api.locked : Rectangle {
         background: Theme.ground;
         TouchArea { }
