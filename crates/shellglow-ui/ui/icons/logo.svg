@@ -1,1 +1,12 @@
-<!-- SPDX-License-Identifier: GPL-3.0-only --><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64"><defs><filter id="glow" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="2.4"/></filter></defs><rect width="64" height="64" rx="15" fill="#22262e"/><rect x="12" y="12" width="40" height="38" rx="6" fill="none" stroke="#f0a94b" stroke-opacity="0.45" stroke-width="6" filter="url(#glow)"/><rect x="12" y="12" width="40" height="38" rx="6" fill="none" stroke="#f0a94b" stroke-width="5" stroke-linejoin="round"/><path d="M22 28l8 7-8 7M34 43h9" fill="none" stroke="#ece7da" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="41.9" cy="27" r="3.600" fill="#62b5ad"/></svg>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <title>Shellglow — Clean &amp; Crisp</title>
+  <path fill="#22262e" d="M20 0h24C58 0 64 6 64 20v24c0 14-6 20-20 20H20C6 64 0 58 0 44V20C0 6 6 0 20 0Z"/>
+  <rect x="10" y="10" width="44" height="44" rx="8"
+        fill="none" stroke="#f0a94b" stroke-width="4"/>
+  <g fill="#ece7da">
+    <path d="M17.9 24.2a1.2 1.2 0 0 1 0-1.7l2.1-2.1a1.2 1.2 0 0 1 1.7 0l10.2 10.2a2 2 0 0 1 0 2.8L21.7 43.6a1.2 1.2 0 0 1-1.7 0l-2.1-2.1a1.2 1.2 0 0 1 0-1.7l7.8-7.8Z"/>
+    <rect x="33" y="38.6" width="13" height="5.4" rx="1.25"/>
+  </g>
+  <circle cx="42" cy="23" r="4" fill="#62b5ad"/>
+</svg>
