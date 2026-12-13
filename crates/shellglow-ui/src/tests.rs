@@ -5744,7 +5744,70 @@ fn visual_discard_prompt_preserves_the_localized_draft_across_themes() {
 }
 
 #[test]
-#[ignore = "issue #59: enable when stale snippet edits preserve the draft without inserting"]
+fn a_removed_rule_cannot_be_recreated_and_an_edit_keeps_its_place() {
+    use shellglow_core::model::{Forward, Host, Snippet};
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let store = &ui.core.store;
+    let host =
+        store.put(&Host { label: "h".into(), address: "h.example".into(), ..Default::default() }).unwrap();
+    let rule = Forward {
+        label: "db".into(),
+        host,
+        bind_address: "127.0.0.1".into(),
+        bind_port: 5433,
+        target_host: "localhost".into(),
+        target_port: 5432,
+        order: 7,
+        ..Default::default()
+    };
+    let id = store.put(&rule).unwrap();
+    let rename = |label: &str| {
+        let mut form = a.get_forward_form();
+        form.label = label.into();
+        a.set_forward_form(form);
+        ui.forward_save();
+    };
+
+    ui.forward_edit(&id);
+    rename("database");
+    assert!(!a.get_forward_open(), "{}", a.get_forward_problem());
+    let saved = Forward { id: id.clone(), label: "database".into(), ..rule };
+    assert_eq!(store.all::<Forward>().unwrap(), [saved]);
+
+    ui.forward_edit(&id);
+    store.remove::<Forward>(std::slice::from_ref(&id), "").unwrap();
+    rename("draft");
+    assert!(store.all::<Forward>().unwrap().is_empty());
+    assert!(a.get_forward_open());
+    assert_eq!(a.get_forward_form().label, "draft");
+    assert_eq!(a.get_forward_problem(), "This was removed meanwhile, so it can't be changed any more.");
+
+    // One that is gone doesn't open as if it were new; a new one still does.
+    a.set_forward_open(false);
+    ui.forward_edit(&id);
+    ui.snippet_edit("gone");
+    assert!(!a.get_forward_open() && !a.get_snippet_open());
+    ui.forward_edit("");
+    assert!(a.get_forward_open());
+    ui.snippet_edit("");
+    let mut form = a.get_snippet_form();
+    form.script = "uptime\n".into();
+    a.set_snippet_form(form);
+    ui.snippet_save();
+    assert!(!a.get_snippet_open());
+    let id = store.all::<Snippet>().unwrap().remove(0).id;
+    ui.snippet_edit(&id);
+    let mut form = a.get_snippet_form();
+    form.label = "Load".into();
+    a.set_snippet_form(form);
+    ui.snippet_save();
+    let all = store.all::<Snippet>().unwrap();
+    assert_eq!((all.len(), all[0].id.as_str(), all[0].label.as_str()), (1, id.as_str(), "Load"));
+}
+
+#[test]
 fn a_deleted_snippet_cannot_be_recreated_by_saving_an_open_form() {
     use shellglow_core::model::Snippet;
     let w = world();

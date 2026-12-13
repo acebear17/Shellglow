@@ -3092,6 +3092,11 @@ msgstr ""
 
 #: ui\api.slint:1320
 msgctxt "Words"
+msgid "This was removed meanwhile, so it can't be changed any more."
+msgstr ""
+
+#: ui\api.slint:1320
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr ""
 

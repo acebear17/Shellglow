@@ -15,6 +15,7 @@ use shellglow_core::secret::{Secret, SecretRef};
 use shellglow_core::secrets::{BitwardenAccount, PassboltAccount, ProviderStatus};
 use shellglow_core::servers::{NotStarted, ServerEvent, ServerHandle, ServerKind, firewall, setup};
 use shellglow_core::snippets::asked;
+use shellglow_core::store::Item;
 use shellglow_core::tools::{Cancel, keygen};
 use shellglow_core::{Error, hosts, logs, tools, tunnel};
 use shellglow_policy::{Kind, Schema, Value};
@@ -162,14 +163,39 @@ impl Ui {
             ui.api().set_forwards(model(rows));
         });
     }
+    /// What a form is about to show: a new one without an id. One that is gone or can't be read is said, and
+    /// never shown as a new one.
+    fn to_edit<T: Item + Default>(&self, id: &str) -> Option<T> {
+        if id.is_empty() {
+            return Some(T::default());
+        }
+        match self.core.store.get(id) {
+            Ok(Some(found)) => Some(found),
+            Ok(None) => {
+                self.toast(&self.say("edit-gone", "", ""), 2);
+                None
+            }
+            Err(e) => {
+                self.toast_error(&e);
+                None
+            }
+        }
+    }
+    /// Why a form wasn't saved. It stays open with what was typed.
+    fn not_saved(&self, e: &Error) -> String {
+        match e {
+            Error::NotFound(_) => self.say("edit-gone", "", ""),
+            e => self.explain(e),
+        }
+    }
     pub fn forward_edit(&self, id: &str) {
+        let Some(f) = self.to_edit::<Forward>(id) else { return self.refresh_forwards() };
         let mut ids = Vec::new();
         let mut names = Vec::new();
         for h in self.core.hosts().into_iter().filter(|h| h.protocol == Protocol::Ssh) {
             ids.push(h.id);
             names.push(h.label);
         }
-        let f = self.core.store.get::<Forward>(id).ok().flatten().unwrap_or_default();
         let a = self.api();
         a.set_host_names(strings(names));
         a.set_forward_problem("".into());
@@ -192,7 +218,6 @@ impl Ui {
         let a = self.api();
         let f = a.get_forward_form();
         let port = |s: &str| s.trim().parse::<u16>().unwrap_or(0);
-        let old = self.core.store.get::<Forward>(&f.id).ok().flatten().unwrap_or_default();
         let rule = Forward {
             id: f.id.as_str().into(),
             label: f.label.trim().into(),
@@ -207,14 +232,20 @@ impl Ui {
             target_host: f.target_host.trim().into(),
             target_port: port(&f.target_port),
             auto_start: f.auto_start,
-            order: old.order,
+            order: 0,
         };
         if let Some((_, why)) = tunnel::validate(&rule).first() {
             return a.set_forward_problem(self.say(why, "", "").into());
         }
-        match self.core.store.put(&rule) {
-            Ok(_) => a.set_forward_open(false),
-            Err(e) => a.set_forward_problem(self.explain(&e).into()),
+        let store = &self.core.store;
+        let saved = if rule.id.is_empty() {
+            store.put(&rule).map(drop)
+        } else {
+            store.edit::<Forward>(&rule.id, "", |old| *old = Forward { order: old.order, ..rule.clone() })
+        };
+        match saved {
+            Ok(()) => a.set_forward_open(false),
+            Err(e) => a.set_forward_problem(self.not_saved(&e).into()),
         }
         self.refresh_forwards();
     }
@@ -299,7 +330,7 @@ impl Ui {
         a.set_macros(model(macros));
     }
     pub fn snippet_edit(&self, id: &str) {
-        let s = self.core.store.get::<Snippet>(id).ok().flatten().unwrap_or_default();
+        let Some(s) = self.to_edit::<Snippet>(id) else { return self.refresh_snippets() };
         let a = self.api();
         a.set_snippet_form(SnippetForm {
             id: s.id.into(),
@@ -313,19 +344,28 @@ impl Ui {
     pub fn snippet_save(&self) {
         let a = self.api();
         let f = a.get_snippet_form();
-        let mut s = self.core.store.get::<Snippet>(&f.id).ok().flatten().unwrap_or_default();
-        s.script = f.script.as_str().into();
-        s.package = f.package.trim().into();
-        s.label = f.label.trim().into();
-        if s.script.trim().is_empty() {
+        if f.script.trim().is_empty() {
             return;
         }
-        if s.label.is_empty() {
-            s.label = s.script.lines().next().unwrap_or("").chars().take(40).collect();
-        }
-        match self.core.store.put_all(&[s], "Saved a snippet") {
-            Ok(_) => a.set_snippet_open(false),
-            Err(e) => self.toast_error(&e),
+        let fill = |s: &mut Snippet| {
+            s.script = f.script.as_str().into();
+            s.package = f.package.trim().into();
+            s.label = f.label.trim().into();
+            if s.label.is_empty() {
+                s.label = s.script.lines().next().unwrap_or("").chars().take(40).collect();
+            }
+        };
+        let (store, label) = (&self.core.store, "Saved a snippet");
+        let saved = if f.id.is_empty() {
+            let mut new = Snippet::default();
+            fill(&mut new);
+            store.put_all(&[new], label).map(drop)
+        } else {
+            store.edit(&f.id, label, fill)
+        };
+        match saved {
+            Ok(()) => a.set_snippet_open(false),
+            Err(e) => self.toast(&self.not_saved(&e), 2),
         }
         self.refresh_snippets();
     }

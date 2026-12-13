@@ -183,6 +183,17 @@ impl Store {
     pub fn put_all<T: Item>(&self, items: &[T], label: &str) -> Result<Vec<Id>> {
         self.batch(label, |b| b.put_all(items))
     }
+    /// Change one saved thing, as one step that can be undone (when `label` is given). What was removed
+    /// meanwhile isn't made again ([`Error::NotFound`]), and what can't be read isn't written over.
+    pub fn edit<T: Item>(&self, id: &str, label: &str, change: impl FnOnce(&mut T)) -> Result<()> {
+        self.batch(label, |b| {
+            let json = read_row(b.db, T::KIND, id)?.ok_or_else(|| Error::NotFound(id.into()))?;
+            let mut item: T = serde_json::from_str(&json)?;
+            change(&mut item);
+            item.set_id(id.into());
+            b.put_all(&[item]).map(drop)
+        })
+    }
     /// Save several kinds of things as one step: all of it or, when `f` fails, nothing. Undone as one step
     /// (when `label` is given).
     pub fn batch<R>(&self, label: &str, f: impl FnOnce(&mut Batch<'_>) -> Result<R>) -> Result<R> {
@@ -556,6 +567,32 @@ mod tests {
         assert_eq!(s.undo(n).unwrap().as_deref(), Some("Removed web"));
         assert_eq!(s.all::<Host>().unwrap().len(), 1);
         assert_eq!(s.undo(n).unwrap(), None);
+        assert_eq!(s.newest_change(), None);
+    }
+    #[test]
+    fn an_edit_changes_only_what_is_there_and_can_be_read() {
+        let s = Store::memory().unwrap();
+        let id = s.put(&Group { name: "old".into(), ..Default::default() }).unwrap();
+        let rename = |s: &Store, id: &str| s.edit::<Group>(id, "Renamed", |g| g.name = "new".into());
+        s.edit::<Group>(&id, "Renamed", |g| {
+            g.name = "new".into();
+            g.id = "another".into();
+        })
+        .unwrap();
+        let all = s.all::<Group>().unwrap();
+        assert_eq!((all.len(), all[0].id.as_str(), all[0].name.as_str()), (1, id.as_str(), "new"));
+        s.undo(s.newest_change().unwrap()).unwrap();
+        assert_eq!(s.get::<Group>(&id).unwrap().unwrap().name, "old");
+
+        s.remove::<Group>(std::slice::from_ref(&id), "").unwrap();
+        for gone in [id.as_str(), ""] {
+            assert!(matches!(rename(&s, gone), Err(Error::NotFound(_))));
+        }
+        assert!(s.all::<Group>().unwrap().is_empty());
+
+        s.with(|db| write_row(db, Group::KIND, &id, "{damaged")).unwrap();
+        assert!(rename(&s, &id).is_err());
+        assert_eq!(s.with(|db| read_row(db, Group::KIND, &id)).unwrap().as_deref(), Some("{damaged"));
         assert_eq!(s.newest_change(), None);
     }
     #[test]

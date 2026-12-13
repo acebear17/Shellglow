@@ -1905,6 +1905,10 @@ msgid "The last changes to the transfer list couldn't be saved. The list may be 
 msgstr "Não foi possível guardar as últimas alterações à lista de transferências. A lista pode estar desatualizada no próximo arranque do Shellglow."
 
 msgctxt "Words"
+msgid "This was removed meanwhile, so it can't be changed any more."
+msgstr "Isto foi entretanto removido e já não pode ser alterado."
+
+msgctxt "Words"
 msgid "Not allowed. {}"
 msgstr "Não permitido. {}"
 
