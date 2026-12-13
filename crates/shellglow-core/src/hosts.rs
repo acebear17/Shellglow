@@ -2,14 +2,66 @@
 //! Hosts and groups: what a host inherits, what a search finds, and how a list is arranged.
 
 use crate::model::{Group, Host, Id, Options};
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 
 macro_rules! inherit {
     ($child:expr, $parent:expr, $($f:ident),*) => { $( if $child.$f.is_none() { $child.$f = $parent.$f.clone(); } )* };
 }
 
+/// Groups that can be looked up by id. A plain list looks through all of them each time; [`GroupTree`] doesn't.
+pub trait Groups {
+    fn group(&self, id: &str) -> Option<&Group>;
+}
+impl<T: AsRef<[Group]> + ?Sized> Groups for T {
+    fn group(&self, id: &str) -> Option<&Group> {
+        self.as_ref().iter().find(|g| g.id == id)
+    }
+}
+
+/// All the groups with their places by id, for asking about many hosts: the work for a host doesn't grow with how
+/// many groups there are.
+#[derive(Clone, Debug, Default)]
+pub struct GroupTree {
+    groups: Vec<Group>,
+    at: HashMap<Id, usize>,
+}
+impl GroupTree {
+    pub fn new(groups: Vec<Group>) -> Self {
+        let mut at = HashMap::with_capacity(groups.len());
+        for (i, g) in groups.iter().enumerate() {
+            // Of two with one id, the first, as looking through the list finds.
+            at.entry(g.id.clone()).or_insert(i);
+        }
+        Self { groups, at }
+    }
+    /// The groups, in the order given.
+    pub fn list(&self) -> &[Group] {
+        &self.groups
+    }
+    /// How many hosts are in each group and the groups inside it ([`hosts_in`] for all of them at once). A group
+    /// without any isn't named.
+    pub fn counts(&self, hosts: &[Host]) -> HashMap<Id, usize> {
+        let mut own: HashMap<&str, usize> = HashMap::new();
+        for id in hosts.iter().filter_map(|h| h.group.as_deref()) {
+            *own.entry(id).or_default() += 1;
+        }
+        let mut all: HashMap<Id, usize> = HashMap::new();
+        for (id, n) in own {
+            for g in ancestors(Some(id), self) {
+                *all.entry(g.id.clone()).or_default() += n;
+            }
+        }
+        all
+    }
+}
+impl Groups for GroupTree {
+    fn group(&self, id: &str) -> Option<&Group> {
+        self.groups.get(*self.at.get(id)?)
+    }
+}
+
 /// A host's settings after its groups fill in what it leaves open. The nearest group wins.
-pub fn effective(host: &Host, groups: &[Group]) -> Options {
+pub fn effective(host: &Host, groups: &(impl Groups + ?Sized)) -> Options {
     let mut o = host.options.clone();
     let mut env: BTreeMap<String, String> = o.env.clone().unwrap_or_default();
     for g in ancestors(host.group.as_deref(), groups) {
@@ -62,7 +114,7 @@ pub fn effective(host: &Host, groups: &[Group]) -> Options {
 }
 
 /// A group and the groups around it, nearest first. A loop ends the list.
-pub fn ancestors<'a>(id: Option<&str>, groups: &'a [Group]) -> Vec<&'a Group> {
+pub fn ancestors<'a>(id: Option<&str>, groups: &'a (impl Groups + ?Sized)) -> Vec<&'a Group> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
     let mut next = id.map(str::to_string);
@@ -70,7 +122,7 @@ pub fn ancestors<'a>(id: Option<&str>, groups: &'a [Group]) -> Vec<&'a Group> {
         if !seen.insert(id.clone()) {
             break;
         }
-        let Some(g) = groups.iter().find(|g| g.id == id) else { break };
+        let Some(g) = groups.group(&id) else { break };
         out.push(g);
         next = g.parent.clone();
     }
@@ -78,7 +130,7 @@ pub fn ancestors<'a>(id: Option<&str>, groups: &'a [Group]) -> Vec<&'a Group> {
 }
 
 /// "Company / Production / Web".
-pub fn path(id: Option<&str>, groups: &[Group]) -> String {
+pub fn path(id: Option<&str>, groups: &(impl Groups + ?Sized)) -> String {
     let mut names: Vec<_> = ancestors(id, groups).into_iter().map(|g| g.name.as_str()).collect();
     names.reverse();
     names.join(" / ")
@@ -118,14 +170,14 @@ pub struct Filter {
 }
 
 /// The hosts to show.
-pub fn find(filter: &Filter, hosts: &[Host], groups: &[Group]) -> Vec<Host> {
+pub fn find(filter: &Filter, hosts: &[Host], groups: &(impl Groups + ?Sized)) -> Vec<Host> {
     let words: Vec<String> = filter.text.to_lowercase().split_whitespace().map(str::to_string).collect();
     let searching = !words.is_empty() || !filter.tags.is_empty();
     let mut v: Vec<Host> = hosts
         .iter()
         .filter(|h| {
             // A group that no longer exists is no group.
-            let own = h.group.as_deref().filter(|g| groups.iter().any(|x| x.id == *g));
+            let own = h.group.as_deref().filter(|g| groups.group(g).is_some());
             let inside = match (filter.group.as_deref(), searching) {
                 (g, _) if filter.hide_grouped => own == g,
                 // Hide grouped off: the top level lists every host, grouped ones too.
@@ -339,6 +391,49 @@ mod tests {
         assert_eq!(ancestors(Some("a"), &groups).len(), 2);
         assert!(would_loop("a", Some("b"), &groups));
         assert!(!would_loop("a", None, &groups));
+    }
+    #[test]
+    fn counting_all_groups_at_once_agrees_with_counting_each() {
+        let o = Options::default;
+        // Nested, beside, empty, a loop (x and y), one whose parent is gone, and an id used twice.
+        let groups = vec![
+            g("a", None, o()),
+            g("b", Some("a"), o()),
+            g("c", Some("b"), o()),
+            g("empty", Some("a"), o()),
+            g("x", Some("y"), o()),
+            g("y", Some("x"), o()),
+            g("orphan", Some("gone"), o()),
+            g("b", None, o()),
+        ];
+        let hosts: Vec<Host> = [
+            None,
+            Some("a"),
+            Some("b"),
+            Some("b"),
+            Some("c"),
+            Some("x"),
+            Some("y"),
+            Some("y"),
+            Some("orphan"),
+            Some("gone"),
+        ]
+        .iter()
+        .enumerate()
+        .map(|(i, at)| h(&format!("h{i}"), *at))
+        .collect();
+        let tree = GroupTree::new(groups.clone());
+        let counts = tree.counts(&hosts);
+        for g in &groups {
+            let n = counts.get(&g.id).copied().unwrap_or_default();
+            assert_eq!(n, hosts_in(&g.id, &hosts, &groups).len(), "{}", g.id);
+        }
+        assert_eq!(counts.get("a"), Some(&4));
+        assert!(!counts.contains_key("empty") && !counts.contains_key("gone"));
+        for x in &hosts {
+            assert_eq!(path(x.group.as_deref(), &tree), path(x.group.as_deref(), &groups));
+            assert_eq!(effective(x, &tree), effective(x, &groups));
+        }
     }
     #[test]
     fn searching_looks_everywhere_below() {
