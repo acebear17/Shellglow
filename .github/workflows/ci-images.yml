@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: CI images
+on:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/ci-images.yml
+      - .github/ci.Dockerfile
+      - scripts/ci-linux.sh
+      - rust-toolchain.toml
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: arch, base: "archlinux:latest" }
+          - { name: debian, base: "debian:stable" }
+          - { name: fedora, base: "fedora:latest" }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - name: Build and verify the pinned Rust tools
+        env:
+          DISTRO: ${{ matrix.name }}
+          BASE: ${{ matrix.base }}
+          REV: ${{ hashFiles('.github/ci.Dockerfile', 'scripts/ci-linux.sh', 'rust-toolchain.toml') }}
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}/ci-$DISTRO:$REV"
+          docker build --pull -f .github/ci.Dockerfile --build-arg BASE --build-arg DISTRO -t "$image" .
+          docker run --rm --init --network none -e HOME=/github/home -v "$PWD:/work:ro" -w /work "$image" \
+            bash -ec 'rustc --version && cargo clippy --version && cargo fmt --version && xvfb-run -a true'
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Publish to GitHub Container Registry
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"
