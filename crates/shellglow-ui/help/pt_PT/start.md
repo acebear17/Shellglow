@@ -86,7 +86,7 @@ A ajuda tem um índice de conteúdos, um índice de palavras e uma caixa de pesq
 
 Da primeira vez que abre o Shellglow, ele vai diretamente para a página **Servidores**. A lista está vazia, por isso a página diz **O seu estaleiro está vazio** e oferece **Novo servidor** e **Importar**.
 
-Se a sua organização tiver um aviso para si, ele aparece primeiro: leia-o e escolha **Aceitar**.
+Se a sua organização tiver um aviso para si, ele aparece primeiro: leia-o e escolha **Aceitar**. Se tiver de ser aceite, **Recusar e sair** fecha o Shellglow.
 
 #### Configurar o cofre
 

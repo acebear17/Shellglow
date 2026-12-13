@@ -4,7 +4,7 @@ Une organisation peut configurer Shellglow pour les personnes qui l'utilisent : 
 
 Il en existe deux sortes :
 
-- Les stratégies **Gérées** décident d'un paramètre. Il affiche **Défini par votre organisation** ou **Géré par votre organisation**, et ne peut pas être modifié dans Shellglow.
+- Les stratégies **Gérées** décident d'un paramètre. Il affiche **Géré par votre organisation** (ou **Géré par** suivi de son nom), et ne peut pas être modifié dans Shellglow.
 - Les stratégies **Recommandées** ne choisissent que la valeur de départ. Vous pouvez toujours la modifier dans **Paramètres**.
 
 Les stratégies peuvent être définies pour tout l'ordinateur ou pour une seule personne. Presque tous les paramètres de Shellglow peuvent être définis par stratégie, et certains, comme les règles du coffre et la liste des gestionnaires de mots de passe autorisés, uniquement par stratégie.
@@ -13,7 +13,7 @@ Une valeur que Shellglow ne peut pas utiliser (hors plage, mal orthographiée, u
 
 Seule une stratégie qui désactive les mises à jour empêche Shellglow de se mettre à jour lui-même ; les autres stratégies laissent les mises à jour telles quelles. Voir [Mises à jour gérées par votre organisation](#updates-managed).
 
-@index: stratégies; politiques; organisation; gérée; recommandée; administrateur; Défini par votre organisation; stratégie de groupe; Group Policy
+@index: stratégies; politiques; organisation; gérée; recommandée; administrateur; Géré par votre organisation; stratégie de groupe; Group Policy
 
 ## Quelle valeur s'applique {#policies-order}
 
@@ -99,11 +99,11 @@ Appuyez sur **Retour** pour revenir à **À propos**. Les paramètres décidés 
 
 Une organisation peut s'approprier Shellglow. Chacun de ces éléments n'apparaît que s'il est défini :
 
-- Son **nom**, dans le titre de la fenêtre (**Shellglow pour** votre organisation) et en haut de la barre de gauche.
-- Une **couleur d'accentuation**. Une couleur trop pâle pour être lisible est ajustée.
-- Un **logo** dans la barre de gauche, un logo affiché un instant pendant l'ouverture de Shellglow, et un logo sur la page **À propos**.
+- Son **nom** : Shellglow affiche alors **Géré par** suivi de ce nom partout où il afficherait **Géré par votre organisation**. Le titre de la fenêtre le contient aussi (**Shellglow pour** votre organisation).
+- Une **couleur d'accentuation**, à la place de celle choisie dans les **Paramètres**. Une couleur trop pâle pour être lisible est ajustée.
+- Un **logo** en haut de la barre de gauche, à la place de celui de Shellglow (un logo carré convient le mieux), un logo affiché un instant pendant l'ouverture de Shellglow, et un logo sur la page **À propos**.
 - Un ajout au titre de la fenêtre.
-- Un **avis** affiché à chaque démarrage de Shellglow, intitulé **Un avis de votre organisation**. Quand il doit être accepté, le refuser ferme Shellglow.
+- Un **avis** affiché à chaque démarrage de Shellglow, intitulé **Un avis de votre organisation**. Quand il doit être accepté, il reste affiché jusqu'à ce que vous choisissiez **Accepter** ou **Refuser et quitter**, qui ferme Shellglow ; fermer la fenêtre le refuse aussi.
 - Un message d'accueil, affiché une fois à chaque démarrage et sur la page **À propos**.
 - Les coordonnées du service d'assistance sur la page **À propos** : un nom, une adresse e-mail, un numéro de téléphone et un **Site du support**, ainsi que des liens utiles.
 

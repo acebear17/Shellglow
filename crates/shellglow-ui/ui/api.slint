@@ -44,8 +44,8 @@ export struct SettingNavRow { heading: bool, label: string, page: int }
 export struct ShortcutRow { id: string, heading: bool, title: string, detail: string, keys: string, state: string, changed: bool, managed: bool }
 // A policy value as About → Policies lists it (ADR 0004 M8).
 export struct PolicyRow { key: string, value: string, source: string, status: string, ok: bool }
-export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool }
-// kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which). action: the words of a button beside a switch, if it has one.
+export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool }
+// kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed). action: the words of a button beside a switch, if it has one.
 // idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
 // free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
 // A line of release notes: 0 text, 1 heading, 2 point, 3 space.
@@ -682,6 +682,8 @@ export global Api {
     in property <bool> prompt-secret;
     // Only its own button closes it (a recovery code shown once).
     in property <bool> prompt-held;
+    // Has to be answered with one of its buttons: Escape or a click beside it is no answer (the organisation's notice).
+    in property <bool> prompt-must;
     // The note says what was wrong with the last try.
     in property <bool> prompt-bad;
     // What is typed is a recovery code: in letters told apart easily.
@@ -742,6 +744,13 @@ export global Words {
         if (who == "" || who == program) { return program; }
         return @tr("{} (says: {})", program, who);
     }
+    // Who decided something that can't be changed here: the organisation, by its name when policy gives one.
+    pure public function managed() -> string {
+        return Api.company != "" ? @tr("Managed by {}", Api.company) : @tr("Managed by your organisation");
+    }
+    pure public function updates-managed() -> string {
+        return Api.company != "" ? @tr("Updates are managed by {}", Api.company) : @tr("Updates are managed by your organisation");
+    }
     pure public function say(id: string, a: string, b: string) -> string {
         if (id == "proto-serial") { return @tr("Serial"); }
         if (id == "proto-shell") { return @tr("Local shell"); }
@@ -769,7 +778,6 @@ export global Words {
         if (id == "shortcut-taken") { return @tr("You pressed {}, which {} has now. Replace leaves it with none.", a, b); }
         if (id == "shortcut-terminal") { return @tr("Programs in the terminal use these keys: given to this action, they no longer reach them."); }
         if (id == "shortcut-refused") { return @tr("You pressed {}, which can't be used. {} Press other keys.", a, b); }
-        if (id == "shortcut-managed") { return @tr("Set by your organisation"); }
         if (id == "shortcut-changed") { return @tr("Changed. By default: {}", a); }
         if (id == "shortcut-changed-none") { return @tr("Changed. It has no keys by default."); }
         if (id == "shortcut-reset-title") { return @tr("Give {} its default keys back?", a); }
@@ -1127,14 +1135,13 @@ export global Words {
         if (id == "stop-text") { return @tr("Something is still connected in it."); }
         if (id == "close") { return @tr("Close"); }
         if (id == "local") { return @tr("This computer"); }
-        if (id == "managed-group") { return @tr("Managed by your organisation"); }
-        if (id == "managed-locked") { return @tr("Hosts managed by your organisation can't be changed. Duplicate one to make your own copy."); }
+        if (id == "managed-locked") { return Api.company != "" ? @tr("Hosts managed by {} can't be changed. Duplicate one to make your own copy.", Api.company) : @tr("Hosts managed by your organisation can't be changed. Duplicate one to make your own copy."); }
         if (id == "none") { return @tr("None"); }
         if (id == "default") { return @tr("Default"); }
-        if (id == "managed") { return @tr("Managed by your organisation"); }
+        if (id == "managed") { return root.managed(); }
         if (id == "notice-title") { return @tr("A notice from your organisation"); }
         if (id == "accept") { return @tr("Accept"); }
-        if (id == "updates-managed") { return @tr("Updates are managed by your organisation"); }
+        if (id == "updates-managed") { return root.updates-managed(); }
         if (id == "policy-machine") { return @tr("Managed for this computer"); }
         if (id == "policy-user") { return @tr("Managed for you"); }
         if (id == "policy-machine-rec") { return @tr("Recommended for this computer"); }

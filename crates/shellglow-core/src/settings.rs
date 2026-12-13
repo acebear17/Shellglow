@@ -7,6 +7,9 @@ use shellglow_policy::{Policy, Resolved, Schema, Value};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError, RwLock};
 
+/// The accent colour a person chooses.
+const ACCENT: &str = "ui.accent";
+
 #[derive(Clone)]
 pub struct Settings {
     store: Store,
@@ -52,6 +55,11 @@ impl Settings {
     pub fn list(&self, key: &str) -> Vec<String> {
         self.get(key).as_list().to_vec()
     }
+    /// The accent colour in use: the one the organisation's branding sets, or else the person's own choice.
+    pub fn accent(&self) -> Resolved {
+        let branding = self.get("branding.accent");
+        if branding.as_str().is_empty() { self.get(ACCENT) } else { branding }
+    }
     /// The person's own value, before policy.
     pub fn own(&self, key: &str) -> Option<Value> {
         self.read().get(key).cloned()
@@ -88,7 +96,8 @@ impl Settings {
     fn may_set(&self, key: &str, value: &Value) -> Result<()> {
         let s = Schema::embedded().setting(key).ok_or_else(|| Error::NotFound(key.into()))?;
         s.check(value).map_err(Error::Invalid)?;
-        if key.starts_with("branding.") || self.get(key).locked {
+        let locked = if key == ACCENT { self.accent().locked } else { self.get(key).locked };
+        if key.starts_with("branding.") || locked {
             return Err(Error::Denied("your organisation manages this setting".into()));
         }
         Ok(())
@@ -140,6 +149,31 @@ mod tests {
         assert_eq!(again.int("ssh.keepalive_secs"), 60);
         again.reset("terminal.font_size").unwrap();
         assert_eq!(again.own("terminal.font_size"), None);
+    }
+    #[test]
+    fn a_person_s_accent_gives_way_to_the_organisation_s() {
+        struct Accent;
+        impl Source for Accent {
+            fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
+                match layer {
+                    Layer::MachineManaged => {
+                        [("branding.accent".to_string(), RawValue::Str("#2255aa".into()))].into()
+                    }
+                    _ => BTreeMap::new(),
+                }
+            }
+        }
+        let store = Store::memory().unwrap();
+        let s = Settings::load(&store, Policy::default()).unwrap();
+        assert_eq!(s.accent().as_str(), "");
+        s.set("ui.accent", Value::Str("#4c8dff".into())).unwrap();
+        assert_eq!(s.accent().as_str(), "#4c8dff");
+        assert!(!s.accent().locked);
+        assert!(matches!(s.set("ui.accent", Value::Str("blue".into())), Err(Error::Invalid(_))));
+        let s = Settings::load(&store, Policy::load(&Accent)).unwrap();
+        assert_eq!(s.accent().as_str(), "#2255aa");
+        assert!(s.accent().locked);
+        assert!(matches!(s.set("ui.accent", Value::Str(String::new())), Err(Error::Denied(_))));
     }
     #[test]
     fn choices_made_at_once_are_the_same_in_use_and_in_the_file() {

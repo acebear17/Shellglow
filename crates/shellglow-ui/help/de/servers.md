@@ -20,7 +20,7 @@ Was es gibt:
 ## Einen Server starten und stoppen {#servers-start}
 
 1. Klicken Sie links in der Liste auf den Server.
-2. Schalten Sie **Diesen Server einschalten** ein. Wenn Ihre Organisation darüber entscheidet, ist der Schalter ausgegraut und zeigt **Von Ihrer Organisation festgelegt**.
+2. Schalten Sie **Diesen Server einschalten** ein. Wenn Ihre Organisation darüber entscheidet, ist der Schalter ausgegraut und zeigt **Von Ihrer Organisation verwaltet**.
 3. Geben Sie ein, was er braucht: Die meisten Server fragen nach einem **Ordner** (klicken Sie auf **Auswählen**, um einen zu wählen), manche nach einem Passwort oder einer Liste.
 4. Wenn Sie möchten, geben Sie einen **Port** ein; die graue Zahl im Feld ist die, die verwendet wird, wenn es leer bleibt.
 5. Klicken Sie auf **Starten**.

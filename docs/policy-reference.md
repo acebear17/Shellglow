@@ -67,6 +67,7 @@ setting stricter.
 |---|---|---|---|---|---|
 | `ui.language` | choice | `auto` | auto, en, pt-PT, de, fr | managed, recommended | Language of the window. Auto follows the system. Example: `en` |
 | `ui.theme` | choice | `auto` | auto, dark, light, high_contrast | managed, recommended | Colours of the window. Auto follows the system. Example: `dark` |
+| `ui.accent` | text | empty | #RRGGBB or empty | managed, recommended | Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme's own. One that would be hard to read is adjusted. Example: `#1E6FD9` |
 | `ui.reduced_motion` | on/off | off |  | managed, recommended | Turns off interface animations. The operating system setting is always honoured as well. |
 | `ui.close_to_tray` | choice | `ask` | ask, tray, quit | managed, recommended | Shellglow can keep running in the system tray, so connections, forwarding and servers stay on. Example: `tray` |
 | `ui.reduced_transparency` | on/off | off |  | managed, recommended | Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well. |
@@ -344,9 +345,9 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `branding.company_name` | text | empty |  | managed | Name shown in the application. Example: `Acme` |
-| `branding.accent` | text | empty | #RRGGBB or empty | managed | Accent colour as #RRGGBB. It is adjusted when its contrast is too low. Empty uses the theme's own accent. Example: `#1E6FD9` |
-| `branding.logo_path` | text | empty |  | managed | Where the company logo is: an https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it. Example: `https://intranet.example.com/branding/logo.svg` |
+| `branding.company_name` | text | empty |  | managed | Your organisation's name. Where Shellglow would say Managed by your organisation it says Managed by and this name. It is also added to the window title; it never replaces the name Shellglow. Example: `Acme` |
+| `branding.accent` | text | empty | #RRGGBB or empty | managed | Accent colour as #RRGGBB, for everyone: people can't choose their own while it is set. It is adjusted when its contrast is too low. Empty leaves the choice to them. Example: `#1E6FD9` |
+| `branding.logo_path` | text | empty |  | managed | Where the company logo is, shown in place of Shellglow's at the top of the bar on the left. A square image (1:1) is recommended: the space is small and square, so a wide logo is shown whole but very small. An https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it. Example: `https://intranet.example.com/branding/logo.svg` |
 | `branding.logo_sha256` | text | empty | 64 hexadecimal characters or empty | managed | SHA-256 of the logo file. When it doesn't match, the default logo is used. Required for a logo from https://. Example: `9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08` |
 | `branding.splash_logo_path` | text | empty |  | managed | Logo shown for a moment while Shellglow opens. Same rules as the logo file. Example: `\\fileserver\branding\splash.png` |
 | `branding.splash_logo_sha256` | text | empty | 64 hexadecimal characters or empty | managed | SHA-256 of the start-up logo. Example: `9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08` |

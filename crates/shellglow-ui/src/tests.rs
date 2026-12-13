@@ -1556,14 +1556,18 @@ fn the_update_waits_for_what_is_being_typed_in() {
 
 /// A click on the veil around a dialog, far from its card.
 fn click_beside(ui: &Ui) {
+    let win = ui.app.window();
+    // Right of the card, clear of the window's edges (which resize it).
+    let (w, h) = (win.size().width as f32, win.size().height as f32);
+    click_at(ui, w / win.scale_factor() * 0.9, h / win.scale_factor() / 2.0);
+}
+fn click_at(ui: &Ui, x: f32, y: f32) {
     use slint::LogicalPosition;
     use slint::platform::{PointerEventButton as B, WindowEvent as E};
     // Not the second click of a double-click.
     i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_secs(1));
     let win = ui.app.window();
-    // Right of the card, clear of the window's edges (which resize it).
-    let (w, h) = (win.size().width as f32, win.size().height as f32);
-    let at = LogicalPosition::new(w / win.scale_factor() * 0.9, h / win.scale_factor() / 2.0);
+    let at = LogicalPosition::new(x, y);
     win.dispatch_event(E::PointerMoved { position: at });
     win.dispatch_event(E::PointerPressed { position: at, button: B::Left });
     win.dispatch_event(E::PointerReleased { position: at, button: B::Left });
@@ -2879,6 +2883,12 @@ fn each_branding_policy_shows_and_about_keeps_shellglow_s_own_lines() {
     assert_eq!(a.get_welcome(), "Welcome to Acme.");
     let docs: Vec<_> = a.get_docs().iter().map(|d| (d.title.to_string(), d.id.to_string())).collect();
     assert_eq!(docs, [("Wiki".to_string(), "https://wiki.acme.example".to_string())], "only https:// links");
+    // The name says who manages this; it never replaces the program's own.
+    assert!(about_says(ui, "Shellglow"));
+    assert!(!about_says(ui, "Acme"));
+    assert_eq!(ui.say("managed", "", ""), "Managed by Acme");
+    assert_eq!(ui.say("updates-managed", "", ""), "Updates are managed by Acme");
+    assert!(ui.say("managed-locked", "", "").starts_with("Hosts managed by Acme can't be changed."));
     // The notice must be accepted; the welcome is said.
     ui.brand_start();
     assert!(a.get_prompt_open());
@@ -2898,6 +2908,95 @@ fn each_branding_policy_shows_and_about_keeps_shellglow_s_own_lines() {
     assert!(about_says(ui, "Wiki"));
     // The logos come from the web: not fetched in a test, so none is shown, and nothing waits for them.
     assert_eq!(a.get_about_logo().size().width, 0);
+}
+
+#[test]
+fn a_notice_that_must_be_accepted_stays_until_it_is_answered() {
+    use slint::platform::{Key, WindowEvent as E};
+    let w = world_with(shellglow_policy::Policy::load(&Branded));
+    let ui = &w.ui;
+    let a = ui.api();
+    ui.brand_start();
+    assert!(a.get_prompt_open());
+    click_beside(ui);
+    assert!(a.get_prompt_open(), "a click beside it isn't an answer");
+    // On the title bar and at the window's edges, as when the window is moved or resized.
+    for (x, y) in [(640.0, 20.0), (1.0, 400.0), (640.0, 818.0)] {
+        click_at(ui, x, y);
+        assert!(a.get_prompt_open(), "nor is one at {x}, {y}");
+    }
+    let esc: slint::SharedString = Key::Escape.into();
+    ui.app.window().dispatch_event(E::KeyPressed { text: esc.clone() });
+    ui.app.window().dispatch_event(E::KeyReleased { text: esc });
+    assert!(a.get_prompt_open(), "nor is Escape");
+    assert!(labelled(ui, "Cancel").is_empty());
+    assert!(!labelled(ui, "Decline and quit").is_empty(), "the way out says what it does");
+    // The window's X is there to use, and declines: no question about the tray waits unseen behind the notice.
+    assert!(matches!(ui.close_main(), slint::CloseRequestResponse::HideWindow));
+    assert!(ui.state.borrow().prompts_waiting.values().all(|q| q.is_empty()));
+    press(ui, "Accept");
+    assert!(!a.get_prompt_open());
+}
+
+#[test]
+fn a_person_chooses_an_accent_colour() {
+    let w = world();
+    let ui = &w.ui;
+    let theme = ui.app.global::<Theme>();
+    let row = |ui: &Ui| ui.api().get_settings().iter().find(|s| s.key == "ui.accent").unwrap();
+    ui.set_setting("ui.theme", "dark");
+    ui.open_settings("Interface");
+    let own = theme.get_accent();
+    assert_eq!((row(ui).kind, row(ui).index, row(ui).locked), (7, 0, false));
+    assert_eq!(row(ui).options.row_count(), row(ui).colors.row_count(), "each colour has its name");
+    press(ui, "Accent colour: Blue");
+    assert_eq!(ui.core.settings.text("ui.accent"), "#4c8dff");
+    assert_eq!(row(ui).index, 1);
+    assert_eq!(Some(theme.get_accent()), row(ui).colors.row_data(1), "the window wears it at once");
+    // One typed, too dark to read here: kept as typed, shown lighter.
+    ui.set_setting("ui.accent", "#000080");
+    assert_eq!((row(ui).index, row(ui).text.as_str()), (-1, "#000080"));
+    assert_ne!(theme.get_accent(), slint::Color::from_rgb_u8(0, 0, 0x80));
+    // Not a colour: nothing changes.
+    ui.set_setting("ui.accent", "bluish");
+    assert_eq!(ui.core.settings.text("ui.accent"), "#000080");
+    press(ui, "Accent colour: Theme's own");
+    assert_eq!(theme.get_accent(), own);
+}
+
+#[test]
+fn the_organisation_s_accent_colour_can_t_be_changed_in_settings() {
+    let w = world_with(shellglow_policy::Policy::load(&Branded));
+    let ui = &w.ui;
+    ui.open_settings("Interface");
+    let r = ui.api().get_settings().iter().find(|s| s.key == "ui.accent").unwrap();
+    assert_eq!((r.locked, r.text.as_str(), r.from.as_str()), (true, "#2255aa", "Managed by Acme"));
+}
+
+#[test]
+fn a_notice_waits_for_a_locked_window_and_comes_back_until_it_is_accepted() {
+    let w = world_with(shellglow_policy::Policy::load(&Branded));
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    ui.action("lock");
+    ui.brand_start();
+    assert!(a.get_locked() && !a.get_prompt_open(), "not over the lock");
+    a.invoke_unlock(MASTER.into());
+    assert!(!a.get_locked());
+    assert!(a.get_prompt_open());
+    assert_eq!(a.get_prompt_note(), "Authorised use only.");
+    // Locked before it was answered.
+    ui.action("lock");
+    assert!(!a.get_prompt_open());
+    a.invoke_unlock(MASTER.into());
+    assert!(a.get_prompt_open());
+    ui.prompt_done(true);
+    // Accepted: not again in this run.
+    ui.action("lock");
+    a.invoke_unlock(MASTER.into());
+    assert!(!a.get_locked() && !a.get_prompt_open());
 }
 
 /// Whether some text shows anywhere in the window.

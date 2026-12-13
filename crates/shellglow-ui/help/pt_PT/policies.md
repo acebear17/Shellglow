@@ -4,7 +4,7 @@ Uma organização pode preparar o Shellglow para as pessoas que o usam: escolher
 
 Há dois tipos:
 
-- As políticas **geridas** decidem uma definição. Esta mostra **Definido pela sua organização** ou **Gerido pela sua organização** e não pode ser alterada no Shellglow.
+- As políticas **geridas** decidem uma definição. Esta mostra **Gerido pela sua organização** (ou **Gerido por** e o nome dela) e não pode ser alterada no Shellglow.
 - As políticas **recomendadas** só escolhem o valor inicial. Pode alterá-lo na mesma em **Definições**.
 
 As políticas podem ser definidas para o computador inteiro ou para uma pessoa. Quase todas as definições do Shellglow podem ser definidas por política, e algumas, como as regras do cofre e a lista de gestores de palavras-passe permitidos, só por política.
@@ -13,7 +13,7 @@ Um valor que o Shellglow não consegue usar (fora dos limites, mal escrito, um l
 
 Só uma política que desliga as atualizações impede o Shellglow de se atualizar sozinho; as outras políticas deixam as atualizações como estão. Consulte [Atualizações geridas pela sua organização](#updates-managed).
 
-@index: políticas; organização; gerida; recomendada; administrador; Definido pela sua organização; Política de Grupo
+@index: políticas; organização; gerida; recomendada; administrador; Gerido pela sua organização; Política de Grupo
 
 ## Que valor se aplica {#policies-order}
 
@@ -99,11 +99,11 @@ Prima **Voltar** para regressar a **Acerca**. As definições decididas por uma 
 
 Uma organização pode tornar o Shellglow seu. Cada um destes elementos só aparece quando está definido:
 
-- O seu **nome**, no título da janela (**Shellglow para** a sua organização) e no topo da barra da esquerda.
-- Uma **cor de destaque**. Uma cor demasiado ténue para se ler é ajustada.
-- Um **logótipo** na barra da esquerda, um logótipo mostrado por um momento enquanto o Shellglow abre, e outro na página **Acerca**.
+- O seu **nome**: o Shellglow passa a dizer **Gerido por** e esse nome onde diria **Gerido pela sua organização**. O título da janela também o tem (**Shellglow para** a sua organização).
+- Uma **cor de destaque**, em vez da escolhida nas **Definições**. Uma cor demasiado ténue para se ler é ajustada.
+- Um **logótipo** no topo da barra da esquerda, em vez do do Shellglow (um quadrado é o que fica melhor), um logótipo mostrado por um momento enquanto o Shellglow abre, e outro na página **Acerca**.
 - Algo acrescentado ao título da janela.
-- Um **aviso** mostrado sempre que o Shellglow arranca, com o título **Um aviso da sua organização**. Quando tem de ser aceite, recusá-lo fecha o Shellglow.
+- Um **aviso** mostrado sempre que o Shellglow arranca, com o título **Um aviso da sua organização**. Quando tem de ser aceite, fica à vista até escolher **Aceitar** ou **Recusar e sair**, que fecha o Shellglow; fechar a janela também o recusa.
 - Uma mensagem de boas-vindas, mostrada uma vez em cada arranque e na página **Acerca**.
 - Os contactos do apoio técnico na página **Acerca**: um nome, um endereço de email, um número de telefone e um **Site de apoio**, e ainda ligações úteis.
 

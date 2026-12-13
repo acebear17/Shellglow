@@ -166,6 +166,13 @@
         </enum>
       </elements>
     </policy>
+    <policy name="ui_accent" class="Both" displayName="$(string.ui_accent)" explainText="$(string.ui_accent_help)" presentation="$(presentation.ui_accent)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Interface" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="ui_accent_value" valueName="ui.accent" maxLength="4096" />
+      </elements>
+    </policy>
     <policy name="ui_reduced_motion" class="Both" displayName="$(string.ui_reduced_motion)" explainText="$(string.ui_reduced_motion_help)" presentation="$(presentation.ui_reduced_motion)" key="SOFTWARE\Policies\Shellglow" valueName="ui.reduced_motion">
       <parentCategory ref="Cat_Interface" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -1794,6 +1801,13 @@
           <item displayName="$(string.ui_theme_item2)"><value><string>light</string></value></item>
           <item displayName="$(string.ui_theme_item3)"><value><string>high_contrast</string></value></item>
         </enum>
+      </elements>
+    </policy>
+    <policy name="ui_accent_recommended" class="Both" displayName="$(string.ui_accent_recommended)" explainText="$(string.ui_accent_recommended_help)" presentation="$(presentation.ui_accent_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Interface_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <text id="ui_accent_recommended_value" valueName="ui.accent" maxLength="4096" />
       </elements>
     </policy>
     <policy name="ui_reduced_motion_recommended" class="Both" displayName="$(string.ui_reduced_motion_recommended)" explainText="$(string.ui_reduced_motion_recommended_help)" presentation="$(presentation.ui_reduced_motion_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ui.reduced_motion">

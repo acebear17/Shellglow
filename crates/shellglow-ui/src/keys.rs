@@ -310,7 +310,7 @@ impl Ui {
                     continue;
                 }
                 let state = if managed {
-                    self.say("shortcut-managed", "", "")
+                    self.say("managed", "", "")
                 } else if changed {
                     match keys.default_keys(act.id) {
                         Some(d) => self.say("shortcut-changed", &self.keys_text(Some(d)), ""),
@@ -490,7 +490,7 @@ impl Ui {
                     Problem::Taken(other) => {
                         self.say("shortcut-reset-note", &self.key_word(other.label), &self.keys_of(other.id))
                     }
-                    Problem::Managed | Problem::Unknown => self.say("shortcut-managed", "", ""),
+                    Problem::Managed | Problem::Unknown => self.say("managed", "", ""),
                 };
                 self.toast(&words, 2);
             }

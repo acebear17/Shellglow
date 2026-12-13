@@ -20,7 +20,7 @@ O que está disponível:
 ## Iniciar e parar um servidor {#servers-start}
 
 1. Clique no servidor na lista à esquerda.
-2. Ligue **Ligar este servidor**. Se for a sua organização a decidir, o interruptor fica a cinzento e diz **Definido pela sua organização**.
+2. Ligue **Ligar este servidor**. Se for a sua organização a decidir, o interruptor fica a cinzento e diz **Gerido pela sua organização**.
 3. Preencha o que ele precisa: a maioria dos servidores pede uma **Pasta** (prima **Escolher** para a indicar), e alguns uma palavra-passe ou uma lista.
 4. Se quiser, escreva uma **Porta**; o número cinzento no campo é o que é usado se o deixar vazio.
 5. Prima **Iniciar**.

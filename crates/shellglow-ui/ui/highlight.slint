@@ -2,6 +2,7 @@
 // Settings → Highlighting (ADR 0054): which profile terminals use, the profiles, their rules, and a preview drawn
 // by the terminal's own renderer.
 import { Theme } from "theme.slint";
+import { Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton, Field, Area, Toggle, Choice, Label, Hit } from "widgets.slint";
 
@@ -256,9 +257,9 @@ export component HighlightPage inherits VerticalLayout {
             spacing: Theme.s3;
             if Highlight.imports.length > 0 : ImportView { }
             if Highlight.imports.length == 0 : Card {
-                Toggle { text: @tr("Highlight keywords"); note: Highlight.on-locked ? @tr("Set by your organisation") : @tr("Only what you see changes: what is copied or recorded stays as it was."); value: Highlight.on; enabled: !Highlight.on-locked; changed(v) => { Highlight.turn(v); } }
+                Toggle { text: @tr("Highlight keywords"); note: Highlight.on-locked ? Words.managed() : @tr("Only what you see changes: what is copied or recorded stays as it was."); value: Highlight.on; enabled: !Highlight.on-locked; changed(v) => { Highlight.turn(v); } }
                 Choice { label: @tr("Profile for terminals"); options: Highlight.names; index <=> Highlight.default; enabled: !Highlight.default-locked; picked(i) => { Highlight.pick-default(i); } }
-                Label { text: Highlight.default-locked ? @tr("Set by your organisation: hosts and sessions use it too.") : @tr("A host can have its own, and so can a session, from the terminal's menu."); font-size: Theme.t-small; color: Highlight.default-locked ? Theme.warn : Theme.soft; wrap: word-wrap; }
+                Label { text: Highlight.default-locked ? @tr("{}: hosts and sessions use it too.", Words.managed()) : @tr("A host can have its own, and so can a session, from the terminal's menu."); font-size: Theme.t-small; color: Highlight.default-locked ? Theme.warn : Theme.soft; wrap: word-wrap; }
             }
             if Highlight.imports.length == 0 : Card {
                 Choice { label: @tr("Profile to look at or change"); options: Highlight.names; index <=> Highlight.at; picked(i) => { Highlight.pick(i); } }

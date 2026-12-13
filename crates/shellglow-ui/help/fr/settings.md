@@ -46,13 +46,14 @@ L'apparence de la fenêtre.
 
 - **Langue d'affichage** : la langue de la fenêtre. **Automatique** (par défaut) suit le système ; vous pouvez aussi choisir **Anglais (Royaume-Uni)**, **Portugais européen**, **Allemand** ou **Français**. Le changement se voit immédiatement.
 - **Thème de couleurs** : les couleurs de la fenêtre. **Automatique** (par défaut) suit le mode clair ou sombre du système ; vous pouvez aussi choisir **Sombre**, **Clair** ou **Contraste élevé**.
+- **Couleur d'accentuation** : la couleur des boutons, des sélections et des autres éléments mis en valeur. Choisissez l'une des couleurs, ou saisissez-en une au format **#RRGGBB**. La première, **Celle du thème**, est utilisée par défaut, de même qu'un champ vide. Une couleur difficile à lire est éclaircie ou assombrie. Elle ne peut pas être modifiée quand votre organisation en a choisi une.
 - **Réduire les animations** : désactive les animations de l'interface. Désactivé par défaut. Si votre système d'exploitation demande moins de mouvement, Shellglow le fait de toute façon.
 - **Quand la fenêtre est fermée** (Windows uniquement) : ce que fait le bouton de fermeture. La première fois que vous la fermez, Shellglow pose la question et retient votre réponse. **Demander** pose la question à chaque fois ; **Continuer dans la zone de notification** garde Shellglow dans la zone de notification, de sorte que les connexions, les redirections et les serveurs restent actifs ; **Quitter** ferme Shellglow.
 - **Taille du texte** : la taille du texte de l'interface. **Petite** (100 %), **Moyenne** (110 %, par défaut), **Grande** (125 %) ou **Très grande** (150 %). Si votre organisation définit une autre taille, elle est affichée en pourcentage.
 
 La taille du texte des terminaux se règle plutôt sur la page [Terminal](#settings-terminal).
 
-@index: langue; thème; mode sombre; contraste élevé; animations; zone de notification; taille du texte
+@index: langue; thème; couleur d'accentuation; mode sombre; contraste élevé; animations; zone de notification; taille du texte
 
 ## Terminal {#settings-terminal}
 
@@ -98,7 +99,7 @@ Sur les claviers où **AltGr** fonctionne comme **Ctrl+Alt**, une touche **Ctrl+
 
 Les programmes d'un terminal utilisent eux-mêmes beaucoup de touches (**Ctrl+A**, **Ctrl+R** ou **Alt+B** d'un shell, **F2** à **F12** d'un éditeur, les flèches). Quand vous en attribuez une à une action, la fenêtre vous avertit que le terminal ne la recevra plus. Ces touches restent au terminal tant qu'il a le clavier, sauf si vous les avez vous-même attribuées à une action : **Ctrl+K** ouvre la palette de commandes de partout ailleurs, mais dans un terminal elle va au shell tant que vous ne l'avez pas enregistrée pour la palette.
 
-Les touches de l'**Assistant IA** (accepter une suggestion ou un mot, fermer une remarque) n'agissent que lorsqu'une suggestion ou une remarque est affichée. Quand votre organisation définit des touches, leurs lignes indiquent **Défini par votre organisation** et ne peuvent pas être modifiées ; quand elle gère toute la liste, la page le dit.
+Les touches de l'**Assistant IA** (accepter une suggestion ou un mot, fermer une remarque) n'agissent que lorsqu'une suggestion ou une remarque est affichée. Quand votre organisation définit des touches, leurs lignes indiquent **Géré par votre organisation** et ne peuvent pas être modifiées ; quand elle gère toute la liste, la page le dit.
 
 @index: raccourcis clavier; modifier un raccourci; réattribuer des touches; réinitialiser les raccourcis; supprimer un raccourci; touches réservées; conflit de touches
 

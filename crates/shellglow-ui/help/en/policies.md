@@ -4,7 +4,7 @@ An organisation can set Shellglow up for the people who use it: choose settings 
 
 There are two kinds:
 
-- **Managed** policies decide a setting. It shows **Set by your organisation** or **Managed by your organisation**, and can't be changed in Shellglow.
+- **Managed** policies decide a setting. It shows **Managed by your organisation** (or **Managed by** and its name), and can't be changed in Shellglow.
 - **Recommended** policies only choose the starting value. You can still change it in **Settings**.
 
 Policies can be set for the whole computer or for one person. Almost every setting in Shellglow can be set by policy, and some, such as the vault's rules and the list of password managers allowed, only by policy.
@@ -13,7 +13,7 @@ A value Shellglow can't use (out of range, misspelt, a logo that is too large) i
 
 Only a policy that turns updates off stops Shellglow from updating itself; other policies leave updates as they are. See [Updates managed by your organisation](#updates-managed).
 
-@index: policies; organisation; managed; recommended; administrator; Set by your organisation; Group Policy
+@index: policies; organisation; managed; recommended; administrator; Managed by your organisation; Group Policy
 
 ## Which value applies {#policies-order}
 
@@ -99,11 +99,11 @@ Press **Back** to return to **About**. Settings decided by a policy also show th
 
 An organisation can make Shellglow its own. Each of these appears only when it is set:
 
-- Its **name**, in the window title (**Shellglow for** your organisation) and at the top of the bar on the left.
-- An **accent colour**. A colour too faint to read is adjusted.
-- A **logo** in the bar on the left, a logo shown for a moment while Shellglow opens, and one on the **About** page.
+- Its **name**: Shellglow then says **Managed by** and that name wherever it would say **Managed by your organisation**. The window title has it too (**Shellglow for** your organisation).
+- An **accent colour**, in place of the one chosen in **Settings**. A colour too faint to read is adjusted.
+- A **logo** at the top of the bar on the left, in place of Shellglow's (a square one fits best), a logo shown for a moment while Shellglow opens, and one on the **About** page.
 - Something added to the window title.
-- A **notice** shown each time Shellglow starts, titled **A notice from your organisation**. When it must be accepted, declining it closes Shellglow.
+- A **notice** shown each time Shellglow starts, titled **A notice from your organisation**. When it must be accepted, it stays until you choose **Accept** or **Decline and quit**, which closes Shellglow; closing the window declines it too.
 - A welcome message, shown once at each start and on the **About** page.
 - Helpdesk details on the **About** page: a name, an email address, a phone number and a **Helpdesk website**, plus useful links.
 

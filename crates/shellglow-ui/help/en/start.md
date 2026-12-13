@@ -86,7 +86,7 @@ The help has a table of contents, an index of words, and a search box. Links in 
 
 The first time you open Shellglow, it goes straight to the **Hosts** page. Your list is empty, so the page says **Your yard is empty** and offers **New host** and **Import**.
 
-If your organisation has a notice for you, it is shown first: read it and choose **Accept**.
+If your organisation has a notice for you, it is shown first: read it and choose **Accept**. If it must be accepted, **Decline and quit** closes Shellglow.
 
 #### Setting up the vault
 

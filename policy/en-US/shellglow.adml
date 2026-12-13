@@ -26,6 +26,14 @@ Example: dark (Dark)
 
 When set, users cannot change it.</string>
       <string id="ui_theme">Colour theme</string>
+      <string id="ui_accent_help">Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme&apos;s own. One that would be hard to read is adjusted.
+
+Default: empty
+Allowed: #RRGGBB or empty
+Example: #1E6FD9
+
+When set, users cannot change it.</string>
+      <string id="ui_accent">Accent colour</string>
       <string id="ui_reduced_motion_help">Turns off interface animations. The operating system setting is always honoured as well.
 
 Default: off
@@ -1545,14 +1553,14 @@ Example: ctrl_alt_i (Ctrl+Alt+I)
 When set, users cannot change it.</string>
       <string id="ai_assist_toggle_shortcut">Shortcut that turns AI Assist on or off</string>
       <string id="Cat_Branding">Branding</string>
-      <string id="branding_company_name_help">Name shown in the application.
+      <string id="branding_company_name_help">Your organisation&apos;s name. Where Shellglow would say Managed by your organisation it says Managed by and this name. It is also added to the window title; it never replaces the name Shellglow.
 
 Default: empty
 Example: Acme
 
 When set, users cannot change it.</string>
       <string id="branding_company_name">Company name</string>
-      <string id="branding_accent_help">Accent colour as #RRGGBB. It is adjusted when its contrast is too low. Empty uses the theme&apos;s own accent.
+      <string id="branding_accent_help">Accent colour as #RRGGBB, for everyone: people can&apos;t choose their own while it is set. It is adjusted when its contrast is too low. Empty leaves the choice to them.
 
 Default: empty
 Allowed: #RRGGBB or empty
@@ -1560,7 +1568,7 @@ Example: #1E6FD9
 
 When set, users cannot change it.</string>
       <string id="branding_accent">Accent colour</string>
-      <string id="branding_logo_path_help">Where the company logo is: an https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it.
+      <string id="branding_logo_path_help">Where the company logo is, shown in place of Shellglow&apos;s at the top of the bar on the left. A square image (1:1) is recommended: the space is small and square, so a wide logo is shown whole but very small. An https:// address, a full local path or a shared folder (UNC). PNG or SVG, at most 1 MB and 2048 x 2048 pixels. Fetched in the background and kept; start-up never waits for it.
 
 Default: empty
 Example: https://intranet.example.com/branding/logo.svg
@@ -1861,6 +1869,14 @@ Example: dark (Dark)
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ui_theme_recommended">Colour theme</string>
+      <string id="ui_accent_recommended_help">Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme&apos;s own. One that would be hard to read is adjusted.
+
+Default: empty
+Allowed: #RRGGBB or empty
+Example: #1E6FD9
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="ui_accent_recommended">Accent colour</string>
       <string id="ui_reduced_motion_recommended_help">Turns off interface animations. The operating system setting is always honoured as well.
 
 Default: off
@@ -3478,6 +3494,11 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="ui_theme">
         <dropdownList refId="ui_theme_value" noSort="true" defaultItem="0">Colour theme:</dropdownList>
       </presentation>
+      <presentation id="ui_accent">
+        <textBox refId="ui_accent_value">
+          <label>Accent colour:</label>
+        </textBox>
+      </presentation>
       <presentation id="ui_reduced_motion" />
       <presentation id="ui_close_to_tray">
         <dropdownList refId="ui_close_to_tray_value" noSort="true" defaultItem="0">When the window is closed:</dropdownList>
@@ -4013,6 +4034,11 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       </presentation>
       <presentation id="ui_theme_recommended">
         <dropdownList refId="ui_theme_recommended_value" noSort="true" defaultItem="0">Colour theme:</dropdownList>
+      </presentation>
+      <presentation id="ui_accent_recommended">
+        <textBox refId="ui_accent_recommended_value">
+          <label>Accent colour:</label>
+        </textBox>
       </presentation>
       <presentation id="ui_reduced_motion_recommended" />
       <presentation id="ui_close_to_tray_recommended">

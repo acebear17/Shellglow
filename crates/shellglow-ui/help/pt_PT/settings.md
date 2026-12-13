@@ -46,13 +46,14 @@ O aspeto da janela.
 
 - **Idioma**: o idioma da janela. **Automático** (o predefinido) segue o sistema; também pode escolher **Inglês (Reino Unido)**, **Português europeu**, **Alemão** ou **Francês**. A alteração aparece de imediato.
 - **Tema de cores**: as cores da janela. **Automático** (o predefinido) segue o modo claro ou escuro do sistema; também pode escolher **Escuro**, **Claro** ou **Alto contraste**.
+- **Cor de destaque**: a cor dos botões, das seleções e de outros destaques. Escolha uma das cores ou escreva uma no formato **#RRGGBB**. A primeira, **A do tema**, é a predefinida, tal como um campo vazio. Uma cor difícil de ler é clareada ou escurecida. Não pode ser alterada quando a sua organização escolheu uma.
 - **Reduzir movimento**: desliga as animações da interface. Desligado por predefinição. Se o sistema operativo pedir menos movimento, o Shellglow obedece na mesma.
 - **Ao fechar a janela** (só no Windows): o que faz o botão de fechar. Da primeira vez que a fecha, o Shellglow pergunta e lembra-se da resposta. **Perguntar** pergunta sempre; **Continuar na área de notificação** mantém o Shellglow na área de notificação, para que as ligações, os reencaminhamentos e os servidores continuem ativos; **Sair** fecha o Shellglow.
 - **Tamanho do texto**: o tamanho do texto da interface. **Pequeno** (100%), **Médio** (110%, o predefinido), **Grande** (125%) ou **Muito grande** (150%). Se a sua organização definir outro tamanho, este aparece como percentagem.
 
 O tamanho do texto nos terminais define-se antes na página [Terminal](#settings-terminal).
 
-@index: idioma; tema; modo escuro; alto contraste; animações; área de notificação; tamanho do texto
+@index: idioma; tema; cor de destaque; modo escuro; alto contraste; animações; área de notificação; tamanho do texto
 
 ## Terminal {#settings-terminal}
 
@@ -98,7 +99,7 @@ Nos teclados em que **AltGr** funciona como **Ctrl+Alt**, uma tecla com **Ctrl+A
 
 Os programas num terminal usam muitas teclas (o **Ctrl+A**, **Ctrl+R** ou **Alt+B** de uma shell, o **F2** a **F12** de um editor, as setas). Quando dá uma delas a uma ação, a janela avisa que o terminal deixa de a receber. Teclas como estas continuam a ser do terminal enquanto ele tem o teclado, a não ser que as tenha dado a uma ação: **Ctrl+K** abre a paleta de comandos em qualquer outro sítio, mas num terminal chega à shell até a gravar para a paleta.
 
-As teclas do **Assistente IA** (aceitar uma sugestão ou uma palavra, fechar uma observação) só atuam enquanto há uma sugestão ou observação. Quando a sua organização define teclas, as linhas dizem **Definido pela sua organização** e não podem ser alteradas; quando gere a lista inteira, a página di-lo.
+As teclas do **Assistente IA** (aceitar uma sugestão ou uma palavra, fechar uma observação) só atuam enquanto há uma sugestão ou observação. Quando a sua organização define teclas, as linhas dizem **Gerido pela sua organização** e não podem ser alteradas; quando gere a lista inteira, a página di-lo.
 
 @index: atalhos de teclado; alterar atalho; mudar teclas; repor atalhos; remover atalho; teclas reservadas; conflito de teclas
 

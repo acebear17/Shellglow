@@ -62,6 +62,8 @@ pub struct Asked {
     secret: bool,
     /// Only its own button closes it: what it shows mustn't be lost to a stray click (a recovery code).
     held: bool,
+    /// Escape or a click beside it is no answer: only its buttons are (the organisation's notice).
+    must: bool,
     /// The note says what was wrong with the last try.
     bad: bool,
     /// What is typed is a recovery code.
@@ -287,6 +289,8 @@ pub struct Ui {
     pub pin_pending: Cell<bool>,
     /// A PIN offer a lock took away: made again once the person is back with the master password (ADR 0027).
     pub pin_owed: Cell<bool>,
+    /// The organisation's notice hasn't been answered yet in this run.
+    pub notice_due: Cell<bool>,
     /// How many times the windows were covered this run: a lock that was to follow something already happened.
     pub locks: Cell<u32>,
     /// The recovery code and new master password typed on the lock screen so far (ADR 0020 D5b).
@@ -417,6 +421,7 @@ impl Ui {
             pin_offered: Cell::default(),
             pin_pending: Cell::default(),
             pin_owed: Cell::default(),
+            notice_due: Cell::default(),
             locks: Cell::default(),
             restoring: RefCell::default(),
             held_codes: RefCell::default(),
@@ -497,6 +502,7 @@ impl Ui {
     }
     /// Cover every window, or uncover them.
     pub fn cover(&self, on: bool) {
+        let was_covered = self.app.global::<Api>().get_locked();
         // Codes shown once that were waiting behind another question: asked again once the windows are covered.
         let mut requeue = Vec::new();
         if on {
@@ -598,6 +604,10 @@ impl Ui {
         for (win, asked) in requeue {
             self.within(win, || self.ask_or_wait(asked));
         }
+        // The organisation's notice isn't shown over the lock, and goes with it: it is asked now.
+        if was_covered && !on {
+            self.show_notice();
+        }
     }
     /// Whether the person has to come back in first: the vault is locked, or the windows are covered (while the
     /// vault is checked, or once it can't be opened any more). Nothing gets past a covered window.
@@ -615,6 +625,12 @@ impl Ui {
     /// are asked.
     pub fn close_main(self: &Rc<Self>) -> slint::CloseRequestResponse {
         use slint::CloseRequestResponse::{HideWindow, KeepWindowShown};
+        // Closing the window with a notice that must be accepted still in it declines it.
+        let a = self.app.global::<Api>();
+        if a.get_prompt_open() && a.get_prompt_must() && !self.is_locked() {
+            let _ = slint::quit_event_loop();
+            return HideWindow;
+        }
         let has_tray = self.tray.borrow().is_some();
         let way = if has_tray { self.core.settings.text("ui.close_to_tray") } else { "quit".into() };
         match way.as_str() {
@@ -1082,6 +1098,7 @@ impl Ui {
             held: false,
             bad: false,
             mono: false,
+            must: false,
             then,
         });
     }
@@ -1108,6 +1125,7 @@ impl Ui {
             held: false,
             bad: false,
             mono: false,
+            must: false,
             then,
         });
     }
@@ -1124,6 +1142,7 @@ impl Ui {
             held: true,
             bad: false,
             mono: false,
+            must: false,
             then,
         });
     }
@@ -1140,6 +1159,7 @@ impl Ui {
             held: false,
             bad: false,
             mono: false,
+            must: false,
             then,
         });
     }
@@ -1156,6 +1176,7 @@ impl Ui {
             held: false,
             bad: true,
             mono: false,
+            must: false,
             then,
         });
     }
@@ -1172,6 +1193,7 @@ impl Ui {
             held: false,
             bad: problem,
             mono: true,
+            must: false,
             then,
         });
     }
@@ -1204,6 +1226,7 @@ impl Ui {
         a.set_prompt_held(asked.held);
         a.set_prompt_bad(asked.bad);
         a.set_prompt_mono(asked.mono);
+        a.set_prompt_must(asked.must);
     }
     /// The question that waited, if any.
     fn next_prompt(&self) {
@@ -1223,6 +1246,7 @@ impl Ui {
         a.set_prompt_held(false);
         a.set_prompt_bad(false);
         a.set_prompt_mono(false);
+        a.set_prompt_must(false);
         a.set_prompt_text(field.unwrap_or("").into());
         a.set_prompt_yes(yes.into());
         a.set_prompt_danger(danger);
@@ -1271,19 +1295,9 @@ impl Ui {
         t.set_still(s.bool("ui.reduced_motion"));
         t.set_solid(s.bool("ui.reduced_transparency"));
         t.set_has_brand(false);
-        let accent = s.text("branding.accent");
-        if accent.starts_with('#') {
-            let ground = match t.get_look() {
-                Look::Light => "#f3efe4",
-                Look::Contrast => "#000000",
-                Look::Dark => "#14161a",
-            };
-            let fixed = shellglow_policy::fix_accent(&accent, ground, 4.5);
-            let hex = fixed.trim_start_matches('#');
-            if let Ok(n) = u32::from_str_radix(hex, 16) {
-                t.set_brand(slint::Color::from_rgb_u8((n >> 16) as u8, (n >> 8) as u8, n as u8));
-                t.set_has_brand(true);
-            }
+        if let Some(accent) = readable(s.accent().as_str(), t.get_look()) {
+            t.set_brand(accent);
+            t.set_has_brand(true);
         }
         let spoken = language(&s.text("ui.language"));
         // Tests each have a window of their own, and run side by side: the words said outside the window are
@@ -1292,7 +1306,7 @@ impl Ui {
         shellglow_core::words::use_language(&spoken);
         let _ = slint::select_bundled_translation(&spoken);
         let Some(a) = api else { return };
-        a.set_company(s.text("branding.company_name").into());
+        a.set_company(one_line(&s.text("branding.company_name"), 80).into());
         a.set_company_logo(self.picture("branding.logo_path"));
         a.set_about_logo(self.picture("branding.about_logo_path"));
         a.set_splash_logo(self.picture("branding.splash_logo_path"));
@@ -1351,23 +1365,48 @@ impl Ui {
         }
         self.core.fetch_branding();
         self.core.fetch_managed();
-        let s = &self.core.settings;
-        let banner = s.text("branding.login_banner");
-        if !banner.trim().is_empty() {
-            let must = s.bool("branding.notice_must_accept");
-            let yes = self.say(if must { "accept" } else { "ok" }, "", "");
-            let then: Then = Box::new(move |_, agreed, _| {
-                // Declining a notice that must be accepted closes Shellglow.
-                if must && !agreed {
-                    let _ = slint::quit_event_loop();
-                }
-            });
-            self.prompt(&self.say("notice-title", "", ""), &banner, None, &yes, false, then);
-        }
-        let welcome = s.text("branding.welcome_message");
+        self.notice_due.set(true);
+        self.show_notice();
+        let welcome = self.core.settings.text("branding.welcome_message");
         if !welcome.trim().is_empty() {
             self.toast(&welcome.chars().take(1000).collect::<String>(), 0);
         }
+    }
+
+    /// The organisation's notice, until it is answered once in this run. A locked window shows it when it opens.
+    fn show_notice(&self) {
+        if !self.notice_due.get() || self.is_locked() {
+            return;
+        }
+        let s = &self.core.settings;
+        let banner = s.text("branding.login_banner");
+        if banner.trim().is_empty() {
+            return;
+        }
+        let must = s.bool("branding.notice_must_accept");
+        let then: Then = Box::new(move |ui, agreed, _| {
+            ui.notice_due.set(false);
+            // Declining a notice that must be accepted closes Shellglow.
+            if must && !agreed {
+                let _ = slint::quit_event_loop();
+            }
+        });
+        self.within(0, || {
+            self.ask_or_wait(Asked {
+                title: self.say("notice-title", "", ""),
+                note: banner,
+                field: None,
+                yes: self.say(if must { "accept" } else { "ok" }, "", ""),
+                danger: false,
+                other: None,
+                secret: false,
+                held: false,
+                bad: false,
+                mono: false,
+                must,
+                then,
+            });
+        });
     }
 
     // ---- hosts ----
@@ -1570,7 +1609,7 @@ impl Ui {
         let mut groups = self.core.groups();
         // The organisation's group, in the person's language (ADR 0004 M4).
         for g in groups.iter_mut().filter(|g| g.id == shellglow_core::managed::GROUP) {
-            g.name = self.say("managed-group", "", "");
+            g.name = self.say("managed", "", "");
         }
         let groups = hosts::GroupTree::new(groups);
         let visits = self
@@ -2654,6 +2693,22 @@ fn os_language() -> String {
 /// The translation folder for a system language such as "de-AT" or "fr_CA".
 pub(crate) fn folder_for(system: &str) -> String {
     shellglow_core::words::folder_for(system).into()
+}
+
+/// An accent colour (`#rrggbb`) as that look shows it: lighter or darker where it would be hard to read (ADR 0005
+/// B3). None for anything else.
+pub(crate) fn readable(accent: &str, look: Look) -> Option<slint::Color> {
+    if !accent.starts_with('#') {
+        return None;
+    }
+    let ground = match look {
+        Look::Light => "#f3efe4",
+        Look::Contrast => "#000000",
+        Look::Dark => "#14161a",
+    };
+    let fixed = shellglow_policy::fix_accent(accent, ground, 4.5);
+    let n = u32::from_str_radix(fixed.trim_start_matches('#'), 16).ok()?;
+    Some(slint::Color::from_rgb_u8((n >> 16) as u8, (n >> 8) as u8, n as u8))
 }
 
 /// Policy text shown on one line: no line breaks or control characters, and not too long.
