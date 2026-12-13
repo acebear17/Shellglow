@@ -11,6 +11,9 @@ use shellglow_core::terminal::render::{Renderer, Strip};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 use std::rc::Rc;
 
+/// The setting that tells the model to answer without thinking first.
+pub const QUICK: &str = "ai_assist.answer_quickly";
+
 /// What the AI app chosen said about itself, for Settings › Assist.
 pub struct Said {
     pub app: String,
@@ -151,6 +154,26 @@ impl Ui {
         );
     }
 
+    /// Before the model is told to answer without thinking: what that costs. Cancel leaves it off.
+    pub(crate) fn assist_offer_quick(&self) {
+        let note = ["assist-quick-warning", "assist-quick-first", "assist-quick-varies"]
+            .map(|w| self.say(w, "", ""))
+            .join("\n\n");
+        self.prompt(
+            &self.say("assist-quick-title", "", ""),
+            &note,
+            None,
+            &self.say("assist-quick-yes", "", ""),
+            true,
+            Box::new(|ui, yes, _| {
+                if yes && let Err(e) = ui.core.change_setting(QUICK, shellglow_policy::Value::Bool(true)) {
+                    ui.toast_error(&e);
+                }
+                ui.refresh_settings();
+            }),
+        );
+    }
+
     /// Settings › Assist's own rows, before the switches: the app, its model and its effort.
     pub(crate) fn assist_rows(&self) -> Vec<SettingRow> {
         let s = &self.core.settings;
@@ -281,6 +304,11 @@ impl Ui {
                 ..SettingRow::default()
             });
         }
+        rows.extend(shellglow_policy::Schema::embedded().setting(QUICK).map(|q| SettingRow {
+            title: self.say("assist-quick-name", "", "").into(),
+            note: self.say("assist-quick-note", "", "").into(),
+            ..self.setting_row(q)
+        }));
         rows
     }
 

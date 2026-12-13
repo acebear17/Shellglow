@@ -2,7 +2,9 @@
 # ADR 0032 — In-terminal AI assist ("Assist")
 
 - **Status:** Accepted (2026-12-08); amended 2026-12-09 (shown as "AI Assist"; the robot button is the
-  per-host opt-in, §6) and 2026-12-13 (the robot button checks the AI app before it goes on, §6)
+  per-host opt-in, §6) and 2026-12-13 (the robot button checks the AI app before it goes on, §6; Claude Code runs
+  without the person's hooks and plugins, §2; it is asked for both in one request, after a shorter pause, §2, §7;
+  an option forces quick answers, §6)
 - **Date:** 2026-12-08
 - **Amends:** ADR 0003 MCP #1 ("no MCP client for now"): see "Reversal of ADR 0003 #1" below.
   Inline suggestions only; chat and text-to-command are not part of it.
@@ -93,6 +95,25 @@ Resulting routes and settings UI:
   per request with the same flags. Model: free text with the documented aliases as presets (e.g. `sonnet` +
   `medium` gives the maintainer's example, Sonnet 5.5 at medium effort; Sonnet 5.5's default effort is medium),
   validated with a test call. Effort control shown.
+  **Amended 2026-12-13:** it is started with `CLAUDE_CODE_SAFE_MODE=1` in its environment (what `--safe-mode`
+  sets), so the person's hooks, plugins, skills and CLAUDE.md stay out. They held every
+  answer back: measured with Haiku at high effort and three plugins on, a first answer took 10 to 13 s and later ones
+  3 to 9 s; without them, 2 to 4 s and mostly about 1 s. Hooks could also read the request's text. Sign-in, the
+  `env` of the person's settings (a proxy) and the organisation's managed settings still apply. The variable is
+  used rather than the flag because a Claude Code too old to know it ignores it, where an unknown flag would stop
+  it from starting.
+  **Amended 2026-12-13 (owner), to answer within about a second:**
+  - **One request for both.** With suggestions and remarks both on, Claude Code gets one request a line and answers
+    in two lines, the suggestion then the remark (`assist.both` in the record). A command that failed still gets a
+    request for its remark alone. Other apps are asked as before.
+  - **Started early.** It starts, with nothing sent, when the person first types on a host Assist is on for, and its
+    replacement as soon as 20 requests are used up, not at the next request.
+  - **The stdin interrupt is now used**, for a request typed over, so the next one doesn't wait for an answer nobody
+    wants (measured: about 0.9 s instead of 1.5 s). It isn't documented for the CLI, so nothing depends on it: a
+    Claude Code that ignores it finishes the answer, which is read past as before. It isn't sent before the process
+    has answered once: a conversation that held only a broken-off request made Haiku think for up to 5 s.
+  - Measured with Haiku at medium effort, 20 lines: a median of 0.9 s, 0.8 to 2.3 s (the model thinks first on some
+    lines), after a pause of 150 ms.
 - **Codex:** `codex exec --json --ephemeral --skip-git-repo-check --sandbox read-only -C <empty folder>
   -m <m> -c model_reasoning_effort="<e>" -c features.shell_tool=false -c web_search="disabled"
   --ignore-user-config -c mcp_servers={} -` with the prompt
@@ -302,11 +323,17 @@ All in `policy/schema.toml`, category "Assist" (the page's name in Settings), ge
 
 Person's settings, each with a key (AGENTS.md: every setting has one), not tightening: `ai_assist.provider`
 (`none` by default), `ai_assist.model`, `ai_assist.effort`, `ai_assist.accept_key`, `ai_assist.accept_word_key`,
-`ai_assist.dismiss_key`, `ai_assist.toggle_shortcut`. The four key settings are enums of a few safe choices
-(for example Right Arrow, End or Alt+Right Arrow; `none` where a key may be given up), not free key capture. Per-host
+`ai_assist.dismiss_key`, `ai_assist.toggle_shortcut`, `ai_assist.answer_quickly`. The four key
+settings are enums of a few safe choices (for example Right Arrow, End or Alt+Right Arrow; `none` where a key may be given up), not free key capture. Per-host
 opt-in is stored in the database as one list of host ids under the store key `assist.hosts` (ADR 0004 #3), with
 `local` for the local terminal, which counts as a host; a host removed later simply never matches. A setting that policy no longer allows (a provider or model
 removed) turns Assist off with a message, never on a different provider.
+
+**Forcing quick answers (amended 2026-12-13, owner).** `ai_assist.answer_quickly` (off by default) adds "Answer at
+once, without thinking first." to every app's instruction. It can make answers much worse (Haiku then let
+`sudo apt update` on FreeBSD pass in one trial), and what it saves differs from model to model, so turning it on
+first shows a warning that it isn't recommended and that a lower reasoning effort should be tried first, with Cancel
+and a button that acknowledges it. Turning it off asks nothing.
 
 **The robot button is the per-host opt-in (amended 2026-12-09, owner).** The list follows the robot button: pressed
 on in a tab, it adds that tab's host to `assist.hosts` (and turns `ai_assist.enabled` on if it was off); pressed
@@ -333,8 +360,10 @@ the person picks one. Programs set up for AI access (MCP) are not Assist apps. T
   without waiting: a counter moves on and the tab's worker is woken (a `Notify`, which never blocks and holds at
   most one wake-up); Assist reads the grid when it acts.
 - All provider work runs on the core Tokio runtime: **debounced** (autocomplete after 300 ms without a key, Codex and
-  Gemini 600 ms; remarks 700 ms; nothing for lines under 2 characters), **one request in flight per session**, new
-  input **cancels** the previous (per-request processes are ended; HTTP closed), and **stale results are dropped**:
+  Gemini 600 ms; remarks 700 ms; Claude Code 150 ms for both, but 300 ms after a request that was typed over, so slow
+  typing doesn't send one at every key, after Tab, and while the screen doesn't show the last key yet, so a slow
+  connection isn't taken for echo turned off; nothing for lines under 2
+  characters), **one request in flight per session**, new input **cancels** the previous (per-request processes are ended; HTTP closed), and **stale results are dropped**:
   a result is shown only if the input line, cursor and session generation still match the request's. A soft cap of
   30 requests per minute per provider stops runaway cost.
 - The grid is read once per request, after the debounce, for at most `context_lines` rows; never per key.
@@ -349,11 +378,11 @@ the person picks one. Programs set up for AI access (MCP) are not Assist apps. T
 
 ### 8. Audit log entries
 Into the existing AI access record (ADR 0013; one chained line per event, scrubbed by `Audit`):
-- per request, one line when it is sent and one when it ends: `tool` = `assist.complete` or `assist.remark`,
-  `client` = provider id, `host` = host id (or `local`), `detail` = model and effort, `bytes` = request size on the
+- per request, one line when it is sent and one when it ends: `tool` = `assist.complete`, `assist.remark` or
+  `assist.both`, `client` = provider id, `host` = host id (or `local`), `detail` = model and effort, `bytes` = request size on the
   first line and answer size on the second, `event` = `allowed` then `finished`, `failed` or `cancelled` (stale);
-- `control` lines when Assist is turned on or off, the provider, model or effort changes, a host is opted in or out,
-  `log_content` changes, or policy turns Assist off;
+- `control` lines when Assist is turned on or off, the provider, model, effort or quick answers change, a host is
+  opted in or out, `log_content` changes, or policy turns Assist off;
 - **no content** unless `ai_assist.log_content` is on; then the request and answer go into `detail` after the
   same cleaning as a request (§3: plain, redact, secret scrub, host names replaced). Echo-off input can't be among
   them (§3).
@@ -396,7 +425,8 @@ the suggest-only `Assist` module defined here.** Why:
   closes a remark and still reaches the shell.
 - Residual: the fallback prompt heuristic can miss unusual prompts (Assist then stays silent) or, rarely, take a
   program's own prompt for a shell's; the alternate-screen, echo and below-cursor checks still apply.
-- Residual: user-level hooks the person configured for Claude Code (`--setting-sources user`) may still run.
+- Residual: hooks an organisation manages for Claude Code still run, and a Claude Code too old for safe mode still
+  runs the person's own (`--setting-sources user`).
   Codex runs without the person's configuration and with no MCP servers; Gemini with no extensions, no MCP
   servers and no tools (§2). Shellglow never edits the person's own configuration files, only the settings file in
   its own empty folder. Any tool use still aborts the request.

@@ -1510,6 +1510,13 @@ Example: high
 
 When set, users cannot change it.</string>
       <string id="ai_assist_effort">Reasoning effort</string>
+      <string id="ai_assist_answer_quickly_help">Tells the model to answer without thinking first. Not recommended: it can make AI Assist much worse, and how much faster it gets differs from model to model. Try a lower reasoning effort first.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="ai_assist_answer_quickly">Force the model to answer quickly</string>
       <string id="Cat_Keyboard_shortcuts">Keyboard shortcuts</string>
       <string id="keyboard_shortcuts_help">Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can&apos;t be changed. Settings, Keyboard shortcuts lists the actions.
 
@@ -3192,6 +3199,13 @@ Example: high
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ai_assist_effort_recommended">Reasoning effort</string>
+      <string id="ai_assist_answer_quickly_recommended_help">Tells the model to answer without thinking first. Not recommended: it can make AI Assist much worse, and how much faster it gets differs from model to model. Try a lower reasoning effort first.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="ai_assist_answer_quickly_recommended">Force the model to answer quickly</string>
       <string id="Cat_Keyboard_shortcuts_recommended">Keyboard shortcuts</string>
       <string id="keyboard_shortcuts_recommended_help">Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can&apos;t be changed. Settings, Keyboard shortcuts lists the actions.
 
@@ -3892,6 +3906,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
           <label>Reasoning effort:</label>
         </textBox>
       </presentation>
+      <presentation id="ai_assist_answer_quickly" />
       <presentation id="keyboard_shortcuts">
         <text>Changed keyboard shortcuts, one on each line:</text>
         <multiTextBox refId="keyboard_shortcuts_value" defaultHeight="8" />
@@ -4406,6 +4421,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
           <label>Reasoning effort:</label>
         </textBox>
       </presentation>
+      <presentation id="ai_assist_answer_quickly_recommended" />
       <presentation id="keyboard_shortcuts_recommended">
         <text>Changed keyboard shortcuts, one on each line:</text>
         <multiTextBox refId="keyboard_shortcuts_recommended_value" defaultHeight="8" />

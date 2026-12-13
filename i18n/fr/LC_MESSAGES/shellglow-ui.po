@@ -1809,6 +1809,34 @@ msgid "How hard the model thinks. Lower answers sooner."
 msgstr "Le degré de réflexion du modèle. Plus bas répond plus vite."
 
 msgctxt "Words"
+msgid "Force the model to answer quickly"
+msgstr "Forcer le modèle à répondre vite"
+
+msgctxt "Words"
+msgid "Tells the model to answer without thinking first. Not recommended: its answers can get much worse."
+msgstr "Dit au modèle de répondre sans réfléchir d'abord. Déconseillé : ses réponses peuvent devenir bien moins bonnes."
+
+msgctxt "Words"
+msgid "Force the model to answer quickly?"
+msgstr "Forcer le modèle à répondre vite ?"
+
+msgctxt "Words"
+msgid "This isn't recommended. The model answers without thinking first, which can make AI Assist much worse: it may miss mistakes and risky commands, or suggest wrong ones."
+msgstr "C'est déconseillé. Le modèle répond sans réfléchir d'abord, ce qui peut rendre l'assistant IA bien moins bon : il peut laisser passer des erreurs et des commandes risquées, ou en suggérer de fausses."
+
+msgctxt "Words"
+msgid "Try a lower reasoning effort first, if your model has that setting."
+msgstr "Essayez d'abord un effort de raisonnement plus bas, si votre modèle a ce réglage."
+
+msgctxt "Words"
+msgid "How much faster it gets differs from model to model. Check for yourself that it helps with yours."
+msgstr "Le gain de vitesse varie d'un modèle à l'autre. Vérifiez vous-même qu'il est utile avec le vôtre."
+
+msgctxt "Words"
+msgid "I understand, turn it on"
+msgstr "J'ai compris, activer"
+
+msgctxt "Words"
 msgid "Try the model"
 msgstr "Essayer le modèle"
 

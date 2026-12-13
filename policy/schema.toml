@@ -2348,6 +2348,18 @@ description = "How hard the model thinks, where the app and model let it be chos
 platforms = ["windows", "linux"]
 
 [[setting]]
+key = "ai_assist.answer_quickly"
+type = "bool"
+default = false
+enforced = true
+recommended = true
+show = false
+category = "Assist"
+title = "Force the model to answer quickly"
+description = "Tells the model to answer without thinking first. Not recommended: it can make AI Assist much worse, and how much faster it gets differs from model to model. Try a lower reasoning effort first."
+platforms = ["windows", "linux"]
+
+[[setting]]
 key = "keyboard.shortcuts"
 type = "string_list"
 default = []

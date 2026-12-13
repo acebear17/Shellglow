@@ -2956,7 +2956,7 @@ impl Ui {
         rows
     }
 
-    fn setting_row(&self, s: &shellglow_policy::Setting) -> SettingRow {
+    pub(crate) fn setting_row(&self, s: &shellglow_policy::Setting) -> SettingRow {
         let accent = s.key == "ui.accent";
         // The organisation's branding decides the accent colour over the person's own.
         let r = if accent { self.core.settings.accent() } else { self.core.settings.get(&s.key) };
@@ -3120,6 +3120,10 @@ impl Ui {
         }
         if self.assist_setting(key, text) {
             return;
+        }
+        // Asked about first; off needs no question.
+        if key == crate::assist::QUICK && text == "true" && !self.core.settings.bool(key) {
+            return self.assist_offer_quick();
         }
         let Some(s) = Schema::embedded().setting(key) else { return };
         let text = text.trim();

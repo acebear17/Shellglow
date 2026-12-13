@@ -1809,6 +1809,34 @@ msgid "How hard the model thinks. Lower answers sooner."
 msgstr "Wie gründlich das Modell nachdenkt. Niedriger antwortet schneller."
 
 msgctxt "Words"
+msgid "Force the model to answer quickly"
+msgstr "Das Modell zu schnellen Antworten zwingen"
+
+msgctxt "Words"
+msgid "Tells the model to answer without thinking first. Not recommended: its answers can get much worse."
+msgstr "Sagt dem Modell, dass es ohne vorheriges Nachdenken antworten soll. Nicht empfohlen: Die Antworten können viel schlechter werden."
+
+msgctxt "Words"
+msgid "Force the model to answer quickly?"
+msgstr "Das Modell zu schnellen Antworten zwingen?"
+
+msgctxt "Words"
+msgid "This isn't recommended. The model answers without thinking first, which can make AI Assist much worse: it may miss mistakes and risky commands, or suggest wrong ones."
+msgstr "Das wird nicht empfohlen. Das Modell antwortet ohne vorheriges Nachdenken, was den KI-Assistenten viel schlechter machen kann: Er übersieht vielleicht Fehler und riskante Befehle oder schlägt falsche vor."
+
+msgctxt "Words"
+msgid "Try a lower reasoning effort first, if your model has that setting."
+msgstr "Versuchen Sie zuerst einen niedrigeren Denkaufwand, falls Ihr Modell diese Einstellung hat."
+
+msgctxt "Words"
+msgid "How much faster it gets differs from model to model. Check for yourself that it helps with yours."
+msgstr "Wie viel schneller es wird, ist von Modell zu Modell verschieden. Prüfen Sie selbst, ob es bei Ihrem hilft."
+
+msgctxt "Words"
+msgid "I understand, turn it on"
+msgstr "Verstanden, einschalten"
+
+msgctxt "Words"
 msgid "Try the model"
 msgstr "Modell ausprobieren"
 

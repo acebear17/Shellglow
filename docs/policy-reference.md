@@ -330,6 +330,7 @@ setting stricter.
 | `ai_assist.provider` | choice | `none` | none, claude_code, codex, gemini, ollama, ollama_cloud | managed, recommended | The AI app that AI Assist asks. It runs as you, signed in with your own account. Example: `claude_code` |
 | `ai_assist.model` | text | empty |  | managed, recommended | The model the AI app uses. Empty uses the app's own choice. Example: `qwen2.5-coder` |
 | `ai_assist.effort` | text | empty |  | managed, recommended | How hard the model thinks, where the app and model let it be chosen. Empty uses the app's own choice. Example: `high` |
+| `ai_assist.answer_quickly` | on/off | off |  | managed, recommended | Tells the model to answer without thinking first. Not recommended: it can make AI Assist much worse, and how much faster it gets differs from model to model. Try a lower reasoning effort first. |
 
 ## Keyboard shortcuts
 
