@@ -3,7 +3,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
-- **Relates to:** ADR 0002 (platforms), ADR 0021 R9 (unsafe code), ADR 0034 (Windows setup), ADR 0049 (Lua automation engine)
+- **Relates to:** ADR 0002 (platforms), ADR 0021 R9 (unsafe code), ADR 0034 (Windows installers), ADR 0049 (Lua automation engine)
 
 ## Context
 

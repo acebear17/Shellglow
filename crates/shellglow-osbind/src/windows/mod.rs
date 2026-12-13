@@ -6,6 +6,7 @@ pub(crate) mod dpapi;
 pub(crate) mod files;
 pub(crate) mod job;
 pub(crate) mod pipe_acl;
+pub(crate) mod setup;
 
 use crate::binding::BindingError;
 use windows_sys::Win32::System::SystemInformation::{GlobalMemoryStatusEx, MEMORYSTATUSEX};

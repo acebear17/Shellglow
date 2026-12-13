@@ -36,7 +36,7 @@ Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD; 
 | System | File | How |
 | --- | --- | --- |
 | Windows, just you | `Shellglow-<version>-<arch>-user.msi` | Run it; no administrator needed |
-| Windows, everyone | `Shellglow-<version>-<arch>.msi` | Run it as an administrator |
+| Windows, everyone | `Shellglow-<version>-<arch>.msi` | Run it; Windows asks for an administrator |
 | Windows, no install | `Shellglow-<version>-windows-<arch>.zip` | Unzip and run `shellglow.exe` |
 | Debian, Ubuntu | the `.deb` | `sudo apt install ./<file>.deb` |
 | Fedora, RHEL | the `.rpm` | `sudo dnf install ./<file>.rpm` |

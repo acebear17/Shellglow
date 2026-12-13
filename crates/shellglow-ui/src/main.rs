@@ -369,6 +369,8 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
     ui.brand_start();
     // Core forgets the last run's key for assistants on the web itself, the first time its gate is made.
     notice::register(core.profile());
+    #[cfg(windows)]
+    listen_to_setup();
     // In the tray, unless a picture is being taken.
     *ui.tray.borrow_mut() = tray::start(&ui);
     let c2 = core.clone();
@@ -413,6 +415,27 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
     Ui::end();
     rt.shutdown_timeout(Duration::from_millis(300));
     Ok(())
+}
+
+/// An installer that has to replace Shellglow closes it when nothing would be lost, and Windows opens it again with
+/// the same profile and size (ADR 0034). Where Windows refuses either, the installer asks the person to close it.
+#[cfg(windows)]
+fn listen_to_setup() {
+    let kept = shellglow_core::cli::kept_options(std::env::args_os().skip(1));
+    let _ = shellglow_osbind::reopen_after_setup(&kept);
+    let may_close = || {
+        let (tell, told) = std::sync::mpsc::channel();
+        let asked = slint::invoke_from_event_loop(move || {
+            with_ui(|ui| {
+                let _ = tell.send(ui.setup_may_close());
+            });
+        });
+        // Windows waits five seconds for an answer. A window too busy to give one is not closed.
+        asked.is_ok() && told.recv_timeout(Duration::from_secs(3)).unwrap_or(false)
+    };
+    let _ = shellglow_osbind::on_setup(may_close, || {
+        let _ = slint::quit_event_loop();
+    });
 }
 
 /// Where the pointer is (for menus) and whether the window has the keyboard (for the cursor).

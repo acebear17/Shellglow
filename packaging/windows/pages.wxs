@@ -1,0 +1,117 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The pages a person sees when they open the MSI (ADR 0034): welcome, licence, what leaves your computer, ready,
+  progress, done. Welcome, ready, progress and the error pages are WiX's own with Shellglow's pictures; the rest are
+  here. The words are in en-US.wxl. /quiet and /passive (how updates install) show none of them.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.Art)/side.bmp" />
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.Art)/banner.bmp" />
+    <!-- Uninstall, in Windows Settings, removes straight away: there are no parts to choose from. -->
+    <Property Id="ARPNOMODIFY" Value="1" />
+    <Property Id="STARTSHELLGLOW" Value="1" />
+    <!-- Through Explorer, as from the Start menu. Started by the installer itself, Windows couldn't open it again after a
+         later install (Restart Manager, error 352). -->
+    <CustomAction Id="StartShellglow" Directory="INSTALLFOLDER" ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; &quot;[#App]&quot;" Return="asyncNoWait" />
+    <UI Id="ShellglowPages">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI Semibold" Size="14" />
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI Semibold" Size="10" />
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal" />
+      <DialogRef Id="ErrorDlg" />
+      <DialogRef Id="FatalError" />
+      <DialogRef Id="FilesInUse" />
+      <DialogRef Id="MsiRMFilesInUse" />
+      <DialogRef Id="PrepareDlg" />
+      <DialogRef Id="ProgressDlg" />
+      <DialogRef Id="ResumeDlg" />
+      <DialogRef Id="UserExit" />
+      <DialogRef Id="WelcomeDlg" />
+      <DialogRef Id="VerifyReadyDlg" />
+      <DialogRef Id="MaintenanceWelcomeDlg" />
+      <DialogRef Id="MaintenanceTypeDlg" />
+
+      <!-- The licence is shown, not agreed to: the GPL asks nobody to accept it before running the program. -->
+      <Dialog Id="LicenceDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="PrivacyDlg" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="WelcomeDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.LicenceTitle)" />
+        <Control Id="Description" Type="Text" X="15" Y="22" Width="310" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.LicenceDescription)" />
+        <Control Id="Licence" Type="ScrollableText" X="15" Y="56" Width="340" Height="168" Sunken="yes" TabSkip="no">
+          <Text SourceFile="$(var.Art)/licence.rtf" />
+        </Control>
+      </Dialog>
+
+      <!-- Keep in step with docs/privacy/data-flows.md, "Background requests". -->
+      <Dialog Id="PrivacyDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
+        <Control Id="Next" Type="PushButton" X="236" Y="243" Width="56" Height="17" Default="yes" Text="!(loc.WixUINext)">
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" />
+        </Control>
+        <Control Id="Back" Type="PushButton" X="180" Y="243" Width="56" Height="17" Text="!(loc.WixUIBack)">
+          <Publish Event="NewDialog" Value="LicenceDlg" />
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="304" Y="243" Width="56" Height="17" Cancel="yes" Text="!(loc.WixUICancel)">
+          <Publish Event="SpawnDialog" Value="CancelDlg" />
+        </Control>
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="no" Text="WixUI_Bmp_Banner" />
+        <Control Id="BannerLine" Type="Line" X="0" Y="44" Width="370" Height="0" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="15" Y="6" Width="300" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.PrivacyTitle)" />
+        <Control Id="Description" Type="Text" X="15" Y="22" Width="310" Height="15" Transparent="yes" NoPrefix="yes" Text="!(loc.PrivacyDescription)" />
+<?if $(var.Scope) = perUser ?>
+        <Control Id="Updates" Type="Text" X="15" Y="54" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyUpdatesUser)" />
+<?else?>
+        <Control Id="Updates" Type="Text" X="15" Y="54" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyUpdatesMachine)" />
+<?endif?>
+        <Control Id="Hosts" Type="Text" X="15" Y="94" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyHosts)" />
+        <Control Id="Organisation" Type="Text" X="15" Y="134" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyOrganisation)" />
+        <Control Id="Rest" Type="Text" X="15" Y="174" Width="340" Height="36" NoPrefix="yes" Text="!(loc.PrivacyRest)" />
+        <Control Id="Link" Type="Hyperlink" X="15" Y="214" Width="340" Height="14" Text="!(loc.PrivacyLink)" />
+      </Dialog>
+
+      <Dialog Id="DoneDlg" Width="370" Height="270" Title="!(loc.SetupTitle)">
+        <Control Id="Finish" Type="PushButton" X="304" Y="243" Width="56" Height="17" Default="yes" Cancel="yes" Text="!(loc.WixUIFinish)">
+          <Publish Event="DoAction" Value="StartShellglow" Order="1" Condition="STARTSHELLGLOW = 1 AND NOT Installed AND NOT MsiRunningElevated" />
+          <Publish Event="EndDialog" Value="Return" Order="2" />
+        </Control>
+        <!-- Not offered when setup itself was run as an administrator: Shellglow would start with those rights too. -->
+        <Control Id="Start" Type="CheckBox" X="15" Y="243" Width="200" Height="17" Property="STARTSHELLGLOW" CheckBoxValue="1" Hidden="yes" Text="!(loc.DoneStart)" ShowCondition="NOT Installed AND NOT MsiRunningElevated" />
+        <Control Id="Bitmap" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="no" Text="WixUI_Bmp_Dialog" />
+        <Control Id="BottomLine" Type="Line" X="0" Y="234" Width="370" Height="0" />
+        <Control Id="Title" Type="Text" X="135" Y="20" Width="220" Height="50" Transparent="yes" NoPrefix="yes" Text="!(loc.DoneTitle)" HideCondition="REMOVE ~= &quot;ALL&quot; OR WixUI_InstallMode = &quot;Remove&quot;" />
+        <Control Id="Description" Type="Text" X="135" Y="80" Width="220" Height="80" Transparent="yes" NoPrefix="yes" Text="!(loc.DoneDescription)" HideCondition="REMOVE ~= &quot;ALL&quot; OR WixUI_InstallMode = &quot;Remove&quot;" />
+        <Control Id="RemovedTitle" Type="Text" X="135" Y="20" Width="220" Height="50" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="!(loc.RemovedTitle)" ShowCondition="REMOVE ~= &quot;ALL&quot; OR WixUI_InstallMode = &quot;Remove&quot;" />
+        <Control Id="RemovedDescription" Type="Text" X="135" Y="80" Width="220" Height="80" Transparent="yes" NoPrefix="yes" Hidden="yes" Text="!(loc.RemovedDescription)" ShowCondition="REMOVE ~= &quot;ALL&quot; OR WixUI_InstallMode = &quot;Remove&quot;" />
+      </Dialog>
+
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="LicenceDlg" Condition="NOT Installed" />
+      <Publish Dialog="WelcomeDlg" Control="Next" Event="NewDialog" Value="VerifyReadyDlg" Condition="Installed AND PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="PrivacyDlg" Order="1" Condition="NOT Installed" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="MaintenanceTypeDlg" Order="2" Condition="Installed AND NOT PATCH" />
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="WelcomeDlg" Order="3" Condition="Installed AND PATCH" />
+      <Publish Dialog="MaintenanceWelcomeDlg" Control="Next" Event="NewDialog" Value="MaintenanceTypeDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RepairButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="RemoveButton" Event="NewDialog" Value="VerifyReadyDlg" />
+      <Publish Dialog="MaintenanceTypeDlg" Control="Back" Event="NewDialog" Value="MaintenanceWelcomeDlg" />
+
+      <InstallUISequence>
+        <Show Dialog="DoneDlg" OnExit="success" />
+      </InstallUISequence>
+      <AdminUISequence>
+        <Show Dialog="DoneDlg" OnExit="success" />
+      </AdminUISequence>
+    </UI>
+    <UIRef Id="WixUI_Common" />
+  </Fragment>
+</Wix>

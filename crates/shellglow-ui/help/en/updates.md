@@ -39,6 +39,10 @@ If sessions are still connected, Shellglow doesn't close them unasked. It offers
 
 If the install fails, you keep the version you had.
 
+#### Installing over an open Shellglow
+
+If you run a Windows installer (MSI) yourself while Shellglow is open, it asks whether to close Shellglow and open it again afterwards. If sessions, transfers or servers are still running, Shellglow asks you before it closes. Leave it open instead, and Windows may need a restart to finish.
+
 @index: install update; Download; Skip this version; Remind me later; Close sessions and install; Not now
 
 ## Updates managed by your organisation {#updates-managed}

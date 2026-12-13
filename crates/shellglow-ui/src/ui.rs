@@ -764,6 +764,50 @@ impl Ui {
         });
         false
     }
+    /// Whether an installer that has to replace Shellglow may close it (ADR 0034). Not while anything would be lost,
+    /// whatever the person chose for closing it themselves: then they are asked here.
+    #[cfg_attr(not(windows), allow(dead_code, reason = "only Windows' installer asks"))]
+    pub fn setup_may_close(self: &Rc<Self>) -> bool {
+        use shellglow_core::live::State;
+        use shellglow_core::transfer::queue::JobState;
+        let a = self.app.global::<Api>();
+        // In the middle of opening or writing the vault.
+        if a.get_lock_busy() {
+            return false;
+        }
+        let moving = |s: JobState| {
+            matches!(s, JobState::Preparing | JobState::Running | JobState::Verifying | JobState::Finalising)
+        };
+        let lost = self.core.sessions().iter().any(|s| s.state() == State::Ready)
+            || self.core.transfers.jobs().iter().any(|j| moving(j.state))
+            || self.state.borrow().servers.values().any(|s| s.is_running())
+            || a.get_sheet_open()
+            || a.get_import_step() > 0;
+        if !lost {
+            return true;
+        }
+        let title = self.say("quit-title", "", "");
+        // Asked once, however often the installer tries. Nothing is asked of whoever is at a locked window.
+        if !self.is_locked() && !(a.get_prompt_open() && a.get_prompt_title() == title.as_str()) {
+            self.show_main();
+            self.in_main(|| {
+                let then: Then = Box::new(|_, yes, _| {
+                    if yes {
+                        let _ = slint::quit_event_loop();
+                    }
+                });
+                self.prompt(
+                    &title,
+                    &self.say("setup-text", "", ""),
+                    None,
+                    &self.say("close", "", ""),
+                    true,
+                    then,
+                );
+            });
+        }
+        false
+    }
     /// Open a file with the system's own program. Programs aren't started, only looked into.
     pub fn open_file(&self, path: &std::path::Path) {
         if let Err(e) = crate::outside::open_file(path) {

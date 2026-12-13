@@ -53,7 +53,7 @@ Programs that you run inside Shellglow, and file paths on network drives, make t
 
 ## Install-time disclosure
 
-The Windows installers (MSI) currently show no data-transfer notice during installation. [ADR 0034](docs/adr/0034-themed-windows-setup-program.md) proposes a themed setup program that replaces them. Its **What leaves your computer** page would say, before anything is copied, that Shellglow checks GitHub for updates and checks whether saved hosts answer, that an organisation's administrator can set a host list or branding images that are fetched in the background, that nothing else is sent unless you use a feature that connects, and where each is switched off. Silent installs by administrators show nothing. Until that setup exists, this policy and the README are the disclosure.
+Releases after 0.1.0: opening a Windows installer (MSI) shows a **What leaves your computer** page before anything is installed ([ADR 0034](docs/adr/0034-branded-windows-installers.md)). It names the update check, the check whether saved hosts answer and what an organisation's administrator can set, says where each is turned off, and links here. Silent installs, the portable zip and the Linux packages don't show it; for those, this policy and the README are the disclosure.
 
 ## Uninstalling
 

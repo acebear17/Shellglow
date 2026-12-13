@@ -16,9 +16,24 @@ $version = $line.Matches[0].Groups[1].Value
 $numbers = ($version -split '-')[0]
 if ($numbers -notmatch '^\d+\.\d+\.\d+$') { throw "unexpected version $version" }
 New-Item -ItemType Directory -Force ..\..\dist | Out-Null
+
+# The pages' pictures and licence text, and WiX's standard pages (its UI extension, the version of wix in
+# dotnet-tools.json), checked against its SHA-256: update the two with wix.
+./art.ps1 -Out obj\art
+$uiVersion = '5.0.2'
+$uiHash = '5EF2C707614B9F70B6BBADD2D4ABCB4124EFEE215E9B16BFBC80113079A604C7'
+$package = "obj\wix-ui-$uiVersion.zip"
+if (-not (Test-Path $package) -or (Get-FileHash -Algorithm SHA256 $package).Hash -ne $uiHash) {
+    Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/wixtoolset.ui.wixext/$uiVersion/wixtoolset.ui.wixext.$uiVersion.nupkg" -OutFile $package -UseBasicParsing
+}
+$sha = (Get-FileHash -Algorithm SHA256 $package).Hash
+if ($sha -ne $uiHash) { throw "unexpected WiX UI extension $sha" }
+Expand-Archive -LiteralPath $package -DestinationPath obj\wix-ui -Force
+$ui = (Resolve-Path obj\wix-ui\wixext5\WixToolset.UI.wixext.dll).Path
+
 foreach ($scope in @(@{ Name = 'perMachine'; Suffix = '' }, @{ Name = 'perUser'; Suffix = '-user' })) {
     $out = "..\..\dist\Shellglow-$version-$Arch$($scope.Suffix).msi"
-    dotnet wix build shellglow.wxs -arch $Arch -d Version=$numbers -d Scope=$($scope.Name) -o $out
+    dotnet wix build shellglow.wxs pages.wxs -loc en-US.wxl -culture en-US -ext $ui -arch $Arch -d Version=$numbers -d Scope=$($scope.Name) -d Art=obj/art -o $out
     if ($LASTEXITCODE -ne 0) { throw "wix build failed for $($scope.Name)" }
 }
 

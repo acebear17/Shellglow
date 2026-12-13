@@ -39,6 +39,10 @@ Si des sessions sont encore connectées, Shellglow ne les ferme pas sans demande
 
 Si l'installation échoue, vous gardez la version que vous aviez.
 
+#### Installer pendant que Shellglow est ouvert
+
+Si vous lancez vous-même un programme d'installation Windows (MSI) alors que Shellglow est ouvert, il demande s'il doit fermer Shellglow puis le rouvrir. Si des sessions, des transferts ou des serveurs sont encore en cours, Shellglow vous demande avant de se fermer. Si vous le laissez ouvert, Windows peut avoir besoin d'un redémarrage pour terminer.
+
 @index: installer une mise à jour; Télécharger; Ignorer cette version; Me le rappeler plus tard; Fermer les sessions et installer; Pas maintenant
 
 ## Mises à jour gérées par votre organisation {#updates-managed}

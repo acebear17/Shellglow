@@ -59,6 +59,7 @@
       </Component>
     </ComponentGroup>
     <Feature Id="Main"><ComponentGroupRef Id="Files" /></Feature>
+    <UIRef Id="ShellglowPages" />
   </Package>
 <?else?>
   <Package Name="Shellglow" Manufacturer="Shellglow contributors" Version="$(var.Version)" UpgradeCode="7d0c5f0e-6a5b-4d5e-9a0c-5e1d6c8b7a31" Scope="perMachine" Compressed="yes">
@@ -99,6 +100,7 @@
       </Component>
     </ComponentGroup>
     <Feature Id="Main"><ComponentGroupRef Id="Files" /></Feature>
+    <UIRef Id="ShellglowPages" />
   </Package>
 <?endif?>
 </Wix>
