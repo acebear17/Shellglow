@@ -130,10 +130,14 @@ fn main() {
     }
 }
 
+/// Whether this is a build the CI performance job compiles, which measures several at once. Decided as it is
+/// compiled, so nothing turns the rule off in a Shellglow that is shipped.
+const MEASURED: bool = option_env!("SHELLGLOW_MEASURED_BUILD").is_some();
+
 /// Become the one Shellglow of this account, or leave what was asked for with it and say how to end: `Err` holds
 /// the exit code. A picture or a measurement shows no window to anyone, so those run beside it.
 fn only_one(cli: &Cli, args: &[String]) -> Result<Option<Only>, i32> {
-    if cli.screenshot.is_some() || cli.startup_probe {
+    if cli.screenshot.is_some() || cli.startup_probe || MEASURED {
         return Ok(None);
     }
     // Where the account's folder can't be found no lock can be made: it runs, as a person must reach their servers.

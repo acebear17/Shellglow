@@ -13,7 +13,7 @@ Nothing stopped a second Shellglow from starting. Two of them share the account'
 
 ### D1 — One for each account
 
-Whichever copy (installed or portable) and whichever profile is started, an account runs one Shellglow. Other accounts of the computer are separate, also when they are signed in at the same time. These don't count, as they show nobody a window or aren't the application: `--help`, `--version`, `--screenshot`, `--startup-probe`, the update helper (`--finish-update`), the script worker and the `shellglow-mcp` bridge. A debug build has a lock of its own, so developers can work with a released Shellglow open.
+Whichever copy (installed or portable) and whichever profile is started, an account runs one Shellglow. Other accounts of the computer are separate, also when they are signed in at the same time. These don't count, as they show nobody a window or aren't the application: `--help`, `--version`, `--screenshot`, `--startup-probe`, the update helper (`--finish-update`), the script worker and the `shellglow-mcp` bridge. A debug build has a lock of its own, so developers can work with a released Shellglow open. The performance job measures several at once, so its builds are compiled without the rule (`SHELLGLOW_MEASURED_BUILD`); nothing turns it off in a build that is shipped.
 
 ### D2 — A lock the system lets go of
 
