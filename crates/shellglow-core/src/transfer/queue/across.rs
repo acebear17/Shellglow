@@ -65,7 +65,7 @@ fn hold_with(
 
 /// The folder exists and is this account's alone, so no other account can hold a lock there. One that is not,
 /// or is a link, is not used.
-fn prepared(folder: &Path) -> bool {
+pub(crate) fn prepared(folder: &Path) -> bool {
     use shellglow_osbind::Access;
     if std::fs::create_dir_all(folder).is_err() {
         return false;
@@ -77,7 +77,7 @@ fn prepared(folder: &Path) -> bool {
     }
 }
 
-fn open(path: &Path) -> io::Result<File> {
+pub(crate) fn open(path: &Path) -> io::Result<File> {
     let mut options = OpenOptions::new();
     options.write(true).create(true).truncate(false);
     // Not shared for deleting, so the file can't be removed while anyone has it open.

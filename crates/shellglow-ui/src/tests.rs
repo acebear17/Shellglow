@@ -3306,6 +3306,38 @@ fn a_vault_of_this_account_is_checked_then_asked_for() {
 }
 
 #[test]
+fn what_another_start_hands_over_waits_for_the_lock() {
+    use shellglow_core::cli::Action;
+    let folder = std::env::temp_dir().join("shellglow-ui-vault").join(shellglow_core::model::new_id());
+    let w = world_at(Default::default(), shellglow_core::secrets::VaultPlace::pretend(&folder));
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    let compare = || shellglow_core::instance::Handed {
+        action: Action::CompareFiles("a".into(), "b".into()),
+        hidden: false,
+        updated: false,
+    };
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.go("hosts");
+    ui.core.lock();
+    ui.start_vault(Action::Open);
+    ui.handed(compare());
+    assert!(a.get_locked() && a.get_page() == "hosts", "nothing is done behind the lock");
+    assert_eq!(ui.waiting.borrow().len(), 2, "what this one was started with isn't pushed out");
+    a.invoke_unlock(MASTER.into());
+    assert!(!a.get_locked() && ui.waiting.borrow().is_empty());
+    assert_eq!(a.get_page(), "tools");
+    // Open: at once.
+    ui.go("hosts");
+    ui.handed(compare());
+    assert_eq!(a.get_page(), "tools");
+    // One that was updated meanwhile says so.
+    ui.handed(shellglow_core::instance::Handed { action: Action::Open, hidden: true, updated: true });
+    assert!(a.get_toasts().iter().any(|t| t.text.contains("Shellglow was updated")));
+    let _ = std::fs::remove_dir_all(&folder);
+}
+
+#[test]
 fn the_lock_timer_says_never_for_0_and_the_pin_s_hours_are_a_number() {
     let w = world();
     let ui = &w.ui;

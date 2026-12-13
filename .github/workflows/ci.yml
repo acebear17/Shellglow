@@ -132,7 +132,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     container: ${{ matrix.image }}
     defaults: { run: { shell: bash } }
-    env: { SHELLGLOW_BUDGET_NAME: "${{ matrix.name }}", CARGO_PROFILE_RELEASE_LTO: "false" }
+    # A measured build may run beside another (ADR 0057): the idle measurements run at once.
+    env: { SHELLGLOW_BUDGET_NAME: "${{ matrix.name }}", CARGO_PROFILE_RELEASE_LTO: "false", SHELLGLOW_MEASURED_BUILD: "1" }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - if: runner.os == 'Windows'
