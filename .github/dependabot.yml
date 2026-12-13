@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# The actions are pinned to commits, so nothing updates them by itself: one pull request a month for all of them.
+# Only the actions. A dependency of the app is updated by hand (Cargo.toml says which need a review).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    commit-message: { prefix: ci }
+    open-pull-requests-limit: 1
+    groups:
+      actions: { patterns: ["*"] }

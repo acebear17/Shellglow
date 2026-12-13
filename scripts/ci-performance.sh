@@ -5,9 +5,11 @@
 # request, `$RUNNER_TEMP/programs-base` those of the commit it starts from. Both are measured here in turns, so
 # that one machine, in one state, judges both. Each runs from its own crate's folder, as under cargo, and writes
 # its results under `$GITHUB_WORKSPACE/target/budgets/<head|base>/run-<n>`.
+# The two lists of programs set these.
+# shellcheck disable=SC2154
 set -eu
 root=$GITHUB_WORKSPACE
-sides=head
+sides="head"
 if [ -f "$RUNNER_TEMP/programs-base" ]; then sides="base head"; fi
 
 # Sets the programs and source folder of one side.

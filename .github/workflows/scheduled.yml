@@ -1,0 +1,349 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: scheduled
+# What takes too long, or varies too much, to hold up a pull request. Each night what could have broken since the
+# last; each week the packages, mutation testing and a look at the dependencies. docs/dev/ci.md says how to read it.
+# By hand: Actions > scheduled > Run workflow.
+on:
+  schedule:
+    - cron: "23 2 * * *"
+    - cron: "41 3 * * 6"
+  workflow_dispatch:
+    inputs:
+      suite: { description: "What to run", type: choice, options: [nightly, weekly, full], default: nightly }
+      rounds: { description: "How often to run every test (a soak test: 20 or more)", type: number, default: 5 }
+concurrency:
+  group: scheduled-${{ github.ref }}-${{ github.event.schedule || github.run_id }}
+permissions:
+  contents: read
+# As in ci.yml.
+env:
+  CARGO_INCREMENTAL: "0"
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+  CARGO_PROFILE_TEST_DEBUG: line-tables-only
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
+  PYTHONUTF8: "1"
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      nightly: ${{ steps.plan.outputs.nightly }}
+      weekly: ${{ steps.plan.outputs.weekly }}
+      version: ${{ steps.plan.outputs.version }}
+      release: ${{ steps.plan.outputs.release }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SCHEDULE: ${{ github.event.schedule }}
+          SUITE: ${{ inputs.suite }}
+        run: |
+          nightly=false weekly=false
+          case "$SUITE" in
+            nightly) nightly=true ;;
+            weekly) weekly=true ;;
+            full) nightly=true weekly=true ;;
+            *)
+              if [ "$SCHEDULE" = "41 3 * * 6" ]; then weekly=true
+              # A night after a day without a change has nothing to find, but for new advisories. The extra
+              # hours are for a schedule that started late.
+              elif [ -n "$(git log -1 --since='27 hours ago' --format=%H)" ]; then nightly=true
+              fi ;;
+          esac
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          # The newest release before this version: what people upgrade from.
+          release=$(gh release list --repo "$GITHUB_REPOSITORY" --exclude-drafts --exclude-pre-releases --limit 100 --json tagName --jq '.[].tagName' |
+            { grep -vxF "v$version" || true; } | { cat; echo "v$version"; } | sort -V | { grep -B1 -xF "v$version" || true; } | head -n1)
+          [ "$release" != "v$version" ] || { echo "no release before $version"; release=; }
+          {
+            echo "nightly=$nightly"
+            echo "weekly=$weekly"
+            echo "version=$version"
+            echo "release=$release"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  # An advisory appears without any change here: found at night, not by the next pull request.
+  advisories:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa # v2
+        with: { rust-version: "1.99.1", command: check advisories }
+
+  # ── Each night ──
+
+  # Every test several times over one build, for those that only sometimes fail, and for servers, sessions and
+  # programs that leave something behind for the next round to trip over.
+  stability:
+    needs: plan
+    if: needs.plan.outputs.nightly == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 350
+    defaults: { run: { shell: bash } }
+    env:
+      ROUNDS: ${{ inputs.rounds || 5 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev
+      - run: |
+          { echo "# ${{ matrix.os }}"; echo; } >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/quality/stability.py "$ROUNDS" >> "$GITHUB_STEP_SUMMARY"
+      # The long cases docs/testing.md describes, which `cargo test` leaves out. A name that matches nothing must
+      # not pass for a test that ran.
+      - name: extended and soak tests
+        if: success() || failure()
+        run: |
+          for t in "profile_compat extended_" "session_lifecycle soak_"; do
+            cargo test --locked --workspace --test "${t% *}" -- --ignored "${t#* }" | tee "$RUNNER_TEMP/long"
+            if grep "^running 0 tests" "$RUNNER_TEMP/long" > /dev/null; then echo "no test is named ${t#* }"; exit 1; fi
+          done
+
+  # The property tests with far more cases than a pull request gives them. Only tests that leave the number of
+  # cases to proptest follow PROPTEST_CASES.
+  properties:
+    needs: plan
+    if: needs.plan.outputs.nightly == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: cargo test --locked --release -p shellglow-editor
+        env: { PROPTEST_CASES: "20000" }
+      # proptest writes the case it found here: committing the file makes it a test.
+      - if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: proptest-regressions, path: "**/*.proptest-regressions", if-no-files-found: ignore }
+
+  # main against the last release, on one machine and in turns. A pull request may be 5 % slower than main; this
+  # shows what many of them add up to. It reports only: the budgets themselves are ci.yml's.
+  performance:
+    needs: plan
+    if: needs.plan.outputs.nightly == 'true' && needs.plan.outputs.release != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: windows, os: windows-latest }
+          - { name: ubuntu, os: ubuntu-24.04 }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    defaults: { run: { shell: bash } }
+    env:
+      SHELLGLOW_BUDGET_NAME: ${{ matrix.name }}
+      CARGO_PROFILE_RELEASE_LTO: "false"
+      SHELLGLOW_MEASURED_BUILD: "1"
+      RELEASE: ${{ needs.plan.outputs.release }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { ref: "${{ needs.plan.outputs.release }}", path: base, persist-credentials: false }
+      - if: runner.os == 'Windows'
+        shell: pwsh
+        run: Set-MpPreference -DisableRealtimeMonitoring $true
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 xvfb
+      - run: bash scripts/ci-performance-build.sh
+      - name: measure, in turns with the last release
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then sh scripts/ci-performance.sh
+          else xvfb-run -a sh scripts/ci-performance.sh; fi
+      - name: compare
+        run: |
+          args=()
+          for f in target/budgets/base/run-*/"$SHELLGLOW_BUDGET_NAME.json"; do args+=(--base "$f"); done
+          verdict="Nothing is more than 5 % worse."
+          target/release/examples/budget_gate "${args[@]}" target/budgets/head/run-*/"$SHELLGLOW_BUDGET_NAME.json" \
+            > "$RUNNER_TEMP/gate" 2>&1 || {
+            verdict="**Something is worse than in the last release by more than a pull request may make it.**"
+            echo "::warning title=Performance since $RELEASE::worse on $SHELLGLOW_BUDGET_NAME: see the summary"
+          }
+          cat "$RUNNER_TEMP/gate"
+          { echo "## $SHELLGLOW_BUDGET_NAME against $RELEASE"; echo; echo "$verdict"; echo; echo '```'; cat "$RUNNER_TEMP/gate"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      # Highlighting costs (ADR 0054 §6), which no pull request measures in a release build.
+      - run: cargo test --locked --release -p shellglow-core -p shellglow-ui --test highlight_budgets -- --nocapture
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "performance-${{ matrix.name }}", path: target/budgets/, if-no-files-found: ignore }
+
+  # ── Each week ──
+
+  # Changes the code in small ways and looks whether a test notices. Parts that decide things without a network or
+  # a window. The policy crate is done whole; of the larger ones a different share each week, so that all of it comes
+  # round in time. Missed mutants are advice: only a run without a usable result fails.
+  mutants:
+    needs: plan
+    if: needs.plan.outputs.weekly == 'true'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Policy evaluation, what outranks what, the schema and its reader.
+          - { name: policy, package: shellglow-policy, shares: 1, files: "crates/shellglow-policy/src/**" }
+          # Documents, editing, search and comparison. The languages' tables are data.
+          - { name: editor, package: shellglow-editor, shares: 40, files: "crates/shellglow-editor/src/**" }
+          # Host matching, settings, managed hosts, and what a transfer may do.
+          - name: core
+            package: shellglow-core
+            shares: 12
+            files: "crates/shellglow-core/src/{hosts,settings,managed,scrollback}.rs crates/shellglow-core/src/transfer/{pattern,policy,capability,version,tree}.rs"
+    name: mutants (${{ matrix.name }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 180
+    env:
+      PACKAGE: ${{ matrix.package }}
+      SHARES: ${{ matrix.shares }}
+      FILES: ${{ matrix.files }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with: { tool: cargo-mutants@27.1.0, fallback: none }
+      - name: mutate
+        run: |
+          args=(--package "$PACKAGE" --shard "$(($(date +%s) / 604800 % SHARES))/$SHARES" --in-place --no-shuffle
+            --timeout-multiplier 3 --minimum-test-timeout 60 --build-timeout-multiplier 5 --output "$RUNNER_TEMP")
+          IFS=' ' read -ra files <<< "$FILES"
+          for f in "${files[@]}"; do args+=(--file "$f"); done
+          ended=0
+          cargo mutants "${args[@]}" -- --locked || ended=$?
+          # 2: some were missed; 3: some ran out of time. Anything else means there is no result to read.
+          case "$ended" in 0 | 2 | 3) ;; *) exit "$ended" ;; esac
+      - run: python3 scripts/quality/mutants.py "$RUNNER_TEMP/mutants.out" >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: "mutants-${{ matrix.name }}", path: "${{ runner.temp }}/mutants.out/*.*", retention-days: 30, if-no-files-found: ignore }
+
+  # Nothing here is wrong when it changes: what to tidy up, and where the size and the time go.
+  hygiene:
+    needs: plan
+    if: needs.plan.outputs.weekly == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      actions: read # how long the jobs took
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev desktop-file-utils appstream
+      - name: the desktop entry and the metadata software centres read
+        run: |
+          desktop-file-validate packaging/shellglow.desktop
+          # Accepted: the id is `shellglow`, not a reversed domain. Software centres know the app by it.
+          appstreamcli validate --no-net --override=cid-desktopapp-is-not-rdns=info packaging/shellglow.metainfo.xml
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        if: success() || failure()
+        with: { tool: cargo-machete@0.10.1, fallback: none }
+      - name: dependencies
+        if: success() || failure()
+        run: |
+          python3 scripts/quality/dependencies.py --unused >> "$GITHUB_STEP_SUMMARY"
+          python3 scripts/quality/dependencies.py --duplicates >> "$GITHUB_STEP_SUMMARY"
+      - name: what the program is made of
+        if: success() || failure()
+        env: { CARGO_PROFILE_RELEASE_STRIP: "false" }
+        run: |
+          cargo install --locked cargo-bloat@0.12.1
+          { echo "## Largest parts of the Linux program"; echo; echo '```'
+            cargo bloat --locked --release -p shellglow-ui --bin shellglow --crates -n 25
+            echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+      - name: how long CI takes
+        if: success() || failure()
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: python3 scripts/quality/usage.py 7 >> "$GITHUB_STEP_SUMMARY"
+
+  # Every package as a release makes it: built, installed, started and removed, and nothing signed or published.
+  packages:
+    needs: plan
+    if: needs.plan.outputs.weekly == 'true'
+    uses: ./.github/workflows/packages.yml
+    with: { version: "${{ needs.plan.outputs.version }}" }
+
+  sizes:
+    needs: [plan, packages]
+    if: needs.plan.outputs.release != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: dist, pattern: "{windows,linux}-*", merge-multiple: true }
+      - name: each package against the last release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.plan.outputs.release }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          gh release view "$RELEASE" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[] | [.name, .size] | @tsv' > before
+          for f in dist/*.{msi,zip,deb,rpm,AppImage}; do
+            name=$(basename "$f")
+            old=$(awk -F '\t' -v name="${name/"$VERSION"/"${RELEASE#v}"}" '$1 == name { print $2 }' before)
+            printf '%s\t%s\t%s\n' "$name" "$(stat -c %s "$f")" "$old"
+          done > sizes
+          { echo "## Packages against $RELEASE"; echo; sh scripts/quality/sizes.sh < sizes; } >> "$GITHUB_STEP_SUMMARY"
+
+  # The last release, then this build over it, then gone again: with what the person had still there.
+  upgrade-windows:
+    needs: [plan, packages]
+    if: needs.plan.outputs.release != ''
+    runs-on: windows-latest
+    timeout-minutes: 30
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: windows-x64, path: new }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.plan.outputs.release }}
+          VERSION: ${{ needs.plan.outputs.version }}
+        run: |
+          gh release download $env:RELEASE --repo $env:GITHUB_REPOSITORY --dir old --pattern '*-x64*.msi'
+          if ($LASTEXITCODE -ne 0) { throw 'the last release could not be downloaded' }
+          ./scripts/quality/upgrade.ps1 -Old old -New new -OldVersion $env:RELEASE.TrimStart('v') -Version $env:VERSION
+  upgrade-linux:
+    needs: [plan, packages]
+    if: needs.plan.outputs.release != ''
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: deb, image: "debian:stable", old: "*_amd64.deb" }
+          - { kind: rpm, image: "fedora:latest", old: "*.x86_64.rpm" }
+    name: upgrade-linux (${{ matrix.kind }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { sparse-checkout: scripts, persist-credentials: false }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: linux-ubuntu-24.04, path: new }
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE: ${{ needs.plan.outputs.release }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          KIND: ${{ matrix.kind }}
+          IMAGE: ${{ matrix.image }}
+          OLD: ${{ matrix.old }}
+        run: |
+          gh release download "$RELEASE" --repo "$GITHUB_REPOSITORY" --dir old --pattern "$OLD"
+          docker run --rm --init -v "$PWD:/work:ro" -w /work "$IMAGE" \
+            bash scripts/quality/upgrade.sh "$KIND" old/*."$KIND" new/*."$KIND" "$VERSION"

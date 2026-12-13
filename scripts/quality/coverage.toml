@@ -1,0 +1,83 @@
+# SPDX-License-Identifier: GPL-3.0-only
+# What scripts/quality/coverage.py compares. Stage 1 (now): measure and report. Stage 2: set `enforce = true`
+# once main's own measurements, a week or more of them, differ by less than the drops allowed below; then
+# a drop fails the `coverage` check. The targets are where the project wants to get to; they never fail anything.
+
+enforce = false
+
+# How many percentage points of lines a pull request may lose. Timing makes a few lines come and go: three runs of
+# one commit on one machine differed by 0.01 for everything and by up to 0.07 for a part (December 2026).
+overall_drop = 0.5
+component_drop = 1.0
+
+# Code a measurement must contain. One without it is incomplete, and is refused rather than compared.
+crates = [
+    "shellglow-core",
+    "shellglow-editor",
+    "shellglow-editor-ui",
+    "shellglow-mcp",
+    "shellglow-osbind",
+    "shellglow-policy",
+    "shellglow-script",
+    "shellglow-ui",
+]
+
+[[component]]
+name = "Enterprise policy"
+target = 95
+paths = ["crates/shellglow-policy/src/"]
+
+[[component]]
+name = "Credentials and vault"
+target = 95
+paths = ["crates/shellglow-core/src/secrets/", "crates/shellglow-core/src/secret.rs", "crates/shellglow-core/src/wiped.rs"]
+
+[[component]]
+name = "Permissions"
+target = 95
+paths = ["crates/shellglow-core/src/access/"]
+
+[[component]]
+name = "Configuration"
+target = 90
+paths = [
+    "crates/shellglow-core/src/settings.rs",
+    "crates/shellglow-core/src/managed.rs",
+    "crates/shellglow-core/src/openssh/",
+    "crates/shellglow-core/src/import/",
+]
+
+[[component]]
+name = "Transfers"
+target = 90
+paths = ["crates/shellglow-core/src/transfer/"]
+
+[[component]]
+name = "Lua scripts"
+target = 90
+paths = ["crates/shellglow-script/src/"]
+
+[[component]]
+name = "SSH sessions"
+target = 85
+paths = ["crates/shellglow-core/src/session/", "crates/shellglow-core/src/live.rs"]
+
+[[component]]
+name = "Workspace"
+target = 85
+paths = ["crates/shellglow-core/src/workspace.rs"]
+
+[[component]]
+name = "Text editor"
+target = 85
+paths = ["crates/shellglow-editor/src/"]
+
+[[component]]
+name = "Terminal"
+target = 85
+paths = ["crates/shellglow-core/src/terminal/", "crates/shellglow-core/src/scrollback.rs"]
+
+[[component]]
+name = "Core library"
+target = 85
+paths = ["crates/shellglow-core/src/"]
