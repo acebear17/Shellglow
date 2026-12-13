@@ -12,6 +12,7 @@ concurrency:
 # Nothing here writes to the repository.
 permissions:
   contents: read
+  packages: read
 # A fresh machine gains nothing from incremental builds, and line numbers are all a failing test needs:
 # both make the builds smaller and faster.
 env:
@@ -31,6 +32,10 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       code: "${{ steps.changes.outputs.code }}"
+      performance: ${{ steps.changes.outputs.performance }}
+      arch: ${{ steps.images.outputs.arch }}
+      debian: ${{ steps.images.outputs.debian }}
+      fedora: ${{ steps.images.outputs.fedora }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { fetch-depth: 0 }
@@ -39,19 +44,31 @@ jobs:
           BASE: "${{ github.event.pull_request.base.sha || github.event.before }}"
           EVENT: "${{ github.event_name }}"
         run: |
-          docs='^([^/]+\.md|LICENSE|docs/adr/.*|docs/privacy/.*|docs/design-principles\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$'
-          case "$EVENT" in
-            pull_request) workflows='^\.github/workflows/' ;;
-            *) workflows='^\.github/workflows/release\.yml$' ;;
-          esac
-          if ! files=$(git diff --no-renames --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
+          bash scripts/test-ci-changes.sh
+          if [[ "$EVENT" == workflow_dispatch ]] || ! git diff --no-renames --name-only -z "$BASE" HEAD > "$RUNNER_TEMP/paths"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
-          elif printf '%s\n' "$files" | grep -Evq -e "$docs" -e "$workflows"; then
-            echo "code=true" >> "$GITHUB_OUTPUT"
+            echo "performance=true" >> "$GITHUB_OUTPUT"
           else
-            echo "only documentation or workflows: nothing to build"
-            echo "code=false" >> "$GITHUB_OUTPUT"
+            bash scripts/ci-changes.sh "$EVENT" < "$RUNNER_TEMP/paths" >> "$GITHUB_OUTPUT"
           fi
+      # Resolve once so tests and budgets use the same image, even during a refresh.
+      # Missing packages (first run, fork, changed toolchain) use the stock distro.
+      - id: images
+        if: steps.changes.outputs.code == 'true'
+        env:
+          TOKEN: ${{ github.token }}
+          REV: ${{ hashFiles('.github/ci.Dockerfile', 'scripts/ci-linux.sh', 'rust-toolchain.toml') }}
+        run: |
+          echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin || exit 0
+          for distro in arch debian fedora; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}/ci-$distro"
+            if digest=$(docker buildx imagetools inspect "$image:$REV" --format '{{.Manifest.Digest}}') &&
+               [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]; then
+              echo "$distro=$image@$digest" >> "$GITHUB_OUTPUT"
+            else
+              echo "Using stock container for $distro"
+            fi
+          done
   # Formatting, lints and every test, on each platform.
   check:
     needs: baseline
@@ -61,9 +78,9 @@ jobs:
       matrix:
         include:
           - { name: windows, os: windows-latest, image: "" }
-          - { name: arch, os: ubuntu-latest, image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel git rustup fontconfig ttf-dejavu libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb && rustup default stable" }
-          - { name: debian, os: ubuntu-latest, image: "debian:stable", setup: "apt-get update && apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
-          - { name: fedora, os: ubuntu-latest, image: "fedora:latest", setup: "dnf install -y tar gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
+          - { name: arch, os: ubuntu-latest, image: "${{ needs.baseline.outputs.arch || 'archlinux:latest' }}" }
+          - { name: debian, os: ubuntu-latest, image: "${{ needs.baseline.outputs.debian || 'debian:stable' }}" }
+          - { name: fedora, os: ubuntu-latest, image: "${{ needs.baseline.outputs.fedora || 'fedora:latest' }}" }
     name: ${{ matrix.name }}
     # Enough for Windows without a cache.
     timeout-minutes: 60
@@ -77,8 +94,8 @@ jobs:
       - if: runner.os == 'Windows'
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $true
-      - if: matrix.setup
-        run: ${{ matrix.setup }}
+      - if: matrix.image && !startsWith(matrix.image, 'ghcr.io/')
+        run: sh scripts/ci-linux.sh "${{ matrix.name }}"
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: rustup component add rustfmt clippy
       # Compiled dependencies are kept between runs, one cache per platform and job. Only main saves them;
@@ -114,19 +131,18 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "only documentation or workflows, nothing to check"
-  # The budgets and the renderer measurement need a release build, which shares nothing with the test build:
-  # on their own machines, at the same time as the tests.
+  # Avoid four release builds if any functional check fails.
   performance:
-    needs: baseline
-    if: needs.baseline.outputs.code == 'true'
+    needs: [baseline, check, openssh, binding]
+    if: needs.baseline.outputs.performance == 'true'
     strategy:
       fail-fast: false
       matrix:
         include:
           - { name: windows, os: windows-latest, image: "" }
-          - { name: arch, os: ubuntu-latest, image: "archlinux:latest", setup: "pacman -Syu --noconfirm base-devel git rustup fontconfig ttf-dejavu libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi xorg-server-xvfb && rustup default stable" }
-          - { name: debian, os: ubuntu-latest, image: "debian:stable", setup: "apt-get update && apt-get install -y build-essential curl git pkg-config libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libwayland-client0 libx11-6 libx11-xcb1 libxcursor1 libxi6 xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
-          - { name: fedora, os: ubuntu-latest, image: "fedora:latest", setup: "dnf install -y tar gcc gcc-c++ make curl git pkgconf fontconfig-devel libxkbcommon-devel libxkbcommon-x11 libwayland-client libX11 libX11-xcb libXcursor libXi xorg-x11-server-Xvfb && curl -sSf https://sh.rustup.rs -o /tmp/r.sh && sh /tmp/r.sh -y" }
+          - { name: arch, os: ubuntu-latest, image: "${{ needs.baseline.outputs.arch || 'archlinux:latest' }}" }
+          - { name: debian, os: ubuntu-latest, image: "${{ needs.baseline.outputs.debian || 'debian:stable' }}" }
+          - { name: fedora, os: ubuntu-latest, image: "${{ needs.baseline.outputs.fedora || 'fedora:latest' }}" }
     name: ${{ matrix.name }} performance
     timeout-minutes: 40
     runs-on: ${{ matrix.os }}
@@ -138,8 +154,8 @@ jobs:
       - if: runner.os == 'Windows'
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $true
-      - if: matrix.setup
-        run: ${{ matrix.setup }}
+      - if: matrix.image && !startsWith(matrix.image, 'ghcr.io/')
+        run: sh scripts/ci-linux.sh "${{ matrix.name }}"
       - run: echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with: { prefix-key: v1-rust, key: "${{ matrix.name }}-performance", cache-on-failure: true, save-if: "${{ github.ref == 'refs/heads/main' }}" }
@@ -254,7 +270,7 @@ jobs:
           echo "SHELLGLOW_TEST_SSH_PASSWORD=$password" >> "$GITHUB_ENV"
           docker run -d --name sshd -p 127.0.0.1:2222:22 -e SHELLGLOW_TEST_SSH_PASSWORD="$password" \
             -v "$RUNNER_TEMP/job:/job:ro" debian:stable sh /job/start.sh
-          for i in $(seq 1 90); do
+          for _ in $(seq 1 90); do
             if ssh-keyscan -p 2222 127.0.0.1 2>/dev/null | grep -q ssh-ed25519; then exit 0; fi
             sleep 2
           done
