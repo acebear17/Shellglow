@@ -20,7 +20,7 @@ use shellglow_editor_ui::clipboard::{Clipboard, ClipboardError, MemoryClipboard}
 use shellglow_editor_ui::diff_session::{DiffSession, DiffSide};
 use shellglow_editor_ui::hex_session::HexSession;
 use shellglow_editor_ui::keys::KeyPress;
-use shellglow_editor_ui::session::{EditorSession, SessionEvent, SessionOptions};
+use shellglow_editor_ui::session::{EditorSession, RecoveryStatus, SessionEvent, SessionOptions};
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -553,6 +553,109 @@ fn typing_without_a_rest_is_kept_too() {
         s.pump();
         std::thread::sleep(Duration::from_millis(100));
     }
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+/// What was said about recovery copies since this was last asked.
+fn heard_of_recovery(s: &mut EditorSession) -> Vec<(String, RecoveryStatus)> {
+    let said = |e| match e {
+        SessionEvent::RecoveryChanged { key, status } => Some((key, status)),
+        _ => None,
+    };
+    s.take_events().into_iter().filter_map(said).collect()
+}
+
+#[test]
+fn a_recovery_copy_that_cannot_be_written_is_said_until_one_is() {
+    let dir = folder("recovery-unwritable");
+    // A file where the folder should be.
+    let place = dir.join("copies");
+    std::fs::write(&place, "").unwrap();
+    let store = Arc::new(RecoveryStore::new(place.clone()));
+    let o = SessionOptions { recovery: Some(store.clone()), ..options() };
+    let mut s = opened(Arc::new(MemoryProvider::new("a.txt", "a\n")), o);
+    assert_eq!(s.recovery_status(), &RecoveryStatus::None);
+    s.type_text("x");
+    until(&mut s, "the failure is said", |s| matches!(s.recovery_status(), RecoveryStatus::NotKept(_)));
+    let heard = heard_of_recovery(&mut s);
+    assert!(
+        matches!(&heard[..], [(_, RecoveryStatus::Pending), (_, RecoveryStatus::NotKept(_))]),
+        "{heard:?}"
+    );
+    assert_eq!(text(&s), "xa\n", "editing goes on");
+    store.discard("none").expect("there is nothing to remove");
+
+    std::fs::remove_file(&place).unwrap();
+    s.retry_recovery();
+    assert_eq!(s.recovery_status(), &RecoveryStatus::Pending);
+    until(&mut s, "a copy is kept", |s| s.recovery_status() == &RecoveryStatus::Kept);
+    assert_eq!(store.read(&store.list()[0]).unwrap(), "xa\n");
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_recovery_copy_that_cannot_be_removed_is_said_and_tried_again() {
+    let dir = folder("recovery-stuck");
+    let store = Arc::new(RecoveryStore::new(dir.clone()));
+    let o = SessionOptions { recovery: Some(store.clone()), ..options() };
+    let mut s = opened(Arc::new(MemoryProvider::new("a.txt", "a\n")), o);
+    let kept = |s: &EditorSession| s.recovery_status() == &RecoveryStatus::Kept;
+    // A folder in the copy's place can't be removed as a file.
+    let block = || {
+        let copy = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap().path();
+        std::fs::remove_file(&copy).unwrap();
+        std::fs::create_dir(&copy).unwrap();
+        copy
+    };
+    s.type_text("x");
+    until(&mut s, "a copy is kept", kept);
+    let copy = block();
+    press(&mut s, "Ctrl+S");
+    until(&mut s, "saved", |s| !s.busy());
+    assert!(matches!(s.recovery_status(), RecoveryStatus::NotRemoved(_)));
+    std::fs::remove_dir(&copy).unwrap();
+    s.type_text("y");
+    press(&mut s, "Ctrl+S");
+    until(&mut s, "saved", |s| !s.busy());
+    assert_eq!(s.recovery_status(), &RecoveryStatus::None, "a later save clears it");
+
+    // Of a document no longer shown it is said under its own key, and says nothing about the next one.
+    s.type_text("z");
+    until(&mut s, "a copy is kept", kept);
+    let copy = block();
+    heard_of_recovery(&mut s);
+    s.set_document(Document::from_text("b.txt", "b\n"));
+    assert_eq!(s.recovery_status(), &RecoveryStatus::None);
+    let heard = heard_of_recovery(&mut s);
+    let [(key, RecoveryStatus::NotRemoved(_))] = &heard[..] else { panic!("{heard:?}") };
+    assert!(store.discard(key).is_err());
+    std::fs::remove_dir(&copy).unwrap();
+    store.discard(key).unwrap();
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
+fn a_late_recovery_answer_says_nothing_about_the_next_document() {
+    let dir = folder("recovery-late");
+    let place = dir.join("copies");
+    std::fs::write(&place, "").unwrap();
+    let store = Arc::new(RecoveryStore::new(place));
+    let o = SessionOptions { recovery: Some(store), ..options() };
+    let mut s = opened(Arc::new(MemoryProvider::new("a.txt", "a\n")), o);
+    s.type_text("x");
+    until(&mut s, "a first answer", |s| matches!(s.recovery_status(), RecoveryStatus::NotKept(_)));
+    s.retry_recovery();
+    // Its answer is still to come, or waits unread.
+    assert_eq!(s.recovery_status(), &RecoveryStatus::Pending);
+    s.set_document(Document::from_text("b.txt", "b\n"));
+    heard_of_recovery(&mut s);
+    let from = Instant::now();
+    while from.elapsed() < Duration::from_millis(300) {
+        std::thread::sleep(Duration::from_millis(10));
+        s.pump();
+    }
+    assert_eq!(s.recovery_status(), &RecoveryStatus::None);
+    assert!(heard_of_recovery(&mut s).is_empty());
     std::fs::remove_dir_all(dir).unwrap();
 }
 

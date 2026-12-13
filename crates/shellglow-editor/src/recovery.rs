@@ -206,7 +206,8 @@ impl RecoveryStore {
         let mut newest = self.newest();
         *newest.entry(key.into()).or_insert(0) += 1;
         match std::fs::remove_file(self.path_for(key)) {
-            Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
+            // Without its folder there is no copy either.
+            Err(e) if !matches!(e.kind(), io::ErrorKind::NotFound | io::ErrorKind::NotADirectory) => Err(e),
             _ => Ok(()),
         }
     }

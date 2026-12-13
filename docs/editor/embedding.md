@@ -115,6 +115,7 @@ hub.on_event(|hub, id, event| match event {
 | `HexRequested(provider)` | Opens a hex viewer instead: the file isn't text |
 | `Action(id)` | Runs one of the application's own actions |
 | `OpenLocation(location)` | Opens another document at a place |
+| `RecoveryChanged { key, status }` | Says so when the status is `NotKept` or `NotRemoved`: see [Recovery copies](#recovery-copies) |
 
 **Saving.** Ctrl+S, the button and `e.save(false)` are the same. The session writes on a worker, and deals with conflicts, failures and characters that can't be encoded itself. It says what went wrong above the text, and "Try again" repeats exactly what failed.
 
@@ -210,6 +211,8 @@ It reads only what it shows, so size doesn't matter. It can't edit.
 Give `SessionOptions::recovery` a `RecoveryStore::new(folder)` to keep unsaved ordinary documents. **The copies are plain text**, which only the person, the system and administrators can read. Tell them first. At start, `store.list()` has what was left, `store.read(&entry)` its text, and `store.discard(&entry.key)` forgets it. Offering them to the person is the application's part.
 
 The key names one open document, not its place, so two untitled documents each have their own. An application that writes copies itself takes `store.ticket(&key)` when it decides to, and passes it to `store.keep` on a thread. A copy that comes after a newer ticket or a discard is not written.
+
+**Tell the person when it doesn't work.** `e.recovery_status()` says how it stands, and `RecoveryChanged` comes with each change. `NotKept` means that what was typed since the last copy is only in memory. `NotRemoved` means that text that was saved or let go of is still on the disk. `e.retry_recovery()` tries again, and so does the next copy or save. After another document is shown, or the editor is gone, use `store.discard(&key)` with the event's key.
 
 ## The clipboard
 
