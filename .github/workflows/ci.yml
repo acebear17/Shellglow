@@ -4,6 +4,7 @@ name: ci
 on:
   push: { branches: [main] }
   pull_request:
+  workflow_dispatch:
 # A newer push to a pull request makes its older run pointless: that one is cancelled. Runs on main all finish.
 concurrency:
   group: ci-${{ github.event.pull_request.number || github.sha }}
@@ -22,6 +23,9 @@ env:
 jobs:
   # What the run must check. A change to documentation alone (the guides at the top, the ADRs, the privacy pages, the issue
   # forms) builds nothing, so the jobs that build are skipped; a skipped job counts as passed (see check-skipped).
+  # Nor does a pull request that changes only workflows: the app is the same. GitHub refuses a workflow it can't read, and
+  # a changed ci.yml runs in full once it is on main, where nobody waits for it. To try it before, start a run by hand
+  # (Actions > ci > Run workflow).
   baseline:
     timeout-minutes: 40
     runs-on: ubuntu-latest
@@ -33,14 +37,19 @@ jobs:
       - id: changes
         env:
           BASE: "${{ github.event.pull_request.base.sha || github.event.before }}"
+          EVENT: "${{ github.event_name }}"
         run: |
           docs='^([^/]+\.md|LICENSE|docs/adr/.*|docs/privacy/.*|docs/design-principles\.md|\.github/ISSUE_TEMPLATE/.*|\.github/pull_request_template\.md)$'
+          case "$EVENT" in
+            pull_request) workflows='^\.github/workflows/' ;;
+            *) workflows='^\.github/workflows/release\.yml$' ;;
+          esac
           if ! files=$(git diff --no-renames --name-only "$BASE" HEAD 2>/dev/null) || [ -z "$files" ]; then
             echo "code=true" >> "$GITHUB_OUTPUT"
-          elif printf '%s\n' "$files" | grep -Evq "$docs"; then
+          elif printf '%s\n' "$files" | grep -Evq -e "$docs" -e "$workflows"; then
             echo "code=true" >> "$GITHUB_OUTPUT"
           else
-            echo "documentation only: nothing to build"
+            echo "only documentation or workflows: nothing to build"
             echo "code=false" >> "$GITHUB_OUTPUT"
           fi
   # Formatting, lints and every test, on each platform.
@@ -104,7 +113,7 @@ jobs:
     timeout-minutes: 5
     runs-on: ubuntu-latest
     steps:
-      - run: echo "documentation only, nothing to check"
+      - run: echo "only documentation or workflows, nothing to check"
   # The budgets and the renderer measurement need a release build, which shares nothing with the test build:
   # on their own machines, at the same time as the tests.
   performance:
