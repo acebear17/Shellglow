@@ -268,12 +268,12 @@ export component TerminalPage inherits Rectangle {
                 icon: Icons.robot;
                 on: Api.assist-state == 1;
                 // Unavailable still answers the pointer and the keyboard, so its reason can be read.
-                tone: Api.assist-state == 2 ? Theme.faint.with-alpha(0.6) : self.on ? Theme.accent : Theme.soft;
+                tone: Api.assist-state >= 2 ? Theme.faint.with-alpha(0.6) : self.on ? Theme.accent : Theme.soft;
                 checkable: true;
                 checked: self.on;
                 name: @tr("AI Assist");
-                description: Api.assist-state == 2 ? Api.assist-why : self.on ? @tr("On") : @tr("Off");
-                tip: Api.assist-state == 2 ? Api.assist-why : self.on ? @tr("AI Assist is on: suggestions and remarks") : @tr("AI Assist: suggestions and remarks");
+                description: Api.assist-state >= 2 ? Api.assist-why : self.on ? @tr("On") : @tr("Off");
+                tip: Api.assist-state >= 2 ? Api.assist-why : self.on ? @tr("AI Assist is on: suggestions and remarks") : @tr("AI Assist: suggestions and remarks");
                 clicked => { Api.toggle-assist(); }
             }
             if root.terminal-tools || Api.dock-open : IconButton { size: 32px * Theme.scale; icon: Icons.files; tip: @tr("Files on this host"); on: Api.dock-open; clicked => { Api.toggle-dock(); } }

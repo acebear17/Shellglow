@@ -5,7 +5,7 @@
 use crate::SettingRow;
 use crate::ui::{Ui, model, strings};
 use shellglow_core::assist::provider::{Models, OLLAMA, OLLAMA_CLOUD, Status};
-use shellglow_core::assist::{Level, Pressed, Toggle, View, Why};
+use shellglow_core::assist::{Level, Missing, Pressed, Toggle, View, Why};
 use shellglow_core::engine::ASSIST_LOCAL as LOCAL_HOST;
 use shellglow_core::terminal::render::{Renderer, Strip};
 use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
@@ -77,7 +77,9 @@ impl Ui {
             self.toast(&self.say("assist-policy-off", "", ""), 1);
         }
         let id = self.active();
+        let pressing = self.state.borrow().assist_pressing;
         let (state, why) = match self.core.assist_toggle(id.as_deref()) {
+            Toggle::Off if pressing => (3, self.say("manager-checking", "", "")),
             Toggle::Off => (0, String::new()),
             Toggle::On => (1, String::new()),
             Toggle::Unavailable(w) => (2, self.say(why_word(w), "", "")),
@@ -92,11 +94,22 @@ impl Ui {
     }
 
     /// The robot button or its shortcut: on or off for the tab's host, which Settings › AI Assist's list follows.
+    /// The app is looked at before it goes on, off this thread; the button says so meanwhile.
     pub fn toggle_assist(self: &Rc<Self>) {
-        let id = self.active();
-        match self.core.assist_press(id.as_deref()) {
+        if std::mem::replace(&mut self.state.borrow_mut().assist_pressing, true) {
+            return;
+        }
+        self.refresh_assist();
+        let (core, id) = (self.core.clone(), self.active());
+        // Kept: the button answers again even when the window it was pressed in closed meanwhile.
+        self.spawn_kept(async move { core.assist_press(id.as_deref()).await }, |ui, r| ui.assist_pressed(r));
+    }
+    /// What a press of the robot button came to.
+    pub(crate) fn assist_pressed(self: &Rc<Self>, r: shellglow_core::Result<Pressed>) {
+        self.state.borrow_mut().assist_pressing = false;
+        match r {
             Ok(Pressed::On | Pressed::Off) => {}
-            Ok(Pressed::NeedsSetup) => self.open_settings("Assist"),
+            Ok(Pressed::NeedsSetup(missing)) => self.assist_offer_setup(missing),
             Ok(Pressed::Refused(w)) => self.toast(&self.say(why_word(w), "", ""), 1),
             Err(e) => self.toast_error(&e),
         }
@@ -104,6 +117,38 @@ impl Ui {
         if self.api().get_page() == "settings" {
             self.refresh_settings();
         }
+    }
+
+    /// No AI app can answer: what is missing, and the way to the page that sets it up. Cancel leaves Assist off.
+    fn assist_offer_setup(&self, missing: Missing) {
+        let app = self.core.settings.text("ai_assist.provider");
+        let name = self.say(&format!("assist-app-{app}"), "", "");
+        let why = match missing {
+            Missing::NoApp => self.say("assist-setup-none", "", ""),
+            Missing::NotFound if app == OLLAMA || app == OLLAMA_CLOUD => {
+                self.say("assist-setup-ollama", "", "")
+            }
+            Missing::NotFound => self.say("assist-setup-missing", &name, ""),
+            Missing::SignedOut => {
+                let command = shellglow_core::assist::provider::sign_in_command(&app);
+                self.say("assist-setup-signed-out", &name, command)
+            }
+            Missing::NoModel => self.say("assist-setup-model", &name, ""),
+        };
+        self.prompt(
+            &self.say("assist-setup-title", "", ""),
+            &format!("{why}\n\n{}", self.say("assist-setup-off", "", "")),
+            None,
+            &self.say("assist-setup-open", "", ""),
+            false,
+            Box::new(|ui, yes, _| {
+                if yes {
+                    // The page looks at the app again, so it says the same as this did.
+                    ui.assist_forget();
+                    ui.open_settings("Assist");
+                }
+            }),
+        );
     }
 
     /// Settings › Assist's own rows, before the switches: the app, its model and its effort.

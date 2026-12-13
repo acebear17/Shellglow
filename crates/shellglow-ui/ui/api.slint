@@ -292,7 +292,8 @@ export global Api {
     // Goes up when the keyboard is taken back from a remote desktop, and the keys that do it.
     in property <int> desk-release;
     in property <string> desk-release-keys;
-    // Assist (ADR 0032) for the tab in front: 0 off, 1 on, 2 unavailable, and why when it is.
+    // Assist (ADR 0032) for the tab in front: 0 off, 1 on, 2 unavailable, 3 looking at
+    // the AI app before going on; and what to say for the last two.
     in property <int> assist-state;
     in property <string> assist-why;
     callback toggle-assist();
@@ -1243,6 +1244,14 @@ export global Words {
         if (id == "assist-why-policy") { return @tr("AI Assist is turned off by your organisation"); }
         if (id == "assist-why-app") { return @tr("Your organisation doesn't allow the AI app or model chosen. Choose another in Settings › AI Assist"); }
         if (id == "assist-why-stopped") { return @tr("AI use was stopped. Turn AI access on again to use AI Assist"); }
+        if (id == "assist-setup-title") { return @tr("AI Assist needs an AI app"); }
+        if (id == "assist-setup-none") { return @tr("No AI app is chosen for AI Assist yet. The programs on the AI access page, such as Claude Desktop, use Shellglow and can't answer here."); }
+        if (id == "assist-setup-ollama") { return @tr("Ollama is the AI app chosen, but it isn't running on this computer."); }
+        if (id == "assist-setup-missing") { return @tr("{} is the AI app chosen, but it wasn't found on this computer.", a); }
+        if (id == "assist-setup-signed-out") { return @tr("{0} is the AI app chosen, but it isn't signed in. To sign in, run {1} in a terminal.", a, b); }
+        if (id == "assist-setup-model") { return @tr("{} is the AI app chosen, but none of its models is.", a); }
+        if (id == "assist-setup-off") { return @tr("AI Assist stays off until an app is ready."); }
+        if (id == "assist-setup-open") { return @tr("Open AI Assist settings"); }
         if (id == "assist-app-title") { return @tr("AI app"); }
         if (id == "assist-app-none") { return @tr("None"); }
         if (id == "assist-app-claude_code") { return @tr("Claude Code"); }

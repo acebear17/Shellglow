@@ -8,8 +8,8 @@ use crate::assist::context::{self, Facts, Names};
 use crate::assist::provider::{AssistProvider, CODEX, Call, GEMINI, Kind, Models, Providers, Reply, Status};
 use crate::assist::screen::{self, Quiet};
 use crate::assist::{
-    Assist, Ghost, GhostAt, KeyOutcome, Level, Pressed, RemarkAt, Shown, Slot, Toggle, TurnOn, View, Why,
-    completion, fits, fits_row, remark,
+    Assist, Ghost, GhostAt, KeyOutcome, Level, Missing, Pressed, RemarkAt, Shown, Slot, Toggle, TurnOn, View,
+    Why, completion, fits, fits_row, remark,
 };
 use crate::live::Live;
 use crate::terminal::input::{Key, Mods};
@@ -49,6 +49,27 @@ struct Asking {
     row: usize,
     host: String,
     generation: u64,
+}
+
+/// What keeps the app chosen from answering, as far as can be told without asking it anything.
+async fn missing(c: &Choice) -> Option<Missing> {
+    let status = c.app.detect().await;
+    if !status.installed {
+        return Some(Missing::NotFound);
+    }
+    if status.signed_in == Some(false) {
+        return Some(Missing::SignedOut);
+    }
+    // An app that lists its models has no choice of its own; a name without a tag means its latest. An empty list
+    // says nothing about a model typed by hand.
+    if let Models::Listed(all) = c.app.models().await {
+        let latest = format!("{}:latest", c.model);
+        let has = all.is_empty() || all.iter().any(|m| *m == c.model || *m == latest);
+        if c.model.is_empty() || !has {
+            return Some(Missing::NoModel);
+        }
+    }
+    None
 }
 
 /// How a round ended.
@@ -174,9 +195,28 @@ impl Core {
     /// the list (turning Assist on if it was off) and off takes it out: the press is the person's explicit choice
     /// of that host, which is what `ai_assist.per_host_opt_in` asks for, also when policy requires it (ADR 0032
     /// §6). Without a list it turns Assist on or off. Where policy decides, nothing changes.
-    pub fn assist_press(&self, session: Option<&str>) -> Result<Pressed> {
+    ///
+    /// Before it goes on, the app chosen is looked at: one that can't answer leaves everything as it was. That can
+    /// take seconds, so never wait for it on the window's thread. Off is at once.
+    pub async fn assist_press(&self, session: Option<&str>) -> Result<Pressed> {
         let listed = self.settings.bool("ai_assist.per_host_opt_in");
         let host = session.and_then(|id| self.session(id)).map(|live| host_of(&live)).filter(|_| listed);
+        if self.assist_toggle(session) == Toggle::Off {
+            match self.assist_choice() {
+                Err(TurnOn::NeedsSetup) => return Ok(Pressed::NeedsSetup(Missing::NoApp)),
+                Err(_) => return Ok(Pressed::Refused(Why::AppNotAllowed)),
+                Ok(c) => {
+                    if let Some(missing) = missing(&c).await {
+                        return Ok(Pressed::NeedsSetup(missing));
+                    }
+                }
+            }
+            // Turned on some other way while the app was looked at: this press was to turn it on, not off.
+            if self.assist_toggle(session) == Toggle::On {
+                return Ok(Pressed::On);
+            }
+        }
+        // Read again: policy or the kill switch may have come while the app was looked at.
         match self.assist_toggle(session) {
             Toggle::Unavailable(why) => Ok(Pressed::Refused(why)),
             Toggle::On => {
@@ -188,7 +228,7 @@ impl Core {
             }
             Toggle::Off => {
                 match self.assist_choice() {
-                    Err(TurnOn::NeedsSetup) => return Ok(Pressed::NeedsSetup),
+                    Err(TurnOn::NeedsSetup) => return Ok(Pressed::NeedsSetup(Missing::NoApp)),
                     Err(_) => return Ok(Pressed::Refused(Why::AppNotAllowed)),
                     Ok(_) => {}
                 }

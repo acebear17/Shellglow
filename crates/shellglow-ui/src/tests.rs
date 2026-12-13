@@ -4959,8 +4959,19 @@ fn fake_app(ui: &Ui) -> Arc<shellglow_core::assist::provider::Fake> {
     fake
 }
 
+/// Press the robot and wait for what it does. These tests have no event loop to bring the answer back, so it is
+/// given here.
+fn robot_pressed(ui: &Rc<Ui>, what: shellglow_core::assist::Pressed, press: impl FnOnce()) {
+    use shellglow_core::assist::{Pressed, Toggle};
+    press();
+    let want = if what == Pressed::On { Toggle::On } else { Toggle::Off };
+    wait_until(|| ui.core.assist_toggle(ui.active().as_deref()) == want);
+    ui.assist_pressed(Ok(what));
+}
+
 #[test]
 fn the_robot_button_sits_between_save_and_files_and_says_its_state() {
+    use shellglow_core::assist::{Missing, Pressed};
     let w = world();
     let ui = &w.ui;
     three_tabs(&w);
@@ -4975,8 +4986,19 @@ fn the_robot_button_sits_between_save_and_files_and_says_its_state() {
     assert_eq!(r.accessible_checked(), Some(false));
     assert_eq!(r.accessible_description().as_deref(), Some("Off"));
     assert!(!ui.core.settings.bool("ai_assist.enabled"));
-    // No app chosen: Settings › AI Assist opens, and it stays off.
+    // No app chosen: it says so, and Cancel changes nothing.
     r.invoke_accessible_default_action();
+    assert_eq!((ui.api().get_assist_state(), r.accessible_description().as_deref()), (3, Some("Checking…")));
+    ui.assist_pressed(Ok(Pressed::NeedsSetup(Missing::NoApp)));
+    assert!(ui.api().get_prompt_open());
+    assert_eq!(ui.api().get_prompt_title(), "AI Assist needs an AI app");
+    assert!(ui.api().get_prompt_note().contains("Claude Desktop"));
+    press(ui, "Cancel");
+    assert!(!ui.api().get_prompt_open());
+    assert_eq!((ui.api().get_page().as_str(), ui.api().get_assist_state()), ("terminal", 0));
+    // Its other button opens Settings › AI Assist, and it stays off.
+    ui.assist_pressed(Ok(Pressed::NeedsSetup(Missing::NoApp)));
+    press(ui, "Open AI Assist settings");
     assert_eq!(ui.api().get_page(), "settings");
     let group = ui.api().get_setting_group() as usize;
     assert_eq!(ui.state.borrow().setting_groups.get(group).map(String::as_str), Some("Assist"));
@@ -4992,7 +5014,7 @@ fn the_robot_button_sits_between_save_and_files_and_says_its_state() {
     assert_eq!(ui.core.settings.text("ai_assist.provider"), "claude_code");
     // On: AI Assist turns on, and this tab's host (the local terminal) joins the list, with no trip to Settings.
     ui.go("terminal");
-    robot(ui).invoke_accessible_default_action();
+    robot_pressed(ui, Pressed::On, || robot(ui).invoke_accessible_default_action());
     assert_eq!(ui.api().get_page(), "terminal");
     assert!(ui.core.settings.bool("ai_assist.enabled"));
     assert_eq!(ui.core.assist_hosts(), ["local"]);
@@ -5009,7 +5031,7 @@ fn the_robot_button_sits_between_save_and_files_and_says_its_state() {
     };
     assert_eq!(ticked(ui), Some(true));
     // Off: the host leaves the list; AI Assist stays on for any others.
-    robot(ui).invoke_accessible_default_action();
+    robot_pressed(ui, Pressed::Off, || robot(ui).invoke_accessible_default_action());
     assert!(ui.core.assist_hosts().is_empty());
     assert!(ui.core.settings.bool("ai_assist.enabled"));
     assert_eq!(ui.api().get_assist_state(), 0);
@@ -5020,12 +5042,33 @@ fn the_robot_button_sits_between_save_and_files_and_says_its_state() {
     ui.go("terminal");
     assert_eq!(ui.api().get_assist_state(), 1);
     // Its shortcut does as the button does: off, and on.
-    assert!(ui.shortcut("I", true, false, true, false));
+    robot_pressed(ui, Pressed::Off, || assert!(ui.shortcut("I", true, false, true, false)));
     assert_eq!(ui.api().get_assist_state(), 0);
     assert!(ui.core.assist_hosts().is_empty());
-    assert!(ui.shortcut("I", true, false, true, false));
+    robot_pressed(ui, Pressed::On, || assert!(ui.shortcut("I", true, false, true, false)));
     assert_eq!(ui.api().get_assist_state(), 1);
     assert_eq!(ui.core.assist_hosts(), ["local"]);
+}
+
+#[test]
+fn an_ai_app_that_cant_answer_is_named_with_what_it_lacks() {
+    use shellglow_core::assist::{Missing, Pressed};
+    let w = world();
+    let ui = &w.ui;
+    let says = |app: &str, missing| {
+        ui.core.change_setting("ai_assist.provider", shellglow_policy::Value::Str(app.into())).unwrap();
+        ui.assist_pressed(Ok(Pressed::NeedsSetup(missing)));
+        let note = ui.api().get_prompt_note().to_string();
+        ui.prompt_done(false);
+        assert!(note.ends_with("AI Assist stays off until an app is ready."), "{note}");
+        note
+    };
+    assert!(
+        says("ollama", Missing::NotFound).starts_with("Ollama is the AI app chosen, but it isn't running")
+    );
+    assert!(says("ollama", Missing::NoModel).contains("none of its models is"));
+    assert!(says("codex", Missing::NotFound).starts_with("Codex is the AI app chosen, but it wasn't found"));
+    assert!(says("claude_code", Missing::SignedOut).contains("run claude auth login in a terminal"));
 }
 
 /// The organisation turned Assist off.

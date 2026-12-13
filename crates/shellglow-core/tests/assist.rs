@@ -5,8 +5,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use shellglow_core::access::{AuditFilter, Event as Audited, SystemClock};
-use shellglow_core::assist::provider::{CLAUDE_CODE, Fake, Kind, Providers, Reply};
-use shellglow_core::assist::{KeyOutcome, Level, Pressed, Toggle, TurnOn, Why};
+use shellglow_core::assist::provider::{CLAUDE_CODE, Fake, Kind, Models, OLLAMA, Providers, Reply, Status};
+use shellglow_core::assist::{KeyOutcome, Level, Missing, Pressed, Toggle, TurnOn, Why};
 use shellglow_core::engine::{Core, Parts};
 use shellglow_core::live::{Live, State};
 use shellglow_core::secret::Secret;
@@ -409,7 +409,7 @@ async fn policy_the_kill_switch_and_hosts_not_chosen_mean_no_request() {
     assert_eq!(w.fake.asked().len(), before);
     // Turning Assist itself back on changes nothing while the kill switch holds: the robot refuses, and even
     // the setting turned on by hand asks nothing.
-    assert_eq!(w.core.assist_press(Some(&w.live.id)).unwrap(), Pressed::Refused(Why::Stopped));
+    assert_eq!(w.core.assist_press(Some(&w.live.id)).await.unwrap(), Pressed::Refused(Why::Stopped));
     assert!(!w.core.settings.bool("ai_assist.enabled"));
     w.core.change_setting("ai_assist.enabled", Value::Bool(true)).unwrap();
     assert_eq!(w.core.assist_toggle(Some(&w.live.id)), Toggle::Unavailable(Why::Stopped));
@@ -441,22 +441,22 @@ async fn the_robot_puts_its_tabs_host_on_the_list_and_takes_it_off_again() {
     let tab = Some(w.live.id.as_str());
     assert_eq!(w.core.assist_toggle(tab), Toggle::Off);
     // On: the tab's host is chosen, and Assist turned on with it. That press is the person's choice of the host.
-    assert_eq!(w.core.assist_press(tab).unwrap(), Pressed::On);
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::On);
     assert_eq!(w.core.assist_hosts(), ["local"]);
     assert!(w.core.settings.bool("ai_assist.enabled"));
     assert_eq!(w.core.assist_toggle(tab), Toggle::On);
     // Off: only this host leaves the list; the others it is on for keep it.
     w.core.set_assist_host("web-1", true).unwrap();
-    assert_eq!(w.core.assist_press(tab).unwrap(), Pressed::Off);
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::Off);
     assert_eq!(w.core.assist_hosts(), ["web-1"]);
     assert!(w.core.settings.bool("ai_assist.enabled"));
     assert_eq!(w.core.assist_toggle(tab), Toggle::Off);
     // On again while Assist is on: only the host is added.
-    assert_eq!(w.core.assist_press(tab).unwrap(), Pressed::On);
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::On);
     assert_eq!(w.core.assist_hosts(), ["web-1", "local"]);
     // Without a list (hosts not chosen one by one), off turns Assist off.
     w.core.change_setting("ai_assist.per_host_opt_in", Value::Bool(false)).unwrap();
-    assert_eq!(w.core.assist_press(tab).unwrap(), Pressed::Off);
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::Off);
     assert!(!w.core.settings.bool("ai_assist.enabled"));
     assert_eq!(w.core.assist_hosts(), ["web-1", "local"]);
 }
@@ -468,7 +468,7 @@ async fn the_robot_changes_nothing_that_policy_decides() {
     let w = world_with(policy).await;
     w.core.set_assist_host("local", false).unwrap();
     let tab = Some(w.live.id.as_str());
-    assert_eq!(w.core.assist_press(tab).unwrap(), Pressed::Refused(Why::Policy));
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::Refused(Why::Policy));
     assert!(w.core.assist_hosts().is_empty());
     assert!(!w.core.settings.bool("ai_assist.enabled"));
     // The app chosen isn't one policy allows.
@@ -477,7 +477,7 @@ async fn the_robot_changes_nothing_that_policy_decides() {
     let w = world_with(policy).await;
     w.core.set_assist_host("local", false).unwrap();
     let tab = Some(w.live.id.as_str());
-    assert_eq!(w.core.assist_press(tab).unwrap(), Pressed::Refused(Why::AppNotAllowed));
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::Refused(Why::AppNotAllowed));
     assert!(w.core.assist_hosts().is_empty());
     assert!(!w.core.settings.bool("ai_assist.enabled"));
     // Hosts required one by one: the press is that choice, for this host only.
@@ -485,9 +485,9 @@ async fn the_robot_changes_nothing_that_policy_decides() {
     let w = world_with(policy).await;
     w.core.set_assist_host("local", false).unwrap();
     let tab = Some(w.live.id.as_str());
-    assert_eq!(w.core.assist_press(tab).unwrap(), Pressed::On);
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::On);
     assert_eq!(w.core.assist_hosts(), ["local"]);
-    assert_eq!(w.core.assist_press(tab).unwrap(), Pressed::Off);
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::Off);
     assert!(w.core.assist_hosts().is_empty());
     assert!(w.core.settings.bool("ai_assist.enabled"), "the list is what policy requires, not Assist off");
 }
@@ -499,11 +499,72 @@ async fn no_app_chosen_asks_for_setup() {
     w.core.change_setting("ai_assist.provider", Value::Str("none".into())).unwrap();
     assert_eq!(w.core.assist_turn_on(true).unwrap(), TurnOn::NeedsSetup);
     assert_eq!(w.core.assist_toggle(None), Toggle::Off);
-    // The robot too: nothing is changed, and Settings › AI Assist should open.
+    // The robot too: nothing is changed, and the window says what is missing.
     w.core.set_assist_host("local", false).unwrap();
-    assert_eq!(w.core.assist_press(Some(&w.live.id)).unwrap(), Pressed::NeedsSetup);
+    assert_eq!(w.core.assist_press(Some(&w.live.id)).await.unwrap(), Pressed::NeedsSetup(Missing::NoApp));
     assert!(w.core.assist_hosts().is_empty());
     assert!(!w.core.settings.bool("ai_assist.enabled"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn no_app_is_chosen_until_the_person_chooses_one() {
+    let w = world().await;
+    let fresh = shellglow_policy::Schema::embedded().setting("ai_assist.provider").unwrap();
+    assert_eq!(fresh.default, Value::Str("none".into()));
+    // Apps that are there and ready are never taken by themselves.
+    w.core.settings.reset("ai_assist.provider").unwrap();
+    w.core.set_assist_host("local", false).unwrap();
+    assert_eq!(w.core.settings.text("ai_assist.provider"), "none");
+    let r = w.core.assist_press(Some(&w.live.id)).await.unwrap();
+    assert_eq!(r, Pressed::NeedsSetup(Missing::NoApp));
+    assert_eq!(w.core.settings.text("ai_assist.provider"), "none");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_robot_stays_off_while_the_app_chosen_cant_answer() {
+    let w = world().await;
+    w.core.set_assist_host("local", false).unwrap();
+    w.core.change_setting("ai_assist.enabled", Value::Bool(false)).unwrap();
+    let tab = Some(w.live.id.as_str());
+    let there = |signed_in| Status { installed: true, version: "1".into(), signed_in };
+    for (status, missing) in
+        [(Status::default(), Missing::NotFound), (there(Some(false)), Missing::SignedOut)]
+    {
+        w.fake.set_status(status);
+        assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::NeedsSetup(missing));
+        assert!(w.core.assist_hosts().is_empty());
+        assert!(!w.core.settings.bool("ai_assist.enabled"));
+        assert_eq!(w.core.assist_toggle(tab), Toggle::Off);
+    }
+    assert!(w.fake.asked().is_empty(), "looking at the app sends it nothing");
+    // An app that can't say whether it is signed in gets the benefit of the doubt.
+    w.fake.set_status(there(None));
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::On);
+    // Off is never held up by an app that went away meanwhile.
+    w.fake.set_status(Status::default());
+    assert_eq!(w.core.assist_press(tab).await.unwrap(), Pressed::Off);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_app_without_a_model_of_its_own_needs_one_it_has() {
+    let w = world().await;
+    let ollama = Fake::new(OLLAMA);
+    ollama.set_models(Models::Listed(vec!["qwen:latest".into(), "llama3:8b".into()]), Vec::new());
+    w.core.set_assist_providers(Providers::default().with(ollama.clone()));
+    w.core.set_assist_host("local", false).unwrap();
+    w.core.change_setting("ai_assist.provider", Value::Str(OLLAMA.into())).unwrap();
+    let tab = Some(w.live.id.as_str());
+    for (model, want) in [
+        ("", Pressed::NeedsSetup(Missing::NoModel)),
+        ("gone:1b", Pressed::NeedsSetup(Missing::NoModel)),
+        ("llama3:8b", Pressed::On),
+        // As Ollama itself reads a name without a tag.
+        ("qwen", Pressed::On),
+    ] {
+        w.core.change_setting("ai_assist.model", Value::Str(model.into())).unwrap();
+        assert_eq!(w.core.assist_press(tab).await.unwrap(), want, "{model}");
+        w.core.set_assist_host("local", false).unwrap();
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -1685,6 +1685,38 @@ msgid "AI use was stopped. Turn AI access on again to use AI Assist"
 msgstr "Die KI-Nutzung wurde gestoppt. Schalten Sie den KI-Zugriff wieder ein, um den KI-Assistenten zu verwenden"
 
 msgctxt "Words"
+msgid "AI Assist needs an AI app"
+msgstr "Der KI-Assistent braucht eine KI-App"
+
+msgctxt "Words"
+msgid "No AI app is chosen for AI Assist yet. The programs on the AI access page, such as Claude Desktop, use Shellglow and can't answer here."
+msgstr "Für den KI-Assistenten ist noch keine KI-App gewählt. Die Programme auf der Seite KI-Zugriff, etwa Claude Desktop, verwenden Shellglow und können hier nicht antworten."
+
+msgctxt "Words"
+msgid "Ollama is the AI app chosen, but it isn't running on this computer."
+msgstr "Ollama ist als KI-App gewählt, läuft aber auf diesem Computer nicht."
+
+msgctxt "Words"
+msgid "{} is the AI app chosen, but it wasn't found on this computer."
+msgstr "{} ist als KI-App gewählt, wurde auf diesem Computer aber nicht gefunden."
+
+msgctxt "Words"
+msgid "{0} is the AI app chosen, but it isn't signed in. To sign in, run {1} in a terminal."
+msgstr "{0} ist als KI-App gewählt, aber nicht angemeldet. Führen Sie zum Anmelden {1} in einem Terminal aus."
+
+msgctxt "Words"
+msgid "{} is the AI app chosen, but none of its models is."
+msgstr "{} ist als KI-App gewählt, aber keines ihrer Modelle."
+
+msgctxt "Words"
+msgid "AI Assist stays off until an app is ready."
+msgstr "Der KI-Assistent bleibt aus, bis eine App bereit ist."
+
+msgctxt "Words"
+msgid "Open AI Assist settings"
+msgstr "Einstellungen des KI-Assistenten öffnen"
+
+msgctxt "Words"
 msgid "AI app"
 msgstr "KI-App"
 

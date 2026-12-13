@@ -5480,6 +5480,38 @@ msgctxt "Words"
 msgid "AI use was stopped. Turn AI access on again to use AI Assist"
 msgstr "O uso de IA foi parado. Volte a ligar o acesso de IA para usar o Assistente IA"
 
+msgctxt "Words"
+msgid "AI Assist needs an AI app"
+msgstr "O Assistente IA precisa de uma aplicação de IA"
+
+msgctxt "Words"
+msgid "No AI app is chosen for AI Assist yet. The programs on the AI access page, such as Claude Desktop, use Shellglow and can't answer here."
+msgstr "Ainda não escolheu uma aplicação de IA para o Assistente IA. Os programas na página Acesso de IA, como o Claude Desktop, usam o Shellglow e não podem responder aqui."
+
+msgctxt "Words"
+msgid "Ollama is the AI app chosen, but it isn't running on this computer."
+msgstr "O Ollama é a aplicação de IA escolhida, mas não está a correr neste computador."
+
+msgctxt "Words"
+msgid "{} is the AI app chosen, but it wasn't found on this computer."
+msgstr "{} é a aplicação de IA escolhida, mas não foi encontrada neste computador."
+
+msgctxt "Words"
+msgid "{0} is the AI app chosen, but it isn't signed in. To sign in, run {1} in a terminal."
+msgstr "{0} é a aplicação de IA escolhida, mas não tem sessão iniciada. Para iniciar sessão, execute {1} num terminal."
+
+msgctxt "Words"
+msgid "{} is the AI app chosen, but none of its models is."
+msgstr "{} é a aplicação de IA escolhida, mas falta escolher um dos seus modelos."
+
+msgctxt "Words"
+msgid "AI Assist stays off until an app is ready."
+msgstr "O Assistente IA fica desligado até haver uma aplicação pronta."
+
+msgctxt "Words"
+msgid "Open AI Assist settings"
+msgstr "Abrir as definições do Assistente IA"
+
 #: ui/api.slint:1009
 msgctxt "Words"
 msgid "AI app"
