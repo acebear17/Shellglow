@@ -31,7 +31,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 
 | Each night (02:23 UTC), if `main` changed | |
 |---|---|
-| `stability` | every test five times, on Windows, Linux and Linux on ARM; fails with the name of each test that failed, and how often |
+| `stability` | every test five times, on Windows, Linux and Linux on ARM; fails with the name of each test that failed, and how often. Then the `extended_` and `soak_` cases of [docs/testing.md](../testing.md) once |
 | `properties` | the editor's property tests with 20,000 cases |
 | `performance` | `main` against the last release on one machine; only reports |
 | `advisories` | new advisories; runs every night and every week, changed or not |
@@ -69,4 +69,9 @@ These are told apart: **no baseline** (said, nothing compared), **another compil
 
 ## Why not cargo-nextest
 
-NEXTEST
+Measured with 0.9.152 in December 2026: all its tests passed, in 1:37 instead of 2:39 on four cores. A minute of a check that takes ten isn't worth what it costs here:
+
+- It never runs `hostile_worker`, the test of what a script worker can do to the app: that program has no test harness, and nextest leaves it out without a word.
+- It gives each test a process of its own. The locks that keep timing tests apart (`ONE` in the budgets) and the counter that gives each server test its own port then do nothing, so tests would fail now and then.
+
+Both can be changed in the tests. Then it is worth another look.

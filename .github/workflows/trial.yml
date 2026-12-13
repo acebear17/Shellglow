@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: trial
+# TRIAL: the upgrade scripts with packages an earlier run built. Removed before this is merged.
+on:
+  push: { branches: [ci/quality-enforcement] }
+permissions:
+  contents: read
+  actions: read
+env:
+  GH_TOKEN: ${{ github.token }}
+  RUN: "49126449244"
+jobs:
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { kind: deb, image: "debian:stable", old: "*_amd64.deb" }
+          - { kind: rpm, image: "fedora:latest", old: "*.x86_64.rpm" }
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      KIND: ${{ matrix.kind }}
+      IMAGE: ${{ matrix.image }}
+      OLD: ${{ matrix.old }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: |
+          gh run download "$RUN" --name linux-ubuntu-24.04 --dir new
+          gh release download v0.1.0 --dir old --pattern "$OLD"
+          ls -R old new
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -n1)
+          docker run --rm --init -v "$PWD:/work:ro" -w /work "$IMAGE" \
+            bash scripts/quality/upgrade.sh "$KIND" old/*."$KIND" new/*."$KIND" "$version"
+  windows:
+    runs-on: windows-11-arm
+    timeout-minutes: 20
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { persist-credentials: false }
+      - run: |
+          gh run download $env:RUN --name windows-arm64 --dir new
+          gh release download v0.1.0 --dir old --pattern '*-arm64*.msi'
+          Get-ChildItem old, new
+          $version = (Select-String -Path Cargo.toml -Pattern '^version = "(.*)"').Matches[0].Groups[1].Value
+          ./scripts/quality/upgrade.ps1 -Old old -New new -OldVersion 0.1.0 -Version $version -Arch arm64

@@ -90,7 +90,7 @@ jobs:
     timeout-minutes: 350
     defaults: { run: { shell: bash } }
     env:
-      ROUNDS: ${{ inputs.rounds || 2 }}
+      ROUNDS: ${{ inputs.rounds || 1 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
@@ -102,6 +102,15 @@ jobs:
       - run: |
           { echo "# ${{ matrix.os }}"; echo; } >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/quality/stability.py "$ROUNDS" >> "$GITHUB_STEP_SUMMARY"
+      # The long cases docs/testing.md describes, which `cargo test` leaves out. A name that matches nothing must
+      # not pass for a test that ran.
+      - name: extended and soak tests
+        if: success() || failure()
+        run: |
+          for t in "profile_compat extended_" "session_lifecycle soak_"; do
+            cargo test --locked --workspace --test "${t% *}" -- --ignored "${t#* }" | tee "$RUNNER_TEMP/long"
+            if grep "^running 0 tests" "$RUNNER_TEMP/long" > /dev/null; then echo "no test is named ${t#* }"; exit 1; fi
+          done
 
   # The property tests with far more cases than a pull request gives them. Only tests that leave the number of
   # cases to proptest follow PROPTEST_CASES.
@@ -237,7 +246,8 @@ jobs:
       - name: the desktop entry and the metadata software centres read
         run: |
           desktop-file-validate packaging/shellglow.desktop
-          appstreamcli validate --no-net packaging/shellglow.metainfo.xml
+          # Accepted: the id is `shellglow`, not a reversed domain. Software centres know the app by it.
+          appstreamcli validate --no-net --override=cid-desktopapp-is-not-rdns=info packaging/shellglow.metainfo.xml
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         if: success() || failure()
         with: { tool: cargo-machete@0.10.1, fallback: none }

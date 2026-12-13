@@ -24,7 +24,7 @@ jobs:
           - { runner: windows-latest, arch: x64 }
           - { runner: windows-11-arm, arch: arm64 }
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 60
+    timeout-minutes: 90 # a slow machine needs 55 for the tests and the program alone
     defaults: { run: { shell: pwsh } }
     env:
       VERSION: ${{ inputs.version }}
@@ -69,7 +69,15 @@ jobs:
       - run: dotnet tool restore
         working-directory: packaging/windows
       - run: ./packaging/windows/build.ps1 -Arch $env:ARCH
+      # Takes a minute or two. An installer that waits for something would otherwise use up the job's time, and a job
+      # that runs out of time leaves no log.
       - run: ./packaging/windows/check.ps1 -Version $env:VERSION -Arch $env:ARCH
+        timeout-minutes: 15
+      - name: What the installers were doing
+        if: failure()
+        run: |
+          Get-Process msiexec, shellglow -ErrorAction SilentlyContinue | Format-Table Name, Id, StartTime, MainWindowTitle
+          Get-ChildItem "$env:RUNNER_TEMP\*.log" | ForEach-Object { "== $($_.Name)"; Get-Content -Tail 40 -LiteralPath $_.FullName }
       - name: Software bill of materials
         run: |
           cargo install --locked cargo-cyclonedx@0.5.10
