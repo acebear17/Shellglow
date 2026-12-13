@@ -47,7 +47,7 @@ let running = schedules.run();
 
 `forbidden` must name every folder with Shellglow's own data. No approval reaches into it. The library's folder is added by the engine.
 
-When the app closes: `running.abort()`, then `engine.shutdown(Duration::from_secs(5)).await`. When the vault locks, nothing new starts and calls that need a host fail with `vault.locked`.
+Keep `running` for as long as schedules should run: dropping it stops them, and starts of `run()` add up, so call it once. When the app closes: `running.abort()`, then `engine.shutdown(Duration::from_secs(5)).await`. When the vault locks, nothing new starts and calls that need a host fail with `vault.locked`.
 
 ## Running a script
 

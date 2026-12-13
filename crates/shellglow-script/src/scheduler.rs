@@ -15,7 +15,9 @@ use crate::zone::{LocalZone, Zone, to_unix};
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
+use std::pin::Pin;
 use std::sync::{Arc, Mutex, Weak};
+use std::task::{Context, Poll};
 use std::time::Duration;
 use time::{Date, OffsetDateTime};
 use tokio::sync::{Notify, broadcast};
@@ -174,6 +176,33 @@ pub struct Scheduler {
     me: Weak<Scheduler>,
 }
 
+/// The loop started by [`Scheduler::run`]. Dropping it stops the loop, as [`abort`](Self::abort) does; awaiting it
+/// after that says when it has ended. A script that was started already goes on: the engine stops those.
+#[must_use = "schedules stop running when this is dropped"]
+pub struct Driver(tokio::task::JoinHandle<()>);
+
+impl Driver {
+    pub fn abort(&self) {
+        self.0.abort();
+    }
+    pub fn abort_handle(&self) -> tokio::task::AbortHandle {
+        self.0.abort_handle()
+    }
+}
+
+impl Future for Driver {
+    type Output = std::result::Result<(), tokio::task::JoinError>;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        Pin::new(&mut self.0).poll(cx)
+    }
+}
+
+impl Drop for Driver {
+    fn drop(&mut self) {
+        self.0.abort();
+    }
+}
+
 impl Scheduler {
     /// Reads the schedules kept in `path`. A damaged file is set aside: nothing runs on guesswork. One that
     /// can't be read is an error, so it is never mistaken for an empty one and written over. A schedule whose
@@ -213,10 +242,11 @@ impl Scheduler {
         }))
     }
 
-    /// Runs schedules until the returned task is dropped or aborted, or the scheduler is.
-    pub fn run(self: &Arc<Self>) -> tokio::task::JoinHandle<()> {
+    /// Runs schedules until what this returns is dropped or aborted, or the scheduler is. Start it once: each
+    /// call is another loop.
+    pub fn run(self: &Arc<Self>) -> Driver {
         let me = self.me.clone();
-        self.engine.runtime().spawn(async move {
+        Driver(self.engine.runtime().spawn(async move {
             loop {
                 let Some(s) = me.upgrade() else { return };
                 let next = s.tick();
@@ -227,7 +257,7 @@ impl Scheduler {
                     () = s.changed.notified() => {}
                 }
             }
-        })
+        }))
     }
 
     pub fn subscribe(&self) -> broadcast::Receiver<ScheduleEvent> {
