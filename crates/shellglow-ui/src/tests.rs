@@ -5530,3 +5530,39 @@ fn the_x11_choices_in_the_host_form_follow_the_folder_picked() {
     assert_eq!(h.group.as_ref(), Some(&open));
     assert_eq!((h.options.x11_forwarding, h.options.x11_untrusted), (None, Some(true)));
 }
+
+#[test]
+fn a_terminal_says_at_its_oldest_line_that_older_lines_were_let_go() {
+    let w = world();
+    let t = Played::new(&w, 6);
+    let id = t.s.id.clone();
+    t.s.feed("a line\r\n".repeat(60_000).as_bytes());
+    // Less than the newest lines of it take: all that may be compacted is, and what is compacted goes.
+    let memory = &w.ui.core.scrollback;
+    assert_eq!(memory.limit(), 1024 << 20, "what the setting says");
+    let shown = |on: bool| {
+        assert_eq!(t.row().cut, on);
+        let words = labelled(&w.ui, "Older lines were let go to save memory");
+        assert_eq!(!words.is_empty(), on);
+    };
+    t.s.with(|x| x.scroll_to_top());
+    shown(false);
+    memory.set_limit(1 << 20);
+    wait_for("the oldest lines to go", &|| t.s.with(|x| x.history()) < 20_000);
+    w.ui.refresh_panes();
+    t.s.with(|x| x.scroll_to_top());
+    shown(true);
+    t.s.with(|x| x.scroll(-1));
+    shown(false);
+    assert!(w.ui.core.session(&id).is_some());
+}
+
+#[test]
+fn the_memory_for_scrollback_is_a_setting_that_counts_at_once() {
+    let w = world();
+    w.ui.set_setting("terminal.scrollback_memory_mb", "256");
+    assert_eq!(w.ui.core.scrollback.limit(), 256 << 20);
+    // Outside what is allowed, it stays.
+    w.ui.set_setting("terminal.scrollback_memory_mb", "64");
+    assert_eq!(w.ui.core.scrollback.limit(), 256 << 20);
+}

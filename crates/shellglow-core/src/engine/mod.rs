@@ -29,6 +29,7 @@ use crate::access::{ApprovalQueue, Clock, Gate, SystemClock};
 use crate::fs::BoxFuture;
 use crate::live::{Live, Notice, State, lock};
 use crate::model::{Group, Host, Id, Identity, Key, Protocol, Proxy, Snippet, new_id};
+use crate::scrollback::Scrollback;
 use crate::secret::{Secret, SecretRef};
 use crate::secrets::{
     Bitwarden, BitwardenAccount, CommandRunner, KeePassXc, Keychain, KeychainVault, OnePassword, Passbolt,
@@ -256,6 +257,8 @@ pub struct Core {
     profile: PathBuf,
     tell: Tell,
     sessions: Mutex<Vec<Arc<Live>>>,
+    /// What the scrollback of all of them may take (ADR 0059).
+    pub scrollback: Arc<Scrollback>,
     /// Remote desktops shown in a tab or pane (ADR 0038).
     desktops: Mutex<Vec<Arc<crate::desktop::Desktop>>>,
     /// Connections that files, forwards and commands share, by host.
@@ -352,6 +355,7 @@ impl Core {
             .with(keepassxc.clone());
         secrets.choose(provider_ids(&settings));
         let was_locked = AtomicBool::new(secrets.is_locked());
+        let scrollback = Arc::new(Scrollback::new(crate::scrollback::limit(&settings)));
         let parallel = usize::try_from(settings.int("sftp.max_parallel")).unwrap_or(4).max(1);
         let transfers = TransferQueue::new(parallel, p.runtime.clone());
         transfers::apply(&transfers, &settings);
@@ -396,6 +400,7 @@ impl Core {
                 profile: p.profile,
                 tell: p.tell,
                 sessions: Mutex::default(),
+                scrollback,
                 shared: Mutex::default(),
                 making: Mutex::default(),
                 shells_found: Mutex::default(),
@@ -430,6 +435,8 @@ impl Core {
         }
         let left = core.editing_folder();
         core.runtime.spawn_blocking(move || crate::transfer::queue::clear_left_edits(&left));
+        let me = Arc::downgrade(&core);
+        core.runtime.spawn(core.scrollback.clone().watch(move || me.upgrade().map(|c| c.sessions())));
         Ok(core)
     }
 
@@ -1214,8 +1221,17 @@ impl Core {
         });
         let l = Live::new(&new_id(), title, id, protocol, size, self.term_options(&o), tell);
         l.read_only.store(o.read_only.unwrap_or(false), Ordering::Relaxed);
+        l.count_in(&self.scrollback);
         lock(&self.sessions).push(l.clone());
         l
+    }
+
+    /// Take over the memory limit the settings, or the company, give all scrollback now.
+    pub(crate) fn fit_scrollback(&self) {
+        let limit = crate::scrollback::limit(&self.settings);
+        if limit != self.scrollback.limit() {
+            self.scrollback.set_limit(limit);
+        }
     }
 
     /// Open a host in a new session. It starts connecting at once.
@@ -1732,6 +1748,7 @@ impl Core {
             self.make_room_for_logs();
         }
         self.updates_due();
+        self.fit_scrollback();
         let refresh = lock(&self.managed_due).is_some_and(|at| Instant::now() >= at);
         if refresh {
             self.fetch_managed();

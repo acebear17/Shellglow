@@ -1196,6 +1196,10 @@ impl Ui {
             }
             self.paint(id);
         }
+        // Lines of terminals nobody sees are compacted first (ADR 0059).
+        for s in self.core.sessions() {
+            s.on_screen(self.visible(&s.id));
+        }
         self.refresh_meters();
     }
     /// The row of a pane that isn't a terminal: what every pane has, then what its kind adds.
@@ -1237,7 +1241,8 @@ impl Ui {
         let st = self.state.borrow();
         let v = st.views.get(id)?;
         let state = s.state();
-        let (offset, history, lines) = s.with(|t| (t.offset(), t.history(), t.size().rows));
+        let (offset, history, lines, cut) =
+            s.with(|t| (t.offset(), t.history(), t.size().rows, t.shows_cut()));
         let bg = v.renderer.theme().background;
         let text = match &state {
             LiveState::Connecting(_) if !v.note.is_empty() => v.note.clone(),
@@ -1263,6 +1268,7 @@ impl Ui {
             chosen: v.chosen,
             offset: offset as i32,
             history: history as i32,
+            cut,
             lines: lines as i32,
             read_only: s.read_only.load(std::sync::atomic::Ordering::Relaxed),
             recording: lock(&s.recorder).is_some(),
@@ -1298,6 +1304,7 @@ impl Ui {
                         && new.can_retry == old.can_retry
                         && new.state_text == old.state_text
                         && new.offset == old.offset
+                        && new.cut == old.cut
                         && new.history == old.history
                         && new.title == old.title
                         && new.active == old.active

@@ -28,6 +28,7 @@ pub mod online;
 pub mod openssh;
 pub mod palette;
 pub mod reach;
+pub mod scrollback;
 pub mod secret;
 pub mod secrets;
 pub mod servers;

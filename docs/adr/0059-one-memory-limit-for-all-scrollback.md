@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0059 — One memory limit for all scrollback, with old lines kept compactly
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-13
 - **Relates to:** ADR 0004 #1 (budgets), ADR 0008 #4 (100,000 lines scroll smoothly), issue #95
 
@@ -20,7 +20,7 @@ The memory is given back when the terminal closes. Nothing limits the total: ten
 
 The maintainer asked for both a shared limit and compact storage: near the limit, older lines are compacted instead of dropped.
 
-## Proposed decisions
+## Decisions
 
 ### D1 — One limit for all terminals, 1 GB
 
@@ -29,7 +29,9 @@ The scrollback of every terminal in the process counts towards one limit. At 95%
 ### D2 — Which lines first
 
 1. Terminals that aren't on screen, the one shown longest ago first, oldest lines first.
-2. Then terminals on screen, oldest lines first, never the newest 5,000 lines nor the part being looked at.
+2. Then terminals on screen, oldest lines first. The lines in view stay expanded.
+
+The newest 5,000 lines of every terminal stay as they are. Only when compacting all the others leaves the total over 95% are newer lines compacted too, down to the newest 500, in the same order: compacting loses nothing, dropping (D5) does.
 
 ### D3 — What a compacted line is
 
@@ -43,7 +45,7 @@ Estimated, not measured: 100,000 lines of 65 characters take about 10 MB when pl
 
 ### D5 — Dropping is the last resort
 
-Only when everything D2 allows is compacted and the total is still over the limit are the oldest blocks dropped, in the order of D2. The terminal then says at its top that older lines were let go to save memory.
+Only when everything D2 allows is compacted and the total is still over the limit are the oldest blocks dropped, in the order of D2. Scrolled to its oldest line, the terminal then says that older lines were let go to save memory.
 
 ### D6 — A setting
 
@@ -69,8 +71,8 @@ Compacting runs in steps that hold a terminal for less than 8 ms, away from the 
 - Ten terminals of 160 columns with 100,000 lines each stay under the limit, and no line is dropped.
 - Scrolling 100,000 lines with compacted blocks stays within a frame (p95), and the other budgets stay within 5%.
 
-## To decide
+## Limits
 
-1. Is 1 GB the right default on computers with little memory? Proposed: yes, as a fixed number that is easy to explain.
-2. Should dropping (D5) happen at all, or may the total pass the limit when everything is compacted? Proposed: drop, so that the limit is one.
-3. The new setting and policy key of D6.
+- The total is counted from the size of the rows, not asked of the system, so it is close but not exact. Links and combining characters count only once their lines are compacted.
+- A single line that wraps over more than 4,000 rows is cut into blocks. At the width it was printed at, nothing shows; after a new width, blanks can show where it was cut, and finding doesn't match across the cut.
+- The newest 500 lines of each terminal always stay. With very many terminals and a low limit, the total can pass it.
