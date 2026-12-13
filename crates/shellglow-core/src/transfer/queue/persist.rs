@@ -1095,4 +1095,59 @@ mod tests {
         place.sort();
         assert_eq!(place, ["identity", "key", "kind", "label"]);
     }
+
+    #[test]
+    fn flushed_progress_above_four_gib_survives_reopen_and_history() {
+        let dir = TempDir::new();
+        let db = path(&dir);
+        let total = 5_000_000_000;
+        let offset = (1_u64 << 32) + 17;
+        {
+            let store = QueueStore::open(&db).unwrap();
+            store.put_job(job(9, 0));
+            store.put_items(9, vec![file(0)], true);
+            store.flush().unwrap();
+            let other = Connection::open(&db).unwrap();
+            other
+                .execute_batch(
+                    "CREATE TRIGGER blocked BEFORE UPDATE ON job BEGIN SELECT RAISE(ABORT,'full'); END;",
+                )
+                .unwrap();
+            for bytes in [1, 1 << 31, offset] {
+                store.set_state(
+                    9,
+                    "paused",
+                    2,
+                    None,
+                    Counts { bytes, total_bytes: total, files: 0, failed: 0 },
+                    None,
+                );
+            }
+            assert!(matches!(store.flush(), Err(Error::Store(why)) if why.contains("full")));
+            other.execute_batch("DROP TRIGGER blocked").unwrap();
+            store.flush().unwrap();
+            assert_eq!(store.problem(), None);
+        }
+        let store = QueueStore::open(&db).unwrap();
+        let (jobs, problems) = store.unfinished().unwrap();
+        assert!(problems.is_empty());
+        assert_eq!(jobs.len(), 1);
+        let saved = jobs.first().unwrap();
+        assert_eq!((saved.bytes, saved.total_bytes, saved.attempts), (offset, total, 2));
+        assert_eq!(saved.items, [file(0)]);
+        store.set_state(
+            9,
+            "completed",
+            3,
+            None,
+            Counts { bytes: total, total_bytes: total, files: 1, failed: 0 },
+            Some(42),
+        );
+        store.flush().unwrap();
+        drop(store);
+        let store = QueueStore::open(&db).unwrap();
+        assert!(store.unfinished().unwrap().0.is_empty());
+        let history = store.history("", 1).unwrap();
+        assert_eq!(history.first().unwrap().bytes, total);
+    }
 }
