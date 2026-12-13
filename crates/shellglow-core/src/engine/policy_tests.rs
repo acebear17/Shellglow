@@ -282,3 +282,39 @@ async fn clearing_the_history_forgets_typed_commands_too() {
         assert!(w.core.store.history(host, "", 9).unwrap().is_empty());
     }
 }
+
+#[tokio::test]
+async fn shared_vault_reference_survives_host_removal_but_not_credential_deletion() {
+    let w = world(vec![]);
+    let core = &w.core;
+    let master = Secret::new("synthetic master passphrase");
+    let sentinel = Secret::new("synthetic-7e6a-hidden");
+    core.create_vault(&master).unwrap();
+    let reference = core.keep_secret("shared", sentinel.clone()).await.unwrap();
+    let save = |label: &str| {
+        core.save_host(Host {
+            label: label.into(),
+            address: format!("{label}.invalid"),
+            options: Options { password: Some(reference.clone()), ..Default::default() },
+            ..Default::default()
+        })
+        .unwrap()
+    };
+    let (a, b) = (save("first"), save("second"));
+    core.remove_hosts(&[a]).unwrap();
+    core.lock();
+    assert!(core.secret(&reference).await.is_err());
+    core.unlock(&master).unwrap();
+    assert_eq!(core.secret(&reference).await.unwrap(), Some(sentinel.clone()));
+    let file = w.dir.join("public.shellglow");
+    core.export(&file, Strip { secrets: true, usernames: true }).unwrap();
+    let exported = std::fs::read_to_string(file).unwrap();
+    assert!(exported.contains("second.invalid"));
+    assert!(!exported.contains(sentinel.expose()) && !exported.contains(&reference.to_string()));
+    assert!(!format!("{sentinel:?}").contains(sentinel.expose()));
+    core.secrets.delete(&reference).unwrap();
+    core.lock();
+    core.unlock(&master).unwrap();
+    assert_eq!(core.store.get::<Host>(&b).unwrap().unwrap().options.password, Some(reference.clone()));
+    assert!(core.secret(&reference).await.is_err());
+}

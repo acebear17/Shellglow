@@ -5655,3 +5655,57 @@ fn release_dirty_forms_require_confirmation() {
     assert!(a.get_snippet_open());
     assert_eq!(a.get_snippet_form().script, "hostname");
 }
+
+#[test]
+fn visual_discard_prompt_preserves_the_localized_draft_across_themes() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    for (lang, title) in [
+        ("en", "Discard changes?"),
+        ("pt-PT", "Descartar alterações?"),
+        ("de", "Änderungen verwerfen?"),
+        ("fr", "Abandonner les modifications ?"),
+    ] {
+        ui.set_setting("ui.language", lang);
+        ui.snippet_edit("");
+        let mut draft = a.get_snippet_form();
+        draft.script = "echo 東京".into();
+        a.set_snippet_form(draft);
+        for look in [crate::Look::Dark, crate::Look::Light] {
+            ui.app.global::<Theme>().set_look(look);
+            a.invoke_dismiss_editor(true);
+            assert!(a.get_prompt_open());
+            assert_eq!(a.get_prompt_title(), title);
+            ui.prompt_done(false);
+            assert!(a.get_snippet_open());
+            assert_eq!(a.get_snippet_form().script, "echo 東京");
+        }
+        a.invoke_dismiss_editor(true);
+        ui.prompt_done(true);
+        assert!(!a.get_snippet_open());
+    }
+}
+
+#[test]
+#[ignore = "issue #59: enable when stale snippet edits preserve the draft without inserting"]
+fn a_deleted_snippet_cannot_be_recreated_by_saving_an_open_form() {
+    use shellglow_core::model::Snippet;
+    let w = world();
+    let ui = &w.ui;
+    let id = ui
+        .core
+        .store
+        .put(&Snippet { label: "original".into(), script: "pwd".into(), ..Default::default() })
+        .unwrap();
+    ui.snippet_edit(&id);
+    let a = ui.api();
+    let mut draft = a.get_snippet_form();
+    draft.script = "echo edited".into();
+    a.set_snippet_form(draft);
+    ui.core.store.remove::<Snippet>(&[id], "removed elsewhere").unwrap();
+    ui.snippet_save();
+    assert!(ui.core.store.all::<Snippet>().unwrap().is_empty());
+    assert!(a.get_snippet_open());
+    assert_eq!(a.get_snippet_form().script, "echo edited");
+}

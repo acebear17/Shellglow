@@ -57,6 +57,8 @@ Other folders:
 
 ## Tests
 
+See [Running regression tests](docs/testing.md) for focused suites, fixtures, visual baselines, deferred cases and LLVM coverage reports.
+
 Write the failing test first, through the core interface, then make it pass.
 
 | Kind | Where | Run with |

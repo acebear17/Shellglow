@@ -1445,3 +1445,25 @@ async fn files_of_this_computer_have_a_limit_of_their_own() {
     assert!(ticket.hosts.is_empty(), "it is no server");
     queue.cancel(id).unwrap();
 }
+
+#[tokio::test]
+async fn restored_partial_waits_for_current_policy_before_resuming() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let id = interrupted(&f, &dir, f.kept()).await;
+    let partial = f.b.get(&partial_path("/f")).unwrap();
+    let queue = TransferQueue::new(2, Handle::current());
+    queue.set_policy(TransferPolicy { allow_remote_to_remote: false, ..Default::default() });
+    let report = queue.restore(after_crash(&dir), places(&f), true).unwrap();
+    assert_eq!(report.jobs, [id]);
+    assert!(report.problems.is_empty());
+    in_state(&queue, id, JobState::AwaitingPolicyApproval).await;
+    assert_eq!(f.b.get(&partial_path("/f")), Some(partial));
+    assert!(f.b.get("/f").is_none());
+    queue.set_policy(TransferPolicy::default());
+    let done = over(&queue, id).await;
+    assert_eq!((done.state, done.bytes, done.total_bytes), (JobState::Completed, 3_000_000, 3_000_000));
+    assert_eq!(f.b.get("/f").unwrap(), bytes(3_000_000));
+    assert!(!f.b.has_partial("/f"));
+    assert!(f.a.open_readers().is_empty() && f.b.open_readers().is_empty());
+}
