@@ -115,6 +115,20 @@ fn noise(d: &mut Dice, lines: usize) -> String {
 }
 
 #[test]
+fn ordinary_runs_stop_at_styles_links_and_wide_cells() {
+    let mut b = Both::new(80, 5000);
+    let line = concat!(
+        "a long run of ordinary text \x1b[32mgreen text\x1b[0m ",
+        "\x1b]8;id=sample;https://example.org\x1b\\link\x1b]8;;\x1b\\ ",
+        "e\u{301} \u{6f22} more ordinary text \x1b[1m   \x1b[0m\r\n",
+    );
+    b.feed(&line.repeat(1200));
+    b.check("styled blanks and runs");
+    b.each(|t| t.resize(32, 8));
+    b.check("rewrapped runs");
+}
+
+#[test]
 fn compacted_lines_come_back_cell_by_cell() {
     for seed in 1..=6 {
         let mut b = Both::new(40, 100_000);

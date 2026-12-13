@@ -7,7 +7,7 @@ use alacritty_terminal::grid::{Dimensions, GridCell, Row};
 use alacritty_terminal::index::Line;
 use alacritty_terminal::term::cell::{Cell, CellExtra, Flags};
 use alacritty_terminal::term::{Config, Term};
-use alacritty_terminal::vte::ansi::Color;
+use alacritty_terminal::vte::ansi::{Color, NamedColor};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -124,22 +124,45 @@ impl Packer {
     /// Add one line: the rows it wraps over, all but the last of them full. `open`: it goes on after them.
     pub fn line<'a>(&mut self, rows: impl Iterator<Item = &'a Row<Cell>>, open: bool) {
         let mut rows = rows.peekable();
-        let blank = Cell::default();
+
         let (mut cells, mut solid, mut wide) = (0, 0, false);
         let mut run: Option<(&Cell, Flags, Run)> = None;
         while let Some(row) = rows.next() {
             let full = open || rows.peek().is_some();
             let len = row.len();
-            let end = if full { len } else { row[..].iter().rposition(|c| *c != blank).map_or(0, |i| i + 1) };
+            let end = if full {
+                len
+            } else {
+                row[..]
+                    .iter()
+                    .rposition(|c| {
+                        c.c != ' '
+                            || !c.flags.is_empty()
+                            || c.extra.is_some()
+                            || !matches!(c.fg, Color::Named(NamedColor::Foreground))
+                            || !matches!(c.bg, Color::Named(NamedColor::Background))
+                    })
+                    .map_or(0, |i| i + 1)
+            };
+            let kept = row[..].get(..end).unwrap_or_default();
+            // Only the trailing blanks of the final row affect rewrapping. A styled blank
+            // can still be empty for reflow, so keep its appearance in the packed text.
+            let used = if full { len } else { kept.iter().rposition(|c| !c.is_empty()).map_or(0, |i| i + 1) };
+            if used > 0 {
+                solid = cells + clamp(used);
+            }
+            cells += clamp(kept.len());
             let mut before: Option<&Cell> = None;
-            for (i, cell) in row[..].iter().take(end).enumerate() {
+            let mut remaining = kept;
+            while let Some((cell, rest)) = remaining.split_first() {
+                remaining = rest;
                 let mut flags = cell.flags;
-                if full && i + 1 == len {
+                if full && remaining.is_empty() {
                     flags.remove(Flags::WRAPLINE);
                 }
                 wide |= flags.intersects(Flags::WIDE_CHAR | Flags::LEADING_WIDE_CHAR_SPACER);
                 // The second half of a wide character looks like the first.
-                let half = before.filter(|b| {
+                let half = before.is_some_and(|b| {
                     b.flags.contains(Flags::WIDE_CHAR)
                         && cell.c == ' '
                         && (b.flags - Flags::WIDE_CHAR) | Flags::WIDE_CHAR_SPACER == flags
@@ -148,7 +171,7 @@ impl Packer {
                         && b.extra == cell.extra
                 });
                 before = Some(cell);
-                if let (Some(_), Some((_, _, r))) = (half, &mut run) {
+                if half && let Some((_, _, r)) = &mut run {
                     self.block.text.push(SPACER);
                     r.cells += 1;
                 } else {
@@ -176,9 +199,25 @@ impl Packer {
                         }
                     }
                 }
-                cells += 1;
-                if full || !cell.is_empty() {
-                    solid = cells;
+                // Long stretches of ordinary text share one look. Consume them without
+                // repeating the wide-character, link and escape handling for each cell.
+                if flags.is_empty()
+                    && cell.extra.is_none()
+                    && let Some((_, _, r)) = &mut run
+                {
+                    while let Some((next, rest)) = remaining.split_first() {
+                        if !next.flags.is_empty()
+                            || next.extra.is_some()
+                            || next.fg != cell.fg
+                            || next.bg != cell.bg
+                            || matches!(next.c, SPACER | LITERAL)
+                        {
+                            break;
+                        }
+                        self.block.text.push(next.c);
+                        r.cells += 1;
+                        remaining = rest;
+                    }
                 }
             }
             self.block.rows += 1;
