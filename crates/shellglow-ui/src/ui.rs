@@ -135,6 +135,8 @@ pub struct State {
     pub form_speeds: Vec<u32>,
     pub form_wsl: Vec<String>,
     pub form_host: Host,
+    pub original_host: crate::HostForm,
+    pub original_snippet: crate::SnippetForm,
     /// The folder the form's inherited choices are shown for.
     pub form_shown_group: Option<String>,
     /// Which of the form's X11 choices (forwarding, untrusted) the person made: folders no longer change them.
@@ -1923,6 +1925,37 @@ impl Ui {
         self.go(page);
         self.refresh_tabs();
     }
+    pub fn dismiss_editor(&self, snippet: bool) {
+        let a = self.api();
+        let dirty = if snippet {
+            a.get_snippet_form() != self.state.borrow().original_snippet
+        } else {
+            a.get_form() != self.state.borrow().original_host
+        };
+        let close = move |ui: &Self| {
+            if snippet {
+                ui.api().set_snippet_open(false);
+            } else {
+                ui.close_sheet();
+            }
+        };
+        if !dirty {
+            return close(self);
+        }
+        let turn = self.state.borrow().form_turn;
+        self.prompt(
+            &self.say("discard-title", "", ""),
+            &self.say("discard-note", "", ""),
+            None,
+            &self.say("discard", "", ""),
+            true,
+            Box::new(move |ui, yes, _| {
+                if yes && (snippet || ui.state.borrow().form_turn == turn) {
+                    close(ui);
+                }
+            }),
+        );
+    }
     /// Close the host sheet, taking with it a password typed there and not saved.
     pub fn close_sheet(&self) {
         // The sheet is only in the main window.
@@ -2308,6 +2341,31 @@ impl Ui {
         ] {
             items.push((format!("do:{id}"), word(id), self.keys_of(action), icon, None));
         }
+        for page in
+            ["hosts", "terminal", "files", "forwards", "snippets", "keys", "logs", "tools", "servers", "ai"]
+        {
+            items.push((format!("page:{page}"), word(&format!("page-{page}")), String::new(), "grid", None));
+        }
+        for page in crate::nav::pages() {
+            items.push((
+                format!("settings:{}", page.id),
+                self.nav_word(page.label),
+                word("settings"),
+                "settings",
+                None,
+            ));
+        }
+        for s in self.visible_settings(None) {
+            if let Some(page) = crate::nav::page(&s.category) {
+                items.push((
+                    format!("setting:{}", s.key),
+                    self.setting_word(&s.title),
+                    self.nav_word(page.label),
+                    "settings",
+                    None,
+                ));
+            }
+        }
         // What the pane in front offers of its own, when it isn't a terminal.
         if let Some(c) = self.active().and_then(|id| self.content(&id)) {
             for a in c.actions(self) {
@@ -2351,6 +2409,14 @@ impl Ui {
                 let at = self.state.borrow().tabs.iter().position(|t| t.id == rest);
                 if let Some(n) = at {
                     self.pick_tab(n);
+                }
+            }
+            "page" => self.open_page(rest),
+            "settings" => self.open_settings(rest),
+            "setting" => {
+                if let Some(s) = self.visible_settings(None).find(|s| s.key == rest) {
+                    self.open_settings(&s.category);
+                    self.api().set_setting_target(rest.into());
                 }
             }
             "host" => self.connect_host(rest),

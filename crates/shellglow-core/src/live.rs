@@ -31,6 +31,8 @@ pub enum Notice {
     Output,
     /// An AI program used this session for the first time (ADR 0003 #4).
     UsedByAi,
+    /// A session log stopped accepting output.
+    RecordingFailed,
     /// What Assist shows on this session changed: [`crate::engine::Core::assist_view`] (ADR 0032).
     Assist,
     State(State),
@@ -359,9 +361,28 @@ impl Live {
             let _ = tx.try_send(ToRemote::Close);
         }
         *lock(&self.ssh) = None;
-        if let Some(r) = lock(&self.recorder).as_mut() {
-            r.flush();
+        self.flush_recording();
+    }
+    /// Notify once, outside the recorder lock. Keep the error for an explicit stop.
+    pub(crate) fn update_recording(&self, update: impl FnOnce(&mut Recorder)) {
+        let failed = {
+            let mut slot = lock(&self.recorder);
+            let Some(r) = slot.as_mut() else { return };
+            if r.failure.is_some() {
+                return;
+            }
+            update(r);
+            r.failure.is_some()
+        };
+        if failed {
+            (self.tell)(&self.id, Notice::RecordingFailed);
         }
+    }
+    pub fn flush_recording(&self) {
+        self.update_recording(Recorder::flush);
+    }
+    pub fn recording(&self) -> bool {
+        lock(&self.recorder).as_ref().is_some_and(|r| r.failure.is_none())
     }
     /// A copy of the output as text, for macros that wait for something.
     pub fn watch_output(&self) -> mpsc::Receiver<String> {
@@ -471,9 +492,7 @@ impl Live {
     }
 
     fn show(&self, b: &[u8], clock: &(dyn Fn() -> String + Send + Sync)) {
-        if let Some(r) = lock(&self.recorder).as_mut() {
-            r.write(b, &clock());
-        }
+        self.update_recording(|r| r.write(b, &clock()));
         {
             let mut w = lock(&self.watchers);
             let mut tail = lock(&self.watched_tail);
@@ -530,6 +549,21 @@ mod tests {
         let s2 = seen.clone();
         let tell: Tell = Arc::new(move |_, n| lock(&s2).push(n));
         (Live::new("1", "t", None, Protocol::Shell, (40, 5), TermOptions::default(), tell), seen)
+    }
+    #[test]
+    fn recording_failure_notifies_once_and_keeps_the_terminal_running() {
+        let (session, events) = live();
+        let path = std::env::temp_dir().join(crate::model::new_id());
+        *lock(&session.recorder) = Some(Recorder::create(&path, false, None).unwrap());
+        for _ in 0..3 {
+            session.update_recording(|r| r.failure = Some(std::io::ErrorKind::WriteZero));
+        }
+        session.flush_recording();
+        assert!(!session.recording());
+        assert_eq!(lock(&events).iter().filter(|n| matches!(n, Notice::RecordingFailed)).count(), 1);
+        assert!(!session.is_closed());
+        drop(session);
+        std::fs::remove_file(path).unwrap();
     }
     /// Whether a secret is being asked for, on a terminal this wide that shows this.
     fn asking(shown: &str, cols: usize) -> bool {

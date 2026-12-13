@@ -478,3 +478,31 @@ fn a_cut_label_says_all_of_it_when_pointed_at() {
     assert_eq!(labelled(ui, name).len(), before.len() + 1, "said in full beside it");
     slint::select_bundled_translation("en").unwrap();
 }
+
+#[test]
+fn release_rail_reveals_the_selected_page_at_large_text_sizes() {
+    let w = world();
+    let ui = &w.ui;
+    ui.app.window().set_size(slint::PhysicalSize::new(1024, 600));
+    for scale in [1.0, 1.5, 2.0] {
+        ui.app.global::<crate::Theme>().set_scale(scale);
+        for (page, label) in [("tools", "Tools"), ("hosts", "Hosts")] {
+            ui.go(page);
+            i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+            let rail = |name: &str| {
+                labelled(ui, name)
+                    .into_iter()
+                    .find(|e| e.absolute_position().x < ui.app.global::<crate::Theme>().get_rail())
+                    .unwrap_or_else(|| panic!("rail missing {name} at {scale}"))
+            };
+            let item = rail(label);
+            let bottom =
+                rail(if ui.api().get_ai_on() { "AI access: on" } else { "AI access" }).absolute_position().y;
+            let y = item.absolute_position().y;
+            assert!(
+                y >= 0.0 && y + item.size().height <= bottom + 1.0,
+                "{label} at {scale}: {y} above {bottom}"
+            );
+        }
+    }
+}

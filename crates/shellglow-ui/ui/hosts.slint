@@ -214,7 +214,7 @@ export component HostsPage inherits Rectangle {
                         }
                         icon: Icons.folder;
                         title: group-slot.g.name;
-                        detail: group-slot.g.count == 1 ? @tr("1 host") : @tr("{} hosts", group-slot.g.count);
+                        detail: @tr("{n} host" | "{n} hosts" % group-slot.g.count);
                         room: 70px * Theme.scale;
                         clicked => { Api.open-group(group-slot.g.id); }
                         menu => { Api.edit-group(group-slot.g.id); }
@@ -445,12 +445,12 @@ export component HostSheet inherits Rectangle {
     Rectangle { x: 0; width: Theme.edge; background: Theme.line; }
     // Escape closes the sheet from any field in it: keys the fields leave unused come up to here.
     FocusScope {
-        key-pressed(e) => { if (e.text == Key.Escape) { Api.form.password = ""; Api.sheet-open = false; return accept; } reject }
+        key-pressed(e) => { if (e.text == Key.Escape) { Api.dismiss-editor(false); return accept; } reject }
         VerticalLayout {
             Rectangle {
                 height: 58px * Theme.scale;
                 Label { x: Theme.s5; text: Api.form.is-group ? (Api.form.id == "" ? @tr("New group") : @tr("Edit group")) : Api.form.id == "" ? @tr("New host") : @tr("Edit host"); font-size: Theme.t-strong + 2px; font-weight: 650; }
-                IconButton { x: parent.width - self.width - Theme.s3; icon: Icons.close; tip: @tr("Close"); clicked => { Api.form.password = ""; Api.sheet-open = false; } }
+                IconButton { x: parent.width - self.width - Theme.s3; icon: Icons.close; tip: @tr("Close"); clicked => { Api.dismiss-editor(false); } }
             }
             flick := Flickable {
                 vertical-stretch: 1;
@@ -595,7 +595,7 @@ export component HostSheet inherits Rectangle {
                     alignment: end;
                     if Api.form.id != "" : Button { text: @tr("Remove"); danger: true; quiet: true; clicked => { if (Api.form.is-group) { Api.remove-group(Api.form.id); } else { Api.remove-host(Api.form.id); } } }
                     Rectangle { horizontal-stretch: 1; }
-                    Button { text: @tr("Cancel"); clicked => { Api.form.password = ""; Api.sheet-open = false; } }
+                    Button { text: @tr("Cancel"); clicked => { Api.dismiss-editor(false); } }
                     Button { text: @tr("Save"); primary: true; clicked => { Api.save-form(); } }
                 }
             }

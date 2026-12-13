@@ -1333,9 +1333,7 @@ impl Core {
                     Err(e) => (Some(-1), e.to_string()),
                 };
                 *lock(&live.ssh) = None;
-                if let Some(r) = lock(&live.recorder).as_mut() {
-                    r.flush();
-                }
+                live.flush_recording();
                 let again = code.is_none() && worked && core.wants_reconnect(&live);
                 if live.is_closed() || !again || matches!(source, Source::Program(_)) {
                     live.set_state(State::Ended(why));

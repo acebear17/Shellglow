@@ -986,6 +986,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_forward_copy => |ui, id| ui.forward_copy(&id);
         on_forward_remove => |ui, id| ui.forward_remove(&id);
         on_snippet_search_changed => |ui, _t| ui.refresh_snippets();
+        on_dismiss_editor => |ui, snippet| ui.dismiss_editor(snippet);
         on_snippet_edit => |ui, id| ui.snippet_edit(&id);
         on_snippet_save => |ui| ui.snippet_save();
         on_snippet_run => |ui, id| ui.snippet_run(&id);
@@ -1058,7 +1059,7 @@ fn wire(a: Api<'_>, win: u32) {
             }
             ui.refresh_workspaces()
         };
-        on_restore_last => |ui| ui.workspace_open("previous");
+        on_restore_last => |ui| { if ui.api().get_can_restore() { ui.workspace_open("previous"); } };
         on_pick_setting_group => |ui, i| { ui.api().set_setting_group(i); ui.refresh_settings_anew() };
         on_set_setting => |ui, k, v| ui.set_setting(&k, &v);
         on_palette_search => |ui, t| ui.palette_search(&t);

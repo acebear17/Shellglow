@@ -307,6 +307,7 @@ impl Ui {
             script: s.script.into(),
             package: s.package.into(),
         });
+        self.state.borrow_mut().original_snippet = a.get_snippet_form();
         a.set_snippet_open(true);
     }
     pub fn snippet_save(&self) {
@@ -643,9 +644,7 @@ impl Ui {
             return;
         };
         for s in self.core.sessions() {
-            if let Some(r) = shellglow_core::live::lock(&s.recorder).as_mut() {
-                r.flush();
-            }
+            s.flush_recording();
         }
         // Another log opened meanwhile is the one shown.
         let run = self.begin_run("log");
@@ -903,7 +902,22 @@ impl Ui {
         let Some((kind, _)) = at.and_then(|i| setup::KINDS.get(i)) else { return };
         let running = self.state.borrow().servers.get(kind.name()).cloned();
         let dhcp = *kind == ServerKind::Dhcp;
-        let kept = if dhcp { self.core.dhcp_reservations() } else { Vec::new() };
+        let kept = if dhcp {
+            match self.core.dhcp_reservations() {
+                Ok(list) => {
+                    a.set_reservations_failed(false);
+                    list
+                }
+                Err(_) => {
+                    a.set_reservations_failed(true);
+                    a.set_reservations(model(Vec::new()));
+                    a.set_peers(model(Vec::new()));
+                    return;
+                }
+            }
+        } else {
+            Vec::new()
+        };
         let rows = if dhcp {
             let leases = running.map(|h| h.leases()).unwrap_or_default();
             let row = |l: shellglow_core::servers::LeaseInfo| crate::PeerRow {
@@ -1212,7 +1226,14 @@ impl Ui {
             stratum: f.stratum.into(),
             writes: f.writes,
             list: f.list.into(),
-            reservations: self.core.dhcp_reservations(),
+            reservations: if kind == ServerKind::Dhcp {
+                match self.core.dhcp_reservations() {
+                    Ok(list) => list,
+                    Err(e) => return self.toast_error(&e),
+                }
+            } else {
+                Vec::new()
+            },
             dhcp: setup::WantedRange {
                 server: f.server.into(),
                 first: f.first.into(),
@@ -2577,8 +2598,24 @@ impl Ui {
             })
             .collect()
     }
+    pub(crate) fn visible_settings<'a>(
+        &'a self,
+        category: Option<&'a str>,
+    ) -> impl Iterator<Item = &'static shellglow_policy::Setting> + 'a {
+        Schema::embedded()
+            .settings()
+            .iter()
+            .filter(move |s| s.show && category.is_none_or(|cat| s.category == cat))
+            // Its switch is on the Highlighting page, with its profiles.
+            .filter(|s| s.key != shellglow_core::terminal::highlight::profiles::ON)
+            // Only what means something here (the tray is Windows-only).
+            .filter(|s| s.supports(shellglow_policy::Platform::current()))
+            // A setting that only means something with another one comes and goes with it.
+            .filter(|s| s.needs.as_deref().is_none_or(|k| self.core.settings.get(k).value.is_on()))
+    }
     pub fn refresh_settings(&self) {
         let a = self.api();
+        a.set_setting_target("".into());
         let cats = self.setting_pages();
         let at = a.get_setting_group().max(0) as usize;
         let cat = cats.get(at).cloned().unwrap_or_default();
@@ -2613,19 +2650,7 @@ impl Ui {
             "Assist" => self.assist_rows(),
             _ => Vec::new(),
         };
-        rows.extend(
-            Schema::embedded()
-                .settings()
-                .iter()
-                .filter(|s| s.show && s.category == cat)
-                // Its switch is on the Highlighting page, with its profiles.
-                .filter(|s| s.key != shellglow_core::terminal::highlight::profiles::ON)
-                // Only what means something here (the tray is Windows-only).
-                .filter(|s| s.supports(shellglow_policy::Platform::current()))
-                // A setting that only means something with another one comes and goes with it.
-                .filter(|s| s.needs.as_deref().is_none_or(|k| self.core.settings.get(k).value.is_on()))
-                .map(|s| self.setting_row(s)),
-        );
+        rows.extend(self.visible_settings(Some(&cat)).map(|s| self.setting_row(s)));
         if cat == "Assist" {
             rows.extend(self.assist_host_row());
         }
@@ -3105,6 +3130,10 @@ impl Ui {
         }
         if key.starts_with("ui.") || key.starts_with("branding.") {
             self.dress();
+        }
+        // The inventory caches translated shell labels, group names and history.
+        if key == "ui.language" {
+            self.refresh_hosts();
         }
         if key.starts_with("terminal.") || key == "ui.theme" {
             for s in self.core.sessions() {

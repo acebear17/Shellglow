@@ -293,6 +293,7 @@ impl Ui {
             let mut st = self.state.borrow_mut();
             st.form_shown_group.clone_from(&h.group);
             st.form_x11_chosen = (false, false);
+            st.original_host = f.clone();
             st.form_host = h;
             st.form_turn = st.form_turn.wrapping_add(1);
             st.form_turn

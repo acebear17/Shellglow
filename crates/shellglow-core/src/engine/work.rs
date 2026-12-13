@@ -188,13 +188,13 @@ impl Core {
     }
 
     /// Devices the DHCP server always gives the same address.
-    pub fn dhcp_reservations(&self) -> Vec<crate::servers::Reservation> {
-        self.store.setting(RESERVATIONS).ok().flatten().unwrap_or_default()
+    pub fn dhcp_reservations(&self) -> Result<Vec<crate::servers::Reservation>> {
+        Ok(self.store.checked_setting(RESERVATIONS)?.unwrap_or_default())
     }
     /// Keep a device's address, replacing what was kept for that device or that address.
     pub fn reserve(&self, mac: &str, ip: &str) -> Result<Vec<crate::servers::Reservation>> {
         let new = crate::servers::Reservation::new(mac, ip)?;
-        let mut all = self.dhcp_reservations();
+        let mut all = self.dhcp_reservations()?;
         all.retain(|r| r.mac != new.mac && r.ip != new.ip);
         all.push(new);
         all.sort_by_key(|r| u32::from(r.ip));
@@ -202,7 +202,7 @@ impl Core {
         Ok(all)
     }
     pub fn unreserve(&self, mac: &str) -> Result<Vec<crate::servers::Reservation>> {
-        let mut all = self.dhcp_reservations();
+        let mut all = self.dhcp_reservations()?;
         all.retain(|r| r.mac != mac);
         self.store.set_setting(RESERVATIONS, &all)?;
         Ok(all)
@@ -395,6 +395,9 @@ impl Core {
         if !on {
             if let Some(mut r) = lock(&s.recorder).take() {
                 r.flush();
+                if let Some(kind) = r.failure {
+                    return Err(std::io::Error::from(kind).into());
+                }
             }
             return Ok(());
         }
@@ -402,22 +405,28 @@ impl Core {
         let folder = if own.is_empty() { crate::logs::folder(self.profile()) } else { PathBuf::from(own) };
         let (date, time) = date_time();
         let name = crate::logs::file_name("{date}_{time}_{label}", &s.title(), "", &date, &time);
-        let path = folder.join(format!("{name}_{}.log", crate::model::new_id().get(..8).unwrap_or("")));
+        let log_id = crate::model::new_id();
+        let path = folder.join(format!("{name}_{log_id}.log"));
         // The space for logs counts all of them together; it is kept by make_room_for_logs.
         if !self.make_room_for_logs() {
             return Err(Error::Denied("the space for logs is full".into()));
         }
         let most = None;
-        *lock(&s.recorder) =
-            Some(Recorder::create(&path, self.settings.bool("terminal.log_timestamps"), most)?);
-        self.store.put_log(&LogEntry {
-            id: format!("{}-{}", s.id, self.now()),
+        let recorder = Recorder::create(&path, self.settings.bool("terminal.log_timestamps"), most)?;
+        if let Err(e) = self.store.put_log(&LogEntry {
+            id: log_id,
             host: s.host.clone().unwrap_or_default(),
             label: s.title(),
             started: self.now(),
             path: path.to_string_lossy().into_owned(),
             ..LogEntry::default()
-        })
+        }) {
+            drop(recorder);
+            let _ = std::fs::remove_file(path);
+            return Err(e);
+        }
+        *lock(&s.recorder) = Some(recorder);
+        Ok(())
     }
     pub fn clean_logs(&self) {
         let days = self.settings.int("logs.retention_days");
@@ -435,8 +444,8 @@ impl Core {
         let limit = space << 20;
         let mut busy = Vec::new();
         for s in self.sessions() {
-            if let Some(r) = lock(&s.recorder).as_mut() {
-                r.flush();
+            s.flush_recording();
+            if let Some(r) = lock(&s.recorder).as_ref() {
                 busy.push(r.path().to_path_buf());
             }
         }
@@ -479,9 +488,7 @@ impl Core {
         }
         // Nothing more may go: what records now stops.
         for s in self.sessions() {
-            if let Some(r) = lock(&s.recorder).as_mut() {
-                r.stop();
-            }
+            s.update_recording(Recorder::stop);
         }
         false
     }

@@ -29,6 +29,10 @@ component RailItem inherits Rectangle {
     in property <string> page;
     in property <int> badge;
     property <bool> on: Api.page == page;
+    callback reveal(length, length);
+    changed on => { if (self.on) { self.reveal(self.y, self.height); } }
+    changed y => { if (self.on || f.has-focus) { self.reveal(self.y, self.height); } }
+    changed height => { if (self.on || f.has-focus) { self.reveal(self.y, self.height); } }
     // The rail folds to its icons when the window is too narrow for the words.
     property <bool> wide: Api.rail-open && Api.win-width >= 900px * Theme.scale;
     height: 38px * Theme.scale;
@@ -38,7 +42,7 @@ component RailItem inherits Rectangle {
     accessible-label: text;
     accessible-item-selected: on;
     accessible-action-default => { Api.go(root.page); }
-    f := FocusScope { width: 0px; x: 0; key-pressed(e) => { if (e.text == " " || e.text == "\n") { Api.go(root.page); return accept; } reject } }
+    f := FocusScope { width: 0px; x: 0; changed has-focus => { if (self.has-focus) { root.reveal(root.y, root.height); } } key-pressed(e) => { if (e.text == " " || e.text == "\n") { Api.go(root.page); return accept; } reject } }
     t := TouchArea { clicked => { Api.go(root.page); } }
     property <bool> hot: t.has-hover;
     property <int> shown;
@@ -868,43 +872,67 @@ export component App inherits Window {
                         Image { x: Theme.s1; width: Theme.h1; height: Theme.h1; source: Api.company-logo.width > 0 ? Api.company-logo : Icons.logo; }
                         if rail.wide : Label { x: 42px * Theme.scale; width: parent.width - self.x; text: Api.company != "" ? Api.company : "Shellglow"; font-size: Theme.t-strong + 2px; font-weight: 700; letter-spacing: -0.2px; }
                     }
-                    Flickable {
-                    vertical-stretch: 1;
-                    content-width: self.width;
-                    // The list and the room it scrolls in are one height, so it starts at its top.
-                    content-height: max(mid.preferred-height, self.height);
-                    mid := VerticalLayout {
-                    width: parent.width;
-                    height: parent.height;
-                    spacing: Theme.s-hair;
-                    alignment: start;
-                    RailItem { page: "hosts"; icon: Icons.hosts; text: @tr("Hosts"); }
-                    RailItem { page: "terminal"; icon: Icons.terminal; text: @tr("Terminals"); badge: Api.terminals; }
-                    RailItem { page: "files"; icon: Icons.files; text: @tr("Files"); }
-                    RailItem { page: "forwards"; icon: Icons.forward; text: @tr("Forwarding"); }
-                    RailItem { page: "snippets"; icon: Icons.snippets; text: @tr("Snippets"); }
-                    RailItem { page: "keys"; icon: Icons.key; text: @tr("Keys"); }
-                    RailItem { page: "logs"; icon: Icons.logs; text: @tr("Logs"); }
-                    RailItem { page: "tools"; icon: Icons.tools; text: @tr("Tools"); }
-                    RailItem { page: "servers"; icon: Icons.server; text: @tr("Local servers"); }
-                    if Api.workspaces.length > 0 && rail.wide : Label { height: 30px; text: "   " + @tr("Workspaces"); font-size: Theme.t-small; color: Theme.faint; font-weight: 600; }
-                    if rail.wide : VerticalLayout {
-                        for w in Api.workspaces : Rectangle {
-                            height: Theme.h2;
-                            border-radius: Theme.r1;
-                            background: wt.has-hover || wf.has-focus ? Theme.hover : transparent;
-                            accessible-role: button;
-                            accessible-label: w.title;
-                            accessible-action-default => { Api.workspace-open(w.id); }
-                            wf := FocusScope { width: 0px; x: 0; key-pressed(e) => { if (e.text == " " || e.text == "\n") { Api.workspace-open(w.id); return accept; } if (e.text == Key.Delete) { Api.workspace-remove(w.id); return accept; } reject } }
-                            wt := TouchArea { clicked => { Api.workspace-open(w.id); } }
-                            if wf.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
-                            Icon { x: Theme.s3; source: Icons.grid; tone: Theme.faint; size: 14px * Theme.scale; }
-                            Label { x: 40px * Theme.scale; width: parent.width - self.x - 34px * Theme.scale; text: w.title; color: Theme.soft; }
-                            if wt.has-hover : IconButton { size: 24px * Theme.scale; x: parent.width - self.width - 4px; icon: Icons.close; tip: @tr("Remove"); clicked => { Api.workspace-remove(w.id); } }
+                    Rectangle {
+                        vertical-stretch: 1;
+                        clip: true;
+                        rail-list := Flickable {
+                            width: parent.width;
+                            height: parent.height;
+                            property <length> active-top;
+                            property <length> active-height;
+                            changed height => { self.reveal(self.active-top, self.active-height); }
+                            changed content-height => { self.reveal(self.active-top, self.active-height); }
+                            function reveal(top: length, tall: length) {
+                                self.active-top = top;
+                                self.active-height = tall;
+                                if (top + self.content-y < 0px) { self.content-y = -top; }
+                                else if (top + tall + self.content-y > self.height) { self.content-y = min(0px, self.height - top - tall); }
+                            }
+                            content-width: self.width;
+                            // The list and the room it scrolls in are one height, so it starts at its top.
+                            content-height: max(mid.preferred-height, self.height);
+                            mid := VerticalLayout {
+                                y: 0px;
+                                width: parent.width;
+                                height: rail-list.content-height;
+                                spacing: Theme.s-hair;
+                                alignment: start;
+                                RailItem { page: "hosts"; icon: Icons.hosts; text: @tr("Hosts"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "terminal"; icon: Icons.terminal; text: @tr("Terminals"); badge: Api.terminals; reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "files"; icon: Icons.files; text: @tr("Files"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "forwards"; icon: Icons.forward; text: @tr("Forwarding"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "snippets"; icon: Icons.snippets; text: @tr("Snippets"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "keys"; icon: Icons.key; text: @tr("Keys"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "logs"; icon: Icons.logs; text: @tr("Logs"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "tools"; icon: Icons.tools; text: @tr("Tools"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                RailItem { page: "servers"; icon: Icons.server; text: @tr("Local servers"); reveal(y, h) => { rail-list.reveal(y, h); } }
+                                if Api.workspaces.length > 0 && rail.wide : Label { height: 30px; text: "   " + @tr("Workspaces"); font-size: Theme.t-small; color: Theme.faint; font-weight: 600; }
+                                if rail.wide : VerticalLayout {
+                                    for w in Api.workspaces : Rectangle {
+                                        height: Theme.h2;
+                                        border-radius: Theme.r1;
+                                        background: wt.has-hover || wf.has-focus ? Theme.hover : transparent;
+                                        accessible-role: button;
+                                        accessible-label: w.title;
+                                        accessible-action-default => { Api.workspace-open(w.id); }
+                                        wf := FocusScope { width: 0px; x: 0; changed has-focus => { if (self.has-focus) { rail-list.reveal(parent.absolute-position.y - mid.absolute-position.y, parent.height); } } key-pressed(e) => { if (e.text == " " || e.text == "\n") { Api.workspace-open(w.id); return accept; } if (e.text == Key.Delete) { Api.workspace-remove(w.id); return accept; } reject } }
+                                        wt := TouchArea { clicked => { Api.workspace-open(w.id); } }
+                                        if wf.has-focus : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
+                                        Icon { x: Theme.s3; source: Icons.grid; tone: Theme.faint; size: 14px * Theme.scale; }
+                                        Label { x: 40px * Theme.scale; width: parent.width - self.x - 34px * Theme.scale; text: w.title; color: Theme.soft; }
+                                        if wt.has-hover : IconButton { size: 24px * Theme.scale; x: parent.width - self.width - 4px; icon: Icons.close; tip: @tr("Remove"); clicked => { Api.workspace-remove(w.id); } }
+                                    }
+                                }
+                            }
                         }
-                    }
-                    }
+                        if rail-list.content-height > rail-list.height : Rectangle {
+                            width: Theme.s1;
+                            x: parent.width - self.width;
+                            height: max(Theme.s3, parent.height * (rail-list.height / rail-list.content-height));
+                            y: (parent.height - self.height) * (-rail-list.content-y / (max(Theme.edge, rail-list.content-height - rail-list.height)));
+                            background: Theme.faint;
+                            border-radius: Theme.r1;
+                        }
                     }
                     RailItem { page: "ai"; icon: Icons.ai; text: Api.ai-on ? @tr("AI access: on") : @tr("AI access"); badge: Api.approvals.length; }
                     RailItem { page: "settings"; icon: Icons.settings; text: @tr("Settings"); }
@@ -1323,7 +1351,8 @@ export component App inherits Window {
             border-width: Theme.edge;
             border-color: Theme.line;
             clip: true;
-            if Api.reservations.length == 0 : Label { x: Theme.s3; text: @tr("None yet."); color: Theme.soft; }
+            if Api.reservations-failed : Label { x: Theme.s3; text: @tr("Could not read saved reservations."); color: Theme.bad; }
+            if !Api.reservations-failed && Api.reservations.length == 0 : Label { x: Theme.s3; text: @tr("None yet."); color: Theme.soft; }
             Flickable {
                 content-height: Api.reservations.length * 40px * Theme.scale + 8px;
                 VerticalLayout {
