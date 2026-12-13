@@ -233,6 +233,8 @@ pub struct State {
     pub assist_asking: bool,
     /// A model typed by hand is being tried.
     pub assist_testing: bool,
+    /// The robot button was pressed on, and the AI app is being looked at.
+    pub assist_pressing: bool,
 }
 
 /// The door for assistants on the web, and the tunnel to it, while they are open.

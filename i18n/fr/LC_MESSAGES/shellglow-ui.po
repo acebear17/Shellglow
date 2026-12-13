@@ -1685,6 +1685,38 @@ msgid "AI use was stopped. Turn AI access on again to use AI Assist"
 msgstr "L'utilisation de l'IA a été arrêtée. Réactivez l'accès IA pour utiliser l'Assistant IA"
 
 msgctxt "Words"
+msgid "AI Assist needs an AI app"
+msgstr "L'Assistant IA a besoin d'une application d'IA"
+
+msgctxt "Words"
+msgid "No AI app is chosen for AI Assist yet. The programs on the AI access page, such as Claude Desktop, use Shellglow and can't answer here."
+msgstr "Aucune application d'IA n'est encore choisie pour l'Assistant IA. Les programmes de la page Accès IA, comme Claude Desktop, utilisent Shellglow et ne peuvent pas répondre ici."
+
+msgctxt "Words"
+msgid "Ollama is the AI app chosen, but it isn't running on this computer."
+msgstr "Ollama est l'application d'IA choisie, mais elle ne fonctionne pas sur cet ordinateur."
+
+msgctxt "Words"
+msgid "{} is the AI app chosen, but it wasn't found on this computer."
+msgstr "{} est l'application d'IA choisie, mais elle n'a pas été trouvée sur cet ordinateur."
+
+msgctxt "Words"
+msgid "{0} is the AI app chosen, but it isn't signed in. To sign in, run {1} in a terminal."
+msgstr "{0} est l'application d'IA choisie, mais elle n'est pas identifiée. Pour vous identifier, exécutez {1} dans un terminal."
+
+msgctxt "Words"
+msgid "{} is the AI app chosen, but none of its models is."
+msgstr "{} est l'application d'IA choisie, mais aucun de ses modèles ne l'est."
+
+msgctxt "Words"
+msgid "AI Assist stays off until an app is ready."
+msgstr "L'Assistant IA reste désactivé tant qu'aucune application n'est prête."
+
+msgctxt "Words"
+msgid "Open AI Assist settings"
+msgstr "Ouvrir les réglages de l'Assistant IA"
+
+msgctxt "Words"
 msgid "AI app"
 msgstr "Application d'IA"
 

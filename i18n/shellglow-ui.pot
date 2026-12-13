@@ -2551,6 +2551,38 @@ msgctxt "Words"
 msgid "AI use was stopped. Turn AI access on again to use AI Assist"
 msgstr ""
 
+msgctxt "Words"
+msgid "AI Assist needs an AI app"
+msgstr ""
+
+msgctxt "Words"
+msgid "No AI app is chosen for AI Assist yet. The programs on the AI access page, such as Claude Desktop, use Shellglow and can't answer here."
+msgstr ""
+
+msgctxt "Words"
+msgid "Ollama is the AI app chosen, but it isn't running on this computer."
+msgstr ""
+
+msgctxt "Words"
+msgid "{} is the AI app chosen, but it wasn't found on this computer."
+msgstr ""
+
+msgctxt "Words"
+msgid "{0} is the AI app chosen, but it isn't signed in. To sign in, run {1} in a terminal."
+msgstr ""
+
+msgctxt "Words"
+msgid "{} is the AI app chosen, but none of its models is."
+msgstr ""
+
+msgctxt "Words"
+msgid "AI Assist stays off until an app is ready."
+msgstr ""
+
+msgctxt "Words"
+msgid "Open AI Assist settings"
+msgstr ""
+
 #: ui\api.slint:1225
 msgctxt "Words"
 msgid "AI app"

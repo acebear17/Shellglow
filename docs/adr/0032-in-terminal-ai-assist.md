@@ -2,7 +2,7 @@
 # ADR 0032 — In-terminal AI assist ("Assist")
 
 - **Status:** Accepted (2026-12-08); amended 2026-12-09 (shown as "AI Assist"; the robot button is the
-  per-host opt-in, §6)
+  per-host opt-in, §6) and 2026-12-13 (the robot button checks the AI app before it goes on, §6)
 - **Date:** 2026-12-08
 - **Amends:** ADR 0003 MCP #1 ("no MCP client for now"): see "Reversal of ADR 0003 #1" below.
   Inline suggestions only; chat and text-to-command are not part of it.
@@ -317,9 +317,15 @@ still decides, it is only kept from the place the person actually works. Without
 person), the button turns `ai_assist.enabled` on or off as before. Policy is never stepped round: when policy
 forces Assist off, or the app or model chosen isn't allowed, the button stays unavailable with its reason and a
 press changes nothing (neither the list nor `ai_assist.enabled`). There is no per-host policy key today; one would
-make the button unavailable on those hosts the same way. With no app chosen, nothing changes and Settings › AI
-Assist opens. Every list change is a `Control` line in the AI record (`host_on` / `host_off`, §8), as a tick on the
+make the button unavailable on those hosts the same way. Every list change is a `Control` line in the AI record (`host_on` / `host_off`, §8), as a tick on the
 page is.
+
+**The robot button goes on only with an app that can answer (amended 2026-12-13, owner).** Before it goes on, the
+app chosen is looked at off the UI thread (`detect`, and `models` for an app that lists them); no terminal text is
+sent. With no app chosen, or one that isn't found, is signed out, or lists its models and has none of them chosen,
+nothing changes (neither the list nor `ai_assist.enabled`) and a dialog says what is missing, with the way to
+Settings › AI Assist or Cancel. Another app is never chosen in its place: `ai_assist.provider` stays `none` until
+the person picks one. Programs set up for AI access (MCP) are not Assist apps. Turning off is never held up.
 
 ### 7. Performance budgets stay intact
 - **Typing never waits on the AI.** The UI's key handler checks one local flag ("is an overlay visible and is this

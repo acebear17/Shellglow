@@ -106,10 +106,22 @@ pub enum Pressed {
     On,
     /// Off for the tab's host: the host left the list (or, without a list, Assist turned off).
     Off,
-    /// No AI app is chosen: nothing changed, and Settings › AI Assist should open.
-    NeedsSetup,
+    /// The AI app can't answer: nothing changed, and what is missing.
+    NeedsSetup(Missing),
     /// Policy decides: nothing changed, and why.
     Refused(Why),
+}
+
+/// Why the AI app can't answer yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Missing {
+    /// None is chosen.
+    NoApp,
+    /// The one chosen isn't on this computer, or isn't running.
+    NotFound,
+    SignedOut,
+    /// It has no model of its own choice, and none it has is chosen.
+    NoModel,
 }
 
 /// What turning Assist on did.
