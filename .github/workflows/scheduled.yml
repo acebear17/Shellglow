@@ -4,7 +4,6 @@ name: scheduled
 # last; each week the packages, mutation testing and a look at the dependencies. docs/dev/ci.md says how to read it.
 # By hand: Actions > scheduled > Run workflow.
 on:
-  push: { branches: [ci/quality-enforcement] } # TRIAL
   schedule:
     - cron: "23 2 * * *"
     - cron: "41 3 * * 6"
@@ -39,7 +38,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           SCHEDULE: ${{ github.event.schedule }}
-          SUITE: full # TRIAL
+          SUITE: ${{ inputs.suite }}
         run: |
           nightly=false weekly=false
           case "$SUITE" in
@@ -90,7 +89,7 @@ jobs:
     timeout-minutes: 350
     defaults: { run: { shell: bash } }
     env:
-      ROUNDS: ${{ inputs.rounds || 1 }}
+      ROUNDS: ${{ inputs.rounds || 5 }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { persist-credentials: false }
