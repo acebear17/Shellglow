@@ -4,10 +4,41 @@
 #![allow(clippy::unwrap_used)]
 
 use shellglow_policy::Schema;
+use std::collections::BTreeSet;
 use std::path::Path;
 
 /// What the description of a setting nothing reads yet has to say.
 const RESERVED: &str = "Reserved: it has no effect yet.";
+
+/// The programs people get. What only other crates read has no effect for them.
+const SHIPPED: [&str; 2] = ["shellglow-ui", "shellglow-mcp"];
+
+/// The crates of this workspace that end up in those programs.
+fn shipped(crates: &Path) -> BTreeSet<String> {
+    let mut found = BTreeSet::new();
+    let mut open: Vec<String> = SHIPPED.map(String::from).into();
+    while let Some(name) = open.pop() {
+        if !found.insert(name.clone()) {
+            continue;
+        }
+        let manifest = std::fs::read_to_string(crates.join(&name).join("Cargo.toml")).unwrap();
+        let mut section = "";
+        for line in manifest.lines().map(str::trim) {
+            if line.starts_with('[') {
+                section = line;
+            } else if section.ends_with("dependencies]")
+                && !section.contains("dev-")
+                && !section.contains("build-")
+            {
+                let key = line.split(['.', '=', ' ']).next().unwrap_or("");
+                if key.starts_with("shellglow-") {
+                    open.push(key.into());
+                }
+            }
+        }
+    }
+    found
+}
 
 /// The program's own code, without its tests.
 fn code(folder: &Path, out: &mut String) {
@@ -38,18 +69,18 @@ fn without_tests(text: &str) -> &str {
 #[test]
 fn every_setting_is_read_somewhere_or_says_it_is_reserved() {
     let mut all = String::new();
-    for krate in std::fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap()).unwrap() {
-        let src = krate.unwrap().path().join("src");
-        if src.is_dir() {
-            code(&src, &mut all);
-        }
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
+    let shipped = shipped(crates);
+    assert!(shipped.contains("shellglow-core"), "{shipped:?}");
+    for name in &shipped {
+        code(&crates.join(name).join("src"), &mut all);
     }
     let mut wrong = Vec::new();
     for s in Schema::embedded().settings() {
         let read = all.contains(&format!("\"{}\"", s.key));
         let reserved = s.description.ends_with(RESERVED);
         if !read && !reserved {
-            wrong.push(format!("{}: nothing reads it, and its description doesn't say so", s.key));
+            wrong.push(format!("{}: nothing in the app reads it, and its description doesn't say so", s.key));
         }
         if read && reserved {
             wrong.push(format!("{}: it is read now, so it isn't reserved", s.key));
