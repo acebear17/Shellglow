@@ -505,6 +505,10 @@ msgid "Sessions that are still running will end."
 msgstr "Les sessions encore en cours seront fermées."
 
 msgctxt "Words"
+msgid "An installer needs Shellglow closed. Sessions, transfers and servers that are still running will end, and what you haven't saved is lost."
+msgstr "Un programme d'installation a besoin que Shellglow soit fermé. Les sessions, transferts et serveurs encore en cours seront arrêtés, et ce que vous n'avez pas enregistré sera perdu."
+
+msgctxt "Words"
 msgid "Warning: {}"
 msgstr "Avertissement : {}"
 

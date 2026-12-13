@@ -3,7 +3,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-12
-- **Relates to:** ADR 0014 (tray), ADR 0018 (AI pipe's access list), ADR 0019 (updates), ADR 0021 R9 (unsafe code), ADR 0034 (Windows setup)
+- **Relates to:** ADR 0014 (tray), ADR 0018 (AI pipe's access list), ADR 0019 (updates), ADR 0021 R9 (unsafe code), ADR 0034 (Windows installers)
 
 ## Context
 
@@ -40,7 +40,7 @@ The second start says why in the person's language, on standard error and as a n
 
 ### D5 — After an update
 
-A request from another version makes the running one say that Shellglow was updated and has to be closed and opened again. The setup of ADR 0034 asks the same when it finishes, and never opens a second one.
+A request from another version makes the running one say that Shellglow was updated and has to be closed and opened again. A Windows installer run by hand asks before it replaces anything instead: it closes the running one and has Windows open it again, or leaves it open until Windows restarts (ADR 0034).
 
 ## Why
 

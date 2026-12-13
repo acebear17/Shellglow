@@ -3861,6 +3861,30 @@ fn a_short_or_mistyped_master_password_is_asked_again_saying_why() {
 }
 
 #[test]
+fn an_installer_closes_shellglow_only_when_nothing_would_be_lost() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    assert!(ui.setup_may_close());
+    assert!(!a.get_prompt_open());
+    a.set_sheet_open(true);
+    assert!(!ui.setup_may_close());
+    assert_eq!(a.get_prompt_title(), "Close Shellglow?");
+    assert!(
+        a.get_prompt_note().starts_with("An installer needs Shellglow closed."),
+        "{}",
+        a.get_prompt_note()
+    );
+    // It tries again: still one question.
+    assert!(!ui.setup_may_close());
+    answer(ui, "", false);
+    assert!(!a.get_prompt_open(), "asked once");
+    a.set_sheet_open(false);
+    a.set_lock_busy(true);
+    assert!(!ui.setup_may_close(), "the vault is being written");
+}
+
+#[test]
 fn settings_only_show_what_this_system_has() {
     let w = world();
     let ui = &w.ui;

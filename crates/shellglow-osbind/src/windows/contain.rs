@@ -452,7 +452,13 @@ mod tests {
         pipes.stdout.read_to_string(&mut said).unwrap();
         let none = outside.iter().map(|(what, _)| (*what, false)).collect::<Vec<_>>();
         assert!(said.contains(&format!("tried {none:?}")), "{said}");
-        assert!(said.contains(r#"environment ["LOCALAPPDATA", "SystemRoot", "TEMP", "TMP"]"#), "{said}");
+        // Windows on ARM gives every program its processor's kind, whatever environment it is started with.
+        let environment = if cfg!(target_arch = "aarch64") {
+            r#"environment ["LOCALAPPDATA", "PROCESSOR_ARCHITECTURE", "SystemRoot", "TEMP", "TMP"]"#
+        } else {
+            r#"environment ["LOCALAPPDATA", "SystemRoot", "TEMP", "TMP"]"#
+        };
+        assert!(said.contains(environment), "{said}");
         let _ = std::fs::remove_dir_all(&dir);
         let end = Instant::now() + Duration::from_secs(10);
         while !program.ended() {

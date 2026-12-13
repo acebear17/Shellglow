@@ -49,6 +49,8 @@ workspace = true
 [target."cfg(windows)".dependencies]
 tray-icon.workspace = true
 winreg.workspace = true
+# An installer closes Shellglow and Windows opens it again (ADR 0034).
+shellglow-osbind.workspace = true
 
 [package.metadata.deb]
 name = "shellglow"

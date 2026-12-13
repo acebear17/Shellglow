@@ -39,6 +39,10 @@ Se ainda houver sessões ligadas, o Shellglow não as fecha sem perguntar. Prop�
 
 Se a instalação falhar, fica com a versão que tinha.
 
+#### Instalar com o Shellglow aberto
+
+Se executar um instalador do Windows (MSI) com o Shellglow aberto, ele pergunta se deve fechar o Shellglow e voltar a abri-lo depois. Se ainda houver sessões, transferências ou servidores em curso, o Shellglow pergunta-lhe antes de se fechar. Se o deixar aberto, o Windows pode precisar de reiniciar para terminar.
+
 @index: instalar atualização; Transferir; Ignorar esta versão; Lembrar mais tarde; Fechar sessões e instalar; Agora não
 
 ## Atualizações geridas pela sua organização {#updates-managed}
