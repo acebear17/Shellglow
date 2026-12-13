@@ -989,6 +989,10 @@ msgid "Shellglow closed unexpectedly last time. A report was saved."
 msgstr "O Shellglow fechou inesperadamente da última vez. Foi guardado um relatório."
 
 msgctxt "Words"
+msgid "Shellglow was updated, but this window is still the earlier version. Close Shellglow and open it again to finish."
+msgstr "O Shellglow foi atualizado, mas esta janela ainda é a versão anterior. Feche o Shellglow e abra-o novamente para concluir."
+
+msgctxt "Words"
 msgid "Open folder"
 msgstr "Abrir pasta"
 
@@ -7287,6 +7291,26 @@ msgstr "o ficheiro do token pertence a outra pessoa neste computador"
 msgctxt "PlainWords"
 msgid "the token file couldn't be made private"
 msgstr "não foi possível tornar privado o ficheiro do token"
+
+msgctxt "PlainWords"
+msgid "Shellglow is already open with another data folder. Close it first."
+msgstr "O Shellglow já está aberto com outra pasta de dados. Feche-o primeiro."
+
+msgctxt "PlainWords"
+msgid "Shellglow is already open in another sign-in session of this account. Close it there first."
+msgstr "O Shellglow já está aberto noutra sessão iniciada com esta conta. Feche-o lá primeiro."
+
+msgctxt "PlainWords"
+msgid "Shellglow is already open as administrator. Use that window, or close it first."
+msgstr "O Shellglow já está aberto como administrador. Use essa janela ou feche-a primeiro."
+
+msgctxt "PlainWords"
+msgid "Shellglow is already open in another version, which doesn't know this request. Close it first."
+msgstr "O Shellglow já está aberto noutra versão, que não conhece este pedido. Feche-o primeiro."
+
+msgctxt "PlainWords"
+msgid "Shellglow is already open but doesn't answer. Wait a moment and try again."
+msgstr "O Shellglow já está aberto, mas não responde. Aguarde um momento e tente novamente."
 
 #: ui/plain-words.slint:96
 msgctxt "PlainWords"

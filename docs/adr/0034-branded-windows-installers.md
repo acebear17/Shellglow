@@ -30,7 +30,8 @@ which accepts only MSIs, would have been lost.
    MSI for everyone says instead that it doesn't look for updates (ADR 0004 M6). The page informs; it changes no
    setting. It is kept in step with `docs/privacy/data-flows.md`.
 6. **The last page** offers to start Shellglow. It doesn't when setup itself runs as an administrator, because
-   Shellglow would start with those rights too.
+   Shellglow would start with those rights too. It starts through Explorer, as from the Start menu: Windows can't open
+   a program again after a later install (item 8) when an installer started it.
 7. **Silent installs and updates show no pages.** `/quiet`, Group Policy, Intune and winget work as before, and the
    updater's `/passive` (ADR 0019) shows only progress.
 8. **Shellglow open during an install.** Windows Installer finds it (Windows' Restart Manager) and asks, before it
@@ -50,10 +51,11 @@ which accepts only MSIs, would have been lost.
    An MSI has one language; for now that is English.
 11. **One build-time dependency:** WiX's UI extension, with its standard pages. `build.ps1` pins it to the version of
     WiX in use and checks its SHA-256. It has WiX's own licence (MS-RL), and nothing is added to the app.
-12. **Checks.** `check.ps1`, in the release workflow, opens the per-user MSI and goes through every page, installs, and
-    checks that the last page starts Shellglow. It then installs over the open Shellglow, which has to close and open
-    again. It goes through the pages of the MSI for everyone up to the install.
-    The silent checks stay. Tests of `shellglow-osbind` close, refuse and reopen a program through the Restart Manager.
+12. **Checks.** `check.ps1`, in the release workflow, opens the per-user MSI, goes through every page and installs. It
+    then installs over an open Shellglow, which has to close and open again. It goes through the pages of the MSI for
+    everyone up to the install. The silent checks stay. GitHub's machines run as an administrator, so there the last
+    page must not start Shellglow; that it does for everyone else is tried by hand. Tests of `shellglow-osbind` close,
+    refuse and reopen a program through the Restart Manager.
 
 ## Why
 It tells people what they need to know before anything is installed, and leaves the risky part to Windows Installer.

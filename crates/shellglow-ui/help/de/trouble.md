@@ -170,6 +170,21 @@ Ohne Tresor funktioniert Shellglow weiterhin, aber eingegebene Passwörter werde
 
 @index: Linux; Schlüsselbund; Secret Service; GNOME Keyring; KWallet; KeePassXC; systemd-creds; Tresor kann nicht geprüft werden
 
+## Nur ein Shellglow gleichzeitig {#trouble-one}
+
+Für jedes Konto läuft ein Shellglow. Wenn Sie es noch einmal starten, kommt das offene Fenster nach vorn, auch aus dem Infobereich. Was Sie öffnen wollten, etwa ein Host, ein Skript oder ein Ordner, öffnet sich in diesem Fenster; solange es gesperrt ist, wartet es, bis Sie entsperren.
+
+Manchmal geht das nicht, und Shellglow sagt, warum:
+
+- **Shellglow ist bereits mit einem anderen Datenordner geöffnet.** Sie haben es mit einem anderen **--profile** gestartet. Schließen Sie zuerst das offene.
+- **Shellglow ist bereits in einer anderen Anmeldesitzung dieses Kontos geöffnet.** Es ist auf einem anderen Desktop offen, zum Beispiel über Remotedesktop. Schließen Sie es dort.
+- **Shellglow ist bereits als Administrator geöffnet.** Programme ohne diese Rechte können ihm nichts schicken. Verwenden Sie sein Fenster, oder schließen Sie es und starten Sie es normal.
+- **Shellglow ist bereits geöffnet, antwortet aber nicht.** Vielleicht wird es gerade noch beendet. Warten Sie einen Moment; bleibt es dabei, beenden Sie Shellglow im Task-Manager des Systems.
+
+Wenn eine Meldung sagt: **Shellglow wurde aktualisiert, aber dieses Fenster ist noch die frühere Version**, schließen Sie Shellglow und öffnen Sie es erneut.
+
+@index: ein Fenster; zweites Fenster; bereits geöffnet; läuft bereits; zweimal starten; einzelne Instanz
+
 ## Wo Shellglow Ihre Daten aufbewahrt {#trouble-data}
 
 Shellglow bewahrt alles auf diesem Computer auf, in seinem Datenordner (auch Profil genannt):

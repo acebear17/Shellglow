@@ -41,6 +41,7 @@ mod vault;
 use shellglow_core::access::SystemClock;
 use shellglow_core::cli::{Action, Cli, HELP};
 use shellglow_core::engine::{Core, Event, Parts, default_profile};
+use shellglow_core::instance::{self, Only, Start};
 use shellglow_core::secrets::MemoryKeychain;
 use shellglow_core::store::Store;
 use shellglow_core::words;
@@ -103,7 +104,8 @@ fn main() {
     }
     // Until the settings are read, what is printed is in the system's language.
     words::use_system_language();
-    let cli = match Cli::parse(std::env::args().skip(1)) {
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    let cli = match Cli::parse(args.clone()) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("{}\n\n{}", words::error(&e), words::say(HELP));
@@ -115,11 +117,42 @@ fn main() {
         Action::Version => return println!("Shellglow {}", env!("CARGO_PKG_VERSION")),
         _ => {}
     }
-    if let Err(e) = run(&cli, started) {
+    // One for each account (ADR 0057), before anything of the profile is touched. Held until the very end, when
+    // nothing of this one is at work in the profile any more.
+    let only = match only_one(&cli, &args) {
+        Ok(only) => only,
+        Err(code) => std::process::exit(code),
+    };
+    if let Err(e) = run(&cli, started, only.as_ref()) {
         let why = e.downcast_ref().map_or_else(|| e.to_string(), words::error);
         eprintln!("{}", words::fill("Shellglow could not start: {}", &[&why]));
         std::process::exit(1);
     }
+}
+
+/// Whether this is a build the CI performance job compiles, which measures several at once. Decided as it is
+/// compiled, so nothing turns the rule off in a Shellglow that is shipped.
+const MEASURED: bool = option_env!("SHELLGLOW_MEASURED_BUILD").is_some();
+
+/// Become the one Shellglow of this account, or leave what was asked for with it and say how to end: `Err` holds
+/// the exit code. A picture or a measurement shows no window to anyone, so those run beside it.
+fn only_one(cli: &Cli, args: &[String]) -> Result<Option<Only>, i32> {
+    if cli.screenshot.is_some() || cli.startup_probe || MEASURED {
+        return Ok(None);
+    }
+    // Where the account's folder can't be found no lock can be made: it runs, as a person must reach their servers.
+    let Ok(place) = instance::Place::of_account() else { return Ok(None) };
+    let why = match instance::start(&place, cli, args, instance::PATIENCE) {
+        Ok(Start::Only(only)) => return Ok(Some(only)),
+        Ok(Start::Unguarded) => return Ok(None),
+        Ok(Start::HandedOver) => return Err(0),
+        Ok(Start::Refused(why)) => why.say(),
+        Err(e) => words::error(&e),
+    };
+    eprintln!("{why}");
+    // Started from a menu there is nowhere to read that.
+    notice::last(&why);
+    Err(1)
 }
 
 type Fail = Box<dyn std::error::Error>;
@@ -134,7 +167,7 @@ fn renderer() -> &'static str {
     }
 }
 
-fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
+fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
     let picture = cli.screenshot.is_some() || cli.startup_probe;
     // A picture is taken without getting in anyone's way: no focus, behind other windows.
     let selector = slint::BackendSelector::new();
@@ -320,6 +353,14 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
     }
     // A vault that is there is checked first; what was asked for waits until the person is in.
     ui.start_vault(cli.action.clone());
+    // Other starts leave what they were asked for here from now on (ADR 0057).
+    let listening = only.and_then(|only| {
+        let tell = Arc::new(|handed| {
+            let _ = slint::invoke_from_event_loop(move || with_ui(|ui| ui.handed(handed)));
+        });
+        // Without it another start says that this one doesn't answer; it still never runs beside it.
+        only.listen(core.profile(), tell).ok()
+    });
     // What a crash left open in the firewall closes now (ADR 0024).
     ui.clean_firewall();
     // Assist's AI apps: only on a real run, never for pictures or tests. Nothing is started until it is used.
@@ -344,6 +385,8 @@ fn run(cli: &Cli, started: Instant) -> Result<(), Fail> {
     }
     // A window kept in the tray is hidden, and the program goes on: only Quit ends it.
     slint::run_event_loop_until_quit()?;
+    // Nothing is taken on any more: a start from now on waits for this one to end, then opens.
+    drop(listening);
     // A highlighting rule typed in the last moment.
     ui.highlight_keep();
     ui.remember_open();

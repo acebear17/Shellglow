@@ -178,7 +178,7 @@ impl Ui {
             crate::start_action(self, &action);
             return;
         }
-        *self.waiting.borrow_mut() = Some(action);
+        self.waiting.borrow_mut().push(action);
         self.check_again();
     }
 
@@ -264,8 +264,8 @@ impl Ui {
         self.restoring.borrow_mut().take();
         self.cover(false);
         self.lock_screen(self.lock_mode(), false, "");
-        let waiting = self.waiting.borrow_mut().take();
-        if let Some(action) = waiting {
+        let waiting = std::mem::take(&mut *self.waiting.borrow_mut());
+        for action in waiting {
             crate::start_action(self, &action);
         }
         self.show_question();

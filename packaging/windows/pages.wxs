@@ -11,7 +11,9 @@
     <!-- Uninstall, in Windows Settings, removes straight away: there are no parts to choose from. -->
     <Property Id="ARPNOMODIFY" Value="1" />
     <Property Id="STARTSHELLGLOW" Value="1" />
-    <CustomAction Id="StartShellglow" FileRef="App" ExeCommand="" Return="asyncNoWait" />
+    <!-- Through Explorer, as from the Start menu. Started by the installer itself, Windows couldn't open it again after a
+         later install (Restart Manager, error 352). -->
+    <CustomAction Id="StartShellglow" Directory="INSTALLFOLDER" ExeCommand="&quot;[WindowsFolder]explorer.exe&quot; &quot;[#App]&quot;" Return="asyncNoWait" />
     <UI Id="ShellglowPages">
       <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" />
       <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI Semibold" Size="14" />

@@ -15,7 +15,9 @@
 //!   program started in a session of its own (ADR 0015); [`effective_uid`]: the user this process runs as, to check a socket's other end (ADR 0031);
 //!   [`rename_no_replace`]: another name for a file or folder only while nothing has that name.
 //! - On Windows, [`PipeAccess`]: makes the AI pipe with an access list that lets in this account only (ADR 0018);
-//!   [`pipe_server_is_mine`]: whether a pipe opened was made by a program of this account (ADR 0031).
+//!   [`pipe_server_is_mine`]: whether a pipe opened was made by a program of this account (ADR 0031);
+//!   [`pipe_server_shares_my_session`] and [`let_pipe_server_come_forward`]: for a second start, which hands over
+//!   to the Shellglow already running (ADR 0057).
 //! - On Windows, [`on_setup`] and [`reopen_after_setup`]: an installer closes Shellglow when nothing would be lost, and
 //!   Windows opens it again (ADR 0034).
 //! - [`ContainedProgram`] on Windows and [`contained_start`] on Linux: the process a script runs in, shut in by
@@ -52,6 +54,8 @@ pub use windows::contain::{ContainedPipes, ContainedProgram};
 #[cfg(windows)]
 pub use windows::job::{ProgramGroup, START_PAUSED};
 #[cfg(windows)]
-pub use windows::pipe_acl::{PipeAccess, pipe_server_is_mine};
+pub use windows::pipe_acl::{
+    PipeAccess, let_pipe_server_come_forward, pipe_server_is_mine, pipe_server_shares_my_session,
+};
 #[cfg(windows)]
 pub use windows::setup::{on_setup, reopen_after_setup};
