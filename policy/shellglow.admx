@@ -217,6 +217,13 @@
         <decimal id="terminal_scrollback_lines_value" valueName="terminal.scrollback_lines" required="true" minValue="0" maxValue="1000000" />
       </elements>
     </policy>
+    <policy name="terminal_scrollback_memory_mb" class="Both" displayName="$(string.terminal_scrollback_memory_mb)" explainText="$(string.terminal_scrollback_memory_mb_help)" presentation="$(presentation.terminal_scrollback_memory_mb)" key="SOFTWARE\Policies\Shellglow">
+      <parentCategory ref="Cat_Terminal" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="terminal_scrollback_memory_mb_value" valueName="terminal.scrollback_memory_mb" required="true" minValue="128" maxValue="65536" />
+      </elements>
+    </policy>
     <policy name="terminal_cursor_shape" class="Both" displayName="$(string.terminal_cursor_shape)" explainText="$(string.terminal_cursor_shape_help)" presentation="$(presentation.terminal_cursor_shape)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_Terminal" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -1838,6 +1845,13 @@
       <supportedOn ref="SUPPORTED_Shellglow" />
       <elements>
         <decimal id="terminal_scrollback_lines_recommended_value" valueName="terminal.scrollback_lines" required="true" minValue="0" maxValue="1000000" />
+      </elements>
+    </policy>
+    <policy name="terminal_scrollback_memory_mb_recommended" class="Both" displayName="$(string.terminal_scrollback_memory_mb_recommended)" explainText="$(string.terminal_scrollback_memory_mb_recommended_help)" presentation="$(presentation.terminal_scrollback_memory_mb_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
+      <parentCategory ref="Cat_Terminal_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <elements>
+        <decimal id="terminal_scrollback_memory_mb_recommended_value" valueName="terminal.scrollback_memory_mb" required="true" minValue="128" maxValue="65536" />
       </elements>
     </policy>
     <policy name="terminal_cursor_shape_recommended" class="Both" displayName="$(string.terminal_cursor_shape_recommended)" explainText="$(string.terminal_cursor_shape_recommended_help)" presentation="$(presentation.terminal_cursor_shape_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">

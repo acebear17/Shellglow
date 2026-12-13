@@ -80,6 +80,14 @@ Example: 100000
 
 When set, users cannot change it.</string>
       <string id="terminal_scrollback_lines">Scrollback lines</string>
+      <string id="terminal_scrollback_memory_mb_help">How much memory the scrollback of all terminals together may take, in MB. Near it, older lines are kept in a compact form. Only when that isn&apos;t enough are the oldest lines let go.
+
+Default: 1024
+Allowed: 128 to 65536
+Example: 1024
+
+When set, users cannot change it.</string>
+      <string id="terminal_scrollback_memory_mb">Scrollback memory</string>
       <string id="terminal_cursor_shape_help">Shape of the terminal cursor.
 
 Default: block
@@ -1907,6 +1915,14 @@ Example: 100000
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="terminal_scrollback_lines_recommended">Scrollback lines</string>
+      <string id="terminal_scrollback_memory_mb_recommended_help">How much memory the scrollback of all terminals together may take, in MB. Near it, older lines are kept in a compact form. Only when that isn&apos;t enough are the oldest lines let go.
+
+Default: 1024
+Allowed: 128 to 65536
+Example: 1024
+
+When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+      <string id="terminal_scrollback_memory_mb_recommended">Scrollback memory</string>
       <string id="terminal_cursor_shape_recommended_help">Shape of the terminal cursor.
 
 Default: block
@@ -3482,6 +3498,9 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="terminal_scrollback_lines">
         <decimalTextBox refId="terminal_scrollback_lines_value" defaultValue="100000">Scrollback lines:</decimalTextBox>
       </presentation>
+      <presentation id="terminal_scrollback_memory_mb">
+        <decimalTextBox refId="terminal_scrollback_memory_mb_value" defaultValue="1024">Scrollback memory:</decimalTextBox>
+      </presentation>
       <presentation id="terminal_cursor_shape">
         <dropdownList refId="terminal_cursor_shape_value" noSort="true" defaultItem="0">Cursor shape:</dropdownList>
       </presentation>
@@ -4014,6 +4033,9 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       </presentation>
       <presentation id="terminal_scrollback_lines_recommended">
         <decimalTextBox refId="terminal_scrollback_lines_recommended_value" defaultValue="100000">Scrollback lines:</decimalTextBox>
+      </presentation>
+      <presentation id="terminal_scrollback_memory_mb_recommended">
+        <decimalTextBox refId="terminal_scrollback_memory_mb_recommended_value" defaultValue="1024">Scrollback memory:</decimalTextBox>
       </presentation>
       <presentation id="terminal_cursor_shape_recommended">
         <dropdownList refId="terminal_cursor_shape_recommended_value" noSort="true" defaultItem="0">Cursor shape:</dropdownList>

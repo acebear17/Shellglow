@@ -156,6 +156,24 @@ component Pane inherits Rectangle {
             pointer-event(e) => { if (e.kind == PointerEventKind.down) { Api.scroll-to(root.data.id, 1 - (self.mouse-y - bar.thumb-h / 2) / max(1px, bar.height - bar.thumb-h)); } }
         }
     }
+    // At the oldest line that is left, when older ones are gone to stay within the memory for scrollback. At the
+    // bottom, over lines that scrolling down shows: those at the top could not be reached under it.
+    if data.cut : Rectangle {
+        x: (root.width - self.width) / 2;
+        y: root.height - self.height - (root.data.state == 1 ? 22px : 84px * Theme.scale);
+        width: min(root.width - 40px, gone.preferred-width);
+        height: gone.preferred-height;
+        border-radius: Theme.r2;
+        background: Theme.raised;
+        border-width: Theme.edge;
+        border-color: Theme.line;
+        gone := HorizontalLayout {
+            padding: Theme.s2;
+            padding-left: Theme.s3;
+            padding-right: Theme.s3;
+            Label { text: @tr("Older lines were let go to save memory"); overflow: elide; }
+        }
+    }
     // "Back to now" lives in the bar above, so it never hides a line of output. Once back at the newest
     // output, the keyboard comes back here from that button.
     property <bool> back: data.offset > 0;

@@ -1,21 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The terminal: escape sequences in, a grid of cells and painted rows out.
 
+mod archive;
 pub mod fonts;
 pub mod highlight;
 pub mod input;
 pub mod paste;
 pub mod render;
+mod select;
 pub mod theme;
 
 use alacritty_terminal::event::{Event as AEvent, EventListener, WindowSize};
-use alacritty_terminal::grid::{Dimensions, Scroll};
-use alacritty_terminal::index::{Column, Line, Point, Side};
-use alacritty_terminal::selection::{Selection, SelectionType};
-use alacritty_terminal::term::cell::Flags;
+use alacritty_terminal::grid::{Dimensions, Row, Scroll};
+use alacritty_terminal::index::{Column, Line, Point};
+use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::search::RegexSearch;
 use alacritty_terminal::term::{Config, Osc52, Term, TermDamage, TermMode};
 use alacritty_terminal::vte::ansi::{CursorShape, CursorStyle, Processor};
+use archive::{Archive, Packer};
 use std::sync::{Arc, Mutex};
 
 /// Something the program in the terminal asked for.
@@ -171,9 +173,10 @@ struct Osc {
     kept_last: bool,
     over: bool,
     titles: usize,
-    /// A shell mark (OSC 133 A, B, C or D) the OSC just finished carried.
+    /// What the sequence just finished was, when the place it ended at counts: a shell mark (OSC 133 A, B, C or
+    /// D), `J` for clearing the scrollback (CSI 3 J), `c` for a full reset (ESC c).
     new_mark: Option<u8>,
-    /// Shell marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
+    /// Those marks in the bytes given back, each with where in them it ended, so the cursor can be read there.
     marks: Vec<(usize, u8)>,
 }
 
@@ -269,6 +272,7 @@ impl Osc {
                 b'c' => {
                     // A full reset forgets the saved titles too.
                     self.titles = 0;
+                    self.new_mark = Some(b'c');
                     self.stage = Stage::Ground;
                 }
                 0x20..=0x2f => self.stage = Stage::EscapeIntermediate,
@@ -330,6 +334,8 @@ impl Osc {
                     self.titles += 1;
                 } else if b == b't' && plain && first == 23 {
                     self.titles = self.titles.saturating_sub(1);
+                } else if b == b'J' && plain && first == 3 {
+                    self.new_mark = Some(b'J');
                 }
                 return Pass::Keep;
             }
@@ -473,6 +479,42 @@ pub struct Terminal {
     pub unseen: bool,
     /// Where the shell last said it is (OSC 133).
     mark: ShellMark,
+    /// The oldest lines, kept compactly, in front of the grid's history (ADR 0059).
+    archive: Archive,
+    /// How far the view is scrolled back beyond the grid's history.
+    back: usize,
+    /// What is selected, as it was marked.
+    pick: Option<select::Pick>,
+    /// Lines of the grid's history, also while a full-screen program hides them.
+    grid_history: usize,
+    was_alt: bool,
+    /// A held-back update holds a clearing of the scrollback (`J`) or a reset (`c`).
+    wipe: Option<u8>,
+    let_go: bool,
+}
+
+/// Lines of the newest output that stay in the grid while there is anything else to compact.
+pub const FRESH: usize = 5_000;
+/// Rows in a block, about: whole lines up to at least this many.
+const BLOCK: usize = 1_000;
+/// A line that takes more rows than this is cut, so that one step stays short.
+const LONGEST: usize = 4_000;
+/// Rows `alacritty_terminal` may keep ready beyond those in use.
+const SPARE: usize = 1_000;
+
+/// One row, wherever it is kept.
+enum Seen<'a> {
+    Grid(&'a Row<Cell>),
+    Archive(Arc<Row<Cell>>),
+}
+impl std::ops::Deref for Seen<'_> {
+    type Target = Row<Cell>;
+    fn deref(&self) -> &Row<Cell> {
+        match self {
+            Seen::Grid(r) => r,
+            Seen::Archive(r) => r,
+        }
+    }
 }
 
 impl Terminal {
@@ -495,6 +537,13 @@ impl Terminal {
             theme: theme::default_theme(),
             unseen: false,
             mark: ShellMark::None,
+            archive: Archive::new(size.cols),
+            back: 0,
+            pick: None,
+            grid_history: 0,
+            was_alt: false,
+            wipe: None,
+            let_go: false,
         }
     }
 
@@ -530,6 +579,7 @@ impl Terminal {
     pub fn set_options(&mut self, options: TermOptions) {
         self.term.set_options(Self::config(&options));
         self.options = options;
+        self.settle();
         self.force_full = true;
     }
 
@@ -547,6 +597,10 @@ impl Terminal {
             let at = at.clamp(from, bytes.len());
             self.parser.advance(&mut self.term, bytes.get(from..at).unwrap_or_default());
             from = at;
+            if matches!(m, b'J' | b'c') {
+                self.wiped(m);
+                continue;
+            }
             self.mark = match m {
                 b'A' => ShellMark::Prompt,
                 b'B' => ShellMark::Input { prompt: self.text_before_cursor() },
@@ -555,7 +609,163 @@ impl Terminal {
             };
         }
         self.parser.advance(&mut self.term, bytes.get(from..).unwrap_or_default());
+        self.settle();
         self.unseen = true;
+    }
+
+    fn holding(&self) -> bool {
+        self.parser.sync_timeout().sync_timeout().is_some()
+    }
+    /// The program cleared the scrollback or reset the terminal: that goes for the archive too.
+    fn wiped(&mut self, how: u8) {
+        if self.holding() {
+            // Not carried out yet.
+            self.wipe = if self.wipe == Some(b'c') { self.wipe } else { Some(how) };
+        } else if how == b'c' || !self.alt_screen() {
+            self.forget_archive();
+        }
+    }
+    fn forget_archive(&mut self) {
+        self.archive = Archive::new(self.size.cols);
+        self.back = 0;
+        self.let_go = false;
+        if self.pick.as_ref().is_some_and(|p| p.far) {
+            self.pick = None;
+        }
+        self.force_full = true;
+    }
+    /// Bring what is kept beside the grid in line with it, after anything that may have changed it.
+    fn settle(&mut self) {
+        let alt = self.alt_screen();
+        if let Some(how) = self.wipe.filter(|_| !self.holding()) {
+            self.wipe = None;
+            // A full-screen program has no scrollback to clear.
+            if how == b'c' || !(alt && self.was_alt) {
+                self.forget_archive();
+            }
+        }
+        if alt != self.was_alt {
+            self.was_alt = alt;
+            self.pick = None;
+        }
+        if alt {
+            return;
+        }
+        self.grid_history = self.term.grid().history_size();
+        if self.archive.is_empty() && self.back == 0 {
+            return;
+        }
+        self.archive.trim(self.options.scrollback.saturating_sub(self.grid_history));
+        if self.term.grid().display_offset() < self.grid_history {
+            self.back = 0;
+        }
+        self.back = self.back.min(self.kept());
+        if self.archive.is_empty() && self.pick.as_ref().is_some_and(|p| p.far) {
+            self.pick = None;
+        }
+    }
+    /// Rows of the archive that count: with the grid's history no more than the terminal may keep.
+    fn kept(&self) -> usize {
+        if self.alt_screen() {
+            return 0;
+        }
+        self.archive.rows().min(self.options.scrollback.saturating_sub(self.term.grid().history_size()))
+    }
+    /// The first line that is in the grid.
+    fn grid_top(&self) -> i32 {
+        -(self.term.grid().history_size() as i32)
+    }
+    /// A row by its line number: 0 is the first on the screen, those before it are history.
+    fn row(&self, line: Line) -> Seen<'_> {
+        let above = self.grid_top() - line.0;
+        if above <= 0 {
+            return Seen::Grid(&self.term.grid()[line]);
+        }
+        Seen::Archive(self.archive.row(self.archive.rows().saturating_sub(above as usize)))
+    }
+
+    /// About how much memory its lines take, in bytes.
+    pub fn weight(&self) -> usize {
+        let spare = if self.grid_history > 0 { SPARE } else { 0 };
+        let rows = (self.grid_history + spare).min(self.options.scrollback.max(self.grid_history));
+        (rows + 2 * self.size.rows) * archive::row_bytes(self.size.cols) + self.archive.bytes()
+    }
+    /// Move about a thousand of the oldest rows from the grid to the archive, but none of the newest `fresh`.
+    /// False when there is nothing to move. Nothing that can be seen or read changes.
+    pub fn compact(&mut self, fresh: usize) -> bool {
+        if self.grid_history < fresh.saturating_add(BLOCK) {
+            return false;
+        }
+        if !self.alt_screen() {
+            return self.compact_main(fresh);
+        }
+        // The lines are behind a full-screen program's screen, which swapping away would lose.
+        let screen = self.term.grid().clone();
+        let selection = self.term.selection.take();
+        self.term.swap_alt();
+        let moved = self.compact_main(fresh);
+        self.term.swap_alt();
+        *self.term.grid_mut() = screen;
+        self.term.selection = selection;
+        self.force_full = true;
+        moved
+    }
+    fn compact_main(&mut self, fresh: usize) -> bool {
+        let history = self.term.grid().history_size();
+        let most = history.saturating_sub(fresh);
+        let grid = self.term.grid();
+        let line = |n: usize| Line(n as i32 - history as i32);
+        let on = |n: usize| grid[line(n)].last().is_some_and(|c| c.flags.contains(Flags::WRAPLINE));
+        let mut packer = Packer::new(self.size.cols);
+        let mut rows = 0;
+        while rows < BLOCK.min(most) {
+            let mut end = rows + 1;
+            while on(end - 1) && end < most && end - rows < LONGEST {
+                end += 1;
+            }
+            let open = on(end - 1);
+            if open && end - rows < LONGEST {
+                // It ends in what stays.
+                break;
+            }
+            packer.line((rows..end).map(|n| &grid[line(n)]), open);
+            rows = end;
+        }
+        if rows == 0 {
+            return false;
+        }
+        if self.term.selection.as_ref().is_some_and(|s| s.intersects_range(..line(rows))) {
+            self.keep_selection();
+        }
+        let shown = self.term.grid().display_offset();
+        self.term.grid_mut().update_history(history - rows);
+        self.term.grid_mut().update_history(self.options.scrollback);
+        self.back += shown - self.term.grid().display_offset();
+        self.archive.push(packer);
+        self.grid_history = history - rows;
+        true
+    }
+    /// Let about a thousand of the oldest compacted rows go, for good. False when there are none.
+    pub fn let_oldest_go(&mut self) -> bool {
+        if !self.archive.drop_oldest() {
+            return false;
+        }
+        self.let_go = true;
+        if !self.alt_screen() {
+            self.settle();
+            let oldest = self.oldest();
+            self.matches.retain(|m| m.0.line >= oldest);
+            self.focus = self.focus.filter(|m| m.0.line >= oldest);
+            self.force_full = true;
+        }
+        true
+    }
+    /// Older lines were let go to save memory, and the view is at the oldest that are left.
+    pub fn shows_cut(&self) -> bool {
+        self.let_go && !self.alt_screen() && self.offset() == self.history()
+    }
+    fn oldest(&self) -> Line {
+        Line(-(self.history() as i32))
     }
 
     /// Where the shell last said it is, by its OSC 133 marks.
@@ -637,7 +847,7 @@ impl Terminal {
     /// Up to `n` lines of text above the cursor's line (wrapped rows joined, trailing blanks cut), oldest first.
     pub fn lines_above(&self, n: usize) -> Vec<String> {
         let cursor_line = self.term.grid().cursor.point.line.min(Line(self.size.rows as i32 - 1));
-        let oldest = Line(-(self.history() as i32));
+        let oldest = self.oldest();
         let mut out = Vec::new();
         let mut l = self.line_start(cursor_line);
         while out.len() < n && l > oldest {
@@ -666,6 +876,7 @@ impl Terminal {
         let over = self.parser.sync_timeout().sync_timeout().is_some_and(|t| t <= std::time::Instant::now());
         if over {
             self.parser.stop_sync(&mut self.term);
+            self.settle();
             self.force_full = true;
         }
         over
@@ -715,8 +926,13 @@ impl Terminal {
         let s = Size { cols: cols.max(2), rows: rows.max(1) };
         if s != self.size {
             let anchor = self.top_anchor();
+            if s.cols != self.size.cols {
+                self.pick = None;
+            }
             self.size = s;
             self.term.resize(s);
+            self.archive.resize(s.cols);
+            self.settle();
             match anchor {
                 Some(a) => self.restore_top(a),
                 // At the bottom, it stays at the bottom: a resize is not a reason to look back.
@@ -729,11 +945,11 @@ impl Terminal {
     /// Whether the row's text goes on in the row below it.
     fn wraps(&self, line: Line) -> bool {
         let last = Column(self.term.columns().saturating_sub(1));
-        self.term.grid()[line][last].flags.contains(Flags::WRAPLINE)
+        self.row(line)[last].flags.contains(Flags::WRAPLINE)
     }
     /// Where the line through `line` begins (stops at the oldest kept row, or [`ANCHOR_WALK`] rows up).
     fn line_start(&self, mut line: Line) -> Line {
-        let oldest = Line(-(self.history() as i32));
+        let oldest = self.oldest();
         let mut walked = 0;
         while line > oldest && walked < ANCHOR_WALK && self.wraps(line - 1) {
             line -= 1;
@@ -775,7 +991,7 @@ impl Terminal {
                 return;
             }
         };
-        let oldest = Line(-(self.history() as i32));
+        let oldest = self.oldest();
         let cursor = self.term.grid().cursor.point.line.min(Line(self.size.rows as i32 - 1));
         let mut start = self.line_start(cursor);
         for _ in 0..lines {
@@ -800,27 +1016,42 @@ impl Terminal {
 
     /// Scroll the view; positive is back in time.
     pub fn scroll(&mut self, lines: i32) {
-        self.term.scroll_display(Scroll::Delta(lines));
+        let to = (self.offset() as i64 + i64::from(lines)).clamp(0, self.history() as i64) as usize;
+        self.scroll_to_offset(to);
     }
     pub fn scroll_to_bottom(&mut self) {
-        self.term.scroll_display(Scroll::Bottom);
+        self.scroll_to_offset(0);
     }
     pub fn scroll_to_top(&mut self) {
-        self.term.scroll_display(Scroll::Top);
+        self.scroll_to_offset(self.history());
     }
     /// Put the view so `offset` lines of history are hidden below it.
     pub fn scroll_to_offset(&mut self, offset: usize) {
-        let d = offset as i64 - self.offset() as i64;
-        self.scroll(d.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32);
+        let offset = offset.min(self.history());
+        let grid = offset.min(self.term.grid().history_size());
+        let back = offset - grid;
+        if back != self.back && !self.alt_screen() {
+            self.back = back;
+            self.force_full = true;
+            if back == 0 {
+                self.archive.close();
+            }
+        }
+        let d = grid as i64 - self.term.grid().display_offset() as i64;
+        self.term.scroll_display(Scroll::Delta(d.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32));
     }
     pub fn offset(&self) -> usize {
-        self.term.grid().display_offset()
+        self.term.grid().display_offset() + if self.alt_screen() { 0 } else { self.back }
     }
     pub fn history(&self) -> usize {
-        self.term.grid().history_size()
+        self.term.grid().history_size() + self.kept()
     }
     pub fn clear_scrollback(&mut self) {
         self.term.grid_mut().clear_history();
+        if !self.alt_screen() {
+            self.forget_archive();
+        }
+        self.settle();
         self.force_full = true;
     }
     /// Forget everything, as if just opened.
@@ -829,6 +1060,11 @@ impl Terminal {
         self.osc = Osc::default();
         self.mark = ShellMark::None;
         self.term = Term::new(Self::config(&self.options), &self.size, Proxy(self.queue.clone()));
+        self.pick = None;
+        self.wipe = None;
+        self.was_alt = false;
+        self.forget_archive();
+        self.settle();
         self.search_clear();
     }
 
@@ -845,70 +1081,22 @@ impl Terminal {
         self.mode().intersects(TermMode::MOUSE_MODE)
     }
 
-    fn at(&self, col: usize, row: usize) -> Point {
-        let line = row.min(self.size.rows - 1) as i32 - self.offset() as i32;
-        Point::new(Line(line), Column(col.min(self.size.cols - 1)))
-    }
-
-    pub fn select_start(&mut self, col: usize, row: usize, right_half: bool, kind: SelectKind) {
-        let ty = match kind {
-            SelectKind::Character => SelectionType::Simple,
-            SelectKind::Word => SelectionType::Semantic,
-            SelectKind::Line => SelectionType::Lines,
-            SelectKind::Block => SelectionType::Block,
-        };
-        let side = if right_half { Side::Right } else { Side::Left };
-        self.term.selection = Some(Selection::new(ty, self.at(col, row), side));
-        self.force_full = true;
-    }
-    pub fn select_update(&mut self, col: usize, row: usize, right_half: bool) {
-        let p = self.at(col, row);
-        if let Some(s) = &mut self.term.selection {
-            s.update(p, if right_half { Side::Right } else { Side::Left });
-            self.force_full = true;
-        }
-    }
-    pub fn select_all(&mut self) {
-        let top = Point::new(Line(-(self.history() as i32)), Column(0));
-        let mut s = Selection::new(SelectionType::Simple, top, Side::Left);
-        s.update(self.bottom_right(), Side::Right);
-        self.term.selection = Some(s);
-        self.force_full = true;
-    }
-    pub fn select_clear(&mut self) {
-        if self.term.selection.take().is_some() {
-            self.force_full = true;
-        }
-    }
-    pub fn selected_text(&self) -> Option<String> {
-        self.term.selection_to_string().filter(|s| !s.is_empty())
-    }
-
-    /// Whether something is selected, without building its text.
-    pub fn has_selection(&self) -> bool {
-        self.term.selection.as_ref().is_some_and(|s| !s.is_empty() && s.to_range(&self.term).is_some())
-    }
-
     fn bottom_right(&self) -> Point {
         Point::new(Line(self.size.rows as i32 - 1), Column(self.size.cols - 1))
     }
 
     /// The last `lines` lines of text, scrollback included, without trailing blanks.
     pub fn tail_text(&self, lines: usize) -> String {
-        let oldest = -(self.history() as i32);
+        let oldest = self.oldest().0;
         let mut top = (self.size.rows as i64 - lines as i64).max(i64::from(oldest)) as i32;
         // From where the first line really begins: a row that only continues one would show a secret's end
         // without the name before it, which is what tells it is one.
-        let last = Column(self.size.cols.saturating_sub(1));
         let mut back = 0;
-        while top > oldest
-            && back < 64
-            && self.term.grid()[Line(top - 1)][last].flags.contains(Flags::WRAPLINE)
-        {
+        while top > oldest && back < 64 && self.wraps(Line(top - 1)) {
             top -= 1;
             back += 1;
         }
-        let mut s = self.term.bounds_to_string(Point::new(Line(top), Column(0)), self.bottom_right());
+        let mut s = self.text_between(Point::new(Line(top), Column(0)), self.bottom_right());
         // Cut where it is, rather than copied: what a server printed may hold a secret.
         s.truncate(s.trim_end().len());
         s
@@ -927,7 +1115,7 @@ impl Terminal {
     /// The same with the rows before it that it wraps over: in a narrow window a question takes several.
     pub fn question_text(&self) -> String {
         let end = self.term.grid().cursor.point.line;
-        let oldest = Line(-(self.history() as i32));
+        let oldest = self.oldest();
         let mut start = end;
         while start > oldest && (end - start).0 < 64 && self.wraps(start - 1) {
             start -= 1;
@@ -948,7 +1136,7 @@ impl Terminal {
     }
     /// A row's characters, one for each cell a character starts in (as the renderer counts them).
     fn push_row(&self, line: Line, s: &mut String) {
-        let r = &self.term.grid()[line];
+        let r = self.row(line);
         for c in 0..self.size.cols {
             let cell = &r[Column(c)];
             if !cell.flags.intersects(Flags::WIDE_CHAR_SPACER | Flags::LEADING_WIDE_CHAR_SPACER) {
@@ -966,7 +1154,7 @@ impl Terminal {
     pub fn wrapped_row_text(&self, row: usize, most: usize) -> (i32, String, usize) {
         let rows = self.size.rows;
         let line = Line(row.min(rows - 1) as i32 - self.offset() as i32);
-        let oldest = Line(-(self.history() as i32));
+        let oldest = self.oldest();
         let mut start = line;
         for _ in 0..(most / self.size.cols.max(1) + 1) {
             if start <= oldest || !self.wraps(start - 1) {
@@ -1008,22 +1196,28 @@ impl Terminal {
             p = format!("(?i){p}");
         }
         let mut rx = RegexSearch::new(&p).map_err(|e| crate::Error::Invalid(e.to_string()))?;
-        let mut from = Point::new(Line(-(self.history() as i32)), Column(0));
-        let end = self.bottom_right();
-        while self.matches.len() < 10_000 {
-            let Some(m) = self.term.regex_search_right(&mut rx, from, end) else { break };
-            let (s, e) = (*m.start(), *m.end());
-            self.matches.push((s, e));
-            let next = if e.column.0 + 1 < self.size.cols {
-                Point::new(e.line, Column(e.column.0 + 1))
-            } else {
-                Point::new(e.line + 1, Column(0))
-            };
-            if next > end || next <= from {
-                break;
+        let mut found = Vec::new();
+        // A block without the longest plain piece of a phrase can't hold the phrase. Letter case is left out of
+        // it, and so is anything a cell may hold in another way than a block's text: blanks and wide characters.
+        let piece = text.split(|c: char| !c.is_ascii_graphic()).max_by_key(|p| p.len()).unwrap_or_default();
+        let piece = (!regex && !piece.is_empty())
+            .then(|| regex::Regex::new(&format!("(?i){}", regex::escape(piece))).ok())
+            .flatten();
+        let wanted = |b: &archive::Block| piece.as_ref().is_none_or(|p| b.may_hold(p));
+        self.archived_where(self.oldest().0, self.grid_top() - 1, wanted, |sheet, at, from, to| {
+            let start = Point::new(Line(from), Column(0));
+            let end = Point::new(Line(to), Column(self.size.cols - 1));
+            let before = found.len();
+            find_all(&sheet.term, &mut rx, start, end, &mut found);
+            for m in found.iter_mut().skip(before) {
+                m.0.line += at;
+                m.1.line += at;
             }
-            from = next;
-        }
+            found.len() < MAX_MATCHES
+        });
+        let start = Point::new(Line(self.grid_top()), Column(0));
+        find_all(&self.term, &mut rx, start, self.bottom_right(), &mut found);
+        self.matches = found;
         Ok(self.matches.len())
     }
     /// Move to the next match (older when `back`). Returns its number, counted from 1.
@@ -1040,7 +1234,13 @@ impl Terminal {
         };
         let m = *self.matches.get(i)?;
         self.focus = Some(m);
-        self.term.scroll_to_point(m.0);
+        let (line, offset) = (m.0.line.0, self.offset() as i32);
+        let rows = self.size.rows as i32;
+        if line < -offset {
+            self.scroll_to_offset(line.unsigned_abs() as usize);
+        } else if line >= rows - offset {
+            self.scroll_to_offset((rows - 1 - line).max(0) as usize);
+        }
         self.force_full = true;
         Some(i + 1)
     }
@@ -1053,11 +1253,10 @@ impl Terminal {
     /// The link at a cell: one the program marked (OSC 8), or an address in the text.
     pub fn link_at(&self, col: usize, row: usize) -> Option<Link> {
         let p = self.at(col, row);
-        let cell = &self.term.grid()[p.line][p.column];
-        if let Some(h) = cell.hyperlink() {
+        let line = self.row(p.line);
+        if let Some(h) = line[p.column].hyperlink() {
             let uri = h.uri().to_string();
             // Only what can be seen of this link counts: the address could be hidden beside it.
-            let line = &self.term.grid()[p.line];
             let shown: String = line
                 .into_iter()
                 .filter(|c| c.hyperlink().is_some_and(|x| x.uri() == uri))
@@ -1087,10 +1286,36 @@ impl Terminal {
             TermDamage::Partial(it) => Some(it.filter(|d| d.is_damaged()).map(|d| d.line).collect()),
         };
         self.term.reset_damage();
-        if full { None } else { rows }
+        if full || self.offset() > self.term.grid().display_offset() { None } else { rows }
     }
     pub fn mark_all_changed(&mut self) {
         self.force_full = true;
+    }
+}
+
+/// The most matches a search keeps.
+const MAX_MATCHES: usize = 10_000;
+
+fn find_all<T>(
+    term: &Term<T>,
+    rx: &mut RegexSearch,
+    mut from: Point,
+    end: Point,
+    found: &mut Vec<(Point, Point)>,
+) {
+    while found.len() < MAX_MATCHES {
+        let Some(m) = term.regex_search_right(rx, from, end) else { break };
+        let (s, e) = (*m.start(), *m.end());
+        found.push((s, e));
+        let next = if e.column.0 + 1 < term.columns() {
+            Point::new(e.line, Column(e.column.0 + 1))
+        } else {
+            Point::new(e.line + 1, Column(0))
+        };
+        if next > end || next <= from {
+            break;
+        }
+        from = next;
     }
 }
 
@@ -1128,6 +1353,8 @@ pub fn find_links(line: &str) -> Vec<(std::ops::Range<usize>, String)> {
     out
 }
 
+#[cfg(test)]
+mod archive_tests;
 #[cfg(test)]
 mod fixtures_tests;
 

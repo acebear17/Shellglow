@@ -94,6 +94,56 @@ fn a_hundred_thousand_lines_scroll_smoothly() {
     assert!(p95 < budget(FRAME_MS), "{p95:?}");
 }
 
+/// With old lines compacted (ADR 0059): a step of it holds the terminal for less than 8 ms, scrolling through them
+/// stays within a frame, and finding text takes about as long as it did.
+#[test]
+fn compacted_lines_scroll_as_smoothly() {
+    let _one = alone();
+    let mut t = Terminal::new(160, 40, TermOptions { scrollback: 100_000, ..TermOptions::default() });
+    let mut r = renderer();
+    let mut text = String::new();
+    for i in 0..100_100 {
+        text.push_str(&format!("{i:06} the quick brown fox jumps over the lazy dog \x1b[32mok\x1b[0m\r\n"));
+    }
+    t.feed(text.as_bytes());
+    let find = |t: &mut Terminal| {
+        let s = Instant::now();
+        assert_eq!(t.search("099999 the", false, false).unwrap(), 1);
+        s.elapsed()
+    };
+    let before = find(&mut t);
+    let mut steps = Vec::new();
+    loop {
+        let s = Instant::now();
+        if !t.compact(shellglow_core::terminal::FRESH) {
+            break;
+        }
+        steps.push(s.elapsed());
+    }
+    steps.sort();
+    let step = steps[steps.len() * 95 / 100];
+    assert!(steps.len() >= 90 && t.history() == 100_000);
+    let after = find(&mut t);
+    report("finding in 100,000 lines", format!("{before:?}, compacted {after:?}"));
+    report("compacting step p95", format!("{step:?} of {} (budget 8 ms)", steps.len()));
+    record("compact_step_p95_ms", ms(step));
+    r.paint(&mut t, ON);
+    let mut all = Vec::new();
+    for i in 0..400 {
+        let s = Instant::now();
+        t.scroll(if i % 2 == 0 { 480 } else { -3 });
+        assert_eq!(r.paint(&mut t, ON).len(), 40);
+        all.push(s.elapsed());
+    }
+    assert!(t.offset() > 90_000);
+    all.sort();
+    let p95 = all[all.len() * 95 / 100];
+    report("scroll compacted lines p95", format!("{p95:?} (budget {FRAME_MS:.2} ms)"));
+    record("scroll_compacted_p95_ms", ms(p95));
+    assert!(step < budget(8.0), "{step:?}");
+    assert!(p95 < budget(FRAME_MS), "{p95:?}");
+}
+
 #[test]
 fn a_hundred_megabytes_never_freeze_the_window() {
     let _one = alone();
