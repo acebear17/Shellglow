@@ -69,6 +69,25 @@ jobs:
               echo "Using stock container for $distro"
             fi
           done
+  # What can be checked without building: the workflows and scripts, the crate boundaries the ADRs decided, and what
+  # changed in the dependencies. For every change, also one of workflows alone, which builds nothing else.
+  quality:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - name: workflows and scripts
+        run: bash scripts/quality/lint.sh
+      - name: the quality scripts' own tests
+        run: python3 -m unittest discover -s scripts/quality -p 'test_*.py'
+      # --locked: also fails when Cargo.lock doesn't match the manifests.
+      - name: crate boundaries
+        if: success() || failure()
+        run: python3 scripts/quality/architecture.py
+      - name: dependencies
+        if: github.event_name == 'pull_request'
+        run: python3 scripts/quality/dependencies.py HEAD^1 >> "$GITHUB_STEP_SUMMARY"
   # Formatting, lints and every test, on each platform.
   check:
     needs: baseline
@@ -165,44 +184,8 @@ jobs:
       - if: github.event_name == 'pull_request'
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with: { ref: "${{ github.event.pull_request.base.sha }}", path: base, persist-credentials: false }
-      # One build of everything measured. Without LTO: a little slower code than the release, so a budget
-      # met here is met there too, and the base is built the same way. Each test runs from its own crate's
-      # folder, as under cargo, and writes its results to an absolute path.
       - name: build what is measured
-        run: |
-          build() { # source folder, list of programs to write
-            (cd "$1" && cargo test --locked --release -p shellglow-core -p shellglow-ui --test budgets --test startup \
-              --test idle --test renderer --no-run --message-format=json > "$2.json")
-            printf "src='%s'\n" "$1" > "$2"
-            for t in budgets startup idle renderer; do
-              path=$(grep -o "\"executable\":\"[^\"]*[/\\\\]$t-[^\"]*\"" "$2.json" | head -1 | cut -d'"' -f4 | sed 's#\\\\#/#g')
-              [ -n "$path" ] || { echo "no test program for $t"; exit 1; }
-              # Read back as shell: quoted, so a path with spaces stays one word.
-              printf "%s='%s'\n" "$t" "$(printf '%s' "$path" | sed "s/'/'\\\\''/g")" >> "$2"
-            done
-            cat "$2"
-          }
-          build "$PWD" "$RUNNER_TEMP/programs"
-          # The budget gate too, with both packages named: for shellglow-core alone its dependencies get other
-          # features, and cargo would build them and core a second time.
-          cargo build --locked --release -p shellglow-core -p shellglow-ui --example budget_gate
-          if [ -d base ]; then
-            # Beside the checkout, not inside it, so that it takes no settings from the change. It starts from a
-            # copy of what was just built, which spares building every dependency again. The workspace's own
-            # crates are removed from the copy: the base's sources are older than they are, so cargo would take
-            # them as up to date and measure the change against itself.
-            mv base ../base
-            # Time both application binaries with the same startup probe harness. The gate checks
-            # the absolute limit after all five samples, including when the base predates sampling.
-            cp crates/shellglow-ui/tests/startup.rs ../base/crates/shellglow-ui/tests/startup.rs
-            cp -a target ../base/target
-            (cd ../base && cargo clean --release --workspace)
-            build "$(cd ../base && pwd)" "$RUNNER_TEMP/programs-base"
-            own=$(grep '"reason":"compiler-artifact"' "$RUNNER_TEMP/programs-base.json" | grep '"package_id":"path+file' || true)
-            if [ -z "$own" ] || printf '%s\n' "$own" | grep '"fresh":true' > /dev/null; then
-              echo "the base was not built from its own sources"; exit 1
-            fi
-          fi
+        run: bash scripts/ci-performance-build.sh
       - name: budgets, in turns with the base
         run: |
           if [ "$SHELLGLOW_BUDGET_NAME" = windows ]; then sh scripts/ci-performance.sh
@@ -217,11 +200,72 @@ jobs:
           # shellcheck disable=SC2086 # one word per argument
           target/release/examples/budget_gate $args \
             target/budgets/head/run-*/"$SHELLGLOW_BUDGET_NAME.json"
+      # The programs just measured, both made the same way on this machine. No budget exists for size: a report.
+      - name: size of the programs
+        run: |
+          for name in shellglow shellglow.exe; do
+            new=target/release/$name old=../base/target/release/$name
+            if [ -f "$new" ]; then
+              printf '%s (no LTO)\t%s\t%s\n' "$name" "$(wc -c < "$new")" "$(if [ -f "$old" ]; then wc -c < "$old"; fi)"
+            fi
+          done > "$RUNNER_TEMP/sizes"
+          { echo "## Program size: $SHELLGLOW_BUDGET_NAME"; echo; sh scripts/quality/sizes.sh < "$RUNNER_TEMP/sizes"; } >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: budgets-${{ matrix.name }}
+          path: target/budgets/
+          if-no-files-found: ignore
+          retention-days: 30
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: renderer-${{ matrix.name }}
           path: target/renderer/
           if-no-files-found: ignore
+  # Which lines the tests run, compared with main (docs/dev/ci.md). A job of its own: the tests decide in `check`, with
+  # the program as it is, and coverage changes what they run. Nothing is cached: the caches are near GitHub's limit.
+  coverage:
+    needs: baseline
+    if: needs.baseline.outputs.code == 'true'
+    timeout-minutes: 60
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read # main's measurement
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { fetch-depth: 0, persist-credentials: false }
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev
+      - run: rustup component add llvm-tools
+      - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
+        with: { tool: cargo-llvm-cov@0.9.4, fallback: none }
+      - name: run every test, measured
+        run: cargo llvm-cov --locked --workspace --no-report
+      - name: collect
+        run: |
+          mkdir coverage
+          cargo llvm-cov report --lcov --output-path coverage/lcov.info
+          cargo llvm-cov report --json --summary-only --output-path coverage/llvm-cov.json
+          python3 scripts/quality/coverage.py collect --json coverage/llvm-cov.json --commit "$GITHUB_SHA" \
+            --runner ubuntu-24.04 --out coverage/summary.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: coverage, path: coverage/, retention-days: 30 }
+      # Only main's own runs leave a baseline (scripts/quality/baseline.sh checks that again when it reads one).
+      - if: github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with: { name: coverage-baseline, path: coverage/summary.json, retention-days: 90 }
+      - id: baseline
+        if: github.event_name == 'pull_request'
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: bash scripts/quality/baseline.sh coverage-baseline "$(git rev-parse HEAD^1)" "$RUNNER_TEMP/baseline"
+      - name: report
+        env:
+          FOUND: ${{ steps.baseline.outputs.found }}
+        run: |
+          args=(--now coverage/summary.json)
+          if [ "$GITHUB_EVENT_NAME" = pull_request ]; then args+=(--lcov coverage/lcov.info --since HEAD^1); fi
+          if [ "$FOUND" = true ]; then args+=(--base "$RUNNER_TEMP/baseline/summary.json"); fi
+          python3 scripts/quality/coverage.py report "${args[@]}" >> "$GITHUB_STEP_SUMMARY"
   deny:
     timeout-minutes: 40
     runs-on: ubuntu-latest
@@ -249,7 +293,11 @@ jobs:
           entries() { msgcat --no-location --no-wrap --sort-output -o "$2" "$1" && sed -i '1,/^$/d' "$2"; }
           entries /tmp/new.pot /tmp/new.entries
           entries ../../i18n/shellglow-ui.pot /tmp/kept.entries
-          diff /tmp/new.entries /tmp/kept.entries
+          diff /tmp/kept.entries /tmp/new.entries || {
+            echo "::error file=i18n/shellglow-ui.pot,title=Translations::the template is out of date: run slint-tr-extractor (CONTRIBUTING.md) and translate what is new"
+            exit 1
+          }
+      - run: python3 scripts/quality/translations.py
   openssh:
     needs: baseline
     if: needs.baseline.outputs.code == 'true'
@@ -272,7 +320,7 @@ jobs:
           docker run -d --name sshd -p 127.0.0.1:2222:22 -e SHELLGLOW_TEST_SSH_PASSWORD="$password" \
             -v "$RUNNER_TEMP/job:/job:ro" debian:stable sh /job/start.sh
           for _ in $(seq 1 90); do
-            if ssh-keyscan -p 2222 127.0.0.1 2>/dev/null | grep -q ssh-ed25519; then exit 0; fi
+            if ssh-keyscan -p 2222 127.0.0.1 2>/dev/null | grep ssh-ed25519 > /dev/null; then exit 0; fi
             sleep 2
           done
           docker logs sshd
@@ -325,10 +373,10 @@ jobs:
         run: |
           kind='^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([a-z0-9._/-]+\))?!?: [^ ].*$'
           bad=0
-          printf '%s\n' "$TITLE" | grep -Eq "$kind" || { echo "The pull request title is not a Conventional Commit: $TITLE"; bad=1; }
+          printf '%s\n' "$TITLE" | grep -E "$kind" > /dev/null || { echo "The pull request title is not a Conventional Commit: $TITLE"; bad=1; }
           for c in $(git rev-list --no-merges "origin/$BASE..HEAD"); do
-            git show -s --format=%B "$c" | grep -q '^Signed-off-by: ' || { echo "$c is not signed off"; bad=1; }
+            git show -s --format=%B "$c" | grep '^Signed-off-by: ' > /dev/null || { echo "$c is not signed off"; bad=1; }
             subject=$(git show -s --format=%s "$c")
-            printf '%s\n' "$subject" | grep -Eq "$kind" || { echo "$c is not a Conventional Commit: $subject"; bad=1; }
+            printf '%s\n' "$subject" | grep -E "$kind" > /dev/null || { echo "$c is not a Conventional Commit: $subject"; bad=1; }
           done
           exit "$bad"

@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+# shellcheck shell=sh
 # Shared by the weekly images and the stock-container fallback.
 set -eu
 case "$1" in

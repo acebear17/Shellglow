@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: GPL-3.0-only
+name: packages
+# Builds, installs and starts every package of a release. Called by release.yml, which signs and publishes what this
+# made, and every week by scheduled.yml, which doesn't. It holds no secret and can't write to the repository.
+on:
+  workflow_call:
+    inputs:
+      version: { description: "The version in Cargo.toml", required: true, type: string }
+permissions:
+  contents: read
+env:
+  # The public half of the release key (ADR 0019), built into the app so it only installs signed updates.
+  SHELLGLOW_RELEASE_KEY: ${{ vars.SHELLGLOW_RELEASE_KEY }}
+  # The rustup that installs the Rust rust-toolchain.toml pins. Its SHA-256 is checked where it is fetched, so
+  # update those with it (https://static.rust-lang.org/rustup/archive/<version>/<target>/rustup-init.sha256).
+  RUSTUP_VERSION: "1.29.3"
+jobs:
+  # Installers for everyone and for one person, a portable zip, and the software bill of materials, on Intel/AMD
+  # and on ARM. Each installer is installed silently, started and uninstalled on the build machine.
+  windows:
+    strategy:
+      matrix:
+        include:
+          - { runner: windows-latest, arch: x64 }
+          - { runner: windows-11-arm, arch: arm64 }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    defaults: { run: { shell: pwsh } }
+    env:
+      VERSION: ${{ inputs.version }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
+        with: { dotnet-version: "8.0.x" }
+      # rustup installs the Rust that rust-toolchain.toml pins; the ARM image may not have rustup itself.
+      - name: Rust
+        run: |
+          if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) {
+            $target = if ($env:ARCH -eq 'arm64') { 'aarch64-pc-windows-msvc' } else { 'x86_64-pc-windows-msvc' }
+            $expected = @{
+              'aarch64-pc-windows-msvc' = '407e0d72f81d26a01f9d032b8317908cbb2917ba22765474b682b41390792ad9'
+              'x86_64-pc-windows-msvc' = '38027d51d69a5d05493627a0634dbea52d6cd793c8f072d2373d3f4163eec7db'
+            }[$target]
+            Invoke-WebRequest "https://static.rust-lang.org/rustup/archive/$env:RUSTUP_VERSION/$target/rustup-init.exe" -OutFile "$env:RUNNER_TEMP\rustup-init.exe"
+            $sha = (Get-FileHash -Algorithm SHA256 "$env:RUNNER_TEMP\rustup-init.exe").Hash
+            if ($sha -ne $expected) { throw "unexpected rustup-init $sha" }
+            & "$env:RUNNER_TEMP\rustup-init.exe" -y --default-toolchain none --profile minimal
+            if ($LASTEXITCODE -ne 0) { throw 'rustup-init failed' }
+            "$env:USERPROFILE\.cargo\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          }
+      # ring is built with Clang on Windows on ARM; LLVM's own installer, checked against its SHA-256.
+      - name: Clang
+        if: matrix.arch == 'arm64'
+        run: |
+          if (-not (Get-Command clang -ErrorAction SilentlyContinue)) {
+            $msi = "$env:RUNNER_TEMP\llvm.msi"
+            Invoke-WebRequest 'https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.7/LLVM-23.1.7-woa64.msi' -OutFile $msi
+            $sha = (Get-FileHash -Algorithm SHA256 $msi).Hash
+            if ($sha -ne '27BC304F1E9244C48C057F97170A7414E6B620BD5D7B9CDCFB137836D554F325') { throw "unexpected LLVM installer $sha" }
+            $p = Start-Process msiexec.exe -ArgumentList @('/i', "`"$msi`"", '/qn') -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "LLVM install ended with $($p.ExitCode)" }
+            "$env:ProgramFiles\LLVM\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+          }
+      # Tests launch Git's POSIX utilities on Windows, just as the regular CI job does.
+      - run: cargo test --locked --workspace
+        shell: bash
+      - run: cargo build --locked --release
+      - run: dotnet tool restore
+        working-directory: packaging/windows
+      - run: ./packaging/windows/build.ps1 -Arch $env:ARCH
+      - run: ./packaging/windows/check.ps1 -Version $env:VERSION -Arch $env:ARCH
+      - name: Software bill of materials
+        run: |
+          cargo install --locked cargo-cyclonedx@0.5.10
+          cargo cyclonedx --format json
+          Get-ChildItem crates/*/*.cdx.json | ForEach-Object { Copy-Item $_ "dist/windows-$env:ARCH-$($_.Name)" }
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: "windows-${{ matrix.arch }}"
+          path: |
+            dist/*.msi
+            dist/*.zip
+            dist/*.cdx.json
+            dist/shellglow.admx
+            dist/en-US/*.adml
+  # The winget manifests list both architectures' installers, with their real SHA-256; sending them to
+  # winget-pkgs is the maintainer's step.
+  winget:
+    needs: windows
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults: { run: { shell: pwsh } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with: { sparse-checkout: packaging }
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { path: msi, pattern: "windows-*", merge-multiple: true }
+      - env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          ./packaging/winget/make.ps1 -Version $env:VERSION -Dist msi -Out winget
+          winget validate --manifest winget
+          if ($LASTEXITCODE -ne 0) { throw 'winget validate failed' }
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path winget -DestinationPath out/winget-manifests.zip
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: winget, path: out/winget-manifests.zip }
+  linux:
+    # Built on the oldest system still served (glibc 2.28: RHEL/Alma 8, Debian 10+, Ubuntu 20.04+), so the
+    # packages and the AppImage start on every supported distribution; on Intel/AMD and on ARM.
+    strategy:
+      matrix:
+        os: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    # By digest, so every release is built on the same system until this line is changed: almalinux:8.
+    container: almalinux@sha256:768bedc30fe0a536adb0a65d2eddb7caad364e514fbddd0ae9e026975f590342
+    defaults: { run: { shell: bash } }
+    steps:
+      - run: dnf install -y git gcc gcc-c++ make pkgconf fontconfig-devel libxkbcommon-devel rpm-build
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Rust
+        run: |
+          target="$(uname -m)-unknown-linux-gnu"
+          case "$target" in
+            x86_64-*) sha=b1c8cb14e30889e7e2999e6b69e62d9e9b9ffc0f4df8180564d306d9680e6c55 ;;
+            aarch64-*) sha=9f608c142e0e38a78957d0661ba1dfaf0b6fb37184cfaa4b9a0aa57af6184282 ;;
+            *) echo "no checksum for $target"; exit 1 ;;
+          esac
+          curl -sSf "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$target/rustup-init" -o /tmp/rustup-init
+          echo "$sha  /tmp/rustup-init" | sha256sum -c -
+          chmod +x /tmp/rustup-init
+          /tmp/rustup-init -y --default-toolchain none --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - run: cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1 cargo-cyclonedx@0.5.10
+      - run: cargo test --locked --workspace
+      - run: cargo build --locked --release
+      - run: cargo deb -p shellglow-ui --no-build
+      - run: cargo generate-rpm -p crates/shellglow-ui
+      - run: cargo cyclonedx --format json
+      - run: mkdir -p dist && cp target/debian/*.deb target/generate-rpm/*.rpm dist/ && for f in crates/*/*.cdx.json; do cp "$f" "dist/linux-$(uname -m)-$(basename "$f")"; done
+      - run: sh packaging/linux/appimage.sh
+      - run: cp packaging/arch/PKGBUILD dist/
+        if: matrix.os == 'ubuntu-24.04'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "linux-${{ matrix.os }}", path: dist/* }
+  # Install the actual packages in fresh distributions. A --version check alone never loads the window system.
+  linux-check:
+    needs: linux
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { runner: ubuntu-24.04, image: "debian:stable", kind: deb }
+          - { runner: ubuntu-24.04-arm, image: "debian:stable", kind: deb }
+          - { runner: ubuntu-24.04, image: "fedora:latest", kind: rpm }
+          - { runner: ubuntu-24.04-arm, image: "fedora:latest", kind: rpm }
+          - { runner: ubuntu-24.04, image: "archlinux:latest", kind: appimage }
+    runs-on: ${{ matrix.runner }}
+    container: ${{ matrix.image }}
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: "linux-${{ matrix.runner }}", path: dist }
+      - name: Install and render the packaged application
+        env: { KIND: "${{ matrix.kind }}" }
+        run: |
+          set -euo pipefail
+          case "$KIND" in
+            deb)
+              apt-get update
+              apt-get install -y xvfb xauth fonts-dejavu-core ./dist/*.deb
+              program=/usr/bin/shellglow
+              ;;
+            rpm)
+              dnf install -y xorg-x11-server-Xvfb xorg-x11-xauth dejavu-sans-mono-fonts ./dist/*.rpm
+              program=/usr/bin/shellglow
+              ;;
+            appimage)
+              pacman -Syu --noconfirm fontconfig libxkbcommon libxkbcommon-x11 wayland libx11 libxcursor libxi gcc-libs ca-certificates ttf-dejavu xorg-server-xvfb xorg-xauth
+              program=$(find "$PWD/dist" -maxdepth 1 -name '*.AppImage' -print -quit)
+              test -n "$program"
+              chmod +x "$program"
+              export APPIMAGE_EXTRACT_AND_RUN=1
+              ;;
+          esac
+          "$program" --version
+          timeout 30s xvfb-run -a "$program" --screenshot "$PWD/installed.png"
+          test -s installed.png
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: "installed-${{ matrix.kind }}-${{ matrix.runner }}", path: installed.png }

@@ -1,0 +1,256 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""The quality scripts tell what they should from what they shouldn't, and never take a broken measurement for a
+good one: python3 -m unittest discover -s scripts/quality -p 'test_*.py'"""
+
+import json
+import subprocess
+import tempfile
+import unittest
+from contextlib import redirect_stderr, redirect_stdout
+from io import StringIO
+from pathlib import Path
+
+import architecture
+import coverage
+import dependencies
+import mutants
+import stability
+import translations
+import usage
+
+
+def quietly(do, *arguments):
+    out, err = StringIO(), StringIO()
+    with redirect_stdout(out), redirect_stderr(err):
+        result = do(*arguments)
+    return result, out.getvalue() + err.getvalue()
+
+
+class Architecture(unittest.TestCase):
+    def metadata(self, edges, features=None, declared=None):
+        """A workspace from (crate, dependency, kind) edges; a name with `shellglow` in it is a crate of it."""
+        names = sorted({n for a, b, _ in edges for n in (a, b)} | set(architecture.BOUNDARIES))
+        return {
+            "packages": [{"id": n, "name": n, "dependencies": [
+                {"name": b, "kind": k, "features": (declared or {}).get((a, b), [])} for a, b, k in edges if a == n
+            ]} for n in names],
+            "workspace_members": [n for n in names if n.startswith("shellglow")],
+            "resolve": {"nodes": [{"id": n, "features": (features or {}).get(n, []), "deps": [
+                {"pkg": b, "dep_kinds": [{"kind": k}]} for a, b, k in edges if a == n]} for n in names]},
+        }
+
+    def rules(self, edges, **more):
+        found = architecture.check_graph(architecture.Workspace(self.metadata(edges, **more)))
+        return sorted((f.rule, f.subject) for f in found)
+
+    def test_what_the_adrs_allow_passes(self):
+        self.assertEqual(self.rules([
+            ("shellglow-ui", "shellglow-core", None), ("shellglow-ui", "slint", None),
+            ("shellglow-mcp", "shellglow-core", None), ("shellglow-core", "shellglow-policy", None),
+            ("shellglow-editor", "shellglow-osbind", None), ("shellglow-osbind", "windows-sys", None),
+        ]), [])
+
+    def test_a_boundary_crossed_through_another_crate_is_found(self):
+        self.assertEqual(self.rules([("shellglow-mcp", "shellglow-x", None), ("shellglow-x", "shellglow-ui", None)]),
+                         [("crate-boundary", "shellglow-mcp -> shellglow-ui")])
+
+    def test_the_editor_knows_nothing_of_the_rest(self):
+        self.assertEqual(self.rules([("shellglow-editor", "shellglow-policy", None)]),
+                         [("crate-boundary", "shellglow-editor -> shellglow-policy")])
+
+    def test_core_has_no_window_but_its_tests_may(self):
+        self.assertEqual(self.rules([("shellglow-core", "x", None), ("x", "i-slint-core", None)]),
+                         [("headless", "shellglow-core -> i-slint-core")])
+        self.assertEqual(self.rules([("shellglow-core", "slint", "dev")]), [])
+
+    def test_windows_is_called_through_osbind_only(self):
+        self.assertEqual(self.rules([("shellglow-core", "windows-sys", None)]),
+                         [("unsafe-bindings", "shellglow-core -> windows-sys")])
+
+    def test_test_tools_are_not_shipped(self):
+        self.assertEqual(self.rules([("shellglow-core", "tokio", None)],
+                                    declared={("shellglow-core", "tokio"): ["test-util"]}),
+                         [("test-code-shipped", "shellglow-core -> tokio test-util")])
+
+    def test_features(self):
+        edges = [("shellglow-ui", "slint", None), ("shellglow-core", "log", None)]
+        self.assertEqual(self.rules(edges, features={"slint": ["renderer-skia"], "log": ["max_level_off"]}),
+                         [("feature-refused", "slint/renderer-skia"),
+                          ("feature-required", "log/release_max_level_off")])
+
+    def test_only_what_was_accepted_passes_and_each_failure_says_why_and_how(self):
+        failures = [architecture.Failure("r", n, "Cargo.toml", "ADR 1", "do this") for n in ("old", "new")]
+        bad, said = quietly(architecture.report, failures, {("r", "old"): "#1"})
+        self.assertEqual(bad, 1)
+        for words in ("r: new", "Cargo.toml", "ADR 1", "do this", "accepted: r: old: #1"):
+            self.assertIn(words, said)
+
+
+class Coverage(unittest.TestCase):
+    config = {"enforce": True, "overall_drop": 0.5, "component_drop": 1.0, "crates": ["a"],
+              "component": [{"name": "Part", "target": 90, "paths": ["crates/a/src/x.rs"]}]}
+
+    def export(self, **files):
+        return {"data": [{"files": [{"filename": f"/w/crates/{n.replace('__', '/')}.rs", "summary":
+                {"lines": {"covered": c, "count": t}}} for n, (c, t) in files.items()]}]}
+
+    def summary(self, x, y):
+        return {"format": 1, "commit": "c" * 40, "runner": "r", "toolchain": "t",
+                "files": {"crates/a/src/x.rs": x, "crates/a/src/y.rs": y}}
+
+    def report(self, now, base=None, **config):
+        with tempfile.TemporaryDirectory() as d:
+            paths = []
+            for n, s in enumerate((now, base)):
+                if s is not None:
+                    paths.append(str(Path(d) / f"{n}.json"))
+                    Path(paths[-1]).write_text(json.dumps(s), "utf-8")
+            args = coverage.argparse.Namespace(now=paths[0], base=paths[1] if base else None, lcov=None, since="x")
+            return quietly(coverage.report, args, {**self.config, **config})
+
+    def test_nothing_run_is_a_broken_measurement_and_not_zero(self):
+        for export in ({}, {"data": [{"files": []}]}, self.export(a__src__x=(0, 100))):
+            with self.assertRaises(coverage.Broken):
+                coverage.collect(export, "c", "r", "t", ["a"])
+
+    def test_paths_are_the_same_on_every_machine(self):
+        self.assertEqual(coverage.relative("D:\\a\\x\\crates\\a\\src\\x.rs"), "crates/a/src/x.rs")
+        self.assertEqual(coverage.relative("/home/me/crates/w/crates/a/x.rs"), "crates/a/x.rs")
+        self.assertIsNone(coverage.relative("/home/me/.cargo/registry/src/x.rs"))
+
+    def test_a_drop_fails_only_where_it_is_enforced(self):
+        base, now = self.summary([90, 100], [900, 1000]), self.summary([80, 100], [900, 1000])
+        code, said = self.report(now, base)
+        self.assertEqual(code, 1)
+        self.assertIn("::error title=Coverage dropped::Part: 90.00 % to 80.00 %", said)
+        code, said = self.report(now, base, enforce=False)
+        self.assertEqual(code, 0)
+        self.assertIn("::warning title=Coverage dropped::Part", said)
+
+    def test_a_small_drop_passes(self):
+        self.assertEqual(self.report(self.summary([990, 1000], [0, 1]), self.summary([1000, 1000], [0, 1]))[0], 1)
+        self.assertEqual(self.report(self.summary([996, 1000], [9, 9]), self.summary([1000, 1000], [9, 9]))[0], 0)
+
+    def test_no_baseline_and_another_toolchain_are_said_and_not_compared(self):
+        now = self.summary([1, 100], [1, 100])
+        code, said = self.report(now)
+        self.assertEqual((code, "No baseline" in said), (0, True))
+        code, said = self.report(now, {**self.summary([99, 100], [99, 100]), "toolchain": "older"})
+        self.assertEqual((code, "Not compared" in said), (0, True))
+
+    def test_changed_lines(self):
+        diff = ("--- a/crates/a/src/x.rs\n+++ b/crates/a/src/x.rs\n@@ -1 +1,3 @@ fn x\n+a\n@@ -9,2 +11 @@\n+b\n"
+                "--- a/crates/a/src/z.rs\n+++ /dev/null\n@@ -1,4 +0,0 @@\n")
+        self.assertEqual(coverage.changed_lines(diff), {"crates/a/src/x.rs": {1, 2, 3, 11}})
+        said = "\n".join(coverage.changed_report(diff, "SF:/w/crates/a/src/x.rs\nDA:1,4\nDA:2,0\nDA:3,0\nDA:8,0\nend_of_record\n"))
+        self.assertIn("1 of 3 (33.3 %)", said)
+        self.assertIn("2-3", said)
+
+    def test_the_configuration_names_what_exists(self):
+        config = coverage.tomllib.loads((coverage.HERE / "coverage.toml").read_text("utf-8"))
+        paths = [p for c in config["component"] for p in c["paths"]] + [f"crates/{c}/" for c in config["crates"]]
+        for path in paths:
+            self.assertTrue((coverage.ROOT / path).exists(), f"{path} is gone: update coverage.toml")
+
+
+class Dependencies(unittest.TestCase):
+    lock = '[[package]]\nname = "{}"\nversion = "{}"\nsource = "registry"\n'
+
+    def test_what_changed(self):
+        old = dependencies.locked(self.lock.format("a", "1") + '[[package]]\nname = "shellglow-core"\nversion = "1"\n')
+        new = dependencies.locked(self.lock.format("a", "1") + self.lock.format("a", "2"))
+        self.assertEqual(old, {"a": {"1"}})
+        lines, added = dependencies.compare(old, new, {"a": {"x"}}, {"a": {"x", "y"}, "b": set()})
+        said = "\n".join(lines)
+        self.assertEqual(added, ["b"])
+        for words in ("2 packages (+1), 1 of them in more than one version (+1)", "| `a` | 1 | 1, 2 |", "more features: `y`"):
+            self.assertIn(words, said)
+
+    def test_direct_ones_with_the_features_asked_for(self):
+        found = dependencies.direct({
+            "Cargo.toml": '[workspace.dependencies]\ntokio = { version = "1", features = ["net"] }\nmine = { path = "x" }',
+            "crates/x/Cargo.toml": '[target."cfg(unix)".dependencies]\ntokio = { workspace = true, features = ["fs"] }\n'
+                                   "mine.workspace = true\n[dev-dependencies]\nrand = '1'"})
+        self.assertEqual(found, {"tokio": {"net", "fs"}, "rand": set()})
+
+    def test_unused(self):
+        output = "found:\nshellglow-core -- ./crates/shellglow-core/Cargo.toml:\n\tpicky\n\tx-y\n\nIf you believe\n\tz\n"
+        self.assertEqual(dependencies.unused(output), [("shellglow-core", "picky"), ("shellglow-core", "x-y")])
+
+
+class Translations(unittest.TestCase):
+    def test_placeholders(self):
+        self.assertEqual(translations.problems({"msgid": "{} of {}", "msgstr": "{1} von {0}"}, 2), [])
+        self.assertEqual(len(translations.problems({"msgid": "{} of {}", "msgstr": "{} von"}, 2)), 1)
+        self.assertEqual(translations.problems({"msgid": "{{{{host}}}}", "msgstr": "{{{{host}}}}"}, 2), [])
+
+    def test_plurals(self):
+        entry = {"msgid": "one file", "msgid_plural": "{n} files", "msgstr[0]": "eine Datei", "msgstr[1]": "{n} Dateien"}
+        self.assertEqual(translations.problems(entry, 2), [])
+        self.assertEqual(len(translations.problems({**entry, "msgstr[1]": "Dateien {x}"}, 2)), 1)
+        self.assertEqual(len(translations.problems({**entry, "msgstr[1]": ""}, 2)), 1)
+        self.assertEqual(len(translations.problems({**entry, "msgstr[2]": "more"}, 2)), 1)
+
+    def test_entries(self):
+        text = 'msgid ""\nmsgstr "header"\n\n# note\nmsgctxt "W"\nmsgid "a"\nmsgstr "b"\n'
+        self.assertEqual(translations.entries(text), [{"msgctxt": "W", "msgid": "a", "msgstr": "b"}])
+
+
+class Stability(unittest.TestCase):
+    def test_each_failure_is_named_once(self):
+        failed, ran = stability.failures([
+            "     Running unittests src/lib.rs (target/debug/deps/shellglow_core-0123456789abcdef)",
+            "test a::b ... ok", "test a::c ... FAILED", "test a::d - should panic ... ok", "test a::e ... ignored, why",
+            "test result: FAILED. 1 passed; 1 failed", "error: test failed, to rerun pass `-p shellglow-core --lib`",
+            r"     Running tests\hostile.rs (target\debug\deps\hostile_worker-0123456789abcdef.exe)",
+            "error: test failed, to rerun pass `-p shellglow-script --test hostile_worker`"])
+        self.assertEqual(dict(failed), {"shellglow_core: a::c": 1,
+                                        "-p shellglow-script --test hostile_worker: the whole program": 1})
+        self.assertEqual(ran, 4)
+
+
+class Mutants(unittest.TestCase):
+    def outcomes(self, *outcomes):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        (Path(folder.name) / "outcomes.json").write_text(json.dumps({"outcomes": list(outcomes)}), "utf-8")
+        return [folder.name]
+
+    def mutant(self, summary):
+        return {"scenario": {"Mutant": {"file": "x.rs", "name": f"x.rs:1: {summary}"}}, "summary": summary}
+
+    def test_counts(self):
+        files, missed = mutants.read(self.outcomes({"scenario": "Baseline", "summary": "Success"},
+                                                   *map(self.mutant, ("CaughtMutant", "MissedMutant", "Unviable"))))
+        self.assertEqual(dict(files["x.rs"]), {"caught": 1, "missed": 1, "unviable": 1})
+        self.assertEqual(missed, ["x.rs:1: MissedMutant"])
+
+    def test_no_result_is_not_a_good_result(self):
+        for outcomes in ([], [{"scenario": "Baseline", "summary": "Failure"}]):
+            with self.assertRaises(ValueError):
+                mutants.read(self.outcomes(*outcomes))
+
+
+class Usage(unittest.TestCase):
+    def test_table(self):
+        self.assertEqual(usage.minutes("2026-01-01T00:00:00Z", "2026-01-01T00:30:00Z"), 30)
+        jobs = [{"workflow": "ci", "name": "debian", "conclusion": c, "minutes": m}
+                for c, m in (("success", 10), ("success", 20), ("failure", 5))]
+        self.assertEqual(usage.table(jobs)[2:], ["| ci: debian | 3 | 1 | 15 | 20 | 35 |"])
+
+
+class Sizes(unittest.TestCase):
+    def table(self, text):
+        return subprocess.run(["sh", "scripts/quality/sizes.sh"], cwd=architecture.ROOT, input=text,
+                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8")
+
+    def test_table(self):
+        out = self.table("a\t1010000\t1000000\nb\t5\t\n").stdout
+        self.assertIn("| `a` | 1.01 MB | 1.00 MB | +10 kB | +1.00 % |", out)
+        self.assertIn("| `b` | 0.00 MB | none | new | |", out)
+        self.assertNotEqual(self.table("").returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

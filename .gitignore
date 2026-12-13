@@ -4,6 +4,7 @@
 /dist
 *.profraw
 *.profdata
+__pycache__/
 
 # Local working folders
 /probe

@@ -1,0 +1,72 @@
+# What CI checks
+
+This page is for whoever changes a workflow or has to read a failed one. `CONTRIBUTING.md` lists what to run before sending a change.
+
+| Workflow | Runs | Does |
+|---|---|---|
+| `ci.yml` | each pull request, each merge to `main`, by hand | everything a change must pass |
+| `scheduled.yml` | each night, each Saturday, by hand | what takes too long or varies too much for a pull request |
+| `packages.yml` | called by the two beside it | builds, installs and starts every package |
+| `release.yml` | a release tag; by hand as a trial | calls `packages.yml`, then signs and publishes |
+| `ci-images.yml` | each Monday, and when its recipe changes | the Linux images the tests run in |
+
+## What a failure means
+
+**Blocking**: a rule the project has already decided. A failure has to be fixed before merging. The checks in bold are the ones the merge rules require by name, so don't rename them.
+
+| Check | Fails when | Run it here |
+|---|---|---|
+| **`windows`**, **`arch`**, **`debian`**, **`fedora`** | formatting, Clippy, unsafe code, generated policy files or a test | the commands in `CONTRIBUTING.md` |
+| **`deny`** | a licence, advisory or source `deny.toml` refuses | `cargo deny check` |
+| **`i18n`** | the template is out of date, a file can't be read, or a placeholder or plural differs | `python3 scripts/quality/translations.py` (needs gettext) |
+| **`openssh`** | a recorded session no longer matches a real server | in CI only |
+| **`commits`** | a missing sign-off or a title that isn't a Conventional Commit | `git commit -s` |
+| `binding` | the vault's binding with the real systemd-creds or keyring | `sh tests/linux-binding/run.sh <program>` |
+| `… performance` | a budget of ADR 0004 #1: more than 5 % worse than the commit it starts from, or a start of 300 ms | see `benches/README.md` |
+| `quality` | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a `Cargo.lock` that doesn't match | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py` |
+
+**Advisory**: on a run's summary page, never as a comment, and never failing a check by what it finds: coverage (the `coverage` job), changed dependencies (`quality`), and the programs' size (`… performance`). `coverage` does fail when a test fails or the measurement is incomplete.
+
+**Scheduled**: nobody is waiting for these, and none can stop a merge. GitHub mails whoever last changed the schedule when one fails.
+
+| Each night (02:23 UTC), if `main` changed | |
+|---|---|
+| `stability` | every test five times, on Windows, Linux and Linux on ARM; fails with the name of each test that failed, and how often |
+| `properties` | the editor's property tests with 20,000 cases |
+| `performance` | `main` against the last release on one machine; only reports |
+| `advisories` | new advisories; runs every night and every week, changed or not |
+
+| Each Saturday (03:41 UTC) | |
+|---|---|
+| `packages` | every package as a release makes it, on Intel/AMD and ARM; not signed, not published |
+| `upgrade-windows`, `upgrade-linux` | the last release, then this build over it, then removed: the person's data must survive |
+| `sizes` | each package against the last release; only reports |
+| `mutants` | changes to the code no test noticed; only reports |
+| `hygiene` | unused and duplicate dependencies, the largest parts of the program, the time CI took; only reports. Fails when the desktop entry or the metadata is wrong |
+
+**By hand**: *scheduled* with `full`, or with more `rounds` for a soak test (20 rounds take about two hours; a job may run for six at most). *release* by hand is the trial of a release described in `CONTRIBUTING.md`.
+
+## Coverage
+
+`cargo llvm-cov` runs every test once more, on Linux only, so code for Windows counts as not run. Each merge to `main` leaves its measurement as the artifact `coverage-baseline` for 90 days. A pull request is compared with the nearest commit of `main` it starts from, and shows which of its changed lines no test ran.
+
+These are told apart: **no baseline** (said, nothing compared), **another compiler or machine** (said, nothing compared), **a broken or incomplete measurement** (the job fails) and **a drop** (a warning for now).
+
+`scripts/quality/coverage.toml` holds the parts, the long-term targets and the drops allowed. To enforce them, set `enforce = true` once a week or more of runs on `main` differ by less than those drops. Never leave out a file to make a number better.
+
+## Adding a rule about the architecture
+
+`scripts/quality/architecture.py` enforces what an ADR or `AGENTS.md` already says, from `cargo metadata`. Write the decision first, then the rule with a test in `test_quality.py`. Something old that breaks a new rule goes in `ACCEPTED` with its issue; then only new breaks fail.
+
+## Keeping it safe and small
+
+- A pull request's code never runs with a secret or a token that can write. So `pull_request_target` and `workflow_run` aren't used, and the lint refuses them.
+- The release key is a secret of the `release` environment. Only `release.yml` names it, in jobs a maintainer approves.
+- Actions are pinned to a commit. Programs fetched by hand are checked against a SHA-256 beside their address.
+- GitHub keeps 10 GB of caches and the tests' and budgets' caches fill most of it. New jobs don't cache.
+- Tests are run with `cargo test`. cargo-nextest was tried and not taken: see the end of this page.
+- A change of documentation, or of workflows and `scripts/quality/` alone, builds nothing. The required checks still report, through `check-skipped`.
+
+## Why not cargo-nextest
+
+NEXTEST

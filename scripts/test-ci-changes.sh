@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
+# shellcheck shell=bash
 set -eu
 check() {
     expected=$1
@@ -13,6 +14,8 @@ skip=$'code=false\nperformance=false'
 test_only=$'code=true\nperformance=false'
 full=$'code=true\nperformance=true'
 check "$skip" README.md .github/workflows/ci.yml
+check "$skip" scripts/quality/coverage.py .github/workflows/scheduled.yml docs/dev/ci.md
+check "$full" scripts/quality/coverage.py scripts/ci-performance-build.sh
 check "$test_only" packaging/windows/build.ps1 docs/guide.md tests/openssh/start.sh
 check "$test_only" tests/fixtures/terminal/foo.bin tests/linux-binding/Dockerfile
 check "$full" packaging/foo crates/shellglow-core/src/lib.rs
@@ -25,3 +28,4 @@ check "$full" tests/fixtures/a.bin crates/shellglow-ui/ui/window.slint
 check "$test_only" $'docs/file\ncrates/foo'
 check "$full"
 [[ $(printf '%s\0' .github/workflows/ci.yml | bash scripts/ci-changes.sh push) == "$full" ]]
+[[ $(printf '%s\0' .github/workflows/scheduled.yml | bash scripts/ci-changes.sh push) == "$skip" ]]
