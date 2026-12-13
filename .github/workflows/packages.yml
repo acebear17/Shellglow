@@ -30,7 +30,7 @@ jobs:
       VERSION: ${{ inputs.version }}
       ARCH: ${{ matrix.arch }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
         with: { dotnet-version: "8.0.x" }
       # rustup installs the Rust that rust-toolchain.toml pins; the ARM image may not have rustup itself.
@@ -83,7 +83,7 @@ jobs:
           cargo install --locked cargo-cyclonedx@0.5.10
           cargo cyclonedx --format json
           Get-ChildItem crates/*/*.cdx.json | ForEach-Object { Copy-Item $_ "dist/windows-$env:ARCH-$($_.Name)" }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: "windows-${{ matrix.arch }}"
           path: |
@@ -100,9 +100,9 @@ jobs:
     timeout-minutes: 60
     defaults: { run: { shell: pwsh } }
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { sparse-checkout: packaging }
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { path: msi, pattern: "windows-*", merge-multiple: true }
       - env:
           VERSION: ${{ inputs.version }}
@@ -112,7 +112,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'winget validate failed' }
           New-Item -ItemType Directory -Force out | Out-Null
           Compress-Archive -Path winget -DestinationPath out/winget-manifests.zip
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: winget, path: out/winget-manifests.zip }
   linux:
     # Built on the oldest system still served (glibc 2.28: RHEL/Alma 8, Debian 10+, Ubuntu 20.04+), so the
@@ -127,7 +127,7 @@ jobs:
     defaults: { run: { shell: bash } }
     steps:
       - run: dnf install -y git gcc gcc-c++ make pkgconf fontconfig-devel libxkbcommon-devel rpm-build
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Rust
         run: |
           target="$(uname -m)-unknown-linux-gnu"
@@ -151,7 +151,7 @@ jobs:
       - run: sh packaging/linux/appimage.sh
       - run: cp packaging/arch/PKGBUILD dist/
         if: matrix.os == 'ubuntu-24.04'
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "linux-${{ matrix.os }}", path: dist/* }
   # Install the actual packages in fresh distributions. A --version check alone never loads the window system.
   linux-check:
@@ -170,7 +170,7 @@ jobs:
     timeout-minutes: 20
     defaults: { run: { shell: bash } }
     steps:
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: "linux-${{ matrix.runner }}", path: dist }
       - name: Install and render the packaged application
         env: { KIND: "${{ matrix.kind }}" }
@@ -197,5 +197,5 @@ jobs:
           "$program" --version
           timeout 30s xvfb-run -a "$program" --screenshot "$PWD/installed.png"
           test -s installed.png
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: "installed-${{ matrix.kind }}-${{ matrix.runner }}", path: installed.png }
