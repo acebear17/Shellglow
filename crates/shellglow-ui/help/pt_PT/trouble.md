@@ -170,6 +170,21 @@ Sem cofre, o Shellglow funciona na mesma, mas as palavras-passe que escreve não
 
 @index: Linux; porta-chaves; Secret Service; GNOME Keyring; KWallet; KeePassXC; systemd-creds; não é possível verificar o cofre
 
+## Um Shellglow de cada vez {#trouble-one}
+
+Cada conta executa um só Shellglow. Se o iniciar outra vez, a janela aberta passa para a frente, mesmo a partir da área de notificação. O que pediu, como um anfitrião, um script ou uma pasta, abre nessa janela; enquanto estiver bloqueada, o pedido espera que a desbloqueie.
+
+Por vezes isso não é possível, e o Shellglow diz porquê:
+
+- **O Shellglow já está aberto com outra pasta de dados.** Iniciou-o com outro **--profile**. Feche primeiro o que está aberto.
+- **O Shellglow já está aberto noutra sessão iniciada com esta conta.** Está aberto noutro ambiente de trabalho, por exemplo através do Ambiente de Trabalho Remoto. Feche-o lá.
+- **O Shellglow já está aberto como administrador.** Os programas sem esses direitos não lhe podem enviar nada. Use a janela dele, ou feche-o e inicie-o normalmente.
+- **O Shellglow já está aberto, mas não responde.** Pode ainda estar a fechar. Aguarde um momento; se continuar assim, termine o Shellglow no gestor de tarefas do sistema.
+
+Se uma mensagem disser que **O Shellglow foi atualizado, mas esta janela ainda é a versão anterior**, feche o Shellglow e abra-o novamente.
+
+@index: uma janela; segunda janela; já aberto; já em execução; iniciar duas vezes; instância única
+
 ## Onde o Shellglow guarda os seus dados {#trouble-data}
 
 O Shellglow guarda tudo neste computador, na sua pasta de dados (também chamada perfil):

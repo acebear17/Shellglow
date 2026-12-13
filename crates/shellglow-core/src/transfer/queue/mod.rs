@@ -9,6 +9,7 @@
 //! queued, running or restored.
 
 mod across;
+pub(crate) use across::{open as open_lock, prepared as prepared_for_locks};
 pub(crate) mod compare;
 mod edit;
 #[cfg(test)]
