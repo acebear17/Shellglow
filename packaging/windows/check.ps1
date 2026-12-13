@@ -65,8 +65,17 @@ while (-not ($open = Get-Process shellglow -ErrorAction SilentlyContinue | Where
     if ((Get-Date) -gt $end) { throw 'the last page did not start Shellglow' }
     Start-Sleep -Milliseconds 200
 }
-$open | Stop-Process -Force
-$open | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
+# Installed over while it is open: it closes by itself, and Windows opens it again.
+Start-Sleep -Seconds 5
+Invoke-Msi @('/i', "`"$user`"", 'REINSTALL=ALL', 'REINSTALLMODE=amus', '/qn', '/l*v', "`"$env:RUNNER_TEMP\again.log`"")
+$end = (Get-Date).AddSeconds(60)
+while (-not ($again = Get-Process shellglow -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $exe -and $_.Id -notin $open.Id })) {
+    if ((Get-Date) -gt $end) { throw "Shellglow wasn't closed and opened again; still open: $($open.Id | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })" }
+    Start-Sleep -Milliseconds 200
+}
+if (-not ($open | ForEach-Object { $_.HasExited })) { throw 'the first Shellglow stayed open beside the second' }
+$again | Stop-Process -Force
+$again | Wait-Process -Timeout 30 -ErrorAction SilentlyContinue
 Invoke-Msi @('/x', "`"$user`"", '/qn')
 
 # The per-machine package: its pages, up to the last one before Windows asks for an administrator; then a silent

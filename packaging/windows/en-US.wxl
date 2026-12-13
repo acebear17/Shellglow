@@ -12,6 +12,12 @@
   <String Id="PrivacyOrganisation" Value="Your organisation: an administrator can set a host list or pictures that Shellglow fetches in the background. Only the administrator can turn that off." />
   <String Id="PrivacyRest" Value="Nothing else is sent unless you use a feature that connects. AI features are off until you turn them on." />
   <String Id="PrivacyLink" Value="Every transfer is listed in the &lt;a href=&quot;https://github.com/acebear17/Shellglow/blob/main/PRIVACY.md&quot;&gt;privacy policy&lt;/a&gt;." />
+  <!-- Shown when Shellglow is open: these replace WiX's own words. -->
+  <String Id="MsiRMFilesInUseTitle" Value="{\WixUI_Font_Title}Shellglow is open" />
+  <String Id="MsiRMFilesInUseDescription" Value="It has to close before it can be replaced." />
+  <String Id="MsiRMFilesInUseText" Value="These programs use files that setup replaces. If sessions, transfers or servers are still running, Shellglow asks you before it closes." />
+  <String Id="MsiRMFilesInUseUseRM" Value="&amp;Close them, and open them again afterwards" />
+  <String Id="MsiRMFilesInUseDontUseRM" Value="&amp;Leave them open, and restart Windows later to finish" />
   <String Id="DoneTitle" Value="{\WixUI_Font_Bigger}Shellglow is ready" />
   <String Id="DoneDescription" Value="You can open it from the Start menu at any time." />
   <String Id="DoneStart" Value="&amp;Start Shellglow now" />

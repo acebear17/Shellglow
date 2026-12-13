@@ -39,6 +39,10 @@ Sind noch Sitzungen verbunden, schließt Shellglow sie nicht ungefragt. Es biete
 
 Schlägt die Installation fehl, behalten Sie die Version, die Sie hatten.
 
+#### Installieren, während Shellglow geöffnet ist
+
+Starten Sie selbst ein Windows-Installationsprogramm (MSI), während Shellglow geöffnet ist, fragt es, ob es Shellglow schließen und danach wieder öffnen soll. Laufen noch Sitzungen, Übertragungen oder Server, fragt Shellglow Sie, bevor es sich schließt. Lassen Sie es geöffnet, braucht Windows vielleicht einen Neustart, um fertig zu werden.
+
 @index: Update installieren; Herunterladen; Diese Version überspringen; Später erinnern; Sitzungen schließen und installieren; Nicht jetzt
 
 ## Von Ihrer Organisation verwaltete Updates {#updates-managed}

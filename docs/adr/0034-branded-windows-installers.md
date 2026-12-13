@@ -1,9 +1,9 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0034 — Branded Windows installers
 
-- **Status:** Accepted (2026-12-12)
-- **Date:** 2026-12-11, rewritten 2026-12-12
-- **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity, R5 translation), ADR 0019 (updates, item 4)
+- **Status:** Accepted (2026-12-13)
+- **Date:** 2026-12-11, rewritten 2026-12-13
+- **Relates to:** ADR 0004 (M5 Windows packaging, M6 updates), ADR 0007 (R3 release integrity, R5 translation), ADR 0019 (updates, item 4), ADR 0021 (R9 unsafe code)
 - **Replaces:** this ADR's first version, which put a setup program (`setup.exe`) of our own in place of the MSIs. None of it was built.
 
 ## Context
@@ -33,15 +33,27 @@ which accepts only MSIs, would have been lost.
    Shellglow would start with those rights too.
 7. **Silent installs and updates show no pages.** `/quiet`, Group Policy, Intune and winget work as before, and the
    updater's `/passive` (ADR 0019) shows only progress.
-8. **Uninstall** in Windows Settings removes straight away (`ARPNOMODIFY`): there are no parts to choose from. The
+8. **Shellglow open during an install.** Windows Installer finds it (Windows' Restart Manager) and asks, before it
+   replaces anything: close it and open it again afterwards, or leave it open and restart Windows later to finish. A
+   silent install closes it and opens it again without asking. Shellglow's part, through `shellglow-osbind`:
+   - It really closes, whatever the person chose for the window's X (the tray, or being asked).
+   - It refuses while something would be lost: a connected session, a transfer under way, a server that runs, a form
+     being filled in, or the vault being written. It then asks the person, unless it is locked. This holds even when
+     they turned off being asked before closing with sessions open.
+   - Windows opens it again with the same profile and size, never with an action such as a script. It does so only
+     after an installer, not after a crash or a restart of Windows.
+
+   The updater isn't affected: there Shellglow has already closed (ADR 0019).
+9. **Uninstall** in Windows Settings removes straight away (`ARPNOMODIFY`): there are no parts to choose from. The
    profile (hosts, settings, vault, logs) stays, as before.
-9. **The words** of our own pages are in `en-US.wxl`, apart from the pages, so they can be translated (ADR 0007 R5).
+10. **The words** of our own pages are in `en-US.wxl`, apart from the pages, so they can be translated (ADR 0007 R5).
    An MSI has one language; for now that is English.
-10. **One build-time dependency:** WiX's UI extension, with its standard pages. `build.ps1` pins it to the version of
+11. **One build-time dependency:** WiX's UI extension, with its standard pages. `build.ps1` pins it to the version of
     WiX in use and checks its SHA-256. It has WiX's own licence (MS-RL), and nothing is added to the app.
-11. **Checks.** `check.ps1`, in the release workflow, opens the per-user MSI and goes through every page, installs, and
-    checks that the last page starts Shellglow. It goes through the pages of the MSI for everyone up to the install.
-    The silent checks stay.
+12. **Checks.** `check.ps1`, in the release workflow, opens the per-user MSI and goes through every page, installs, and
+    checks that the last page starts Shellglow. It then installs over the open Shellglow, which has to close and open
+    again. It goes through the pages of the MSI for everyone up to the install.
+    The silent checks stay. Tests of `shellglow-osbind` close, refuse and reopen a program through the Restart Manager.
 
 ## Why
 It tells people what they need to know before anything is installed, and leaves the risky part to Windows Installer.
