@@ -2,7 +2,8 @@
 # ADR 0032 — In-terminal AI assist ("Assist")
 
 - **Status:** Accepted (2026-12-08); amended 2026-12-09 (shown as "AI Assist"; the robot button is the
-  per-host opt-in, §6) and 2026-12-13 (the robot button checks the AI app before it goes on, §6)
+  per-host opt-in, §6) and 2026-12-13 (the robot button checks the AI app before it goes on, §6; Claude Code runs
+  without the person's hooks and plugins, §2)
 - **Date:** 2026-12-08
 - **Amends:** ADR 0003 MCP #1 ("no MCP client for now"): see "Reversal of ADR 0003 #1" below.
   Inline suggestions only; chat and text-to-command are not part of it.
@@ -93,6 +94,13 @@ Resulting routes and settings UI:
   per request with the same flags. Model: free text with the documented aliases as presets (e.g. `sonnet` +
   `medium` gives the maintainer's example, Sonnet 5.5 at medium effort; Sonnet 5.5's default effort is medium),
   validated with a test call. Effort control shown.
+  **Amended 2026-12-13:** it is started with `CLAUDE_CODE_SAFE_MODE=1` in its environment (what `--safe-mode`
+  sets), so the person's hooks, plugins, skills and CLAUDE.md stay out. They held every
+  answer back: measured with Haiku at high effort and three plugins on, a first answer took 10 to 13 s and later ones
+  3 to 9 s; without them, 2 to 4 s and mostly about 1 s. Hooks could also read the request's text. Sign-in, the
+  `env` of the person's settings (a proxy) and the organisation's managed settings still apply. The variable is
+  used rather than the flag because a Claude Code too old to know it ignores it, where an unknown flag would stop
+  it from starting.
 - **Codex:** `codex exec --json --ephemeral --skip-git-repo-check --sandbox read-only -C <empty folder>
   -m <m> -c model_reasoning_effort="<e>" -c features.shell_tool=false -c web_search="disabled"
   --ignore-user-config -c mcp_servers={} -` with the prompt
@@ -396,7 +404,8 @@ the suggest-only `Assist` module defined here.** Why:
   closes a remark and still reaches the shell.
 - Residual: the fallback prompt heuristic can miss unusual prompts (Assist then stays silent) or, rarely, take a
   program's own prompt for a shell's; the alternate-screen, echo and below-cursor checks still apply.
-- Residual: user-level hooks the person configured for Claude Code (`--setting-sources user`) may still run.
+- Residual: hooks an organisation manages for Claude Code still run, and a Claude Code too old for safe mode still
+  runs the person's own (`--setting-sources user`).
   Codex runs without the person's configuration and with no MCP servers; Gemini with no extensions, no MCP
   servers and no tools (§2). Shellglow never edits the person's own configuration files, only the settings file in
   its own empty folder. Any tool use still aborts the request.

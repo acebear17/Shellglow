@@ -41,6 +41,11 @@ const NO_TOOL: &str = "shellglow_no_tool";
 /// trusted, and above every other settings file (ADR 0032 §2).
 const GEMINI_SYSTEM_SETTINGS: &str = "GEMINI_CLI_SYSTEM_SETTINGS_PATH";
 
+/// The environment variable that starts Claude Code without the person's hooks, plugins, skills and CLAUDE.md, with
+/// their sign-in, their settings' environment (a proxy) and their organisation's settings kept (ADR 0032 §2). The
+/// same as `--safe-mode`, but a Claude Code too old to know it still starts.
+const CLAUDE_SAFE_MODE: &str = "CLAUDE_CODE_SAFE_MODE";
+
 /// Every real app, each started in `folder` (an empty folder of Shellglow's own).
 pub fn system(folder: &Path) -> Providers {
     Providers::default()
@@ -428,6 +433,7 @@ impl Claude {
         let system = claude_instruction();
         let args = Self::args(model, effort, &system, true);
         let mut c = app_command(&self.program, &args, &self.folder)?;
+        c.env(CLAUDE_SAFE_MODE, "1");
         c.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
         let (mut child, tree) = spawn_app(&mut c)?;
         let tree = Arc::new(tree);
@@ -525,7 +531,8 @@ impl Claude {
         let system = claude_instruction();
         let args = Self::args(&call.model, &call.effort, &system, false);
         let text = Zeroizing::new(format!("{}{}", task(call.kind), call.text.as_str()));
-        let job = Job { folder: &self.folder, program: &self.program, args: &args, env: &[], input: &text };
+        let env = [(CLAUDE_SAFE_MODE, std::ffi::OsStr::new("1"))];
+        let job = Job { folder: &self.folder, program: &self.program, args: &args, env: &env, input: &text };
         let (_, lines) = run(&job, &self.requests, stops).await?;
         lines
             .iter()
@@ -1294,6 +1301,30 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(r.is_ok(), "{r:?}");
         assert_eq!(Path::new(told.trim()), work.join(".gemini").join("settings.json"));
+    }
+
+    /// Their hooks could read the terminal's text, and they and their plugins hold the answer back.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn claude_starts_without_the_person_s_hooks_and_plugins_both_ways() {
+        let dir = std::env::temp_dir().join(format!("sg-claude-env-{}", crate::model::new_id()));
+        let said = dir.join("said.txt");
+        let answer = r#"{"type":"result","is_error":false,"result":"tus"}"#;
+        let program = fake_app(
+            &dir,
+            "sg-claude",
+            // The file first: `echo 1>>file` would take the 1 as a handle.
+            &format!("@>>\"{}\" echo %{CLAUDE_SAFE_MODE}%\r\n@echo {answer}\r\n", said.display()),
+            &format!("echo \"${CLAUDE_SAFE_MODE}\" >> '{}'\necho '{answer}'\n", said.display()),
+        );
+        let app = Claude::new(&dir.join("work"), &program);
+        let long = app.ask(call()).await;
+        app.stop();
+        app.per_request.store(true, Ordering::SeqCst);
+        let once = app.ask(call()).await;
+        let told = std::fs::read_to_string(&said).unwrap_or_default();
+        let _ = std::fs::remove_dir_all(&dir);
+        assert!(long.is_ok() && once.is_ok(), "{long:?} {once:?}");
+        assert_eq!(told.lines().map(str::trim).collect::<Vec<_>>(), ["1", "1"]);
     }
 
     #[test]
