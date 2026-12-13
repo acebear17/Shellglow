@@ -29,6 +29,10 @@ struct World {
 const PASSWORD: &str = "correct horse";
 
 async fn world() -> World {
+    world_with_clock(Arc::new(SystemClock::new())).await
+}
+
+async fn world_with_clock(clock: Arc<dyn shellglow_core::access::Clock>) -> World {
     let root = std::env::temp_dir().join(format!("sy-engine-{}", shellglow_core::model::new_id()));
     std::fs::create_dir_all(root.join("srv")).unwrap();
     std::fs::write(root.join("srv/hello.txt"), "hello there").unwrap();
@@ -47,7 +51,7 @@ async fn world() -> World {
         vault: shellglow_core::secrets::VaultPlace::pretend(root.join("vault")),
         runner: Arc::new(shellglow_core::secrets::NoRunner),
         dialer: Arc::new(Tcp::default()),
-        clock: Arc::new(SystemClock::new()),
+        clock,
         profile: root.join("profile"),
         claims: None,
         tell: Arc::new(move |e| e2.lock().unwrap().push(e)),
@@ -688,4 +692,38 @@ async fn an_ai_program_changes_no_file_where_policy_allows_only_uploads() {
     let read = |name: &str| std::fs::read_to_string(w.root.join("srv").join(name)).unwrap();
     assert_eq!((read("hello.txt").as_str(), read("new.txt").as_str()), ("changed", "new"));
     assert_eq!(std::fs::read_dir(w.root.join("srv")).unwrap().count(), 2, "nothing half-written stays");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn release_recordings_in_one_second_remain_distinct() {
+    let w = world_with_clock(Arc::new(shellglow_core::access::ManualClock::new(1_800_000_000))).await;
+    trusting(&w.core);
+    let s = open(&w).await;
+    for _ in 0..2 {
+        w.core.record(&s.id, true).unwrap();
+        w.core.record(&s.id, false).unwrap();
+    }
+    let logs = w.core.store.logs().unwrap();
+    assert_eq!(logs.len(), 2);
+    assert_ne!(logs[0].path, logs[1].path);
+    let mut first = logs[0].clone();
+    first.bookmarked = true;
+    w.core.store.put_log(&first).unwrap();
+    let after = w.core.store.logs().unwrap();
+    assert!(after.contains(&first));
+    assert!(after.contains(&logs[1]));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn release_unreadable_reservations_survive_edits() {
+    let w = world().await;
+    let key = "dhcp.reservations";
+    w.core.store.set_setting(key, &"unreadable").unwrap();
+    let mac = "02:00:00:00:00:01";
+    assert!(w.core.reserve(mac, "192.0.2.1").is_err());
+    assert!(w.core.unreserve(mac).is_err());
+    assert_eq!(w.core.store.setting::<String>(key).unwrap().as_deref(), Some("unreadable"));
+    w.core.store.set_setting(key, &Vec::<servers::Reservation>::new()).unwrap();
+    assert_eq!(w.core.reserve(mac, "192.0.2.1").unwrap().len(), 1);
+    assert!(w.core.unreserve(mac).unwrap().is_empty());
 }

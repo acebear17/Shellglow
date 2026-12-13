@@ -1271,7 +1271,7 @@ impl Ui {
             cut,
             lines: lines as i32,
             read_only: s.read_only.load(std::sync::atomic::Ordering::Relaxed),
-            recording: lock(&s.recorder).is_some(),
+            recording: s.recording(),
             ground: slint::Color::from_rgb_u8(bg.0, bg.1, bg.2),
             can_retry: s.host.is_some() && matches!(state, LiveState::Ended(_)),
             cell_w: v.renderer.cell().0 as i32,
@@ -1523,6 +1523,10 @@ impl Ui {
             // Only a remote desktop says this, and that is never a terminal.
             Notice::Clipboard => {}
             Notice::UsedByAi => self.refresh_tabs(),
+            Notice::RecordingFailed => {
+                self.touch_pane(id);
+                self.toast(&self.say("log-failed", "", ""), 1);
+            }
             // A suggestion or remark came or went, or Assist's settings changed.
             Notice::Assist => {
                 if self.visible(id) {
@@ -2516,7 +2520,7 @@ impl Ui {
     pub fn toggle_record(&self) {
         let Some(id) = self.active() else { return };
         let Some(s) = self.core.session(&id) else { return };
-        let on = lock(&s.recorder).is_none();
+        let on = !s.recording();
         match self.core.record(&id, on) {
             Ok(()) => self.toast(&self.say(if on { "log-on" } else { "log-off" }, "", ""), 0),
             Err(e) => self.toast_error(&e),
@@ -2724,12 +2728,12 @@ impl Ui {
         self.api().set_workspaces(model(rows));
     }
     pub fn check_restore(&self) {
-        // Put aside: "last" is soon what is open now.
-        let last = self.core.store.get::<Workspace>("last").ok().flatten().filter(|w| !w.tabs.is_empty());
-        self.api().set_can_restore(last.is_some());
-        if let Some(mut w) = last {
-            w.id = "previous".into();
-            let _ = self.core.store.put(&w);
+        match self.core.store.prepare_restore() {
+            Ok(ready) => self.api().set_can_restore(ready),
+            Err(e) => {
+                self.api().set_can_restore(false);
+                self.toast_error(&e);
+            }
         }
     }
     pub fn workspace_open(self: &Rc<Self>, id: &str) {

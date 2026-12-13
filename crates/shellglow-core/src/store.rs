@@ -143,6 +143,18 @@ impl Store {
         f(&db)
     }
 
+    /// Preserve the startup snapshot before "last" starts tracking the new window.
+    /// A failed copy must never offer an older "previous" workspace.
+    pub fn prepare_restore(&self) -> Result<bool> {
+        let Some(mut w) = self.get::<crate::workspace::Workspace>("last")?.filter(|w| !w.tabs.is_empty())
+        else {
+            return Ok(false);
+        };
+        w.id = "previous".into();
+        self.put(&w)?;
+        Ok(true)
+    }
+
     pub fn all<T: Item>(&self) -> Result<Vec<T>> {
         self.with(|db| {
             let mut q = db.prepare_cached("SELECT json FROM item WHERE kind = ?1 ORDER BY id")?;
@@ -251,10 +263,17 @@ impl Store {
     }
 
     pub fn setting<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+        Ok(self.setting_json(key)?.and_then(|j| serde_json::from_str(&j).ok()))
+    }
+    /// A read before an edit must distinguish missing data from data we cannot decode.
+    pub(crate) fn checked_setting<T: DeserializeOwned>(&self, key: &str) -> Result<Option<T>> {
+        Ok(self.setting_json(key)?.map(|j| serde_json::from_str(&j)).transpose()?)
+    }
+    fn setting_json(&self, key: &str) -> Result<Option<String>> {
         self.with(|db| {
             let j: Option<String> =
                 db.query_row("SELECT json FROM setting WHERE key = ?1", [key], |r| r.get(0)).optional()?;
-            Ok(j.and_then(|j| serde_json::from_str(&j).ok()))
+            Ok(j)
         })
     }
     pub fn set_setting<T: Serialize>(&self, key: &str, v: &T) -> Result<()> {
@@ -699,6 +718,36 @@ mod tests {
         assert_eq!(s.batch_undoable("again", |t| t.put_all(&[host("b")])).unwrap().1, None);
         assert_eq!(s.remove::<Host>(&["gone".into()], "nothing").unwrap(), None);
         assert_eq!(s.newest_change(), b);
+    }
+    #[test]
+    fn restore_never_offers_a_stale_workspace_after_a_failed_copy() {
+        use crate::workspace::{Node, SavedTab, Workspace};
+        let s = Store::memory().unwrap();
+        assert!(!s.prepare_restore().unwrap());
+        let mut w = Workspace {
+            id: "last".into(),
+            tabs: vec![SavedTab {
+                title: "first".into(),
+                color: String::new(),
+                pinned: false,
+                layout: Node::Pane { id: "a".into() },
+                panes: Vec::new(),
+                focus_mode: false,
+            }],
+            ..Default::default()
+        };
+        s.put(&w).unwrap();
+        assert!(s.prepare_restore().unwrap());
+        w.tabs.first_mut().unwrap().title = "second".into();
+        s.put(&w).unwrap();
+        s.with(|db| {
+            Ok(db.execute_batch(
+                "CREATE TRIGGER no_writes BEFORE INSERT ON item BEGIN SELECT RAISE(ABORT, 'read only'); END;",
+            )?)
+        })
+        .unwrap();
+        assert!(s.prepare_restore().is_err());
+        assert_eq!(s.get::<Workspace>("previous").unwrap().unwrap().tabs.first().unwrap().title, "first");
     }
     #[test]
     fn a_failed_undo_can_be_tried_again() {

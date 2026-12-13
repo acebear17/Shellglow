@@ -42,6 +42,7 @@ pub struct Recorder {
     timestamps: bool,
     line_start: bool,
     left: u64,
+    pub(crate) failure: Option<std::io::ErrorKind>,
 }
 
 /// A log stops growing at this size unless told otherwise.
@@ -67,6 +68,7 @@ impl Recorder {
             file: std::io::BufWriter::new(file),
             timestamps,
             line_start: true,
+            failure: None,
             left: most.unwrap_or(u64::MAX),
         })
     }
@@ -84,20 +86,33 @@ impl Recorder {
             return;
         }
         self.left = self.left.saturating_sub(bytes.len() as u64);
+        if let Err(e) = self.write_output(bytes, now) {
+            self.fail(e);
+        }
+    }
+    fn write_output(&mut self, bytes: &[u8], now: &str) -> std::io::Result<()> {
         if !self.timestamps {
-            let _ = self.file.write_all(bytes);
-            return;
+            return self.file.write_all(bytes);
         }
         for part in bytes.split_inclusive(|b| *b == b'\n') {
             if self.line_start {
-                let _ = write!(self.file, "[{now}] ");
+                write!(self.file, "[{now}] ")?;
             }
-            let _ = self.file.write_all(part);
+            self.file.write_all(part)?;
             self.line_start = part.ends_with(b"\n");
         }
+        Ok(())
+    }
+    fn fail(&mut self, e: std::io::Error) {
+        self.left = 0;
+        self.failure = Some(e.kind());
     }
     pub fn flush(&mut self) {
-        let _ = self.file.flush();
+        if self.failure.is_none()
+            && let Err(e) = self.file.flush()
+        {
+            self.fail(e);
+        }
     }
 }
 
@@ -183,6 +198,22 @@ mod tests {
     fn names_are_safe() {
         assert_eq!(file_name("{host}-{date}", "x", "../../a:b", "2026-12-03", ""), "_.._a_b-2026-12-03");
         assert_eq!(file_name("..", "", "", "", ""), "session");
+    }
+    #[test]
+    fn recording_reports_payload_and_flush_failures_once() {
+        for size in [1, 65536] {
+            let path = std::env::temp_dir().join(format!("sy-test-{}", crate::model::new_id()));
+            let mut r = Recorder::create(&path, true, None).unwrap();
+            // The read-only handle rejects both a direct write and a buffered flush on every platform.
+            r.file = std::io::BufWriter::with_capacity(16, std::fs::File::open(&path).unwrap());
+            r.write(&vec![b'x'; size], "1");
+            assert_eq!(r.failure.is_some(), size > 16);
+            r.flush();
+            assert!(r.failure.is_some());
+            assert_eq!(r.left, 0);
+            drop(r);
+            std::fs::remove_file(path).unwrap();
+        }
     }
     #[test]
     fn records_with_times() {

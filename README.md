@@ -31,6 +31,13 @@
 </p>
 
 ## Install
+
+> [!IMPORTANT]
+> **Upgrading from 0.1.0?** Make sure you have your vault recovery code before updating.
+> Shellglow 0.2.0 normalizes the master password and PIN to Unicode NFC. If you originally
+> entered a letter and accent as separate characters, your old credential may stop working.
+> For a rejected PIN, unlock with the master password and set a new PIN. If the master
+> password is affected, use the recovery code to set a new one. ASCII credentials are unaffected.
 Download from the [latest release][releases]. `x64` and `x86_64` are Intel/AMD; `arm64` and `aarch64` are ARM.
 
 | System | File | How |

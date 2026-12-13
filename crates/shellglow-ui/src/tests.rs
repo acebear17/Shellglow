@@ -289,8 +289,12 @@ fn every_look_has_readable_text() {
         let on = |a, b| shellglow_core::terminal::render::contrast(c(a), c(b));
         for back in [t.get_ground(), t.get_panel(), t.get_raised()] {
             assert!(on(t.get_text(), back) >= 7.0, "{look:?} text");
+            assert!(on(t.get_faint(), back) >= 4.5, "{look:?} faint");
             assert!(on(t.get_soft(), back) >= 4.5, "{look:?} soft");
             assert!(on(t.get_accent(), back) >= 4.0, "{look:?} accent {}", on(t.get_accent(), back));
+        }
+        for back in [t.get_hover(), t.get_press()] {
+            assert!(on(t.get_faint(), back) >= 4.5, "{look:?} faint on interactive surface");
         }
         assert!(on(t.get_on_accent(), t.get_accent()) >= 4.5, "{look:?} on accent");
     }
@@ -5565,4 +5569,89 @@ fn the_memory_for_scrollback_is_a_setting_that_counts_at_once() {
     // Outside what is allowed, it stays.
     w.ui.set_setting("terminal.scrollback_memory_mb", "64");
     assert_eq!(w.ui.core.scrollback.limit(), 256 << 20);
+}
+
+#[test]
+fn release_palette_and_protocol_names() {
+    let w = world();
+    let ui = &w.ui;
+    for id in ["proto-serial", "proto-shell", "proto-browser", "proto-file"] {
+        assert_ne!(ui.say(id, "", ""), id);
+    }
+    for (query, target, page) in [
+        ("Local servers", "page:servers", "servers"),
+        ("Keyboard shortcuts", "settings:Keyboard shortcuts", "settings"),
+    ] {
+        ui.palette_search(query);
+        assert_eq!(ui.api().get_palette().row_data(0).unwrap().id, target);
+        ui.palette_run(0);
+        assert_eq!(ui.api().get_page(), page);
+    }
+    assert!(ui.api().get_shortcuts_shown());
+    let setting = ui.visible_settings(None).find(|s| s.key == "terminal.scrollback_memory_mb").unwrap();
+    ui.palette_search(&ui.setting_word(&setting.title));
+    let index =
+        ui.api().get_palette().iter().position(|p| p.id == "setting:terminal.scrollback_memory_mb").unwrap();
+    ui.palette_run(index as i32);
+    assert_eq!(ui.api().get_setting_target(), "terminal.scrollback_memory_mb");
+    assert!(ui.api().get_settings().iter().any(|r| r.key == "terminal.scrollback_memory_mb"));
+    for lang in ["en", "pt-PT", "de", "fr"] {
+        ui.set_setting("ui.language", lang);
+        let local = ui.say("local", "", "");
+        assert!(
+            ui.api()
+                .get_local_hosts()
+                .iter()
+                .filter(|h| h.id.starts_with("shell:"))
+                .all(|h| h.detail == local)
+        );
+        ui.palette_search("");
+        for page in
+            ["hosts", "terminal", "files", "forwards", "snippets", "keys", "logs", "tools", "servers", "ai"]
+        {
+            let key = format!("page-{page}");
+            let label = ui.say(&key, "", "");
+            assert_ne!(label, key);
+            ui.palette_search(&label);
+            assert!(
+                ui.api().get_palette().iter().any(|r| r.id.as_str() == format!("page:{page}")),
+                "{lang} {label}"
+            );
+        }
+        let count = |n: &str| ui.say("wait-seconds", n, "");
+        for n in ["0", "1", "2"] {
+            assert!(count(n).contains(n), "{lang} {n}");
+        }
+    }
+}
+
+#[test]
+fn release_dirty_forms_require_confirmation() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    ui.new_host(0);
+    let mut f = a.get_form();
+    f.label = "unfinished".into();
+    a.set_form(f);
+    a.invoke_dismiss_editor(false);
+    assert!(a.get_prompt_open());
+    ui.prompt_done(false);
+    assert_eq!(a.get_form().label, "unfinished");
+    assert!(a.get_sheet_open());
+    a.invoke_dismiss_editor(false);
+    ui.prompt_done(true);
+    assert!(!a.get_sheet_open());
+    ui.snippet_edit("");
+    a.invoke_dismiss_editor(true);
+    assert!(!a.get_snippet_open());
+    ui.snippet_edit("");
+    let mut snippet = a.get_snippet_form();
+    snippet.script = "hostname".into();
+    a.set_snippet_form(snippet);
+    a.invoke_dismiss_editor(true);
+    assert!(a.get_prompt_open());
+    ui.prompt_done(false);
+    assert!(a.get_snippet_open());
+    assert_eq!(a.get_snippet_form().script, "hostname");
 }

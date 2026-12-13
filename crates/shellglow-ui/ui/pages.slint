@@ -186,7 +186,8 @@ export component SnippetsPage inherits Rectangle {
         card-width: 620px * Theme.scale;
         title: Api.snippet-form.id == "" ? @tr("New snippet") : @tr("Edit snippet");
         keep: true;
-        dismissed => { Api.snippet-open = false; }
+        under: Api.prompt-open;
+        dismissed => { Api.dismiss-editor(true); }
         HorizontalLayout { spacing: Theme.s2; Field { horizontal-stretch: 2; label: @tr("Name"); text <=> Api.snippet-form.label; init => { self.grab(); } accepted => { Api.snippet-save(); } } Field { horizontal-stretch: 1; label: @tr("Package"); text <=> Api.snippet-form.package; accepted => { Api.snippet-save(); } } }
         Area { label: @tr("Script"); height: 240px * Theme.scale; placeholder: "sudo systemctl restart {{service}}"; text <=> Api.snippet-form.script; }
         Label { text: @tr("Shellglow fills these in by itself from the server and never asks for them. Press one to add it to the end of the script."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
@@ -205,7 +206,7 @@ export component SnippetsPage inherits Rectangle {
             }
         }
         Label { text: @tr("These need sh, bash or zsh on the server. They aren't exported, so a shell the script starts, such as sudo sh -c, doesn't see them; text you hand it on its command line does."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
-        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { Api.snippet-open = false; } } Button { text: @tr("Save"); primary: true; clicked => { Api.snippet-save(); } } }
+        HorizontalLayout { alignment: end; spacing: Theme.s2; Button { text: @tr("Cancel"); clicked => { Api.dismiss-editor(true); } } Button { text: @tr("Save"); primary: true; clicked => { Api.snippet-save(); } } }
     }
 }
 
@@ -1200,7 +1201,7 @@ export component SettingsPage inherits Rectangle {
             if Api.about-shown && Api.policies-open : PoliciesView { vertical-stretch: 1; horizontal-stretch: 1; }
             if Api.shortcuts-shown : ShortcutsPage { vertical-stretch: 1; horizontal-stretch: 1; }
             if Highlight.shown : HighlightPage { vertical-stretch: 1; horizontal-stretch: 1; }
-            if !Api.about-shown && !Api.shortcuts-shown && !Highlight.shown : Flickable {
+            if !Api.about-shown && !Api.shortcuts-shown && !Highlight.shown : settings-scroll := Flickable {
                 vertical-stretch: 1;
                 content-height: list.preferred-height + 30px;
                 list := VerticalLayout {
@@ -1209,11 +1210,20 @@ export component SettingsPage inherits Rectangle {
                     padding-right: Theme.s5;
                     spacing: Theme.s-snug;
                     for s in Api.settings : Rectangle {
+                        property <bool> target: Api.setting-target != "" && Api.setting-target == s.key;
+                        function show-target() {
+                            if (self.target) {
+                                settings-scroll.content-y = clamp(-self.y, min(0px, settings-scroll.height - settings-scroll.content-height), 0px);
+                            }
+                        }
+                        init => { self.show-target(); }
+                        changed target => { self.show-target(); }
+                        changed y => { self.show-target(); }
                         height: max(62px * Theme.scale, words.preferred-height + 18px);
                         border-radius: Theme.r2;
                         background: Theme.panel;
                         border-width: Theme.edge;
-                        border-color: Theme.line;
+                        border-color: self.target ? Theme.accent : Theme.line;
                         HorizontalLayout {
                             padding-left: Theme.s4;
                             padding-right: Theme.s4;

@@ -7,7 +7,7 @@ use alacritty_terminal::grid::{Dimensions, GridCell, Row};
 use alacritty_terminal::index::Line;
 use alacritty_terminal::term::cell::{Cell, CellExtra, Flags};
 use alacritty_terminal::term::{Config, Term};
-use alacritty_terminal::vte::ansi::Color;
+use alacritty_terminal::vte::ansi::{Color, NamedColor};
 use std::cell::RefCell;
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -124,22 +124,45 @@ impl Packer {
     /// Add one line: the rows it wraps over, all but the last of them full. `open`: it goes on after them.
     pub fn line<'a>(&mut self, rows: impl Iterator<Item = &'a Row<Cell>>, open: bool) {
         let mut rows = rows.peekable();
-        let blank = Cell::default();
+
         let (mut cells, mut solid, mut wide) = (0, 0, false);
         let mut run: Option<(&Cell, Flags, Run)> = None;
         while let Some(row) = rows.next() {
             let full = open || rows.peek().is_some();
             let len = row.len();
-            let end = if full { len } else { row[..].iter().rposition(|c| *c != blank).map_or(0, |i| i + 1) };
+            let end = if full {
+                len
+            } else {
+                row[..]
+                    .iter()
+                    .rposition(|c| {
+                        c.c != ' '
+                            || !c.flags.is_empty()
+                            || c.extra.is_some()
+                            || !matches!(c.fg, Color::Named(NamedColor::Foreground))
+                            || !matches!(c.bg, Color::Named(NamedColor::Background))
+                    })
+                    .map_or(0, |i| i + 1)
+            };
+            let kept = row[..].get(..end).unwrap_or_default();
+            // Only the trailing blanks of the final row affect rewrapping. A styled blank
+            // can still be empty for reflow, so keep its appearance in the packed text.
+            let used = if full { len } else { kept.iter().rposition(|c| !c.is_empty()).map_or(0, |i| i + 1) };
+            if used > 0 {
+                solid = cells + clamp(used);
+            }
+            cells += clamp(kept.len());
             let mut before: Option<&Cell> = None;
-            for (i, cell) in row[..].iter().take(end).enumerate() {
+            let mut remaining = kept;
+            while let Some((cell, rest)) = remaining.split_first() {
+                remaining = rest;
                 let mut flags = cell.flags;
-                if full && i + 1 == len {
+                if full && remaining.is_empty() {
                     flags.remove(Flags::WRAPLINE);
                 }
                 wide |= flags.intersects(Flags::WIDE_CHAR | Flags::LEADING_WIDE_CHAR_SPACER);
                 // The second half of a wide character looks like the first.
-                let half = before.filter(|b| {
+                let half = before.is_some_and(|b| {
                     b.flags.contains(Flags::WIDE_CHAR)
                         && cell.c == ' '
                         && (b.flags - Flags::WIDE_CHAR) | Flags::WIDE_CHAR_SPACER == flags
@@ -148,7 +171,7 @@ impl Packer {
                         && b.extra == cell.extra
                 });
                 before = Some(cell);
-                if let (Some(_), Some((_, _, r))) = (half, &mut run) {
+                if half && let Some((_, _, r)) = &mut run {
                     self.block.text.push(SPACER);
                     r.cells += 1;
                 } else {
@@ -176,9 +199,25 @@ impl Packer {
                         }
                     }
                 }
-                cells += 1;
-                if full || !cell.is_empty() {
-                    solid = cells;
+                // Long stretches of ordinary text share one look. Consume them without
+                // repeating the wide-character, link and escape handling for each cell.
+                if flags.is_empty()
+                    && cell.extra.is_none()
+                    && let Some((_, _, r)) = &mut run
+                {
+                    while let Some((next, rest)) = remaining.split_first() {
+                        if !next.flags.is_empty()
+                            || next.extra.is_some()
+                            || next.fg != cell.fg
+                            || next.bg != cell.bg
+                            || matches!(next.c, SPACER | LITERAL)
+                        {
+                            break;
+                        }
+                        self.block.text.push(next.c);
+                        r.cells += 1;
+                        remaining = rest;
+                    }
                 }
             }
             self.block.rows += 1;
@@ -239,15 +278,20 @@ impl Block {
     /// One line's cells as they were, without the marks of where it was wrapped.
     fn cells(&self, (e, text, runs): Place) -> impl Iterator<Item = Cell> {
         let mut chars = self.text.get(text..e.text as usize).unwrap_or_default().chars();
-        self.runs.get(runs..e.runs as usize).unwrap_or_default().iter().flat_map(move |r| {
-            let mut like = Cell::default();
-            if let Some(look) = self.looks.get(r.look as usize) {
-                (like.fg, like.bg, like.flags) = (look.fg, look.bg, look.flags);
-                like.extra = (look.extra as usize).checked_sub(1).and_then(|i| self.extras.get(i)).cloned();
-            }
-            let mut made = Vec::with_capacity(r.cells as usize);
-            for _ in 0..r.cells {
-                let mut cell = like.clone();
+        let runs = self.runs.get(runs..e.runs as usize).unwrap_or_default();
+        // Stream each run straight into the destination row. Scrolling can expand a
+        // thousand lines at once, with several changes of colour on each line.
+        runs.iter()
+            .flat_map(|r| {
+                let mut like = Cell::default();
+                if let Some(look) = self.looks.get(r.look as usize) {
+                    (like.fg, like.bg, like.flags) = (look.fg, look.bg, look.flags);
+                    like.extra =
+                        (look.extra as usize).checked_sub(1).and_then(|i| self.extras.get(i)).cloned();
+                }
+                std::iter::repeat_n(like, r.cells as usize)
+            })
+            .map(move |mut cell| {
                 match chars.next() {
                     Some(SPACER) => {
                         cell.flags.remove(Flags::WIDE_CHAR);
@@ -257,10 +301,8 @@ impl Block {
                     Some(c) => cell.c = c,
                     None => {}
                 }
-                made.push(cell);
-            }
-            made
-        })
+                cell
+            })
     }
 
     /// One line's rows at `cols`, all of them `cols` long.
@@ -274,14 +316,20 @@ impl Block {
             false if solid <= cols => cells.min(cols),
             false => solid,
         };
-        let mut finish = |row: &mut Vec<Cell>, on: bool| {
+        let mut finish = |mut row: Vec<Cell>, on: bool| {
             row.resize(cols, Cell::default());
             if let Some(last) = row.last_mut().filter(|_| on) {
                 last.flags.insert(Flags::WRAPLINE);
             }
-            out.push(Row::from_vec(std::mem::replace(row, Vec::with_capacity(cols)), cols));
+            out.push(Row::from_vec(row, cols));
         };
         let mut row: Vec<Cell> = Vec::with_capacity(cols);
+        // Most lines still fit their original row. No reflow or lookahead is needed.
+        if same && cells <= cols {
+            self.cells(line).for_each(|cell| row.push(cell));
+            finish(row, e.open);
+            return;
+        }
         let mut cells = self.cells(line).take(take).peekable();
         while let Some(mut cell) = cells.next() {
             if !same {
@@ -297,11 +345,12 @@ impl Block {
                 }
             }
             if row.len() == cols {
-                finish(&mut row, true);
+                finish(row, true);
+                row = Vec::with_capacity(cols);
             }
             row.push(cell);
         }
-        finish(&mut row, e.open);
+        finish(row, e.open);
     }
 
     /// The rows at `cols`, oldest first.

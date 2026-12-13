@@ -232,11 +232,6 @@ msgctxt "Words"
 msgid "That recovery code isn't right."
 msgstr ""
 
-#: ui\api.slint:786
-msgctxt "Words"
-msgid "Too many wrong tries: try again in {} seconds."
-msgstr ""
-
 #: ui\api.slint:787
 msgctxt "Words"
 msgid ""
@@ -1693,11 +1688,6 @@ msgstr ""
 #: ui\api.slint:1060
 msgctxt "Words"
 msgid "Turn on “Let other computers connect” first: DHCP is for other devices."
-msgstr ""
-
-#: ui\api.slint:1061
-msgctxt "Words"
-msgid "Added {} hosts, updated {}"
 msgstr ""
 
 #: ui\api.slint:1062
@@ -4181,16 +4171,6 @@ msgctxt "Side"
 msgid "File list"
 msgstr ""
 
-#: ui\files.slint:161
-msgctxt "Side"
-msgid "{} items"
-msgstr ""
-
-#: ui\files.slint:161
-msgctxt "Side"
-msgid "{} chosen"
-msgstr ""
-
 #: ui\files.slint:162
 msgctxt "Side"
 msgid "New folder"
@@ -4990,16 +4970,6 @@ msgstr ""
 #: ui\hosts.slint:168
 msgctxt "HostsPage"
 msgid "Groups"
-msgstr ""
-
-#: ui\hosts.slint:217
-msgctxt "HostsPage"
-msgid "1 host"
-msgstr ""
-
-#: ui\hosts.slint:217
-msgctxt "HostsPage"
-msgid "{} hosts"
 msgstr ""
 
 #: ui\hosts.slint:227
@@ -10269,3 +10239,133 @@ msgstr ""
 msgctxt "Stepper"
 msgid "Less: {}"
 msgstr ""
+
+#: ui\api.slint:745
+msgctxt "Words"
+msgid "Serial"
+msgstr ""
+
+#: ui\api.slint:746
+msgctxt "Words"
+msgid "Local shell"
+msgstr ""
+
+#: ui\api.slint:747
+msgctxt "Words"
+msgid "Browser"
+msgstr ""
+
+#: ui\api.slint:748
+msgctxt "Words"
+msgid "File"
+msgstr ""
+
+#: ui\api.slint:749
+msgctxt "Words"
+msgid "Discard changes?"
+msgstr ""
+
+#: ui\api.slint:750
+msgctxt "Words"
+msgid "Your unsaved changes will be lost."
+msgstr ""
+
+#: ui\api.slint:751
+msgctxt "Words"
+msgid "Discard"
+msgstr ""
+
+#: ui\api.slint:752
+msgctxt "Words"
+msgid ""
+"Recording stopped because the log could not be written. Some output may be "
+"missing."
+msgstr ""
+
+#: ui\api.slint:753
+msgctxt "Words"
+msgid "Hosts"
+msgstr ""
+
+#: ui\api.slint:754
+msgctxt "Words"
+msgid "Terminals"
+msgstr ""
+
+#: ui\api.slint:755
+msgctxt "Words"
+msgid "Files"
+msgstr ""
+
+#: ui\api.slint:756
+msgctxt "Words"
+msgid "Forwarding"
+msgstr ""
+
+#: ui\api.slint:757
+msgctxt "Words"
+msgid "Snippets"
+msgstr ""
+
+#: ui\api.slint:758
+msgctxt "Words"
+msgid "Keys"
+msgstr ""
+
+#: ui\api.slint:759
+msgctxt "Words"
+msgid "Logs"
+msgstr ""
+
+#: ui\api.slint:760
+msgctxt "Words"
+msgid "Tools"
+msgstr ""
+
+#: ui\api.slint:761
+msgctxt "Words"
+msgid "Local servers"
+msgstr ""
+
+#: ui\api.slint:762
+msgctxt "Words"
+msgid "AI access"
+msgstr ""
+
+#: ui\api.slint:807
+msgctxt "Words"
+msgid "Too many wrong tries: try again in {n} second."
+msgid_plural "Too many wrong tries: try again in {n} seconds."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\api.slint:1082
+msgctxt "Words"
+msgid "Hosts added: {}. Updated: {}."
+msgstr ""
+
+#: ui\app.slint:1345
+msgctxt "App"
+msgid "Could not read saved reservations."
+msgstr ""
+
+#: ui\files.slint:161
+msgctxt "Side"
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\files.slint:161
+msgctxt "Side"
+msgid "{n} item selected"
+msgid_plural "{n} items selected"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\hosts.slint:217
+msgctxt "HostsPage"
+msgid "{n} host"
+msgid_plural "{n} hosts"
+msgstr[0] ""
+msgstr[1] ""

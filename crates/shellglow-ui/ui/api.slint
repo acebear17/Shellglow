@@ -375,6 +375,7 @@ export global Api {
     in property <[PlainRow]> targets;
     in property <[PlainRow]> macros;
     callback snippet-search-changed(string);
+    callback dismiss-editor(bool);
     callback snippet-edit(string);
     callback snippet-save();
     callback snippet-run(string);
@@ -451,6 +452,7 @@ export global Api {
     // Who has used the server in view.
     in-out property <[PeerRow]> peers;
     // DHCP reservations: a device's hardware address, and the address it always gets.
+    in property <bool> reservations-failed;
     in property <[PlainRow]> reservations;
     in-out property <bool> reservations-open;
     // Counts reservations added, so the dialog empties its fields for the next one.
@@ -554,6 +556,7 @@ export global Api {
 
     // settings
     // The pages' names, by their numbers, and the menu as drawn: headings and pages.
+    in property <string> setting-target;
     in property <[string]> setting-groups;
     in property <[SettingNavRow]> setting-nav;
     in-out property <int> setting-group;
@@ -739,6 +742,24 @@ export global Words {
         return @tr("{} (says: {})", program, who);
     }
     pure public function say(id: string, a: string, b: string) -> string {
+        if (id == "proto-serial") { return @tr("Serial"); }
+        if (id == "proto-shell") { return @tr("Local shell"); }
+        if (id == "proto-browser") { return @tr("Browser"); }
+        if (id == "proto-file") { return @tr("File"); }
+        if (id == "discard-title") { return @tr("Discard changes?"); }
+        if (id == "discard-note") { return @tr("Your unsaved changes will be lost."); }
+        if (id == "discard") { return @tr("Discard"); }
+        if (id == "log-failed") { return @tr("Recording stopped because the log could not be written. Some output may be missing."); }
+        if (id == "page-hosts") { return @tr("Hosts"); }
+        if (id == "page-terminal") { return @tr("Terminals"); }
+        if (id == "page-files") { return @tr("Files"); }
+        if (id == "page-forwards") { return @tr("Forwarding"); }
+        if (id == "page-snippets") { return @tr("Snippets"); }
+        if (id == "page-keys") { return @tr("Keys"); }
+        if (id == "page-logs") { return @tr("Logs"); }
+        if (id == "page-tools") { return @tr("Tools"); }
+        if (id == "page-servers") { return @tr("Local servers"); }
+        if (id == "page-ai") { return @tr("AI access"); }
         if (id == "saved") { return @tr("Saved {}", a); }
         // The Keyboard shortcuts page (ADR 0033).
         if (id == "shortcut-press") { return @tr("Press the new keys for {}. Esc cancels.", a); }
@@ -783,7 +804,7 @@ export global Words {
         if (id == "lock-gone-note") { return @tr("Put the vault's file back, then type the master password; or quit Shellglow."); }
         if (id == "wrong-password") { return @tr("That isn't the master password."); }
         if (id == "wrong-code") { return @tr("That recovery code isn't right."); }
-        if (id == "wait-seconds") { return @tr("Too many wrong tries: try again in {} seconds.", a); }
+        if (id == "wait-seconds") { return @tr("Too many wrong tries: try again in {n} second." | "Too many wrong tries: try again in {n} seconds." % a.to-float()); }
         if (id == "vault-unchecked") { return @tr("The vault can't be checked yet: your account's keyring may still be locked (GNOME Keyring, KWallet or KeePassXC). Unlock it, then type the master password to try again."); }
         if (id == "vault-newer") { return @tr("This vault was made by a newer Shellglow"); }
         if (id == "vault-newer-note") { return @tr("This version can't read it. Update Shellglow to open it; the file is kept as it is."); }
@@ -1058,7 +1079,7 @@ export global Words {
         if (id == "bad-stratum") { return @tr("A stratum is a number from 1 to 15"); }
         if (id == "bad-address") { return @tr("Check the addresses: each is four numbers, such as 192.168.1.10"); }
         if (id == "dhcp-network") { return @tr("Turn on “Let other computers connect” first: DHCP is for other devices."); }
-        if (id == "imported") { return @tr("Added {} hosts, updated {}", a, b); }
+        if (id == "imported") { return @tr("Hosts added: {}. Updated: {}.", a, b); }
         if (id == "exported") { return @tr("Exported to {}", a); }
         if (id == "import") { return @tr("Import"); }
         if (id == "export") { return @tr("Export"); }

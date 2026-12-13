@@ -605,10 +605,6 @@ msgid "That recovery code isn't right."
 msgstr "Esse código de recuperação não está certo."
 
 msgctxt "Words"
-msgid "Too many wrong tries: try again in {} seconds."
-msgstr "Demasiadas tentativas erradas: tente de novo daqui a {} segundos."
-
-msgctxt "Words"
 msgid "The vault can't be checked yet: your account's keyring may still be locked (GNOME Keyring, KWallet or KeePassXC). Unlock it, then type the master password to try again."
 msgstr "Ainda não é possível verificar o cofre: o porta-chaves da sua conta pode estar bloqueado (GNOME Keyring, KWallet ou KeePassXC). Desbloqueie-o e escreva a palavra-passe mestra para tentar de novo."
 
@@ -1321,10 +1317,6 @@ msgid "Turn on “Let other computers connect” first: DHCP is for other device
 msgstr "Ligue primeiro “Permitir que outros computadores se liguem”: o DHCP é para outros dispositivos."
 
 msgctxt "Words"
-msgid "Added {} hosts, updated {}"
-msgstr "Adicionados {} servidores, atualizados {}"
-
-msgctxt "Words"
 msgid "Exported to {}"
 msgstr "Exportado para {}"
 
@@ -1997,14 +1989,6 @@ msgid "Groups"
 msgstr "Grupos"
 
 msgctxt "HostsPage"
-msgid "1 host"
-msgstr "1 servidor"
-
-msgctxt "HostsPage"
-msgid "{} hosts"
-msgstr "{} servidores"
-
-msgctxt "HostsPage"
 msgid "Connect to all"
 msgstr "Ligar a todos"
 
@@ -2543,14 +2527,6 @@ msgstr "A carregar…"
 msgctxt "Side"
 msgid "Nothing here"
 msgstr "Nada aqui"
-
-msgctxt "Side"
-msgid "{} items"
-msgstr "{} itens"
-
-msgctxt "Side"
-msgid "{} chosen"
-msgstr "{} escolhidos"
 
 msgctxt "Side"
 msgid "New folder"
@@ -8435,3 +8411,109 @@ msgstr "A ligar novamente"
 msgctxt "Dot"
 msgid "Disconnected"
 msgstr "Desligado"
+
+msgctxt "Words"
+msgid "Serial"
+msgstr "Série"
+
+msgctxt "Words"
+msgid "Local shell"
+msgstr "Shell local"
+
+msgctxt "Words"
+msgid "Browser"
+msgstr "Navegador"
+
+msgctxt "Words"
+msgid "File"
+msgstr "Ficheiro"
+
+msgctxt "Words"
+msgid "Discard changes?"
+msgstr "Descartar alterações?"
+
+msgctxt "Words"
+msgid "Your unsaved changes will be lost."
+msgstr "As alterações não guardadas serão perdidas."
+
+msgctxt "Words"
+msgid "Discard"
+msgstr "Descartar"
+
+msgctxt "Words"
+msgid ""
+"Recording stopped because the log could not be written. Some output may be "
+"missing."
+msgstr "A gravação parou porque não foi possível escrever no registo. Pode faltar parte da saída."
+
+msgctxt "Words"
+msgid "Hosts"
+msgstr "Servidores"
+
+msgctxt "Words"
+msgid "Terminals"
+msgstr "Terminais"
+
+msgctxt "Words"
+msgid "Files"
+msgstr "Ficheiros"
+
+msgctxt "Words"
+msgid "Forwarding"
+msgstr "Reencaminhamento"
+
+msgctxt "Words"
+msgid "Snippets"
+msgstr "Excertos"
+
+msgctxt "Words"
+msgid "Keys"
+msgstr "Chaves"
+
+msgctxt "Words"
+msgid "Logs"
+msgstr "Registos"
+
+msgctxt "Words"
+msgid "Tools"
+msgstr "Ferramentas"
+
+msgctxt "Words"
+msgid "Local servers"
+msgstr "Servidores locais"
+
+msgctxt "Words"
+msgid "AI access"
+msgstr "Acesso de IA"
+
+msgctxt "Words"
+msgid "Too many wrong tries: try again in {n} second."
+msgid_plural "Too many wrong tries: try again in {n} seconds."
+msgstr[0] "Demasiadas tentativas erradas. Tente novamente dentro de {n} segundo."
+msgstr[1] "Demasiadas tentativas erradas. Tente novamente dentro de {n} segundos."
+
+msgctxt "Words"
+msgid "Hosts added: {}. Updated: {}."
+msgstr "Servidores adicionados: {}. Atualizados: {}."
+
+msgctxt "App"
+msgid "Could not read saved reservations."
+msgstr "Não foi possível ler as reservas guardadas."
+
+msgctxt "Side"
+msgid "{n} item"
+msgid_plural "{n} items"
+msgstr[0] "{n} item"
+msgstr[1] "{n} itens"
+
+msgctxt "Side"
+msgid "{n} item selected"
+msgid_plural "{n} items selected"
+msgstr[0] "{n} item selecionado"
+msgstr[1] "{n} itens selecionados"
+
+msgctxt "HostsPage"
+msgid "{n} host"
+msgid_plural "{n} hosts"
+msgstr[0] "{n} servidor"
+msgstr[1] "{n} servidores"
