@@ -210,6 +210,134 @@ fn arrows_move_between_host_cards_and_the_grid_is_one_stop() {
     assert_eq!(titles(ui), ["bravo"], "Right went to the next card, and Enter opened it");
 }
 
+/// Many hosts at once, in groups when there are any, shown on the Hosts page.
+fn many(w: &World, hosts: usize, groups: usize) {
+    use shellglow_core::model::{Group, Host};
+    let store = &w.ui.core.store;
+    let groups: Vec<Group> = (0..groups)
+        .map(|i| Group { id: format!("g{i:04}"), name: format!("site{i:04}"), ..Default::default() })
+        .collect();
+    let hosts: Vec<Host> = (0..hosts)
+        .map(|i| Host {
+            id: format!("h{i:05}"),
+            label: format!("host{i:05}"),
+            address: format!("10.0.{}.{}", i / 250, i % 250),
+            group: groups.get(i % groups.len().max(1)).map(|g| g.id.clone()),
+            ..Default::default()
+        })
+        .collect();
+    if !groups.is_empty() {
+        store.put_all(&groups, "").unwrap();
+    }
+    store.put_all(&hosts, "").unwrap();
+    w.ui.go("hosts");
+    w.ui.refresh_hosts();
+}
+
+/// Rows that remember which of them were read: a card reads its own when it is made.
+struct Read<T>(slint::VecModel<T>, Rc<std::cell::RefCell<std::collections::BTreeSet<usize>>>);
+impl<T: Clone + 'static> Model for Read<T> {
+    type Data = T;
+    fn row_count(&self) -> usize {
+        self.0.row_count()
+    }
+    fn row_data(&self, row: usize) -> Option<T> {
+        self.1.borrow_mut().insert(row);
+        self.0.row_data(row)
+    }
+    fn model_tracker(&self) -> &dyn slint::ModelTracker {
+        self.0.model_tracker()
+    }
+}
+
+#[test]
+fn only_the_cards_near_the_view_are_made_however_many_hosts_there_are() {
+    let w = world();
+    let ui = &w.ui;
+    many(&w, 2_000, 300);
+    let (hosts, groups) = (Rc::default(), Rc::default());
+    let a = ui.api();
+    let all = a.get_hosts().iter().collect::<Vec<_>>();
+    assert_eq!(all.len(), 2_000);
+    a.set_hosts(Rc::new(Read(all.into(), Rc::clone(&hosts))).into());
+    let all = a.get_groups().iter().collect::<Vec<_>>();
+    assert_eq!(all.len(), 300);
+    a.set_groups(Rc::new(Read(all.into(), Rc::clone(&groups))).into());
+    let made = || {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+        assert!(!labelled(ui, "Groups").is_empty() || !labelled(ui, "Hosts").is_empty());
+        (hosts.borrow().len(), groups.borrow().len())
+    };
+    let (h, g) = made();
+    assert!(g > 0 && g < 150, "{g} of 300 group cards");
+    assert!(h < 100, "{h} of 2000 host cards, all of them below the view");
+    // A change to one row nobody sees makes nothing.
+    let before = made();
+    let mut row = a.get_hosts().row_data(1_500).unwrap();
+    row.state = 1;
+    hosts.borrow_mut().clear();
+    a.get_hosts().set_row_data(1_500, row);
+    assert_eq!(made().0, 0, "{before:?}");
+}
+
+#[test]
+fn the_keyboard_reaches_every_card_of_a_long_list() {
+    let w = world();
+    let ui = &w.ui;
+    many(&w, 2_000, 0);
+    let top = |name: &str| card(ui, name).absolute_position().y;
+    let focused = || ui.app.global::<Keys>().get_at();
+    let (tall, first) = (ui.app.window().size().to_logical(1.0).height, top("host00000"));
+    tab_to(ui, &card(ui, "host00000"));
+    // The last one, which wasn't there yet: it is made, scrolled to, and has the keyboard.
+    key(ui, Key::End);
+    key(ui, Key::LeftArrow);
+    key(ui, Key::RightArrow);
+    let y = top("host01999");
+    assert!(y > 0.0 && y < tall, "the last card is on screen: {y} of {tall}");
+    assert!((focused() - y).abs() < 1.0, "and has the keyboard: {} {y}", focused());
+    // Page by page, through cards made on the way.
+    for _ in 0..30 {
+        key(ui, Key::PageUp);
+    }
+    key(ui, Key::Home);
+    assert_eq!(top("host00000"), first, "back at the top");
+    // A card that has the keyboard is kept while the list is scrolled away from it, and Enter opens that one.
+    key(ui, Key::RightArrow);
+    let at = card(ui, "host00000").absolute_position();
+    let position = slint::LogicalPosition::new(at.x + 20.0, at.y + 20.0);
+    for _ in 0..40 {
+        ui.app.window().dispatch_event(E::PointerScrolled { position, delta_x: 0.0, delta_y: -500.0 });
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(20));
+    }
+    assert!(labelled(ui, "host00001").is_empty(), "scrolled far away");
+    let _in = w._rt.enter();
+    key(ui, "\n");
+    assert_eq!(titles(ui), ["host00001"]);
+}
+
+#[test]
+fn scrolling_to_cards_doesn_t_take_the_keyboard_from_the_search() {
+    let w = world();
+    let ui = &w.ui;
+    many(&w, 2_000, 0);
+    tab_to(ui, &card(ui, "host00000"));
+    key(ui, Key::End);
+    key(ui, Key::Home);
+    let held = ui.app.global::<Keys>().get_turn();
+    key(ui, Key::Backtab);
+    let left = ui.app.global::<Keys>().get_turn();
+    // Fewer hosts, then all of them again: cards are made anew, and none takes the keyboard.
+    for text in ["host0000", "host01999", ""] {
+        ui.api().set_host_search(text.into());
+        ui.show_hosts();
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(50));
+        assert!(!labelled(ui, if text == "host01999" { text } else { "host00000" }).is_empty());
+    }
+    assert!(left >= held);
+    assert_eq!(ui.app.global::<Keys>().get_turn(), left, "no card took the keyboard");
+}
+
 fn tab_element(ui: &Ui, title: &str) -> ElementHandle {
     labelled(ui, title).into_iter().find(|e| e.accessible_role() == Some(AccessibleRole::Tab)).unwrap()
 }

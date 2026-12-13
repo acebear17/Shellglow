@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Theme } from "theme.slint";
-import { Api, HostForm } from "api.slint";
+import { Api, HostForm, HostRow, GroupRow } from "api.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton, Field, Area, Toggle, Choice, Chip, Line, PageHead, Empty, Label, Icon, Dot, Roving } from "widgets.slint";
 
@@ -148,128 +148,184 @@ export component HostsPage inherits Rectangle {
             property <int> host-at;
             property <int> local-at;
             property <int> history-at;
+            // Groups and hosts can be thousands: their cards are made in bands of this many, and only in the bands near
+            // the view, with the card the keyboard is on and the one being carried. A card stays the same one for as
+            // long as it is made, so it keeps the keyboard and the pointer however the list scrolls.
+            property <int> band: 24;
+            property <int> group-bands: ceil(Api.groups.length / band);
+            property <int> host-bands: ceil(Api.hosts.length / band);
+            property <int> held: -1;
+            pure function near(y: length, height: length) -> bool {
+                y + height >= -self.content-y - 3 * self.tall && y <= -self.content-y + self.height + 3 * self.tall
+            }
+            // The keys go to a card that may not be made yet: it takes the keyboard when it is.
+            property <bool> moving;
             function reveal(y: length, height: length) {
                 if (y + self.content-y < 0px) { self.content-y = min(0px, -y + Theme.s2); }
                 else if (y + height + self.content-y > self.height) { self.content-y = self.height - y - height - Theme.s2; }
             }
             content-height: history-y + (Api.history-shown ? 30px * Theme.scale + max(1, ceil(Api.history.length / columns)) * (tall + Theme.s2) : 0px) + Theme.s5;
             if Api.groups.length > 0 : Label { x: Theme.s5; y: 0; height: 24px; text: @tr("Groups"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
-            for g[i] in Api.groups : Rectangle {
-                x: Theme.s5 + mod(i, flick.columns) * (flick.cell + Theme.s2);
-                y: 28px * Theme.scale + floor(i / flick.columns) * (flick.tall + Theme.s2);
-                width: flick.cell;
-                height: flick.tall;
-                // A host carried over it goes into it when let go.
-                property <bool> under: DropAt.over(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
-                changed under => { DropAt.mark(self.under, g.id); }
-                border-radius: Theme.r2;
-                background: self.under ? Theme.tint : Theme.panel;
-                border-width: self.under ? 2px : 1px;
-                border-color: self.under ? Theme.accent : Theme.line;
-                group := Line {
-                    width: 100%;
-                    height: 100%;
-                    property <int> stop: clamp(flick.group-at, 0, Api.groups.length - 1);
-                    skipped: i != self.stop;
-                    covered: Api.menu-open || Api.prompt-open;
-                    property <bool> wanted: flick.group-at == i;
-                    changed wanted => { if (self.wanted) { self.take-focus(); } }
-                    changed focused => { if (self.focused) { flick.group-at = i; flick.reveal(parent.y, parent.height); } }
-                    key(e) => {
-                        if (Roving.to(e.text, i, Api.groups.length, flick.columns, 3) < 0) { return false; }
-                        flick.group-at = Roving.to(e.text, i, Api.groups.length, flick.columns, 3);
-                        true
-                    }
-                    icon: Icons.folder;
-                    title: g.name;
-                    detail: g.count == 1 ? @tr("1 host") : @tr("{} hosts", g.count);
-                    room: 70px * Theme.scale;
-                    clicked => { Api.open-group(g.id); }
-                    menu => { Api.edit-group(g.id); }
-                    HorizontalLayout {
-                        x: parent.width - 72px * Theme.scale;
-                        width: 64px * Theme.scale;
-                        alignment: end;
-                        padding-top: (parent.height - 28px * Theme.scale) / 2;
-                        spacing: Theme.s-hair;
-                        IconButton { skipped: i != group.stop; icon: Icons.play; tip: @tr("Connect to all"); clicked => { Api.connect-group(g.id); } }
-                        IconButton { skipped: i != group.stop; icon: Icons.edit; tip: @tr("Edit group"); clicked => { Api.edit-group(g.id); } }
+            for b in flick.group-bands : group-band := Rectangle {
+                property <int> first: b * flick.band;
+                property <int> count: min(flick.band, Api.groups.length - self.first);
+                // Where its first row is among the rows, and where its last one ends.
+                property <length> before: floor(self.first / flick.columns) * (flick.tall + Theme.s2);
+                property <length> after: (floor((self.first + self.count - 1) / flick.columns) + 1) * (flick.tall + Theme.s2);
+                property <bool> made: flick.near(self.y, self.height) || floor(clamp(flick.group-at, 0, Api.groups.length - 1) / flick.band) == b;
+                x: 0;
+                y: 28px * Theme.scale + self.before;
+                width: flick.width;
+                height: self.after - self.before;
+                for k in self.made ? self.count : 0 : group-slot := Rectangle {
+                    property <int> i: group-band.first + k;
+                    property <GroupRow> g: Api.groups[self.i];
+                    x: Theme.s5 + mod(group-slot.i, flick.columns) * (flick.cell + Theme.s2);
+                    y: floor(group-slot.i / flick.columns) * (flick.tall + Theme.s2) - group-band.before;
+                    width: flick.cell;
+                    height: flick.tall;
+                    // A host carried over it goes into it when let go.
+                    property <bool> under: DropAt.over(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+                    changed under => { DropAt.mark(self.under, group-slot.g.id); }
+                    border-radius: Theme.r2;
+                    background: self.under ? Theme.tint : Theme.panel;
+                    border-width: self.under ? 2px : 1px;
+                    border-color: self.under ? Theme.accent : Theme.line;
+                    group := Line {
+                        width: 100%;
+                        height: 100%;
+                        property <int> stop: clamp(flick.group-at, 0, Api.groups.length - 1);
+                        skipped: group-slot.i != self.stop;
+                        covered: Api.menu-open || Api.prompt-open;
+                        property <bool> wanted: flick.group-at == group-slot.i;
+                        changed wanted => { if (self.wanted) { self.take-focus(); } }
+                        changed focused => { if (self.focused) { self.arrived(); } }
+                        function arrived() {
+                            flick.moving = false;
+                            flick.group-at = group-slot.i;
+                            flick.reveal(group-band.y + group-slot.y, group-slot.height);
+                        }
+                        init => { if (self.wanted && flick.moving) { self.take-focus(); self.arrived(); } }
+                        key(e) => {
+                            if (Roving.to(e.text, group-slot.i, Api.groups.length, flick.columns, 3) < 0) { return false; }
+                            flick.moving = Roving.to(e.text, group-slot.i, Api.groups.length, flick.columns, 3) != group-slot.i;
+                            flick.group-at = Roving.to(e.text, group-slot.i, Api.groups.length, flick.columns, 3);
+                            true
+                        }
+                        icon: Icons.folder;
+                        title: group-slot.g.name;
+                        detail: group-slot.g.count == 1 ? @tr("1 host") : @tr("{} hosts", group-slot.g.count);
+                        room: 70px * Theme.scale;
+                        clicked => { Api.open-group(group-slot.g.id); }
+                        menu => { Api.edit-group(group-slot.g.id); }
+                        HorizontalLayout {
+                            x: parent.width - 72px * Theme.scale;
+                            width: 64px * Theme.scale;
+                            alignment: end;
+                            padding-top: (parent.height - 28px * Theme.scale) / 2;
+                            spacing: Theme.s-hair;
+                            IconButton { skipped: group-slot.i != group.stop; icon: Icons.play; tip: @tr("Connect to all"); clicked => { Api.connect-group(group-slot.g.id); } }
+                            IconButton { skipped: group-slot.i != group.stop; icon: Icons.edit; tip: @tr("Edit group"); clicked => { Api.edit-group(group-slot.g.id); } }
+                        }
                     }
                 }
             }
             if Api.hosts.length > 0 : Label { x: Theme.s5; y: flick.hosts-y; height: 24px; text: @tr("Hosts"); color: Theme.soft; font-size: Theme.t-small; font-weight: 600; }
-            for h[i] in Api.hosts : Rectangle {
-                x: Theme.s5 + mod(i, flick.columns) * (flick.cell + Theme.s2);
-                y: flick.hosts-y + 28px * Theme.scale + floor(i / flick.columns) * (flick.tall + Theme.s2);
-                width: flick.cell;
-                height: flick.tall;
-                border-radius: Theme.r2;
-                background: Theme.panel;
-                border-width: Theme.edge;
-                border-color: Theme.line;
-                // Being carried onto a group.
-                opacity: Api.host-drag == h.id ? Theme.carried : 1;
-                card := Line {
-                    width: 100%;
-                    height: 100%;
-                    property <int> stop: clamp(flick.host-at, 0, Api.hosts.length - 1);
-                    skipped: i != self.stop;
-                    covered: Api.menu-open || Api.prompt-open;
-                    property <bool> wanted: flick.host-at == i;
-                    changed wanted => { if (self.wanted) { self.take-focus(); } }
-                    changed focused => { if (self.focused) { flick.host-at = i; flick.reveal(parent.y, parent.height); } }
-                    key(e) => {
-                        if (Roving.to(e.text, i, Api.hosts.length, flick.columns, 3) < 0) { return false; }
-                        flick.host-at = Roving.to(e.text, i, Api.hosts.length, flick.columns, 3);
-                        true
-                    }
-                    // Carried onto a group (or a crumb above) and let go there, it goes into it; Escape takes it back.
-                    // The editor's Group does the same from the keyboard.
-                    carries: true;
-                    carry(x, y) => {
-                        Api.host-drag = h.id;
-                        Api.host-drag-x = x;
-                        Api.host-drag-y = y;
-                        // A see-through copy follows the pointer, held where it was taken hold of.
-                        Api.ghost = "host";
-                        Api.ghost-x = x - self.held-x;
-                        Api.ghost-y = y - self.held-y;
-                        Api.ghost-w = self.width;
-                        Api.ghost-h = self.height;
-                        Api.ghost-title = h.title;
-                        Api.ghost-detail = h.detail;
-                        Api.ghost-icon = Icons.named(h.icon);
-                        Api.ghost-tone = Tone.named(h.tone);
-                        Api.ghost-dot = transparent;
-                    }
-                    put => {
-                        if (Api.host-drag == h.id && Api.host-drop-on) { Api.move-host(h.id, Api.host-drop); }
-                        Api.host-drag = "";
-                        Api.host-drop-on = false;
-                        Api.ghost = "";
-                    }
-                    dropped => { Api.host-drag = ""; Api.host-drop-on = false; Api.ghost = ""; }
-                    icon: Icons.named(h.icon);
-                    // Offline: greyed, with the last check over the icon and said to a screen reader.
-                    icon-tone: h.reach == 2 ? Theme.faint : Tone.named(h.tone);
-                    status: h.reach-note;
-                    title: h.title;
-                    detail: h.tags != "" ? h.detail + "  ·  " + h.tags : h.detail;
-                    state: h.state < 0 ? -2 : h.state;
-                    state-name: Dot.name(h.state);
-                    room: 70px * Theme.scale;
-                    if h.favorite : Icon { x: parent.width - 96px * Theme.scale; source: Icons.star; tone: Theme.accent; size: 14px * Theme.scale; }
-                    clicked => { Api.connect-host(h.id); }
-                    menu(x, y) => { Api.point(self.absolute-position.x + x, self.absolute-position.y + y); Api.host-menu(h.id); }
-                    HorizontalLayout {
-                        x: parent.width - 72px * Theme.scale;
-                        width: 64px * Theme.scale;
-                        alignment: end;
-                        padding-top: (parent.height - 28px * Theme.scale) / 2;
-                        spacing: Theme.s-hair;
-                        
-                        IconButton { skipped: i != card.stop; icon: Icons.edit; tip: @tr("Edit"); clicked => { Api.edit-host(h.id); } }
-                        IconButton { skipped: i != card.stop; icon: Icons.more; tip: @tr("More"); clicked => { Api.host-menu(h.id); } }
+            for b in flick.host-bands : host-band := Rectangle {
+                property <int> first: b * flick.band;
+                property <int> count: min(flick.band, Api.hosts.length - self.first);
+                // Where its first row is among the rows, and where its last one ends.
+                property <length> before: floor(self.first / flick.columns) * (flick.tall + Theme.s2);
+                property <length> after: (floor((self.first + self.count - 1) / flick.columns) + 1) * (flick.tall + Theme.s2);
+                property <bool> made: flick.near(self.y, self.height) || floor(clamp(flick.host-at, 0, Api.hosts.length - 1) / flick.band) == b || (flick.held >= 0 && floor(flick.held / flick.band) == b);
+                x: 0;
+                y: flick.hosts-y + 28px * Theme.scale + self.before;
+                width: flick.width;
+                height: self.after - self.before;
+                for k in self.made ? self.count : 0 : host-slot := Rectangle {
+                    property <int> i: host-band.first + k;
+                    property <HostRow> h: Api.hosts[self.i];
+                    x: Theme.s5 + mod(host-slot.i, flick.columns) * (flick.cell + Theme.s2);
+                    y: floor(host-slot.i / flick.columns) * (flick.tall + Theme.s2) - host-band.before;
+                    width: flick.cell;
+                    height: flick.tall;
+                    border-radius: Theme.r2;
+                    background: Theme.panel;
+                    border-width: Theme.edge;
+                    border-color: Theme.line;
+                    // Being carried onto a group.
+                    opacity: Api.host-drag == host-slot.h.id ? Theme.carried : 1;
+                    card := Line {
+                        width: 100%;
+                        height: 100%;
+                        property <int> stop: clamp(flick.host-at, 0, Api.hosts.length - 1);
+                        skipped: host-slot.i != self.stop;
+                        covered: Api.menu-open || Api.prompt-open;
+                        property <bool> wanted: flick.host-at == host-slot.i;
+                        changed wanted => { if (self.wanted) { self.take-focus(); } }
+                        changed focused => { if (self.focused) { self.arrived(); } }
+                        function arrived() {
+                            flick.moving = false;
+                            flick.host-at = host-slot.i;
+                            flick.reveal(host-band.y + host-slot.y, host-slot.height);
+                        }
+                        init => { if (self.wanted && flick.moving) { self.take-focus(); self.arrived(); } }
+                        key(e) => {
+                            if (Roving.to(e.text, host-slot.i, Api.hosts.length, flick.columns, 3) < 0) { return false; }
+                            flick.moving = Roving.to(e.text, host-slot.i, Api.hosts.length, flick.columns, 3) != host-slot.i;
+                            flick.host-at = Roving.to(e.text, host-slot.i, Api.hosts.length, flick.columns, 3);
+                            true
+                        }
+                        // Carried onto a group (or a crumb above) and let go there, it goes into it; Escape takes it back.
+                        // The editor's Group does the same from the keyboard.
+                        carries: true;
+                        carry(x, y) => {
+                            flick.held = host-slot.i;
+                            Api.host-drag = host-slot.h.id;
+                            Api.host-drag-x = x;
+                            Api.host-drag-y = y;
+                            // A see-through copy follows the pointer, held where it was taken hold of.
+                            Api.ghost = "host";
+                            Api.ghost-x = x - self.held-x;
+                            Api.ghost-y = y - self.held-y;
+                            Api.ghost-w = self.width;
+                            Api.ghost-h = self.height;
+                            Api.ghost-title = host-slot.h.title;
+                            Api.ghost-detail = host-slot.h.detail;
+                            Api.ghost-icon = Icons.named(host-slot.h.icon);
+                            Api.ghost-tone = Tone.named(host-slot.h.tone);
+                            Api.ghost-dot = transparent;
+                        }
+                        put => {
+                            if (Api.host-drag == host-slot.h.id && Api.host-drop-on) { Api.move-host(host-slot.h.id, Api.host-drop); }
+                            flick.held = -1;
+                            Api.host-drag = "";
+                            Api.host-drop-on = false;
+                            Api.ghost = "";
+                        }
+                        dropped => { flick.held = -1; Api.host-drag = ""; Api.host-drop-on = false; Api.ghost = ""; }
+                        icon: Icons.named(host-slot.h.icon);
+                        // Offline: greyed, with the last check over the icon and said to a screen reader.
+                        icon-tone: host-slot.h.reach == 2 ? Theme.faint : Tone.named(host-slot.h.tone);
+                        status: host-slot.h.reach-note;
+                        title: host-slot.h.title;
+                        detail: host-slot.h.tags != "" ? host-slot.h.detail + "  ·  " + host-slot.h.tags : host-slot.h.detail;
+                        state: host-slot.h.state < 0 ? -2 : host-slot.h.state;
+                        state-name: Dot.name(host-slot.h.state);
+                        room: 70px * Theme.scale;
+                        if host-slot.h.favorite : Icon { x: parent.width - 96px * Theme.scale; source: Icons.star; tone: Theme.accent; size: 14px * Theme.scale; }
+                        clicked => { Api.connect-host(host-slot.h.id); }
+                        menu(x, y) => { Api.point(self.absolute-position.x + x, self.absolute-position.y + y); Api.host-menu(host-slot.h.id); }
+                        HorizontalLayout {
+                            x: parent.width - 72px * Theme.scale;
+                            width: 64px * Theme.scale;
+                            alignment: end;
+                            padding-top: (parent.height - 28px * Theme.scale) / 2;
+                            spacing: Theme.s-hair;
+                            
+                            IconButton { skipped: host-slot.i != card.stop; icon: Icons.edit; tip: @tr("Edit"); clicked => { Api.edit-host(host-slot.h.id); } }
+                            IconButton { skipped: host-slot.i != card.stop; icon: Icons.more; tip: @tr("More"); clicked => { Api.host-menu(host-slot.h.id); } }
+                        }
                     }
                 }
             }
