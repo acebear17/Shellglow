@@ -1577,10 +1577,21 @@ fn port_of_its_own() -> u16 {
     loop {
         let port = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         assert!(port < 30_000, "no port is free");
-        if std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, port)).is_ok() {
+        if can_be_had(port) {
             return port;
         }
     }
+}
+
+/// Whether nothing has `port`, asked without listening there. A program that another test starts just then holds a
+/// copy of the socket asked with until it runs (between fork and exec). On Unix a copy that never listened and lets
+/// its address be used again keeps no server from the port; one that listened would.
+fn can_be_had(port: u16) -> bool {
+    let socket = tokio::net::TcpSocket::new_v4().unwrap();
+    // On Windows this would let the port be taken from a server that has it.
+    #[cfg(unix)]
+    socket.set_reuseaddr(true).unwrap();
+    socket.bind((Ipv4Addr::UNSPECIFIED, port).into()).is_ok()
 }
 
 /// Everyone may connect, whatever happened meanwhile.
@@ -1648,7 +1659,8 @@ async fn a_start_from_before_others_were_turned_away_is_turned_away_when_they_ma
         let mut config = place.config(ServerKind::Http);
         (config.bind, config.port) = (everywhere, port);
         let started = start_for_others(config, for_others, keeper.clone()).await;
-        assert!(matches!(started, Err(NotStarted::Server(Error::Denied(_)))), "{os:?}");
+        let refused = started.err();
+        assert!(matches!(refused, Some(NotStarted::Server(Error::Denied(_)))), "{os:?}: {refused:?}");
         // Nothing listens there, and no server counts as reachable.
         assert!(is_free((everywhere, port).into()).await, "{os:?}");
         assert!(!keeper.holds(ServerKind::Http), "{os:?}");
@@ -1753,7 +1765,8 @@ async fn a_start_under_way_when_others_may_no_longer_connect_never_listens_for_t
         };
         // No server was listed when the switch went off, so nothing was there to stop and nothing to close.
         let started = start_for_others(config, guard, keeper.clone()).await;
-        assert!(matches!(started, Err(NotStarted::Server(Error::Denied(_)))), "{os:?}");
+        let refused = started.err();
+        assert!(matches!(refused, Some(NotStarted::Server(Error::Denied(_)))), "{os:?}: {refused:?}");
         // Nothing listens there, and what was opened for it is closed again: one change each way.
         assert!(is_free((everywhere, port).into()).await, "{os:?}");
         assert!(!keeper.holds(ServerKind::Http), "{os:?}");
