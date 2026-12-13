@@ -85,17 +85,18 @@ As chaves que o Shellglow guarda estão em **Servidores conhecidos** na página 
 
 ## O início de sessão continua a falhar {#trouble-sign-in}
 
-A mensagem **Falha ao iniciar sessão.** é seguida do utilizador, do servidor e do que foi tentado, por exemplo "admin on web1 (tried key, agent, password)":
+Quando um servidor não o deixa entrar, a mensagem indica o servidor e o utilizador e depois diz o que não funcionou e o que fazer, por exemplo "web1 não aceitou o início de sessão de admin. A sua chave SSH não funcionou e o servidor não permite palavras-passe. Verifique o nome de utilizador ou adicione a sua chave ao servidor.":
 
-- **key**: a chave escolhida no servidor.
-- **agent**: as chaves do agente SSH do seu sistema.
-- **password**: uma palavra-passe, escrita ou guardada.
-- **questions**: perguntas feitas pelo servidor, como um código de utilização única.
-- "nothing to sign in with": o servidor não aceita nenhuma das formas que o Shellglow tinha. Dê ao servidor uma chave ou uma palavra-passe.
+- **A sua chave SSH**: a chave escolhida no servidor. Se fechou o pedido da frase-passe, a mensagem diz que a chave não foi experimentada.
+- **As chaves do seu agente SSH**: as chaves que o agente SSH do seu sistema guarda.
+- **O servidor não permite palavras-passe**: só aceita chaves, por isso o Shellglow não pediu uma palavra-passe.
+- **As perguntas do servidor**: o que o servidor perguntou, como um código de utilização única.
+- **O servidor aceitou parte do início de sessão, mas pede mais**: quer duas formas de iniciar sessão, e o Shellglow não conseguiu dar a segunda.
 
 O que experimentar:
 
 - Verifique o nome de utilizador no servidor. Quando a palavra-passe está errada, o Shellglow volta a pedi-la com "Não funcionou. Verifique o nome de utilizador e a palavra-passe."
+- No servidor, verifique se a conta pode usar SSH. Alguns sistemas, como o OPNsense, recusam uma conta sem shell de início de sessão ou fora de um grupo permitido, mesmo com a chave certa.
 - Numa chave com frase-passe, "the passphrase is wrong, or the key is damaged" significa que a frase-passe não a abriu.
 - Uma palavra-passe guardada no cofre ou lida de um gestor de palavras-passe pode estar desatualizada: altere-a no editor do servidor.
 - Os servidores desligam ao fim de algumas tentativas falhadas. Se depois vir "the server closed the connection", espere antes de tentar de novo.

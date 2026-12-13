@@ -8402,6 +8402,101 @@ msgid ""
 "Shellglow is already open but doesn't answer. Wait a moment and try again."
 msgstr ""
 
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "{} didn't accept the sign-in for {}."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Your SSH key didn't work."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "The keys in your SSH agent didn't work."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Your SSH key and the keys in your SSH agent didn't work."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Your SSH key didn't work, and the server doesn't allow passwords."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "The keys in your SSH agent didn't work, and the server doesn't allow passwords."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Your SSH key and the keys in your SSH agent didn't work, and the server doesn't allow passwords."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Your SSH key wasn't unlocked, so it wasn't tried."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "The server doesn't allow passwords."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "There was no SSH key to try, and the server doesn't allow passwords."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "It offers no way to sign in that Shellglow could use."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "The password didn't work."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "The answers to the server's questions didn't work."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "The server accepted part of the sign-in, but asks for more."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Check the username, or add your key to the server."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Check the username and password."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Check the username and your answers."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Connect again and enter its passphrase."
+msgstr ""
+
+#: ui\plain-words.slint:7
+msgctxt "PlainWords"
+msgid "Choose a key for this host."
+msgstr ""
+
 #: ui\setting-words.slint:7
 msgctxt "SettingWords"
 msgid "Interface"

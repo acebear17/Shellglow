@@ -11,6 +11,7 @@ use crate::fs::BoxFuture;
 use crate::live::{Notice, State, lock};
 use crate::model::{Host, Id, Options, new_id};
 use crate::secret::Secret;
+use crate::session::refused::Refused;
 use crate::session::{Answer, Known, KnownHosts, Question, backoff, ended};
 use crate::transfer::net as tnet;
 use crate::vnc::{Depth, Encoding, VncOptions};
@@ -418,7 +419,7 @@ impl Core {
                 Some(p) if !user.trim().is_empty() => p,
                 _ => {
                     if asked >= MAX_ASKS {
-                        return Err(Error::Auth(format!("{user} on {}", h.address)));
+                        return Err(Refused::password(&user, &h.address).into());
                     }
                     let q = Question::SignIn {
                         host: h.address.clone(),

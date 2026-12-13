@@ -85,17 +85,18 @@ Die Schlüssel, die Shellglow sich merkt, stehen unter **Bekannte Server** auf d
 
 ## Die Anmeldung schlägt immer wieder fehl {#trouble-sign-in}
 
-Auf die Meldung **Anmeldung fehlgeschlagen.** folgen der Benutzer, der Server und was versucht wurde, zum Beispiel "admin on web1 (tried key, agent, password)":
+Wenn ein Server Sie nicht hineinlässt, nennt die Meldung den Server und den Benutzer und sagt dann, was nicht funktioniert hat und was zu tun ist, zum Beispiel "web1 hat die Anmeldung von admin nicht akzeptiert. Ihr SSH-Schlüssel hat nicht funktioniert, und der Server erlaubt keine Passwörter. Prüfen Sie den Benutzernamen, oder fügen Sie Ihren Schlüssel auf dem Server hinzu.":
 
-- **key**: der im Host gewählte Schlüssel.
-- **agent**: die Schlüssel des SSH-Agenten Ihres Systems.
-- **password**: ein Passwort, eingegeben oder gespeichert.
-- **questions**: Fragen, die der Server gestellt hat, etwa nach einem Einmalcode.
-- "nothing to sign in with": Der Server akzeptiert keinen der Wege, die Shellglow hatte. Geben Sie dem Host einen Schlüssel oder ein Passwort.
+- **Ihr SSH-Schlüssel**: der im Host gewählte Schlüssel. Haben Sie die Frage nach seiner Passphrase geschlossen, sagt die Meldung, dass er nicht versucht wurde.
+- **Die Schlüssel in Ihrem SSH-Agenten**: die Schlüssel, die der SSH-Agent Ihres Systems bereithält.
+- **Der Server erlaubt keine Passwörter**: Er nimmt nur Schlüssel an, deshalb hat Shellglow nicht nach einem Passwort gefragt.
+- **Die Fragen des Servers**: was der Server gefragt hat, etwa nach einem Einmalcode.
+- **Der Server hat einen Teil der Anmeldung akzeptiert, verlangt aber mehr**: Er will zwei Arten der Anmeldung, und Shellglow konnte die zweite nicht liefern.
 
 Was Sie versuchen können:
 
 - Prüfen Sie den Benutzernamen im Host. Wenn ein Passwort falsch ist, fragt Shellglow erneut mit "Das hat nicht funktioniert. Prüfen Sie Benutzername und Passwort."
+- Prüfen Sie auf dem Server, ob das Konto SSH verwenden darf. Manche Systeme, etwa OPNsense, weisen ein Konto ohne Login-Shell oder außerhalb einer erlaubten Gruppe auch mit dem richtigen Schlüssel ab.
 - Bei einem Schlüssel mit Passphrase bedeutet "the passphrase is wrong, or the key is damaged", dass die Passphrase ihn nicht geöffnet hat.
 - Ein im Tresor gespeichertes oder aus einem Passwort-Manager gelesenes Passwort ist vielleicht veraltet: Ändern Sie es im Editor des Hosts.
 - Server legen nach einigen fehlgeschlagenen Versuchen auf. Wenn Sie dann "the server closed the connection" sehen, warten Sie, bevor Sie es erneut versuchen.
