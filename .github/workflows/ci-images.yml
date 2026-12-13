@@ -36,7 +36,9 @@ jobs:
           REV: ${{ hashFiles('.github/ci.Dockerfile', 'scripts/ci-linux.sh', 'rust-toolchain.toml') }}
         run: |
           image="ghcr.io/${GITHUB_REPOSITORY,,}/ci-$DISTRO:$REV"
-          docker build --pull -f .github/ci.Dockerfile --build-arg BASE --build-arg DISTRO -t "$image" .
+          # Override any upstream source label so GHCR links the package to this repository.
+          docker build --pull -f .github/ci.Dockerfile --build-arg BASE --build-arg DISTRO \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" -t "$image" .
           docker run --rm --init --network none -e HOME=/github/home -v "$PWD:/work:ro" -w /work "$image" \
             bash -ec 'rustc --version && cargo clippy --version && cargo fmt --version && xvfb-run -a true'
           echo "IMAGE=$image" >> "$GITHUB_ENV"
@@ -45,4 +47,11 @@ jobs:
           TOKEN: ${{ github.token }}
         run: |
           echo "$TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
-          docker push "$IMAGE"
+          # Retry the verified image without rebuilding or uploading completed layers again.
+          for attempt in 1 2 3; do
+            if docker push "$IMAGE"; then break; fi
+            if (( attempt == 3 )); then exit 1; fi
+            sleep "$((attempt * 5))"
+          done
+          digest=$(docker buildx imagetools inspect "$IMAGE" --format '{{.Manifest.Digest}}')
+          [[ "$digest" =~ ^sha256:[a-f0-9]{64}$ ]]
