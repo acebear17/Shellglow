@@ -3,7 +3,7 @@
 //! in with their own account; Shellglow never sees or keeps their credentials. Requests go on stdin, never on the
 //! command line, and every app runs with its tools off.
 
-use super::context::instruction;
+use super::context::instruction_for;
 use super::provider::{
     AssistProvider, CLAUDE_CODE, CODEX, Call, GEMINI, Kind, Models, OLLAMA, OLLAMA_CLOUD, Providers, Reply,
     Status, failed,
@@ -312,19 +312,26 @@ fn claude_line(v: &Value) -> Option<Result<Reply>> {
     }
 }
 
-/// Both instructions in one: the long-lived process is told which task each message is.
-fn claude_instruction() -> String {
+/// Every instruction in one: the long-lived process is told which task each message is.
+fn claude_instruction(quick: bool) -> String {
     format!(
-        "Each message starts with Task: complete or Task: remark. For Task: complete: {} For Task: remark: {}",
-        instruction(Kind::Complete),
-        instruction(Kind::Remark)
+        "Each message starts with Task: both, Task: complete or Task: remark. For Task: both: {} For Task: \
+         complete: {} For Task: remark: {}",
+        instruction_for(Kind::Both, quick),
+        instruction_for(Kind::Complete, quick),
+        instruction_for(Kind::Remark, quick)
     )
 }
+
+/// Tells the long-lived process to leave the request it is on, so the next one needn't wait for an answer nobody
+/// wants. A Claude Code that doesn't know it goes on as before, and its answer is read past.
+const INTERRUPT: &str = "{\"type\":\"control_request\",\"request_id\":\"shellglow-stop\",\"request\":{\"subtype\":\"interrupt\"}}\n";
 
 fn task(kind: Kind) -> &'static str {
     match kind {
         Kind::Complete => "Task: complete\n",
         Kind::Remark => "Task: remark\n",
+        Kind::Both => "Task: both\n",
     }
 }
 
@@ -339,7 +346,10 @@ struct Running {
     partial: Vec<u8>,
     model: String,
     effort: String,
+    quick: bool,
     used: u32,
+    /// Whether it answered a request to the end.
+    answered: bool,
     /// Answers to requests given up, still to be read past.
     owed: u32,
     /// A message was being written when its request was given up: the stream can't be trusted.
@@ -350,6 +360,15 @@ struct Running {
 }
 
 impl Running {
+    /// Whether it can't take another request made this way: another choice since, enough asked of it, or broken.
+    fn stale(&self, model: &str, effort: &str, quick: bool, stops: u64) -> bool {
+        self.model != model
+            || self.effort != effort
+            || self.quick != quick
+            || self.used >= RECYCLE_AFTER
+            || self.torn
+            || self.stops != stops
+    }
     /// Ended, with everything it started.
     fn end(mut self) {
         self.tree.stop();
@@ -424,13 +443,13 @@ impl Claude {
         a
     }
     /// The long-lived app, started for a request that began when it had been stopped `stops` times.
-    async fn start(&self, model: &str, effort: &str, stops: u64) -> Result<Running> {
+    async fn start(&self, model: &str, effort: &str, quick: bool, stops: u64) -> Result<Running> {
         if self.requests.now() != stops {
             return Err(stopped());
         }
         self.starts.fetch_add(1, Ordering::SeqCst);
         ready(&self.folder)?;
-        let system = claude_instruction();
+        let system = claude_instruction(quick);
         let args = Self::args(model, effort, &system, true);
         let mut c = app_command(&self.program, &args, &self.folder)?;
         c.env(CLAUDE_SAFE_MODE, "1");
@@ -454,11 +473,30 @@ impl Claude {
             partial: Vec::new(),
             model: model.into(),
             effort: effort.into(),
+            quick,
             used: 0,
+            answered: false,
             owed: 0,
             torn: false,
             stops,
         })
+    }
+    /// `slot` holding an app that can take a request made this way: the one there, or one started now.
+    async fn running(
+        &self,
+        slot: &mut Option<Running>,
+        model: &str,
+        effort: &str,
+        quick: bool,
+        stops: u64,
+    ) -> Result<()> {
+        if slot.as_ref().is_some_and(|r| r.stale(model, effort, quick, stops)) {
+            self.discard(slot);
+        }
+        if slot.is_none() {
+            *slot = Some(self.start(model, effort, quick, stops).await?);
+        }
+        Ok(())
     }
     /// A request to the long-lived app, for a request that began when it had been stopped `stops` times: one that
     /// waited its turn behind another and was stopped meanwhile goes no further.
@@ -467,19 +505,7 @@ impl Claude {
         if self.requests.now() != stops {
             return Err(stopped());
         }
-        let stale = slot.as_ref().is_some_and(|r| {
-            r.model != call.model
-                || r.effort != call.effort
-                || r.used >= RECYCLE_AFTER
-                || r.torn
-                || r.stops != stops
-        });
-        if stale {
-            self.discard(&mut slot);
-        }
-        if slot.is_none() {
-            *slot = Some(self.start(&call.model, &call.effort, stops).await?);
-        }
+        self.running(&mut slot, &call.model, &call.effort, call.quick, stops).await?;
         let r = slot.as_mut().ok_or_else(|| failed("not started"))?;
         let reply = Self::exchange(r, call).await;
         if !matches!(reply, Ok(Reply::Text(_))) {
@@ -491,7 +517,14 @@ impl Claude {
     /// One request to the long-lived app, and its answer.
     async fn exchange(r: &mut Running, call: &Call) -> Result<Reply> {
         let mut left = MAX_OUTPUT;
-        // Past the answers of requests given up earlier.
+        // Past the answers of requests given up earlier, which needn't be finished. Before its first answer it is
+        // let finish: a conversation that holds nothing but a broken-off request made Haiku think for seconds.
+        if r.owed > 0 && r.answered {
+            r.torn = true;
+            r.stdin.write_all(INTERRUPT.as_bytes()).await?;
+            r.stdin.flush().await?;
+            r.torn = false;
+        }
         while r.owed > 0 {
             let line =
                 tokio::time::timeout(ANSWER_TIME, next_line_kept(&mut r.out, &mut left, &mut r.partial))
@@ -500,6 +533,7 @@ impl Claude {
                     .ok_or_else(|| failed("the AI app ended"))?;
             if serde_json::from_str::<Value>(&line).is_ok_and(|v| v.get("type") == Some(&json!("result"))) {
                 r.owed -= 1;
+                r.answered = true;
             }
         }
         let text = Zeroizing::new(format!("{}{}", task(call.kind), call.text.as_str()));
@@ -519,6 +553,7 @@ impl Claude {
                 if let Some(reply) = claude_line(&v) {
                     if v.get("type") == Some(&json!("result")) {
                         r.owed = r.owed.saturating_sub(1);
+                        r.answered = true;
                     }
                     return reply;
                 }
@@ -528,7 +563,7 @@ impl Claude {
         tokio::time::timeout(ANSWER_TIME, answer).await.map_err(|_| failed("the AI app took too long"))?
     }
     async fn ask_once(&self, call: &Call, stops: u64) -> Result<Reply> {
-        let system = claude_instruction();
+        let system = claude_instruction(call.quick);
         let args = Self::args(&call.model, &call.effort, &system, false);
         let text = Zeroizing::new(format!("{}{}", task(call.kind), call.text.as_str()));
         let env = [(CLAUDE_SAFE_MODE, std::ffi::OsStr::new("1"))];
@@ -558,6 +593,21 @@ impl AssistProvider for Claude {
     }
     fn efforts<'a>(&'a self, _model: &'a str) -> BoxFuture<'a, Vec<String>> {
         Box::pin(async { ["low", "medium", "high", "xhigh", "max"].map(String::from).to_vec() })
+    }
+    fn together(&self) -> bool {
+        true
+    }
+    fn warm<'a>(&'a self, model: &'a str, effort: &'a str, quick: bool) -> BoxFuture<'a, ()> {
+        Box::pin(async move {
+            let stops = self.requests.now();
+            if self.per_request.load(Ordering::Relaxed) {
+                return;
+            }
+            // Busy: it is running already. One that can't start says so to the request that needs it.
+            if let Ok(mut slot) = self.running.try_lock() {
+                let _ = self.running(&mut slot, model, effort, quick, stops).await;
+            }
+        })
     }
     fn ask(&self, call: Call) -> BoxFuture<'_, Result<Reply>> {
         Box::pin(async move {
@@ -684,7 +734,11 @@ impl AssistProvider for Codex {
                 format!("model_reasoning_effort={}", call.effort)
             };
             let args = codex_args(&folder, &call.model, &effort);
-            let text = Zeroizing::new(format!("{}\n\n{}", instruction(call.kind), call.text.as_str()));
+            let text = Zeroizing::new(format!(
+                "{}\n\n{}",
+                instruction_for(call.kind, call.quick),
+                call.text.as_str()
+            ));
             let job =
                 Job { folder: &self.folder, program: &self.program, args: &args, env: &[], input: &text };
             let (_, lines) = run(&job, &self.requests, since).await?;
@@ -752,8 +806,8 @@ fn gemini_settings() -> Value {
 
 /// Gemini CLI's command line: no extension (`-e none`), no MCP server but one that doesn't exist, the
 /// instruction as its prompt and the request on stdin.
-fn gemini_args(kind: Kind, model: &str) -> Vec<&str> {
-    let mut args = vec!["-e", "none", "--allowed-mcp-server-names", NO_MCP_SERVER, "-p", instruction(kind)];
+fn gemini_args<'a>(instruction: &'a str, model: &'a str) -> Vec<&'a str> {
+    let mut args = vec!["-e", "none", "--allowed-mcp-server-names", NO_MCP_SERVER, "-p", instruction];
     if !model.is_empty() {
         args.extend(["-m", model]);
     }
@@ -812,7 +866,8 @@ impl AssistProvider for Gemini {
         Box::pin(async move {
             let since = self.requests.now();
             let settings = gemini_ready(&self.folder)?;
-            let args = gemini_args(call.kind, &call.model);
+            let told = instruction_for(call.kind, call.quick);
+            let args = gemini_args(&told, &call.model);
             let env = [(GEMINI_SYSTEM_SETTINGS, settings.as_os_str())];
             let job = Job {
                 folder: &self.folder,
@@ -919,7 +974,7 @@ impl AssistProvider for Ollama {
             }
             let mut body = json!({
                 "model": call.model,
-                "system": instruction(call.kind),
+                "system": instruction_for(call.kind, call.quick),
                 "prompt": call.text.as_str(),
                 "stream": true,
                 "keep_alive": "10m",
@@ -1014,8 +1069,8 @@ mod tests {
         assert!(add_reply(&mut text, &half).is_ok());
         assert!(add_reply(&mut text, &half).is_err());
         // The instruction goes on command lines: nothing a command interpreter would read as its own.
-        for k in [Kind::Complete, Kind::Remark] {
-            assert!(!instruction(k).contains(['"', '%', '^', '&', '|', '<', '>', '\n', '!']));
+        for k in [Kind::Complete, Kind::Remark, Kind::Both] {
+            assert!(!instruction_for(k, true).contains(['"', '%', '^', '&', '|', '<', '>', '\n', '!']));
         }
     }
 
@@ -1065,7 +1120,7 @@ mod tests {
 
     #[test]
     fn gemini_and_codex_start_with_no_tools_and_no_mcp_servers() {
-        let a = gemini_args(Kind::Complete, "flash");
+        let a = gemini_args("Be brief.", "flash");
         assert!(a.windows(2).any(|w| w == ["-e", "none"]), "{a:?}");
         assert!(a.windows(2).any(|w| w == ["--allowed-mcp-server-names", NO_MCP_SERVER]), "{a:?}");
         let s = gemini_settings();
@@ -1141,6 +1196,7 @@ mod tests {
             kind: Kind::Complete,
             model: String::new(),
             effort: String::new(),
+            quick: false,
             text: Zeroizing::new("x".into()),
         }
     }
@@ -1325,6 +1381,24 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         assert!(long.is_ok() && once.is_ok(), "{long:?} {once:?}");
         assert_eq!(told.lines().map(str::trim).collect::<Vec<_>>(), ["1", "1"]);
+    }
+
+    /// Got ready first, the request starts nothing; told to be quick, it is started again with that.
+    #[tokio::test(flavor = "multi_thread")]
+    async fn claude_is_started_before_it_is_asked_and_again_when_told_to_be_quick() {
+        let dir = std::env::temp_dir().join(format!("sg-claude-warm-{}", crate::model::new_id()));
+        let app = Claude::new(&dir.join("work"), &silent_app(&dir));
+        app.warm("", "", false).await;
+        app.warm("", "", false).await;
+        let once = app.starts.load(Ordering::SeqCst);
+        app.warm("", "", true).await;
+        let again = app.starts.load(Ordering::SeqCst);
+        app.stop();
+        tokio::time::sleep(Duration::from_millis(300)).await;
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((once, again), (1, 2));
+        let told = |quick| claude_instruction(quick).matches(super::super::context::QUICKLY).count();
+        assert_eq!((told(true), told(false)), (3, 0), "after each task's own words");
     }
 
     #[test]

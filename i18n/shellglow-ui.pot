@@ -2695,6 +2695,41 @@ msgctxt "Words"
 msgid "How hard the model thinks. Lower answers sooner."
 msgstr ""
 
+#: ui\api.slint:1277
+msgctxt "Words"
+msgid "Force the model to answer quickly"
+msgstr ""
+
+#: ui\api.slint:1278
+msgctxt "Words"
+msgid "Tells the model to answer without thinking first. Not recommended: its answers can get much worse."
+msgstr ""
+
+#: ui\api.slint:1279
+msgctxt "Words"
+msgid "Force the model to answer quickly?"
+msgstr ""
+
+#: ui\api.slint:1280
+msgctxt "Words"
+msgid "This isn't recommended. The model answers without thinking first, which can make AI Assist much worse: it may miss mistakes and risky commands, or suggest wrong ones."
+msgstr ""
+
+#: ui\api.slint:1281
+msgctxt "Words"
+msgid "Try a lower reasoning effort first, if your model has that setting."
+msgstr ""
+
+#: ui\api.slint:1282
+msgctxt "Words"
+msgid "How much faster it gets differs from model to model. Check for yourself that it helps with yours."
+msgstr ""
+
+#: ui\api.slint:1283
+msgctxt "Words"
+msgid "I understand, turn it on"
+msgstr ""
+
 #: ui\api.slint:1247
 msgctxt "Words"
 msgid "Try the model"

@@ -1457,6 +1457,12 @@
         <text id="ai_assist_effort_value" valueName="ai_assist.effort" maxLength="4096" />
       </elements>
     </policy>
+    <policy name="ai_assist_answer_quickly" class="Both" displayName="$(string.ai_assist_answer_quickly)" explainText="$(string.ai_assist_answer_quickly_help)" presentation="$(presentation.ai_assist_answer_quickly)" key="SOFTWARE\Policies\Shellglow" valueName="ai_assist.answer_quickly">
+      <parentCategory ref="Cat_Assist" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
     <policy name="keyboard_shortcuts" class="Both" displayName="$(string.keyboard_shortcuts)" explainText="$(string.keyboard_shortcuts_help)" presentation="$(presentation.keyboard_shortcuts)" key="SOFTWARE\Policies\Shellglow">
       <parentCategory ref="Cat_Keyboard_shortcuts" />
       <supportedOn ref="SUPPORTED_Shellglow" />
@@ -2947,6 +2953,12 @@
       <elements>
         <text id="ai_assist_effort_recommended_value" valueName="ai_assist.effort" maxLength="4096" />
       </elements>
+    </policy>
+    <policy name="ai_assist_answer_quickly_recommended" class="Both" displayName="$(string.ai_assist_answer_quickly_recommended)" explainText="$(string.ai_assist_answer_quickly_recommended_help)" presentation="$(presentation.ai_assist_answer_quickly_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended" valueName="ai_assist.answer_quickly">
+      <parentCategory ref="Cat_Assist_recommended" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
     </policy>
     <policy name="keyboard_shortcuts_recommended" class="Both" displayName="$(string.keyboard_shortcuts_recommended)" explainText="$(string.keyboard_shortcuts_recommended_help)" presentation="$(presentation.keyboard_shortcuts_recommended)" key="SOFTWARE\Policies\Shellglow\Recommended">
       <parentCategory ref="Cat_Keyboard_shortcuts_recommended" />

@@ -122,7 +122,24 @@ pub fn instruction(kind: super::provider::Kind) -> &'static str {
              remark under 80 characters, starting with ERROR: for a mistake, WARNING: for a risk, or nothing \
              for a tip. Otherwise reply OK. No code fence. Never use tools."
         }
+        super::provider::Kind::Both => {
+            "You help someone type shell commands. You get the system, recent output and the text typed after the \
+             prompt. Reply with exactly two lines and nothing else. Line 1: only the characters that should \
+             follow the typed text to finish the command, with no label, or exactly NO_SUGGESTION if there is \
+             nothing to add, you are unsure, or the typed text has a mistake. Line 2: if something is wrong or \
+             risky, one short remark under 80 characters, starting with ERROR: for a mistake, WARNING: for a \
+             risk, or nothing for a tip; otherwise OK. The command may still be unfinished, which is not a \
+             mistake. No code fence. Never explain. Never use tools."
+        }
     }
+}
+
+/// Added to the instruction when the person forces quick answers (`ai_assist.answer_quickly`).
+pub const QUICKLY: &str = " Answer at once, without thinking first.";
+
+/// The instruction for a request, with [`QUICKLY`] when it is asked for.
+pub fn instruction_for(kind: super::provider::Kind, quick: bool) -> String {
+    format!("{}{}", instruction(kind), if quick { QUICKLY } else { "" })
 }
 
 #[cfg(test)]

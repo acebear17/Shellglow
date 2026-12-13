@@ -340,6 +340,26 @@ const LABELS: [&str; 18] = [
 /// Words of the instruction a reply that explains itself repeats.
 const ECHOES: [&str; 3] = ["typed text", "characters that", "shell command"];
 
+/// The suggestion's line and the remark's in an answer that gives both ([`provider::Kind::Both`]). A model that
+/// explained itself first still ends with the two, so the last two lines count; one alone is a remark when it
+/// reads as one.
+pub fn both(answer: &str) -> (&str, &str) {
+    let mut lines =
+        answer.lines().filter(|l| !l.trim().is_empty() && !l.trim_start().starts_with("```")).rev();
+    match (lines.next(), lines.next()) {
+        (Some(note), Some(suggestion)) => (suggestion, note),
+        (Some(l), None) if noted(l) => ("", l),
+        (Some(l), None) => (l, ""),
+        _ => ("", ""),
+    }
+}
+
+/// Whether a line is a remark's: OK, or one with its level.
+fn noted(line: &str) -> bool {
+    let l = line.trim().to_ascii_uppercase();
+    l.trim_end_matches('.') == "OK" || l.starts_with("ERROR:") || l.starts_with("WARNING:")
+}
+
 /// The suggestion in an answer: what follows the typed text, cleaned (ADR 0032 §4). Empty when the app had
 /// nothing to add, or answered with something that isn't the rest of a command: then nothing is shown.
 pub fn completion(answer: &str, input: &str, device: bool) -> String {
@@ -491,6 +511,20 @@ mod tests {
         assert!(!a.may_ask("x", now));
         assert!(a.may_ask("x", now + Duration::from_secs(61)));
     }
+    #[test]
+    fn an_answer_with_both_is_split_into_its_two_lines() {
+        assert_eq!(both("ate\nOK"), ("ate", "OK"));
+        assert_eq!(both(" -la\n\nOK\n"), (" -la", "OK"));
+        assert_eq!(both("```\nNO_SUGGESTION\nERROR: a typo\n```"), ("NO_SUGGESTION", "ERROR: a typo"));
+        // It explained itself first.
+        assert_eq!(both("The flag is missing one.\n\nh\nOK"), ("h", "OK"));
+        // Only one of them.
+        assert_eq!(both("OK"), ("", "OK"));
+        assert_eq!(both("WARNING: wipes the disk"), ("", "WARNING: wipes the disk"));
+        assert_eq!(both("tus"), ("tus", ""));
+        assert_eq!(both(""), ("", ""));
+    }
+
     #[test]
     fn answers_that_arent_completions_show_nothing() {
         // The answer in the person's picture: an explanation echoing its instruction, not the rest of a command.

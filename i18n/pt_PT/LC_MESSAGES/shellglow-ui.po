@@ -5619,6 +5619,34 @@ msgstr "Quanto o modelo pensa. Mais baixo responde mais depressa."
 
 #: ui/api.slint:1031
 msgctxt "Words"
+msgid "Force the model to answer quickly"
+msgstr "Forçar o modelo a responder depressa"
+
+msgctxt "Words"
+msgid "Tells the model to answer without thinking first. Not recommended: its answers can get much worse."
+msgstr "Diz ao modelo para responder sem pensar primeiro. Não recomendado: as respostas podem ficar muito piores."
+
+msgctxt "Words"
+msgid "Force the model to answer quickly?"
+msgstr "Forçar o modelo a responder depressa?"
+
+msgctxt "Words"
+msgid "This isn't recommended. The model answers without thinking first, which can make AI Assist much worse: it may miss mistakes and risky commands, or suggest wrong ones."
+msgstr "Isto não é recomendado. O modelo responde sem pensar primeiro, o que pode tornar o Assistente IA muito pior: pode deixar passar erros e comandos arriscados, ou sugerir comandos errados."
+
+msgctxt "Words"
+msgid "Try a lower reasoning effort first, if your model has that setting."
+msgstr "Experimente primeiro um esforço de raciocínio mais baixo, se o seu modelo tiver essa definição."
+
+msgctxt "Words"
+msgid "How much faster it gets differs from model to model. Check for yourself that it helps with yours."
+msgstr "O ganho de velocidade varia de modelo para modelo. Verifique por si se ajuda com o seu."
+
+msgctxt "Words"
+msgid "I understand, turn it on"
+msgstr "Compreendo, ativar"
+
+msgctxt "Words"
 msgid "Try the model"
 msgstr "Experimentar o modelo"
 
