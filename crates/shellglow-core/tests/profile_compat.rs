@@ -14,13 +14,13 @@ use shellglow_core::{
 use shellglow_policy::{Layer, Policy, RawValue, Source, Value};
 use std::{collections::BTreeMap, path::PathBuf};
 
-struct LegacyProfile(PathBuf);
-impl LegacyProfile {
-    fn old() -> Self {
+struct ProfileFixture(PathBuf);
+impl ProfileFixture {
+    fn v0_2_0() -> Self {
         let dir = std::env::temp_dir().join(format!("sg-compat-{}", new_id()));
         std::fs::create_dir(&dir).unwrap();
         let profile = Self(dir.join("profile.db"));
-        profile.db().execute_batch(include_str!("../../../tests/fixtures/profile-v0.1.0.sql")).unwrap();
+        profile.db().execute_batch(include_str!("../../../tests/fixtures/profile-v0.2.0.sql")).unwrap();
         profile
     }
     fn db(&self) -> Connection {
@@ -30,15 +30,15 @@ impl LegacyProfile {
         Store::open(&self.0).unwrap()
     }
 }
-impl Drop for LegacyProfile {
+impl Drop for ProfileFixture {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(self.0.parent().unwrap());
     }
 }
 
 #[test]
-fn old_profile_keeps_references_across_repeat_startup_and_rename() {
-    let p = LegacyProfile::old();
+fn v0_2_0_profile_keeps_references_across_repeat_startup_and_rename() {
+    let p = ProfileFixture::v0_2_0();
     for label in ["Ação 東京", "Renamed"] {
         let store = p.open();
         let mut h = store.get::<Host>("one").unwrap().unwrap();
@@ -67,7 +67,7 @@ fn old_profile_keeps_references_across_repeat_startup_and_rename() {
 
 #[test]
 fn previous_workspace_survives_replacement_of_last_and_out_of_order_undo() {
-    let p = LegacyProfile::old();
+    let p = ProfileFixture::v0_2_0();
     let store = p.open();
     assert!(store.prepare_restore().unwrap());
     store.put(&Workspace { id: "last".into(), ..Default::default() }).unwrap();
@@ -93,7 +93,7 @@ fn previous_workspace_survives_replacement_of_last_and_out_of_order_undo() {
 
 #[test]
 fn future_profile_is_refused_without_rewriting_it() {
-    let p = LegacyProfile::old();
+    let p = ProfileFixture::v0_2_0();
     p.db().execute_batch("PRAGMA user_version=9999").unwrap();
     let original = std::fs::read(&p.0).unwrap();
     for _ in 0..2 {
@@ -105,7 +105,7 @@ fn future_profile_is_refused_without_rewriting_it() {
 
 #[test]
 fn interrupted_upgrade_rolls_back_both_settings_and_records() {
-    let p = LegacyProfile::old();
+    let p = ProfileFixture::v0_2_0();
     {
         let db = p.db();
         db.execute_batch(
@@ -145,7 +145,7 @@ const BLOCKED: &[&str] = &[
 
 #[test]
 fn managed_restrictions_survive_restart_without_erasing_personal_preferences() {
-    let p = LegacyProfile::old();
+    let p = ProfileFixture::v0_2_0();
     let store = p.open();
     for key in BLOCKED {
         store.set_setting(key, &true).unwrap();
@@ -165,21 +165,16 @@ fn managed_restrictions_survive_restart_without_erasing_personal_preferences() {
 
 #[test]
 fn changing_preferences_keeps_custom_rules_and_unicode_character_ranges() {
-    use shellglow_core::terminal::highlight::{
-        Rule,
-        profiles::{self, Profile},
-    };
-    let p = LegacyProfile::old();
+    use shellglow_core::terminal::highlight::profiles::{self, Profile};
+    let p = ProfileFixture::v0_2_0();
     let store = p.open();
     let settings = Settings::load(&store, Policy::default()).unwrap();
-    let profile = Profile {
-        id: String::new(),
-        name: "Chamados".into(),
-        description: String::new(),
-        based_on: None,
-        rules: vec![Rule::new("ticket", r"INC\d+", 14)],
-    };
-    let id = profiles::save(&store, &settings, profile).unwrap();
+    let host = store.get::<Host>("one").unwrap().unwrap();
+    let id = host.options.highlight.unwrap();
+    let mut profile = store.get::<Profile>(&id).unwrap().unwrap();
+    assert_eq!(profile.name, "Chamados");
+    profile.name = "Tickets".into();
+    assert_eq!(profiles::save(&store, &settings, profile).unwrap(), id);
     settings.set(profiles::DEFAULT, Value::Str(id.clone())).unwrap();
     settings.set("terminal.font_size", Value::Int(16)).unwrap();
     drop(settings);
@@ -191,7 +186,11 @@ fn changing_preferences_keeps_custom_rules_and_unicode_character_ranges() {
     let exported = profiles::export(&settings, &profiles).unwrap();
     let imported = profiles::parse(exported.as_bytes()).unwrap();
     assert_eq!(imported, profiles);
-    let (h, errors) = imported.first().unwrap().highlighter();
+    let host = store.get::<Host>("one").unwrap().unwrap();
+    assert_eq!(host.options.highlight.as_deref(), Some(id.as_str()));
+    let restored = imported.iter().find(|profile| profile.id == id).unwrap();
+    assert_eq!(restored.name, "Tickets");
+    let (h, errors) = restored.highlighter();
     assert!(errors.is_empty());
     for prefix in ["", "ç", "e\u{301}", "🦀東京", "مرحبا"] {
         let text = format!("{prefix} INC42!");
@@ -204,7 +203,7 @@ fn changing_preferences_keeps_custom_rules_and_unicode_character_ranges() {
 
 #[test]
 fn retrying_a_failed_startup_copy_offers_only_the_matching_snapshot() {
-    let p = LegacyProfile::old();
+    let p = ProfileFixture::v0_2_0();
     let store = p.open();
     assert!(store.prepare_restore().unwrap());
     let mut last = store.get::<Workspace>("last").unwrap().unwrap();
@@ -223,7 +222,7 @@ fn retrying_a_failed_startup_copy_offers_only_the_matching_snapshot() {
 
 #[test]
 fn a_pending_off_write_cannot_overwrite_a_newer_choice() {
-    let p = LegacyProfile::old();
+    let p = ProfileFixture::v0_2_0();
     let store = p.open();
     let settings = Settings::load(&store, Policy::default()).unwrap();
     let key = "updates.check";
@@ -248,7 +247,7 @@ fn a_pending_off_write_cannot_overwrite_a_newer_choice() {
 
 #[test]
 fn failed_write_keeps_the_loaded_setting_and_retries_cleanly() {
-    let p = LegacyProfile::old();
+    let p = ProfileFixture::v0_2_0();
     let store = p.open();
     let settings = Settings::load(&store, Policy::default()).unwrap();
     let db = p.db();
@@ -265,7 +264,7 @@ fn failed_write_keeps_the_loaded_setting_and_retries_cleanly() {
 #[test]
 #[ignore = "extended: large profile bulk edits"]
 fn extended_large_profile_round_trip() {
-    let p = LegacyProfile::old();
+    let p = ProfileFixture::v0_2_0();
     let hosts: Vec<_> = (0..5000)
         .map(|i| Host {
             id: format!("h{i}"),
