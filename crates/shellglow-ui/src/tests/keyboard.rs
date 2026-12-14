@@ -10,12 +10,12 @@ use slint::platform::{Key, WindowEvent as E};
 use slint::{ComponentHandle, Model};
 use std::rc::Rc;
 
-fn key(ui: &Ui, key: impl Into<slint::SharedString>) {
+pub(super) fn key(ui: &Ui, key: impl Into<slint::SharedString>) {
     with(ui, &[], key);
 }
 
 /// A key pressed with others held: the modifiers first, let go of last.
-fn with(ui: &Ui, held: &[Key], key: impl Into<slint::SharedString>) {
+pub(super) fn with(ui: &Ui, held: &[Key], key: impl Into<slint::SharedString>) {
     let win = ui.app.window();
     let key: slint::SharedString = key.into();
     for m in held {
@@ -30,7 +30,7 @@ fn with(ui: &Ui, held: &[Key], key: impl Into<slint::SharedString>) {
 }
 
 /// Tab until the keyboard is on what is at `element`.
-fn tab_to(ui: &Ui, element: &ElementHandle) {
+pub(super) fn tab_to(ui: &Ui, element: &ElementHandle) {
     let (y, tall) = (element.absolute_position().y, element.size().height);
     for _ in 0..120 {
         key(ui, Key::Tab);

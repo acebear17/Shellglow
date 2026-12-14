@@ -15,6 +15,7 @@ use std::sync::Arc;
 mod desktops;
 mod highlight;
 mod keyboard;
+mod runs;
 mod shortcuts;
 
 struct World {

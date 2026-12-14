@@ -1,0 +1,477 @@
+// SPDX-License-Identifier: GPL-3.0-only
+// A snippet on several hosts: choosing them, looking the run over before it starts, and watching it.
+import { ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Api } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Field, Toggle, Empty, Label, Icon, Dialog, Hit, Roving, Keys } from "widgets.slint";
+
+// A box to tick: 0 off, 1 some of what it stands for, 2 on.
+component Tick inherits Rectangle {
+    in property <int> state;
+    width: 16px * Theme.scale;
+    height: self.width;
+    border-radius: Theme.r0;
+    background: root.state != 0 ? Theme.accent : Theme.ground;
+    border-width: Theme.edge;
+    border-color: root.state != 0 ? Theme.accent : Theme.line;
+    if root.state == 2 : Icon { source: Icons.check; tone: Theme.on-accent; size: 12px * Theme.scale; }
+    if root.state == 1 : Rectangle { width: parent.width - 8px * Theme.scale; height: 2px; background: Theme.on-accent; }
+}
+
+// Text too long for its room, read by scrolling: with the keyboard too, from a stop of its own.
+component Scroller inherits Rectangle {
+    in property <string> text;
+    in property <string> name;
+    in property <bool> mono: true;
+    // Stays at the end while more arrives.
+    in property <bool> from-end;
+    out property <length> wanted: said.preferred-height + 2 * Theme.s2;
+    border-radius: Theme.r1;
+    background: Theme.ground;
+    border-width: keys.has-focus ? Theme.edge-strong : Theme.edge;
+    border-color: keys.has-focus ? Theme.accent : Theme.line;
+    function by(way: length) {
+        flick.content-y = max(min(0px, flick.height - flick.content-height), min(0px, flick.content-y + way));
+    }
+    keys := FocusScope {
+        accessible-role: AccessibleRole.text;
+        accessible-label: root.name;
+        accessible-value: root.text;
+        focus-gained(reason) => { Keys.show(root.absolute-position.y, root.height); }
+        key-pressed(e) => {
+            if (e.text == Key.UpArrow) { root.by(24px); return accept; }
+            if (e.text == Key.DownArrow) { root.by(-24px); return accept; }
+            if (e.text == Key.PageUp) { root.by(flick.height); return accept; }
+            if (e.text == Key.PageDown) { root.by(-flick.height); return accept; }
+            if (e.text == Key.Home) { flick.content-y = 0px; return accept; }
+            if (e.text == Key.End) { root.by(-flick.content-height); return accept; }
+            reject
+        }
+    }
+    flick := Flickable {
+        x: Theme.s2;
+        y: Theme.s-hair;
+        width: parent.width - 2 * Theme.s2;
+        height: parent.height - 2 * Theme.s-hair;
+        content-height: said.preferred-height + 2 * Theme.s2;
+        said := Label {
+            x: 0;
+            y: Theme.s-snug;
+            width: flick.width;
+            height: self.preferred-height;
+            text: root.text;
+            accessible-role: none;
+            font-family: root.mono ? Theme.mono : "";
+            font-size: Theme.t-small;
+            wrap: word-wrap;
+            vertical-alignment: top;
+            changed preferred-height => { if (root.from-end) { flick.content-y = min(0px, flick.height - self.preferred-height - 2 * Theme.s2); } }
+        }
+    }
+}
+
+// The hosts a snippet can go to, searched and ticked. The list is one stop for Tab: the arrows move in it, Space
+// ticks, Ctrl+A ticks all that show.
+export component HostPicker inherits Rectangle {
+    property <int> cursor: 0;
+    property <length> line: 44px * Theme.scale;
+    VerticalLayout {
+        padding-left: Theme.s-wide;
+        padding-right: Theme.s-wide;
+        padding-bottom: Theme.s-wide;
+        spacing: Theme.s-snug;
+        if Api.targets-total > 0 : HorizontalLayout {
+            spacing: Theme.s1;
+            Field {
+                horizontal-stretch: 1;
+                icon: Icons.search;
+                placeholder: @tr("Search hosts");
+                text <=> Api.target-search;
+                edited(t) => { root.cursor = 0; Api.target-search-changed(t); }
+                key(e) => {
+                    if (e.text == Key.Escape && Api.target-search != "") { Api.target-search = ""; Api.target-search-changed(""); return true; }
+                    false
+                }
+            }
+            if Api.target-search != "" : VerticalLayout {
+                alignment: center;
+                IconButton { icon: Icons.close; tip: @tr("Clear search"); clicked => { Api.target-search = ""; Api.target-search-changed(""); } }
+            }
+        }
+        if Api.targets-total > 0 && Api.targets.length > 0 : Hit {
+            height: Theme.control;
+            border-radius: Theme.r1;
+            background: self.hot ? Theme.hover : transparent;
+            name: every.text;
+            description: Api.target-state == 1 ? @tr("Some of them are chosen") : "";
+            checkable: true;
+            checked: Api.target-state == 2;
+            clicked => { Api.targets-toggle-shown(); }
+            HorizontalLayout {
+                padding-left: Theme.s-wide;
+                padding-right: Theme.s-wide;
+                spacing: Theme.s2;
+                VerticalLayout { alignment: center; Tick { state: Api.target-state; } }
+                every := Label {
+                    horizontal-stretch: 1;
+                    text: Api.target-search == "" ? (Api.target-state == 2 ? @tr("Deselect all") : @tr("Select all"))
+                        : Api.target-state == 2 ? @tr("Deselect all matching") : @tr("Select all matching");
+                    font-weight: 600;
+                    accessible-role: none;
+                }
+            }
+        }
+        if Api.targets-total > 0 : VerticalLayout {
+            spacing: Theme.s-hair;
+            Label {
+                text: Api.target-search == "" ? @tr("{} selected of {}", Api.targets-chosen, Api.targets-total)
+                    : @tr("{} selected · {} of {} match the search", Api.targets-chosen, Api.targets.length, Api.targets-total);
+                font-size: Theme.t-small;
+                color: Theme.soft;
+                wrap: word-wrap;
+                accessible-live-region: polite;
+            }
+            if Api.targets-chosen > 0 : HorizontalLayout {
+                alignment: start;
+                Button { quiet: true; text: @tr("Clear selection"); clicked => { Api.targets-clear(); } }
+            }
+        }
+        if Api.targets-total == 0 : Empty {
+            icon: Icons.hosts;
+            title: @tr("No SSH hosts");
+            note: @tr("Snippets run on hosts reached over SSH. Add one on the Hosts page.");
+        }
+        if Api.targets-total > 0 && Api.targets.length == 0 : Empty {
+            icon: Icons.search;
+            title: @tr("No host matches");
+            note: @tr("Your selection is kept.");
+            Button { text: @tr("Clear search"); clicked => { Api.target-search = ""; Api.target-search-changed(""); } }
+        }
+        if Api.targets.length > 0 : Rectangle {
+            vertical-stretch: 1;
+            min-height: root.line;
+            keys := FocusScope {
+                property <int> at: max(0, min(root.cursor, Api.targets.length - 1));
+                function show() {
+                    if (self.at * root.line < -list.content-y) { list.content-y = -self.at * root.line; }
+                    if ((self.at + 1) * root.line > list.visible-height - list.content-y) { list.content-y = list.visible-height - (self.at + 1) * root.line; }
+                }
+                // A screen reader hears the line the keys are on: its name, and whether it is ticked.
+                accessible-role: checkbox;
+                accessible-label: Api.targets[self.at].title + ", " + Api.targets[self.at].detail;
+                accessible-description: Api.targets[self.at].note;
+                accessible-checkable: true;
+                accessible-checked: Api.targets[self.at].on;
+                accessible-action-default => { Api.target-toggle(Api.targets[self.at].id); }
+                focus-gained(reason) => { Keys.show(self.absolute-position.y, self.height); }
+                key-pressed(e) => {
+                    if (e.text == " " || e.text == "\n") {
+                        if (!e.repeat) { Api.target-toggle(Api.targets[self.at].id); }
+                        return accept;
+                    }
+                    if (e.modifiers.control && (e.text == "a" || e.text == "A")) {
+                        if (Api.target-state != 2) { Api.targets-toggle-shown(); }
+                        return accept;
+                    }
+                    if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) { return reject; }
+                    root.cursor = self.at;
+                    if (Roving.to(e.text, self.at, Api.targets.length, 1, floor(list.visible-height / root.line)) >= 0) {
+                        root.cursor = Roving.to(e.text, self.at, Api.targets.length, 1, floor(list.visible-height / root.line));
+                        self.show();
+                        return accept;
+                    }
+                    reject
+                }
+                list := ListView {
+                    for t[i] in Api.targets : Rectangle {
+                        height: root.line;
+                        border-radius: Theme.r1;
+                        background: area.has-hover ? Theme.hover : transparent;
+                        accessible-role: checkbox;
+                        accessible-label: t.title + ", " + t.detail;
+                        accessible-description: t.note;
+                        accessible-checkable: true;
+                        accessible-checked: t.on;
+                        accessible-action-default => { Api.target-toggle(t.id); }
+                        area := TouchArea { clicked => { root.cursor = i; keys.focus(); Api.target-toggle(t.id); } }
+                        if keys.has-focus && i == keys.at : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
+                        HorizontalLayout {
+                            padding-left: Theme.s-wide;
+                            padding-right: Theme.s-wide;
+                            spacing: Theme.s2;
+                            VerticalLayout { alignment: center; Tick { state: t.on ? 2 : 0; } }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Label { text: t.title; accessible-role: none; }
+                                Label { text: t.note == "" ? t.detail : t.note + " · " + t.detail; font-size: Theme.t-small; color: t.note == "" ? Theme.soft : Theme.warn; accessible-role: none; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if Api.targets.length == 0 : Rectangle { vertical-stretch: 1; }
+        if Api.run-has : Button { icon: Icons.play; text: @tr("Show the run"); clicked => { Api.run-shown = true; } }
+    }
+}
+
+// A run's state in one mark beside the words, so it is never told by colour alone.
+component Mark inherits Icon {
+    in property <int> stage;
+    source: root.stage == 4 ? Icons.check : root.stage == 5 || root.stage == 8 ? Icons.close
+        : root.stage == 6 || root.stage == 7 || root.stage == 9 ? Icons.warn : root.stage == 3 ? Icons.stop : root.stage == 0 ? Icons.pause : Icons.play;
+    tone: root.stage == 4 ? Theme.good : root.stage == 5 ? Theme.bad : root.stage == 6 || root.stage == 7 ? Theme.warn : Theme.soft;
+    size: 14px * Theme.scale;
+}
+
+// The run in view: how far it is, each host, and what the picked one printed.
+export component RunView inherits Rectangle {
+    property <length> line: 44px * Theme.scale;
+    Timer { interval: 1s; running: !Api.run.over; triggered => { Api.run-tick(); } }
+    VerticalLayout {
+        padding-left: Theme.s-wide;
+        padding-right: Theme.s-wide;
+        padding-bottom: Theme.s-wide;
+        spacing: Theme.s-snug;
+        HorizontalLayout {
+            spacing: Theme.s2;
+            IconButton { icon: Icons.left; tip: @tr("Choose hosts"); clicked => { Api.run-shown = false; } }
+            Label { horizontal-stretch: 1; text: Api.run.snippet; font-weight: 600; }
+            Label { text: Api.run.elapsed; color: Theme.soft; accessible-label: @tr("Time taken: {}", Api.run.elapsed); }
+        }
+        Rectangle {
+            height: 6px * Theme.scale;
+            border-radius: self.height / 2;
+            background: Theme.press;
+            accessible-role: progress-indicator;
+            accessible-label: @tr("Hosts finished");
+            accessible-value: Api.run.done;
+            accessible-value-minimum: 0;
+            accessible-value-maximum: Api.run.total;
+            Rectangle {
+                x: 0;
+                width: Api.run.total == 0 ? 0px : parent.width * (Api.run.done / Api.run.total);
+                border-radius: parent.border-radius;
+                background: Theme.accent;
+            }
+        }
+        Label {
+            text: Api.run.over ? @tr("Run over: {} of {} finished", Api.run.done, Api.run.total) : @tr("{} of {} finished", Api.run.done, Api.run.total);
+            accessible-live-region: polite;
+        }
+        Label {
+            wrap: word-wrap;
+            font-size: Theme.t-small;
+            color: Theme.soft;
+            text: (Api.run.succeeded > 0 ? @tr("{n} succeeded" | "{n} succeeded" % Api.run.succeeded) + "   " : "")
+                + (Api.run.failed > 0 ? @tr("{n} failed" | "{n} failed" % Api.run.failed) + "   " : "")
+                + (Api.run.stopped > 0 ? @tr("{n} stopped" | "{n} stopped" % Api.run.stopped) + "   " : "")
+                + (Api.run.skipped > 0 ? @tr("{n} left out" | "{n} left out" % Api.run.skipped) + "   " : "")
+                + (Api.run.active > 0 ? @tr("{n} running" | "{n} running" % Api.run.active) + "   " : "")
+                + (Api.run.queued > 0 ? @tr("{n} waiting" | "{n} waiting" % Api.run.queued) : "");
+        }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: start;
+            // One button for both, so the keyboard stays where it was when the run ends.
+            go := Button {
+                text: Api.run.over ? @tr("Close results") : Api.run.stopping ? @tr("Stopping…") : @tr("Stop");
+                icon: Api.run.over ? Icons.check : Icons.stop;
+                danger: !Api.run.over;
+                clicked => { if (Api.run.over) { Api.run-shown = false; } else { Api.run-stop(); } }
+                init => { if (Api.run-focus) { Api.run-focus = false; self.take-focus(); } }
+                property <bool> wanted: Api.run-focus;
+                changed wanted => { if (self.wanted) { Api.run-focus = false; self.take-focus(); } }
+            }
+            if Api.run.over && Api.run.failed > 0 : Button { icon: Icons.refresh; text: @tr("Retry failed"); clicked => { Api.run-retry(false); } }
+        }
+        HorizontalLayout {
+            spacing: Theme.s2;
+            alignment: start;
+            if Api.run.over : Button { quiet: true; icon: Icons.copy; text: @tr("Copy results"); clicked => { Api.run-copy(); } }
+        }
+        if Api.run.failed > 0 || Api.run-failed-only : Toggle {
+            text: @tr("Only what failed");
+            value: Api.run-failed-only;
+            changed(v) => { Api.run-filter(v); }
+        }
+        Rectangle {
+            vertical-stretch: 1;
+            min-height: root.line * 2;
+            keys := FocusScope {
+                function show() {
+                    if (Api.run-picked * root.line < -list.content-y) { list.content-y = -Api.run-picked * root.line; }
+                    if ((Api.run-picked + 1) * root.line > list.visible-height - list.content-y) { list.content-y = list.visible-height - (Api.run-picked + 1) * root.line; }
+                }
+                property <bool> any: Api.run-picked >= 0 && Api.run-picked < Api.run-rows.length;
+                accessible-role: list-item;
+                accessible-label: self.any ? Api.run-rows[Api.run-picked].title + ", " + Api.run-rows[Api.run-picked].state : @tr("Hosts of this run");
+                accessible-description: self.any ? Api.run-rows[Api.run-picked].preview : "";
+                focus-gained(reason) => { Keys.show(self.absolute-position.y, self.height); }
+                key-pressed(e) => {
+                    if (e.modifiers.control || e.modifiers.alt || e.modifiers.meta) { return reject; }
+                    if (Roving.to(e.text, max(0, Api.run-picked), Api.run-rows.length, 1, floor(list.visible-height / root.line)) >= 0) {
+                        Api.run-pick(Roving.to(e.text, max(0, Api.run-picked), Api.run-rows.length, 1, floor(list.visible-height / root.line)));
+                        self.show();
+                        return accept;
+                    }
+                    reject
+                }
+                list := ListView {
+                    for r[i] in Api.run-rows : Rectangle {
+                        height: root.line;
+                        border-radius: Theme.r1;
+                        background: i == Api.run-picked ? Theme.tint : area.has-hover ? Theme.hover : transparent;
+                        accessible-role: list-item;
+                        accessible-label: r.title + ", " + r.state;
+                        accessible-description: r.preview;
+                        accessible-action-default => { Api.run-pick(i); }
+                        area := TouchArea { clicked => { keys.focus(); Api.run-pick(i); } }
+                        if keys.has-focus && i == Api.run-picked : Rectangle { border-width: Theme.edge-strong; border-color: Theme.accent; border-radius: Theme.r1; }
+                        HorizontalLayout {
+                            padding-left: Theme.s-wide;
+                            padding-right: Theme.s-wide;
+                            spacing: Theme.s2;
+                            VerticalLayout { alignment: center; Mark { stage: r.stage; } }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                HorizontalLayout {
+                                    spacing: Theme.s2;
+                                    Label { horizontal-stretch: 1; text: r.title; accessible-role: none; }
+                                    Label { text: r.state; font-size: Theme.t-small; color: r.stage == 4 ? Theme.good : r.stage == 5 ? Theme.bad : r.stage == 6 || r.stage == 7 ? Theme.warn : Theme.soft; accessible-role: none; }
+                                }
+                                Label { text: r.preview; font-family: Theme.mono; font-size: Theme.t-small; color: Theme.soft; accessible-role: none; }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        if Api.run-output-title != "" : VerticalLayout {
+            vertical-stretch: 1;
+            spacing: Theme.s-snug;
+            Rectangle { height: Theme.edge; background: Theme.line; }
+            Label { text: Api.run-output-title; font-weight: 600; font-size: Theme.t-small; wrap: word-wrap; }
+            if Api.run-picked-live || (Api.run-picked-failed && Api.run.over) : HorizontalLayout {
+                alignment: start;
+                if Api.run-picked-live : Button { quiet: true; icon: Icons.stop; text: @tr("Stop this host"); clicked => { Api.run-stop-host(); } }
+                if Api.run-picked-failed && Api.run.over : Button { quiet: true; icon: Icons.refresh; text: @tr("Retry this host"); clicked => { Api.run-retry(true); } }
+            }
+            Scroller {
+                vertical-stretch: 1;
+                min-height: 60px * Theme.scale;
+                name: @tr("What the host printed");
+                text: Api.run-output;
+                from-end: true;
+            }
+        }
+    }
+}
+
+// What is about to run, and where, to be looked at before it does. It fixes the hosts: nothing searched or
+// ticked afterwards changes them.
+export component RunReview inherits Dialog {
+    property <length> line: 36px * Theme.scale;
+    card-width: 620px * Theme.scale;
+    title: @tr("Run “{}” on {n} host?" | "Run “{}” on {n} hosts?" % Api.run-review.hosts, Api.run-review.snippet);
+    keep: true;
+    under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
+    dismissed => { Api.run-review-open = false; }
+    if Api.run-review.destructive : HorizontalLayout {
+        spacing: Theme.s2;
+        VerticalLayout { alignment: start; Icon { source: Icons.warn; tone: Theme.bad; size: 18px * Theme.scale; } }
+        Label { horizontal-stretch: 1; text: @tr("This script has commands that can delete or overwrite things. Read it before you run it."); color: Theme.bad; wrap: word-wrap; }
+    }
+    if Api.run-review.again > 0 : Label {
+        text: @tr("The script already reached {n} of these hosts. Running it again repeats whatever it did there." | "The script already reached {n} of these hosts. Running it again repeats whatever it did there." % Api.run-review.again);
+        color: Theme.warn;
+        wrap: word-wrap;
+    }
+    if Api.run-review.groups != "" : Label { text: @tr("Groups: {}", Api.run-review.groups); wrap: word-wrap; }
+    if Api.run-review.hosts > 0 : Rectangle {
+        height: min(Api.review-hosts.length * root.line, 5 * root.line) + 2 * Theme.s-hair;
+        border-radius: Theme.r1;
+        background: Theme.ground;
+        border-width: hosts.has-focus ? Theme.edge-strong : Theme.edge;
+        border-color: hosts.has-focus ? Theme.accent : Theme.line;
+        hosts := FocusScope {
+            property <int> at: 0;
+            accessible-role: list-item;
+            accessible-label: Api.review-hosts.length > self.at ? Api.review-hosts[self.at].title + ", " + Api.review-hosts[self.at].detail : "";
+            focus-gained(reason) => { Keys.show(self.absolute-position.y, self.height); }
+            key-pressed(e) => {
+                if (Roving.to(e.text, self.at, Api.review-hosts.length, 1, 4) >= 0) {
+                    self.at = Roving.to(e.text, self.at, Api.review-hosts.length, 1, 4);
+                    if (self.at * root.line < -list.content-y) { list.content-y = -self.at * root.line; }
+                    if ((self.at + 1) * root.line > list.visible-height - list.content-y) { list.content-y = list.visible-height - (self.at + 1) * root.line; }
+                    return accept;
+                }
+                reject
+            }
+            list := ListView {
+                for h[i] in Api.review-hosts : Rectangle {
+                    height: root.line;
+                    accessible-role: list-item;
+                    accessible-label: h.title + ", " + h.detail;
+                    background: hosts.has-focus && i == hosts.at ? Theme.tint : transparent;
+                    HorizontalLayout {
+                        padding-left: Theme.s-wide;
+                        padding-right: Theme.s-wide;
+                        spacing: Theme.s3;
+                        Label { horizontal-stretch: 1; text: h.title; accessible-role: none; }
+                        Label { horizontal-stretch: 1; text: h.detail; font-size: Theme.t-small; color: Theme.soft; horizontal-alignment: right; accessible-role: none; }
+                    }
+                }
+            }
+        }
+    }
+    if Api.run-review.offline > 0 : Label {
+        text: @tr("{n} of these didn't answer when last checked." | "{n} of these didn't answer when last checked." % Api.run-review.offline);
+        color: Theme.warn;
+        wrap: word-wrap;
+    }
+    if Api.run-review.gone > 0 : Label {
+        text: @tr("Not included: {n} chosen host that isn't there any more." | "Not included: {n} chosen hosts that aren't there any more." % Api.run-review.gone);
+        color: Theme.warn;
+        wrap: word-wrap;
+    }
+    if Api.run-review.excluded != "" : Label { text: @tr("Not included:") + "\n" + Api.run-review.excluded; color: Theme.warn; wrap: word-wrap; }
+    Label { text: @tr("Script"); font-size: Theme.t-small; color: Theme.soft; }
+    preview := Scroller {
+        height: min(preview.wanted, 120px * Theme.scale);
+        name: @tr("Script");
+        text: Api.run-review.script;
+    }
+    if Api.run-review.values != "" : VerticalLayout {
+        spacing: Theme.s-hair;
+        Label { text: @tr("Values"); font-size: Theme.t-small; color: Theme.soft; }
+        Label { text: Api.run-review.values; font-family: Theme.mono; font-size: Theme.t-small; wrap: word-wrap; }
+    }
+    Label {
+        text: @tr("Up to {} hosts at once, and {} seconds for each. Stopping can't undo what a server has already done.", Api.run-review.at-once, Api.run-review.seconds);
+        font-size: Theme.t-small;
+        color: Theme.soft;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        alignment: end;
+        spacing: Theme.s2;
+        // Where the keyboard starts: on Run, but on Cancel for a script that can destroy something.
+        Button {
+            text: @tr("Cancel");
+            clicked => { Api.run-review-open = false; }
+            init => { if (Api.run-review.destructive || Api.run-review.hosts == 0) { self.take-focus(); } }
+        }
+        if Api.run-review.hosts > 0 : Button {
+            text: @tr("Run on {n} host" | "Run on {n} hosts" % Api.run-review.hosts);
+            icon: Icons.play;
+            primary: !Api.run-review.destructive;
+            danger: Api.run-review.destructive;
+            clicked => { Api.run-confirm(); }
+            init => { if (!Api.run-review.destructive) { self.take-focus(); } }
+        }
+    }
+}

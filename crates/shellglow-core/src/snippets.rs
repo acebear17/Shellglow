@@ -110,6 +110,15 @@ pub fn is_built_in(name: &str) -> bool {
     BUILT_INS.contains(&name)
 }
 
+/// Whether a variable's name says its value is a secret, so that a summary of a run doesn't show it.
+pub fn looks_secret(name: &str) -> bool {
+    let name = name.to_lowercase();
+    let whole = ["password", "passwd", "passphrase", "secret", "token", "apikey", "credential"];
+    let word = ["pass", "pwd", "pin", "key"];
+    whole.iter().any(|w| name.contains(w))
+        || name.split(|c: char| !c.is_alphanumeric()).any(|p| word.contains(&p))
+}
+
 /// The variables a person is asked for: every one in the script but the built-in ones.
 pub fn asked(script: &str) -> Vec<Variable> {
     variables(script).into_iter().filter(|v| !is_built_in(&v.name)).collect()
@@ -628,6 +637,16 @@ mod tests {
 
     fn values(list: &[(&str, &str)]) -> BTreeMap<String, String> {
         list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn names_of_secrets_are_told_apart_from_ordinary_ones() {
+        for name in ["password", "DB_PASSWORD", "api-token", "client_secret", "pin", "ssh_key", "pass"] {
+            assert!(looks_secret(name), "{name}");
+        }
+        for name in ["service", "path", "keyboard", "compass", "pinned", "dir"] {
+            assert!(!looks_secret(name), "{name}");
+        }
     }
     fn snippet(id: &str, label: &str, package: &str, script: &str) -> Snippet {
         Snippet {

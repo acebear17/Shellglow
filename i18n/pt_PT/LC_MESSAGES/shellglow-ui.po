@@ -8684,3 +8684,325 @@ msgid "{n} host"
 msgid_plural "{n} hosts"
 msgstr[0] "{n} servidor"
 msgstr[1] "{n} servidores"
+
+msgctxt "Words"
+msgid "Choose the hosts to run on first"
+msgstr "Escolha primeiro os servidores onde executar"
+
+msgctxt "Words"
+msgid "A run is still going. Stop it or wait for it to end."
+msgstr "Há uma execução em curso. Pare-a ou espere que termine."
+
+msgctxt "Words"
+msgid "Waiting"
+msgstr "Em espera"
+
+msgctxt "Words"
+msgid "Connecting"
+msgstr "A ligar"
+
+msgctxt "Words"
+msgid "Running"
+msgstr "Em execução"
+
+msgctxt "Words"
+msgid "Stopping"
+msgstr "A parar"
+
+msgctxt "Words"
+msgid "Succeeded"
+msgstr "Concluído com êxito"
+
+msgctxt "Words"
+msgid "Failed"
+msgstr "Falhou"
+
+msgctxt "Words"
+msgid "Failed, exit code {}"
+msgstr "Falhou, código de saída {}"
+
+msgctxt "Words"
+msgid "Timed out"
+msgstr "Tempo esgotado"
+
+msgctxt "Words"
+msgid "Result unknown"
+msgstr "Resultado desconhecido"
+
+msgctxt "Words"
+msgid "Stopped before it ran"
+msgstr "Parado antes de ser executado"
+
+msgctxt "Words"
+msgid "Stopped"
+msgstr "Parado"
+
+msgctxt "Words"
+msgid "Stopped here, may still run there"
+msgstr "Parado aqui; pode continuar a correr no servidor"
+
+msgctxt "Words"
+msgid "Left out: removed"
+msgstr "Excluído: removido"
+
+msgctxt "Words"
+msgid "Left out: changed"
+msgstr "Excluído: alterado"
+
+msgctxt "Words"
+msgid "Offline"
+msgstr "Inacessível"
+
+msgctxt "Words"
+msgid "It printed nothing."
+msgstr "Não escreveu nada."
+
+msgctxt "Words"
+msgid "Only part of the output is here."
+msgstr "Só está aqui parte da saída."
+
+msgctxt "Words"
+msgid "The server didn't say that the script ended. Check on the server before you run it again."
+msgstr "O servidor não confirmou que o script terminou. Verifique no servidor antes de o voltar a executar."
+
+msgctxt "Words"
+msgid "The connection ended before the server said how the script did. Check on the server before you run it again."
+msgstr "A ligação terminou antes de o servidor dizer como correu o script. Verifique no servidor antes de o voltar a executar."
+
+msgctxt "Words"
+msgid "Its address, user or way of signing in changed after you looked the run over."
+msgstr "O endereço, o utilizador ou a forma de autenticação mudou depois de ter revisto a execução."
+
+msgctxt "Words"
+msgid "“{}” has finished. Open Snippets to see how it went."
+msgstr "“{}” terminou. Abra Excertos para ver como correu."
+
+msgctxt "Words"
+msgid "“{}” has finished. Hosts that failed: {}. Open Snippets to see them."
+msgstr "“{}” terminou. Servidores com falhas: {}. Abra Excertos para os ver."
+
+msgctxt "Words"
+msgid "and {} more"
+msgstr "e mais {}"
+
+msgctxt "Words"
+msgid "No group"
+msgstr "Sem grupo"
+
+msgctxt "SnippetsPage"
+msgid "Run"
+msgstr "Execução"
+
+msgctxt "HostPicker"
+msgid "Search hosts"
+msgstr "Procurar servidores"
+
+msgctxt "HostPicker"
+msgid "Clear search"
+msgstr "Limpar procura"
+
+msgctxt "HostPicker"
+msgid "Some of them are chosen"
+msgstr "Alguns estão escolhidos"
+
+msgctxt "HostPicker"
+msgid "Deselect all"
+msgstr "Anular a seleção de todos"
+
+msgctxt "HostPicker"
+msgid "Select all"
+msgstr "Selecionar tudo"
+
+msgctxt "HostPicker"
+msgid "Deselect all matching"
+msgstr "Anular a seleção dos encontrados"
+
+msgctxt "HostPicker"
+msgid "Select all matching"
+msgstr "Selecionar os encontrados"
+
+msgctxt "HostPicker"
+msgid "{} selected of {}"
+msgstr "{} de {} selecionados"
+
+msgctxt "HostPicker"
+msgid "{} selected · {} of {} match the search"
+msgstr "{} selecionados · {} de {} correspondem à procura"
+
+msgctxt "HostPicker"
+msgid "Clear selection"
+msgstr "Limpar seleção"
+
+msgctxt "HostPicker"
+msgid "No SSH hosts"
+msgstr "Sem servidores SSH"
+
+msgctxt "HostPicker"
+msgid "Snippets run on hosts reached over SSH. Add one on the Hosts page."
+msgstr "Os excertos são executados em servidores acedidos por SSH. Adicione um na página Servidores."
+
+msgctxt "HostPicker"
+msgid "No host matches"
+msgstr "Nenhum servidor corresponde"
+
+msgctxt "HostPicker"
+msgid "Your selection is kept."
+msgstr "A sua seleção mantém-se."
+
+msgctxt "HostPicker"
+msgid "Show the run"
+msgstr "Mostrar a execução"
+
+msgctxt "RunView"
+msgid "Choose hosts"
+msgstr "Escolher servidores"
+
+msgctxt "RunView"
+msgid "Time taken: {}"
+msgstr "Tempo decorrido: {}"
+
+msgctxt "RunView"
+msgid "Hosts finished"
+msgstr "Servidores terminados"
+
+msgctxt "RunView"
+msgid "Run over: {} of {} finished"
+msgstr "Execução terminada: {} de {} concluídos"
+
+msgctxt "RunView"
+msgid "{} of {} finished"
+msgstr "{} de {} concluídos"
+
+msgctxt "RunView"
+msgid "{n} succeeded"
+msgid_plural "{n} succeeded"
+msgstr[0] "{n} com êxito"
+msgstr[1] "{n} com êxito"
+
+msgctxt "RunView"
+msgid "{n} failed"
+msgid_plural "{n} failed"
+msgstr[0] "{n} falhou"
+msgstr[1] "{n} falharam"
+
+msgctxt "RunView"
+msgid "{n} stopped"
+msgid_plural "{n} stopped"
+msgstr[0] "{n} parado"
+msgstr[1] "{n} parados"
+
+msgctxt "RunView"
+msgid "{n} left out"
+msgid_plural "{n} left out"
+msgstr[0] "{n} excluído"
+msgstr[1] "{n} excluídos"
+
+msgctxt "RunView"
+msgid "{n} running"
+msgid_plural "{n} running"
+msgstr[0] "{n} em execução"
+msgstr[1] "{n} em execução"
+
+msgctxt "RunView"
+msgid "{n} waiting"
+msgid_plural "{n} waiting"
+msgstr[0] "{n} em espera"
+msgstr[1] "{n} em espera"
+
+msgctxt "RunView"
+msgid "Close results"
+msgstr "Fechar resultados"
+
+msgctxt "RunView"
+msgid "Stopping…"
+msgstr "A parar…"
+
+msgctxt "RunView"
+msgid "Stop"
+msgstr "Parar"
+
+msgctxt "RunView"
+msgid "Retry failed"
+msgstr "Repetir os que falharam"
+
+msgctxt "RunView"
+msgid "Copy results"
+msgstr "Copiar resultados"
+
+msgctxt "RunView"
+msgid "Only what failed"
+msgstr "Só os que falharam"
+
+msgctxt "RunView"
+msgid "Hosts of this run"
+msgstr "Servidores desta execução"
+
+msgctxt "RunView"
+msgid "Stop this host"
+msgstr "Parar neste servidor"
+
+msgctxt "RunView"
+msgid "Retry this host"
+msgstr "Repetir neste servidor"
+
+msgctxt "RunView"
+msgid "What the host printed"
+msgstr "Saída do servidor"
+
+msgctxt "RunReview"
+msgid "Run “{}” on {n} host?"
+msgid_plural "Run “{}” on {n} hosts?"
+msgstr[0] "Executar “{}” em {n} servidor?"
+msgstr[1] "Executar “{}” em {n} servidores?"
+
+msgctxt "RunReview"
+msgid "This script has commands that can delete or overwrite things. Read it before you run it."
+msgstr "Este script tem comandos que podem apagar ou substituir coisas. Leia-o antes de o executar."
+
+msgctxt "RunReview"
+msgid "The script already reached {n} of these hosts. Running it again repeats whatever it did there."
+msgid_plural "The script already reached {n} of these hosts. Running it again repeats whatever it did there."
+msgstr[0] "O script já chegou a {n} destes servidores. Voltar a executá-lo repete o que lá tiver feito."
+msgstr[1] "O script já chegou a {n} destes servidores. Voltar a executá-lo repete o que lá tiver feito."
+
+msgctxt "RunReview"
+msgid "Groups: {}"
+msgstr "Grupos: {}"
+
+msgctxt "RunReview"
+msgid "{n} of these didn't answer when last checked."
+msgid_plural "{n} of these didn't answer when last checked."
+msgstr[0] "{n} destes não respondeu na última verificação."
+msgstr[1] "{n} destes não responderam na última verificação."
+
+msgctxt "RunReview"
+msgid "Not included: {n} chosen host that isn't there any more."
+msgid_plural "Not included: {n} chosen hosts that aren't there any more."
+msgstr[0] "Não incluído: {n} servidor escolhido que já não existe."
+msgstr[1] "Não incluídos: {n} servidores escolhidos que já não existem."
+
+msgctxt "RunReview"
+msgid "Not included:"
+msgstr "Não incluídos:"
+
+msgctxt "RunReview"
+msgid "Script"
+msgstr "Script"
+
+msgctxt "RunReview"
+msgid "Values"
+msgstr "Valores"
+
+msgctxt "RunReview"
+msgid "Up to {} hosts at once, and {} seconds for each. Stopping can't undo what a server has already done."
+msgstr "Até {} servidores de cada vez, com {} segundos para cada um. Parar não anula o que um servidor já fez."
+
+msgctxt "RunReview"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "RunReview"
+msgid "Run on {n} host"
+msgid_plural "Run on {n} hosts"
+msgstr[0] "Executar em {n} servidor"
+msgstr[1] "Executar em {n} servidores"

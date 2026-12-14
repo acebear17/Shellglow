@@ -14,6 +14,7 @@ use crate::terminal::paste::{self, Care, Checks};
 use crate::tools::{Cancel, in_parallel};
 use crate::{Error, Result, logs, snippets};
 use std::collections::{BTreeMap, HashMap};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
@@ -179,6 +180,7 @@ pub struct Batch {
     planned: Vec<Planned>,
     rows: Mutex<Vec<HostRun>>,
     stops: Vec<Cancel>,
+    stop_asked: AtomicBool,
     started: Instant,
     ended: Mutex<Option<Instant>>,
 }
@@ -209,6 +211,7 @@ impl Batch {
             values: plan.values,
             stops: plan.hosts.iter().map(|_| Cancel::new()).collect(),
             planned: plan.hosts,
+            stop_asked: AtomicBool::new(false),
             rows: Mutex::new(rows),
             started: Instant::now(),
             ended: Mutex::new(None),
@@ -227,6 +230,10 @@ impl Batch {
     }
     pub fn row(&self, i: usize) -> Option<HostRun> {
         lock(&self.rows).get(i).cloned()
+    }
+    /// Every host's row in turn, without copying them. `f` must not call back into the run.
+    pub fn each(&self, mut f: impl FnMut(usize, &HostRun)) {
+        lock(&self.rows).iter().enumerate().for_each(|(i, r)| f(i, r));
     }
 
     pub fn counts(&self) -> Counts {
@@ -257,9 +264,15 @@ impl Batch {
     /// Stop the whole run: hosts still waiting never start, and the others are told to end. Asked again, it
     /// changes nothing. What already happened on a server isn't undone.
     pub fn stop(&self) {
+        self.stop_asked.store(true, Ordering::SeqCst);
         for i in 0..self.len() {
             self.stop_host(i);
         }
+    }
+
+    /// Whether the whole run was told to stop.
+    pub fn stop_asked(&self) -> bool {
+        self.stop_asked.load(Ordering::SeqCst)
     }
 
     /// Stop one host of the run.

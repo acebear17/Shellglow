@@ -3,6 +3,7 @@ import { Theme } from "theme.slint";
 import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Highlight, HighlightPage } from "highlight.slint";
+import { HostPicker, RunView, RunReview } from "run.slint";
 import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status, Hit } from "widgets.slint";
 
 component Panel inherits Rectangle {
@@ -146,42 +147,16 @@ export component SnippetsPage inherits Rectangle {
                 }
             }
             Panel {
-                title: @tr("Run on");
-                horizontal-stretch: 1;
+                title: Api.run-shown && Api.run-has ? @tr("Run") : @tr("Run on");
+                // A run in view has more to say than a list of names.
+                horizontal-stretch: Api.run-shown && Api.run-has ? 2 : 1;
                 preferred-width: 120px;
-                VerticalLayout {
-                    Flickable {
-                        vertical-stretch: 1;
-                        content-height: Api.targets.length * 36px * Theme.scale + 8px;
-                        VerticalLayout {
-                            alignment: start;
-                            padding-left: Theme.s-wide;
-                            padding-right: Theme.s-wide;
-                            for t in Api.targets : Toggle { text: t.title; value: t.on; changed => { Api.target-toggle(t.id); } }
-                        }
-                    }
-                    if Api.results.length > 0 : Rectangle {
-                        vertical-stretch: 2;
-                        Rectangle { y: 0; height: Theme.edge; background: Theme.line; }
-                        Flickable {
-                            y: Theme.s-snug;
-                            height: parent.height - 6px;
-                            content-height: res.preferred-height + 10px;
-                            res := VerticalLayout {
-                                alignment: start;
-                                padding: Theme.s-wide;
-                                spacing: Theme.s2;
-                                for r in Api.results : VerticalLayout {
-                                    Label { text: r.host + (r.running ? "  …" : r.ok ? "  ✓" : "  ✕"); font-weight: 600; color: r.running ? Theme.soft : r.ok ? Theme.good : Theme.bad; }
-                                    Label { text: r.text; font-family: Theme.mono; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; overflow: clip; }
-                                }
-                            }
-                        }
-                    }
-                }
+                if !(Api.run-shown && Api.run-has) : HostPicker { }
+                if Api.run-shown && Api.run-has : RunView { }
             }
         }
     }
+    if Api.run-review-open : RunReview { visible: !Api.locked; }
     if Api.snippet-open : Dialog {
         card-width: 620px * Theme.scale;
         title: Api.snippet-form.id == "" ? @tr("New snippet") : @tr("Edit snippet");

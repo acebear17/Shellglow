@@ -95,23 +95,39 @@ Because the script is typed into the session, it runs with whatever the terminal
 
 ## Running a snippet on several hosts {#snippets-hosts}
 
-You can run one snippet on many servers at once and see what each one answered.
+You can run one snippet on many servers at once, look the run over before it starts, and follow what each server does.
 
-1. On the **Snippets** page, look at the **Run on** panel on the right. It lists your saved SSH hosts.
-2. Switch on each host you want.
-3. Press **Run on chosen hosts** beside the snippet, and answer any variables it asks for.
+#### Choosing the hosts
 
-Shellglow connects to each host in the background and runs the script there. Under the list of hosts, each one shows its name with a mark:
+The **Run on** panel on the right of the **Snippets** page lists your saved SSH hosts: favourites first, then by name, with numbers counted (web-2 before web-10). Tick the hosts you want.
 
-- … while it is still running;
-- ✓ when the script finished successfully;
-- ✕ when it ended with an error or couldn't connect.
+- **Search hosts** narrows the list by name, address, group or tag. It only changes what you see: hosts you ticked stay ticked, and the line under the search says how many are chosen.
+- **Select all** ticks every host. While you search, it becomes **Select all matching** or **Deselect all matching** and changes only the hosts on show.
+- **Clear selection** unticks every host, shown or not.
 
-What each host printed appears under its name. The script runs on its own, without a terminal window, so it can't answer questions such as a password prompt from sudo. A run that takes longer than two minutes is stopped.
+With the keyboard: Tab reaches the list, the arrows, Home, End, Page Up and Page Down move in it, Space or Enter ticks a host, and Ctrl+A ticks all that are shown.
 
-If no host is switched on, you see **Choose something first**. Hosts that need a password ask for it as they would when you connect. See [Hosts](#hosts).
+#### Looking the run over
 
-@index: run on chosen hosts; several servers; many hosts; Run on; results per host
+Press **Run on chosen hosts** beside the snippet and answer any variables it asks for. Shellglow then shows what is about to happen: the snippet's name, how many hosts and which ones, their groups, the script, and your answers (an answer whose variable is named like a password or token is hidden). It also says which chosen hosts are left out and why, which didn't answer when last checked, and warns when the script has commands that can delete or overwrite things. Nothing runs until you press **Run on … hosts**. What you search or tick afterwards doesn't change a run you have looked over. Press **Cancel** or Escape to leave without running.
+
+#### Following the run
+
+The panel on the right shows how many hosts have finished, succeeded, failed, were stopped, are running or are waiting, and how long it has taken. Ten hosts run at once; the others wait their turn. Each host shows its state in words, such as **Connecting**, **Succeeded**, **Failed, exit code 3**, **Timed out** or **Result unknown**, and picking one shows what it printed. **Only what failed** hides the rest. One run goes at a time.
+
+The script runs on its own, without a terminal window, so it can't answer questions such as a password prompt from sudo. A host whose script takes longer than two minutes is reported as timed out. A host that was removed, or whose address or sign-in changed after you looked the run over, is left out.
+
+#### Stopping
+
+**Stop** ends the whole run: waiting hosts never start, and Shellglow asks each running one to end its script. **Stop this host** does the same for the picked host only. Stopping can't undo what a server has already done. When a server doesn't say that the script ended, the host is shown as **Stopped here, may still run there**: check on it before running the script again. Terminals you have open on those hosts are not touched.
+
+#### When it is over
+
+**Retry failed** and **Retry this host** open the same review for only the hosts that failed, and warn you where the script had already started. **Copy results** puts each host's state and output on the clipboard, without the script or your answers. **Close results** goes back to the hosts; **Show the run** brings the results back.
+
+Hosts that need a password ask for it as they would when you connect. See [Hosts](#hosts).
+
+@index: run on chosen hosts; several servers; many hosts; Run on; results per host; stop a run; retry failed hosts; select all hosts
 
 ## Recording and playing macros {#snippets-macros}
 

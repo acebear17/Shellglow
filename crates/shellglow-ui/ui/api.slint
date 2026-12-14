@@ -35,7 +35,16 @@ export struct PlainRow { id: string, title: string, detail: string, on: bool, ic
 // An AI program on this computer. busy: connecting or disconnecting right now.
 // lasting: what it is busy with can't be taken back (disconnecting a program policy leaves out).
 export struct AssistantRow { id: string, title: string, detail: string, on: bool, busy: bool, lasting: bool }
-export struct ResultRow { host: string, text: string, ok: bool, running: bool }
+// A host a snippet can go to; on when chosen. note: why it may not answer.
+export struct TargetRow { id: string, title: string, detail: string, note: string, on: bool }
+// A host of a run. stage: 0 waiting, 1 connecting, 2 running, 3 stopping, 4 succeeded, 5 failed, 6 timed out,
+// 7 result unknown, 8 stopped, 9 left out; state says it in words, with what else is known.
+export struct RunRow { title: string, stage: int, state: string, preview: string }
+// What a run is about to do, for the person to look at. gone: chosen hosts that aren't there any more; again: hosts
+// the script already reached once; excluded: hosts it would be refused on, and why.
+export struct ReviewData { snippet: string, hosts: int, groups: string, script: string, values: string, excluded: string, gone: int, offline: int, again: int, destructive: bool, seconds: int, at-once: int }
+// The run on show.
+export struct RunData { snippet: string, total: int, done: int, succeeded: int, failed: int, stopped: int, skipped: int, active: int, queued: int, elapsed: string, over: bool, stopping: bool }
 export struct PaletteRow { id: string, title: string, detail: string, icon: string }
 // A line of Settings' menu (ADR 0033): a group's heading, which is only words, or a page by its number.
 export struct SettingNavRow { heading: bool, label: string, page: int }
@@ -372,8 +381,42 @@ export global Api {
     in-out property <bool> snippet-open;
     in-out property <SnippetForm> snippet-form;
     in-out property <string> snippet-search;
-    in property <[ResultRow]> results;
-    in property <[PlainRow]> targets;
+    // Where a snippet may go: the hosts the search shows, with how many there are and how many are chosen.
+    // target-state: of those shown, 0 none, 1 some, 2 all chosen.
+    in property <[TargetRow]> targets;
+    in-out property <string> target-search;
+    in property <int> targets-total;
+    in property <int> targets-chosen;
+    in property <int> target-state;
+    callback target-search-changed(string);
+    callback targets-toggle-shown();
+    callback targets-clear();
+    // Looking a run over before it starts.
+    in-out property <bool> run-review-open;
+    in property <ReviewData> run-review;
+    in property <[PlainRow]> review-hosts;
+    callback run-confirm();
+    // The run on show in place of the hosts: its rows (all of them, or only what failed), the one picked and what
+    // it printed. run-has: there is one to go back to.
+    in property <bool> run-has;
+    in-out property <bool> run-shown;
+    in property <RunData> run;
+    in property <[RunRow]> run-rows;
+    in property <int> run-picked;
+    in property <string> run-output-title;
+    in property <string> run-output;
+    in property <bool> run-picked-live;
+    in property <bool> run-picked-failed;
+    in-out property <bool> run-failed-only;
+    // The keyboard goes to the run that has just started.
+    in-out property <bool> run-focus;
+    callback run-pick(int);
+    callback run-filter(bool);
+    callback run-stop();
+    callback run-stop-host();
+    callback run-retry(bool);
+    callback run-copy();
+    callback run-tick();
     in property <[PlainRow]> macros;
     callback snippet-search-changed(string);
     callback dismiss-editor(bool);
@@ -1343,6 +1386,32 @@ export global Words {
         if (id == "space-name") { return @tr("Workspace name"); }
         if (id == "lock") { return @tr("Lock"); }
         if (id == "nothing-chosen") { return @tr("Choose something first"); }
+        if (id == "run-choose") { return @tr("Choose the hosts to run on first"); }
+        if (id == "run-busy") { return @tr("A run is still going. Stop it or wait for it to end."); }
+        if (id == "run-waiting") { return @tr("Waiting"); }
+        if (id == "run-connecting") { return @tr("Connecting"); }
+        if (id == "run-running") { return @tr("Running"); }
+        if (id == "run-stopping") { return @tr("Stopping"); }
+        if (id == "run-succeeded") { return @tr("Succeeded"); }
+        if (id == "run-failed") { return @tr("Failed"); }
+        if (id == "run-failed-code") { return @tr("Failed, exit code {}", a); }
+        if (id == "run-timed-out") { return @tr("Timed out"); }
+        if (id == "run-unknown") { return @tr("Result unknown"); }
+        if (id == "run-not-started") { return @tr("Stopped before it ran"); }
+        if (id == "run-stopped") { return @tr("Stopped"); }
+        if (id == "run-maybe-running") { return @tr("Stopped here, may still run there"); }
+        if (id == "run-removed") { return @tr("Left out: removed"); }
+        if (id == "run-changed") { return @tr("Left out: changed"); }
+        if (id == "run-offline") { return @tr("Offline"); }
+        if (id == "run-silent") { return @tr("It printed nothing."); }
+        if (id == "run-cut") { return @tr("Only part of the output is here."); }
+        if (id == "run-maybe-note") { return @tr("The server didn't say that the script ended. Check on the server before you run it again."); }
+        if (id == "run-unknown-note") { return @tr("The connection ended before the server said how the script did. Check on the server before you run it again."); }
+        if (id == "run-changed-note") { return @tr("Its address, user or way of signing in changed after you looked the run over."); }
+        if (id == "run-done") { return @tr("“{}” has finished. Open Snippets to see how it went.", a); }
+        if (id == "run-done-failed") { return @tr("“{}” has finished. Hosts that failed: {}. Open Snippets to see them.", a, b); }
+        if (id == "run-more") { return @tr("and {} more", a); }
+        if (id == "no-group") { return @tr("No group"); }
         if (id == "edited") { return @tr("Sent your changes to {}", a); }
         if (id == "all-hosts") { return @tr("All hosts"); }
         if (id == "external") { return @tr("Opened {} outside Shellglow", a); }

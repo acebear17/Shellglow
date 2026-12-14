@@ -149,7 +149,8 @@ pub struct State {
     /// A form is on its way to the vault.
     pub saving: bool,
     pub forward_hosts: Vec<Id>,
-    pub targets: Vec<Id>,
+    /// The snippets page: the hosts chosen and the run on show.
+    pub snippets: crate::runs::State,
     pub palette: Vec<(String, String)>,
     /// What the palette searches, read once when it opens.
     pub palette_items: Option<Rc<Vec<PaletteItem>>>,
@@ -2104,6 +2105,7 @@ impl Ui {
             a.get_ai_add_open(),
             a.get_picker_open(),
             a.get_import_step() > 0,
+            a.get_run_review_open(),
         ]
         .into_iter()
         .any(|b| b)
@@ -2167,6 +2169,7 @@ impl Ui {
             a.get_ai_add_open(),
             a.get_picker_open(),
             a.get_import_step() > 0,
+            a.get_run_review_open(),
         ];
         // It replaces one being answered, or comes while the person types in a terminal: what they type
         // next isn't meant for it, so its field waits to be clicked or tabbed to.

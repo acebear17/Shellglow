@@ -95,23 +95,39 @@ Da das Skript in die Sitzung getippt wird, läuft es mit dem, was das Terminal i
 
 ## Ein Snippet auf mehreren Hosts ausführen {#snippets-hosts}
 
-Sie können ein Snippet auf vielen Servern gleichzeitig ausführen und sehen, was jeder geantwortet hat.
+Sie können ein Snippet auf vielen Servern gleichzeitig ausführen, die Ausführung vorher prüfen und verfolgen, was jeder Server tut.
 
-1. Sehen Sie sich auf der Seite **Snippets** rechts den Bereich **Ausführen auf** an. Er listet Ihre gespeicherten SSH-Hosts auf.
-2. Schalten Sie jeden gewünschten Host ein.
-3. Klicken Sie neben dem Snippet auf **Auf gewählten Hosts ausführen** und beantworten Sie alle Variablen, nach denen es fragt.
+#### Hosts wählen
 
-Shellglow verbindet sich im Hintergrund mit jedem Host und führt das Skript dort aus. Unter der Liste der Hosts zeigt jeder seinen Namen mit einem Zeichen:
+Der Bereich **Ausführen auf** rechts auf der Seite **Snippets** listet Ihre gespeicherten SSH-Hosts auf: zuerst die Favoriten, dann nach Namen, wobei Zahlen als Zahlen gelten (web-2 vor web-10). Haken Sie die gewünschten Hosts an.
 
-- … solange es noch läuft;
-- ✓ wenn das Skript erfolgreich beendet wurde;
-- ✕ wenn es mit einem Fehler endete oder keine Verbindung herstellen konnte.
+- **Hosts suchen** grenzt die Liste nach Name, Adresse, Gruppe oder Stichwort ein. Das ändert nur, was Sie sehen: angehakte Hosts bleiben angehakt, und die Zeile unter der Suche nennt, wie viele ausgewählt sind.
+- **Alle auswählen** hakt jeden Host an. Während einer Suche heißt es **Alle Treffer auswählen** oder **Alle Treffer abwählen** und ändert nur die angezeigten Hosts.
+- **Auswahl aufheben** entfernt jeden Haken, ob angezeigt oder nicht.
 
-Was jeder Host ausgegeben hat, erscheint unter seinem Namen. Das Skript läuft für sich allein, ohne Terminalfenster, und kann daher keine Fragen beantworten, etwa eine Passwortabfrage von sudo. Ein Lauf, der länger als zwei Minuten dauert, wird gestoppt.
+Mit der Tastatur: Tab erreicht die Liste, die Pfeiltasten, Pos1, Ende, Bild auf und Bild ab bewegen sich darin, Leertaste oder Eingabe hakt einen Host an, und Strg+A hakt alle angezeigten an.
 
-Ist kein Host eingeschaltet, sehen Sie **Wählen Sie zuerst etwas aus**. Hosts, die ein Passwort brauchen, fragen danach wie beim Verbinden. Siehe [Hosts](#hosts).
+#### Die Ausführung prüfen
 
-@index: auf gewählten Hosts ausführen; mehrere Server; viele Hosts; Ausführen auf; Ergebnisse pro Host
+Klicken Sie neben dem Snippet auf **Auf gewählten Hosts ausführen** und beantworten Sie alle Variablen, nach denen es fragt. Shellglow zeigt dann, was passieren wird: den Namen des Snippets, wie viele Hosts und welche, ihre Gruppen, das Skript und Ihre Antworten (die Antwort auf eine Variable, deren Name nach Passwort oder Token klingt, ist verdeckt). Außerdem steht dort, welche ausgewählten Hosts ausgelassen werden und warum und welche bei der letzten Prüfung nicht geantwortet haben, und Sie werden gewarnt, wenn das Skript Befehle enthält, die Daten löschen oder überschreiben können. Nichts läuft, bevor Sie **Auf … Hosts ausführen** drücken. Was Sie danach suchen oder anhaken, ändert eine geprüfte Ausführung nicht. Mit **Abbrechen** oder Esc verlassen Sie die Ansicht, ohne etwas auszuführen.
+
+#### Die Ausführung verfolgen
+
+Der Bereich rechts zeigt, wie viele Hosts fertig, erfolgreich, fehlgeschlagen oder gestoppt sind, gerade laufen oder warten, und wie lange es schon dauert. Zehn Hosts laufen gleichzeitig; die anderen warten, bis sie an der Reihe sind. Jeder Host nennt seinen Zustand in Worten, etwa **Verbindet**, **Erfolgreich**, **Fehlgeschlagen, Exit-Code 3**, **Zeitüberschreitung** oder **Ergebnis unbekannt**, und wenn Sie einen wählen, sehen Sie seine Ausgabe. **Nur Fehlgeschlagene** blendet die übrigen aus. Es läuft immer nur eine Ausführung.
+
+Das Skript läuft für sich allein, ohne Terminalfenster, und kann daher keine Fragen beantworten, etwa eine Passwortabfrage von sudo. Ein Host, dessen Skript länger als zwei Minuten braucht, wird als Zeitüberschreitung gemeldet. Ein Host, der entfernt wurde oder dessen Adresse oder Anmeldung sich nach der Prüfung geändert hat, wird ausgelassen.
+
+#### Stoppen
+
+**Stoppen** beendet die ganze Ausführung: wartende Hosts beginnen nicht mehr, und Shellglow bittet jeden laufenden, sein Skript zu beenden. **Diesen Host stoppen** tut dasselbe nur für den gewählten Host. Stoppen macht nicht rückgängig, was ein Server bereits getan hat. Bestätigt ein Server das Ende des Skripts nicht, wird er als **Hier gestoppt, läuft dort vielleicht noch** angezeigt: Prüfen Sie ihn, bevor Sie das Skript erneut ausführen. Offene Terminals zu diesen Hosts bleiben unberührt.
+
+#### Wenn sie beendet ist
+
+**Fehlgeschlagene wiederholen** und **Diesen Host wiederholen** öffnen dieselbe Prüfung nur für die fehlgeschlagenen Hosts und warnen, wo das Skript schon begonnen hatte. **Ergebnisse kopieren** legt Zustand und Ausgabe jedes Hosts in die Zwischenablage, ohne das Skript und Ihre Antworten. **Ergebnisse schließen** führt zurück zu den Hosts; **Ausführung anzeigen** holt die Ergebnisse wieder.
+
+Hosts, die ein Passwort brauchen, fragen danach wie beim Verbinden. Siehe [Hosts](#hosts).
+
+@index: auf gewählten Hosts ausführen; mehrere Server; viele Hosts; Ausführen auf; Ergebnisse pro Host; Ausführung stoppen; Fehlgeschlagene wiederholen; alle auswählen
 
 ## Makros aufzeichnen und abspielen {#snippets-macros}
 
