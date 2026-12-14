@@ -37,6 +37,7 @@ pub mod settings;
 pub mod shortcuts;
 pub mod snippets;
 pub mod store;
+pub mod targets;
 pub mod terminal;
 pub mod tools;
 pub mod transfer;
