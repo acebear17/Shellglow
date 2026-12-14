@@ -38,8 +38,4 @@ The script groups Rust files by crate and first source path component, combining
 
 ## Deferred cases
 
-Run individually with the commands below. Each asserts the intended result. Remove its ignore attribute when the condition holds and rerun the ordinary suite.
-
-- [#59](https://github.com/acebear17/Shellglow/issues/59) — `cargo test -p shellglow-ui --bin shellglow -- --ignored a_deleted_snippet`. An edit of a deleted snippet must retain the draft and insert nothing.
-- [#55](https://github.com/acebear17/Shellglow/issues/55) — `cargo test -p shellglow-script --test scheduler -- --ignored dropping_a_driver`. The current documentation promises cancellation on drop. If explicit abort and join becomes the contract, retire this case and keep the active stop and restart test.
-- Rejected framebuffer resize — `cargo test -p shellglow-core --test screen -- --ignored rejected_resize`. A refused size must preserve a valid previous frame and its pending damage. Track this finding in the coverage PR.
+None at the moment. A case for a known defect that isn't fixed yet asserts the intended result, is ignored with its issue's number, and is listed here with the command that runs it. Whoever fixes the defect removes the ignore attribute and the entry.

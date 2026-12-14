@@ -11,6 +11,8 @@ What Shellglow doesn't do yet, what it offers in the meantime, and what each ite
 | **Code signing** | The Windows installer is unsigned, so Windows warns when it is opened. Updates are checked against published hashes (ADR 0019) | A code-signing certificate, chosen in its own ADR |
 | **Tray icon on Linux** | The tray icon is Windows only (ADR 0014) | StatusNotifierItem support, tried on the supported desktops |
 | **Online status through jump hosts** | Hosts behind a jump host or proxy show as unknown (ADR 0028) | Checking them through the jump host |
+| **Lua scripts** | Nothing in Shellglow runs them yet, and the Scripting policies have no effect (ADR 0049) | Starting the engine in the app, its screens, and the worker program in the installers ([what is left](docs/scripting/implementation-plan.md#left-to-do)) |
+| **The built-in text editor and comparison** | Files open in the editor installed on the computer. The new editor only runs in its demo (ADR 0055, proposed) | Accepting ADR 0055, and using it for remote files, snippets and scripts ([how it is embedded](docs/editor/embedding.md)) |
 | **The Skia renderer** | The software renderer is the only one shipped | Running the evaluation in ADR 0021 R4 on every reference machine; Skia ships only if it passes every gate |
 
 ## Later

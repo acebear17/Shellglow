@@ -17,7 +17,6 @@ fn fitting_portrait_and_landscape_desktops_keeps_their_shape_at_fractional_scale
 }
 
 #[test]
-#[ignore = "B1 PR: enable once a refused resize keeps the existing pixel buffer"]
 fn rejected_resize_preserves_the_frame_and_pending_damage() {
     let screen = Screen::new(8, 4, 32).unwrap();
     screen.take();

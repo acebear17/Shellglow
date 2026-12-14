@@ -2693,7 +2693,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow scripts"
-description = "Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported."
+description = "Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2705,7 +2705,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow new scripts"
-description = "Lets people write scripts of their own and copy the ones that come with Shellglow."
+description = "Lets people write scripts of their own and copy the ones that come with Shellglow. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2717,7 +2717,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow changing scripts"
-description = "Lets people change, rename and delete scripts and modules in their library."
+description = "Lets people change, rename and delete scripts and modules in their library. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2729,7 +2729,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow importing scripts"
-description = "Lets people add scripts from files. An imported script still asks before it runs."
+description = "Lets people add scripts from files. An imported script still asks before it runs. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2741,7 +2741,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow exporting scripts"
-description = "Lets people save scripts to files outside Shellglow."
+description = "Lets people save scripts to files outside Shellglow. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2753,7 +2753,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow scheduled scripts"
-description = "Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand."
+description = "Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2765,7 +2765,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow scripts to run commands on servers"
-description = "Lets an approved script run commands on the servers it was approved for."
+description = "Lets an approved script run commands on the servers it was approved for. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2777,7 +2777,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow scripts to use open terminals"
-description = "Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out."
+description = "Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2789,7 +2789,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow scripts to reach files on servers"
-description = "Lets an approved script read, write and copy files on the servers it was approved for."
+description = "Lets an approved script read, write and copy files on the servers it was approved for. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2801,7 +2801,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow scripts to reach files on this computer"
-description = "Lets an approved script use files in the folders it was approved for, and save reports and downloads there."
+description = "Lets an approved script use files in the folders it was approved for, and save reports and downloads there. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2813,7 +2813,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Allow lasting approvals"
-description = "Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can't run on a schedule."
+description = "Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can't run on a schedule. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2825,7 +2825,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Run only signed scripts"
-description = "Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions."
+description = "Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2838,7 +2838,7 @@ recommended = false
 show = false
 category = "Scripting"
 title = "Trusted script signers"
-description = "Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64."
+description = "Public keys whose signatures on scripts count: Ed25519 keys, 32 bytes each, in Base64. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2850,7 +2850,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Run scripts in a separate process"
-description = "Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don't run."
+description = "Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don't run. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2864,7 +2864,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Longest script run"
-description = "How long a script may run, in seconds, before it is stopped."
+description = "How long a script may run, in seconds, before it is stopped. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2878,7 +2878,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Most memory for a script"
-description = "How much memory one script may use, in megabytes."
+description = "How much memory one script may use, in megabytes. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2892,7 +2892,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Most operations at once"
-description = "How many connections, commands and file operations one script may have running at the same time."
+description = "How many connections, commands and file operations one script may have running at the same time. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2906,7 +2906,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Most hosts for a script"
-description = "How many hosts one run of a script may reach."
+description = "How many hosts one run of a script may reach. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2920,7 +2920,7 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Most output from a script"
-description = "How much a script may write to its log, in kilobytes, before it is stopped."
+description = "How much a script may write to its log, in kilobytes, before it is stopped. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -2934,5 +2934,5 @@ recommended = true
 show = false
 category = "Scripting"
 title = "Keep script history"
-description = "How many days the list of finished runs is kept. It holds no output. 0 keeps none."
+description = "How many days the list of finished runs is kept. It holds no output. 0 keeps none. Reserved: it has no effect yet."
 platforms = ["windows", "linux"]

@@ -26,7 +26,7 @@ use shellglow_editor::panels::{OutputKind, OutputPanel, ProblemsPanel};
 use shellglow_editor::provider::{
     Appended, DocumentProvider, ExternalChange, ProviderError, Sensitivity, VersionToken,
 };
-use shellglow_editor::recovery::{RecoveryStore, new_key};
+use shellglow_editor::recovery::{RecoveryError, RecoveryStore, new_key};
 use shellglow_editor::rules::LanguageRules;
 use shellglow_editor::selection::{Range as Cursor, Selection};
 use shellglow_editor::syntax::{Highlighter, LanguageRegistry};
@@ -71,6 +71,27 @@ pub enum SessionEvent {
     Action(String),
     /// Go to a place in another document.
     OpenLocation(Location),
+    /// What became of the recovery copy kept under `key`. The key says whose: a copy that couldn't be removed
+    /// may be of the document shown before.
+    RecoveryChanged {
+        key: String,
+        status: RecoveryStatus,
+    },
+}
+
+/// Whether unsaved work has a recovery copy. The reasons are the system's own words.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub enum RecoveryStatus {
+    /// There is none, and none is needed or wanted.
+    #[default]
+    None,
+    /// One is being written. Until it is there, only an older one is, if any.
+    Pending,
+    Kept,
+    /// The newest one couldn't be written: what was typed since the last one is only in memory.
+    NotKept(String),
+    /// What is no longer needed couldn't be removed: it is still on the disk, in plain text.
+    NotRemoved(String),
 }
 
 /// Something said above the text, with what can be done about it. `code` and the action ids are put into words
@@ -272,7 +293,11 @@ pub struct EditorSession {
     follow_holds: bool,
     /// What this document's recovery copy is kept under: its own, so two without a name don't share one.
     recovery_key: String,
+    /// A copy may be on the disk.
     recovered: bool,
+    /// The newest copy on its way. Letting go of it drops its answer.
+    recovering: Option<Job<Result<(), RecoveryError>>>,
+    recovery_status: RecoveryStatus,
     pub(crate) mixed_endings: bool,
     events: Vec<SessionEvent>,
     /// The widest line seen, in cells, for the sideways scroll bar.
@@ -357,6 +382,8 @@ impl EditorSession {
             follow_holds: false,
             recovery_key: new_key(),
             recovered: false,
+            recovering: None,
+            recovery_status: RecoveryStatus::None,
             mixed_endings: false,
             events: Vec::new(),
             widest: 0,
@@ -421,6 +448,9 @@ impl EditorSession {
     fn show(&mut self, doc: Document) {
         self.drop_recovery();
         self.recovery_key = new_key();
+        // One that couldn't be removed was said, with its key: this document has none.
+        self.recovered = false;
+        self.recovery_status = RecoveryStatus::None;
         self.source = None;
         self.editor.set_document(doc);
         self.editor.set_selection(Selection::point(0));
@@ -741,19 +771,61 @@ impl EditorSession {
         self.recovered = true;
         // Its place in line is taken here: a copy that is late never comes after a newer one, or a discard.
         let ticket = store.ticket(&self.recovery_key);
-        let _ = std::thread::Builder::new().name("editor-recovery".into()).spawn(move || {
-            let _ = store.keep(&ticket, location.as_deref(), &name, &snap, sens);
+        self.recovering = Some(Job::spawn("editor-recovery", move || {
+            store.keep(&ticket, location.as_deref(), &name, &snap, sens)
+        }));
+        self.recovery_is(RecoveryStatus::Pending);
+    }
+
+    /// Takes the answer of the copy on its way.
+    fn pump_recovery(&mut self) {
+        let Some(done) = self.recovering.as_ref().and_then(Job::poll) else { return };
+        self.recovering = None;
+        self.recovery_is(match done {
+            Some(Ok(())) => RecoveryStatus::Kept,
+            Some(Err(e)) => RecoveryStatus::NotKept(e.to_string()),
+            None => RecoveryStatus::NotKept("the copy was never finished".into()),
         });
+    }
+
+    fn recovery_is(&mut self, status: RecoveryStatus) {
+        if self.recovery_status != status {
+            self.recovery_status = status.clone();
+            self.event(SessionEvent::RecoveryChanged { key: self.recovery_key.clone(), status });
+        }
+    }
+
+    /// Whether what isn't saved of this document has a recovery copy.
+    pub fn recovery_status(&self) -> &RecoveryStatus {
+        &self.recovery_status
+    }
+
+    /// Tries again what failed: keeping a copy, or removing one that is no longer needed.
+    pub fn retry_recovery(&mut self) {
+        match self.recovery_status {
+            RecoveryStatus::NotKept(_) => {
+                self.recover_at = None;
+                self.keep_recovery();
+            }
+            RecoveryStatus::NotRemoved(_) => self.drop_recovery(),
+            RecoveryStatus::None | RecoveryStatus::Pending | RecoveryStatus::Kept => {}
+        }
     }
 
     /// Nothing is unsaved any more, or the person let it go: no copy stays, and none is on its way.
     fn drop_recovery(&mut self) {
         self.recover_at = None;
         self.recover_by = None;
+        self.recovering = None;
         if std::mem::take(&mut self.recovered)
             && let Some(store) = &self.recovery
         {
-            let _ = store.discard(&self.recovery_key);
+            let gone = store.discard(&self.recovery_key);
+            // One that stays is tried again the next time.
+            self.recovered = gone.is_err();
+            self.recovery_is(
+                gone.map_or_else(|e| RecoveryStatus::NotRemoved(e.to_string()), |()| RecoveryStatus::None),
+            );
         }
     }
 
@@ -1029,6 +1101,7 @@ impl EditorSession {
         let running = self.busy()
             || self.checking.is_some()
             || self.following.is_some()
+            || self.recovering.is_some()
             || self.quick.busy()
             || self.slow.busy()
             || self.find.busy()
@@ -1063,6 +1136,7 @@ impl EditorSession {
             self.recover_at = None;
             self.keep_recovery();
         }
+        self.pump_recovery();
         if self.banner_until.is_some_and(|t| t <= now) {
             changed |= self.clear_banner();
         }

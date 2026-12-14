@@ -33,7 +33,7 @@ use shellglow_editor::syntax::LanguageRegistry;
 use shellglow_editor_ui::clipboard::SystemClipboard;
 use shellglow_editor_ui::diff_session::{DiffEvent, DiffSession, DiffSide};
 use shellglow_editor_ui::hex_session::{HexSession, ProviderBytes};
-use shellglow_editor_ui::session::{EditorSession, PanelTab, SessionEvent, SessionOptions};
+use shellglow_editor_ui::session::{EditorSession, PanelTab, RecoveryStatus, SessionEvent, SessionOptions};
 use slint::{CloseRequestResponse, ComponentHandle, Model, ModelRc, VecModel};
 use std::cell::{Cell, RefCell};
 use std::path::PathBuf;
@@ -326,6 +326,11 @@ impl Demo {
                 self.bytes(&name, p);
             }
             HubEvent::Editor(SessionEvent::Action(a)) => self.act(id, &a),
+            HubEvent::Editor(SessionEvent::RecoveryChanged { status, .. }) => {
+                if let RecoveryStatus::NotKept(why) | RecoveryStatus::NotRemoved(why) = status {
+                    eprintln!("recovery copy: {why}");
+                }
+            }
             HubEvent::Editor(SessionEvent::TextChanged(_) | SessionEvent::OpenLocation(_)) => {}
             // What a comparison changed could go back to the document it came from here.
             HubEvent::Diff(DiffEvent::Changed(Side::Old | Side::New)) => {}

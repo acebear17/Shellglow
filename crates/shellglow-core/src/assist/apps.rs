@@ -1368,9 +1368,13 @@ mod tests {
         let program = fake_app(
             &dir,
             "sg-claude",
+            // It reads the request before it answers: gone before that is written, it would be started again.
             // The file first: `echo 1>>file` would take the 1 as a handle.
-            &format!("@>>\"{}\" echo %{CLAUDE_SAFE_MODE}%\r\n@echo {answer}\r\n", said.display()),
-            &format!("echo \"${CLAUDE_SAFE_MODE}\" >> '{}'\necho '{answer}'\n", said.display()),
+            &format!(
+                "@>>\"{}\" echo %{CLAUDE_SAFE_MODE}%\r\n@set /p _=\r\n@echo {answer}\r\n",
+                said.display()
+            ),
+            &format!("echo \"${CLAUDE_SAFE_MODE}\" >> '{}'\nread -r _\necho '{answer}'\n", said.display()),
         );
         let app = Claude::new(&dir.join("work"), &program);
         let long = app.ask(call()).await;

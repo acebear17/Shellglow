@@ -107,12 +107,17 @@ pub struct Frame {
 }
 
 impl Frame {
-    /// A black screen of this size.
-    pub fn blank(width: u16, height: u16, max_pixels: usize) -> Result<Self> {
+    /// How many pixels a screen of this size has, refused when that is too many.
+    fn pixels(width: u16, height: u16, max_pixels: usize) -> Result<usize> {
         let pixels = usize::from(width) * usize::from(height);
         if pixels > max_pixels {
             return Err(Error::Protocol(format!("the screen is too large ({width} x {height})")));
         }
+        Ok(pixels)
+    }
+    /// A black screen of this size.
+    pub fn blank(width: u16, height: u16, max_pixels: usize) -> Result<Self> {
+        let pixels = Self::pixels(width, height, max_pixels)?;
         let mut rgba = vec![0; pixels * 4];
         for p in rgba.as_chunks_mut::<4>().0 {
             p[3] = 255;
@@ -120,9 +125,11 @@ impl Frame {
         Ok(Self { width, height, rgba })
     }
     /// Make it a black screen of the new size, keeping its memory when the size hasn't changed: a server may
-    /// say the size again and again, and each time a new screen would be up to `max_pixels` large.
+    /// say the size again and again, and each time a new screen would be up to `max_pixels` large. A size that
+    /// is refused changes nothing.
     pub fn resize(&mut self, width: u16, height: u16, max_pixels: usize) -> Result<()> {
         if (self.width, self.height) != (width, height) {
+            Self::pixels(width, height, max_pixels)?;
             // What was shown doesn't stay in memory that is given back.
             zeroize::Zeroize::zeroize(&mut self.rgba);
             *self = Self::blank(width, height, max_pixels)?;

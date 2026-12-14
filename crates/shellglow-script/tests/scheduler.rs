@@ -481,7 +481,6 @@ async fn joined_driver_stays_stopped_until_restart_and_dispatches_one_missed_run
 }
 
 #[tokio::test]
-#[ignore = "issue #55: enable if dropping the handle becomes the supported stop sequence"]
 async fn dropping_a_driver_handle_stops_it_while_the_scheduler_is_owned() {
     let c = clocked();
     let task = c.s.run();
