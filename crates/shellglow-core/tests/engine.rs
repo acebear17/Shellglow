@@ -727,3 +727,27 @@ async fn release_unreadable_reservations_survive_edits() {
     assert_eq!(w.core.reserve(mac, "192.0.2.1").unwrap().len(), 1);
     assert!(w.core.unreserve(mac).unwrap().is_empty());
 }
+
+/// Core's own servers follow its settings, and what happens by itself is told to the window.
+#[tokio::test(flavor = "multi_thread")]
+async fn the_servers_of_this_computer_follow_the_settings_and_tell_when_they_stop() {
+    let w = world().await;
+    let config = || ServerConfig {
+        auto_stop_secs: Some(1),
+        ..ServerConfig::new(ServerKind::Http, w.root.join("srv"))
+    };
+    // Servers are off until the person turns them on.
+    let refused = w.core.servers.start(config()).unwrap().await.err();
+    assert!(
+        matches!(refused, Some(servers::NotStarted::Server(shellglow_core::Error::Denied(_)))),
+        "{refused:?}"
+    );
+    w.core.settings.set("servers.enabled", shellglow_policy::Value::Bool(true)).unwrap();
+    let key = servers::setup::KINDS.iter().find(|(k, _)| *k == ServerKind::Http).unwrap().1;
+    w.core.settings.set(key, shellglow_policy::Value::Bool(true)).unwrap();
+    w.core.servers.start(config()).unwrap().await.unwrap();
+    assert!(w.core.servers.any_running());
+    let stopped = Event::Servers(servers::Change::Stopped(ServerKind::Http));
+    until("told", || w.events.lock().unwrap().contains(&stopped)).await;
+    assert!(w.core.servers.get(ServerKind::Http).is_none());
+}

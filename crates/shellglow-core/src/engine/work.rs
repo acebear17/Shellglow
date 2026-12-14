@@ -215,20 +215,29 @@ impl Core {
     pub fn dhcp_reservations(&self) -> Result<Vec<crate::servers::Reservation>> {
         Ok(self.store.checked_setting(RESERVATIONS)?.unwrap_or_default())
     }
-    /// Keep a device's address, replacing what was kept for that device or that address.
+    /// Keep a device's address, replacing what was kept for that device or that address. A running DHCP server knows
+    /// at once.
     pub fn reserve(&self, mac: &str, ip: &str) -> Result<Vec<crate::servers::Reservation>> {
         let new = crate::servers::Reservation::new(mac, ip)?;
         let mut all = self.dhcp_reservations()?;
         all.retain(|r| r.mac != new.mac && r.ip != new.ip);
         all.push(new);
         all.sort_by_key(|r| u32::from(r.ip));
-        self.store.set_setting(RESERVATIONS, &all)?;
-        Ok(all)
+        self.keep_reservations(all)
     }
     pub fn unreserve(&self, mac: &str) -> Result<Vec<crate::servers::Reservation>> {
         let mut all = self.dhcp_reservations()?;
         all.retain(|r| r.mac != mac);
+        self.keep_reservations(all)
+    }
+    fn keep_reservations(
+        &self,
+        all: Vec<crate::servers::Reservation>,
+    ) -> Result<Vec<crate::servers::Reservation>> {
         self.store.set_setting(RESERVATIONS, &all)?;
+        if let Some(dhcp) = self.servers.get(crate::servers::ServerKind::Dhcp) {
+            dhcp.set_reservations(all.clone());
+        }
         Ok(all)
     }
 

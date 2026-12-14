@@ -177,9 +177,6 @@ pub struct State {
     /// Questions asked while another was open in the same window, asked in turn.
     pub prompts_waiting: BTreeMap<u32, std::collections::VecDeque<Asked>>,
     pub menu_for: BTreeMap<u32, String>,
-    pub servers: HashMap<String, Arc<shellglow_core::servers::ServerHandle>>,
-    /// Servers on their way up: pressing Start again waits for them.
-    pub servers_starting: HashSet<String>,
     pub tool_cancel: Option<shellglow_core::tools::Cancel>,
     pub setting_groups: Vec<String>,
     /// The terminal pane that has the keyboard, if one does: keys its programs use go on to it (ADR 0033 §5).
@@ -805,7 +802,7 @@ impl Ui {
         };
         let lost = self.core.sessions().iter().any(|s| s.state() == State::Ready)
             || self.core.transfers.jobs().iter().any(|j| moving(j.state))
-            || self.state.borrow().servers.values().any(|s| s.is_running())
+            || self.core.servers.any_running()
             || a.get_sheet_open()
             || a.get_import_step() > 0;
         if !lost {
@@ -1890,6 +1887,7 @@ impl Ui {
             Event::Session(id, n) => self.session_event(&id, n),
             Event::Ask(_) => self.show_question(),
             Event::Highlighting => self.highlight_changed(),
+            Event::Servers(change) => self.servers_changed(change),
             Event::Saved => {
                 self.refresh_hosts();
                 self.highlight_changed();

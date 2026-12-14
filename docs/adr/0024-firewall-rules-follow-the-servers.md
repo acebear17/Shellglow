@@ -73,6 +73,9 @@ Option 2, with the questions batched where one change can carry several rules.
     ports from before a restart of Linux are forgotten, since the restart closed them; and what is left in one
     Linux firewall is forgotten when this run opens a port in another one (the person changed firewalls), since
     the ledger is for one firewall.
+  - Where this is in the code (2026-12-14; the rules above are unchanged): `Servers` in `shellglow-core` has the
+    list of running servers. Whoever takes a server off it stops it and then gives its lease back, and only core
+    can give or take leases. The window asks for a server to start or stop and shows what happens (ADR 0001 #5).
 - **Windows Firewall.** One rule per port, for this program only (`-Program`), Private and Domain profiles,
   group `Shellglow servers`, named `Shellglow servers: <server> <TCP|UDP> <port>`: fixed words and numbers, never
   anything typed. Public networks stay closed: while any server runs, a blocking rule for this program on the

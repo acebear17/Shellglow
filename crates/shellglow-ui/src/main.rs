@@ -395,11 +395,8 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
     // time, it is left to the next start. The servers stop first, so nothing listens when the rule that keeps
     // Public networks out goes. From here on no start gets a way in any more, and everything closes, also what
     // a start still under way had opened.
-    let keeper = core.firewall.clone();
-    let servers: Vec<_> = ui.state.borrow_mut().servers.drain().map(|(_, h)| h).collect();
     rt.block_on(async {
-        let closing = shellglow_core::servers::stop_then_close_all(servers, keeper);
-        let _ = tokio::time::timeout(Duration::from_secs(120), closing).await;
+        let _ = tokio::time::timeout(Duration::from_secs(120), core.servers.shut_down()).await;
         // While the connections are still there, so every transfer ends where it can go on from.
         core.transfers.stop().await;
         let _ = tokio::time::timeout(Duration::from_secs(2), core.shut_down()).await;
