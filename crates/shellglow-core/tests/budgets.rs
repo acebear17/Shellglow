@@ -444,7 +444,7 @@ fn typing_stays_within_a_frame_beside_remote_screens() {
 /// What the Hosts page asks of the core each time it shows its list: thousands of hosts, hundreds of groups.
 #[test]
 fn a_large_inventory_is_listed_within_the_hard_limit() {
-    use shellglow_core::hosts::{Filter, GroupTree, effective, find, path};
+    use shellglow_core::hosts::{Filter, GroupTree, find};
     use shellglow_core::model::{Group, Host};
     let _one = alone();
     let groups: Vec<Group> = (0..500)
@@ -455,7 +455,7 @@ fn a_large_inventory_is_listed_within_the_hard_limit() {
             ..Default::default()
         })
         .collect();
-    let hosts: Vec<Host> = (0..10_000)
+    let mut hosts: Vec<Host> = (0..10_000)
         .map(|i| Host {
             id: format!("h{i:05}"),
             label: format!("web-{i:05}"),
@@ -464,21 +464,31 @@ fn a_large_inventory_is_listed_within_the_hard_limit() {
             ..Default::default()
         })
         .collect();
-    let mut all: Vec<Duration> = (0..20)
-        .map(|_| {
-            let s = Instant::now();
-            let tree = GroupTree::new(groups.clone());
-            let counts = tree.counts(&hosts);
-            assert_eq!(counts.values().sum::<usize>(), 10_000 + 9_000);
-            for h in find(&Filter::default(), &hosts, &tree) {
-                std::hint::black_box((effective(&h, &tree), path(h.group.as_deref(), &tree)));
-            }
-            s.elapsed()
-        })
-        .collect();
-    all.sort();
-    let p50 = all[all.len() / 2];
-    report("large inventory listed p50", format!("{p50:?} (budget 50 ms)"));
+    let listed = |hosts: &[Host]| {
+        let mut all: Vec<Duration> = (0..20)
+            .map(|_| {
+                let s = Instant::now();
+                let tree = GroupTree::new(groups.clone());
+                let counts = tree.counts(hosts);
+                assert_eq!(counts.values().sum::<usize>(), 10_000 + 9_000);
+                for h in find(&Filter::default(), hosts, &tree) {
+                    std::hint::black_box((tree.username(h), tree.path(h.group.as_deref())));
+                }
+                s.elapsed()
+            })
+            .collect();
+        all.sort();
+        all[all.len() / 2]
+    };
+    let p50 = listed(&hosts);
+    // As people's hosts are: in no order, so that sorting them is work.
+    for (i, h) in hosts.iter_mut().enumerate() {
+        h.label = format!("web-{:05}", i * 7919 % 10_000);
+    }
+    let unsorted = listed(&hosts);
+    report("large inventory listed p50", format!("{p50:?}, {unsorted:?} unsorted (budget 50 ms)"));
     record("large_inventory_ms", ms(p50));
+    record("large_inventory_unsorted_ms", ms(unsorted));
     assert!(p50 < budget(50.0), "{p50:?}");
+    assert!(unsorted < budget(50.0), "{unsorted:?}");
 }
