@@ -523,23 +523,29 @@ async fn a_planned_copy_keeps_its_source_and_only_replaces_what_was_compared() {
     for changed in ["nothing", "destination", "source"] {
         std::fs::write(&to, b"old").unwrap();
         std::fs::write(&from, b"newer").unwrap();
+        fs.set_modified(&from, 1_000_000_000).await.unwrap();
+        fs.set_modified(&to, 1_000_000_000).await.unwrap();
         let opts = CompareOptions::default();
         let (found, _) = compare(&*fs, &a.path(), &*fs, &b.path(), &opts, &Cancel::new()).await.unwrap();
         let p = plan(&found, &different());
         assert!(!p.operations[0].asks, "this computer can tell one version from another");
         let planned = p.requests(fs.clone(), &a.path(), fs.clone(), &b.path(), true).remove(0);
-        // The same size, so only the version tells. A system's clock for files moves in steps (some 16 ms on
-        // Windows), and two writes within one step have the same date.
-        tokio::time::sleep(std::time::Duration::from_millis(100)).await;
-        match changed {
-            "destination" => std::fs::write(&to, b"odd").unwrap(),
-            "source" => std::fs::write(&from, b"older").unwrap(),
-            _ => {}
+        // A same-size edit with an explicit date, independent of how often the filesystem clock ticks.
+        let edit = match changed {
+            "destination" => Some((&to, "odd")),
+            "source" => Some((&from, "older")),
+            _ => None,
+        };
+        if let Some((path, bytes)) = edit {
+            std::fs::write(path, bytes).unwrap();
+            fs.set_modified(path, 1_000_000_010).await.unwrap();
         }
         let options = planned.options(JobOptions { move_source: true, ..JobOptions::default() });
         let id = queue.add_with(planned.request, options);
+        let start = std::time::Instant::now();
         let state = loop {
             let s = queue.status(id).unwrap().state;
+            assert!(start.elapsed() < std::time::Duration::from_secs(20), "{changed}: {s:?}");
             if s.is_over() {
                 break s;
             }
