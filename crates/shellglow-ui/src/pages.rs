@@ -2756,10 +2756,11 @@ impl Ui {
             return a.set_import_problem(why.into());
         }
         let mut rows = Vec::new();
+        let groups = hosts::GroupTree::new(p.groups.clone());
         for (list, word) in [(&p.added, ""), (&p.updated, "import-more"), (&p.same, "import-same")] {
             for h in list {
-                let mut d = crate::ui::detail(self, h, &p.groups);
-                if let Some(g) = p.groups.iter().find(|g| Some(&g.id) == h.group.as_ref()) {
+                let mut d = crate::ui::detail(self, h, &groups);
+                if let Some(g) = h.group.as_deref().and_then(|id| hosts::Groups::group(&groups, id)) {
                     d = format!("{d}  ·  {}", g.name);
                 }
                 if !word.is_empty() {

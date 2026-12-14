@@ -2,6 +2,7 @@
 //! Hosts and groups: what a host inherits, what a search finds, and how a list is arranged.
 
 use crate::model::{Group, Host, Id, Options};
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 macro_rules! inherit {
@@ -11,6 +12,10 @@ macro_rules! inherit {
 /// Groups that can be looked up by id. A plain list looks through all of them each time; [`GroupTree`] doesn't.
 pub trait Groups {
     fn group(&self, id: &str) -> Option<&Group>;
+    /// What a host in this group gets from it and the groups around it.
+    fn inherited(&self, id: &str) -> Cow<'_, Options> {
+        Cow::Owned(handed_down(&ancestors(Some(id), self)))
+    }
 }
 impl<T: AsRef<[Group]> + ?Sized> Groups for T {
     fn group(&self, id: &str) -> Option<&Group> {
@@ -19,11 +24,13 @@ impl<T: AsRef<[Group]> + ?Sized> Groups for T {
 }
 
 /// All the groups with their places by id, for asking about many hosts: the work for a host doesn't grow with how
-/// many groups there are.
+/// many groups there are, and what all hosts of a group share is worked out once.
 #[derive(Clone, Debug, Default)]
 pub struct GroupTree {
     groups: Vec<Group>,
     at: HashMap<Id, usize>,
+    /// For each group, what its hosts inherit and its [`path`].
+    shared: Vec<(Options, String)>,
 }
 impl GroupTree {
     pub fn new(groups: Vec<Group>) -> Self {
@@ -32,7 +39,28 @@ impl GroupTree {
             // Of two with one id, the first, as looking through the list finds.
             at.entry(g.id.clone()).or_insert(i);
         }
-        Self { groups, at }
+        let mut tree = Self { groups, at, shared: Vec::new() };
+        tree.shared = tree
+            .groups
+            .iter()
+            .map(|g| {
+                let around = ancestors(Some(&g.id), &tree);
+                (handed_down(&around), joined(&around))
+            })
+            .collect();
+        tree
+    }
+    fn shared(&self, id: &str) -> Option<&(Options, String)> {
+        self.shared.get(*self.at.get(id)?)
+    }
+    /// The same as [`path`], without making it anew.
+    pub fn path(&self, id: Option<&str>) -> &str {
+        id.and_then(|id| self.shared(id)).map_or("", |(_, path)| path)
+    }
+    /// The user name in a host's [`effective`] settings, without making all of them.
+    pub fn username<'a>(&'a self, host: &'a Host) -> Option<&'a str> {
+        let own = host.options.username.as_deref();
+        own.or_else(|| self.shared(host.group.as_deref()?)?.0.username.as_deref())
     }
     /// The groups, in the order given.
     pub fn list(&self) -> &[Group] {
@@ -58,82 +86,97 @@ impl Groups for GroupTree {
     fn group(&self, id: &str) -> Option<&Group> {
         self.groups.get(*self.at.get(id)?)
     }
+    fn inherited(&self, id: &str) -> Cow<'_, Options> {
+        self.shared(id).map(|(options, _)| Cow::Borrowed(options)).unwrap_or_default()
+    }
 }
 
 /// A host's settings after its groups fill in what it leaves open. The nearest group wins.
 pub fn effective(host: &Host, groups: &(impl Groups + ?Sized)) -> Options {
     let mut o = host.options.clone();
-    let mut env: BTreeMap<String, String> = o.env.clone().unwrap_or_default();
-    for g in ancestors(host.group.as_deref(), groups) {
-        let p = &g.options;
-        // Settings from a key, password or identity belong together: one source only.
-        let has_sign_in = o.identity.is_some() || o.password.is_some() || o.key.is_some();
-        if !has_sign_in {
-            inherit!(o, p, identity, password, key);
-        }
-        inherit!(
-            o,
-            p,
-            port,
-            username,
-            jump,
-            proxy,
-            startup_snippet,
-            startup_macro,
-            command,
-            keepalive_secs,
-            compression,
-            agent_auth,
-            agent_forwarding,
-            x11_forwarding,
-            x11_untrusted,
-            legacy_algorithms,
-            post_quantum,
-            monitoring,
-            follow_folder,
-            remote_folder,
-            local_folder,
-            theme,
-            font_size,
-            term,
-            charset,
-            backspace_is_ctrl_h,
-            log_output,
-            paste_delay_ms,
-            highlight,
-            reconnect,
-            lock_title,
-            read_only
-        );
-        for (k, v) in p.env.iter().flatten() {
+    if let Some(g) = host.group.as_deref() {
+        fill(&mut o, &groups.inherited(g));
+    }
+    o.env = o.env.filter(|env| !env.is_empty());
+    o
+}
+
+/// What these groups, nearest first, give to a host.
+fn handed_down(groups: &[&Group]) -> Options {
+    let mut o = Options::default();
+    for g in groups {
+        fill(&mut o, &g.options);
+    }
+    o
+}
+
+/// Fills in what is open in `o` from `p`.
+fn fill(o: &mut Options, p: &Options) {
+    // Settings from a key, password or identity belong together: one source only.
+    let has_sign_in = o.identity.is_some() || o.password.is_some() || o.key.is_some();
+    if !has_sign_in {
+        inherit!(o, p, identity, password, key);
+    }
+    inherit!(
+        o,
+        p,
+        port,
+        username,
+        jump,
+        proxy,
+        startup_snippet,
+        startup_macro,
+        command,
+        keepalive_secs,
+        compression,
+        agent_auth,
+        agent_forwarding,
+        x11_forwarding,
+        x11_untrusted,
+        legacy_algorithms,
+        post_quantum,
+        monitoring,
+        follow_folder,
+        remote_folder,
+        local_folder,
+        theme,
+        font_size,
+        term,
+        charset,
+        backspace_is_ctrl_h,
+        log_output,
+        paste_delay_ms,
+        highlight,
+        reconnect,
+        lock_title,
+        read_only
+    );
+    if let Some(from) = p.env.as_ref().filter(|env| !env.is_empty()) {
+        let env = o.env.get_or_insert_default();
+        for (k, v) in from {
             env.entry(k.clone()).or_insert_with(|| v.clone());
         }
     }
-    o.env = (!env.is_empty()).then_some(env);
-    o
 }
 
 /// A group and the groups around it, nearest first. A loop ends the list.
 pub fn ancestors<'a>(id: Option<&str>, groups: &'a (impl Groups + ?Sized)) -> Vec<&'a Group> {
     let mut out = Vec::new();
     let mut seen = HashSet::new();
-    let mut next = id.map(str::to_string);
-    while let Some(id) = next {
-        if !seen.insert(id.clone()) {
-            break;
-        }
-        let Some(g) = groups.group(&id) else { break };
+    let mut next = id.and_then(|id| groups.group(id));
+    while let Some(g) = next.filter(|g| seen.insert(g.id.as_str())) {
         out.push(g);
-        next = g.parent.clone();
+        next = g.parent.as_deref().and_then(|id| groups.group(id));
     }
     out
 }
 
 /// "Company / Production / Web".
 pub fn path(id: Option<&str>, groups: &(impl Groups + ?Sized)) -> String {
-    let mut names: Vec<_> = ancestors(id, groups).into_iter().map(|g| g.name.as_str()).collect();
-    names.reverse();
-    names.join(" / ")
+    joined(&ancestors(id, groups))
+}
+fn joined(groups: &[&Group]) -> String {
+    groups.iter().rev().map(|g| g.name.as_str()).collect::<Vec<_>>().join(" / ")
 }
 
 /// Every host in a group and the groups inside it.
@@ -170,42 +213,43 @@ pub struct Filter {
 }
 
 /// The hosts to show.
-pub fn find(filter: &Filter, hosts: &[Host], groups: &(impl Groups + ?Sized)) -> Vec<Host> {
+pub fn find<'a>(filter: &Filter, hosts: &'a [Host], groups: &(impl Groups + ?Sized)) -> Vec<&'a Host> {
     let words: Vec<String> = filter.text.to_lowercase().split_whitespace().map(str::to_string).collect();
     let searching = !words.is_empty() || !filter.tags.is_empty();
-    let mut v: Vec<Host> = hosts
+    let mut v: Vec<&Host> = hosts
         .iter()
         .filter(|h| {
             // A group that no longer exists is no group.
-            let own = h.group.as_deref().filter(|g| groups.group(g).is_some());
+            let own = || h.group.as_deref().filter(|g| groups.group(g).is_some());
             let inside = match (filter.group.as_deref(), searching) {
-                (g, _) if filter.hide_grouped => own == g,
+                (g, _) if filter.hide_grouped => own() == g,
                 // Hide grouped off: the top level lists every host, grouped ones too.
                 (None, _) => true,
-                (Some(g), true) => ancestors(own, groups).iter().any(|x| x.id == g),
-                (Some(g), false) => own == Some(g),
+                (Some(g), true) => ancestors(own(), groups).iter().any(|x| x.id == g),
+                (Some(g), false) => own() == Some(g),
             };
-            let user = h.options.username.as_deref().unwrap_or("");
-            let text = format!(
-                "{} {} {} {} {} {}",
-                h.label,
-                h.address,
-                user,
-                h.tags.join(" "),
-                h.notes,
-                h.protocol.id()
-            )
-            .to_lowercase();
-            inside && words.iter().all(|w| text.contains(w)) && filter.tags.iter().all(|t| h.tags.contains(t))
+            inside && filter.tags.iter().all(|t| h.tags.contains(t)) && says(h, &words)
         })
-        .cloned()
         .collect();
+    // Cached: the names are put in lower case once each, not at every comparison.
     match filter.arrange {
-        Arrange::Name => v.sort_by_key(|h| (!h.favorite, h.label.to_lowercase())),
-        Arrange::Recent => v.sort_by_key(|h| (std::cmp::Reverse(h.last_used), h.label.to_lowercase())),
-        Arrange::Address => v.sort_by_key(|h| (address_key(&h.address), h.label.to_lowercase())),
+        Arrange::Name => v.sort_by_cached_key(|h| (!h.favorite, h.label.to_lowercase())),
+        Arrange::Recent => v.sort_by_cached_key(|h| (std::cmp::Reverse(h.last_used), h.label.to_lowercase())),
+        Arrange::Address => v.sort_by_cached_key(|h| (address_key(&h.address), h.label.to_lowercase())),
     }
     v
+}
+
+/// Whether all the words, in lower case, are in what a host says about itself.
+fn says(h: &Host, words: &[String]) -> bool {
+    if words.is_empty() {
+        return true;
+    }
+    let user = h.options.username.as_deref().unwrap_or("");
+    let tags = h.tags.join(" ");
+    let text =
+        format!("{} {} {user} {tags} {} {}", h.label, h.address, h.notes, h.protocol.id()).to_lowercase();
+    words.iter().all(|w| text.contains(w))
 }
 
 /// Sorts 10.0.0.9 before 10.0.0.10.
@@ -436,6 +480,39 @@ mod tests {
         }
     }
     #[test]
+    fn what_a_group_shares_is_what_each_host_would_find() {
+        let env = |k: &str, v: &str| Some([(k.to_string(), v.to_string())].into());
+        let top = Options {
+            port: Some(2222),
+            username: Some("top".into()),
+            password: Some(SecretRef::Vault("p".into())),
+            env: env("A", "top"),
+            ..Default::default()
+        };
+        let sub = Options { key: Some("k".into()), env: env("A", "sub"), ..Default::default() };
+        let groups =
+            vec![g("top", None, top), g("mid", Some("top"), Options::default()), g("sub", Some("mid"), sub)];
+        let tree = GroupTree::new(groups.clone());
+        let mut own = h("own", Some("sub"));
+        own.options.username = Some("me".into());
+        own.options.env = env("B", "own");
+        let hosts =
+            [h("web", Some("sub")), own, h("mid", Some("mid")), h("none", None), h("gone", Some("gone"))];
+        for x in &hosts {
+            let e = effective(x, &tree);
+            assert_eq!(e, effective(x, &groups), "{}", x.label);
+            assert_eq!(tree.username(x), e.username.as_deref(), "{}", x.label);
+            assert_eq!(tree.path(x.group.as_deref()), path(x.group.as_deref(), &groups), "{}", x.label);
+        }
+        let web = effective(&hosts[0], &tree);
+        // The key is nearer, so the password further out is not taken with it.
+        assert_eq!((web.port, web.key.as_deref(), web.password), (Some(2222), Some("k"), None));
+        assert_eq!(web.env, env("A", "sub"));
+        assert_eq!(tree.username(&hosts[1]), Some("me"));
+        assert_eq!(effective(&hosts[1], &tree).env.unwrap().len(), 2);
+        assert_eq!(tree.path(Some("sub")), "TOP / MID / SUB");
+    }
+    #[test]
     fn searching_looks_everywhere_below() {
         let groups = [g("a", None, Options::default()), g("b", Some("a"), Options::default())];
         let mut hosts = vec![h("web", Some("b")), h("db", None), h("cache", Some("a"))];
@@ -447,7 +524,7 @@ mod tests {
                 group: group.map(Into::into),
                 ..Default::default()
             };
-            find(&f, &hosts, &groups).into_iter().map(|h| h.label).collect::<Vec<_>>()
+            find(&f, &hosts, &groups).into_iter().map(|h| h.label.clone()).collect::<Vec<_>>()
         };
         assert_eq!(f("", &[], None), ["cache", "db", "web"], "Hide grouped off: every host at the top level");
         assert_eq!(f("", &[], Some("a")), ["cache"]);
@@ -473,7 +550,7 @@ mod tests {
                 hide_grouped: true,
                 ..Default::default()
             };
-            find(&f, &hosts, &groups).into_iter().map(|h| h.label).collect::<Vec<_>>()
+            find(&f, &hosts, &groups).into_iter().map(|h| h.label.clone()).collect::<Vec<_>>()
         };
         assert_eq!(f("", &[], None), ["db"]);
         assert_eq!(f("ssh", &[], None), ["db"], "web and cache are in groups");
@@ -487,7 +564,7 @@ mod tests {
         let hosts = vec![h("web", Some("gone")), h("db", Some("a"))];
         let f = |group: Option<&str>, hide_grouped: bool| {
             let f = Filter { group: group.map(Into::into), hide_grouped, ..Default::default() };
-            find(&f, &hosts, &groups).into_iter().map(|h| h.label).collect::<Vec<_>>()
+            find(&f, &hosts, &groups).into_iter().map(|h| h.label.clone()).collect::<Vec<_>>()
         };
         assert_eq!(f(None, false), ["db", "web"]);
         assert_eq!(f(None, true), ["web"], "web's group is gone, so it is in none");

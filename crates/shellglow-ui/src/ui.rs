@@ -1470,7 +1470,7 @@ impl Ui {
         let hide = self.hide_offline();
         let mut hidden = 0;
         let rows = hosts::find(filter, &cache.hosts, &cache.groups)
-            .iter()
+            .into_iter()
             .filter(|h| !shellglow_core::import::is_hidden(h))
             .filter_map(|h| {
                 let (reach, note) = self.reach_of(h, &cache.groups);
@@ -1489,7 +1489,7 @@ impl Ui {
                     reach_note: note.into(),
                     favorite: h.favorite,
                     tags: h.tags.join(", ").into(),
-                    group: hosts::path(h.group.as_deref(), &cache.groups).into(),
+                    group: cache.groups.path(h.group.as_deref()).into(),
                 })
             })
             .collect();
@@ -2636,9 +2636,8 @@ impl Ui {
 }
 
 /// "ana@10.0.0.4" or what there is to say.
-pub fn detail(ui: &Ui, h: &Host, groups: &impl hosts::Groups) -> String {
-    let o = hosts::effective(h, groups);
-    let user = o.username.unwrap_or_default();
+pub fn detail(ui: &Ui, h: &Host, groups: &hosts::GroupTree) -> String {
+    let user = groups.username(h).unwrap_or_default();
     let at = match h.protocol {
         Protocol::Serial => h.serial.as_ref().map(|s| format!("{} {}", s.port, s.baud)).unwrap_or_default(),
         _ => h.address.clone(),
