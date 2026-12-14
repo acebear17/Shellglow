@@ -8,6 +8,8 @@
 //!   in-memory stand-in for tests. [`SystemBindings`] picks the best one.
 //! - The vault's folder and its files' owner and access ([`vault_folder`], [`access`], [`make_private`]).
 //!   [`claims_folder`]: where the account's processes hold what they write to against each other.
+//! - [`rename_over`]: puts a finished file in another's place, waiting out a program that holds it for a moment
+//!   (ADR 0060); [`rename_over_while`] for a file that others write too.
 //! - On Windows, [`copy_access`]: a file that replaces another keeps the other's access list (ADR 0055).
 //! - On Windows, [`ProgramGroup`]: programs that end together, so what a password manager's program starts
 //!   is stopped with it (ADR 0015).
@@ -42,7 +44,10 @@ pub use binding::{
 };
 #[cfg(windows)]
 pub use files::copy_access;
-pub use files::{Access, SystemBindings, access, claims_folder, make_private, memory_bytes, vault_folder};
+pub use files::{
+    Access, SystemBindings, access, claims_folder, make_private, memory_bytes, rename_over,
+    rename_over_while, vault_folder,
+};
 #[cfg(target_os = "linux")]
 pub use linux_contain::contained_start;
 #[cfg(unix)]

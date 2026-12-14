@@ -838,7 +838,7 @@ fn gemini_ready(folder: &Path) -> Result<PathBuf> {
                 f.write_all(text.as_bytes())?;
                 f.sync_all()
             })
-            .and_then(|()| std::fs::rename(&fresh, &at));
+            .and_then(|()| shellglow_osbind::rename_over(&fresh, &at));
         if let Err(e) = written {
             let _ = std::fs::remove_file(&fresh);
             return Err(e.into());

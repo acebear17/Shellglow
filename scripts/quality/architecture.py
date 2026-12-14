@@ -38,7 +38,7 @@ BOUNDARIES = {
     ),
     "shellglow-editor": (
         (EVERY, {"shellglow-osbind"}),
-        "ADR 0055: the editor engine knows nothing of the rest of Shellglow (only osbind, for access lists)",
+        "ADR 0055: the editor engine knows nothing of the rest of Shellglow (only osbind, for replacing files)",
     ),
     "shellglow-editor-ui": (
         (EVERY, {"shellglow-editor", "shellglow-osbind"}),

@@ -139,16 +139,13 @@ impl RecoveryStore {
             out.extend_from_slice(chunk.as_bytes());
         }
         let path = self.path_for(&ticket.key);
-        // Held from the last look until the copy is in its place.
-        let mut held = None;
         let mut late = false;
+        // What it holds lasts until the copy is in its place, so no newer one is asked for in between.
         let written = atomic_write_private(&path, &out, || {
             let newest = self.newest();
             late = newest.get(&ticket.key) != Some(&ticket.number);
-            held = Some(newest);
-            if late { Err(io::Error::other("a newer copy was asked for")) } else { Ok(()) }
+            if late { Err(io::Error::other("a newer copy was asked for")) } else { Ok(newest) }
         });
-        drop(held);
         if late { Ok(()) } else { Ok(written?) }
     }
 
@@ -246,6 +243,31 @@ mod tests {
         store.discard("k").expect("discard");
         store.discard("k").expect("twice is fine");
         assert!(store.list().is_empty());
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Keeping a copy waits for a program that holds the last one, and never holds up who asks for a newer one.
+    #[cfg(windows)]
+    #[test]
+    fn a_copy_held_for_a_moment_is_replaced_all_the_same() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = std::env::temp_dir().join(format!("sg-recovery-held-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let store = RecoveryStore::new(&dir);
+        let keep = |text: &str| {
+            let d = Document::from_text("n", text);
+            store.keep(&store.ticket("k"), None, "n", &d.snapshot(), Sensitivity::Ordinary)
+        };
+        keep("first").expect("kept");
+        let held =
+            std::fs::OpenOptions::new().read(true).share_mode(3).open(store.path_for("k")).expect("held");
+        let let_go = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            drop(held);
+        });
+        keep("second").expect("kept");
+        let_go.join().expect("let go");
+        assert_eq!(store.read(&store.list()[0]).expect("read"), "second");
         let _ = std::fs::remove_dir_all(&dir);
     }
 

@@ -1007,8 +1007,9 @@ impl Keeper {
     /// Written whole or not at all; a ledger that can't be written only costs the clean-up after a crash.
     fn write(&self, ledger: &Ledger) {
         let fresh = self.ledger.with_extension("new");
-        if std::fs::write(&fresh, ledger.text()).is_ok() {
-            let _ = std::fs::rename(&fresh, &self.ledger);
+        let written = std::fs::write(&fresh, ledger.text());
+        if written.and_then(|()| shellglow_osbind::rename_over(&fresh, &self.ledger)).is_err() {
+            let _ = std::fs::remove_file(&fresh);
         }
     }
 
