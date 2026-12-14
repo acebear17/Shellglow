@@ -344,6 +344,112 @@ async fn run_now(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::transfer::testing::MemFs;
+
+    async fn folders(left: &MemFs, right: &MemFs) -> Result<String> {
+        compare_folders((left, "/a"), (right, "/b/"), &Cancel::new()).await
+    }
+
+    #[tokio::test]
+    async fn every_difference_between_two_folders_has_its_mark() {
+        let (left, right) = (MemFs::new("left"), MemFs::new("right"));
+        for (path, text) in [
+            ("same", "hello world"),
+            ("edited", "aaaa"),
+            ("longer", "aaaa"),
+            ("empty", ""),
+            ("sub/deep/same", "x"),
+            ("sub/deep/edited", "x"),
+            ("sub/gone", "x"),
+            ("old/one/two", "1"),
+            ("kind", "file"),
+            ("locked/x", "1"),
+            ("Case", "1"),
+            (".hidden", "1"),
+        ] {
+            left.put(&format!("/a/{path}"), text.as_bytes(), 100);
+        }
+        // The dates differ everywhere, which doesn't count.
+        for (path, text) in [
+            ("same", "hello world"),
+            ("edited", "aaab"),
+            ("longer", "aaaaa"),
+            ("empty", ""),
+            ("sub/deep/same", "x"),
+            ("sub/deep/edited", "y"),
+            ("sub/new", "x"),
+            ("kind/inside", "folder"),
+            ("locked/x", "2"),
+            ("case", "1"),
+            (".hidden", "2"),
+        ] {
+            right.put(&format!("/b/{path}"), text.as_bytes(), 900);
+        }
+        left.link("/a/link", "/a/same");
+        right.link("/b/link", "/b/same");
+        left.link("/a/half", "/a/same");
+        right.put("/b/half", b"hello world", 1);
+        left.link("/a/lone link", "/a/same");
+        right.refuse_list("/b/locked");
+        let found = folders(&left, &right).await.unwrap();
+        assert_eq!(
+            found.lines().collect::<Vec<_>>(),
+            [
+                "≠  .hidden",
+                "←  Case",
+                "→  case",
+                "≠  edited",
+                "≠  half",
+                "≠  kind",
+                "?  link",
+                "?  locked",
+                "←  lone link",
+                "≠  longer",
+                "←  old",
+                "≠  sub/deep/edited",
+                "←  sub/gone",
+                "→  sub/new",
+            ]
+        );
+        let same = compare_folders((&left, "/a/sub"), (&left, "/a/sub"), &Cancel::new()).await.unwrap();
+        assert_eq!(same, "=\n");
+    }
+
+    #[tokio::test]
+    async fn a_file_that_cannot_be_read_is_not_called_different() {
+        let (left, right) = (MemFs::new("left"), MemFs::new("right"));
+        for (path, l, r) in [("same size", "abc", "abc"), ("sizes", "abc", "abcd")] {
+            left.put(&format!("/a/{path}"), l.as_bytes(), 1);
+            right.put(&format!("/b/{path}"), r.as_bytes(), 1);
+        }
+        left.fail_reads_after(Some(0));
+        assert_eq!(folders(&left, &right).await.unwrap(), "?  same size\n≠  sizes\n");
+    }
+
+    #[tokio::test]
+    async fn a_folder_on_one_side_is_not_looked_into() {
+        let (left, right) = (MemFs::new("left"), MemFs::new("right"));
+        left.put("/a/only/inside/x", b"1", 1);
+        left.refuse_list("/a/only");
+        right.put("/b/empty/x", b"1", 1);
+        right.remove("/b/empty/x", false).await.unwrap();
+        assert_eq!(folders(&left, &right).await.unwrap(), "→  empty\n←  only\n");
+    }
+
+    #[tokio::test]
+    async fn comparing_folders_fails_for_a_missing_one_a_cancelled_one_and_one_too_deep() {
+        let one = MemFs::new("one");
+        one.put("/a/x", b"1", 1);
+        assert!(matches!(folders(&one, &one).await, Err(Error::NotFound(_))));
+        let cancel = Cancel::new();
+        cancel.cancel();
+        assert!(matches!(compare_folders((&one, "/a"), (&one, "/a"), &cancel).await, Err(Error::Cancelled)));
+        let deep = MemFs::new("deep");
+        deep.put(&format!("/a{}/x", "/d".repeat(200)), b"1", 1);
+        let got = compare_folders((&deep, "/a"), (&deep, "/a"), &Cancel::new()).await;
+        assert!(matches!(got, Err(Error::Invalid(_))), "{got:?}");
+    }
+
     #[tokio::test]
     async fn tools_run_by_name() {
         let c = Cancel::new();
