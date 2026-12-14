@@ -424,6 +424,36 @@ fn reading_again_asks_before_it_drops_what_was_typed() {
     assert!(!s.document().is_dirty());
 }
 
+/// Whoever looks at the other program that changed the file, and comes back, can still say what to do.
+#[test]
+fn a_conflict_stays_said_when_the_window_comes_back() {
+    let store = MemoryProvider::new("a.conf", "one\n");
+    let mut s = opened(Arc::new(store.clone()), options());
+    s.type_text("x");
+    store.replace_externally("two\n");
+    s.save(false);
+    until(&mut s, "the conflict", |s| s.banner().is_some_and(|b| b.code == "conflict"));
+    s.set_focused(false);
+    s.set_focused(true);
+    // Time for what the stored file is found to be like to come in.
+    let from = Instant::now();
+    while from.elapsed() < Duration::from_millis(200) {
+        s.pump();
+        assert_eq!(s.banner().map(|b| b.code), Some("conflict"));
+        std::thread::sleep(Duration::from_millis(3));
+    }
+    // That it is gone by now is something else, and said.
+    store.delete_externally();
+    s.check_external();
+    until(&mut s, "it is gone", |s| s.banner().is_some_and(|b| b.code == "deleted"));
+    store.replace_externally("three\n");
+    s.save(false);
+    until(&mut s, "the conflict again", |s| s.banner().is_some_and(|b| b.code == "conflict"));
+    s.answer_banner("overwrite");
+    until(&mut s, "saved", |s| !s.busy());
+    assert_eq!(store.bytes(), b"xone\n");
+}
+
 #[test]
 fn what_is_typed_while_a_file_is_read_is_not_dropped_unasked() {
     let store = MemoryProvider::new("a.txt", "one\n");
