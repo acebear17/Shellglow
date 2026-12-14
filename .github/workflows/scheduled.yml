@@ -97,7 +97,7 @@ jobs:
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $true
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev
+        run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev
       - run: |
           { echo "# ${{ matrix.os }}"; echo; } >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/quality/stability.py "$ROUNDS" >> "$GITHUB_STEP_SUMMARY"
@@ -165,7 +165,7 @@ jobs:
         shell: pwsh
         run: Set-MpPreference -DisableRealtimeMonitoring $true
       - if: runner.os == 'Linux'
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 xvfb
+        run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 xvfb
       - run: bash scripts/ci-performance-build.sh
       - name: measure, in turns with the last release
         run: |
@@ -220,7 +220,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev
+      - run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with: { tool: cargo-mutants@27.1.0, fallback: none }
       - name: mutate
@@ -250,7 +250,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev desktop-file-utils appstream
+      - run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev desktop-file-utils appstream
       - name: the desktop entry and the metadata software centres read
         run: |
           desktop-file-validate packaging/shellglow.desktop
