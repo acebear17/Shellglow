@@ -918,4 +918,41 @@ mod tests {
         let stopped = find_in_files(root.clone(), literal("port"), SearchOptions::default(), cancel).await;
         assert!(matches!(stopped, Err(Error::Cancelled)));
     }
+
+    #[tokio::test]
+    async fn files_in_every_encoding_are_searched() {
+        let folder = Folder::new();
+        let wide = |text: &str, be: bool| {
+            text.encode_utf16()
+                .flat_map(|u| if be { u.to_be_bytes() } else { u.to_le_bytes() })
+                .collect::<Vec<u8>>()
+        };
+        folder.write("a", "\u{feff}# é\nport=1\n");
+        folder.write("b", wide("\u{feff}# é😀\r\nport=2\r\n", false));
+        folder.write("c", wide("\u{feff}# é😀\nport=3\n", true));
+        folder.write("d", wide("[ascii]\nport=4\n", false));
+        folder.write("e", wide("[ascii]\nport=5\n", true));
+        folder.write("f", b"# \xe9\nport=6\n");
+        folder.write("g", b"\0\nport=7\n");
+        let root = folder.path().to_path_buf();
+        let find = async |query| {
+            let found = find_in_files(root.clone(), query, SearchOptions::default(), Cancel::new()).await;
+            let mut found: Vec<_> = found.unwrap().into_iter().map(|m| (m.line, m.text)).collect();
+            found.sort();
+            found
+        };
+        let all: Vec<_> = (1..=6).map(|n| (2, format!("port={n}"))).collect();
+        assert_eq!(find(literal("port")).await, all);
+        assert_eq!(find(literal("é")).await.len(), 4);
+        // What is asked for is plain text unless it is said to be a pattern.
+        assert_eq!(find(pattern(r"^port=[12]$")).await, all[..2]);
+        assert!(find(literal("por.")).await.is_empty());
+        assert!(find(literal("PORT")).await.is_empty());
+        assert_eq!(find(Query { case_sensitive: false, ..literal("PORT") }).await, all);
+        assert!(find(Query { whole_word: true, ..literal("por") }).await.is_empty());
+        for bad in [literal(""), pattern("(")] {
+            let r = find_in_files(root.clone(), bad, SearchOptions::default(), Cancel::new()).await;
+            assert!(matches!(r, Err(Error::Invalid(_))));
+        }
+    }
 }
