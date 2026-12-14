@@ -61,7 +61,14 @@ impl Core {
         self.save_host_undoable(h).map(|(id, _)| id)
     }
     /// [`Core::save_host`], with the change to undo; `None` when it was saved like that already.
-    pub fn save_host_undoable(&self, mut h: Host) -> Result<(Id, Option<u64>)> {
+    pub fn save_host_undoable(&self, h: Host) -> Result<(Id, Option<u64>)> {
+        self.write_host(h, false)
+    }
+    /// [`Core::save_host_undoable`] for a host that was saved before: one removed meanwhile isn't made again.
+    pub fn edit_host_undoable(&self, h: Host) -> Result<(Id, Option<u64>)> {
+        self.write_host(h, true)
+    }
+    fn write_host(&self, mut h: Host, must_be_saved: bool) -> Result<(Id, Option<u64>)> {
         refuse_managed(&h.id, h.group.as_deref())?;
         if let Some((field, why)) = hosts::validate(&h).first() {
             return Err(Error::Invalid(format!("{field}: {why}")));
@@ -77,7 +84,12 @@ impl Core {
             h.label = h.address.clone();
         }
         let label = format!("Saved {}", h.label);
-        let (ids, change) = self.store.batch_undoable(&label, |b| b.put_all(&[h]))?;
+        let (ids, change) = self.store.batch_undoable(&label, |b| {
+            if must_be_saved {
+                b.saved::<Host>(&h.id)?;
+            }
+            b.put_all(&[h])
+        })?;
         self.tell(Event::Saved);
         Ok((ids.into_iter().next().unwrap_or_default(), change))
     }
@@ -136,6 +148,13 @@ impl Core {
     }
     /// [`Core::save_group`], with the change to undo; `None` when it was saved like that already.
     pub fn save_group_undoable(&self, g: Group) -> Result<(Id, Option<u64>)> {
+        self.write_group(g, false)
+    }
+    /// [`Core::save_group_undoable`] for a group that was saved before: one removed meanwhile isn't made again.
+    pub fn edit_group_undoable(&self, g: Group) -> Result<(Id, Option<u64>)> {
+        self.write_group(g, true)
+    }
+    fn write_group(&self, g: Group, must_be_saved: bool) -> Result<(Id, Option<u64>)> {
         refuse_managed(&g.id, g.parent.as_deref())?;
         if g.name.trim().is_empty() {
             return Err(Error::Invalid("a group needs a name".into()));
@@ -144,7 +163,12 @@ impl Core {
         if !g.id.is_empty() && hosts::would_loop(&g.id, g.parent.as_deref(), &self.groups()) {
             return Err(Error::Invalid("a group can't be inside itself".into()));
         }
-        let (ids, change) = self.store.batch_undoable("Saved a group", |b| b.put_all(&[g]))?;
+        let (ids, change) = self.store.batch_undoable("Saved a group", |b| {
+            if must_be_saved {
+                b.saved::<Group>(&g.id)?;
+            }
+            b.put_all(&[g])
+        })?;
         self.tell(Event::Saved);
         Ok((ids.into_iter().next().unwrap_or_default(), change))
     }

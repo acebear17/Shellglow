@@ -137,6 +137,9 @@ pub struct State {
     pub form_speeds: Vec<u32>,
     pub form_wsl: Vec<String>,
     pub form_host: Host,
+    /// Whether the form is of a host or group that was saved when it opened. One from a quick connection or of
+    /// WSL has an id too, and is saved for the first time here.
+    pub form_was_saved: bool,
     pub original_host: crate::HostForm,
     pub original_snippet: crate::SnippetForm,
     /// The folder the form's inherited choices are shown for.

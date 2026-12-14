@@ -182,7 +182,7 @@ impl Ui {
         }
     }
     /// Why a form wasn't saved. It stays open with what was typed.
-    fn not_saved(&self, e: &Error) -> String {
+    pub fn not_saved(&self, e: &Error) -> String {
         match e {
             Error::NotFound(_) => self.say("edit-gone", "", ""),
             e => self.explain(e),

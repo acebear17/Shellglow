@@ -187,8 +187,7 @@ impl Store {
     /// meanwhile isn't made again ([`Error::NotFound`]), and what can't be read isn't written over.
     pub fn edit<T: Item>(&self, id: &str, label: &str, change: impl FnOnce(&mut T)) -> Result<()> {
         self.batch(label, |b| {
-            let json = read_row(b.db, T::KIND, id)?.ok_or_else(|| Error::NotFound(id.into()))?;
-            let mut item: T = serde_json::from_str(&json)?;
+            let mut item: T = b.saved(id)?;
             change(&mut item);
             item.set_id(id.into());
             b.put_all(&[item]).map(drop)
@@ -417,6 +416,11 @@ pub struct Batch<'a> {
 }
 
 impl Batch<'_> {
+    /// What is saved under this id, for a change that mustn't make it again or write over what can't be read.
+    pub fn saved<T: Item>(&self, id: &str) -> Result<T> {
+        let json = read_row(self.db, T::KIND, id)?.ok_or_else(|| Error::NotFound(id.into()))?;
+        Ok(serde_json::from_str(&json)?)
+    }
     /// Save; a thing without an id gets one. What is saved already, as it is, isn't written again.
     pub fn put_all<T: Item>(&mut self, items: &[T]) -> Result<Vec<Id>> {
         let mut ids = Vec::with_capacity(items.len());
