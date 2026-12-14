@@ -4,12 +4,14 @@
 good one: python3 -m unittest discover -s scripts/quality -p 'test_*.py'"""
 
 import json
+import os
 import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+from unittest.mock import patch
 
 import architecture
 import coverage
@@ -198,10 +200,64 @@ class Translations(unittest.TestCase):
 
 
 class Stability(unittest.TestCase):
+    def test_only_executed_tests_count_and_doctests_have_their_own_names(self):
+        failed, ran = stability.failures([
+            "     Running tests/demo.rs (target/debug/deps/demo-0123456789abcdef)",
+            "test skipped ... ignored, expensive",
+            "   Doc-tests shellglow_editor_ui",
+            r"test src\glue.rs - glue (line 5) ... FAILED",
+            "error: doctest failed, to rerun pass `-p shellglow-editor-ui --doc`"])
+        self.assertEqual(ran, 1)
+        self.assertEqual(dict(failed), {r"shellglow_editor_ui: src\glue.rs - glue (line 5)": 1})
+
+    def test_a_crash_is_not_hidden_by_an_earlier_target_with_the_same_name(self):
+        failed, _ = stability.failures([
+            "     Running tests/session.rs (target/debug/deps/session-0123456789abcdef)",
+            "test first ... FAILED",
+            "     Running tests/session.rs (target/debug/deps/session-fedcba9876543210)",
+            "error: test failed, to rerun pass `-p other --test session`"])
+        self.assertEqual(dict(failed), {"session: first": 1, "-p other --test session: the whole program": 1})
+
+    def test_zero_rounds_cannot_pass_without_running_cargo(self):
+        with patch.object(stability.sys, "argv", ["stability.py", "0"]), self.assertRaises(SystemExit):
+            stability.main()
+
+    def test_empty_round_is_not_a_pass(self):
+        with patch.object(stability.sys, "argv", ["stability.py", "1"]), patch.object(
+            subprocess, "run", return_value=subprocess.CompletedProcess([], 0, "running 0 tests")
+        ):
+            status, report = quietly(stability.main)
+        self.assertEqual(status, 1)
+        self.assertIn("no tests", report)
+        self.assertNotIn("Unstable test", report)
+
+    def test_later_success_keeps_the_failure_and_its_output(self):
+        bad = "test a ... FAILED\noriginal assertion\n"
+        runs = [
+            subprocess.CompletedProcess([], 0, ""),
+            subprocess.CompletedProcess([], 101, bad),
+            subprocess.CompletedProcess([], 0, "test a ... ok"),
+            subprocess.CompletedProcess([], 101, "cargo error"),
+        ]
+        with (
+            tempfile.TemporaryDirectory() as folder,
+            patch.dict(os.environ, {"STABILITY_LOG_DIR": folder}),
+            patch.object(stability.sys, "argv", ["stability.py", "3"]),
+            patch.object(subprocess, "run", side_effect=runs),
+        ):
+            status, report = quietly(stability.main)
+            self.assertEqual((Path(folder) / "round-1.log").read_text(), bad)
+            self.assertFalse((Path(folder) / "round-2.log").exists())
+            self.assertEqual((Path(folder) / "round-3.log").read_text(), "cargo error")
+        self.assertEqual(status, 1)
+        self.assertIn("1 of 3", report)
+        self.assertIn("Round 3 incomplete", report)
+
     def test_each_failure_is_named_once(self):
         failed, ran = stability.failures([
             "     Running unittests src/lib.rs (target/debug/deps/shellglow_core-0123456789abcdef)",
             "test a::b ... ok", "test a::c ... FAILED", "test a::d - should panic ... ok", "test a::e ... ignored, why",
+            "test a::f ... ok",
             "test result: FAILED. 1 passed; 1 failed", "error: test failed, to rerun pass `-p shellglow-core --lib`",
             r"     Running tests\hostile.rs (target\debug\deps\hostile_worker-0123456789abcdef.exe)",
             "error: test failed, to rerun pass `-p shellglow-script --test hostile_worker`"])

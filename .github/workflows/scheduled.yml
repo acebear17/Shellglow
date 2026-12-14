@@ -101,6 +101,15 @@ jobs:
       - run: |
           { echo "# ${{ matrix.os }}"; echo; } >> "$GITHUB_STEP_SUMMARY"
           python3 scripts/quality/stability.py "$ROUNDS" >> "$GITHUB_STEP_SUMMARY"
+        env:
+          STABILITY_LOG_DIR: ${{ runner.temp }}/stability
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: stability-${{ matrix.os }}
+          path: ${{ runner.temp }}/stability/*.log
+          retention-days: 14
+          if-no-files-found: ignore
       # The long cases docs/testing.md describes, which `cargo test` leaves out. A name that matches nothing must
       # not pass for a test that ran.
       - name: extended and soak tests

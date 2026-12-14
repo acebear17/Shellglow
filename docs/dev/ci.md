@@ -36,6 +36,8 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `performance` | `main` against the last release on one machine; only reports |
 | `advisories` | new advisories; runs every night and every week, changed or not |
 
+Run `python3 scripts/quality/stability.py 5` locally. Set `STABILITY_LOG_DIR` to an empty directory to keep the combined Cargo output from each failed round. On Actions, download `stability-<os>` within 14 days. The table counts rounds with each failure. An incomplete round (no tests detected or Cargo failed without a named failure) fails the job separately. Ignored tests do not count as executed.
+
 | Each Saturday (03:41 UTC) | |
 |---|---|
 | `packages` | every package as a release makes it, on Intel/AMD and ARM; not signed, not published |
