@@ -3,6 +3,7 @@
 
 mod ai;
 mod assist;
+pub mod batch;
 mod desktop;
 mod files;
 mod keys;

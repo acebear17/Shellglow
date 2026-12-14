@@ -5,6 +5,7 @@ use super::net::{self, AnyStream, Dialer};
 use super::refused::Refused;
 use super::{Answer, FromRemote, Known, KnownHosts, Link, Prompter, Question, ToRemote, link, x11};
 use crate::secret::Secret;
+use crate::tools::Cancel;
 use crate::{Error, Result};
 use russh::client::{self, AuthResult, Handle, KeyboardInteractiveAuthResponse};
 use russh::keys::agent::AgentIdentity;
@@ -637,6 +638,28 @@ pub struct Output {
     pub stdout: Vec<u8>,
     pub stderr: Vec<u8>,
     pub truncated: bool,
+}
+
+/// How a command that could be stopped came to its end.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Ended {
+    /// The server gave the exit status.
+    Exited(u32),
+    /// The server said a signal ended it.
+    Signalled,
+    /// The time limit passed before the server said it ended.
+    TimedOut,
+    /// The channel closed, or was given up on, without the server saying how the command ended.
+    Unsaid,
+}
+
+/// What [`Ssh::exec_stoppable`] came back with.
+#[derive(Clone, Debug)]
+pub struct Ran {
+    pub output: Output,
+    pub ended: Ended,
+    /// A stop was asked while the command ran.
+    pub stopped: bool,
 }
 
 /// What to open on the server.
@@ -1279,6 +1302,76 @@ impl Ssh {
         tokio::time::timeout(timeout, work)
             .await
             .map_err(|_| Error::Connect("the command took too long".into()))?
+    }
+
+    /// [`Ssh::exec`] for a command a person can stop, telling apart how it ended and keeping what it had
+    /// printed. `stop` before the command is sent: [`Error::Cancelled`], and nothing ran. After that the server
+    /// is asked to end it (the SSH `signal` request, TERM) and is waited for `grace` to say that it did; then the
+    /// channel is closed. A server that doesn't say so may still be running it.
+    pub async fn exec_stoppable(
+        &self,
+        command: &str,
+        limit: usize,
+        timeout: Duration,
+        grace: Duration,
+        stop: &Cancel,
+    ) -> Result<Ran> {
+        let over = tokio::time::sleep(timeout);
+        tokio::pin!(over);
+        let channel = tokio::select! {
+            biased;
+            () = stop.cancelled() => return Err(Error::Cancelled),
+            () = &mut over => return Err(Error::Connect("the command took too long".into())),
+            opened = self.session_channel() => opened?,
+        };
+        let (mut r, w) = channel.split();
+        // However this ends, the channel is closed.
+        let guard = CloseOnDrop(Some(w), self.clone());
+        stop.check()?;
+        guard.writer()?.exec(true, command).await?;
+        guard.writer()?.eof().await?;
+        let mut output = Output::default();
+        let (mut stopped, mut signalled, mut timed_out) = (false, false, false);
+        let given_up = tokio::time::sleep(grace);
+        tokio::pin!(given_up);
+        loop {
+            tokio::select! {
+                biased;
+                () = stop.cancelled(), if !stopped => {
+                    stopped = true;
+                    // A server that doesn't take signals ignores this: its silence is told apart below.
+                    let _ = guard.writer()?.signal(russh::Sig::TERM).await;
+                    given_up.as_mut().reset(tokio::time::Instant::now() + grace);
+                }
+                () = &mut given_up, if stopped => break,
+                () = &mut over => {
+                    timed_out = true;
+                    break;
+                }
+                message = r.wait() => match message {
+                    Some(ChannelMsg::Data { data }) => {
+                        keep(&mut output.stdout, &data, limit, &mut output.truncated);
+                    }
+                    Some(ChannelMsg::ExtendedData { data, .. }) => {
+                        keep(&mut output.stderr, &data, limit, &mut output.truncated);
+                    }
+                    Some(ChannelMsg::ExitStatus { exit_status }) => output.code = Some(exit_status),
+                    Some(ChannelMsg::ExitSignal { .. }) => signalled = true,
+                    Some(ChannelMsg::Failure) => {
+                        return Err(Error::Denied("the server refused to run the command".into()));
+                    }
+                    Some(ChannelMsg::Close) | None => break,
+                    Some(_) => {}
+                },
+            }
+        }
+        let ended = match output.code {
+            Some(code) => Ended::Exited(code),
+            None if signalled => Ended::Signalled,
+            None if timed_out => Ended::TimedOut,
+            None => Ended::Unsaid,
+        };
+        Ok(Ran { output, ended, stopped })
     }
 
     /// Open a subsystem as a plain stream (SFTP uses this).
