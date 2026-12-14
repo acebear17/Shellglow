@@ -98,13 +98,24 @@ pub(crate) fn write_private(path: &Path, bytes: &[u8]) -> Result<()> {
         f.write_all(bytes)?;
         f.sync_all()
     });
-    match written.and_then(|()| std::fs::rename(&temp, path)) {
+    match written.and_then(|()| shellglow_osbind::rename_over(&temp, path)) {
         Ok(()) => Ok(()),
         Err(e) => {
             let _ = std::fs::remove_file(&temp);
             Err(e.into())
         }
     }
+}
+
+/// Holds a file as a virus scanner does, others may read and write it but not take its name, for `ms`.
+#[cfg(all(test, windows))]
+pub(crate) fn held_for(path: &Path, ms: u64) -> std::thread::JoinHandle<()> {
+    use std::os::windows::fs::OpenOptionsExt;
+    let held = std::fs::OpenOptions::new().read(true).share_mode(3).open(path);
+    std::thread::spawn(move || {
+        std::thread::sleep(std::time::Duration::from_millis(ms));
+        drop(held);
+    })
 }
 
 impl Store {
@@ -682,6 +693,23 @@ mod tests {
         s.undo(s.newest_change().unwrap()).unwrap();
         assert!(s.all::<Host>().unwrap().is_empty());
         assert_eq!(s.all::<Group>().unwrap().len(), 1);
+    }
+    #[cfg(windows)]
+    #[test]
+    fn a_file_held_for_a_moment_is_replaced_all_the_same() {
+        let dir = std::env::temp_dir().join(format!("sy-held-{}", new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let p = dir.join("out.json");
+        write_private(&p, b"first").unwrap();
+        let held = held_for(&p, 100);
+        write_private(&p, b"second").unwrap();
+        held.join().unwrap();
+        let held = held_for(&p, 2_000);
+        assert!(write_private(&p, b"third").is_err());
+        assert_eq!(std::fs::read(&p).unwrap(), b"second");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        held.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
     #[test]
     fn files_are_written_whole() {

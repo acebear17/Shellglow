@@ -2501,7 +2501,7 @@ impl Staged {
     }
 
     fn commit(mut self) -> Result<()> {
-        rename_over(&self.temporary, &self.folder.join(&self.name))?;
+        shellglow_osbind::rename_over(&self.temporary, &self.folder.join(&self.name))?;
         self.done = true;
         #[cfg(unix)]
         if let Ok(dir) = std::fs::File::open(&self.folder) {
@@ -2517,25 +2517,6 @@ impl Drop for Staged {
             let _ = std::fs::remove_file(&self.temporary);
         }
     }
-}
-
-/// Renames `from` over `to`. On Windows a virus scanner, the search indexer or a backup tool may hold the old file
-/// open for a moment (a sharing violation, seen as access denied): tried again a few times over about 250 ms.
-fn rename_over(from: &Path, to: &Path) -> std::io::Result<()> {
-    #[cfg(windows)]
-    for _ in 0..5 {
-        const SHARING_VIOLATION: i32 = 32;
-        match std::fs::rename(from, to) {
-            Err(e)
-                if e.kind() == std::io::ErrorKind::PermissionDenied
-                    || e.raw_os_error() == Some(SHARING_VIOLATION) =>
-            {
-                std::thread::sleep(std::time::Duration::from_millis(50));
-            }
-            done => return done,
-        }
-    }
-    std::fs::rename(from, to)
 }
 
 /// Writes `name` in `folder` by writing a new file, this account's alone, and renaming it over the old one.

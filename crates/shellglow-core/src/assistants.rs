@@ -231,19 +231,20 @@ fn change_file(name: &str, file: PathBuf, kind: Kind, entry: Option<&Entry<'_>>)
     // Written beside and moved over, so a half-written file is never left.
     let fresh = beside(&file, "shellglow-new");
     write_private(&fresh, &new)?;
-    let now = Zeroizing::new(std::fs::read_to_string(&file).unwrap_or_default());
-    if *now != *text {
-        let _ = std::fs::remove_file(&fresh);
-        return Err(Error::Invalid(format!("{name} is changing its settings; try again")));
-    }
-    put_in_place(&fresh, &file)
+    put_in_place(&fresh, &file, || {
+        let now = Zeroizing::new(std::fs::read_to_string(&file).unwrap_or_default());
+        if *now == *text {
+            return Ok(());
+        }
+        Err(Error::Invalid(format!("{name} is changing its settings; try again")))
+    })
 }
 
-/// Move a freshly written copy over the file. If it can't be moved, the copy (which may hold keys) goes.
-fn put_in_place(fresh: &Path, file: &Path) -> Result<()> {
-    std::fs::rename(fresh, file).map_err(|e| {
+/// Move a freshly written copy over the file, if it is `still` the one the copy was made from. If it can't be
+/// moved, the copy (which may hold keys) goes.
+fn put_in_place(fresh: &Path, file: &Path, still: impl FnMut() -> Result<()>) -> Result<()> {
+    shellglow_osbind::rename_over_while(fresh, file, still).inspect_err(|_| {
         let _ = std::fs::remove_file(fresh);
-        e.into()
     })
 }
 
@@ -252,14 +253,7 @@ fn put_in_place(fresh: &Path, file: &Path) -> Result<()> {
 fn write_private(path: &Path, text: &str) -> Result<()> {
     use std::io::Write;
     let _ = std::fs::remove_file(path);
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create_new(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    let file = options.open(path)?;
+    let file = crate::store::create_private(path)?;
     filled(path, file, |f| {
         f.write_all(text.as_bytes())?;
         f.sync_all()
@@ -527,8 +521,41 @@ mod tests {
         std::fs::create_dir_all(file.join("inside")).unwrap();
         let fresh = beside(&file, "shellglow-new");
         std::fs::write(&fresh, "{\"key\": \"k\"}").unwrap();
-        assert!(put_in_place(&fresh, &file).is_err());
+        assert!(put_in_place(&fresh, &file, || Ok(())).is_err());
         assert!(!fresh.exists());
+        let _ = std::fs::remove_dir_all(&p.home);
+    }
+    #[cfg(windows)]
+    #[test]
+    fn settings_held_for_a_moment_are_replaced_and_changed_ones_never() {
+        let p = places("held");
+        let file = p.home.join("settings.json");
+        let fresh = beside(&file, "shellglow-new");
+        std::fs::write(&file, "old").unwrap();
+        std::fs::write(&fresh, "new").unwrap();
+        let held = crate::store::held_for(&file, 100);
+        put_in_place(&fresh, &file, || Ok(())).unwrap();
+        held.join().unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "new");
+        // The program writes its settings while they are waited for: they are seen to have changed, and stay.
+        std::fs::write(&fresh, "newer").unwrap();
+        let held = crate::store::held_for(&file, 2_000);
+        let mut asked = 0;
+        let kept = put_in_place(&fresh, &file, || {
+            asked += 1;
+            if asked == 2 {
+                std::fs::write(&file, "theirs")?;
+            }
+            if std::fs::read_to_string(&file)? == "new" {
+                Ok(())
+            } else {
+                Err(Error::Invalid("changed".into()))
+            }
+        });
+        assert!(matches!(kept, Err(Error::Invalid(_))));
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), "theirs");
+        assert!(!fresh.exists());
+        held.join().unwrap();
         let _ = std::fs::remove_dir_all(&p.home);
     }
     #[test]

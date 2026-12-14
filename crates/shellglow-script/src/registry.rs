@@ -19,6 +19,7 @@ use crate::policy::PolicySource;
 use crate::signing::MAX_SIGNATURE;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use shellglow_osbind::rename_over;
 use std::collections::BTreeMap;
 use std::io::{Read, Write};
 use std::path::{Component, Path, PathBuf};
@@ -97,25 +98,11 @@ pub fn write_atomic(path: &Path, data: &[u8]) -> Result<()> {
     std::fs::create_dir_all(dir)?;
     path.file_name().ok_or_else(|| Error::Invalid("that path names no file".into()))?;
     let tmp = write_aside(dir, data)?;
-    let written = replace(&tmp, path);
+    let written = rename_over(&tmp, path);
     if written.is_err() {
         let _ = std::fs::remove_file(&tmp);
     }
     Ok(written?)
-}
-
-/// Renames over an existing file. On Windows a virus scanner or indexer may hold it for a moment.
-fn replace(from: &Path, to: &Path) -> std::io::Result<()> {
-    let mut tries = 0;
-    loop {
-        match std::fs::rename(from, to) {
-            Err(e) if cfg!(windows) && tries < 10 && matches!(e.raw_os_error(), Some(5 | 32)) => {
-                tries += 1;
-                std::thread::sleep(std::time::Duration::from_millis(10 * tries));
-            }
-            r => return r,
-        }
-    }
 }
 
 /// 128 random bits as hex.
@@ -521,11 +508,14 @@ impl ScriptLibrary {
             if let Some(dir) = to.parent() {
                 std::fs::create_dir_all(dir)?;
             }
-            replace(&from, &to)?;
+            rename_over(&from, &to)?;
             let old = std::mem::replace(&mut entry.path, rel);
             let signed = sig_path(&from).exists();
-            let mut rest: Result<()> =
-                if signed { replace(&sig_path(&from), &sig_path(&to)).map_err(Error::from) } else { Ok(()) };
+            let mut rest: Result<()> = if signed {
+                rename_over(&sig_path(&from), &sig_path(&to)).map_err(Error::from)
+            } else {
+                Ok(())
+            };
             let moved = signed && rest.is_ok();
             if rest.is_ok() {
                 rest = self.save_index(&i);
@@ -533,9 +523,9 @@ impl ScriptLibrary {
             if let Err(e) = rest {
                 // All of it moves or none does: the script stays where its id says.
                 if moved {
-                    let _ = replace(&sig_path(&to), &sig_path(&from));
+                    let _ = rename_over(&sig_path(&to), &sig_path(&from));
                 }
-                let back = replace(&to, &from);
+                let back = rename_over(&to, &from);
                 if back.is_ok() {
                     editable(&mut i, id)?.path = old;
                 }
@@ -942,5 +932,36 @@ fn file_stem(name: &str) -> String {
         }
     } else {
         stem
+    }
+}
+
+#[cfg(all(test, windows))]
+mod tests {
+    use super::*;
+
+    /// As a virus scanner does: others may read and write the file, but not take its name.
+    fn held_for(path: &Path, ms: u64) -> std::thread::JoinHandle<()> {
+        use std::os::windows::fs::OpenOptionsExt;
+        let held = std::fs::OpenOptions::new().read(true).share_mode(3).open(path);
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(ms));
+            drop(held);
+        })
+    }
+
+    #[test]
+    fn a_file_held_for_a_moment_is_replaced_and_one_held_on_to_stays_whole() {
+        let dir = std::env::temp_dir().join(format!("shellglow-registry-{}", random_id().unwrap()));
+        let path = dir.join("index.json");
+        write_atomic(&path, b"first").unwrap();
+        let held = held_for(&path, 100);
+        write_atomic(&path, b"second").unwrap();
+        held.join().unwrap();
+        let held = held_for(&path, 2_000);
+        assert!(write_atomic(&path, b"third").is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"second");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        held.join().unwrap();
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }

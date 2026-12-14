@@ -50,6 +50,47 @@ pub fn copy_access(from: &Path, to: &Path) -> io::Result<()> {
     crate::windows::files::copy_access(from, to)
 }
 
+/// Renames the file `from` over the file `to`, which is whole all along: the old one until the new one has its name.
+///
+/// On Windows a virus scanner, the search indexer or a backup tool may hold either file open for a moment, which
+/// Windows calls a sharing violation or access denied. That is tried again for about 250 ms, on the calling thread;
+/// any other error is given at once. Elsewhere this is a plain rename (ADR 0060).
+///
+/// # Errors
+/// When the system refuses. Both files are as they were then, and `from` is the caller's to remove.
+pub fn rename_over(from: &Path, to: &Path) -> io::Result<()> {
+    rename_over_while(from, to, || Ok(()))
+}
+
+/// [`rename_over`] that asks `still` right before every try, for a file that others write too: whoever held it may
+/// have changed it, and that must not be replaced unseen. What `still` gives (a lock, say) is kept for that try
+/// only, not while waiting for the next.
+///
+/// # Errors
+/// What `still` says, or when the system refuses. Both files are as they were then.
+pub fn rename_over_while<T, E: From<io::Error>>(
+    from: &Path,
+    to: &Path,
+    mut still: impl FnMut() -> Result<T, E>,
+) -> Result<(), E> {
+    let mut once = || -> Result<io::Result<()>, E> {
+        let _held = still()?;
+        Ok(std::fs::rename(from, to))
+    };
+    #[cfg(windows)]
+    for _ in 0..5 {
+        const ACCESS_DENIED: i32 = 5;
+        const SHARING_VIOLATION: i32 = 32;
+        match once()? {
+            Err(e) if matches!(e.raw_os_error(), Some(ACCESS_DENIED | SHARING_VIOLATION)) => {
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            done => return Ok(done?),
+        }
+    }
+    Ok(once()??)
+}
+
 /// The folder of this account's vault (ADR 0020 D1): `%APPDATA%\Shellglow` on Windows; on Linux
 /// `$XDG_DATA_HOME/shellglow` inside the home folder of the effective user, else `~/.local/share/shellglow`.
 /// The home folder comes from the user database, never from `$HOME`.
@@ -130,5 +171,73 @@ impl BindingSource for SystemBindings {
             BindingKind::SecretService => Ok(Arc::new(crate::linux::SecretService)),
             _ => Err(BindingError::Unavailable),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::fs;
+
+    fn folder(name: &str) -> PathBuf {
+        let dir = std::env::temp_dir().join(format!("shellglow-rename-{name}-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    #[test]
+    fn a_file_takes_another_s_place_or_a_free_name() {
+        let dir = folder("plain");
+        let (new, old) = (dir.join("new"), dir.join("old"));
+        for text in ["first", "second"] {
+            fs::write(&new, text).unwrap();
+            rename_over(&new, &old).unwrap();
+            assert_eq!(fs::read_to_string(&old).unwrap(), text);
+            assert!(!new.exists());
+        }
+        assert_eq!(rename_over(&new, &old).unwrap_err().kind(), io::ErrorKind::NotFound);
+        assert_eq!(fs::read_to_string(&old).unwrap(), "second");
+        let _ = fs::remove_dir_all(&dir);
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn a_file_held_for_a_moment_is_waited_for_and_one_held_on_to_is_left_whole() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let dir = folder("held");
+        let (new, old) = (dir.join("new"), dir.join("old"));
+        fs::write(&new, "new").unwrap();
+        fs::write(&old, "old").unwrap();
+        // Others may read and write it, as a scanner lets them, but not take its name away.
+        let hold = || fs::OpenOptions::new().read(true).share_mode(3).open(&old).unwrap();
+        let held = hold();
+        assert!(rename_over(&new, &old).is_err());
+        assert_eq!(fs::read_to_string(&old).unwrap(), "old");
+        assert_eq!(fs::read_to_string(&new).unwrap(), "new");
+        drop(held);
+        let held = hold();
+        let let_go = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            drop(held);
+        });
+        rename_over(&new, &old).unwrap();
+        let_go.join().unwrap();
+        assert_eq!(fs::read_to_string(&old).unwrap(), "new");
+        // Whoever held it has written to it: seen before the next try, and kept.
+        fs::write(&new, "mine").unwrap();
+        let mut held = Some(hold());
+        let mut asked = 0;
+        let kept = rename_over_while(&new, &old, || {
+            asked += 1;
+            if asked == 2 {
+                drop(held.take());
+                fs::write(&old, "theirs")?;
+            }
+            if fs::read_to_string(&old)? == "new" { Ok(()) } else { Err(io::Error::other("changed")) }
+        });
+        assert_eq!((kept.unwrap_err().to_string().as_str(), asked), ("changed", 2));
+        assert_eq!(fs::read_to_string(&old).unwrap(), "theirs");
+        let _ = fs::remove_dir_all(&dir);
     }
 }

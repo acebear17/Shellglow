@@ -116,29 +116,30 @@ const HASH_BLOCK: usize = 64 * 1024;
 /// Writes `bytes` to `path` so that a failure at any point leaves the old file whole: the bytes go to a new file
 /// beside it, are flushed to disk, and then replace it in one rename. The new file lets in only who the old one
 /// did, from before the first byte is written.
-/// `before_replace` runs just before the rename (tests use it to fail there).
-pub fn atomic_write(
+/// `before_replace` runs just before the rename (tests use it to fail there), and again before each further try when
+/// another program holds the file (ADR 0060). What it gives is kept until the try is over.
+pub fn atomic_write<T>(
     path: &Path,
     bytes: &[u8],
-    before_replace: impl FnOnce() -> io::Result<()>,
+    before_replace: impl FnMut() -> io::Result<T>,
 ) -> io::Result<()> {
     swap_in(path, bytes, false, before_replace)
 }
 
 /// As [`atomic_write`], for a file only its owner may read (and on Windows the system and administrators).
-pub fn atomic_write_private(
+pub fn atomic_write_private<T>(
     path: &Path,
     bytes: &[u8],
-    before_replace: impl FnOnce() -> io::Result<()>,
+    before_replace: impl FnMut() -> io::Result<T>,
 ) -> io::Result<()> {
     swap_in(path, bytes, true, before_replace)
 }
 
-fn swap_in<E: From<io::Error>>(
+fn swap_in<T, E: From<io::Error>>(
     path: &Path,
     bytes: &[u8],
     private: bool,
-    before_replace: impl FnOnce() -> Result<(), E>,
+    mut before_replace: impl FnMut() -> Result<T, E>,
 ) -> Result<(), E> {
     let old = fs::metadata(path).ok();
     let mut options = OpenOptions::new();
@@ -183,8 +184,13 @@ fn swap_in<E: From<io::Error>>(
             fs::set_permissions(&tmp_path, meta.permissions())?;
         }
         drop(file);
-        before_replace()?;
-        Ok(fs::rename(&tmp_path, path)?)
+        #[cfg(windows)]
+        return shellglow_osbind::rename_over_while(&tmp_path, path, &mut before_replace);
+        #[cfg(not(windows))]
+        {
+            let _held = before_replace()?;
+            Ok(fs::rename(&tmp_path, path)?)
+        }
     })();
     if result.is_err() {
         let _ = fs::remove_file(&tmp_path);
@@ -309,12 +315,50 @@ mod tests {
         let _ = fs::remove_dir_all(&d);
     }
 
+    /// A virus scanner or a backup holds the file for a moment; the save waits for it, unless the file changed.
+    #[cfg(windows)]
+    #[test]
+    fn a_save_waits_for_a_file_held_for_a_moment_and_never_replaces_a_changed_one() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let d = temp_dir("held");
+        let p = d.join("a.txt");
+        fs::write(&p, "old").expect("write");
+        let hold = || OpenOptions::new().read(true).share_mode(3).open(&p).expect("held");
+        let count = || fs::read_dir(&d).expect("dir").count();
+        let provider = LocalFileProvider::new(&p);
+        let version = provider.load().expect("load").version;
+        let held = hold();
+        assert!(provider.save(b"new", version.as_ref()).is_err(), "held on to");
+        assert_eq!((fs::read_to_string(&p).expect("read").as_str(), count()), ("old", 1));
+        let (path, mut held) = (p.clone(), Some(held));
+        let mut asked = 0;
+        let changed = swap_in(&p, b"new", false, || {
+            asked += 1;
+            if asked == 2 {
+                drop(held.take());
+                fs::write(&path, "theirs").expect("write");
+            }
+            LocalFileProvider::still(&path, version.as_ref())
+        });
+        assert!(matches!(changed, Err(ProviderError::Conflict { .. })), "{changed:?}");
+        assert_eq!((fs::read_to_string(&p).expect("read").as_str(), count()), ("theirs", 1));
+        let held = hold();
+        let let_go = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(100));
+            drop(held);
+        });
+        provider.save(b"mine", None).expect("save");
+        let_go.join().expect("let go");
+        assert_eq!((fs::read_to_string(&p).expect("read").as_str(), count()), ("mine", 1));
+        let _ = fs::remove_dir_all(&d);
+    }
+
     #[test]
     fn interrupted_save_keeps_the_old_file() {
         let d = temp_dir("interrupted");
         let p = d.join("a.txt");
         fs::write(&p, "old").expect("write");
-        let e = atomic_write(&p, b"new contents", || Err(io::Error::other("power cut")));
+        let e = atomic_write(&p, b"new contents", || Err::<(), _>(io::Error::other("power cut")));
         assert!(e.is_err());
         assert_eq!(fs::read_to_string(&p).expect("read"), "old");
         let left: Vec<_> = fs::read_dir(&d).expect("dir").collect();
