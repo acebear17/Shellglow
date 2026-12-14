@@ -6007,3 +6007,66 @@ fn a_deleted_snippet_cannot_be_recreated_by_saving_an_open_form() {
     assert!(a.get_snippet_open());
     assert_eq!(a.get_snippet_form().script, "echo edited");
 }
+
+#[test]
+fn transfer_list_refresh_incremental_and_virtualised() {
+    use shellglow_core::transfer::queue::{ConflictPolicy, JobChanges, TransferRequest};
+
+    let w = world();
+    let ui = &w.ui;
+    ui.api().set_page("files".into());
+    ui.core.transfers.pause_all();
+    let fs = ui.core.local_files();
+    let mut ids = Vec::new();
+    for i in 0..200 {
+        ids.push(ui.core.transfers.add(TransferRequest {
+            from: fs.clone(),
+            from_path: format!("/tmp/src-{i}.bin"),
+            to: fs.clone(),
+            to_path: format!("/tmp/dst-{i}.bin"),
+            policy: ConflictPolicy::Skip,
+            preserve_dates: false,
+        }));
+    }
+    ui.refresh_jobs();
+    let rev_after_init = ui.jobs_rev.get();
+    assert_eq!(ui.api().get_jobs().row_count(), 200);
+    let newest = *ids.last().unwrap();
+    let oldest = *ids.first().unwrap();
+    assert_eq!(ui.api().get_jobs().row_data(0).unwrap().id, i32::try_from(newest).unwrap());
+    assert_eq!(ui.api().get_jobs().row_data(199).unwrap().id, i32::try_from(oldest).unwrap());
+
+    // No changes: changes_since returns an empty delta and refresh_jobs is a no-op.
+    match ui.core.transfers.changes_since(rev_after_init) {
+        JobChanges::Delta { rev, changed, removed } => {
+            assert_eq!(rev, rev_after_init);
+            assert!(changed.is_empty() && removed.is_empty());
+        }
+        JobChanges::Full { .. } => panic!("expected empty delta when nothing changed"),
+    }
+
+    // Mutating a single job yields a 1-job delta and updates only that row in place.
+    let _ = ui.core.transfers.cancel(oldest);
+    wait_until(|| {
+        ui.core
+            .transfers
+            .status(oldest)
+            .is_ok_and(|s| s.state == shellglow_core::transfer::queue::JobState::Cancelled)
+    });
+    match ui.core.transfers.changes_since(rev_after_init) {
+        JobChanges::Delta { changed, removed, .. } => {
+            assert_eq!(changed.len(), 1);
+            assert_eq!(changed[0].id, oldest);
+            assert!(removed.is_empty());
+        }
+        JobChanges::Full { .. } => panic!("expected 1-job delta"),
+    }
+    ui.refresh_jobs();
+    assert_eq!(ui.api().get_jobs().row_data(199).unwrap().state, 2);
+
+    // Clearing finished jobs removes only the cleared row.
+    ui.core.transfers.clear_finished();
+    ui.refresh_jobs();
+    assert_eq!(ui.api().get_jobs().row_count(), 199);
+    assert_eq!(ui.api().get_jobs().row_data(0).unwrap().id, i32::try_from(newest).unwrap());
+}

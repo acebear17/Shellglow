@@ -295,6 +295,10 @@ pub struct Core {
     branding: Mutex<BTreeMap<&'static str, String>>,
     /// The organisation's host directory, as last read well (ADR 0004 M4).
     managed: Mutex<Arc<crate::managed::Directory>>,
+    /// Bumped whenever `managed` is replaced.
+    managed_gen: AtomicU64,
+    /// Cached host/group inventory keyed by `(store_rev, managed_gen)`.
+    inventory: Mutex<Option<InventoryCache>>,
     /// The organisation's highlighting profiles (ADR 0054 §7), as last read well.
     highlighting: Mutex<Arc<Vec<profiles::Profile>>>,
     /// When the directory is next fetched; none until the first fetch is asked for.
@@ -435,6 +439,8 @@ impl Core {
                 web,
                 branding: Mutex::default(),
                 managed: Mutex::new(Arc::new(managed)),
+                managed_gen: AtomicU64::new(0),
+                inventory: Mutex::default(),
                 managed_due: Mutex::default(),
                 highlighting: Mutex::new(Arc::new(highlighting)),
                 knock: p.knock,
@@ -539,6 +545,9 @@ impl Core {
                     lock(&core.branding).remove(MANAGED_SOURCE);
                     let changed = **lock(&core.managed) != d;
                     *lock(&core.managed) = Arc::new(d);
+                    if changed {
+                        core.managed_gen.fetch_add(1, Ordering::AcqRel);
+                    }
                     if changed {
                         core.tell(Event::Saved);
                     }
@@ -1909,21 +1918,59 @@ fn expand_home(p: &str) -> PathBuf {
     }
 }
 
+/// Cached host and group inventory, invalidated whenever the store or managed directory changes.
+#[derive(Clone)]
+pub(crate) struct InventoryCache {
+    pub rev: (u64, i64, u64),
+    pub hosts: Arc<Vec<Host>>,
+    pub groups: Arc<Vec<Group>>,
+    pub has_shell: bool,
+    pub has_wsl: bool,
+    pub local_programs: Arc<std::collections::HashSet<String>>,
+}
+
 impl Core {
-    /// The person's hosts, then the organisation's (ADR 0004 M4).
-    pub fn hosts(&self) -> Vec<Host> {
-        let mut all: Vec<Host> = self.store.all().unwrap_or_default();
-        all.extend(self.managed().hosts.iter().cloned());
-        all
-    }
-    pub fn groups(&self) -> Vec<Group> {
-        let mut all: Vec<Group> = self.store.all().unwrap_or_default();
+    pub(crate) fn inventory_snapshot(&self) -> InventoryCache {
+        let (store_gen, data_ver) = self.store.items_revision();
+        let managed_gen = self.managed_gen.load(Ordering::Acquire);
+        let rev = (store_gen, data_ver, managed_gen);
+        if let Some(cached) = lock(&self.inventory).as_ref()
+            && cached.rev == rev
+        {
+            return cached.clone();
+        }
         let managed = self.managed();
+        let mut hosts: Vec<Host> = self.store.all().unwrap_or_default();
+        hosts.extend(managed.hosts.iter().cloned());
+        let mut groups: Vec<Group> = self.store.all().unwrap_or_default();
         // The organisation's group shows only when it lists something.
         if !managed.hosts.is_empty() || managed.groups.len() > 1 {
-            all.extend(managed.groups.iter().cloned());
+            groups.extend(managed.groups.iter().cloned());
         }
-        all
+        let has_shell = hosts.iter().any(|h| h.protocol == Protocol::Shell);
+        let has_wsl = hosts.iter().any(|h| h.protocol == Protocol::Wsl);
+        let local_programs = Arc::new(if has_shell {
+            crate::online::local_programs(&hosts)
+        } else {
+            std::collections::HashSet::new()
+        });
+        let snap = InventoryCache {
+            rev,
+            hosts: Arc::new(hosts),
+            groups: Arc::new(groups),
+            has_shell,
+            has_wsl,
+            local_programs,
+        };
+        *lock(&self.inventory) = Some(snap.clone());
+        snap
+    }
+    /// The person's hosts, then the organisation's (ADR 0004 M4).
+    pub fn hosts(&self) -> Vec<Host> {
+        self.inventory_snapshot().hosts.as_ref().clone()
+    }
+    pub fn groups(&self) -> Vec<Group> {
+        self.inventory_snapshot().groups.as_ref().clone()
     }
     pub fn host(&self, id: &str) -> Option<Host> {
         if crate::managed::is_managed(id) {

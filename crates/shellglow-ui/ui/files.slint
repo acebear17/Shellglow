@@ -183,6 +183,8 @@ component Bar inherits Rectangle {
 // The transfers and what can be done with each: on the Files page, and (`compact`) in the terminal's file pane.
 export component JobList inherits Flickable {
     in property <bool> compact;
+    property <length> row-h: Theme.h4;
+    property <length> ask-h: Theme.h4 + Theme.h1 + Theme.s1;
     // As tall as its transfers, for whoever shows it to limit.
     out property <length> full: jobs.preferred-height;
     content-height: jobs.preferred-height;
@@ -190,47 +192,56 @@ export component JobList inherits Flickable {
         width: root.width;
         height: self.preferred-height;
         alignment: start;
-        for j in Api.jobs : VerticalLayout {
-            padding-left: Theme.s3;
-            padding-right: Theme.s2;
-            padding-top: Theme.s1;
-            padding-bottom: Theme.s1;
-            spacing: Theme.s1;
-            HorizontalLayout {
-                spacing: Theme.s2;
-                VerticalLayout {
-                    horizontal-stretch: 1;
-                    alignment: center;
-                    spacing: Theme.s-hair;
-                    Label { text: j.title; font-size: root.compact ? Theme.t-small : Theme.t-body; }
-                    Label { text: j.detail; font-size: Theme.t-small; color: j.state == 2 ? Theme.bad : Theme.soft; wrap: j.state == 2 ? word-wrap : no-wrap; }
-                }
-                if !root.compact : VerticalLayout {
-                    alignment: center;
-                    width: parent.width * 0.3;
-                    Bar { part: j.part; state: j.state; }
-                }
-                VerticalLayout {
-                    alignment: center;
-                    HorizontalLayout {
-                        spacing: Theme.s1;
-                        alignment: end;
-                        if j.state == 0 : IconButton { icon: Icons.pause; tip: @tr("Pause"); clicked => { Api.job(j.id, "pause"); } }
-                        if j.state == 3 : IconButton { icon: Icons.play; tip: @tr("Go on"); clicked => { Api.job(j.id, "resume"); } }
-                        if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
-                        if j.state != 4 : IconButton { icon: Icons.close; tip: @tr("Stop or clear"); clicked => { Api.job(j.id, "cancel"); } }
+        for j[i] in Api.jobs : Rectangle {
+            height: j.state == 4 ? root.ask-h : root.row-h;
+            width: 100%;
+            property <bool> near:
+                self.y + self.height >= -root.content-y - root.row-h * 2
+                && self.y <= -root.content-y + max(root.height, 4 * root.row-h) + root.row-h * 2;
+            if near : VerticalLayout {
+                width: 100%;
+                height: 100%;
+                padding-left: Theme.s3;
+                padding-right: Theme.s2;
+                padding-top: Theme.s1;
+                padding-bottom: Theme.s1;
+                spacing: Theme.s1;
+                HorizontalLayout {
+                    spacing: Theme.s2;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: Theme.s-hair;
+                        Label { text: j.title; font-size: root.compact ? Theme.t-small : Theme.t-body; }
+                        Label { text: j.detail; font-size: Theme.t-small; color: j.state == 2 ? Theme.bad : Theme.soft; wrap: j.state == 2 ? word-wrap : no-wrap; }
+                    }
+                    if !root.compact : VerticalLayout {
+                        alignment: center;
+                        width: parent.width * 0.3;
+                        Bar { part: j.part; state: j.state; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: Theme.s1;
+                            alignment: end;
+                            if j.state == 0 : IconButton { icon: Icons.pause; tip: @tr("Pause"); clicked => { Api.job(j.id, "pause"); } }
+                            if j.state == 3 : IconButton { icon: Icons.play; tip: @tr("Go on"); clicked => { Api.job(j.id, "resume"); } }
+                            if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
+                            if j.state != 4 : IconButton { icon: Icons.close; tip: @tr("Stop or clear"); clicked => { Api.job(j.id, "cancel"); } }
+                        }
                     }
                 }
+                // A file in the way is asked about in words, on a line of their own.
+                if j.state == 4 : HorizontalLayout {
+                    spacing: Theme.s1;
+                    alignment: end;
+                    Button { height: Theme.h1; text: @tr("Replace"); clicked => { Api.job(j.id, "overwrite"); } }
+                    Button { height: Theme.h1; quiet: true; text: @tr("Skip"); clicked => { Api.job(j.id, "skip"); } }
+                    Button { height: Theme.h1; quiet: true; text: @tr("Replace all"); clicked => { Api.job(j.id, "overwrite-all"); } }
+                }
+                if root.compact : Bar { part: j.part; state: j.state; }
             }
-            // A file in the way is asked about in words, on a line of their own.
-            if j.state == 4 : HorizontalLayout {
-                spacing: Theme.s1;
-                alignment: end;
-                Button { height: Theme.h1; text: @tr("Replace"); clicked => { Api.job(j.id, "overwrite"); } }
-                Button { height: Theme.h1; quiet: true; text: @tr("Skip"); clicked => { Api.job(j.id, "skip"); } }
-                Button { height: Theme.h1; quiet: true; text: @tr("Replace all"); clicked => { Api.job(j.id, "overwrite-all"); } }
-            }
-            if root.compact : Bar { part: j.part; state: j.state; }
         }
     }
 }

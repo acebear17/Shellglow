@@ -181,6 +181,8 @@ pub struct Seen {
 pub struct Board {
     watches: HashMap<Id, Watch>,
     busy: HashSet<Id>,
+    /// Earliest `next` across all watched hosts when every target id is watched and none are due yet.
+    next_due: Option<Duration>,
 }
 
 impl Board {
@@ -191,12 +193,22 @@ impl Board {
     }
     /// Forget hosts that aren't checked any more. Whether anything was forgotten.
     pub fn keep(&mut self, ids: &HashSet<Id>) -> bool {
+        self.keep_if(|id| ids.contains(id))
+    }
+    /// Forget hosts for which `keep` returns false. Whether anything was forgotten.
+    pub fn keep_if(&mut self, keep: impl Fn(&str) -> bool) -> bool {
+        self.next_due = None;
         let before = self.watches.len();
-        self.watches.retain(|id, _| ids.contains(id));
+        self.watches.retain(|id, _| keep(id));
         before != self.watches.len()
+    }
+    /// Clear cached earliest-due time when the set of target ids changes.
+    pub fn invalidate_due(&mut self) {
+        self.next_due = None;
     }
     /// Forget everything. Whether there was anything.
     pub fn clear(&mut self) -> bool {
+        self.next_due = None;
         let had = !self.watches.is_empty();
         self.watches.clear();
         had
@@ -204,31 +216,59 @@ impl Board {
     /// Which of these hosts to check now: at most `most`, the longest overdue first, none already being
     /// checked. They are marked busy until [`Board::record`] or [`Board::drop_busy`].
     pub fn due(&mut self, ids: &[Id], now: Duration, most: usize) -> Vec<Id> {
-        let mut due: Vec<(Option<Duration>, &Id)> = ids
-            .iter()
-            .filter(|id| !self.busy.contains(*id))
-            .filter_map(|id| match self.watches.get(id) {
-                None => Some((None, id)),
-                Some(w) if w.next <= now => Some((Some(w.next), id)),
-                Some(_) => None,
-            })
-            .collect();
+        if self.busy.is_empty() && self.watches.len() == ids.len() && self.next_due.is_some_and(|at| now < at)
+        {
+            return Vec::new();
+        }
+        let mut due: Vec<(Option<Duration>, &Id)> = Vec::new();
+        let mut all_watched = true;
+        let mut min_next: Option<Duration> = None;
+        for id in ids {
+            if self.busy.contains(id) {
+                all_watched = false;
+                continue;
+            }
+            match self.watches.get(id) {
+                None => {
+                    all_watched = false;
+                    due.push((None, id));
+                }
+                Some(w) if w.next <= now => {
+                    due.push((Some(w.next), id));
+                }
+                Some(w) => {
+                    min_next = Some(min_next.map_or(w.next, |m| m.min(w.next)));
+                }
+            }
+        }
+        if due.is_empty() {
+            self.next_due = if all_watched && self.watches.len() == ids.len() { min_next } else { None };
+            return Vec::new();
+        }
+        self.next_due = None;
         // Never checked comes first, then the longest overdue.
+        if due.len() > most {
+            due.select_nth_unstable_by_key(most, |(at, _)| *at);
+            due.truncate(most);
+        }
         due.sort_by_key(|(at, _)| *at);
-        let out: Vec<Id> = due.into_iter().take(most).map(|(_, id)| id.clone()).collect();
+        let out: Vec<Id> = due.into_iter().map(|(_, id)| id.clone()).collect();
         self.busy.extend(out.iter().cloned());
         out
     }
     /// Mark one host as being checked, unless it is already. Whether it was free.
     pub fn take(&mut self, id: &str) -> bool {
+        self.next_due = None;
         self.busy.insert(id.to_string())
     }
     /// A check that won't finish (no room, no network task).
     pub fn drop_busy(&mut self, id: &str) {
+        self.next_due = None;
         self.busy.remove(id);
     }
     /// What a check found. Whether what is shown changed.
     pub fn record(&mut self, id: &str, found: Found, now: Duration, wall: i64) -> bool {
+        self.next_due = None;
         self.busy.remove(id);
         let before = self.seen(id);
         let w = self.watches.entry(id.to_string()).or_insert_with(|| Watch {
