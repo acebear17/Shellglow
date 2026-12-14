@@ -181,6 +181,9 @@ export component DeskPane inherits PaneFrame {
     property <bool> due: true;
     changed wanted => { self.due = true; }
     Timer { interval: 60ms; running: root.due && root.wanted && !root.let-go; triggered => { root.due = false; keys.focus(); } }
+    // Escape on a divider hands the keyboard back too.
+    property <int> handed-back: Api.back-to-pane;
+    changed handed-back => { self.due = true; }
     // The shortcut that gives the keyboard back was pressed for this pane.
     property <int> release: Api.desk-release;
     changed release => { if (root.data.active) { root.let-go = true; rest.focus(); } }

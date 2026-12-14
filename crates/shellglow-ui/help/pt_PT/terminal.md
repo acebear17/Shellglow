@@ -62,6 +62,14 @@ Um painel novo abre outra sessão no mesmo servidor, ou outra linha de comandos 
 
 Arraste o espaço entre dois painéis para mudar o tamanho deles. Clique num painel, ou use **Alt+Shift** com uma seta, para passar de um painel para outro. O painel em que está tem uma margem colorida.
 
+#### Redimensionar com o teclado
+
+**Ctrl+Alt+Shift** com uma seta (no Linux, **Ctrl+Shift** com uma seta) move um limite do painel em que está nessa direção, um passo de cada vez: o limite direito ou inferior quando há um painel para lá dele, senão o esquerdo ou superior. Nenhum painel fica pequeno demais para se usar, e o teclado continua onde estava. Com um só painel, essas teclas vão para o programa do terminal.
+
+**Aumentar o painel**, **Diminuir o painel** e **Igualar os painéis** estão no menu do botão direito e na paleta de comandos, que também tem as quatro direções. Nenhum dos três tem teclas até lhas atribuir em [Definições › Atalhos de teclado](#settings-keyboard-shortcuts).
+
+A linha entre dois painéis também se alcança com **Tab** a partir da barra de ferramentas: as setas movem-na, **Home** iguala os painéis e **Escape** volta ao painel. Os tamanhos são guardados com o separador, por isso um espaço de trabalho repõe-nos.
+
 #### Mover um painel
 
 Cada painel tem uma barra de título. Arraste-a:

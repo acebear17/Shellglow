@@ -9006,3 +9006,71 @@ msgid "Run on {n} host"
 msgid_plural "Run on {n} hosts"
 msgstr[0] "Executar em {n} servidor"
 msgstr[1] "Executar em {n} servidores"
+
+msgctxt "Words"
+msgid "Panes can be resized when all of them are shown."
+msgstr "Os painéis podem ser redimensionados quando estão todos à vista."
+
+msgctxt "KeyWords"
+msgid "Resize pane to the left"
+msgstr "Redimensionar o painel para a esquerda"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the left."
+msgstr "Move o limite do painel para a esquerda."
+
+msgctxt "KeyWords"
+msgid "Resize pane to the right"
+msgstr "Redimensionar o painel para a direita"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the right."
+msgstr "Move o limite do painel para a direita."
+
+msgctxt "KeyWords"
+msgid "Resize pane upwards"
+msgstr "Redimensionar o painel para cima"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge up."
+msgstr "Move o limite do painel para cima."
+
+msgctxt "KeyWords"
+msgid "Resize pane downwards"
+msgstr "Redimensionar o painel para baixo"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge down."
+msgstr "Move o limite do painel para baixo."
+
+msgctxt "KeyWords"
+msgid "Bigger pane"
+msgstr "Aumentar o painel"
+
+msgctxt "KeyWords"
+msgid "Gives the pane you are in more room."
+msgstr "Dá mais espaço ao painel onde está."
+
+msgctxt "KeyWords"
+msgid "Smaller pane"
+msgstr "Diminuir o painel"
+
+msgctxt "KeyWords"
+msgid "Gives the panes beside it more room."
+msgstr "Dá mais espaço aos painéis ao lado."
+
+msgctxt "KeyWords"
+msgid "Even out panes"
+msgstr "Igualar os painéis"
+
+msgctxt "KeyWords"
+msgid "Gives the panes equal room again."
+msgstr "Volta a dar o mesmo espaço a todos os painéis."
+
+msgctxt "TerminalPage"
+msgid "Divider between panes side by side"
+msgstr "Separador entre painéis lado a lado"
+
+msgctxt "TerminalPage"
+msgid "Divider between panes one above the other"
+msgstr "Separador entre painéis um por cima do outro"

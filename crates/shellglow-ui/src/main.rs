@@ -950,6 +950,8 @@ fn wire(a: Api<'_>, win: u32) {
         on_pick_pane => |ui, id| ui.pick_pane(&id);
         on_toggle_pane => |ui, id| ui.toggle_pane(&id);
         on_drag_divider => |ui, p, at| ui.drag_divider(&p, at);
+        on_nudge_divider => |ui, p, way| ui.nudge_divider(&p, way);
+        on_even_panes => |ui| { ui.even_panes(); };
         on_toggle_focus_mode => |ui| ui.toggle_focus_mode();
         on_toggle_broadcast => |ui| ui.toggle_broadcast();
         on_toggle_record => |ui| ui.toggle_record();

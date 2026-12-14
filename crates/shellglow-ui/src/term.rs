@@ -1151,6 +1151,11 @@ impl Ui {
         let st = self.state.borrow();
         st.tabs.get(st.at(self.win.get())).map(|t| t.active.clone())
     }
+    /// How many panes the tab in front has.
+    pub fn active_panes(&self) -> usize {
+        let st = self.state.borrow();
+        st.tabs.get(st.at(self.win.get())).map_or(0, |t| t.layout.panes().len())
+    }
     /// Lay the tab's panes out again.
     pub fn refresh_panes(&self) {
         // Full screen is for what asked for it: a terminal in front ends it.
@@ -1833,7 +1838,7 @@ impl Ui {
         }
     }
     pub fn drag_divider(&self, path: &str, at: f32) {
-        let p: Vec<u8> = path.bytes().map(|b| b.saturating_sub(b'0')).collect();
+        let p = divider_path(path);
         {
             let mut st = self.state.borrow_mut();
             let i = st.at(self.win.get());
@@ -1841,7 +1846,58 @@ impl Ui {
                 t.layout.set_ratio(&p, at);
             }
         }
-        // Move what is there, so the drag isn't interrupted.
+        self.place_panes();
+    }
+    /// Change the sizes of the tab's panes from the keys or a menu. False when the tab has one pane: the
+    /// keys are the program's then.
+    fn size_panes(&self, change: impl FnOnce(&mut Node, &str)) -> bool {
+        let whole = self.api().get_fullscreen();
+        let hidden = {
+            let mut st = self.state.borrow_mut();
+            let i = st.at(self.win.get());
+            let Some(t) = st.tabs.get_mut(i) else { return false };
+            if t.layout.panes().len() < 2 {
+                return false;
+            }
+            let hidden = t.focus_mode || whole;
+            if !hidden {
+                change(&mut t.layout, &t.active);
+            }
+            hidden
+        };
+        if hidden {
+            self.toast(&self.say("resize-hidden", "", ""), 0);
+        } else {
+            self.place_panes();
+        }
+        true
+    }
+    pub fn resize_pane(&self, to: Toward) -> bool {
+        self.size_panes(|layout, pane| {
+            layout.resize(pane, to, RESIZE_STEP);
+        })
+    }
+    /// Make the pane with the keyboard bigger (1) or smaller (-1).
+    pub fn grow_pane(&self, way: f32) -> bool {
+        self.size_panes(|layout, pane| {
+            layout.grow(pane, way * RESIZE_STEP);
+        })
+    }
+    pub fn even_panes(&self) -> bool {
+        self.size_panes(|layout, _| {
+            layout.even();
+        })
+    }
+    /// Move a divider that has the keyboard one step, to the right or down (1), or back (-1).
+    pub fn nudge_divider(&self, path: &str, way: f32) {
+        let path = divider_path(path);
+        self.size_panes(|layout, _| {
+            layout.nudge(&path, way * RESIZE_STEP);
+        });
+    }
+    /// Move what is there to where the layout now puts it. The panes aren't made again, so a drag goes on
+    /// and the keyboard stays where it was.
+    fn place_panes(&self) {
         let (list, dividers) = {
             let st = self.state.borrow();
             match st.tabs.get(st.at(self.win.get())) {
@@ -2199,8 +2255,18 @@ impl Ui {
                         ("save-text", "save", String::new()),
                     ];
                     let decided = self.highlight_decided();
+                    // The pane's size, when there are others to share the room with.
+                    let split = self.active_panes() > 1;
+                    let sizes = [
+                        ("panes.bigger", "plus", k("panes.bigger")),
+                        ("panes.smaller", "focus", k("panes.smaller")),
+                        ("panes.even", "grid", k("panes.even")),
+                    ];
                     let items: Vec<(&str, &str, &str, bool)> = hints
                         .iter()
+                        .take(6)
+                        .chain(sizes.iter().filter(|_| split))
+                        .chain(hints.iter().skip(6))
                         // Nothing to choose when the organisation chose.
                         .filter(|(id, ..)| !decided || *id != "highlighting")
                         .map(|(id, icon, keys)| (*id, *icon, keys.as_str(), false))
@@ -2309,6 +2375,11 @@ impl Ui {
     // ---- actions in a terminal ----
 
     pub fn term_action(self: &Rc<Self>, what: &str) {
+        // What is named as a shortcut's action is done as its keys would.
+        if what.starts_with("panes.") {
+            self.run_action(what);
+            return;
+        }
         let Some(id) = self.active() else { return };
         if let Some(c) = self.content(&id) {
             // What every pane can do, asked of what isn't a terminal.
@@ -2841,6 +2912,14 @@ impl Ui {
 }
 
 /// Whether a tab's layout holds a pane, without listing them all (asked on every frame drawn).
+/// How far one key press moves a divider, as a share of the tab.
+const RESIZE_STEP: f32 = 0.05;
+
+/// A divider's path as the window names it (`"01"`).
+fn divider_path(path: &str) -> Vec<u8> {
+    path.bytes().map(|b| b.saturating_sub(b'0')).collect()
+}
+
 fn holds(node: &shellglow_core::workspace::Node, id: &str) -> bool {
     use shellglow_core::workspace::Node;
     match node {

@@ -10984,3 +10984,88 @@ msgid "Run on {n} host"
 msgid_plural "Run on {n} hosts"
 msgstr[0] ""
 msgstr[1] ""
+
+#: ui\api.slint:1420
+msgctxt "Words"
+msgid "Panes can be resized when all of them are shown."
+msgstr ""
+
+#: ui\key-words.slint:68
+msgctxt "KeyWords"
+msgid "Resize pane to the left"
+msgstr ""
+
+#: ui\key-words.slint:69
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the left."
+msgstr ""
+
+#: ui\key-words.slint:70
+msgctxt "KeyWords"
+msgid "Resize pane to the right"
+msgstr ""
+
+#: ui\key-words.slint:71
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the right."
+msgstr ""
+
+#: ui\key-words.slint:72
+msgctxt "KeyWords"
+msgid "Resize pane upwards"
+msgstr ""
+
+#: ui\key-words.slint:73
+msgctxt "KeyWords"
+msgid "Moves the pane's edge up."
+msgstr ""
+
+#: ui\key-words.slint:74
+msgctxt "KeyWords"
+msgid "Resize pane downwards"
+msgstr ""
+
+#: ui\key-words.slint:75
+msgctxt "KeyWords"
+msgid "Moves the pane's edge down."
+msgstr ""
+
+#: ui\key-words.slint:76
+msgctxt "KeyWords"
+msgid "Bigger pane"
+msgstr ""
+
+#: ui\key-words.slint:77
+msgctxt "KeyWords"
+msgid "Gives the pane you are in more room."
+msgstr ""
+
+#: ui\key-words.slint:78
+msgctxt "KeyWords"
+msgid "Smaller pane"
+msgstr ""
+
+#: ui\key-words.slint:79
+msgctxt "KeyWords"
+msgid "Gives the panes beside it more room."
+msgstr ""
+
+#: ui\key-words.slint:80
+msgctxt "KeyWords"
+msgid "Even out panes"
+msgstr ""
+
+#: ui\key-words.slint:81
+msgctxt "KeyWords"
+msgid "Gives the panes equal room again."
+msgstr ""
+
+#: ui\terminal.slint:304
+msgctxt "TerminalPage"
+msgid "Divider between panes side by side"
+msgstr ""
+
+#: ui\terminal.slint:305
+msgctxt "TerminalPage"
+msgid "Divider between panes one above the other"
+msgstr ""

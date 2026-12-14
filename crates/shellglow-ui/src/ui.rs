@@ -13,6 +13,7 @@ use shellglow_core::model::{Host, Id, Protocol};
 use shellglow_core::secret::Secret;
 use shellglow_core::session::x11::NoUntrusted;
 use shellglow_core::session::{Answer, Question};
+use shellglow_core::shortcuts::ACTIONS;
 use shellglow_core::{Error, Result};
 use slint::{ComponentHandle, Global, Model, ModelRc, SharedString, VecModel};
 use std::cell::{Cell, RefCell};
@@ -2400,6 +2401,21 @@ impl Ui {
         ] {
             items.push((format!("do:{id}"), word(id), self.keys_of(action), icon, None));
         }
+        // The sizes of the panes in view, when there is more than one to share the room.
+        if self.api().get_page() == "terminal" && self.active_panes() > 1 {
+            for a in ACTIONS.iter().filter(|a| {
+                a.id.starts_with("panes.resize_")
+                    || matches!(a.id, "panes.bigger" | "panes.smaller" | "panes.even")
+            }) {
+                items.push((
+                    format!("do:{}", a.id),
+                    self.key_word(a.label),
+                    self.keys_of(a.id),
+                    "grid",
+                    None,
+                ));
+            }
+        }
         for page in
             ["hosts", "terminal", "files", "forwards", "snippets", "keys", "logs", "tools", "servers", "ai"]
         {
@@ -2508,6 +2524,9 @@ impl Ui {
             "tab-menu" => self.front_tab_menu(),
             "settings" => self.go("settings"),
             "lock" => self.lock_app(),
+            shortcut if shortcut.starts_with("panes.") => {
+                self.run_action(shortcut);
+            }
             _ => {}
         }
     }
@@ -2518,7 +2537,10 @@ impl Ui {
             .iter()
             .map(|(id, icon, hint, danger)| PlainRow {
                 id: (*id).into(),
-                title: self.say(id, "", "").into(),
+                // A shortcut's action is named as the Keyboard shortcuts page names it.
+                title: shellglow_core::shortcuts::action(id)
+                    .map_or_else(|| self.say(id, "", ""), |a| self.key_word(a.label))
+                    .into(),
                 detail: (*hint).into(),
                 on: *danger,
                 icon: (*icon).into(),

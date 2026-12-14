@@ -271,6 +271,11 @@ export global Api {
     callback pick-pane(string);
     callback toggle-pane(string);
     callback drag-divider(string, float);
+    // A divider that has the keyboard: one step right or down (1) or back (-1), or all panes even again.
+    callback nudge-divider(string, float);
+    callback even-panes();
+    // Counted up to hand the keyboard back to the pane in front.
+    in-out property <int> back-to-pane;
     callback toggle-focus-mode();
     callback toggle-broadcast();
     callback toggle-record();
@@ -1412,6 +1417,7 @@ export global Words {
         if (id == "run-done-failed") { return @tr("“{}” has finished. Hosts that failed: {}. Open Snippets to see them.", a, b); }
         if (id == "run-more") { return @tr("and {} more", a); }
         if (id == "no-group") { return @tr("No group"); }
+        if (id == "resize-hidden") { return @tr("Panes can be resized when all of them are shown."); }
         if (id == "edited") { return @tr("Sent your changes to {}", a); }
         if (id == "all-hosts") { return @tr("All hosts"); }
         if (id == "external") { return @tr("Opened {} outside Shellglow", a); }

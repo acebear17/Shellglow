@@ -8574,3 +8574,71 @@ msgid "Run on {n} host"
 msgid_plural "Run on {n} hosts"
 msgstr[0] "Exécuter sur {n} hôte"
 msgstr[1] "Exécuter sur {n} hôtes"
+
+msgctxt "Words"
+msgid "Panes can be resized when all of them are shown."
+msgstr "Les volets se redimensionnent quand ils sont tous affichés."
+
+msgctxt "KeyWords"
+msgid "Resize pane to the left"
+msgstr "Redimensionner le volet vers la gauche"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the left."
+msgstr "Déplace le bord du volet vers la gauche."
+
+msgctxt "KeyWords"
+msgid "Resize pane to the right"
+msgstr "Redimensionner le volet vers la droite"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the right."
+msgstr "Déplace le bord du volet vers la droite."
+
+msgctxt "KeyWords"
+msgid "Resize pane upwards"
+msgstr "Redimensionner le volet vers le haut"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge up."
+msgstr "Déplace le bord du volet vers le haut."
+
+msgctxt "KeyWords"
+msgid "Resize pane downwards"
+msgstr "Redimensionner le volet vers le bas"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge down."
+msgstr "Déplace le bord du volet vers le bas."
+
+msgctxt "KeyWords"
+msgid "Bigger pane"
+msgstr "Agrandir le volet"
+
+msgctxt "KeyWords"
+msgid "Gives the pane you are in more room."
+msgstr "Donne plus de place au volet actif."
+
+msgctxt "KeyWords"
+msgid "Smaller pane"
+msgstr "Réduire le volet"
+
+msgctxt "KeyWords"
+msgid "Gives the panes beside it more room."
+msgstr "Donne plus de place aux volets voisins."
+
+msgctxt "KeyWords"
+msgid "Even out panes"
+msgstr "Égaliser les volets"
+
+msgctxt "KeyWords"
+msgid "Gives the panes equal room again."
+msgstr "Redonne la même place aux volets."
+
+msgctxt "TerminalPage"
+msgid "Divider between panes side by side"
+msgstr "Séparateur entre des volets côte à côte"
+
+msgctxt "TerminalPage"
+msgid "Divider between panes one above the other"
+msgstr "Séparateur entre des volets superposés"
