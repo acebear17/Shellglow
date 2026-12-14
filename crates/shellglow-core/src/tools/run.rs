@@ -2,8 +2,8 @@
 //! Runs a tool by name and gives back text a person can read.
 
 use super::{
-    Cancel, Platform, SystemRunner, blocking, convert, details, dns, duplicates, editor, folderdiff, httping,
-    hwinfo, listports, netscan, ping, portscan, processes, scanprofile, subnet, textdiff, whois, wol,
+    Cancel, Platform, SystemRunner, blocking, convert, details, dns, duplicates, folderdiff, httping, hwinfo,
+    listports, netscan, ping, portscan, processes, scanprofile, search, subnet, textdiff, whois, wol,
 };
 use crate::fs::FileSystem;
 use crate::settings::Settings;
@@ -314,8 +314,8 @@ async fn run_now(
         }
         "search" => {
             let q =
-                editor::Query { pattern: b.into(), regex: false, case_sensitive: false, whole_word: false };
-            for m in editor::find_in_files(a.into(), q, Default::default(), cancel.clone()).await? {
+                search::Query { pattern: b.into(), regex: false, case_sensitive: false, whole_word: false };
+            for m in search::find_in_files(a.into(), q, Default::default(), cancel.clone()).await? {
                 let _ = writeln!(out, "{}:{}  {}", m.path.display(), m.line, m.text.trim());
             }
         }
