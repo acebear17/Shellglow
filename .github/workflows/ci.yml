@@ -235,7 +235,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq libfontconfig1-dev libxkbcommon-dev
+      - run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev
       - run: rustup component add llvm-tools
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with: { tool: cargo-llvm-cov@0.9.4, fallback: none }
@@ -283,7 +283,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # The translation tests themselves run with every other test; this compares the template with the window.
       - run: cargo install --locked slint-tr-extractor --version 1.19.1
-      - run: command -v msgcat || { sudo apt-get update -qq && sudo apt-get install -y -qq gettext; }
+      - run: command -v msgcat || bash scripts/ci-apt.sh gettext
       # Every entry whole, in both: its context, its words however they are wrapped (and their plural) and the note
       # for translators, but not where it was found, nor the header with its date. msgcat also refuses a template
       # gettext can't read.
@@ -308,7 +308,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - run: sudo apt-get update && sudo apt-get install -y libfontconfig1-dev libxkbcommon-dev
+      - run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev
       - name: start the OpenSSH server
         run: |
           mkdir -p "$RUNNER_TEMP/job"
