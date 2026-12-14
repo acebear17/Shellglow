@@ -91,6 +91,7 @@ pub(super) fn statuses(inner: &Inner) -> Vec<JobStatus> {
 
 fn tell(inner: &Inner, id: JobId) {
     if let Some(s) = status(inner, id) {
+        inner.note_changed(id);
         let _ = inner.events.send(TransferEvent::Changed(s));
     }
 }
@@ -160,6 +161,7 @@ pub(super) fn cancel(inner: &Inner, id: JobId) -> bool {
     };
     audit(inner, &r.saved.spec, &s, AuditAction::Cancelled);
     inner.over.send_modify(|n| *n = n.wrapping_add(1));
+    inner.note_removed(id);
     let _ = inner.events.send(TransferEvent::Changed(s));
     let _ = inner.events.send(TransferEvent::Removed(id));
     true

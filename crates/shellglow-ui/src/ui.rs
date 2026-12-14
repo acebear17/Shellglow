@@ -318,6 +318,12 @@ pub struct Ui {
     pub labels: RefCell<HashMap<String, String>>,
     /// The list of transfers is about to be drawn again.
     pub jobs_soon: Cell<bool>,
+    /// The shared transfer rows model across windows, updated in place.
+    pub job_rows: Rc<slint::VecModel<crate::JobRow>>,
+    /// Transfer job ids aligned with `job_rows` (newest first = descending).
+    pub job_ids: RefCell<Vec<shellglow_core::transfer::queue::JobId>>,
+    /// Last transfer queue revision reflected in `job_rows`.
+    pub jobs_rev: Cell<u64>,
     /// The panes are about to be made again at a new size of text.
     pub redress_soon: Cell<bool>,
     /// What was open when it was last kept for next time.
@@ -434,6 +440,9 @@ impl Ui {
             logo: RefCell::default(),
             labels: RefCell::default(),
             jobs_soon: Cell::new(false),
+            job_rows: Rc::new(slint::VecModel::default()),
+            job_ids: RefCell::default(),
+            jobs_rev: Cell::new(0),
             redress_soon: Cell::new(false),
             kept_open: RefCell::default(),
             tunnel_seen: Cell::new(None),
@@ -443,6 +452,7 @@ impl Ui {
             help: RefCell::default(),
         });
         ui.api().set_tabs(ModelRc::from(ui.tab_rows.clone()));
+        ui.api().set_jobs(ModelRc::from(ui.job_rows.clone()));
         // The kinds of content panes can show besides terminals.
         ui.register_desktops();
         let dock =

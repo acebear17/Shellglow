@@ -8,7 +8,8 @@ use shellglow_core::model::{Id, Protocol};
 use shellglow_core::monitor::human;
 use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
-    ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobState, TransferEvent, TransferRequest,
+    ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobChanges, JobState, JobStatus, TransferEvent,
+    TransferRequest,
 };
 use slint::Model;
 use std::rc::Rc;
@@ -918,12 +919,8 @@ impl Ui {
     // ---- transfers ----
 
     pub fn transfer_event(self: &Rc<Self>, e: &TransferEvent) {
-        // Progress comes many times a second: the list is drawn at most ten times a second, a change of state
-        // at once.
-        let settled = matches!(e, TransferEvent::Changed(s) if !s.state.is_moving());
-        if settled {
-            self.refresh_jobs();
-        } else if !self.jobs_soon.replace(true) {
+        // Coalesce both progress and settled state updates to at most ten refreshes a second.
+        if !self.jobs_soon.replace(true) {
             slint::Timer::single_shot(std::time::Duration::from_millis(100), || {
                 crate::ui::with_ui(|ui| {
                     ui.jobs_soon.set(false);
@@ -945,52 +942,67 @@ impl Ui {
         }
     }
     pub fn refresh_jobs(&self) {
-        let jobs = self.core.transfers.jobs();
-        self.state.borrow_mut().job_asks = jobs.iter().filter_map(|j| Some((j.id, j.question?))).collect();
-        let rows = jobs
-            .into_iter()
-            .rev()
-            .map(|j| {
-                let part = if j.total_bytes == 0 { 0.0 } else { j.bytes as f32 / j.total_bytes as f32 };
-                let state = match j.state {
-                    JobState::Queued
-                    | JobState::Preparing
-                    | JobState::Running
-                    | JobState::Verifying
-                    | JobState::Finalising
-                    | JobState::AwaitingPolicyApproval => 0,
-                    JobState::Completed | JobState::Skipped => 1,
-                    JobState::Failed | JobState::Cancelled => 2,
-                    JobState::Paused | JobState::Interrupted | JobState::AwaitingAuthentication => 3,
-                    JobState::AwaitingConflictResolution => 4,
-                };
-                let detail = match (&j.error, state) {
-                    (Some(e), 2 | 3) => e.clone(),
-                    (Some(e), 1) if j.state == JobState::Skipped => e.clone(),
-                    (Some(e), 0) if j.state == JobState::AwaitingPolicyApproval => e.clone(),
-                    (_, 0) => {
-                        let eta = j.eta.map(|e| format!("  ·  {} s", e.as_secs())).unwrap_or_default();
-                        format!(
-                            "{} / {}  ·  {}/s{eta}",
-                            human(j.bytes as f64),
-                            human(j.total_bytes as f64),
-                            human(j.speed as f64)
-                        )
-                    }
-                    _ => format!("{}  ·  {}/{}", human(j.total_bytes as f64), j.files_done, j.files_total),
-                };
-                let name = j.from.rsplit('/').next().unwrap_or("").to_string();
-                JobRow {
-                    id: crate::ui::small(j.id).unwrap_or(-1),
-                    title: format!("{name}  →  {}", j.to_label).into(),
-                    detail: detail.into(),
-                    part: if state == 1 { 1.0 } else { part },
-                    state,
+        match self.core.transfers.changes_since(self.jobs_rev.get()) {
+            JobChanges::Full { rev, jobs } => {
+                self.jobs_rev.set(rev);
+                self.state.borrow_mut().job_asks =
+                    jobs.iter().filter_map(|j| Some((j.id, j.question?))).collect();
+                let mut new_ids = Vec::with_capacity(jobs.len());
+                let mut rows = Vec::with_capacity(jobs.len());
+                for j in jobs.into_iter().rev() {
+                    new_ids.push(j.id);
+                    rows.push(format_job_row(&j));
                 }
-            })
-            .collect();
-        let rows: Vec<JobRow> = rows;
-        self.each_window(|a| a.set_jobs(model(rows.clone())));
+                let mut ids = self.job_ids.borrow_mut();
+                if *ids == new_ids {
+                    for (i, row) in rows.into_iter().enumerate() {
+                        if self.job_rows.row_data(i).is_some_and(|old| old != row) {
+                            self.job_rows.set_row_data(i, row);
+                        }
+                    }
+                } else {
+                    *ids = new_ids;
+                    self.job_rows.set_vec(rows);
+                }
+            }
+            JobChanges::Delta { rev, changed, removed } => {
+                self.jobs_rev.set(rev);
+                if changed.is_empty() && removed.is_empty() {
+                    return;
+                }
+                let mut st = self.state.borrow_mut();
+                let mut ids = self.job_ids.borrow_mut();
+                for id in removed {
+                    st.job_asks.remove(&id);
+                    if let Ok(idx) = ids.binary_search_by(|elem| id.cmp(elem)) {
+                        ids.remove(idx);
+                        self.job_rows.remove(idx);
+                    }
+                }
+                for j in changed {
+                    match j.question {
+                        Some(q) => {
+                            st.job_asks.insert(j.id, q);
+                        }
+                        None => {
+                            st.job_asks.remove(&j.id);
+                        }
+                    }
+                    let row = format_job_row(&j);
+                    match ids.binary_search_by(|elem| j.id.cmp(elem)) {
+                        Ok(idx) => {
+                            if self.job_rows.row_data(idx).is_some_and(|old| old != row) {
+                                self.job_rows.set_row_data(idx, row);
+                            }
+                        }
+                        Err(idx) => {
+                            ids.insert(idx, j.id);
+                            self.job_rows.insert(idx, row);
+                        }
+                    }
+                }
+            }
+        }
     }
     pub fn job(&self, id: i32, what: &str) {
         let q = &self.core.transfers;
@@ -1055,6 +1067,45 @@ pub fn clock(secs: i64) -> String {
         Err(_) => String::new(),
     }
 }
+fn format_job_row(j: &JobStatus) -> JobRow {
+    let part = if j.total_bytes == 0 { 0.0 } else { j.bytes as f32 / j.total_bytes as f32 };
+    let state = match j.state {
+        JobState::Queued
+        | JobState::Preparing
+        | JobState::Running
+        | JobState::Verifying
+        | JobState::Finalising
+        | JobState::AwaitingPolicyApproval => 0,
+        JobState::Completed | JobState::Skipped => 1,
+        JobState::Failed | JobState::Cancelled => 2,
+        JobState::Paused | JobState::Interrupted | JobState::AwaitingAuthentication => 3,
+        JobState::AwaitingConflictResolution => 4,
+    };
+    let detail = match (&j.error, state) {
+        (Some(e), 2 | 3) => e.clone(),
+        (Some(e), 1) if j.state == JobState::Skipped => e.clone(),
+        (Some(e), 0) if j.state == JobState::AwaitingPolicyApproval => e.clone(),
+        (_, 0) => {
+            let eta = j.eta.map(|e| format!("  ·  {} s", e.as_secs())).unwrap_or_default();
+            format!(
+                "{} / {}  ·  {}/s{eta}",
+                human(j.bytes as f64),
+                human(j.total_bytes as f64),
+                human(j.speed as f64)
+            )
+        }
+        _ => format!("{}  ·  {}/{}", human(j.total_bytes as f64), j.files_done, j.files_total),
+    };
+    let name = j.from.rsplit('/').next().unwrap_or("");
+    JobRow {
+        id: crate::ui::small(j.id).unwrap_or(-1),
+        title: format!("{name}  →  {}", j.to_label).into(),
+        detail: detail.into(),
+        part: if state == 1 { 1.0 } else { part },
+        state,
+    }
+}
+
 pub fn date(secs: i64) -> String {
     let off = offset();
     match time::OffsetDateTime::from_unix_timestamp(secs) {

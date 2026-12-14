@@ -607,8 +607,9 @@ pub fn raise(w: &slint::Window) {
     });
 }
 /// A window for one tab, with the same callbacks as the main one.
-pub fn new_window(_ui: &Ui, win: u32) -> Option<TabWindow> {
+pub fn new_window(ui: &Ui, win: u32) -> Option<TabWindow> {
     let w = TabWindow::new().ok()?;
+    w.global::<Api>().set_jobs(slint::ModelRc::from(ui.job_rows.clone()));
     wire(w.global::<Api>(), win);
     wire_keys(&w);
     w.window().on_close_requested(move || {

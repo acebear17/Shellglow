@@ -404,6 +404,42 @@ pub enum TransferEvent {
     Removed(JobId),
 }
 
+/// What changed in the queue since a caller's last revision.
+#[derive(Clone, Debug)]
+pub enum JobChanges {
+    /// Too many changes happened since `since` (or `since == 0`): replace from the full list.
+    Full { rev: u64, jobs: Vec<JobStatus> },
+    /// Only these jobs changed or were removed since `since`.
+    Delta { rev: u64, changed: Vec<JobStatus>, removed: Vec<JobId> },
+}
+
+const CHANGE_LOG_CAP: usize = 4096;
+
+#[derive(Clone, Copy, Debug)]
+enum ChangeKind {
+    Changed(JobId),
+    Removed(JobId),
+}
+
+#[derive(Default)]
+struct ChangeLog {
+    rev: u64,
+    floor: u64,
+    entries: std::collections::VecDeque<(u64, ChangeKind)>,
+}
+
+impl ChangeLog {
+    fn push(&mut self, kind: ChangeKind) {
+        self.rev = self.rev.wrapping_add(1).max(1);
+        if self.entries.len() >= CHANGE_LOG_CAP
+            && let Some((dropped, _)) = self.entries.pop_front()
+        {
+            self.floor = dropped;
+        }
+        self.entries.push_back((self.rev, kind));
+    }
+}
+
 /// What the audit is told about: never what a file holds, and never a secret.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AuditAction {
@@ -563,6 +599,8 @@ struct Inner {
     /// Rings each time a job is over.
     over: watch::Sender<u64>,
     events: broadcast::Sender<TransferEvent>,
+    /// Bounded change log for incremental UI refreshes.
+    changes: Mutex<ChangeLog>,
     /// The files being written now, by the place's identity and path.
     busy: Arc<Mutex<HashSet<(String, String)>>>,
     /// Where the lock files that keep other processes off those files are.
@@ -768,7 +806,16 @@ impl Inner {
                 return;
             }
         }
+        self.note_changed(job.id);
         let _ = self.events.send(TransferEvent::Changed(job.status()));
+    }
+
+    pub(super) fn note_changed(&self, id: JobId) {
+        lock(&self.changes).push(ChangeKind::Changed(id));
+    }
+
+    pub(super) fn note_removed(&self, id: JobId) {
+        lock(&self.changes).push(ChangeKind::Removed(id));
     }
 
     fn audit(&self, job: &Job, action: AuditAction, path: Option<&str>) {
@@ -928,6 +975,7 @@ impl TransferQueue {
                 all_paused: AtomicBool::new(false),
                 over: watch::channel(0).0,
                 events: broadcast::channel(1024).0,
+                changes: Mutex::default(),
                 busy: Arc::default(),
                 claims: OnceLock::new(),
                 store: OnceLock::new(),
@@ -1359,6 +1407,50 @@ impl TransferQueue {
         all.into_values().collect()
     }
 
+    /// What changed in the queue since `since` (0 for an initial full snapshot).
+    pub fn changes_since(&self, since: u64) -> JobChanges {
+        let (rev, delta) = {
+            let log = lock(&self.inner.changes);
+            if since == log.rev && since != 0 {
+                return JobChanges::Delta { rev: since, changed: Vec::new(), removed: Vec::new() };
+            }
+            if since == 0 || since < log.floor {
+                (log.rev, None)
+            } else {
+                let mut changed = std::collections::BTreeSet::new();
+                let mut removed = std::collections::BTreeSet::new();
+                for &(r, kind) in &log.entries {
+                    if r <= since {
+                        continue;
+                    }
+                    match kind {
+                        ChangeKind::Changed(id) => {
+                            removed.remove(&id);
+                            changed.insert(id);
+                        }
+                        ChangeKind::Removed(id) => {
+                            changed.remove(&id);
+                            removed.insert(id);
+                        }
+                    }
+                }
+                (log.rev, Some((changed, removed)))
+            }
+        };
+        let Some((changed_ids, removed_ids)) = delta else {
+            return JobChanges::Full { rev, jobs: self.jobs() };
+        };
+        let mut changed = Vec::with_capacity(changed_ids.len());
+        let mut removed: Vec<JobId> = removed_ids.into_iter().collect();
+        for id in changed_ids {
+            match self.status(id) {
+                Ok(s) => changed.push(s),
+                Err(_) => removed.push(id),
+            }
+        }
+        JobChanges::Delta { rev, changed, removed }
+    }
+
     /// The jobs a filter lets through, in queue order.
     pub fn jobs_matching(&self, filter: &JobFilter) -> Vec<JobStatus> {
         let mut found: Vec<JobStatus> = self.jobs().into_iter().filter(|s| filter.takes(s)).collect();
@@ -1434,6 +1526,7 @@ impl TransferQueue {
             gone
         };
         for job in gone {
+            self.inner.note_removed(job.id);
             let _ = self.inner.events.send(TransferEvent::Removed(job.id));
             let unfinished = work::unfinished(&job);
             if !unfinished.is_empty() {
