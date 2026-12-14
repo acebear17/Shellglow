@@ -1670,3 +1670,40 @@ impl EditorSession {
         }
     }
 }
+
+#[test]
+// Any unexpected provider or session failure is a test failure.
+#[allow(clippy::unwrap_used)]
+fn a_check_started_before_a_refused_save_cannot_replace_the_conflict() {
+    use shellglow_editor::provider::MemoryProvider;
+
+    let store = Arc::new(MemoryProvider::new("one.conf", "one"));
+    let doc = Document::open(store.clone(), &OpenOptions::default()).unwrap();
+    let mut session = EditorSession::new(doc, SessionOptions::default()).unwrap();
+    session.type_text("x");
+    store.replace_externally("two");
+
+    // Hold the answer until the save has finished. Neither the epoch nor the token changes on refusal.
+    let doc = session.document();
+    let check = Checked {
+        epoch: doc.epoch(),
+        token: doc.version_token().cloned(),
+        found: store.check_external_changes(doc.version_token()),
+    };
+    assert!(matches!(check.found, Ok(ExternalChange::Modified(_))));
+    session.save(false);
+    let start = Instant::now();
+    while session.busy() {
+        assert!(start.elapsed() < Duration::from_secs(20));
+        session.pump();
+        std::thread::yield_now();
+    }
+    assert_eq!(session.banner().unwrap().code, "conflict");
+    session.checked(check);
+    let banner = session.banner().unwrap();
+    assert_eq!(banner.code, "conflict");
+    assert_eq!(banner.actions, ["overwrite", "reload", "save-as"]);
+    assert!(session.document().is_dirty());
+    assert_eq!(session.document().text().to_string(), "xone");
+    assert_eq!(store.bytes(), b"two");
+}
