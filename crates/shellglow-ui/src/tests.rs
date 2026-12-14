@@ -6048,7 +6048,10 @@ fn transfer_list_refresh_incremental_and_virtualised() {
     // Mutating a single job yields a 1-job delta and updates only that row in place.
     let _ = ui.core.transfers.cancel(oldest);
     wait_until(|| {
-        ui.core.transfers.status(oldest).is_ok_and(|s| s.state == shellglow_core::transfer::queue::JobState::Cancelled)
+        ui.core
+            .transfers
+            .status(oldest)
+            .is_ok_and(|s| s.state == shellglow_core::transfer::queue::JobState::Cancelled)
     });
     match ui.core.transfers.changes_since(rev_after_init) {
         JobChanges::Delta { changed, removed, .. } => {

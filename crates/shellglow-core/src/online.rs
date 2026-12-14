@@ -216,9 +216,7 @@ impl Board {
     /// Which of these hosts to check now: at most `most`, the longest overdue first, none already being
     /// checked. They are marked busy until [`Board::record`] or [`Board::drop_busy`].
     pub fn due(&mut self, ids: &[Id], now: Duration, most: usize) -> Vec<Id> {
-        if self.busy.is_empty()
-            && self.watches.len() == ids.len()
-            && self.next_due.is_some_and(|at| now < at)
+        if self.busy.is_empty() && self.watches.len() == ids.len() && self.next_due.is_some_and(|at| now < at)
         {
             return Vec::new();
         }

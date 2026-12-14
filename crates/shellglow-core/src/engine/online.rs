@@ -212,12 +212,8 @@ impl Core {
             by_id.insert(h.id.clone(), idx);
             targets.push((h.id.clone(), address, port));
         }
-        let cached = CachedTargets {
-            key,
-            targets: Arc::new(targets),
-            ids: Arc::new(ids),
-            by_id: Arc::new(by_id),
-        };
+        let cached =
+            CachedTargets { key, targets: Arc::new(targets), ids: Arc::new(ids), by_id: Arc::new(by_id) };
         *lock(&self.checks.targets) = Some(cached.clone());
         (cached, true)
     }

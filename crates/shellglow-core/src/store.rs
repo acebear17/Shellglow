@@ -159,7 +159,8 @@ impl Store {
     /// `PRAGMA data_version` so writes from another connection also invalidate caches.
     pub fn items_revision(&self) -> (u64, i64) {
         let local = self.items_gen.load(std::sync::atomic::Ordering::Acquire);
-        let ext = self.with(|db| Ok(db.query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0))?)).unwrap_or(0);
+        let ext =
+            self.with(|db| Ok(db.query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0))?)).unwrap_or(0);
         (local, ext)
     }
     fn with<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
