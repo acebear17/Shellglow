@@ -435,13 +435,14 @@ fn a_conflict_stays_said_when_the_window_comes_back() {
     until(&mut s, "the conflict", |s| s.banner().is_some_and(|b| b.code == "conflict"));
     s.set_focused(false);
     s.set_focused(true);
-    // Time for what the stored file is found to be like to come in.
-    let from = Instant::now();
-    while from.elapsed() < Duration::from_millis(200) {
-        s.pump();
+    // A check in flight keeps the session awake. Consume its answer before requesting another one.
+    until(&mut s, "the focus check finishes", |s| {
         assert_eq!(s.banner().map(|b| b.code), Some("conflict"));
-        std::thread::sleep(Duration::from_millis(3));
-    }
+        s.next_wake().is_none()
+    });
+    assert!(s.banner().unwrap().actions.contains(&"overwrite"));
+    assert_eq!(text(&s), "xone\n");
+    assert_eq!(store.bytes(), b"two\n");
     // That it is gone by now is something else, and said.
     store.delete_externally();
     s.check_external();
