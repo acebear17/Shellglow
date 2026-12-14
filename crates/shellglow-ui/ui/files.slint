@@ -183,8 +183,8 @@ component Bar inherits Rectangle {
 // The transfers and what can be done with each: on the Files page, and (`compact`) in the terminal's file pane.
 export component JobList inherits Flickable {
     in property <bool> compact;
-    property <length> row-h: root.compact ? 60px * Theme.scale : 48px * Theme.scale;
-    property <length> ask-h: root.row-h + Theme.h1 + Theme.s1;
+    property <length> row-h: Theme.h4;
+    property <length> ask-h: Theme.h4 + Theme.h1 + Theme.s1;
     // As tall as its transfers, for whoever shows it to limit.
     out property <length> full: jobs.preferred-height;
     content-height: jobs.preferred-height;
