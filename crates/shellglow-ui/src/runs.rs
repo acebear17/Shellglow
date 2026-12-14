@@ -408,7 +408,11 @@ impl Ui {
                     title: r.label.as_str().into(),
                     stage: number(r.stage),
                     state: self.state_words(&words, r).into(),
-                    preview: r.preview.as_str().into(),
+                    // What it printed last, or else why it failed.
+                    preview: match &r.problem {
+                        Some(e) if r.preview.is_empty() => self.explain(e).into(),
+                        _ => r.preview.as_str().into(),
+                    },
                 });
             }
         });

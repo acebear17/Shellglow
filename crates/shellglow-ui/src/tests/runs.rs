@@ -6,8 +6,8 @@ use super::{World, labelled, press, world};
 use crate::ui::Ui;
 use shellglow_core::engine::batch::Batch;
 use shellglow_core::model::{Group, Host, Id, Options, Snippet};
-use slint::Model;
 use slint::platform::Key;
+use slint::{ComponentHandle, Model};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -218,6 +218,29 @@ fn a_run_is_looked_over_first_and_keeps_the_hosts_it_showed() {
     let batch = finish(&w);
     assert_eq!(batch.counts().total, 3);
     assert!(!a.get_run_review_open() && a.get_run_shown() && a.get_run_has());
+}
+
+#[test]
+fn the_review_keeps_its_title_and_its_buttons_in_a_short_window() {
+    let w = world();
+    let ui = &w.ui;
+    ui.app.window().set_size(slint::PhysicalSize::new(900, 500));
+    let names: Vec<String> = (1..=40).map(|i| format!("web-{i}")).collect();
+    let names: Vec<&str> = names.iter().map(String::as_str).collect();
+    let snippet = page(&w, &names, "rm -rf /srv/old\ndf -h\nuptime");
+    let _in = w._rt.enter();
+    ui.targets_toggle_shown();
+    ui.snippet_run(&snippet);
+    settle();
+
+    // The card and its title are both called by the title; the card is the taller one.
+    let mut titled = labelled(ui, "Run “Restart” on 40 hosts?");
+    titled.sort_by(|a, b| b.size().height.total_cmp(&a.size().height));
+    let (card, title) = (&titled[0], &titled[titled.len() - 1]);
+    let run = &labelled(ui, "Run on 40 hosts")[0];
+    let bottom = card.absolute_position().y + card.size().height;
+    assert!(title.absolute_position().y >= card.absolute_position().y, "the title scrolled away");
+    assert!(run.absolute_position().y + run.size().height <= bottom, "Run is out of sight");
 }
 
 #[test]

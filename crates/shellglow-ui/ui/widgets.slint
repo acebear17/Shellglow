@@ -1019,6 +1019,8 @@ export component Dialog inherits Rectangle {
     in property <bool> keep;
     // Something is open over it; once that closes, the keyboard comes back here.
     in property <bool> under;
+    // In a short window, what can give up height (a list, a box that scrolls) does so before the card scrolls.
+    in property <bool> fits;
     // Room kept round the card, so the window behind still shows.
     out property <length> margin: 40px;
     callback dismissed();
@@ -1037,13 +1039,13 @@ export component Dialog inherits Rectangle {
     // What took the keyboard is brought into view when the card scrolls (Tab past what shows).
     property <int> seen: Keys.turn;
     changed seen => {
-        if (flick.height < body.preferred-height
+        if (flick.height < body.height
             && Keys.at >= flick.absolute-position.y + flick.viewport-y - 1px
-            && Keys.at < flick.absolute-position.y + flick.viewport-y + body.preferred-height) {
+            && Keys.at < flick.absolute-position.y + flick.viewport-y + body.height) {
             if (Keys.at < flick.absolute-position.y) {
                 flick.viewport-y = min(0px, flick.viewport-y + flick.absolute-position.y - Keys.at + Theme.s2);
             } else if (Keys.at + Keys.tall > flick.absolute-position.y + flick.height) {
-                flick.viewport-y = max(flick.height - body.preferred-height, flick.viewport-y - (Keys.at + Keys.tall - flick.absolute-position.y - flick.height) - Theme.s2);
+                flick.viewport-y = max(flick.height - body.height, flick.viewport-y - (Keys.at + Keys.tall - flick.absolute-position.y - flick.height) - Theme.s2);
             }
         }
     }
@@ -1066,7 +1068,7 @@ export component Dialog inherits Rectangle {
             accessible-role: groupbox;
             accessible-label: root.title;
             width: min(root.card-width, root.width - root.margin);
-            height: min(body.preferred-height, root.height - root.margin);
+            height: min(body.height, root.height - root.margin);
             border-radius: Theme.r3;
             background: Theme.panel;
             border-width: Theme.edge;
@@ -1090,10 +1092,11 @@ export component Dialog inherits Rectangle {
             // Taller than the window, it scrolls instead of losing its buttons.
             flick := Flickable {
                 content-width: self.width;
-                content-height: body.preferred-height;
+                content-height: body.height;
                 body := VerticalLayout {
                     width: parent.width;
-                    height: self.preferred-height;
+                    height: root.fits ? max(self.min-height, min(self.preferred-height, root.height - root.margin))
+                        : self.preferred-height;
                     padding: Theme.s5;
                     spacing: Theme.s3;
                     if root.title != "" : Label { text: root.title; font-size: Theme.t-strong + 2px; font-weight: 650; wrap: word-wrap; }

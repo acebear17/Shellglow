@@ -287,10 +287,11 @@ export component RunView inherits Rectangle {
             }
             if Api.run.over && Api.run.failed > 0 : Button { icon: Icons.refresh; text: @tr("Retry failed"); clicked => { Api.run-retry(false); } }
         }
-        HorizontalLayout {
+        // Only when it has its button: an empty row would take the room the hosts need.
+        if Api.run.over : HorizontalLayout {
             spacing: Theme.s2;
             alignment: start;
-            if Api.run.over : Button { quiet: true; icon: Icons.copy; text: @tr("Copy results"); clicked => { Api.run-copy(); } }
+            Button { quiet: true; icon: Icons.copy; text: @tr("Copy results"); clicked => { Api.run-copy(); } }
         }
         if Api.run.failed > 0 || Api.run-failed-only : Toggle {
             text: @tr("Only what failed");
@@ -343,7 +344,7 @@ export component RunView inherits Rectangle {
                                     Label { horizontal-stretch: 1; text: r.title; accessible-role: none; }
                                     Label { text: r.state; font-size: Theme.t-small; color: r.stage == 4 ? Theme.good : r.stage == 5 ? Theme.bad : r.stage == 6 || r.stage == 7 ? Theme.warn : Theme.soft; accessible-role: none; }
                                 }
-                                Label { text: r.preview; font-family: Theme.mono; font-size: Theme.t-small; color: Theme.soft; accessible-role: none; }
+                                if r.preview != "" : Label { text: r.preview; font-family: Theme.mono; font-size: Theme.t-small; color: Theme.soft; accessible-role: none; }
                             }
                         }
                     }
@@ -378,6 +379,7 @@ export component RunReview inherits Dialog {
     card-width: 620px * Theme.scale;
     title: @tr("Run “{}” on {n} host?" | "Run “{}” on {n} hosts?" % Api.run-review.hosts, Api.run-review.snippet);
     keep: true;
+    fits: true;
     under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
     dismissed => { Api.run-review-open = false; }
     if Api.run-review.destructive : HorizontalLayout {
@@ -392,7 +394,10 @@ export component RunReview inherits Dialog {
     }
     if Api.run-review.groups != "" : Label { text: @tr("Groups: {}", Api.run-review.groups); wrap: word-wrap; }
     if Api.run-review.hosts > 0 : Rectangle {
-        height: min(Api.review-hosts.length * root.line, 5 * root.line) + 2 * Theme.s-hair;
+        // Five hosts where there is room, down to one and a half (which shows there are more).
+        min-height: min(Api.review-hosts.length * root.line, 1.5 * root.line) + 2 * Theme.s-hair;
+        preferred-height: min(Api.review-hosts.length * root.line, 5 * root.line) + 2 * Theme.s-hair;
+        max-height: self.preferred-height;
         border-radius: Theme.r1;
         background: Theme.ground;
         border-width: hosts.has-focus ? Theme.edge-strong : Theme.edge;
@@ -441,7 +446,9 @@ export component RunReview inherits Dialog {
     if Api.run-review.excluded != "" : Label { text: @tr("Not included:") + "\n" + Api.run-review.excluded; color: Theme.warn; wrap: word-wrap; }
     Label { text: @tr("Script"); font-size: Theme.t-small; color: Theme.soft; }
     preview := Scroller {
-        height: min(preview.wanted, 120px * Theme.scale);
+        min-height: min(preview.wanted, 52px * Theme.scale);
+        preferred-height: min(preview.wanted, 120px * Theme.scale);
+        max-height: self.preferred-height;
         name: @tr("Script");
         text: Api.run-review.script;
     }
