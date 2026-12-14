@@ -419,6 +419,21 @@ async fn folders_not_gone_into_are_not_offered_as_files() {
 }
 
 #[tokio::test]
+async fn a_one_sided_folder_not_looked_into_is_never_copied_whole() {
+    let (l, r) = places();
+    folders(&l, &r).await;
+    l.put("/l/only/secret", b"1", 1);
+    l.refuse_list("/l/only");
+    let opts = CompareOptions { look_into_one_sided: false, ..CompareOptions::default() };
+    let (found, summary) = run(&l, &r, &opts).await;
+    let only = status_of(&found, "only");
+    assert_eq!((only.status, only.contents, only.split), (Status::LeftOnly, None, true));
+    assert_eq!((found.len(), summary.entries), (1, 1));
+    let p = plan(&found, &PlanRules::default());
+    assert!(p.operations.iter().all(|o| o.action == Action::MakeFolderRight), "{:?}", p.operations);
+}
+
+#[tokio::test]
 async fn each_side_keeps_its_own_spelling() {
     let (l, r) = places();
     l.put("/l/Docs/Read.me", b"newer!", 500);

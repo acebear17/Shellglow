@@ -81,6 +81,9 @@ pub struct CompareOptions {
     pub case: CaseMode,
     /// Report folders on one side that hold nothing; otherwise they are left out.
     pub empty_folders: bool,
+    /// List what a folder on one side only holds, to say whether it may be copied whole. Without it, such a folder
+    /// is one result that always counts as [`ComparedEntry::split`], and [`Self::empty_folders`] isn't looked at.
+    pub look_into_one_sided: bool,
     /// The most entries both sides may hold together.
     pub max_entries: usize,
     /// How deep folders are gone into.
@@ -98,6 +101,7 @@ impl Default for CompareOptions {
             symlinks: SymlinkPolicy::default(),
             case: CaseMode::default(),
             empty_folders: true,
+            look_into_one_sided: true,
             max_entries: 1_000_000,
             max_depth: 128,
         }
@@ -220,7 +224,8 @@ pub async fn compare_tree(
     sink: &mut (dyn FnMut(ComparedEntry) + Send),
 ) -> Result<Summary> {
     for (fs, path) in [(left, left_path), (right, right_path)] {
-        if fs.stat(path).await?.kind != EntryKind::Folder {
+        // A place that can't see through a link, as some FTP servers, says so when the folder is listed.
+        if fs.stat(path).await?.kind == EntryKind::File {
             return Err(Error::Invalid(format!("{path} is not a folder")));
         }
     }
@@ -490,6 +495,9 @@ impl Walker<'_> {
             let (l, r) = if left { (Some(e), None) } else { (None, Some(e)) };
             entry(at, status, l, r)
         };
+        if !self.opts.look_into_one_sided {
+            return Ok(vec![ComparedEntry { split: true, ..one(top, e) }]);
+        }
         let (mut files, mut folders) = (Vec::new(), Vec::new());
         let mut split = false;
         let mut todo = vec![(top.clone(), e, depth + 1)];

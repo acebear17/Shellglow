@@ -10,7 +10,6 @@
 
 mod across;
 pub(crate) use across::{open as open_lock, prepared as prepared_for_locks};
-pub(crate) mod compare;
 mod edit;
 #[cfg(test)]
 mod engine_tests;
@@ -23,7 +22,6 @@ pub mod slots;
 mod tests;
 mod work;
 
-pub use compare::{Change, Difference, compare_folders};
 pub use edit::{EditEvent, EditSession, clear_left_edits};
 pub use limit::{Bandwidth, Direction};
 pub use persist::{EndpointRef, EndpointResolver, HistoryEntry, QueueStore};
