@@ -43,6 +43,8 @@ pub struct Store {
     db: Arc<Mutex<Connection>>,
     undo: Arc<Mutex<Vec<Undo>>>,
     undos: Arc<std::sync::atomic::AtomicU64>,
+    /// Bumped on every committed write to the `item` table through this handle.
+    items_gen: Arc<std::sync::atomic::AtomicU64>,
 }
 
 const SCHEMA: &str = "
@@ -146,7 +148,19 @@ impl Store {
         }
         db.execute_batch(SCHEMA)?;
         db.pragma_update(None, "user_version", VERSION)?;
-        Ok(Self { db: Arc::new(Mutex::new(db)), undo: Arc::default(), undos: Arc::default() })
+        Ok(Self {
+            db: Arc::new(Mutex::new(db)),
+            undo: Arc::default(),
+            undos: Arc::default(),
+            items_gen: Arc::default(),
+        })
+    }
+    /// Monotonic revision of the `item` table: combines this handle's write counter with SQLite's
+    /// `PRAGMA data_version` so writes from another connection also invalidate caches.
+    pub fn items_revision(&self) -> (u64, i64) {
+        let local = self.items_gen.load(std::sync::atomic::Ordering::Acquire);
+        let ext = self.with(|db| Ok(db.query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0))?)).unwrap_or(0);
+        (local, ext)
     }
     fn with<T>(&self, f: impl FnOnce(&Connection) -> Result<T>) -> Result<T> {
         // A step that failed halfway was rolled back by SQLite: the file is as it was before it.
@@ -222,6 +236,7 @@ impl Store {
             let r = f(&mut b)?;
             let rows = b.rows;
             tx.commit()?;
+            self.items_gen.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
             Ok((r, self.keep_undo(label, rows)))
         })
     }
@@ -236,6 +251,9 @@ impl Store {
                 tx.execute("DELETE FROM item WHERE kind = ?1 AND id = ?2", params![T::KIND, id])?;
             }
             tx.commit()?;
+            if !rows.is_empty() {
+                self.items_gen.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+            }
             Ok(self.keep_undo(label, rows))
         })
     }
@@ -278,6 +296,7 @@ impl Store {
             let mut u = self.undo.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
             let Some(at) = u.iter().position(|x| x.n == n) else { return Ok(None) };
             tx.commit()?;
+            self.items_gen.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
             u.remove(at);
             Ok(Some(label))
         })

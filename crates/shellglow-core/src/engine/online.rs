@@ -6,7 +6,7 @@ use super::{Core, Event};
 use crate::live::{State, lock};
 use crate::model::Id;
 use crate::online::{AT_ONCE, BATCH, Found, Seen};
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 /// The setting (and policy key) that turns checking on.
@@ -14,15 +14,29 @@ pub const CHECK: &str = "hosts.check_reachability";
 /// The setting the Hosts page's "Hide offline" keeps.
 pub const HIDE_OFFLINE: &str = "hosts.hide_offline";
 
+/// Cached reachability targets derived from the host inventory and policy.
+#[derive(Clone)]
+pub(crate) struct CachedTargets {
+    key: (u64, i64, u64, u32),
+    targets: Arc<Vec<(Id, String, u16)>>,
+    ids: Arc<Vec<Id>>,
+    by_id: Arc<HashMap<Id, usize>>,
+}
+
 /// What checking needs: its own room, so it never takes much.
 pub(crate) struct Checks {
     pub board: std::sync::Mutex<crate::online::Board>,
     pub slots: Arc<tokio::sync::Semaphore>,
+    pub targets: std::sync::Mutex<Option<CachedTargets>>,
 }
 
 impl Default for Checks {
     fn default() -> Self {
-        Self { board: Default::default(), slots: Arc::new(tokio::sync::Semaphore::new(AT_ONCE)) }
+        Self {
+            board: Default::default(),
+            slots: Arc::new(tokio::sync::Semaphore::new(AT_ONCE)),
+            targets: Default::default(),
+        }
     }
 }
 
@@ -108,12 +122,13 @@ impl Core {
         if self.secrets.is_locked() || lock(&self.local_found).looking {
             return;
         }
-        let hosts = self.hosts();
-        let open = |p: Protocol| matches!(p, Protocol::Shell | Protocol::Wsl) && self.allowed(p).is_ok();
-        if !hosts.iter().any(|h| open(h.protocol)) {
+        let snap = self.inventory_snapshot();
+        let has_open_local = (snap.has_shell && self.allowed(Protocol::Shell).is_ok())
+            || (snap.has_wsl && self.allowed(Protocol::Wsl).is_ok());
+        if !has_open_local {
             return;
         }
-        let wanted = crate::online::local_programs(&hosts);
+        let wanted = snap.local_programs;
         {
             let mut seen = lock(&self.local_found);
             let fresh = seen.at.is_some_and(|at| at.elapsed() < std::time::Duration::from_secs(60));
@@ -126,6 +141,7 @@ impl Core {
             lock(&self.local_found).looking = false;
             return;
         };
+        let wanted = (*wanted).clone();
         self.runtime.spawn(async move {
             let look = move || {
                 use crate::session::local;
@@ -159,17 +175,51 @@ impl Core {
             }
         });
     }
-    /// Every saved host that is checked, with where.
-    fn check_targets(&self) -> Vec<(Id, String, u16)> {
-        let groups = self.groups();
-        self.hosts()
-            .into_iter()
-            .filter(|h| !crate::import::is_hidden(h) && self.allowed(h.protocol).is_ok())
-            .filter_map(|h| {
-                let (address, port) = crate::online::target(&h, &crate::hosts::effective(&h, &groups))?;
-                Some((h.id, address, port))
-            })
-            .collect()
+    /// Bitmask of TCP-checked protocols currently permitted by policy.
+    fn checked_protocols_mask(&self) -> u32 {
+        use crate::model::Protocol as P;
+        const CHECKED: [P; 8] = [P::Ssh, P::Mosh, P::Telnet, P::Rlogin, P::Sftp, P::Ftp, P::Vnc, P::Rdp];
+        let mut mask = 0u32;
+        for (bit, p) in CHECKED.into_iter().enumerate() {
+            if self.allowed(p).is_ok() {
+                mask |= 1u32 << bit;
+            }
+        }
+        mask
+    }
+    /// Cached reachability targets; rebuilt only when the inventory or protocol policy changes.
+    fn cached_targets(&self) -> (CachedTargets, bool) {
+        let snap = self.inventory_snapshot();
+        let key = (snap.rev.0, snap.rev.1, snap.rev.2, self.checked_protocols_mask());
+        if let Some(cached) = lock(&self.checks.targets).as_ref()
+            && cached.key == key
+        {
+            return (cached.clone(), false);
+        }
+        let tree = crate::hosts::GroupTree::new(snap.groups.as_ref().clone());
+        let mut targets = Vec::new();
+        let mut ids = Vec::new();
+        let mut by_id = HashMap::new();
+        for h in snap.hosts.iter() {
+            if crate::import::is_hidden(h) || self.allowed(h.protocol).is_err() {
+                continue;
+            }
+            let Some((address, port)) = crate::online::target(h, &crate::hosts::effective(h, &tree)) else {
+                continue;
+            };
+            let idx = targets.len();
+            ids.push(h.id.clone());
+            by_id.insert(h.id.clone(), idx);
+            targets.push((h.id.clone(), address, port));
+        }
+        let cached = CachedTargets {
+            key,
+            targets: Arc::new(targets),
+            ids: Arc::new(ids),
+            by_id: Arc::new(by_id),
+        };
+        *lock(&self.checks.targets) = Some(cached.clone());
+        (cached, true)
     }
     /// Start the checks that are due. Called by `tick`; returns at once, the checks run on the runtime.
     /// Nothing is checked while Shellglow is locked, or when checking is off.
@@ -185,18 +235,26 @@ impl Core {
         if self.secrets.is_locked() {
             return;
         }
-        let targets = self.check_targets();
-        let ids: Vec<Id> = targets.iter().map(|(id, _, _)| id.clone()).collect();
+        let (cached, changed) = self.cached_targets();
         let (forgot, due) = {
             let mut board = lock(&self.checks.board);
-            let forgot = board.keep(&ids.iter().cloned().collect::<HashSet<_>>());
-            (forgot, board.due(&ids, self.clock.monotonic(), BATCH))
+            let forgot = if changed {
+                board.invalidate_due();
+                board.keep_if(|id| cached.by_id.contains_key(id))
+            } else {
+                false
+            };
+            (forgot, board.due(&cached.ids, self.clock.monotonic(), BATCH))
         };
         if forgot {
             self.tell(Event::Reach);
         }
-        for (id, address, port) in targets.into_iter().filter(|(id, _, _)| due.contains(id)) {
-            self.check_one(id, address, port);
+        for id in due {
+            if let Some(&idx) = cached.by_id.get(&id)
+                && let Some((id, address, port)) = cached.targets.get(idx)
+            {
+                self.check_one(id.clone(), address.clone(), *port);
+            }
         }
     }
     /// Check one host now, unless it is being checked already.
@@ -204,12 +262,16 @@ impl Core {
         if !self.checks_on() || self.secrets.is_locked() {
             return;
         }
-        let Some((id, address, port)) = self.check_targets().into_iter().find(|(h, _, _)| h == id) else {
+        let (cached, _) = self.cached_targets();
+        let Some(&idx) = cached.by_id.get(id) else {
             return;
         };
-        let free = lock(&self.checks.board).take(&id);
+        let Some((id, address, port)) = cached.targets.get(idx) else {
+            return;
+        };
+        let free = lock(&self.checks.board).take(id);
         if free {
-            self.check_one(id, address, port);
+            self.check_one(id.clone(), address.clone(), *port);
         }
     }
     /// One check, marked busy already, waiting for room among the others.
@@ -250,12 +312,95 @@ impl Core {
         }
         match state {
             State::Ready => {
-                if self.check_targets().iter().any(|(h, _, _)| h == host) {
+                if self.cached_targets().0.by_id.contains_key(host) {
                     self.found(host, Found::Answered);
                 }
             }
             State::Ended(_) | State::Retrying(_) => self.check_host_now(host),
             State::Connecting(_) => {}
         }
+    }
+}
+
+#[cfg(test)]
+#[allow(clippy::unwrap_used, clippy::expect_used, clippy::panic)]
+mod tests {
+    use super::*;
+    use crate::engine::Parts;
+    use crate::model::{Host, Protocol};
+    use crate::online::Knock;
+    use crate::secrets::{MemoryKeychain, VaultPlace};
+    use crate::store::Store;
+
+    struct AlwaysAnswers;
+    impl Knock for AlwaysAnswers {
+        fn knock<'a>(&'a self, _host: &'a str, _port: u16) -> crate::fs::BoxFuture<'a, Found> {
+            Box::pin(async { Found::Answered })
+        }
+    }
+
+    #[test]
+    fn inventory_and_targets_cache_reuse_and_invalidate_on_all_mutations() {
+        let dir = std::env::temp_dir().join(format!("sg-inv-cache-{}", crate::model::new_id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let rt = tokio::runtime::Runtime::new().unwrap();
+        let mut parts = Parts::system(&dir, Arc::new(|_| {}), rt.handle().clone()).unwrap();
+        parts.keychain = Arc::new(MemoryKeychain::default());
+        parts.vault = VaultPlace::pretend(dir.join("vault"));
+        parts.web = None;
+        parts.passbolt = None;
+        parts.keepassxc = None;
+        parts.knock = Some(Arc::new(AlwaysAnswers));
+        let core = Core::new(parts).unwrap();
+
+        let h1 = Host {
+            id: "h1".into(),
+            label: "web-1".into(),
+            address: "10.0.0.1".into(),
+            protocol: Protocol::Ssh,
+            ..Default::default()
+        };
+        core.store.put(&h1).unwrap();
+
+        // First tick populates both caches; second tick reuses the exact same Arcs.
+        core.tick();
+        let snap1 = core.inventory_snapshot();
+        let (targets1, changed1) = core.cached_targets();
+        assert!(!changed1);
+        core.tick();
+        let snap2 = core.inventory_snapshot();
+        let (targets2, changed2) = core.cached_targets();
+        assert!(!changed2);
+        assert!(Arc::ptr_eq(&snap1.hosts, &snap2.hosts));
+        assert!(Arc::ptr_eq(&snap1.groups, &snap2.groups));
+        assert!(Arc::ptr_eq(&targets1.targets, &targets2.targets));
+
+        // Edit invalidates immediately.
+        core.store.edit::<Host>("h1", "rename", |h| h.label = "web-1-renamed".into()).unwrap();
+        assert_eq!(core.hosts()[0].label, "web-1-renamed");
+
+        // Remove + undo both invalidate immediately.
+        let undo_id = core.store.remove::<Host>(&["h1".into()], "remove h1").unwrap().unwrap();
+        assert!(core.hosts().is_empty());
+        let (after_remove, changed3) = core.cached_targets();
+        assert!(changed3);
+        assert!(after_remove.targets.is_empty());
+        core.store.undo(undo_id).unwrap();
+        assert_eq!(core.hosts().len(), 1);
+
+        // External connection writing to the same SQLite file invalidates via PRAGMA data_version.
+        let other = Store::open(&crate::legacy::database(&dir).unwrap()).unwrap();
+        other
+            .put(&Host {
+                id: "h2".into(),
+                label: "web-2".into(),
+                address: "10.0.0.2".into(),
+                protocol: Protocol::Ssh,
+                ..Default::default()
+            })
+            .unwrap();
+        assert_eq!(core.hosts().len(), 2);
+
+        let _ = std::fs::remove_dir_all(&dir);
     }
 }
