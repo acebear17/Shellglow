@@ -49,6 +49,29 @@ fn a_host_is_not_saved_into_a_group_that_does_not_exist() {
 }
 
 #[test]
+fn an_edit_of_a_removed_host_or_group_makes_nothing() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let core = core(&rt);
+    let h = Host { label: "web".into(), address: "web.example".into(), ..Default::default() };
+    let id = core.save_host(h).unwrap();
+    let h = Host { label: "renamed".into(), ..core.host(&id).unwrap() };
+    let (same, change) = core.edit_host_undoable(h.clone()).unwrap();
+    assert_eq!((same, core.host(&id).unwrap().label.as_str()), (id.clone(), "renamed"));
+    core.undo(change.unwrap()).unwrap();
+    assert_eq!(core.host(&id).unwrap().label, "web");
+    core.remove_hosts(std::slice::from_ref(&id)).unwrap();
+    assert!(matches!(core.edit_host_undoable(h), Err(Error::NotFound(_))));
+    assert!(core.hosts().is_empty());
+
+    let g = Group { name: "site".into(), ..Default::default() };
+    let g = Group { id: core.save_group(g.clone()).unwrap(), ..g };
+    assert!(core.edit_group_undoable(Group { name: "renamed".into(), ..g.clone() }).is_ok());
+    core.remove_group(&g.id).unwrap();
+    assert!(matches!(core.edit_group_undoable(g), Err(Error::NotFound(_))));
+    assert!(core.groups().is_empty());
+}
+
+#[test]
 fn moving_a_host_changes_only_its_group_and_can_be_undone() {
     let rt = tokio::runtime::Runtime::new().unwrap();
     let core = core(&rt);

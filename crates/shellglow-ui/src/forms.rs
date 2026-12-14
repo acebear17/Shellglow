@@ -289,8 +289,11 @@ impl Ui {
                 desk_monitors: ext(host_keys::ALL_MONITORS) == "true",
             }
         };
+        let was_saved =
+            is_group && !h.id.is_empty() || matches!(self.core.store.get::<Host>(&h.id), Ok(Some(_)));
         let turn = {
             let mut st = self.state.borrow_mut();
+            st.form_was_saved = was_saved;
             st.form_shown_group.clone_from(&h.group);
             st.form_x11_chosen = (false, false);
             st.original_host = f.clone();
@@ -333,6 +336,12 @@ impl Ui {
         a.set_form(f);
     }
 
+    fn still_saved(&self, id: &str, is_group: bool) -> Result<(), Error> {
+        let store = &self.core.store;
+        let there =
+            if is_group { store.get::<Group>(id)?.is_some() } else { store.get::<Host>(id)?.is_some() };
+        if there { Ok(()) } else { Err(Error::NotFound(id.into())) }
+    }
     pub fn save_form(self: &Rc<Self>) {
         let a = self.api();
         let f = a.get_form();
@@ -482,6 +491,11 @@ impl Ui {
         {
             return a.set_form_problem(self.say(why, "", "").into());
         }
+        // Said before the password leaves the form and goes to the vault for something that is gone.
+        let was_saved = self.state.borrow().form_was_saved;
+        if was_saved && let Err(e) = self.still_saved(&h.id, f.is_group) {
+            return a.set_form_problem(self.not_saved(&e).into());
+        }
         // Pressed twice: once is enough.
         if std::mem::replace(&mut self.state.borrow_mut().saving, true) {
             return;
@@ -503,12 +517,10 @@ impl Ui {
                 }
                 let kept = h.options.password.clone();
                 let saved = if is_group {
-                    core.save_group_undoable(Group {
-                        id: h.id,
-                        name: h.label,
-                        parent: h.group,
-                        options: h.options,
-                    })
+                    let g = Group { id: h.id, name: h.label, parent: h.group, options: h.options };
+                    if was_saved { core.edit_group_undoable(g) } else { core.save_group_undoable(g) }
+                } else if was_saved {
+                    core.edit_host_undoable(h)
                 } else {
                     core.save_host_undoable(h)
                 };

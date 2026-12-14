@@ -5937,6 +5937,56 @@ fn a_removed_rule_cannot_be_recreated_and_an_edit_keeps_its_place() {
 }
 
 #[test]
+fn a_removed_host_or_group_cannot_be_recreated_by_saving_an_open_form() {
+    use shellglow_core::model::{Group, Host};
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let store = &ui.core.store;
+    let host = Host { label: "web".into(), address: "web.example".into(), ..Default::default() };
+    let host = ui.core.save_host(host).unwrap();
+    let group = ui.core.save_group(Group { name: "site".into(), ..Default::default() }).unwrap();
+    let rename = |label: &str| {
+        let mut form = a.get_form();
+        form.label = label.into();
+        form.password = "synthetic".into();
+        a.set_form(form);
+        ui.save_form();
+    };
+    let refused = |label: &str| {
+        assert!(!ui.state.borrow().saving, "nothing is being saved");
+        assert!(a.get_sheet_open());
+        assert_eq!(a.get_form().label, label);
+        assert_eq!(a.get_form().password, "synthetic", "what was typed stays");
+        assert_eq!(a.get_form_problem(), "This was removed meanwhile, so it can't be changed any more.");
+        ui.close_sheet();
+    };
+
+    ui.edit_host(&host);
+    store.remove::<Host>(std::slice::from_ref(&host), "").unwrap();
+    rename("draft");
+    refused("draft");
+    assert!(store.all::<Host>().unwrap().is_empty());
+
+    ui.edit_group(&group);
+    store.remove::<Group>(std::slice::from_ref(&group), "").unwrap();
+    rename("other");
+    refused("other");
+    assert!(store.all::<Group>().unwrap().is_empty());
+
+    // One from a quick connection has an id but was never saved: here it is, for the first time.
+    let quick = Host { address: "quick.example".into(), ..Default::default() };
+    let quick = ui.core.loose_host(shellglow_core::cli::QuickConnect { host: quick, ..Default::default() });
+    ui.edit_host(&quick);
+    let mut form = a.get_form();
+    form.label = "kept".into();
+    a.set_form(form);
+    ui.save_form();
+    wait_until(|| !store.all::<Host>().unwrap().is_empty());
+    assert_eq!(store.all::<Host>().unwrap()[0].label, "kept");
+}
+
+#[test]
 fn a_deleted_snippet_cannot_be_recreated_by_saving_an_open_form() {
     use shellglow_core::model::Snippet;
     let w = world();
