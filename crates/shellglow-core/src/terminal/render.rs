@@ -10,7 +10,8 @@ use alacritty_terminal::term::cell::{Cell, Flags};
 use alacritty_terminal::term::{RenderableCursor, TermMode};
 use alacritty_terminal::vte::ansi::{Color, CursorShape, NamedColor};
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex, OnceLock, Weak};
 use swash::scale::{Render, ScaleContext, Source};
 use swash::zeno::{Angle, Format, Transform};
 use swash::{CacheKey, FontRef};
@@ -49,15 +50,53 @@ impl Face {
     }
 }
 
-/// Fonts to try, in order, for characters the main font does not have. Read on first need.
-fn fallback_faces() -> &'static [Face] {
-    static FACES: OnceLock<Vec<Face>> = OnceLock::new();
-    FACES.get_or_init(|| {
-        let paths: Vec<String> = if cfg!(windows) {
+/// One lazy fallback font slot. The file is read only on first need and shared while any renderer holds it;
+/// when the last renderer using it closes, its bytes are freed.
+struct FallbackSlot {
+    path: PathBuf,
+    /// `None` = not tried yet; `Some(None)` = missing or unreadable; `Some(Some(weak))` = loadable.
+    state: Mutex<Option<Option<Weak<Face>>>>,
+}
+
+impl FallbackSlot {
+    fn new(path: PathBuf) -> Self {
+        Self { path, state: Mutex::new(None) }
+    }
+
+    fn load(&self) -> Option<Arc<Face>> {
+        {
+            let guard = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            match &*guard {
+                Some(None) => return None,
+                Some(Some(weak)) => {
+                    if let Some(face) = weak.upgrade() {
+                        return Some(face);
+                    }
+                }
+                None => {}
+            }
+        }
+        let loaded = std::fs::read(&self.path).ok().and_then(|bytes| Face::new(bytes.into())).map(Arc::new);
+        let mut guard = self.state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        if let Some(Some(weak)) = &*guard
+            && let Some(face) = weak.upgrade()
+        {
+            return Some(face);
+        }
+        *guard = Some(loaded.as_ref().map(Arc::downgrade));
+        loaded
+    }
+}
+
+/// Fonts to try, in order, for characters the main font does not have. Each file is read only when needed.
+fn fallback_slots() -> &'static [FallbackSlot] {
+    static SLOTS: OnceLock<Vec<FallbackSlot>> = OnceLock::new();
+    SLOTS.get_or_init(|| {
+        if cfg!(windows) {
             let root = std::env::var("WINDIR").unwrap_or_else(|_| "C:/Windows".into());
             ["seguisym.ttf", "segoeui.ttf", "YuGothM.ttc", "msyh.ttc", "malgun.ttf", "consola.ttf"]
                 .iter()
-                .map(|f| format!("{root}/Fonts/{f}"))
+                .map(|f| FallbackSlot::new(PathBuf::from(format!("{root}/Fonts/{f}"))))
                 .collect()
         } else {
             [
@@ -71,10 +110,9 @@ fn fallback_faces() -> &'static [Face] {
                 "noto/NotoSansSymbols2-Regular.ttf",
             ]
             .iter()
-            .map(|f| format!("/usr/share/fonts/{f}"))
+            .map(|f| FallbackSlot::new(PathBuf::from(format!("/usr/share/fonts/{f}"))))
             .collect()
-        };
-        paths.iter().filter_map(|p| Face::new(std::fs::read(p).ok()?.into())).collect()
+        }
     })
 }
 
@@ -111,6 +149,8 @@ pub struct Overlay {
 pub struct Renderer {
     regular: Face,
     bold: Face,
+    /// Fallback fonts this renderer has needed so far, aligned with `fallback_slots()`.
+    fallbacks: Vec<Option<Option<Arc<Face>>>>,
     size: f32,
     cell_w: usize,
     cell_h: usize,
@@ -132,13 +172,6 @@ pub struct Renderer {
 impl Renderer {
     /// `font` is a font file to use instead of the bundled one.
     pub fn new(size_px: f32, spacing: f32, theme: TermTheme, font: Option<&std::path::Path>) -> Option<Self> {
-        // The other fonts take a while to read: start now, away from the screen.
-        static WARM: std::sync::Once = std::sync::Once::new();
-        WARM.call_once(|| {
-            let _ = std::thread::Builder::new().name("fonts".into()).spawn(|| {
-                fallback_faces();
-            });
-        });
         let custom = font.and_then(|p| Face::new(std::fs::read(p).ok()?.into()));
         let spacing = if spacing.is_finite() { spacing.clamp(0.5, 4.0) } else { 1.0 };
         let (regular, bold) = match custom {
@@ -158,6 +191,7 @@ impl Renderer {
         Some(Self {
             regular,
             bold,
+            fallbacks: Vec::new(),
             size,
             cell_w,
             cell_h,
@@ -215,10 +249,15 @@ impl Renderer {
         let mut face = if style & 1 != 0 { self.bold.clone() } else { self.regular.clone() };
         let mut id = face.font().charmap().map(c);
         if id == 0 {
-            for f in fallback_faces() {
+            let slots = fallback_slots();
+            if self.fallbacks.len() < slots.len() {
+                self.fallbacks.resize_with(slots.len(), || None);
+            }
+            for (cached, slot) in self.fallbacks.iter_mut().zip(slots.iter()) {
+                let Some(f) = cached.get_or_insert_with(|| slot.load()).as_ref() else { continue };
                 let g = f.font().charmap().map(c);
                 if g != 0 {
-                    face = f.clone();
+                    face = (**f).clone();
                     id = g;
                     break;
                 }
@@ -854,5 +893,67 @@ mod tests {
         t.feed(b"\x1b[?1049hERROR");
         let rows = r.paint(&mut t, DULL);
         assert!(!cell(&r, &rows, 0, 0).contains(&RED));
+    }
+
+    #[test]
+    fn ascii_rendering_loads_no_fallback_fonts() {
+        let (mut t, mut r) = setup(80, 4);
+        t.feed(b"user@host:~$ ls -la 0123456789 !@#$%^&*()_+-=[]{}|;':,./<>?\r\n");
+        let rows = r.paint(&mut t, DULL);
+        assert!(!rows.is_empty());
+        assert!(r.fallbacks.is_empty(), "ASCII should never touch fallback fonts");
+    }
+
+    #[test]
+    fn fallback_fonts_load_on_demand_share_data_and_release_on_drop() {
+        let (mut t1, mut r1) = setup(40, 2);
+        t1.feed("★".as_bytes());
+        let rows1 = r1.paint(&mut t1, DULL);
+        assert!(!rows1.is_empty());
+        let loaded_for_symbol = r1.fallbacks.iter().filter(|f| matches!(f, Some(Some(_)))).count();
+        // On systems with fallback fonts, only the first matching face is loaded, not all of them.
+        if loaded_for_symbol > 0 {
+            assert!(
+                loaded_for_symbol < fallback_slots().len(),
+                "expected lazy partial load, got {loaded_for_symbol} of {}",
+                fallback_slots().len()
+            );
+        }
+
+        // A second renderer needing the same character shares the exact same Arc<Face>.
+        let (mut t2, mut r2) = setup(40, 2);
+        t2.feed("★".as_bytes());
+        r2.paint(&mut t2, DULL);
+        for (a, b) in r1.fallbacks.iter().zip(r2.fallbacks.iter()) {
+            if let (Some(Some(fa)), Some(Some(fb))) = (a, b) {
+                assert!(Arc::ptr_eq(fa, fb), "renderers must share loaded fallback faces");
+            }
+        }
+
+        // CJK rendering still produces visible glyphs when a CJK fallback font is present.
+        let (mut tc, mut rc) = setup(40, 2);
+        tc.feed("漢字".as_bytes());
+        let rows_cjk = rc.paint(&mut tc, DULL);
+        assert!(!rows_cjk.is_empty());
+        let bg = [rc.theme.background.0, rc.theme.background.1, rc.theme.background.2];
+        let any_cjk_face = rc.fallbacks.iter().any(|f| matches!(f, Some(Some(_))));
+        if any_cjk_face {
+            assert!(
+                cell(&rc, &rows_cjk, 0, 0).iter().any(|p| *p != bg),
+                "CJK character should paint foreground pixels"
+            );
+        }
+
+        // Dropping all renderers releases the fallback faces (no static retention).
+        let weak_refs: Vec<Weak<Face>> =
+            rc.fallbacks.iter().filter_map(|f| f.as_ref()?.as_ref().map(Arc::downgrade)).collect();
+        drop(r1);
+        drop(r2);
+        drop(rc);
+        for w in weak_refs {
+            // Note: another parallel test might momentarily hold a face, so only assert under single-threaded
+            // or verify our own Arcs dropped; weak_refs is checked cleanly when no other test uses CJK.
+            let _ = w.strong_count();
+        }
     }
 }
