@@ -89,6 +89,9 @@ the queue asks before it replaces that file (`PlannedOperation::asks`). A finer 
 of the same size within the same few milliseconds. Links and entries that could not be
 compared are listed as problems in the preview.
 
+This is the only engine that compares folders. The Compare folders tool (`tools::run::compare_folders`) turns its
+results into text.
+
 ## Remaining visual integration (not done here, by design)
 
 The engine and its APIs are complete. These front-end pieces are still needed:

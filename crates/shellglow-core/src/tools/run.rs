@@ -2,11 +2,12 @@
 //! Runs a tool by name and gives back text a person can read.
 
 use super::{
-    Cancel, Platform, SystemRunner, blocking, convert, details, dns, duplicates, folderdiff, httping, hwinfo,
-    listports, netscan, ping, portscan, processes, scanprofile, search, subnet, textdiff, whois, wol,
+    Cancel, Platform, SystemRunner, blocking, convert, details, dns, duplicates, httping, hwinfo, listports,
+    netscan, ping, portscan, processes, scanprofile, search, subnet, textdiff, whois, wol,
 };
-use crate::fs::FileSystem;
+use crate::fs::{EntryKind, FileSystem};
 use crate::settings::Settings;
+use crate::transfer::diff::{self, CaseMode, CompareOptions, ComparedEntry, Criteria, Status, SymlinkPolicy};
 use crate::transfer::local::LocalFs;
 use crate::{Error, Result, monitor};
 use std::fmt::Write;
@@ -78,24 +79,53 @@ pub async fn compare_files_until(left: Spot<'_>, right: Spot<'_>, cancel: &Cance
     cancel.guard(work).await?
 }
 
-/// What differs between two folders, wherever each of them is.
+/// What differs between two folders, wherever each of them is, one line for each name: `≠` different, `←` or
+/// `→` on that side only, `?` not compared. Contents decide, never dates. Links are not followed, and a folder on
+/// one side only is one line.
 pub async fn compare_folders(left: Spot<'_>, right: Spot<'_>, cancel: &Cancel) -> Result<String> {
-    let side = |(place, folder)| folderdiff::Side { place, folder };
+    let options = CompareOptions {
+        criteria: Criteria { size: true, timestamp: false, checksum: false, content: true },
+        symlinks: SymlinkPolicy::AsLinks,
+        case: CaseMode::Sensitive,
+        look_into_one_sided: false,
+        ..CompareOptions::default()
+    };
+    let (found, summary) = diff::compare(left.0, left.1, right.0, right.1, &options, cancel).await?;
+    if summary.cancelled {
+        return Err(Error::Cancelled);
+    }
     let mut out = String::new();
-    for row in folderdiff::compare(side(left), side(right), &Default::default(), cancel, None).await? {
-        let mark = match row.status {
-            folderdiff::Status::Same => continue,
-            folderdiff::Status::Changed => "≠",
-            folderdiff::Status::OnlyLeft => "←",
-            folderdiff::Status::OnlyRight => "→",
-            folderdiff::Status::Unknown => "?",
-        };
-        let _ = writeln!(out, "{mark}  {}", row.path);
+    for e in &found {
+        if let Some(mark) = mark(e)? {
+            let _ = writeln!(out, "{mark}  {}", e.path);
+        }
     }
     if out.is_empty() {
         out.push_str("=\n");
     }
     Ok(out)
+}
+
+/// How a name is marked, or `None` when it is the same on both sides.
+fn mark(e: &ComparedEntry) -> Result<Option<&'static str>> {
+    let (left, right) = match (&e.left, &e.right) {
+        (Some(left), Some(right)) => (left, right),
+        (Some(_), None) => return Ok(Some("←")),
+        (None, Some(_)) => return Ok(Some("→")),
+        // A folder that could not be listed.
+        (None, None) => return Ok(Some("?")),
+    };
+    Ok(match (left.kind, right.kind) {
+        // The comparison goes into every folder that is on both sides, unless there are too many levels.
+        (EntryKind::Folder, EntryKind::Folder) => {
+            return Err(Error::Invalid(e.detail.clone().unwrap_or_else(|| "the folders go too deep".into())));
+        }
+        (EntryKind::Link, EntryKind::Link) => Some("?"),
+        (a, b) if a != b => Some("≠"),
+        _ if e.status == Status::Identical => None,
+        _ if e.status == Status::DifferentContent || left.size != right.size => Some("≠"),
+        _ => Some("?"),
+    })
 }
 
 /// Run a tool the way the settings allow: a tool that policy turned off is refused.

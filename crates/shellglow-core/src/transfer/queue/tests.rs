@@ -527,41 +527,6 @@ async fn downloads_to_this_computer_resume_from_their_unfinished_file() {
 }
 
 #[tokio::test]
-async fn folders_are_compared() {
-    let f = fixture(1);
-    for (path, left, right) in [
-        ("/r/same", Some((b"1", 100)), Some((b"1", 101))),
-        ("/r/in/left newer", Some((b"1", 200)), Some((b"1", 100))),
-        ("/r/in/right newer", Some((b"1", 100)), Some((b"1", 200))),
-        ("/r/only left/x", Some((b"1", 1)), None),
-        ("/r/z only right", None, Some((b"1", 1))),
-    ] {
-        for (fs, file) in [(&f.a, left), (&f.b, right)] {
-            if let Some((data, modified)) = file {
-                fs.put(path, data, modified);
-            }
-        }
-    }
-    f.a.put("/r/size", b"12", 100);
-    f.b.put("/r/size", b"1", 100);
-    f.a.put("/r/kind", b"", 0);
-    f.b.put("/r/kind/x", b"", 0);
-    let found = compare_folders(f.a.as_ref(), "/r", f.b.as_ref(), "/r").await.unwrap();
-    let found: Vec<(&str, Change)> = found.iter().map(|d| (d.path.as_str(), d.change)).collect();
-    assert_eq!(
-        found,
-        [
-            ("in/left newer", Change::LeftNewer),
-            ("in/right newer", Change::RightNewer),
-            ("kind", Change::KindDiffers),
-            ("only left", Change::OnlyLeft),
-            ("size", Change::Different),
-            ("z only right", Change::OnlyRight),
-        ]
-    );
-}
-
-#[tokio::test]
 async fn saves_are_uploaded_unless_the_server_has_changes() {
     let f = fixture(1);
     let dir = TempDir::new();

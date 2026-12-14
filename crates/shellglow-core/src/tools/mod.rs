@@ -8,7 +8,6 @@ pub mod convert;
 pub mod details;
 pub mod dns;
 pub mod duplicates;
-pub mod folderdiff;
 pub mod httping;
 pub mod hwinfo;
 pub mod keygen;
