@@ -399,13 +399,13 @@ impl Rule {
 /// One start's claim on the ways in it asked for ([`Keeper::open`]). Whoever started the server keeps it and gives
 /// it back once the server no longer listens ([`Keeper::release`]): nothing else takes a rule away under it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub struct Lease(u64);
+pub(crate) struct Lease(u64);
 
 /// A stretch of time in which other computers were let connect ([`Keeper::epoch`]). It ends when they no longer are
 /// ([`Keeper::turn_away`]) and when Shellglow quits ([`Keeper::quit`]): a start that began in it is turned away
 /// from then on, also when they are let connect again meanwhile.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Epoch(u64);
+pub(crate) struct Epoch(u64);
 
 /// What a [`Lease`] is for.
 #[derive(Clone, Copy, Debug)]
@@ -416,7 +416,7 @@ struct Claim {
 
 /// What [`Keeper::open`] gives a start.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Opened {
+pub(crate) struct Opened {
     pub reach: Reach,
     /// To give back when the server no longer listens, whatever `reach` says.
     pub lease: Lease,
@@ -424,7 +424,7 @@ pub struct Opened {
 
 /// Why [`Keeper::open`] gave no lease.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Refused {
+pub(crate) enum Refused {
     /// Other computers may no longer connect, or Shellglow is quitting: the start's [`Epoch`] is over. Nothing
     /// was asked of the firewall.
     TurnedAway,
@@ -624,7 +624,7 @@ impl Keeper {
 
     /// The stretch of time that is current: taken when a start is asked for, and given to [`Keeper::open`] with
     /// it. Never waits.
-    pub fn epoch(&self) -> Epoch {
+    pub(crate) fn epoch(&self) -> Epoch {
         Epoch(self.state().epoch)
     }
 
@@ -632,32 +632,32 @@ impl Keeper {
     /// away from now on ([`Keeper::open`] gives it no lease, and a lease it has is no longer honoured), also when
     /// other computers are let connect again before it gets there. Nothing is closed here: each lease is given
     /// back by whoever has it, once its server no longer listens. Never waits.
-    pub fn turn_away(&self) {
+    pub(crate) fn turn_away(&self) {
         let mut st = self.state();
         st.epoch = st.epoch.saturating_add(1);
     }
 
     /// Shellglow is quitting: no lease is given from now on, and none is honoured. [`Keeper::close_all`] then
     /// takes away everything, whatever was asked for and whenever. Never waits.
-    pub fn quit(&self) {
+    pub(crate) fn quit(&self) {
         self.state().quitting = true;
     }
 
     /// Whether a start that began in `epoch` may still listen for other computers.
-    pub fn is_current(&self, epoch: Epoch) -> bool {
+    pub(crate) fn is_current(&self, epoch: Epoch) -> bool {
         self.state().current(epoch)
     }
 
     /// Whether this lease still stands: it wasn't given back, and its [`Epoch`] is not over. A server whose lease
     /// is no longer honoured must stop, and give the lease back.
-    pub fn honours(&self, lease: Lease) -> bool {
+    pub(crate) fn honours(&self, lease: Lease) -> bool {
         let st = self.state();
         st.leases.get(&lease.0).is_some_and(|c| st.current(Epoch(c.epoch)))
     }
 
     /// Whether the rule comes before the server listens: Windows asks by itself when a program listens for other
     /// computers with no rule for it. Elsewhere the server listens first, so a port in use asks nothing.
-    pub fn opens_first(&self) -> bool {
+    pub(crate) fn opens_first(&self) -> bool {
         self.os == Os::Windows
     }
 
@@ -670,7 +670,7 @@ impl Keeper {
     /// [`Refused::TurnedAway`] when `epoch` is over, before the firewall is asked or by the time it answered: what
     /// was made then has no claim on it, and goes with the close that follows the turning away (it waits its turn
     /// behind this change). [`Refused::Trouble`] when the firewall wasn't changed.
-    pub fn open(&self, kind: ServerKind, port: u16, epoch: Epoch) -> Result<Opened, Refused> {
+    pub(crate) fn open(&self, kind: ServerKind, port: u16, epoch: Epoch) -> Result<Opened, Refused> {
         let wanted = openings(kind, port);
         let _one = self.one_at_a_time();
         // Asked once this change has its turn: it may have waited long for it.
@@ -747,7 +747,7 @@ impl Keeper {
     /// # Errors
     /// When the firewall wasn't changed. The leases are given back all the same: what couldn't be taken away
     /// stays known and written down, and goes with the next close, at quitting or at the next start.
-    pub fn release(&self, leases: &[Lease]) -> Result<(), Trouble> {
+    pub(crate) fn release(&self, leases: &[Lease]) -> Result<(), Trouble> {
         let _one = self.one_at_a_time();
         {
             let mut st = self.state();
@@ -766,7 +766,7 @@ impl Keeper {
     ///
     /// # Errors
     /// When the firewall wasn't changed: everything stays written down for the next start.
-    pub fn close_all(&self) -> Result<(), Trouble> {
+    pub(crate) fn close_all(&self) -> Result<(), Trouble> {
         let _one = self.one_at_a_time();
         {
             let mut st = self.state();
@@ -1060,7 +1060,7 @@ impl Keeper {
     /// Look again at a block over a running server's ways in, without asking anyone: the rules stay Shellglow's
     /// and the lease's, whatever is found. True when what is blocked has changed. Reads nothing unless something
     /// of this lease's was blocked. Takes a few seconds: call it off the window's thread.
-    pub fn refresh(&self, lease: Lease) -> bool {
+    pub(crate) fn refresh(&self, lease: Lease) -> bool {
         let _one = self.one_at_a_time();
         let held: Vec<(Opening, bool)> = {
             let st = self.state();
@@ -1082,7 +1082,12 @@ impl Keeper {
     /// [`Keeper::refresh`] each time `every` has passed, for as long as the lease is honoured: a block the person
     /// takes away, or narrows, while the server runs is then no longer said to keep others out. `changed` hears
     /// each time it did.
-    pub async fn watch(self: Arc<Self>, lease: Lease, every: std::time::Duration, changed: impl Fn() + Send) {
+    pub(crate) async fn watch(
+        self: Arc<Self>,
+        lease: Lease,
+        every: std::time::Duration,
+        changed: impl Fn() + Send,
+    ) {
         loop {
             tokio::time::sleep(every).await;
             if !self.honours(lease) {

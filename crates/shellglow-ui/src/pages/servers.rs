@@ -4,24 +4,23 @@
 use crate::ui::{Ui, model};
 use crate::{PlainRow, ServerRow};
 use shellglow_core::secret::Secret;
-use shellglow_core::servers::{NotStarted, ServerEvent, ServerHandle, ServerKind, firewall, setup};
+use shellglow_core::servers::{Change, NotStarted, ServerEvent, ServerHandle, ServerKind, firewall, setup};
 use slint::Model;
-use std::sync::Arc;
 
 impl Ui {
     /// Every server, whether it is enabled, and where it runs.
     pub fn refresh_servers(&self) {
         // Places to compare come from the same list as the file page's.
         crate::ui::with_ui(|ui| ui.refresh_places());
-        let st = self.state.borrow();
         let set = &self.core.settings;
         let network = set.bool("servers.allow_non_loopback");
         let rows = setup::KINDS
             .iter()
             .map(|(k, key)| {
-                let live = st.servers.get(k.name());
+                let live = self.core.servers.get(*k);
                 let locked = set.get(key).locked || set.get("servers.enabled").locked;
-                let (reach, reach_warn) = live.map(|h| self.reach(*k, h, network)).unwrap_or_default();
+                let (reach, reach_warn) =
+                    live.as_ref().map(|h| self.reach(*k, h, network)).unwrap_or_default();
                 ServerRow {
                     reach: reach.into(),
                     reach_warn,
@@ -30,7 +29,7 @@ impl Ui {
                     note: self
                         .say(&format!("server-{}", k.name().to_lowercase().replace(' ', "-")), "", "")
                         .into(),
-                    address: live.map(|h| h.addr().to_string()).unwrap_or_default().into(),
+                    address: live.as_ref().map(|h| h.addr().to_string()).unwrap_or_default().into(),
                     running: live.is_some(),
                     enabled: set.bool("servers.enabled") && set.bool(key),
                     locked,
@@ -52,7 +51,6 @@ impl Ui {
                 }
             })
             .collect();
-        drop(st);
         let a = self.api();
         a.set_servers(model(rows));
         self.refresh_peers();
@@ -79,7 +77,7 @@ impl Ui {
         let a = self.api();
         let at = usize::try_from(a.get_server_at()).ok();
         let Some((kind, _)) = at.and_then(|i| setup::KINDS.get(i)) else { return };
-        let running = self.state.borrow().servers.get(kind.name()).cloned();
+        let running = self.core.servers.get(*kind);
         let dhcp = *kind == ServerKind::Dhcp;
         let kept = if dhcp {
             match self.core.dhcp_reservations() {
@@ -135,13 +133,10 @@ impl Ui {
             a.set_reservations(model(list));
         }
     }
-    /// Keep an address for a device; a running DHCP server knows at once.
+    /// Keep an address for a device.
     pub fn reserve(&self, mac: &str, ip: &str) {
         match self.core.reserve(mac, ip) {
-            Ok(all) => {
-                if let Some(h) = self.state.borrow().servers.get("DHCP") {
-                    h.set_reservations(all);
-                }
+            Ok(_) => {
                 self.toast(&self.say("reserved", mac.trim(), ip.trim()), 0);
                 self.api().set_reserved(self.api().get_reserved().wrapping_add(1));
             }
@@ -150,13 +145,8 @@ impl Ui {
         self.refresh_peers();
     }
     pub fn unreserve(&self, mac: &str) {
-        match self.core.unreserve(mac) {
-            Ok(all) => {
-                if let Some(h) = self.state.borrow().servers.get("DHCP") {
-                    h.set_reservations(all);
-                }
-            }
-            Err(e) => self.toast_error(&e),
+        if let Err(e) = self.core.unreserve(mac) {
+            self.toast_error(&e);
         }
         self.refresh_peers();
     }
@@ -205,7 +195,7 @@ impl Ui {
     }
     /// Enable a server, or disable it (which also stops it).
     pub fn server_enable(&self, id: &str, on: bool) {
-        let Some((_, key)) = setup::KINDS.iter().find(|(k, _)| k.name() == id).copied() else { return };
+        let Some((kind, key)) = setup::KINDS.iter().find(|(k, _)| k.name() == id).copied() else { return };
         let set = |key: &str, v: bool| self.core.settings.set(key, shellglow_policy::Value::Bool(v));
         let done = if on {
             set("servers.enabled", true).and_then(|()| set(key, true))
@@ -217,9 +207,8 @@ impl Ui {
         if let Err(e) = done {
             self.toast_error(&e);
         }
-        let kind = setup::KINDS.iter().map(|(k, _)| *k).find(|k| k.name() == id);
-        if !on && let (Some(h), Some(_)) = (self.state.borrow_mut().servers.remove(id), kind) {
-            self.stop_server(h);
+        if !on {
+            self.stop_server(kind);
         }
         self.refresh_servers();
     }
@@ -230,28 +219,8 @@ impl Ui {
             self.toast_error(&e);
         }
         if !on {
-            // The servers listening for other computers stop first, and only then are their leases given back and
-            // the firewall closes behind them: one question for all of them. From here on every start asked for
-            // earlier is turned away, also if this is switched on again meanwhile; a server that isn't in the list
-            // yet, or is being stopped on its own, keeps its rules until it has stopped (ADR 0024).
-            let shared: Vec<Arc<ServerHandle>> = {
-                let mut st = self.state.borrow_mut();
-                let ids: Vec<String> = st
-                    .servers
-                    .iter()
-                    .filter(|(_, h)| listens_for_others(h))
-                    .map(|(id, _)| id.clone())
-                    .collect();
-                ids.iter().filter_map(|id| st.servers.remove(id)).collect()
-            };
-            let keeper = self.core.firewall.clone();
-            let work = shellglow_core::servers::stop_then_close(shared, keeper);
-            self.spawn(work, |ui, closed| {
-                if closed.is_err() {
-                    ui.toast(&ui.say("fw-still-open", "", ""), 1);
-                }
-                ui.refresh_servers();
-            });
+            // They stop from here on, and the firewall closes behind them (ADR 0024).
+            self.spawn(self.core.servers.turn_others_away(), |ui, closed| ui.firewall_closed(closed.is_ok()));
         }
         self.refresh_servers();
         self.check_firewall();
@@ -270,7 +239,7 @@ impl Ui {
         if kind == ServerKind::Cron {
             return (String::new(), false);
         }
-        if !listens_for_others(h) {
+        if !h.listens_for_others() {
             // Started before other computers were let connect: it still listens on this computer only.
             return (self.say(if network { "reach-restart" } else { "reach-local" }, "", ""), false);
         }
@@ -288,23 +257,15 @@ impl Ui {
             None => (String::new(), false),
         }
     }
-    /// Stop a server, then give its lease back: what the firewall let in for it alone closes behind it, and a rule
-    /// another server still needs stays (ADR 0024).
-    fn stop_server(&self, h: Arc<ServerHandle>) {
-        let lease = h.lease();
-        let keeper = self.core.firewall.clone();
-        // The lease is given back as part of the work, not of what comes after it: also when the window that asked
-        // has closed by then.
-        let work = async move {
-            h.stop().await;
-            release_lease(keeper, lease).await
-        };
-        self.spawn(work, |ui, closed| ui.firewall_closed(closed));
+    /// Stop the server of this kind; the firewall closes behind it (ADR 0024). False when none runs.
+    fn stop_server(&self, kind: ServerKind) -> bool {
+        let Some(work) = self.core.servers.stop(kind) else { return false };
+        self.spawn(work, |ui, closed| ui.firewall_closed(closed.is_ok()));
+        true
     }
-    /// A server that stopped by itself: its lease is given back, off this thread.
-    fn close_firewall(&self, lease: Option<firewall::Lease>) {
-        let work = release_lease(self.core.firewall.clone(), lease);
-        self.spawn(work, |ui, closed| ui.firewall_closed(closed));
+    /// What happened to the servers by itself.
+    pub fn servers_changed(&self, change: Change) {
+        self.firewall_closed(change != Change::LeftOpen);
     }
     fn firewall_closed(&self, closed: bool) {
         if !closed {
@@ -388,12 +349,7 @@ impl Ui {
     }
     pub fn server_toggle(&self, id: &str) {
         let Some((kind, _)) = setup::KINDS.iter().find(|(k, _)| k.name() == id).copied() else { return };
-        if self.state.borrow().servers_starting.contains(id) {
-            return;
-        }
-        let old = self.state.borrow_mut().servers.remove(id);
-        if let Some(h) = old {
-            self.stop_server(h);
+        if self.core.servers.is_starting(kind) || self.stop_server(kind) {
             return;
         }
         let f = self.api().get_server_form();
@@ -436,10 +392,8 @@ impl Ui {
                 return self.toast(&self.say(word, "", ""), 1);
             }
         };
-        let id = id.to_string();
-        let keeper = self.core.firewall.clone();
-        let bind = cfg.bind;
-        let shared = !bind.to_canonical().is_loopback();
+        let keeper = &self.core.firewall;
+        let shared = !cfg.bind.to_canonical().is_loopback();
         let port = cfg.port;
         if shared
             && keeper.known_system().is_some_and(firewall::System::is_managed)
@@ -448,29 +402,9 @@ impl Ui {
             let words: Vec<String> = ports.iter().map(firewall::Opening::words).collect();
             self.toast(&self.say("fw-asking", &words.join(", "), ""), 0);
         }
-        // The firewall's question can wait long for its answer: whether other computers may still connect is read
-        // again at each step, never from what held when the start was asked for. The start belongs to the stretch
-        // of time in which it is asked for, here and now: once other computers are turned away it stays turned
-        // away (ADR 0024).
-        let settings = self.core.settings.clone();
-        let work =
-            shellglow_core::servers::start_for_others(cfg, move || setup::guard(&settings), keeper.clone());
-        self.state.borrow_mut().servers_starting.insert(id.clone());
-        // Also when the window that asked has closed by then: the server listens, with its way in open.
+        let Some(work) = self.core.servers.start(cfg) else { return };
+        // Also when the window that asked has closed by then: someone has to show what the server does.
         self.spawn_kept(work, move |ui, r| {
-            ui.state.borrow_mut().servers_starting.remove(&id);
-            // "Let other computers connect" may have been turned off since the start last looked, when this
-            // server wasn't in the list to be stopped with the others: its lease is no longer honoured, also if
-            // the switch is on again. It stops now, and only then is its lease given back.
-            let guard = setup::guard(&ui.core.settings);
-            let r =
-                r.and_then(|h| match shellglow_core::servers::may_still_listen(&h, kind, &guard, &keeper) {
-                    Ok(()) => Ok(h),
-                    Err(e) => {
-                        ui.stop_server(Arc::new(h));
-                        Err(NotStarted::Server(e))
-                    }
-                });
             match r {
                 Err(NotStarted::Firewall(t)) => {
                     let word = match t {
@@ -483,7 +417,6 @@ impl Ui {
                 Err(NotStarted::Server(e)) => ui.toast_error(&e),
                 Ok(h) => {
                     let mut events = h.subscribe();
-                    let lease = h.lease();
                     ui.core.runtime.spawn(async move {
                         use tokio::sync::broadcast::error::RecvError;
                         loop {
@@ -501,20 +434,6 @@ impl Ui {
                                     });
                                     continue;
                                 }
-                                // Stopped by itself (its time was up): its lease is given back, and the firewall
-                                // closes behind it. One stopped from the page has left the list already, and
-                                // gives its lease back there.
-                                ServerEvent::Stopped => {
-                                    let id = kind.name();
-                                    let _ = slint::invoke_from_event_loop(move || {
-                                        crate::ui::with_ui(|ui| {
-                                            if ui.state.borrow().servers.contains_key(id) {
-                                                ui.close_firewall(lease);
-                                            }
-                                        });
-                                    });
-                                    continue;
-                                }
                                 _ => continue,
                             };
                             let _ = slint::invoke_from_event_loop(move || {
@@ -528,7 +447,6 @@ impl Ui {
                             });
                         }
                     });
-                    ui.state.borrow_mut().servers.insert(id, Arc::new(h));
                 }
             }
             ui.refresh_servers();
@@ -538,17 +456,4 @@ impl Ui {
         f.password = "".into();
         self.api().set_server_form(f);
     }
-}
-
-/// Give a stopped server's lease back, off the window's thread: the firewall may ask for an administrator's yes.
-/// False when something that should have closed is still open.
-async fn release_lease(keeper: Arc<firewall::Keeper>, lease: Option<firewall::Lease>) -> bool {
-    let Some(lease) = lease else { return true };
-    matches!(tokio::task::spawn_blocking(move || keeper.release(&[lease])).await, Ok(Ok(())))
-}
-
-/// Whether a running server listens for other computers (not on this computer alone, and somewhere at all).
-fn listens_for_others(h: &ServerHandle) -> bool {
-    let at = h.addr();
-    at.port() != 0 && !at.ip().to_canonical().is_loopback()
 }

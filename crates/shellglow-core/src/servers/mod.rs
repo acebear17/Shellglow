@@ -16,6 +16,7 @@ mod http;
 mod iperf;
 mod ntp;
 mod root;
+mod running;
 pub mod setup;
 mod shell;
 mod ssh;
@@ -33,6 +34,7 @@ pub use dhcp::{DhcpRange, LeaseInfo, Reservation, parse_mac};
 pub use iperf::{Throughput, measure_throughput, measure_to};
 #[allow(unused_imports, reason = "for every part of Shellglow that names files on Windows (transfer)")]
 pub(crate) use root::is_device_name;
+pub use running::{Change, Servers};
 pub use shell::{EchoShell, PlatformShell, Shell, ShellIo, ShellRequest};
 
 use crate::secret::Secret;
@@ -293,14 +295,14 @@ impl ServerGuard {
 /// How often a block over a running server's way in is looked at again. Nothing is read while there is none.
 const BLOCK_LOOK: std::time::Duration = std::time::Duration::from_secs(60);
 
-/// Whether a server started for other computers may still listen for them: asked by whoever keeps its handle, once
+/// Whether a server started for other computers may still listen for them: asked by [`Servers`], once
 /// the start has come back, since other computers can be turned away at any moment until then. The setting must
 /// still allow it, and its lease must still be honoured ([`firewall::Keeper::honours`]): a start from before other
 /// computers were turned away stays turned away when they may connect again.
 ///
 /// # Errors
 /// When it may not: the server is to be stopped, and its lease given back.
-pub fn may_still_listen(
+pub(crate) fn may_still_listen(
     server: &ServerHandle,
     kind: ServerKind,
     guard: &ServerGuard,
@@ -365,8 +367,13 @@ impl ServerHandle {
 
     /// Its claim on what the firewall lets in for it, when it was started for other computers
     /// ([`start_for_others`]): to give back once it has stopped ([`firewall::Keeper::release`]).
-    pub fn lease(&self) -> Option<firewall::Lease> {
+    pub(crate) fn lease(&self) -> Option<firewall::Lease> {
         self.lease
+    }
+
+    /// Whether it listens for other computers: not on this computer alone, and somewhere at all.
+    pub fn listens_for_others(&self) -> bool {
+        self.addr.port() != 0 && !is_loopback(self.addr.ip())
     }
 
     /// DHCP: the addresses handed out now.
@@ -418,7 +425,7 @@ impl Drop for ServerHandle {
 ///
 /// # Errors
 /// When the firewall wasn't closed. The servers are stopped all the same.
-pub fn stop_then_close(
+pub(crate) fn stop_then_close(
     servers: Vec<Arc<ServerHandle>>,
     keeper: Arc<firewall::Keeper>,
 ) -> impl Future<Output = std::result::Result<(), firewall::Trouble>> + Send {
@@ -442,7 +449,7 @@ pub fn stop_then_close(
 ///
 /// # Errors
 /// When the firewall wasn't closed: what is open stays written down for the next start.
-pub fn stop_then_close_all(
+pub(crate) fn stop_then_close_all(
     servers: Vec<Arc<ServerHandle>>,
     keeper: Arc<firewall::Keeper>,
 ) -> impl Future<Output = std::result::Result<(), firewall::Trouble>> + Send {
@@ -484,7 +491,7 @@ pub enum NotStarted {
 /// # Errors
 /// When the server can't start or may not (any longer), or the firewall wasn't opened for it. Nothing listens
 /// then, and nothing is left open for it.
-pub fn start_for_others(
+pub(crate) fn start_for_others(
     config: ServerConfig,
     guard: impl Fn() -> ServerGuard + Send,
     keeper: Arc<firewall::Keeper>,

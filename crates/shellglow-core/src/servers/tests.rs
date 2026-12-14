@@ -10,10 +10,10 @@ use time::macros::datetime;
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 
 /// A folder for one test. `share` is the server's root; `secret.txt` lies beside it, outside.
-struct Place(PathBuf);
+pub(super) struct Place(PathBuf);
 
 impl Place {
-    fn new() -> Self {
+    pub(super) fn new() -> Self {
         let mut random = [0u8; 8];
         getrandom::fill(&mut random).unwrap();
         let path = std::env::temp_dir().join(format!("shellglow-servers-{:x}", u64::from_le_bytes(random)));
@@ -26,13 +26,17 @@ impl Place {
         link_folder(&path.join("outside"), &path.join("share/escape"));
         Self(path)
     }
-    fn share(&self) -> PathBuf {
+    pub(super) fn share(&self) -> PathBuf {
         self.0.join("share")
     }
     fn read(&self, name: &str) -> String {
         std::fs::read_to_string(self.share().join(name)).unwrap()
     }
-    fn config(&self, kind: ServerKind) -> ServerConfig {
+    /// Where the firewall's openings are written down.
+    pub(super) fn ledger(&self) -> PathBuf {
+        self.0.join("firewall-openings.txt")
+    }
+    pub(super) fn config(&self, kind: ServerKind) -> ServerConfig {
         ServerConfig::new(kind, self.share())
     }
 }
@@ -56,7 +60,7 @@ fn link_folder(to: &Path, link: &Path) {
     assert!(std::process::Command::new("cmd").args(args).output().unwrap().status.success());
 }
 
-async fn run(config: ServerConfig) -> ServerHandle {
+pub(super) async fn run(config: ServerConfig) -> ServerHandle {
     start(config, ServerGuard::loopback_only()).await.unwrap()
 }
 
@@ -1472,17 +1476,17 @@ impl firewall::Runner for PortWatch {
 }
 
 /// A keeper for Windows' ways whose firewall is `runner`.
-fn windows_keeper(runner: Arc<dyn firewall::Runner>, place: &Place) -> Arc<firewall::Keeper> {
+pub(super) fn windows_keeper(runner: Arc<dyn firewall::Runner>, place: &Place) -> Arc<firewall::Keeper> {
     Arc::new(firewall::Keeper::new(
         runner,
         firewall::Os::Windows,
         PathBuf::from(r"C:\Apps\shellglow.exe"),
-        place.0.join("firewall-openings.txt"),
+        place.ledger(),
     ))
 }
 
 /// What a start for other computers leaves: the firewall asked for `port`, and the lease given.
-async fn leased(keeper: &Arc<firewall::Keeper>, kind: ServerKind, port: u16) -> firewall::Lease {
+pub(super) async fn leased(keeper: &Arc<firewall::Keeper>, kind: ServerKind, port: u16) -> firewall::Lease {
     let (k, epoch) = (keeper.clone(), keeper.epoch());
     let opened = tokio::task::spawn_blocking(move || k.open(kind, port, epoch)).await.unwrap().unwrap();
     assert_eq!(opened.reach, firewall::Reach::Opened);
@@ -1540,13 +1544,13 @@ async fn a_server_started_again_before_the_firewall_closes_keeps_its_way_in() {
 
 /// Counts the firewall's changes, and does something once while the first one waits for its answer.
 #[derive(Default)]
-struct Changes {
+pub(super) struct Changes {
     count: std::sync::atomic::AtomicUsize,
-    meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
+    pub(super) meanwhile: Mutex<Option<Box<dyn FnOnce() + Send>>>,
 }
 
 impl Changes {
-    fn count(&self) -> usize {
+    pub(super) fn count(&self) -> usize {
         self.count.load(std::sync::atomic::Ordering::SeqCst)
     }
 }
@@ -1572,7 +1576,7 @@ impl firewall::Runner for Changes {
 }
 
 /// A port that is free now and that no other test is given meanwhile: below those the system hands out by itself.
-fn port_of_its_own() -> u16 {
+pub(super) fn port_of_its_own() -> u16 {
     static NEXT: std::sync::atomic::AtomicU16 = std::sync::atomic::AtomicU16::new(21_000);
     loop {
         let port = NEXT.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -1595,7 +1599,7 @@ fn can_be_had(port: u16) -> bool {
 }
 
 /// Everyone may connect, whatever happened meanwhile.
-fn for_others() -> ServerGuard {
+pub(super) fn for_others() -> ServerGuard {
     ServerGuard { allow_non_loopback: true, ..ServerGuard::loopback_only() }
 }
 
@@ -1621,7 +1625,7 @@ async fn a_start_that_can_t_listen_leaves_the_running_server_its_way_in() {
 
 /// Whether nothing listens there. A program that another test starts just then holds a copy of every open socket
 /// until it runs (between fork and exec), so a port that was given up may stay taken for a moment.
-async fn is_free(at: SocketAddr) -> bool {
+pub(super) async fn is_free(at: SocketAddr) -> bool {
     tokio::task::spawn_blocking(move || is_free_now_or_soon(at)).await.unwrap()
 }
 
@@ -1648,7 +1652,7 @@ async fn a_start_from_before_others_were_turned_away_is_turned_away_when_they_ma
             changes.clone(),
             *os,
             PathBuf::from(r"C:\Apps\shellglow.exe"),
-            place.0.join("firewall-openings.txt"),
+            place.ledger(),
         ));
         // While the firewall's question waits, "Let other computers connect" goes off and on again: the setting
         // says yes at every step of the start.
@@ -1667,7 +1671,7 @@ async fn a_start_from_before_others_were_turned_away_is_turned_away_when_they_ma
         // The close that the turning away brings takes what was made for it: one change each way.
         assert_eq!(stop_then_close(Vec::new(), keeper.clone()).await, Ok(()));
         assert_eq!(changes.count(), 2, "{os:?}");
-        assert!(!place.0.join("firewall-openings.txt").exists(), "{os:?}");
+        assert!(!place.ledger().exists(), "{os:?}");
     }
 }
 
@@ -1705,7 +1709,7 @@ async fn quitting_closes_every_way_in_and_starts_nothing_more() {
     // That rule went too, with one question.
     assert_eq!(changes.count(), 2);
     assert!(!keeper.holds(ServerKind::Tftp));
-    assert!(!place.0.join("firewall-openings.txt").exists());
+    assert!(!place.ledger().exists());
     // The late start asks the firewall nothing, and never listens.
     assert!(matches!(late.await, Err(NotStarted::Server(Error::Denied(_)))));
     assert_eq!(changes.count(), 2);
@@ -1751,7 +1755,7 @@ async fn a_start_under_way_when_others_may_no_longer_connect_never_listens_for_t
             runner.clone(),
             *os,
             PathBuf::from(r"C:\Apps\shellglow.exe"),
-            place.0.join("firewall-openings.txt"),
+            place.ledger(),
         ));
         assert!(keeper.system().is_managed(), "{os:?}");
         // A port that is free now.

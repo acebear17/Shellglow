@@ -36,6 +36,7 @@ use crate::secrets::{
     PassboltAccount, ProtonPass, ProviderStatus, Secrets, SecretsOptions, SystemRunner, VaultFile,
     VaultPlace, VaultStatus,
 };
+use crate::servers::Servers;
 use crate::session::local::{self, Program};
 use crate::session::net::{AnyStream, Dialer, Proxy as NetProxy, Tcp};
 use crate::session::ssh::{self, Agent, Env, HostKeyPolicy, KeyMaterial, ShellRequest, Ssh, Target};
@@ -95,6 +96,8 @@ pub enum Event {
     Reach,
     /// The organisation's highlighting profiles changed: [`Core::highlight_profiles`] (ADR 0054).
     Highlighting,
+    /// Something about [`Core::servers`] changed without being asked for.
+    Servers(crate::servers::Change),
     /// `true`: AI use was stopped, but that couldn't be written down, so it could be on again after a restart.
     /// It is tried again; `false` once it is written.
     StopsUnsaved(bool),
@@ -250,6 +253,8 @@ pub struct Core {
     pub transfers: TransferQueue,
     /// The firewall's way in for each server other computers may reach, open only while it runs (ADR 0024).
     pub firewall: Arc<crate::servers::firewall::Keeper>,
+    /// The servers running on this computer (ADR 0024).
+    pub servers: Arc<Servers>,
     pub runtime: Handle,
     pub approvals: Arc<ApprovalQueue>,
     dialer: Arc<dyn Dialer>,
@@ -380,6 +385,16 @@ impl Core {
                     c.forget_typed();
                 }
             });
+            let (allowed, told) = (settings.clone(), me.clone());
+            let servers = Servers::new(
+                firewall.clone(),
+                move || crate::servers::setup::guard(&allowed),
+                move |change| {
+                    if let Some(c) = told.upgrade() {
+                        c.tell(Event::Servers(change));
+                    }
+                },
+            );
             Self {
                 me: me.clone(),
                 store: p.store,
@@ -393,6 +408,7 @@ impl Core {
                 keepassxc,
                 transfers,
                 firewall,
+                servers,
                 runtime: p.runtime,
                 approvals: Arc::new(ApprovalQueue::new()),
                 dialer: p.dialer,
