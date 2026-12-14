@@ -70,7 +70,7 @@ struct Arrivals {
     bytes: AtomicU64,
     listing: AtomicUsize,
     more: Notify,
-    /// Nothing comes in any more: the connection is gone.
+    /// Nothing comes in or goes out any more: the connection is gone.
     ended: AtomicBool,
 }
 
@@ -100,10 +100,17 @@ impl Drop for Done<'_> {
     }
 }
 
-/// Counts what comes in.
+/// Counts what comes in, and notes when the connection is gone.
 struct Counted {
     stream: crate::session::net::AnyStream,
     read: Arc<Arrivals>,
+}
+impl Drop for Counted {
+    /// Nobody reads or writes any more, whichever of the two ended first: after a write that failed, the end of
+    /// what comes in is never read.
+    fn drop(&mut self) {
+        self.read.ended.store(true, Ordering::SeqCst);
+    }
 }
 impl AsyncRead for Counted {
     fn poll_read(
@@ -132,7 +139,11 @@ impl AsyncWrite for Counted {
         cx: &mut Context<'_>,
         buf: &[u8],
     ) -> Poll<std::io::Result<usize>> {
-        Pin::new(&mut self.stream).poll_write(cx, buf)
+        let done = Pin::new(&mut self.stream).poll_write(cx, buf);
+        if matches!(done, Poll::Ready(Err(_))) {
+            self.read.ended.store(true, Ordering::SeqCst);
+        }
+        done
     }
     fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
         Pin::new(&mut self.stream).poll_flush(cx)
@@ -657,6 +668,55 @@ mod tests {
         assert_eq!(arrivals.listing.load(Ordering::SeqCst), 0, "nobody waits any more");
         drop(far);
         reading.await.unwrap();
+    }
+
+    /// A connection on which nothing can be sent any more once it is cut, and nothing comes in to say so.
+    struct OneWay {
+        stream: tokio::io::DuplexStream,
+        cut: Arc<AtomicBool>,
+    }
+    impl AsyncRead for OneWay {
+        fn poll_read(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &mut ReadBuf<'_>,
+        ) -> Poll<std::io::Result<()>> {
+            Pin::new(&mut self.stream).poll_read(cx, buf)
+        }
+    }
+    impl AsyncWrite for OneWay {
+        fn poll_write(
+            mut self: Pin<&mut Self>,
+            cx: &mut Context<'_>,
+            buf: &[u8],
+        ) -> Poll<std::io::Result<usize>> {
+            if self.cut.load(Ordering::SeqCst) {
+                return Poll::Ready(Err(std::io::ErrorKind::BrokenPipe.into()));
+            }
+            Pin::new(&mut self.stream).poll_write(cx, buf)
+        }
+        fn poll_flush(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            Pin::new(&mut self.stream).poll_flush(cx)
+        }
+        fn poll_shutdown(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<std::io::Result<()>> {
+            Pin::new(&mut self.stream).poll_shutdown(cx)
+        }
+    }
+
+    /// Otherwise it would be taken for a working one, and every try of a transfer would go over it again.
+    #[tokio::test]
+    async fn a_connection_that_can_not_be_written_to_is_closed() {
+        // Held to the end: the other side never hangs up.
+        let (near, mut far) = tokio::io::duplex(1024);
+        let cut = Arc::new(AtomicBool::new(false));
+        // The server's greeting: version 3, without extensions.
+        far.write_all(&[0, 0, 0, 5, 2, 0, 0, 0, 3]).await.unwrap();
+        let sftp = Sftp::over(Box::new(OneWay { stream: near, cut: cut.clone() }), "test").await.unwrap();
+        assert!(!sftp.is_closed());
+        cut.store(true, Ordering::SeqCst);
+        assert!(sftp.stat("/f").await.is_err());
+        assert!(sftp.is_closed());
+        drop(far);
     }
 }
 
