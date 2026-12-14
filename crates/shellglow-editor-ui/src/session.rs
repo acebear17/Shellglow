@@ -1236,7 +1236,10 @@ impl EditorSession {
         if c.epoch != doc.epoch() || c.token.as_ref() != doc.version_token() || self.busy() {
             return false;
         }
+        let conflict = self.banner.as_ref().is_some_and(|b| b.code == "conflict");
         let (code, actions) = match c.found {
+            // Said already, by a save that was refused for it, and with more that can be done about it.
+            Ok(ExternalChange::Modified(_)) if conflict => return false,
             Ok(ExternalChange::Modified(_)) if doc.is_dirty() => ("changed-dirty", vec!["reload", "save-as"]),
             Ok(ExternalChange::Modified(_)) => ("changed", vec!["reload"]),
             Ok(ExternalChange::Deleted) => ("deleted", vec!["save", "save-as"]),
