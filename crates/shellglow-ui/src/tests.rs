@@ -3523,6 +3523,17 @@ fn what_another_start_hands_over_waits_for_the_lock() {
     ui.go("hosts");
     ui.handed(compare());
     assert_eq!(a.get_page(), "tools");
+    assert_eq!(a.get_tool_at(), 11);
+    assert_eq!((a.get_compare_a(), a.get_compare_b()), ("a".into(), "b".into()));
+    ui.state.borrow_mut().compare = [Some("stale".into()), Some("other".into())];
+    ui.handed(shellglow_core::instance::Handed {
+        action: Action::CompareFolders("one two".into(), "三".into()),
+        hidden: false,
+        updated: false,
+    });
+    assert_eq!(a.get_tool_at(), 12);
+    assert_eq!((a.get_compare_a(), a.get_compare_b()), ("one two".into(), "三".into()));
+    assert_eq!(ui.state.borrow().compare, [None, None]);
     // One that was updated meanwhile says so.
     ui.handed(shellglow_core::instance::Handed { action: Action::Open, hidden: true, updated: true });
     assert!(a.get_toasts().iter().any(|t| t.text.contains("Shellglow was updated")));

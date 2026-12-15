@@ -47,8 +47,14 @@ fn every_action_is_understood() {
         (vec!["--open-folder", "C:\\a b"], Action::OpenFolder("C:\\a b".into())),
         (vec!["--edit", "a.txt"], Action::Edit("a.txt".into())),
         (vec!["--view", "a.png"], Action::View("a.png".into())),
-        (vec!["--compare-files", "a", "b"], Action::CompareFiles("a".into(), "b".into())),
-        (vec!["--compare-folders", "a", "b"], Action::CompareFolders("a".into(), "b".into())),
+        (
+            vec!["--compare-files", "a", "b"],
+            Action::CompareFiles(std::path::absolute("a").unwrap(), std::path::absolute("b").unwrap()),
+        ),
+        (
+            vec!["--compare-folders", "a", "b"],
+            Action::CompareFolders(std::path::absolute("a").unwrap(), std::path::absolute("b").unwrap()),
+        ),
         (vec!["--import", "a.csv"], Action::Import("a.csv".into())),
         (vec!["web.shellglow"], Action::Import("web.shellglow".into())),
         (vec!["--export", "a.json"], Action::Export("a.json".into())),
@@ -374,4 +380,46 @@ fn reopening_after_an_update_keeps_the_profile_but_never_repeats_an_action() {
     // What belongs to a connection or to another option is never taken for a profile.
     assert!(kept_options(args(&["ssh", "host", "--profile=x"])).is_empty());
     assert!(kept_options(args(&["--exec", "--profile=x"])).is_empty());
+}
+#[test]
+fn comparisons_resolve_both_local_paths_at_the_caller() {
+    let right = std::env::current_dir().unwrap().join("two words");
+    for flag in ["--compare-files", "--compare-folders"] {
+        assert!(!error(&[flag, "a"]).is_empty());
+        assert!(!error(&[flag, "a", ""]).is_empty());
+        let left = std::env::current_dir().unwrap().join("ação 一");
+        let action = parse(&[flag, "ação 一", right.to_str().unwrap()]).unwrap().action;
+        assert_eq!(
+            action,
+            if flag == "--compare-files" {
+                Action::CompareFiles(left, right.clone())
+            } else {
+                Action::CompareFolders(left, right.clone())
+            }
+        );
+    }
+}
+
+#[tokio::test]
+async fn local_comparisons_read_the_given_inputs_and_report_missing_files() {
+    use shellglow_core::tools::{Cancel, run};
+    use std::fs;
+    let temp = std::env::temp_dir().join(new_id());
+    let left = temp.join("left side");
+    let right = temp.join("右");
+    fs::create_dir_all(&left).unwrap();
+    fs::create_dir(&right).unwrap();
+    let first = left.join("ação.txt");
+    let second = right.join("ação.txt");
+    fs::write(&first, "before\n").unwrap();
+    fs::write(&second, "after\n").unwrap();
+    let stop = Cancel::new();
+    let files = run::run("diff", first.to_str().unwrap(), second.to_str().unwrap(), &stop).await.unwrap();
+    assert!(files.contains("-before") && files.contains("+after"), "{files}");
+    let folders = run::run("folders", left.to_str().unwrap(), right.to_str().unwrap(), &stop).await.unwrap();
+    assert!(folders.contains("ação.txt"), "{folders}");
+    assert_eq!(fs::read_to_string(&first).unwrap(), "before\n");
+    fs::remove_file(&second).unwrap();
+    assert!(run::run("diff", first.to_str().unwrap(), second.to_str().unwrap(), &stop).await.is_err());
+    fs::remove_dir_all(&temp).unwrap();
 }

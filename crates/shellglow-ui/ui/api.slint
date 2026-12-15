@@ -472,6 +472,8 @@ export global Api {
     pure callback s3-plain(string) -> bool;
     pure callback webdav-plain(string) -> bool;
     pure callback azure-plain(string) -> bool;
+    in property <int> compare-left;
+    in property <int> compare-right;
     in-out property <string> compare-a;
     in-out property <string> compare-b;
     // Which tool or server the Tools page shows.

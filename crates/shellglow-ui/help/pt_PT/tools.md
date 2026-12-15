@@ -168,6 +168,10 @@ Vê o nome, o sistema operativo e a versão, o tipo de máquina, o processador, 
 
 ## Comparar ficheiros {#tools-compare-files}
 
+**shellglow --compare-files "a 1" "b 2"** · **shellglow --compare-folders a b**
+
+Ambos os caminhos são locais. Os caminhos relativos partem da pasta onde executou o comando.
+
 **Comparar ficheiros** mostra as diferenças entre dois ficheiros de texto, que podem estar neste computador ou nos seus servidores.
 
 Para cada lado:

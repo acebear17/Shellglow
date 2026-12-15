@@ -373,7 +373,13 @@ export component ToolsPage inherits Rectangle {
                             preferred-width: 100px;
                             min-width: 100px;
                             spacing: Theme.s-snug;
-                            place := Choice { options: Api.places; index: 0; picked(i) => { Api.compare-place(n, i); } }
+                            place := Choice {
+                                options: Api.places;
+                                property <int> selected: n == 0 ? Api.compare-left : Api.compare-right;
+                                index: self.selected;
+                                changed selected => { self.index = self.selected; }
+                                picked(i) => { Api.compare-place(n, i); }
+                            }
                             Rectangle {
                                 height: Theme.control;
                                 path := Field {

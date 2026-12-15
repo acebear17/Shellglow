@@ -594,6 +594,10 @@ mod tests {
             r.handed(&["--compare-files", "a", "b"]).action,
             Action::CompareFiles(here.join("a"), here.join("b"))
         );
+        assert_eq!(
+            r.handed(&["--compare-folders", "a b", "三"]).action,
+            Action::CompareFolders(here.join("a b"), here.join("三"))
+        );
         let Action::Connect(q) = r.handed(&["ssh", "-i", "key", "ana@web", "-p", "2222"]).action else {
             panic!("no connection")
         };

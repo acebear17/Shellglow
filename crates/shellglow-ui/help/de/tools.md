@@ -168,6 +168,10 @@ Das ist praktisch, wenn jemand, der Ihnen hilft, wissen will, was für einen Com
 
 ## Dateien vergleichen {#tools-compare-files}
 
+**shellglow --compare-files "a 1" "b 2"** · **shellglow --compare-folders a b**
+
+Beide Pfade sind lokal. Relative Pfade beginnen im aktuellen Verzeichnis des Aufrufs.
+
 **Dateien vergleichen** zeigt die Unterschiede zwischen zwei Textdateien, die auf diesem Computer oder auf Ihren Servern liegen können.
 
 Für jede Seite:
