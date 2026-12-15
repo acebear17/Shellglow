@@ -385,7 +385,7 @@ export component RunReview inherits Dialog {
     if Api.run-review.destructive : HorizontalLayout {
         spacing: Theme.s2;
         VerticalLayout { alignment: start; Icon { source: Icons.warn; tone: Theme.bad; size: 18px * Theme.scale; } }
-        Label { horizontal-stretch: 1; text: @tr("This script has commands that can delete or overwrite things. Read it before you run it."); color: Theme.bad; wrap: word-wrap; }
+        Label { horizontal-stretch: 1; text: @tr("This script has commands that can delete or overwrite things."); color: Theme.bad; wrap: word-wrap; }
     }
     if Api.run-review.again > 0 : Label {
         text: @tr("The script already reached {n} of these hosts. Running it again repeats whatever it did there." | "The script already reached {n} of these hosts. Running it again repeats whatever it did there." % Api.run-review.again);
