@@ -7924,6 +7924,7 @@ dependencies = [
  "libcrux-hkdf",
  "libcrux-hmac",
  "log",
+ "md-5",
  "pgp",
  "picky",
  "portable-pty",

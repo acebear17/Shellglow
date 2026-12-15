@@ -8,25 +8,42 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 #[test]
 fn digest_matches_the_example_of_rfc_7616() {
     let c = Challenge {
+        algorithm: Algorithm::Sha256,
         realm: "http-auth@example.org".into(),
         nonce: "7ypf/xlj9XXwfDPEoM4URrv/xwf94BcCAzFZH4GiTo0v".into(),
         opaque: Some("FQhe/qaU925kfnzjCev0ciny7QMkPqMAFRtzCUYo5tdS".into()),
         qop: true,
         count: 1,
     };
-    let said = digest(
-        &c,
-        "Mufasa",
-        &Secret::new("Circle of Life"),
-        "GET",
-        "/dir/index.html",
-        "f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ",
-    );
+    let sign = |c: &Challenge| {
+        digest(
+            c,
+            "Mufasa",
+            &Secret::new("Circle of Life"),
+            "GET",
+            "/dir/index.html",
+            "f2/wE4q74E6zIJEtWaHKaf5wv/H5QzzpXusqGemxURZJ",
+        )
+    };
+    let said = sign(&c);
     assert!(
         said.contains(r#"response="753927fa0e85d155564e2e272a28d1802ca10daf4496794697cf8db5856cb6c1""#),
         "{said}"
     );
-    assert!(said.contains("nc=00000001") && said.contains(r#"opaque="FQhe/"#), "{said}");
+    assert!(said.contains("algorithm=SHA-256") && said.contains("nc=00000001"), "{said}");
+    assert!(said.contains(r#"opaque="FQhe/"#), "{said}");
+    // RFC 7616's MD5 example has a wrong answer (erratum 4897), so MD5 is checked against RFC 2617's.
+    let c = Challenge {
+        algorithm: Algorithm::Md5,
+        realm: "testrealm@host.com".into(),
+        nonce: "dcd98b7102dd2f0e8b11d0f600bfb0c093".into(),
+        opaque: None,
+        qop: true,
+        count: 1,
+    };
+    let said = digest(&c, "Mufasa", &Secret::new("Circle Of Life"), "GET", "/dir/index.html", "0a4f113b");
+    assert!(said.contains(r#"response="6629fae49393a05397450978507c4ef1""#), "{said}");
+    assert!(said.contains("algorithm=MD5"), "{said}");
 }
 
 #[test]
@@ -35,7 +52,9 @@ fn ways_of_signing_in_are_read_from_what_the_server_says() {
     let Offer::Digest(c) = o else { panic!("{o:?}") };
     assert_eq!((c.realm.as_str(), c.nonce.as_str(), c.qop, c.opaque), ("a, b", "n\"1", true, None));
     assert_eq!(offer(r#"Basic realm="x""#), Offer::Basic);
-    assert_eq!(offer(r#"Digest realm="x", nonce="y""#), Offer::OtherDigest("MD5".into()));
+    let Offer::Digest(c) = offer(r#"Digest realm="x", nonce="y""#) else { panic!() };
+    assert_eq!((c.algorithm, c.qop), (Algorithm::Md5, false));
+    assert_eq!(offer(r#"Digest realm="x", algorithm=MD5-sess"#), Offer::OtherDigest("MD5-sess".into()));
     assert_eq!(offer("Negotiate"), Offer::Other("Negotiate".into()));
 }
 
@@ -66,6 +85,8 @@ enum Sign {
     Nobody,
     Basic,
     Digest,
+    /// Digest MD5 only, beside a way Shellglow doesn't know.
+    Md5,
 }
 
 #[derive(Default)]
@@ -188,6 +209,12 @@ impl Server {
     ) -> std::result::Result<(), String> {
         let digest_offer = |s: &mut Store| {
             s.nonces += 1;
+            if sign == Sign::Md5 {
+                return format!(
+                    "WWW-Authenticate: Negotiate\r\nWWW-Authenticate: Digest realm=\"dav\", qop=\"auth\", nonce=\"n{}\", opaque=\"o\"\r\n",
+                    s.nonces
+                );
+            }
             format!(
                 "WWW-Authenticate: Digest realm=\"dav\", qop=\"auth\", algorithm=MD5, nonce=\"old\"\r\nWWW-Authenticate: Digest realm=\"dav\", qop=\"auth\", algorithm=SHA-256, nonce=\"n{}\", opaque=\"o\"\r\n",
                 s.nonces
@@ -197,7 +224,7 @@ impl Server {
             (Sign::Nobody, _) => Ok(()),
             (Sign::Basic, Some(a)) if a == "Basic bWU6c2VjcmV0" => Ok(()),
             (Sign::Basic, _) => Err("WWW-Authenticate: Basic realm=\"dav\"\r\n".into()),
-            (Sign::Digest, Some(a)) => {
+            (Sign::Digest | Sign::Md5, Some(a)) => {
                 let p = params(a.strip_prefix("Digest ").unwrap());
                 let get =
                     |n: &str| p.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone()).unwrap_or_default();
@@ -208,6 +235,7 @@ impl Server {
                 }
                 assert_eq!(get("uri"), target);
                 let c = Challenge {
+                    algorithm: if sign == Sign::Md5 { Algorithm::Md5 } else { Algorithm::Sha256 },
                     realm: "dav".into(),
                     nonce,
                     opaque: Some("o".into()),
@@ -217,7 +245,7 @@ impl Server {
                 let want = digest(&c, "me", &Secret::new("secret"), method, target, &get("cnonce"));
                 if want == a { Ok(()) } else { Err(digest_offer(s)) }
             }
-            (Sign::Digest, None) => Err(digest_offer(s)),
+            (Sign::Digest | Sign::Md5, None) => Err(digest_offer(s)),
         }
     }
     fn answer(
@@ -505,6 +533,17 @@ async fn digest_sign_in_follows_nonces_that_run_out() {
     fs.mkdir("/b").await.unwrap();
     fs.mkdir("/c").await.unwrap();
     assert_eq!(names(&fs.list("/").await.unwrap()), ["a/", "b/", "c/"]);
+    let wrong = server.client(Some("wrong"));
+    assert!(matches!(wrong.list("/").await, Err(Error::Auth(_))));
+}
+
+#[tokio::test]
+async fn digest_md5_is_used_when_the_server_offers_nothing_else() {
+    let server = Server::start(Sign::Md5).await;
+    let fs = server.client(Some("secret"));
+    fs.mkdir("/a").await.unwrap();
+    fs.mkdir("/b").await.unwrap();
+    assert_eq!(names(&fs.list("/").await.unwrap()), ["a/", "b/"]);
     let wrong = server.client(Some("wrong"));
     assert!(matches!(wrong.list("/").await, Err(Error::Auth(_))));
 }

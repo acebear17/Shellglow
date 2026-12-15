@@ -12,6 +12,7 @@ use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSyste
 use crate::secret::Secret;
 use crate::{Error, Result};
 use base64::Engine;
+use md5::Md5;
 use sha2::{Digest, Sha256};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -96,9 +97,35 @@ enum Auth {
     Digest(Challenge),
 }
 
+/// The hash a Digest challenge is signed with.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+enum Algorithm {
+    #[default]
+    Sha256,
+    /// Only when the server offers nothing better (ADR 0062).
+    Md5,
+}
+
+impl Algorithm {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Sha256 => "SHA-256",
+            Self::Md5 => "MD5",
+        }
+    }
+
+    fn hex(self, text: &[u8]) -> String {
+        match self {
+            Self::Sha256 => hex(&Sha256::digest(text)),
+            Self::Md5 => hex(&Md5::digest(text)),
+        }
+    }
+}
+
 /// What a server asking for Digest sign-in gave (RFC 7616).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 struct Challenge {
+    algorithm: Algorithm,
     realm: String,
     nonce: String,
     opaque: Option<String>,
@@ -113,7 +140,7 @@ struct Challenge {
 enum Offer {
     Digest(Challenge),
     Basic,
-    /// Digest with only MD5 or another algorithm Shellglow doesn't sign with.
+    /// Digest with an algorithm Shellglow doesn't sign with, such as `SHA-512-256` or `MD5-sess`.
     OtherDigest(String),
     Other(String),
 }
@@ -130,12 +157,17 @@ fn offer(value: &str) -> Offer {
     }
     let params = params(rest);
     let get = |name: &str| params.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone());
-    let algorithm = get("algorithm").unwrap_or_else(|| "MD5".into());
-    if !algorithm.eq_ignore_ascii_case("SHA-256") {
-        return Offer::OtherDigest(algorithm);
-    }
+    let named = get("algorithm").unwrap_or_else(|| "MD5".into());
+    let algorithm = if named.eq_ignore_ascii_case("SHA-256") {
+        Algorithm::Sha256
+    } else if named.eq_ignore_ascii_case("MD5") {
+        Algorithm::Md5
+    } else {
+        return Offer::OtherDigest(named);
+    };
     let qop = get("qop").is_some_and(|q| q.split(',').any(|q| q.trim().eq_ignore_ascii_case("auth")));
     Offer::Digest(Challenge {
+        algorithm,
         realm: get("realm").unwrap_or_default(),
         nonce: get("nonce").unwrap_or_default(),
         opaque: get("opaque"),
@@ -180,11 +212,7 @@ fn quoted(text: &str) -> String {
     text.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-fn sha256_hex(text: &[u8]) -> String {
-    hex(&Sha256::digest(text))
-}
-
-/// The `Authorization` value for one request signed with a Digest challenge (SHA-256).
+/// The `Authorization` value for one request signed with a Digest challenge.
 fn digest(c: &Challenge, user: &str, password: &Secret, method: &str, uri: &str, cnonce: &str) -> String {
     // The password is in the first line: no copy of it is left behind.
     let mut first =
@@ -192,20 +220,22 @@ fn digest(c: &Challenge, user: &str, password: &Secret, method: &str, uri: &str,
     for part in [user, ":", c.realm.as_str(), ":", password.expose()] {
         first.push_str(part);
     }
-    let ha1 = Zeroizing::new(sha256_hex(first.as_bytes()));
-    let ha2 = sha256_hex(format!("{method}:{uri}").as_bytes());
+    let h = |text: &str| c.algorithm.hex(text.as_bytes());
+    let ha1 = Zeroizing::new(h(&first));
+    let ha2 = h(&format!("{method}:{uri}"));
     let nc = format!("{:08x}", c.count);
     let response = if c.qop {
-        sha256_hex(format!("{}:{}:{nc}:{cnonce}:auth:{ha2}", ha1.as_str(), c.nonce).as_bytes())
+        h(&format!("{}:{}:{nc}:{cnonce}:auth:{ha2}", ha1.as_str(), c.nonce))
     } else {
-        sha256_hex(format!("{}:{}:{ha2}", ha1.as_str(), c.nonce).as_bytes())
+        h(&format!("{}:{}:{ha2}", ha1.as_str(), c.nonce))
     };
     let mut out = format!(
-        r#"Digest username="{}", realm="{}", nonce="{}", uri="{}", algorithm=SHA-256, response="{response}""#,
+        r#"Digest username="{}", realm="{}", nonce="{}", uri="{}", algorithm={}, response="{response}""#,
         quoted(user),
         quoted(&c.realm),
         quoted(&c.nonce),
         quoted(uri),
+        c.algorithm.name(),
     );
     if c.qop {
         out.push_str(&format!(r#", qop=auth, nc={nc}, cnonce="{cnonce}""#));
@@ -380,7 +410,19 @@ impl WebDavFs {
             .map(|(_, v)| offer(&v))
             .collect();
         let stale = |c: &Challenge| matches!(&*lock(&self.auth), Auth::Digest(old) if old.realm == c.realm && old.nonce != c.nonce);
-        let next = if let Some(Offer::Digest(c)) = offers.iter().find(|o| matches!(o, Offer::Digest(_))) {
+        let digest_with = |algorithm| {
+            offers.iter().find_map(|o| match o {
+                Offer::Digest(c) if c.algorithm == algorithm => Some(c),
+                _ => None,
+            })
+        };
+        // Digest SHA-256 first, then Basic, and MD5 only when the server offers nothing else (ADR 0062).
+        let chosen = match digest_with(Algorithm::Sha256) {
+            Some(c) => Some(c),
+            None if offers.contains(&Offer::Basic) => None,
+            None => digest_with(Algorithm::Md5),
+        };
+        let next = if let Some(c) = chosen {
             // A new nonce for the same realm is a nonce that ran out, not a refusal: tried again once.
             if tries >= 2 || tries == 1 && !stale(c) {
                 return Ok(false);
@@ -394,7 +436,7 @@ impl WebDavFs {
         } else if let Some(Offer::OtherDigest(a)) = offers.iter().find(|o| matches!(o, Offer::OtherDigest(_)))
         {
             return Err(Error::Unsupported(format!(
-                "the server only signs in with Digest {a}; Shellglow signs in with Basic or Digest SHA-256"
+                "the server only signs in with Digest {a}; Shellglow signs in with Basic or Digest SHA-256 or MD5"
             )));
         } else {
             let named = offers.iter().find_map(|o| match o {
@@ -402,7 +444,7 @@ impl WebDavFs {
                 _ => None,
             });
             return Err(Error::Unsupported(format!(
-                "the server signs in with {}; Shellglow signs in with Basic or Digest SHA-256",
+                "the server signs in with {}; Shellglow signs in with Basic or Digest",
                 named.unwrap_or("a way it doesn't name")
             )));
         };
