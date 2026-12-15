@@ -96,16 +96,21 @@ impl Ui {
                     } else {
                         None
                     };
-                    let start = match start {
-                        Some(f) => f,
-                        None => fs.home().await?,
+                    let home = match start {
+                        Some(_) => None,
+                        None => Some(fs.home().await?),
                     };
-                    Ok::<_, shellglow_core::Error>((fs, start))
+                    Ok::<_, shellglow_core::Error>((fs, start, home))
                 },
                 move |ui, r| match r {
                     _ if !ui.is_turn(which, turn) => {}
-                    Ok((fs, start)) => {
-                        ui.side(which, |s| s.fs = Some(fs));
+                    Ok((fs, followed, home)) => {
+                        let start = home.or_else(|| followed.clone()).unwrap_or_default();
+                        // Already where the terminal is: only its next folder moves the pane.
+                        ui.side(which, |s| {
+                            s.fs = Some(fs);
+                            s.followed = followed;
+                        });
                         ui.file_go(which, &start);
                     }
                     Err(e) => ui.side_problem(which, &ui.explain(&e)),
@@ -231,19 +236,27 @@ impl Ui {
         if host.is_none() || !own.unwrap_or_else(|| self.core.settings.bool("sftp.follow_terminal")) {
             return;
         }
+        self.follow_to(session, host.as_ref(), folder);
+    }
+    /// Only a new folder in the terminal moves a pane: shells tell theirs at every prompt, and a folder
+    /// opened by hand stays until the terminal goes somewhere else.
+    pub(crate) fn follow_to(self: &Rc<Self>, session: &str, host: Option<&Id>, folder: &str) {
+        let same = |a: &str, b: &str| a.trim_end_matches('/') == b.trim_end_matches('/');
         let moved: Vec<i32> = self
             .state
-            .borrow()
+            .borrow_mut()
             .sides
-            .iter()
-            .filter(|(_, s)| {
-                s.fs.is_some() && !s.busy && s.path.trim_end_matches('/') != folder.trim_end_matches('/')
-            })
+            .iter_mut()
+            .filter(|(_, s)| s.fs.is_some() && !s.busy)
             .filter(|(_, s)| match &s.session {
                 Some(x) => x == session,
-                None => s.host == host,
+                None => s.host.as_ref() == host,
             })
-            .map(|(w, _)| *w)
+            .filter(|(_, s)| !s.followed.as_deref().is_some_and(|f| same(f, folder)))
+            .filter_map(|(w, s)| {
+                s.followed = Some(folder.to_string());
+                (!same(&s.path, folder)).then_some(*w)
+            })
             .collect();
         for which in moved {
             self.file_go(which, folder);
@@ -398,11 +411,7 @@ impl Ui {
                 let session = id.clone();
                 self.spawn(async move { core.session_folder(&session).await }, move |ui, f| {
                     ui.side(which, |s| s.asking = false);
-                    // Only a change counts, so browsing elsewhere by hand isn't undone.
-                    if let Some(f) = f
-                        && ui.side(which, |s| s.followed.replace(f.clone()).as_ref() != Some(&f))
-                            == Some(true)
-                    {
+                    if let Some(f) = f {
                         ui.follow_folder(&id, &f);
                     }
                 });
@@ -613,13 +622,25 @@ impl Ui {
         self.show_chosen(which);
     }
     /// Only which rows are chosen changed: those rows are touched, the list stays as it is.
+    /// A new list would also lose the row under the pointer between the two clicks of a double click.
     fn show_chosen(&self, which: i32) {
+        if matches!(which, 0 | 1 | 3) {
+            return self.touch_chosen(which);
+        }
+        let session = self.side(which, |s| s.session.clone()).flatten().unwrap_or_default();
+        self.within(self.win_of(&session), || {
+            if self.active().as_deref() == Some(session.as_str()) {
+                self.touch_chosen(which);
+            }
+        });
+    }
+    fn touch_chosen(&self, which: i32) {
         let a = self.api();
         let mut d = match which {
             0 => a.get_left(),
             1 => a.get_right(),
             3 => a.get_picker(),
-            _ => return self.show_side(which),
+            _ => a.get_dock(),
         };
         let Some((flags, count, cursor)) = self.side(which, |s| {
             let flags: Vec<bool> = s.shown.iter().map(|r| s.chosen.contains(r)).collect();
@@ -644,7 +665,8 @@ impl Ui {
         match which {
             0 => a.set_left(d),
             1 => a.set_right(d),
-            _ => a.set_picker(d),
+            3 => a.set_picker(d),
+            _ => a.set_dock(d),
         }
     }
     pub fn file_open(self: &Rc<Self>, which: i32, i: i32) {
