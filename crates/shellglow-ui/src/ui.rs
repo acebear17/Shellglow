@@ -885,8 +885,8 @@ impl Ui {
             Error::Connect(_) => {
                 self.say("fail-connect", &self.connect_words(&rest("could not connect: ")), "")
             }
-            Error::Denied(_) => self.say("fail-denied", &rest("not allowed: "), ""),
-            _ => self.say("fail", &shellglow_core::words::error(e), ""),
+            Error::Denied(_) => self.say("fail-denied", &shellglow_core::words::plain(e), ""),
+            _ => self.say("fail", &shellglow_core::words::plain(e), ""),
         }
     }
     /// Why a sign-in failed, in the person's language where the engine's words for it are known.

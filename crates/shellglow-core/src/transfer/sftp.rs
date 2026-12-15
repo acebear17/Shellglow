@@ -165,9 +165,47 @@ fn oops(e: SftpError) -> Error {
         SftpError::Status(s) => match s.status_code {
             StatusCode::NoSuchFile => Error::NotFound("there is no such file or folder".into()),
             StatusCode::PermissionDenied => Error::Denied("the server doesn't let you do that".into()),
-            _ => Error::Protocol(s.error_message),
+            StatusCode::NoConnection | StatusCode::ConnectionLost => Error::Connect(LOST.into()),
+            StatusCode::OpUnsupported => Error::Unsupported("the server can't do that".into()),
+            _ => said(&s.error_message),
         },
-        e => Error::Protocol(e.to_string()),
+        SftpError::Timeout => Error::Connect("the server took too long to answer".into()),
+        SftpError::IO(_) => Error::Connect(LOST.into()),
+        e => Error::Protocol(crate::words::fill(
+            "the server's answer could not be used: {}",
+            &[&e.to_string()],
+        )),
+    }
+}
+
+const LOST: &str = "the connection was lost";
+
+/// An open file's errors come as the system's kind, with only the server's words or the library's error in them.
+fn file_oops(e: std::io::Error) -> Error {
+    if e.kind() == std::io::ErrorKind::TimedOut {
+        return Error::Connect("the server took too long to answer".into());
+    }
+    match e.get_ref() {
+        Some(inner) => match inner.downcast_ref::<SftpError>() {
+            Some(known) => oops(known.clone()),
+            None => said(&inner.to_string()),
+        },
+        None => Error::Io(e),
+    }
+}
+
+/// What a server said of a failure it has no number for. Most say only "Failure".
+fn said(words: &str) -> Error {
+    let plain = words.trim().trim_end_matches('.').to_lowercase();
+    match plain.as_str() {
+        "" | "failure" | "error" | "unknown error" => {
+            Error::Protocol("the server couldn't do that, and didn't say why".into())
+        }
+        "permission denied" => Error::Denied("the server doesn't let you do that".into()),
+        "no such file" | "no such file or directory" => {
+            Error::NotFound("there is no such file or folder".into())
+        }
+        _ => Error::Protocol(crate::words::fill("the server said: {}", &[words.trim()])),
     }
 }
 
@@ -236,7 +274,7 @@ impl Sftp {
                 .open_with_flags_and_attributes(place.as_str(), flags, private())
                 .await
                 .map_err(oops)?;
-            file.seek(std::io::SeekFrom::Start(offset)).await?;
+            file.seek(std::io::SeekFrom::Start(offset)).await.map_err(file_oops)?;
             return Ok(Writing { file, at: offset, place });
         }
         // Always a new file beside it: one someone else put there, or a link, is never written through. Asked
@@ -269,7 +307,7 @@ impl Sftp {
         let kept = self.writing.lock().await.remove(path);
         if let Some(w) = kept {
             // Waits for what is still on its way, too.
-            w.file.close().await?;
+            w.file.close().await.map_err(file_oops)?;
             self.waiting.lock().await.insert(path.to_string(), w.place.clone());
             return Ok(w.place);
         }
@@ -456,7 +494,7 @@ impl FileSystem for Sftp {
                 _ => {
                     let mut f = self.session.open(path).await.map_err(oops)?;
                     if offset > 0 {
-                        f.seek(std::io::SeekFrom::Start(offset)).await?;
+                        f.seek(std::io::SeekFrom::Start(offset)).await.map_err(file_oops)?;
                     }
                     f
                 }
@@ -465,7 +503,7 @@ impl FileSystem for Sftp {
             let mut n = 0;
             while n < len {
                 let Some(space) = buf.get_mut(n..) else { break };
-                match f.read(space).await? {
+                match f.read(space).await.map_err(file_oops)? {
                     0 => break,
                     k => n += k,
                 }
@@ -496,7 +534,7 @@ impl FileSystem for Sftp {
                 Some(w) if w.at == offset && offset > 0 => w,
                 _ => self.open_to_write(path, offset).await?,
             };
-            w.file.write_all(data).await?;
+            w.file.write_all(data).await.map_err(file_oops)?;
             w.at += data.len() as u64;
             self.writing.lock().await.insert(path.to_string(), w);
             Ok(())
@@ -536,7 +574,9 @@ impl FileSystem for Sftp {
             if let Err(e) = moved {
                 // Renaming never replaces anything, so a file that came there meanwhile is still whole.
                 return Err(match self.session.symlink_metadata(path).await {
-                    Ok(_) => Error::Invalid(format!("{path} was put there by someone else meanwhile")),
+                    Ok(_) => Error::Invalid(
+                        "the file there was made by someone else meanwhile, so it was left as it is".into(),
+                    ),
                     Err(_) => oops(e),
                 });
             }

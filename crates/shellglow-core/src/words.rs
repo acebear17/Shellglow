@@ -94,6 +94,79 @@ pub fn error(e: &Error) -> String {
     fill(kind, &[&say(why)])
 }
 
+/// An error as the window says it: what happened, in the language in use and starting with a capital letter,
+/// without the kind of error in front where the words already say all there is.
+pub fn plain(e: &Error) -> String {
+    let path = |m: &str| m.contains(['/', '\\']) && !m.contains(": ") && !ours(m);
+    let (kind, why) = match e {
+        Error::Io(e) => return sentence(&system(e)),
+        Error::Vault(v) => return plain(&v.plain()),
+        Error::Denied(m) if path(m) => ("no access to {}", m),
+        Error::Denied(m) | Error::Invalid(m) | Error::Unsupported(m) | Error::Protocol(m) => {
+            return sentence(&say(m));
+        }
+        Error::Connect(m) if m.ends_with(" took too long") => {
+            return sentence(&say("the server took too long to answer"));
+        }
+        Error::Connect(m) if ours(m) => return sentence(&say(m)),
+        Error::NotFound(m) if told(m) => return sentence(&say(m)),
+        _ => return sentence(&error(e)),
+    };
+    sentence(&fill(kind, &[why]))
+}
+
+/// Whether these are Shellglow's own words for what happened, rather than a name, an address or what a library
+/// said.
+fn ours(m: &str) -> bool {
+    ["the ", "that ", "there ", "there's ", "this ", "it ", "a "].iter().any(|start| m.starts_with(start))
+}
+
+/// Whether these words already say that something isn't there, rather than only name it.
+fn told(m: &str) -> bool {
+    !m.contains(['/', '\\'])
+        && ["no such ", "not found", " is ", " isn't ", " doesn't ", " has "]
+            .iter()
+            .any(|said| m.to_lowercase().contains(said))
+}
+
+/// What the system said, in plain words where it is something known. Else as it was said, with its number.
+fn system(e: &std::io::Error) -> String {
+    use std::io::ErrorKind as K;
+    if let Some(inner) = e.get_ref() {
+        return say(&inner.to_string());
+    }
+    // ERROR_SHARING_VIOLATION and ERROR_LOCK_VIOLATION
+    if cfg!(windows) && matches!(e.raw_os_error(), Some(32 | 33)) {
+        return say("another program is using the file");
+    }
+    say(match e.kind() {
+        K::NotFound => "the file or folder isn't there",
+        K::PermissionDenied => "access was denied",
+        K::StorageFull | K::QuotaExceeded => "there isn't enough room on the disk",
+        K::ReadOnlyFilesystem => "the disk is read-only",
+        K::InvalidFilename => "that name isn't allowed",
+        K::ConnectionReset | K::ConnectionAborted | K::BrokenPipe | K::NotConnected | K::UnexpectedEof => {
+            "the connection was lost"
+        }
+        K::TimedOut => "the server took too long to answer",
+        K::HostUnreachable | K::NetworkUnreachable | K::NetworkDown => "the network can't be reached",
+        _ => return e.to_string(),
+    })
+}
+
+/// Starts with a capital letter, unless the first word is a path, a name with a dot in it or the like.
+fn sentence(text: &str) -> String {
+    let first = text.split_whitespace().next().unwrap_or_default();
+    let word = first.trim_end_matches([',', ':', ';', '.']);
+    let mut letters = text.chars();
+    match letters.next() {
+        Some(c) if word.chars().all(|c| c.is_alphabetic() || matches!(c, '\'' | '’' | '-')) => {
+            c.to_uppercase().chain(letters).collect()
+        }
+        _ => text.to_string(),
+    }
+}
+
 /// The entries of this module's words in a `.po` file.
 fn read(po: &str) -> HashMap<String, String> {
     let mut found = HashMap::new();
@@ -138,5 +211,45 @@ fn unescape(quoted: &str, into: &mut String) {
             },
             c => c,
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::plain;
+    use crate::Error;
+    use std::io::{Error as Io, ErrorKind};
+
+    #[test]
+    fn an_error_is_said_plainly_in_the_window() {
+        let cases = [
+            (Error::Invalid("that name isn't allowed".into()), "That name isn't allowed"),
+            (Error::Connect("the connection was lost".into()), "The connection was lost"),
+            (
+                Error::Connect("the server's answer took too long".into()),
+                "The server took too long to answer",
+            ),
+            (Error::Connect("web-01:22: refused".into()), "Could not connect: web-01:22: refused"),
+            (Error::NotFound("there is no such file or folder".into()), "There is no such file or folder"),
+            (Error::NotFound("C:/a/b.txt".into()), "Not found: C:/a/b.txt"),
+            (Error::Denied("C:/a/b.txt".into()), "No access to C:/a/b.txt"),
+            (Error::Protocol("550 Not today".into()), "550 Not today"),
+            (Error::Protocol("KeePassXC's answer can't be read".into()), "KeePassXC's answer can't be read"),
+            (Error::NotFound("that host".into()), "Not found: that host"),
+            (Error::NotFound("C:/this is it/b.txt".into()), "Not found: C:/this is it/b.txt"),
+            (
+                Error::NotFound("KeePassXC doesn't have that login".into()),
+                "KeePassXC doesn't have that login",
+            ),
+            (Error::Io(Io::from(ErrorKind::StorageFull)), "There isn't enough room on the disk"),
+            (Error::Io(Io::from(ErrorKind::ConnectionReset)), "The connection was lost"),
+            // A name keeps its letters.
+            (Error::Invalid("readme.md is a folder".into()), "readme.md is a folder"),
+            (Error::Invalid("/etc is a folder".into()), "/etc is a folder"),
+        ];
+        for (e, said) in cases {
+            assert_eq!(plain(&e), said);
+            assert!(!said.contains("os error"));
+        }
     }
 }

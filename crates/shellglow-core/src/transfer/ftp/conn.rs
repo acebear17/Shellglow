@@ -42,7 +42,10 @@ impl Reply {
             550 | 553 if lower.contains("denied") || lower.contains("permission") => Error::Denied(text),
             550 if lower.contains("exists") => Error::Invalid(text),
             450 | 550 => Error::NotFound(text),
-            _ => Error::Protocol(format!("{} {text}", self.code)),
+            _ => Error::Protocol(crate::words::fill(
+                "the server said: {}",
+                &[&format!("{} {text}", self.code)],
+            )),
         }
     }
 }
@@ -271,7 +274,7 @@ impl Conn {
     }
 
     async fn passive_port(&mut self) -> Result<u16> {
-        let bad = || Error::Protocol("the server's passive answer could not be read".into());
+        let bad = || Error::Protocol("the server's answer could not be read".into());
         if self.epsv {
             let reply = self.command("EPSV").await?;
             if reply.code == 229 {

@@ -49,11 +49,13 @@ Les transferts apparaissent dans une liste sous les deux côtés, chacun avec un
 - **Réessayer** relance un transfert qui a échoué.
 - **Arrêter ou effacer** arrête un transfert, ou retire de la liste un transfert terminé.
 
-Les transferts inachevés restent dans la liste quand vous fermez Shellglow. À l'ouverture suivante, ils sont en pause : cliquez sur **Reprendre** pour continuer. Avant de compléter un fichier à moitié copié, Shellglow vérifie que le fichier et le serveur sont toujours les mêmes. Sinon, il demande : **Remplacer** copie de nouveau le fichier depuis le début, **Ignorer** le laisse de côté.
+Les transferts inachevés restent dans la liste quand vous fermez Shellglow. À l'ouverture suivante, ils sont en pause : cliquez sur **Reprendre** pour continuer. Avant de compléter un fichier à moitié copié, Shellglow vérifie que le fichier et le serveur sont toujours les mêmes. Sinon, il demande : **Recommencer** copie de nouveau le fichier depuis le début, **Ignorer** le laisse de côté.
 
 Si les modifications de la liste ne peuvent pas être enregistrées, par exemple parce que le disque est plein, un avertissement reste affiché jusqu'à ce qu'elles le soient. Les transferts continuent pendant ce temps. Si vous fermez Shellglow avant, la liste ne sera peut-être pas à jour au prochain démarrage.
 
-Quand un fichier du même nom existe déjà, Shellglow demande : **Remplacer**, **Ignorer** ou **Tout remplacer**.
+Quand un fichier du même nom existe déjà, Shellglow demande : **Remplacer**, **Garder les deux** (le nouveau devient `nom (1)`) ou **Ignorer**. Quand plusieurs fichiers sont copiés, **Tout remplacer** et **Tout ignorer** répondent aussi pour les autres.
+
+Il demande aussi quand un dossier porte le nom d'un fichier déjà présent, ou l'inverse. Un dossier déjà présent n'est jamais remplacé par un fichier : choisissez **Garder les deux** ou **Ignorer**.
 
 Faire glisser des fichiers hors de Shellglow vers votre bureau n'est pas encore possible : utilisez plutôt **Copier** vers cet ordinateur.
 

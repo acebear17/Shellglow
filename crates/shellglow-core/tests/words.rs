@@ -50,11 +50,32 @@ fn command_line_mistakes_are_said_in_the_person_s_language() {
     assert_eq!(words::fill("{} / {}", &["{}", "b"]), "{} / b");
 }
 
+/// A source without its tests.
+fn made(source: &'static str) -> &'static str {
+    source
+        .split("#[cfg(test)]\nmod tests {")
+        .next()
+        .unwrap()
+        .split("#[cfg(test)]\r\nmod tests {")
+        .next()
+        .unwrap()
+}
+
 /// What the transfer queue says about a file, and the AI bridge about its token file, is in the person's language
 /// too, so each text they use has to be in every catalogue, with as many places to fill.
 #[test]
 fn what_the_transfer_queue_and_the_ai_bridge_say_is_translated() {
     let sources = [
+        include_str!("../src/fs.rs"),
+        made(include_str!("../src/words.rs")),
+        made(include_str!("../src/transfer/ftp/conn.rs")),
+        made(include_str!("../src/transfer/ftp/mod.rs")),
+        made(include_str!("../src/transfer/guarded.rs")),
+        made(include_str!("../src/transfer/http.rs")),
+        made(include_str!("../src/transfer/local.rs")),
+        made(include_str!("../src/transfer/s3.rs")),
+        made(include_str!("../src/transfer/sftp.rs")),
+        made(include_str!("../src/transfer/tree.rs")),
         include_str!("../src/transfer/verify.rs"),
         include_str!("../src/transfer/queue/work.rs"),
         include_str!("../src/transfer/queue/persist.rs"),
@@ -64,7 +85,18 @@ fn what_the_transfer_queue_and_the_ai_bridge_say_is_translated() {
     ];
     let mut said = Vec::new();
     for source in sources {
-        for call in ["say(", "fill("] {
+        // What the window says of an error is looked up by its words, wherever it was made.
+        let places = [
+            "say(",
+            "fill(",
+            "Error::Connect(",
+            "Error::NotFound(",
+            "Error::Denied(",
+            "Error::Invalid(",
+            "Error::Protocol(",
+            "Error::Unsupported(",
+        ];
+        for call in places {
             for (at, _) in source.match_indices(call) {
                 let Some(text) = source[at + call.len()..].trim_start().strip_prefix('"') else { continue };
                 said.push(text.split('"').next().unwrap());

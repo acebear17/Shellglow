@@ -78,6 +78,7 @@ fn describe(r: &Restored) -> JobStatus {
         verification: VerificationCounts::default(),
         problems: 0,
         question: None,
+        asks: None,
     }
 }
 
@@ -283,7 +284,7 @@ pub(super) fn go_on(queue: &TransferQueue, id: JobId, trust: bool) -> bool {
                         _ => JobState::Interrupted,
                     };
                 }
-                r.why = (!once_more).then(|| words::error(&why));
+                r.why = (!once_more).then(|| words::plain(&why));
                 if !once_more {
                     r.trust = false;
                 }

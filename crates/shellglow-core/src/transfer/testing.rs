@@ -51,6 +51,8 @@ struct State {
     ignore_case: bool,
     /// Folders that can't be listed.
     unlisted: BTreeSet<String>,
+    no_folders: bool,
+    mkdir_hold: Option<(Arc<Notify>, Arc<Notify>)>,
     no_modes: bool,
     no_real_paths: bool,
     /// How many more looks at a file change it right after.
@@ -210,6 +212,20 @@ impl MemFs {
     /// Makes listing this folder fail.
     pub fn refuse_list(&self, path: &str) {
         self.state().unlisted.insert(clean(path));
+    }
+    /// Makes listing it work again.
+    pub fn allow_list(&self, path: &str) {
+        self.state().unlisted.remove(&clean(path));
+    }
+    /// Makes no folder, or makes them again.
+    pub fn refuse_mkdir(&self, refuse: bool) {
+        self.state().no_folders = refuse;
+    }
+    /// Makes `mkdir` say it started, then wait to be let go on.
+    pub fn hold_mkdir(&self) -> (Arc<Notify>, Arc<Notify>) {
+        let hold = (Arc::new(Notify::new()), Arc::new(Notify::new()));
+        self.state().mkdir_hold = Some(hold.clone());
+        hold
     }
     /// Says nothing about anyone's permissions.
     pub fn hide_modes(&self) {
@@ -476,8 +492,16 @@ impl FileSystem for MemFs {
     }
     fn mkdir<'a>(&'a self, path: &'a str) -> BoxFuture<'a, Result<()>> {
         Box::pin(async move {
+            let hold = self.state().mkdir_hold.clone();
+            if let Some((started, release)) = hold {
+                started.notify_one();
+                release.notified().await;
+            }
             let path = clean(path);
             let mut s = self.state();
+            if s.no_folders {
+                return Err(Error::Denied(path));
+            }
             if s.nodes.contains_key(&path) {
                 return Err(Error::Invalid(format!("{path} already exists")));
             }

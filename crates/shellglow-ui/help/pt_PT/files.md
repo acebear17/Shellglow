@@ -49,11 +49,13 @@ As transferências aparecem numa lista por baixo dos dois lados, cada uma com um
 - **Tentar de novo** recomeça uma que falhou.
 - **Parar ou limpar** para uma transferência, ou tira da lista uma que terminou.
 
-As transferências por terminar ficam na lista quando fecha o Shellglow. Da próxima vez que o abrir, estão em pausa: clique em **Retomar** para continuar. Antes de completar um ficheiro copiado a meio, o Shellglow verifica se o ficheiro e o servidor ainda são os mesmos. Se não forem, pergunta: **Substituir** copia o ficheiro de novo desde o início, **Ignorar** deixa-o de fora.
+As transferências por terminar ficam na lista quando fecha o Shellglow. Da próxima vez que o abrir, estão em pausa: clique em **Retomar** para continuar. Antes de completar um ficheiro copiado a meio, o Shellglow verifica se o ficheiro e o servidor ainda são os mesmos. Se não forem, pergunta: **Recomeçar** copia o ficheiro de novo desde o início, **Ignorar** deixa-o de fora.
 
 Se não for possível guardar as alterações à lista, por exemplo porque o disco está cheio, um aviso permanece no ecrã até serem guardadas. Entretanto, as transferências continuam. Se fechar o Shellglow antes disso, a lista pode estar desatualizada no próximo arranque.
 
-Quando já existe um ficheiro com o mesmo nome, o Shellglow pergunta: **Substituir**, **Ignorar** ou **Substituir tudo**.
+Quando já existe um ficheiro com o mesmo nome, o Shellglow pergunta: **Substituir**, **Manter ambos** (o novo passa a chamar-se `nome (1)`) ou **Ignorar**. Quando são copiados vários ficheiros, **Substituir tudo** e **Ignorar tudo** respondem também pelos restantes.
+
+Também pergunta quando uma pasta tem o nome de um ficheiro que já lá está, ou o contrário. Uma pasta que já lá está nunca é substituída por um ficheiro: escolha **Manter ambos** ou **Ignorar**.
 
 Ainda não é possível arrastar ficheiros do Shellglow para o seu ambiente de trabalho: use antes **Copiar** para este computador.
 

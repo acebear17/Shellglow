@@ -445,6 +445,8 @@ fn the_dock_s_transfers_can_be_paused_resumed_and_say_why_they_failed() {
         detail: detail.into(),
         part: 0.5,
         state,
+        asks: 0,
+        many: false,
     };
     let jobs = vec![job(1, "half", 0), job(2, "half", 3), job(3, "No room left", 2)];
     ui.api().set_jobs(Rc::new(slint::VecModel::from(jobs)).into());

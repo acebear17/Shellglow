@@ -2432,15 +2432,12 @@ fn what_could_not_be_opened_outside_is_said_by_the_window() {
     assert_eq!(w.ui.explain(&Error::Unsupported("mstsc isn't installed".into())), "mstsc isn't installed");
     assert_eq!(
         w.ui.explain(&Error::NotFound("a text editor".into())),
-        "That didn't work. not found: a text editor"
+        "That didn't work. Not found: a text editor"
     );
     assert_eq!(w.ui.explain(&Error::Invalid("that isn't an address".into())), "That isn't an address");
     // Longer words from elsewhere are kept as they were said.
     let other = Error::NotFound("Proton's program (pass-cli) isn't installed".into());
-    assert_eq!(
-        w.ui.explain(&other),
-        "That didn't work. not found: Proton's program (pass-cli) isn't installed"
-    );
+    assert_eq!(w.ui.explain(&other), "That didn't work. Proton's program (pass-cli) isn't installed");
 }
 
 #[test]
@@ -6217,4 +6214,51 @@ fn transfer_list_refresh_incremental_and_virtualised() {
     ui.refresh_jobs();
     assert_eq!(ui.api().get_jobs().row_count(), 199);
     assert_eq!(ui.api().get_jobs().row_data(0).unwrap().id, i32::try_from(newest).unwrap());
+}
+
+#[test]
+fn a_transfer_with_a_question_says_what_it_is_about_and_offers_the_right_answers() {
+    use shellglow_core::transfer::queue::{ConflictPolicy, JobState, TransferRequest};
+    let w = world();
+    let ui = &w.ui;
+    let dir = std::env::temp_dir().join(format!("sy-clash-{}", shellglow_core::model::new_id()));
+    std::fs::create_dir_all(dir.join("from/README.md")).unwrap();
+    std::fs::create_dir_all(dir.join("Downloads/notes")).unwrap();
+    std::fs::write(dir.join("from/notes"), "a").unwrap();
+    std::fs::write(dir.join("Downloads/README.md"), "mine").unwrap();
+    let at = |path: &str| dir.join(path).to_string_lossy().replace('\\', "/");
+    let start = |name: &str| {
+        ui.core.transfers.add(TransferRequest {
+            from: ui.core.local_files(),
+            from_path: at(&format!("from/{name}")),
+            to: ui.core.local_files(),
+            to_path: at(&format!("Downloads/{name}")),
+            policy: ConflictPolicy::Ask,
+            preserve_dates: false,
+        })
+    };
+    let until = |id, state| {
+        for _ in 0..500 {
+            if ui.core.transfers.status(id).unwrap().state == state {
+                ui.refresh_jobs();
+                return ui.api().get_jobs().iter().find(|j| crate::ui::big(j.id) == Some(id)).unwrap();
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("{:?}", ui.core.transfers.status(id));
+    };
+    let folder = start("README.md");
+    let row = until(folder, JobState::AwaitingConflictResolution);
+    assert_eq!(row.detail, "Downloads already has a file called README.md. This one is a folder.");
+    assert_eq!((row.state, row.asks, row.many), (4, 2, false));
+    ui.job(row.id, "keep-both");
+    assert_eq!(until(folder, JobState::Completed).asks, 0);
+    assert!(dir.join("Downloads/README (1).md").is_dir());
+    let file = start("notes");
+    let row = until(file, JobState::AwaitingConflictResolution);
+    assert_eq!(row.detail, "Downloads already has a folder called notes. This one is a file.");
+    assert_eq!(row.asks, 3);
+    ui.job(row.id, "skip");
+    assert_eq!(until(file, JobState::Skipped).detail, "Skipped");
+    std::fs::remove_dir_all(&dir).unwrap();
 }

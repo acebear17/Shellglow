@@ -34,6 +34,17 @@ or a local copy), the server copies by itself (`JobOptions::server_side_copy`).
 forms; `set_priority`, `move_to`, `retry`, `retry_selected`, `retry_failed`, `history`, and the statistics in
 each `JobStatus` and `statistics()`.
 
+## Names that are already there
+
+- `JobStatus::asks` says what a waiting job asks: `Asked::Conflict` or `Asked::Resume`.
+- A file over a file follows the job's policy, or asks: replace, keep both, skip, or the same for all the rest.
+- A folder over a file asks the same way, for that one name. To replace, the file steps aside, the folder is made and
+  only then is the file removed. If the folder can't be made the file comes back, also when the job is cancelled
+  meanwhile. The slot is given back while the person is asked.
+- A file over a folder never replaces the folder, whatever was answered for all files: it is kept beside it or skipped.
+- What is said about a problem comes from `words::plain`, and every text has to be in all catalogues
+  (`crates/shellglow-core/tests/words.rs`).
+
 ## Persistence and recovery
 
 - The queue is kept in `transfers/queue.db` in the profile, unless policy turns `transfer.keep_queue` off. It is
@@ -98,8 +109,7 @@ The engine and its APIs are complete. These front-end pieces are still needed:
 
 1. **Queue view.** Show the new states, priority and reordering, pause and resume for one job or all, retry
    selected or failed, and history with a text filter. The UI maps the states but has no controls for them yet.
-2. **Resume questions.** A dialog for `ResumeQuestion` (restart, rename, skip, cancel). The UI currently answers
-   them with the conflict buttons.
+2. **Resume questions.** The transfer list asks and offers Start over, Skip and cancel. Rename is not offered yet.
 3. **Options when starting a transfer.** Verification policy, priority, move or copy, schedule and quiet
    periods, bandwidth for the job, and server-side copy.
 4. **Verification results.** Show `Verified` (SHA-256, independent or not), `Size` only, `Unsupported` and

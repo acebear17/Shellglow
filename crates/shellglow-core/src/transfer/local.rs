@@ -2,6 +2,7 @@
 //! This computer's files. On Windows `/` lists the drives and paths look like `C:/Users`.
 
 use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, Strength, VersionToken};
+use crate::words::fill;
 use crate::{Error, Result};
 use std::collections::{HashMap, HashSet};
 use std::fs;
@@ -98,12 +99,13 @@ impl LocalFs {
 
 /// Turns a Shellglow path into one for this computer; `None` is Windows' list of drives.
 pub fn native(path: &str) -> Result<Option<PathBuf>> {
-    let bad = |why: &str| Err(Error::Invalid(format!("{path}: {why}")));
+    let bad = |why: &str| Err(Error::Invalid(why.into()));
+    let not_here = |name: &str| Err(Error::Invalid(fill("Windows doesn't allow the name {}", &[name])));
     if path.contains('\0') {
         return bad("the name has a character that is not allowed");
     }
     if path.split('/').any(|part| part == "..") {
-        return bad("`..` is not allowed in a path");
+        return bad("a path can't have .. in it");
     }
     if !cfg!(windows) {
         return if path.starts_with('/') { Ok(Some(path.into())) } else { bad("the path must start with /") };
@@ -131,10 +133,10 @@ pub fn native(path: &str) -> Result<Option<PathBuf>> {
     let mut first = true;
     for part in parts {
         if part.chars().any(|c| matches!(c, '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|') || c < ' ') {
-            return bad("Windows does not allow that character in a name");
+            return not_here(part);
         }
         if part.ends_with(['.', ' ']) || crate::servers::is_device_name(part) {
-            return bad("Windows does not allow that name");
+            return not_here(part);
         }
         if !first {
             out.push('/');
@@ -171,7 +173,7 @@ fn real_path(path: &Path) -> Result<String> {
         Ok(found) => found,
         Err(e) if e.kind() == ErrorKind::NotFound => {
             if fs::symlink_metadata(path).is_ok() {
-                return Err(Error::Denied(format!("{} is a link that leads nowhere", path.display())));
+                return Err(Error::Denied(fill("{} is a link that leads nowhere", &[&shown(path)])));
             }
             let (Some(up), Some(name)) = (path.parent(), path.file_name()) else {
                 return Err(explain(e, path));
@@ -215,7 +217,7 @@ fn same_entry(a: &Path, b: &Path) -> bool {
 
 /// Gives `from` the name `to` only while nothing has it.
 fn move_new(from: &Path, to: &Path) -> Result<()> {
-    let taken = || Error::Invalid(format!("{} already exists", to.display()));
+    let taken = || Error::Invalid(fill("{} already exists", &[&shown(to)]));
     #[cfg(unix)]
     match shellglow_osbind::rename_no_replace(from, to) {
         Ok(()) => return Ok(()),
@@ -282,8 +284,8 @@ async fn blocking<T: Send + 'static>(f: impl FnOnce() -> Result<T> + Send + 'sta
 
 fn explain(e: std::io::Error, path: &Path) -> Error {
     match e.kind() {
-        ErrorKind::NotFound => Error::NotFound(path.display().to_string()),
-        ErrorKind::PermissionDenied => Error::Denied(path.display().to_string()),
+        ErrorKind::NotFound => Error::NotFound(shown(path)),
+        ErrorKind::PermissionDenied => Error::Denied(shown(path)),
         _ => Error::Io(e),
     }
 }
@@ -353,7 +355,7 @@ fn real_target(path: &Path) -> PathBuf {
 fn write_at(path: &Path, offset: u64, data: &[u8]) -> Result<(fs::File, bool)> {
     let path = real_target(path);
     if path.is_dir() {
-        return Err(Error::Invalid(format!("{} is a folder", path.display())));
+        return Err(Error::Invalid(fill("{} is a folder", &[&shown(&path)])));
     }
     let partial = partial_of(&path);
     let mut options = fs::OpenOptions::new();
@@ -374,7 +376,7 @@ fn write_at(path: &Path, offset: u64, data: &[u8]) -> Result<(fs::File, bool)> {
         options.create_new(true).open(&partial).map_err(|e| explain(e, &partial))?
     } else if let Some(m) = waiting {
         if !m.is_file() {
-            return Err(Error::Denied(format!("{} is not a plain file", partial.display())));
+            return Err(Error::Denied(fill("{} is not a plain file", &[&shown(&partial)])));
         }
         options.open(&partial).map_err(|e| explain(e, &partial))?
     } else {
@@ -416,7 +418,7 @@ fn finish(path: &Path, mode: Option<u32>, staged: bool, new: bool) -> Result<()>
     let partial = partial_of(&path);
     match fs::symlink_metadata(&partial) {
         Ok(m) if m.is_file() => {}
-        Ok(_) => return Err(Error::Denied(format!("{} is not a plain file", partial.display()))),
+        Ok(_) => return Err(Error::Denied(fill("{} is not a plain file", &[&shown(&partial)]))),
         Err(e) if e.kind() != ErrorKind::NotFound => return Err(explain(e, &partial)),
         Err(_) if staged => return Err(crate::fs::vanished(&path.display().to_string())),
         // It was continued in its place.
@@ -543,7 +545,7 @@ impl FileSystem for LocalFs {
                     None => {
                         // Pipes and devices could keep this waiting for ever.
                         if !fs::metadata(&p).map_err(|e| explain(e, &p))?.is_file() {
-                            return Err(Error::Invalid(format!("{} is not a plain file", p.display())));
+                            return Err(Error::Invalid(fill("{} is not a plain file", &[&shown(&p)])));
                         }
                         let mut file = fs::File::open(&p).map_err(|e| explain(e, &p))?;
                         file.seek(SeekFrom::Start(offset))?;
@@ -685,7 +687,7 @@ impl FileSystem for LocalFs {
                     (true, true) => fs::remove_dir_all(&p),
                     (false, _) => fs::remove_file(&p),
                     (true, false) => {
-                        return Err(Error::Invalid(format!("{} is a folder", p.display())));
+                        return Err(Error::Invalid(fill("{} is a folder", &[&shown(&p)])));
                     }
                 }
                 .map_err(|e| explain(e, &p))
@@ -751,10 +753,10 @@ impl FileSystem for LocalFs {
             self.forget(&[&b]);
             blocking(move || {
                 if !fs::metadata(&a).map_err(|e| explain(e, &a))?.is_file() {
-                    return Err(Error::Invalid(format!("{} is not a plain file", a.display())));
+                    return Err(Error::Invalid(fill("{} is not a plain file", &[&shown(&a)])));
                 }
                 if fs::symlink_metadata(&b).is_ok() {
-                    return Err(Error::Invalid(format!("{} already exists", b.display())));
+                    return Err(Error::Invalid(fill("{} already exists", &[&shown(&b)])));
                 }
                 // Copied privately beside it, then given its name by a link, which refuses to replace anything.
                 let partial = partial_of(&b);
@@ -769,7 +771,7 @@ impl FileSystem for LocalFs {
                     }
                     Err(e) if e.kind() == ErrorKind::AlreadyExists => {
                         let _ = fs::remove_file(&partial);
-                        Err(Error::Invalid(format!("{} already exists", b.display())))
+                        Err(Error::Invalid(fill("{} already exists", &[&shown(&b)])))
                     }
                     // File systems without hard links (FAT, some shares): the name is checked, then taken.
                     Err(_) => move_new(&partial, &b).inspect_err(|_| {

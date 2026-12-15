@@ -74,19 +74,26 @@ pub struct Refusal(pub Operation);
 
 impl fmt::Display for Refusal {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let what = match self.0 {
-            Operation::Transfer(Direction::Upload) => "uploads",
-            Operation::Transfer(Direction::Download) => "downloads",
-            Operation::Transfer(Direction::Between) => "transfers from one server to another",
-            Operation::Transfer(Direction::Local) => "copies on this computer",
-            Operation::Modify => "changes to files on servers",
-            Operation::Delete => "removing files from servers",
-            Operation::ChangePermissions => "changing permissions",
-            Operation::Persist => "keeping transfers across restarts",
-            Operation::Schedule => "scheduled transfers",
-            Operation::ExternalDrag => "dragging files from or to other programs",
-        };
-        write!(f, "your organisation's policy does not allow {what}")
+        f.write_str(match self.0 {
+            Operation::Transfer(Direction::Upload) => "your organisation's policy does not allow uploads",
+            Operation::Transfer(Direction::Download) => "your organisation's policy does not allow downloads",
+            Operation::Transfer(Direction::Between) => {
+                "your organisation's policy does not allow transfers from one server to another"
+            }
+            Operation::Transfer(Direction::Local) => {
+                "your organisation's policy does not allow copies on this computer"
+            }
+            Operation::Modify => "your organisation's policy does not allow changes to files on servers",
+            Operation::Delete => "your organisation's policy does not allow removing files from servers",
+            Operation::ChangePermissions => "your organisation's policy does not allow changing permissions",
+            Operation::Persist => {
+                "your organisation's policy does not allow keeping transfers across restarts"
+            }
+            Operation::Schedule => "your organisation's policy does not allow scheduled transfers",
+            Operation::ExternalDrag => {
+                "your organisation's policy does not allow dragging files from or to other programs"
+            }
+        })
     }
 }
 

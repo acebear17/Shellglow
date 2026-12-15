@@ -8,9 +8,10 @@ use shellglow_core::model::{Id, Protocol};
 use shellglow_core::monitor::human;
 use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
-    ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobChanges, JobState, JobStatus, TransferEvent,
-    TransferRequest,
+    Asked, ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobChanges, JobState, JobStatus,
+    ResumeProblem, TransferEvent, TransferRequest,
 };
+use shellglow_core::words::plain;
 use slint::Model;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -113,7 +114,7 @@ impl Ui {
                         });
                         ui.file_go(which, &start);
                     }
-                    Err(e) => ui.side_problem(which, &ui.explain(&e)),
+                    Err(e) => ui.side_problem(which, &plain(&e)),
                 },
             );
         }
@@ -129,7 +130,7 @@ impl Ui {
             }
             match r {
                 Ok(fs) => ui.begin(which, fs, turn),
-                Err(e) => ui.side_problem(which, &ui.explain(&e)),
+                Err(e) => ui.side_problem(which, &plain(&e)),
             }
         });
     }
@@ -151,7 +152,7 @@ impl Ui {
             move |ui, r| match r {
                 _ if !ui.is_turn(which, turn) => {}
                 Ok(p) => ui.file_go(which, &p),
-                Err(e) => ui.side_problem(which, &ui.explain(&e)),
+                Err(e) => ui.side_problem(which, &plain(&e)),
             },
         );
     }
@@ -207,7 +208,7 @@ impl Ui {
                     ui.show_side(which);
                     ui.send_pending(which);
                 }
-                Ok(Err(e)) => ui.side_problem(which, &ui.explain(&e)),
+                Ok(Err(e)) => ui.side_problem(which, &plain(&e)),
                 Err(_) => ui.side_problem(which, &ui.say("fail-connect", "", "")),
             },
         );
@@ -810,7 +811,9 @@ impl Ui {
             false,
             Box::new(move |ui, yes, name| {
                 let name = name.trim().to_string();
-                if yes && !name.is_empty() && !name.contains(['/', '\\']) {
+                if yes && name.contains(['/', '\\']) {
+                    ui.toast(&name_refused(), 2);
+                } else if yes && !name.is_empty() {
                     ui.file_folder(which, &name);
                 }
             }),
@@ -886,7 +889,8 @@ impl Ui {
         let Some(fs) = self.side(which, |s| s.fs.clone()).flatten() else { return };
         let mode = u32::from_str_radix(&text, 8).ok().filter(|m| *m <= 0o7777);
         if (is_mode && mode.is_none()) || (!is_mode && (text.is_empty() || text.contains(['/', '\\']))) {
-            return self.toast(&self.say("fail", &text, ""), 2);
+            let hint = if is_mode { self.say("mode-hint", "", "") } else { name_refused() };
+            return self.toast(&hint, 2);
         }
         self.spawn(
             async move {
@@ -975,7 +979,7 @@ impl Ui {
                 let mut rows = Vec::with_capacity(jobs.len());
                 for j in jobs.into_iter().rev() {
                     new_ids.push(j.id);
-                    rows.push(format_job_row(&j));
+                    rows.push(self.job_row(&j));
                 }
                 let mut ids = self.job_ids.borrow_mut();
                 if *ids == new_ids {
@@ -1012,7 +1016,7 @@ impl Ui {
                             st.job_asks.remove(&j.id);
                         }
                     }
-                    let row = format_job_row(&j);
+                    let row = self.job_row(&j);
                     match ids.binary_search_by(|elem| j.id.cmp(elem)) {
                         Ok(idx) => {
                             if self.job_rows.row_data(idx).is_some_and(|old| old != row) {
@@ -1045,6 +1049,7 @@ impl Ui {
             "retry" => q.retry(id),
             "overwrite" => answer(ConflictPolicy::Overwrite, false),
             "overwrite-all" => answer(ConflictPolicy::Overwrite, true),
+            "keep-both" => answer(ConflictPolicy::Rename, false),
             "skip" => answer(ConflictPolicy::Skip, false),
             "skip-all" => answer(ConflictPolicy::Skip, true),
             _ if over => {
@@ -1091,7 +1096,52 @@ pub fn clock(secs: i64) -> String {
         Err(_) => String::new(),
     }
 }
-fn format_job_row(j: &JobStatus) -> JobRow {
+fn name_refused() -> String {
+    plain(&shellglow_core::Error::Invalid("that name isn't allowed".into()))
+}
+impl Ui {
+    /// The question a transfer waits with, in words, and which answers it has (see `JobRow`).
+    fn question(&self, j: &JobStatus) -> Option<(String, i32)> {
+        let name = |path: &str| path.trim_end_matches('/').rsplit('/').next().unwrap_or_default().to_string();
+        Some(match j.asks.as_deref()? {
+            Asked::Conflict(c) => {
+                let folder = Some(name(&parent(&c.to))).filter(|f| !f.is_empty());
+                let folder = folder.unwrap_or_else(|| self.place_label(&j.to_label));
+                let (id, asks) = match (c.new.kind, c.existing.kind) {
+                    (_, EntryKind::Folder) => ("clash-for-file", 3),
+                    (EntryKind::Folder, _) => ("clash-for-folder", 2),
+                    _ => ("clash-file", 1),
+                };
+                (self.say(id, &folder, &name(&c.to)), asks)
+            }
+            Asked::Resume(q) => {
+                let id = match q.problem {
+                    ResumeProblem::SourceChanged => "half-changed",
+                    ResumeProblem::PartialDiffers => "half-differs",
+                    ResumeProblem::NotSupported => "half-not-here",
+                };
+                (self.say(id, &name(&q.from), ""), 4)
+            }
+        })
+    }
+    /// A place's name, in the person's language when it is this computer.
+    fn place_label(&self, label: &str) -> String {
+        if label == "This computer" { self.say("local", "", "") } else { label.into() }
+    }
+    fn job_row(&self, j: &JobStatus) -> JobRow {
+        let mut row = format_job_row(j, &self.place_label(&j.to_label));
+        row.many = j.files_total > 1;
+        if let Some((words, asks)) = self.question(j) {
+            (row.detail, row.asks) = (words.into(), asks);
+        } else if j.state == JobState::Skipped && j.error.is_none() {
+            row.detail = self.say("left-out", "", "").into();
+        } else if let (Some(why), Some(_)) = (&j.error, j.next_try) {
+            row.detail = self.say("trying-again", why.trim_end_matches('.'), "").into();
+        }
+        row
+    }
+}
+fn format_job_row(j: &JobStatus, to_label: &str) -> JobRow {
     let part = if j.total_bytes == 0 { 0.0 } else { j.bytes as f32 / j.total_bytes as f32 };
     let state = match j.state {
         JobState::Queued
@@ -1123,10 +1173,12 @@ fn format_job_row(j: &JobStatus) -> JobRow {
     let name = j.from.rsplit('/').next().unwrap_or("");
     JobRow {
         id: crate::ui::small(j.id).unwrap_or(-1),
-        title: format!("{name}  →  {}", j.to_label).into(),
+        title: format!("{name}  →  {to_label}").into(),
         detail: detail.into(),
         part: if state == 1 { 1.0 } else { part },
         state,
+        asks: 0,
+        many: false,
     }
 }
 

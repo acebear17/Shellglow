@@ -8276,16 +8276,6 @@ msgctxt "PlainWords"
 msgid "its start time passed while Shellglow was closed"
 msgstr ""
 
-#: ui\plain-words.slint:107
-msgctxt "PlainWords"
-msgid "{} can't be shown to be from this transfer, so it was left there"
-msgstr ""
-
-#: ui\plain-words.slint:108
-msgctxt "PlainWords"
-msgid "another transfer is writing to {}"
-msgstr ""
-
 #: ui\plain-words.slint:109
 msgctxt "PlainWords"
 msgid "that name isn't allowed"
@@ -8301,11 +8291,6 @@ msgctxt "PlainWords"
 msgid "{} is not an allowed name"
 msgstr ""
 
-#: ui\plain-words.slint:112
-msgctxt "PlainWords"
-msgid "left out: the name is the one an unfinished file has"
-msgstr ""
-
 #: ui\plain-words.slint:113
 msgctxt "PlainWords"
 msgid "the folders go too deep"
@@ -8314,11 +8299,6 @@ msgstr ""
 #: ui\plain-words.slint:114
 msgctxt "PlainWords"
 msgid "there are too many files for one transfer"
-msgstr ""
-
-#: ui\plain-words.slint:115
-msgctxt "PlainWords"
-msgid "{} is a file, not a folder"
 msgstr ""
 
 #: ui\plain-words.slint:116
@@ -8331,52 +8311,9 @@ msgctxt "PlainWords"
 msgid "the source changed while it was being copied; try again"
 msgstr ""
 
-#: ui\plain-words.slint:118
-msgctxt "PlainWords"
-msgid "there is not enough room: {} bytes are needed, {} are free"
-msgstr ""
-
 #: ui\plain-words.slint:119
 msgctxt "PlainWords"
 msgid "this place can't continue the file; add it again"
-msgstr ""
-
-#: ui\plain-words.slint:120
-msgctxt "PlainWords"
-msgid "the copy for {} did not pass its check and was not put in place: {}"
-msgstr ""
-
-#: ui\plain-words.slint:121
-msgctxt "PlainWords"
-msgid "{} changed while it was being replaced; nothing there was touched"
-msgstr ""
-
-#: ui\plain-words.slint:122
-msgctxt "PlainWords"
-msgid ""
-"{} was copied, but checking it did not succeed: {}. The file that was there "
-"before is already replaced."
-msgstr ""
-
-#: ui\plain-words.slint:123
-msgctxt "PlainWords"
-msgid "{} was copied, but checking it did not succeed: {}"
-msgstr ""
-
-#: ui\plain-words.slint:124
-msgctxt "PlainWords"
-msgid "{} has a different size than what was copied; the original was kept"
-msgstr ""
-
-#: ui\plain-words.slint:125
-msgctxt "PlainWords"
-msgid ""
-"{} can't be shown to still be the copy that was made; the original was kept"
-msgstr ""
-
-#: ui\plain-words.slint:126
-msgctxt "PlainWords"
-msgid "{} changed after it was copied, so it was kept"
 msgstr ""
 
 #: ui\plain-words.slint:127
@@ -8389,11 +8326,6 @@ msgctxt "PlainWords"
 msgid "it was copied, but the original could not be removed: {}"
 msgstr ""
 
-#: ui\plain-words.slint:129
-msgctxt "PlainWords"
-msgid "expected {}, found {}"
-msgstr ""
-
 #: ui\plain-words.slint:130
 msgctxt "PlainWords"
 msgid "only the size could be compared"
@@ -8404,24 +8336,9 @@ msgctxt "PlainWords"
 msgid "it was not checked"
 msgstr ""
 
-#: ui\plain-words.slint:132
-msgctxt "PlainWords"
-msgid "{} is a folder, not a file"
-msgstr ""
-
-#: ui\plain-words.slint:133
-msgctxt "PlainWords"
-msgid "{} changed since it was looked at; nothing there was touched"
-msgstr ""
-
 #: ui\plain-words.slint:134
 msgctxt "PlainWords"
 msgid "a file cannot be copied onto itself"
-msgstr ""
-
-#: ui\plain-words.slint:135
-msgctxt "PlainWords"
-msgid "there are too many copies of {}"
 msgstr ""
 
 #: ui\plain-words.slint:136
@@ -11074,4 +10991,613 @@ msgstr ""
 #: ui\terminal.slint:305
 msgctxt "TerminalPage"
 msgid "Divider between panes one above the other"
+msgstr ""
+
+#: ui/api.slint:1397
+msgctxt "Words"
+msgid "{} already has a file called {}"
+msgstr ""
+
+#: ui/api.slint:1398
+msgctxt "Words"
+msgid "{} already has a file called {}. This one is a folder."
+msgstr ""
+
+#: ui/api.slint:1399
+msgctxt "Words"
+msgid "{} already has a folder called {}. This one is a file."
+msgstr ""
+
+#: ui/api.slint:1400
+msgctxt "Words"
+msgid "{} changed since this copy began, so it has to start over"
+msgstr ""
+
+#: ui/api.slint:1401
+msgctxt "Words"
+msgid "The part of {} copied so far doesn't match, so it has to start over"
+msgstr ""
+
+#: ui/api.slint:1402
+msgctxt "Words"
+msgid "{} can't be continued there, so it has to start over"
+msgstr ""
+
+#: ui/api.slint:1403
+msgctxt "Words"
+msgid "Skipped"
+msgstr ""
+
+#: ui/api.slint:1404
+msgctxt "Words"
+msgid "{}. Trying again soon."
+msgstr ""
+
+#: ui/files.slint:246
+msgctxt "JobList"
+msgid "Start over"
+msgstr ""
+
+#: ui/files.slint:247
+msgctxt "JobList"
+msgid "Keep both"
+msgstr ""
+
+#: ui/files.slint:254
+msgctxt "JobList"
+msgid "Skip all"
+msgstr ""
+
+#: ui/plain-words.slint:148
+msgctxt "PlainWords"
+msgid "no access to {}"
+msgstr ""
+
+#: ui/plain-words.slint:150
+msgctxt "PlainWords"
+msgid "another program is using the file"
+msgstr ""
+
+#: ui/plain-words.slint:151
+msgctxt "PlainWords"
+msgid "the file or folder isn't there"
+msgstr ""
+
+#: ui/plain-words.slint:152
+msgctxt "PlainWords"
+msgid "access was denied"
+msgstr ""
+
+#: ui/plain-words.slint:153
+msgctxt "PlainWords"
+msgid "there isn't enough room on the disk"
+msgstr ""
+
+#: ui/plain-words.slint:154
+msgctxt "PlainWords"
+msgid "the disk is read-only"
+msgstr ""
+
+#: ui/plain-words.slint:155
+msgctxt "PlainWords"
+msgid "the connection was lost"
+msgstr ""
+
+#: ui/plain-words.slint:156
+msgctxt "PlainWords"
+msgid "the server took too long to answer"
+msgstr ""
+
+#: ui/plain-words.slint:157
+msgctxt "PlainWords"
+msgid "the network can't be reached"
+msgstr ""
+
+#: ui/plain-words.slint:158
+msgctxt "PlainWords"
+msgid "{} (and {} more)"
+msgstr ""
+
+#: ui/plain-words.slint:159
+msgctxt "PlainWords"
+msgid "{} may not be from this transfer, so it was left there"
+msgstr ""
+
+#: ui/plain-words.slint:160
+msgctxt "PlainWords"
+msgid "another transfer is writing to this file"
+msgstr ""
+
+#: ui/plain-words.slint:161
+msgctxt "PlainWords"
+msgid "left out: it has the name of an unfinished transfer"
+msgstr ""
+
+#: ui/plain-words.slint:162
+msgctxt "PlainWords"
+msgid "the replaced file could not be removed and is now called {}"
+msgstr ""
+
+#: ui/plain-words.slint:163
+msgctxt "PlainWords"
+msgid ""
+"the file there changed while it was being replaced, so it was left as it is"
+msgstr ""
+
+#: ui/plain-words.slint:164
+msgctxt "PlainWords"
+msgid ""
+"there's a file with this folder's name there. Rename or move it, then try "
+"again."
+msgstr ""
+
+#: ui/plain-words.slint:165
+msgctxt "PlainWords"
+msgid ""
+"there's a folder with this name there. Rename or move it, then try again."
+msgstr ""
+
+#: ui/plain-words.slint:166
+msgctxt "PlainWords"
+msgid ""
+"the folder could not be made, and the file that was there is now called {}"
+msgstr ""
+
+#: ui/plain-words.slint:167
+msgctxt "PlainWords"
+msgid "there is not enough room: {} needed, {} free"
+msgstr ""
+
+#: ui/plain-words.slint:168
+msgctxt "PlainWords"
+msgid "the copy did not pass its check and was not put in place: {}"
+msgstr ""
+
+#: ui/plain-words.slint:169
+msgctxt "PlainWords"
+msgid ""
+"it was copied, but did not pass its check: {}. The file that was there "
+"before is already replaced."
+msgstr ""
+
+#: ui/plain-words.slint:170
+msgctxt "PlainWords"
+msgid "it was copied, but did not pass its check: {}"
+msgstr ""
+
+#: ui/plain-words.slint:171
+msgctxt "PlainWords"
+msgid "the copy has a different size than the original; the original was kept"
+msgstr ""
+
+#: ui/plain-words.slint:172
+msgctxt "PlainWords"
+msgid "the copy may have changed since it was made; the original was kept"
+msgstr ""
+
+#: ui/plain-words.slint:173
+msgctxt "PlainWords"
+msgid "the original changed after it was copied, so it was kept"
+msgstr ""
+
+#: ui/plain-words.slint:174
+msgctxt "PlainWords"
+msgid "what it holds is not what was sent"
+msgstr ""
+
+#: ui/plain-words.slint:175
+msgctxt "PlainWords"
+msgid "the file changed since it was compared, so nothing was replaced"
+msgstr ""
+
+#: ui/plain-words.slint:176
+msgctxt "PlainWords"
+msgid "there are too many copies with this name"
+msgstr ""
+
+#: ui/plain-words.slint:177
+msgctxt "PlainWords"
+msgid "there is no such file or folder"
+msgstr ""
+
+#: ui/plain-words.slint:178
+msgctxt "PlainWords"
+msgid "the server doesn't let you do that"
+msgstr ""
+
+#: ui/plain-words.slint:179
+msgctxt "PlainWords"
+msgid "the server can't do that"
+msgstr ""
+
+#: ui/plain-words.slint:180
+msgctxt "PlainWords"
+msgid "the server couldn't do that, and didn't say why"
+msgstr ""
+
+#: ui/plain-words.slint:181
+msgctxt "PlainWords"
+msgid "the server said: {}"
+msgstr ""
+
+#: ui/plain-words.slint:182
+msgctxt "PlainWords"
+msgid "the unfinished file is not as long as it should be"
+msgstr ""
+
+#: ui/plain-words.slint:183
+msgctxt "PlainWords"
+msgid "the folder is too large to list"
+msgstr ""
+
+#: ui/plain-words.slint:184
+msgctxt "PlainWords"
+msgid "it isn't certain where that path leads"
+msgstr ""
+
+#: ui/plain-words.slint:185
+msgctxt "PlainWords"
+msgid ""
+"the file there was made by someone else meanwhile, so it was left as it is"
+msgstr ""
+
+#: ui/plain-words.slint:186
+msgctxt "PlainWords"
+msgid "that date is out of range"
+msgstr ""
+
+#: ui/plain-words.slint:187
+msgctxt "PlainWords"
+msgid "the server sent data before TLS started"
+msgstr ""
+
+#: ui/plain-words.slint:188
+msgctxt "PlainWords"
+msgid "the server does not encrypt files"
+msgstr ""
+
+#: ui/plain-words.slint:189
+msgctxt "PlainWords"
+msgid "that server does not speak FTP"
+msgstr ""
+
+#: ui/plain-words.slint:190
+msgctxt "PlainWords"
+msgid "the server's answer is too long"
+msgstr ""
+
+#: ui/plain-words.slint:191
+msgctxt "PlainWords"
+msgid "the server sent a line that is too long"
+msgstr ""
+
+#: ui/plain-words.slint:192
+msgctxt "PlainWords"
+msgid "the name has a character that is not allowed"
+msgstr ""
+
+#: ui/plain-words.slint:193
+msgctxt "PlainWords"
+msgid "a name has a character that is not allowed"
+msgstr ""
+
+#: ui/plain-words.slint:194
+msgctxt "PlainWords"
+msgid "the folder's listing was cut short"
+msgstr ""
+
+#: ui/plain-words.slint:195
+msgctxt "PlainWords"
+msgid "the server's answer could not be read"
+msgstr ""
+
+#: ui/plain-words.slint:196
+msgctxt "PlainWords"
+msgid "the server sent a broken size"
+msgstr ""
+
+#: ui/plain-words.slint:197
+msgctxt "PlainWords"
+msgid "the server's name is not valid"
+msgstr ""
+
+#: ui/plain-words.slint:198
+msgctxt "PlainWords"
+msgid "text transfers cannot be continued from the middle"
+msgstr ""
+
+#: ui/plain-words.slint:199
+msgctxt "PlainWords"
+msgid "the connection was lost during the download"
+msgstr ""
+
+#: ui/plain-words.slint:200
+msgctxt "PlainWords"
+msgid "the connection was lost during the upload"
+msgstr ""
+
+#: ui/plain-words.slint:201
+msgctxt "PlainWords"
+msgid "the server has a different part of the file"
+msgstr ""
+
+#: ui/plain-words.slint:202
+msgctxt "PlainWords"
+msgid ""
+"the file could not be replaced ({}), and the old one is now called {} ({})"
+msgstr ""
+
+#: ui/plain-words.slint:203
+msgctxt "PlainWords"
+msgid "the server is not the one it was before the connection was lost"
+msgstr ""
+
+#: ui/plain-words.slint:204
+msgctxt "PlainWords"
+msgid "the connection was lost while the file was being written"
+msgstr ""
+
+#: ui/plain-words.slint:205
+msgctxt "PlainWords"
+msgid "the server sent a broken answer"
+msgstr ""
+
+#: ui/plain-words.slint:206
+msgctxt "PlainWords"
+msgid "the server sent too many trailers"
+msgstr ""
+
+#: ui/plain-words.slint:207
+msgctxt "PlainWords"
+msgid "the server closed the connection too early"
+msgstr ""
+
+#: ui/plain-words.slint:208
+msgctxt "PlainWords"
+msgid "the server's answer is too large"
+msgstr ""
+
+#: ui/plain-words.slint:209
+msgctxt "PlainWords"
+msgid "that server does not speak HTTP"
+msgstr ""
+
+#: ui/plain-words.slint:210
+msgctxt "PlainWords"
+msgid "the server's headers are too large"
+msgstr ""
+
+#: ui/plain-words.slint:211
+msgctxt "PlainWords"
+msgid "the server never gave its answer"
+msgstr ""
+
+#: ui/plain-words.slint:212
+msgctxt "PlainWords"
+msgid "the list of drives cannot be changed"
+msgstr ""
+
+#: ui/plain-words.slint:213
+msgctxt "PlainWords"
+msgid "a whole drive cannot be changed"
+msgstr ""
+
+#: ui/plain-words.slint:214
+msgctxt "PlainWords"
+msgid "the file has changed meanwhile"
+msgstr ""
+
+#: ui/plain-words.slint:215
+msgctxt "PlainWords"
+msgid "the file ends before the place to continue from"
+msgstr ""
+
+#: ui/plain-words.slint:216
+msgctxt "PlainWords"
+msgid "Windows has no Unix permissions"
+msgstr ""
+
+#: ui/plain-words.slint:217
+msgctxt "PlainWords"
+msgid "Windows doesn't allow the name {}"
+msgstr ""
+
+#: ui/plain-words.slint:218
+msgctxt "PlainWords"
+msgid "a path can't have .. in it"
+msgstr ""
+
+#: ui/plain-words.slint:219
+msgctxt "PlainWords"
+msgid "the path must start with /"
+msgstr ""
+
+#: ui/plain-words.slint:220
+msgctxt "PlainWords"
+msgid "the path must start with a drive, like C:/"
+msgstr ""
+
+#: ui/plain-words.slint:221
+msgctxt "PlainWords"
+msgid "{} is a link that leads nowhere"
+msgstr ""
+
+#: ui/plain-words.slint:222
+msgctxt "PlainWords"
+msgid "{} already exists"
+msgstr ""
+
+#: ui/plain-words.slint:223
+msgctxt "PlainWords"
+msgid "{} is a folder"
+msgstr ""
+
+#: ui/plain-words.slint:224
+msgctxt "PlainWords"
+msgid "{} is not a plain file"
+msgstr ""
+
+#: ui/plain-words.slint:225
+msgctxt "PlainWords"
+msgid "{} changed meanwhile"
+msgstr ""
+
+#: ui/plain-words.slint:226
+msgctxt "PlainWords"
+msgid "what was written for {} is gone, so nothing was put in its place"
+msgstr ""
+
+#: ui/plain-words.slint:227
+msgctxt "PlainWords"
+msgid "this place can't say where a path leads"
+msgstr ""
+
+#: ui/plain-words.slint:228
+msgctxt "PlainWords"
+msgid "the root folder cannot be removed"
+msgstr ""
+
+#: ui/plain-words.slint:229
+msgctxt "PlainWords"
+msgid "the server sent a name that is not allowed"
+msgstr ""
+
+#: ui/plain-words.slint:230
+msgctxt "PlainWords"
+msgid "the server sent an answer that could not be read"
+msgstr ""
+
+#: ui/plain-words.slint:231
+msgctxt "PlainWords"
+msgid "choose a bucket first: files can't be outside one"
+msgstr ""
+
+#: ui/plain-words.slint:232
+msgctxt "PlainWords"
+msgid "this computer's clock is wrong"
+msgstr ""
+
+#: ui/plain-words.slint:233
+msgctxt "PlainWords"
+msgid "this computer's clock differs from the server's"
+msgstr ""
+
+#: ui/plain-words.slint:234
+msgctxt "PlainWords"
+msgid "the server's listing stops half-way"
+msgstr ""
+
+#: ui/plain-words.slint:235
+msgctxt "PlainWords"
+msgid "there are too many files to list"
+msgstr ""
+
+#: ui/plain-words.slint:236
+msgctxt "PlainWords"
+msgid "this server cannot read from the middle of a file"
+msgstr ""
+
+#: ui/plain-words.slint:237
+msgctxt "PlainWords"
+msgid "a file here cannot be continued from the middle"
+msgstr ""
+
+#: ui/plain-words.slint:238
+msgctxt "PlainWords"
+msgid "the server did not start the upload"
+msgstr ""
+
+#: ui/plain-words.slint:239
+msgctxt "PlainWords"
+msgid "this server can't copy a file this large without risk of mixing versions"
+msgstr ""
+
+#: ui/plain-words.slint:240
+msgctxt "PlainWords"
+msgid "a folder cannot be moved into itself"
+msgstr ""
+
+#: ui/plain-words.slint:241
+msgctxt "PlainWords"
+msgid "the list of buckets cannot be removed"
+msgstr ""
+
+#: ui/plain-words.slint:242
+msgctxt "PlainWords"
+msgid "the folder needs a name"
+msgstr ""
+
+#: ui/plain-words.slint:243
+msgctxt "PlainWords"
+msgid "object storage has no file permissions"
+msgstr ""
+
+#: ui/plain-words.slint:244
+msgctxt "PlainWords"
+msgid "object storage sets its own dates"
+msgstr ""
+
+#: ui/plain-words.slint:245
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow uploads"
+msgstr ""
+
+#: ui/plain-words.slint:246
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow downloads"
+msgstr ""
+
+#: ui/plain-words.slint:247
+msgctxt "PlainWords"
+msgid ""
+"your organisation's policy does not allow transfers from one server to "
+"another"
+msgstr ""
+
+#: ui/plain-words.slint:248
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow copies on this computer"
+msgstr ""
+
+#: ui/plain-words.slint:249
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow changes to files on servers"
+msgstr ""
+
+#: ui/plain-words.slint:250
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow removing files from servers"
+msgstr ""
+
+#: ui/plain-words.slint:251
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow changing permissions"
+msgstr ""
+
+#: ui/plain-words.slint:252
+msgctxt "PlainWords"
+msgid ""
+"your organisation's policy does not allow keeping transfers across restarts"
+msgstr ""
+
+#: ui/plain-words.slint:253
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow scheduled transfers"
+msgstr ""
+
+#: ui/plain-words.slint:254
+msgctxt "PlainWords"
+msgid ""
+"your organisation's policy does not allow dragging files from or to other "
+"programs"
+msgstr ""
+
+#: ui/plain-words.slint:254
+msgctxt "PlainWords"
+msgid "the server answered {}"
+msgstr ""
+
+#: ui/plain-words.slint:255
+msgctxt "PlainWords"
+msgid "the server's answer could not be used: {}"
 msgstr ""
