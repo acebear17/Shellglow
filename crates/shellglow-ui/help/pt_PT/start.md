@@ -160,7 +160,11 @@ No Windows, o Shellglow põe um ícone na área de notificação, junto ao reló
 
 Da primeira vez que fecha a janela principal, o Shellglow pergunta **Manter o Shellglow a funcionar na área de notificação?** Escolha **Manter na área de notificação** para deixar ligações, reencaminhamentos e servidores locais a funcionar em segundo plano, ou **Sair** para fechar tudo. Pode mudar a sua resposta mais tarde nas [Definições](#settings).
 
-Quando sai com sessões ainda em curso, o Shellglow pergunta primeiro **Fechar o Shellglow?**, porque **As sessões ainda em curso vão terminar.**
+Quando fechar terminaria alguma coisa, o Shellglow pergunta primeiro **Fechar o Shellglow?** e diz o que terminaria, com quantos de cada: terminais ligados, ambientes de trabalho remotos ligados, transferências em curso ou em espera, ficheiros editados noutro programa que ainda não foram enviados de volta para o servidor, e servidores ainda a executar um excerto. Escolha **Fechar** para sair, ou **Cancelar** para continuar como antes. Pedir de novo enquanto a pergunta está aberta não abre uma segunda. A mesma pergunta vem do botão de fechar, de **Sair do Shellglow** na área de notificação e do ecrã de bloqueio.
+
+Quando só restam transferências, **Fechar quando as transferências terminarem** mantém o Shellglow aberto até terminarem e depois fecha-o; **Manter aberto** na mensagem que aparece desfaz essa escolha. As transferências interrompidas continuam de onde pararam da próxima vez que o Shellglow iniciar, e os ficheiros editados que não foram enviados de volta ficam neste computador.
+
+Se a pergunta inclui terminais e ambientes de trabalho remotos depende de **Confirmar antes de fechar uma sessão em curso** e **Perguntar antes de fechar um ambiente de trabalho ligado** nas [Definições](#settings). As transferências e as edições por enviar são sempre incluídas.
 
 No Linux ainda não há ícone na área de notificação, por isso fechar a janela termina o Shellglow.
 

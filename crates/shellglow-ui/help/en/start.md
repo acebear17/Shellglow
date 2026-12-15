@@ -160,7 +160,11 @@ On Windows, Shellglow puts an icon in the system tray, next to the clock. Click 
 
 The first time you close the main window, Shellglow asks **Keep Shellglow running in the tray?** Choose **Keep in tray** to leave connections, forwarding and local servers running in the background, or **Quit** to close everything. You can change your answer later in [Settings](#settings).
 
-When you quit while sessions are still running, Shellglow asks **Close Shellglow?** first, because **Sessions that are still running will end.**
+When closing would end something, Shellglow first asks **Close Shellglow?** and lists what would end, with how many: connected terminals, connected remote desktops, transfers in progress or waiting, files you edited in another program that weren't sent back to their server yet, and hosts still running a snippet. Choose **Close** to quit, or **Cancel** to carry on as before. Asking again while the question is open doesn't open a second one. The same question comes from the close button, **Quit Shellglow** in the tray and the lock screen.
+
+When only transfers are left, **Close when transfers finish** keeps Shellglow open until they are done, then closes it; **Keep open** in the message that appears takes that back. Transfers that are cut short go on from where they stopped the next time Shellglow starts, and edited files that weren't sent back stay on this computer.
+
+Whether terminals and remote desktops are asked about follows **Confirm before closing a running session** and **Ask before closing a connected desktop** in [Settings](#settings). Transfers and edits that weren't sent back are always asked about.
 
 On Linux there is no tray icon yet, so closing the window quits Shellglow.
 

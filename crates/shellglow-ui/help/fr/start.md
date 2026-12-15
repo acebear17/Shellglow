@@ -160,7 +160,11 @@ Sous Windows, Shellglow place une icône dans la zone de notification, près de 
 
 La première fois que vous fermez la fenêtre principale, Shellglow demande **Garder Shellglow dans la zone de notification ?** Choisissez **Garder dans la zone de notification** pour laisser les connexions, les redirections et les serveurs locaux fonctionner en arrière-plan, ou **Quitter** pour tout fermer. Vous pouvez changer votre réponse plus tard dans les [Paramètres](#settings).
 
-Quand vous quittez alors que des sessions sont encore en cours, Shellglow demande d'abord **Fermer Shellglow ?**, car **Les sessions encore en cours seront fermées.**
+Quand la fermeture arrêterait quelque chose, Shellglow demande d'abord **Fermer Shellglow ?** et indique ce qui s'arrêterait, avec leur nombre : terminaux connectés, bureaux à distance connectés, transferts en cours ou en attente, fichiers modifiés dans un autre programme qui n'ont pas encore été renvoyés à leur serveur, et hôtes qui exécutent encore un extrait. Choisissez **Fermer** pour quitter, ou **Annuler** pour continuer comme avant. Demander à nouveau pendant que la question est ouverte n'en ouvre pas une deuxième. La même question vient du bouton de fermeture, de **Quitter Shellglow** dans la zone de notification et de l'écran de verrouillage.
+
+Quand il ne reste que des transferts, **Fermer à la fin des transferts** garde Shellglow ouvert jusqu'à ce qu'ils soient terminés, puis le ferme ; **Laisser ouvert** dans le message qui apparaît annule ce choix. Les transferts interrompus reprennent là où ils se sont arrêtés au prochain démarrage de Shellglow, et les fichiers modifiés qui n'ont pas été renvoyés restent sur cet ordinateur.
+
+Les terminaux et les bureaux à distance sont mentionnés selon **Confirmer avant de fermer une session en cours** et **Demander avant de fermer un bureau connecté** dans les [Paramètres](#settings). Les transferts et les modifications non renvoyées sont toujours mentionnés.
 
 Sous Linux, il n'y a pas encore d'icône dans la zone de notification : fermer la fenêtre quitte donc Shellglow.
 

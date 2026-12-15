@@ -188,7 +188,7 @@ Dans le volet des fichiers, vous pouvez :
 - choisir des fichiers et cliquer sur **Télécharger** pour les copier dans votre dossier Téléchargements ;
 - y déposer des fichiers de votre ordinateur (**Déposez pour copier ici**) pour les copier dans le dossier affiché.
 
-Les transferts apparaissent en bas du volet. Si l'onglet n'est pas une connexion SSH, le volet indique **Aucun fichier à afficher**.
+Les transferts apparaissent en bas du volet. Quand il n'y a aucun fichier à afficher, le volet dit pourquoi : **Aucun fichier à afficher** quand l'onglet n'est pas une connexion SSH, avec **Choisir un hôte** et **Fichiers de cet ordinateur** ; **Connexion…** pendant que le terminal se connecte ; et **Non connecté** une fois sa connexion terminée, avec **Se reconnecter** pour un hôte enregistré. Les fichiers apparaissent d'eux-mêmes dès que le terminal est connecté, y compris après une reconnexion, et le volet n'affiche jamais les fichiers d'une connexion terminée.
 
 @index: volet des fichiers; fichiers à côté du terminal; Suivre le dossier du terminal; télécharger; envoyer; glisser-déposer
 

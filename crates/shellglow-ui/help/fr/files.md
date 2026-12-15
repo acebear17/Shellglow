@@ -47,7 +47,11 @@ Les transferts apparaissent dans une liste sous les deux côtés, chacun avec un
 
 - **Pause** et **Reprendre** arrêtent et reprennent un transfert.
 - **Réessayer** relance un transfert qui a échoué.
-- **Arrêter ou effacer** arrête un transfert, ou retire de la liste un transfert terminé.
+- **Arrêter** (la croix d'un transfert encore en cours) l'arrête. Il reste dans la liste.
+- **Retirer de la liste** (la croix d'un transfert terminé) retire ce seul transfert, et aucun autre. S'il a échoué, le fichier à moitié copié qu'il a laissé est supprimé avec lui.
+- **Effacer les terminés**, en haut de la liste, retire tous les transferts qui se sont bien terminés. Les transferts en échec et arrêtés restent, pour que vous puissiez encore les réessayer.
+
+Retirer un transfert de la liste ne supprime jamais les fichiers qu'il a copiés.
 
 Les transferts inachevés restent dans la liste quand vous fermez Shellglow. À l'ouverture suivante, ils sont en pause : cliquez sur **Reprendre** pour continuer. Avant de compléter un fichier à moitié copié, Shellglow vérifie que le fichier et le serveur sont toujours les mêmes. Sinon, il demande : **Recommencer** copie de nouveau le fichier depuis le début, **Ignorer** le laisse de côté.
 

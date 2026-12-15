@@ -197,11 +197,6 @@ msgctxt "Words"
 msgid "Use at least {} characters."
 msgstr ""
 
-#: ui\api.slint:780
-msgctxt "Words"
-msgid "Sessions are still running: select Quit Shellglow again to end them."
-msgstr ""
-
 #: ui\api.slint:781
 msgctxt "Words"
 msgid ""
@@ -716,11 +711,6 @@ msgstr ""
 #: ui\api.slint:873
 msgctxt "Words"
 msgid "Close Shellglow?"
-msgstr ""
-
-#: ui\api.slint:874
-msgctxt "Words"
-msgid "Sessions that are still running will end."
 msgstr ""
 
 #: ui\api.slint:875
@@ -4320,11 +4310,6 @@ msgstr ""
 #: ui\files.slint:220
 msgctxt "JobList"
 msgid "Try again"
-msgstr ""
-
-#: ui\files.slint:221
-msgctxt "JobList"
-msgid "Stop or clear"
 msgstr ""
 
 #: ui\files.slint:229
@@ -11866,3 +11851,108 @@ msgstr ""
 msgctxt "PlainWords"
 msgid "Google gave no access token"
 msgstr ""
+
+msgctxt "JobList"
+msgid "Remove from the list"
+msgstr ""
+
+msgctxt "JobList"
+msgid "Stop"
+msgstr ""
+
+msgctxt "JobList"
+msgid "Clear completed"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "Connecting…"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "Not connected"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "The server's files appear here once the terminal is connected."
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "The terminal's connection ended, and its files with it."
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "Connect again"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "Choose a host"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "This computer's files"
+msgstr ""
+
+msgctxt "Words"
+msgid "Something is still running: select Quit Shellglow again to end it."
+msgstr ""
+
+msgctxt "Words"
+msgid "Closing Shellglow now ends:"
+msgstr ""
+
+msgctxt "Words"
+msgid "{n} connected terminal"
+msgid_plural "{n} connected terminals"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "{n} connected remote desktop"
+msgid_plural "{n} connected remote desktops"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "{n} document with unsaved changes"
+msgid_plural "{n} documents with unsaved changes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "{n} transfer in progress or waiting"
+msgid_plural "{n} transfers in progress or waiting"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "{n} edited file not sent back to its server yet"
+msgid_plural "{n} edited files not sent back to their servers yet"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "Transfers can go on from where they stopped the next time Shellglow starts."
+msgstr ""
+
+msgctxt "Words"
+msgid "Edited files that weren't sent back stay on this computer."
+msgstr ""
+
+msgctxt "Words"
+msgid "Close when transfers finish"
+msgstr ""
+
+msgctxt "Words"
+msgid "Shellglow closes when the transfers finish."
+msgstr ""
+
+msgctxt "Words"
+msgid "Keep open"
+msgstr ""
+
+
+msgctxt "Words"
+msgid "{n} host still running a snippet"
+msgid_plural "{n} hosts still running a snippet"
+msgstr[0] ""
+msgstr[1] ""

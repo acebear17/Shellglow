@@ -63,6 +63,10 @@ Every method has a default except identity, `fill` and `close`. Implement what y
   or window, swapping panes, focus mode and closing work as for terminals.
 - **Close confirmation**: closing a pane, a tab or a window asks your `closing()` question. While the app is
   locked nothing is asked, and a window holding a `Ready` or `dirty()` content is minimised instead of closed.
+- **Closing Shellglow**: every way out (the window's close button, Quit in the tray, the lock screen, an update or
+  installer) asks one question that counts what would end (`quit.rs`, `Ui::activity`). Each content whose
+  `closing()` asks is counted: a remote desktop as a desktop, anything else as a document with unsaved changes.
+  Nothing else is needed for a new kind to take part.
 - **Workspaces**: "Save workspace" and "restore what was open" call `save()`; opening calls the `Restore`
   function your kind registered. A pane that isn't saved is taken out of the saved layout.
 - **Full screen**: `ui.toggle_fullscreen()` shows only the pane in front, without the rail, the tab strip and
