@@ -645,12 +645,12 @@ msgid "{} isn't encrypted"
 msgstr "{} n'est pas chiffré"
 
 msgctxt "Words"
-msgid "Anyone on the network between here and this computer can see its screen and what you type. Connect through an SSH tunnel, or use a server that offers encryption."
-msgstr "Toute personne sur le réseau entre ici et cet ordinateur peut voir son écran et ce que vous tapez. Connectez-vous via un tunnel SSH, ou utilisez un serveur qui propose le chiffrement."
+msgid "Anyone on the network between you and the remote computer can see its screen and what you type. Connect through an SSH tunnel, or use a server that offers encryption."
+msgstr "Toute personne sur le réseau entre vous et l'ordinateur distant peut voir son écran et ce que vous tapez. Connectez-vous via un tunnel SSH, ou utilisez un serveur qui propose le chiffrement."
 
 msgctxt "Words"
-msgid "Anyone on the network between here and this computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."
-msgstr "Toute personne sur le réseau entre ici et cet ordinateur peut voir son écran et ce que vous tapez, et peut déduire son mot de passe VNC de l'identification. Connectez-vous via un tunnel SSH ou un serveur qui propose le chiffrement, et n'utilisez ce mot de passe nulle part ailleurs."
+msgid "Anyone on the network between you and the remote computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."
+msgstr "Toute personne sur le réseau entre vous et l'ordinateur distant peut voir son écran et ce que vous tapez, et peut déduire son mot de passe VNC de l'identification. Connectez-vous via un tunnel SSH ou un serveur qui propose le chiffrement, et n'utilisez ce mot de passe nulle part ailleurs."
 
 msgctxt "Words"
 msgid "{} put text on your clipboard."

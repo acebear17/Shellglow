@@ -1005,12 +1005,12 @@ msgid "{} isn't encrypted"
 msgstr "{} não está encriptado"
 
 msgctxt "Words"
-msgid "Anyone on the network between here and this computer can see its screen and what you type. Connect through an SSH tunnel, or use a server that offers encryption."
-msgstr "Qualquer pessoa na rede entre aqui e este computador pode ver o ecrã dele e o que escreve. Ligue através de um túnel SSH ou use um servidor que ofereça encriptação."
+msgid "Anyone on the network between you and the remote computer can see its screen and what you type. Connect through an SSH tunnel, or use a server that offers encryption."
+msgstr "Qualquer pessoa na rede entre si e o computador remoto pode ver o ecrã dele e o que escreve. Ligue através de um túnel SSH ou use um servidor que ofereça encriptação."
 
 msgctxt "Words"
-msgid "Anyone on the network between here and this computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."
-msgstr "Qualquer pessoa na rede entre aqui e este computador pode ver o ecrã dele e o que escreve, e pode descobrir a palavra-passe VNC a partir do início de sessão. Ligue através de um túnel SSH ou de um servidor que ofereça encriptação, e não use essa palavra-passe em mais lado nenhum."
+msgid "Anyone on the network between you and the remote computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."
+msgstr "Qualquer pessoa na rede entre si e o computador remoto pode ver o ecrã dele e o que escreve, e pode descobrir a palavra-passe VNC dele a partir do início de sessão. Ligue através de um túnel SSH ou de um servidor que ofereça encriptação, e não use essa palavra-passe em mais lado nenhum."
 
 msgctxt "Words"
 msgid "{} put text on your clipboard."
