@@ -147,13 +147,14 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, rdp, vnc, browser | `ssh`, `sftp`, `local_shell`, `wsl`, `telnet`, `rlogin`, `serial`, `mosh`, `ftp`, `s3`, `rdp`, `vnc`, `browser` | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
+| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, rdp, vnc, browser | `ssh`, `sftp`, `local_shell`, `wsl`, `telnet`, `rlogin`, `serial`, `mosh`, `ftp`, `s3`, `webdav`, `rdp`, `vnc`, `browser` | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
 | `sessions.disable_local_shell` | on/off | off |  | managed | Blocks terminals that run on this computer. |
 | `sessions.disable_serial` | on/off | off |  | managed | Blocks serial port sessions. |
 | `sessions.disable_browser` | on/off | off |  | managed | Blocks browser sessions. |
 | `sessions.disable_telnet_rlogin` | on/off | off |  | managed | Blocks Telnet and rlogin sessions, which are not encrypted. |
 | `sessions.disable_ftp` | on/off | off |  | managed | Blocks FTP sessions. |
 | `sessions.disable_s3` | on/off | off |  | managed | Blocks sessions to S3 storage. |
+| `sessions.disable_webdav` | on/off | off |  | managed | Blocks sessions to WebDAV servers. |
 | `sessions.disable_mosh` | on/off | off |  | managed | Blocks Mosh sessions. |
 | `sessions.disable_vnc` | on/off | off |  | managed | Blocks VNC sessions. |
 | `sessions.disable_rdp` | on/off | off |  | managed | Blocks RDP sessions. |

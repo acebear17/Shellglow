@@ -266,7 +266,12 @@ fn import_row(
             });
             host.label.clone_from(&host.serial.as_ref().map(|s| s.port.clone()).unwrap_or_default());
         }
-        Protocol::Shell | Protocol::Wsl | Protocol::File | Protocol::Browser | Protocol::S3 => {
+        Protocol::Shell
+        | Protocol::Wsl
+        | Protocol::File
+        | Protocol::Browser
+        | Protocol::S3
+        | Protocol::WebDav => {
             host.address = cell(Column::Host).to_string();
         }
         _ => {

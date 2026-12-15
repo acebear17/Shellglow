@@ -289,7 +289,7 @@ pub fn validate(h: &Host) -> Vec<(&'static str, &'static str)> {
     if needs_address && a.is_empty() {
         out.push(("address", "needed"));
     }
-    let free = matches!(h.protocol, P::File | P::Shell | P::Browser | P::S3);
+    let free = matches!(h.protocol, P::File | P::Shell | P::Browser | P::S3 | P::WebDav);
     let plain = if free {
         !a.starts_with('-') && !a.chars().any(char::is_control)
     } else {

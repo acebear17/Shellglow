@@ -428,7 +428,7 @@ component Section inherits Rectangle {
 // The host editor: the common path first, the rest one level deeper.
 export component HostSheet inherits Rectangle {
     property <int> p: Api.form.protocol;
-    // ssh 0, mosh 1, telnet 2, rlogin 3, serial 4, shell 5, wsl 6, sftp 7, ftp 8, s3 9, vnc 10, rdp 11, xdmcp 12, browser 13, file 14
+    // ssh 0, mosh 1, telnet 2, rlogin 3, serial 4, shell 5, wsl 6, sftp 7, ftp 8, s3 9, vnc 10, rdp 11, xdmcp 12, browser 13, file 14, webdav 15
     property <bool> net: p != 4 && p != 5 && p != 6 && p != 14;
     property <bool> sshy: p == 0 || p == 1 || p == 7;
     // Each form put in the sheet takes the keyboard, so Tab and Escape work at once.
@@ -467,12 +467,13 @@ export component HostSheet inherits Rectangle {
                         spacing: Theme.s2;
                         Field {
                             horizontal-stretch: 1;
-                            label: root.p == 13 ? @tr("Web address") : root.p == 9 ? @tr("Server (empty for Amazon)") : @tr("Address");
+                            label: root.p == 13 ? @tr("Web address") : root.p == 9 ? @tr("Server (empty for Amazon)") : root.p == 15 ? @tr("Folder address") : @tr("Address");
+                            placeholder: root.p == 15 ? "https://cloud.example.com/remote.php/dav/files/me" : "";
                             text <=> Api.form.address;
                             problem: Api.form-problem;
                             accepted => { Api.save-form(); }
                         }
-                        if root.p != 13 && root.p != 9 : Field { width: 84px * Theme.scale; label: @tr("Port"); placeholder: Api.default-ports[root.p]; text <=> Api.form.port; accepted => { Api.save-form(); } }
+                        if root.p != 13 && root.p != 9 && root.p != 15 : Field { width: 84px * Theme.scale; label: @tr("Port"); placeholder: Api.default-ports[root.p]; text <=> Api.form.port; accepted => { Api.save-form(); } }
                     }
                     if root.p == 5 : Field { label: @tr("Program"); text <=> Api.form.address; placeholder: @tr("Default shell"); accepted => { Api.save-form(); } }
                     if root.p == 6 : Choice { label: @tr("Distribution"); options: Api.wsl-names; index <=> Api.form.distro; }
@@ -516,6 +517,7 @@ export component HostSheet inherits Rectangle {
                     }
                     if root.p == 8 : Choice { label: @tr("Encryption"); options: [@tr("Required"), @tr("From the start"), @tr("None: nothing is hidden")]; index <=> root.ftp-security; picked(i) => { Api.form.extra-a = i == 1 ? "implicit" : i == 2 ? "plain" : "explicit"; } }
                     if root.p == 9 && !Api.form.is-group && Api.s3-plain(Api.form.address) : Label { wrap: word-wrap; text: @tr("http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."); font-size: Theme.t-small; color: Theme.warn; }
+                    if root.p == 15 && !Api.form.is-group && Api.webdav-plain(Api.form.address) : Label { wrap: word-wrap; text: @tr("http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."); font-size: Theme.t-small; color: Theme.warn; }
                     if root.p == 9 : HorizontalLayout {
                         spacing: Theme.s2;
                         Field { label: @tr("Region"); text <=> Api.form.extra-a; placeholder: "us-east-1"; accepted => { Api.save-form(); } }

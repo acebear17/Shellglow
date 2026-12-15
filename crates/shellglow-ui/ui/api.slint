@@ -470,6 +470,7 @@ export global Api {
     pure callback mask-of(string) -> string;
     // Whether an S3 server's address means a connection without encryption.
     pure callback s3-plain(string) -> bool;
+    pure callback webdav-plain(string) -> bool;
     in-out property <string> compare-a;
     in-out property <string> compare-b;
     // Which tool or server the Tools page shows.

@@ -703,8 +703,8 @@ platforms = ["windows", "linux"]
 [[setting]]
 key = "sessions.allowed_protocols"
 type = "string_list"
-default = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "rdp", "vnc", "browser"]
-values = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "rdp", "vnc", "browser"]
+default = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "rdp", "vnc", "browser"]
+values = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "rdp", "vnc", "browser"]
 enforced = true
 recommended = true
 show = false
@@ -783,6 +783,18 @@ show = false
 category = "Sessions"
 title = "Disable S3 sessions"
 description = "Blocks sessions to S3 storage."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_webdav"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable WebDAV sessions"
+description = "Blocks sessions to WebDAV servers."
 platforms = ["windows", "linux"]
 
 [[setting]]

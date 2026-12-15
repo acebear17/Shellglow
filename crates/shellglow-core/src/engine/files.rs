@@ -6,7 +6,7 @@ use crate::fs::FileSystem;
 use crate::model::{Host, Protocol};
 use crate::secret::Secret;
 use crate::session::{Answer, Question};
-use crate::transfer::{ftp, local::LocalFs, net as tnet, s3, sftp::Sftp};
+use crate::transfer::{ftp, local::LocalFs, net as tnet, s3, sftp::Sftp, webdav};
 use crate::{Error, Result, hosts};
 use std::sync::{Arc, OnceLock};
 
@@ -89,6 +89,19 @@ impl Core {
                 };
                 cfg.bucket = Some(extra("bucket")).filter(|b| !b.is_empty());
                 let fs = s3::S3Fs::new(cfg, self.dial_for(&h)?, tnet::Tls::new(None)?, tnet::system_clock())?;
+                Ok(self.guarded(Arc::new(fs), host))
+            }
+            Protocol::WebDav => {
+                self.allowed(Protocol::WebDav)?;
+                // Without a user name the server is tried as one that asks nobody to sign in.
+                let pass = if user.is_empty() {
+                    None
+                } else {
+                    let have = self.secret_opt(o.password.as_ref()).await?;
+                    Some(self.need_password(have, &user, &h.label).await?)
+                };
+                let cfg = webdav::WebDavConfig::new(&h.address, &user, pass);
+                let fs = webdav::WebDavFs::new(cfg, self.dial_for(&h)?, tnet::Tls::new(None)?)?;
                 Ok(self.guarded(Arc::new(fs), host))
             }
             _ => Ok(self.guarded(self.sftp(host).await?, host)),

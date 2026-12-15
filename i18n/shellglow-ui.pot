@@ -5165,6 +5165,11 @@ msgstr ""
 
 #: ui\hosts.slint:470
 msgctxt "HostSheet"
+msgid "Folder address"
+msgstr ""
+
+#: ui\hosts.slint:470
+msgctxt "HostSheet"
 msgid "Address"
 msgstr ""
 

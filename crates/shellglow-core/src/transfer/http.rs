@@ -207,10 +207,7 @@ impl HttpClient {
 
     /// Sends a request and reads the answer's headers.
     pub async fn send(&self, to: &Endpoint, request: &Request<'_>) -> Result<Response> {
-        let bad = |s: &str, more: &[char]| s.contains(['\r', '\n', '\0']) || s.contains(more);
-        if bad(request.target, &[' ']) || request.headers.iter().any(|(n, v)| bad(n, &[':']) || bad(v, &[])) {
-            return Err(Error::Invalid("a name has a character that is not allowed".into()));
-        }
+        allowed(request)?;
         let reused = {
             let mut idle = self.idle.lock().unwrap_or_else(PoisonError::into_inner);
             let at = idle.iter().position(|(e, _)| e == to);
@@ -230,6 +227,23 @@ impl HttpClient {
         self.exchange(conn, to, request, &mut false).await
     }
 
+    /// Starts a request whose body is sent in pieces as they come, for an upload whose size isn't known
+    /// beforehand (chunked transfer encoding). `request.body` is not sent. It always has a connection of its own:
+    /// a body sent from pieces can't be sent again on another one.
+    pub async fn begin(&self, to: &Endpoint, request: &Request<'_>) -> Result<Outgoing> {
+        allowed(request)?;
+        let mut conn = self.connect(to).await?;
+        let sent = write_head(&mut conn, to, request, None, self.timeout).await;
+        Ok(Outgoing {
+            conn: Some(conn),
+            endpoint: to.clone(),
+            method: request.method.to_string(),
+            idle: self.idle.clone(),
+            timeout: self.timeout,
+            sent,
+        })
+    }
+
     /// `whole` says whether the whole request was sent.
     async fn exchange(
         &self,
@@ -238,28 +252,7 @@ impl HttpClient {
         request: &Request<'_>,
         whole: &mut bool,
     ) -> Result<Response> {
-        // May hold a session token: made at its full size at once, so that growing leaves no copy behind.
-        let host = to.authority();
-        let length = request.body.len().to_string();
-        let first = [request.method, " ", request.target, " HTTP/1.1\r\nHost: ", host.as_str(), "\r\n"];
-        let last = ["Content-Length: ", length.as_str(), "\r\n\r\n"];
-        let size = first.iter().chain(&last).map(|p| p.len()).sum::<usize>()
-            + request.headers.iter().map(|(n, v)| n.len() + v.len() + 4).sum::<usize>();
-        let mut head = zeroize::Zeroizing::new(String::with_capacity(size));
-        first.iter().for_each(|p| head.push_str(p));
-        for (name, value) in request.headers {
-            for p in [name.as_str(), ": ", value.as_str(), "\r\n"] {
-                head.push_str(p);
-            }
-        }
-        last.iter().for_each(|p| head.push_str(p));
-        let sent = in_time(self.timeout, "sending", async {
-            conn.write_all(head.as_bytes()).await?;
-            conn.flush().await?;
-            Ok(())
-        })
-        .await;
-        let mut sent = sent;
+        let mut sent = write_head(&mut conn, to, request, Some(request.body.len()), self.timeout).await;
         for part in request.body.chunks(256 * 1024) {
             if sent.is_err() {
                 break;
@@ -270,42 +263,145 @@ impl HttpClient {
             sent = in_time(self.timeout, "sending", async { Ok(conn.flush().await?) }).await;
         }
         *whole = sent.is_ok();
-        // A server that refuses may answer and stop listening, so look for an answer either way.
-        let (status, headers) = match in_time(self.timeout, "the server's answer", read_head(&mut conn)).await
-        {
-            Ok(head) => head,
-            Err(e) => return Err(sent.err().unwrap_or(e)),
-        };
-        let find =
-            |name: &str| headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str());
-        let chunked = find("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
-        let left = if request.method == "HEAD" || matches!(status, 204 | 304) {
-            Left::Nothing
-        } else if chunked {
-            Left::Chunked(None)
-        } else {
-            match find("content-length").map(|v| v.trim().parse::<u64>()) {
-                Some(Ok(n)) => Left::Length(n),
-                Some(Err(_)) => return Err(Error::Protocol("the server sent a broken answer".into())),
-                None => Left::UntilClose,
-            }
-        };
-        let keep = sent.is_ok()
-            && !matches!(left, Left::UntilClose)
-            && !find("connection").is_some_and(|v| v.eq_ignore_ascii_case("close"));
-        let mut body = Body {
-            conn: Some(conn),
-            left,
-            keep,
-            idle: self.idle.clone(),
-            endpoint: to.clone(),
-            timeout: self.timeout,
-        };
-        if matches!(body.left, Left::Nothing | Left::Length(0)) {
-            body.chunk(1).await?;
-        }
-        Ok(Response { status, headers, body })
+        answer(conn, to, request.method, sent, &self.idle, self.timeout).await
     }
+}
+
+/// A request whose body is being sent in pieces ([`HttpClient::begin`]).
+pub struct Outgoing {
+    conn: Option<Conn>,
+    endpoint: Endpoint,
+    method: String,
+    idle: Idle,
+    timeout: Duration,
+    /// The first failure to send, kept: a server that refuses may say why and stop listening.
+    sent: Result<()>,
+}
+
+impl Outgoing {
+    /// Sends the next piece. An empty one is skipped, as it would end the body.
+    pub async fn send(&mut self, data: &[u8]) -> Result<()> {
+        if let Err(e) = &self.sent {
+            return Err(Error::Protocol(e.to_string()));
+        }
+        let Some(conn) = self.conn.as_mut() else { return Err(Error::Protocol(CLOSED.into())) };
+        if data.is_empty() {
+            return Ok(());
+        }
+        let size = format!("{:x}\r\n", data.len());
+        let sent = in_time(self.timeout, "sending", async {
+            conn.write_all(size.as_bytes()).await?;
+            for part in data.chunks(256 * 1024) {
+                conn.write_all(part).await?;
+            }
+            conn.write_all(b"\r\n").await?;
+            Ok(())
+        })
+        .await;
+        if let Err(e) = sent {
+            let said = e.to_string();
+            self.sent = Err(e);
+            return Err(Error::Protocol(said));
+        }
+        Ok(())
+    }
+
+    /// Ends the body and reads the answer. After a piece failed to go, the answer the server gave before it
+    /// stopped listening is still read, when there is one.
+    pub async fn end(mut self) -> Result<Response> {
+        let Some(mut conn) = self.conn.take() else { return Err(Error::Protocol(CLOSED.into())) };
+        if self.sent.is_ok() {
+            self.sent = in_time(self.timeout, "sending", async {
+                conn.write_all(b"0\r\n\r\n").await?;
+                conn.flush().await?;
+                Ok(())
+            })
+            .await;
+        }
+        let sent = std::mem::replace(&mut self.sent, Ok(()));
+        answer(conn, &self.endpoint, &self.method, sent, &self.idle, self.timeout).await
+    }
+}
+
+/// Refuses a request that would let a name or value end a line, or the head, early.
+fn allowed(request: &Request<'_>) -> Result<()> {
+    let bad = |s: &str, more: &[char]| s.contains(['\r', '\n', '\0']) || s.contains(more);
+    if bad(request.target, &[' ']) || request.headers.iter().any(|(n, v)| bad(n, &[':']) || bad(v, &[])) {
+        return Err(Error::Invalid("a name has a character that is not allowed".into()));
+    }
+    Ok(())
+}
+
+/// Sends the request line and headers. `length` None means the body follows in chunks.
+async fn write_head(
+    conn: &mut Conn,
+    to: &Endpoint,
+    request: &Request<'_>,
+    length: Option<usize>,
+    timeout: Duration,
+) -> Result<()> {
+    // May hold a session token: made at its full size at once, so that growing leaves no copy behind.
+    let host = to.authority();
+    let length = length.map(|l| l.to_string());
+    let first = [request.method, " ", request.target, " HTTP/1.1\r\nHost: ", host.as_str(), "\r\n"];
+    let last = match &length {
+        Some(l) => ["Content-Length: ", l.as_str(), "\r\n\r\n"],
+        None => ["Transfer-Encoding: chunked", "", "\r\n\r\n"],
+    };
+    let size = first.iter().chain(&last).map(|p| p.len()).sum::<usize>()
+        + request.headers.iter().map(|(n, v)| n.len() + v.len() + 4).sum::<usize>();
+    let mut head = zeroize::Zeroizing::new(String::with_capacity(size));
+    first.iter().for_each(|p| head.push_str(p));
+    for (name, value) in request.headers {
+        for p in [name.as_str(), ": ", value.as_str(), "\r\n"] {
+            head.push_str(p);
+        }
+    }
+    last.iter().for_each(|p| head.push_str(p));
+    in_time(timeout, "sending", async {
+        conn.write_all(head.as_bytes()).await?;
+        conn.flush().await?;
+        Ok(())
+    })
+    .await
+}
+
+/// Reads the answer's head. A server that refuses may answer and stop listening, so it is looked for even
+/// when sending failed (`sent`), whose error is given only when there is no answer.
+async fn answer(
+    mut conn: Conn,
+    to: &Endpoint,
+    method: &str,
+    sent: Result<()>,
+    idle: &Idle,
+    timeout: Duration,
+) -> Result<Response> {
+    let (status, headers) = match in_time(timeout, "the server's answer", read_head(&mut conn)).await {
+        Ok(head) => head,
+        Err(e) => return Err(sent.err().unwrap_or(e)),
+    };
+    let find =
+        |name: &str| headers.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str());
+    let chunked = find("transfer-encoding").is_some_and(|v| v.to_ascii_lowercase().contains("chunked"));
+    let left = if method == "HEAD" || matches!(status, 204 | 304) {
+        Left::Nothing
+    } else if chunked {
+        Left::Chunked(None)
+    } else {
+        match find("content-length").map(|v| v.trim().parse::<u64>()) {
+            Some(Ok(n)) => Left::Length(n),
+            Some(Err(_)) => return Err(Error::Protocol("the server sent a broken answer".into())),
+            None => Left::UntilClose,
+        }
+    };
+    let keep = sent.is_ok()
+        && !matches!(left, Left::UntilClose)
+        && !find("connection").is_some_and(|v| v.eq_ignore_ascii_case("close"));
+    let mut body = Body { conn: Some(conn), left, keep, idle: idle.clone(), endpoint: to.clone(), timeout };
+    if matches!(body.left, Left::Nothing | Left::Length(0)) {
+        body.chunk(1).await?;
+    }
+    Ok(Response { status, headers, body })
 }
 
 /// What reading from a connection the server had already closed says.
@@ -540,6 +636,63 @@ mod tests {
         // Reached the server and timed out: not sent twice.
         assert!(send().await.is_err());
         assert_eq!(accepted.load(std::sync::atomic::Ordering::SeqCst), 2);
+    }
+
+    #[tokio::test]
+    async fn a_body_of_unknown_size_goes_in_chunks_on_a_connection_of_its_own() {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let port = listener.local_addr().unwrap().port();
+        let server = tokio::spawn(async move {
+            let (mut s, _) = listener.accept().await.unwrap();
+            let mut got = Vec::new();
+            while !got.ends_with(b"\r\n0\r\n\r\n") {
+                let mut b = [0; 256];
+                let n = s.read(&mut b).await.unwrap();
+                assert!(n > 0);
+                got.extend_from_slice(&b[..n]);
+            }
+            s.write_all(b"HTTP/1.1 201 Created\r\nContent-Length: 0\r\n\r\n").await.unwrap();
+            // Refuses before reading a byte of the body, as a server that needs the size does.
+            let (mut s, _) = listener.accept().await.unwrap();
+            request(&mut s).await;
+            s.write_all(b"HTTP/1.1 411 Length Required\r\nConnection: close\r\nContent-Length: 0\r\n\r\n")
+                .await
+                .unwrap();
+            // Closed only once the client stops sending, as servers do, or the answer is lost.
+            let mut rest = [0; 64 * 1024];
+            while let Ok(Ok(n)) = tokio::time::timeout(Duration::from_secs(2), s.read(&mut rest)).await {
+                if n == 0 {
+                    break;
+                }
+            }
+            String::from_utf8(got).unwrap()
+        });
+        let client = HttpClient::new(
+            super::super::net::direct_dial(),
+            Tls::new(None).unwrap(),
+            Duration::from_secs(5),
+        );
+        let to = Endpoint::parse(&format!("http://127.0.0.1:{port}")).unwrap();
+        let request = Request { method: "PUT", target: "/f", headers: &[], body: b"" };
+        let mut out = client.begin(&to, &request).await.unwrap();
+        out.send(b"hello ").await.unwrap();
+        out.send(b"").await.unwrap();
+        out.send(b"world").await.unwrap();
+        assert_eq!(out.end().await.unwrap().status, 201);
+        let mut out = client.begin(&to, &request).await.unwrap();
+        // Whether a piece goes out before the refusal arrives depends on timing; the answer is found either way.
+        for _ in 0..64 {
+            if out.send(&[0; 64 * 1024]).await.is_err() {
+                break;
+            }
+        }
+        assert_eq!(out.end().await.unwrap().status, 411);
+        assert_eq!(
+            server.await.unwrap(),
+            format!(
+                "PUT /f HTTP/1.1\r\nHost: 127.0.0.1:{port}\r\nTransfer-Encoding: chunked\r\n\r\n6\r\nhello \r\n5\r\nworld\r\n0\r\n\r\n"
+            )
+        );
     }
 
     #[test]

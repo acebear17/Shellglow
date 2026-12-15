@@ -2,13 +2,13 @@
 
 Die Seite **Dateien** ist ein Dateibrowser mit zwei Seiten, sodass Sie Dateien zwischen Ihrem Computer und einem Server oder zwischen zwei Servern kopieren können.
 
-Jede Seite kann diesen Computer oder einen Ihrer Hosts zeigen, die Dateien anbieten: SSH-, SFTP-, FTP- und S3-Hosts. Um die Dateien eines Hosts sofort zu öffnen, wählen Sie **Dateien auf diesem Host** im Menü des Hosts auf der Seite **Hosts**; der Host öffnet sich auf der rechten Seite.
+Jede Seite kann diesen Computer oder einen Ihrer Hosts zeigen, die Dateien anbieten: SSH-, SFTP-, FTP-, S3- und WebDAV-Hosts. Um die Dateien eines Hosts sofort zu öffnen, wählen Sie **Dateien auf diesem Host** im Menü des Hosts auf der Seite **Hosts**; der Host öffnet sich auf der rechten Seite.
 
 Sie können die Dateien eines Servers auch neben seinem Terminal sehen (siehe [Dateien neben einem Terminal](#terminal-files)).
 
 Ihre Organisation kann den Dateibrowser ausschalten.
 
-@index: Dateien; Dateibrowser; SFTP; FTP; S3; Dateimanager; Dateiübertragung
+@index: Dateien; Dateibrowser; SFTP; FTP; S3; WebDAV; Dateimanager; Dateiübertragung
 
 ## Die beiden Seiten {#files-sides}
 

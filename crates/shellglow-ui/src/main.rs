@@ -1098,6 +1098,7 @@ fn wire(a: Api<'_>, win: u32) {
         used
     });
     a.on_s3_plain(|t| shellglow_core::transfer::s3::is_plain(&t));
+    a.on_webdav_plain(|t| shellglow_core::transfer::webdav::is_plain(&t));
     a.on_mask_of(|t| shellglow_core::tools::subnet::mask_of(&t).unwrap_or_default().into());
     a.on_key(move |id, text, c, al, s| {
         let mut used = false;

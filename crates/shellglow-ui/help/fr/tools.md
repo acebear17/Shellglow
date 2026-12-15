@@ -172,7 +172,7 @@ C'est pratique quand quelqu'un qui vous aide demande quel ordinateur vous avez.
 
 Pour chaque côté :
 
-1. Choisissez où se trouve le fichier dans la liste au-dessus de son champ : **Cet ordinateur**, ou l'un de vos hôtes SSH, SFTP, FTP ou S3 enregistrés.
+1. Choisissez où se trouve le fichier dans la liste au-dessus de son champ : **Cet ordinateur**, ou l'un de vos hôtes SSH, SFTP, FTP, S3 ou WebDAV enregistrés.
 2. Saisissez le chemin du fichier, ou appuyez sur **Parcourir** (le bouton en forme de dossier) pour le choisir.
 
 Appuyez sur **Comparer**. Si les fichiers sont identiques, la réponse est un simple =. Sinon, vous voyez les lignes modifiées sous la forme unifiée habituelle : les lignes commençant par - ne sont que dans le premier fichier, celles commençant par + que dans le second, avec quelques lignes inchangées autour de chaque modification pour le contexte.

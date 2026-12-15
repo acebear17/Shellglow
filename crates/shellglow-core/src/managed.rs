@@ -27,7 +27,7 @@ pub const MAX_BYTES: usize = 4 * 1024 * 1024;
 const MAX_ENTRIES: usize = 20_000;
 /// The kinds of host a directory may list: ones that reach a server. Local shells, serial ports, WSL and
 /// folders on this computer are each person's own.
-pub const KINDS: [Protocol; 11] = [
+pub const KINDS: [Protocol; 12] = [
     Protocol::Ssh,
     Protocol::Mosh,
     Protocol::Telnet,
@@ -35,6 +35,7 @@ pub const KINDS: [Protocol; 11] = [
     Protocol::Sftp,
     Protocol::Ftp,
     Protocol::S3,
+    Protocol::WebDav,
     Protocol::Vnc,
     Protocol::Rdp,
     Protocol::Xdmcp,

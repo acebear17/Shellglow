@@ -2,13 +2,13 @@
 
 La page **Fichiers** est un navigateur de fichiers à deux côtés, pour copier des fichiers entre votre ordinateur et un serveur, ou entre deux serveurs.
 
-Chaque côté peut afficher cet ordinateur ou n'importe lequel de vos hôtes qui proposent des fichiers : les hôtes SSH, SFTP, FTP et S3. Pour ouvrir directement les fichiers d'un hôte, choisissez **Fichiers sur cet hôte** dans le menu de l'hôte, dans la page **Hôtes** ; l'hôte s'ouvre du côté droit.
+Chaque côté peut afficher cet ordinateur ou n'importe lequel de vos hôtes qui proposent des fichiers : les hôtes SSH, SFTP, FTP, S3 et WebDAV. Pour ouvrir directement les fichiers d'un hôte, choisissez **Fichiers sur cet hôte** dans le menu de l'hôte, dans la page **Hôtes** ; l'hôte s'ouvre du côté droit.
 
 Vous pouvez aussi voir les fichiers d'un serveur à côté de son terminal (voir [Les fichiers à côté d'un terminal](#terminal-files)).
 
 Votre organisation peut désactiver le navigateur de fichiers.
 
-@index: fichiers; navigateur de fichiers; SFTP; FTP; S3; gestionnaire de fichiers
+@index: fichiers; navigateur de fichiers; SFTP; FTP; S3; WebDAV; gestionnaire de fichiers
 
 ## Les deux côtés {#files-sides}
 
