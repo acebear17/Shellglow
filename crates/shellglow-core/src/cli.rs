@@ -736,7 +736,14 @@ pub fn share_link(host: &Host) -> Option<String> {
             return (shareable && !has_sign_in).then(|| host.address.clone());
         }
         Protocol::Ftp if host.extra.get("security").is_some_and(|v| v == "implicit") => "ftps",
-        Protocol::Serial | Protocol::Shell | Protocol::Wsl | Protocol::File | Protocol::S3 => return None,
+        Protocol::Serial
+        | Protocol::Shell
+        | Protocol::Wsl
+        | Protocol::File
+        | Protocol::S3
+        | Protocol::WebDav => {
+            return None;
+        }
         other => other.id(),
     };
     if check_host(&host.address).is_err() {

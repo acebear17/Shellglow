@@ -633,6 +633,12 @@
       <enabledValue><decimal value="1" /></enabledValue>
       <disabledValue><decimal value="0" /></disabledValue>
     </policy>
+    <policy name="sessions_disable_webdav" class="Both" displayName="$(string.sessions_disable_webdav)" explainText="$(string.sessions_disable_webdav_help)" presentation="$(presentation.sessions_disable_webdav)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_webdav">
+      <parentCategory ref="Cat_Sessions" />
+      <supportedOn ref="SUPPORTED_Shellglow" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
     <policy name="sessions_disable_mosh" class="Both" displayName="$(string.sessions_disable_mosh)" explainText="$(string.sessions_disable_mosh_help)" presentation="$(presentation.sessions_disable_mosh)" key="SOFTWARE\Policies\Shellglow" valueName="sessions.disable_mosh">
       <parentCategory ref="Cat_Sessions" />
       <supportedOn ref="SUPPORTED_Shellglow" />

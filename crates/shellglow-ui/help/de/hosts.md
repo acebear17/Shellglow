@@ -60,13 +60,14 @@ Die Liste **Typ** im Host-Editor bietet diese Verbindungsarten an. Die Felder de
 - Lokale Shell: ein Terminal auf diesem Computer. **Programm** ist die Shell, die ausgeführt wird (leer für die **Standard-Shell**).
 - **WSL**: eine in Windows installierte Linux-Distribution, ausgewählt unter **Distribution**.
 - **SFTP**, **FTP** und **S3**: Dateispeicher, geöffnet auf der Seite [Dateien](#files). FTP hat eine Auswahl **Verschlüsselung**; S3 hat **Zugriffsschlüssel**, **Geheimer Schlüssel**, **Region** und **Bucket**. Ein Server, dessen Adresse mit http:// beginnt, ist nicht verschlüsselt.
+- **WebDAV**: Dateispeicher auf Servern wie Nextcloud, ownCloud und vielen NAS-Geräten, geöffnet auf der Seite [Dateien](#files). **Ordneradresse** ist die ganze Adresse des Ordners, der geöffnet wird, zum Beispiel https://cloud.example.com/remote.php/dav/files/ich. Lassen Sie **Benutzername** leer, wenn der Server keinen verlangt. Dateien über 16 MB können nicht an einen Server gesendet werden, der die Größe einer Datei vorher braucht.
 - **VNC** und **RDP**: der Bildschirm eines anderen Computers, in einem Tab oder einem Bereich neben Ihren Terminals. Siehe [Remotedesktops](#hosts-desktops).
 - **XDMCP**: ein entfernter X-Desktop, geöffnet mit einem auf Ihrem Computer installierten X-Server.
 - Webseite, sowie Datei, Ordner oder Link: geöffnet mit Ihrem Browser oder dem Programm, das Ihr System dafür verwendet.
 
 Ihre Organisation kann einige davon ausschalten. Beim Verbinden heißt es dann, dass dies nicht erlaubt ist.
 
-@index: Protokolle; Verbindungsarten; SSH; Telnet; serieller Port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; Remotedesktop
+@index: Protokolle; Verbindungsarten; SSH; Telnet; serieller Port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Remotedesktop
 
 ## Remotedesktops {#hosts-desktops}
 
@@ -259,7 +260,7 @@ Damit ein Host nicht zwischen beiden Zuständen hin und her springt, gilt er ers
 
 Hosts, die antworten, werden alle zwei Minuten geprüft. Nicht erreichbare Hosts werden immer seltener geprüft, bis hin zu alle zehn Minuten. Es laufen nur wenige Prüfungen gleichzeitig, und solange Shellglow gesperrt ist, wird nichts geprüft.
 
-Einige Hosts werden nie über das Netzwerk geprüft: serielle Ports, die Shells und WSL dieses Computers, Dateien und Webseiten, S3-Speicher, XDMCP sowie Hosts, die über einen Jump-Host oder einen Proxy erreicht werden. Die Shells und WSL-Systeme dieses Computers werden als erreichbar angezeigt, wenn ihr Programm gefunden wird (PowerShell, Eingabeaufforderung und Git Bash unter **Dieser Computer** sind es immer), und mit **Auf diesem Computer nicht gefunden** ausgegraut, wenn nicht.
+Einige Hosts werden nie über das Netzwerk geprüft: serielle Ports, die Shells und WSL dieses Computers, Dateien und Webseiten, S3- und WebDAV-Speicher, XDMCP sowie Hosts, die über einen Jump-Host oder einen Proxy erreicht werden. Die Shells und WSL-Systeme dieses Computers werden als erreichbar angezeigt, wenn ihr Programm gefunden wird (PowerShell, Eingabeaufforderung und Git Bash unter **Dieser Computer** sind es immer), und mit **Auf diesem Computer nicht gefunden** ausgegraut, wenn nicht.
 
 **Nicht erreichbare ausblenden**, neben der Sortierung, lässt nicht erreichbare Hosts aus der Liste weg. Shellglow merkt sich das. Sind alle Hosts ausgeblendet, sagt die Seite das, mit **Nicht erreichbare Hosts anzeigen**.
 

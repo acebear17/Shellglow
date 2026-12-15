@@ -1306,6 +1306,7 @@
         "mosh",
         "ftp",
         "s3",
+        "webdav",
         "rdp",
         "vnc",
         "browser"
@@ -1329,6 +1330,7 @@
           "mosh",
           "ftp",
           "s3",
+          "webdav",
           "rdp",
           "vnc",
           "browser"
@@ -1417,6 +1419,15 @@
         true
       ],
       "title": "Disable VNC sessions",
+      "type": "boolean"
+    },
+    "sessions.disable_webdav": {
+      "default": false,
+      "description": "Blocks sessions to WebDAV servers.",
+      "examples": [
+        true
+      ],
+      "title": "Disable WebDAV sessions",
       "type": "boolean"
     },
     "sftp.confirm_overwrite": {

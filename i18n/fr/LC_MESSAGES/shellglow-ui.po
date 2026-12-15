@@ -3521,6 +3521,10 @@ msgid "Server (empty for Amazon)"
 msgstr "Serveur (vide pour Amazon)"
 
 msgctxt "HostSheet"
+msgid "Folder address"
+msgstr "Adresse du dossier"
+
+msgctxt "HostSheet"
 msgid "Address"
 msgstr "Adresse"
 

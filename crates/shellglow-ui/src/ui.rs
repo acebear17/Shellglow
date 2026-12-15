@@ -2707,6 +2707,7 @@ pub fn protocol_name(ui: &Ui, p: Protocol) -> String {
         Protocol::Shell => ui.say("proto-shell", "", ""),
         Protocol::Browser => ui.say("proto-browser", "", ""),
         Protocol::File => ui.say("proto-file", "", ""),
+        Protocol::WebDav => "WebDAV".into(),
         p => p.id().to_uppercase(),
     }
 }
@@ -2716,7 +2717,7 @@ pub fn icon(p: Protocol) -> &'static str {
         P::Ssh => "hosts",
         P::Mosh | P::Telnet | P::Rlogin | P::Shell | P::Wsl => "terminal",
         P::Serial => "serial",
-        P::Sftp | P::Ftp => "files",
+        P::Sftp | P::Ftp | P::WebDav => "files",
         P::S3 => "cloud",
         P::Vnc | P::Rdp | P::Xdmcp => "screen",
         P::Browser => "globe",

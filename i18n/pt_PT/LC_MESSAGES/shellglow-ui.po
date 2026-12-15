@@ -2089,6 +2089,10 @@ msgid "Server (empty for Amazon)"
 msgstr "Servidor (vazio para Amazon)"
 
 msgctxt "HostSheet"
+msgid "Folder address"
+msgstr "Endereço da pasta"
+
+msgctxt "HostSheet"
 msgid "Address"
 msgstr "Endereço"
 

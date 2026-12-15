@@ -622,6 +622,7 @@ impl Core {
             Protocol::Telnet | Protocol::Rlogin => off("sessions.disable_telnet_rlogin"),
             Protocol::Ftp => off("sessions.disable_ftp"),
             Protocol::S3 => off("sessions.disable_s3"),
+            Protocol::WebDav => off("sessions.disable_webdav"),
             Protocol::Mosh => off("sessions.disable_mosh"),
             Protocol::Vnc => off("sessions.disable_vnc"),
             Protocol::Rdp => off("sessions.disable_rdp"),

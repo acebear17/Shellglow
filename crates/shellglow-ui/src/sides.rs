@@ -29,7 +29,7 @@ impl Ui {
         let mut names = vec![self.say("local", "", "")];
         use Protocol as P;
         for h in self.core.hosts() {
-            if matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3) {
+            if matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3 | P::WebDav) {
                 ids.push(Some(h.id.clone()));
                 names.push(h.label);
             }

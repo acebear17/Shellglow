@@ -5,22 +5,22 @@ Each `FileSystem` reports this through `capabilities()` (ADR 0050). **Yes** mean
 **No** means it is known not to, and asking for it fails with `Unavailable`. **Tried** means only trying shows:
 the value starts as unknown and becomes yes or no once the server has answered. Nothing marked No is imitated.
 
-| Capability | This computer | SFTP | FTP / FTPS | S3 |
-|---|---|---|---|---|
-| Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes |
-| Rename that never replaces, in one step | Linux: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] |
-| Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] |
-| Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) |
-| Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] |
-| Server-side copy | Yes | No [4] | No | Yes (`CopyObject`) |
-| Native checksum | No | No [4] | No | No [5] |
-| Permissions | Unix only | Yes | Tried (`SITE CHMOD`) | No |
-| Ownership | Unix only | Yes | Tried (listing) | No |
-| Preserve modification time | Yes | Yes | Tried (`MFMT`) | No (the server sets it) |
-| Symbolic links | Yes | Yes | No | No |
-| Available space | No [6] | Tried (`statvfs`) | No | No |
-| Multipart | No | No | No | Yes |
-| Conditional replace | No | No | No | No [7] |
+| Capability | This computer | SFTP | FTP / FTPS | S3 | WebDAV |
+|---|---|---|---|---|---|
+| Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes | Yes |
+| Rename that never replaces, in one step | Linux: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`) |
+| Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] | No [10] |
+| Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) | Yes (ranges) |
+| Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] | No [11] |
+| Server-side copy | Yes | No [4] | No | Yes (`CopyObject`) | Yes (`COPY`) |
+| Native checksum | No | No [4] | No | No [5] | No |
+| Permissions | Unix only | Yes | Tried (`SITE CHMOD`) | No | No |
+| Ownership | Unix only | Yes | Tried (listing) | No | No |
+| Preserve modification time | Yes | Yes | Tried (`MFMT`) | No (the server sets it) | No (the server sets it) |
+| Symbolic links | Yes | Yes | No | No | No |
+| Available space | No [6] | Tried (`statvfs`) | No | No | No |
+| Multipart | No | No | No | Yes | No |
+| Conditional replace | No | No | No | No [7] | No [12] |
 
 1. A multipart upload's parts are kept only for one connection's life, so resuming after a restart is not
    claimed.
@@ -39,6 +39,12 @@ the value starts as unknown and becomes yes or no once the server has answered. 
    each server does as it likes. Elsewhere the name is looked at just before, so something put there in that
    moment may be replaced; the capability `exclusive-rename` says which it is.
 9. Text mode changes line endings on the way, so a place in one file is no place in the other.
+10. A file goes to the server in one request, so one that is cut off is sent again from the start. Up to
+    16 MiB it is sent with its size. A larger one is sent in pieces as it is written, which a few servers refuse,
+    under a hidden name beside its place, and moved there once whole.
+11. Most servers keep a file out of sight until all of it has arrived, but WebDAV doesn't promise it.
+12. A new file is sent with `If-None-Match: *`, or moved to its place with `Overwrite: F`, so it never replaces
+    one that came meanwhile. Saving only over the version that was read (`If-Match`) is not done yet (ADR 0061).
 
 ## Finishing a file
 
@@ -48,7 +54,7 @@ name; there the file itself is written, and `writes_in_place` says so until the 
 
 ## Where a path really leads
 
-`real_path` follows every link. This computer and SFTP can tell. S3 has no links, so a path leads where it says. FTP
+`real_path` follows every link. This computer and SFTP can tell. S3 and WebDAV have no links, so a path leads where it says. FTP
 can't tell, so a script can't be granted one folder of an FTP server, only the whole of it (`transfer::automation`).
 
 ## What policy asks of a server's files

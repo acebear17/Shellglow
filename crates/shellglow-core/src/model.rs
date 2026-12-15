@@ -39,10 +39,11 @@ pub enum Protocol {
     Xdmcp,
     Browser,
     File,
+    WebDav,
 }
 
 impl Protocol {
-    pub const ALL: [Protocol; 15] = [
+    pub const ALL: [Protocol; 16] = [
         Self::Ssh,
         Self::Mosh,
         Self::Telnet,
@@ -58,6 +59,7 @@ impl Protocol {
         Self::Xdmcp,
         Self::Browser,
         Self::File,
+        Self::WebDav,
     ];
     pub fn default_port(self) -> u16 {
         match self {
@@ -68,7 +70,7 @@ impl Protocol {
             Self::Vnc => 5900,
             Self::Rdp => 3389,
             Self::Xdmcp => 177,
-            Self::S3 | Self::Browser => 443,
+            Self::S3 | Self::Browser | Self::WebDav => 443,
             Self::Serial | Self::Shell | Self::Wsl | Self::File => 0,
         }
     }
@@ -89,6 +91,7 @@ impl Protocol {
             Self::Xdmcp => "xdmcp",
             Self::Browser => "browser",
             Self::File => "file",
+            Self::WebDav => "webdav",
         }
     }
     pub fn from_id(s: &str) -> Option<Self> {

@@ -60,13 +60,14 @@ A lista **Tipo** no editor do servidor oferece estes tipos de ligação. Os camp
 - Linha de comandos local: um terminal neste computador. **Programa** é a linha de comandos a executar (vazio para a **Linha de comandos predefinida**).
 - **WSL**: uma distribuição Linux instalada no Windows, escolhida em **Distribuição**.
 - **SFTP**, **FTP** e **S3**: armazenamento de ficheiros, aberto na página [Ficheiros](#files). O FTP tem uma escolha de **Encriptação**; o S3 tem **Chave de acesso**, **Chave secreta**, **Região** e **Contentor**. Um servidor cujo endereço começa por http:// não é encriptado.
+- **WebDAV**: armazenamento de ficheiros em servidores como o Nextcloud, o ownCloud e muitos NAS, aberto na página [Ficheiros](#files). **Endereço da pasta** é o endereço completo da pasta a abrir, por exemplo https://cloud.example.com/remote.php/dav/files/eu. Deixe **Nome de utilizador** vazio para um servidor que não o peça. Ficheiros com mais de 16 MB não podem ser enviados para um servidor que precise do tamanho do ficheiro antes de ele chegar.
 - **VNC** e **RDP**: o ecrã de outro computador, num separador ou num painel ao lado dos seus terminais. Veja [Ambientes de trabalho remotos](#hosts-desktops).
 - **XDMCP**: um ambiente de trabalho X remoto, aberto com um servidor X instalado no seu computador.
 - Página Web, e ficheiro, pasta ou ligação: abertos com o seu navegador ou com o programa que o sistema usa.
 
 A sua organização pode desligar alguns destes tipos. Nesse caso, ao ligar, é indicado que não é permitido.
 
-@index: protocolos; SSH; Telnet; porta série; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; ambiente de trabalho remoto
+@index: protocolos; SSH; Telnet; porta série; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; ambiente de trabalho remoto
 
 ## Ambientes de trabalho remotos {#hosts-desktops}
 
@@ -259,7 +260,7 @@ Para que um servidor não oscile entre os dois estados, só é dado como inacess
 
 Os servidores que respondem são verificados a cada dois minutos. Os inacessíveis são verificados cada vez menos, até a cada dez minutos. Só algumas verificações correm ao mesmo tempo, e nada é verificado enquanto o Shellglow está bloqueado.
 
-Alguns servidores nunca são verificados pela rede: portas série, as consolas e o WSL deste computador, ficheiros e páginas web, armazenamento S3, XDMCP, e servidores alcançados através de um servidor intermédio ou de um proxy. As consolas e os sistemas WSL deste computador aparecem como acessíveis quando o seu programa é encontrado (o PowerShell, o Command Prompt e o Git Bash em **Este computador** aparecem sempre assim), e esbatidos com **Não encontrado neste computador** quando não é.
+Alguns servidores nunca são verificados pela rede: portas série, as consolas e o WSL deste computador, ficheiros e páginas web, armazenamento S3 e WebDAV, XDMCP, e servidores alcançados através de um servidor intermédio ou de um proxy. As consolas e os sistemas WSL deste computador aparecem como acessíveis quando o seu programa é encontrado (o PowerShell, o Command Prompt e o Git Bash em **Este computador** aparecem sempre assim), e esbatidos com **Não encontrado neste computador** quando não é.
 
 **Ocultar inacessíveis**, ao lado da escolha de ordenação, deixa os servidores inacessíveis fora da lista. O Shellglow lembra-se desta escolha. Quando todos os servidores estão ocultos, a página indica-o, com **Mostrar servidores inacessíveis**.
 
