@@ -76,9 +76,18 @@ export struct HostForm {
     env: string, command: string, snippet: int, theme: int, highlight: int, agent: bool, agent-forward: bool, x11: bool, x11-untrusted: bool, compression: bool, legacy: bool,
     monitor: bool, log: bool, reconnect: bool, read-only: bool, serial-port: int, baud: int, distro: int, data-bits: int, parity: int, stop-bits: int, flow: int,
     charset: string, term: string, keepalive: string, extra-a: string, extra-b: string, is-group: bool,
+    // proxy-kept: the address and port the proxy password in the vault is for; empty without one.
+    proxy-user: string, proxy-password: string, proxy-kept: string,
+    // Three ways each: 0 leaves it to the folder or Settings, as HostHints says it.
+    recorded: int, font-size: string, backspace: int, paste-delay: string, title: int, follow: int, post-quantum: int,
+    remote-folder: string, local-folder: string,
     // A remote desktop's own choices; 0 and empty leave each to Settings.
     desk-client: int, desk-size: string, desk-colors: int, desk-quality: int, desk-monitors: bool
 }
+// What a choice the host leaves open comes to, and who says so; fixed: the organisation decides it, whatever the
+// host says.
+export struct HostHint { text: string, fixed: bool }
+export struct HostHints { font-size: HostHint, backspace: HostHint, paste-delay: HostHint, title: HostHint, follow: HostHint, post-quantum: HostHint, remote-folder: string, local-folder: string, proxy: string }
 export struct ForwardForm { id: string, label: string, kind: int, host: int, bind-address: string, bind-port: string, target-host: string, target-port: string, auto-start: bool }
 export struct SnippetForm { id: string, label: string, script: string, package: string }
 
@@ -210,6 +219,11 @@ export global Api {
     in property <[string]> speeds;
     in property <[string]> wsl-names;
     in property <string> form-problem;
+    // Which field below the address it is about (empty: the address), and a number that goes up each time one is said.
+    in property <string> form-problem-at;
+    in property <int> form-problem-turn;
+    in property <HostHints> form-hints;
+    in property <[string]> macro-names;
     // Whether the host editor offers keeping a password in the vault, and a password manager's reference.
     in property <bool> form-can-keep: true;
     in property <bool> form-can-refer: true;
@@ -1232,6 +1246,12 @@ export global Words {
         if (id == "local") { return @tr("This computer"); }
         if (id == "managed-locked") { return Api.company != "" ? @tr("Hosts managed by {} can't be changed. Duplicate one to make your own copy.", Api.company) : @tr("Hosts managed by your organisation can't be changed. Duplicate one to make your own copy."); }
         if (id == "none") { return @tr("None"); }
+        if (id == "from-who") { return @tr("{}: {}", a, b); }
+        if (id == "title-keep") { return @tr("Keep the host's name"); }
+        if (id == "title-server") { return @tr("The server may change it"); }
+        if (id == "home-folder") { return @tr("Your home folder"); }
+        if (id == "number-range") { return @tr("Use a number from {} to {}", a, b); }
+        if (id == "whole-path") { return @tr("Write the whole path, starting with /"); }
         if (id == "default") { return @tr("Default"); }
         if (id == "managed") { return root.managed(); }
         if (id == "turned-off") { return root.off(a); }

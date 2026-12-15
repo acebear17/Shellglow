@@ -247,7 +247,7 @@ impl Ui {
             .and_then(|h| self.core.host(h))
             .map(|h| shellglow_core::hosts::effective(&h, &self.core.groups()))
             .and_then(|o| o.follow_folder);
-        if host.is_none() || !own.unwrap_or_else(|| self.core.settings.bool("sftp.follow_terminal")) {
+        if host.is_none() || !self.core.decided(own, "sftp.follow_terminal") {
             return;
         }
         self.follow_to(session, host.as_ref(), folder);

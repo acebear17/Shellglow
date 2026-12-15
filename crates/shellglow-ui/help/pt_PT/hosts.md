@@ -38,8 +38,16 @@ Mais abaixo há secções que se abrem clicando no nome:
 
 - **Como lá chegar**: servidores intermédios, proxies, **Manter ativa a cada (segundos)** e uma **Referência do gestor de palavras-passe** (consulte [Servidores intermédios e proxies](#hosts-jump)).
 - **SSH**: **Usar o agente SSH**, **Reencaminhar o agente**, **Reencaminhar X11**, **Reencaminhamento X11 não fidedigno** (visível quando o X11 é reencaminhado), **Compressão**, **Permitir algoritmos antigos** (só para equipamentos antigos; são fracos), **Mostrar carga do servidor**, **Executar em vez da linha de comandos** e **Ambiente (NOME=valor)**.
-- **Terminal**: **Cores**, **Realce**, **Executar ao ligar** (um excerto), **Tipo de terminal**, **Ligar de novo quando a ligação cair**, **Gravar a saída** e **Só leitura**.
+- **Terminal**: **Cores**, **Realce**, **Executar ao ligar** (um excerto, consulte [Executar um excerto quando um servidor liga](#snippets-start)), **Macro ao ligar**, **Tipo de terminal**, **Ligar de novo quando a ligação cair**, **Gravar a saída** e **Só leitura**.
+- **Texto, teclas e colar**: **Tamanho do texto**, **Backspace envia** (Ctrl+H para um equipamento em que o Backspace escreve ^?), **Pausa após cada linha colada (milissegundos)** para um equipamento lento, e **Título do separador**: se o servidor o pode mudar.
+- **Ficheiros**: **Abrir nesta pasta do servidor** e **Acompanhar a pasta do terminal**: se o explorador de ficheiros vai para onde o terminal for.
 - **Notas e cor**: uma **Cor do separador** e as suas próprias **Notas**.
+
+Se deixar um destes em aberto, o campo diz o que se aplica e de onde vem, como **Produção: 14** para um grupo ou **Definições: 13**. Um campo decidido pela sua organização aparece a cinzento.
+
+A **Troca de chaves pós-quântica**, em **SSH**, protege o que é enviado agora de vir a ser lido por um futuro computador quântico. Desligue-a só para um servidor que não consiga ligar com ela.
+
+O Shellglow mostra todos os terminais em UTF-8. Um servidor importado com outro conjunto de caracteres di-lo em **Texto, teclas e colar**.
 
 Escolha **Guardar** ou prima **Enter** num campo. **Cancelar** ou **Escape** fecha o editor sem guardar, e **Remover** elimina o servidor.
 
@@ -204,7 +212,7 @@ Para passar por vários servidores seguidos, escreva-os na ligação rápida com
 
 Em **Proxy**, escolha **SOCKS5**, **HTTP** ou **Comando**:
 
-- para SOCKS5 e HTTP, indique o **Endereço do proxy** e a respetiva **Porta**;
+- para SOCKS5 e HTTP, indique o **Endereço do proxy** e a respetiva **Porta**, e o **Nome de utilizador do proxy** e a **Palavra-passe do proxy** se ele os pedir. A palavra-passe fica no cofre, só para esse endereço: mude o endereço ou a porta e o Shellglow esquece-a;
 - para **Comando**, escreva o programa a executar, usando **%host**, **%port** e **%user** onde vão os dados do servidor.
 
 #### Manter a ligação aberta

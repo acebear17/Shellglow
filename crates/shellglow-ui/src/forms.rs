@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! The host and group editor.
 
-use crate::HostForm;
 use crate::ui::{Ui, strings};
+use crate::{HostForm, HostHint, HostHints};
 use shellglow_core::engine::host_keys;
-use shellglow_core::model::{Group, Host, Id, Identity, Key, Options, Protocol, Proxy, Serial, Snippet};
+use shellglow_core::model::{
+    Group, Host, Id, Identity, Key, Macro, Options, Protocol, Proxy, Serial, Snippet,
+};
 use shellglow_core::secret::{Secret, SecretRef};
 use shellglow_core::{Error, hosts};
 use std::rc::Rc;
@@ -30,6 +32,13 @@ fn desk_lists(p: Protocol) -> (DeskList, DeskList) {
     }
 }
 
+/// What went to the vault while a form was being saved, for when the rest of it fails.
+#[derive(Default)]
+struct Kept {
+    password: Option<SecretRef>,
+    proxy: Option<Proxy>,
+}
+
 fn pick<T: Clone>(v: &[Option<T>], i: i32) -> Option<T> {
     v.get(i.max(0) as usize).cloned().flatten()
 }
@@ -44,7 +53,109 @@ fn opt(s: &str) -> Option<String> {
     (!s.is_empty()).then(|| s.to_string())
 }
 
+/// A choice of three: 0 leaves it open, then yes and no.
+fn three(v: Option<bool>) -> i32 {
+    v.map_or(0, |v| if v { 1 } else { 2 })
+}
+fn of_three(i: i32) -> Option<bool> {
+    (i > 0).then_some(i == 1)
+}
+fn number(v: Option<impl ToString>) -> slint::SharedString {
+    v.map(|v| v.to_string()).unwrap_or_default().into()
+}
+/// Where a proxy is, as `HostForm.proxy_kept` writes it.
+fn proxy_at(host: &str, port: u16) -> String {
+    format!("{host}:{port}")
+}
+
 impl Ui {
+    /// What each choice a host leaves open comes to in this folder, and who says so.
+    fn form_hints(&self, group: Option<&str>) -> HostHints {
+        let groups = self.core.groups();
+        let set = &self.core.settings;
+        let say = |id: &str| self.say(id, "", "");
+        let from = |who: &str, what: &str| self.say("from-who", who, what);
+        let given = |field: &dyn Fn(&Options) -> Option<String>| {
+            hosts::given(group, &groups, field).map(|(who, what)| from(&who, &what))
+        };
+        // Its folder's, else the setting's, unless the organisation fixed that one.
+        let hint = |key: &str, field: &dyn Fn(&Options) -> Option<String>, usual: String| -> HostHint {
+            let fixed = set.get(key).locked;
+            let who = say(if fixed { "managed" } else { "settings" });
+            let text = given(field).filter(|_| !fixed).unwrap_or_else(|| from(&who, &usual));
+            HostHint { text: text.into(), fixed }
+        };
+        let usual = |field: &dyn Fn(&Options) -> Option<String>, usual: &str| -> HostHint {
+            let text = given(field).unwrap_or_else(|| from(&say("default"), usual));
+            HostHint { text: text.into(), fixed: false }
+        };
+        let (on, off) = (say("on"), say("off"));
+        let switch = |v: bool| if v { on.clone() } else { off.clone() };
+        let (keep, server) = (say("title-keep"), say("title-server"));
+        let folder = |f: &Option<String>| f.clone().filter(|f| !f.is_empty());
+        let proxy = |o: &Options| {
+            Some(match o.proxy.as_ref()? {
+                Proxy::Socks5 { host, port, .. } => format!("SOCKS5 {}", proxy_at(host, *port)),
+                Proxy::Http { host, port, .. } => format!("HTTP {}", proxy_at(host, *port)),
+                Proxy::Command { command } => command.clone(),
+            })
+        };
+        HostHints {
+            font_size: hint(
+                "terminal.font_size",
+                &|o| o.font_size.map(|n| n.to_string()),
+                set.int("terminal.font_size").to_string(),
+            ),
+            paste_delay: hint(
+                "terminal.paste_delay_ms",
+                &|o| o.paste_delay_ms.map(|n| n.to_string()),
+                set.int("terminal.paste_delay_ms").to_string(),
+            ),
+            follow: hint(
+                "sftp.follow_terminal",
+                &|o| o.follow_folder.map(switch),
+                switch(set.bool("sftp.follow_terminal")),
+            ),
+            post_quantum: hint(
+                "ssh.post_quantum",
+                &|o| o.post_quantum.map(switch),
+                switch(set.bool("ssh.post_quantum")),
+            ),
+            backspace: usual(
+                &|o| o.backspace_is_ctrl_h.map(|h| if h { "Ctrl+H" } else { "Ctrl+?" }.into()),
+                "Ctrl+?",
+            ),
+            title: usual(&|o| o.lock_title.map(|l| if l { keep.clone() } else { server.clone() }), &server),
+            remote_folder: given(&|o| folder(&o.remote_folder)).unwrap_or_else(|| say("home-folder")).into(),
+            local_folder: given(&|o| folder(&o.local_folder)).unwrap_or_else(|| say("home-folder")).into(),
+            proxy: given(&proxy).unwrap_or_else(|| say("none")).into(),
+        }
+    }
+    /// The form's choices as this folder leaves them: what it hands down shows where the host says nothing.
+    fn show_hints(&self, group: Option<&str>) {
+        let a = self.api();
+        a.set_form_hints(self.form_hints(group));
+        let groups = self.core.groups();
+        // What a folder runs when connected is the first line of the pickers of snippets and macros.
+        let first = |named: Option<(String, String)>| {
+            named.map_or_else(|| self.say("none", "", ""), |(who, what)| self.say("from-who", &who, &what))
+        };
+        let store = &self.core.store;
+        let snippet = hosts::given(group, &groups, |o| o.startup_snippet.clone())
+            .and_then(|(who, id)| Some((who, store.get::<Snippet>(&id).ok()??.label)));
+        let recorded = hosts::given(group, &groups, |o| o.startup_macro.clone())
+            .and_then(|(who, id)| Some((who, store.get::<Macro>(&id).ok()??.label)));
+        slint::Model::set_row_data(&a.get_snippet_names(), 0, first(snippet).into());
+        slint::Model::set_row_data(&a.get_macro_names(), 0, first(recorded).into());
+    }
+    /// Says what keeps the form from being saved: `at` names the field below the address it is about.
+    fn form_problem(&self, at: &str, text: String) {
+        let a = self.api();
+        a.set_form_problem(text.into());
+        a.set_form_problem_at(at.into());
+        a.set_form_problem_turn(a.get_form_problem_turn().wrapping_add(1));
+    }
+
     /// Fill the pickers the editor uses.
     pub fn prepare_form(&self, own: &str) {
         let none = self.say("none", "", "");
@@ -82,7 +193,7 @@ impl Ui {
         }
         a.set_jump_names(strings(jn));
         let mut si: Vec<Option<Id>> = vec![None];
-        let mut sn = vec![none];
+        let mut sn = vec![none.clone()];
         // What a snippet asks for: it can't run by itself then, and the editor says so under the choice.
         let mut asks = vec![String::new()];
         for s in self.core.store.all::<Snippet>().unwrap_or_default() {
@@ -92,6 +203,13 @@ impl Ui {
         }
         a.set_snippet_names(strings(sn));
         a.set_snippet_asks(strings(asks));
+        let mut mi: Vec<Option<Id>> = vec![None];
+        let mut mn = vec![none];
+        for m in self.core.store.all::<Macro>().unwrap_or_default() {
+            mi.push(Some(m.id));
+            mn.push(m.label);
+        }
+        a.set_macro_names(strings(mn));
         let mut themes = vec![self.say("default", "", "")];
         themes.extend(shellglow_core::terminal::theme::built_in().into_iter().map(|t| t.name));
         a.set_theme_names(strings(themes));
@@ -115,12 +233,14 @@ impl Ui {
         }
         a.set_wsl_names(strings(wsl));
         a.set_form_problem("".into());
+        a.set_form_problem_at("".into());
         let mut st = self.state.borrow_mut();
         st.form_groups = gi;
         st.form_identities = ii;
         st.form_keys = ki;
         st.form_jumps = ji;
         st.form_snippets = si;
+        st.form_macros = mi;
         st.form_ports = port_names;
         st.form_wsl = wsl_ids;
     }
@@ -162,6 +282,7 @@ impl Ui {
             return self.in_main(|| self.show_form(h, is_group));
         }
         self.prepare_form(&h.id);
+        self.show_hints(h.group.as_deref());
         let set = &self.core.settings;
         let o = &h.options;
         let (ids, names) = self.highlight_choices(o.highlight.as_deref());
@@ -174,6 +295,12 @@ impl Ui {
             Some(Proxy::Socks5 { host, port, .. }) => (1, host.clone(), port.to_string()),
             Some(Proxy::Http { host, port, .. }) => (2, host.clone(), port.to_string()),
             Some(Proxy::Command { command }) => (3, command.clone(), String::new()),
+        };
+        let (proxy_user, proxy_kept) = match &o.proxy {
+            Some(
+                Proxy::Socks5 { host, port, user, password } | Proxy::Http { host, port, user, password },
+            ) => (user.clone().unwrap_or_default(), password.as_ref().map(|_| proxy_at(host, *port))),
+            _ => Default::default(),
         };
         let theme = match &o.theme {
             None => 0,
@@ -260,6 +387,18 @@ impl Ui {
                 proxy_kind,
                 proxy_host: proxy_host.into(),
                 proxy_port: proxy_port.into(),
+                proxy_user: proxy_user.into(),
+                proxy_password: "".into(),
+                proxy_kept: proxy_kept.unwrap_or_default().into(),
+                recorded: find(&st.form_macros, &o.startup_macro),
+                font_size: number(o.font_size),
+                backspace: three(o.backspace_is_ctrl_h),
+                paste_delay: number(o.paste_delay_ms),
+                title: three(o.lock_title),
+                follow: three(o.follow_folder),
+                post_quantum: three(o.post_quantum),
+                remote_folder: o.remote_folder.clone().unwrap_or_default().into(),
+                local_folder: o.local_folder.clone().unwrap_or_default().into(),
                 env: env.join("\n").into(),
                 command: o.command.clone().unwrap_or_default().into(),
                 snippet: find(&st.form_snippets, &o.startup_snippet),
@@ -343,6 +482,8 @@ impl Ui {
         }
         f.group = group;
         a.set_form(f);
+        let shown = self.state.borrow().form_shown_group.clone();
+        self.show_hints(shown.as_deref());
     }
 
     fn still_saved(&self, id: &str, is_group: bool) -> Result<(), Error> {
@@ -350,6 +491,39 @@ impl Ui {
         let there =
             if is_group { store.get::<Group>(id)?.is_some() } else { store.get::<Host>(id)?.is_some() };
         if there { Ok(()) } else { Err(Error::NotFound(id.into())) }
+    }
+    /// What is wrong with the fields below the address, and which. What came with the host and wasn't touched
+    /// never keeps another change from being saved.
+    fn check_form(&self, f: &HostForm) -> Result<(), (&'static str, String)> {
+        let was = self.state.borrow().original_host.clone();
+        let needed = || self.say("needed", "", "");
+        for (at, text, old, least, most) in [
+            ("font-size", &f.font_size, &was.font_size, 6, 72),
+            ("paste-delay", &f.paste_delay, &was.paste_delay, 0, 5000),
+        ] {
+            let text = text.trim();
+            let fits = text.is_empty() || text.parse::<i64>().is_ok_and(|n| (least..=most).contains(&n));
+            if text != old.trim() && !fits {
+                return Err((at, self.say("number-range", &least.to_string(), &most.to_string())));
+            }
+        }
+        let folder = f.remote_folder.trim();
+        if f.remote_folder != was.remote_folder && !folder.is_empty() && !folder.starts_with('/') {
+            return Err(("remote-folder", self.say("whole-path", "", "")));
+        }
+        if f.proxy_kind > 0 && f.proxy_host.trim().is_empty() {
+            return Err(("proxy", needed()));
+        }
+        if matches!(f.proxy_kind, 1 | 2) {
+            let port = f.proxy_port.trim();
+            if !port.is_empty() && !port.parse::<u16>().is_ok_and(|p| p > 0) {
+                return Err(("proxy-port", self.say("out_of_range", "", "")));
+            }
+            if !f.proxy_password.is_empty() && f.proxy_user.trim().is_empty() {
+                return Err(("proxy-user", needed()));
+            }
+        }
+        Ok(())
     }
     pub fn save_form(self: &Rc<Self>) {
         let a = self.api();
@@ -364,8 +538,11 @@ impl Ui {
         let port = f.port.trim();
         let number = if port.is_empty() { Ok(None) } else { port.parse::<u16>().map(Some) };
         let Ok(port) = number else {
-            return a.set_form_problem(self.say("out_of_range", "", "").into());
+            return self.form_problem("", self.say("out_of_range", "", ""));
         };
+        if let Err((at, why)) = self.check_form(&f) {
+            return self.form_problem(at, why);
+        }
         {
             let st = self.state.borrow();
             h.group = pick(&st.form_groups, f.group);
@@ -378,6 +555,7 @@ impl Ui {
                 o.jump = first.map(|j| vec![j]);
             }
             o.startup_snippet = pick(&st.form_snippets, f.snippet);
+            o.startup_macro = pick(&st.form_macros, f.recorded);
         }
         h.protocol = Protocol::ALL.get(f.protocol.max(0) as usize).copied().unwrap_or_default();
         h.address = f.address.trim().into();
@@ -405,6 +583,15 @@ impl Ui {
         o.command = opt(&f.command);
         o.term = opt(&f.term);
         o.keepalive_secs = f.keepalive.trim().parse().ok();
+        o.font_size = f.font_size.trim().parse().ok();
+        o.paste_delay_ms = f.paste_delay.trim().parse().ok();
+        o.backspace_is_ctrl_h = of_three(f.backspace);
+        o.lock_title = of_three(f.title);
+        o.follow_folder = of_three(f.follow);
+        o.post_quantum = of_three(f.post_quantum);
+        o.remote_folder = opt(&f.remote_folder);
+        o.local_folder = opt(&f.local_folder);
+        o.charset = opt(&f.charset);
         o.highlight = pick(&self.state.borrow().form_highlights, f.highlight);
         o.theme = (f.theme > 0)
             .then(|| {
@@ -421,16 +608,15 @@ impl Ui {
         o.env = (!env.is_empty()).then_some(env);
         let ph = f.proxy_host.trim().to_string();
         let pp = f.proxy_port.trim().parse().unwrap_or(if f.proxy_kind == 2 { 3128 } else { 1080 });
-        // How to sign in to the proxy isn't in the form: it stays as long as the proxy does.
-        let (user, password) = match &o.proxy {
-            Some(Proxy::Socks5 { host, port, user, password })
-            | Some(Proxy::Http { host, port, user, password })
-                if *host == ph && *port == pp =>
-            {
-                (user.clone(), password.clone())
-            }
-            _ => (None, None),
-        };
+        let user = opt(&f.proxy_user);
+        // The password kept goes to the proxy it was given for only: another address asks for it again.
+        let password =
+            match &o.proxy {
+                Some(
+                    Proxy::Socks5 { host, port, password, .. } | Proxy::Http { host, port, password, .. },
+                ) if *host == ph && *port == pp && user.is_some() => password.clone(),
+                _ => None,
+            };
         o.proxy = match f.proxy_kind {
             1 => Some(Proxy::Socks5 { host: ph, port: pp, user, password }),
             2 => Some(Proxy::Http { host: ph, port: pp, user, password }),
@@ -441,7 +627,7 @@ impl Ui {
         if !reference.is_empty() {
             match reference.parse::<SecretRef>() {
                 Ok(r) => o.password = Some(r),
-                Err(e) => return a.set_form_problem(e.into()),
+                Err(e) => return self.form_problem("reference", e),
             }
         }
         h.serial = (h.protocol == Protocol::Serial).then(|| Serial {
@@ -485,7 +671,7 @@ impl Ui {
                 };
                 let size = f.desk_size.to_lowercase().replace(' ', "").replace('×', "x");
                 if !size.is_empty() && shellglow_core::desktop::parse_resolution(&size).is_none() {
-                    return a.set_form_problem(self.say("desk-size-wrong", "", "").into());
+                    return self.form_problem("", self.say("desk-size-wrong", "", ""));
                 }
                 let (colors, quality) = desk_lists(h.protocol);
                 keep(host_keys::CLIENT, chosen(&DESK_CLIENTS, f.desk_client).unwrap_or(""));
@@ -502,12 +688,12 @@ impl Ui {
         if !f.is_group
             && let Some((_, why)) = hosts::validate(&h).first()
         {
-            return a.set_form_problem(self.say(why, "", "").into());
+            return self.form_problem("", self.say(why, "", ""));
         }
         // Said before the password leaves the form and goes to the vault for something that is gone.
         let was_saved = self.state.borrow().form_was_saved;
         if was_saved && let Err(e) = self.still_saved(&h.id, f.is_group) {
-            return a.set_form_problem(self.not_saved(&e).into());
+            return self.form_problem("", self.not_saved(&e));
         }
         // Pressed twice: once is enough.
         if std::mem::replace(&mut self.state.borrow_mut().saving, true) {
@@ -515,8 +701,10 @@ impl Ui {
         }
         // The password goes to the vault first; the host only keeps where it is.
         let password = Secret::new(f.password.as_str());
+        let for_proxy = Secret::new(f.proxy_password.as_str());
         let mut cleared = f.clone();
         cleared.password = "".into();
+        cleared.proxy_password = "".into();
         a.set_form(cleared);
         let core = self.core.clone();
         let is_group = f.is_group;
@@ -528,7 +716,16 @@ impl Ui {
                     let kept = core.keep_secret(&h.label, password).await.map_err(|e| (e, None))?;
                     h.options.password = Some(kept);
                 }
-                let kept = h.options.password.clone();
+                let mut kept = Kept { password: h.options.password.clone(), proxy: None };
+                if let Some(Proxy::Socks5 { password, .. } | Proxy::Http { password, .. }) =
+                    h.options.proxy.as_mut().filter(|_| !for_proxy.is_empty())
+                {
+                    match core.keep_secret(&format!("{}-proxy", h.label), for_proxy).await {
+                        Ok(r) => *password = Some(r),
+                        Err(e) => return Err((e, Some(kept))),
+                    }
+                    kept.proxy.clone_from(&h.options.proxy);
+                }
                 let saved = if is_group {
                     let g = Group { id: h.id, name: h.label, parent: h.group, options: h.options };
                     if was_saved { core.edit_group_undoable(g) } else { core.save_group_undoable(g) }
@@ -537,9 +734,9 @@ impl Ui {
                 } else {
                     core.save_host_undoable(h)
                 };
-                saved.map(|(_, change)| change).map_err(|e| (e, kept))
+                saved.map(|(_, change)| change).map_err(|e| (e, Some(kept)))
             },
-            move |ui: &Rc<Ui>, done: Result<Option<u64>, (Error, Option<SecretRef>)>| {
+            move |ui: &Rc<Ui>, done: Result<Option<u64>, (Error, Option<Kept>)>| {
                 ui.state.borrow_mut().saving = false;
                 let change = match done {
                     Ok(change) => change,
@@ -549,9 +746,19 @@ impl Ui {
                         let a = slint::ComponentHandle::global::<crate::Api>(&ui.app);
                         let mut f = a.get_form();
                         let same = ui.state.borrow().form_turn == turn;
-                        if let Some(r @ SecretRef::Vault(_)) = kept.filter(|_| same) {
+                        let kept = kept.filter(|_| same).unwrap_or_default();
+                        if let Some(r @ SecretRef::Vault(_)) = kept.password {
                             ui.state.borrow_mut().form_host.options.password = Some(r);
                             f.has_password = true;
+                        }
+                        if let Some(Proxy::Socks5 { host, port, .. } | Proxy::Http { host, port, .. }) =
+                            &kept.proxy
+                        {
+                            f.proxy_kept = proxy_at(host, *port).into();
+                            f.proxy_port = port.to_string().into();
+                            ui.state.borrow_mut().form_host.options.proxy = kept.proxy;
+                        }
+                        if same {
                             a.set_form(f);
                         }
                         return ui.toast_error(&e);

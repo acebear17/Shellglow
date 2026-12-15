@@ -38,8 +38,16 @@ Weiter unten folgen Abschnitte, die Sie durch Klick auf ihren Namen öffnen:
 
 - **Weg zum Host**: Jump-Hosts, Proxys, **Keep-Alive alle (Sekunden)** und eine **Referenz im Passwort-Manager** (siehe [Jump-Hosts und Proxys](#hosts-jump)).
 - **SSH**: **SSH-Agent verwenden**, **Agent weiterleiten**, **X11 weiterleiten**, **Nicht vertrauenswürdige X11-Weiterleitung** (sichtbar, wenn X11 weitergeleitet wird), **Komprimierung**, **Alte Algorithmen erlauben** (nur für alte Geräte; sie sind schwach), **Serverlast anzeigen**, **Statt der Shell ausführen** und **Umgebung (NAME=Wert)**.
-- **Terminal**: **Farben**, **Hervorhebung**, **Beim Verbinden ausführen** (ein Snippet), **Terminaltyp**, **Bei Verbindungsabbruch neu verbinden**, **Ausgabe aufzeichnen** und **Schreibgeschützt**.
+- **Terminal**: **Farben**, **Hervorhebung**, **Beim Verbinden ausführen** (ein Snippet, siehe [Ein Snippet beim Verbinden ausführen](#snippets-start)), **Makro beim Verbinden**, **Terminaltyp**, **Bei Verbindungsabbruch neu verbinden**, **Ausgabe aufzeichnen** und **Schreibgeschützt**.
+- **Text, Tasten und Einfügen**: **Textgröße**, **Rücktaste sendet** (Ctrl+H für ein Gerät, bei dem die Rücktaste ^? schreibt), **Pause nach jeder eingefügten Zeile (Millisekunden)** für ein langsames Gerät und **Tab-Titel**: ob der Server ihn ändern darf.
+- **Dateien**: **Auf dem Server in diesem Ordner öffnen** und **Dem Ordner des Terminals folgen**: ob der Dateibrowser dorthin geht, wohin das Terminal geht.
 - **Notizen und Farbe**: eine **Tab-Farbe** und Ihre eigenen **Notizen**.
+
+Lassen Sie eines davon offen, sagt das Feld, was gilt und woher es kommt, etwa **Produktion: 14** für eine Gruppe oder **Einstellungen: 13**. Ein Feld, über das Ihre Organisation entscheidet, ist ausgegraut.
+
+**Post-Quanten-Schlüsselaustausch** unter **SSH** schützt, was jetzt gesendet wird, davor, dass ein künftiger Quantencomputer es liest. Schalten Sie ihn nur für einen Server aus, der sich damit nicht verbinden kann.
+
+Shellglow zeigt jedes Terminal als UTF-8 an. Ein Host, der mit einem anderen Zeichensatz importiert wurde, sagt das unter **Text, Tasten und Einfügen**.
 
 Wählen Sie **Speichern** oder drücken Sie in einem Feld die **Eingabetaste**. **Abbrechen** oder **Esc** schließt den Editor ohne zu speichern, und **Entfernen** löscht den Host.
 
@@ -204,7 +212,7 @@ Um über mehrere Hosts nacheinander zu gehen, geben Sie sie in der Schnellverbin
 
 Wählen Sie unter **Proxy** **SOCKS5**, **HTTP** oder **Befehl**:
 
-- für SOCKS5 und HTTP geben Sie die **Proxy-Adresse** und ihren **Port** an;
+- für SOCKS5 und HTTP geben Sie die **Proxy-Adresse** und ihren **Port** an, dazu **Benutzername für den Proxy** und **Passwort für den Proxy**, falls er sie verlangt. Das Passwort liegt im Tresor, nur für diese Adresse: Ändern Sie Adresse oder Port, vergisst Shellglow es;
 - für **Befehl** geben Sie das auszuführende Programm ein und verwenden **%host**, **%port** und **%user** dort, wo die Angaben des Hosts hingehören.
 
 #### Die Leitung offen halten

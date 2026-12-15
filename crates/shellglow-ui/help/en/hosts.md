@@ -38,8 +38,16 @@ Further down are sections you open by clicking their names:
 
 - **Getting there**: jump hosts, proxies, **Keep alive every (seconds)** and a **Password manager reference** (see [Jump hosts and proxies](#hosts-jump)).
 - **SSH**: **Use the SSH agent**, **Forward the agent**, **Forward X11**, **Untrusted X11 forwarding** (shown while X11 is forwarded), **Compression**, **Allow old algorithms** (only for old devices; they are weak), **Show server load**, **Run instead of the shell** and **Environment (NAME=value)**.
-- **Terminal**: **Colours**, **Highlighting**, **Run when connected** (a snippet), **Terminal type**, **Connect again when the line drops**, **Record output** and **Read only**.
+- **Terminal**: **Colours**, **Highlighting**, **Run when connected** (a snippet, see [Running a snippet when a host connects](#snippets-start)), **Macro when connected**, **Terminal type**, **Connect again when the line drops**, **Record output** and **Read only**.
+- **Text, keys and paste**: **Text size**, **Backspace sends** (Ctrl+H for a device where Backspace prints ^?), **Wait after each pasted line (milliseconds)** for a slow device, and **Tab title**: whether the server may change it.
+- **Files**: **Open in this folder on the server**, and **Follow the terminal's folder**: whether the file browser goes where the terminal goes.
 - **Notes and colour**: a **Tab colour** and your own **Notes**.
+
+Where you leave one of these open, the field says what applies and where it comes from, such as **Production: 14** for a group or **Settings: 13**. A field your organisation decides is greyed out.
+
+**Post-quantum key exchange**, under **SSH**, protects what is sent now from being read by a future quantum computer. Turn it off only for a server that can't connect with it.
+
+Shellglow shows every terminal as UTF-8. A host imported with another character set says so under **Text, keys and paste**.
 
 Choose **Save**, or press **Enter** in a field. **Cancel** or **Escape** closes the editor without saving, and **Remove** deletes the host.
 
@@ -204,7 +212,7 @@ To go through several hosts in a row, type them in quick connect with **-J**, fo
 
 Under **Proxy**, choose **SOCKS5**, **HTTP** or **Command**:
 
-- for SOCKS5 and HTTP, give the **Proxy address** and its **Port**;
+- for SOCKS5 and HTTP, give the **Proxy address** and its **Port**, and a **Proxy username** and **Proxy password** if it asks for them. The password is kept in the vault, for that address only: change the address or the port and Shellglow forgets it;
 - for **Command**, type the program to run, using **%host**, **%port** and **%user** where the host's details go.
 
 #### Keeping the line open

@@ -85,9 +85,8 @@ impl Ui {
     /// A renderer with the font, size and colours a terminal with these options has.
     pub fn renderer_of(&self, o: &Options) -> Option<Renderer> {
         let set = &self.core.settings;
-        let pt = f32::from(
-            o.font_size.unwrap_or_else(|| u16::try_from(set.int("terminal.font_size")).unwrap_or(13)),
-        );
+        let pt = self.core.decided_number(o.font_size.map(u32::from), "terminal.font_size");
+        let pt = f32::from(u16::try_from(pt).unwrap_or(13));
         let font = shellglow_core::terminal::fonts::file(&set.text("terminal.font_family"));
         let size = pt * 1.15 * self.scale();
         Renderer::new(size, 1.0, self.theme_of(o), font.as_deref())
@@ -2568,10 +2567,8 @@ impl Ui {
         let Some(s) = self.core.session(id) else { return };
         let own = self.core.settings.bool("terminal.bracketed_paste");
         let bracketed = own && s.with(|t| t.bracketed_paste());
-        let delay = self
-            .options_of(&s)
-            .and_then(|o| o.paste_delay_ms)
-            .unwrap_or_else(|| u32::try_from(self.core.settings.int("terminal.paste_delay_ms")).unwrap_or(0));
+        let own = self.options_of(&s).and_then(|o| o.paste_delay_ms);
+        let delay = self.core.decided_number(own, "terminal.paste_delay_ms");
         if delay == 0 || bracketed {
             return self.type_into(id, paste::encode(text, bracketed));
         }

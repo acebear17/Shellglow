@@ -1025,9 +1025,15 @@ impl Core {
     }
 
     /// What an organisation decided comes before what a host says, and that before the setting.
-    fn decided(&self, host: Option<bool>, key: &str) -> bool {
+    pub fn decided(&self, host: Option<bool>, key: &str) -> bool {
         let r = self.settings.get(key);
         if r.locked { r.as_bool() } else { host.unwrap_or_else(|| r.as_bool()) }
+    }
+    /// The same for a setting that is a number.
+    pub fn decided_number(&self, host: Option<u32>, key: &str) -> u32 {
+        let r = self.settings.get(key);
+        let own = host.filter(|_| !r.locked);
+        own.unwrap_or_else(|| u32::try_from(r.as_int()).unwrap_or_default())
     }
 
     /// Everything needed to connect to a host: settings from its groups, sign-in, the way there.

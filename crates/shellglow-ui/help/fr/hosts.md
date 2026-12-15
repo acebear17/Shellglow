@@ -38,8 +38,16 @@ Plus bas se trouvent des sections que vous ouvrez en cliquant sur leur nom :
 
 - **Accès** : hôtes de rebond, proxys, **Maintenir la connexion toutes les (secondes)** et une **Référence du gestionnaire de mots de passe** (voir [Hôtes de rebond et proxys](#hosts-jump)).
 - **SSH** : **Utiliser l'agent SSH**, **Transférer l'agent**, **Transférer X11**, **Transfert X11 non fiable** (affiché quand X11 est transféré), **Compression**, **Autoriser les anciens algorithmes** (seulement pour les vieux équipements ; ces algorithmes sont faibles), **Afficher la charge du serveur**, **Exécuter à la place du shell** et **Environnement (NOM=valeur)**.
-- **Terminal** : **Couleurs**, **Surlignage**, **Exécuter à la connexion** (un extrait), **Type de terminal**, **Se reconnecter quand la liaison est coupée**, **Enregistrer la sortie** et **Lecture seule**.
+- **Terminal** : **Couleurs**, **Surlignage**, **Exécuter à la connexion** (un extrait, voir [Exécuter un extrait à la connexion d'un hôte](#snippets-start)), **Macro à la connexion**, **Type de terminal**, **Se reconnecter quand la liaison est coupée**, **Enregistrer la sortie** et **Lecture seule**.
+- **Texte, touches et collage** : **Taille du texte**, **Retour arrière envoie** (Ctrl+H pour un équipement où cette touche affiche ^?), **Attente après chaque ligne collée (millisecondes)** pour un équipement lent, et **Titre de l'onglet** : si le serveur peut le changer.
+- **Fichiers** : **Ouvrir dans ce dossier du serveur** et **Suivre le dossier du terminal** : si l'explorateur de fichiers va là où va le terminal.
 - **Notes et couleur** : une **Couleur de l'onglet** et vos propres **Notes**.
+
+Si vous laissez un de ces réglages ouvert, le champ dit ce qui s'applique et d'où cela vient, comme **Production : 14** pour un groupe ou **Paramètres : 13**. Un champ décidé par votre organisation est grisé.
+
+**Échange de clés post-quantique**, sous **SSH**, empêche qu'un futur ordinateur quantique lise ce qui est envoyé aujourd'hui. Désactivez-le seulement pour un serveur qui ne peut pas se connecter avec.
+
+Shellglow affiche chaque terminal en UTF-8. Un hôte importé avec un autre jeu de caractères l'indique sous **Texte, touches et collage**.
 
 Choisissez **Enregistrer**, ou appuyez sur **Entrée** dans un champ. **Annuler** ou **Échap** ferme l'éditeur sans enregistrer, et **Supprimer** supprime l'hôte.
 
@@ -204,7 +212,7 @@ Pour passer par plusieurs hôtes à la suite, tapez-les dans la connexion rapide
 
 Sous **Proxy**, choisissez **SOCKS5**, **HTTP** ou **Commande** :
 
-- pour SOCKS5 et HTTP, indiquez l'**Adresse du proxy** et son **Port** ;
+- pour SOCKS5 et HTTP, indiquez l'**Adresse du proxy** et son **Port**, ainsi que le **Nom d'utilisateur du proxy** et le **Mot de passe du proxy** s'il les demande. Le mot de passe est conservé dans le coffre, pour cette adresse seulement : changez l'adresse ou le port et Shellglow l'oublie ;
 - pour **Commande**, tapez le programme à lancer, en utilisant **%host**, **%port** et **%user** là où vont les informations de l'hôte.
 
 #### Garder la liaison ouverte

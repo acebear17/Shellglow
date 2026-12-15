@@ -12009,3 +12009,125 @@ msgid ""
 "It asks for {}, so it won't run by itself. Write a suggested answer in the "
 "snippet, as in {}."
 msgstr ""
+
+#: ui\api.slint:1249
+msgctxt "Words"
+msgid "{}: {}"
+msgstr ""
+
+#: ui\api.slint:1250
+msgctxt "Words"
+msgid "Keep the host's name"
+msgstr ""
+
+#: ui\api.slint:1251
+msgctxt "Words"
+msgid "The server may change it"
+msgstr ""
+
+#: ui\api.slint:1252
+msgctxt "Words"
+msgid "Your home folder"
+msgstr ""
+
+#: ui\api.slint:1253
+msgctxt "Words"
+msgid "Use a number from {} to {}"
+msgstr ""
+
+#: ui\api.slint:1254
+msgctxt "Words"
+msgid "Write the whole path, starting with /"
+msgstr ""
+
+#: ui\hosts.slint:506
+msgctxt "HostSheet"
+msgid "Start in folder"
+msgstr ""
+
+#: ui\hosts.slint:590
+msgctxt "HostSheet"
+msgid "Proxy username"
+msgstr ""
+
+#: ui\hosts.slint:590
+msgctxt "HostSheet"
+msgid "If it asks for one"
+msgstr ""
+
+#: ui\hosts.slint:591
+msgctxt "HostSheet"
+msgid "Proxy password"
+msgstr ""
+
+#: ui\hosts.slint:593
+msgctxt "HostSheet"
+msgid "To save the proxy's password, set a master password in Settings, Vault."
+msgstr ""
+
+#: ui\hosts.slint:605
+msgctxt "HostSheet"
+msgid "Post-quantum key exchange"
+msgstr ""
+
+#: ui\hosts.slint:618
+msgctxt "HostSheet"
+msgid "Macro when connected"
+msgstr ""
+
+#: ui\hosts.slint:626
+msgctxt "HostSheet"
+msgid "Text, keys and paste"
+msgstr ""
+
+#: ui\hosts.slint:628 ui\hosts.slint:629
+msgctxt "HostSheet"
+msgid "Text size"
+msgstr ""
+
+#: ui\hosts.slint:630
+msgctxt "HostSheet"
+msgid "Backspace sends"
+msgstr ""
+
+#: ui\hosts.slint:631 ui\hosts.slint:632
+msgctxt "HostSheet"
+msgid "Wait after each pasted line (milliseconds)"
+msgstr ""
+
+#: ui\hosts.slint:633
+msgctxt "HostSheet"
+msgid "Tab title"
+msgstr ""
+
+#: ui\hosts.slint:636
+msgctxt "HostSheet"
+msgid ""
+"Imported with the character set {}. Shellglow shows every terminal as UTF-8, "
+"so it isn't used."
+msgstr ""
+
+#: ui\hosts.slint:637
+msgctxt "HostSheet"
+msgid "Forget it"
+msgstr ""
+
+#: ui\hosts.slint:641
+msgctxt "HostSheet"
+msgid "Files"
+msgstr ""
+
+#: ui\hosts.slint:643
+msgctxt "HostSheet"
+msgid "Open in this folder on the server"
+msgstr ""
+
+#: ui\hosts.slint:644
+msgctxt "HostSheet"
+msgid "Follow the terminal's folder"
+msgstr ""
+
+#: ui\hosts.slint:645
+msgctxt "HostSheet"
+msgid "Local shells start in folder"
+msgstr ""

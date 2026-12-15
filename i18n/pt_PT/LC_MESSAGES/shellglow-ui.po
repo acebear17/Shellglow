@@ -9778,3 +9778,99 @@ msgstr "O seu PIN está definido. A sua conta abriu o cofre, por isso o PIN func
 msgctxt "HostSheet"
 msgid "It asks for {}, so it won't run by itself. Write a suggested answer in the snippet, as in {}."
 msgstr "Pergunta por {}, por isso não é executado sozinho. Escreva uma resposta sugerida no excerto, como em {}."
+
+msgctxt "Words"
+msgid "{}: {}"
+msgstr "{}: {}"
+
+msgctxt "Words"
+msgid "Keep the host's name"
+msgstr "Manter o nome do servidor"
+
+msgctxt "Words"
+msgid "The server may change it"
+msgstr "O servidor pode mudá-lo"
+
+msgctxt "Words"
+msgid "Your home folder"
+msgstr "A sua pasta pessoal"
+
+msgctxt "Words"
+msgid "Use a number from {} to {}"
+msgstr "Use um número de {} a {}"
+
+msgctxt "Words"
+msgid "Write the whole path, starting with /"
+msgstr "Escreva o caminho completo, a começar por /"
+
+msgctxt "HostSheet"
+msgid "Start in folder"
+msgstr "Começar na pasta"
+
+msgctxt "HostSheet"
+msgid "Proxy username"
+msgstr "Nome de utilizador do proxy"
+
+msgctxt "HostSheet"
+msgid "If it asks for one"
+msgstr "Se ele pedir um"
+
+msgctxt "HostSheet"
+msgid "Proxy password"
+msgstr "Palavra-passe do proxy"
+
+msgctxt "HostSheet"
+msgid "To save the proxy's password, set a master password in Settings, Vault."
+msgstr "Para guardar a palavra-passe do proxy, defina uma palavra-passe mestra em Definições, Cofre."
+
+msgctxt "HostSheet"
+msgid "Post-quantum key exchange"
+msgstr "Troca de chaves pós-quântica"
+
+msgctxt "HostSheet"
+msgid "Macro when connected"
+msgstr "Macro ao ligar"
+
+msgctxt "HostSheet"
+msgid "Text, keys and paste"
+msgstr "Texto, teclas e colar"
+
+msgctxt "HostSheet"
+msgid "Text size"
+msgstr "Tamanho do texto"
+
+msgctxt "HostSheet"
+msgid "Backspace sends"
+msgstr "Backspace envia"
+
+msgctxt "HostSheet"
+msgid "Wait after each pasted line (milliseconds)"
+msgstr "Pausa após cada linha colada (milissegundos)"
+
+msgctxt "HostSheet"
+msgid "Tab title"
+msgstr "Título do separador"
+
+msgctxt "HostSheet"
+msgid "Imported with the character set {}. Shellglow shows every terminal as UTF-8, so it isn't used."
+msgstr "Importado com o conjunto de caracteres {}. O Shellglow mostra todos os terminais em UTF-8, por isso não é usado."
+
+msgctxt "HostSheet"
+msgid "Forget it"
+msgstr "Esquecer"
+
+msgctxt "HostSheet"
+msgid "Files"
+msgstr "Ficheiros"
+
+msgctxt "HostSheet"
+msgid "Open in this folder on the server"
+msgstr "Abrir nesta pasta do servidor"
+
+msgctxt "HostSheet"
+msgid "Follow the terminal's folder"
+msgstr "Acompanhar a pasta do terminal"
+
+msgctxt "HostSheet"
+msgid "Local shells start in folder"
+msgstr "As shells locais começam na pasta"

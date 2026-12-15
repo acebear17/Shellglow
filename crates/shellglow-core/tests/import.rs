@@ -317,6 +317,24 @@ fn putty_reads_a_linux_session_file() {
     assert_eq!(h.options.proxy, Some(Proxy::Command { command: "connect %host %port".into() }));
 }
 
+#[test]
+fn putty_s_character_set_is_kept_and_said_to_do_nothing() {
+    let session = |set: &str| {
+        let text =
+            format!("HostName=old.example.com\nProtocol=ssh\nLineCodePage={set}\nBackspaceIsDelete=0\n");
+        import_putty_session("old", &text)
+    };
+    let i = session("ISO-8859-1:1998 (Latin-1, West Europe)");
+    let o = &host!(i, "old").options;
+    assert_eq!(o.charset.as_deref(), Some("ISO-8859-1:1998 (Latin-1, West Europe)"));
+    assert_eq!(o.backspace_is_ctrl_h, Some(true));
+    warned!(i, "old", "UTF-8", "ISO-8859-1");
+    for usual in ["", "UTF-8"] {
+        let i = session(usual);
+        assert!(host!(i, "old").options.charset.is_none() && i.warnings.is_empty(), "{usual}");
+    }
+}
+
 // ---- CSV ----
 
 #[test]

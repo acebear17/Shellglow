@@ -119,6 +119,7 @@ pub struct State {
     pub form_keys: Vec<Option<Id>>,
     pub form_jumps: Vec<Option<Id>>,
     pub form_snippets: Vec<Option<Id>>,
+    pub form_macros: Vec<Option<Id>>,
     /// Highlighting profiles, by their place in the host editor's choice.
     pub form_highlights: Vec<Option<Id>>,
     /// Highlighting chosen for a session, until it closes, and Settings' Highlighting page (ADR 0054).
@@ -2088,8 +2089,9 @@ impl Ui {
         // The sheet is only in the main window.
         let a = self.app.global::<Api>();
         let mut f = a.get_form();
-        if !f.password.is_empty() {
+        if !f.password.is_empty() || !f.proxy_password.is_empty() {
             f.password = "".into();
+            f.proxy_password = "".into();
             a.set_form(f);
         }
         a.set_sheet_open(false);
