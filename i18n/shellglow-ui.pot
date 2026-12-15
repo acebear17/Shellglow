@@ -6946,131 +6946,6 @@ msgctxt "LogsPage"
 msgid "Remove"
 msgstr ""
 
-#: ui\pages.slint:347
-msgctxt "ToolsPage"
-msgid "Port scan"
-msgstr ""
-
-#: ui\pages.slint:347 ui\pages.slint:349
-msgctxt "ToolsPage"
-msgid "Host"
-msgstr ""
-
-#: ui\pages.slint:348
-msgctxt "ToolsPage"
-msgid "Network scan"
-msgstr ""
-
-#: ui\pages.slint:349
-msgctxt "ToolsPage"
-msgid "Reach test"
-msgstr ""
-
-#: ui\pages.slint:350
-msgctxt "ToolsPage"
-msgid "Name lookup"
-msgstr ""
-
-#: ui\pages.slint:350
-msgctxt "ToolsPage"
-msgid "Name or address"
-msgstr ""
-
-#: ui\pages.slint:351
-msgctxt "ToolsPage"
-msgid "Web timing"
-msgstr ""
-
-#: ui\pages.slint:352
-msgctxt "ToolsPage"
-msgid "Domain"
-msgstr ""
-
-#: ui\pages.slint:353
-msgctxt "ToolsPage"
-msgid "Wake a computer"
-msgstr ""
-
-#: ui\pages.slint:354
-msgctxt "ToolsPage"
-msgid "Subnet calculator"
-msgstr ""
-
-#: ui\pages.slint:355
-msgctxt "ToolsPage"
-msgid "Open ports here"
-msgstr ""
-
-#: ui\pages.slint:356
-msgctxt "ToolsPage"
-msgid "Programs running"
-msgstr ""
-
-#: ui\pages.slint:356
-msgctxt "ToolsPage"
-msgid "Filter"
-msgstr ""
-
-#: ui\pages.slint:357
-msgctxt "ToolsPage"
-msgid "This computer"
-msgstr ""
-
-#: ui\pages.slint:358
-msgctxt "ToolsPage"
-msgid "Compare files"
-msgstr ""
-
-#: ui\pages.slint:358
-msgctxt "ToolsPage"
-msgid "First file"
-msgstr ""
-
-#: ui\pages.slint:358
-msgctxt "ToolsPage"
-msgid "Second file"
-msgstr ""
-
-#: ui\pages.slint:359
-msgctxt "ToolsPage"
-msgid "Compare folders"
-msgstr ""
-
-#: ui\pages.slint:359
-msgctxt "ToolsPage"
-msgid "First folder"
-msgstr ""
-
-#: ui\pages.slint:359
-msgctxt "ToolsPage"
-msgid "Second folder"
-msgstr ""
-
-#: ui\pages.slint:360
-msgctxt "ToolsPage"
-msgid "Duplicated files"
-msgstr ""
-
-#: ui\pages.slint:360 ui\pages.slint:361
-msgctxt "ToolsPage"
-msgid "Folder"
-msgstr ""
-
-#: ui\pages.slint:361
-msgctxt "ToolsPage"
-msgid "Find in files"
-msgstr ""
-
-#: ui\pages.slint:361 ui\pages.slint:362
-msgctxt "ToolsPage"
-msgid "Text"
-msgstr ""
-
-#: ui\pages.slint:362
-msgctxt "ToolsPage"
-msgid "Convert text"
-msgstr ""
-
 #: ui\pages.slint:368
 msgctxt "ToolsPage"
 msgid "Tools"
@@ -12444,4 +12319,191 @@ msgstr ""
 #: ui\app.slint:1157
 msgctxt "App"
 msgid "Change columns"
+msgstr ""
+
+#: ui\api.slint:859
+msgctxt "Tools"
+msgid "Port scan"
+msgstr ""
+
+#: ui\api.slint:859 ui\api.slint:861
+msgctxt "Tools"
+msgid "Host"
+msgstr ""
+
+#: ui\api.slint:860
+msgctxt "Tools"
+msgid "Network scan"
+msgstr ""
+
+#: ui\api.slint:861
+msgctxt "Tools"
+msgid "Reach test"
+msgstr ""
+
+#: ui\api.slint:862
+msgctxt "Tools"
+msgid "Name lookup"
+msgstr ""
+
+#: ui\api.slint:862
+msgctxt "Tools"
+msgid "Name or address"
+msgstr ""
+
+#: ui\api.slint:863
+msgctxt "Tools"
+msgid "Web timing"
+msgstr ""
+
+#: ui\api.slint:864
+msgctxt "Tools"
+msgid "Domain"
+msgstr ""
+
+#: ui\api.slint:865
+msgctxt "Tools"
+msgid "Wake a computer"
+msgstr ""
+
+#: ui\api.slint:866
+msgctxt "Tools"
+msgid "Subnet calculator"
+msgstr ""
+
+#: ui\api.slint:867
+msgctxt "Tools"
+msgid "Open ports here"
+msgstr ""
+
+#: ui\api.slint:868
+msgctxt "Tools"
+msgid "Programs running"
+msgstr ""
+
+#: ui\api.slint:868
+msgctxt "Tools"
+msgid "Filter"
+msgstr ""
+
+#: ui\api.slint:869
+msgctxt "Tools"
+msgid "This computer"
+msgstr ""
+
+#: ui\api.slint:870
+msgctxt "Tools"
+msgid "Compare files"
+msgstr ""
+
+#: ui\api.slint:870
+msgctxt "Tools"
+msgid "First file"
+msgstr ""
+
+#: ui\api.slint:870
+msgctxt "Tools"
+msgid "Second file"
+msgstr ""
+
+#: ui\api.slint:871
+msgctxt "Tools"
+msgid "Compare folders"
+msgstr ""
+
+#: ui\api.slint:871
+msgctxt "Tools"
+msgid "First folder"
+msgstr ""
+
+#: ui\api.slint:871
+msgctxt "Tools"
+msgid "Second folder"
+msgstr ""
+
+#: ui\api.slint:872
+msgctxt "Tools"
+msgid "Duplicated files"
+msgstr ""
+
+#: ui\api.slint:872 ui\api.slint:873
+msgctxt "Tools"
+msgid "Folder"
+msgstr ""
+
+#: ui\api.slint:873
+msgctxt "Tools"
+msgid "Find in files"
+msgstr ""
+
+#: ui\api.slint:873 ui\api.slint:874
+msgctxt "Tools"
+msgid "Text"
+msgstr ""
+
+#: ui\api.slint:874
+msgctxt "Tools"
+msgid "Convert text"
+msgstr ""
+
+#: ui\api.slint:895
+msgctxt "Words"
+msgid "This tool is turned off"
+msgstr ""
+
+#: ui\api.slint:896
+msgctxt "Words"
+msgid "Exporting hosts is turned off"
+msgstr ""
+
+#: ui\api.slint:897
+msgctxt "Words"
+msgid "Recording the output can't be changed here"
+msgstr ""
+
+#: ui\api.slint:1567
+msgctxt "Words"
+msgid "Files on a host"
+msgstr ""
+
+#: ui\api.slint:1568
+msgctxt "Words"
+msgid "Record output"
+msgstr ""
+
+#: ui\api.slint:1569
+msgctxt "Words"
+msgid "Type into all panes"
+msgstr ""
+
+#: ui\api.slint:1570
+msgctxt "Words"
+msgid "What you type now goes to every pane"
+msgstr ""
+
+#: ui\api.slint:1571
+msgctxt "Words"
+msgid "What you type goes to one pane again"
+msgstr ""
+
+#: ui\api.slint:1572
+msgctxt "Words"
+msgid "Open a terminal first"
+msgstr ""
+
+#: ui\api.slint:1573
+msgctxt "Words"
+msgid ""
+"Passwords are kept in the vault, and there isn't one yet. Choose a master "
+"password, then try again."
+msgstr ""
+
+#: ui\pages.slint:593
+msgctxt "ServersPage"
+msgid "Host key fingerprint"
+msgstr ""
+
+#: ui\pages.slint:596
+msgctxt "ServersPage"
+msgid "Copy fingerprint"
 msgstr ""

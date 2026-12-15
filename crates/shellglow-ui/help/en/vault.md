@@ -33,6 +33,8 @@ To make one:
 4. Shellglow shows **Your recovery code**. Write it down or keep it in a password manager, then press **I've saved it**. See [The recovery code](#vault-recovery).
 5. Shellglow offers **Unlock with a PIN**. Choose one, or close the question to go without. See [The PIN](#vault-pin).
 
+When a password is to be saved and there is no vault yet, the message says so and has a **Set up** button that takes you through the same steps. What you typed stays in the form.
+
 Pressing **Lock** when there is no vault yet also takes you through these steps, then locks.
 
 On Linux, if the computer has no way to tie the vault to your account, Shellglow says so: install GNOME Keyring, KWallet or KeePassXC (with its Secret Service turned on), then try again.

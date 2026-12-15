@@ -366,6 +366,32 @@ pub struct PaletteItem {
     pub icon: &'static str,
     pub used: Option<i64>,
     pub low: String,
+    /// Other words it is found by, which nobody needs translated.
+    pub also: &'static str,
+}
+
+/// What people who know another program may type for something called otherwise here.
+fn also(id: &str) -> &'static str {
+    match id {
+        "do:broadcast" => "broadcast input",
+        "do:record" => "log script",
+        "do:stop-ai" => "mcp",
+        "do:files-on-host" => "sftp",
+        "tool:ports" => "nmap",
+        "tool:network" => "ip scanner",
+        "tool:ping" => "ping tcping",
+        "tool:dns" => "dns nslookup dig",
+        "tool:http" => "curl http",
+        "tool:wake" => "wol wake on lan",
+        "tool:subnet" => "cidr ipcalc",
+        "tool:listen" => "netstat ss lsof",
+        "tool:processes" => "ps top processes",
+        "tool:system" => "uname neofetch",
+        "tool:diff" | "tool:folders" => "diff",
+        "tool:search" => "grep",
+        "tool:convert" => "base64 url hash json",
+        _ => "",
+    }
 }
 
 /// How the action of a toast starts when the toast says where something was left; the place follows. Such a
@@ -1005,6 +1031,12 @@ impl Ui {
         self.toast_with(text, kind, "", "");
     }
     pub fn toast_error(&self, e: &Error) {
+        // Not only what is missing: the way to it.
+        if matches!(e, Error::Denied(why) if why == shellglow_core::engine::NO_VAULT) {
+            let (text, set_up) = (self.say("no-vault", "", ""), self.say("set-up", "", ""));
+            self.toast_with(&text, 1, &set_up, "vault:make");
+            return;
+        }
         self.toast(&self.explain(e), 2);
     }
     /// Says what was done, with a button to undo it. `change` is the number the change itself returned: another
@@ -1074,7 +1106,7 @@ impl Ui {
         }
         self.show_toasts();
     }
-    pub fn toast_action(&self, id: i32) {
+    pub fn toast_action(self: &Rc<Self>, id: i32) {
         let what = self.state.borrow().toasts.iter().find(|t| t.0 == id).map(|t| t.4.clone());
         let folder = self.state.borrow().kept_folders.get(&id).cloned();
         if let Some(folder) = folder {
@@ -1087,6 +1119,9 @@ impl Ui {
         self.close_toast(id);
         if let Some(id) = what.as_deref().and_then(|w| w.strip_prefix("grant:")) {
             return self.grant_back(id);
+        }
+        if what.as_deref() == Some("vault:make") {
+            return self.setup_vault(crate::vault::After::Nothing);
         }
         if what.as_deref() == Some("crashes:") {
             let folder = self.core.profile().join(shellglow_core::crash::FOLDER);
@@ -1397,6 +1432,7 @@ impl Ui {
         a.set_forwards_off(!s.bool("forwarding.enabled"));
         a.set_snippets_off(!s.bool("snippets.enabled"));
         a.set_macros_off(!s.bool("macros.enabled"));
+        a.set_record_locked(!self.core.may_record());
         a.set_sftp_off(self.sftp_off());
         a.set_ai_on(s.bool("ai_access.enabled"));
         a.set_ai_state(self.say(if s.bool("ai_access.enabled") { "ai-on" } else { "ai-off" }, "", "").into());
@@ -2396,7 +2432,11 @@ impl Ui {
         let list: Vec<Item<'_>> = items
             .iter()
             .map(|p| Item {
-                text: if p.detail.is_empty() || text.len() < 2 || p.low.contains(&low) {
+                text: if text.len() < 2 || p.low.contains(&low) {
+                    &p.title
+                } else if !p.also.is_empty() && p.also.contains(&low) {
+                    p.also
+                } else if p.detail.is_empty() {
                     &p.title
                 } else {
                     &p.detail
@@ -2406,7 +2446,10 @@ impl Ui {
             .collect();
         let mut rows = Vec::new();
         let mut ids = Vec::new();
-        for r in rank(text, &list, self.core.now(), 40) {
+        let mut found = rank(text, &list, self.core.now(), 40);
+        // A name typed in full comes before what only mentions it.
+        found.sort_by_key(|r| items.get(r.index).is_none_or(|p| p.low != low));
+        for r in found {
             let Some(p) = items.get(r.index) else { continue };
             rows.push(PaletteRow {
                 id: p.id.as_str().into(),
@@ -2479,6 +2522,37 @@ impl Ui {
         ] {
             items.push((format!("do:{id}"), word(id), self.keys_of(action), icon, None));
         }
+        // What the organisation turned off says so, and says it again when it is chosen.
+        let held =
+            |feature: &str, off: bool| if off { self.say("turned-off", feature, "") } else { String::new() };
+        let front = self.active().and_then(|id| self.core.session(&id));
+        let recording = match &front {
+            _ if !self.core.may_record() => held("recording", true),
+            Some(s) if s.recording() => word("log-on"),
+            _ => String::new(),
+        };
+        let ai = if self.core.settings.bool("ai_access.enabled") { String::new() } else { word("ai-off") };
+        let help = ACTIONS.iter().find(|a| a.id == "app.help").map_or("", |a| a.label);
+        for (id, title, detail, icon) in [
+            ("help", self.key_word(help), self.keys_of("app.help"), "file"),
+            (
+                "export-hosts",
+                word("hosts-export-title"),
+                held("exports", self.core.may_export().is_err()),
+                "save",
+            ),
+            ("files-on-host", word("files-on-host"), held("sftp", self.sftp_off()), "files"),
+            ("record", word("record-output"), recording, "logs"),
+            ("broadcast", word("broadcast-input"), String::new(), "terminal"),
+            ("stop-ai", word("tray-stop-ai"), ai, "ai"),
+        ] {
+            items.push((format!("do:{id}"), title, detail, icon, None));
+        }
+        for t in self.app.global::<crate::Tools>().get_list().iter() {
+            let off = !self.tool_on(&t.id);
+            let detail = if off { held("tool", true) } else { word("page-tools") };
+            items.push((format!("tool:{}", t.id), t.name.into(), detail, "tools", None));
+        }
         // The sizes of the panes in view, when there is more than one to share the room.
         if self.api().get_page() == "terminal" && self.active_panes() > 1 {
             for a in ACTIONS.iter().filter(|a| {
@@ -2544,6 +2618,7 @@ impl Ui {
             .into_iter()
             .map(|(id, title, detail, icon, used)| PaletteItem {
                 low: title.to_lowercase(),
+                also: also(&id),
                 id,
                 title,
                 detail,
@@ -2582,6 +2657,7 @@ impl Ui {
             "macro" => self.macro_play(rest),
             "space" => self.workspace_open(rest),
             "do" => self.action(rest),
+            "tool" => self.open_tool(rest),
             "content" => {
                 if let Some((pane, what)) = rest.split_once(':')
                     && let Some(c) = self.content(pane)
@@ -2590,6 +2666,21 @@ impl Ui {
                 }
             }
             _ => {}
+        }
+    }
+    /// Whether a tool may be used: the organisation can turn some off.
+    fn tool_on(&self, id: &str) -> bool {
+        shellglow_core::tools::run::policy_key(id).is_none_or(|key| self.core.settings.bool(key))
+    }
+    /// The Tools page at one of its tools.
+    fn open_tool(self: &Rc<Self>, id: &str) {
+        if !self.tool_on(id) {
+            return self.say_off("tool");
+        }
+        let at = self.app.global::<crate::Tools>().get_list().iter().position(|t| t.id == id);
+        self.open_page("tools");
+        if let Some(at) = at {
+            self.api().set_tool_at(at as i32);
         }
     }
     /// A named action, from the palette or a menu.
@@ -2606,6 +2697,39 @@ impl Ui {
             "tab-menu" => self.front_tab_menu(),
             "settings" => self.go("settings"),
             "lock" => self.lock_app(),
+            "help" => self.help_open(),
+            "export-hosts" if self.core.may_export().is_err() => self.say_off("exports"),
+            "export-hosts" => self.export_file(),
+            "files-on-host" => {
+                // Of the terminal in front, when its host has files; otherwise the page, to choose one.
+                let front = self.active().and_then(|id| self.core.session(&id)).and_then(|s| s.host.clone());
+                match front.filter(|h| self.core.host(h).is_some_and(|h| Self::keeps_files(&h))) {
+                    Some(h) => self.open_files(&h),
+                    None if self.sftp_off() => self.say_off("sftp"),
+                    None => self.open_page("files"),
+                }
+            }
+            "record" | "broadcast" => {
+                if self.active().and_then(|id| self.core.session(&id)).is_none() {
+                    return self.toast(&self.say("no-terminal", "", ""), 1);
+                }
+                self.open_page("terminal");
+                if id == "record" {
+                    return self.toggle_record();
+                }
+                self.toggle_broadcast();
+                let on = self.api().get_broadcast();
+                self.toast(
+                    &self.say(if on { "broadcast-on" } else { "broadcast-off" }, "", ""),
+                    i32::from(on),
+                );
+            }
+            "stop-ai" => {
+                self.ai_kill();
+                if !self.core.settings.bool("ai_access.enabled") {
+                    self.toast(&self.say("ai-off", "", ""), 0);
+                }
+            }
             shortcut if shortcut.starts_with("panes.") => {
                 self.run_action(shortcut);
             }

@@ -77,7 +77,7 @@ Outras combinações de teclas que o seu computador guarda para si estão em **E
 
 ## Paleta de comandos {#shortcuts-palette}
 
-A paleta encontra servidores, páginas e excertos, e liga-se a um endereço que escreva, como ssh user@host.
+A paleta encontra servidores, páginas, excertos, ferramentas e ações, e liga-se a um endereço que escreva, como ssh user@host.
 
 - **Ctrl+K**: abre-a e fecha-a. O botão da paleta na barra de título mostra as suas teclas como estão agora.
 - Escreva para procurar; as ações mostram as suas teclas ao lado; **Cima** e **Baixo** percorrem o que encontrou.

@@ -447,6 +447,10 @@ impl Core {
         }
     }
     /// Start or stop recording a session's output.
+    /// Whether the person may start and stop recording a session: not when the organisation decided for all.
+    pub fn may_record(&self) -> bool {
+        !self.settings.get("terminal.log_output").locked
+    }
     pub fn record(&self, id: &str, on: bool) -> Result<()> {
         let s = self.session(id).ok_or_else(|| Error::NotFound("that session".into()))?;
         if !on {

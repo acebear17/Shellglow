@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Theme } from "theme.slint";
-import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
+import { Api, ServerRow, ApprovalRow, Words, Tools, ToolRow } from "api.slint";
 import { Icons } from "icons.slint";
 import { Highlight, HighlightPage } from "highlight.slint";
 import { HostPicker, RunView, RunReview } from "run.slint";
@@ -326,24 +326,7 @@ export component LogsPage inherits Rectangle {
 }
 
 export component ToolsPage inherits Rectangle {
-    property <[{id: string, name: string, a: string, b: string}]> list: [
-        { id: "ports", name: @tr("Port scan"), a: @tr("Host"), b: "1-65535" },
-        { id: "network", name: @tr("Network scan"), a: "192.168.1.0/24", b: "" },
-        { id: "ping", name: @tr("Reach test"), a: @tr("Host"), b: "443" },
-        { id: "dns", name: @tr("Name lookup"), a: @tr("Name or address"), b: "" },
-        { id: "http", name: @tr("Web timing"), a: "http://example.org", b: "" },
-        { id: "whois", name: "Whois", a: @tr("Domain"), b: "" },
-        { id: "wake", name: @tr("Wake a computer"), a: "AA:BB:CC:DD:EE:FF", b: "255.255.255.255" },
-        { id: "subnet", name: @tr("Subnet calculator"), a: "10.0.0.0/22", b: "" },
-        { id: "listen", name: @tr("Open ports here"), a: "", b: "" },
-        { id: "processes", name: @tr("Programs running"), a: @tr("Filter"), b: "" },
-        { id: "system", name: @tr("This computer"), a: "", b: "" },
-        { id: "diff", name: @tr("Compare files"), a: @tr("First file"), b: @tr("Second file") },
-        { id: "folders", name: @tr("Compare folders"), a: @tr("First folder"), b: @tr("Second folder") },
-        { id: "duplicates", name: @tr("Duplicated files"), a: @tr("Folder"), b: "" },
-        { id: "search", name: @tr("Find in files"), a: @tr("Folder"), b: @tr("Text") },
-        { id: "convert", name: @tr("Convert text"), a: @tr("Text"), b: "" },
-    ];
+    property <[ToolRow]> list: Tools.list;
     property <int> at <=> Api.tool-at;
     // The tools that look through a folder on this computer offer the system's window to pick it.
     property <bool> folder: root.list[root.at].id == "duplicates" || root.list[root.at].id == "search";
@@ -601,6 +584,17 @@ export component ServersPage inherits Rectangle {
                     if root.chosen.running : HorizontalLayout { spacing: Theme.s2; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.good; } } Label { text: @tr("Running at {}", root.chosen.address); font-family: Theme.mono; horizontal-stretch: 1; } }
                     // Whether other computers can reach it, and that its port is open only while it runs.
                     if root.chosen.running && root.chosen.reach != "" : Label { text: root.chosen.reach; font-size: Theme.t-small; color: root.chosen.reach-warn ? Theme.warn : Theme.soft; wrap: word-wrap; }
+                    // What a client shows on its first connection, to check it is this server that answered.
+                    if root.chosen.running && root.chosen.fingerprint != "" : HorizontalLayout {
+                        spacing: Theme.s2;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: Theme.s-hair;
+                            Label { text: @tr("Host key fingerprint"); font-size: Theme.t-small; color: Theme.soft; }
+                            Label { text: root.chosen.fingerprint; font-family: Theme.mono; wrap: char-wrap; }
+                        }
+                        VerticalLayout { alignment: center; IconButton { icon: Icons.copy; tip: @tr("Copy fingerprint"); clicked => { Api.server-copy-key(root.chosen.id); } } }
+                    }
                     // Who has used it: connected clients, or for servers without connections, who asked and
                     // whether they were answered.
                     if root.chosen.running || Api.peers.length > 0 : VerticalLayout {

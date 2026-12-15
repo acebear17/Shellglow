@@ -4777,106 +4777,6 @@ msgid "Remove"
 msgstr "Supprimer"
 
 msgctxt "ToolsPage"
-msgid "Port scan"
-msgstr "Scan de ports"
-
-msgctxt "ToolsPage"
-msgid "Host"
-msgstr "Hôte"
-
-msgctxt "ToolsPage"
-msgid "Network scan"
-msgstr "Scan du réseau"
-
-msgctxt "ToolsPage"
-msgid "Reach test"
-msgstr "Test d'accessibilité"
-
-msgctxt "ToolsPage"
-msgid "Name lookup"
-msgstr "Résolution de noms"
-
-msgctxt "ToolsPage"
-msgid "Name or address"
-msgstr "Nom ou adresse"
-
-msgctxt "ToolsPage"
-msgid "Web timing"
-msgstr "Temps de réponse web"
-
-msgctxt "ToolsPage"
-msgid "Domain"
-msgstr "Domaine"
-
-msgctxt "ToolsPage"
-msgid "Wake a computer"
-msgstr "Réveiller un ordinateur"
-
-msgctxt "ToolsPage"
-msgid "Subnet calculator"
-msgstr "Calculatrice de sous-réseaux"
-
-msgctxt "ToolsPage"
-msgid "Open ports here"
-msgstr "Ports ouverts ici"
-
-msgctxt "ToolsPage"
-msgid "Programs running"
-msgstr "Programmes en cours"
-
-msgctxt "ToolsPage"
-msgid "Filter"
-msgstr "Filtrer"
-
-msgctxt "ToolsPage"
-msgid "This computer"
-msgstr "Cet ordinateur"
-
-msgctxt "ToolsPage"
-msgid "Compare files"
-msgstr "Comparer des fichiers"
-
-msgctxt "ToolsPage"
-msgid "First file"
-msgstr "Premier fichier"
-
-msgctxt "ToolsPage"
-msgid "Second file"
-msgstr "Second fichier"
-
-msgctxt "ToolsPage"
-msgid "Compare folders"
-msgstr "Comparer des dossiers"
-
-msgctxt "ToolsPage"
-msgid "First folder"
-msgstr "Premier dossier"
-
-msgctxt "ToolsPage"
-msgid "Second folder"
-msgstr "Second dossier"
-
-msgctxt "ToolsPage"
-msgid "Duplicated files"
-msgstr "Fichiers en double"
-
-msgctxt "ToolsPage"
-msgid "Folder"
-msgstr "Dossier"
-
-msgctxt "ToolsPage"
-msgid "Find in files"
-msgstr "Rechercher dans les fichiers"
-
-msgctxt "ToolsPage"
-msgid "Text"
-msgstr "Texte"
-
-msgctxt "ToolsPage"
-msgid "Convert text"
-msgstr "Convertir du texte"
-
-msgctxt "ToolsPage"
 msgid "Tools"
 msgstr "Outils"
 
@@ -9690,3 +9590,151 @@ msgstr "La première ligne nomme les colonnes"
 msgctxt "App"
 msgid "Change columns"
 msgstr "Modifier les colonnes"
+
+msgctxt "Tools"
+msgid "Port scan"
+msgstr "Scan de ports"
+
+msgctxt "Tools"
+msgid "Host"
+msgstr "Hôte"
+
+msgctxt "Tools"
+msgid "Network scan"
+msgstr "Scan du réseau"
+
+msgctxt "Tools"
+msgid "Reach test"
+msgstr "Test d'accessibilité"
+
+msgctxt "Tools"
+msgid "Name lookup"
+msgstr "Résolution de noms"
+
+msgctxt "Tools"
+msgid "Name or address"
+msgstr "Nom ou adresse"
+
+msgctxt "Tools"
+msgid "Web timing"
+msgstr "Temps de réponse web"
+
+msgctxt "Tools"
+msgid "Domain"
+msgstr "Domaine"
+
+msgctxt "Tools"
+msgid "Wake a computer"
+msgstr "Réveiller un ordinateur"
+
+msgctxt "Tools"
+msgid "Subnet calculator"
+msgstr "Calculatrice de sous-réseaux"
+
+msgctxt "Tools"
+msgid "Open ports here"
+msgstr "Ports ouverts ici"
+
+msgctxt "Tools"
+msgid "Programs running"
+msgstr "Programmes en cours"
+
+msgctxt "Tools"
+msgid "Filter"
+msgstr "Filtrer"
+
+msgctxt "Tools"
+msgid "This computer"
+msgstr "Cet ordinateur"
+
+msgctxt "Tools"
+msgid "Compare files"
+msgstr "Comparer des fichiers"
+
+msgctxt "Tools"
+msgid "First file"
+msgstr "Premier fichier"
+
+msgctxt "Tools"
+msgid "Second file"
+msgstr "Second fichier"
+
+msgctxt "Tools"
+msgid "Compare folders"
+msgstr "Comparer des dossiers"
+
+msgctxt "Tools"
+msgid "First folder"
+msgstr "Premier dossier"
+
+msgctxt "Tools"
+msgid "Second folder"
+msgstr "Second dossier"
+
+msgctxt "Tools"
+msgid "Duplicated files"
+msgstr "Fichiers en double"
+
+msgctxt "Tools"
+msgid "Folder"
+msgstr "Dossier"
+
+msgctxt "Tools"
+msgid "Find in files"
+msgstr "Rechercher dans les fichiers"
+
+msgctxt "Tools"
+msgid "Text"
+msgstr "Texte"
+
+msgctxt "Tools"
+msgid "Convert text"
+msgstr "Convertir du texte"
+
+msgctxt "Words"
+msgid "This tool is turned off"
+msgstr "Cet outil est désactivé"
+
+msgctxt "Words"
+msgid "Exporting hosts is turned off"
+msgstr "L'exportation des hôtes est désactivée"
+
+msgctxt "Words"
+msgid "Recording the output can't be changed here"
+msgstr "L'enregistrement de la sortie ne peut pas être modifié ici"
+
+msgctxt "Words"
+msgid "Files on a host"
+msgstr "Fichiers d'un hôte"
+
+msgctxt "Words"
+msgid "Record output"
+msgstr "Enregistrer la sortie"
+
+msgctxt "Words"
+msgid "Type into all panes"
+msgstr "Taper dans tous les volets"
+
+msgctxt "Words"
+msgid "What you type now goes to every pane"
+msgstr "Ce que vous tapez va maintenant dans tous les volets"
+
+msgctxt "Words"
+msgid "What you type goes to one pane again"
+msgstr "Ce que vous tapez ne va de nouveau que dans un seul volet"
+
+msgctxt "Words"
+msgid "Open a terminal first"
+msgstr "Ouvrez d'abord un terminal"
+
+msgctxt "Words"
+msgid "Passwords are kept in the vault, and there isn't one yet. Choose a master password, then try again."
+msgstr "Les mots de passe sont conservés dans le coffre, et il n'y en a pas encore. Choisissez un mot de passe principal, puis réessayez."
+
+msgctxt "ServersPage"
+msgid "Host key fingerprint"
+msgstr "Empreinte de la clé d'hôte"
+
+msgctxt "ServersPage"
+msgid "Copy fingerprint"
+msgstr "Copier l'empreinte"

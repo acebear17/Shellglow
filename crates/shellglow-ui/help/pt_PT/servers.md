@@ -125,6 +125,8 @@ O **SSH** partilha uma pasta por SFTP, a forma segura de passar ficheiros. Qualq
 - **Porta**: 22 se ficar vazia.
 - **Deixar outros alterar ficheiros**: deixa outros enviar, mudar o nome e eliminar. Desligado de início.
 
+Enquanto o servidor funciona, o seu cartão mostra a **Impressão digital da chave do servidor**, com um botão para a copiar. Dê-a a quem se liga: o programa dessa pessoa mostra a mesma impressão digital na primeira vez, e assim sabe que chegou a este computador.
+
 Tudo vai encriptado, por isso é a melhor escolha para partilhar ficheiros com alguém numa rede em que não confia totalmente.
 
 @index: servidor SSH; servidor SFTP; partilha segura de ficheiros; encriptado

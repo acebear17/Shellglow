@@ -230,7 +230,7 @@ export component TerminalPage inherits Rectangle {
             IconButton { size: 32px * Theme.scale; icon: Icons.focus; tip: @tr("Focus on one pane"); on: Api.focus-mode; clicked => { Api.toggle-focus-mode(); } }
             if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.broadcast; tip: @tr("Type into all panes"); on: Api.broadcast; clicked => { Api.toggle-broadcast(); } }
             Rectangle { width: 10px * Theme.scale; }
-            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.record; tip: @tr("Record output"); clicked => { Api.toggle-record(); } }
+            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.record; tip: @tr("Record output"); enabled: !Api.record-locked; description: Api.record-locked ? Words.off("recording") : ""; clicked => { Api.toggle-record(); } }
             if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.macro; on: Api.macro-on; tone: Api.macros-off ? Theme.faint.with-alpha(0.6) : self.on ? Theme.accent : Theme.soft; name: @tr("Record a macro"); description: Api.macros-off ? Words.off("macros") : ""; tip: Api.macros-off ? Words.off("macros") : self.name; clicked => { Api.toggle-macro(); } }
             if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.search; tip: @tr("Find"); on: Api.find-open; clicked => { Api.term-action("find"); } }
             // Shown while the terminal with the keyboard is scrolled back. Up here it covers no output.

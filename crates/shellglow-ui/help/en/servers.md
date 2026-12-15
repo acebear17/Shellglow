@@ -125,6 +125,8 @@ To serve a device on your network, switch on [Letting other computers connect](#
 - **Port**: 22 if left empty.
 - **Let others change files**: lets others upload, rename and delete. Off at first.
 
+While the server runs, its card shows the **Host key fingerprint**, with a button to copy it. Give it to whoever connects: their program shows the same fingerprint the first time, and that tells them they reached this computer.
+
 Everything is encrypted, so this is the best choice for sharing files with someone over a network you don't fully trust.
 
 @index: SSH server; SFTP server; secure file sharing; encrypted

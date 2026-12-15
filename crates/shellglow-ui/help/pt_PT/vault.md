@@ -33,6 +33,8 @@ Para criar um:
 4. O Shellglow mostra **O seu código de recuperação**. Anote-o ou guarde-o num gestor de palavras-passe e depois prima **Já o guardei**. Consulte [O código de recuperação](#vault-recovery).
 5. O Shellglow propõe **Desbloquear com um PIN**. Escolha um, ou feche a pergunta para continuar sem PIN. Consulte [O PIN](#vault-pin).
 
+Quando é para guardar uma palavra-passe e ainda não há cofre, a mensagem di-lo e tem um botão **Configurar** que o leva pelos mesmos passos. O que escreveu fica no formulário.
+
 Premir **Bloquear** quando ainda não há cofre também o leva por estes passos e depois bloqueia.
 
 No Linux, se o computador não tiver forma de ligar o cofre à sua conta, o Shellglow avisa: instale o GNOME Keyring, o KWallet ou o KeePassXC (com o Secret Service ativado) e tente de novo.

@@ -465,7 +465,7 @@ pub struct Place {
     pub server: Option<shellglow_core::servers::ServerKind>,
 }
 
-/// The Tools page's tools in its order (the `list` of `ToolsPage` in `pages.slint`): each one's id there and
+/// The Tools page's tools in its order (the `list` of `Tools` in `api.slint`): each one's id there and
 /// the page of the help about it.
 pub const TOOLS: &[(&str, &str)] = &[
     ("ports", "tools-ports"),
@@ -1214,11 +1214,28 @@ mod tests {
     }
 
     #[test]
+    fn every_command_line_option_is_explained_in_every_language() {
+        let options: BTreeSet<&str> = shellglow_core::cli::HELP
+            .split_whitespace()
+            .filter(|w| w.starts_with("--"))
+            .map(|w| w.trim_end_matches(','))
+            .collect();
+        assert!(options.len() > 15 && options.contains("--run-macro"));
+        for language in std::iter::once("").chain(LANGUAGES) {
+            let book = Book::load(language);
+            let page = book.find("trouble-command-line").and_then(|i| book.pages.get(i)).unwrap();
+            let text = format!("{:?}", page.blocks);
+            for o in &options {
+                assert!(text.contains(&format!("\"{o}\"")), "{language}: {o}");
+            }
+        }
+    }
+
+    #[test]
     fn every_tool_on_the_tools_page_has_a_page_of_its_own() {
         // The tools in the window's own order, read from its description.
-        let pages = include_str!("../ui/pages.slint");
-        let list =
-            pages.split("export component ToolsPage").nth(1).and_then(|p| p.split("];").next()).unwrap();
+        let pages = include_str!("../ui/api.slint");
+        let list = pages.split("export global Tools {").nth(1).and_then(|p| p.split("];").next()).unwrap();
         let ids: Vec<&str> = list.split("{ id: \"").skip(1).filter_map(|p| p.split('"').next()).collect();
         let ours: Vec<&str> = TOOLS.iter().map(|(id, _)| *id).collect();
         assert_eq!(ids, ours, "TOOLS follows the Tools page's list");

@@ -12,6 +12,7 @@ The pages of this chapter explain the messages you are most likely to see and wh
 - [A forwarding port is in use](#trouble-port).
 - [Shellglow closed unexpectedly](#trouble-crash).
 - [Linux: the vault needs a keyring](#trouble-keyring).
+- [Starting Shellglow from the command line](#trouble-command-line).
 - [Where Shellglow keeps your data](#trouble-data).
 
 If your organisation gives support, its contact details are on **Settings**, **About** (see [About](#settings-about)).
@@ -185,6 +186,45 @@ Sometimes it can't do that, and says why:
 If a message says that **Shellglow was updated, but this window is still the earlier version**, close Shellglow and open it again.
 
 @index: one window; second window; already open; already running; start twice; single instance
+
+## Starting Shellglow from the command line {#trouble-command-line}
+
+Shellglow takes options when you start it from a terminal, a shortcut or a script. If it is already open, the open window does what was asked. Run **shellglow --help** for this list in the terminal.
+
+Connect, or open a file:
+
+- **shellglow ssh user@host -p 2222**: connects. Also **sftp**, **ftp**, **telnet**, **rlogin**, **mosh**, **vnc**, **rdp** and **serial**.
+- **shellglow ssh://user@host:2222**: the same, written as a link.
+- **shellglow** and a saved script: runs the script.
+- **shellglow** and a **.shellglow** file: imports the shared host.
+
+What to do, one at a time:
+
+- **--open** and a host's name: opens a saved host.
+- **--connect** and an address: connects without saving a host.
+- **--exec** and a command: runs it in a local tab.
+- **--new-tab** and a command: opens a tab that runs it.
+- **--open-folder** and a folder: opens a local tab there.
+- **--run-macro** and a name: plays a macro.
+- **--edit** and a file: edits it.
+- **--view** and a picture: shows it.
+- **--compare-files** and two files: compares them.
+- **--compare-folders** and two folders: compares them.
+- **--import** and a file: imports hosts.
+- **--export** and a file: exports hosts.
+- **--help** and **--version**: print this list, or the version.
+
+Options that go with any of them:
+
+- **--profile** and a folder: keeps everything in that folder. See [Where Shellglow keeps your data](#trouble-data).
+- **--hidden**: starts without showing the window.
+- **--dpi** and a number from 96 to 240: the screen density to use.
+- **--screenshot** and a .png file: saves a picture of the window, with made-up hosts, and quits.
+- **--startup-probe**: prints how long starting took, and quits.
+
+Put names, commands and folders that have spaces in quotation marks: **shellglow --open "Web server"**.
+
+@index: command line; options; parameters; shortcut; --open; --connect; --exec; --hidden; --import; --export; --run-macro; --profile
 
 ## Where Shellglow keeps your data {#trouble-data}
 

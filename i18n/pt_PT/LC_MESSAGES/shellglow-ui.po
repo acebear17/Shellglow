@@ -2893,102 +2893,6 @@ msgid "Remove"
 msgstr "Remover"
 
 msgctxt "ToolsPage"
-msgid "Port scan"
-msgstr "Análise de portas"
-
-msgctxt "ToolsPage"
-msgid "Host"
-msgstr "Servidor"
-
-msgctxt "ToolsPage"
-msgid "Network scan"
-msgstr "Análise da rede"
-
-msgctxt "ToolsPage"
-msgid "Reach test"
-msgstr "Teste de alcance"
-
-msgctxt "ToolsPage"
-msgid "Name lookup"
-msgstr "Consulta de nomes"
-
-msgctxt "ToolsPage"
-msgid "Name or address"
-msgstr "Nome ou endereço"
-
-msgctxt "ToolsPage"
-msgid "Web timing"
-msgstr "Tempos Web"
-
-msgctxt "ToolsPage"
-msgid "Domain"
-msgstr "Domínio"
-
-msgctxt "ToolsPage"
-msgid "Wake a computer"
-msgstr "Acordar um computador"
-
-msgctxt "ToolsPage"
-msgid "Subnet calculator"
-msgstr "Calculadora de sub-redes"
-
-msgctxt "ToolsPage"
-msgid "Open ports here"
-msgstr "Portas abertas aqui"
-
-msgctxt "ToolsPage"
-msgid "Programs running"
-msgstr "Programas em execução"
-
-msgctxt "ToolsPage"
-msgid "Filter"
-msgstr "Filtrar"
-
-msgctxt "ToolsPage"
-msgid "This computer"
-msgstr "Este computador"
-
-msgctxt "ToolsPage"
-msgid "Compare files"
-msgstr "Comparar ficheiros"
-
-msgctxt "ToolsPage"
-msgid "First file"
-msgstr "Primeiro ficheiro"
-
-msgctxt "ToolsPage"
-msgid "Second file"
-msgstr "Segundo ficheiro"
-
-msgctxt "ToolsPage"
-msgid "Compare folders"
-msgstr "Comparar pastas"
-
-msgctxt "ToolsPage"
-msgid "First folder"
-msgstr "Primeira pasta"
-
-msgctxt "ToolsPage"
-msgid "Second folder"
-msgstr "Segunda pasta"
-
-msgctxt "ToolsPage"
-msgid "Folder"
-msgstr "Pasta"
-
-msgctxt "ToolsPage"
-msgid "Find in files"
-msgstr "Procurar em ficheiros"
-
-msgctxt "ToolsPage"
-msgid "Text"
-msgstr "Texto"
-
-msgctxt "ToolsPage"
-msgid "Convert text"
-msgstr "Converter texto"
-
-msgctxt "ToolsPage"
 msgid "Tools"
 msgstr "Ferramentas"
 
@@ -5118,11 +5022,6 @@ msgstr "O nome que o próprio servidor tem, lido no servidor"
 msgctxt "SnippetsPage"
 msgid "How long the server has been up, read on the server"
 msgstr "Há quanto tempo o servidor está ligado, lido no servidor"
-
-#: ui/pages.slint
-msgctxt "ToolsPage"
-msgid "Duplicated files"
-msgstr "Ficheiros duplicados"
 
 #: ui/app.slint
 msgctxt "App"
@@ -10122,3 +10021,151 @@ msgstr "A primeira linha dá nome às colunas"
 msgctxt "App"
 msgid "Change columns"
 msgstr "Alterar colunas"
+
+msgctxt "Tools"
+msgid "Port scan"
+msgstr "Análise de portas"
+
+msgctxt "Tools"
+msgid "Host"
+msgstr "Servidor"
+
+msgctxt "Tools"
+msgid "Network scan"
+msgstr "Análise da rede"
+
+msgctxt "Tools"
+msgid "Reach test"
+msgstr "Teste de alcance"
+
+msgctxt "Tools"
+msgid "Name lookup"
+msgstr "Consulta de nomes"
+
+msgctxt "Tools"
+msgid "Name or address"
+msgstr "Nome ou endereço"
+
+msgctxt "Tools"
+msgid "Web timing"
+msgstr "Tempos Web"
+
+msgctxt "Tools"
+msgid "Domain"
+msgstr "Domínio"
+
+msgctxt "Tools"
+msgid "Wake a computer"
+msgstr "Acordar um computador"
+
+msgctxt "Tools"
+msgid "Subnet calculator"
+msgstr "Calculadora de sub-redes"
+
+msgctxt "Tools"
+msgid "Open ports here"
+msgstr "Portas abertas aqui"
+
+msgctxt "Tools"
+msgid "Programs running"
+msgstr "Programas em execução"
+
+msgctxt "Tools"
+msgid "Filter"
+msgstr "Filtrar"
+
+msgctxt "Tools"
+msgid "This computer"
+msgstr "Este computador"
+
+msgctxt "Tools"
+msgid "Compare files"
+msgstr "Comparar ficheiros"
+
+msgctxt "Tools"
+msgid "First file"
+msgstr "Primeiro ficheiro"
+
+msgctxt "Tools"
+msgid "Second file"
+msgstr "Segundo ficheiro"
+
+msgctxt "Tools"
+msgid "Compare folders"
+msgstr "Comparar pastas"
+
+msgctxt "Tools"
+msgid "First folder"
+msgstr "Primeira pasta"
+
+msgctxt "Tools"
+msgid "Second folder"
+msgstr "Segunda pasta"
+
+msgctxt "Tools"
+msgid "Duplicated files"
+msgstr "Ficheiros duplicados"
+
+msgctxt "Tools"
+msgid "Folder"
+msgstr "Pasta"
+
+msgctxt "Tools"
+msgid "Find in files"
+msgstr "Procurar em ficheiros"
+
+msgctxt "Tools"
+msgid "Text"
+msgstr "Texto"
+
+msgctxt "Tools"
+msgid "Convert text"
+msgstr "Converter texto"
+
+msgctxt "Words"
+msgid "This tool is turned off"
+msgstr "Esta ferramenta está desligada"
+
+msgctxt "Words"
+msgid "Exporting hosts is turned off"
+msgstr "A exportação de servidores está desligada"
+
+msgctxt "Words"
+msgid "Recording the output can't be changed here"
+msgstr "A gravação da saída não pode ser alterada aqui"
+
+msgctxt "Words"
+msgid "Files on a host"
+msgstr "Ficheiros num servidor"
+
+msgctxt "Words"
+msgid "Record output"
+msgstr "Gravar a saída"
+
+msgctxt "Words"
+msgid "Type into all panes"
+msgstr "Escrever em todos os painéis"
+
+msgctxt "Words"
+msgid "What you type now goes to every pane"
+msgstr "O que escreve vai agora para todos os painéis"
+
+msgctxt "Words"
+msgid "What you type goes to one pane again"
+msgstr "O que escreve volta a ir só para um painel"
+
+msgctxt "Words"
+msgid "Open a terminal first"
+msgstr "Abra primeiro um terminal"
+
+msgctxt "Words"
+msgid "Passwords are kept in the vault, and there isn't one yet. Choose a master password, then try again."
+msgstr "As palavras-passe ficam guardadas no cofre e ainda não há nenhum. Escolha uma palavra-passe mestra e tente de novo."
+
+msgctxt "ServersPage"
+msgid "Host key fingerprint"
+msgstr "Impressão digital da chave do servidor"
+
+msgctxt "ServersPage"
+msgid "Copy fingerprint"
+msgstr "Copiar impressão digital"

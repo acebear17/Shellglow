@@ -63,7 +63,10 @@ Comece a escrever e a paleta mostra o que corresponde:
 - os seus servidores, para se ligar logo a um deles;
 - páginas do Shellglow, como **Definições** ou **Chaves**;
 - os seus excertos;
-- ações, como abrir um novo separador.
+- as ferramentas, pelo nome, como **Análise de portas** ou **Comparar ficheiros**;
+- ações, como abrir um novo separador, **Escrever em todos os painéis**, **Gravar a saída**, exportar servidores ou abrir esta ajuda.
+
+O que a sua organização desligou continua na lista, com essa indicação.
 
 Não precisa de escrever as palavras inteiras: bastam as primeiras letras de cada palavra, pela ordem certa. Use as setas **Para cima** e **Para baixo** para escolher e **Enter** para executar o que está escolhido. **Escape** fecha a paleta.
 

@@ -19,7 +19,7 @@ export struct DeskData { picture: image, pointer: int, cursor: image, hot-x: int
 // (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop".
 export struct PaneRow { kind: string, desk: DeskData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
 export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
-export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool }
+export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool, fingerprint: string }
 // state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
 export struct PeerRow { address: string, state: int, last: string, when: string, times: int, ip: string, can-reserve: bool }
 export struct ServerForm { list: string, folder: string, password: string, port: string, stratum: string, writes: bool, server: string, first: string, last: string, mask: string, router: string, dns: string, minutes: string }
@@ -106,6 +106,7 @@ export global Api {
     in property <bool> forwards-off;
     in property <bool> snippets-off;
     in property <bool> macros-off;
+    in property <bool> record-locked;
     in property <bool> sftp-off;
     in property <image> company-logo;
     // Branding a policy sets (ADR 0005 B1); each shows only when it is set.
@@ -499,6 +500,7 @@ export global Api {
     callback key-make(string, int, string);
     callback key-import();
     callback key-copy(string);
+    callback server-copy-key(string);
     callback key-send(string, int);
     callback key-remove(string);
     callback identity-save(string, string, string);
@@ -849,6 +851,30 @@ export global Api {
     callback shortcut-reset-all();
 }
 
+// A tool of the Tools page: its name, and what its two fields hold.
+export struct ToolRow { id: string, name: string, a: string, b: string }
+// The tools in the page's order, which the palette offers by name too.
+export global Tools {
+    out property <[ToolRow]> list: [
+        { id: "ports", name: @tr("Port scan"), a: @tr("Host"), b: "1-65535" },
+        { id: "network", name: @tr("Network scan"), a: "192.168.1.0/24", b: "" },
+        { id: "ping", name: @tr("Reach test"), a: @tr("Host"), b: "443" },
+        { id: "dns", name: @tr("Name lookup"), a: @tr("Name or address"), b: "" },
+        { id: "http", name: @tr("Web timing"), a: "http://example.org", b: "" },
+        { id: "whois", name: "Whois", a: @tr("Domain"), b: "" },
+        { id: "wake", name: @tr("Wake a computer"), a: "AA:BB:CC:DD:EE:FF", b: "255.255.255.255" },
+        { id: "subnet", name: @tr("Subnet calculator"), a: "10.0.0.0/22", b: "" },
+        { id: "listen", name: @tr("Open ports here"), a: "", b: "" },
+        { id: "processes", name: @tr("Programs running"), a: @tr("Filter"), b: "" },
+        { id: "system", name: @tr("This computer"), a: "", b: "" },
+        { id: "diff", name: @tr("Compare files"), a: @tr("First file"), b: @tr("Second file") },
+        { id: "folders", name: @tr("Compare folders"), a: @tr("First folder"), b: @tr("Second folder") },
+        { id: "duplicates", name: @tr("Duplicated files"), a: @tr("Folder"), b: "" },
+        { id: "search", name: @tr("Find in files"), a: @tr("Folder"), b: @tr("Text") },
+        { id: "convert", name: @tr("Convert text"), a: @tr("Text"), b: "" },
+    ];
+}
+
 // Words that come from the engine, in the person's language.
 export global Words {
     // Who asks: the name Shellglow knows the program by, by its key, then what it calls itself.
@@ -866,6 +892,9 @@ export global Words {
         return (feature == "forwards" ? @tr("Forwarding is turned off, so rules can't be started")
             : feature == "snippets" ? @tr("Snippets are turned off, so they can't be run")
             : feature == "macros" ? @tr("Macros are turned off, so they can't be recorded or played")
+            : feature == "tool" ? @tr("This tool is turned off")
+            : feature == "exports" ? @tr("Exporting hosts is turned off")
+            : feature == "recording" ? @tr("Recording the output can't be changed here")
             : @tr("SFTP is turned off, so files on SSH hosts can't be opened")) + ". " + root.managed() + ".";
     }
     pure public function updates-managed() -> string {
@@ -1535,6 +1564,13 @@ export global Words {
         if (id == "half-not-here") { return @tr("{} can't be continued there, so it has to start over", a); }
         if (id == "left-out") { return @tr("Skipped"); }
         if (id == "trying-again") { return @tr("{}. Trying again soon.", a); }
+        if (id == "files-on-host") { return @tr("Files on a host"); }
+        if (id == "record-output") { return @tr("Record output"); }
+        if (id == "broadcast-input") { return @tr("Type into all panes"); }
+        if (id == "broadcast-on") { return @tr("What you type now goes to every pane"); }
+        if (id == "broadcast-off") { return @tr("What you type goes to one pane again"); }
+        if (id == "no-terminal") { return @tr("Open a terminal first"); }
+        if (id == "no-vault") { return @tr("Passwords are kept in the vault, and there isn't one yet. Choose a master password, then try again."); }
         if (id == "nothing-chosen") { return @tr("Choose something first"); }
         if (id == "run-choose") { return @tr("Choose the hosts to run on first"); }
         if (id == "run-busy") { return @tr("A run is still going. Stop it or wait for it to end."); }

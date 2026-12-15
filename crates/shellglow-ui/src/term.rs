@@ -2644,6 +2644,9 @@ impl Ui {
         }
     }
     pub fn toggle_record(&self) {
+        if !self.core.may_record() {
+            return self.say_off("recording");
+        }
         let Some(id) = self.active() else { return };
         let Some(s) = self.core.session(&id) else { return };
         let on = !s.recording();

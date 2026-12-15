@@ -337,6 +337,8 @@ pub struct Core {
     unsaved_stops: Mutex<BTreeSet<&'static str>>,
 }
 
+/// Why a password wasn't kept when there is no vault yet; the window offers to make one.
+pub const NO_VAULT: &str = "set a master password first";
 /// The policy that says where the organisation's host directory is.
 const MANAGED_SOURCE: &str = "hosts.managed_source";
 
@@ -735,6 +737,11 @@ impl Core {
     pub fn can_keep_secrets(&self) -> bool {
         self.settings.text("vault.save_passwords") != "never" && self.vault_allowed().is_ok()
     }
+    /// Whether a password could be kept if only there were a vault: one can be made now.
+    #[must_use]
+    pub fn vault_to_make(&self) -> bool {
+        self.can_keep_secrets() && self.secrets.vault_status() == VaultStatus::Missing
+    }
     /// Whether the organisation lets the built-in vault keep passwords, whatever the person chose.
     #[must_use]
     pub fn vault_open(&self) -> bool {
@@ -774,8 +781,8 @@ impl Core {
             return Err(Error::Denied("saving passwords is turned off".into()));
         }
         self.vault_allowed()?;
-        if self.secrets.vault_status() == VaultStatus::Missing {
-            return Err(Error::Denied("set a master password first".into()));
+        if self.vault_to_make() {
+            return Err(Error::Denied(NO_VAULT.into()));
         }
         let r = SecretRef::Vault(format!("{name}-{}", new_id()));
         let (s, r2) = (self.secrets.clone(), r.clone());

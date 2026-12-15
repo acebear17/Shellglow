@@ -4,7 +4,7 @@
 use crate::ui::{Side, Ui, model, strings};
 use crate::{FileRow, JobRow, SideData};
 use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
-use shellglow_core::model::{Id, Protocol};
+use shellglow_core::model::{Host, Id, Protocol};
 use shellglow_core::monitor::human;
 use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
@@ -31,16 +31,18 @@ impl Ui {
             && self.core.host(host).is_some_and(|h| matches!(h.protocol, Protocol::Ssh | Protocol::Sftp))
     }
 
+    /// Whether a host is one whose files can be opened, when nothing is turned off.
+    pub fn keeps_files(h: &Host) -> bool {
+        use Protocol as P;
+        matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3 | P::WebDav | P::AzureBlob)
+    }
     pub fn refresh_places(self: &Rc<Self>) {
         let mut ids: Vec<Option<Id>> = vec![None];
         let mut names = vec![self.say("local", "", "")];
-        use Protocol as P;
         // SSH hosts are left out while SFTP is turned off; the page says why.
         let off = self.sftp_off();
         for h in self.core.hosts() {
-            if matches!(h.protocol, P::Ftp | P::S3 | P::WebDav | P::AzureBlob)
-                || (!off && matches!(h.protocol, P::Ssh | P::Sftp))
-            {
+            if Self::keeps_files(&h) && !(off && matches!(h.protocol, Protocol::Ssh | Protocol::Sftp)) {
                 ids.push(Some(h.id.clone()));
                 names.push(h.label);
             }

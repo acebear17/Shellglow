@@ -125,6 +125,8 @@ Um ein Gerät in Ihrem Netzwerk zu bedienen, schalten Sie zuerst [Andere Compute
 - **Port**: 22, wenn leer gelassen.
 - **Andere dürfen Dateien ändern**: erlaubt anderen, hochzuladen, umzubenennen und zu löschen. Anfangs aus.
 
+Solange der Server läuft, zeigt seine Karte den **Fingerabdruck des Hostschlüssels**, mit einer Schaltfläche zum Kopieren. Geben Sie ihn an alle weiter, die sich verbinden: Deren Programm zeigt beim ersten Mal denselben Fingerabdruck, und daran erkennen sie, dass sie diesen Computer erreicht haben.
+
 Alles ist verschlüsselt. Das ist daher die beste Wahl, um Dateien mit jemandem über ein Netzwerk zu teilen, dem Sie nicht ganz vertrauen.
 
 @index: SSH-Server; SFTP-Server; sichere Dateifreigabe; verschlüsselt

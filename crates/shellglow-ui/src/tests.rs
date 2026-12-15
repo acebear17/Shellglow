@@ -13,6 +13,7 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod desktops;
+mod find;
 mod highlight;
 mod host_editor;
 mod keyboard;

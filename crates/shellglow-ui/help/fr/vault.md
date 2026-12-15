@@ -33,6 +33,8 @@ Pour en créer un :
 4. Shellglow affiche **Votre code de récupération**. Notez-le ou gardez-le dans un gestionnaire de mots de passe, puis appuyez sur **Je l'ai conservé**. Voir [Le code de récupération](#vault-recovery).
 5. Shellglow propose **Déverrouiller avec un PIN**. Choisissez-en un, ou fermez la question pour vous en passer. Voir [Le PIN](#vault-pin).
 
+Quand un mot de passe doit être enregistré et qu'il n'y a pas encore de coffre, le message l'indique et propose un bouton **Configurer** qui vous fait passer par les mêmes étapes. Ce que vous avez saisi reste dans le formulaire.
+
 Appuyer sur **Verrouiller** quand il n'y a pas encore de coffre vous fait aussi passer par ces étapes, puis verrouille.
 
 Sous Linux, si l'ordinateur n'a aucun moyen de lier le coffre à votre compte, Shellglow vous le dit : installez GNOME Keyring, KWallet ou KeePassXC (avec son Secret Service activé), puis réessayez.

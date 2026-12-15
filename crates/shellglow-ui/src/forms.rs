@@ -695,6 +695,10 @@ impl Ui {
         if was_saved && let Err(e) = self.still_saved(&h.id, f.is_group) {
             return self.form_problem("", self.not_saved(&e));
         }
+        // Before the password leaves the form, so it is still there once the vault is made.
+        if (!f.password.is_empty() || !f.proxy_password.is_empty()) && self.core.vault_to_make() {
+            return self.toast_error(&Error::Denied(shellglow_core::engine::NO_VAULT.into()));
+        }
         // Pressed twice: once is enough.
         if std::mem::replace(&mut self.state.borrow_mut().saving, true) {
             return;

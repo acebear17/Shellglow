@@ -33,6 +33,8 @@ So erstellen Sie einen:
 4. Shellglow zeigt **Ihr Wiederherstellungscode**. Schreiben Sie ihn auf oder bewahren Sie ihn in einem Passwort-Manager auf, und klicken Sie dann auf **Ich habe ihn gespeichert**. Siehe [Der Wiederherstellungscode](#vault-recovery).
 5. Shellglow bietet **Mit PIN entsperren** an. Wählen Sie eine PIN, oder schließen Sie die Frage, um ohne auszukommen. Siehe [Die PIN](#vault-pin).
 
+Soll ein Passwort gespeichert werden und es gibt noch keinen Tresor, sagt die Meldung das und hat eine Schaltfläche **Einrichten**, die Sie durch dieselben Schritte führt. Was Sie eingegeben haben, bleibt im Formular.
+
 Ein Klick auf **Sperren**, solange es noch keinen Tresor gibt, führt Sie ebenfalls durch diese Schritte und sperrt dann.
 
 Wenn der Computer unter Linux keine Möglichkeit hat, den Tresor an Ihr Konto zu binden, sagt Shellglow das: Installieren Sie GNOME Keyring, KWallet oder KeePassXC (mit eingeschaltetem Secret Service) und versuchen Sie es dann erneut.
