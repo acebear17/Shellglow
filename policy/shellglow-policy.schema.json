@@ -2357,7 +2357,7 @@
     },
     "ui.reduced_transparency": {
       "default": false,
-      "description": "Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well.",
+      "description": "Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well.",
       "examples": [
         true
       ],

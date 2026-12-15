@@ -316,6 +316,40 @@ fn stillness_removes_every_motion() {
 }
 
 #[test]
+fn the_system_s_wish_for_less_motion_is_followed_with_or_without_the_setting() {
+    use shellglow_osbind::SystemLooks;
+    let w = world();
+    let ui = &w.ui;
+    let look = || {
+        let t = ui.app.global::<Theme>();
+        (t.get_still(), t.get_solid())
+    };
+    let row = |key: &str| ui.api().get_settings().iter().find(|s| s.key == key).unwrap();
+    ui.open_settings("Interface");
+    assert_eq!(look(), (false, false));
+    assert!(row("ui.reduced_motion").advice.is_empty());
+    // Changed in the system while Shellglow runs: followed at once, and the setting says why; it stays off.
+    ui.system_looks_are(SystemLooks { less_motion: true, less_transparency: false });
+    assert_eq!(look(), (true, false));
+    assert_eq!(ui.app.global::<Theme>().get_m_sheet(), 0);
+    let motion = row("ui.reduced_motion");
+    assert_eq!((motion.on, motion.locked), (false, false));
+    assert_eq!(motion.advice, "On now: your system's settings ask for it.");
+    assert_eq!(ui.core.settings.own("ui.reduced_motion"), None);
+    ui.system_looks_are(SystemLooks { less_motion: false, less_transparency: true });
+    assert_eq!(look(), (false, true));
+    // The person's own choice holds when the system asks for nothing, or can't be read.
+    ui.set_setting("ui.reduced_motion", "true");
+    ui.set_setting("ui.reduced_transparency", "true");
+    ui.system_looks_are(SystemLooks::default());
+    assert_eq!(look(), (true, true));
+    assert!(row("ui.reduced_motion").advice.is_empty());
+    ui.set_setting("ui.reduced_motion", "false");
+    ui.set_setting("ui.reduced_transparency", "false");
+    assert_eq!(look(), (false, false));
+}
+
+#[test]
 fn the_palette_finds_hosts_and_actions() {
     let w = world();
     let ui = &w.ui;

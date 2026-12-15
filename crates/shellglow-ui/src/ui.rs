@@ -312,6 +312,8 @@ pub struct Ui {
     runs: RefCell<BTreeMap<&'static str, u32>>,
     /// How much larger everything is than usual, from the command line.
     pub dpi: Cell<f32>,
+    /// What the person asked of the whole system: honoured on top of Shellglow's own settings.
+    pub system_looks: Cell<shellglow_osbind::SystemLooks>,
     /// The icon in the system tray, while there is one.
     pub tray: RefCell<Option<crate::tray::Tray>>,
     /// Branding pictures already read, by the kept copy's path.
@@ -439,6 +441,7 @@ impl Ui {
             approvals_at: Cell::new(None),
             runs: RefCell::default(),
             dpi: Cell::new(1.0),
+            system_looks: Cell::default(),
             logo: RefCell::default(),
             labels: RefCell::default(),
             jobs_soon: Cell::new(false),
@@ -1306,6 +1309,28 @@ impl Ui {
             t.reword(|word| self.say(word, "", ""));
         }
     }
+    /// Ask the system again what the person wants of it: at start, and each time a window comes back to the
+    /// front, which it does after its settings were changed. Off the window's thread.
+    pub fn ask_system_looks(&self) {
+        self.spawn(
+            async { tokio::task::spawn_blocking(shellglow_osbind::system_looks).await },
+            |ui, looks| {
+                if let Ok(looks) = looks {
+                    ui.system_looks_are(looks);
+                }
+            },
+        );
+    }
+    /// What the system is set to now. Only a change dresses the windows again.
+    pub fn system_looks_are(&self, looks: shellglow_osbind::SystemLooks) {
+        if self.system_looks.replace(looks) == looks {
+            return;
+        }
+        self.dress();
+        if self.api().get_page() == "settings" {
+            self.refresh_settings();
+        }
+    }
     /// Dress one window: its look, and, for those that have one, what the bar shows.
     pub fn dress_one(&self, t: Theme<'_>, api: Option<Api<'_>>, dark: bool) {
         let s = &self.core.settings;
@@ -1316,8 +1341,9 @@ impl Ui {
             _ => Look::Dark,
         });
         t.set_scale(self.dpi.get() * (s.int("ui.text_scale_percent").clamp(80, 200) as f32) / 100.0);
-        t.set_still(s.bool("ui.reduced_motion"));
-        t.set_solid(s.bool("ui.reduced_transparency"));
+        let system = self.system_looks.get();
+        t.set_still(s.bool("ui.reduced_motion") || system.less_motion);
+        t.set_solid(s.bool("ui.reduced_transparency") || system.less_transparency);
         t.set_has_brand(false);
         if let Some(accent) = readable(s.accent().as_str(), t.get_look()) {
             t.set_brand(accent);

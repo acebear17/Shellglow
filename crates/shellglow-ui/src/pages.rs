@@ -2456,7 +2456,18 @@ impl Ui {
             (shown, text)
         };
         let locked = r.locked || updates_managed || hours_fixed;
-        let (advice, advised) = if locked { Default::default() } else { self.advice(s, r.origin) };
+        let (mut advice, advised) = if locked { Default::default() } else { self.advice(s, r.origin) };
+        // Off here, yet in force: the system asks for it.
+        let system = self.system_looks.get();
+        let asked = match s.key.as_str() {
+            "ui.reduced_motion" => system.less_motion,
+            "ui.reduced_transparency" => system.less_transparency,
+            _ => false,
+        };
+        if asked && !r.as_bool() {
+            let said = self.say("system-asks", "", "");
+            advice = if advice.is_empty() { said } else { format!("{said}\n{advice}") };
+        }
         SettingRow {
             key: s.key.as_str().into(),
             title: self.setting_word(&s.title).into(),

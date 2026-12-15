@@ -59,7 +59,7 @@ export struct SettingRow { key: string, title: string, note: string, kind: int, 
 // kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed). action: the words of a button beside a switch, if it has one.
 // idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
 // free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
-// advice: what the organisation recommends for it, in words; advised: the person chose otherwise, and can go back to it.
+// advice: what the organisation recommends for it, or that the system asks for it, in words; advised: the person chose otherwise, and can go back to it.
 // A line of release notes: 0 text, 1 heading, 2 point, 3 space.
 export struct UpdateLine { kind: int, text: string }
 export struct ToastRow { id: int, text: string, kind: int, action: string }
@@ -1201,6 +1201,7 @@ export global Words {
         if (id == "managed") { return root.managed(); }
         if (id == "recommended") { return Api.company != "" ? @tr("Recommended by {}", Api.company) : @tr("Recommended by your organisation"); }
         if (id == "recommends") { return Api.company != "" ? @tr("{} recommends: {}", Api.company, a) : @tr("Your organisation recommends: {}", a); }
+        if (id == "system-asks") { return @tr("On now: your system's settings ask for it."); }
         if (id == "on") { return @tr("On"); }
         if (id == "off") { return @tr("Off"); }
         if (id == "notice-title") { return @tr("A notice from your organisation"); }

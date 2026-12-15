@@ -210,6 +210,27 @@ fn run(
     Ok(out)
 }
 
+/// What the desktop portal says in these groups of its settings, as `busctl` prints it. None without a desktop
+/// portal, a session bus or systemd's `busctl`.
+#[cfg(target_os = "linux")]
+pub(crate) fn desktop_settings(groups: &[&str]) -> Option<String> {
+    let many = groups.len().to_string();
+    let mut args = vec![
+        "--user",
+        "--timeout=2",
+        "call",
+        "org.freedesktop.portal.Desktop",
+        "/org/freedesktop/portal/desktop",
+        "org.freedesktop.portal.Settings",
+        "ReadAll",
+        "as",
+        &many,
+    ];
+    args.extend(groups);
+    let said = run(&tool("busctl")?, &args, b"", QUICK).ok()?;
+    Some(String::from_utf8_lossy(&said).into_owned())
+}
+
 /// The name a credential is sealed under: part of what it is bound to.
 const CREDENTIAL: &str = "--name=shellglow-vault-binding";
 /// The TPM can take a few seconds.

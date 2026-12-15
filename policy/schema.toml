@@ -73,10 +73,9 @@ type = "bool"
 default = false
 enforced = true
 recommended = true
-show = false
 category = "Interface"
 title = "Reduce transparency"
-description = "Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well."
+description = "Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well."
 platforms = ["windows", "linux"]
 
 [[setting]]

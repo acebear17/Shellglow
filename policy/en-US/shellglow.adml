@@ -49,7 +49,7 @@ Example: tray (Keep running in the tray)
 
 When set, users cannot change it.</string>
       <string id="ui_close_to_tray">When the window is closed</string>
-      <string id="ui_reduced_transparency_help">Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well.
+      <string id="ui_reduced_transparency_help">Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -1915,7 +1915,7 @@ Example: tray (Keep running in the tray)
 
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ui_close_to_tray_recommended">When the window is closed</string>
-      <string id="ui_reduced_transparency_recommended_help">Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well.
+      <string id="ui_reduced_transparency_recommended_help">Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.

@@ -9238,3 +9238,15 @@ msgstr "Sans effet : vous avez choisi une autre valeur"
 msgctxt "SettingsPage"
 msgid "Use recommended"
 msgstr "Utiliser la valeur recommandée"
+
+msgctxt "Words"
+msgid "On now: your system's settings ask for it."
+msgstr "Activé en ce moment : les paramètres de votre système le demandent."
+
+msgctxt "SettingWords"
+msgid "Reduce transparency"
+msgstr "Réduire la transparence"
+
+msgctxt "SettingWords"
+msgid "Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well."
+msgstr "Remplace les surfaces translucides par des surfaces opaques. Le réglage de Windows pour cela est toujours respecté aussi."

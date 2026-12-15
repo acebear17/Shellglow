@@ -309,6 +309,10 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         });
         said
     });
+    // Whether the system asks for less motion; a picture is the same everywhere.
+    if cli.screenshot.is_none() {
+        ui.ask_system_looks();
+    }
     // The operating system tells its colours once there is a window.
     let first = slint::Timer::default();
     first.start(slint::TimerMode::SingleShot, Duration::from_millis(60), || with_ui(|ui| ui.dress()));
@@ -510,6 +514,7 @@ fn watch_window(window: &slint::Window, win: u32) {
                 let _ = slint::invoke_from_event_loop(move || {
                     with_ui(|ui| {
                         if on {
+                            ui.ask_system_looks();
                             ui.focused_win.set(Some(win));
                         } else {
                             ui.end_lost_drag(win);

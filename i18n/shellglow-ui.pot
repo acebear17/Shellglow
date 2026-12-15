@@ -11851,3 +11851,20 @@ msgstr ""
 msgctxt "SettingsPage"
 msgid "Use recommended"
 msgstr ""
+
+#: ui\api.slint:1204
+msgctxt "Words"
+msgid "On now: your system's settings ask for it."
+msgstr ""
+
+#: ui\setting-words.slint:35
+msgctxt "SettingWords"
+msgid "Reduce transparency"
+msgstr ""
+
+#: ui\setting-words.slint:36
+msgctxt "SettingWords"
+msgid ""
+"Replaces see-through surfaces with solid ones. The Windows setting for this "
+"is always honoured as well."
+msgstr ""

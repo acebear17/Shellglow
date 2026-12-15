@@ -73,7 +73,7 @@ setting stricter.
 | `ui.accent` | text | empty | #RRGGBB or empty | managed, recommended | Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme's own. One that would be hard to read is adjusted. Example: `#1E6FD9` |
 | `ui.reduced_motion` | on/off | off |  | managed, recommended | Turns off interface animations. The operating system setting is always honoured as well. |
 | `ui.close_to_tray` | choice | `ask` | ask, tray, quit | managed, recommended | Shellglow can keep running in the system tray, so connections, forwarding and servers stay on. Example: `tray` |
-| `ui.reduced_transparency` | on/off | off |  | managed, recommended | Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well. |
+| `ui.reduced_transparency` | on/off | off |  | managed, recommended | Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well. |
 | `ui.text_scale_percent` | number | 110 | 80 to 200 | managed, recommended | Size of interface text. An organisation may set any size from 80 to 200 percent. Example: `110` |
 
 ## Terminal

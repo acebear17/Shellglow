@@ -5,6 +5,7 @@ pub(crate) mod contain;
 pub(crate) mod dpapi;
 pub(crate) mod files;
 pub(crate) mod job;
+pub(crate) mod looks;
 pub(crate) mod pipe_acl;
 pub(crate) mod setup;
 
