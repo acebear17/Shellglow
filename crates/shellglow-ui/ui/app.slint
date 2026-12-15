@@ -853,6 +853,9 @@ export component App inherits Window {
     // What the lock screen explains under the field, also read out with it.
     property <string> lock-said: Api.lock-note != "" ? Api.lock-note : Api.lock-mode == 0 ? @tr("Checking the vault…") : Api.lock-mode == 3 ? @tr("The recovery code you were shown when the vault was made opens it here, with a new master password.") : "";
     forward-focus: keys;
+    // The palette's field goes with it: the keyboard comes here first, so the window's keys go on working, and
+    // what was chosen may take it from there.
+    function palette-over() { keys.focus(); }
     keys := FocusScope {
         // Hidden under the lock: out of the accessibility tree, and nothing in it takes the keyboard.
         visible: !Api.locked;
@@ -1021,7 +1024,7 @@ export component App inherits Window {
     if Api.palette-open : Rectangle {
         visible: !Api.locked;
         background: Theme.veil;
-        TouchArea { clicked => { Api.palette-open = false; } }
+        TouchArea { clicked => { root.palette-over(); Api.palette-open = false; } }
         Rectangle {
             y: 76px;
             width: min(620px * Theme.scale, parent.width - 60px);
@@ -1042,9 +1045,13 @@ export component App inherits Window {
                     placeholder: @tr("A host, a page, a snippet, or ssh user@host");
                     init => { self.grab(); }
                     edited(t) => { Api.palette-search(t); }
-                    accepted(t) => { Api.palette-run(Api.palette-index); }
+                    accepted(t) => { root.palette-over(); Api.palette-run(Api.palette-index); }
                     key(e) => {
-                        if (e.text == Key.Escape) { Api.palette-open = false; return true; }
+                        if (e.text == Key.Escape) { root.palette-over(); Api.palette-open = false; return true; }
+                        if (Api.shortcut(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) {
+                            if (!Api.palette-open) { root.palette-over(); }
+                            return true;
+                        }
                         if (e.text == Key.DownArrow) { Api.palette-index = min(Api.palette.length - 1, Api.palette-index + 1); list.show(); return true; }
                         if (e.text == Key.UpArrow) { Api.palette-index = max(0, Api.palette-index - 1); list.show(); return true; }
                         false
@@ -1076,8 +1083,8 @@ export component App inherits Window {
                         accessible-item-index: i;
                         accessible-item-selected: i == Api.palette-index;
                         accessible-item-selectable: true;
-                        accessible-action-default => { Api.palette-run(i); }
-                        pa := TouchArea { clicked => { Api.palette-run(i); } }
+                        accessible-action-default => { root.palette-over(); Api.palette-run(i); }
+                        pa := TouchArea { clicked => { root.palette-over(); Api.palette-run(i); } }
                         Icon { x: Theme.s3; source: Icons.named(p.icon); tone: i == Api.palette-index ? Theme.accent : Theme.soft; }
                         Label { x: 22px + 20px * Theme.scale; width: max(0px, parent.width * 0.55 - self.x - 8px * Theme.scale); text: p.title; font-weight: 500; }
                         Label { x: parent.width * 0.55; width: parent.width * 0.45 - 14px; text: p.detail; color: Theme.soft; font-size: Theme.t-small; horizontal-alignment: right; }

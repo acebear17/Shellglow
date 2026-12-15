@@ -199,6 +199,11 @@ impl Ui {
         if self.state.borrow().recorder.is_some() {
             return false;
         }
+        // Over everything else: only what closes the palette, and what goes over it.
+        if self.api().get_palette_open() {
+            let over = |id: &str| matches!(id, "app.palette" | "app.help" | "app.lock");
+            return keys.action_for(chord).is_some_and(|a| over(a.id) && self.run_action(a.id));
+        }
         // What keeps every key while it has the keyboard (a remote desktop) leaves the app only the
         // shortcuts that are its own: the rest are typed there.
         let typing = self.content_typing();

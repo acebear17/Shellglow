@@ -391,6 +391,40 @@ fn renaming_a_tab_can_be_given_keys_and_is_in_the_palette() {
     assert!(found.iter().any(|t| t == "Rename tab"), "{found:?}");
 }
 
+/// Its field goes away with it, and the keyboard used to go nowhere until something was clicked.
+#[test]
+fn the_window_s_keys_go_on_working_once_the_palette_closes() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let palette = || with(ui, &[Key::Control], "k");
+    ui.go("hosts");
+    palette();
+    assert!(a.get_palette_open());
+    // Closed by its own keys, by Escape, and by choosing something.
+    palette();
+    assert!(!a.get_palette_open(), "its keys close it as well");
+    palette();
+    assert!(a.get_palette_open(), "after its own keys");
+    key(ui, Key::Escape);
+    assert!(!a.get_palette_open());
+    palette();
+    assert!(a.get_palette_open(), "after Escape");
+    ui.palette_search("port scan");
+    key(ui, "\n");
+    assert_eq!((a.get_palette_open(), a.get_page().as_str()), (false, "tools"));
+    palette();
+    assert!(a.get_palette_open(), "after a choice");
+    // What opens by a choice still takes the keyboard.
+    ui.palette_search("new host");
+    key(ui, "\n");
+    assert!(a.get_sheet_open());
+    for c in ["b", "o", "x"] {
+        key(ui, c);
+    }
+    assert_eq!(a.get_form().label, "box");
+}
+
 #[test]
 fn states_are_named_not_only_coloured() {
     let w = world();
