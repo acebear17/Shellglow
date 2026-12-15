@@ -7,7 +7,7 @@
 use super::http::{Endpoint, HttpClient, Outgoing, Request, Response};
 use super::local::{partial_path, unfinished_name};
 use super::net::{Dial, Tls, hex};
-use super::web::{Xml, decode, encode};
+use super::web::{Xml, decode_path, encode, split_url};
 use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, Strength, VersionToken};
 use crate::secret::Secret;
 use crate::{Error, Result};
@@ -61,30 +61,6 @@ impl WebDavConfig {
 #[must_use]
 pub fn is_plain(url: &str) -> bool {
     split_url(url).is_ok_and(|(e, _)| !e.https)
-}
-
-/// Splits `https://host:port/some/folder` into the server and the folder, decoded, without a `/` at the end.
-fn split_url(url: &str) -> Result<(Endpoint, String)> {
-    let url = url.trim();
-    let after = url.find("://").map_or(0, |i| i + 3);
-    let (server, path) = match url.get(after..).and_then(|rest| rest.find('/')) {
-        Some(i) => url.split_at(after + i),
-        None => (url, ""),
-    };
-    if path.contains(['?', '#']) {
-        return Err(Error::Invalid(format!("{url} is not the address of a folder")));
-    }
-    let base = decode_path(path)?;
-    Ok((Endpoint::parse(server)?, base.trim_end_matches('/').to_string()))
-}
-
-/// A path as a server writes it, decoded. `+` stays a `+`: it is a space only in queries.
-fn decode_path(path: &str) -> Result<String> {
-    let decoded = decode(&path.replace('+', "%2B"));
-    if decoded.contains(['\0', '\r', '\n']) || decoded.split('/').any(|s| s == "..") {
-        return Err(Error::Protocol("the server named a file in a way that is not allowed".into()));
-    }
-    Ok(decoded)
 }
 
 /// How the server wants to be signed in to, once it has said.

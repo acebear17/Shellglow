@@ -2093,6 +2093,30 @@ msgid "Folder address"
 msgstr "Endereço da pasta"
 
 msgctxt "HostSheet"
+msgid "Server (empty for Azure)"
+msgstr "Servidor (vazio para Azure)"
+
+msgctxt "HostSheet"
+msgid "Sign in with"
+msgstr "Iniciar sessão com"
+
+msgctxt "HostSheet"
+msgid "Account key"
+msgstr "Chave da conta"
+
+msgctxt "HostSheet"
+msgid "SAS token"
+msgstr "Token SAS"
+
+msgctxt "HostSheet"
+msgid "Storage account"
+msgstr "Conta de armazenamento"
+
+msgctxt "HostSheet"
+msgid "Container"
+msgstr "Contentor"
+
+msgctxt "HostSheet"
 msgid "Address"
 msgstr "Endereço"
 

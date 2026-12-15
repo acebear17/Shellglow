@@ -3525,6 +3525,30 @@ msgid "Folder address"
 msgstr "Ordneradresse"
 
 msgctxt "HostSheet"
+msgid "Server (empty for Azure)"
+msgstr "Server (leer für Azure)"
+
+msgctxt "HostSheet"
+msgid "Sign in with"
+msgstr "Anmelden mit"
+
+msgctxt "HostSheet"
+msgid "Account key"
+msgstr "Kontoschlüssel"
+
+msgctxt "HostSheet"
+msgid "SAS token"
+msgstr "SAS-Token"
+
+msgctxt "HostSheet"
+msgid "Storage account"
+msgstr "Speicherkonto"
+
+msgctxt "HostSheet"
+msgid "Container"
+msgstr "Container"
+
+msgctxt "HostSheet"
 msgid "Address"
 msgstr "Adresse"
 

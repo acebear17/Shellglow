@@ -2,6 +2,7 @@
 use super::*;
 use crate::transfer::net::direct_dial;
 use crate::transfer::testing::test_tls;
+use crate::transfer::web::decode;
 use std::collections::{BTreeMap, BTreeSet};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 

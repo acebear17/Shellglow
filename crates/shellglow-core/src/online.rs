@@ -633,6 +633,8 @@ mod tests {
             Protocol::File,
             Protocol::Browser,
             Protocol::S3,
+            Protocol::WebDav,
+            Protocol::AzureBlob,
             Protocol::Xdmcp,
         ] {
             // Not even with a port of its own.

@@ -5168,6 +5168,36 @@ msgctxt "HostSheet"
 msgid "Folder address"
 msgstr ""
 
+#: ui\hosts.slint:473
+msgctxt "HostSheet"
+msgid "Server (empty for Azure)"
+msgstr ""
+
+#: ui\hosts.slint:500
+msgctxt "HostSheet"
+msgid "Sign in with"
+msgstr ""
+
+#: ui\hosts.slint:500
+msgctxt "HostSheet"
+msgid "Account key"
+msgstr ""
+
+#: ui\hosts.slint:500
+msgctxt "HostSheet"
+msgid "SAS token"
+msgstr ""
+
+#: ui\hosts.slint:501
+msgctxt "HostSheet"
+msgid "Storage account"
+msgstr ""
+
+#: ui\hosts.slint:526
+msgctxt "HostSheet"
+msgid "Container"
+msgstr ""
+
 #: ui\hosts.slint:470
 msgctxt "HostSheet"
 msgid "Address"

@@ -178,7 +178,8 @@ fn bookmark(b: &mut Builder, line: &str, folder: Option<&Id>, users: &mut Vec<(I
         | Protocol::File
         | Protocol::Browser
         | Protocol::S3
-        | Protocol::WebDav => {
+        | Protocol::WebDav
+        | Protocol::AzureBlob => {
             // A bare number is a choice in a list, not a name.
             if host.address.parse::<i64>().is_ok() {
                 host.address.clear();

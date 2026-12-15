@@ -6,7 +6,7 @@ use crate::fs::FileSystem;
 use crate::model::{Host, Protocol};
 use crate::secret::Secret;
 use crate::session::{Answer, Question};
-use crate::transfer::{ftp, local::LocalFs, net as tnet, s3, sftp::Sftp, webdav};
+use crate::transfer::{azure, ftp, local::LocalFs, net as tnet, s3, sftp::Sftp, webdav};
 use crate::{Error, Result, hosts};
 use std::sync::{Arc, OnceLock};
 
@@ -102,6 +102,23 @@ impl Core {
                 };
                 let cfg = webdav::WebDavConfig::new(&h.address, &user, pass);
                 let fs = webdav::WebDavFs::new(cfg, self.dial_for(&h)?, tnet::Tls::new(None)?)?;
+                Ok(self.guarded(Arc::new(fs), host))
+            }
+            Protocol::AzureBlob => {
+                self.allowed(Protocol::AzureBlob)?;
+                // The account key or the SAS token, as the host says which.
+                let have = self.secret_opt(o.password.as_ref()).await?;
+                let secret = self.need_password(have, &user, &h.label).await?;
+                let sign_in = azure::AzureSignIn::chosen(&extra("signin"), secret)?;
+                let address = Some(h.address.as_str()).filter(|a| !a.trim().is_empty());
+                let mut cfg = azure::AzureConfig::new(&user, address, sign_in);
+                cfg.container = Some(extra("container")).filter(|c| !c.is_empty());
+                let fs = azure::AzureFs::new(
+                    cfg,
+                    self.dial_for(&h)?,
+                    tnet::Tls::new(None)?,
+                    tnet::system_clock(),
+                )?;
                 Ok(self.guarded(Arc::new(fs), host))
             }
             _ => Ok(self.guarded(self.sftp(host).await?, host)),

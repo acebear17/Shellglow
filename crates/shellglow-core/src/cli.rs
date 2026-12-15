@@ -741,7 +741,8 @@ pub fn share_link(host: &Host) -> Option<String> {
         | Protocol::Wsl
         | Protocol::File
         | Protocol::S3
-        | Protocol::WebDav => {
+        | Protocol::WebDav
+        | Protocol::AzureBlob => {
             return None;
         }
         other => other.id(),

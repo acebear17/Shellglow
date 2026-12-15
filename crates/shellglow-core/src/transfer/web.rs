@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! What the places reached over HTTP share: paths as requests write them, XML answers and HMAC.
 
+use super::http::Endpoint;
 use crate::{Error, Result};
 use hmac::{Hmac, Mac};
 use sha2::Sha256;
@@ -45,6 +46,30 @@ pub(crate) fn decode(text: &str) -> String {
         }
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Splits `https://host:port/some/folder` into the server and the folder, decoded, without a `/` at the end.
+pub(crate) fn split_url(url: &str) -> Result<(Endpoint, String)> {
+    let url = url.trim();
+    let after = url.find("://").map_or(0, |i| i + 3);
+    let (server, path) = match url.get(after..).and_then(|rest| rest.find('/')) {
+        Some(i) => url.split_at(after + i),
+        None => (url, ""),
+    };
+    if path.contains(['?', '#']) {
+        return Err(Error::Invalid(format!("{url} is not the address of a folder")));
+    }
+    let base = decode_path(path)?;
+    Ok((Endpoint::parse(server)?, base.trim_end_matches('/').to_string()))
+}
+
+/// A path as a server writes it, decoded. `+` stays a `+`: it is a space only in queries.
+pub(crate) fn decode_path(path: &str) -> Result<String> {
+    let decoded = decode(&path.replace('+', "%2B"));
+    if decoded.contains(['\0', '\r', '\n']) || decoded.split('/').any(|s| s == "..") {
+        return Err(Error::Protocol("the server named a file in a way that is not allowed".into()));
+    }
+    Ok(decoded)
 }
 
 pub(crate) fn encode_query(query: &[(String, String)]) -> String {
