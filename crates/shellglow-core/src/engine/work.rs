@@ -26,6 +26,8 @@ pub struct Preview {
     pub warnings: Vec<String>,
     pub groups: Vec<Group>,
     pub found: crate::import::Imported,
+    pub details: Vec<String>,
+    pub(super) plan: Option<Box<super::openssh::Plan>>,
 }
 
 /// A file opened to import.
@@ -307,19 +309,31 @@ impl Core {
     }
     /// Read a file made by another program (or by us) and add what is in it.
     pub fn import(&self, path: &Path) -> Result<crate::import::MergeReport> {
-        self.add_import(self.read_import(path)?.found).map(|(report, _)| report)
+        let preview = self.read_import(path)?;
+        if preview.plan.is_some() && !preview.updated.is_empty() {
+            return Err(Error::Invalid(crate::words::say(
+                "Review each change. Applying replaces the listed saved values and keeps your sign-in settings. Cancel to keep all saved values.",
+            )));
+        }
+        self.apply_preview(preview).map(|(report, _)| report)
     }
     /// What a file holds, before anything is added.
     pub fn read_import(&self, path: &Path) -> Result<Preview> {
         let (bytes, name) = Self::import_bytes(path)?;
-        self.preview(crate::import::import_any(&bytes, &name)?)
+        self.preview_bytes(path, &bytes, &name)
+    }
+    fn preview_bytes(&self, path: &Path, bytes: &[u8], name: &str) -> Result<Preview> {
+        if crate::import::detect(bytes, name) == Some(crate::import::Format::SshConfig) {
+            return self.preview_ssh_file(path);
+        }
+        self.preview(crate::import::import_any(bytes, name)?)
     }
     /// The same for someone who can say which column of a sheet is which: a sheet is kept to choose them, and
     /// there is no preview while none is known to hold the address.
     pub fn open_import(&self, path: &Path) -> Result<Opened> {
         let (bytes, name) = Self::import_bytes(path)?;
         if crate::import::detect(&bytes, &name) != Some(crate::import::Format::Csv) {
-            let preview = self.preview(crate::import::import_any(&bytes, &name)?)?;
+            let preview = self.preview_bytes(path, &bytes, &name)?;
             return Ok(Opened { preview: Some(preview), sheet: None });
         }
         let sheet = crate::import::Sheet::read(&crate::import::decode_text(&bytes));
@@ -348,9 +362,17 @@ impl Core {
         match program {
             // With what it includes from ~/.ssh and the system SSH folder, resolved for this computer.
             "openssh" => {
-                let config = self.openssh_user_config()?;
                 let cx = crate::openssh::Context::from_system();
-                self.preview(crate::import::import_ssh_config_from(&config, &cx))
+                if let Some(source) = self.openssh_user_source() {
+                    self.preview_source(source, cx, true)
+                } else {
+                    // An explicit one-time import remains available with the live list off.
+                    let home = dirs::home_dir().ok_or_else(none)?;
+                    let source = crate::openssh::LocalSource::user(&home, cx.clone());
+                    let mut preview = self.preview_source(source, cx, false)?;
+                    preview.details.clear();
+                    Ok(preview)
+                }
             }
             "putty" => {
                 let text = crate::session::local::putty_sessions().ok_or_else(none)?;
@@ -361,9 +383,17 @@ impl Core {
     }
     /// What adding something would do.
     pub fn preview(&self, found: crate::import::Imported) -> Result<Preview> {
-        let found = crate::import::vet(found);
+        let mut found = crate::import::vet(found);
+        super::key_files::warn(&mut found);
         let mut all = self.bundle()?;
         let report = crate::import::merge(&mut all, found.clone());
+        Ok(Self::preview_rows(found, &all, &report))
+    }
+    pub(super) fn preview_rows(
+        found: crate::import::Imported,
+        all: &export::Bundle,
+        report: &crate::import::MergeReport,
+    ) -> Preview {
         let by_id: std::collections::HashMap<&str, &Host> =
             all.hosts.iter().map(|h| (h.id.as_str(), h)).collect();
         let hosts = |list: &[crate::import::MergedHost]| -> Vec<Host> {
@@ -373,15 +403,16 @@ impl Core {
                 .cloned()
                 .collect()
         };
-        Ok(Preview {
+        Preview {
             added: hosts(&report.added),
             updated: hosts(&report.updated),
             same: hosts(&report.skipped),
             others: report.others_added,
-            warnings: report.warnings,
-            groups: all.groups,
+            warnings: report.warnings.clone(),
+            groups: all.groups.clone(),
             found,
-        })
+            ..Default::default()
+        }
     }
     /// Returns what was added, and the change to undo.
     pub fn add_import(
@@ -390,6 +421,14 @@ impl Core {
     ) -> Result<(crate::import::MergeReport, Option<u64>)> {
         let mut all = self.bundle()?;
         let report = crate::import::merge(&mut all, crate::import::vet(new));
+        self.commit_import(all, report)
+    }
+
+    pub(super) fn commit_import(
+        &self,
+        all: export::Bundle,
+        report: crate::import::MergeReport,
+    ) -> Result<(crate::import::MergeReport, Option<u64>)> {
         // One step: a failure halfway leaves things as they were, and undoing takes all of it back.
         let (_, change) = self.store.batch_undoable("Imported hosts", |b| {
             b.put_all(&all.groups)?;

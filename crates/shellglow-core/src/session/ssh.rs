@@ -53,6 +53,7 @@ pub struct Target {
     pub user: String,
     pub password: Option<Secret>,
     pub keys: Vec<KeyMaterial>,
+    pub key_warnings: Vec<String>,
     pub agent: Agent,
     pub proxy: Option<net::Proxy>,
     /// Servers to go through first, in order.
@@ -760,7 +761,13 @@ async fn connect_one(t: &Target, env: &Env, via: Option<Arc<Ssh>>) -> Result<Ssh
             }
             Err(e) => return Err(e),
         };
-        if sign_in(&mut handle, t, env, &mut who).await? {
+        let signed_in = sign_in(&mut handle, t, env, &mut who).await.map_err(|e| match e {
+            Error::Auth(_) if !t.key_warnings.is_empty() => {
+                Error::Auth(format!("{}\n{}", crate::words::error(&e), t.key_warnings.join("\n")))
+            }
+            other => other,
+        })?;
+        if signed_in {
             env.prompter.log("Signed in".into());
             let typed = who.used.filter(|_| who.asks > 0).map(|p| (who.user.clone(), p, who.save));
             // Signed in: what it took isn't needed any more.
@@ -859,6 +866,7 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
     let rsa = h.best_supported_rsa_hash().await.ok().flatten().flatten().or(Some(HashAlg::Sha512));
 
     // The host's own key first: it is the one the person chose.
+    let mut mismatch = None;
     for k in &t.keys {
         if !allows(&methods, russh::MethodKind::PublicKey) {
             break;
@@ -868,10 +876,18 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
             refused.locked = true;
             continue;
         };
+        let public = key.public_key().key_data().clone();
         let key = PrivateKeyWithHashAlg::new(Arc::new(key), rsa);
         let r = match &k.certificate {
             Some(c) => match russh::keys::Certificate::from_openssh(c) {
-                Ok(c) => h.authenticate_openssh_cert(&user, key, c).await?,
+                Ok(c) if c.public_key() == &public => {
+                    mismatch = None;
+                    h.authenticate_openssh_cert(&user, key, c).await?
+                }
+                Ok(_) => {
+                    mismatch = Some(&k.label);
+                    continue;
+                }
                 Err(e) => return Err(Error::Invalid(format!("the certificate of {}: {e}", k.label))),
             },
             None => h.authenticate_publickey(&user, key).await?,
@@ -884,6 +900,15 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
                 refused.key |= !partial_success;
             }
         }
+    }
+    if let Some(label) = mismatch
+        && !refused.key
+        && !refused.partly
+    {
+        return Err(Error::Invalid(format!(
+            "{label} · {}",
+            crate::words::say("The certificate does not match the key.")
+        )));
     }
     if t.agent != Agent::Off && allows(&methods, russh::MethodKind::PublicKey) {
         match agent_client().await {

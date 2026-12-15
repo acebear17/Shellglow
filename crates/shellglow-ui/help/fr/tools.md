@@ -168,11 +168,15 @@ C'est pratique quand quelqu'un qui vous aide demande quel ordinateur vous avez.
 
 ## Comparer des fichiers {#tools-compare-files}
 
+**shellglow --compare-files "a 1" "b 2"** · **shellglow --compare-folders a b**
+
+Les deux chemins sont locaux. Les chemins relatifs partent du dossier où vous lancez la commande.
+
 **Comparer des fichiers** montre les différences entre deux fichiers texte, qui peuvent se trouver sur cet ordinateur ou sur vos serveurs.
 
 Pour chaque côté :
 
-1. Choisissez où se trouve le fichier dans la liste au-dessus de son champ : **Cet ordinateur**, ou l'un de vos hôtes SSH, SFTP, FTP, S3, WebDAV ou Azure Blob Storage enregistrés.
+1. Choisissez où se trouve le fichier dans la liste au-dessus de son champ : **Cet ordinateur**, ou l'un de vos hôtes SSH, SFTP, FTP, S3, WebDAV, Azure Blob Storage ou Google Cloud Storage enregistrés.
 2. Saisissez le chemin du fichier, ou appuyez sur **Parcourir** (le bouton en forme de dossier) pour le choisir.
 
 Appuyez sur **Comparer**. Si les fichiers sont identiques, la réponse est un simple =. Sinon, vous voyez les lignes modifiées sous la forme unifiée habituelle : les lignes commençant par - ne sont que dans le premier fichier, celles commençant par + que dans le second, avec quelques lignes inchangées autour de chaque modification pour le contexte.

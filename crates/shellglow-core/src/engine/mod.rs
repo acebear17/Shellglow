@@ -6,6 +6,7 @@ mod assist;
 pub mod batch;
 mod desktop;
 mod files;
+mod key_files;
 mod keys;
 mod logins;
 mod online;
@@ -46,7 +47,7 @@ use crate::settings::Settings;
 use crate::store::Store;
 use crate::terminal::highlight::profiles;
 use crate::terminal::{Cursor, TermOptions};
-use crate::transfer::queue::TransferQueue;
+use crate::transfer::queue::{TransferQueue, UnsentEdits};
 use crate::tunnel::Running;
 use crate::workspace::Visit;
 use crate::{Error, Result, hosts};
@@ -274,6 +275,8 @@ pub struct Core {
     bitwarden: Arc<Bitwarden>,
     keepassxc: Arc<KeePassXc>,
     pub transfers: TransferQueue,
+    /// Files opened in a program of this computer whose last save isn't on their server yet.
+    pub edits: UnsentEdits,
     /// The firewall's way in for each server other computers may reach, open only while it runs (ADR 0024).
     pub firewall: Arc<crate::servers::firewall::Keeper>,
     /// The servers running on this computer (ADR 0024).
@@ -436,6 +439,7 @@ impl Core {
                 bitwarden,
                 keepassxc,
                 transfers,
+                edits: UnsentEdits::new(),
                 firewall,
                 servers,
                 runtime: p.runtime,
@@ -648,6 +652,7 @@ impl Core {
             Protocol::S3 => off("sessions.disable_s3"),
             Protocol::WebDav => off("sessions.disable_webdav"),
             Protocol::AzureBlob => off("sessions.disable_azure_blob"),
+            Protocol::Gcs => off("sessions.disable_gcs"),
             Protocol::Mosh => off("sessions.disable_mosh"),
             Protocol::Vnc => off("sessions.disable_vnc"),
             Protocol::Rdp => off("sessions.disable_rdp"),
@@ -979,25 +984,6 @@ impl Core {
         })
     }
 
-    async fn key(&self, id: &str) -> Result<KeyMaterial> {
-        let loose = lock(&self.loose_keys).iter().find(|k| k.id == id).cloned();
-        let k = match self.store.get::<Key>(id)? {
-            Some(k) => k,
-            None => loose.ok_or_else(|| Error::NotFound("the key this host uses".into()))?,
-        };
-        let private = match (&k.private, &k.path) {
-            (Some(r), _) => self.secret(r).await?,
-            (None, Some(p)) => {
-                let text = zeroize::Zeroizing::new(tokio::fs::read_to_string(expand_home(p)).await?);
-                Some(Secret::new(text.as_str()))
-            }
-            _ => None,
-        };
-        let private = private.ok_or_else(|| Error::NotFound(format!("the private half of {}", k.label)))?;
-        let passphrase = self.secret_opt(k.passphrase.as_ref()).await?;
-        Ok(KeyMaterial { label: k.label, private, passphrase, certificate: k.certificate })
-    }
-
     /// Whether X11 is forwarded for this host, as a connection decides it: what an organisation decided, else the
     /// host's own choice, else its folders', else the setting.
     pub fn x11_forwarding(&self, h: &Host) -> bool {
@@ -1073,16 +1059,18 @@ impl Core {
             let agent = s.text("ssh.agent") != "off" && o.agent_auth.unwrap_or(true);
             let alive = s.get("ssh.keepalive_secs");
             let everyone = u32::try_from(alive.as_int()).unwrap_or(60);
+            let (keys, key_warnings) = match key {
+                Some(id) => self.sign_in_keys(h, &id).await?,
+                None => Default::default(),
+            };
             Ok(Target {
                 label: h.label.clone(),
                 host: h.address.clone(),
                 port: o.port.unwrap_or(h.protocol.default_port()),
                 user,
                 password: self.secret_opt(password.as_ref()).await?,
-                keys: match &key {
-                    Some(k) => vec![self.key(k).await?],
-                    None => Vec::new(),
-                },
+                keys,
+                key_warnings,
                 agent: if agent { Agent::System } else { Agent::Off },
                 proxy: match &o.proxy {
                     Some(p) => Some(self.net_proxy(p).await?),
@@ -1324,7 +1312,17 @@ impl Core {
     }
     /// Show a link that is already running (recordings, demos).
     pub fn open_link(&self, title: &str, link: Link, size: (usize, usize)) -> Arc<Live> {
-        let l = self.new_live(title, None, Protocol::Shell, size);
+        self.open_link_as(title, link, size, Protocol::Shell)
+    }
+    /// The same, shown as a terminal of this kind (a recorded SSH session, for one).
+    pub fn open_link_as(
+        &self,
+        title: &str,
+        link: Link,
+        size: (usize, usize),
+        protocol: Protocol,
+    ) -> Arc<Live> {
+        let l = self.new_live(title, None, protocol, size);
         let l2 = l.clone();
         self.runtime.spawn(async move {
             let (_, why) = l2.serve(link, &work::time_text).await;

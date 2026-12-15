@@ -462,7 +462,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_system_client">Allow the system OpenSSH client</string>
-      <string id="ssh_config_local_source_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files.
+      <string id="ssh_config_local_source_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. The OpenSSH import preview shows resolved settings. Watch warns about changes while the preview is open. Shellglow never writes to these files.
 
 Default: off
 Allowed: off, manual, watch
@@ -481,7 +481,7 @@ When set, users cannot change it.</string>
       <string id="Cat_Sessions">Sessions</string>
       <string id="sessions_allowed_protocols_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
-Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, rdp, vnc, browser
+Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, gcs, rdp, vnc, browser
 Allowed, each written exactly as shown:
 ssh
 sftp
@@ -495,6 +495,7 @@ ftp
 s3
 webdav
 azure_blob
+gcs
 rdp
 vnc
 browser
@@ -562,6 +563,13 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_azure_blob">Disable Azure Blob Storage sessions</string>
+      <string id="sessions_disable_gcs_help">Blocks sessions to Google Cloud Storage.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="sessions_disable_gcs">Disable Google Cloud Storage sessions</string>
       <string id="sessions_disable_mosh_help">Blocks Mosh sessions.
 
 Default: off
@@ -2321,7 +2329,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_system_client_recommended">Allow the system OpenSSH client</string>
-      <string id="ssh_config_local_source_recommended_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files.
+      <string id="ssh_config_local_source_recommended_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. The OpenSSH import preview shows resolved settings. Watch warns about changes while the preview is open. Shellglow never writes to these files.
 
 Default: off
 Allowed: off, manual, watch
@@ -2340,7 +2348,7 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <string id="Cat_Sessions_recommended">Sessions</string>
       <string id="sessions_allowed_protocols_recommended_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
-Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, rdp, vnc, browser
+Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, gcs, rdp, vnc, browser
 Allowed, each written exactly as shown:
 ssh
 sftp
@@ -2354,6 +2362,7 @@ ftp
 s3
 webdav
 azure_blob
+gcs
 rdp
 vnc
 browser
@@ -3681,6 +3690,7 @@ It only chooses the starting value: the user&apos;s own choice and managed polic
       <presentation id="sessions_disable_s3" />
       <presentation id="sessions_disable_webdav" />
       <presentation id="sessions_disable_azure_blob" />
+      <presentation id="sessions_disable_gcs" />
       <presentation id="sessions_disable_mosh" />
       <presentation id="sessions_disable_vnc" />
       <presentation id="sessions_disable_rdp" />

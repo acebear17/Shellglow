@@ -1105,8 +1105,22 @@ export component App inherits Window {
                 for r in Api.import-sources : Line { icon: Icons.named(r.icon); title: r.title; detail: r.detail; clicked => { Api.import-pick(r.id); } }
             }
         }
+        if Api.import-step == 2 && Api.ssh-import : Label { text: @tr("To refresh saved hosts, choose the same file again."); wrap: word-wrap; color: Theme.soft; }
         if Api.import-step == 2 : Label { text: Api.import-how; wrap: word-wrap; color: Theme.text; }
-        if Api.import-step == 3 : Flickable {
+        if Api.import-step == 3 && Api.import-details.length > 0 : Button {
+            text: Api.inspecting ? @tr("Show changes") : @tr("Effective OpenSSH settings");
+            clicked => { Api.inspecting = !Api.inspecting; }
+        }
+        if Api.import-step == 3 && Api.inspecting : Flickable {
+            height: min(root.height / 2, settings-list.preferred-height);
+            content-height: settings-list.preferred-height;
+            settings-list := VerticalLayout {
+                alignment: start;
+                spacing: Theme.s2;
+                for line in Api.import-details : Label { text: line; wrap: word-wrap; font-size: Theme.t-small; color: Theme.text; }
+            }
+        }
+        if Api.import-step == 3 && !Api.inspecting : Flickable {
             height: clamp(Api.import-rows.length * 54px * Theme.scale, 54px * Theme.scale, max(120px, min(330px * Theme.scale, root.height - 320px)));
             content-height: Api.import-rows.length * 54px * Theme.scale;
             VerticalLayout {
@@ -1115,7 +1129,7 @@ export component App inherits Window {
                 for r in Api.import-rows : Line { plain: true; accessible-role: list-item; icon: Icons.named(r.icon); icon-tone: r.on ? Theme.accent : Theme.faint; title: r.title; detail: r.detail; }
             }
         }
-        if Api.import-step == 3 && Api.import-warnings.length > 0 : Flickable {
+        if Api.import-step == 3 && !Api.inspecting && Api.import-warnings.length > 0 : Flickable {
             height: min(110px * Theme.scale, notes.preferred-height);
             content-height: notes.preferred-height;
             notes := VerticalLayout {
@@ -1148,15 +1162,15 @@ export component App inherits Window {
         if Api.import-problem != "" : Label { text: Api.import-problem; wrap: word-wrap; color: Theme.bad; }
         HorizontalLayout {
             spacing: Theme.s2;
-            if Api.import-step > 1 : Button { quiet: true; icon: Icons.left; text: @tr("Back"); clicked => { if (Api.import-step >= 3) { Api.import-step = 2; } else { Api.import-open(); } } }
+            if Api.import-step > 1 : Button { quiet: true; icon: Icons.left; text: @tr("Back"); clicked => { if (Api.import-step >= 3) { Api.import-close(); Api.import-step = 2; } else { Api.import-open(); } } }
             Rectangle { horizontal-stretch: 1; }
             Button { text: @tr("Cancel"); clicked => { Api.import-close(); } }
             if Api.import-step == 2 && Api.import-sheet : Button { text: @tr("Save an empty sheet"); clicked => { Api.import-template(); } }
             if Api.import-step == 2 : Button { text: @tr("Choose file"); primary: !Api.import-here; clicked => { Api.import-read(false); } }
             if Api.import-step == 2 && Api.import-here : Button { text: @tr("Read from this computer"); primary: true; clicked => { Api.import-read(true); } }
-            if Api.import-step == 3 && Api.import-has-columns : Button { text: @tr("Change columns"); clicked => { Api.import-choose-columns(); } }
+            if Api.import-step == 3 && !Api.inspecting && Api.import-has-columns : Button { text: @tr("Change columns"); clicked => { Api.import-choose-columns(); } }
             if Api.import-step == 4 : Button { text: @tr("Continue"); primary: true; clicked => { Api.import-columns-done(); } }
-            if Api.import-step == 3 : Button { text: Api.import-yes; primary: true; clicked => { Api.import-apply(); } }
+            if Api.import-step == 3 && !Api.inspecting : Button { text: Api.import-yes; primary: true; clicked => { Api.import-apply(); } }
         }
     }
 

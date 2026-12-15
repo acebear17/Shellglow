@@ -72,13 +72,14 @@ The **Type** list in the host editor offers these kinds of connection. The field
 - **SFTP**, **FTP** and **S3**: file storage, opened on the [Files](#files) page. FTP has an **Encryption** choice; S3 has **Access key**, **Secret key**, **Region** and **Bucket**. A server whose address starts with http:// is not encrypted.
 - **WebDAV**: file storage on servers such as Nextcloud, ownCloud and many NAS boxes, opened on the [Files](#files) page. **Folder address** is the whole address of the folder to open, for example https://cloud.example.com/remote.php/dav/files/me. Leave **Username** empty for a server that doesn't ask for one. Files over 16 MB can't be sent to a server that needs a file's size before it arrives.
 - **Azure Blob Storage**: Microsoft's storage for files, opened on the [Files](#files) page. Type the account's name in **Storage account**, choose **Account key** or **SAS token** in **Sign in with**, and paste the key or the token. Containers show as folders; fill in **Container** when the key or token can only use one. Leave **Server (empty for Azure)** empty, or give another address, such as http://127.0.0.1:10000/devstoreaccount1 for the Azurite emulator.
+- **Google Cloud Storage**: Google's storage for files, opened on the [Files](#files) page. Choose **HMAC keys** in **Sign in with** and give the **Access key** and **Secret key**, or choose **Service account key** and paste all of the JSON file Google gave for the service account. Buckets show as folders; fill in **Bucket** when the key can only use one. Leave **Server (empty for Google)** empty.
 - **VNC** and **RDP**: another computer's screen, in a tab or a pane beside your terminals. See [Remote desktops](#hosts-desktops).
 - **XDMCP**: a remote X desktop, opened with an X server installed on your computer.
 - Web page, and file, folder or link: opened with your browser or the program your system uses.
 
 Your organisation can turn some of these off. Then connecting says it isn't allowed.
 
-@index: protocols; SSH; Telnet; serial port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; remote desktop
+@index: protocols; SSH; Telnet; serial port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; Google Cloud Storage; GCS; remote desktop
 
 ## Remote desktops {#hosts-desktops}
 
@@ -155,7 +156,7 @@ Shellglow can sign you in to a host in several ways. It tries what the host is s
 - **Password**: type it in the host editor to keep it in the encrypted vault (the field then says **Kept in the vault**). Leave it empty, and it says **Ask each time**. The password field appears only once you have [a vault](#vault).
 - **Key**: an SSH key, chosen under **Key** (see [Keys on a host](#hosts-keys)).
 - **SSH agent**: turn on **Use the SSH agent** to use the keys your system's SSH agent holds. **Forward the agent** lets the server use those keys while you are connected; only turn it on for servers you trust.
-- Certificates: a key can carry an OpenSSH certificate, for example one brought in when importing from an SSH config file. Certificates held by the SSH agent are tried too.
+- Shellglow reads the first **CertificateFile** at connection time. It must match a private key. Certificates from the SSH agent also work.
 - **Sign-in**: a saved user name and password you can share between many hosts, made on the **Keys** page under **Keys and sign-ins**.
 
 #### When Shellglow asks
@@ -271,7 +272,7 @@ So that a host doesn't flicker between the two, a host is called offline only af
 
 Hosts that answer are checked every two minutes. Offline hosts are checked less and less often, up to every ten minutes. Only a few checks run at once, and nothing is checked while Shellglow is locked.
 
-Some hosts are never checked over the network: serial ports, this computer's shells and WSL, files and web pages, S3, WebDAV and Azure storage, XDMCP, and hosts reached through a jump host or a proxy. This computer's shells and WSL systems are shown as online when their program is found (PowerShell, Command Prompt and Git Bash under **This computer** always are), and greyed out with **Not found on this computer** when it isn't.
+Some hosts are never checked over the network: serial ports, this computer's shells and WSL, files and web pages, S3, WebDAV, Azure and Google storage, XDMCP, and hosts reached through a jump host or a proxy. This computer's shells and WSL systems are shown as online when their program is found (PowerShell, Command Prompt and Git Bash under **This computer** always are), and greyed out with **Not found on this computer** when it isn't.
 
 **Hide offline**, next to the sort choice, leaves offline hosts out of the list. Shellglow remembers it. When every host is hidden, the page says so, with **Show offline hosts**.
 
@@ -298,6 +299,8 @@ If the file doesn't say which column holds the address, Shellglow asks **What is
 **Passwords are never imported.** You type them the first time you connect.
 
 **Read from this computer** also reads the files your OpenSSH config includes from your .ssh folder and the system SSH folder. If you choose a config file instead, the files it includes are named, not read. Nothing in it runs while it is read. If a host starts a program on this computer when you connect (ProxyCommand), the command is shown before you import it. Your organisation can stop such programs. Shellglow never changes your SSH files.
+
+To refresh, choose **OpenSSH** and select the same file again. Search by any alias. Open **Effective OpenSSH settings** to see where values came from. Review address, port, user and keep-alive changes, then apply them together or cancel. Removed hosts, local names, notes, sign-in choices and jump routes stay saved. Restore missing files at the path shown or select another key in the host editor. Shellglow skips missing keys and tries other allowed sign-in methods.
 
 #### Exporting
 

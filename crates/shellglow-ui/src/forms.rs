@@ -182,7 +182,10 @@ impl Ui {
         let mut kn = vec![none.clone()];
         for k in self.core.store.all::<Key>().unwrap_or_default() {
             ki.push(Some(k.id));
-            kn.push(k.label);
+            kn.push(match k.path {
+                Some(path) => format!("{} · {path}", k.label),
+                None => k.label,
+            });
         }
         a.set_key_names(strings(kn));
         let mut ji: Vec<Option<Id>> = vec![None];
@@ -283,6 +286,19 @@ impl Ui {
         }
         self.prepare_form(&h.id);
         self.show_hints(h.group.as_deref());
+        let route = h
+            .options
+            .jump
+            .as_ref()
+            .filter(|j| j.len() > 1)
+            .map(|ids| {
+                ids.iter()
+                    .filter_map(|id| self.core.host(id).map(|hop| hop.label))
+                    .collect::<Vec<_>>()
+                    .join(" → ")
+            })
+            .unwrap_or_default();
+        self.api().set_jump_route(route.into());
         let set = &self.core.settings;
         let o = &h.options;
         let (ids, names) = self.highlight_choices(o.highlight.as_deref());
@@ -348,6 +364,7 @@ impl Ui {
             Protocol::Ftp => (ext("security"), String::new()),
             Protocol::S3 => (ext("region"), ext("bucket")),
             Protocol::AzureBlob => (ext("signin"), ext("container")),
+            Protocol::Gcs => (ext("signin"), ext("bucket")),
             Protocol::Rdp => (ext(host_keys::DOMAIN), String::new()),
             _ => Default::default(),
         };
@@ -548,7 +565,11 @@ impl Ui {
             h.group = pick(&st.form_groups, f.group);
             let o = &mut h.options;
             o.identity = pick(&st.form_identities, f.identity);
-            o.key = pick(&st.form_keys, f.key);
+            let selected = pick(&st.form_keys, f.key);
+            if selected != o.key {
+                shellglow_core::import::forget_other_keys(&mut h.extra);
+            }
+            o.key = selected;
             let first = pick(&st.form_jumps, f.jump);
             // The form shows the first of several; the rest stays while that one does.
             if o.jump.as_ref().and_then(|j| j.first()) != first.as_ref() {
@@ -659,6 +680,10 @@ impl Ui {
             Protocol::AzureBlob => {
                 h.extra.insert("signin".into(), f.extra_a.as_str().into());
                 h.extra.insert("container".into(), f.extra_b.as_str().into());
+            }
+            Protocol::Gcs => {
+                h.extra.insert("signin".into(), f.extra_a.as_str().into());
+                h.extra.insert("bucket".into(), f.extra_b.as_str().into());
             }
             Protocol::Rdp | Protocol::Vnc => {
                 // Each is kept only when the host chooses for itself: left out, Settings decide.

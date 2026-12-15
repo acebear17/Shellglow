@@ -1581,6 +1581,8 @@ impl Ui {
                 self.touch_pane(id);
                 self.within(0, || self.refresh_live());
                 self.show_question();
+                // The files beside it come with the connection, and go with it.
+                self.dock_session_changed(id, s == LiveState::Ready);
             }
             // A program far away writing this computer's clipboard is always said out loud.
             Notice::Term(TermEvent::Copy(t)) => {

@@ -2,13 +2,13 @@
 
 The **Files** page is a file browser with two sides, so you can copy files between your computer and a server, or between two servers.
 
-Each side can show this computer or any of your hosts that offer files: SSH, SFTP, FTP, S3, WebDAV and Azure Blob Storage hosts. To open a host's files straight away, choose **Files on this host** in the host's menu on the **Hosts** page; the host opens on the right side.
+Each side can show this computer or any of your hosts that offer files: SSH, SFTP, FTP, S3, WebDAV, Azure Blob Storage and Google Cloud Storage hosts. To open a host's files straight away, choose **Files on this host** in the host's menu on the **Hosts** page; the host opens on the right side.
 
 You can also see a server's files beside its terminal (see [Files beside a terminal](#terminal-files)).
 
 Your organisation can turn the file browser off.
 
-@index: files; file browser; SFTP; FTP; S3; WebDAV; Azure; file manager
+@index: files; file browser; SFTP; FTP; S3; WebDAV; Azure; Google Cloud Storage; file manager
 
 ## The two sides {#files-sides}
 
@@ -47,7 +47,11 @@ Transfers appear in a list below the two sides, each with a progress bar. Severa
 
 - **Pause** and **Go on** stop and continue a transfer.
 - **Try again** restarts one that failed.
-- **Stop or clear** stops a transfer, or clears a finished one from the list.
+- **Stop** (the cross on a transfer that is still going on) stops it. It stays in the list.
+- **Remove from the list** (the cross on a finished transfer) takes away that one transfer and no other. If it failed, the half-copied file it left is deleted with it.
+- **Clear completed**, at the top of the list, takes away every transfer that finished well. Failed and stopped transfers stay, so you can still try them again.
+
+Taking a transfer off the list never deletes the files it copied.
 
 Transfers that aren't finished stay in the list when you close Shellglow. The next time you open it they are paused: click **Go on** to continue. Before adding to a half-copied file, Shellglow checks that the file and the server are still the same. If they aren't, it asks: **Start over** copies the file again from the start, **Skip** leaves it out.
 

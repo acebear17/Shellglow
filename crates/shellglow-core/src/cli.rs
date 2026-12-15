@@ -115,6 +115,16 @@ fn invalid(text: impl Into<String>) -> Error {
     Error::Invalid(words::say(&text.into()))
 }
 
+// The local provider forbids parent components. On Unix preserve the meaning of
+// symlinks before ".." by resolving the existing path, never by dropping pairs.
+fn compare_path(value: String) -> Result<PathBuf> {
+    let path = std::path::absolute(value)?;
+    if path.components().any(|c| c == std::path::Component::ParentDir) {
+        return path.canonicalize().map_err(|e| Error::Invalid(format!("{} · {e}", path.display())));
+    }
+    Ok(path)
+}
+
 impl Cli {
     /// Read the arguments that follow the program's name.
     pub fn parse<S: Into<String>>(args: impl IntoIterator<Item = S>) -> Result<Self> {
@@ -187,12 +197,14 @@ impl Cli {
                 "--open-folder" => Action::OpenFolder(value("a folder")?.into()),
                 "--edit" => Action::Edit(value("a file")?.into()),
                 "--view" => Action::View(value("a picture")?.into()),
-                "--compare-files" => {
-                    Action::CompareFiles(value("two files")?.into(), value("two files")?.into())
-                }
-                "--compare-folders" => {
-                    Action::CompareFolders(value("two folders")?.into(), value("two folders")?.into())
-                }
+                "--compare-files" => Action::CompareFiles(
+                    compare_path(value("two files")?)?,
+                    compare_path(value("two files")?)?,
+                ),
+                "--compare-folders" => Action::CompareFolders(
+                    compare_path(value("two folders")?)?,
+                    compare_path(value("two folders")?)?,
+                ),
                 "--import" => Action::Import(value("a file")?.into()),
                 "--export" => Action::Export(value("a file")?.into()),
                 "--help" => Action::Help,
@@ -742,7 +754,8 @@ pub fn share_link(host: &Host) -> Option<String> {
         | Protocol::File
         | Protocol::S3
         | Protocol::WebDav
-        | Protocol::AzureBlob => {
+        | Protocol::AzureBlob
+        | Protocol::Gcs => {
             return None;
         }
         other => other.id(),

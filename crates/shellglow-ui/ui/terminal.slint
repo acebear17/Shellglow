@@ -399,12 +399,21 @@ export component TerminalPage inherits Rectangle {
             if Api.dock-ready : Side { data <=> Api.dock; which: 2; vertical-stretch: 1; }
             if !Api.dock-ready : Rectangle {
                 vertical-stretch: 1;
+                // Never a list of files from before: only what there is to do now.
                 Empty {
                     width: 100%;
                     height: 100%;
                     icon: Icons.files;
-                    title: @tr("No files to show");
-                    note: Api.sftp-off ? Words.off("sftp") : @tr("Connect over SSH and the server's files appear here.");
+                    title: Api.dock-empty == "waiting" ? @tr("Connecting…")
+                        : Api.dock-empty == "retry" || Api.dock-empty == "ended" ? @tr("Not connected")
+                        : @tr("No files to show");
+                    note: Api.dock-empty == "off" ? Words.off("sftp")
+                        : Api.dock-empty == "waiting" ? @tr("The server's files appear here once the terminal is connected.")
+                        : Api.dock-empty == "retry" || Api.dock-empty == "ended" ? @tr("The terminal's connection ended, and its files with it.")
+                        : @tr("Connect over SSH and the server's files appear here.");
+                    if Api.dock-empty == "retry" : Button { text: @tr("Connect again"); primary: true; clicked => { Api.reconnect(Api.dock-for); } }
+                    if Api.dock-empty == "none" : Button { text: @tr("Choose a host"); clicked => { Api.go("hosts"); } }
+                    if Api.dock-empty == "none" : Button { text: @tr("This computer's files"); quiet: true; clicked => { Api.go("files"); } }
                 }
             }
             if Api.jobs.length > 0 : Rectangle {

@@ -635,6 +635,7 @@ mod tests {
             Protocol::S3,
             Protocol::WebDav,
             Protocol::AzureBlob,
+            Protocol::Gcs,
             Protocol::Xdmcp,
         ] {
             // Not even with a port of its own.

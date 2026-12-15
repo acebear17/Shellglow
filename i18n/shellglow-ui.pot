@@ -197,11 +197,6 @@ msgctxt "Words"
 msgid "Use at least {} characters."
 msgstr ""
 
-#: ui\api.slint:780
-msgctxt "Words"
-msgid "Sessions are still running: select Quit Shellglow again to end them."
-msgstr ""
-
 #: ui\api.slint:781
 msgctxt "Words"
 msgid ""
@@ -716,11 +711,6 @@ msgstr ""
 #: ui\api.slint:873
 msgctxt "Words"
 msgid "Close Shellglow?"
-msgstr ""
-
-#: ui\api.slint:874
-msgctxt "Words"
-msgid "Sessions that are still running will end."
 msgstr ""
 
 #: ui\api.slint:875
@@ -4322,11 +4312,6 @@ msgctxt "JobList"
 msgid "Try again"
 msgstr ""
 
-#: ui\files.slint:221
-msgctxt "JobList"
-msgid "Stop or clear"
-msgstr ""
-
 #: ui\files.slint:229
 msgctxt "JobList"
 msgid "Replace"
@@ -5171,6 +5156,26 @@ msgstr ""
 #: ui\hosts.slint:473
 msgctxt "HostSheet"
 msgid "Server (empty for Azure)"
+msgstr ""
+
+#: ui\hosts.slint:475
+msgctxt "HostSheet"
+msgid "Server (empty for Google)"
+msgstr ""
+
+#: ui\hosts.slint:503
+msgctxt "HostSheet"
+msgid "HMAC keys"
+msgstr ""
+
+#: ui\hosts.slint:503
+msgctxt "HostSheet"
+msgid "Service account key"
+msgstr ""
+
+#: ui\hosts.slint:506
+msgctxt "HostSheet"
+msgid "Service account key (all of the JSON file)"
 msgstr ""
 
 #: ui\hosts.slint:500
@@ -12507,3 +12512,227 @@ msgstr ""
 msgctxt "ServersPage"
 msgid "Copy fingerprint"
 msgstr ""
+
+#: ui/plain-words.slint:291
+msgctxt "PlainWords"
+msgid "Shellglow can't sign in to Google with {} yet"
+msgstr ""
+
+#: ui/plain-words.slint:292
+msgctxt "PlainWords"
+msgid "that isn't a service account key: paste all of the JSON file Google gave"
+msgstr ""
+
+#: ui/plain-words.slint:293
+msgctxt "PlainWords"
+msgid "the service account's key can't sign"
+msgstr ""
+
+#: ui/plain-words.slint:294
+msgctxt "PlainWords"
+msgid "{} isn't encrypted, so a token can't be asked for there"
+msgstr ""
+
+#: ui/plain-words.slint:295
+msgctxt "PlainWords"
+msgid "Google refused the service account key: {}"
+msgstr ""
+
+#: ui/plain-words.slint:296
+msgctxt "PlainWords"
+msgid "Google refused the service account key ({})"
+msgstr ""
+
+#: ui/plain-words.slint:297
+msgctxt "PlainWords"
+msgid "Google gave no access token"
+msgstr ""
+
+#: ui\plain-words.slint:298
+msgctxt "PlainWords"
+msgid "File not found. Check the path or choose another key."
+msgstr ""
+
+#: ui\plain-words.slint:299
+msgctxt "PlainWords"
+msgid "Cannot read this file. Check its permissions and contents."
+msgstr ""
+
+#: ui\plain-words.slint:300
+msgctxt "PlainWords"
+msgid "Choose a valid OpenSSH user certificate."
+msgstr ""
+
+#: ui\plain-words.slint:301
+msgctxt "PlainWords"
+msgid "The certificate does not match the key."
+msgstr ""
+
+#: ui\plain-words.slint:302
+msgctxt "PlainWords"
+msgid "Only the first CertificateFile is used."
+msgstr ""
+
+#: ui\plain-words.slint:303
+msgctxt "PlainWords"
+msgid "Choose a local file without tokens."
+msgstr ""
+
+#: ui\plain-words.slint:304
+msgctxt "PlainWords"
+msgid ""
+"Review each change. Applying replaces the listed saved values and keeps your "
+"sign-in settings. Cancel to keep all saved values."
+msgstr ""
+
+#: ui\plain-words.slint:305
+msgctxt "PlainWords"
+msgid "Saved hosts or policy changed. Read the file again."
+msgstr ""
+
+#: ui\plain-words.slint:306
+msgctxt "PlainWords"
+msgid "No longer in the file. The saved host stays."
+msgstr ""
+
+#: ui\plain-words.slint:307
+msgctxt "PlainWords"
+msgid "A local host already has this name. It stays unchanged."
+msgstr ""
+
+#: ui\api.slint:1081
+msgctxt "Words"
+msgid "Apply changes"
+msgstr ""
+
+#: ui\app.slint:1110
+msgctxt "App"
+msgid "Show changes"
+msgstr ""
+
+#: ui\app.slint:1110
+msgctxt "App"
+msgid "Effective OpenSSH settings"
+msgstr ""
+
+#: ui\api.slint:1080
+msgctxt "Words"
+msgid "The SSH configuration changed. Read it again to review the changes."
+msgstr ""
+
+#: ui\app.slint:1107
+msgctxt "App"
+msgid "To refresh saved hosts, choose the same file again."
+msgstr ""
+
+#: ui\plain-words.slint:308
+msgctxt "PlainWords"
+msgid ""
+"The key or certificate differs. The saved choice stays. Edit the host to "
+"change it."
+msgstr ""
+
+#. Over: takes this row off the list, and only it. Still going on: stops it.
+msgctxt "JobList"
+msgid "Remove from the list"
+msgstr ""
+
+msgctxt "JobList"
+msgid "Stop"
+msgstr ""
+
+msgctxt "JobList"
+msgid "Clear completed"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "Connecting…"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "Not connected"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "The server's files appear here once the terminal is connected."
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "The terminal's connection ended, and its files with it."
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "Connect again"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "Choose a host"
+msgstr ""
+
+msgctxt "TerminalPage"
+msgid "This computer's files"
+msgstr ""
+
+msgctxt "Words"
+msgid "Something is still running: select Quit Shellglow again to end it."
+msgstr ""
+
+msgctxt "Words"
+msgid "Closing Shellglow now ends:"
+msgstr ""
+
+msgctxt "Words"
+msgid "{n} connected terminal"
+msgid_plural "{n} connected terminals"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "{n} connected remote desktop"
+msgid_plural "{n} connected remote desktops"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "{n} document with unsaved changes"
+msgid_plural "{n} documents with unsaved changes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "{n} transfer in progress or waiting"
+msgid_plural "{n} transfers in progress or waiting"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "{n} edited file not sent back to its server yet"
+msgid_plural "{n} edited files not sent back to their servers yet"
+msgstr[0] ""
+msgstr[1] ""
+
+msgctxt "Words"
+msgid "Transfers can go on from where they stopped the next time Shellglow starts."
+msgstr ""
+
+msgctxt "Words"
+msgid "Edited files that weren't sent back stay on this computer."
+msgstr ""
+
+msgctxt "Words"
+msgid "Close when transfers finish"
+msgstr ""
+
+msgctxt "Words"
+msgid "Shellglow closes when the transfers finish."
+msgstr ""
+
+msgctxt "Words"
+msgid "Keep open"
+msgstr ""
+
+msgctxt "Words"
+msgid "{n} host still running a snippet"
+msgid_plural "{n} hosts still running a snippet"
+msgstr[0] ""
+msgstr[1] ""

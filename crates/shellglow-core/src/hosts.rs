@@ -256,8 +256,17 @@ fn says(h: &Host, words: &[String]) -> bool {
     }
     let user = h.options.username.as_deref().unwrap_or("");
     let tags = h.tags.join(" ");
-    let text =
-        format!("{} {} {user} {tags} {} {}", h.label, h.address, h.notes, h.protocol.id()).to_lowercase();
+    let alias = |key: &str| h.extra.get(key).map_or("", String::as_str);
+    let text = format!(
+        "{} {} {user} {tags} {} {} {} {}",
+        h.label,
+        h.address,
+        h.notes,
+        h.protocol.id(),
+        alias(crate::import::ALIASES),
+        alias(crate::openssh::source::FROM_NAME)
+    )
+    .to_lowercase();
     words.iter().all(|w| text.contains(w))
 }
 
@@ -294,12 +303,13 @@ pub fn validate(h: &Host) -> Vec<(&'static str, &'static str)> {
     use crate::model::Protocol as P;
     let mut out = Vec::new();
     let needs_address =
-        !matches!(h.protocol, P::Serial | P::Shell | P::Wsl | P::S3 | P::AzureBlob | P::Xdmcp);
+        !matches!(h.protocol, P::Serial | P::Shell | P::Wsl | P::S3 | P::AzureBlob | P::Gcs | P::Xdmcp);
     let a = h.address.trim();
     if needs_address && a.is_empty() {
         out.push(("address", "needed"));
     }
-    let free = matches!(h.protocol, P::File | P::Shell | P::Browser | P::S3 | P::WebDav | P::AzureBlob);
+    let free =
+        matches!(h.protocol, P::File | P::Shell | P::Browser | P::S3 | P::WebDav | P::AzureBlob | P::Gcs);
     let plain = if free {
         !a.starts_with('-') && !a.chars().any(char::is_control)
     } else {

@@ -149,10 +149,6 @@ msgid "Use at least {} characters."
 msgstr "Verwenden Sie mindestens {} Zeichen."
 
 msgctxt "Words"
-msgid "Sessions are still running: select Quit Shellglow again to end them."
-msgstr "Es laufen noch Sitzungen: Wählen Sie erneut Shellglow beenden, um sie zu beenden."
-
-msgctxt "Words"
 msgid "Your account's keyring is locked or not running (GNOME Keyring, KWallet or KeePassXC). Unlock it, then try again."
 msgstr "Der Schlüsselbund Ihres Kontos ist gesperrt oder läuft nicht (GNOME Keyring, KWallet oder KeePassXC). Entsperren Sie ihn und versuchen Sie es erneut."
 
@@ -495,10 +491,6 @@ msgstr "Diese Datei öffnen?"
 msgctxt "Words"
 msgid "Close Shellglow?"
 msgstr "Shellglow schließen?"
-
-msgctxt "Words"
-msgid "Sessions that are still running will end."
-msgstr "Noch laufende Sitzungen werden beendet."
 
 msgctxt "Words"
 msgid "An installer needs Shellglow closed. Sessions, transfers and servers that are still running will end, and what you haven't saved is lost."
@@ -3527,6 +3519,22 @@ msgstr "Ordneradresse"
 msgctxt "HostSheet"
 msgid "Server (empty for Azure)"
 msgstr "Server (leer für Azure)"
+
+msgctxt "HostSheet"
+msgid "Server (empty for Google)"
+msgstr "Server (leer für Google)"
+
+msgctxt "HostSheet"
+msgid "HMAC keys"
+msgstr "HMAC-Schlüssel"
+
+msgctxt "HostSheet"
+msgid "Service account key"
+msgstr "Dienstkontoschlüssel"
+
+msgctxt "HostSheet"
+msgid "Service account key (all of the JSON file)"
+msgstr "Dienstkontoschlüssel (die ganze JSON-Datei)"
 
 msgctxt "HostSheet"
 msgid "Sign in with"
@@ -7964,10 +7972,6 @@ msgid "Try again"
 msgstr "Erneut versuchen"
 
 msgctxt "JobList"
-msgid "Stop or clear"
-msgstr "Stoppen oder leeren"
-
-msgctxt "JobList"
 msgid "Replace"
 msgstr "Ersetzen"
 
@@ -9738,3 +9742,199 @@ msgstr "Fingerabdruck des Hostschlüssels"
 msgctxt "ServersPage"
 msgid "Copy fingerprint"
 msgstr "Fingerabdruck kopieren"
+
+msgctxt "PlainWords"
+msgid "Shellglow can't sign in to Google with {} yet"
+msgstr "Shellglow kann sich noch nicht mit {} bei Google anmelden"
+
+msgctxt "PlainWords"
+msgid "that isn't a service account key: paste all of the JSON file Google gave"
+msgstr "das ist kein Dienstkontoschlüssel: fügen Sie die ganze JSON-Datei ein, die Google gegeben hat"
+
+msgctxt "PlainWords"
+msgid "the service account's key can't sign"
+msgstr "der Schlüssel des Dienstkontos kann nicht signieren"
+
+msgctxt "PlainWords"
+msgid "{} isn't encrypted, so a token can't be asked for there"
+msgstr "{} ist nicht verschlüsselt, daher kann dort kein Token angefordert werden"
+
+msgctxt "PlainWords"
+msgid "Google refused the service account key: {}"
+msgstr "Google hat den Dienstkontoschlüssel abgelehnt: {}"
+
+msgctxt "PlainWords"
+msgid "Google refused the service account key ({})"
+msgstr "Google hat den Dienstkontoschlüssel abgelehnt ({})"
+
+msgctxt "PlainWords"
+msgid "Google gave no access token"
+msgstr "Google hat kein Zugriffstoken gegeben"
+
+msgctxt "PlainWords"
+msgid "File not found. Check the path or choose another key."
+msgstr "Datei nicht gefunden. Prüfen Sie den Pfad oder wählen Sie einen anderen Schlüssel."
+
+msgctxt "PlainWords"
+msgid "Cannot read this file. Check its permissions and contents."
+msgstr "Datei nicht lesbar. Prüfen Sie die Berechtigungen und den Inhalt."
+
+msgctxt "PlainWords"
+msgid "Choose a valid OpenSSH user certificate."
+msgstr "Wählen Sie ein gültiges OpenSSH-Benutzerzertifikat."
+
+msgctxt "PlainWords"
+msgid "The certificate does not match the key."
+msgstr "Das Zertifikat passt nicht zum Schlüssel."
+
+msgctxt "PlainWords"
+msgid "Only the first CertificateFile is used."
+msgstr "Nur die erste CertificateFile wird verwendet."
+
+msgctxt "PlainWords"
+msgid "Choose a local file without tokens."
+msgstr "Wählen Sie eine lokale Datei ohne Platzhalter."
+
+msgctxt "PlainWords"
+msgid "Review each change. Applying replaces the listed saved values and keeps your sign-in settings. Cancel to keep all saved values."
+msgstr "Prüfen Sie jede Änderung. Beim Anwenden werden die aufgeführten Werte ersetzt. Die Anmeldedaten bleiben erhalten. Abbrechen behält alle gespeicherten Werte bei."
+
+msgctxt "PlainWords"
+msgid "Saved hosts or policy changed. Read the file again."
+msgstr "Gespeicherte Hosts oder Richtlinien haben sich geändert. Lesen Sie die Datei erneut ein."
+
+msgctxt "PlainWords"
+msgid "No longer in the file. The saved host stays."
+msgstr "Nicht mehr in der Datei. Der gespeicherte Host bleibt erhalten."
+
+msgctxt "PlainWords"
+msgid "A local host already has this name. It stays unchanged."
+msgstr "Ein lokaler Host hat bereits diesen Namen. Er bleibt unverändert."
+
+msgctxt "Words"
+msgid "Apply changes"
+msgstr "Änderungen übernehmen"
+
+msgctxt "App"
+msgid "Show changes"
+msgstr "Änderungen anzeigen"
+
+msgctxt "App"
+msgid "Effective OpenSSH settings"
+msgstr "Wirksame OpenSSH-Einstellungen"
+
+msgctxt "Words"
+msgid "The SSH configuration changed. Read it again to review the changes."
+msgstr "Die SSH-Konfiguration wurde geändert. Lesen Sie sie erneut ein, um die Änderungen zu prüfen."
+
+msgctxt "App"
+msgid "To refresh saved hosts, choose the same file again."
+msgstr "Zum Aktualisieren gespeicherter Hosts wählen Sie dieselbe Datei erneut."
+
+msgctxt "PlainWords"
+msgid "The key or certificate differs. The saved choice stays. Edit the host to change it."
+msgstr "Schlüssel oder Zertifikat weicht ab. Die gespeicherte Auswahl bleibt erhalten. Ändern Sie sie im Hosteditor."
+
+msgctxt "JobList"
+msgid "Remove from the list"
+msgstr "Aus der Liste entfernen"
+
+msgctxt "JobList"
+msgid "Stop"
+msgstr "Stoppen"
+
+msgctxt "JobList"
+msgid "Clear completed"
+msgstr "Abgeschlossene entfernen"
+
+msgctxt "TerminalPage"
+msgid "Connecting…"
+msgstr "Verbinde…"
+
+msgctxt "TerminalPage"
+msgid "Not connected"
+msgstr "Nicht verbunden"
+
+msgctxt "TerminalPage"
+msgid "The server's files appear here once the terminal is connected."
+msgstr "Die Dateien des Servers erscheinen hier, sobald das Terminal verbunden ist."
+
+msgctxt "TerminalPage"
+msgid "The terminal's connection ended, and its files with it."
+msgstr "Die Verbindung des Terminals ist beendet, und mit ihr seine Dateien."
+
+msgctxt "TerminalPage"
+msgid "Connect again"
+msgstr "Erneut verbinden"
+
+msgctxt "TerminalPage"
+msgid "Choose a host"
+msgstr "Host auswählen"
+
+msgctxt "TerminalPage"
+msgid "This computer's files"
+msgstr "Dateien dieses Computers"
+
+msgctxt "Words"
+msgid "Something is still running: select Quit Shellglow again to end it."
+msgstr "Es läuft noch etwas: Wählen Sie erneut Shellglow beenden, um es zu beenden."
+
+msgctxt "Words"
+msgid "Closing Shellglow now ends:"
+msgstr "Wenn Sie Shellglow jetzt schließen, endet:"
+
+msgctxt "Words"
+msgid "{n} connected terminal"
+msgid_plural "{n} connected terminals"
+msgstr[0] "{n} verbundenes Terminal"
+msgstr[1] "{n} verbundene Terminals"
+
+msgctxt "Words"
+msgid "{n} connected remote desktop"
+msgid_plural "{n} connected remote desktops"
+msgstr[0] "{n} verbundener Remote-Desktop"
+msgstr[1] "{n} verbundene Remote-Desktops"
+
+msgctxt "Words"
+msgid "{n} document with unsaved changes"
+msgid_plural "{n} documents with unsaved changes"
+msgstr[0] "{n} Dokument mit ungespeicherten Änderungen"
+msgstr[1] "{n} Dokumente mit ungespeicherten Änderungen"
+
+msgctxt "Words"
+msgid "{n} transfer in progress or waiting"
+msgid_plural "{n} transfers in progress or waiting"
+msgstr[0] "{n} Übertragung, die läuft oder wartet"
+msgstr[1] "{n} Übertragungen, die laufen oder warten"
+
+msgctxt "Words"
+msgid "{n} edited file not sent back to its server yet"
+msgid_plural "{n} edited files not sent back to their servers yet"
+msgstr[0] "{n} bearbeitete Datei, die noch nicht an ihren Server zurückgesendet wurde"
+msgstr[1] "{n} bearbeitete Dateien, die noch nicht an ihre Server zurückgesendet wurden"
+
+msgctxt "Words"
+msgid "Transfers can go on from where they stopped the next time Shellglow starts."
+msgstr "Übertragungen können beim nächsten Start von Shellglow dort weitermachen, wo sie aufgehört haben."
+
+msgctxt "Words"
+msgid "Edited files that weren't sent back stay on this computer."
+msgstr "Bearbeitete Dateien, die nicht zurückgesendet wurden, bleiben auf diesem Computer."
+
+msgctxt "Words"
+msgid "Close when transfers finish"
+msgstr "Schließen, wenn die Übertragungen fertig sind"
+
+msgctxt "Words"
+msgid "Shellglow closes when the transfers finish."
+msgstr "Shellglow wird geschlossen, wenn die Übertragungen fertig sind."
+
+msgctxt "Words"
+msgid "Keep open"
+msgstr "Geöffnet lassen"
+
+msgctxt "Words"
+msgid "{n} host still running a snippet"
+msgid_plural "{n} hosts still running a snippet"
+msgstr[0] "{n} Host, auf dem noch ein Snippet läuft"
+msgstr[1] "{n} Hosts, auf denen noch ein Snippet läuft"

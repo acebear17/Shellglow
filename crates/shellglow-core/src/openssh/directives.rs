@@ -137,7 +137,7 @@ pub const CATALOGUE: &[Directive] = &[
     d("CanonicalizeMaxDots", System, "See CanonicalizeHostname."),
     d("CanonicalizePermittedCNAMEs", System, "See CanonicalizeHostname."),
     d("CASignatureAlgorithms", Governed, "Shellglow's algorithm settings apply.").policy("ssh.host_key_algorithms"),
-    d("CertificateFile", Partial, "The first certificate is paired with the first key; the others are kept.").many().tokens(Tokens::Full).path(),
+    d("CertificateFile", Partial, "The first user certificate is read at connection time and offered only with a matching key. Other certificates are kept.").many().tokens(Tokens::Full).path(),
     d("ChannelTimeout", Preserved, "Not applied by the native engine."),
     d("CheckHostIP", Preserved, "The native engine checks the host key against the name only."),
     d("Ciphers", Governed, "Shellglow's cipher list (and policy) applies; the host's list is compared with it.").policy("ssh.ciphers"),
@@ -171,7 +171,7 @@ pub const CATALOGUE: &[Directive] = &[
     d("Hostname", Native, "Applied.").tokens(Tokens::Host),
     d("IdentitiesOnly", Partial, "yes with an IdentityFile stops agent keys being tried for the host."),
     d("IdentityAgent", Partial, "none turns the agent off and SSH_AUTH_SOCK means the system agent; another socket is kept, not used.").policy("ssh.agent").tokens(Tokens::Full).path(),
-    d("IdentityFile", Partial, "The first file is used to sign in; the others are kept and written back.").many().tokens(Tokens::Full).path(),
+    d("IdentityFile", Partial, "Tries local keys in order, skipping missing files. Additional paths must be literal or start with ~/.").many().tokens(Tokens::Full).path(),
     d("IgnoreUnknown", Native, "Unknown directives it names are not reported as errors."),
     d("Include", Native, "Followed inside approved folders, with limits (docs/adr/0045)."),
     d("IPQoS", Preserved, "Not applied by the native engine."),
@@ -325,7 +325,7 @@ pub fn refused(d: &Directive, args: &[String]) -> Option<String> {
         {
             return wrong("a number");
         }
-        "ConnectTimeout" | "ServerAliveInterval" if first != "none" && !is_time(first) => {
+        "ConnectTimeout" | "ServerAliveInterval" if first != "none" && seconds(first).is_none() => {
             return wrong("a time");
         }
         "AddressFamily" if !["any", "inet", "inet6"].contains(&first) => {
@@ -341,16 +341,25 @@ pub fn refused(d: &Directive, args: &[String]) -> Option<String> {
 }
 
 /// A time as OpenSSH writes it: numbers, each with an optional unit (`90`, `1m30s`).
-fn is_time(text: &str) -> bool {
-    let mut digits = false;
-    for c in text.chars() {
-        match c {
-            '0'..='9' => digits = true,
-            's' | 'S' | 'm' | 'M' | 'h' | 'H' | 'd' | 'D' | 'w' | 'W' if digits => digits = false,
-            _ => return false,
+pub(crate) fn seconds(text: &str) -> Option<u32> {
+    let mut total = 0u32;
+    let mut number = None;
+    for ch in text.chars() {
+        if let Some(n) = ch.to_digit(10) {
+            number = Some(number.unwrap_or(0u32).checked_mul(10)?.checked_add(n)?);
+            continue;
         }
+        let unit = match ch.to_ascii_lowercase() {
+            's' => 1,
+            'm' => 60,
+            'h' => 3600,
+            'd' => 86400,
+            'w' => 604800,
+            _ => return None,
+        };
+        total = total.checked_add(number.take()?.checked_mul(unit)?)?;
     }
-    !text.is_empty()
+    if text.is_empty() { None } else { total.checked_add(number.unwrap_or_default()) }
 }
 
 /// The key a value is filed under: the lower-case name of the directive it means, or the keyword itself for

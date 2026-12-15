@@ -188,7 +188,7 @@ No painel de ficheiros pode:
 - escolher ficheiros e clicar em **Transferir** para os copiar para a sua pasta de Transferências;
 - largar ficheiros do seu computador no painel (**Largue para copiar para aqui**) para os copiar para a pasta mostrada.
 
-As transferências aparecem no fundo do painel. Se o separador não for uma ligação SSH, o painel diz **Sem ficheiros para mostrar**.
+As transferências aparecem no fundo do painel. Quando não há ficheiros para mostrar, o painel diz porquê: **Sem ficheiros para mostrar** quando o separador não é uma ligação SSH, com **Escolher um servidor** e **Ficheiros deste computador**; **A ligar…** enquanto o terminal se liga; e **Sem ligação** quando a ligação terminou, com **Ligar de novo** para um servidor guardado. Os ficheiros aparecem sozinhos assim que o terminal está ligado, também depois de voltar a ligar, e o painel nunca mostra ficheiros de uma ligação que terminou.
 
 @index: painel de ficheiros; ficheiros ao lado do terminal; Seguir a pasta do terminal; transferir; enviar; arrastar e largar
 

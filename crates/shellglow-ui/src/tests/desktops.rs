@@ -634,3 +634,18 @@ fn the_window_copies_what_changed_not_the_whole_screen() {
         assert!(to.iter().all(|b| *b == 0));
     }
 }
+
+#[test]
+fn closing_shellglow_names_a_connected_desktop_unless_its_question_is_off() {
+    let w = world();
+    let _id = connected(&w, true);
+    assert_eq!(w.ui.activity(), crate::quit::Activity { desktops: 1, ..Default::default() });
+    assert!(!w.ui.may_quit());
+    let a = w.ui.api();
+    assert_eq!(a.get_prompt_title(), "Close Shellglow?");
+    assert!(a.get_prompt_note().contains("1 connected remote desktop"), "{}", a.get_prompt_note());
+    w.ui.prompt_done(false);
+    // The person's own choice for desktops holds for closing Shellglow as well.
+    w.ui.core.settings.set("desktop.confirm_close", shellglow_policy::Value::Bool(false)).unwrap();
+    assert!(w.ui.closing_loses_nothing());
+}

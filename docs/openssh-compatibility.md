@@ -49,7 +49,7 @@ A directive missing from the table is reported as unknown and kept.
 | `CanonicalizeMaxDots` | system client only |  |  | See CanonicalizeHostname. |
 | `CanonicalizePermittedCNAMEs` | system client only |  |  | See CanonicalizeHostname. |
 | `CASignatureAlgorithms` | Shellglow setting |  | `ssh.host_key_algorithms` | Shellglow's algorithm settings apply. |
-| `CertificateFile` | partial |  |  | The first certificate is paired with the first key; the others are kept. |
+| `CertificateFile` | partial |  |  | The first user certificate is read at connection time and offered only with a matching key. Other certificates are kept. |
 | `ChannelTimeout` | preserved |  |  | Not applied by the native engine. |
 | `CheckHostIP` | preserved |  |  | The native engine checks the host key against the name only. |
 | `Ciphers` | Shellglow setting |  | `ssh.ciphers` | Shellglow's cipher list (and policy) applies; the host's list is compared with it. |
@@ -83,7 +83,7 @@ A directive missing from the table is reported as unknown and kept.
 | `Hostname` | native |  |  | Applied. |
 | `IdentitiesOnly` | partial |  |  | yes with an IdentityFile stops agent keys being tried for the host. |
 | `IdentityAgent` | partial |  | `ssh.agent` | none turns the agent off and SSH_AUTH_SOCK means the system agent; another socket is kept, not used. |
-| `IdentityFile` | partial |  |  | The first file is used to sign in; the others are kept and written back. |
+| `IdentityFile` | partial |  |  | Tries local keys in order, skipping missing files. Additional paths must be literal or start with ~/. |
 | `IgnoreUnknown` | native |  |  | Unknown directives it names are not reported as errors. |
 | `Include` | native |  |  | Followed inside approved folders, with limits (docs/adr/0045). |
 | `IPQoS` | preserved |  |  | Not applied by the native engine. |
@@ -149,6 +149,12 @@ A directive missing from the table is reported as unknown and kept.
 | `UseRoaming` | deprecated |  |  | Removed from OpenSSH. |
 <!-- matrix:end -->
 
+## Refresh and inspection
+
+In Import, choose OpenSSH and select the same file again. The preview matches the source path and original case-sensitive Host name, even after a local rename. Choose Effective OpenSSH settings to inspect the file, line, resolved connection values, jump chain and restrictions. Commands and environment values are omitted from this view. The preview still names proxy commands before approval.
+
+Review the old and new endpoints and keep-alive intervals. Apply changes accepts the listed replacements together. Cancel preserves every saved value. Removed hosts stay saved. Existing credentials, forwarding, proxy and jump choices, notes, groups, labels and trust records are retained. Edit these separately when needed. A renamed declaration is a new name. Imports made without source information cannot be matched reliably.
+
 ## Export
 
 The app exports hosts in Shellglow's own format and has no export to an OpenSSH config. Code built on the engine can write one with `import::export_ssh_config_with_notes`, which returns text and never touches your files. It keeps unknown directives, every identity file, forwards, aliases, order and the comments above a host. Directives that run a program and were kept inactive are written as comments. It lists what it had to leave out, rename or simplify.
@@ -160,14 +166,14 @@ Sharing hosts without passwords and keys also leaves out the extra key files, in
 | Policy key | Effect |
 |---|---|
 | `ssh_config.local_commands` | `off` stops every proxy command, those of saved hosts included |
-| `ssh_config.local_source` | Whether Shellglow may list the hosts in `~/.ssh/config` directly. Off unless set; no page uses it yet |
+| `ssh_config.local_source` | Whether Shellglow may list the hosts in `~/.ssh/config` directly. Off by default. Manual and watch enable inspection of this source in the import preview |
 | `ssh.system_client` | Whether a host may connect through the system's `ssh`. Off unless set; no session uses it yet |
 
 A configuration can't loosen a policy. See [the policy reference](policy-reference.md).
 
 ## Known limitations
 
-- Only the first `IdentityFile` and the first `CertificateFile` are used to sign in.
+- Only the first CertificateFile is used. It must name an OpenSSH user certificate for a configured identity. Stored certificate text also works. A missing certificate or mismatched key never causes that key to be offered without its certificate.
 - Unix-socket forwards are kept, not used.
 - `%` tokens and `${NAME}` in a key's path are filled in when reading from this computer. A chosen file keeps a `~` path as written, so a token in it is not understood when connecting.
 - Host names are not canonicalised through DNS. A final pass is still made, with the name as written.
@@ -175,4 +181,4 @@ A configuration can't loosen a policy. See [the policy reference](policy-referen
 - `%T` and the tokens only `KnownHostsCommand` has are not expanded.
 - Shellglow keeps its own list of server keys. `UserKnownHostsFile` is resolved but not read while connecting.
 - A confirmed `ProxyCommand` is confirmed once, when its host is imported, not at every connection.
-- Reading `~/.ssh/config` as a live host list and connecting through the system's `ssh` exist in the engine, with no page or session using them yet.
+- The optional system SSH client is not connected to sessions.

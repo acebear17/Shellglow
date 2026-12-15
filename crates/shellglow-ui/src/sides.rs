@@ -34,7 +34,7 @@ impl Ui {
     /// Whether a host is one whose files can be opened, when nothing is turned off.
     pub fn keeps_files(h: &Host) -> bool {
         use Protocol as P;
-        matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3 | P::WebDav | P::AzureBlob)
+        matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3 | P::WebDav | P::AzureBlob | P::Gcs)
     }
     pub fn refresh_places(self: &Rc<Self>) {
         let mut ids: Vec<Option<Id>> = vec![None];
@@ -288,6 +288,11 @@ impl Ui {
         if let Some(p) = self.state.borrow_mut().compare.get_mut(n) {
             *p = id;
         }
+        if n == 0 {
+            self.api().set_compare_left(place);
+        } else {
+            self.api().set_compare_right(place);
+        }
         self.compare_put(n, "");
     }
     fn compare_put(&self, n: usize, path: &str) {
@@ -390,16 +395,39 @@ impl Ui {
                 st.sides.remove(&w);
             }
         }
-        let ready = !self.sftp_off()
-            && self.active().and_then(|id| self.core.session(&id)).is_some_and(|s| {
-                s.protocol == Protocol::Ssh && s.state() == shellglow_core::live::State::Ready
-            });
+        let ssh = self.active().and_then(|id| self.core.session(&id)).filter(|s| s.protocol == Protocol::Ssh);
+        let empty = if self.sftp_off() {
+            "off"
+        } else {
+            dock_empty(ssh.as_ref().map(|s| (s.state(), s.host.is_some())))
+        };
+        let ready = empty.is_empty();
         a.set_dock_ready(ready);
+        if a.get_dock_empty() != empty {
+            a.set_dock_empty(empty.into());
+        }
+        a.set_dock_for(ssh.map(|s| s.id.clone()).unwrap_or_default().into());
         let Some(which) = self.dock_id().filter(|_| ready) else { return };
         if self.side(which, |s| s.fs.is_none() && !s.busy && s.problem.is_empty()) == Some(true) {
             self.open_place(which, None);
         } else {
             self.show_side(which);
+        }
+    }
+    /// A terminal's connection changed. What the pane beside it showed came over the connection that was: once
+    /// that is lost it is let go of, so nothing of it is taken for the server's files now, and the pane fills again
+    /// by itself when the terminal is back. The pane follows at once when it is beside that terminal.
+    pub fn dock_session_changed(self: &Rc<Self>, id: &str, ready: bool) {
+        if !ready {
+            let which = self.state.borrow().docks.get(id).copied();
+            if let Some(which) = which {
+                self.side(which, |s| {
+                    *s = Side { session: s.session.clone(), hidden: s.hidden, ..Side::default() };
+                });
+            }
+        }
+        if self.active().as_deref() == Some(id) {
+            self.refresh_dock();
         }
     }
     pub fn set_follow(self: &Rc<Self>, on: bool) {
@@ -948,7 +976,8 @@ impl Ui {
             },
             move |ui, edit| {
                 ui.open_file(edit.local_path());
-                ui.core.runtime.spawn(edit.watch(move |e| {
+                // Counted while a save isn't on the server yet: closing Shellglow asks first.
+                ui.core.runtime.spawn(edit.counted(&ui.core.edits).watch(move |e| {
                     let name = name.clone();
                     let _ = slint::invoke_from_event_loop(move || {
                         crate::ui::with_ui(|ui| match e {
@@ -986,8 +1015,23 @@ impl Ui {
                 }
             }
         }
+        // Waiting to close until the transfers are done.
+        self.check_quit_wait();
     }
     pub fn refresh_jobs(&self) {
+        self.refresh_job_rows();
+        let done = self.jobs_done();
+        self.each_window(|a| {
+            if a.get_jobs_done() != done {
+                a.set_jobs_done(done);
+            }
+        });
+    }
+    /// What "Clear completed" would take away: the rows that finished well.
+    pub fn jobs_done(&self) -> i32 {
+        i32::try_from(self.job_rows.iter().filter(|r| r.state == 1).count()).unwrap_or(i32::MAX)
+    }
+    fn refresh_job_rows(&self) {
         match self.core.transfers.changes_since(self.jobs_rev.get()) {
             JobChanges::Full { rev, jobs } => {
                 self.jobs_rev.set(rev);
@@ -1052,6 +1096,11 @@ impl Ui {
     }
     pub fn job(&self, id: i32, what: &str) {
         let q = &self.core.transfers;
+        // The list's own button, for no row in particular: failed and stopped transfers stay.
+        if what == "clear-done" {
+            q.clear_done();
+            return self.refresh_jobs();
+        }
         let Some(id) = crate::ui::big(id) else { return };
         // The same buttons answer a file in the way and a half-copied one that can't go on, but only the question
         // that is on screen: when it was answered already, the list shows what is asked now.
@@ -1060,7 +1109,6 @@ impl Ui {
             Some(question) => q.reply(id, question, ConflictAnswer { policy, for_all }).map(|_| ()),
             None => Ok(()),
         };
-        let over = q.status(id).is_ok_and(|s| s.state.is_over());
         let r = match what {
             "pause" => q.pause(id),
             "resume" => q.resume(id),
@@ -1070,16 +1118,33 @@ impl Ui {
             "keep-both" => answer(ConflictPolicy::Rename, false),
             "skip" => answer(ConflictPolicy::Skip, false),
             "skip-all" => answer(ConflictPolicy::Skip, true),
-            _ if over => {
-                q.clear_finished();
-                Ok(())
-            }
+            // Only this row. Gone already (a second click), or tried again meanwhile: the list shows how it is now.
+            "remove" => match q.remove(id) {
+                Err(shellglow_core::Error::NotFound(_) | shellglow_core::Error::Invalid(_)) => Ok(()),
+                r => r,
+            },
+            // A row that was going on when it was pressed, and has ended since, stays to be looked at.
             _ => q.cancel(id),
         };
         if let Err(e) = r {
             self.toast_error(&e);
         }
         self.refresh_jobs();
+    }
+}
+
+/// What the pane beside the terminal says instead of files, given the SSH terminal in front (its state, and
+/// whether it is a saved host's, which can be connected again): nothing while it is connected and the files show;
+/// `none` without one, `waiting` while it connects, `retry` once its connection ended and it can be connected again,
+/// `ended` when it can't.
+pub fn dock_empty(ssh: Option<(shellglow_core::live::State, bool)>) -> &'static str {
+    use shellglow_core::live::State;
+    match ssh {
+        None => "none",
+        Some((State::Ready, _)) => "",
+        Some((State::Connecting(_) | State::Retrying(_), _)) => "waiting",
+        Some((State::Ended(_), true)) => "retry",
+        Some((State::Ended(_), false)) => "ended",
     }
 }
 

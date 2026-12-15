@@ -75,7 +75,8 @@ pub fn vet(mut i: Imported) -> Imported {
         let elsewhere = |p: &Option<String>| p.as_deref().is_some_and(is_elsewhere);
         if elsewhere(&k.path) || elsewhere(&k.certificate) {
             warnings.push(format!("{}: its file is on another computer, so it was left out.", k.label));
-            k.path = k.path.take().filter(|p| !is_elsewhere(p));
+            // Never turn a certificate identity into a plain private key.
+            k.path = None;
             k.certificate = k.certificate.take().filter(|p| !is_elsewhere(p));
         }
     }

@@ -143,14 +143,14 @@ setting stricter.
 | `ssh.monitoring` | on/off | on |  | managed, recommended | Shows processor, memory, disk and network use of the connected host. |
 | `ssh.monitoring_interval_secs` | number | 5 | 1 to 3600 | managed, recommended | How often remote monitoring figures are refreshed. Left alone, a little over once a second. Example: `5` |
 | `ssh.system_client` | on/off | off |  | managed, recommended | Lets a host that is set to use it connect through this computer's own ssh program, with Shellglow's policy passed on and no password given to it. No session uses it yet; turning it off now keeps it off. |
-| `ssh_config.local_source` | choice | `off` | off, manual, watch | managed, recommended | Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files. Example: `manual` |
+| `ssh_config.local_source` | choice | `off` | off, manual, watch | managed, recommended | Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. The OpenSSH import preview shows resolved settings. Watch warns about changes while the preview is open. Shellglow never writes to these files. Example: `manual` |
 | `ssh_config.local_commands` | choice | `ask` | off, ask | managed, recommended | ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec. Example: `off` |
 
 ## Sessions
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, rdp, vnc, browser | `ssh`, `sftp`, `local_shell`, `wsl`, `telnet`, `rlogin`, `serial`, `mosh`, `ftp`, `s3`, `webdav`, `azure_blob`, `rdp`, `vnc`, `browser` | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
+| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, gcs, rdp, vnc, browser | `ssh`, `sftp`, `local_shell`, `wsl`, `telnet`, `rlogin`, `serial`, `mosh`, `ftp`, `s3`, `webdav`, `azure_blob`, `gcs`, `rdp`, `vnc`, `browser` | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
 | `sessions.disable_local_shell` | on/off | off |  | managed | Blocks terminals that run on this computer. |
 | `sessions.disable_serial` | on/off | off |  | managed | Blocks serial port sessions. |
 | `sessions.disable_browser` | on/off | off |  | managed | Blocks browser sessions. |
@@ -159,6 +159,7 @@ setting stricter.
 | `sessions.disable_s3` | on/off | off |  | managed | Blocks sessions to S3 storage. |
 | `sessions.disable_webdav` | on/off | off |  | managed | Blocks sessions to WebDAV servers. |
 | `sessions.disable_azure_blob` | on/off | off |  | managed | Blocks sessions to Azure Blob Storage. |
+| `sessions.disable_gcs` | on/off | off |  | managed | Blocks sessions to Google Cloud Storage. |
 | `sessions.disable_mosh` | on/off | off |  | managed | Blocks Mosh sessions. |
 | `sessions.disable_vnc` | on/off | off |  | managed | Blocks VNC sessions. |
 | `sessions.disable_rdp` | on/off | off |  | managed | Blocks RDP sessions. |

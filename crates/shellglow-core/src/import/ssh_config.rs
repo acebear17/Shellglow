@@ -267,10 +267,13 @@ fn make_host(b: &mut Builder, e: &Effective, name: &str) -> Option<Host> {
         None => {}
     }
     let (keys, certificates) = (files(e, "identityfile"), files(e, "certificatefile"));
-    if keys.len() > 1 {
+    if certificates.len() > 1 {
+        b.warn(format!("{name} · {}", crate::words::say("Only the first CertificateFile is used.")));
+    }
+    for file in keys.iter().skip(1).filter(|p| p.contains(['%', '$']) || super::is_elsewhere(p)) {
         b.warn(format!(
-            "{name}: only the first of its {} keys is used to sign in; the others are kept and written back on export.",
-            keys.len()
+            "{name} · IdentityFile {file} · {}",
+            crate::words::say("Choose a local file without tokens.")
         ));
     }
     host.options.key =
@@ -289,7 +292,8 @@ fn make_host(b: &mut Builder, e: &Effective, name: &str) -> Option<Host> {
     // OpenSSH's untrusted default is not Shellglow's: only what the file says counts, either way.
     host.options.x11_untrusted = yes(e, "forwardx11trusted").map(|trusted| !trusted);
     host.options.compression = yes(e, "compression");
-    host.options.keepalive_secs = word(e, "serveraliveinterval").and_then(|s| s.parse().ok());
+    host.options.keepalive_secs = word(e, "serveraliveinterval")
+        .and_then(|s| if s == "none" { Some(0) } else { directives::seconds(s) });
     let no_agent = word(e, "identityagent").is_some_and(|a| a.eq_ignore_ascii_case("none"))
         || (yes(e, "identitiesonly") == Some(true) && !keys.is_empty());
     if no_agent {

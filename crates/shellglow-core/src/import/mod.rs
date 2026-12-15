@@ -20,6 +20,7 @@ mod xml;
 pub use common::decode_text;
 pub use csv::{Column, Mapping, Sheet, detect_columns, export_csv, import_csv, sheet_to_fill};
 pub use known_hosts::import_known_hosts;
+pub(crate) use merge::merge_mapped;
 pub use merge::{MergeReport, MergedHost, merge};
 pub use mremoteng::import_mremoteng;
 pub use mxtsessions::import_mxtsessions;
@@ -35,7 +36,7 @@ pub use vet::{is_elsewhere, vet};
 pub use wsl::import_wsl;
 
 pub(crate) use common::{
-    bracket, check_host, check_user, default_label, key_for, parse_forward, parse_hops, parse_port,
+    bracket, check_host, check_user, default_label, key_for, parse_forward, parse_hops, parse_port, pasted,
     percent_decode, set_port, split_host_port, split_user, to_proxy_command, tokens,
 };
 
@@ -46,6 +47,22 @@ use crate::{Error, Result};
 pub const HIDDEN: &str = "hidden";
 /// `Host::extra` key holding the other names an SSH config file gives the same host.
 pub const ALIASES: &str = "aliases";
+
+/// Replacing a key in the host editor also replaces the old list of alternatives.
+pub fn forget_other_keys(extra: &mut std::collections::BTreeMap<String, String>) {
+    if let Some(text) = extra.get_mut(PRESERVED) {
+        *text = text
+            .lines()
+            .filter(|l| {
+                !crate::openssh::lexer::split(l)
+                    .ok()
+                    .flatten()
+                    .is_some_and(|l| matches!(l.key.as_str(), "identityfile" | "certificatefile"))
+            })
+            .collect::<Vec<_>>()
+            .join("\n");
+    }
+}
 
 /// True for a host that exists only as a hop for others and stays out of lists.
 pub fn is_hidden(host: &Host) -> bool {

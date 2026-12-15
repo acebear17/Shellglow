@@ -13,12 +13,15 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod desktops;
+mod dock;
 mod find;
 mod highlight;
 mod host_editor;
+mod job_rows;
 mod keyboard;
 mod macros;
 mod panes;
+mod quitting;
 mod runs;
 mod shortcuts;
 
@@ -509,6 +512,37 @@ fn a_tab_dragged_out_gets_its_own_window_and_can_come_back() {
     let win = *ui.wins.borrow().keys().next().unwrap();
     ui.window_closed(win);
     assert_eq!((titles(ui).len(), ui.wins.borrow().len()), (2, 0));
+}
+
+#[test]
+fn the_ssh_preview_can_be_inspected_cancelled_and_applied() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = std::env::temp_dir().join(shellglow_core::model::new_id());
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("config");
+    let show = || {
+        ui.import_open();
+        ui.import_pick("shellglow");
+        ui.import_show(ui.core.preview_ssh_file(&path).unwrap());
+    };
+    std::fs::write(&path, "Host web other\n HostName old.test\n").unwrap();
+    show();
+    press(ui, "Effective OpenSSH settings");
+    assert!(ui.api().get_inspecting());
+    assert!(ui.api().get_import_details().iter().any(|d| d.contains("old.test")));
+    press(ui, "Show changes");
+    press(ui, "Import 1");
+    let id = ui.core.hosts()[0].id.clone();
+    std::fs::write(&path, "Host web other\n HostName new.test\n").unwrap();
+    show();
+    press(ui, "Cancel");
+    assert_eq!(ui.core.host(&id).unwrap().address, "old.test");
+    show();
+    press(ui, "Apply changes");
+    assert_eq!(ui.core.host(&id).unwrap().address, "new.test");
+    assert_eq!(ui.core.hosts().len(), 1);
+    std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
@@ -3685,6 +3719,17 @@ fn what_another_start_hands_over_waits_for_the_lock() {
     ui.go("hosts");
     ui.handed(compare());
     assert_eq!(a.get_page(), "tools");
+    assert_eq!(a.get_tool_at(), 11);
+    assert_eq!((a.get_compare_a(), a.get_compare_b()), ("a".into(), "b".into()));
+    ui.state.borrow_mut().compare = [Some("stale".into()), Some("other".into())];
+    ui.handed(shellglow_core::instance::Handed {
+        action: Action::CompareFolders("one two".into(), "三".into()),
+        hidden: false,
+        updated: false,
+    });
+    assert_eq!(a.get_tool_at(), 12);
+    assert_eq!((a.get_compare_a(), a.get_compare_b()), ("one two".into(), "三".into()));
+    assert_eq!(ui.state.borrow().compare, [None, None]);
     // One that was updated meanwhile says so.
     ui.handed(shellglow_core::instance::Handed { action: Action::Open, hidden: true, updated: true });
     assert!(a.get_toasts().iter().any(|t| t.text.contains("Shellglow was updated")));

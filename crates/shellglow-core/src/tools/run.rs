@@ -172,7 +172,7 @@ async fn run_now(
     cancel: &Cancel,
     progress: Option<Progress>,
 ) -> Result<String> {
-    let (a, b) = (a.trim(), b.trim());
+    let (a, b) = if matches!(tool, "diff" | "folders") { (a, b) } else { (a.trim(), b.trim()) };
     let mut out = String::new();
     let runner = SystemRunner::default();
     let here = Platform::current();
@@ -326,12 +326,12 @@ async fn run_now(
         }
         "diff" => {
             let fs = LocalFs::new();
-            let (l, r) = (a.replace('\\', "/"), b.replace('\\', "/"));
+            let (l, r) = (crate::transfer::local::with_slashes(a), crate::transfer::local::with_slashes(b));
             out = compare_files_until((&fs, &l), (&fs, &r), cancel).await?;
         }
         "folders" => {
             let fs = LocalFs::new();
-            let (l, r) = (a.replace('\\', "/"), b.replace('\\', "/"));
+            let (l, r) = (crate::transfer::local::with_slashes(a), crate::transfer::local::with_slashes(b));
             out = compare_folders((&fs, &l), (&fs, &r), cancel).await?;
         }
         "duplicates" => {

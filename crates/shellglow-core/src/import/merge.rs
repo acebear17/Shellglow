@@ -165,10 +165,19 @@ fn untrusted_x11(hosts: &[Host], groups: &[Group]) -> Vec<bool> {
 
 /// Put imported things into `existing`. A host that is already there (same protocol, address, port and
 /// user) only gains settings it lacks; nothing a person chose is overwritten.
-pub fn merge(existing: &mut Bundle, mut imported: Imported) -> MergeReport {
+pub fn merge(existing: &mut Bundle, imported: Imported) -> MergeReport {
+    merge_mapped(existing, imported, HashMap::new())
+}
+
+/// Only a reviewed source refresh supplies matches. Never trust ids sent by an import file.
+pub(crate) fn merge_mapped(
+    existing: &mut Bundle,
+    mut imported: Imported,
+    matches: HashMap<Id, Id>,
+) -> MergeReport {
     let mut report =
         MergeReport { warnings: std::mem::take(&mut imported.warnings), ..MergeReport::default() };
-    let mut ids = Ids::default();
+    let mut ids = Ids(matches);
     let places = imported_places(&imported);
 
     // What signs in by itself here must not do so for hosts someone else chose.
@@ -581,7 +590,10 @@ fn with_new_lines(had: &str, new: &str) -> String {
 }
 
 /// Give a host what it lacks. Returns true when something changed.
-fn fill(target: &mut Host, host: Host) -> bool {
+fn fill(target: &mut Host, mut host: Host) -> bool {
+    if has_sign_in(&target.options) {
+        super::forget_other_keys(&mut host.extra);
+    }
     let before = target.clone();
     if is_hidden(target) && !is_hidden(&host) {
         target.extra.remove(HIDDEN);

@@ -72,13 +72,14 @@ La liste **Type** de l'éditeur d'hôte propose ces types de connexion. Les cham
 - **SFTP**, **FTP** et **S3** : stockage de fichiers, ouvert sur la page [Fichiers](#files). FTP a un choix de **Chiffrement** ; S3 a **Clé d'accès**, **Clé secrète**, **Région** et **Compartiment**. Un serveur dont l'adresse commence par http:// n'est pas chiffré.
 - **WebDAV** : stockage de fichiers sur des serveurs comme Nextcloud, ownCloud et de nombreux NAS, ouvert sur la page [Fichiers](#files). **Adresse du dossier** est l'adresse complète du dossier à ouvrir, par exemple https://cloud.example.com/remote.php/dav/files/moi. Laissez **Nom d'utilisateur** vide pour un serveur qui n'en demande pas. Les fichiers de plus de 16 Mo ne peuvent pas être envoyés à un serveur qui a besoin de la taille d'un fichier avant qu'il arrive.
 - **Azure Blob Storage** : le stockage de fichiers de Microsoft, ouvert sur la page [Fichiers](#files). Saisissez le nom du compte dans **Compte de stockage**, choisissez **Clé du compte** ou **Jeton SAS** dans **Se connecter avec**, et collez la clé ou le jeton. Les conteneurs apparaissent comme des dossiers ; remplissez **Conteneur** quand la clé ou le jeton ne peut en utiliser qu'un. Laissez **Serveur (vide pour Azure)** vide, ou donnez une autre adresse, par exemple http://127.0.0.1:10000/devstoreaccount1 pour l'émulateur Azurite.
+- **Google Cloud Storage** : le stockage de fichiers de Google, ouvert sur la page [Fichiers](#files). Choisissez **Clés HMAC** dans **Se connecter avec** et donnez la **Clé d'accès** et la **Clé secrète**, ou choisissez **Clé du compte de service** et collez tout le fichier JSON fourni par Google pour le compte de service. Les compartiments apparaissent comme des dossiers ; remplissez **Compartiment** quand la clé ne peut en utiliser qu'un. Laissez **Serveur (vide pour Google)** vide.
 - **VNC** et **RDP** : l'écran d'un autre ordinateur, dans un onglet ou un volet à côté de vos terminaux. Voir [Bureaux à distance](#hosts-desktops).
 - **XDMCP** : un bureau X distant, ouvert avec un serveur X installé sur votre ordinateur.
 - Page web, et fichier, dossier ou lien : ouverts avec votre navigateur ou le programme qu'utilise votre système.
 
 Votre organisation peut désactiver certains de ces types. La connexion indique alors qu'elle n'est pas autorisée.
 
-@index: protocoles; types de connexion; SSH; Telnet; port série; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; bureau à distance
+@index: protocoles; types de connexion; SSH; Telnet; port série; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; Google Cloud Storage; GCS; bureau à distance
 
 ## Bureaux à distance {#hosts-desktops}
 
@@ -155,7 +156,7 @@ Shellglow peut vous identifier sur un hôte de plusieurs façons. Il essaie ce a
 - **Mot de passe** : tapez-le dans l'éditeur d'hôte pour le conserver dans le coffre chiffré (le champ indique alors **Conservé dans le coffre**). Laissez-le vide, et il indique **Demander à chaque fois**. Le champ du mot de passe n'apparaît qu'une fois que vous avez [un coffre](#vault).
 - **Clé** : une clé SSH, choisie sous **Clé** (voir [Clés sur un hôte](#hosts-keys)).
 - **Agent SSH** : activez **Utiliser l'agent SSH** pour utiliser les clés que détient l'agent SSH de votre système. **Transférer l'agent** permet au serveur d'utiliser ces clés pendant que vous êtes connecté ; ne l'activez que pour des serveurs de confiance.
-- Certificats : une clé peut porter un certificat OpenSSH, par exemple un certificat repris lors d'une importation depuis un fichier de configuration SSH. Les certificats détenus par l'agent SSH sont aussi essayés.
+- Shellglow lit le premier **CertificateFile** à chaque connexion. Le certificat doit correspondre à la clé privée. Les certificats de l’agent SSH fonctionnent aussi.
 - **Identité** : un nom d'utilisateur et un mot de passe enregistrés que vous pouvez partager entre plusieurs hôtes, créés sur la page **Clés** sous **Clés et identités**.
 
 #### Quand Shellglow demande
@@ -271,7 +272,7 @@ Pour qu'un hôte ne clignote pas entre les deux états, un hôte n'est dit hors 
 
 Les hôtes qui répondent sont vérifiés toutes les deux minutes. Les hôtes hors ligne sont vérifiés de moins en moins souvent, jusqu'à toutes les dix minutes. Seules quelques vérifications ont lieu en même temps, et rien n'est vérifié tant que Shellglow est verrouillé.
 
-Certains hôtes ne sont jamais vérifiés par le réseau : les ports série, les shells et WSL de cet ordinateur, les fichiers et les pages web, le stockage S3, WebDAV et Azure, XDMCP, et les hôtes atteints via un hôte de rebond ou un proxy. Les shells et systèmes WSL de cet ordinateur sont affichés en ligne quand leur programme est trouvé (PowerShell, l'Invite de commandes et Git Bash sous **Cet ordinateur** le sont toujours), et grisés avec **Introuvable sur cet ordinateur** quand il ne l'est pas.
+Certains hôtes ne sont jamais vérifiés par le réseau : les ports série, les shells et WSL de cet ordinateur, les fichiers et les pages web, le stockage S3, WebDAV, Azure et Google, XDMCP, et les hôtes atteints via un hôte de rebond ou un proxy. Les shells et systèmes WSL de cet ordinateur sont affichés en ligne quand leur programme est trouvé (PowerShell, l'Invite de commandes et Git Bash sous **Cet ordinateur** le sont toujours), et grisés avec **Introuvable sur cet ordinateur** quand il ne l'est pas.
 
 **Masquer hors ligne**, à côté du choix de tri, retire de la liste les hôtes hors ligne. Shellglow s'en souvient. Quand tous les hôtes sont masqués, la page le dit, avec **Afficher les hôtes hors ligne**.
 
@@ -298,6 +299,8 @@ Si le fichier n'indique pas quelle colonne contient l'adresse, Shellglow demande
 **Les mots de passe ne sont jamais importés.** Vous les tapez la première fois que vous vous connectez.
 
 **Lire depuis cet ordinateur** lit aussi les fichiers que votre configuration OpenSSH inclut depuis votre dossier .ssh et le dossier SSH du système. Si vous choisissez plutôt un fichier de configuration, les fichiers qu'il inclut sont indiqués, mais pas lus. Rien de ce qu'elle contient n'est exécuté pendant la lecture. Si un hôte lance un programme sur cet ordinateur à la connexion (ProxyCommand), la commande est affichée avant l'importation. Votre organisation peut empêcher ces programmes. Shellglow ne modifie jamais vos fichiers SSH.
+
+Pour actualiser, sélectionnez **OpenSSH** et choisissez à nouveau le même fichier. Vous pouvez rechercher chaque alias. **Paramètres OpenSSH effectifs** indique l’origine des valeurs. Vérifiez l’adresse, le port, le nom d’utilisateur et l’intervalle de maintien de connexion, puis appliquez les changements ensemble ou annulez. Les hôtes retirés, les noms locaux, les notes, les moyens de connexion et les relais restent enregistrés. Rétablissez les fichiers manquants au chemin indiqué ou choisissez une autre clé dans la fiche de l’hôte. Shellglow ignore les clés manquantes et essaie les autres méthodes autorisées.
 
 #### Exporter
 

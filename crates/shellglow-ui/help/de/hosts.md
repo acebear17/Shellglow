@@ -72,13 +72,14 @@ Die Liste **Typ** im Host-Editor bietet diese Verbindungsarten an. Die Felder de
 - **SFTP**, **FTP** und **S3**: Dateispeicher, geöffnet auf der Seite [Dateien](#files). FTP hat eine Auswahl **Verschlüsselung**; S3 hat **Zugriffsschlüssel**, **Geheimer Schlüssel**, **Region** und **Bucket**. Ein Server, dessen Adresse mit http:// beginnt, ist nicht verschlüsselt.
 - **WebDAV**: Dateispeicher auf Servern wie Nextcloud, ownCloud und vielen NAS-Geräten, geöffnet auf der Seite [Dateien](#files). **Ordneradresse** ist die ganze Adresse des Ordners, der geöffnet wird, zum Beispiel https://cloud.example.com/remote.php/dav/files/ich. Lassen Sie **Benutzername** leer, wenn der Server keinen verlangt. Dateien über 16 MB können nicht an einen Server gesendet werden, der die Größe einer Datei vorher braucht.
 - **Azure Blob Storage**: der Dateispeicher von Microsoft, geöffnet auf der Seite [Dateien](#files). Geben Sie den Namen des Kontos bei **Speicherkonto** ein, wählen Sie bei **Anmelden mit** **Kontoschlüssel** oder **SAS-Token** und fügen Sie den Schlüssel oder das Token ein. Container erscheinen als Ordner; füllen Sie **Container** aus, wenn der Schlüssel oder das Token nur einen verwenden darf. Lassen Sie **Server (leer für Azure)** leer, oder geben Sie eine andere Adresse an, etwa http://127.0.0.1:10000/devstoreaccount1 für den Emulator Azurite.
+- **Google Cloud Storage**: der Dateispeicher von Google, geöffnet auf der Seite [Dateien](#files). Wählen Sie bei **Anmelden mit** **HMAC-Schlüssel** und geben Sie **Zugriffsschlüssel** und **Geheimer Schlüssel** an, oder wählen Sie **Dienstkontoschlüssel** und fügen Sie die ganze JSON-Datei ein, die Google für das Dienstkonto gegeben hat. Buckets erscheinen als Ordner; füllen Sie **Bucket** aus, wenn der Schlüssel nur einen verwenden darf. Lassen Sie **Server (leer für Google)** leer.
 - **VNC** und **RDP**: der Bildschirm eines anderen Computers, in einem Tab oder einem Bereich neben Ihren Terminals. Siehe [Remotedesktops](#hosts-desktops).
 - **XDMCP**: ein entfernter X-Desktop, geöffnet mit einem auf Ihrem Computer installierten X-Server.
 - Webseite, sowie Datei, Ordner oder Link: geöffnet mit Ihrem Browser oder dem Programm, das Ihr System dafür verwendet.
 
 Ihre Organisation kann einige davon ausschalten. Beim Verbinden heißt es dann, dass dies nicht erlaubt ist.
 
-@index: Protokolle; Verbindungsarten; SSH; Telnet; serieller Port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; Remotedesktop
+@index: Protokolle; Verbindungsarten; SSH; Telnet; serieller Port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; Google Cloud Storage; GCS; Remotedesktop
 
 ## Remotedesktops {#hosts-desktops}
 
@@ -155,7 +156,7 @@ Shellglow kann Sie auf mehrere Arten bei einem Host anmelden. Es versucht, womit
 - **Passwort**: Geben Sie es im Host-Editor ein, um es im verschlüsselten Tresor zu speichern (das Feld zeigt dann **Im Tresor gespeichert**). Lassen Sie es leer, zeigt es **Jedes Mal fragen**. Das Passwortfeld erscheint erst, wenn Sie [einen Tresor](#vault) haben.
 - **Schlüssel**: ein SSH-Schlüssel, ausgewählt unter **Schlüssel** (siehe [Schlüssel an einem Host](#hosts-keys)).
 - **SSH-Agent**: Schalten Sie **SSH-Agent verwenden** ein, um die Schlüssel zu nutzen, die der SSH-Agent Ihres Systems hält. **Agent weiterleiten** lässt den Server diese Schlüssel verwenden, solange Sie verbunden sind; schalten Sie es nur für Server ein, denen Sie vertrauen.
-- Zertifikate: Ein Schlüssel kann ein OpenSSH-Zertifikat tragen, zum Beispiel eines, das beim Import aus einer SSH-Konfigurationsdatei übernommen wurde. Zertifikate, die der SSH-Agent hält, werden ebenfalls versucht.
+- Shellglow liest bei jeder Verbindung die erste **CertificateFile**. Das Zertifikat muss zum privaten Schlüssel passen. Zertifikate vom SSH-Agenten funktionieren ebenfalls.
 - **Anmeldung**: gespeicherte Zugangsdaten aus Benutzername und Passwort, die Sie für viele Hosts gemeinsam nutzen können, angelegt auf der Seite **Schlüssel** unter **Schlüssel und Zugangsdaten**.
 
 #### Wenn Shellglow fragt
@@ -271,7 +272,7 @@ Damit ein Host nicht zwischen beiden Zuständen hin und her springt, gilt er ers
 
 Hosts, die antworten, werden alle zwei Minuten geprüft. Nicht erreichbare Hosts werden immer seltener geprüft, bis hin zu alle zehn Minuten. Es laufen nur wenige Prüfungen gleichzeitig, und solange Shellglow gesperrt ist, wird nichts geprüft.
 
-Einige Hosts werden nie über das Netzwerk geprüft: serielle Ports, die Shells und WSL dieses Computers, Dateien und Webseiten, S3-, WebDAV- und Azure-Speicher, XDMCP sowie Hosts, die über einen Jump-Host oder einen Proxy erreicht werden. Die Shells und WSL-Systeme dieses Computers werden als erreichbar angezeigt, wenn ihr Programm gefunden wird (PowerShell, Eingabeaufforderung und Git Bash unter **Dieser Computer** sind es immer), und mit **Auf diesem Computer nicht gefunden** ausgegraut, wenn nicht.
+Einige Hosts werden nie über das Netzwerk geprüft: serielle Ports, die Shells und WSL dieses Computers, Dateien und Webseiten, S3-, WebDAV-, Azure- und Google-Speicher, XDMCP sowie Hosts, die über einen Jump-Host oder einen Proxy erreicht werden. Die Shells und WSL-Systeme dieses Computers werden als erreichbar angezeigt, wenn ihr Programm gefunden wird (PowerShell, Eingabeaufforderung und Git Bash unter **Dieser Computer** sind es immer), und mit **Auf diesem Computer nicht gefunden** ausgegraut, wenn nicht.
 
 **Nicht erreichbare ausblenden**, neben der Sortierung, lässt nicht erreichbare Hosts aus der Liste weg. Shellglow merkt sich das. Sind alle Hosts ausgeblendet, sagt die Seite das, mit **Nicht erreichbare Hosts anzeigen**.
 
@@ -298,6 +299,8 @@ Geht aus der Datei nicht hervor, in welcher Spalte die Adresse steht, fragt Shel
 **Passwörter werden nie importiert.** Sie geben sie beim ersten Verbinden ein.
 
 **Von diesem Computer lesen** liest auch die Dateien, die Ihre OpenSSH-Konfiguration aus Ihrem .ssh-Ordner und dem SSH-Ordner des Systems einbindet. Wählen Sie stattdessen eine Konfigurationsdatei, werden die eingebundenen Dateien genannt, aber nicht gelesen. Beim Lesen wird nichts daraus ausgeführt. Startet ein Host beim Verbinden ein Programm auf diesem Computer (ProxyCommand), wird der Befehl vor dem Importieren angezeigt. Ihre Organisation kann solche Programme verhindern. Shellglow ändert Ihre SSH-Dateien nie.
+
+Wählen Sie zum Aktualisieren **OpenSSH** und erneut dieselbe Datei. Sie können nach jedem Alias suchen. **Wirksame OpenSSH-Einstellungen** zeigt die Herkunft der Werte. Prüfen Sie Adresse, Port, Benutzer und Keepalive-Intervall und übernehmen Sie die Änderungen gemeinsam oder brechen Sie ab. Entfernte Hosts, lokale Namen, Notizen, Anmeldedaten und Zwischenstationen bleiben gespeichert. Stellen Sie fehlende Dateien am angegebenen Pfad wieder her oder wählen Sie im Hosteditor einen anderen Schlüssel. Shellglow überspringt fehlende Schlüssel und versucht andere erlaubte Anmeldeverfahren.
 
 #### Exportieren
 

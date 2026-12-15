@@ -439,10 +439,10 @@ component Own inherits VerticalLayout {
 // The host editor: the common path first, the rest one level deeper.
 export component HostSheet inherits Rectangle {
     property <int> p: Api.form.protocol;
-    // ssh 0, mosh 1, telnet 2, rlogin 3, serial 4, shell 5, wsl 6, sftp 7, ftp 8, s3 9, vnc 10, rdp 11, xdmcp 12, browser 13, file 14, webdav 15, azure_blob 16
+    // ssh 0, mosh 1, telnet 2, rlogin 3, serial 4, shell 5, wsl 6, sftp 7, ftp 8, s3 9, vnc 10, rdp 11, xdmcp 12, browser 13, file 14, webdav 15, azure_blob 16, gcs 17
     property <bool> net: p != 4 && p != 5 && p != 6 && p != 14;
     property <bool> sshy: p == 0 || p == 1 || p == 7;
-    property <bool> keeps-files: p == 0 || p == 7 || p == 8 || p == 9 || p == 15 || p == 16;
+    property <bool> keeps-files: p == 0 || p == 7 || p == 8 || p == 9 || p == 15 || p == 16 || p == 17;
     // Each form put in the sheet takes the keyboard, so Tab and Escape work at once.
     // Every picker follows the form both ways (`<=>`): a one-way `index:` would be cut the first time something is
     // picked, and the next host would open showing the last pick instead of its own. FTP's encryption is a word in the
@@ -464,8 +464,10 @@ export component HostSheet inherits Rectangle {
     }
     pure function said(at: string) -> string { Api.form-problem-at == at ? Api.form-problem : "" }
     property <bool> proxy-kept: Api.form.proxy-kept != "" && Api.form.proxy-kept == Api.form.proxy-host + ":" + Api.form.proxy-port;
+    pure function gcs-sign-in-of(w: string) -> int { w == "service_account" ? 1 : 0 }
+    property <int> gcs-sign-in: gcs-sign-in-of(Api.form.extra-a);
     property <int> turn: Api.sheet-turn;
-    changed turn => { flick.content-y = 0; root.ftp-security = ftp-security-of(Api.form.extra-a); root.azure-sign-in = azure-sign-in-of(Api.form.extra-a); label-field.grab(); }
+    changed turn => { flick.content-y = 0; root.ftp-security = ftp-security-of(Api.form.extra-a); root.azure-sign-in = azure-sign-in-of(Api.form.extra-a); root.gcs-sign-in = gcs-sign-in-of(Api.form.extra-a); label-field.grab(); }
     width: Theme.sheet;
     background: Theme.panel;
     TouchArea { }
@@ -494,13 +496,13 @@ export component HostSheet inherits Rectangle {
                         spacing: Theme.s2;
                         Field {
                             horizontal-stretch: 1;
-                            label: root.p == 13 ? @tr("Web address") : root.p == 9 ? @tr("Server (empty for Amazon)") : root.p == 16 ? @tr("Server (empty for Azure)") : root.p == 15 ? @tr("Folder address") : @tr("Address");
+                            label: root.p == 13 ? @tr("Web address") : root.p == 9 ? @tr("Server (empty for Amazon)") : root.p == 16 ? @tr("Server (empty for Azure)") : root.p == 17 ? @tr("Server (empty for Google)") : root.p == 15 ? @tr("Folder address") : @tr("Address");
                             placeholder: root.p == 15 ? "https://cloud.example.com/remote.php/dav/files/me" : "";
                             text <=> Api.form.address;
                             problem: root.said("");
                             accepted => { Api.save-form(); }
                         }
-                        if root.p != 13 && root.p != 9 && root.p != 15 && root.p != 16 : Field { width: 84px * Theme.scale; label: @tr("Port"); placeholder: Api.default-ports[root.p]; text <=> Api.form.port; accepted => { Api.save-form(); } }
+                        if root.p != 13 && root.p != 9 && root.p != 15 && root.p != 16 && root.p != 17 : Field { width: 84px * Theme.scale; label: @tr("Port"); placeholder: Api.default-ports[root.p]; text <=> Api.form.port; accepted => { Api.save-form(); } }
                     }
                     if root.p == 5 : Field { label: @tr("Program"); text <=> Api.form.address; placeholder: @tr("Default shell"); accepted => { Api.save-form(); } }
                     if root.p == 5 && !Api.form.is-group : Field { label: @tr("Start in folder"); text <=> Api.form.local-folder; placeholder: Api.form-hints.local-folder; accepted => { Api.save-form(); } }
@@ -523,9 +525,10 @@ export component HostSheet inherits Rectangle {
                     }
                     Choice { label: @tr("Group"); options: Api.group-names; index <=> Api.form.group; picked(i) => { Api.form-group-picked(i); } }
                     if root.p == 16 && !Api.form.is-group : Choice { label: @tr("Sign in with"); options: [@tr("Account key"), @tr("SAS token")]; index <=> root.azure-sign-in; picked(i) => { Api.form.extra-a = i == 1 ? "sas" : "key"; } }
-                    if root.net || root.p == 6 || Api.form.is-group : Field { label: root.p == 9 ? @tr("Access key") : root.p == 16 ? @tr("Storage account") : @tr("Username"); text <=> Api.form.username; accepted => { Api.save-form(); } }
+                    if root.p == 17 && !Api.form.is-group : Choice { label: @tr("Sign in with"); options: [@tr("HMAC keys"), @tr("Service account key")]; index <=> root.gcs-sign-in; picked(i) => { Api.form.extra-a = i == 1 ? "service_account" : "hmac"; } }
+                    if (root.net || root.p == 6 || Api.form.is-group) && !(root.p == 17 && root.gcs-sign-in == 1) : Field { label: root.p == 9 || root.p == 17 ? @tr("Access key") : root.p == 16 ? @tr("Storage account") : @tr("Username"); text <=> Api.form.username; accepted => { Api.save-form(); } }
                     if (root.net || Api.form.is-group) && Api.form-can-keep : Field {
-                        label: root.p == 9 ? @tr("Secret key") : root.p == 16 ? (root.azure-sign-in == 1 ? @tr("SAS token") : @tr("Account key")) : @tr("Password");
+                        label: root.p == 9 || (root.p == 17 && root.gcs-sign-in == 0) ? @tr("Secret key") : root.p == 17 ? @tr("Service account key (all of the JSON file)") : root.p == 16 ? (root.azure-sign-in == 1 ? @tr("SAS token") : @tr("Account key")) : @tr("Password");
                         secret: true;
                         text <=> Api.form.password;
                         placeholder: Api.form.has-password ? @tr("Kept in the vault") : @tr("Ask each time");
@@ -548,6 +551,8 @@ export component HostSheet inherits Rectangle {
                     if root.p == 9 && !Api.form.is-group && Api.s3-plain(Api.form.address) : Label { wrap: word-wrap; text: @tr("http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."); font-size: Theme.t-small; color: Theme.warn; }
                     if root.p == 15 && !Api.form.is-group && Api.webdav-plain(Api.form.address) : Label { wrap: word-wrap; text: @tr("http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."); font-size: Theme.t-small; color: Theme.warn; }
                     if root.p == 16 && !Api.form.is-group && Api.azure-plain(Api.form.address) : Label { wrap: word-wrap; text: @tr("http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."); font-size: Theme.t-small; color: Theme.warn; }
+                    if root.p == 17 && !Api.form.is-group && Api.s3-plain(Api.form.address) : Label { wrap: word-wrap; text: @tr("http:// isn't encrypted: anyone on the network can read the files and their names. Use https:// where the server offers it."); font-size: Theme.t-small; color: Theme.warn; }
+                    if root.p == 17 : Field { label: @tr("Bucket"); text <=> Api.form.extra-b; placeholder: @tr("All"); accepted => { Api.save-form(); } }
                     if root.p == 16 : Field { label: @tr("Container"); text <=> Api.form.extra-b; placeholder: @tr("All"); accepted => { Api.save-form(); } }
                     if root.p == 9 : HorizontalLayout {
                         spacing: Theme.s2;
@@ -578,7 +583,8 @@ export component HostSheet inherits Rectangle {
                     Section {
                         title: @tr("Getting there");
                         open <=> root.getting-open;
-                        Choice { label: @tr("Go through"); options: Api.jump-names; index <=> Api.form.jump; }
+                        Choice { label: @tr("Go through"); options: Api.jump-names; index <=> Api.form.jump; picked(i) => { Api.jump-route = ""; } }
+                        if Api.jump-route != "" : Label { text: Api.jump-route; wrap: word-wrap; color: Theme.soft; font-size: Theme.t-small; }
                         Choice { label: @tr("Proxy"); options: [Api.form-hints.proxy, "SOCKS5", "HTTP", @tr("Command")]; index <=> Api.form.proxy-kind; }
                         if Api.form.proxy-kind > 0 : HorizontalLayout {
                             spacing: Theme.s2;
