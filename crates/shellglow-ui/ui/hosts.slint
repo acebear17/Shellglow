@@ -472,7 +472,7 @@ export component HostSheet inherits Rectangle {
                             problem: Api.form-problem;
                             accepted => { Api.save-form(); }
                         }
-                        if root.p != 13 && root.p != 9 : Field { width: 84px * Theme.scale; label: @tr("Port"); text <=> Api.form.port; accepted => { Api.save-form(); } }
+                        if root.p != 13 && root.p != 9 : Field { width: 84px * Theme.scale; label: @tr("Port"); placeholder: Api.default-ports[root.p]; text <=> Api.form.port; accepted => { Api.save-form(); } }
                     }
                     if root.p == 5 : Field { label: @tr("Program"); text <=> Api.form.address; placeholder: @tr("Default shell"); accepted => { Api.save-form(); } }
                     if root.p == 6 : Choice { label: @tr("Distribution"); options: Api.wsl-names; index <=> Api.form.distro; }
