@@ -2514,7 +2514,6 @@ impl Ui {
             ("rename-tab", "edit", "tabs.rename"),
             ("tab-menu", "more", "tabs.menu"),
             ("settings", "settings", "app.settings"),
-            ("lock", "lock", "app.lock"),
         ] {
             items.push((format!("do:{id}"), word(id), self.keys_of(action), icon, None));
         }
@@ -2528,9 +2527,13 @@ impl Ui {
             _ => String::new(),
         };
         let ai = if self.core.settings.bool("ai_access.enabled") { String::new() } else { word("ai-off") };
-        let help = ACTIONS.iter().find(|a| a.id == "app.help").map_or("", |a| a.label);
+        // By the name Settings gives them among the shortcuts.
+        let named = |id: &str| {
+            ACTIONS.iter().find(|a| a.id == id).map_or_else(String::new, |a| self.key_word(a.label))
+        };
         for (id, title, detail, icon) in [
-            ("help", self.key_word(help), self.keys_of("app.help"), "file"),
+            ("lock", named("app.lock"), self.keys_of("app.lock"), "lock"),
+            ("help", named("app.help"), self.keys_of("app.help"), "file"),
             (
                 "export-hosts",
                 word("hosts-export-title"),

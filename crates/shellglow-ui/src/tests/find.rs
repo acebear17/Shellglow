@@ -63,6 +63,8 @@ fn common_actions_are_found_and_done() {
     let a = w.ui.api();
     for (word, id) in [
         ("help", "do:help"),
+        ("lock", "do:lock"),
+        ("lock shellglow", "do:lock"),
         ("export hosts", "do:export-hosts"),
         ("files on", "do:files-on-host"),
         ("record output", "do:record"),
