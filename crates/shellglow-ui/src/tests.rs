@@ -471,6 +471,37 @@ fn a_tab_dragged_out_gets_its_own_window_and_can_come_back() {
 }
 
 #[test]
+fn the_ssh_preview_can_be_inspected_cancelled_and_applied() {
+    let w = world();
+    let ui = &w.ui;
+    let dir = std::env::temp_dir().join(shellglow_core::model::new_id());
+    std::fs::create_dir(&dir).unwrap();
+    let path = dir.join("config");
+    let show = || {
+        ui.import_open();
+        ui.import_pick("shellglow");
+        ui.import_show(ui.core.preview_ssh_file(&path).unwrap());
+    };
+    std::fs::write(&path, "Host web other\n HostName old.test\n").unwrap();
+    show();
+    press(ui, "Effective OpenSSH settings");
+    assert!(ui.api().get_inspecting());
+    assert!(ui.api().get_import_details().iter().any(|d| d.contains("old.test")));
+    press(ui, "Show changes");
+    press(ui, "Import 1");
+    let id = ui.core.hosts()[0].id.clone();
+    std::fs::write(&path, "Host web other\n HostName new.test\n").unwrap();
+    show();
+    press(ui, "Cancel");
+    assert_eq!(ui.core.host(&id).unwrap().address, "old.test");
+    show();
+    press(ui, "Apply changes");
+    assert_eq!(ui.core.host(&id).unwrap().address, "new.test");
+    assert_eq!(ui.core.hosts().len(), 1);
+    std::fs::remove_dir_all(dir).unwrap();
+}
+
+#[test]
 fn importing_asks_from_where_and_shows_what_it_found_first() {
     let w = world();
     let ui = &w.ui;

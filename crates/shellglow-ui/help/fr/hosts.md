@@ -145,7 +145,7 @@ Shellglow peut vous identifier sur un hôte de plusieurs façons. Il essaie ce a
 - **Mot de passe** : tapez-le dans l'éditeur d'hôte pour le conserver dans le coffre chiffré (le champ indique alors **Conservé dans le coffre**). Laissez-le vide, et il indique **Demander à chaque fois**. Le champ du mot de passe n'apparaît qu'une fois que vous avez [un coffre](#vault).
 - **Clé** : une clé SSH, choisie sous **Clé** (voir [Clés sur un hôte](#hosts-keys)).
 - **Agent SSH** : activez **Utiliser l'agent SSH** pour utiliser les clés que détient l'agent SSH de votre système. **Transférer l'agent** permet au serveur d'utiliser ces clés pendant que vous êtes connecté ; ne l'activez que pour des serveurs de confiance.
-- Certificats : une clé peut porter un certificat OpenSSH, par exemple un certificat repris lors d'une importation depuis un fichier de configuration SSH. Les certificats détenus par l'agent SSH sont aussi essayés.
+- Shellglow lit le premier **CertificateFile** à chaque connexion. Le certificat doit correspondre à la clé privée. Les certificats de l’agent SSH fonctionnent aussi.
 - **Identité** : un nom d'utilisateur et un mot de passe enregistrés que vous pouvez partager entre plusieurs hôtes, créés sur la page **Clés** sous **Clés et identités**.
 
 #### Quand Shellglow demande
@@ -286,6 +286,8 @@ Shellglow lit le fichier et affiche **Voici ce qui a été trouvé** avant d'ajo
 **Les mots de passe ne sont jamais importés.** Vous les tapez la première fois que vous vous connectez.
 
 **Lire depuis cet ordinateur** lit aussi les fichiers que votre configuration OpenSSH inclut depuis votre dossier .ssh et le dossier SSH du système. Si vous choisissez plutôt un fichier de configuration, les fichiers qu'il inclut sont indiqués, mais pas lus. Rien de ce qu'elle contient n'est exécuté pendant la lecture. Si un hôte lance un programme sur cet ordinateur à la connexion (ProxyCommand), la commande est affichée avant l'importation. Votre organisation peut empêcher ces programmes. Shellglow ne modifie jamais vos fichiers SSH.
+
+Pour actualiser, sélectionnez **OpenSSH** et choisissez à nouveau le même fichier. Vous pouvez rechercher chaque alias. **Paramètres OpenSSH effectifs** indique l’origine des valeurs. Vérifiez l’adresse, le port, le nom d’utilisateur et l’intervalle de maintien de connexion, puis appliquez les changements ensemble ou annulez. Les hôtes retirés, les noms locaux, les notes, les moyens de connexion et les relais restent enregistrés. Rétablissez les fichiers manquants au chemin indiqué ou choisissez une autre clé dans la fiche de l’hôte. Shellglow ignore les clés manquantes et essaie les autres méthodes autorisées.
 
 #### Exporter
 

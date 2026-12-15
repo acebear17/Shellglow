@@ -293,9 +293,12 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         });
     });
 
-    if cli.screenshot.is_some() {
+    let _examples = if cli.screenshot.is_some() {
         ui.demo();
-    }
+        demo::examples(&ui)?
+    } else {
+        None
+    };
     watch_window(app.window(), 0);
     // The main window is the program: the others don't go on without it.
     app.window().on_close_requested(|| {

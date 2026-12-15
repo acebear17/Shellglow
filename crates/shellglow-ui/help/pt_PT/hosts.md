@@ -145,7 +145,7 @@ O Shellglow pode iniciar sessão num servidor de várias formas. Tenta o que o s
 - **Palavra-passe**: escreva-a no editor do servidor para a guardar no cofre cifrado (o campo passa a dizer **Guardada no cofre**). Se a deixar vazia, diz **Perguntar sempre**. O campo da palavra-passe só aparece depois de ter [um cofre](#vault).
 - **Chave**: uma chave SSH, escolhida em **Chave** (consulte [Chaves num servidor](#hosts-keys)).
 - **Agente SSH**: ligue **Usar o agente SSH** para usar as chaves que o agente SSH do sistema guarda. **Reencaminhar o agente** deixa o servidor usar essas chaves enquanto estiver ligado; ligue-o só em servidores em que confia.
-- Certificados: uma chave pode trazer um certificado OpenSSH, por exemplo um trazido ao importar de um ficheiro de configuração SSH. Os certificados guardados pelo agente SSH também são experimentados.
+- O Shellglow lê o primeiro **CertificateFile** em cada ligação. O certificado tem de corresponder à chave privada. Os certificados do agente SSH também funcionam.
 - **Credencial**: um nome de utilizador e uma palavra-passe guardados, que pode partilhar entre muitos servidores, criados na página **Chaves** em **Chaves e credenciais**.
 
 #### Quando o Shellglow pergunta
@@ -286,6 +286,8 @@ O Shellglow lê o ficheiro e mostra **Foi isto que se encontrou** antes de acres
 **As palavras-passe nunca são importadas.** Escreve-as da primeira vez que se liga.
 
 **Ler deste computador** lê também os ficheiros que a sua configuração OpenSSH inclui da sua pasta .ssh e da pasta SSH do sistema. Se escolher antes um ficheiro de configuração, os ficheiros que ele inclui são indicados, mas não lidos. Nada do que contém é executado durante a leitura. Se um servidor iniciar um programa neste computador ao ligar (ProxyCommand), o comando é mostrado antes de importar. A sua organização pode impedir esses programas. O Shellglow nunca altera os seus ficheiros SSH.
+
+Para atualizar, escolha **OpenSSH** e volte a selecionar o mesmo ficheiro. Pode pesquisar por qualquer nome alternativo. **Definições efetivas do OpenSSH** mostra a origem dos valores. Verifique o endereço, a porta, o utilizador e o intervalo de manutenção da ligação e aplique as alterações em conjunto ou cancele. Os servidores removidos, os nomes locais, as notas, as opções de início de sessão e os saltos mantêm-se. Reponha os ficheiros em falta no caminho indicado ou escolha outra chave no editor do servidor. O Shellglow ignora as chaves em falta e tenta os outros métodos permitidos.
 
 #### Exportar
 

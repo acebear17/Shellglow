@@ -145,7 +145,7 @@ Shellglow can sign you in to a host in several ways. It tries what the host is s
 - **Password**: type it in the host editor to keep it in the encrypted vault (the field then says **Kept in the vault**). Leave it empty, and it says **Ask each time**. The password field appears only once you have [a vault](#vault).
 - **Key**: an SSH key, chosen under **Key** (see [Keys on a host](#hosts-keys)).
 - **SSH agent**: turn on **Use the SSH agent** to use the keys your system's SSH agent holds. **Forward the agent** lets the server use those keys while you are connected; only turn it on for servers you trust.
-- Certificates: a key can carry an OpenSSH certificate, for example one brought in when importing from an SSH config file. Certificates held by the SSH agent are tried too.
+- Shellglow reads the first **CertificateFile** at connection time. It must match a private key. Certificates from the SSH agent also work.
 - **Sign-in**: a saved user name and password you can share between many hosts, made on the **Keys** page under **Keys and sign-ins**.
 
 #### When Shellglow asks
@@ -286,6 +286,8 @@ Shellglow reads the file and shows **This is what was found** before anything is
 **Passwords are never imported.** You type them the first time you connect.
 
 **Read from this computer** also reads the files your OpenSSH config includes from your .ssh folder and the system SSH folder. If you choose a config file instead, the files it includes are named, not read. Nothing in it runs while it is read. If a host starts a program on this computer when you connect (ProxyCommand), the command is shown before you import it. Your organisation can stop such programs. Shellglow never changes your SSH files.
+
+To refresh, choose **OpenSSH** and select the same file again. Search by any alias. Open **Effective OpenSSH settings** to see where values came from. Review address, port, user and keep-alive changes, then apply them together or cancel. Removed hosts, local names, notes, sign-in choices and jump routes stay saved. Restore missing files at the path shown or select another key in the host editor. Shellglow skips missing keys and tries other allowed sign-in methods.
 
 #### Exporting
 

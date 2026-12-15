@@ -71,7 +71,10 @@ impl Ui {
         let mut kn = vec![none.clone()];
         for k in self.core.store.all::<Key>().unwrap_or_default() {
             ki.push(Some(k.id));
-            kn.push(k.label);
+            kn.push(match k.path {
+                Some(path) => format!("{} · {path}", k.label),
+                None => k.label,
+            });
         }
         a.set_key_names(strings(kn));
         let mut ji: Vec<Option<Id>> = vec![None];
@@ -158,6 +161,19 @@ impl Ui {
             return self.in_main(|| self.show_form(h, is_group));
         }
         self.prepare_form(&h.id);
+        let route = h
+            .options
+            .jump
+            .as_ref()
+            .filter(|j| j.len() > 1)
+            .map(|ids| {
+                ids.iter()
+                    .filter_map(|id| self.core.host(id).map(|hop| hop.label))
+                    .collect::<Vec<_>>()
+                    .join(" → ")
+            })
+            .unwrap_or_default();
+        self.api().set_jump_route(route.into());
         let set = &self.core.settings;
         let o = &h.options;
         let (ids, names) = self.highlight_choices(o.highlight.as_deref());
@@ -367,7 +383,11 @@ impl Ui {
             h.group = pick(&st.form_groups, f.group);
             let o = &mut h.options;
             o.identity = pick(&st.form_identities, f.identity);
-            o.key = pick(&st.form_keys, f.key);
+            let selected = pick(&st.form_keys, f.key);
+            if selected != o.key {
+                shellglow_core::import::forget_other_keys(&mut h.extra);
+            }
+            o.key = selected;
             let first = pick(&st.form_jumps, f.jump);
             // The form shows the first of several; the rest stays while that one does.
             if o.jump.as_ref().and_then(|j| j.first()) != first.as_ref() {
