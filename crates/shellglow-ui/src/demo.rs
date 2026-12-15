@@ -345,11 +345,11 @@ pub fn examples(ui: &Rc<Ui>) -> shellglow_core::Result<Option<Examples>> {
         ui.start_vault(cli.action);
     } else {
         let file = dir.join("config");
-        fs::write(&file, "Host lighthouse\n HostName old.example\nHost archive\n")?;
+        fs::write(&file, "Host coast-api\n HostName old.example\nHost archive\n")?;
         ui.core.apply_preview(ui.core.preview_ssh_file(&file)?)?;
         fs::write(
             &file,
-            "Host lighthouse beacon\n HostName new.example\n Port 2222\n ServerAliveInterval 1m\nHost harbour\n User ana\n",
+            "Host coast-api beacon\n HostName new.example\n Port 2222\n ServerAliveInterval 1m\nHost harbour\n User ana\n",
         )?;
         ui.go("hosts");
         ui.import_open();

@@ -13,9 +13,13 @@ use shellglow_core::store::Store;
 use std::sync::Arc;
 
 fn core(rt: &tokio::runtime::Runtime) -> Arc<Core> {
+    using_store(rt, Store::memory().unwrap())
+}
+
+fn using_store(rt: &tokio::runtime::Runtime, store: Store) -> Arc<Core> {
     let root = std::env::temp_dir().join(format!("sy-config-{}", shellglow_core::model::new_id()));
     Core::new(Parts {
-        store: Store::memory().unwrap(),
+        store,
         policy: Default::default(),
         keychain: Arc::new(MemoryKeychain::new()),
         vault: shellglow_core::secrets::VaultPlace::pretend(root.join("vault")),
@@ -305,4 +309,43 @@ fn a_refresh_preserves_independent_hosts_and_never_acts_on_exec() {
     assert_eq!(core.host(&id).unwrap().address, "mine.test");
     assert_eq!(core.hosts().len(), 2);
     assert!(!std::path::Path::new(&marker).exists());
+}
+
+#[test]
+fn refresh_rolls_back_and_reopens_with_stable_keys_and_host_ids() {
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let dir = Folder::new();
+    let db = dir.0.join("hosts.db");
+    let file = dir.0.join("config");
+    let open = || using_store(&rt, Store::open(&db).unwrap());
+    let saved = open();
+    let key = dir.path("identity");
+    let first =
+        format!("Host web\n HostName old.test\n IdentityFile \"{key}\"\n CertificateFile \"{key}.pub\"\n");
+    std::fs::write(&file, &first).unwrap();
+    saved.apply_preview(saved.read_import(&file).unwrap()).unwrap();
+    let before = saved.bundle().unwrap();
+    let host = &before.hosts[0];
+    drop(saved);
+    let restored = open();
+    assert_eq!(restored.host(&host.id).unwrap(), *host);
+    assert_eq!(restored.bundle().unwrap().keys, before.keys);
+    std::fs::write(
+        &file,
+        format!("{}Host new\n IdentityFile \"{key}.other\"\n", first.replace("old.test", "new.test")),
+    )
+    .unwrap();
+    let preview = || restored.read_import(&file).unwrap();
+    let fail = rusqlite::Connection::open(&db).unwrap();
+    fail.execute_batch("CREATE TRIGGER refuse BEFORE INSERT ON item WHEN NEW.kind = 'host' BEGIN SELECT RAISE(ABORT, 'fixture'); END;").unwrap();
+    assert!(restored.apply_preview(preview()).is_err());
+    assert_eq!(restored.bundle().unwrap(), before);
+    fail.execute_batch("DROP TRIGGER refuse").unwrap();
+    restored.apply_preview(preview()).unwrap();
+    assert_eq!(restored.host(&host.id).unwrap().address, "new.test");
+    assert_eq!(restored.bundle().unwrap().keys.len(), 2);
+    let again = preview();
+    assert_eq!(again.others, 0);
+    assert_eq!(again.same.len(), 2);
+    assert!(again.updated.is_empty() && again.added.is_empty());
 }
