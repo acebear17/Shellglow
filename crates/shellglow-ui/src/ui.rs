@@ -6,7 +6,7 @@ use crate::{
     Api, App, AskData, AskField, Crumb, GroupRow, HostRow, Look, PaletteRow, PlainRow, TabRow, TabWindow,
     TagRow, Theme, ToastRow, Words,
 };
-use shellglow_core::engine::{Core, Event, Toast};
+use shellglow_core::engine::{Core, Event, NotRun, Toast};
 use shellglow_core::fs::FileSystem;
 use shellglow_core::hosts::{self, Arrange, Filter};
 use shellglow_core::model::{Host, Id, Protocol};
@@ -1946,6 +1946,18 @@ impl Ui {
 
     // ---- events from the engine ----
 
+    /// Why a host's "Run when connected" didn't run.
+    fn not_run_words(&self, why: &NotRun) -> String {
+        match why {
+            NotRun::SnippetsOff(name) => self.say("start-snippets-off", name, &self.say("managed", "", "")),
+            NotRun::MacrosOff(name) => self.say("start-macros-off", name, &self.say("managed", "", "")),
+            NotRun::SnippetGone => self.say("start-snippet-gone", "", ""),
+            NotRun::MacroGone => self.say("start-macro-gone", "", ""),
+            NotRun::Asks { snippet, variables } => self.say("start-asks", snippet, &variables.join(", ")),
+            NotRun::Refused { name, why } => self.say("start-refused", name, why),
+        }
+    }
+
     pub fn event(self: &Rc<Self>, e: Event) {
         match e {
             Event::Session(id, n) => self.session_event(&id, n),
@@ -1986,6 +1998,11 @@ impl Ui {
                 let text = self.say(words, &said, "");
                 self.connection_log(&id, &text);
                 // The pane's note goes once the shell is there; this stays long enough to be read.
+                self.toast(&text, 1);
+            }),
+            Event::NotRun(id, why) => self.within(self.win_of(&id), || {
+                let text = self.not_run_words(&why);
+                self.connection_log(&id, &text);
                 self.toast(&text, 1);
             }),
             Event::Log(id, line) => self.connection_log(&id, &line),

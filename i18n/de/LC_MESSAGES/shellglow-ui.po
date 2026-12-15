@@ -9314,3 +9314,35 @@ msgstr "Ihr Konto konnte den Tresor nicht öffnen. Geben Sie das Master-Passwort
 msgctxt "App"
 msgid "Unlock with your account"
 msgstr "Mit Ihrem Konto entsperren"
+
+msgctxt "Words"
+msgid "{} didn't run when connected: snippets are turned off. {}."
+msgstr "{} wurde beim Verbinden nicht ausgeführt: Snippets sind ausgeschaltet. {}."
+
+msgctxt "Words"
+msgid "{} didn't run when connected: macros are turned off. {}."
+msgstr "{} wurde beim Verbinden nicht ausgeführt: Makros sind ausgeschaltet. {}."
+
+msgctxt "Words"
+msgid "The snippet this host runs when connected was removed. Choose another in the host's settings."
+msgstr "Das Snippet, das dieser Host beim Verbinden ausführt, wurde entfernt. Wählen Sie in den Einstellungen des Hosts ein anderes."
+
+msgctxt "Words"
+msgid "The macro this host runs when connected was removed. Choose another in the host's settings."
+msgstr "Das Makro, das dieser Host beim Verbinden ausführt, wurde entfernt. Wählen Sie in den Einstellungen des Hosts ein anderes."
+
+msgctxt "Words"
+msgid "{} didn't run when connected: it asks for {}. Run it from Snippets, or write a suggested answer in it."
+msgstr "{} wurde beim Verbinden nicht ausgeführt: Es fragt nach {}. Führen Sie es unter Snippets aus, oder schreiben Sie eine vorgeschlagene Antwort hinein."
+
+msgctxt "Words"
+msgid "{} didn't run when connected. {}"
+msgstr "{} wurde beim Verbinden nicht ausgeführt. {}"
+
+msgctxt "Words"
+msgid "Your PIN is set. Your account opened the vault, so the PIN works once you have typed the master password."
+msgstr "Ihre PIN ist festgelegt. Ihr Konto hat den Tresor geöffnet, daher funktioniert die PIN, sobald Sie einmal das Master-Passwort eingegeben haben."
+
+msgctxt "HostSheet"
+msgid "It asks for {}, so it won't run by itself. Write a suggested answer in the snippet, as in {}."
+msgstr "Es fragt nach {} und wird daher nicht von selbst ausgeführt. Schreiben Sie eine vorgeschlagene Antwort in das Snippet, etwa {}."

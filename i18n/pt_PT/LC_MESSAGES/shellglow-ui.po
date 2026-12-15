@@ -9746,3 +9746,35 @@ msgstr "A sua conta não conseguiu abrir o cofre. Escreva a palavra-passe mestra
 msgctxt "App"
 msgid "Unlock with your account"
 msgstr "Desbloquear com a sua conta"
+
+msgctxt "Words"
+msgid "{} didn't run when connected: snippets are turned off. {}."
+msgstr "{} não foi executado ao ligar: os excertos estão desligados. {}."
+
+msgctxt "Words"
+msgid "{} didn't run when connected: macros are turned off. {}."
+msgstr "{} não foi executada ao ligar: as macros estão desligadas. {}."
+
+msgctxt "Words"
+msgid "The snippet this host runs when connected was removed. Choose another in the host's settings."
+msgstr "O excerto que este servidor executa ao ligar foi removido. Escolha outro nas definições do servidor."
+
+msgctxt "Words"
+msgid "The macro this host runs when connected was removed. Choose another in the host's settings."
+msgstr "A macro que este servidor executa ao ligar foi removida. Escolha outra nas definições do servidor."
+
+msgctxt "Words"
+msgid "{} didn't run when connected: it asks for {}. Run it from Snippets, or write a suggested answer in it."
+msgstr "{} não foi executado ao ligar: pergunta por {}. Execute-o em Excertos, ou escreva nele uma resposta sugerida."
+
+msgctxt "Words"
+msgid "{} didn't run when connected. {}"
+msgstr "{} não foi executado ao ligar. {}"
+
+msgctxt "Words"
+msgid "Your PIN is set. Your account opened the vault, so the PIN works once you have typed the master password."
+msgstr "O seu PIN está definido. A sua conta abriu o cofre, por isso o PIN funciona assim que tiver escrito a palavra-passe mestra."
+
+msgctxt "HostSheet"
+msgid "It asks for {}, so it won't run by itself. Write a suggested answer in the snippet, as in {}."
+msgstr "Pergunta por {}, por isso não é executado sozinho. Escreva uma resposta sugerida no excerto, como em {}."

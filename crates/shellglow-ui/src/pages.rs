@@ -404,13 +404,8 @@ impl Ui {
     pub fn snippet_here(self: &Rc<Self>, id: &str) {
         let Ok(Some(s)) = self.core.store.get::<Snippet>(id) else { return };
         self.fill_blanks(s.script, BTreeMap::new(), |ui, script, values| match ui.active() {
-            Some(id) => match ui.core.snippet_here(&id, &script, &values) {
-                Ok(text) => {
-                    ui.api().set_page("terminal".into());
-                    if let Some(s) = ui.core.session(&id) {
-                        s.send(format!("{}\r", text.trim_end().replace('\n', "\r")).into_bytes());
-                    }
-                }
+            Some(id) => match ui.core.type_snippet(&id, &script, &values) {
+                Ok(()) => ui.api().set_page("terminal".into()),
                 Err(e) => ui.toast_error(&e),
             },
             None => ui.toast(&ui.say("nothing-chosen", "", ""), 1),

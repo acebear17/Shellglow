@@ -124,6 +124,11 @@ pub fn asked(script: &str) -> Vec<Variable> {
     variables(script).into_iter().filter(|v| !is_built_in(&v.name)).collect()
 }
 
+/// The variables only a person can answer: those asked for without a suggested answer.
+pub fn unanswered(script: &str) -> Vec<String> {
+    asked(script).into_iter().filter(|v| v.default.is_none()).map(|v| v.name).collect()
+}
+
 /// What Shellglow knows about the server a snippet runs on.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Here {
@@ -637,6 +642,14 @@ mod tests {
 
     fn values(list: &[(&str, &str)]) -> BTreeMap<String, String> {
         list.iter().map(|(k, v)| (k.to_string(), v.to_string())).collect()
+    }
+
+    #[test]
+    fn only_variables_without_a_suggested_answer_need_a_person() {
+        let script =
+            "cd {{folder:/tmp}} && echo {{host}} {{service}} {{when}} {{service}} {{.Names}} {{note:}}";
+        assert_eq!(unanswered(script), ["service", "when"]);
+        assert!(unanswered("uptime").is_empty());
     }
 
     #[test]

@@ -93,6 +93,16 @@ Como o script é escrito na sessão, é executado no contexto em que o terminal 
 
 @index: executar neste terminal; inserir excerto; escrever excerto; terminal ativo
 
+## Executar um excerto quando um servidor liga {#snippets-start}
+
+Escolha o excerto nas definições do servidor, em **Terminal**, **Executar ao ligar**. O Shellglow escreve-o assim que o servidor estiver pronto, de cada vez que liga, também quando volta a ligar depois de a ligação cair.
+
+É preenchido como quando o executa por si. Mas não está lá ninguém para responder: uma variável com uma resposta sugerida, como {{pasta:/tmp}}, recebe essa resposta, e um excerto com uma variável sem sugestão não é executado. As definições do servidor dizem-no quando o escolhe, e ao ligar uma mensagem indica o que ele pergunta.
+
+O Shellglow também avisa quando o excerto foi entretanto removido, ou quando a sua organização desligou os excertos. O servidor liga na mesma.
+
+@index: executar ao ligar; excerto de arranque; comando de arranque; script de início de sessão
+
 ## Executar um excerto em vários servidores {#snippets-hosts}
 
 Pode executar um excerto em muitos servidores de uma vez, rever a execução antes de começar e acompanhar o que cada servidor faz.

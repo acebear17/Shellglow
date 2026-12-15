@@ -4971,6 +4971,36 @@ fn the_snippet_editor_lists_the_built_in_variables_and_adds_them() {
     ui.go("snippets");
     ui.snippet_edit("");
     for name in ["{{host}}", "{{address}}", "{{user}}", "{{hostname}}", "{{uptime}}"] {
+#[test]
+fn a_host_says_when_the_snippet_it_runs_would_ask_and_why_it_didn_t_run() {
+    use shellglow_core::engine::{Event, NotRun};
+    use shellglow_core::model::{Host, Snippet};
+    let w = world();
+    let ui = &w.ui;
+    let snippet = |id: &str, label: &str, script: &str| Snippet {
+        id: id.into(),
+        label: label.into(),
+        script: script.into(),
+        ..Default::default()
+    };
+    let all = [snippet("s1", "fine", "cd {{folder:/tmp}}"), snippet("s2", "asks", "restart {{service}}")];
+    ui.core.store.put_all(&all, "test").unwrap();
+    let host =
+        Host { id: "h1".into(), label: "box".into(), address: "box.example".into(), ..Host::default() };
+    ui.core.store.put_all(&[host], "test").unwrap();
+    ui.edit_host("h1");
+    let a = ui.api();
+    let at = |name: &str| a.get_snippet_names().iter().position(|n| n == name).unwrap();
+    assert_eq!(a.get_snippet_asks().row_data(at("fine")).unwrap(), "");
+    assert_eq!(a.get_snippet_asks().row_data(at("asks")).unwrap(), "service");
+    let last = || a.get_toasts().iter().last().unwrap().text.to_string();
+    let why = NotRun::Asks { snippet: "asks".into(), variables: vec!["service".into()] };
+    ui.event(Event::NotRun("gone".into(), why));
+    assert!(last().starts_with("asks didn't run when connected: it asks for service."), "{}", last());
+    ui.event(Event::NotRun("gone".into(), NotRun::SnippetsOff("fine".into())));
+    assert!(last().contains("Managed by your organisation"), "{}", last());
+}
+
         assert!(!labelled(ui, name).is_empty(), "{name} isn't listed");
     }
     press(ui, "{{uptime}}");

@@ -83,11 +83,15 @@ impl Ui {
         a.set_jump_names(strings(jn));
         let mut si: Vec<Option<Id>> = vec![None];
         let mut sn = vec![none];
+        // What a snippet asks for: it can't run by itself then, and the editor says so under the choice.
+        let mut asks = vec![String::new()];
         for s in self.core.store.all::<Snippet>().unwrap_or_default() {
             si.push(Some(s.id));
             sn.push(s.label);
+            asks.push(shellglow_core::snippets::unanswered(&s.script).join(", "));
         }
         a.set_snippet_names(strings(sn));
+        a.set_snippet_asks(strings(asks));
         let mut themes = vec![self.say("default", "", "")];
         themes.extend(shellglow_core::terminal::theme::built_in().into_iter().map(|t| t.name));
         a.set_theme_names(strings(themes));

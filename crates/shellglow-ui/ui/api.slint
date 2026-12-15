@@ -200,6 +200,8 @@ export global Api {
     in property <[string]> key-names;
     in property <[string]> jump-names;
     in property <[string]> snippet-names;
+    // What each of them asks for without a suggested answer, side by side with the names; empty for nothing.
+    in property <[string]> snippet-asks;
     in property <[string]> theme-names;
     in property <[string]> highlight-names;
     // The organisation decides the highlighting: a host's own isn't used.
@@ -912,6 +914,13 @@ export global Words {
         if (id == "pin-off-row") { return @tr("Turn the PIN off"); }
         if (id == "pin-off-row-note") { return @tr("From then on only the master password unlocks Shellglow."); }
         if (id == "change") { return @tr("Change"); }
+        if (id == "start-snippets-off") { return @tr("{} didn't run when connected: snippets are turned off. {}.", a, b); }
+        if (id == "start-macros-off") { return @tr("{} didn't run when connected: macros are turned off. {}.", a, b); }
+        if (id == "start-snippet-gone") { return @tr("The snippet this host runs when connected was removed. Choose another in the host's settings."); }
+        if (id == "start-macro-gone") { return @tr("The macro this host runs when connected was removed. Choose another in the host's settings."); }
+        if (id == "start-asks") { return @tr("{} didn't run when connected: it asks for {}. Run it from Snippets, or write a suggested answer in it.", a, b); }
+        if (id == "start-refused") { return @tr("{} didn't run when connected. {}", a, b); }
+        if (id == "pin-waits") { return @tr("Your PIN is set. Your account opened the vault, so the PIN works once you have typed the master password."); }
         if (id == "account-row") { return @tr("Unlock with your account"); }
         if (id == "account-row-note") { return @tr("When Shellglow starts, your account on this computer can open the vault without the master password. After a lock, the PIN or the master password is still asked for."); }
         if (id == "account-row-on-note") { return @tr("On. When Shellglow starts, your account on this computer can open the vault without the master password."); }

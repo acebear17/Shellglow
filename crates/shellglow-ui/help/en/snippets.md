@@ -93,6 +93,16 @@ Because the script is typed into the session, it runs with whatever the terminal
 
 @index: run in this terminal; insert snippet; type snippet; active terminal
 
+## Running a snippet when a host connects {#snippets-start}
+
+Choose the snippet in the host's settings, under **Terminal**, **Run when connected**. Shellglow types it once the server is ready, each time the host connects, also when it connects again after the line dropped.
+
+It is filled in as when you run it yourself. Nobody is there to answer, though: a variable with a suggested answer, such as {{folder:/tmp}}, gets that answer, and a snippet with one that has none doesn't run. The host's settings say so when you choose it, and a message names what it asks for when the host connects.
+
+Shellglow also tells you when the snippet was removed since, or when your organisation turned snippets off. The host connects all the same.
+
+@index: run when connected; startup snippet; start command; login script
+
 ## Running a snippet on several hosts {#snippets-hosts}
 
 You can run one snippet on many servers at once, look the run over before it starts, and follow what each server does.

@@ -93,6 +93,16 @@ Comme le script est tapé dans la session, il s'exécute dans l'état où se tro
 
 @index: exécuter dans ce terminal; insérer un extrait; taper un extrait; terminal actif
 
+## Exécuter un extrait à la connexion d'un hôte {#snippets-start}
+
+Choisissez l'extrait dans les paramètres de l'hôte, sous **Terminal**, **Exécuter à la connexion**. Shellglow le tape dès que le serveur est prêt, à chaque connexion, y compris quand l'hôte se reconnecte après une coupure.
+
+Il est rempli comme quand vous l'exécutez vous-même. Mais personne n'est là pour répondre : une variable avec une réponse suggérée, comme {{folder:/tmp}}, reçoit cette réponse, et un extrait dont une variable n'en a pas ne s'exécute pas. Les paramètres de l'hôte le disent quand vous le choisissez, et un message indique ce qu'il demande à la connexion.
+
+Shellglow vous prévient aussi si l'extrait a été supprimé entre-temps, ou si votre organisation a désactivé les extraits. L'hôte se connecte quand même.
+
+@index: exécuter à la connexion; extrait de démarrage; commande de démarrage; script de connexion
+
 ## Exécuter un extrait sur plusieurs hôtes {#snippets-hosts}
 
 Vous pouvez exécuter un même extrait sur de nombreux serveurs à la fois, vérifier l'exécution avant qu'elle commence et suivre ce que fait chaque serveur.

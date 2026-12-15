@@ -651,6 +651,20 @@ impl Core {
         snippets::fill_here(script, values, snippets::Quote::None, &here)
     }
 
+    /// Fills a snippet in for a session ([`Self::snippet_here`]) and types it there, each line with its Enter.
+    pub fn type_snippet(
+        &self,
+        session: &str,
+        script: &str,
+        values: &std::collections::BTreeMap<String, String>,
+    ) -> Result<()> {
+        let text = self.snippet_here(session, script, values)?;
+        let s = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+        let lines = text.trim_end().replace("\r\n", "\r").replace('\n', "\r");
+        s.send(format!("{lines}\r").into_bytes());
+        Ok(())
+    }
+
     // ---- monitoring ----
 
     /// Watch a server's load while its session is open.

@@ -72,6 +72,9 @@ pub struct Live {
     pub read_only: AtomicBool,
     /// Counts the times this was connected, so an old try knows to stop.
     pub runs: std::sync::atomic::AtomicU64,
+    /// Connections made so far, the first and every one after a drop: what is typed once a session connects is
+    /// for that connection only.
+    pub links: std::sync::atomic::AtomicU64,
     /// Counts the monitors started, so an old one knows to stop.
     pub monitors: std::sync::atomic::AtomicU64,
     started: Instant,
@@ -149,6 +152,7 @@ impl Live {
             samples: Mutex::new(Vec::new()),
             typed: Mutex::new(None),
             runs: std::sync::atomic::AtomicU64::new(0),
+            links: std::sync::atomic::AtomicU64::new(0),
             monitors: std::sync::atomic::AtomicU64::new(0),
             read_only: AtomicBool::new(false),
             started: Instant::now(),

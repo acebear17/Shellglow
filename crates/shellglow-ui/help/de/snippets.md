@@ -93,6 +93,16 @@ Da das Skript in die Sitzung getippt wird, läuft es mit dem, was das Terminal i
 
 @index: in diesem Terminal ausführen; Snippet einfügen; Snippet tippen; aktives Terminal
 
+## Ein Snippet beim Verbinden ausführen {#snippets-start}
+
+Wählen Sie das Snippet in den Einstellungen des Hosts unter **Terminal**, **Beim Verbinden ausführen**. Shellglow tippt es ein, sobald der Server bereit ist, bei jeder Verbindung, auch wenn der Host sich nach einer Unterbrechung neu verbindet.
+
+Es wird ausgefüllt, als würden Sie es selbst ausführen. Nur antwortet dabei niemand: Eine Variable mit einer vorgeschlagenen Antwort, etwa {{folder:/tmp}}, erhält diese Antwort, und ein Snippet mit einer Variablen ohne Vorschlag wird nicht ausgeführt. Die Einstellungen des Hosts sagen das, wenn Sie es wählen, und beim Verbinden nennt eine Meldung, wonach es fragt.
+
+Shellglow sagt Ihnen auch, wenn das Snippet inzwischen entfernt wurde oder Ihre Organisation Snippets ausgeschaltet hat. Der Host verbindet sich trotzdem.
+
+@index: beim Verbinden ausführen; Start-Snippet; Startbefehl; Anmeldeskript
+
 ## Ein Snippet auf mehreren Hosts ausführen {#snippets-hosts}
 
 Sie können ein Snippet auf vielen Servern gleichzeitig ausführen, die Ausführung vorher prüfen und verfolgen, was jeder Server tut.
