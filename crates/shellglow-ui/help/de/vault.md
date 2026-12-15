@@ -68,9 +68,9 @@ Das Konto, mit dem Sie an diesem Computer angemeldet sind, kann den Tresor beim 
 - Nachdem Shellglow gesperrt wurde, von selbst oder durch Sie, gibt es diese Schaltfläche nicht: Geben Sie die PIN oder das Master-Passwort ein. Hat Ihr Konto den Tresor geöffnet, funktioniert die PIN, sobald Sie einmal das Master-Passwort eingegeben haben.
 - Das Master-Passwort funktioniert immer, und Sie brauchen es weiterhin. Bewahren Sie es sicher auf.
 
-Wer Ihr Konto auf diesem Computer benutzen kann, kann dann Shellglow starten und verwenden, was im Tresor liegt. Lassen Sie es ausgeschaltet, wenn andere dasselbe Konto benutzen oder wenn Sie den Computer angemeldet und ungesperrt zurücklassen.
+Wer Ihr Konto auf diesem Computer benutzen kann, kann dann Shellglow starten und verwenden, was im Tresor liegt. Das kann auch ein Programm, das unter Ihrem Konto läuft, selbst wenn Shellglow gesperrt oder geschlossen ist. Lassen Sie es ausgeschaltet, wenn andere dasselbe Konto benutzen oder wenn Sie den Computer angemeldet und ungesperrt zurücklassen.
 
-Kann Ihr Konto den Tresor nicht mehr öffnen (der Sicherheitschip des Computers wurde gelöscht oder Ihr Schlüsselbund geleert), sagt Shellglow das und fragt nach dem Master-Passwort. Schalten Sie danach **Mit Ihrem Konto entsperren** aus und wieder ein. **Ausschalten** beendet es sofort und entfernt, was das System dafür aufbewahrt hat.
+Kann Ihr Konto den Tresor nicht mehr öffnen (der Sicherheitschip des Computers wurde gelöscht oder Ihr Schlüsselbund geleert), sagt Shellglow das und fragt nach dem Master-Passwort. Schalten Sie danach **Mit Ihrem Konto entsperren** aus und wieder ein. **Ausschalten** beendet es sofort und entfernt, was das System dafür aufbewahrt hat. Ältere Kopien der Tresordatei, etwa Sicherungen, lassen sich mit Ihrem Konto weiterhin öffnen.
 
 Die Zeile gibt es nur, wo der Tresor an Ihr Konto gebunden ist. Sie ist gesperrt, wo Ihre Organisation es nicht erlaubt oder bei jedem Öffnen von Shellglow das Master-Passwort verlangt.
 

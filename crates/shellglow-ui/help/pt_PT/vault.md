@@ -68,9 +68,9 @@ A conta com que tem sessão iniciada neste computador pode abrir o cofre quando 
 - Depois de o Shellglow bloquear, sozinho ou por si, esse botão não aparece: escreva o PIN ou a palavra-passe mestra. Depois de a sua conta abrir o cofre, o PIN funciona assim que tiver escrito a palavra-passe mestra.
 - A palavra-passe mestra funciona sempre e continua a precisar dela. Guarde-a bem.
 
-Quem puder usar a sua conta neste computador pode então abrir o Shellglow e usar o que o cofre guarda. Deixe desligado se outras pessoas usam a mesma conta, ou se deixa o computador com a sessão iniciada e desbloqueado.
+Quem puder usar a sua conta neste computador pode então abrir o Shellglow e usar o que o cofre guarda. Um programa a correr com a sua conta também pode, mesmo com o Shellglow bloqueado ou fechado. Deixe desligado se outras pessoas usam a mesma conta, ou se deixa o computador com a sessão iniciada e desbloqueado.
 
-Se a sua conta já não conseguir abrir o cofre (o chip de segurança do computador foi limpo ou o porta-chaves esvaziado), o Shellglow diz isso e pede a palavra-passe mestra. Depois, desligue e volte a ligar **Desbloquear com a sua conta**. **Desligar** termina logo e remove o que o sistema guardava para isso.
+Se a sua conta já não conseguir abrir o cofre (o chip de segurança do computador foi limpo ou o porta-chaves esvaziado), o Shellglow diz isso e pede a palavra-passe mestra. Depois, desligue e volte a ligar **Desbloquear com a sua conta**. **Desligar** termina logo e remove o que o sistema guardava para isso. As cópias antigas do ficheiro do cofre, como as cópias de segurança, continuam a poder ser abertas com a sua conta.
 
 A linha só existe onde o cofre está associado à sua conta. Está bloqueada onde a sua organização não o permite, ou quer a palavra-passe mestra sempre que o Shellglow abre.
 

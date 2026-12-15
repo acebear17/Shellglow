@@ -402,7 +402,8 @@ fn turning_on_account_unlock_asks_for_the_master_password_and_checks_the_account
         Err(Error::Vault(VaultError::AccountNotAllowed))
     ));
     let locked = w.start();
-    assert!(locked.enable_os_unlock(&s(MASTER)).is_err(), "only with the vault open");
+    let closed = locked.enable_os_unlock(&s(MASTER)).unwrap_err();
+    assert!(matches!(closed, Error::Denied(_)), "only with the vault open: {closed}");
 }
 
 /// An account store that says it kept something, then can't give it back.
@@ -499,6 +500,7 @@ fn an_account_that_no_longer_opens_the_vault_leaves_the_master_password_working(
     assert!(again.account_ready());
     let e = again.unlock_with_account().unwrap_err();
     assert!(matches!(e, Error::Vault(VaultError::AccountFailed)), "{e}");
+    again.check();
     assert!(!again.account_ready(), "it isn't offered again in this run");
     assert_eq!(again.status(), VaultStatus::Locked, "the vault itself isn't refused");
     again.unlock(&s(MASTER)).unwrap();
@@ -519,12 +521,119 @@ fn the_account_never_starts_the_pin_s_hours() {
     let next = w.start();
     next.unlock_with_account().unwrap();
     assert!(next.has_pin(), "the PIN is still chosen");
+    assert!(next.pin_waits(), "and said to wait for the master password");
     next.lock();
     assert_eq!(next.status(), VaultStatus::Locked);
     assert!(next.unlock_pin(&s("246810")).is_err());
     next.unlock(&s(MASTER)).unwrap();
     next.lock();
     next.unlock_pin(&s("246810")).unwrap();
+    // Typed in Settings counts as well.
+    let settings = w.start();
+    settings.unlock_with_account().unwrap();
+    settings.change_password(&s(MASTER), &s("another master pw")).unwrap();
+    assert!(!settings.pin_waits());
+    settings.lock();
+    settings.unlock_pin(&s("246810")).unwrap();
+}
+
+#[test]
+fn the_account_neither_restarts_the_hours_of_a_pin_at_start_nor_wipes_its_wrong_tries() {
+    let w = start_pin_world("os-pin-start", no_master_first());
+    let read =
+        || serde_json::from_slice::<StartPin>(&std::fs::read(w.folder.join(START_PIN)).unwrap()).unwrap();
+    let v = w.start_with(no_master_first());
+    v.unlock(&s(MASTER)).unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
+    v.lock();
+    let since = read().since;
+    // Somebody tries PINs, then quits.
+    let guesser = w.start_with(no_master_first());
+    guesser.check();
+    for _ in 0..2 {
+        assert!(matches!(guesser.unlock_pin(&s("135790")), Err(Error::Vault(VaultError::WrongPin))));
+    }
+    assert_eq!(read().wrong, 2);
+    // The owner opens it with the account: changing a setting or the PIN writes the file again, as it was.
+    w.clock.advance(3600);
+    let owner = w.start_with(no_master_first());
+    owner.check();
+    owner.unlock_with_account().unwrap();
+    owner.set_rules(no_master_first());
+    assert_eq!((read().wrong, read().since), (2, since));
+    owner.set_pin(&s("975310")).unwrap();
+    assert_eq!((read().wrong, read().since), (2, since));
+    // Where the file goes, the same count holds in memory.
+    let attempts = owner.rules().pin_attempts;
+    owner.set_rules(VaultRules::default());
+    assert!(!w.folder.join(START_PIN).exists());
+    owner.lock();
+    for _ in 2..attempts {
+        assert!(owner.has_pin());
+        w.clock.advance(600);
+        assert!(owner.unlock_pin(&s("135790")).is_err());
+    }
+    assert!(!owner.has_pin(), "no more tries than without the account");
+    // The right PIN or the master password starts the count again.
+    owner.set_rules(no_master_first());
+    w.clock.advance(600);
+    owner.unlock(&s(MASTER)).unwrap();
+    assert_eq!(read().wrong, 0);
+}
+
+#[test]
+fn the_account_doesn_t_open_a_vault_the_person_went_on_without() {
+    let w = World::new("os-without");
+    let v = w.start();
+    v.create(&s(MASTER), false).unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
+    // The keyring doesn't answer at start, and does later.
+    let keyring = Arc::new(Leaky(w.binding.clone(), true.into(), Default::default()));
+    let next = w.start_as(Arc::new(OneBinding(keyring.clone())));
+    assert!(matches!(next.check(), VaultStatus::Blocked(_)));
+    next.go_without();
+    keyring.1.store(false, std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(next.check(), VaultStatus::Locked);
+    assert!(!next.account_ready());
+    assert!(matches!(next.unlock_with_account(), Err(Error::Vault(VaultError::PasswordNeeded))));
+}
+
+/// The binding, while policy stops allowing account unlock just as it is asked.
+struct Forbidding(Arc<MemoryBinding>, std::sync::OnceLock<std::sync::Weak<VaultFile>>);
+impl UserBinding for Forbidding {
+    fn kind(&self) -> BindingKind {
+        self.0.kind()
+    }
+    fn seal(&self, secret: &[u8]) -> std::result::Result<Vec<u8>, BindingError> {
+        if let Some(v) = self.1.get().and_then(std::sync::Weak::upgrade) {
+            v.set_rules(VaultRules { allow_os_unlock: false, ..VaultRules::default() });
+        }
+        self.0.seal(secret)
+    }
+    fn open(&self, sealed: &[u8]) -> std::result::Result<Zeroizing<Vec<u8>>, BindingError> {
+        self.0.open(sealed)
+    }
+    fn account(&self) -> std::result::Result<String, BindingError> {
+        self.0.account()
+    }
+    fn machine(&self) -> std::result::Result<String, BindingError> {
+        self.0.machine()
+    }
+}
+
+#[test]
+fn account_unlock_forbidden_while_it_is_turned_on_leaves_no_slot() {
+    let w = World::new("os-race");
+    let binding = Arc::new(Forbidding(w.binding.clone(), Default::default()));
+    let v = Arc::new(w.start_as(Arc::new(OneBinding(binding.clone()))));
+    v.create(&s(MASTER), false).unwrap();
+    assert!(binding.1.set(Arc::downgrade(&v)).is_ok());
+    let e = v.enable_os_unlock(&s(MASTER)).unwrap_err();
+    assert!(matches!(e, Error::Vault(VaultError::AccountNotAllowed)), "{e}");
+    assert!(!v.has_os_unlock());
+    let next = w.start();
+    next.check();
+    assert!(!next.account_ready(), "nothing is left in the file");
 }
 
 #[test]

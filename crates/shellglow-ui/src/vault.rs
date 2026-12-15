@@ -574,7 +574,8 @@ impl Ui {
                             ui.pin_pending.set(false);
                             match r {
                                 Ok(()) => {
-                                    ui.toast(&ui.say("pin-on", "", ""), 0);
+                                    let waits = ui.core.secrets.pin_waits();
+                                    ui.toast(&ui.say(if waits { "pin-waits" } else { "pin-on" }, "", ""), 0);
                                     ui.refresh_settings();
                                     ui.then_after(after);
                                 }
@@ -832,7 +833,8 @@ impl Ui {
                     ));
                 }
                 if self.core.secrets.has_pin() {
-                    rows.push(row("vault:pin-change", &word("pin-row"), &word("pin-row-note"), "change"));
+                    let note = if self.core.secrets.pin_waits() { "pin-waits" } else { "pin-row-note" };
+                    rows.push(row("vault:pin-change", &word("pin-row"), &word(note), "change"));
                     rows.push(row("vault:pin", &word("pin-off-row"), &word("pin-off-row-note"), "turn-off"));
                 } else if self.core.vault_rules().allow_pin {
                     rows.push(row("vault:pin-on", &word("pin-row"), &word("pin-row-off-note"), "turn-on"));

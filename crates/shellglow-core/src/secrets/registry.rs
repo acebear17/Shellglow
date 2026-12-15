@@ -310,6 +310,11 @@ impl Secrets {
         self.vault.has_pin()
     }
 
+    /// Whether the PIN works only once the master password has been typed (ADR 0064).
+    pub fn pin_waits(&self) -> bool {
+        self.vault.pin_waits()
+    }
+
     /// Call this every few seconds so the lock closes on time. True when locked.
     pub fn tick(&self) -> bool {
         self.vault.forget_stale_pin();

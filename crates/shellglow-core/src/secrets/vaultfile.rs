@@ -498,6 +498,9 @@ struct Opened {
     /// When the master password last opened it, by both clocks; None when the account alone opened it and the
     /// master password hasn't been typed since. Without it no PIN opens the next lock (ADR 0064).
     master_at: Option<(i64, Duration)>,
+    /// Wrong PINs counted before the account alone opened it: they still count, since no PIN and no master
+    /// password was given. 0 once one was.
+    wrong: u32,
     pin: Option<PinKey>,
 }
 
@@ -545,6 +548,8 @@ struct State {
     start: Option<StartInfo>,
     /// Whether the vault, as last checked, opens with the account alone.
     account: bool,
+    /// The account couldn't open it in this run: it isn't offered again until the next one.
+    account_failed: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -713,6 +718,7 @@ impl VaultFile {
                 without: false,
                 start: None,
                 account: false,
+                account_failed: false,
             }),
             slow: Mutex::new(()),
             writing: Mutex::new(()),
@@ -857,6 +863,7 @@ impl VaultFile {
     pub fn account_ready(&self) -> bool {
         let s = guard(&self.state);
         s.account
+            && !s.account_failed
             && s.rules.allow_os_unlock
             && s.seen.is_none()
             && !s.without
@@ -1198,6 +1205,7 @@ impl VaultFile {
             header: h,
             entries: BTreeMap::new(),
             master_at: Some(self.now()),
+            wrong: 0,
             pin: None,
         };
         opened.header.counter = 1;
@@ -1324,6 +1332,7 @@ impl VaultFile {
             header: ready.parsed.header,
             entries,
             master_at: Some(self.now()),
+            wrong: 0,
             pin,
         };
         {
@@ -1423,7 +1432,8 @@ impl VaultFile {
         header.slots.retain(|s| s.kind == RECOVERY);
         self.with_password(&mut header, password, &bound, &dek)?;
         self.prepare_folder()?;
-        let mut opened = Opened { dek, bound, header, entries, master_at: Some(self.now()), pin: None };
+        let mut opened =
+            Opened { dek, bound, header, entries, master_at: Some(self.now()), wrong: 0, pin: None };
         opened.header.counter = opened.header.counter.saturating_add(1);
         // The new vault is written beside the old one first; the binding changes only once it is ready, and goes
         // back if the vault can't take the old one's place, so the old pair keeps opening with the password.
@@ -1568,6 +1578,20 @@ impl VaultFile {
             return Err(Error::Vault(VaultError::WrongPassword));
         }
         self.guessed(true);
+        // The master password was given: the PIN's hours start here if the account alone had opened the vault, and
+        // wrong PINs counted before are over.
+        let started = match &mut guard(&self.state).inner {
+            Inner::Open(o) => {
+                o.wrong = 0;
+                let waited = o.master_at.is_none();
+                o.master_at = o.master_at.or_else(|| Some(self.now()));
+                waited
+            }
+            _ => false,
+        };
+        if started {
+            self.sync_start();
+        }
         Ok((header, bound, dek, pin))
     }
 
@@ -1691,7 +1715,12 @@ impl VaultFile {
         fresh.keep();
         // The slot replaced: what the binding sealed for it has nothing left to open.
         self.forget_sealed(&gone.0, &gone.1);
-        Ok(())
+        // Policy may have changed while the system was asked: what it no longer allows doesn't stay.
+        self.prune();
+        match guard(&self.state).rules.allow_os_unlock {
+            true => Ok(()),
+            false => Err(Error::Vault(VaultError::AccountNotAllowed)),
+        }
     }
 
     /// Turns unlocking with the account off, with the vault open: its slot leaves the vault, and what the system
@@ -1748,7 +1777,7 @@ impl VaultFile {
         // What the account kept may be gone (a TPM cleared, a keyring emptied): the master password still opens
         // the vault, so nothing is refused and nothing is removed here.
         let failed = || {
-            guard(&self.state).account = false;
+            guard(&self.state).account_failed = true;
             Error::Vault(VaultError::AccountFailed)
         };
         let kek = self.account_key(h, os).map_err(|e| match e {
@@ -1762,13 +1791,16 @@ impl VaultFile {
         let seen = Seen { id: h.id.clone(), counter: h.counter, key: key_print(&dek, &h.id)? };
         // The PIN's hours count from the master password only, so this doesn't start them: they go on from what
         // the PIN at start says, if there is one, and otherwise wait for the master password.
-        let since = guard(&self.state).start.map(|i| i.since);
-        let master_at = since.map(|since| {
+        // Nor does it wipe the wrong PINs counted there: whoever typed them gets no more tries for it.
+        let start = guard(&self.state).start;
+        let wrong = start.map_or(0, |i| i.wrong);
+        let master_at = start.map(|i| i.since).map(|since| {
             let (wall, steady) = self.now();
             let ago = u64::try_from(wall.saturating_sub(since)).unwrap_or(0);
             (since, steady.saturating_sub(Duration::from_secs(ago)))
         });
-        let opened = Opened { dek, bound: ready.bound, header: ready.parsed.header, entries, master_at, pin };
+        let (bound, header) = (ready.bound, ready.parsed.header);
+        let opened = Opened { dek, bound, header, entries, master_at, wrong, pin };
         {
             let mut s = guard(&self.state);
             // Policy may have changed while the system was asked.
@@ -1877,7 +1909,13 @@ impl VaultFile {
         }
     }
 
-    /// Whether the PIN opens Shellglow now, or would after the next lock.
+    /// Whether a PIN is chosen but opens nothing yet: the account alone opened the vault, so its hours haven't
+    /// started (ADR 0064). Typing the master password once starts them.
+    pub fn pin_waits(&self) -> bool {
+        matches!(&guard(&self.state).inner, Inner::Open(o) if o.pin.is_some() && o.master_at.is_none())
+    }
+
+    /// Whether the PIN opens Shellglow now, or would after the next lock (see [`Self::pin_waits`]).
     pub fn has_pin(&self) -> bool {
         let s = guard(&self.state);
         match &s.inner {
@@ -1988,9 +2026,7 @@ impl VaultFile {
                 _ => None,
             };
             let file = match (&kept, still) {
-                (Some(pin), true) => {
-                    o.master_at.and_then(|at| seal_start(pin, &o.bound, &o.dek, &o.header.id, at.0).ok())
-                }
+                (Some(pin), true) => o.master_at.and_then(|at| seal_start(pin, o, at.0).ok()),
                 _ => None,
             };
             if on_disk.is_ok_and(|p| p.header.counter >= seen) {
@@ -2188,6 +2224,7 @@ impl VaultFile {
             header: parsed.header,
             entries,
             master_at: Some(master_at),
+            wrong: 0,
             pin,
         }));
         drop(s);
@@ -2275,6 +2312,7 @@ impl VaultFile {
             header: ready.parsed.header,
             entries,
             master_at: Some(master_at),
+            wrong: 0,
             pin: Some(pin),
         };
         {
@@ -2429,7 +2467,7 @@ fn wrap(pin: &PinKey, o: &Opened, master_at: (i64, Duration)) -> Result<Wrapped>
     let sealed = crypto::seal(&key, &nonce, &pin.salt, &plain)?;
     let commit_key = crypto::derive(key.as_ref(), &pin.salt, "shellglow/vault/v1/pin-commit")?;
     let commit = crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?;
-    Ok(Wrapped { salt: pin.salt, kdf: pin.kdf, r, nonce, sealed, commit, wrong: 0, master_at })
+    Ok(Wrapped { salt: pin.salt, kdf: pin.kdf, r, nonce, sealed, commit, wrong: o.wrong, master_at })
 }
 
 /// The shortest PIN the rules allow, never below [`PIN_MIN`] nor above [`PIN_MOST_MIN`] (ADR 0027).
@@ -2519,7 +2557,8 @@ fn start_check(bound: &[u8], p: &StartPin) -> Result<[u8; MAC]> {
 }
 
 /// The DEK under the PIN and B, for the first unlock of a run (ADR 0027).
-fn seal_start(pin: &PinKey, bound: &[u8], dek: &Key, id: &str, since: i64) -> Result<StartPin> {
+fn seal_start(pin: &PinKey, o: &Opened, since: i64) -> Result<StartPin> {
+    let (bound, dek, id) = (&o.bound, &o.dek, &o.header.id);
     let id_bytes = fixed::<KEY>(id)?;
     let key = start_key(&pin.stretched, bound, &pin.salt)?;
     let nonce = *crypto::random::<NONCE>()?;
@@ -2527,11 +2566,11 @@ fn seal_start(pin: &PinKey, bound: &[u8], dek: &Key, id: &str, since: i64) -> Re
     let commit_key = crypto::derive(key.as_ref(), &pin.salt, "shellglow/vault/v1/pin-start-commit")?;
     let commit = crypto::mac(commit_key.as_ref(), &[&nonce, &sealed])?;
     let mut file = StartPin {
-        id: id.into(),
+        id: id.clone(),
         salt: B64.encode(pin.salt),
         kdf: pin.kdf,
         since,
-        wrong: 0,
+        wrong: o.wrong,
         nonce: B64.encode(nonce),
         sealed: B64.encode(sealed),
         commit: B64.encode(commit),

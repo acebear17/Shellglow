@@ -3795,10 +3795,17 @@ fn the_account_opens_the_vault_at_the_start_once_it_is_turned_on_and_not_after_a
         assert!(a.get_locked() && a.get_lock_account());
         press(ui, "Unlock with your account");
         assert!(!a.get_locked());
+        // A PIN chosen now waits for the master password, and the line says so.
+        ui.core.set_pin(&shellglow_core::secret::Secret::new("246810")).unwrap();
+        ui.refresh_settings();
+        let pin = vault_row(ui, "vault:pin-change");
+        assert!(pin.note.contains("works once you have typed the master password"), "{}", pin.note);
         ui.action("lock");
         assert!(a.get_locked() && !a.get_lock_account());
         a.invoke_unlock(MASTER.into());
         assert!(!a.get_locked());
+        ui.refresh_settings();
+        assert!(!vault_row(ui, "vault:pin-change").note.contains("works once"));
         a.invoke_setting_action("vault:account-off".into());
         assert!(!ui.core.account_unlock_on());
     });
@@ -4965,13 +4972,6 @@ fn features_nobody_turned_off_stay_usable_and_say_nothing() {
 }
 
 #[test]
-fn the_snippet_editor_lists_the_built_in_variables_and_adds_them() {
-    let w = world();
-    let ui = &w.ui;
-    ui.go("snippets");
-    ui.snippet_edit("");
-    for name in ["{{host}}", "{{address}}", "{{user}}", "{{hostname}}", "{{uptime}}"] {
-#[test]
 fn a_host_says_when_the_snippet_it_runs_would_ask_and_why_it_didn_t_run() {
     use shellglow_core::engine::{Event, NotRun};
     use shellglow_core::model::{Host, Snippet};
@@ -5001,6 +5001,13 @@ fn a_host_says_when_the_snippet_it_runs_would_ask_and_why_it_didn_t_run() {
     assert!(last().contains("Managed by your organisation"), "{}", last());
 }
 
+#[test]
+fn the_snippet_editor_lists_the_built_in_variables_and_adds_them() {
+    let w = world();
+    let ui = &w.ui;
+    ui.go("snippets");
+    ui.snippet_edit("");
+    for name in ["{{host}}", "{{address}}", "{{user}}", "{{hostname}}", "{{uptime}}"] {
         assert!(!labelled(ui, name).is_empty(), "{name} isn't listed");
     }
     press(ui, "{{uptime}}");

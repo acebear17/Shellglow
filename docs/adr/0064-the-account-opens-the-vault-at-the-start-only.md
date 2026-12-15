@@ -25,13 +25,16 @@ turn every lock into a single press of a button.
 3. **It opens the vault for the first unlock of a run only.** Once a vault was open in this run, or the person went on
    without it, a lock is opened by the PIN or the master password. The core refuses otherwise; the lock screen doesn't
    offer it.
-4. **It never starts the PIN's hours.** They count from the master password (ADR 0027 D3). With no PIN at start, the
-   PIN works from the next lock after the master password is typed.
+4. **It never starts the PIN's hours, nor wipes its wrong tries.** Both are for whoever gives the PIN or the master
+   password (ADR 0027 D3). With no PIN at start, the PIN works from the next lock after the master password is typed,
+   on the lock screen or in Settings, and the screen says so. Wrong PINs counted before still count.
 5. **It is a button, never automatic.** Nothing opens because Shellglow started.
 6. **The master password always works.** When the account can't open the slot, the vault isn't refused and nothing is
    removed: the screen asks for the master password and says to turn the option off and on again.
-7. **Turning it off asks for nothing** beyond an open vault: it only takes a way in away. The slot leaves the file and
-   the sealed copy is forgotten.
+7. **Turning it off asks for nothing** beyond an open vault: it only takes a way in away. The slot leaves the file, and
+   what the Secret Service kept for it is deleted. With DPAPI and systemd-creds the sealed key is inside the file, so
+   an older copy of the file (a backup, or one set aside) still opens for this account; the help says so. Giving the
+   vault a new recovery code gives it a new key, and those copies then hold nothing written since.
 8. **Policy.** `vault.allow_os_unlock` off locks the line, and removes the slot the next time the vault opens, as
    before. Managed `vault.pin_first_open` on (the master password at each start) rules it out too, so an organisation
    that asked for that keeps it.
@@ -43,7 +46,11 @@ It is offered only where the vault is tied to the account. No cryptography, file
 - Someone at an unattended, signed-in computer can quit Shellglow, start it again and press the button. That is what
   the person accepts when turning it on, and the screen and the help say so. Organisations that don't accept it set
   `vault.allow_os_unlock` off.
-- Coming back from a lock is as strict as without it.
+- The rule of the first unlock is kept by Shellglow, not by the cryptography. A program running as the same user can ask
+  the system to open the slot and read the vault while Shellglow is locked or closed. Without the slot it has to wait
+  until the vault is open (ADR 0020, Context). The PIN's hours and tries, which `vault.pin_max_hours` and
+  `vault.pin_attempts` set, don't limit the account either: an organisation that relies on them sets
+  `vault.allow_os_unlock` off too.
 
 ## Alternatives
 

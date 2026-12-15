@@ -68,9 +68,9 @@ The account you are signed in to on this computer can open the vault when Shellg
 - After Shellglow locks, by itself or because you locked it, that button isn't there: type the PIN or the master password. After your account opened the vault, the PIN works once you have typed the master password.
 - The master password always works too, and you still need it. Keep it safe.
 
-Whoever can use your account on this computer can then start Shellglow and use what the vault holds. Leave it off if others use the same account, or if you leave the computer signed in and unlocked.
+Whoever can use your account on this computer can then start Shellglow and use what the vault holds. So can a program running as you, even while Shellglow is locked or closed. Leave it off if others use the same account, or if you leave the computer signed in and unlocked.
 
-If your account can't open the vault any more (the computer's security chip was cleared, or your keyring was emptied), Shellglow says so and asks for the master password. Then turn **Unlock with your account** off and on again. **Turn off** ends it straight away and removes what the system kept for it.
+If your account can't open the vault any more (the computer's security chip was cleared, or your keyring was emptied), Shellglow says so and asks for the master password. Then turn **Unlock with your account** off and on again. **Turn off** ends it straight away and removes what the system kept for it. Older copies of the vault file, such as backups, can still open with your account.
 
 The line is only there where the vault is tied to your account. It is locked where your organisation doesn't allow it, or wants the master password each time Shellglow opens.
 

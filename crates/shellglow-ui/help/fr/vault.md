@@ -68,9 +68,9 @@ Le compte avec lequel vous êtes connecté à cet ordinateur peut ouvrir le coff
 - Après un verrouillage, automatique ou par vous, ce bouton n'est pas là : saisissez le PIN ou le mot de passe principal. Quand votre compte a ouvert le coffre, le PIN fonctionne une fois que vous avez saisi le mot de passe principal.
 - Le mot de passe principal fonctionne toujours, et vous en avez toujours besoin. Conservez-le en lieu sûr.
 
-Toute personne pouvant utiliser votre compte sur cet ordinateur peut alors démarrer Shellglow et se servir de ce que contient le coffre. Laissez cette option désactivée si d'autres utilisent le même compte, ou si vous laissez l'ordinateur avec la session ouverte et non verrouillée.
+Toute personne pouvant utiliser votre compte sur cet ordinateur peut alors démarrer Shellglow et se servir de ce que contient le coffre. Un programme lancé sous votre compte le peut aussi, même quand Shellglow est verrouillé ou fermé. Laissez cette option désactivée si d'autres utilisent le même compte, ou si vous laissez l'ordinateur avec la session ouverte et non verrouillée.
 
-Si votre compte ne peut plus ouvrir le coffre (la puce de sécurité de l'ordinateur a été effacée, ou votre trousseau vidé), Shellglow le dit et demande le mot de passe principal. Désactivez puis réactivez ensuite **Déverrouiller avec votre compte**. **Désactiver** y met fin aussitôt et supprime ce que le système conservait pour cela.
+Si votre compte ne peut plus ouvrir le coffre (la puce de sécurité de l'ordinateur a été effacée, ou votre trousseau vidé), Shellglow le dit et demande le mot de passe principal. Désactivez puis réactivez ensuite **Déverrouiller avec votre compte**. **Désactiver** y met fin aussitôt et supprime ce que le système conservait pour cela. Les anciennes copies du fichier du coffre, comme les sauvegardes, peuvent toujours s'ouvrir avec votre compte.
 
 La ligne n'existe que si le coffre est lié à votre compte. Elle est verrouillée si votre organisation ne l'autorise pas, ou si elle exige le mot de passe principal à chaque ouverture de Shellglow.
 
