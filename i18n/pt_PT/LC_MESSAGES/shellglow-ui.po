@@ -9498,3 +9498,143 @@ msgstr "o servidor respondeu {}"
 msgctxt "PlainWords"
 msgid "the server's answer could not be used: {}"
 msgstr "a resposta do servidor não pôde ser usada: {}"
+
+msgctxt "PlainWords"
+msgid "{} climbs out of the folder"
+msgstr "{} sai da pasta"
+
+msgctxt "PlainWords"
+msgid "the server refused the user name or password"
+msgstr "o servidor recusou o nome de utilizador ou a palavra-passe"
+
+msgctxt "PlainWords"
+msgid "the server doesn't allow that for {}"
+msgstr "o servidor não permite isso para {}"
+
+msgctxt "PlainWords"
+msgid "the folder that holds {}"
+msgstr "a pasta que contém {}"
+
+msgctxt "PlainWords"
+msgid "this server needs a file's size before it is sent, so files over {} MiB can't be sent to it"
+msgstr "este servidor precisa do tamanho de um ficheiro antes de o receber, por isso não é possível enviar-lhe ficheiros com mais de {} MiB"
+
+msgctxt "PlainWords"
+msgid "{} is larger than the server takes"
+msgstr "{} é maior do que o servidor aceita"
+
+msgctxt "PlainWords"
+msgid "{} is locked on the server"
+msgstr "{} está bloqueado no servidor"
+
+msgctxt "PlainWords"
+msgid "the server has no space left"
+msgstr "o servidor não tem mais espaço"
+
+msgctxt "PlainWords"
+msgid "the server answered {} for {}"
+msgstr "o servidor respondeu {} para {}"
+
+msgctxt "PlainWords"
+msgid "the server asks for a user name and password"
+msgstr "o servidor pede um nome de utilizador e uma palavra-passe"
+
+msgctxt "PlainWords"
+msgid "the server only signs in with Digest {}; Shellglow signs in with Basic or Digest SHA-256 or MD5"
+msgstr "o servidor só aceita início de sessão com Digest {}; o Shellglow inicia sessão com Basic ou Digest SHA-256 ou MD5"
+
+msgctxt "PlainWords"
+msgid "the server signs in with {}; Shellglow signs in with Basic or Digest"
+msgstr "o servidor pede início de sessão com {}; o Shellglow inicia sessão com Basic ou Digest"
+
+msgctxt "PlainWords"
+msgid "a way it doesn't name"
+msgstr "uma forma que não indica"
+
+msgctxt "PlainWords"
+msgid "{} is a file, not a folder"
+msgstr "{} é um ficheiro, não uma pasta"
+
+msgctxt "PlainWords"
+msgid "the upload was cut off"
+msgstr "o envio foi interrompido"
+
+msgctxt "PlainWords"
+msgid "the starting folder can't be moved or copied"
+msgstr "a pasta inicial não pode ser movida nem copiada"
+
+msgctxt "PlainWords"
+msgid "the starting folder cannot be removed"
+msgstr "a pasta inicial não pode ser removida"
+
+msgctxt "PlainWords"
+msgid "WebDAV servers have no file permissions"
+msgstr "os servidores WebDAV não têm permissões de ficheiros"
+
+msgctxt "PlainWords"
+msgid "WebDAV servers set their own dates"
+msgstr "os servidores WebDAV definem as suas próprias datas"
+
+msgctxt "PlainWords"
+msgid "Shellglow can't sign in to Azure with {} yet"
+msgstr "o Shellglow ainda não consegue iniciar sessão no Azure com {}"
+
+msgctxt "PlainWords"
+msgid "the account key is not one Azure gives: it should end in =="
+msgstr "a chave da conta não é uma das que o Azure dá: deve terminar em =="
+
+msgctxt "PlainWords"
+msgid "choose a container first: files can't be outside one"
+msgstr "escolha primeiro um contentor: os ficheiros não podem ficar fora de um"
+
+msgctxt "PlainWords"
+msgid "Azure didn't accept the account key or SAS token"
+msgstr "o Azure não aceitou a chave da conta nem o token SAS"
+
+msgctxt "PlainWords"
+msgid "{} is not a storage account's name"
+msgstr "{} não é um nome de conta de armazenamento"
+
+msgctxt "PlainWords"
+msgid "the storage account's name is needed"
+msgstr "é preciso o nome da conta de armazenamento"
+
+msgctxt "PlainWords"
+msgid "that SAS token has no signature (sig=)"
+msgstr "esse token SAS não tem assinatura (sig=)"
+
+msgctxt "PlainWords"
+msgid "there are too many containers to list"
+msgstr "há demasiados contentores para listar"
+
+msgctxt "PlainWords"
+msgid "Azure took too long to copy {}"
+msgstr "o Azure demorou demasiado a copiar {}"
+
+msgctxt "PlainWords"
+msgid "Azure couldn't copy {} ({})"
+msgstr "o Azure não conseguiu copiar {} ({})"
+
+msgctxt "PlainWords"
+msgid "the list of containers cannot be removed"
+msgstr "a lista de contentores não pode ser removida"
+
+msgctxt "PlainWords"
+msgid "{} isn't empty: remove what is in it first"
+msgstr "{} não está vazio: remova primeiro o que tem dentro"
+
+msgctxt "PlainWords"
+msgid "blob storage has no file permissions"
+msgstr "o armazenamento de blobs não tem permissões de ficheiros"
+
+msgctxt "PlainWords"
+msgid "blob storage sets its own dates"
+msgstr "o armazenamento de blobs define as suas próprias datas"
+
+msgctxt "PlainWords"
+msgid "{} is not the address of a folder"
+msgstr "{} não é o endereço de uma pasta"
+
+msgctxt "PlainWords"
+msgid "the server named a file in a way that is not allowed"
+msgstr "o servidor deu a um ficheiro um nome que não é permitido"

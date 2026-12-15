@@ -57,7 +57,7 @@ pub(crate) fn split_url(url: &str) -> Result<(Endpoint, String)> {
         None => (url, ""),
     };
     if path.contains(['?', '#']) {
-        return Err(Error::Invalid(format!("{url} is not the address of a folder")));
+        return Err(Error::Invalid(crate::words::fill("{} is not the address of a folder", &[url])));
     }
     let base = decode_path(path)?;
     Ok((Endpoint::parse(server)?, base.trim_end_matches('/').to_string()))

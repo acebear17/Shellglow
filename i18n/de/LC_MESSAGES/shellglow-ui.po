@@ -9066,3 +9066,143 @@ msgstr "der Server antwortete mit {}"
 msgctxt "PlainWords"
 msgid "the server's answer could not be used: {}"
 msgstr "die Antwort des Servers war unbrauchbar: {}"
+
+msgctxt "PlainWords"
+msgid "{} climbs out of the folder"
+msgstr "{} führt aus dem Ordner hinaus"
+
+msgctxt "PlainWords"
+msgid "the server refused the user name or password"
+msgstr "der Server hat den Benutzernamen oder das Passwort abgelehnt"
+
+msgctxt "PlainWords"
+msgid "the server doesn't allow that for {}"
+msgstr "der Server erlaubt das für {} nicht"
+
+msgctxt "PlainWords"
+msgid "the folder that holds {}"
+msgstr "der Ordner, der {} enthält"
+
+msgctxt "PlainWords"
+msgid "this server needs a file's size before it is sent, so files over {} MiB can't be sent to it"
+msgstr "dieser Server braucht die Größe einer Datei, bevor sie gesendet wird, daher können ihm keine Dateien über {} MiB gesendet werden"
+
+msgctxt "PlainWords"
+msgid "{} is larger than the server takes"
+msgstr "{} ist größer, als der Server annimmt"
+
+msgctxt "PlainWords"
+msgid "{} is locked on the server"
+msgstr "{} ist auf dem Server gesperrt"
+
+msgctxt "PlainWords"
+msgid "the server has no space left"
+msgstr "auf dem Server ist kein Platz mehr"
+
+msgctxt "PlainWords"
+msgid "the server answered {} for {}"
+msgstr "der Server antwortete mit {} für {}"
+
+msgctxt "PlainWords"
+msgid "the server asks for a user name and password"
+msgstr "der Server verlangt einen Benutzernamen und ein Passwort"
+
+msgctxt "PlainWords"
+msgid "the server only signs in with Digest {}; Shellglow signs in with Basic or Digest SHA-256 or MD5"
+msgstr "der Server erlaubt nur die Anmeldung mit Digest {}; Shellglow meldet sich mit Basic oder Digest SHA-256 oder MD5 an"
+
+msgctxt "PlainWords"
+msgid "the server signs in with {}; Shellglow signs in with Basic or Digest"
+msgstr "der Server erwartet die Anmeldung mit {}; Shellglow meldet sich mit Basic oder Digest an"
+
+msgctxt "PlainWords"
+msgid "a way it doesn't name"
+msgstr "einer Art, die er nicht nennt"
+
+msgctxt "PlainWords"
+msgid "{} is a file, not a folder"
+msgstr "{} ist eine Datei, kein Ordner"
+
+msgctxt "PlainWords"
+msgid "the upload was cut off"
+msgstr "der Upload wurde abgebrochen"
+
+msgctxt "PlainWords"
+msgid "the starting folder can't be moved or copied"
+msgstr "der Startordner kann nicht verschoben oder kopiert werden"
+
+msgctxt "PlainWords"
+msgid "the starting folder cannot be removed"
+msgstr "der Startordner kann nicht entfernt werden"
+
+msgctxt "PlainWords"
+msgid "WebDAV servers have no file permissions"
+msgstr "WebDAV-Server kennen keine Dateiberechtigungen"
+
+msgctxt "PlainWords"
+msgid "WebDAV servers set their own dates"
+msgstr "WebDAV-Server setzen ihre eigenen Datumsangaben"
+
+msgctxt "PlainWords"
+msgid "Shellglow can't sign in to Azure with {} yet"
+msgstr "Shellglow kann sich noch nicht mit {} bei Azure anmelden"
+
+msgctxt "PlainWords"
+msgid "the account key is not one Azure gives: it should end in =="
+msgstr "das ist kein Kontoschlüssel, wie Azure ihn ausgibt: er sollte auf == enden"
+
+msgctxt "PlainWords"
+msgid "choose a container first: files can't be outside one"
+msgstr "wählen Sie zuerst einen Container: Dateien können nicht außerhalb liegen"
+
+msgctxt "PlainWords"
+msgid "Azure didn't accept the account key or SAS token"
+msgstr "Azure hat den Kontoschlüssel oder das SAS-Token nicht akzeptiert"
+
+msgctxt "PlainWords"
+msgid "{} is not a storage account's name"
+msgstr "{} ist kein Name eines Speicherkontos"
+
+msgctxt "PlainWords"
+msgid "the storage account's name is needed"
+msgstr "der Name des Speicherkontos wird benötigt"
+
+msgctxt "PlainWords"
+msgid "that SAS token has no signature (sig=)"
+msgstr "dieses SAS-Token hat keine Signatur (sig=)"
+
+msgctxt "PlainWords"
+msgid "there are too many containers to list"
+msgstr "es gibt zu viele Container, um sie aufzulisten"
+
+msgctxt "PlainWords"
+msgid "Azure took too long to copy {}"
+msgstr "Azure hat zu lange gebraucht, um {} zu kopieren"
+
+msgctxt "PlainWords"
+msgid "Azure couldn't copy {} ({})"
+msgstr "Azure konnte {} nicht kopieren ({})"
+
+msgctxt "PlainWords"
+msgid "the list of containers cannot be removed"
+msgstr "die Liste der Container kann nicht entfernt werden"
+
+msgctxt "PlainWords"
+msgid "{} isn't empty: remove what is in it first"
+msgstr "{} ist nicht leer: entfernen Sie zuerst, was darin liegt"
+
+msgctxt "PlainWords"
+msgid "blob storage has no file permissions"
+msgstr "Blob-Speicher kennt keine Dateiberechtigungen"
+
+msgctxt "PlainWords"
+msgid "blob storage sets its own dates"
+msgstr "Blob-Speicher setzt seine eigenen Datumsangaben"
+
+msgctxt "PlainWords"
+msgid "{} is not the address of a folder"
+msgstr "{} ist nicht die Adresse eines Ordners"
+
+msgctxt "PlainWords"
+msgid "the server named a file in a way that is not allowed"
+msgstr "der Server hat eine Datei auf eine nicht erlaubte Weise benannt"

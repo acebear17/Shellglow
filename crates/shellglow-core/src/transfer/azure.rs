@@ -57,7 +57,10 @@ impl AzureSignIn {
         match word {
             "" | "key" => Ok(Self::AccountKey(secret)),
             "sas" => Ok(Self::Sas(secret)),
-            other => Err(Error::Unsupported(format!("Shellglow can't sign in to Azure with {other} yet"))),
+            other => Err(Error::Unsupported(crate::words::fill(
+                "Shellglow can't sign in to Azure with {} yet",
+                &[other],
+            ))),
         }
     }
 }
@@ -284,7 +287,7 @@ impl AzureFs {
             && account.len() <= 64
             && account.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit());
         if !account.is_empty() && !named {
-            return Err(Error::Invalid(format!("{account} is not a storage account's name")));
+            return Err(Error::Invalid(crate::words::fill("{} is not a storage account's name", &[account])));
         }
         let (endpoint, base) = match &config.endpoint {
             Some(url) => {
@@ -691,7 +694,7 @@ impl AzureFs {
                 let abort = [("x-ms-copy-action".to_string(), "abort".to_string())];
                 let _ = self.done("PUT", to, &[("comp", "copy"), ("copyid", id.as_str())], &abort, &[]).await;
                 let _ = self.done("DELETE", to, &[], &[], &[]).await;
-                return Err(Error::Protocol(format!("{what}: Azure took too long to copy it")));
+                return Err(Error::Protocol(crate::words::fill("Azure took too long to copy {}", &[&what])));
             }
             tokio::time::sleep(wait).await;
             wait = (wait * 2).min(Duration::from_secs(5));
@@ -700,7 +703,10 @@ impl AzureFs {
         }
         if status != "success" {
             let _ = self.done("DELETE", to, &[], &[], &[]).await;
-            return Err(Error::Protocol(format!("{what}: Azure couldn't copy it ({status})")));
+            return Err(Error::Protocol(crate::words::fill(
+                "Azure couldn't copy {} ({})",
+                &[&what, &status],
+            )));
         }
         Ok(())
     }
