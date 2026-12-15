@@ -5173,6 +5173,26 @@ msgctxt "HostSheet"
 msgid "Server (empty for Azure)"
 msgstr ""
 
+#: ui\hosts.slint:475
+msgctxt "HostSheet"
+msgid "Server (empty for Google)"
+msgstr ""
+
+#: ui\hosts.slint:503
+msgctxt "HostSheet"
+msgid "HMAC keys"
+msgstr ""
+
+#: ui\hosts.slint:503
+msgctxt "HostSheet"
+msgid "Service account key"
+msgstr ""
+
+#: ui\hosts.slint:506
+msgctxt "HostSheet"
+msgid "Service account key (all of the JSON file)"
+msgstr ""
+
 #: ui\hosts.slint:500
 msgctxt "HostSheet"
 msgid "Sign in with"
@@ -11810,4 +11830,39 @@ msgstr ""
 #: ui/plain-words.slint:290
 msgctxt "PlainWords"
 msgid "the server named a file in a way that is not allowed"
+msgstr ""
+
+#: ui/plain-words.slint:291
+msgctxt "PlainWords"
+msgid "Shellglow can't sign in to Google with {} yet"
+msgstr ""
+
+#: ui/plain-words.slint:292
+msgctxt "PlainWords"
+msgid "that isn't a service account key: paste all of the JSON file Google gave"
+msgstr ""
+
+#: ui/plain-words.slint:293
+msgctxt "PlainWords"
+msgid "the service account's key can't sign"
+msgstr ""
+
+#: ui/plain-words.slint:294
+msgctxt "PlainWords"
+msgid "{} isn't encrypted, so a token can't be asked for there"
+msgstr ""
+
+#: ui/plain-words.slint:295
+msgctxt "PlainWords"
+msgid "Google refused the service account key: {}"
+msgstr ""
+
+#: ui/plain-words.slint:296
+msgctxt "PlainWords"
+msgid "Google refused the service account key ({})"
+msgstr ""
+
+#: ui/plain-words.slint:297
+msgctxt "PlainWords"
+msgid "Google gave no access token"
 msgstr ""

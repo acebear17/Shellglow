@@ -8,6 +8,7 @@ pub mod diff;
 pub mod dnd;
 pub mod document;
 pub mod ftp;
+pub mod gcs;
 pub mod guarded;
 pub mod http;
 pub mod local;

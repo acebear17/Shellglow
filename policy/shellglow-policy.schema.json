@@ -1308,6 +1308,7 @@
         "s3",
         "webdav",
         "azure_blob",
+        "gcs",
         "rdp",
         "vnc",
         "browser"
@@ -1333,6 +1334,7 @@
           "s3",
           "webdav",
           "azure_blob",
+          "gcs",
           "rdp",
           "vnc",
           "browser"
@@ -1367,6 +1369,15 @@
         true
       ],
       "title": "Disable FTP sessions",
+      "type": "boolean"
+    },
+    "sessions.disable_gcs": {
+      "default": false,
+      "description": "Blocks sessions to Google Cloud Storage.",
+      "examples": [
+        true
+      ],
+      "title": "Disable Google Cloud Storage sessions",
       "type": "boolean"
     },
     "sessions.disable_local_shell": {

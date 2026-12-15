@@ -703,8 +703,8 @@ platforms = ["windows", "linux"]
 [[setting]]
 key = "sessions.allowed_protocols"
 type = "string_list"
-default = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "azure_blob", "rdp", "vnc", "browser"]
-values = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "azure_blob", "rdp", "vnc", "browser"]
+default = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "azure_blob", "gcs", "rdp", "vnc", "browser"]
+values = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "azure_blob", "gcs", "rdp", "vnc", "browser"]
 enforced = true
 recommended = true
 show = false
@@ -807,6 +807,18 @@ show = false
 category = "Sessions"
 title = "Disable Azure Blob Storage sessions"
 description = "Blocks sessions to Azure Blob Storage."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_gcs"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable Google Cloud Storage sessions"
+description = "Blocks sessions to Google Cloud Storage."
 platforms = ["windows", "linux"]
 
 [[setting]]
