@@ -846,7 +846,8 @@ export component App inherits Window {
 
     // What Tab goes through on the lock screen: the field, the way to another step, leaving it for later.
     property <bool> lock-link: Api.lock-mode == 2 || (Api.lock-mode == 1 && Api.lock-recovery) || Api.lock-mode >= 3;
-    property <int> skip-stop: 1 + (self.lock-link ? 1 : 0);
+    property <int> account-stop: 1 + (self.lock-link ? 1 : 0);
+    property <int> skip-stop: self.account-stop + (Api.lock-account ? 1 : 0);
     property <int> quit-stop: self.skip-stop + (Api.lock-skip ? 1 : 0);
     property <int> lock-stops: self.quit-stop + (Api.lock-quit ? 1 : 0);
     // What the lock screen explains under the field, also read out with it.
@@ -1648,6 +1649,10 @@ export component App inherits Window {
                 if Api.lock-mode >= 3 : HorizontalLayout {
                     alignment: center;
                     Button { quiet: true; icon: Icons.left; enabled: !Api.lock-busy; text: @tr("Back"); clicked => { Api.lock-use-password(); pin.text = ""; } property <bool> wanted: Api.lock-focus == 1; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = 1; } } }
+                }
+                if Api.lock-account : HorizontalLayout {
+                    alignment: center;
+                    Button { enabled: !Api.lock-busy; text: @tr("Unlock with your account"); clicked => { Api.lock-account-clicked(); pin.text = ""; } property <bool> wanted: Api.lock-focus == root.account-stop; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = root.account-stop; } } }
                 }
                 if Api.lock-skip : HorizontalLayout {
                     alignment: center;

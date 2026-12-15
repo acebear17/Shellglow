@@ -720,6 +720,9 @@ export global Api {
     in property <bool> lock-busy;
     // Whether policy allows recovery codes.
     in property <bool> lock-recovery;
+    // At start, the signed-in account can open the vault instead (ADR 0064).
+    in property <bool> lock-account;
+    callback lock-account-clicked();
     // At start, a vault that can't be checked just now may be left for later.
     in property <bool> lock-skip;
     callback lock-skip-clicked();
@@ -909,6 +912,17 @@ export global Words {
         if (id == "pin-off-row") { return @tr("Turn the PIN off"); }
         if (id == "pin-off-row-note") { return @tr("From then on only the master password unlocks Shellglow."); }
         if (id == "change") { return @tr("Change"); }
+        if (id == "account-row") { return @tr("Unlock with your account"); }
+        if (id == "account-row-note") { return @tr("When Shellglow starts, your account on this computer can open the vault without the master password. After a lock, the PIN or the master password is still asked for."); }
+        if (id == "account-row-on-note") { return @tr("On. When Shellglow starts, your account on this computer can open the vault without the master password."); }
+        if (id == "account-ask-note") { return @tr("Whoever uses your account on this computer will be able to open Shellglow and use what the vault holds. Keep your master password: it still opens the vault, and it is asked for when your account can't. Type it to turn this on."); }
+        if (id == "account-on") { return @tr("Your account can now open the vault when Shellglow starts."); }
+        if (id == "account-off") { return @tr("Your account no longer opens the vault."); }
+        if (id == "account-first") { return @tr("Your account can open the vault instead while Unlock with your account is on."); }
+        if (id == "account-not-allowed") { return @tr("Your organisation doesn't allow unlocking with your account."); }
+        if (id == "account-is-off") { return @tr("Unlocking with your account isn't turned on. Type the master password."); }
+        if (id == "account-not-set") { return @tr("Unlocking with your account couldn't be set up. Nothing changed."); }
+        if (id == "account-failed") { return @tr("Your account couldn't open the vault. Type the master password, then turn Unlock with your account off and on again in Settings › Vault."); }
         if (id == "turn-off") { return @tr("Turn off"); }
         if (id == "vault-code-new") { return @tr("New code"); }
         if (id == "pin-off") { return @tr("The PIN is off."); }

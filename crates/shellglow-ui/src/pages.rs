@@ -2457,6 +2457,11 @@ impl Ui {
         };
         let locked = r.locked || updates_managed || hours_fixed;
         let (mut advice, advised) = if locked { Default::default() } else { self.advice(s, r.origin) };
+        // Asked first, unless the account opens the vault (ADR 0064).
+        if s.key == "vault.pin_first_open" && r.as_bool() && self.core.account_unlock_on() {
+            let said = self.say("account-first", "", "");
+            advice = if advice.is_empty() { said } else { format!("{said}\n{advice}") };
+        }
         // Off here, yet in force: the system asks for it.
         let system = self.system_looks.get();
         let asked = match s.key.as_str() {

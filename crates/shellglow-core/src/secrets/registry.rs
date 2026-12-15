@@ -346,6 +346,13 @@ impl Secrets {
         Ok(())
     }
 
+    /// Open the vault with the signed-in account alone, at the start of a run (ADR 0064). It can take seconds.
+    pub fn unlock_with_account(&self) -> Result<()> {
+        self.vault.unlock_with_account()?;
+        lock(&self.state).used = self.now();
+        Ok(())
+    }
+
     /// Choose the PIN for this run. Slow on purpose.
     pub fn set_pin(&self, pin: &Secret) -> Result<()> {
         self.vault.set_pin(pin)

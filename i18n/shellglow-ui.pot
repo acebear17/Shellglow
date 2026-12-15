@@ -11888,3 +11888,74 @@ msgstr ""
 msgctxt "Words"
 msgid "SFTP is turned off, so files on SSH hosts can't be opened"
 msgstr ""
+
+#: ui\api.slint:915
+msgctxt "Words"
+msgid "Unlock with your account"
+msgstr ""
+
+#: ui\api.slint:916
+msgctxt "Words"
+msgid ""
+"When Shellglow starts, your account on this computer can open the vault "
+"without the master password. After a lock, the PIN or the master password is "
+"still asked for."
+msgstr ""
+
+#: ui\api.slint:917
+msgctxt "Words"
+msgid ""
+"On. When Shellglow starts, your account on this computer can open the vault "
+"without the master password."
+msgstr ""
+
+#: ui\api.slint:918
+msgctxt "Words"
+msgid ""
+"Whoever uses your account on this computer will be able to open Shellglow "
+"and use what the vault holds. Keep your master password: it still opens the "
+"vault, and it is asked for when your account can't. Type it to turn this on."
+msgstr ""
+
+#: ui\api.slint:919
+msgctxt "Words"
+msgid "Your account can now open the vault when Shellglow starts."
+msgstr ""
+
+#: ui\api.slint:920
+msgctxt "Words"
+msgid "Your account no longer opens the vault."
+msgstr ""
+
+#: ui\api.slint:921
+msgctxt "Words"
+msgid ""
+"Your account can open the vault instead while Unlock with your account is on."
+msgstr ""
+
+#: ui\api.slint:922
+msgctxt "Words"
+msgid "Your organisation doesn't allow unlocking with your account."
+msgstr ""
+
+#: ui\api.slint:923
+msgctxt "Words"
+msgid "Unlocking with your account isn't turned on. Type the master password."
+msgstr ""
+
+#: ui\api.slint:924
+msgctxt "Words"
+msgid "Unlocking with your account couldn't be set up. Nothing changed."
+msgstr ""
+
+#: ui\api.slint:925
+msgctxt "Words"
+msgid ""
+"Your account couldn't open the vault. Type the master password, then turn "
+"Unlock with your account off and on again in Settings › Vault."
+msgstr ""
+
+#: ui\app.slint:1655
+msgctxt "App"
+msgid "Unlock with your account"
+msgstr ""

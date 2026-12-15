@@ -1107,7 +1107,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_require_user_binding">Tie the vault to the signed-in account</string>
-      <string id="vault_allow_os_unlock_help">Allows opening the vault with the signed-in account alone, without the master password.
+      <string id="vault_allow_os_unlock_help">Lets people choose to open the vault with the signed-in account when Shellglow starts, without the master password. Off as well while policy fixes &apos;Ask for the master password the first time Shellglow opens&apos; on.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -2798,7 +2798,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_require_user_binding_recommended">Tie the vault to the signed-in account</string>
-      <string id="vault_allow_os_unlock_recommended_help">Allows opening the vault with the signed-in account alone, without the master password.
+      <string id="vault_allow_os_unlock_recommended_help">Lets people choose to open the vault with the signed-in account when Shellglow starts, without the master password. Off as well while policy fixes &apos;Ask for the master password the first time Shellglow opens&apos; on.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.

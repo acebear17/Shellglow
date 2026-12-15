@@ -369,16 +369,178 @@ fn the_account_alone_opens_the_vault_once_os_unlock_is_turned_on() {
     v.set("vault/a", &s("alpha")).unwrap();
     let again = w.start();
     assert!(again.unlock_with_account().is_err(), "off by default");
-    v.enable_os_unlock().unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
     let again = w.start();
     again.unlock_with_account().unwrap();
     assert_eq!(again.get("vault/a").unwrap(), Some(s("alpha")));
     let forbidden = w.start_with(VaultRules { allow_os_unlock: false, ..VaultRules::default() });
-    assert!(matches!(forbidden.unlock_with_account(), Err(Error::Denied(_))));
+    assert!(matches!(forbidden.unlock_with_account(), Err(Error::Vault(VaultError::AccountNotAllowed))));
     assert!(v.has_os_unlock());
     v.disable_os_unlock().unwrap();
     assert!(!v.has_os_unlock());
     assert!(w.start().unlock_with_account().is_err());
+}
+
+#[test]
+fn turning_on_account_unlock_asks_for_the_master_password_and_checks_the_account_first() {
+    let w = World::new("os-enrol");
+    let v = w.start();
+    v.create(&s(MASTER), false).unwrap();
+    let before = w.bytes();
+    assert!(matches!(v.enable_os_unlock(&s("not the one")), Err(Error::Vault(VaultError::WrongPassword))));
+    assert_eq!(w.bytes(), before, "a wrong master password changes nothing");
+    assert!(!v.has_os_unlock());
+    // Wrong ones count as guesses, as everywhere else.
+    for _ in 0..6 {
+        let _ = v.enable_os_unlock(&s("not the one"));
+    }
+    assert!(matches!(v.enable_os_unlock(&s(MASTER)), Err(Error::Vault(VaultError::TooManyTries { .. }))));
+    let forbidden = w.start_with(VaultRules { allow_os_unlock: false, ..VaultRules::default() });
+    forbidden.unlock(&s(MASTER)).unwrap();
+    assert!(matches!(
+        forbidden.enable_os_unlock(&s(MASTER)),
+        Err(Error::Vault(VaultError::AccountNotAllowed))
+    ));
+    let locked = w.start();
+    assert!(locked.enable_os_unlock(&s(MASTER)).is_err(), "only with the vault open");
+}
+
+/// An account store that says it kept something, then can't give it back.
+struct Leaky(Arc<MemoryBinding>, std::sync::atomic::AtomicBool, std::sync::atomic::AtomicUsize);
+impl UserBinding for Leaky {
+    fn kind(&self) -> BindingKind {
+        self.0.kind()
+    }
+    fn seal(&self, secret: &[u8]) -> std::result::Result<Vec<u8>, BindingError> {
+        self.0.seal(secret)
+    }
+    fn open(&self, sealed: &[u8]) -> std::result::Result<Zeroizing<Vec<u8>>, BindingError> {
+        if self.1.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(BindingError::System("gone".into()));
+        }
+        self.0.open(sealed)
+    }
+    fn forget(&self, sealed: &[u8]) -> std::result::Result<(), BindingError> {
+        self.2.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        self.0.forget(sealed)
+    }
+    fn account(&self) -> std::result::Result<String, BindingError> {
+        self.0.account()
+    }
+    fn machine(&self) -> std::result::Result<String, BindingError> {
+        self.0.machine()
+    }
+}
+
+#[test]
+fn an_account_that_can_t_give_the_key_back_is_never_turned_on() {
+    use std::sync::atomic::Ordering::SeqCst;
+    let w = World::new("os-leaky");
+    let leaky = Arc::new(Leaky(w.binding.clone(), Default::default(), Default::default()));
+    let v = w.start_as(Arc::new(OneBinding(leaky.clone())));
+    v.create(&s(MASTER), false).unwrap();
+    let before = w.bytes();
+    leaky.1.store(true, SeqCst);
+    let e = v.enable_os_unlock(&s(MASTER)).unwrap_err();
+    assert!(matches!(e, Error::Vault(VaultError::AccountNotSet)), "{e}");
+    assert_eq!(w.bytes(), before, "nothing is written");
+    assert_eq!(leaky.2.load(SeqCst), 1, "what was sealed for nothing is forgotten");
+    assert!(!v.has_os_unlock());
+    leaky.1.store(false, SeqCst);
+    v.enable_os_unlock(&s(MASTER)).unwrap();
+    assert!(v.has_os_unlock());
+}
+
+#[test]
+fn the_account_opens_the_vault_at_the_start_only_never_after_a_lock() {
+    let w = World::new("os-start-only");
+    let v = w.start();
+    v.create(&s(MASTER), false).unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
+    assert!(!v.account_ready(), "open already");
+    v.lock();
+    assert!(!v.account_ready(), "locked in this run");
+    assert!(matches!(v.unlock_with_account(), Err(Error::Vault(VaultError::PasswordNeeded))));
+    assert!(v.is_locked());
+    let next = w.start();
+    assert!(!next.account_ready(), "not before the vault was checked");
+    assert_eq!(next.check(), VaultStatus::Locked);
+    assert!(next.account_ready());
+    next.unlock_with_account().unwrap();
+    assert_eq!(next.status(), VaultStatus::Open);
+    next.lock();
+    assert!(!next.account_ready());
+    assert!(next.unlock_with_account().is_err());
+    next.unlock(&s(MASTER)).unwrap();
+    let forbidden = w.start_with(VaultRules { allow_os_unlock: false, ..VaultRules::default() });
+    forbidden.check();
+    assert!(!forbidden.account_ready());
+}
+
+#[test]
+fn an_account_that_no_longer_opens_the_vault_leaves_the_master_password_working() {
+    let w = World::new("os-gone");
+    let leaky = Arc::new(Leaky(w.binding.clone(), Default::default(), Default::default()));
+    let v = w.start();
+    v.create(&s(MASTER), false).unwrap();
+    v.set("vault/a", &s("alpha")).unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
+    // The slot's own key no longer opens (its sealed copy was lost), while the vault's binding still does.
+    let wrong = w.binding.seal(&[7; KEY]).unwrap();
+    v.update(|h, _, _| {
+        for slot in h.slots.iter_mut().filter(|s| s.kind == OS) {
+            slot.sealed = Some(B64.encode(&wrong));
+        }
+        Ok(())
+    })
+    .unwrap();
+    let again = w.start_as(Arc::new(OneBinding(leaky)));
+    again.check();
+    assert!(again.account_ready());
+    let e = again.unlock_with_account().unwrap_err();
+    assert!(matches!(e, Error::Vault(VaultError::AccountFailed)), "{e}");
+    assert!(!again.account_ready(), "it isn't offered again in this run");
+    assert_eq!(again.status(), VaultStatus::Locked, "the vault itself isn't refused");
+    again.unlock(&s(MASTER)).unwrap();
+    assert_eq!(again.get("vault/a").unwrap(), Some(s("alpha")));
+    // Turned off and on again, it works as before.
+    again.disable_os_unlock().unwrap();
+    again.enable_os_unlock(&s(MASTER)).unwrap();
+    w.start().unlock_with_account().unwrap();
+}
+
+#[test]
+fn the_account_never_starts_the_pin_s_hours() {
+    let w = World::new("os-pin-hours");
+    let v = open_with_pin(&w);
+    v.enable_os_unlock(&s(MASTER)).unwrap();
+    v.lock();
+    // The master password first (the default): the PIN works once that was typed, not after the account.
+    let next = w.start();
+    next.unlock_with_account().unwrap();
+    assert!(next.has_pin(), "the PIN is still chosen");
+    next.lock();
+    assert_eq!(next.status(), VaultStatus::Locked);
+    assert!(next.unlock_pin(&s("246810")).is_err());
+    next.unlock(&s(MASTER)).unwrap();
+    next.lock();
+    next.unlock_pin(&s("246810")).unwrap();
+}
+
+#[test]
+fn changing_the_master_password_keeps_account_unlock_and_turning_it_off_leaves_no_way_in() {
+    let w = World::new("os-change");
+    let v = w.start();
+    v.create(&s(MASTER), false).unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
+    v.change_password(&s(MASTER), &s("another master pw")).unwrap();
+    w.start().unlock_with_account().unwrap();
+    v.disable_os_unlock().unwrap();
+    let next = w.start();
+    next.check();
+    assert!(!next.account_ready());
+    assert!(matches!(next.unlock_with_account(), Err(Error::Vault(VaultError::AccountOff))));
+    next.unlock(&s("another master pw")).unwrap();
 }
 
 #[test]
@@ -818,7 +980,7 @@ fn slots_policy_no_longer_allows_leave_the_file_at_the_next_unlock() {
     let w = World::new("prune");
     let v = w.start();
     let code = v.create(&s(MASTER), true).unwrap().unwrap();
-    v.enable_os_unlock().unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
     v.lock();
     let strict =
         w.start_with(VaultRules { allow_recovery: false, allow_os_unlock: false, ..VaultRules::default() });
@@ -1129,7 +1291,7 @@ fn what_the_binding_kept_for_an_old_key_is_dropped() {
     let binding = Arc::new(OneBinding(Arc::new(Forgetful(w.binding.clone(), forgot.clone()))));
     let v = w.start_as(binding.clone());
     let code = v.create(&s(MASTER), true).unwrap().unwrap();
-    v.enable_os_unlock().unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
     v.disable_os_unlock().unwrap();
     assert_eq!(forgot.load(std::sync::atomic::Ordering::SeqCst), 1, "the account-unlock key");
     w.start_as(binding).restore(&code, &s("a new master pw")).unwrap();
@@ -1150,9 +1312,9 @@ fn no_binding_item_is_left_behind_by_a_replaced_slot_a_restore_or_a_failed_write
     let v = w.start_as(binding.clone());
     let code = v.create(&s(MASTER), true).unwrap().unwrap();
     assert_eq!(forgot.load(SeqCst), 1);
-    v.enable_os_unlock().unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
     assert_eq!(forgot.load(SeqCst), 1, "nothing replaced yet");
-    v.enable_os_unlock().unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
     assert_eq!(forgot.load(SeqCst), 2, "the account-unlock key it replaced");
     w.start_as(binding).restore(&code, &s("a new master pw")).unwrap();
     assert_eq!(forgot.load(SeqCst), 4, "the old B and the dropped account-unlock key");
@@ -1215,7 +1377,7 @@ fn a_new_recovery_code_gives_the_vault_a_new_key_that_an_old_copy_and_code_don_t
     let w = World::new("new-key");
     let v = w.start();
     let first = v.create(&s(MASTER), true).unwrap().unwrap();
-    v.enable_os_unlock().unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
     v.set("vault/a", &s("alpha")).unwrap();
     // Someone kept a copy of the file and learnt the first code: they have the key it was sealed under.
     let old = parse(&w.bytes()).unwrap();
@@ -1239,8 +1401,7 @@ fn a_new_recovery_code_gives_the_vault_a_new_key_that_an_old_copy_and_code_don_t
     v.unlock(&s(MASTER)).unwrap();
     assert_eq!(v.get("vault/b").unwrap(), Some(s("bravo")));
     v.lock();
-    v.unlock_with_account().unwrap();
-    v.lock();
+    w.start().unlock_with_account().unwrap();
     let again = w.start();
     again.unlock(&s(MASTER)).unwrap();
     assert_eq!(again.get("vault/b").unwrap(), Some(s("bravo")));
@@ -1252,7 +1413,7 @@ fn a_new_recovery_code_waits_while_the_account_can_t_be_asked() {
     let w = World::new("new-key-no-binding");
     let v = w.start();
     let first = v.create(&s(MASTER), true).unwrap().unwrap();
-    v.enable_os_unlock().unwrap();
+    v.enable_os_unlock(&s(MASTER)).unwrap();
     let before = w.bytes();
     // The binding lost what it sealed (or can't be asked just now).
     w.binding.forget_all();

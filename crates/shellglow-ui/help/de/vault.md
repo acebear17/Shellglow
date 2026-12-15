@@ -60,6 +60,22 @@ Wenn die PIN Shellglow beim Start öffnen kann, bewahrt Shellglow neben dem Tres
 
 @index: PIN; schnell entsperren; Mit PIN entsperren; Erneut nach dem Master-Passwort fragen nach; Nie ablaufen; Beim ersten Öffnen von Shellglow nach dem Master-Passwort fragen; falsche PIN; Einschalten; PIN ausschalten; Ändern
 
+## Mit Ihrem Konto entsperren {#vault-account}
+
+Das Konto, mit dem Sie an diesem Computer angemeldet sind, kann den Tresor beim Start von Shellglow öffnen, sodass Sie das Master-Passwort nicht eingeben. Das ist ausgeschaltet, bis Sie es einschalten: **Einstellungen**, **Tresor**, **Mit Ihrem Konto entsperren**, **Einschalten**. Shellglow fragt dafür noch einmal nach dem Master-Passwort.
+
+- Beim Start von Shellglow hat der Sperrbildschirm die Schaltfläche **Mit Ihrem Konto entsperren**.
+- Nachdem Shellglow gesperrt wurde, von selbst oder durch Sie, gibt es diese Schaltfläche nicht: Geben Sie die PIN oder das Master-Passwort ein. Hat Ihr Konto den Tresor geöffnet, funktioniert die PIN, sobald Sie einmal das Master-Passwort eingegeben haben.
+- Das Master-Passwort funktioniert immer, und Sie brauchen es weiterhin. Bewahren Sie es sicher auf.
+
+Wer Ihr Konto auf diesem Computer benutzen kann, kann dann Shellglow starten und verwenden, was im Tresor liegt. Lassen Sie es ausgeschaltet, wenn andere dasselbe Konto benutzen oder wenn Sie den Computer angemeldet und ungesperrt zurücklassen.
+
+Kann Ihr Konto den Tresor nicht mehr öffnen (der Sicherheitschip des Computers wurde gelöscht oder Ihr Schlüsselbund geleert), sagt Shellglow das und fragt nach dem Master-Passwort. Schalten Sie danach **Mit Ihrem Konto entsperren** aus und wieder ein. **Ausschalten** beendet es sofort und entfernt, was das System dafür aufbewahrt hat.
+
+Die Zeile gibt es nur, wo der Tresor an Ihr Konto gebunden ist. Sie ist gesperrt, wo Ihre Organisation es nicht erlaubt oder bei jedem Öffnen von Shellglow das Master-Passwort verlangt.
+
+@index: Mit Ihrem Konto entsperren; Entsperren mit dem Konto; DPAPI; Schlüsselbund; ohne Master-Passwort starten
+
 ## Der Sperrbildschirm {#vault-lock}
 
 Wenn Shellglow gesperrt ist, ist jedes Fenster vom Sperrbildschirm verdeckt, auf dem **Shellglow ist gesperrt** steht. Nichts dahinter kann gesehen, beschrieben oder mit der Tastatur oder einem Bildschirmleser erreicht werden. Wenn Sie die Hilfe vom Sperrbildschirm aus öffnen, beginnt sie auf dieser Seite.

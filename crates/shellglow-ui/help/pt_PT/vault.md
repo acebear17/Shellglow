@@ -60,6 +60,22 @@ Quando o PIN pode abrir o Shellglow no arranque, o Shellglow guarda um ficheiro 
 
 @index: PIN; desbloqueio rápido; Desbloquear com um PIN; Pedir de novo a palavra-passe mestra após; Nunca expirar; Pedir a palavra-passe mestra da primeira vez que o Shellglow abre; PIN errado; Ligar; Desligar o PIN; Alterar
 
+## Desbloquear com a sua conta {#vault-account}
+
+A conta com que tem sessão iniciada neste computador pode abrir o cofre quando o Shellglow arranca, para não ter de escrever a palavra-passe mestra. Está desligado até o ligar: **Definições**, **Cofre**, **Desbloquear com a sua conta**, **Ligar**. Para isso, o Shellglow pede mais uma vez a palavra-passe mestra.
+
+- Quando o Shellglow arranca, o ecrã de bloqueio tem o botão **Desbloquear com a sua conta**.
+- Depois de o Shellglow bloquear, sozinho ou por si, esse botão não aparece: escreva o PIN ou a palavra-passe mestra. Depois de a sua conta abrir o cofre, o PIN funciona assim que tiver escrito a palavra-passe mestra.
+- A palavra-passe mestra funciona sempre e continua a precisar dela. Guarde-a bem.
+
+Quem puder usar a sua conta neste computador pode então abrir o Shellglow e usar o que o cofre guarda. Deixe desligado se outras pessoas usam a mesma conta, ou se deixa o computador com a sessão iniciada e desbloqueado.
+
+Se a sua conta já não conseguir abrir o cofre (o chip de segurança do computador foi limpo ou o porta-chaves esvaziado), o Shellglow diz isso e pede a palavra-passe mestra. Depois, desligue e volte a ligar **Desbloquear com a sua conta**. **Desligar** termina logo e remove o que o sistema guardava para isso.
+
+A linha só existe onde o cofre está associado à sua conta. Está bloqueada onde a sua organização não o permite, ou quer a palavra-passe mestra sempre que o Shellglow abre.
+
+@index: Desbloquear com a sua conta; desbloqueio pela conta; DPAPI; porta-chaves; arrancar sem a palavra-passe mestra
+
 ## O ecrã de bloqueio {#vault-lock}
 
 Quando o Shellglow está bloqueado, todas as janelas ficam tapadas pelo ecrã de bloqueio, que diz **O Shellglow está bloqueado**. Nada por trás dele pode ser visto, escrito ou alcançado com o teclado ou um leitor de ecrã. Se abrir a ajuda a partir do ecrã de bloqueio, ela começa nesta página.

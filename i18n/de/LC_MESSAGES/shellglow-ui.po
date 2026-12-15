@@ -9266,3 +9266,51 @@ msgstr "Makros sind ausgeschaltet und lassen sich weder aufzeichnen noch abspiel
 msgctxt "Words"
 msgid "SFTP is turned off, so files on SSH hosts can't be opened"
 msgstr "SFTP ist ausgeschaltet, daher lassen sich Dateien auf SSH-Hosts nicht öffnen"
+
+msgctxt "Words"
+msgid "Unlock with your account"
+msgstr "Mit Ihrem Konto entsperren"
+
+msgctxt "Words"
+msgid "When Shellglow starts, your account on this computer can open the vault without the master password. After a lock, the PIN or the master password is still asked for."
+msgstr "Wenn Shellglow startet, kann Ihr Konto auf diesem Computer den Tresor ohne das Master-Passwort öffnen. Nach einer Sperre wird weiterhin nach der PIN oder dem Master-Passwort gefragt."
+
+msgctxt "Words"
+msgid "On. When Shellglow starts, your account on this computer can open the vault without the master password."
+msgstr "Ein. Wenn Shellglow startet, kann Ihr Konto auf diesem Computer den Tresor ohne das Master-Passwort öffnen."
+
+msgctxt "Words"
+msgid "Whoever uses your account on this computer will be able to open Shellglow and use what the vault holds. Keep your master password: it still opens the vault, and it is asked for when your account can't. Type it to turn this on."
+msgstr "Wer Ihr Konto auf diesem Computer benutzt, kann dann Shellglow öffnen und verwenden, was im Tresor liegt. Bewahren Sie Ihr Master-Passwort auf: Es öffnet den Tresor weiterhin und wird verlangt, wenn Ihr Konto es nicht kann. Geben Sie es ein, um dies einzuschalten."
+
+msgctxt "Words"
+msgid "Your account can now open the vault when Shellglow starts."
+msgstr "Ihr Konto kann jetzt den Tresor öffnen, wenn Shellglow startet."
+
+msgctxt "Words"
+msgid "Your account no longer opens the vault."
+msgstr "Ihr Konto öffnet den Tresor nicht mehr."
+
+msgctxt "Words"
+msgid "Your account can open the vault instead while Unlock with your account is on."
+msgstr "Solange „Mit Ihrem Konto entsperren“ eingeschaltet ist, kann stattdessen Ihr Konto den Tresor öffnen."
+
+msgctxt "Words"
+msgid "Your organisation doesn't allow unlocking with your account."
+msgstr "Ihre Organisation erlaubt das Entsperren mit Ihrem Konto nicht."
+
+msgctxt "Words"
+msgid "Unlocking with your account isn't turned on. Type the master password."
+msgstr "Das Entsperren mit Ihrem Konto ist nicht eingeschaltet. Geben Sie das Master-Passwort ein."
+
+msgctxt "Words"
+msgid "Unlocking with your account couldn't be set up. Nothing changed."
+msgstr "Das Entsperren mit Ihrem Konto konnte nicht eingerichtet werden. Es wurde nichts geändert."
+
+msgctxt "Words"
+msgid "Your account couldn't open the vault. Type the master password, then turn Unlock with your account off and on again in Settings › Vault."
+msgstr "Ihr Konto konnte den Tresor nicht öffnen. Geben Sie das Master-Passwort ein und schalten Sie danach „Mit Ihrem Konto entsperren“ unter Einstellungen › Tresor aus und wieder ein."
+
+msgctxt "App"
+msgid "Unlock with your account"
+msgstr "Mit Ihrem Konto entsperren"

@@ -3730,6 +3730,122 @@ fn the_first_run_offers_a_pin_of_at_least_4_and_settings_change_or_turn_it_off()
     assert_eq!(a.get_lock_mode(), 1, "only the master password now");
 }
 
+/// A made-up account on a made-up computer, and the folder of its vault, through several runs of Shellglow.
+struct Account(std::path::PathBuf, Arc<shellglow_osbind::MemoryBinding>);
+impl Account {
+    fn new() -> Self {
+        Self(
+            std::env::temp_dir().join("shellglow-ui-vault").join(shellglow_core::model::new_id()),
+            Arc::new(shellglow_osbind::MemoryBinding::new("pretend-account", "pretend-computer")),
+        )
+    }
+    fn place(&self) -> shellglow_core::secrets::VaultPlace {
+        let binding = Arc::new(shellglow_osbind::OneBinding(self.1.clone()));
+        shellglow_core::secrets::VaultPlace::testing(&self.0, binding)
+    }
+}
+impl Drop for Account {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Another run of Shellglow for this account, as it starts. A thread holds one window.
+fn next_run(account: &Account, policy: shellglow_policy::Policy, f: fn(&Rc<Ui>)) {
+    let place = account.place();
+    let run = std::thread::spawn(move || {
+        let w = world_at(policy, place);
+        w.ui.pin_offered.set(true);
+        w.ui.start_vault(shellglow_core::cli::Action::Open);
+        f(&w.ui);
+    });
+    assert!(run.join().is_ok());
+}
+
+#[test]
+fn the_account_opens_the_vault_at_the_start_once_it_is_turned_on_and_not_after_a_lock() {
+    let account = Account::new();
+    let w = world_at(Default::default(), account.place());
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    // Off until the person turns it on, which says what it means and takes the master password.
+    assert_eq!(vault_row(ui, "vault:account-on").action, "Turn on");
+    a.invoke_setting_action("vault:account-on".into());
+    assert!(a.get_prompt_secret() && a.get_prompt_note().contains("Whoever uses your account"));
+    answer(ui, "not the one", true);
+    assert!(a.get_prompt_open(), "asked again");
+    assert!(!ui.core.account_unlock_on());
+    answer(ui, MASTER, false);
+    assert!(!ui.core.account_unlock_on(), "cancelled: nothing changes");
+    a.invoke_setting_action("vault:account-on".into());
+    answer(ui, MASTER, true);
+    assert!(ui.core.account_unlock_on());
+    let first = vault_row(ui, "vault.pin_first_open");
+    assert!(first.advice.contains("Your account can open the vault instead"), "{}", first.advice);
+    // After a lock it isn't offered.
+    ui.action("lock");
+    assert!(a.get_locked() && !a.get_lock_account());
+    a.invoke_lock_account_clicked();
+    assert!(a.get_locked(), "nor does it work");
+    // The next run: offered, reached with Tab, and it opens.
+    next_run(&account, Default::default(), |ui| {
+        let a = ui.app.global::<Api>();
+        assert!(a.get_locked() && a.get_lock_account());
+        press(ui, "Unlock with your account");
+        assert!(!a.get_locked());
+        ui.action("lock");
+        assert!(a.get_locked() && !a.get_lock_account());
+        a.invoke_unlock(MASTER.into());
+        assert!(!a.get_locked());
+        a.invoke_setting_action("vault:account-off".into());
+        assert!(!ui.core.account_unlock_on());
+    });
+    // Turned off, the run after asks for the master password.
+    next_run(&account, Default::default(), |ui| {
+        assert!(ui.api().get_locked() && !ui.api().get_lock_account());
+    });
+}
+
+#[test]
+fn an_organisation_that_forbids_account_unlock_has_it_locked_and_never_offered() {
+    struct Forbids;
+    impl shellglow_policy::Source for Forbids {
+        fn read(
+            &self,
+            layer: shellglow_policy::Layer,
+        ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+            if layer != shellglow_policy::Layer::MachineManaged {
+                return Default::default();
+            }
+            [("vault.allow_os_unlock".to_string(), shellglow_policy::RawValue::Dword(0))].into()
+        }
+    }
+    let account = Account::new();
+    let vault = shellglow_core::secrets::VaultFile::new(
+        account.place(),
+        Arc::new(SystemClock::new()),
+        Default::default(),
+    );
+    let master = shellglow_core::secret::Secret::new(MASTER);
+    vault.create(&master, false).unwrap();
+    vault.enable_os_unlock(&master).unwrap();
+    // Turned on before the policy came: it opens nothing any more, and goes once the vault is open.
+    next_run(&account, shellglow_policy::Policy::load(&Forbids), |ui| {
+        let a = ui.app.global::<Api>();
+        assert!(a.get_locked() && !a.get_lock_account());
+        assert!(ui.core.unlock_with_account().is_err());
+        a.invoke_unlock(MASTER.into());
+        assert!(!ui.core.account_unlock_on());
+        let row = vault_row(ui, "vault:account-managed");
+        assert!(row.locked);
+        assert_eq!(row.from, "Managed by your organisation");
+        a.invoke_setting_action("vault:account-managed".into());
+        assert!(!a.get_prompt_open());
+    });
+}
+
 /// A binding that is there but doesn't answer (a login keyring still locked).
 struct NotAnswering(shellglow_osbind::MemoryBinding);
 

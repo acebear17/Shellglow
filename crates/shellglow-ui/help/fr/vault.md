@@ -60,6 +60,22 @@ Quand le PIN peut ouvrir Shellglow au démarrage, Shellglow garde à côté du c
 
 @index: PIN; code PIN; déverrouillage rapide; Déverrouiller avec un PIN; Redemander le mot de passe principal après; Sans expiration; Demander le mot de passe principal à la première ouverture de Shellglow; PIN erroné; Activer; Désactiver le PIN; Modifier
 
+## Déverrouiller avec votre compte {#vault-account}
+
+Le compte avec lequel vous êtes connecté à cet ordinateur peut ouvrir le coffre au démarrage de Shellglow, sans que vous saisissiez le mot de passe principal. C'est désactivé tant que vous ne l'activez pas : **Paramètres**, **Coffre**, **Déverrouiller avec votre compte**, **Activer**. Shellglow demande alors une fois de plus le mot de passe principal.
+
+- Au démarrage de Shellglow, l'écran de verrouillage affiche le bouton **Déverrouiller avec votre compte**.
+- Après un verrouillage, automatique ou par vous, ce bouton n'est pas là : saisissez le PIN ou le mot de passe principal. Quand votre compte a ouvert le coffre, le PIN fonctionne une fois que vous avez saisi le mot de passe principal.
+- Le mot de passe principal fonctionne toujours, et vous en avez toujours besoin. Conservez-le en lieu sûr.
+
+Toute personne pouvant utiliser votre compte sur cet ordinateur peut alors démarrer Shellglow et se servir de ce que contient le coffre. Laissez cette option désactivée si d'autres utilisent le même compte, ou si vous laissez l'ordinateur avec la session ouverte et non verrouillée.
+
+Si votre compte ne peut plus ouvrir le coffre (la puce de sécurité de l'ordinateur a été effacée, ou votre trousseau vidé), Shellglow le dit et demande le mot de passe principal. Désactivez puis réactivez ensuite **Déverrouiller avec votre compte**. **Désactiver** y met fin aussitôt et supprime ce que le système conservait pour cela.
+
+La ligne n'existe que si le coffre est lié à votre compte. Elle est verrouillée si votre organisation ne l'autorise pas, ou si elle exige le mot de passe principal à chaque ouverture de Shellglow.
+
+@index: Déverrouiller avec votre compte; déverrouillage par le compte; DPAPI; trousseau; démarrer sans le mot de passe principal
+
 ## L'écran de verrouillage {#vault-lock}
 
 Quand Shellglow est verrouillé, chaque fenêtre est recouverte par l'écran de verrouillage, qui indique **Shellglow est verrouillé**. Rien de ce qui se trouve derrière ne peut être vu, recevoir de saisie ni être atteint au clavier ou avec un lecteur d'écran. Si vous ouvrez l'aide depuis l'écran de verrouillage, elle s'ouvre sur cette page.

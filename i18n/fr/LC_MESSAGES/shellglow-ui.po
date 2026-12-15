@@ -9266,3 +9266,51 @@ msgstr "Les macros sont désactivées : elles ne peuvent être ni enregistrées 
 msgctxt "Words"
 msgid "SFTP is turned off, so files on SSH hosts can't be opened"
 msgstr "SFTP est désactivé : les fichiers des hôtes SSH ne peuvent pas être ouverts"
+
+msgctxt "Words"
+msgid "Unlock with your account"
+msgstr "Déverrouiller avec votre compte"
+
+msgctxt "Words"
+msgid "When Shellglow starts, your account on this computer can open the vault without the master password. After a lock, the PIN or the master password is still asked for."
+msgstr "Au démarrage de Shellglow, votre compte sur cet ordinateur peut ouvrir le coffre sans le mot de passe principal. Après un verrouillage, le PIN ou le mot de passe principal reste demandé."
+
+msgctxt "Words"
+msgid "On. When Shellglow starts, your account on this computer can open the vault without the master password."
+msgstr "Activé. Au démarrage de Shellglow, votre compte sur cet ordinateur peut ouvrir le coffre sans le mot de passe principal."
+
+msgctxt "Words"
+msgid "Whoever uses your account on this computer will be able to open Shellglow and use what the vault holds. Keep your master password: it still opens the vault, and it is asked for when your account can't. Type it to turn this on."
+msgstr "Toute personne utilisant votre compte sur cet ordinateur pourra ouvrir Shellglow et se servir de ce que contient le coffre. Gardez votre mot de passe principal : il ouvre toujours le coffre, et il est demandé quand votre compte ne peut pas l'ouvrir. Saisissez-le pour activer cette option."
+
+msgctxt "Words"
+msgid "Your account can now open the vault when Shellglow starts."
+msgstr "Votre compte peut maintenant ouvrir le coffre au démarrage de Shellglow."
+
+msgctxt "Words"
+msgid "Your account no longer opens the vault."
+msgstr "Votre compte n'ouvre plus le coffre."
+
+msgctxt "Words"
+msgid "Your account can open the vault instead while Unlock with your account is on."
+msgstr "Tant que Déverrouiller avec votre compte est activé, votre compte peut ouvrir le coffre à la place."
+
+msgctxt "Words"
+msgid "Your organisation doesn't allow unlocking with your account."
+msgstr "Votre organisation n'autorise pas le déverrouillage avec votre compte."
+
+msgctxt "Words"
+msgid "Unlocking with your account isn't turned on. Type the master password."
+msgstr "Le déverrouillage avec votre compte n'est pas activé. Saisissez le mot de passe principal."
+
+msgctxt "Words"
+msgid "Unlocking with your account couldn't be set up. Nothing changed."
+msgstr "Le déverrouillage avec votre compte n'a pas pu être configuré. Rien n'a changé."
+
+msgctxt "Words"
+msgid "Your account couldn't open the vault. Type the master password, then turn Unlock with your account off and on again in Settings › Vault."
+msgstr "Votre compte n'a pas pu ouvrir le coffre. Saisissez le mot de passe principal, puis désactivez et réactivez Déverrouiller avec votre compte dans Paramètres › Coffre."
+
+msgctxt "App"
+msgid "Unlock with your account"
+msgstr "Déverrouiller avec votre compte"

@@ -854,6 +854,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_lock_use_password => |ui| ui.use_password();
         on_lock_use_recovery => |ui| ui.use_recovery();
         on_lock_skip_clicked => |ui| ui.lock_skip();
+        on_lock_account_clicked => |ui| ui.unlock_with_account();
         on_lock_quit_clicked => |ui| ui.lock_quit();
         on_system_look => |ui| ui.dress();
         on_window_do => |ui, what| ui.window_do(&what);

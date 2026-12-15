@@ -273,7 +273,7 @@ setting stricter.
 | `vault.pin_max_hours` | number | 12 | 1 to 720 | managed, recommended | After this many hours since the master password was typed, the PIN stops working until the master password is typed again. Example: `12` |
 | `vault.pin_never_expires` | on/off | off |  | managed, recommended | The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too. |
 | `vault.require_user_binding` | on/off | on |  | managed, recommended | Refuses to create or open a vault that isn't tied to the signed-in account. Turn off only where the computer has no way to tie it. |
-| `vault.allow_os_unlock` | on/off | on |  | managed, recommended | Allows opening the vault with the signed-in account alone, without the master password. |
+| `vault.allow_os_unlock` | on/off | on |  | managed, recommended | Lets people choose to open the vault with the signed-in account when Shellglow starts, without the master password. Off as well while policy fixes 'Ask for the master password the first time Shellglow opens' on. |
 | `vault.allow_recovery_code` | on/off | on |  | managed, recommended | Offers a recovery code when a vault is made. It opens the vault on any computer, for when the password or the account is lost. |
 | `vault.kdf_profile` | choice | `rfc9106-first` | rfc9106-first, rfc9106-second | managed, recommended | How hard the master password is to guess from a stolen vault file. Computers with less than 8 GiB of memory always use the second option. Example: `rfc9106-second` |
 | `vault.min_password_length` | number | 10 | 10 to 128 | managed, recommended | The fewest characters a new master password may have. Example: `10` |

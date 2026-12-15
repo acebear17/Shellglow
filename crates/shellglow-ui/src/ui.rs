@@ -583,6 +583,7 @@ impl Ui {
                 a.set_lock_busy(false);
                 a.set_lock_problem("".into());
                 a.set_lock_skip(false);
+                a.set_lock_account(false);
                 a.set_lock_quit(no_tray);
                 a.set_lock_note("".into());
                 a.set_lock_focus(0);

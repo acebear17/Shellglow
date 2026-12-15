@@ -9698,3 +9698,51 @@ msgstr "As macros estão desativadas, por isso não podem ser gravadas nem repro
 msgctxt "Words"
 msgid "SFTP is turned off, so files on SSH hosts can't be opened"
 msgstr "O SFTP está desativado, por isso não é possível abrir ficheiros em servidores SSH"
+
+msgctxt "Words"
+msgid "Unlock with your account"
+msgstr "Desbloquear com a sua conta"
+
+msgctxt "Words"
+msgid "When Shellglow starts, your account on this computer can open the vault without the master password. After a lock, the PIN or the master password is still asked for."
+msgstr "Quando o Shellglow arranca, a sua conta neste computador pode abrir o cofre sem a palavra-passe mestra. Depois de um bloqueio, continua a ser pedido o PIN ou a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "On. When Shellglow starts, your account on this computer can open the vault without the master password."
+msgstr "Ligado. Quando o Shellglow arranca, a sua conta neste computador pode abrir o cofre sem a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "Whoever uses your account on this computer will be able to open Shellglow and use what the vault holds. Keep your master password: it still opens the vault, and it is asked for when your account can't. Type it to turn this on."
+msgstr "Quem usar a sua conta neste computador poderá abrir o Shellglow e usar o que o cofre guarda. Guarde a sua palavra-passe mestra: continua a abrir o cofre e é pedida quando a sua conta não consegue. Escreva-a para ligar esta opção."
+
+msgctxt "Words"
+msgid "Your account can now open the vault when Shellglow starts."
+msgstr "A sua conta já pode abrir o cofre quando o Shellglow arranca."
+
+msgctxt "Words"
+msgid "Your account no longer opens the vault."
+msgstr "A sua conta já não abre o cofre."
+
+msgctxt "Words"
+msgid "Your account can open the vault instead while Unlock with your account is on."
+msgstr "Enquanto Desbloquear com a sua conta estiver ligado, a sua conta pode abrir o cofre em vez disso."
+
+msgctxt "Words"
+msgid "Your organisation doesn't allow unlocking with your account."
+msgstr "A sua organização não permite desbloquear com a sua conta."
+
+msgctxt "Words"
+msgid "Unlocking with your account isn't turned on. Type the master password."
+msgstr "O desbloqueio com a sua conta não está ligado. Escreva a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "Unlocking with your account couldn't be set up. Nothing changed."
+msgstr "Não foi possível configurar o desbloqueio com a sua conta. Nada mudou."
+
+msgctxt "Words"
+msgid "Your account couldn't open the vault. Type the master password, then turn Unlock with your account off and on again in Settings › Vault."
+msgstr "A sua conta não conseguiu abrir o cofre. Escreva a palavra-passe mestra e depois desligue e volte a ligar Desbloquear com a sua conta em Definições › Cofre."
+
+msgctxt "App"
+msgid "Unlock with your account"
+msgstr "Desbloquear com a sua conta"

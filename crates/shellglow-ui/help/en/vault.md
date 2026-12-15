@@ -60,6 +60,22 @@ When the PIN can open Shellglow at start-up, Shellglow keeps a file beside the v
 
 @index: PIN; quick unlock; Unlock with a PIN; Ask for the master password again after; Never expire; Ask for the master password the first time Shellglow opens; wrong PIN; Turn on; Turn the PIN off; Change
 
+## Unlock with your account {#vault-account}
+
+The account you are signed in to on this computer can open the vault when Shellglow starts, so you don't type the master password. It is off until you turn it on: **Settings**, **Vault**, **Unlock with your account**, **Turn on**. Shellglow asks for the master password once more to do it.
+
+- When Shellglow starts, the lock screen has the button **Unlock with your account**.
+- After Shellglow locks, by itself or because you locked it, that button isn't there: type the PIN or the master password. After your account opened the vault, the PIN works once you have typed the master password.
+- The master password always works too, and you still need it. Keep it safe.
+
+Whoever can use your account on this computer can then start Shellglow and use what the vault holds. Leave it off if others use the same account, or if you leave the computer signed in and unlocked.
+
+If your account can't open the vault any more (the computer's security chip was cleared, or your keyring was emptied), Shellglow says so and asks for the master password. Then turn **Unlock with your account** off and on again. **Turn off** ends it straight away and removes what the system kept for it.
+
+The line is only there where the vault is tied to your account. It is locked where your organisation doesn't allow it, or wants the master password each time Shellglow opens.
+
+@index: Unlock with your account; account unlock; DPAPI; keyring; start without the master password
+
 ## The lock screen {#vault-lock}
 
 When Shellglow is locked, every window is covered by the lock screen, which says **Shellglow is locked**. Nothing behind it can be seen, typed into or reached with the keyboard or a screen reader. If you open the help from the lock screen, it starts on this page.

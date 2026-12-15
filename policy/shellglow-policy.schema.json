@@ -2401,7 +2401,7 @@
     },
     "vault.allow_os_unlock": {
       "default": true,
-      "description": "Allows opening the vault with the signed-in account alone, without the master password.",
+      "description": "Lets people choose to open the vault with the signed-in account when Shellglow starts, without the master password. Off as well while policy fixes 'Ask for the master password the first time Shellglow opens' on.",
       "examples": [
         true
       ],

@@ -96,6 +96,8 @@ impl Ui {
             && mode != CHECKING
             && (self.tray.borrow().is_none()
                 || !matches!(status, VaultStatus::Locked | VaultStatus::PinReady | VaultStatus::Open));
+        // Stays, greyed, while it is being tried; not in the middle of the recovery code.
+        let account = matches!(mode, PASSWORD | PIN) && self.core.account_unlock_ready();
         self.quit_armed.set(false);
         let note = match (mode, &status) {
             (NEW, _) => self.say("lock-new-note", &rules.min_password.to_string(), ""),
@@ -109,6 +111,7 @@ impl Ui {
             a.set_lock_problem(problem.into());
             a.set_lock_note(note.as_str().into());
             a.set_lock_recovery(recovery);
+            a.set_lock_account(account);
             a.set_lock_skip(skip && !busy);
             a.set_lock_quit(quit);
             a.set_lock_focus(0);
@@ -626,6 +629,20 @@ impl Ui {
         );
     }
 
+    /// "Unlock with your account" on the lock screen: at the start of a run only, where the person turned it on.
+    /// When the account can't, the master password is asked for as before.
+    pub fn unlock_with_account(self: &Rc<Self>) {
+        let a = self.api();
+        if !a.get_locked() || a.get_lock_busy() || !a.get_lock_account() {
+            return;
+        }
+        self.lock_screen(a.get_lock_mode(), true, "");
+        self.slow(Core::unlock_with_account, |ui, r| match r {
+            Ok(()) => ui.opened(),
+            Err(e) => ui.not_opened(&e),
+        });
+    }
+
     /// Why the lock screen didn't open, in the person's words; or, when the vault turned out not to be this
     /// account's after all, the ways forward.
     fn not_opened(self: &Rc<Self>, e: &Error) {
@@ -674,6 +691,10 @@ impl Ui {
             V::NothingToRestore => "vault-gone",
             V::ChangedElsewhere => "vault-other-copy",
             V::AccountNotCarried => "vault-account-not-carried",
+            V::AccountNotAllowed => "account-not-allowed",
+            V::AccountOff => "account-is-off",
+            V::AccountNotSet => "account-not-set",
+            V::AccountFailed => "account-failed",
             V::Newer => "vault-newer",
             V::NoBinding => "vault-no-binding",
             V::NotTheSame => "vault-not-same",
@@ -816,6 +837,21 @@ impl Ui {
                 } else if self.core.vault_rules().allow_pin {
                     rows.push(row("vault:pin-on", &word("pin-row"), &word("pin-row-off-note"), "turn-on"));
                 }
+                // Only where the system ties the vault to the account: there is nothing to open it with otherwise.
+                if self.core.vault_bound() {
+                    let title = word("account-row");
+                    rows.push(if !self.core.vault_rules().allow_os_unlock {
+                        crate::SettingRow {
+                            locked: true,
+                            from: word("managed").into(),
+                            ..row("vault:account-managed", &title, &word("account-row-note"), "turn-on")
+                        }
+                    } else if self.core.account_unlock_on() {
+                        row("vault:account-off", &title, &word("account-row-on-note"), "turn-off")
+                    } else {
+                        row("vault:account-on", &title, &word("account-row-note"), "turn-on")
+                    });
+                }
                 rows
             }
             VaultStatus::Missing => {
@@ -872,7 +908,43 @@ impl Ui {
                 },
             ),
             ("pin-on" | "pin-change", VaultStatus::Open) => self.offer_pin(None, After::Nothing),
+            ("account-on", VaultStatus::Open) => self.account_on(None),
+            ("account-off", VaultStatus::Open) => self.slow(Core::turn_off_account_unlock, |ui, r| {
+                match r {
+                    Ok(()) => ui.toast(&ui.say("account-off", "", ""), 0),
+                    Err(e) => ui.toast(&ui.vault_problem(&e), 2),
+                }
+                ui.refresh_settings();
+            }),
             _ => {}
+        }
+    }
+
+    /// Lets the account open the vault at the start: what that means, and the master password, first (ADR 0064).
+    fn account_on(self: &Rc<Self>, problem: Option<String>) {
+        let (title, yes) = (self.say("account-row", "", ""), self.say("turn-on", "", ""));
+        let then: crate::ui::Then = Box::new(|ui, yes, text| {
+            let password = Secret::new(text);
+            if !yes || password.expose().is_empty() {
+                return;
+            }
+            ui.slow(
+                move |c| c.turn_on_account_unlock(&password),
+                |ui, r| {
+                    match r {
+                        Ok(()) => ui.toast(&ui.say("account-on", "", ""), 0),
+                        Err(e @ Error::Vault(VaultError::WrongPassword)) => {
+                            return ui.account_on(Some(ui.vault_problem(&e)));
+                        }
+                        Err(e) => ui.toast(&ui.vault_problem(&e), 2),
+                    }
+                    ui.refresh_settings();
+                },
+            );
+        });
+        match problem {
+            Some(p) => self.prompt_again(&title, &p, true, &yes, then),
+            None => self.prompt_secret(&title, &self.say("account-ask-note", "", ""), &yes, then),
         }
     }
 
