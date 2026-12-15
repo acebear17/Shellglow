@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0061 — WebDAV, Azure Blob Storage and Google Cloud Storage as places for files
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Relates to:** ADR 0004 (#1 budgets), ADR 0006 and 0020 (secrets), ADR 0050 (capabilities and versions),
   ADR 0051 (transfer policy), ADR 0052 (verification), AGENTS.md "Secrets", "Dependencies"
