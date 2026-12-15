@@ -18,7 +18,7 @@ mod wsl;
 mod xml;
 
 pub use common::decode_text;
-pub use csv::{Column, Mapping, detect_columns, export_csv, import_csv, sheet_to_fill};
+pub use csv::{Column, Mapping, Sheet, detect_columns, export_csv, import_csv, sheet_to_fill};
 pub use known_hosts::import_known_hosts;
 pub use merge::{MergeReport, MergedHost, merge};
 pub use mremoteng::import_mremoteng;
@@ -123,17 +123,16 @@ pub fn detect(bytes: &[u8], filename: &str) -> Option<Format> {
     if lines().any(|l| l.starts_with("HostName=")) && lines().any(|l| l.starts_with("Protocol=")) {
         return Some(Format::PuttySession);
     }
-    if detect_columns(start).has_header && !name.ends_with("config") {
+    let sheet = name.ends_with(".csv") || name.ends_with(".tsv");
+    // A sheet by name is one whatever its columns are called ("Host name" reads like a line of an SSH config).
+    if sheet || (detect_columns(start).has_header && !name.ends_with("config")) {
         return Some(Format::Csv);
     }
     let is_host_line = |l: &str| {
         let keyword = l.split([' ', '\t', '=']).next().unwrap_or_default();
         l.len() > keyword.len() && ["host", "match"].iter().any(|k| keyword.eq_ignore_ascii_case(k))
     };
-    if name == "config" || name == "ssh_config" || lines().any(is_host_line) {
-        return Some(Format::SshConfig);
-    }
-    (name.ends_with(".csv") || name.ends_with(".tsv")).then_some(Format::Csv)
+    (name == "config" || name == "ssh_config" || lines().any(is_host_line)).then_some(Format::SshConfig)
 }
 
 /// Detect the kind of file, then read it.

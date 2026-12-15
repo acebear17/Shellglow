@@ -197,12 +197,7 @@ pub fn detect_columns(text: &str) -> Mapping {
         counts.iter().rev().max_by_key(|(_, n)| *n).map_or(',', |(d, _)| *d)
     });
     let headings: Row = rows(first, delimiter).into_iter().next().unwrap_or_default();
-    let mut columns: Vec<Option<Column>> = Vec::new();
-    for heading in &headings {
-        let found = Column::from_heading(heading);
-        let taken = found.is_some_and(|c| c != Column::Password && columns.contains(&Some(c)));
-        columns.push(found.filter(|_| !taken));
-    }
+    let mut columns = meanings(&headings);
     let known = columns.iter().flatten().count();
     let has_header = columns.contains(&Some(Column::Host)) && known >= 2.min(headings.len());
     if !has_header {
@@ -212,6 +207,111 @@ pub fn detect_columns(text: &str) -> Mapping {
     let headings =
         if has_header { headings.iter().map(|h| h.trim().to_string()).collect() } else { Vec::new() };
     Mapping { delimiter, has_header, columns, headings }
+}
+
+/// What each heading says its column holds, the first of two that say the same.
+fn meanings(headings: &Row) -> Vec<Option<Column>> {
+    let mut columns: Vec<Option<Column>> = Vec::new();
+    for heading in headings {
+        let found = Column::from_heading(heading);
+        let taken = found.is_some_and(|c| c != Column::Password && columns.contains(&Some(c)));
+        columns.push(found.filter(|_| !taken));
+    }
+    columns
+}
+
+/// A sheet a person is choosing the columns of. Its text may hold passwords, so it is wiped when dropped and
+/// never written out, not even by `Debug`.
+pub struct Sheet {
+    text: Zeroizing<String>,
+    pub mapping: Mapping,
+    /// The first row, and for each column the first thing written in it below that row.
+    first: Row,
+    below: Row,
+}
+
+impl std::fmt::Debug for Sheet {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Sheet").field("columns", &self.mapping.columns).finish_non_exhaustive()
+    }
+}
+
+impl Sheet {
+    /// Further columns are left out: a list of hosts doesn't have so many.
+    const MOST: usize = 100;
+
+    /// Guess what the columns hold. Without an address among them the sheet can't be imported yet, and the
+    /// rest of the guess is kept for the person to complete.
+    pub fn read(text: &str) -> Self {
+        let mut mapping = detect_columns(text);
+        let mut first = Row::new();
+        let mut below = Row::new();
+        for (n, row) in rows(body(text).0, mapping.delimiter).into_iter().enumerate() {
+            let wide = row.len().min(Self::MOST).max(below.len());
+            below.resize(wide, Zeroizing::default());
+            if n == 0 {
+                first = row;
+                continue;
+            }
+            for (known, cell) in below.iter_mut().zip(row) {
+                if known.trim().is_empty() {
+                    *known = cell;
+                }
+            }
+        }
+        first.resize(below.len(), Zeroizing::default());
+        if !mapping.has_header {
+            let columns = meanings(&first);
+            // Headings in another language are words: no address or port is among them.
+            let words = !first.iter().any(|c| c.contains(|c: char| c.is_ascii_digit() || ".:@/".contains(c)));
+            let data = !below.iter().all(|c| c.is_empty());
+            mapping.has_header = columns.iter().any(Option::is_some) || (words && data);
+            mapping.columns = columns;
+        }
+        mapping.columns.resize(below.len(), None);
+        let mut sheet = Self { text: Zeroizing::new(text.to_string()), mapping, first, below };
+        sheet.set_header(sheet.mapping.has_header);
+        sheet
+    }
+
+    /// Whether the first row names the columns or is a host like the others.
+    pub fn set_header(&mut self, has_header: bool) {
+        self.mapping.has_header = has_header;
+        let named = self.first.iter().map(|h| h.trim().to_string());
+        self.mapping.headings = if has_header { named.collect() } else { Vec::new() };
+    }
+
+    /// Whether a column is known to hold the address, which every host needs.
+    pub fn has_address(&self) -> bool {
+        self.mapping.columns.contains(&Some(Column::Host))
+    }
+
+    /// Something from a column, to tell it from the others: its first value, cut short. Nothing from one that
+    /// holds passwords, or whose heading sounds like it.
+    pub fn example(&self, column: usize) -> String {
+        const SECRETS: [&str; 9] =
+            ["pass", "secret", "pwd", "token", "senha", "kennwort", "passwort", "segredo", "geheim"];
+        let heading = self.mapping.headings.get(column).map(|h| h.to_lowercase()).unwrap_or_default();
+        if self.mapping.columns.get(column) == Some(&Some(Column::Password))
+            || SECRETS.iter().any(|s| heading.contains(s))
+            || heading.contains("mot de p")
+        {
+            return String::new();
+        }
+        let first = self.first.get(column).filter(|c| !self.mapping.has_header && !c.trim().is_empty());
+        let Some(value) = first.or_else(|| self.below.get(column)) else { return String::new() };
+        let line = value.trim().lines().next().unwrap_or_default();
+        let mut short: String = line.chars().filter(|c| !c.is_control()).take(40).collect();
+        if line.chars().count() > 40 {
+            short.push('\u{2026}');
+        }
+        short
+    }
+
+    /// The hosts, with the columns as chosen.
+    pub fn import(&self) -> Imported {
+        import_csv(&self.text, &self.mapping)
+    }
 }
 
 /// Read a sheet. Columns the mapping does not name are ignored.
@@ -249,7 +349,8 @@ fn import_row(
     };
     let text = |column| Some(cell(column)).filter(|c| !c.is_empty()).map(str::to_string);
     let kind = cell(Column::Type).to_lowercase();
-    let protocol = protocol_word(&kind).ok_or_else(|| format!("the type {kind} is not supported"))?;
+    // Not what is written there: a column chosen by mistake may hold passwords.
+    let protocol = protocol_word(&kind).ok_or("its type is not one Shellglow knows")?;
     let mut host = Host { id: new_id(), protocol, ..Host::default() };
     let mut user = text(Column::User);
     let port_cell = cell(Column::Port);
@@ -353,7 +454,7 @@ fn proxy<'a>(cell: &impl Fn(Column) -> &'a str) -> Result<Option<Proxy>, String>
             Ok(Some(Proxy::Socks5 { host, port: port.unwrap_or(1080), user, password: None }))
         }
         "http" | "https" => Ok(Some(Proxy::Http { host, port: port.unwrap_or(8080), user, password: None })),
-        other => Err(format!("the proxy type {other} is not supported")),
+        _ => Err("its proxy type is not one Shellglow knows".to_string()),
     }
 }
 

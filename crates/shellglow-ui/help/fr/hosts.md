@@ -293,6 +293,8 @@ Choisissez **Importer des hôtes** › **Importer** dans **Paramètres** › **H
 
 Shellglow lit le fichier et affiche **Voici ce qui a été trouvé** avant d'ajouter quoi que ce soit. Les hôtes que vous avez déjà sont marqués comme déjà présents, ou comme recevant des informations en plus. Choisissez **Importer** pour les ajouter.
 
+Si le fichier n'indique pas quelle colonne contient l'adresse, Shellglow demande **Que contient chaque colonne ?** et montre un exemple de chacune. Indiquez laquelle est l'**Adresse**, puis choisissez ce que contiennent les autres ou laissez-les de côté. Désactivez **La première ligne nomme les colonnes** si la première ligne est déjà un hôte. Pour les autres feuilles, **Modifier les colonnes** y mène aussi. Une ligne inutilisable, par exemple parce que son port n'est pas un nombre, est laissée de côté, et Shellglow dit laquelle.
+
 **Les mots de passe ne sont jamais importés.** Vous les tapez la première fois que vous vous connectez.
 
 **Lire depuis cet ordinateur** lit aussi les fichiers que votre configuration OpenSSH inclut depuis votre dossier .ssh et le dossier SSH du système. Si vous choisissez plutôt un fichier de configuration, les fichiers qu'il inclut sont indiqués, mais pas lus. Rien de ce qu'elle contient n'est exécuté pendant la lecture. Si un hôte lance un programme sur cet ordinateur à la connexion (ProxyCommand), la commande est affichée avant l'importation. Votre organisation peut empêcher ces programmes. Shellglow ne modifie jamais vos fichiers SSH.
@@ -301,4 +303,4 @@ Shellglow lit le fichier et affiche **Voici ce qui a été trouvé** avant d'ajo
 
 Dans **Paramètres** › **Hôtes**, choisissez **Exporter les hôtes** › **Exporter** pour enregistrer vos hôtes et groupes dans un fichier, afin de les déplacer vers un autre ordinateur ou de les partager. Le fichier ne contient aucun mot de passe, ni aucune référence à l'endroit où vous les conservez.
 
-@index: importer; exporter; importation; exportation; configuration OpenSSH; PuTTY; SecureCRT; mRemoteNG; CSV; déplacer les hôtes vers un autre ordinateur
+@index: importer; exporter; importation; exportation; configuration OpenSSH; PuTTY; SecureCRT; mRemoteNG; CSV; colonnes d'une feuille; déplacer les hôtes vers un autre ordinateur

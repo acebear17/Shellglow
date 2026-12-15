@@ -293,6 +293,8 @@ Wählen Sie in **Einstellungen** › **Hosts** **Hosts importieren** › **Impor
 
 Shellglow liest die Datei und zeigt **Das wurde gefunden**, bevor etwas hinzugefügt wird. Hosts, die Sie bereits haben, werden als bereits vorhanden markiert oder als solche, die Angaben hinzugewinnen. Wählen Sie **Importieren**, um sie hinzuzufügen.
 
+Geht aus der Datei nicht hervor, in welcher Spalte die Adresse steht, fragt Shellglow **Was steht in jeder Spalte?** und zeigt zu jeder Spalte ein Beispiel. Geben Sie an, welche die **Adresse** ist, und wählen Sie, was die anderen enthalten, oder lassen Sie sie weg. Schalten Sie **Die erste Zeile benennt die Spalten** aus, wenn schon die erste Zeile ein Host ist. Bei anderen Tabellen kommen Sie mit **Spalten ändern** dorthin. Eine Zeile, die sich nicht verwenden lässt, etwa weil ihr Port keine Zahl ist, wird weggelassen, und Shellglow sagt, welche.
+
 **Passwörter werden nie importiert.** Sie geben sie beim ersten Verbinden ein.
 
 **Von diesem Computer lesen** liest auch die Dateien, die Ihre OpenSSH-Konfiguration aus Ihrem .ssh-Ordner und dem SSH-Ordner des Systems einbindet. Wählen Sie stattdessen eine Konfigurationsdatei, werden die eingebundenen Dateien genannt, aber nicht gelesen. Beim Lesen wird nichts daraus ausgeführt. Startet ein Host beim Verbinden ein Programm auf diesem Computer (ProxyCommand), wird der Befehl vor dem Importieren angezeigt. Ihre Organisation kann solche Programme verhindern. Shellglow ändert Ihre SSH-Dateien nie.
@@ -301,4 +303,4 @@ Shellglow liest die Datei und zeigt **Das wurde gefunden**, bevor etwas hinzugef
 
 Wählen Sie in **Einstellungen** › **Hosts** **Hosts exportieren** › **Exportieren**, um Ihre Hosts und Gruppen in einer Datei zu speichern, um sie auf einen anderen Computer zu bringen oder weiterzugeben. Die Datei enthält keine Passwörter und keine Verweise darauf, wo Sie sie aufbewahren.
 
-@index: Importieren; Exportieren; Import; Export; OpenSSH-Konfiguration; PuTTY; SecureCRT; mRemoteNG; CSV; Hosts auf einen anderen Computer übertragen
+@index: Importieren; Exportieren; Import; Export; OpenSSH-Konfiguration; PuTTY; SecureCRT; mRemoteNG; CSV; Spalten einer Tabelle; Hosts auf einen anderen Computer übertragen

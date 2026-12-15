@@ -719,8 +719,8 @@ pub fn start_action(ui: &Rc<Ui>, a: &Action) {
         Action::Import(p) => {
             ui.import_open();
             ui.import_pick("shellglow");
-            match ui.core.read_import(p) {
-                Ok(x) => ui.import_show(x),
+            match ui.core.open_import(p) {
+                Ok(x) => ui.import_opened(x),
                 Err(e) => ui.toast_error(&e),
             }
         }
@@ -917,6 +917,10 @@ fn wire(a: Api<'_>, win: u32) {
         on_import_open => |ui| ui.import_open();
         on_import_pick => |ui, id| ui.import_pick(&id);
         on_import_read => |ui, here| ui.import_read(here);
+        on_import_choose_columns => |ui| ui.import_choose_columns();
+        on_import_column => |ui, at, meaning| ui.import_column(at, meaning);
+        on_import_set_heading => |ui, on| ui.import_set_heading(on);
+        on_import_columns_done => |ui| ui.import_columns_done();
         on_import_apply => |ui| ui.import_apply();
         on_import_close => |ui| ui.import_close();
         on_import_template => |ui| ui.import_sheet();

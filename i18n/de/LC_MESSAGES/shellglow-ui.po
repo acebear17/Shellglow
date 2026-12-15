@@ -9582,3 +9582,111 @@ msgstr "Speichern"
 msgctxt "SnippetsPage"
 msgid "Edit"
 msgstr "Bearbeiten"
+
+msgctxt "Words"
+msgid "Column {}"
+msgstr "Spalte {}"
+
+msgctxt "Words"
+msgid "Choose the column that holds the address."
+msgstr "Wählen Sie die Spalte mit der Adresse."
+
+msgctxt "Words"
+msgid "Leave out"
+msgstr "Weglassen"
+
+msgctxt "Words"
+msgid "Address"
+msgstr "Adresse"
+
+msgctxt "Words"
+msgid "Name"
+msgstr "Name"
+
+msgctxt "Words"
+msgid "Port"
+msgstr "Port"
+
+msgctxt "Words"
+msgid "Kind of connection"
+msgstr "Art der Verbindung"
+
+msgctxt "Words"
+msgid "Group"
+msgstr "Gruppe"
+
+msgctxt "Words"
+msgid "Tags"
+msgstr "Tags"
+
+msgctxt "Words"
+msgid "Notes"
+msgstr "Notizen"
+
+msgctxt "Words"
+msgid "Key file"
+msgstr "Schlüsseldatei"
+
+msgctxt "Words"
+msgid "Command"
+msgstr "Befehl"
+
+msgctxt "Words"
+msgid "Key certificate"
+msgstr "Schlüsselzertifikat"
+
+msgctxt "Words"
+msgid "Host certificate"
+msgstr "Hostzertifikat"
+
+msgctxt "Words"
+msgid "Jump host address"
+msgstr "Adresse des Jump-Hosts"
+
+msgctxt "Words"
+msgid "Jump host username"
+msgstr "Benutzername des Jump-Hosts"
+
+msgctxt "Words"
+msgid "Jump host port"
+msgstr "Port des Jump-Hosts"
+
+msgctxt "Words"
+msgid "Proxy type"
+msgstr "Proxytyp"
+
+msgctxt "Words"
+msgid "Proxy address"
+msgstr "Proxyadresse"
+
+msgctxt "Words"
+msgid "Proxy username"
+msgstr "Benutzername für den Proxy"
+
+msgctxt "Words"
+msgid "Proxy port"
+msgstr "Proxyport"
+
+msgctxt "Words"
+msgid "Proxy command"
+msgstr "Proxybefehl"
+
+msgctxt "Words"
+msgid "Password (not imported)"
+msgstr "Passwort (wird nicht importiert)"
+
+msgctxt "App"
+msgid "What is in each column?"
+msgstr "Was steht in jeder Spalte?"
+
+msgctxt "App"
+msgid "Only the address is needed. Leave out what you don't want to bring in."
+msgstr "Nur die Adresse wird gebraucht. Lassen Sie weg, was Sie nicht übernehmen möchten."
+
+msgctxt "App"
+msgid "The first row names the columns"
+msgstr "Die erste Zeile benennt die Spalten"
+
+msgctxt "App"
+msgid "Change columns"
+msgstr "Spalten ändern"

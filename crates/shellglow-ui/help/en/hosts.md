@@ -293,6 +293,8 @@ Choose **Import hosts** › **Import** in **Settings** › **Hosts**, or **Impor
 
 Shellglow reads the file and shows **This is what was found** before anything is added. Hosts you already have are marked as already here, or as gaining details. Choose **Import** to add them.
 
+If the file doesn't say which column holds the address, Shellglow asks **What is in each column?** It shows each column with something from it. Say which one is the **Address**, and choose what the others hold or leave them out. Turn off **The first row names the columns** if the first row is already a host. With other spreadsheets, **Change columns** takes you there too. A row that can't be used, for instance because its port isn't a number, is left out, and Shellglow says which one.
+
 **Passwords are never imported.** You type them the first time you connect.
 
 **Read from this computer** also reads the files your OpenSSH config includes from your .ssh folder and the system SSH folder. If you choose a config file instead, the files it includes are named, not read. Nothing in it runs while it is read. If a host starts a program on this computer when you connect (ProxyCommand), the command is shown before you import it. Your organisation can stop such programs. Shellglow never changes your SSH files.
@@ -301,4 +303,4 @@ Shellglow reads the file and shows **This is what was found** before anything is
 
 In **Settings** › **Hosts**, choose **Export hosts** › **Export** to save your hosts and groups to a file, to move them to another computer or share them. The file holds no passwords, and no references to where you keep them.
 
-@index: import; export; OpenSSH config; PuTTY; SecureCRT; mRemoteNG; CSV; move hosts to another computer
+@index: import; export; OpenSSH config; PuTTY; SecureCRT; mRemoteNG; CSV; spreadsheet columns; move hosts to another computer

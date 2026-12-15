@@ -10014,3 +10014,111 @@ msgstr "Guardar"
 msgctxt "SnippetsPage"
 msgid "Edit"
 msgstr "Editar"
+
+msgctxt "Words"
+msgid "Column {}"
+msgstr "Coluna {}"
+
+msgctxt "Words"
+msgid "Choose the column that holds the address."
+msgstr "Escolha a coluna que tem o endereço."
+
+msgctxt "Words"
+msgid "Leave out"
+msgstr "Deixar de fora"
+
+msgctxt "Words"
+msgid "Address"
+msgstr "Endereço"
+
+msgctxt "Words"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "Words"
+msgid "Port"
+msgstr "Porta"
+
+msgctxt "Words"
+msgid "Kind of connection"
+msgstr "Tipo de ligação"
+
+msgctxt "Words"
+msgid "Group"
+msgstr "Grupo"
+
+msgctxt "Words"
+msgid "Tags"
+msgstr "Etiquetas"
+
+msgctxt "Words"
+msgid "Notes"
+msgstr "Notas"
+
+msgctxt "Words"
+msgid "Key file"
+msgstr "Ficheiro da chave"
+
+msgctxt "Words"
+msgid "Command"
+msgstr "Comando"
+
+msgctxt "Words"
+msgid "Key certificate"
+msgstr "Certificado da chave"
+
+msgctxt "Words"
+msgid "Host certificate"
+msgstr "Certificado do servidor"
+
+msgctxt "Words"
+msgid "Jump host address"
+msgstr "Endereço do servidor intermédio"
+
+msgctxt "Words"
+msgid "Jump host username"
+msgstr "Nome de utilizador do servidor intermédio"
+
+msgctxt "Words"
+msgid "Jump host port"
+msgstr "Porta do servidor intermédio"
+
+msgctxt "Words"
+msgid "Proxy type"
+msgstr "Tipo de proxy"
+
+msgctxt "Words"
+msgid "Proxy address"
+msgstr "Endereço do proxy"
+
+msgctxt "Words"
+msgid "Proxy username"
+msgstr "Nome de utilizador do proxy"
+
+msgctxt "Words"
+msgid "Proxy port"
+msgstr "Porta do proxy"
+
+msgctxt "Words"
+msgid "Proxy command"
+msgstr "Comando do proxy"
+
+msgctxt "Words"
+msgid "Password (not imported)"
+msgstr "Palavra-passe (não é importada)"
+
+msgctxt "App"
+msgid "What is in each column?"
+msgstr "O que está em cada coluna?"
+
+msgctxt "App"
+msgid "Only the address is needed. Leave out what you don't want to bring in."
+msgstr "Só o endereço é necessário. Deixe de fora o que não quer trazer."
+
+msgctxt "App"
+msgid "The first row names the columns"
+msgstr "A primeira linha dá nome às colunas"
+
+msgctxt "App"
+msgid "Change columns"
+msgstr "Alterar colunas"

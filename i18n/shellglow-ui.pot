@@ -12310,3 +12310,138 @@ msgstr ""
 msgctxt "SnippetsPage"
 msgid "Edit"
 msgstr ""
+
+#: ui\api.slint:1158
+msgctxt "Words"
+msgid "Column {}"
+msgstr ""
+
+#: ui\api.slint:1159
+msgctxt "Words"
+msgid "Choose the column that holds the address."
+msgstr ""
+
+#: ui\api.slint:1160
+msgctxt "Words"
+msgid "Leave out"
+msgstr ""
+
+#: ui\api.slint:1161
+msgctxt "Words"
+msgid "Address"
+msgstr ""
+
+#: ui\api.slint:1162
+msgctxt "Words"
+msgid "Name"
+msgstr ""
+
+#: ui\api.slint:1164
+msgctxt "Words"
+msgid "Port"
+msgstr ""
+
+#: ui\api.slint:1165
+msgctxt "Words"
+msgid "Kind of connection"
+msgstr ""
+
+#: ui\api.slint:1166
+msgctxt "Words"
+msgid "Group"
+msgstr ""
+
+#: ui\api.slint:1167
+msgctxt "Words"
+msgid "Tags"
+msgstr ""
+
+#: ui\api.slint:1168
+msgctxt "Words"
+msgid "Notes"
+msgstr ""
+
+#: ui\api.slint:1169
+msgctxt "Words"
+msgid "Key file"
+msgstr ""
+
+#: ui\api.slint:1170
+msgctxt "Words"
+msgid "Command"
+msgstr ""
+
+#: ui\api.slint:1171
+msgctxt "Words"
+msgid "Key certificate"
+msgstr ""
+
+#: ui\api.slint:1172
+msgctxt "Words"
+msgid "Host certificate"
+msgstr ""
+
+#: ui\api.slint:1173
+msgctxt "Words"
+msgid "Jump host address"
+msgstr ""
+
+#: ui\api.slint:1174
+msgctxt "Words"
+msgid "Jump host username"
+msgstr ""
+
+#: ui\api.slint:1175
+msgctxt "Words"
+msgid "Jump host port"
+msgstr ""
+
+#: ui\api.slint:1176
+msgctxt "Words"
+msgid "Proxy type"
+msgstr ""
+
+#: ui\api.slint:1177
+msgctxt "Words"
+msgid "Proxy address"
+msgstr ""
+
+#: ui\api.slint:1178
+msgctxt "Words"
+msgid "Proxy username"
+msgstr ""
+
+#: ui\api.slint:1179
+msgctxt "Words"
+msgid "Proxy port"
+msgstr ""
+
+#: ui\api.slint:1180
+msgctxt "Words"
+msgid "Proxy command"
+msgstr ""
+
+#: ui\api.slint:1181
+msgctxt "Words"
+msgid "Password (not imported)"
+msgstr ""
+
+#: ui\app.slint:1094
+msgctxt "App"
+msgid "What is in each column?"
+msgstr ""
+
+#: ui\app.slint:1129
+msgctxt "App"
+msgid "Only the address is needed. Leave out what you don't want to bring in."
+msgstr ""
+
+#: ui\app.slint:1130
+msgctxt "App"
+msgid "The first row names the columns"
+msgstr ""
+
+#: ui\app.slint:1157
+msgctxt "App"
+msgid "Change columns"
+msgstr ""

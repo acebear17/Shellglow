@@ -6,12 +6,14 @@ mod servers;
 use crate::sides::date;
 use crate::ui::{Ui, model, strings};
 use crate::{
-    Api, ApprovalRow, AssistantRow, ForwardForm, ForwardRow, KeyRow, PlainRow, PolicyRow, SettingRow,
-    SnippetForm, SnippetRow,
+    Api, ApprovalRow, AssistantRow, ForwardForm, ForwardRow, ImportColumn, KeyRow, PlainRow, PolicyRow,
+    SettingRow, SnippetForm, SnippetRow,
 };
 use shellglow_core::access::programs::WEB;
 use shellglow_core::access::{AuditFilter, Event as Audit, Grant, Mode, Scope, Tool};
 use shellglow_core::assistants::Restart;
+use shellglow_core::engine::Opened;
+use shellglow_core::import::Column;
 use shellglow_core::model::{Forward, ForwardKind, Identity, Key, KnownHost, Macro, Protocol, Snippet};
 use shellglow_core::secret::{Secret, SecretRef};
 use shellglow_core::secrets::{BitwardenAccount, PassboltAccount, ProviderStatus};
@@ -2698,6 +2700,7 @@ impl Ui {
                 .collect();
             let a = self.api();
             a.set_import_sources(model(rows));
+            self.import_forget();
             a.set_import_problem("".into());
             a.set_import_step(1);
         });
@@ -2729,8 +2732,8 @@ impl Ui {
                     }
                 };
                 tokio::task::spawn_blocking(move || match path {
-                    Some(p) => core.read_import(&p),
-                    None => core.read_here(&from),
+                    Some(p) => core.open_import(&p),
+                    None => core.read_here(&from).map(|p| Opened { preview: Some(p), sheet: None }),
                 })
                 .await
                 .map_err(|_| Error::Cancelled)?
@@ -2738,7 +2741,7 @@ impl Ui {
             |ui, r| match r {
                 // Closed meanwhile.
                 _ if ui.api().get_import_step() == 0 => {}
-                Ok(p) => ui.import_show(p),
+                Ok(p) => ui.import_opened(p),
                 Err(Error::Cancelled) => {}
                 Err(_) => {
                     let name = ui.api().get_import_title();
@@ -2746,6 +2749,110 @@ impl Ui {
                 }
             },
         );
+    }
+    /// A file was read: what it holds, or first which column is which in a sheet that doesn't say.
+    pub fn import_opened(&self, o: Opened) {
+        self.api().set_import_has_columns(o.sheet.is_some());
+        self.state.borrow_mut().import_sheet = o.sheet;
+        match o.preview {
+            Some(p) => self.import_show(p),
+            None => self.import_choose_columns(),
+        }
+    }
+    /// What a sheet's column can hold, in the order they are offered, and the word for each.
+    const MEANINGS: [(Option<Column>, &'static str); 22] = [
+        (None, "none"),
+        (Some(Column::Host), "host"),
+        (Some(Column::Name), "name"),
+        (Some(Column::User), "user"),
+        (Some(Column::Port), "port"),
+        (Some(Column::Type), "type"),
+        (Some(Column::Folder), "folder"),
+        (Some(Column::Tags), "tags"),
+        (Some(Column::Notes), "notes"),
+        (Some(Column::KeyFile), "key"),
+        (Some(Column::Command), "command"),
+        (Some(Column::KeyCertificate), "key-certificate"),
+        (Some(Column::HostCertificate), "host-certificate"),
+        (Some(Column::GatewayHost), "gateway-host"),
+        (Some(Column::GatewayUser), "gateway-user"),
+        (Some(Column::GatewayPort), "gateway-port"),
+        (Some(Column::ProxyType), "proxy-type"),
+        (Some(Column::ProxyHost), "proxy-host"),
+        (Some(Column::ProxyUser), "proxy-user"),
+        (Some(Column::ProxyPort), "proxy-port"),
+        (Some(Column::ProxyCommand), "proxy-command"),
+        (Some(Column::Password), "password"),
+    ];
+    /// Show a sheet's columns, to say what each holds.
+    pub fn import_choose_columns(&self) {
+        let a = self.api();
+        a.set_import_meanings(strings(Self::MEANINGS.map(|(_, w)| self.say(&format!("column-{w}"), "", ""))));
+        a.set_import_columns(model(self.import_column_rows()));
+        a.set_import_problem("".into());
+        a.set_import_step(4);
+    }
+    fn import_column_rows(&self) -> Vec<ImportColumn> {
+        let st = self.state.borrow();
+        let Some(s) = &st.import_sheet else { return Vec::new() };
+        self.api().set_import_heading(s.mapping.has_header);
+        let row = |(i, meaning): (usize, &Option<Column>)| {
+            let heading = s.mapping.headings.get(i).filter(|h| !h.is_empty());
+            ImportColumn {
+                title: heading.map_or_else(
+                    || self.say("import-column", &(i + 1).to_string(), "").into(),
+                    |h| h.as_str().into(),
+                ),
+                example: s.example(i).into(),
+                meaning: Self::MEANINGS.iter().position(|(m, _)| m == meaning).unwrap_or_default() as i32,
+            }
+        };
+        s.mapping.columns.iter().enumerate().map(row).collect()
+    }
+    /// The same rows with what changed, so the one being used keeps the keyboard.
+    fn import_columns_follow(&self) {
+        let shown = self.api().get_import_columns();
+        for (i, row) in self.import_column_rows().into_iter().enumerate() {
+            shown.set_row_data(i, row);
+        }
+        self.api().set_import_problem("".into());
+    }
+    /// Say what a column holds. Another that held it is left out.
+    pub fn import_column(&self, at: i32, meaning: i32) {
+        let meaning = usize::try_from(meaning).ok().and_then(|m| Self::MEANINGS.get(m));
+        if let (Ok(at), Some((meaning, _)), Some(s)) =
+            (usize::try_from(at), meaning, &mut self.state.borrow_mut().import_sheet)
+        {
+            s.mapping.remap(at, *meaning);
+        }
+        self.import_columns_follow();
+    }
+    pub fn import_set_heading(&self, on: bool) {
+        if let Some(s) = &mut self.state.borrow_mut().import_sheet {
+            s.set_header(on);
+        }
+        self.import_columns_follow();
+    }
+    pub fn import_columns_done(&self) {
+        let found = match &self.state.borrow().import_sheet {
+            Some(s) if s.has_address() => Some(s.import()),
+            _ => None,
+        };
+        let Some(found) = found else {
+            return self.api().set_import_problem(self.say("import-address", "", "").into());
+        };
+        match self.core.preview(found) {
+            Ok(p) => self.import_show(p),
+            Err(e) => self.api().set_import_problem(self.explain(&e).into()),
+        }
+    }
+    /// What was read goes, and the passwords a sheet may have held with it.
+    fn import_forget(&self) {
+        self.api().set_import_has_columns(false);
+        self.api().set_import_columns(model(Vec::new()));
+        let mut st = self.state.borrow_mut();
+        st.importing = None;
+        st.import_sheet = None;
     }
     /// Last: look at what was found, before anything is added.
     pub fn import_show(&self, p: shellglow_core::engine::Preview) {
@@ -2792,6 +2899,7 @@ impl Ui {
     }
     pub fn import_apply(&self) {
         let found = self.state.borrow_mut().importing.take();
+        self.import_forget();
         self.api().set_import_step(0);
         let Some(found) = found else { return };
         if self.api().get_import_count() == 0 {
@@ -2807,7 +2915,7 @@ impl Ui {
         }
     }
     pub fn import_close(&self) {
-        self.state.borrow_mut().importing = None;
+        self.import_forget();
         self.api().set_import_step(0);
     }
     /// A spreadsheet to fill in, for programs that cannot export.

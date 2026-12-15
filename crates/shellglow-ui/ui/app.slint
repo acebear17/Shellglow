@@ -1091,7 +1091,7 @@ export component App inherits Window {
         visible: !Api.locked;
         hold: true;
         card-width: 560px * Theme.scale;
-        title: Api.import-step == 1 ? @tr("Where are your hosts now?") : Api.import-step == 2 ? Api.import-title : @tr("This is what was found");
+        title: Api.import-step == 1 ? @tr("Where are your hosts now?") : Api.import-step == 2 ? Api.import-title : Api.import-step == 4 ? @tr("What is in each column?") : @tr("This is what was found");
         under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
         property <int> step: Api.import-step;
         changed step => { if (!self.under) { self.take-keyboard(); } }
@@ -1124,16 +1124,38 @@ export component App inherits Window {
                 for w in Api.import-warnings : Label { text: w; wrap: word-wrap; font-size: Theme.t-small; color: Theme.warn; }
             }
         }
-        if Api.import-step < 3 : Label { text: @tr("Passwords are never imported."); font-size: Theme.t-small; color: Theme.soft; }
+        if Api.import-step == 4 : VerticalLayout {
+            spacing: Theme.s3;
+            Label { text: @tr("Only the address is needed. Leave out what you don't want to bring in."); wrap: word-wrap; color: Theme.text; }
+            Toggle { text: @tr("The first row names the columns"); value: Api.import-heading; changed(v) => { Api.import-set-heading(v); } }
+            for c[i] in Api.import-columns : HorizontalLayout {
+                spacing: Theme.s3;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: Theme.s-hair;
+                    Label { text: c.title; font-weight: 500; overflow: elide; }
+                    if c.example != "" : Label { text: c.example; font-size: Theme.t-small; color: Theme.soft; overflow: elide; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    width: 220px * Theme.scale;
+                    Choice { hint: c.title; options: Api.import-meanings; index: c.meaning; picked(n) => { Api.import-column(i, n); } }
+                }
+            }
+        }
+        if Api.import-step != 3 : Label { text: @tr("Passwords are never imported."); font-size: Theme.t-small; color: Theme.soft; }
         if Api.import-problem != "" : Label { text: Api.import-problem; wrap: word-wrap; color: Theme.bad; }
         HorizontalLayout {
             spacing: Theme.s2;
-            if Api.import-step > 1 : Button { quiet: true; icon: Icons.left; text: @tr("Back"); clicked => { if (Api.import-step == 3) { Api.import-step = 2; } else { Api.import-open(); } } }
+            if Api.import-step > 1 : Button { quiet: true; icon: Icons.left; text: @tr("Back"); clicked => { if (Api.import-step >= 3) { Api.import-step = 2; } else { Api.import-open(); } } }
             Rectangle { horizontal-stretch: 1; }
             Button { text: @tr("Cancel"); clicked => { Api.import-close(); } }
             if Api.import-step == 2 && Api.import-sheet : Button { text: @tr("Save an empty sheet"); clicked => { Api.import-template(); } }
             if Api.import-step == 2 : Button { text: @tr("Choose file"); primary: !Api.import-here; clicked => { Api.import-read(false); } }
             if Api.import-step == 2 && Api.import-here : Button { text: @tr("Read from this computer"); primary: true; clicked => { Api.import-read(true); } }
+            if Api.import-step == 3 && Api.import-has-columns : Button { text: @tr("Change columns"); clicked => { Api.import-choose-columns(); } }
+            if Api.import-step == 4 : Button { text: @tr("Continue"); primary: true; clicked => { Api.import-columns-done(); } }
             if Api.import-step == 3 : Button { text: Api.import-yes; primary: true; clicked => { Api.import-apply(); } }
         }
     }

@@ -90,6 +90,8 @@ export struct HostHint { text: string, fixed: bool }
 export struct HostHints { font-size: HostHint, backspace: HostHint, paste-delay: HostHint, title: HostHint, follow: HostHint, post-quantum: HostHint, remote-folder: string, local-folder: string, proxy: string }
 export struct ForwardForm { id: string, label: string, kind: int, host: int, bind-address: string, bind-port: string, target-host: string, target-port: string, auto-start: bool }
 export struct SnippetForm { id: string, label: string, script: string, package: string }
+// A column of a sheet being imported: what is in it, and its place in import-meanings.
+export struct ImportColumn { title: string, example: string, meaning: int }
 export struct MacroForm { id: string, label: string }
 // A step of a macro. kind: 0 types text, 1 waits, 2 waits for text (seconds at most), 3 plays the macro at
 // `target` in macro-targets.
@@ -181,6 +183,7 @@ export global Api {
     callback copy-link(string);
     callback quick-connect(string);
     // Bringing hosts in: 0 closed, 1 from where, 2 how, 3 look first.
+    // 1 from where, 2 how, 3 what was found, 4 which column of a sheet is which.
     in-out property <int> import-step;
     in property <[PlainRow]> import-sources;
     in-out property <string> import-title;
@@ -198,6 +201,15 @@ export global Api {
     callback import-apply();
     callback import-close();
     callback import-template();
+    // A sheet is open, whose columns can be chosen.
+    in property <bool> import-has-columns;
+    in property <bool> import-heading;
+    in property <[ImportColumn]> import-columns;
+    in property <[string]> import-meanings;
+    callback import-choose-columns();
+    callback import-column(int, int);
+    callback import-set-heading(bool);
+    callback import-columns-done();
     callback export-file();
 
     // the host sheet
@@ -1143,6 +1155,30 @@ export global Words {
         if (id == "import-rest") { return @tr("Import the rest"); }
         if (id == "import-more") { return @tr("already here, will gain details"); }
         if (id == "import-same") { return @tr("already here"); }
+        if (id == "import-column") { return @tr("Column {}", a); }
+        if (id == "import-address") { return @tr("Choose the column that holds the address."); }
+        if (id == "column-none") { return @tr("Leave out"); }
+        if (id == "column-host") { return @tr("Address"); }
+        if (id == "column-name") { return @tr("Name"); }
+        if (id == "column-user") { return @tr("Username"); }
+        if (id == "column-port") { return @tr("Port"); }
+        if (id == "column-type") { return @tr("Kind of connection"); }
+        if (id == "column-folder") { return @tr("Group"); }
+        if (id == "column-tags") { return @tr("Tags"); }
+        if (id == "column-notes") { return @tr("Notes"); }
+        if (id == "column-key") { return @tr("Key file"); }
+        if (id == "column-command") { return @tr("Command"); }
+        if (id == "column-key-certificate") { return @tr("Key certificate"); }
+        if (id == "column-host-certificate") { return @tr("Host certificate"); }
+        if (id == "column-gateway-host") { return @tr("Jump host address"); }
+        if (id == "column-gateway-user") { return @tr("Jump host username"); }
+        if (id == "column-gateway-port") { return @tr("Jump host port"); }
+        if (id == "column-proxy-type") { return @tr("Proxy type"); }
+        if (id == "column-proxy-host") { return @tr("Proxy address"); }
+        if (id == "column-proxy-user") { return @tr("Proxy username"); }
+        if (id == "column-proxy-port") { return @tr("Proxy port"); }
+        if (id == "column-proxy-command") { return @tr("Proxy command"); }
+        if (id == "column-password") { return @tr("Password (not imported)"); }
         if (id == "import-empty") { return @tr("No hosts were found in that file."); }
         if (id == "import-unread") { return @tr("That couldn't be read. Choose a file of this kind: {}", a); }
         if (id == "from-mxt") { return @tr("MobaXterm"); }

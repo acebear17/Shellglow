@@ -28,6 +28,15 @@ pub struct Preview {
     pub found: crate::import::Imported,
 }
 
+/// A file opened to import.
+#[derive(Debug)]
+pub struct Opened {
+    /// What it holds; not known yet for a sheet whose columns have to be chosen first.
+    pub preview: Option<Preview>,
+    /// The sheet it is, if it is one.
+    pub sheet: Option<crate::import::Sheet>,
+}
+
 /// The biggest file worth reading as an import.
 const MAX_IMPORT: u64 = 64 << 20;
 /// The longest wait between monitor samples after some failed.
@@ -302,12 +311,28 @@ impl Core {
     }
     /// What a file holds, before anything is added.
     pub fn read_import(&self, path: &Path) -> Result<Preview> {
+        let (bytes, name) = Self::import_bytes(path)?;
+        self.preview(crate::import::import_any(&bytes, &name)?)
+    }
+    /// The same for someone who can say which column of a sheet is which: a sheet is kept to choose them, and
+    /// there is no preview while none is known to hold the address.
+    pub fn open_import(&self, path: &Path) -> Result<Opened> {
+        let (bytes, name) = Self::import_bytes(path)?;
+        if crate::import::detect(&bytes, &name) != Some(crate::import::Format::Csv) {
+            let preview = self.preview(crate::import::import_any(&bytes, &name)?)?;
+            return Ok(Opened { preview: Some(preview), sheet: None });
+        }
+        let sheet = crate::import::Sheet::read(&crate::import::decode_text(&bytes));
+        let preview = if sheet.has_address() { Some(self.preview(sheet.import())?) } else { None };
+        Ok(Opened { preview, sheet: Some(sheet) })
+    }
+    /// A file to import, wiped when dropped, and its name.
+    fn import_bytes(path: &Path) -> Result<(zeroize::Zeroizing<Vec<u8>>, String)> {
         if std::fs::metadata(path)?.len() > MAX_IMPORT {
             return Err(Error::Invalid("that file is too big to be a list of hosts".into()));
         }
         let bytes = zeroize::Zeroizing::new(std::fs::read(path)?);
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        self.preview(crate::import::import_any(&bytes, &name)?)
+        Ok((bytes, path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()))
     }
     /// Whether this computer has something to read without a file: "openssh" or "putty".
     pub fn can_read_here(&self, program: &str) -> bool {

@@ -545,6 +545,78 @@ fn importing_asks_from_where_and_shows_what_it_found_first() {
 }
 
 #[test]
+fn a_sheet_nobody_recognises_is_imported_once_its_columns_are_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let file = std::env::temp_dir().join(format!("{}.csv", shellglow_core::model::new_id()));
+    let rows = "Servidor;Utilizador;Senha;Porta\n10.0.0.1;ana;hunter2;2222\n10.0.0.2;root;;x\n";
+    std::fs::write(&file, rows).unwrap();
+    ui.app.window().set_size(slint::LogicalSize::new(1200.0, 1400.0));
+    ui.import_open();
+    ui.import_pick("csv");
+    ui.import_opened(ui.core.open_import(&file).unwrap());
+    assert_eq!((a.get_import_step(), a.get_import_heading()), (4, true));
+    let shown = || -> Vec<(String, String, i32)> {
+        let rows = a.get_import_columns();
+        rows.iter().map(|c| (c.title.into(), c.example.into(), c.meaning)).collect()
+    };
+    let at = |s: &str, e: &str, m| (s.to_string(), e.to_string(), m);
+    assert_eq!(
+        shown(),
+        [
+            at("Servidor", "10.0.0.1", 0),
+            at("Utilizador", "ana", 0),
+            at("Senha", "", 0),
+            at("Porta", "2222", 0),
+        ]
+    );
+    // Without the address it goes no further.
+    press(ui, "Continue");
+    assert_eq!(
+        (a.get_import_step(), a.get_import_problem().as_str()),
+        (4, "Choose the column that holds the address.")
+    );
+    let meaning = |w: &str| a.get_import_meanings().iter().position(|m| m == w).unwrap() as i32;
+    a.invoke_import_column(1, meaning("Address"));
+    assert_eq!(a.get_import_problem(), "");
+    a.invoke_import_column(0, meaning("Address"));
+    assert_eq!(shown()[1].2, 0, "a meaning belongs to one column");
+    a.invoke_import_column(1, meaning("Username"));
+    a.invoke_import_column(3, meaning("Port"));
+    // As a host like the others, the first row shows in the examples and the columns get numbers.
+    a.invoke_import_set_heading(false);
+    assert_eq!(shown()[0], at("Column 1", "Servidor", meaning("Address")));
+    a.invoke_import_set_heading(true);
+    press(ui, "Continue");
+    assert_eq!((a.get_import_step(), a.get_import_count()), (3, 1));
+    assert!(a.get_import_warnings().iter().any(|w| w.contains("Row 3 was left out")));
+    // They can be looked at again, as they were left.
+    press(ui, "Change columns");
+    assert_eq!((a.get_import_step(), shown()[3].2), (4, meaning("Port")));
+    press(ui, "Continue");
+    press(ui, "Import 1");
+    let hosts = ui.core.hosts();
+    assert_eq!((hosts.len(), hosts[0].address.as_str(), hosts[0].options.port), (1, "10.0.0.1", Some(2222)));
+    assert!(ui.state.borrow().import_sheet.is_none() && a.get_import_columns().row_count() == 0);
+    // Cancelled, nothing is added and nothing of the sheet stays.
+    ui.import_open();
+    ui.import_pick("csv");
+    ui.import_opened(ui.core.open_import(&file).unwrap());
+    press(ui, "Cancel");
+    assert!(ui.state.borrow().import_sheet.is_none() && a.get_import_step() == 0);
+    assert_eq!(ui.core.hosts().len(), 1);
+    // One that says what its columns are goes straight to what was found.
+    std::fs::write(&file, "name,host\nbox,10.0.0.9\n").unwrap();
+    ui.import_open();
+    ui.import_pick("csv");
+    ui.import_opened(ui.core.open_import(&file).unwrap());
+    assert_eq!(a.get_import_step(), 3);
+    assert!(a.get_import_has_columns());
+    std::fs::remove_file(&file).unwrap();
+}
+
+#[test]
 fn settings_clear_the_history() {
     let w = world();
     let ui = &w.ui;

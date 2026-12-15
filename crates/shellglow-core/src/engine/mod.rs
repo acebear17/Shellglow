@@ -22,7 +22,7 @@ pub use keys::ShortcutChange;
 pub use online::{CHECK as CHECK_HOSTS, HIDE_OFFLINE};
 pub use openssh::SOURCE as OPENSSH_SOURCE;
 pub use update::{UpdateStep, UpdateView, reopen_after_update};
-pub use work::Preview;
+pub use work::{Opened, Preview};
 
 pub use desktop::{Client, host_keys};
 

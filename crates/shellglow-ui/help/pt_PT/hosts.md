@@ -293,6 +293,8 @@ Escolha **Importar servidores** › **Importar** em **Definições** › **Servi
 
 O Shellglow lê o ficheiro e mostra **Foi isto que se encontrou** antes de acrescentar o que quer que seja. Os servidores que já tem aparecem marcados como já existentes, ou como vindo a ganhar dados. Escolha **Importar** para os acrescentar.
 
+Se o ficheiro não disser que coluna tem o endereço, o Shellglow pergunta **O que está em cada coluna?** e mostra um exemplo de cada uma. Indique qual é o **Endereço** e escolha o que as outras têm, ou deixe-as de fora. Desligue **A primeira linha dá nome às colunas** se a primeira linha já for um servidor. Nas outras folhas, **Alterar colunas** também leva até lá. Uma linha que não se possa usar, por exemplo porque a porta não é um número, fica de fora e o Shellglow diz qual.
+
 **As palavras-passe nunca são importadas.** Escreve-as da primeira vez que se liga.
 
 **Ler deste computador** lê também os ficheiros que a sua configuração OpenSSH inclui da sua pasta .ssh e da pasta SSH do sistema. Se escolher antes um ficheiro de configuração, os ficheiros que ele inclui são indicados, mas não lidos. Nada do que contém é executado durante a leitura. Se um servidor iniciar um programa neste computador ao ligar (ProxyCommand), o comando é mostrado antes de importar. A sua organização pode impedir esses programas. O Shellglow nunca altera os seus ficheiros SSH.
@@ -301,4 +303,4 @@ O Shellglow lê o ficheiro e mostra **Foi isto que se encontrou** antes de acres
 
 Em **Definições** › **Servidores**, escolha **Exportar servidores** › **Exportar** para guardar os seus servidores e grupos num ficheiro, para os levar para outro computador ou partilhar. O ficheiro não tem palavras-passe nem referências ao sítio onde as guarda.
 
-@index: importar; exportar; configuração OpenSSH; PuTTY; SecureCRT; mRemoteNG; CSV; levar servidores para outro computador
+@index: importar; exportar; configuração OpenSSH; PuTTY; SecureCRT; mRemoteNG; CSV; colunas de uma folha; levar servidores para outro computador

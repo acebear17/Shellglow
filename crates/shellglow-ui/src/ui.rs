@@ -128,6 +128,8 @@ pub struct State {
     /// Where hosts are being imported from, and what was found.
     pub import_from: String,
     pub importing: Option<shellglow_core::import::Imported>,
+    /// The sheet being imported, while its columns can be chosen.
+    pub import_sheet: Option<shellglow_core::import::Sheet>,
     /// The tab in front in each window that isn't the main one.
     pub fronts: BTreeMap<u32, String>,
     /// Where the text being looked over in each window goes, and whether it ended with a line end.
