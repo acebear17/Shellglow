@@ -51,7 +51,7 @@ Quand votre organisation gère Shellglow, c'est elle qui décide quand le mettre
 
 Cela arrive quand :
 
-- la stratégie de votre organisation désactive **Rechercher des mises à jour** (voir [Stratégies de l'organisation](#policies)), ou
+- une stratégie gérée de votre organisation désactive **Rechercher des mises à jour** (voir [Stratégies de l'organisation](#policies)), ou
 - Shellglow a été installé pour tous les utilisateurs d'un ordinateur Windows.
 
 Les autres stratégies, portant sur autre chose, laissent les mises à jour telles quelles. Adressez-vous à votre service d'assistance quand vous avez besoin d'une version plus récente.

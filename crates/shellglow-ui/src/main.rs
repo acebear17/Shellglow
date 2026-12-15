@@ -942,6 +942,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_tick_setting => |ui, k, i, on| ui.tick_setting(&k, i, on);
         on_audit_show => |ui, i, on| ui.audit_show(i, on);
         on_step_setting => |ui, k, by| ui.step_setting(&k, by);
+        on_reset_setting => |ui, k| ui.reset_setting(&k);
         on_open_settings => |ui, name| ui.open_settings(&name);
         on_new_tab => |ui| ui.new_tab();
         on_split => |ui, c| ui.split(c);

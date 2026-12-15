@@ -177,9 +177,12 @@ fn what_the_organisation_decided_outranks_hosts_and_sessions() {
     assert!(settings.set(ON, shellglow_policy::Value::Bool(true)).is_err());
     let (_, settings) = managed(vec![(DEFAULT, RawValue::Str("shell".into()))]);
     assert_eq!(choose(&Wanted::from(&settings, Some("network"), Some("sql")), &e), "shell");
-    // Recommended policy outranks the person too, as for every setting (ADR 0004): hosts and sessions are theirs.
+    // Recommended policy is only where it starts (ADR 0063): a host's own profile and the switch are the person's.
     let settings = setup(Policy::load(&Org(Layer::MachineRecommended, vec![(ON, RawValue::Bool(false))]))).1;
-    assert_eq!(choose(&Wanted::from(&settings, Some("network"), None), &e), "none");
+    let of = |host| choose(&Wanted::from(&settings, host, None), &e);
+    assert_eq!((of(None).as_str(), of(Some("network")).as_str()), ("none", "network"));
+    settings.set(ON, shellglow_policy::Value::Bool(true)).unwrap();
+    assert_eq!(of(None), "standard");
 }
 
 #[test]

@@ -5,13 +5,13 @@ An organisation can set Shellglow up for the people who use it: choose settings 
 There are two kinds:
 
 - **Managed** policies decide a setting. It shows **Managed by your organisation** (or **Managed by** and its name), and can't be changed in Shellglow.
-- **Recommended** policies only choose the starting value. You can still change it in **Settings**.
+- **Recommended** policies only choose the starting value. The setting shows **Recommended by your organisation**, and you can still change it in **Settings**. **Use recommended** goes back to it.
 
 Policies can be set for the whole computer or for one person. Almost every setting in Shellglow can be set by policy, and some, such as the vault's rules and the list of password managers allowed, only by policy.
 
 A value Shellglow can't use (out of range, misspelt, a logo that is too large) is ignored and listed as such. It never stops Shellglow from starting.
 
-Only a policy that turns updates off stops Shellglow from updating itself; other policies leave updates as they are. See [Updates managed by your organisation](#updates-managed).
+Only a managed policy that turns updates off stops Shellglow from updating itself; other policies leave updates as they are. See [Updates managed by your organisation](#updates-managed).
 
 @index: policies; organisation; managed; recommended; administrator; Managed by your organisation; Group Policy
 
@@ -21,14 +21,16 @@ Shellglow uses the first of these that is set:
 
 1. Managed policy for the computer.
 2. Managed policy for the person.
-3. Recommended policy for the computer.
-4. Recommended policy for the person.
-5. Your own setting.
+3. Your own setting.
+4. Recommended policy for the computer.
+5. Recommended policy for the person.
 6. Shellglow's default.
 
 #### AI access is different
 
-For AI access, every policy that is set applies at once, and each can only make things stricter than your own setting: a smaller **Highest AI permission**, fewer AI programs, hosts, tools or folders, more commands AI may never run, or a shorter time before AI access turns itself off. Policy can turn AI access off, but never on: only you can turn it on. A rule that can't be read turns AI access off. See [Rules](#ai-rules).
+For AI access, every managed policy that is set applies at once, and each can only make things stricter than your own setting: a smaller **Highest AI permission**, fewer AI programs, hosts, tools or folders, more commands AI may never run, or a shorter time before AI access turns itself off. Policy can turn AI access off, but never on: only you can turn it on. A rule that can't be read turns AI access off. See [Rules](#ai-rules).
+
+A recommended policy only makes the starting value stricter, and you can change it.
 
 Some security lists work the same way, such as the SSH algorithms Shellglow may offer: policy can only remove from them.
 
@@ -61,7 +63,7 @@ Shellglow comes with an administrative template, **shellglow.admx** with its Eng
 
 #### Defaults from the installer
 
-The installer for everyone on the computer accepts three properties, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS and SHELLGLOW_LANGUAGE, and writes them as recommended policy for the computer. The installer for one person ignores them, because an ordinary account can't write policies: set them by Group Policy instead.
+The installer for everyone on the computer accepts three properties, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS and SHELLGLOW_LANGUAGE, and writes them as recommended policy for the computer: people can still choose otherwise. The installer for one person ignores them, because an ordinary account can't write policies: set them by Group Policy instead.
 
 @index: Windows registry; ADMX; ADML; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI properties
 
@@ -89,6 +91,7 @@ To see what your organisation decided:
 
 - **In effect**: Shellglow uses it.
 - **Not in effect: a stronger policy decides it**, with the source that wins.
+- **Not in effect: you chose another value**, for a recommended value you changed.
 - **Ignored**, with the reason, when the value can't be used.
 
 Press **Back** to return to **About**. Settings decided by a policy also show this on the **Settings** pages themselves.

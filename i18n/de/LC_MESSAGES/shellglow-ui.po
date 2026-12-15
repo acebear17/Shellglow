@@ -9206,3 +9206,35 @@ msgstr "{} ist nicht die Adresse eines Ordners"
 msgctxt "PlainWords"
 msgid "the server named a file in a way that is not allowed"
 msgstr "der Server hat eine Datei auf eine nicht erlaubte Weise benannt"
+
+msgctxt "Words"
+msgid "Recommended by {}"
+msgstr "Von {} empfohlen"
+
+msgctxt "Words"
+msgid "Recommended by your organisation"
+msgstr "Von Ihrer Organisation empfohlen"
+
+msgctxt "Words"
+msgid "{} recommends: {}"
+msgstr "{} empfiehlt: {}"
+
+msgctxt "Words"
+msgid "Your organisation recommends: {}"
+msgstr "Ihre Organisation empfiehlt: {}"
+
+msgctxt "Words"
+msgid "On"
+msgstr "An"
+
+msgctxt "Words"
+msgid "Off"
+msgstr "Aus"
+
+msgctxt "Words"
+msgid "Not in effect: you chose another value"
+msgstr "Nicht wirksam: Sie haben einen anderen Wert gewählt"
+
+msgctxt "SettingsPage"
+msgid "Use recommended"
+msgstr "Empfohlenen Wert verwenden"

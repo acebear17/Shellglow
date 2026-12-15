@@ -10,7 +10,7 @@
 use crate::settings::Settings;
 use crate::terminal::input::{Key as TermKey, Mods};
 use shellglow_policy::{Origin, Platform, Value};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt;
 
 /// The setting that keeps the person's changes, each as `action=keys` (`action=` for none).
@@ -794,6 +794,8 @@ pub struct Shortcuts {
     changes: BTreeMap<usize, Option<Chord>>,
     /// What the organisation decided: it wins, and can't be changed here.
     managed: BTreeMap<usize, Option<Chord>>,
+    /// The actions whose default is the organisation's suggestion.
+    recommended: BTreeSet<usize>,
     /// Which action each key now starts.
     by_chord: HashMap<Chord, usize>,
 }
@@ -808,6 +810,7 @@ impl Shortcuts {
             defaults,
             changes: BTreeMap::new(),
             managed: BTreeMap::new(),
+            recommended: BTreeSet::new(),
             by_chord: HashMap::new(),
         };
         s.index();
@@ -819,6 +822,13 @@ impl Shortcuts {
     #[must_use]
     pub fn with_kept(os: Platform, kept: &[String]) -> (Self, Vec<String>) {
         let mut s = Self::new(os);
+        let skipped = s.take_kept(kept);
+        (s, skipped)
+    }
+
+    /// Put kept changes over the defaults; what can't be used comes back in a list.
+    fn take_kept(&mut self, kept: &[String]) -> Vec<String> {
+        let os = self.os;
         let mut skipped = Vec::new();
         for entry in kept {
             let Some((id, keys)) = entry.split_once('=') else {
@@ -855,10 +865,10 @@ impl Shortcuts {
                     }
                 }
             };
-            s.keep(at, chord);
+            self.keep(at, chord);
         }
-        s.index();
-        (s, skipped)
+        self.index();
+        skipped
     }
 
     /// The system it is for.
@@ -926,8 +936,11 @@ impl Shortcuts {
     #[must_use]
     pub fn leaves_to_terminal(&self, action: &Action, chord: Chord) -> bool {
         chord.reaches_programs()
-            && place(action.id)
-                .is_none_or(|at| !self.changes.contains_key(&at) && !self.managed.contains_key(&at))
+            && place(action.id).is_none_or(|at| {
+                !self.changes.contains_key(&at)
+                    && !self.managed.contains_key(&at)
+                    && !self.recommended.contains(&at)
+            })
     }
 
     /// What giving `chord` to `id` would mean, or why it can't be done.
@@ -1006,6 +1019,18 @@ impl Shortcuts {
     pub fn manage(&mut self, id: &str, chord: Option<Chord>) {
         if let Some(at) = place(id) {
             self.managed.insert(at, chord);
+            self.index();
+        }
+    }
+
+    /// Make the organisation's suggestion what an action starts with: the person's change wins over it, and
+    /// [`Shortcuts::reset`] goes back to it.
+    pub fn recommend(&mut self, id: &str, chord: Option<Chord>) {
+        if let Some(at) = place(id)
+            && let Some(default) = self.defaults.get_mut(at)
+        {
+            *default = chord;
+            self.recommended.insert(at);
             self.index();
         }
     }
@@ -1093,13 +1118,22 @@ fn assist_keys(value: &str) -> Option<Option<Chord>> {
 /// be used is logged.
 #[must_use]
 pub fn from_settings(settings: &Settings, os: Platform) -> Shortcuts {
-    let (mut s, skipped) = Shortcuts::with_kept(os, &settings.list(SETTING));
-    for line in skipped {
+    let mut s = Shortcuts::new(os);
+    // What is suggested comes first: a kept change is one from that, even when it is Shellglow's own default.
+    for (key, id) in ASSIST_KEYS {
+        let r = settings.get(key);
+        if r.origin.is_recommended()
+            && let Some(chord) = r.value.as_str().and_then(assist_keys)
+        {
+            s.recommend(id, chord);
+        }
+    }
+    for line in s.take_kept(&settings.list(SETTING)) {
         crate::crash::note(&format!("{SETTING}: {line}"));
     }
     for (key, id) in ASSIST_KEYS {
         let r = settings.get(key);
-        if r.origin == Origin::Default {
+        if r.origin == Origin::Default || r.origin.is_recommended() {
             continue;
         }
         let Some(chord) = r.value.as_str().and_then(assist_keys) else { continue };

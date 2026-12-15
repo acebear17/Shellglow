@@ -51,7 +51,7 @@ When your organisation manages Shellglow, it decides when to update it, so Shell
 
 This happens when:
 
-- your organisation's policy turns **Check for updates** off (see [Organisation policies](#policies)), or
+- a managed policy of your organisation turns **Check for updates** off (see [Organisation policies](#policies)), or
 - Shellglow was installed for everyone on a Windows computer.
 
 Other policies, about anything else, leave updates as they are. Ask your helpdesk when you need a newer version.

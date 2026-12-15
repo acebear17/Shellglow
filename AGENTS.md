@@ -67,7 +67,7 @@ Each person has 50 chat messages per hour across all repositories owned by `aceb
 
 **MCP and AI access.** Off by default. Every tool call passes through `Permissions` (scope → tool → mode, command and path rules, expiry, kill switch) and is written to `Audit`. Policy can only tighten, never loosen.
 
-**Policy.** Enterprise policy outranks user settings (machine-managed → user-managed → recommended → user). Invalid policy values are ignored and logged, never fatal.
+**Policy.** Managed enterprise policy outranks user settings (machine-managed → user-managed → user → recommended → default; a recommended value is only where a setting starts, ADR 0063). Invalid policy values are ignored and logged, never fatal.
 
 **Performance.** Startup never waits on the network. Budgets are in ADR 0004 #1.
 

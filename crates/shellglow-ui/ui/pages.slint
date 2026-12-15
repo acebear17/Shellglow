@@ -1209,6 +1209,8 @@ export component SettingsPage inherits Rectangle {
                                 spacing: Theme.s-hair;
                                 Label { text: s.title; font-weight: 500; wrap: word-wrap; }
                                 Label { text: !s.locked ? s.note : s.free-action ? s.from + " · " + s.note : s.from; font-size: Theme.t-small; color: s.locked ? Theme.warn : Theme.soft; wrap: word-wrap; }
+                                if s.advice != "" : Label { text: s.advice; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                                if s.advised : HorizontalLayout { alignment: start; padding-top: Theme.s1; Button { text: @tr("Use recommended"); name: s.title + ": " + @tr("Use recommended"); description: s.advice; clicked => { Api.reset-setting(s.key); } } }
                                 // No room beside the switch (large text, a small window): the button goes under the words.
                                 if root.tight && (s.kind == 0 || s.kind == 5) && s.action != "" : HorizontalLayout { alignment: start; padding-top: Theme.s1; Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked || s.free-action; clicked => { Api.setting-action(s.key); } } }
                             }

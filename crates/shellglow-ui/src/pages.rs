@@ -2390,13 +2390,13 @@ impl Ui {
         let mut rows: Vec<PolicyRow> = self
             .core
             .settings
-            .policy()
-            .entries()
+            .policy_entries()
             .into_iter()
             .map(|e| {
                 let (status, ok) = match &e.status {
                     Status::InEffect => (self.say("policy-in-effect", "", ""), true),
                     Status::Overridden(by) => (self.say("policy-overridden", &source(*by), ""), false),
+                    Status::Chosen => (self.say("policy-chosen", "", ""), false),
                     Status::Ignored(why) => (self.say("policy-ignored", why, ""), false),
                 };
                 PolicyRow {
@@ -2421,13 +2421,10 @@ impl Ui {
         let text = value_text(&r.value);
         let (values, shown) = choices(s, &text);
         // A timer at 0 never runs out (ADR 0020 D12); an organisation's 0 counts as the default instead.
-        let never = NEVER_TIMERS.contains(&s.key.as_str()) && r.as_int() == 0 && !r.locked;
+        let stopped = NEVER_TIMERS.contains(&s.key.as_str()) && r.as_int() == 0;
+        let never = stopped && !r.origin.is_policy();
         // What the timer really uses then: the default, shown as such.
-        let text = if NEVER_TIMERS.contains(&s.key.as_str()) && r.as_int() == 0 && r.locked {
-            s.default.as_int().map_or(text, |d| d.to_string())
-        } else {
-            text
-        };
+        let text = if stopped && !never { s.default.as_int().map_or(text, |d| d.to_string()) } else { text };
         // The PIN's hours mean nothing while it never expires: greyed, not the organisation's (ADR 0027).
         let rules = self.core.vault_rules();
         let idle = s.key == "vault.pin_max_hours" && rules.pin_max_hours.is_none();
@@ -2458,6 +2455,8 @@ impl Ui {
         } else {
             (shown, text)
         };
+        let locked = r.locked || updates_managed || hours_fixed;
+        let (advice, advised) = if locked { Default::default() } else { self.advice(s, r.origin) };
         SettingRow {
             key: s.key.as_str().into(),
             title: self.setting_word(&s.title).into(),
@@ -2482,12 +2481,46 @@ impl Ui {
             text: if never { self.say("never", "", "").into() } else { text.into() },
             // Shown as it really is: off, when the organisation's hours rule Never out.
             on: r.as_bool() && !hours_fixed,
-            locked: r.locked || updates_managed || hours_fixed,
+            locked,
             idle,
+            advice: advice.into(),
+            advised,
             from: self.say(if updates_managed { "updates-managed" } else { "managed" }, "", "").into(),
             action: "".into(),
             free_action: false,
         }
+    }
+    /// What the organisation recommends for a setting it leaves to the person, in words, and whether the person
+    /// chose otherwise.
+    fn advice(&self, s: &shellglow_policy::Setting, origin: shellglow_policy::Origin) -> (String, bool) {
+        let Some(value) = self.core.settings.recommendation(&s.key) else { return Default::default() };
+        if origin.is_recommended() {
+            return (self.say("recommended", "", ""), false);
+        }
+        // A recommended Never counts as the default, as a managed one does.
+        let value = if NEVER_TIMERS.contains(&s.key.as_str()) && value.as_int() == Some(0) {
+            s.default.clone()
+        } else {
+            value
+        };
+        let text = value_text(&value);
+        let label = |v: &str, values: &[String], shown: &[String]| {
+            let at = values.iter().position(|x| x.eq_ignore_ascii_case(v));
+            at.and_then(|i| shown.get(i)).map_or_else(|| v.to_string(), |l| self.setting_word(l))
+        };
+        let shown = match &value {
+            Value::Bool(on) => self.say(if *on { "on" } else { "off" }, "", ""),
+            Value::List(items) if items.is_empty() => self.say("none", "", ""),
+            Value::List(items) => {
+                items.iter().map(|v| label(v, &s.values, &s.labels)).collect::<Vec<_>>().join(", ")
+            }
+            Value::Int(_) | Value::Str(_) => {
+                let (values, names) = choices(s, &text);
+                label(&text, &values, &names)
+            }
+        };
+        let shown = if shown.is_empty() { self.say("none", "", "") } else { shown };
+        (self.say("recommends", &shown, ""), value != self.core.settings.get(&s.key).value)
     }
     /// The accent colours offered, as the window's look shows them. The first, the look's own, is the theme's to say.
     fn accent_colors(&self) -> Vec<slint::Color> {
@@ -2601,6 +2634,17 @@ impl Ui {
         if let Err(e) = self.core.change_setting(key, value) {
             self.toast_error(&e);
         }
+        self.setting_applied(key);
+    }
+    /// Give up one's own choice for a setting: back to what the organisation recommends.
+    pub fn reset_setting(&self, key: &str) {
+        if let Err(e) = self.core.reset_setting(key) {
+            self.toast_error(&e);
+        }
+        self.setting_applied(key);
+    }
+    /// The window follows a setting that may have changed.
+    fn setting_applied(&self, key: &str) {
         if key.starts_with("ui.") || key.starts_with("branding.") {
             self.dress();
         }

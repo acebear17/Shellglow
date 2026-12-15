@@ -17,6 +17,20 @@ pub enum Origin {
     Default,
 }
 
+impl Origin {
+    /// Whether an organisation decided it, or suggested it and nobody chose otherwise.
+    #[must_use]
+    pub const fn is_policy(self) -> bool {
+        !matches!(self, Self::User | Self::Default)
+    }
+
+    /// Whether it is an organisation's suggestion, which the person may change.
+    #[must_use]
+    pub const fn is_recommended(self) -> bool {
+        matches!(self, Self::MachineRecommended | Self::UserRecommended)
+    }
+}
+
 impl From<Layer> for Origin {
     fn from(layer: Layer) -> Self {
         match layer {
@@ -84,6 +98,8 @@ pub enum Status {
     InEffect,
     /// A stronger source sets the same setting, and its value is the one used.
     Overridden(Layer),
+    /// It only recommends a value, and the person chose their own.
+    Chosen,
     /// It doesn't fit the setting, or there is no such setting: why.
     Ignored(String),
 }
@@ -141,20 +157,25 @@ impl Policy {
         !self.problems.is_empty() || self.layers.values().any(|values| !values.is_empty())
     }
 
-    /// Every value set, strongest source first and by key within it, with whether it applies.
+    /// Every value set, strongest source first and by key within it, with whether it applies given the user's
+    /// own choices.
     #[must_use]
-    pub fn entries(&self) -> Vec<Entry> {
+    pub fn entries(&self, user: &BTreeMap<String, Value>) -> Vec<Entry> {
         let mut all = Vec::new();
         for layer in Layer::ALL {
             for (key, value) in self.layers.get(&layer).into_iter().flatten() {
-                let tightens = Schema::embedded().setting(key).is_some_and(|s| s.tighten != Tighten::None);
+                let setting = Schema::embedded().setting(key);
+                let tightens = setting.is_some_and(|s| s.tighten != Tighten::None);
+                let chosen = !layer.is_managed()
+                    && user.get(key).is_some_and(|own| setting.is_some_and(|s| s.check(own).is_ok()));
                 // A limit only ever narrows, so every source's applies; otherwise the strongest one decides.
                 let stronger = Layer::ALL
                     .into_iter()
                     .take_while(|other| *other != layer)
                     .find(|other| self.layers.get(other).is_some_and(|values| values.contains_key(key)));
                 let status = match stronger {
-                    Some(other) if !tightens => Status::Overridden(other),
+                    Some(other) if !tightens && (other.is_managed() || !chosen) => Status::Overridden(other),
+                    _ if chosen => Status::Chosen,
                     _ => Status::InEffect,
                 };
                 all.push(Entry { layer, key: key.clone(), value: Some(value.clone()), status });
@@ -171,33 +192,60 @@ impl Policy {
         all
     }
 
-    /// Which value applies, given the user's own choice (`None` when they made none).
-    /// An unknown key is off.
+    /// Which value applies, given the user's own choice (`None` when they made none): managed policy, then that
+    /// choice, then recommended policy, then the default (ADR 0063). An unknown key is off.
     #[must_use]
     pub fn resolve(&self, key: &str, user: Option<&Value>) -> Resolved {
         let Some(setting) = Schema::embedded().setting(key) else {
             return Resolved { value: Value::Bool(false), origin: Origin::Default, locked: false };
         };
         let (base, origin) = match user {
-            None => (setting.default.clone(), Origin::Default),
             Some(value) if setting.check(value).is_ok() => (value.clone(), Origin::User),
-            // A broken AI choice must not fall back to a wider default.
-            Some(_) if setting.tighten != Tighten::None => (strictest(setting), Origin::Default),
-            Some(_) => (setting.default.clone(), Origin::Default),
+            broken => self.start(setting, broken.is_some()),
         };
-        let set: Vec<(Layer, &Value)> = Layer::ALL
-            .into_iter()
-            .filter_map(|layer| Some((layer, self.layers.get(&layer)?.get(key)?)))
-            .collect();
+        let managed = self.set(key, true);
         if setting.tighten != Tighten::None {
-            return tightened(setting, base, origin, &set);
+            return tightened(setting, base, origin, &managed);
         }
-        match set.first() {
+        match managed.first() {
             Some((layer, value)) => {
                 Resolved { value: (*value).clone(), origin: (*layer).into(), locked: true }
             }
             None => Resolved { value: base, origin, locked: false },
         }
+    }
+
+    /// What a setting is while the user has made no choice: what is recommended, or the default. A
+    /// recommendation for a tightened setting makes the default stricter, never looser. `broken`: the user's
+    /// choice can't be read, which must not widen a tightened setting.
+    fn start(&self, setting: &Setting, broken: bool) -> (Value, Origin) {
+        let recommended = self.set(&setting.key, false);
+        if setting.tighten != Tighten::None {
+            let base = if broken { strictest(setting) } else { setting.default.clone() };
+            let start = tightened(setting, base, Origin::Default, &recommended);
+            return (start.value, start.origin);
+        }
+        recommended.first().map_or_else(
+            || (setting.default.clone(), Origin::Default),
+            |(layer, value)| ((*value).clone(), (*layer).into()),
+        )
+    }
+
+    /// The values managed (or recommended) policy sets for a key, strongest first.
+    fn set(&self, key: &str, managed: bool) -> Vec<(Layer, &Value)> {
+        Layer::ALL
+            .into_iter()
+            .filter(|layer| layer.is_managed() == managed)
+            .filter_map(|layer| Some((layer, self.layers.get(&layer)?.get(key)?)))
+            .collect()
+    }
+
+    /// What the organisation recommends for a setting it leaves to the person, if anything: what the setting
+    /// goes back to when the person's own choice is taken away.
+    #[must_use]
+    pub fn recommendation(&self, key: &str) -> Option<Value> {
+        let start = self.resolve(key, None);
+        (start.origin.is_recommended() && !start.locked).then_some(start.value)
     }
 
     /// Every setting with the value that applies, given the user's own choices.
@@ -222,7 +270,7 @@ fn allowed(setting: &Setting, layer: Layer) -> Result<(), String> {
     }
 }
 
-/// Applies every layer to the base. Each can only make the value stricter.
+/// Applies the given layers to the base. Each can only make the value stricter.
 fn tightened(setting: &Setting, base: Value, origin: Origin, set: &[(Layer, &Value)]) -> Resolved {
     let value = set.iter().fold(base.clone(), |value, (_, limit)| stricter(setting, &value, limit));
     let locked = set

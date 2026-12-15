@@ -5,13 +5,13 @@ Uma organização pode preparar o Shellglow para as pessoas que o usam: escolher
 Há dois tipos:
 
 - As políticas **geridas** decidem uma definição. Esta mostra **Gerido pela sua organização** (ou **Gerido por** e o nome dela) e não pode ser alterada no Shellglow.
-- As políticas **recomendadas** só escolhem o valor inicial. Pode alterá-lo na mesma em **Definições**.
+- As políticas **recomendadas** só escolhem o valor inicial. A definição mostra **Recomendado pela sua organização** e pode alterá-la na mesma em **Definições**. **Usar o recomendado** volta a ele.
 
 As políticas podem ser definidas para o computador inteiro ou para uma pessoa. Quase todas as definições do Shellglow podem ser definidas por política, e algumas, como as regras do cofre e a lista de gestores de palavras-passe permitidos, só por política.
 
 Um valor que o Shellglow não consegue usar (fora dos limites, mal escrito, um logótipo demasiado grande) é ignorado e indicado como tal. Nunca impede o Shellglow de arrancar.
 
-Só uma política que desliga as atualizações impede o Shellglow de se atualizar sozinho; as outras políticas deixam as atualizações como estão. Consulte [Atualizações geridas pela sua organização](#updates-managed).
+Só uma política gerida que desliga as atualizações impede o Shellglow de se atualizar sozinho; as outras políticas deixam as atualizações como estão. Consulte [Atualizações geridas pela sua organização](#updates-managed).
 
 @index: políticas; organização; gerida; recomendada; administrador; Gerido pela sua organização; Política de Grupo
 
@@ -21,14 +21,16 @@ O Shellglow usa o primeiro destes que estiver definido:
 
 1. Política gerida para o computador.
 2. Política gerida para a pessoa.
-3. Política recomendada para o computador.
-4. Política recomendada para a pessoa.
-5. A sua própria definição.
+3. A sua própria definição.
+4. Política recomendada para o computador.
+5. Política recomendada para a pessoa.
 6. O valor predefinido do Shellglow.
 
 #### O acesso de IA é diferente
 
-No acesso de IA, todas as políticas definidas se aplicam ao mesmo tempo, e cada uma só pode tornar as coisas mais rigorosas do que a sua própria definição: uma **Permissão máxima de IA** mais baixa, menos programas de IA, servidores, ferramentas ou pastas, mais comandos que a IA nunca pode executar, ou menos tempo até o acesso de IA se desligar sozinho. Uma política pode desligar o acesso de IA, mas nunca ligá-lo: só o utilizador o pode ligar. Uma regra que não possa ser lida desliga o acesso de IA. Consulte [Regras](#ai-rules).
+No acesso de IA, todas as políticas geridas definidas se aplicam ao mesmo tempo, e cada uma só pode tornar as coisas mais rigorosas do que a sua própria definição: uma **Permissão máxima de IA** mais baixa, menos programas de IA, servidores, ferramentas ou pastas, mais comandos que a IA nunca pode executar, ou menos tempo até o acesso de IA se desligar sozinho. Uma política pode desligar o acesso de IA, mas nunca ligá-lo: só o utilizador o pode ligar. Uma regra que não possa ser lida desliga o acesso de IA. Consulte [Regras](#ai-rules).
+
+Uma política recomendada só torna mais rigoroso o valor inicial, e pode alterá-lo.
 
 Algumas listas de segurança funcionam da mesma forma, como os algoritmos SSH que o Shellglow pode propor: uma política só pode retirar elementos delas.
 
@@ -61,7 +63,7 @@ O Shellglow traz um modelo administrativo, **shellglow.admx** com o respetivo **
 
 #### Valores iniciais a partir do instalador
 
-O instalador para todos os utilizadores do computador aceita três propriedades, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS e SHELLGLOW_LANGUAGE, e escreve-as como política recomendada para o computador. O instalador para uma só pessoa ignora-as, porque uma conta normal não pode escrever políticas: defina-as antes pela Política de Grupo.
+O instalador para todos os utilizadores do computador aceita três propriedades, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS e SHELLGLOW_LANGUAGE, e escreve-as como política recomendada para o computador: cada pessoa pode escolher outra coisa. O instalador para uma só pessoa ignora-as, porque uma conta normal não pode escrever políticas: defina-as antes pela Política de Grupo.
 
 @index: registo do Windows; ADMX; ADML; Política de Grupo; Intune; HKEY_LOCAL_MACHINE; propriedades do MSI
 
@@ -89,6 +91,7 @@ Para ver o que a sua organização decidiu:
 
 - **Em vigor**: o Shellglow usa-a.
 - **Sem efeito: uma política mais forte decide**, com a origem que ganha.
+- **Sem efeito: escolheu outro valor**, para um valor recomendado que alterou.
 - **Ignorada**, com o motivo, quando o valor não pode ser usado.
 
 Prima **Voltar** para regressar a **Acerca**. As definições decididas por uma política também o indicam nas próprias páginas das **Definições**.

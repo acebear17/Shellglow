@@ -55,10 +55,11 @@ export struct SettingNavRow { heading: bool, label: string, page: int }
 export struct ShortcutRow { id: string, heading: bool, title: string, detail: string, keys: string, state: string, changed: bool, managed: bool }
 // A policy value as About → Policies lists it (ADR 0004 M8).
 export struct PolicyRow { key: string, value: string, source: string, status: string, ok: bool }
-export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool }
+export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool }
 // kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed). action: the words of a button beside a switch, if it has one.
 // idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
 // free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
+// advice: what the organisation recommends for it, in words; advised: the person chose otherwise, and can go back to it.
 // A line of release notes: 0 text, 1 heading, 2 point, 3 space.
 export struct UpdateLine { kind: int, text: string }
 export struct ToastRow { id: int, text: string, kind: int, action: string }
@@ -623,6 +624,8 @@ export global Api {
     // One of a list setting's choices ticked or not, by its place.
     callback tick-setting(string, int, bool);
     callback step-setting(string, int);
+    // Give up one's own choice: back to what the organisation recommends.
+    callback reset-setting(string);
     callback open-settings(string);
     in property <string> about;
     // The last page of Settings: what this program is.
@@ -1196,6 +1199,10 @@ export global Words {
         if (id == "none") { return @tr("None"); }
         if (id == "default") { return @tr("Default"); }
         if (id == "managed") { return root.managed(); }
+        if (id == "recommended") { return Api.company != "" ? @tr("Recommended by {}", Api.company) : @tr("Recommended by your organisation"); }
+        if (id == "recommends") { return Api.company != "" ? @tr("{} recommends: {}", Api.company, a) : @tr("Your organisation recommends: {}", a); }
+        if (id == "on") { return @tr("On"); }
+        if (id == "off") { return @tr("Off"); }
         if (id == "notice-title") { return @tr("A notice from your organisation"); }
         if (id == "accept") { return @tr("Accept"); }
         if (id == "updates-managed") { return root.updates-managed(); }
@@ -1205,6 +1212,7 @@ export global Words {
         if (id == "policy-user-rec") { return @tr("Recommended for you"); }
         if (id == "policy-in-effect") { return @tr("In effect"); }
         if (id == "policy-overridden") { return @tr("Not in effect: a stronger policy ({}) decides it", a); }
+        if (id == "policy-chosen") { return @tr("Not in effect: you chose another value"); }
         if (id == "policy-ignored") { return @tr("Ignored: {}", a); }
         if (id == "needed") { return @tr("This is needed"); }
         if (id == "not_an_address") { return @tr("That isn't an address"); }

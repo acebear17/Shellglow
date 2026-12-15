@@ -5,13 +5,13 @@ Une organisation peut configurer Shellglow pour les personnes qui l'utilisent : 
 Il en existe deux sortes :
 
 - Les stratégies **Gérées** décident d'un paramètre. Il affiche **Géré par votre organisation** (ou **Géré par** suivi de son nom), et ne peut pas être modifié dans Shellglow.
-- Les stratégies **Recommandées** ne choisissent que la valeur de départ. Vous pouvez toujours la modifier dans **Paramètres**.
+- Les stratégies **Recommandées** ne choisissent que la valeur de départ. Le paramètre affiche **Recommandé par votre organisation**, et vous pouvez toujours le modifier dans **Paramètres**. **Utiliser la valeur recommandée** y revient.
 
 Les stratégies peuvent être définies pour tout l'ordinateur ou pour une seule personne. Presque tous les paramètres de Shellglow peuvent être définis par stratégie, et certains, comme les règles du coffre et la liste des gestionnaires de mots de passe autorisés, uniquement par stratégie.
 
 Une valeur que Shellglow ne peut pas utiliser (hors plage, mal orthographiée, un logo trop grand) est ignorée et listée comme telle. Elle n'empêche jamais Shellglow de démarrer.
 
-Seule une stratégie qui désactive les mises à jour empêche Shellglow de se mettre à jour lui-même ; les autres stratégies laissent les mises à jour telles quelles. Voir [Mises à jour gérées par votre organisation](#updates-managed).
+Seule une stratégie gérée qui désactive les mises à jour empêche Shellglow de se mettre à jour lui-même ; les autres stratégies laissent les mises à jour telles quelles. Voir [Mises à jour gérées par votre organisation](#updates-managed).
 
 @index: stratégies; politiques; organisation; gérée; recommandée; administrateur; Géré par votre organisation; stratégie de groupe; Group Policy
 
@@ -21,14 +21,16 @@ Shellglow utilise la première de ces sources qui est définie :
 
 1. Stratégie gérée pour l'ordinateur.
 2. Stratégie gérée pour la personne.
-3. Stratégie recommandée pour l'ordinateur.
-4. Stratégie recommandée pour la personne.
-5. Votre propre paramètre.
+3. Votre propre paramètre.
+4. Stratégie recommandée pour l'ordinateur.
+5. Stratégie recommandée pour la personne.
 6. La valeur par défaut de Shellglow.
 
 #### L'accès IA est différent
 
-Pour l'accès IA, toutes les stratégies définies s'appliquent à la fois, et chacune ne peut que rendre les choses plus strictes que votre propre paramètre : une **Permission IA maximale** plus basse, moins de programmes d'IA, d'hôtes, d'outils ou de dossiers, davantage de commandes que l'IA ne peut jamais exécuter, ou un délai plus court avant que l'accès IA se désactive de lui-même. Une stratégie peut désactiver l'accès IA, mais jamais l'activer : vous seul pouvez l'activer. Une règle illisible désactive l'accès IA. Voir [Règles](#ai-rules).
+Pour l'accès IA, toutes les stratégies gérées définies s'appliquent à la fois, et chacune ne peut que rendre les choses plus strictes que votre propre paramètre : une **Permission IA maximale** plus basse, moins de programmes d'IA, d'hôtes, d'outils ou de dossiers, davantage de commandes que l'IA ne peut jamais exécuter, ou un délai plus court avant que l'accès IA se désactive de lui-même. Une stratégie peut désactiver l'accès IA, mais jamais l'activer : vous seul pouvez l'activer. Une règle illisible désactive l'accès IA. Voir [Règles](#ai-rules).
+
+Une stratégie recommandée ne rend plus stricte que la valeur de départ, et vous pouvez la modifier.
 
 Certaines listes de sécurité fonctionnent de la même façon, comme les algorithmes SSH que Shellglow peut proposer : une stratégie ne peut qu'en retirer.
 
@@ -61,7 +63,7 @@ Shellglow est fourni avec un modèle d'administration, **shellglow.admx** avec s
 
 #### Valeurs par défaut du programme d'installation
 
-Le programme d'installation pour tous les utilisateurs de l'ordinateur accepte trois propriétés, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS et SHELLGLOW_LANGUAGE, et les écrit comme stratégie recommandée pour l'ordinateur. Le programme d'installation pour une seule personne les ignore, car un compte ordinaire ne peut pas écrire de stratégies : définissez-les plutôt par Stratégie de groupe.
+Le programme d'installation pour tous les utilisateurs de l'ordinateur accepte trois propriétés, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS et SHELLGLOW_LANGUAGE, et les écrit comme stratégie recommandée pour l'ordinateur : chacun peut toujours choisir autrement. Le programme d'installation pour une seule personne les ignore, car un compte ordinaire ne peut pas écrire de stratégies : définissez-les plutôt par Stratégie de groupe.
 
 @index: registre Windows; ADMX; ADML; stratégie de groupe; Group Policy; Intune; HKEY_LOCAL_MACHINE; propriétés MSI
 
@@ -89,6 +91,7 @@ Pour voir ce que votre organisation a décidé :
 
 - **En vigueur** : Shellglow l'utilise.
 - **Sans effet : une stratégie plus forte en décide**, avec la source qui l'emporte.
+- **Sans effet : vous avez choisi une autre valeur**, pour une valeur recommandée que vous avez modifiée.
 - **Ignorée**, avec la raison, quand la valeur ne peut pas être utilisée.
 
 Appuyez sur **Retour** pour revenir à **À propos**. Les paramètres décidés par une stratégie l'indiquent aussi sur les pages **Paramètres** elles-mêmes.

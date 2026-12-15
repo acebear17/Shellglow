@@ -51,7 +51,7 @@ Verwaltet Ihre Organisation Shellglow, entscheidet sie, wann es aktualisiert wir
 
 Das ist der Fall, wenn:
 
-- die Richtlinie Ihrer Organisation **Nach Updates suchen** ausschaltet (siehe [Richtlinien der Organisation](#policies)), oder
+- eine verwaltete Richtlinie Ihrer Organisation **Nach Updates suchen** ausschaltet (siehe [Richtlinien der Organisation](#policies)), oder
 - Shellglow auf einem Windows-Computer für alle Benutzer installiert wurde.
 
 Andere Richtlinien, zu welchem Thema auch immer, lassen Updates unverändert. Fragen Sie Ihren Helpdesk, wenn Sie eine neuere Version brauchen.

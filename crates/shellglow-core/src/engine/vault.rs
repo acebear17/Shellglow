@@ -52,13 +52,13 @@ pub(crate) fn pin_hours(settings: &Settings) -> Option<u32> {
     }
 }
 
-/// A timer whose 0 means Never (ADR 0020 D12). Never is the person's choice only: an enforced policy value of 0
-/// counts as the default, and so does anything that isn't a number from 0 to `most` (a damaged settings file
+/// A timer whose 0 means Never (ADR 0020 D12). Never is the person's choice only: a policy value of 0, managed or
+/// recommended, counts as the default, and so does anything that isn't a number from 0 to `most` (a damaged settings file
 /// must not turn the lock off).
 pub(crate) fn never_or(settings: &Settings, key: &str, default: u32, most: u32) -> Option<u32> {
     let r = settings.get(key);
     match r.value.as_int().map(u32::try_from) {
-        Some(Ok(0)) if !r.locked => None,
+        Some(Ok(0)) if !r.origin.is_policy() => None,
         Some(Ok(n)) if (1..=most).contains(&n) => Some(n),
         _ => Some(default),
     }
@@ -317,6 +317,29 @@ mod tests {
             store.set_setting(k, v).unwrap();
         }
         vault_rules(&Settings::load(&store, Policy::load(&Managed(policy))).unwrap())
+    }
+
+    #[test]
+    fn a_recommended_0_never_turns_the_lock_off() {
+        struct Suggested;
+        impl shellglow_policy::Source for Suggested {
+            fn read(
+                &self,
+                layer: shellglow_policy::Layer,
+            ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+                match layer {
+                    shellglow_policy::Layer::MachineRecommended => {
+                        [("vault.auto_lock_minutes".to_string(), shellglow_policy::RawValue::Int(0))].into()
+                    }
+                    _ => std::collections::BTreeMap::new(),
+                }
+            }
+        }
+        let s = Settings::load(&Store::memory().unwrap(), Policy::load(&Suggested)).unwrap();
+        assert_eq!(s.policy().problems(), []);
+        assert_eq!(never_or(&s, "vault.auto_lock_minutes", 15, 1440), Some(15));
+        s.set("vault.auto_lock_minutes", Value::Int(0)).unwrap();
+        assert_eq!(never_or(&s, "vault.auto_lock_minutes", 15, 1440), None, "the person's own Never");
     }
 
     #[test]

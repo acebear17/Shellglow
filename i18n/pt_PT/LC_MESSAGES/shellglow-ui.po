@@ -9638,3 +9638,35 @@ msgstr "{} não é o endereço de uma pasta"
 msgctxt "PlainWords"
 msgid "the server named a file in a way that is not allowed"
 msgstr "o servidor deu a um ficheiro um nome que não é permitido"
+
+msgctxt "Words"
+msgid "Recommended by {}"
+msgstr "Recomendado por {}"
+
+msgctxt "Words"
+msgid "Recommended by your organisation"
+msgstr "Recomendado pela sua organização"
+
+msgctxt "Words"
+msgid "{} recommends: {}"
+msgstr "{} recomenda: {}"
+
+msgctxt "Words"
+msgid "Your organisation recommends: {}"
+msgstr "A sua organização recomenda: {}"
+
+msgctxt "Words"
+msgid "On"
+msgstr "Ligado"
+
+msgctxt "Words"
+msgid "Off"
+msgstr "Desligado"
+
+msgctxt "Words"
+msgid "Not in effect: you chose another value"
+msgstr "Sem efeito: escolheu outro valor"
+
+msgctxt "SettingsPage"
+msgid "Use recommended"
+msgstr "Usar o recomendado"

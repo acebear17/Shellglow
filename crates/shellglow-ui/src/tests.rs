@@ -2867,6 +2867,55 @@ fn about_lists_each_policy_with_its_source_and_status_and_others_leave_updates_b
 }
 
 #[test]
+fn a_recommended_setting_says_so_stays_free_and_can_be_gone_back_to() {
+    use shellglow_policy::{Layer, RawValue, Source};
+    use std::collections::BTreeMap;
+    struct Suggested;
+    impl Source for Suggested {
+        fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
+            match layer {
+                Layer::MachineRecommended => [
+                    ("ui.theme".to_string(), RawValue::Str("dark".into())),
+                    ("updates.check".to_string(), RawValue::Dword(0)),
+                ]
+                .into(),
+                Layer::MachineManaged => [("ssh.keepalive_secs".to_string(), RawValue::Dword(30))].into(),
+                _ => BTreeMap::new(),
+            }
+        }
+    }
+    let w = world_with(shellglow_policy::Policy::load(&Suggested));
+    let ui = &w.ui;
+    let row = |page: &str, key: &str| {
+        ui.open_settings(page);
+        ui.api().get_settings().iter().find(|s| s.key == key).unwrap()
+    };
+    let theme = row("Interface", "ui.theme");
+    assert_eq!((theme.locked, theme.index, theme.advised), (false, 1, false));
+    assert_eq!(theme.advice, "Recommended by your organisation");
+    ui.pick_setting("ui.theme", 2);
+    let theme = row("Interface", "ui.theme");
+    assert_eq!((theme.locked, theme.index, theme.advised), (false, 2, true));
+    assert_eq!(theme.advice, "Your organisation recommends: Dark");
+    // About says the same.
+    let said = ui.policy_rows().into_iter().find(|r| r.key == "ui.theme").unwrap();
+    assert_eq!((said.status.as_str(), said.ok), ("Not in effect: you chose another value", false));
+    press(ui, "Colour theme: Use recommended");
+    assert_eq!(ui.core.settings.own("ui.theme"), None);
+    assert_eq!(ui.core.settings.text("ui.theme"), "dark");
+    assert!(!row("Interface", "ui.theme").advised);
+    // What the installer writes starts updates off; the person may turn them on.
+    let check = row("Updates", "updates.check");
+    assert_eq!((check.locked, check.on), (false, false));
+    ui.set_setting("updates.check", "true");
+    let check = row("Updates", "updates.check");
+    assert_eq!((check.on, check.advice.as_str()), (true, "Your organisation recommends: Off"));
+    // What is managed is still locked, and nothing is recommended for it.
+    let fixed = row("SSH", "ssh.keepalive_secs");
+    assert!(fixed.locked && fixed.advice.is_empty() && !fixed.advised);
+}
+
+#[test]
 fn a_policy_that_turns_updates_off_makes_them_the_organisation_s() {
     use shellglow_policy::{Layer, RawValue, Source};
     use std::collections::BTreeMap;

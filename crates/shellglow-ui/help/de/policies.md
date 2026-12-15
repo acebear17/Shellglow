@@ -5,13 +5,13 @@ Eine Organisation kann Shellglow für die Menschen einrichten, die es verwenden:
 Es gibt zwei Arten:
 
 - **Verwaltete** Richtlinien entscheiden eine Einstellung. Sie zeigt **Von Ihrer Organisation verwaltet** (oder statt „Ihrer Organisation“ deren Namen) und kann in Shellglow nicht geändert werden.
-- **Empfohlene** Richtlinien wählen nur den Anfangswert. Sie können ihn in den **Einstellungen** weiterhin ändern.
+- **Empfohlene** Richtlinien wählen nur den Anfangswert. Die Einstellung zeigt **Von Ihrer Organisation empfohlen**, und Sie können sie in den **Einstellungen** weiterhin ändern. **Empfohlenen Wert verwenden** kehrt dazu zurück.
 
 Richtlinien können für den ganzen Computer oder für eine Person gelten. Fast jede Einstellung in Shellglow kann per Richtlinie festgelegt werden, und manche, etwa die Regeln des Tresors und die Liste der erlaubten Passwort-Manager, nur per Richtlinie.
 
 Ein Wert, den Shellglow nicht verwenden kann (außerhalb des Bereichs, falsch geschrieben, ein zu großes Logo), wird ignoriert und als solcher aufgeführt. Er hindert Shellglow nie am Starten.
 
-Nur eine Richtlinie, die Updates ausschaltet, hindert Shellglow daran, sich selbst zu aktualisieren; andere Richtlinien lassen Updates unverändert. Siehe [Von Ihrer Organisation verwaltete Updates](#updates-managed).
+Nur eine verwaltete Richtlinie, die Updates ausschaltet, hindert Shellglow daran, sich selbst zu aktualisieren; andere Richtlinien lassen Updates unverändert. Siehe [Von Ihrer Organisation verwaltete Updates](#updates-managed).
 
 @index: Richtlinien; Policies; Organisation; verwaltet; empfohlen; Administrator; Von Ihrer Organisation verwaltet; Gruppenrichtlinie; Group Policy
 
@@ -21,14 +21,16 @@ Shellglow verwendet den ersten dieser Werte, der festgelegt ist:
 
 1. Verwaltete Richtlinie für den Computer.
 2. Verwaltete Richtlinie für die Person.
-3. Empfohlene Richtlinie für den Computer.
-4. Empfohlene Richtlinie für die Person.
-5. Ihre eigene Einstellung.
+3. Ihre eigene Einstellung.
+4. Empfohlene Richtlinie für den Computer.
+5. Empfohlene Richtlinie für die Person.
 6. Der Standardwert von Shellglow.
 
 #### Beim KI-Zugriff ist es anders
 
-Beim KI-Zugriff gilt jede festgelegte Richtlinie gleichzeitig, und jede kann die Dinge nur strenger machen als Ihre eigene Einstellung: eine niedrigere **Höchste KI-Berechtigung**, weniger KI-Programme, Hosts, Werkzeuge oder Ordner, mehr Befehle, die die KI nie ausführen darf, oder eine kürzere Zeit, bis sich der KI-Zugriff selbst ausschaltet. Eine Richtlinie kann den KI-Zugriff ausschalten, aber nie einschalten: Das können nur Sie. Eine Regel, die sich nicht lesen lässt, schaltet den KI-Zugriff aus. Siehe [Regeln](#ai-rules).
+Beim KI-Zugriff gilt jede festgelegte verwaltete Richtlinie gleichzeitig, und jede kann die Dinge nur strenger machen als Ihre eigene Einstellung: eine niedrigere **Höchste KI-Berechtigung**, weniger KI-Programme, Hosts, Werkzeuge oder Ordner, mehr Befehle, die die KI nie ausführen darf, oder eine kürzere Zeit, bis sich der KI-Zugriff selbst ausschaltet. Eine Richtlinie kann den KI-Zugriff ausschalten, aber nie einschalten: Das können nur Sie. Eine Regel, die sich nicht lesen lässt, schaltet den KI-Zugriff aus. Siehe [Regeln](#ai-rules).
+
+Eine empfohlene Richtlinie macht nur den Anfangswert strenger, und Sie können ihn ändern.
 
 Einige Sicherheitslisten funktionieren genauso, etwa die SSH-Algorithmen, die Shellglow anbieten darf: Eine Richtlinie kann nur etwas daraus entfernen.
 
@@ -61,7 +63,7 @@ Shellglow wird mit einer administrativen Vorlage geliefert, **shellglow.admx** m
 
 #### Vorgaben aus dem Installationsprogramm
 
-Das Installationsprogramm für alle Benutzer des Computers akzeptiert drei Eigenschaften, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS und SHELLGLOW_LANGUAGE, und schreibt sie als empfohlene Richtlinie für den Computer. Das Installationsprogramm für eine Person ignoriert sie, weil ein gewöhnliches Konto keine Richtlinien schreiben kann: Legen Sie sie stattdessen per Gruppenrichtlinie fest.
+Das Installationsprogramm für alle Benutzer des Computers akzeptiert drei Eigenschaften, SHELLGLOW_UPDATES_CHECK, SHELLGLOW_AI_ACCESS und SHELLGLOW_LANGUAGE, und schreibt sie als empfohlene Richtlinie für den Computer: Jeder kann weiterhin anders wählen. Das Installationsprogramm für eine Person ignoriert sie, weil ein gewöhnliches Konto keine Richtlinien schreiben kann: Legen Sie sie stattdessen per Gruppenrichtlinie fest.
 
 @index: Windows-Registrierung; Registry; ADMX; ADML; Gruppenrichtlinie; Group Policy; Intune; HKEY_LOCAL_MACHINE; MSI-Eigenschaften
 
@@ -89,6 +91,7 @@ So sehen Sie, was Ihre Organisation entschieden hat:
 
 - **Wirksam**: Shellglow verwendet ihn.
 - **Nicht wirksam: Eine stärkere Richtlinie entscheidet**, mit der Quelle, die Vorrang hat.
+- **Nicht wirksam: Sie haben einen anderen Wert gewählt**, bei einem empfohlenen Wert, den Sie geändert haben.
 - **Ignoriert**, mit dem Grund, wenn der Wert nicht verwendet werden kann.
 
 Klicken Sie auf **Zurück**, um zu **Über** zurückzukehren. Einstellungen, die eine Richtlinie entscheidet, zeigen dies auch auf den Seiten der **Einstellungen** selbst.

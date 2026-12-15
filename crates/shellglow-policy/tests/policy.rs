@@ -89,11 +89,12 @@ fn a_broken_schema_is_refused() {
 fn layers_win_in_order() {
     let key = "ssh.keepalive_secs";
     let user = Value::Int(50);
+    // What applies without the user's own choice, and whether that choice still wins (ADR 0063).
     let layers = [
-        (Layer::UserRecommended, 40, Origin::UserRecommended),
-        (Layer::MachineRecommended, 30, Origin::MachineRecommended),
-        (Layer::UserManaged, 20, Origin::UserManaged),
-        (Layer::MachineManaged, 10, Origin::MachineManaged),
+        (Layer::UserRecommended, 40, Origin::UserRecommended, true),
+        (Layer::MachineRecommended, 30, Origin::MachineRecommended, true),
+        (Layer::UserManaged, 20, Origin::UserManaged, false),
+        (Layer::MachineManaged, 10, Origin::MachineManaged, false),
     ];
     let mut fake = Fake::default();
 
@@ -103,12 +104,92 @@ fn layers_win_in_order() {
     let chosen = plain.resolve(key, Some(&user));
     assert_eq!((chosen.as_int(), chosen.origin, chosen.locked), (50, Origin::User, false));
 
-    for (layer, seconds, origin) in layers {
+    for (layer, seconds, origin, free) in layers {
         fake = fake.with(layer, key, RawValue::Dword(seconds));
-        let resolved = Policy::load(&fake).resolve(key, Some(&user));
-        assert_eq!(resolved.as_int(), i64::from(seconds));
-        assert_eq!(resolved.origin, origin);
-        assert!(resolved.locked, "the user's choice cannot take effect");
+        let policy = Policy::load(&fake);
+        let start = policy.resolve(key, None);
+        assert_eq!((start.as_int(), start.origin, start.locked), (i64::from(seconds), origin, !free));
+        let chosen = policy.resolve(key, Some(&user));
+        if free {
+            assert_eq!((chosen.as_int(), chosen.origin, chosen.locked), (50, Origin::User, false));
+        } else {
+            assert_eq!((chosen.as_int(), chosen.origin, chosen.locked), (i64::from(seconds), origin, true));
+        }
+    }
+}
+
+#[test]
+fn a_recommendation_is_where_a_setting_starts_and_what_it_goes_back_to() {
+    let key = "ui.theme";
+    let policy = Policy::load(&Fake::default().with(Layer::MachineRecommended, key, text("dark")));
+    let own = Value::Str("light".into());
+    assert_eq!(policy.resolve(key, None).as_str(), "dark");
+    assert_eq!(policy.resolve(key, Some(&own)).as_str(), "light");
+    assert_eq!(policy.recommendation(key), Some(Value::Str("dark".into())));
+    // A choice that can't be used is no choice.
+    assert_eq!(policy.resolve(key, Some(&Value::Str("purple".into()))).as_str(), "dark");
+    // Taken back by the organisation: the person's choice stays, and the default returns without one.
+    let without = Policy::default();
+    assert_eq!(without.resolve(key, Some(&own)).as_str(), "light");
+    assert_eq!(without.resolve(key, None).as_str(), "auto");
+    assert_eq!(without.recommendation(key), None);
+    // Nothing is recommended for what the organisation fixed.
+    let both = Fake::default().with(Layer::MachineRecommended, key, text("dark")).with(
+        Layer::UserManaged,
+        key,
+        text("high_contrast"),
+    );
+    assert_eq!(Policy::load(&both).recommendation(key), None);
+    assert_eq!(Policy::load(&both).resolve(key, Some(&own)).as_str(), "high_contrast");
+}
+
+#[test]
+fn a_recommended_limit_narrows_where_it_starts_never_what_the_person_or_a_managed_limit_decides() {
+    let key = "ai_access.max_mode";
+    let fake = Fake::default().with(Layer::MachineRecommended, key, text("read"));
+    let policy = Policy::load(&fake);
+    let start = policy.resolve(key, None);
+    assert_eq!((start.as_str(), start.origin, start.locked), ("read", Origin::MachineRecommended, false));
+    assert_eq!(policy.resolve(key, Some(&Value::Str("allow".into()))).as_str(), "allow");
+    // Never looser than the default without the person's say.
+    let wider = Policy::load(&Fake::default().with(Layer::MachineRecommended, key, text("allow")));
+    assert_eq!(wider.resolve(key, None).as_str(), "ask");
+    assert_eq!(wider.recommendation(key), None);
+    let on = Policy::load(&Fake::default().with(
+        Layer::MachineRecommended,
+        "ai_access.enabled",
+        RawValue::Dword(1),
+    ));
+    assert!(!on.resolve("ai_access.enabled", None).as_bool(), "only a person turns AI access on");
+    // A managed limit still holds both.
+    let policy = Policy::load(&fake.with(Layer::MachineManaged, key, text("ask")));
+    assert_eq!(policy.resolve(key, None).as_str(), "read");
+    let kept = policy.resolve(key, Some(&Value::Str("allow".into())));
+    assert_eq!((kept.as_str(), kept.origin), ("ask", Origin::MachineManaged));
+    // A choice that can't be read still isn't widened.
+    assert_eq!(policy.resolve(key, Some(&Value::Int(3))).as_str(), "off");
+}
+
+/// What the installer for everyone writes for its three properties (packaging/windows/shellglow.wxs), as
+/// packaging/windows/check.ps1 sees in the registry.
+#[test]
+fn what_the_installer_writes_only_suggests() {
+    let key = "ai_access.enabled";
+    for given in [0, 1] {
+        let fake = Fake::default()
+            .with(Layer::MachineRecommended, key, RawValue::Dword(given))
+            .with(Layer::MachineRecommended, "updates.check", RawValue::Dword(0))
+            .with(Layer::MachineRecommended, "ui.language", text("pt-PT"));
+        let policy = Policy::load(&fake);
+        assert!(policy.problems().is_empty(), "{:?}", policy.problems());
+        assert!(!policy.resolve(key, None).as_bool(), "off until the person turns it on");
+        let on = policy.resolve(key, Some(&Value::Bool(true)));
+        assert_eq!((on.as_bool(), on.origin, on.locked), (true, Origin::User, false));
+        let off = policy.resolve("updates.check", None);
+        assert_eq!((off.as_bool(), off.locked), (false, false));
+        assert!(policy.resolve("updates.check", Some(&Value::Bool(true))).as_bool());
+        assert_eq!(policy.resolve("ui.language", None).as_str(), "pt-PT");
+        assert_eq!(policy.resolve("ui.language", Some(&Value::Str("fr".into()))).as_str(), "fr");
     }
 }
 
@@ -128,7 +209,7 @@ fn one_wrong_entry_in_a_fixed_list_ignores_that_whole_policy_as_its_explanation_
         let policy = Policy::load(&bad);
         assert_eq!(policy.resolve(key, None).value, everything, "{wrong}");
         assert!(
-            matches!(policy.entries().first().map(|e| &e.status), Some(Status::Ignored(why)) if why.contains(wrong))
+            matches!(policy.entries(&BTreeMap::new()).first().map(|e| &e.status), Some(Status::Ignored(why)) if why.contains(wrong))
         );
         // Another policy still limits it.
         let policy = Policy::load(&bad.with(Layer::UserManaged, key, list(&["codex"])));
@@ -149,13 +230,27 @@ fn every_value_set_is_listed_with_its_source_and_whether_it_applies() {
     let policy = Policy::load(&fake);
     assert!(policy.present());
     assert!(!Policy::default().present());
-    let all = policy.entries();
+    let all = policy.entries(&BTreeMap::new());
     let find = |layer, key: &str| all.iter().find(|e| e.layer == layer && e.key == key).unwrap().clone();
     let managed = find(Layer::MachineManaged, "ssh.keepalive_secs");
     assert_eq!((managed.value, managed.status), (Some(Value::Int(30)), Status::InEffect));
     let weaker = find(Layer::UserRecommended, "ssh.keepalive_secs");
     assert_eq!(weaker.status, Status::Overridden(Layer::MachineManaged));
     assert_eq!(find(Layer::MachineRecommended, "ui.theme").status, Status::InEffect);
+    // A recommendation the person chose otherwise from says so; a managed value doesn't care.
+    let own = BTreeMap::from([
+        ("ui.theme".to_owned(), Value::Str("light".into())),
+        ("ssh.keepalive_secs".to_owned(), Value::Int(50)),
+    ]);
+    let status = |layer, key: &str| {
+        policy.entries(&own).into_iter().find(|e| e.layer == layer && e.key == key).unwrap().status
+    };
+    assert_eq!(status(Layer::MachineRecommended, "ui.theme"), Status::Chosen);
+    assert_eq!(status(Layer::MachineManaged, "ssh.keepalive_secs"), Status::InEffect);
+    assert_eq!(
+        status(Layer::UserRecommended, "ssh.keepalive_secs"),
+        Status::Overridden(Layer::MachineManaged)
+    );
     let bad = find(Layer::UserManaged, "ui.theme");
     assert!(bad.value.is_none());
     assert!(matches!(bad.status, Status::Ignored(ref why) if !why.is_empty()));
@@ -246,13 +341,10 @@ fn policy_cannot_turn_ai_on() {
 }
 
 #[test]
-fn policy_can_turn_ai_off_from_any_layer() {
-    for (layer, origin) in [
-        (Layer::MachineManaged, Origin::MachineManaged),
-        (Layer::UserManaged, Origin::UserManaged),
-        (Layer::MachineRecommended, Origin::MachineRecommended),
-        (Layer::UserRecommended, Origin::UserRecommended),
-    ] {
+fn policy_can_turn_ai_off_from_any_managed_layer() {
+    for (layer, origin) in
+        [(Layer::MachineManaged, Origin::MachineManaged), (Layer::UserManaged, Origin::UserManaged)]
+    {
         let mut fake = Fake::default().with(layer, "ai_access.enabled", RawValue::Dword(0));
         if layer != Layer::MachineManaged {
             fake = fake.with(Layer::MachineManaged, "ai_access.enabled", RawValue::Dword(1));

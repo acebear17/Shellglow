@@ -11811,3 +11811,43 @@ msgstr ""
 msgctxt "PlainWords"
 msgid "the server named a file in a way that is not allowed"
 msgstr ""
+
+#: ui\api.slint:1202
+msgctxt "Words"
+msgid "Recommended by {}"
+msgstr ""
+
+#: ui\api.slint:1202
+msgctxt "Words"
+msgid "Recommended by your organisation"
+msgstr ""
+
+#: ui\api.slint:1203
+msgctxt "Words"
+msgid "{} recommends: {}"
+msgstr ""
+
+#: ui\api.slint:1203
+msgctxt "Words"
+msgid "Your organisation recommends: {}"
+msgstr ""
+
+#: ui\api.slint:1204
+msgctxt "Words"
+msgid "On"
+msgstr ""
+
+#: ui\api.slint:1205
+msgctxt "Words"
+msgid "Off"
+msgstr ""
+
+#: ui\api.slint:1215
+msgctxt "Words"
+msgid "Not in effect: you chose another value"
+msgstr ""
+
+#: ui\pages.slint:1213
+msgctxt "SettingsPage"
+msgid "Use recommended"
+msgstr ""

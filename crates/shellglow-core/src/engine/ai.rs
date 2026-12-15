@@ -194,6 +194,17 @@ impl Core {
     }
     /// Change a setting, and let what depends on it know at once.
     pub fn change_setting(&self, key: &str, value: shellglow_policy::Value) -> Result<()> {
+        self.log_days_fit(key, &value)?;
+        self.settings.set(key, value)?;
+        self.setting_changed(key)
+    }
+    /// Give up the person's own choice: back to what the organisation recommends, or the default.
+    pub fn reset_setting(&self, key: &str) -> Result<()> {
+        self.log_days_fit(key, &self.settings.policy().resolve(key, None).value)?;
+        self.settings.reset(key)?;
+        self.setting_changed(key)
+    }
+    fn log_days_fit(&self, key: &str, value: &shellglow_policy::Value) -> Result<()> {
         // Logs are deleted after a time, but never before the time they must be kept.
         let n = value.as_int().unwrap_or(0);
         let (delete, keep) =
@@ -208,7 +219,10 @@ impl Core {
                 "logs are deleted after {delete} days, so they can't be kept longer"
             )));
         }
-        self.settings.set(key, value)?;
+        Ok(())
+    }
+    /// What depends on a setting learns that it changed.
+    fn setting_changed(&self, key: &str) -> Result<()> {
         if key == crate::scrollback::SETTING {
             self.fit_scrollback();
         }

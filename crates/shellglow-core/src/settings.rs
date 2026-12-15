@@ -64,6 +64,15 @@ impl Settings {
     pub fn own(&self, key: &str) -> Option<Value> {
         self.read().get(key).cloned()
     }
+    /// What the organisation recommends for a setting it leaves to the person: what it starts as, and what
+    /// [`Settings::reset`] goes back to.
+    pub fn recommendation(&self, key: &str) -> Option<Value> {
+        self.policy.recommendation(key)
+    }
+    /// Every policy value set, with whether it applies given the person's own choices.
+    pub fn policy_entries(&self) -> Vec<shellglow_policy::Entry> {
+        self.policy.entries(&self.read())
+    }
     /// Change a setting. Refused when it is locked or the value doesn't fit.
     pub fn set(&self, key: &str, value: Value) -> Result<()> {
         self.may_set(key, &value)?;
@@ -102,7 +111,7 @@ impl Settings {
         }
         Ok(())
     }
-    /// Go back to the default.
+    /// Go back to what the organisation recommends, or the default.
     pub fn reset(&self, key: &str) -> Result<()> {
         let _one = self.one_at_a_time();
         self.store.clear_setting(key)?;
@@ -149,6 +158,46 @@ mod tests {
         assert_eq!(again.int("ssh.keepalive_secs"), 60);
         again.reset("terminal.font_size").unwrap();
         assert_eq!(again.own("terminal.font_size"), None);
+    }
+    struct Org(Layer, &'static str, RawValue);
+    impl Source for Org {
+        fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
+            if layer == self.0 { [(self.1.to_string(), self.2.clone())].into() } else { BTreeMap::new() }
+        }
+    }
+    /// Each `Settings::load` is a start of the app: policy is read once, as it starts.
+    #[test]
+    fn a_recommendation_gives_way_to_a_choice_through_restarts_and_policy_changes() {
+        const KEY: &str = "ssh.keepalive_secs";
+        let store = Store::memory().unwrap();
+        let start =
+            |layer, n| Settings::load(&store, Policy::load(&Org(layer, KEY, RawValue::Int(n)))).unwrap();
+        let s = start(Layer::MachineRecommended, 30);
+        assert_eq!((s.int(KEY), s.get(KEY).locked, s.own(KEY)), (30, false, None));
+        // Another recommendation applies while nothing was chosen.
+        assert_eq!(start(Layer::MachineRecommended, 45).int(KEY), 45);
+        s.set(KEY, Value::Int(90)).unwrap();
+        assert_eq!(s.int(KEY), 90);
+        assert_eq!(
+            s.policy_entries().first().map(|e| e.status.clone()),
+            Some(shellglow_policy::Status::Chosen)
+        );
+        // Kept through a restart, another recommendation, and none at all.
+        assert_eq!(start(Layer::MachineRecommended, 30).int(KEY), 90);
+        assert_eq!(start(Layer::UserRecommended, 45).int(KEY), 90);
+        assert_eq!(Settings::load(&store, Policy::default()).unwrap().int(KEY), 90);
+        // Managed policy still wins, can't be changed, and gives the choice back once it goes.
+        let fixed = start(Layer::MachineManaged, 20);
+        assert_eq!((fixed.int(KEY), fixed.get(KEY).locked, fixed.recommendation(KEY)), (20, true, None));
+        assert!(matches!(fixed.set(KEY, Value::Int(90)), Err(Error::Denied(_))));
+        let s = start(Layer::MachineRecommended, 30);
+        assert_eq!(s.int(KEY), 90);
+        // Given up: back to what is recommended, here and after a restart.
+        assert_eq!(s.recommendation(KEY), Some(Value::Int(30)));
+        s.reset(KEY).unwrap();
+        assert_eq!(s.int(KEY), 30);
+        assert_eq!(start(Layer::MachineRecommended, 30).int(KEY), 30);
+        assert_eq!(Settings::load(&store, Policy::default()).unwrap().int(KEY), 60);
     }
     #[test]
     fn a_person_s_accent_gives_way_to_the_organisation_s() {
