@@ -62,6 +62,14 @@ Un nouveau volet ouvre une autre session vers le même hôte, ou un autre shell 
 
 Faites glisser l'espace entre deux volets pour changer leurs tailles. Cliquez sur un volet, ou utilisez **Alt+Maj** avec une touche fléchée, pour passer d'un volet à l'autre. Le volet où vous vous trouvez a une bordure colorée.
 
+#### Redimensionner au clavier
+
+**Ctrl+Alt+Maj** avec une touche fléchée (sous Linux, **Ctrl+Maj** avec une touche fléchée) déplace un bord du volet actif dans cette direction, un pas à la fois : son bord droit ou inférieur quand un volet se trouve au-delà, sinon son bord gauche ou supérieur. Aucun volet ne devient trop petit pour servir, et le clavier reste où il était. Avec un seul volet, ces touches vont au programme du terminal.
+
+**Agrandir le volet**, **Réduire le volet** et **Égaliser les volets** sont dans le menu du clic droit et dans la palette de commandes, qui propose aussi les quatre directions. Aucun des trois n'a de touches tant que vous ne lui en donnez pas dans [Paramètres › Raccourcis clavier](#settings-keyboard-shortcuts).
+
+La ligne entre deux volets s'atteint aussi avec **Tab** depuis la barre d'outils : les flèches la déplacent, **Origine** égalise les volets et **Échap** revient au volet. Les tailles sont enregistrées avec l'onglet : un espace de travail les rétablit.
+
 #### Déplacer un volet
 
 Chaque volet a une barre de titre. Faites-la glisser :

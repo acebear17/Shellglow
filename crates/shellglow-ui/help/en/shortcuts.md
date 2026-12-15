@@ -38,11 +38,12 @@ These work anywhere in the main window.
 - **Ctrl+Shift+D**: splits the pane, with the new one on the right.
 - **Ctrl+Shift+E**: splits the pane, with the new one below.
 - **Alt+Shift+Left**, **Right**, **Up** and **Down**: move to the pane in that direction.
+- **Ctrl+Alt+Shift** with an arrow key (on Linux, **Ctrl+Shift** with an arrow key): resizes the pane in that direction (see [Split panes](#terminal-split)).
 - **Ctrl+=** (or **Ctrl++**): makes terminal text bigger.
 - **Ctrl+-**: makes terminal text smaller (on the Terminals page).
 - **Ctrl** and the mouse wheel over a terminal: makes its text bigger or smaller.
 
-The splitting and moving keys work on the Terminals page. The text size you choose this way is the **Terminal font size** setting.
+The splitting, moving and resizing keys work on the Terminals page. The text size you choose this way is the **Terminal font size** setting.
 
 @index: tabs; panes; split; Ctrl+T; Ctrl+Tab; Alt+1; zoom; text size
 

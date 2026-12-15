@@ -95,23 +95,39 @@ Comme le script est tapé dans la session, il s'exécute dans l'état où se tro
 
 ## Exécuter un extrait sur plusieurs hôtes {#snippets-hosts}
 
-Vous pouvez exécuter un même extrait sur de nombreux serveurs à la fois et voir ce que chacun a répondu.
+Vous pouvez exécuter un même extrait sur de nombreux serveurs à la fois, vérifier l'exécution avant qu'elle commence et suivre ce que fait chaque serveur.
 
-1. Sur la page **Extraits**, regardez le panneau **Exécuter sur** à droite. Il liste vos hôtes SSH enregistrés.
-2. Activez chaque hôte voulu.
-3. Appuyez sur **Exécuter sur les hôtes choisis** à côté de l'extrait, et répondez aux variables qu'il demande, le cas échéant.
+#### Choisir les hôtes
 
-Shellglow se connecte à chaque hôte en arrière-plan et y exécute le script. Sous la liste des hôtes, chacun affiche son nom avec une marque :
+Le panneau **Exécuter sur**, à droite de la page **Extraits**, liste vos hôtes SSH enregistrés : les favoris d'abord, puis par nom, les nombres comptant comme des nombres (web-2 avant web-10). Cochez les hôtes voulus.
 
-- … pendant qu'il est encore en cours ;
-- ✓ quand le script s'est terminé avec succès ;
-- ✕ quand il s'est terminé par une erreur ou que la connexion a échoué.
+- **Rechercher des hôtes** réduit la liste par nom, adresse, groupe ou étiquette. Cela ne change que l'affichage : les hôtes cochés le restent, et la ligne sous la recherche indique combien sont choisis.
+- **Tout sélectionner** coche tous les hôtes. Pendant une recherche, il devient **Sélectionner les résultats** ou **Désélectionner les résultats** et ne change que les hôtes affichés.
+- **Effacer la sélection** décoche tous les hôtes, affichés ou non.
 
-Ce que chaque hôte a affiché apparaît sous son nom. Le script s'exécute seul, sans fenêtre de terminal : il ne peut donc pas répondre à des questions comme une demande de mot de passe de sudo. Une exécution qui dure plus de deux minutes est arrêtée.
+Au clavier : Tab atteint la liste, les flèches, Origine, Fin, Page précédente et Page suivante s'y déplacent, Espace ou Entrée coche un hôte, et Ctrl+A coche tous ceux qui sont affichés.
 
-Si aucun hôte n'est activé, vous voyez **Choisissez d'abord quelque chose**. Les hôtes qui ont besoin d'un mot de passe le demandent comme lors d'une connexion. Voir [Hôtes](#hosts).
+#### Vérifier l'exécution
 
-@index: exécuter sur les hôtes choisis; plusieurs serveurs; plusieurs hôtes; Exécuter sur; résultats par hôte
+Appuyez sur **Exécuter sur les hôtes choisis** à côté de l'extrait et répondez aux variables qu'il demande, le cas échéant. Shellglow montre alors ce qui va se passer : le nom de l'extrait, combien d'hôtes et lesquels, leurs groupes, le script et vos réponses (la réponse à une variable dont le nom évoque un mot de passe ou un jeton est masquée). Il indique aussi quels hôtes choisis sont écartés et pourquoi, lesquels n'ont pas répondu à la dernière vérification, et vous prévient quand le script contient des commandes qui peuvent supprimer ou écraser des données. Rien ne s'exécute tant que vous n'appuyez pas sur **Exécuter sur … hôtes**. Ce que vous cherchez ou cochez ensuite ne change pas une exécution déjà vérifiée. Appuyez sur **Annuler** ou Échap pour sortir sans rien exécuter.
+
+#### Suivre l'exécution
+
+Le panneau de droite indique combien d'hôtes sont terminés, réussis, en échec ou arrêtés, en cours ou en attente, et depuis combien de temps. Dix hôtes s'exécutent à la fois ; les autres attendent leur tour. Chaque hôte dit son état en toutes lettres, comme **Connexion en cours**, **Réussi**, **Échec, code de sortie 3**, **Délai dépassé** ou **Résultat inconnu**, et en choisir un montre ce qu'il a affiché. **Seulement les échecs** masque les autres. Une seule exécution a lieu à la fois.
+
+Le script s'exécute seul, sans fenêtre de terminal : il ne peut donc pas répondre à des questions comme une demande de mot de passe de sudo. Un hôte dont le script dure plus de deux minutes est signalé comme délai dépassé. Un hôte supprimé, ou dont l'adresse ou la connexion a changé après votre vérification, est écarté.
+
+#### Arrêter
+
+**Arrêter** met fin à toute l'exécution : les hôtes en attente ne commencent pas, et Shellglow demande à chaque hôte en cours de terminer son script. **Arrêter cet hôte** fait de même pour le seul hôte choisi. Arrêter n'annule pas ce qu'un serveur a déjà fait. Quand un serveur ne confirme pas la fin du script, il est affiché comme **Arrêté ici, peut-être encore en cours là-bas** : vérifiez-le avant de relancer le script. Les terminaux ouverts sur ces hôtes ne sont pas touchés.
+
+#### Quand elle est terminée
+
+**Réessayer les échecs** et **Réessayer cet hôte** ouvrent la même vérification pour les seuls hôtes en échec, et préviennent là où le script avait déjà commencé. **Copier les résultats** met dans le presse-papiers l'état et la sortie de chaque hôte, sans le script ni vos réponses. **Fermer les résultats** revient aux hôtes ; **Afficher l'exécution** rappelle les résultats.
+
+Les hôtes qui ont besoin d'un mot de passe le demandent comme lors d'une connexion. Voir [Hôtes](#hosts).
+
+@index: exécuter sur les hôtes choisis; plusieurs serveurs; plusieurs hôtes; Exécuter sur; résultats par hôte; arrêter une exécution; réessayer les échecs; tout sélectionner
 
 ## Enregistrer et lire des macros {#snippets-macros}
 

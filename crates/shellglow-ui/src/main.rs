@@ -29,6 +29,7 @@ mod nav;
 mod notice;
 mod outside;
 mod pages;
+mod runs;
 mod sides;
 mod term;
 #[cfg(test)]
@@ -949,6 +950,8 @@ fn wire(a: Api<'_>, win: u32) {
         on_pick_pane => |ui, id| ui.pick_pane(&id);
         on_toggle_pane => |ui, id| ui.toggle_pane(&id);
         on_drag_divider => |ui, p, at| ui.drag_divider(&p, at);
+        on_nudge_divider => |ui, p, way| ui.nudge_divider(&p, way);
+        on_even_panes => |ui| { ui.even_panes(); };
         on_toggle_focus_mode => |ui| ui.toggle_focus_mode();
         on_toggle_broadcast => |ui| ui.toggle_broadcast();
         on_toggle_record => |ui| ui.toggle_record();
@@ -991,6 +994,17 @@ fn wire(a: Api<'_>, win: u32) {
         on_snippet_here => |ui, id| ui.snippet_here(&id);
         on_snippet_remove => |ui, id| ui.snippet_remove(&id);
         on_target_toggle => |ui, id| ui.target_toggle(&id);
+        on_target_search_changed => |ui, _t| ui.refresh_targets();
+        on_targets_toggle_shown => |ui| ui.targets_toggle_shown();
+        on_targets_clear => |ui| ui.targets_clear();
+        on_run_confirm => |ui| ui.run_confirm();
+        on_run_pick => |ui, i| ui.run_pick(i);
+        on_run_filter => |ui, on| ui.run_filter(on);
+        on_run_stop => |ui| ui.run_stop();
+        on_run_stop_host => |ui| ui.run_stop_host();
+        on_run_retry => |ui, one| ui.run_retry(one);
+        on_run_copy => |ui| ui.run_copy();
+        on_run_tick => |ui| ui.run_tick();
         on_macro_play => |ui, id| ui.macro_play(&id);
         on_macro_remove => |ui, id| ui.macro_remove(&id);
         on_key_make => |ui, n, k, p| ui.key_make(&n, k, &p);

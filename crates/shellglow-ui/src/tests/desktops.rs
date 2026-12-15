@@ -183,6 +183,14 @@ fn a_desktop_opens_in_a_tab_and_splits_and_closes_like_a_terminal() {
     assert_ne!(second, id);
     assert_eq!(row(&w, &second).kind, KIND);
 
+    // Sizes change with a mix of kinds too, and the pane in front stays in front.
+    let size = |w: &World| (row(w, &second).w, row(w, &second).h);
+    let before = size(&w);
+    assert!(w.ui.run_action("panes.bigger"));
+    let after = size(&w);
+    assert!(after.0 > before.0 || after.1 > before.1, "{before:?} to {after:?}");
+    assert_eq!(w.ui.active().as_deref(), Some(second.as_str()));
+
     // Closing a pane ends its session and nothing else.
     w.ui.close_pane(&second);
     assert_eq!(w.ui.core.desktops().len(), 1);

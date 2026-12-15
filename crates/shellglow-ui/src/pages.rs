@@ -6,8 +6,8 @@ mod servers;
 use crate::sides::date;
 use crate::ui::{Ui, model, strings};
 use crate::{
-    Api, ApprovalRow, AssistantRow, ForwardForm, ForwardRow, KeyRow, PlainRow, PolicyRow, ResultRow,
-    SettingRow, SnippetForm, SnippetRow,
+    Api, ApprovalRow, AssistantRow, ForwardForm, ForwardRow, KeyRow, PlainRow, PolicyRow, SettingRow,
+    SnippetForm, SnippetRow,
 };
 use shellglow_core::access::programs::WEB;
 use shellglow_core::access::{AuditFilter, Event as Audit, Grant, Mode, Scope, Tool};
@@ -311,15 +311,8 @@ impl Ui {
             })
             .collect();
         a.set_snippets(model(rows));
-        let chosen = self.state.borrow().targets.clone();
-        let targets = self
-            .core
-            .hosts()
-            .into_iter()
-            .filter(|h| h.protocol == Protocol::Ssh)
-            .map(|h| row(&h.id, &h.label, &h.address, chosen.contains(&h.id)))
-            .collect();
-        a.set_targets(model(targets));
+        self.refresh_targets();
+        self.show_run();
         let macros = self
             .core
             .store
@@ -377,22 +370,13 @@ impl Ui {
         }
         self.refresh_snippets();
     }
-    pub fn target_toggle(&self, id: &str) {
-        let mut st = self.state.borrow_mut();
-        match st.targets.iter().position(|t| t == id) {
-            Some(i) => {
-                st.targets.remove(i);
-            }
-            None => st.targets.push(id.into()),
-        }
-    }
     /// Ask for each variable in a script, one at a time, then go on with the answers. The built-in ones are
     /// never asked for: they are filled in for each server.
-    fn fill_blanks(
+    pub(crate) fn fill_blanks(
         self: &Rc<Self>,
         script: String,
         done: BTreeMap<String, String>,
-        then: fn(&Rc<Ui>, String, BTreeMap<String, String>),
+        then: impl FnOnce(&Rc<Ui>, String, BTreeMap<String, String>) + 'static,
     ) {
         let next = asked(&script).into_iter().find(|v| !done.contains_key(&v.name));
         let Some(v) = next else {
@@ -430,47 +414,6 @@ impl Ui {
                 Err(e) => ui.toast_error(&e),
             },
             None => ui.toast(&ui.say("nothing-chosen", "", ""), 1),
-        });
-    }
-    /// Run a snippet on every chosen host and show what each printed.
-    pub fn snippet_run(self: &Rc<Self>, id: &str) {
-        if self.state.borrow().targets.is_empty() {
-            return self.toast(&self.say("nothing-chosen", "", ""), 1);
-        }
-        let Ok(Some(s)) = self.core.store.get::<Snippet>(id) else { return };
-        self.fill_blanks(s.script, BTreeMap::new(), |ui, text, values| {
-            let targets = ui.state.borrow().targets.clone();
-            let run = ui.begin_run("snippet");
-            let rows: Vec<ResultRow> = targets
-                .iter()
-                .map(|t| ResultRow {
-                    host: ui.core.host(t).map(|h| h.label).unwrap_or_default().into(),
-                    text: "".into(),
-                    ok: false,
-                    running: true,
-                })
-                .collect();
-            ui.api().set_results(model(rows));
-            for (i, t) in targets.into_iter().enumerate() {
-                let (core, text, values) = (ui.core.clone(), text.clone(), values.clone());
-                ui.spawn(async move { core.run_on(&t, &text, &values).await }, move |ui, r| {
-                    if !ui.is_newest("snippet", run) {
-                        return;
-                    }
-                    let rows = ui.api().get_results();
-                    let Some(mut row) = rows.row_data(i) else { return };
-                    row.running = false;
-                    match r {
-                        Ok(o) => {
-                            row.ok = o.code == Some(0);
-                            let all = [o.stdout, o.stderr].concat();
-                            row.text = logs::plain(&all).trim_end().into();
-                        }
-                        Err(e) => row.text = ui.explain(&e).into(),
-                    }
-                    rows.set_row_data(i, row);
-                });
-            }
         });
     }
     pub fn macro_play(self: &Rc<Self>, id: &str) {
@@ -1556,6 +1499,7 @@ impl Ui {
         let busy = [
             a.get_locked(),
             a.get_asking(),
+            a.get_run_review_open(),
             a.get_picker_open(),
             a.get_ai_add_open(),
             a.get_prompt_open(),

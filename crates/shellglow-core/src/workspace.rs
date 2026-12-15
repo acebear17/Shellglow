@@ -7,6 +7,9 @@ use serde::{Deserialize, Serialize};
 /// The most panes one tab can hold.
 pub const MAX_PANES: usize = 16;
 
+/// The least share of a split either side keeps, and of the tab a pane is left with by resizing.
+const SMALLEST: f32 = 0.08;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Split {
@@ -143,11 +146,101 @@ impl Node {
     pub fn set_ratio(&mut self, path: &[u8], value: f32) {
         if let Node::Split { ratio, a, b, .. } = self {
             match path.split_first() {
-                None => *ratio = value.clamp(0.08, 0.92),
+                None => *ratio = value.clamp(SMALLEST, 1.0 - SMALLEST),
                 Some((0, rest)) => a.set_ratio(rest, value),
                 Some((_, rest)) => b.set_ratio(rest, value),
             }
         }
+    }
+    /// Move a pane's edge, as tmux does: the divider on its right or below it, or the one on the other
+    /// side when it has none there. `step` is a share of the whole tab. False when nothing moved.
+    pub fn resize(&mut self, pane: &str, to: Toward, step: f32) -> bool {
+        let along = match to {
+            Toward::Left | Toward::Right => Split::Columns,
+            Toward::Up | Toward::Down => Split::Rows,
+        };
+        let by = match to {
+            Toward::Left | Toward::Up => -step,
+            Toward::Right | Toward::Down => step,
+        };
+        self.edge(pane, along).is_some_and(|(path, _)| self.nudge(&path, by))
+    }
+    /// Make a pane bigger (a positive step) or smaller, in each direction it can be.
+    pub fn grow(&mut self, pane: &str, step: f32) -> bool {
+        let mut moved = false;
+        for along in [Split::Columns, Split::Rows] {
+            if let Some((path, before)) = self.edge(pane, along) {
+                moved |= self.nudge(&path, if before { step } else { -step });
+            }
+        }
+        moved
+    }
+    /// The divider that sizes a pane along one axis, as the path to its split: the nearest one the pane is
+    /// before, else the nearest one it is after. With whether the pane is before it.
+    fn edge(&self, pane: &str, along: Split) -> Option<(Vec<u8>, bool)> {
+        let trail = self.trail(pane)?;
+        let pick = |side: u8| trail.iter().rposition(|&(dir, s)| dir == along && s == side);
+        let at = pick(0).or_else(|| pick(1))?;
+        let path = trail.iter().take(at).map(|&(_, side)| side).collect();
+        Some((path, trail.get(at)?.1 == 0))
+    }
+    /// The splits above a pane, outermost first, with the side of each it is on.
+    fn trail(&self, pane: &str) -> Option<Vec<(Split, u8)>> {
+        match self {
+            Node::Pane { id } => (id == pane).then(Vec::new),
+            Node::Split { dir, a, b, .. } => {
+                let (side, mut rest) =
+                    a.trail(pane).map(|t| (0, t)).or_else(|| b.trail(pane).map(|t| (1, t)))?;
+                rest.insert(0, (*dir, side));
+                Some(rest)
+            }
+        }
+    }
+    /// Move a divider by a share of the whole tab, unless that would leave a pane too small.
+    pub fn nudge(&mut self, path: &[u8], by: f32) -> bool {
+        let (panes, dividers) = self.layout();
+        let Some(d) = dividers.iter().find(|d| d.path == path) else { return false };
+        let (from, span) = match d.dir {
+            Split::Columns => (d.area.x, d.area.w),
+            Split::Rows => (d.area.y, d.area.h),
+        };
+        if span <= 0.0 {
+            return false;
+        }
+        let now = (d.at - from) / span;
+        let want = (now + by / span).clamp(SMALLEST, 1.0 - SMALLEST);
+        // A share that is already past the limit would be pulled back the other way.
+        if (want - now) * by <= 1e-6 {
+            return false;
+        }
+        let mut next = self.clone();
+        next.set_ratio(path, want);
+        let too_small = |was: f32, is: f32| is < was.min(SMALLEST) - 0.0005;
+        let (after, _) = next.layout();
+        if panes.iter().zip(&after).any(|((_, a), (_, b))| too_small(a.w, b.w) || too_small(a.h, b.h)) {
+            return false;
+        }
+        *self = next;
+        true
+    }
+    /// Give the panes in each row and column equal room again. False when they had it.
+    pub fn even(&mut self) -> bool {
+        /// How many panes sit beside each other along one axis.
+        fn across(n: &Node, along: Split) -> u16 {
+            match n {
+                Node::Pane { .. } => 1,
+                Node::Split { dir, a, b, .. } if *dir == along => across(a, along) + across(b, along),
+                Node::Split { a, b, .. } => across(a, along).max(across(b, along)),
+            }
+        }
+        let Node::Split { dir, ratio, a, b } = self else { return false };
+        let (x, y) = (across(a, *dir), across(b, *dir));
+        let want = f32::from(x) / f32::from(x + y);
+        let changed = (*ratio - want).abs() > 0.0005;
+        *ratio = want;
+        let first = a.even();
+        let second = b.even();
+        changed || first || second
     }
     /// The pane next to another, in a direction.
     pub fn neighbour(&self, from: &str, to: Toward) -> Option<Id> {
@@ -317,6 +410,97 @@ mod tests {
         assert!(p.iter().all(|(_, a)| (a.w - 0.25).abs() < 0.001 && (a.h - 0.25).abs() < 0.001));
         assert_eq!(grid(&ids(20)).unwrap().panes().len(), 16);
         assert!(grid(&[]).is_none());
+    }
+    /// A pane's place, in hundredths of the tab.
+    fn place(n: &Node, id: &str) -> [i32; 4] {
+        let a = n.layout().0.into_iter().find(|(i, _)| i == id).unwrap().1;
+        [a.x, a.y, a.w, a.h].map(|v| (v * 100.0).round() as i32)
+    }
+    /// `a` on the left; on the right `b` above `c`.
+    fn three() -> Node {
+        let mut n = Node::pane("a");
+        assert!(n.split("a", "b", Split::Columns) && n.split("b", "c", Split::Rows));
+        n
+    }
+    #[test]
+    fn a_pane_moves_the_edge_it_has_on_that_side() {
+        let mut n = three();
+        // `a` has its divider on the right, `b` and `c` on the left: the same one, moved the same way.
+        assert!(n.resize("a", Toward::Right, 0.1));
+        assert_eq!(place(&n, "a"), [0, 0, 60, 100]);
+        assert!(n.resize("c", Toward::Right, 0.1));
+        assert_eq!(place(&n, "c"), [70, 50, 30, 50]);
+        assert!(n.resize("b", Toward::Down, 0.1));
+        assert_eq!(place(&n, "b"), [70, 0, 30, 60]);
+        assert!(n.resize("c", Toward::Up, 0.2));
+        assert_eq!(place(&n, "c"), [70, 40, 30, 60]);
+        // Nothing to move up or down beside `a`, and no such pane.
+        let before = n.clone();
+        assert!(!n.resize("a", Toward::Up, 0.1) && !n.resize("x", Toward::Left, 0.1));
+        assert_eq!(n, before);
+    }
+    #[test]
+    fn a_step_is_a_share_of_the_tab_however_deep_the_split() {
+        let mut n = grid(&ids(4)).unwrap();
+        assert!(n.split("1", "4", Split::Columns));
+        assert_eq!(place(&n, "1"), [50, 0, 25, 50]);
+        assert!(n.resize("1", Toward::Right, 0.05));
+        assert_eq!(place(&n, "1"), [50, 0, 30, 50]);
+    }
+    #[test]
+    fn bigger_and_smaller_work_both_ways_round() {
+        let mut n = three();
+        assert!(n.grow("c", 0.1));
+        assert_eq!(place(&n, "c"), [40, 40, 60, 60]);
+        assert!(n.grow("c", -0.1));
+        assert_eq!(place(&n, "c"), [50, 50, 50, 50]);
+        assert!(n.grow("a", 0.1));
+        assert_eq!(place(&n, "a"), [0, 0, 60, 100]);
+        assert!(!Node::pane("a").grow("a", 0.1));
+    }
+    #[test]
+    fn resizing_over_and_over_never_loses_a_pane() {
+        let mut n = three();
+        for to in [Toward::Left, Toward::Right, Toward::Up, Toward::Down] {
+            for pane in ["a", "b", "c"] {
+                for _ in 0..40 {
+                    n.resize(pane, to, 0.05);
+                    n.grow(pane, 0.05);
+                }
+            }
+        }
+        for (_, a) in n.layout().0 {
+            assert!(a.w >= SMALLEST - 0.001 && a.h >= SMALLEST - 0.001, "{a:?}");
+        }
+        // A row of panes already narrower than the limit is not made narrower, and can be widened.
+        let mut row = grid(&ids(2)).unwrap();
+        for i in 1..13 {
+            assert!(row.split(&i.to_string(), &(i + 1).to_string(), Split::Columns));
+        }
+        row.even();
+        let narrow = place(&row, "13")[2];
+        assert!(narrow < 8);
+        assert!(!row.grow("13", -0.05));
+        assert_eq!(place(&row, "13")[2], narrow);
+    }
+    #[test]
+    fn even_gives_each_pane_in_a_row_the_same_room() {
+        let mut n = grid(&ids(2)).unwrap();
+        assert!(n.split("1", "2", Split::Columns));
+        n.set_ratio(&[], 0.8);
+        assert!(n.even());
+        assert_eq!([0, 1, 2].map(|i| place(&n, &i.to_string())[2]), [33, 33, 33]);
+        assert!(!n.even());
+        let mut n = three();
+        n.set_ratio(&[], 0.2);
+        n.set_ratio(&[1], 0.7);
+        assert!(n.even());
+        assert_eq!(n, three());
+        assert!(!Node::pane("a").even());
+        // The sizes are part of what a saved tab keeps.
+        assert!(n.resize("a", Toward::Right, 0.1));
+        let kept: Node = serde_json::from_str(&serde_json::to_string(&n).unwrap()).unwrap();
+        assert_eq!(kept, n);
     }
     #[test]
     fn panes_swap() {

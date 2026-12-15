@@ -13,6 +13,74 @@ const OTHER: &str = "\x1b[32mana@harbour-db-1\x1b[0m:\x1b[34m/srv/data\x1b[0m$ l
 
 const SAMPLE: &str = "[Bookmarks]\nSubRep=\nImgNum=42\nharbour-mail=#109#0%10.20.0.40%22%ana%%-1%-1%%%%%0%-1%0%%%-1%-1%0%0%%1080%%0%0%1%#x#0# #-1\nharbour-web-2=#109#0%10.20.0.12%22%ana%%-1%-1%%%%%0%-1%0%%%-1%-1%0%0%%1080%%0%0%1%#x#0# #-1\nlinux=#151#14%Ubuntu%\n[Passwords]\nssh22:ana@10.20.0.40=x\n";
 
+/// The Snippets page with many hosts: choosing them, looking a run over, or following one. The hosts
+/// are all this computer: one port refuses, so some fail, and one listens and says nothing, so some are
+/// still connecting.
+fn many_hosts(ui: &Rc<Ui>, page: &str) {
+    let s = &ui.core.store;
+    // Kept open until the program ends with its picture.
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").ok();
+    let port = silent.as_ref().and_then(|l| l.local_addr().ok()).map_or(1, |a| a.port());
+    std::mem::forget(silent);
+    let group = s
+        .put(&Group { name: "Application servers in the Lisbon data centre".into(), ..Group::default() })
+        .ok();
+    let mut chosen = Vec::new();
+    for i in 1..=40 {
+        let label = if i == 3 {
+            "harbour-app-3, the one with an uncommonly long name that has to be cut short".to_string()
+        } else {
+            format!("harbour-app-{i}")
+        };
+        let h = Host {
+            label,
+            address: "127.0.0.1".into(),
+            protocol: Protocol::Ssh,
+            group: group.clone().filter(|_| i % 2 == 0),
+            options: Options {
+                username: Some("ana".into()),
+                port: Some(if i % 3 == 0 { port } else { 1 }),
+                ..Options::default()
+            },
+            ..Host::default()
+        };
+        if let Ok(id) = s.put(&h) {
+            chosen.push(id);
+        }
+    }
+    let snippet = Snippet {
+        label: "Clear the package cache and show what is left on each disk".into(),
+        script: "sudo rm -rf /var/cache/apt/archives/*.deb\ndf -h\njournalctl --disk-usage".into(),
+        ..Snippet::default()
+    };
+    let snippet = s.put(&snippet).unwrap_or_default();
+    ui.refresh_hosts();
+    ui.go("snippets");
+    for id in &chosen {
+        ui.target_toggle(id);
+    }
+    match page {
+        "snippets-pick" => {
+            ui.api().set_target_search("app-1".into());
+            ui.refresh_targets();
+        }
+        "snippets-none" => {
+            ui.api().set_target_search("no such host".into());
+            ui.refresh_targets();
+        }
+        "snippets-review" => ui.snippet_run(&snippet),
+        _ => {
+            ui.snippet_run(&snippet);
+            ui.run_confirm();
+            // Stopped once some have failed and others are still at it.
+            if page == "snippets-stopped" {
+                let ui = ui.clone();
+                slint::Timer::single_shot(std::time::Duration::from_millis(700), move || ui.run_stop());
+            }
+        }
+    }
+}
+
 pub fn fill(ui: &Rc<Ui>) {
     let s = &ui.core.store;
     let g = |name: &str| s.put(&Group { name: name.into(), ..Group::default() }).unwrap_or_default();
@@ -60,6 +128,19 @@ pub fn fill(ui: &Rc<Ui>) {
     ui.show_session(&a);
     ui.demo_join(&b.id);
     ui.refresh_hosts();
+    // The look and the language come first, so the page is drawn and worded in them.
+    for (k, v) in [("ui.theme", "SHELLGLOW_DEMO_LOOK"), ("ui.language", "SHELLGLOW_DEMO_LANGUAGE")] {
+        if let Ok(v) = std::env::var(v) {
+            ui.set_setting(k, &v);
+        }
+    }
+    // The size of the window, as "1280x720".
+    if let Ok(size) = std::env::var("SHELLGLOW_DEMO_SIZE")
+        && let Some((w, h)) = size.split_once('x')
+        && let (Ok(w), Ok(h)) = (w.parse(), h.parse())
+    {
+        ui.app.window().set_size(slint::LogicalSize::new(w, h));
+    }
     // Which page to picture, for checking every screen.
     let page = std::env::var("SHELLGLOW_DEMO_PAGE").unwrap_or_default();
     match page.as_str() {
@@ -208,11 +289,23 @@ pub fn fill(ui: &Rc<Ui>) {
                 );
             }
         }
-        p => ui.go(p),
-    }
-    for (k, v) in [("ui.theme", "SHELLGLOW_DEMO_LOOK"), ("ui.language", "SHELLGLOW_DEMO_LANGUAGE")] {
-        if let Ok(v) = std::env::var(v) {
-            ui.set_setting(k, &v);
+        "snippets-pick" | "snippets-none" | "snippets-review" | "snippets-run" | "snippets-stopped" => {
+            many_hosts(ui, &page);
         }
+        // Three panes of different sizes.
+        "panes" => {
+            let c = ui.core.open_link(
+                "harbour-web-2",
+                replay(vec![(0, OTHER.into()), (9_000_000, Vec::new())]),
+                (100, 30),
+            );
+            ui.show_session(&c);
+            ui.pick_tab(0);
+            ui.demo_join(&c.id);
+            ui.pick_pane(&c.id);
+            ui.resize_pane(shellglow_core::workspace::Toward::Right);
+            ui.grow_pane(1.0);
+        }
+        p => ui.go(p),
     }
 }

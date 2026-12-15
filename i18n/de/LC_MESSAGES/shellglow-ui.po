@@ -8252,3 +8252,393 @@ msgid "{n} host"
 msgid_plural "{n} hosts"
 msgstr[0] "{n} Host"
 msgstr[1] "{n} Hosts"
+
+msgctxt "Words"
+msgid "Choose the hosts to run on first"
+msgstr "Wählen Sie zuerst die Hosts aus, auf denen ausgeführt werden soll"
+
+msgctxt "Words"
+msgid "A run is still going. Stop it or wait for it to end."
+msgstr "Eine Ausführung läuft noch. Stoppen Sie sie oder warten Sie, bis sie endet."
+
+msgctxt "Words"
+msgid "Waiting"
+msgstr "Wartet"
+
+msgctxt "Words"
+msgid "Connecting"
+msgstr "Verbindet"
+
+msgctxt "Words"
+msgid "Running"
+msgstr "Läuft"
+
+msgctxt "Words"
+msgid "Stopping"
+msgstr "Wird gestoppt"
+
+msgctxt "Words"
+msgid "Succeeded"
+msgstr "Erfolgreich"
+
+msgctxt "Words"
+msgid "Failed"
+msgstr "Fehlgeschlagen"
+
+msgctxt "Words"
+msgid "Failed, exit code {}"
+msgstr "Fehlgeschlagen, Exit-Code {}"
+
+msgctxt "Words"
+msgid "Timed out"
+msgstr "Zeitüberschreitung"
+
+msgctxt "Words"
+msgid "Result unknown"
+msgstr "Ergebnis unbekannt"
+
+msgctxt "Words"
+msgid "Stopped before it ran"
+msgstr "Vor der Ausführung gestoppt"
+
+msgctxt "Words"
+msgid "Stopped"
+msgstr "Gestoppt"
+
+msgctxt "Words"
+msgid "Stopped here, may still run there"
+msgstr "Hier gestoppt, läuft dort vielleicht noch"
+
+msgctxt "Words"
+msgid "Left out: removed"
+msgstr "Ausgelassen: entfernt"
+
+msgctxt "Words"
+msgid "Left out: changed"
+msgstr "Ausgelassen: geändert"
+
+msgctxt "Words"
+msgid "Offline"
+msgstr "Nicht erreichbar"
+
+msgctxt "Words"
+msgid "It printed nothing."
+msgstr "Es wurde nichts ausgegeben."
+
+msgctxt "Words"
+msgid "Only part of the output is here."
+msgstr "Hier steht nur ein Teil der Ausgabe."
+
+msgctxt "Words"
+msgid "The server didn't say that the script ended. Check on the server before you run it again."
+msgstr "Der Server hat das Ende des Skripts nicht bestätigt. Prüfen Sie auf dem Server nach, bevor Sie es erneut ausführen."
+
+msgctxt "Words"
+msgid "The connection ended before the server said how the script did. Check on the server before you run it again."
+msgstr "Die Verbindung endete, bevor der Server das Ergebnis des Skripts gemeldet hat. Prüfen Sie auf dem Server nach, bevor Sie es erneut ausführen."
+
+msgctxt "Words"
+msgid "Its address, user or way of signing in changed after you looked the run over."
+msgstr "Adresse, Benutzer oder Anmeldeart wurden geändert, nachdem Sie die Ausführung geprüft haben."
+
+msgctxt "Words"
+msgid "“{}” has finished. Open Snippets to see how it went."
+msgstr "„{}“ ist fertig. Öffnen Sie Snippets, um das Ergebnis zu sehen."
+
+msgctxt "Words"
+msgid "“{}” has finished. Hosts that failed: {}. Open Snippets to see them."
+msgstr "„{}“ ist fertig. Fehlgeschlagene Hosts: {}. Öffnen Sie Snippets, um sie zu sehen."
+
+msgctxt "Words"
+msgid "and {} more"
+msgstr "und {} weitere"
+
+msgctxt "Words"
+msgid "No group"
+msgstr "Ohne Gruppe"
+
+msgctxt "SnippetsPage"
+msgid "Run"
+msgstr "Ausführung"
+
+msgctxt "HostPicker"
+msgid "Search hosts"
+msgstr "Hosts suchen"
+
+msgctxt "HostPicker"
+msgid "Clear search"
+msgstr "Suche löschen"
+
+msgctxt "HostPicker"
+msgid "Some of them are chosen"
+msgstr "Einige davon sind ausgewählt"
+
+msgctxt "HostPicker"
+msgid "Deselect all"
+msgstr "Alle abwählen"
+
+msgctxt "HostPicker"
+msgid "Select all"
+msgstr "Alle auswählen"
+
+msgctxt "HostPicker"
+msgid "Deselect all matching"
+msgstr "Alle Treffer abwählen"
+
+msgctxt "HostPicker"
+msgid "Select all matching"
+msgstr "Alle Treffer auswählen"
+
+msgctxt "HostPicker"
+msgid "{} selected of {}"
+msgstr "{} von {} ausgewählt"
+
+msgctxt "HostPicker"
+msgid "{} selected · {} of {} match the search"
+msgstr "{} ausgewählt · {} von {} passen zur Suche"
+
+msgctxt "HostPicker"
+msgid "Clear selection"
+msgstr "Auswahl aufheben"
+
+msgctxt "HostPicker"
+msgid "No SSH hosts"
+msgstr "Keine SSH-Hosts"
+
+msgctxt "HostPicker"
+msgid "Snippets run on hosts reached over SSH. Add one on the Hosts page."
+msgstr "Snippets laufen auf Hosts, die per SSH erreicht werden. Fügen Sie einen auf der Seite Hosts hinzu."
+
+msgctxt "HostPicker"
+msgid "No host matches"
+msgstr "Kein Host passt"
+
+msgctxt "HostPicker"
+msgid "Your selection is kept."
+msgstr "Ihre Auswahl bleibt erhalten."
+
+msgctxt "HostPicker"
+msgid "Show the run"
+msgstr "Ausführung anzeigen"
+
+msgctxt "RunView"
+msgid "Choose hosts"
+msgstr "Hosts wählen"
+
+msgctxt "RunView"
+msgid "Time taken: {}"
+msgstr "Dauer: {}"
+
+msgctxt "RunView"
+msgid "Hosts finished"
+msgstr "Fertige Hosts"
+
+msgctxt "RunView"
+msgid "Run over: {} of {} finished"
+msgstr "Ausführung beendet: {} von {} fertig"
+
+msgctxt "RunView"
+msgid "{} of {} finished"
+msgstr "{} von {} fertig"
+
+msgctxt "RunView"
+msgid "{n} succeeded"
+msgid_plural "{n} succeeded"
+msgstr[0] "{n} erfolgreich"
+msgstr[1] "{n} erfolgreich"
+
+msgctxt "RunView"
+msgid "{n} failed"
+msgid_plural "{n} failed"
+msgstr[0] "{n} fehlgeschlagen"
+msgstr[1] "{n} fehlgeschlagen"
+
+msgctxt "RunView"
+msgid "{n} stopped"
+msgid_plural "{n} stopped"
+msgstr[0] "{n} gestoppt"
+msgstr[1] "{n} gestoppt"
+
+msgctxt "RunView"
+msgid "{n} left out"
+msgid_plural "{n} left out"
+msgstr[0] "{n} ausgelassen"
+msgstr[1] "{n} ausgelassen"
+
+msgctxt "RunView"
+msgid "{n} running"
+msgid_plural "{n} running"
+msgstr[0] "{n} läuft"
+msgstr[1] "{n} laufen"
+
+msgctxt "RunView"
+msgid "{n} waiting"
+msgid_plural "{n} waiting"
+msgstr[0] "{n} wartet"
+msgstr[1] "{n} warten"
+
+msgctxt "RunView"
+msgid "Close results"
+msgstr "Ergebnisse schließen"
+
+msgctxt "RunView"
+msgid "Stopping…"
+msgstr "Wird gestoppt…"
+
+msgctxt "RunView"
+msgid "Stop"
+msgstr "Stoppen"
+
+msgctxt "RunView"
+msgid "Retry failed"
+msgstr "Fehlgeschlagene wiederholen"
+
+msgctxt "RunView"
+msgid "Copy results"
+msgstr "Ergebnisse kopieren"
+
+msgctxt "RunView"
+msgid "Only what failed"
+msgstr "Nur Fehlgeschlagene"
+
+msgctxt "RunView"
+msgid "Hosts of this run"
+msgstr "Hosts dieser Ausführung"
+
+msgctxt "RunView"
+msgid "Stop this host"
+msgstr "Diesen Host stoppen"
+
+msgctxt "RunView"
+msgid "Retry this host"
+msgstr "Diesen Host wiederholen"
+
+msgctxt "RunView"
+msgid "What the host printed"
+msgstr "Ausgabe des Hosts"
+
+msgctxt "RunReview"
+msgid "Run “{}” on {n} host?"
+msgid_plural "Run “{}” on {n} hosts?"
+msgstr[0] "„{}“ auf {n} Host ausführen?"
+msgstr[1] "„{}“ auf {n} Hosts ausführen?"
+
+msgctxt "RunReview"
+msgid "This script has commands that can delete or overwrite things. Read it before you run it."
+msgstr "Dieses Skript enthält Befehle, die Daten löschen oder überschreiben können. Lesen Sie es, bevor Sie es ausführen."
+
+msgctxt "RunReview"
+msgid "The script already reached {n} of these hosts. Running it again repeats whatever it did there."
+msgid_plural "The script already reached {n} of these hosts. Running it again repeats whatever it did there."
+msgstr[0] "Das Skript hat {n} dieser Hosts bereits erreicht. Eine erneute Ausführung wiederholt, was es dort getan hat."
+msgstr[1] "Das Skript hat {n} dieser Hosts bereits erreicht. Eine erneute Ausführung wiederholt, was es dort getan hat."
+
+msgctxt "RunReview"
+msgid "Groups: {}"
+msgstr "Gruppen: {}"
+
+msgctxt "RunReview"
+msgid "{n} of these didn't answer when last checked."
+msgid_plural "{n} of these didn't answer when last checked."
+msgstr[0] "{n} davon hat bei der letzten Prüfung nicht geantwortet."
+msgstr[1] "{n} davon haben bei der letzten Prüfung nicht geantwortet."
+
+msgctxt "RunReview"
+msgid "Not included: {n} chosen host that isn't there any more."
+msgid_plural "Not included: {n} chosen hosts that aren't there any more."
+msgstr[0] "Nicht enthalten: {n} ausgewählter Host, den es nicht mehr gibt."
+msgstr[1] "Nicht enthalten: {n} ausgewählte Hosts, die es nicht mehr gibt."
+
+msgctxt "RunReview"
+msgid "Not included:"
+msgstr "Nicht enthalten:"
+
+msgctxt "RunReview"
+msgid "Script"
+msgstr "Skript"
+
+msgctxt "RunReview"
+msgid "Values"
+msgstr "Werte"
+
+msgctxt "RunReview"
+msgid "Up to {} hosts at once, and {} seconds for each. Stopping can't undo what a server has already done."
+msgstr "Bis zu {} Hosts gleichzeitig, je {} Sekunden. Stoppen macht nicht rückgängig, was ein Server bereits getan hat."
+
+msgctxt "RunReview"
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgctxt "RunReview"
+msgid "Run on {n} host"
+msgid_plural "Run on {n} hosts"
+msgstr[0] "Auf {n} Host ausführen"
+msgstr[1] "Auf {n} Hosts ausführen"
+
+msgctxt "Words"
+msgid "Panes can be resized when all of them are shown."
+msgstr "Die Größe lässt sich ändern, wenn alle Bereiche angezeigt werden."
+
+msgctxt "KeyWords"
+msgid "Resize pane to the left"
+msgstr "Bereichsgröße nach links ändern"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the left."
+msgstr "Verschiebt den Rand des Bereichs nach links."
+
+msgctxt "KeyWords"
+msgid "Resize pane to the right"
+msgstr "Bereichsgröße nach rechts ändern"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the right."
+msgstr "Verschiebt den Rand des Bereichs nach rechts."
+
+msgctxt "KeyWords"
+msgid "Resize pane upwards"
+msgstr "Bereichsgröße nach oben ändern"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge up."
+msgstr "Verschiebt den Rand des Bereichs nach oben."
+
+msgctxt "KeyWords"
+msgid "Resize pane downwards"
+msgstr "Bereichsgröße nach unten ändern"
+
+msgctxt "KeyWords"
+msgid "Moves the pane's edge down."
+msgstr "Verschiebt den Rand des Bereichs nach unten."
+
+msgctxt "KeyWords"
+msgid "Bigger pane"
+msgstr "Bereich vergrößern"
+
+msgctxt "KeyWords"
+msgid "Gives the pane you are in more room."
+msgstr "Gibt dem aktuellen Bereich mehr Platz."
+
+msgctxt "KeyWords"
+msgid "Smaller pane"
+msgstr "Bereich verkleinern"
+
+msgctxt "KeyWords"
+msgid "Gives the panes beside it more room."
+msgstr "Gibt den Bereichen daneben mehr Platz."
+
+msgctxt "KeyWords"
+msgid "Even out panes"
+msgstr "Bereiche gleich groß"
+
+msgctxt "KeyWords"
+msgid "Gives the panes equal room again."
+msgstr "Gibt den Bereichen wieder gleich viel Platz."
+
+msgctxt "TerminalPage"
+msgid "Divider between panes side by side"
+msgstr "Trennlinie zwischen Bereichen nebeneinander"
+
+msgctxt "TerminalPage"
+msgid "Divider between panes one above the other"
+msgstr "Trennlinie zwischen Bereichen übereinander"

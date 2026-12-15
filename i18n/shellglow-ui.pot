@@ -10574,3 +10574,498 @@ msgid "{n} host"
 msgid_plural "{n} hosts"
 msgstr[0] ""
 msgstr[1] ""
+
+#: ui\api.slint:1389
+msgctxt "Words"
+msgid "Choose the hosts to run on first"
+msgstr ""
+
+#: ui\api.slint:1390
+msgctxt "Words"
+msgid "A run is still going. Stop it or wait for it to end."
+msgstr ""
+
+#: ui\api.slint:1391
+msgctxt "Words"
+msgid "Waiting"
+msgstr ""
+
+#: ui\api.slint:1392
+msgctxt "Words"
+msgid "Connecting"
+msgstr ""
+
+#: ui\api.slint:1393
+msgctxt "Words"
+msgid "Running"
+msgstr ""
+
+#: ui\api.slint:1394
+msgctxt "Words"
+msgid "Stopping"
+msgstr ""
+
+#: ui\api.slint:1395
+msgctxt "Words"
+msgid "Succeeded"
+msgstr ""
+
+#: ui\api.slint:1396
+msgctxt "Words"
+msgid "Failed"
+msgstr ""
+
+#: ui\api.slint:1397
+msgctxt "Words"
+msgid "Failed, exit code {}"
+msgstr ""
+
+#: ui\api.slint:1398
+msgctxt "Words"
+msgid "Timed out"
+msgstr ""
+
+#: ui\api.slint:1399
+msgctxt "Words"
+msgid "Result unknown"
+msgstr ""
+
+#: ui\api.slint:1400
+msgctxt "Words"
+msgid "Stopped before it ran"
+msgstr ""
+
+#: ui\api.slint:1401
+msgctxt "Words"
+msgid "Stopped"
+msgstr ""
+
+#: ui\api.slint:1402
+msgctxt "Words"
+msgid "Stopped here, may still run there"
+msgstr ""
+
+#: ui\api.slint:1403
+msgctxt "Words"
+msgid "Left out: removed"
+msgstr ""
+
+#: ui\api.slint:1404
+msgctxt "Words"
+msgid "Left out: changed"
+msgstr ""
+
+#: ui\api.slint:1405
+msgctxt "Words"
+msgid "Offline"
+msgstr ""
+
+#: ui\api.slint:1406
+msgctxt "Words"
+msgid "It printed nothing."
+msgstr ""
+
+#: ui\api.slint:1407
+msgctxt "Words"
+msgid "Only part of the output is here."
+msgstr ""
+
+#: ui\api.slint:1408
+msgctxt "Words"
+msgid ""
+"The server didn't say that the script ended. Check on the server before you "
+"run it again."
+msgstr ""
+
+#: ui\api.slint:1409
+msgctxt "Words"
+msgid ""
+"The connection ended before the server said how the script did. Check on the "
+"server before you run it again."
+msgstr ""
+
+#: ui\api.slint:1410
+msgctxt "Words"
+msgid ""
+"Its address, user or way of signing in changed after you looked the run over."
+msgstr ""
+
+#: ui\api.slint:1411
+msgctxt "Words"
+msgid "“{}” has finished. Open Snippets to see how it went."
+msgstr ""
+
+#: ui\api.slint:1412
+msgctxt "Words"
+msgid "“{}” has finished. Hosts that failed: {}. Open Snippets to see them."
+msgstr ""
+
+#: ui\api.slint:1413
+msgctxt "Words"
+msgid "and {} more"
+msgstr ""
+
+#: ui\api.slint:1414
+msgctxt "Words"
+msgid "No group"
+msgstr ""
+
+#: ui\pages.slint:150
+msgctxt "SnippetsPage"
+msgid "Run"
+msgstr ""
+
+#: ui\run.slint:89
+msgctxt "HostPicker"
+msgid "Search hosts"
+msgstr ""
+
+#: ui\run.slint:99 ui\run.slint:149
+msgctxt "HostPicker"
+msgid "Clear search"
+msgstr ""
+
+#: ui\run.slint:107
+msgctxt "HostPicker"
+msgid "Some of them are chosen"
+msgstr ""
+
+#: ui\run.slint:118
+msgctxt "HostPicker"
+msgid "Deselect all"
+msgstr ""
+
+#: ui\run.slint:118
+msgctxt "HostPicker"
+msgid "Select all"
+msgstr ""
+
+#: ui\run.slint:119
+msgctxt "HostPicker"
+msgid "Deselect all matching"
+msgstr ""
+
+#: ui\run.slint:119
+msgctxt "HostPicker"
+msgid "Select all matching"
+msgstr ""
+
+#: ui\run.slint:128
+msgctxt "HostPicker"
+msgid "{} selected of {}"
+msgstr ""
+
+#: ui\run.slint:129
+msgctxt "HostPicker"
+msgid "{} selected · {} of {} match the search"
+msgstr ""
+
+#: ui\run.slint:137
+msgctxt "HostPicker"
+msgid "Clear selection"
+msgstr ""
+
+#: ui\run.slint:142
+msgctxt "HostPicker"
+msgid "No SSH hosts"
+msgstr ""
+
+#: ui\run.slint:143
+msgctxt "HostPicker"
+msgid "Snippets run on hosts reached over SSH. Add one on the Hosts page."
+msgstr ""
+
+#: ui\run.slint:147
+msgctxt "HostPicker"
+msgid "No host matches"
+msgstr ""
+
+#: ui\run.slint:148
+msgctxt "HostPicker"
+msgid "Your selection is kept."
+msgstr ""
+
+#: ui\run.slint:216
+msgctxt "HostPicker"
+msgid "Show the run"
+msgstr ""
+
+#: ui\run.slint:240
+msgctxt "RunView"
+msgid "Choose hosts"
+msgstr ""
+
+#: ui\run.slint:242
+msgctxt "RunView"
+msgid "Time taken: {}"
+msgstr ""
+
+#: ui\run.slint:249
+msgctxt "RunView"
+msgid "Hosts finished"
+msgstr ""
+
+#: ui\run.slint:261
+msgctxt "RunView"
+msgid "Run over: {} of {} finished"
+msgstr ""
+
+#: ui\run.slint:261
+msgctxt "RunView"
+msgid "{} of {} finished"
+msgstr ""
+
+#: ui\run.slint:268
+msgctxt "RunView"
+msgid "{n} succeeded"
+msgid_plural "{n} succeeded"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:269
+msgctxt "RunView"
+msgid "{n} failed"
+msgid_plural "{n} failed"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:270
+msgctxt "RunView"
+msgid "{n} stopped"
+msgid_plural "{n} stopped"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:271
+msgctxt "RunView"
+msgid "{n} left out"
+msgid_plural "{n} left out"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:272
+msgctxt "RunView"
+msgid "{n} running"
+msgid_plural "{n} running"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:273
+msgctxt "RunView"
+msgid "{n} waiting"
+msgid_plural "{n} waiting"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:280
+msgctxt "RunView"
+msgid "Close results"
+msgstr ""
+
+#: ui\run.slint:280
+msgctxt "RunView"
+msgid "Stopping…"
+msgstr ""
+
+#: ui\run.slint:280
+msgctxt "RunView"
+msgid "Stop"
+msgstr ""
+
+#: ui\run.slint:288
+msgctxt "RunView"
+msgid "Retry failed"
+msgstr ""
+
+#: ui\run.slint:293
+msgctxt "RunView"
+msgid "Copy results"
+msgstr ""
+
+#: ui\run.slint:296
+msgctxt "RunView"
+msgid "Only what failed"
+msgstr ""
+
+#: ui\run.slint:310
+msgctxt "RunView"
+msgid "Hosts of this run"
+msgstr ""
+
+#: ui\run.slint:360
+msgctxt "RunView"
+msgid "Stop this host"
+msgstr ""
+
+#: ui\run.slint:361
+msgctxt "RunView"
+msgid "Retry this host"
+msgstr ""
+
+#: ui\run.slint:366
+msgctxt "RunView"
+msgid "What the host printed"
+msgstr ""
+
+#: ui\run.slint:379
+msgctxt "RunReview"
+msgid "Run “{}” on {n} host?"
+msgid_plural "Run “{}” on {n} hosts?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:386
+msgctxt "RunReview"
+msgid ""
+"This script has commands that can delete or overwrite things. Read it before "
+"you run it."
+msgstr ""
+
+#: ui\run.slint:389
+msgctxt "RunReview"
+msgid ""
+"The script already reached {n} of these hosts. Running it again repeats "
+"whatever it did there."
+msgid_plural ""
+"The script already reached {n} of these hosts. Running it again repeats "
+"whatever it did there."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:393
+msgctxt "RunReview"
+msgid "Groups: {}"
+msgstr ""
+
+#: ui\run.slint:432
+msgctxt "RunReview"
+msgid "{n} of these didn't answer when last checked."
+msgid_plural "{n} of these didn't answer when last checked."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:437
+msgctxt "RunReview"
+msgid "Not included: {n} chosen host that isn't there any more."
+msgid_plural "Not included: {n} chosen hosts that aren't there any more."
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\run.slint:441
+msgctxt "RunReview"
+msgid "Not included:"
+msgstr ""
+
+#: ui\run.slint:442 ui\run.slint:445
+msgctxt "RunReview"
+msgid "Script"
+msgstr ""
+
+#: ui\run.slint:450
+msgctxt "RunReview"
+msgid "Values"
+msgstr ""
+
+#: ui\run.slint:454
+msgctxt "RunReview"
+msgid ""
+"Up to {} hosts at once, and {} seconds for each. Stopping can't undo what a "
+"server has already done."
+msgstr ""
+
+#: ui\run.slint:464
+msgctxt "RunReview"
+msgid "Cancel"
+msgstr ""
+
+#: ui\run.slint:469
+msgctxt "RunReview"
+msgid "Run on {n} host"
+msgid_plural "Run on {n} hosts"
+msgstr[0] ""
+msgstr[1] ""
+
+#: ui\api.slint:1420
+msgctxt "Words"
+msgid "Panes can be resized when all of them are shown."
+msgstr ""
+
+#: ui\key-words.slint:68
+msgctxt "KeyWords"
+msgid "Resize pane to the left"
+msgstr ""
+
+#: ui\key-words.slint:69
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the left."
+msgstr ""
+
+#: ui\key-words.slint:70
+msgctxt "KeyWords"
+msgid "Resize pane to the right"
+msgstr ""
+
+#: ui\key-words.slint:71
+msgctxt "KeyWords"
+msgid "Moves the pane's edge to the right."
+msgstr ""
+
+#: ui\key-words.slint:72
+msgctxt "KeyWords"
+msgid "Resize pane upwards"
+msgstr ""
+
+#: ui\key-words.slint:73
+msgctxt "KeyWords"
+msgid "Moves the pane's edge up."
+msgstr ""
+
+#: ui\key-words.slint:74
+msgctxt "KeyWords"
+msgid "Resize pane downwards"
+msgstr ""
+
+#: ui\key-words.slint:75
+msgctxt "KeyWords"
+msgid "Moves the pane's edge down."
+msgstr ""
+
+#: ui\key-words.slint:76
+msgctxt "KeyWords"
+msgid "Bigger pane"
+msgstr ""
+
+#: ui\key-words.slint:77
+msgctxt "KeyWords"
+msgid "Gives the pane you are in more room."
+msgstr ""
+
+#: ui\key-words.slint:78
+msgctxt "KeyWords"
+msgid "Smaller pane"
+msgstr ""
+
+#: ui\key-words.slint:79
+msgctxt "KeyWords"
+msgid "Gives the panes beside it more room."
+msgstr ""
+
+#: ui\key-words.slint:80
+msgctxt "KeyWords"
+msgid "Even out panes"
+msgstr ""
+
+#: ui\key-words.slint:81
+msgctxt "KeyWords"
+msgid "Gives the panes equal room again."
+msgstr ""
+
+#: ui\terminal.slint:304
+msgctxt "TerminalPage"
+msgid "Divider between panes side by side"
+msgstr ""
+
+#: ui\terminal.slint:305
+msgctxt "TerminalPage"
+msgid "Divider between panes one above the other"
+msgstr ""

@@ -213,7 +213,9 @@ async fn forwards_snippets_macros_and_tools_that_are_turned_off_are_refused() {
     w.core.store.put(&rule).unwrap();
     // The host isn't there: refused before it is even looked for.
     assert!(denied(w.core.start_forward("f").await));
-    assert!(denied(w.core.run_on("nowhere", "id", &BTreeMap::new()).await));
+    let (values, stop) = (BTreeMap::new(), crate::tools::Cancel::new());
+    assert!(denied(w.core.run_on("nowhere", "id", &values, 1024, &stop, || {}).await));
+    assert!(denied(w.core.plan_run("s", "id", &values, &crate::targets::Chosen::default())));
     assert!(denied(w.core.record_macro("nowhere", true)));
     assert!(denied(w.core.play_macro("m", "nowhere").await));
     for tool in ["wake", "ports", "network"] {

@@ -95,23 +95,39 @@ Como o script é escrito na sessão, é executado no contexto em que o terminal 
 
 ## Executar um excerto em vários servidores {#snippets-hosts}
 
-Pode executar um excerto em muitos servidores de uma vez e ver o que cada um respondeu.
+Pode executar um excerto em muitos servidores de uma vez, rever a execução antes de começar e acompanhar o que cada servidor faz.
 
-1. Na página **Excertos**, veja o painel **Executar em**, à direita. Mostra os seus servidores SSH guardados.
-2. Ligue cada servidor que pretende.
-3. Prima **Executar nos servidores escolhidos** ao lado do excerto e responda às variáveis que lhe forem pedidas.
+#### Escolher os servidores
 
-O Shellglow liga-se a cada servidor em segundo plano e executa lá o script. Por baixo da lista de servidores, cada um mostra o seu nome com uma marca:
+O painel **Executar em**, à direita da página **Excertos**, mostra os seus servidores SSH guardados: primeiro os favoritos, depois por nome, com os números contados (web-2 antes de web-10). Assinale os servidores que pretende.
 
-- … enquanto ainda está a correr;
-- ✓ quando o script terminou com sucesso;
-- ✕ quando terminou com um erro ou não foi possível ligar.
+- **Procurar servidores** reduz a lista por nome, endereço, grupo ou etiqueta. Só muda o que vê: os servidores assinalados continuam assinalados, e a linha por baixo da procura diz quantos estão escolhidos.
+- **Selecionar tudo** assinala todos os servidores. Enquanto procura, passa a **Selecionar os encontrados** ou **Anular a seleção dos encontrados** e só altera os servidores à vista.
+- **Limpar seleção** retira a marca a todos os servidores, à vista ou não.
 
-O que cada servidor escreveu aparece por baixo do nome dele. O script corre sozinho, sem janela de terminal, por isso não pode responder a perguntas como o pedido de palavra-passe do sudo. Uma execução que demore mais de dois minutos é parada.
+Com o teclado: a tecla Tab chega à lista, as setas, Home, End, Page Up e Page Down movem-se nela, Espaço ou Enter assinalam um servidor e Ctrl+A assinala todos os que estão à vista.
 
-Se nenhum servidor estiver ligado, aparece **Escolha primeiro alguma coisa**. Os servidores que precisam de palavra-passe pedem-na como quando se liga a eles. Consulte [Servidores](#hosts).
+#### Rever a execução
 
-@index: executar nos servidores escolhidos; vários servidores; muitos servidores; Executar em; resultados por servidor
+Prima **Executar nos servidores escolhidos** ao lado do excerto e responda às variáveis que lhe forem pedidas. O Shellglow mostra então o que vai acontecer: o nome do excerto, quantos servidores e quais, os respetivos grupos, o script e as suas respostas (a resposta a uma variável com nome de palavra-passe ou de token fica oculta). Diz também que servidores escolhidos ficam de fora e porquê, quais não responderam na última verificação, e avisa quando o script tem comandos que podem apagar ou substituir coisas. Nada é executado enquanto não premir **Executar em … servidores**. O que procurar ou assinalar depois não altera uma execução já revista. Prima **Cancelar** ou Escape para sair sem executar.
+
+#### Acompanhar a execução
+
+O painel à direita mostra quantos servidores terminaram, tiveram êxito, falharam, foram parados, estão em execução ou em espera, e há quanto tempo decorre. São executados dez servidores de cada vez; os outros esperam pela vez. Cada servidor mostra o seu estado por palavras, como **A ligar**, **Concluído com êxito**, **Falhou, código de saída 3**, **Tempo esgotado** ou **Resultado desconhecido**, e ao escolher um vê-se o que escreveu. **Só os que falharam** esconde os restantes. Há uma execução de cada vez.
+
+O script corre sozinho, sem janela de terminal, por isso não pode responder a perguntas como o pedido de palavra-passe do sudo. Um servidor cujo script demore mais de dois minutos é apresentado como tempo esgotado. Um servidor removido, ou cujo endereço ou autenticação mudou depois de ter revisto a execução, fica de fora.
+
+#### Parar
+
+**Parar** termina toda a execução: os servidores em espera não chegam a começar e o Shellglow pede a cada um em execução que termine o script. **Parar neste servidor** faz o mesmo apenas no servidor escolhido. Parar não anula o que um servidor já fez. Quando um servidor não confirma que o script terminou, é apresentado como **Parado aqui; pode continuar a correr no servidor**: verifique-o antes de voltar a executar o script. Os terminais que tem abertos nesses servidores não são afetados.
+
+#### No fim
+
+**Repetir os que falharam** e **Repetir neste servidor** abrem a mesma revisão apenas para os servidores que falharam e avisam onde o script já tinha começado. **Copiar resultados** coloca na área de transferência o estado e a saída de cada servidor, sem o script nem as suas respostas. **Fechar resultados** volta aos servidores; **Mostrar a execução** traz os resultados de volta.
+
+Os servidores que precisam de palavra-passe pedem-na como quando se liga a eles. Consulte [Servidores](#hosts).
+
+@index: executar nos servidores escolhidos; vários servidores; muitos servidores; Executar em; resultados por servidor; parar uma execução; repetir os que falharam; selecionar todos
 
 ## Gravar e reproduzir macros {#snippets-macros}
 

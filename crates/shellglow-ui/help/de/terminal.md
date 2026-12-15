@@ -62,6 +62,14 @@ Ein neuer Bereich öffnet eine weitere Sitzung zum selben Host oder eine weitere
 
 Ziehen Sie die Lücke zwischen zwei Bereichen, um ihre Größe zu ändern. Klicken Sie auf einen Bereich, oder verwenden Sie **Alt+Umschalt** mit einer Pfeiltaste, um zwischen Bereichen zu wechseln. Der aktuelle Bereich hat einen farbigen Rand.
 
+#### Die Größe mit der Tastatur ändern
+
+**Strg+Alt+Umschalt** mit einer Pfeiltaste (unter Linux **Strg+Umschalt** mit einer Pfeiltaste) verschiebt einen Rand des aktuellen Bereichs schrittweise in diese Richtung: den rechten oder unteren Rand, wenn dahinter ein Bereich liegt, sonst den linken oder oberen. Kein Bereich wird zu klein zum Arbeiten, und die Tastatur bleibt, wo sie war. Bei nur einem Bereich gehen diese Tasten an das Programm im Terminal.
+
+**Bereich vergrößern**, **Bereich verkleinern** und **Bereiche gleich groß** stehen im Menü der rechten Maustaste und in der Befehlspalette, die auch die vier Richtungen enthält. Keine der drei hat Tasten, bis Sie ihr unter [Einstellungen › Tastenkürzel](#settings-keyboard-shortcuts) welche geben.
+
+Die Linie zwischen zwei Bereichen erreichen Sie auch mit **Tab** von der Symbolleiste aus: die Pfeiltasten verschieben sie, **Pos1** macht die Bereiche gleich groß und **Esc** kehrt zum Bereich zurück. Die Größen werden mit dem Tab gespeichert, sodass ein Arbeitsbereich sie wiederherstellt.
+
 #### Einen Bereich verschieben
 
 Jeder Bereich hat eine Titelleiste. Ziehen Sie sie:

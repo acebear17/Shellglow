@@ -178,6 +178,9 @@ component Pane inherits Rectangle {
     // output, the keyboard comes back here from that button.
     property <bool> back: data.offset > 0;
     changed back => { if (!self.back && root.wanted) { screen.focus(); } }
+    // And from a divider, with Escape.
+    property <int> handed-back: Api.back-to-pane;
+    changed handed-back => { if (root.wanted) { screen.focus(); } }
     // What the connection is doing, when it isn't simply working.
     if data.state != 1 : Rectangle {
         x: (root.width - self.width) / 2;
@@ -287,6 +290,35 @@ export component TerminalPage inherits Rectangle {
         property <length> gap: Api.panes.length > 1 ? 6px : 0px;
         property <length> iw: self.width - 2 * gap;
         property <length> ih: self.height - 2 * gap;
+        // The dividers for the keyboard and for screen readers, in the room between the panes. The pointer
+        // drags them by the areas further down, so a drag never takes the keyboard from a pane.
+        for d in Api.dividers : FocusScope {
+            x: d.columns ? area.gap + d.at * area.iw - 3px : area.gap + d.x * area.iw;
+            y: d.columns ? area.gap + d.y * area.ih : area.gap + d.at * area.ih - 3px;
+            width: d.columns ? 6px : d.w * area.iw;
+            height: d.columns ? d.h * area.ih : 6px;
+            focus-on-click: false;
+            property <float> share: d.columns ? (d.at - d.x) / d.w : (d.at - d.y) / d.h;
+            accessible-role: AccessibleRole.slider;
+            accessible-label: d.columns
+                ? @tr("Divider between panes side by side")
+                : @tr("Divider between panes one above the other");
+            accessible-value: round(self.share * 100);
+            accessible-value-minimum: 8;
+            accessible-value-maximum: 92;
+            accessible-value-step: 5;
+            accessible-action-increment => { Api.nudge-divider(d.path, 1); }
+            accessible-action-decrement => { Api.nudge-divider(d.path, -1); }
+            key-pressed(e) => {
+                if (e.modifiers.control || e.modifiers.alt || e.modifiers.shift || e.modifiers.meta) { return reject; }
+                if (e.text == (d.columns ? Key.LeftArrow : Key.UpArrow)) { Api.nudge-divider(d.path, -1); return accept; }
+                if (e.text == (d.columns ? Key.RightArrow : Key.DownArrow)) { Api.nudge-divider(d.path, 1); return accept; }
+                if (e.text == Key.Home || e.text == Key.Return) { Api.even-panes(); return accept; }
+                if (e.text == Key.Escape) { Api.back-to-pane += 1; return accept; }
+                reject
+            }
+            if self.has-focus : Rectangle { background: Theme.accent; border-radius: 2px; }
+        }
         // Each pane's place, and in it what its kind of content shows.
         for p in Api.panes : Rectangle {
             x: area.gap + p.x * area.iw + (p.x > 0 ? area.gap / 2 : 0px);

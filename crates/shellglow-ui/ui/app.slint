@@ -837,7 +837,11 @@ export component App inherits Window {
     changed system-look => { Api.system-look(); }
     // A server password typed and not used doesn't stay behind once its page is left, however it was left.
     property <string> page: Api.page;
-    changed page => { if (self.page != "servers" && Api.server-form.password != "") { Api.server-form.password = ""; } }
+    changed page => {
+        if (self.page != "servers" && Api.server-form.password != "") { Api.server-form.password = ""; }
+        // Nor does a run waiting to be confirmed.
+        if (self.page != "snippets") { Api.run-review-open = false; }
+    }
 
     // What Tab goes through on the lock screen: the field, the way to another step, leaving it for later.
     property <bool> lock-link: Api.lock-mode == 2 || (Api.lock-mode == 1 && Api.lock-recovery) || Api.lock-mode >= 3;

@@ -6,7 +6,6 @@ use crate::fs::BoxFuture;
 use crate::live::{Live, lock};
 use crate::logs::{LogEntry, Recorder};
 use crate::model::{Forward, Group, Host, Id, Macro, Protocol, Snippet};
-use crate::session::ssh;
 use crate::tunnel::{self, Rules};
 use crate::{Error, Result, export, hosts, monitor, snippets};
 use std::collections::HashMap;
@@ -617,29 +616,6 @@ impl Core {
             r = crate::macros::play(&m, &library, &vars, &mut sink, &mut watcher, &cancel) => r,
             () = live.until_closed() => Err(Error::Cancelled),
         }
-    }
-    /// Run a snippet's script on a host and collect what it printed. `values` are the person's answers; the
-    /// built-in variables come from the connection.
-    pub async fn run_on(
-        &self,
-        host: &str,
-        script: &str,
-        values: &std::collections::BTreeMap<String, String>,
-    ) -> Result<ssh::Output> {
-        if !self.settings.bool("snippets.enabled") {
-            return Err(Error::Denied("your organisation turned snippets off".into()));
-        }
-        self.allowed(Protocol::Ssh)?;
-        let c = self.ssh(host).await?;
-        let saved = self.host(host);
-        let here = snippets::Here {
-            not_posix: saved.as_ref().is_some_and(|h| snippets::not_posix(&h.os)),
-            name: saved.map(|h| h.label).unwrap_or_default(),
-            address: c.target().host.clone(),
-            user: Some(c.target().user.clone()).filter(|u| !u.is_empty()),
-        };
-        let text = snippets::fill_here(script, values, snippets::Quote::None, &here)?;
-        c.exec(&text, None, 1 << 20, Duration::from_secs(120)).await
     }
     /// A snippet's script filled in for the server behind a session: the person's answers, then the built-in
     /// variables from the session's host and the connection it signed in with.
