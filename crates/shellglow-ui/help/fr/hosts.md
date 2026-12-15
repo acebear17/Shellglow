@@ -51,6 +51,8 @@ Shellglow affiche chaque terminal en UTF-8. Un hôte importé avec un autre jeu 
 
 Choisissez **Enregistrer**, ou appuyez sur **Entrée** dans un champ. **Annuler** ou **Échap** ferme l'éditeur sans enregistrer, et **Supprimer** supprime l'hôte.
 
+Les terminaux ouverts de l'hôte suivent aussitôt un changement de couleurs, de taille du texte ou de surlignage, sauf si vous avez choisi un profil de surlignage pour la session. Un groupe fait de même pour les hôtes qui les reprennent de lui. Ce qui touche à la connexion et à l'identification sert à partir de la prochaine connexion.
+
 **Afficher la charge du serveur** place sous le terminal une barre indiquant l'utilisation du processeur, de la mémoire, du disque et du réseau du serveur.
 
 Les hôtes gérés par votre organisation sont affichés dans leur propre groupe, **Géré par votre organisation**, et ne peuvent pas être modifiés. Utilisez **Dupliquer** pour en faire votre propre copie.

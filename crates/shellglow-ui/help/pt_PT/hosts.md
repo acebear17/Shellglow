@@ -51,6 +51,8 @@ O Shellglow mostra todos os terminais em UTF-8. Um servidor importado com outro 
 
 Escolha **Guardar** ou prima **Enter** num campo. **Cancelar** ou **Escape** fecha o editor sem guardar, e **Remover** elimina o servidor.
 
+Os terminais abertos do servidor seguem logo uma mudança de cores, tamanho do texto ou realce, exceto se escolheu um perfil de realce para essa sessão. Um grupo faz o mesmo para os servidores que os recebem dele. O que diz respeito à ligação e à autenticação vale a partir da próxima ligação.
+
 **Mostrar carga do servidor** põe uma barra por baixo do terminal com o uso de processador, memória, disco e rede do servidor.
 
 Os servidores geridos pela sua organização aparecem num grupo próprio, **Gerido pela sua organização**, e não podem ser alterados. Use **Duplicar** para ter a sua própria cópia.

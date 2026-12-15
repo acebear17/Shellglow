@@ -51,6 +51,8 @@ Shellglow zeigt jedes Terminal als UTF-8 an. Ein Host, der mit einem anderen Zei
 
 Wählen Sie **Speichern** oder drücken Sie in einem Feld die **Eingabetaste**. **Abbrechen** oder **Esc** schließt den Editor ohne zu speichern, und **Entfernen** löscht den Host.
 
+Offene Terminals des Hosts übernehmen geänderte Farben, Textgröße und Hervorhebung sofort, außer Sie haben für die Sitzung ein eigenes Hervorhebungsprofil gewählt. Bei einer Gruppe gilt das für die Hosts, die sie von ihr übernehmen. Was Verbindung und Anmeldung betrifft, gilt ab der nächsten Verbindung.
+
 **Serverlast anzeigen** blendet unter dem Terminal eine Leiste mit der Prozessor-, Arbeitsspeicher-, Festplatten- und Netzwerkauslastung des Servers ein.
 
 Hosts, die Ihre Organisation verwaltet, erscheinen in einer eigenen Gruppe, **Von Ihrer Organisation verwaltet**, und können nicht geändert werden. Verwenden Sie **Duplizieren**, um eine eigene Kopie anzulegen.

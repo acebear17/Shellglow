@@ -1665,6 +1665,7 @@ impl Ui {
         }
         self.labels.borrow_mut().clear();
         self.options.borrow_mut().clear();
+        self.follow_hosts();
         self.show_hosts();
     }
     /// The hosts, groups, history and shells, read once until something is saved.

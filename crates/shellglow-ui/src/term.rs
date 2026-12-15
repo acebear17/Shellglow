@@ -34,8 +34,24 @@ pub struct Tab {
     pub win: u32,
 }
 
+/// What a host and its folders say about how its terminals look.
+#[derive(Clone, PartialEq)]
+pub struct HostLook {
+    font_size: Option<u16>,
+    theme: Option<String>,
+    highlight: Option<String>,
+}
+
+impl HostLook {
+    fn of(o: &Options) -> Self {
+        Self { font_size: o.font_size, theme: o.theme.clone(), highlight: o.highlight.clone() }
+    }
+}
+
 pub struct PaneView {
     pub renderer: Renderer,
+    /// What its host asked for when the renderer was made or last changed.
+    pub look: HostLook,
     pub rows: Rc<VecModel<Image>>,
     pub size: (f32, f32),
     pub chosen: bool,
@@ -101,6 +117,7 @@ impl Ui {
         s.with(|t| t.set_cell_px(w as u16, h as u16));
         Some(PaneView {
             renderer,
+            look: HostLook::of(&o),
             rows: Rc::new(VecModel::default()),
             size: (0.0, 0.0),
             chosen: true,
@@ -2352,21 +2369,57 @@ impl Ui {
     /// Make every pane's renderer again, after a change of font or colours.
     pub fn redress_panes(&self) {
         for s in self.core.sessions() {
-            let win = self.win_of(&s.id);
-            let Some(mut v) = self.within(win, || self.view_for(&s)) else { continue };
-            let size = {
-                let mut st = self.state.borrow_mut();
-                let Some(old) = st.views.remove(&s.id) else { continue };
-                v.size = old.size;
-                v.chosen = old.chosen;
-                v.rows = old.rows;
-                let size = v.size;
-                st.views.insert(s.id.clone(), v);
-                size
-            };
-            s.with(|t| t.mark_all_changed());
-            self.within(win, || self.pane_resized(&s.id, size.0, size.1));
+            self.redress(&s);
         }
+        self.refresh_every_window();
+    }
+    /// Make one session's renderer again.
+    fn redress(&self, s: &Live) {
+        let win = self.win_of(&s.id);
+        let Some(mut v) = self.within(win, || self.view_for(s)) else { return };
+        let size = {
+            let mut st = self.state.borrow_mut();
+            let Some(old) = st.views.remove(&s.id) else { return };
+            v.size = old.size;
+            v.chosen = old.chosen;
+            v.rows = old.rows;
+            let size = v.size;
+            st.views.insert(s.id.clone(), v);
+            size
+        };
+        s.with(|t| t.mark_all_changed());
+        self.within(win, || self.pane_resized(&s.id, size.0, size.1));
+    }
+    /// Open terminals follow their host when it, or a folder it is in, was saved with another text size, theme
+    /// or highlighting profile. A profile chosen for the session itself stays.
+    pub fn follow_hosts(&self) {
+        // In the middle of something else: the next change of the hosts catches up.
+        if self.state.try_borrow_mut().is_err() {
+            return;
+        }
+        let (mut recolour, mut redressed) = (Vec::new(), false);
+        for s in self.core.sessions() {
+            // One without a saved host, or whose host was removed, stays as it is.
+            let Some(now) = self.options_of(&s).map(|o| HostLook::of(&o)) else { continue };
+            let was = match self.state.borrow_mut().views.get_mut(&s.id) {
+                Some(v) if v.look != now => std::mem::replace(&mut v.look, now.clone()),
+                _ => continue,
+            };
+            if (was.font_size, &was.theme) == (now.font_size, &now.theme) {
+                recolour.push(s);
+            } else {
+                self.redress(&s);
+                redressed = true;
+            }
+        }
+        if !recolour.is_empty() {
+            self.rehighlight_these(recolour);
+        }
+        if redressed {
+            self.refresh_every_window();
+        }
+    }
+    fn refresh_every_window(&self) {
         let wins: Vec<u32> = std::iter::once(0).chain(self.wins.borrow().keys().copied()).collect();
         for w in wins {
             self.within(w, || self.refresh_panes());

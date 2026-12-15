@@ -51,6 +51,8 @@ Shellglow shows every terminal as UTF-8. A host imported with another character 
 
 Choose **Save**, or press **Enter** in a field. **Cancel** or **Escape** closes the editor without saving, and **Remove** deletes the host.
 
+Open terminals of the host follow a change of its colours, text size and highlighting at once, unless you chose a highlighting profile for that session. A group does the same for the hosts that take them from it. How to connect and sign in is used from the next connection on.
+
 **Show server load** puts a bar under the terminal with the server's processor, memory, disk and network use.
 
 Hosts your organisation manages are shown in their own group, **Managed by your organisation**, and can't be changed. Use **Duplicate** to make your own copy.
