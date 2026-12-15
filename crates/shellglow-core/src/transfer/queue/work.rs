@@ -11,6 +11,7 @@ use super::{
     passing,
 };
 use crate::fs::{Capability, Entry, EntryKind, FileSystem, Sameness, VersionToken, join, parent};
+use crate::monitor::human;
 use crate::tools::Cancel;
 use crate::transfer::local::{partial_path, unfinished_name};
 use crate::transfer::policy::Operation;
@@ -137,11 +138,14 @@ fn settle(job: &Job, result: Result<()>) -> JobState {
         Err(Error::Cancelled) => JobState::Cancelled,
         Err(e) => {
             let again = passing(&e);
-            d.problems.push((job.request.from_path.clone(), words::error(&e), again));
+            d.problems.push((job.request.from_path.clone(), words::plain(&e), again));
             JobState::Failed
         }
         Ok(()) if !d.problems.is_empty() || d.items.iter().any(|i| failed(&i.outcome)) => JobState::Failed,
-        Ok(()) if !d.items.is_empty() && d.items.iter().all(|i| i.outcome == Outcome::Skipped) => {
+        Ok(())
+            if (!d.items.is_empty() || d.left_out)
+                && d.items.iter().all(|i| i.outcome == Outcome::Skipped) =>
+        {
             JobState::Skipped
         }
         Ok(()) => JobState::Completed,
@@ -261,13 +265,14 @@ async fn carry_out(inner: &Arc<Inner>, job: &Arc<Job>, tries: &mut u32) -> Resul
     inner.tell(job, true);
     if !planned {
         tokio::select! {
-            result = plan(inner, job) => result?,
+            result = plan(inner, job, slot) => result?,
             () = cancelled(job) => return Err(Error::Cancelled),
         }
         inner.keep_items(job);
         inner.keep_state(job);
+    } else {
+        drop(slot);
     }
-    drop(slot);
     let mut workers = JoinSet::new();
     let limit = inner.concurrency().total.max(1);
     let many = limit.min(job.data().items.len());
@@ -402,7 +407,7 @@ async fn work(inner: Arc<Inner>, job: Arc<Job>) -> Result<()> {
             item.outcome = match result {
                 Ok(true) => Outcome::Copied,
                 Ok(false) => Outcome::Skipped,
-                Err(e) => Outcome::Failed(words::error(&e)),
+                Err(e) => Outcome::Failed(words::plain(&e)),
             };
             match item.outcome {
                 // The real size can differ from the listed one.
@@ -515,7 +520,7 @@ fn gone(removed: Result<()>) -> Result<()> {
 }
 
 fn not_ours(path: &str) -> Error {
-    Error::Invalid(fill("{} can't be shown to be from this transfer, so it was left there", &[path]))
+    Error::Invalid(fill("{} may not be from this transfer, so it was left there", &[path]))
 }
 
 /// Whether an unfinished file nobody held meanwhile is still the one a job left: the version it let go of, or
@@ -738,11 +743,11 @@ fn claim(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Option<Claim> {
 }
 
 pub(super) fn keep(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Result<Claim> {
-    claim(inner, fs, path).ok_or_else(|| busy(path))
+    claim(inner, fs, path).ok_or_else(busy)
 }
 
-fn busy(path: &str) -> Error {
-    Error::Invalid(fill("another transfer is writing to {}", &[path]))
+fn busy() -> Error {
+    Error::Invalid(say("another transfer is writing to this file"))
 }
 
 /// A name a server sent must be one plain name: anything else could write outside the chosen folder.
@@ -762,13 +767,17 @@ async fn find(fs: &dyn FileSystem, path: &str) -> Result<Option<Entry>> {
 struct Folder {
     from: String,
     to: String,
+    /// What it is, to ask about.
+    entry: Entry,
     above: Option<usize>,
     listed: bool,
 }
 
 /// Lists everything to copy, then makes the folders. Nothing is made before everything is listed, so a copy
 /// can never find its own new folders and go on copying them.
-async fn plan(inner: &Inner, job: &Job) -> Result<()> {
+async fn plan(inner: &Arc<Inner>, job: &Job, slot: Slot) -> Result<()> {
+    let mut slot = Some(slot);
+    let mut left_out = false;
     let r = &job.request;
     let (from_root, to_root) = (r.from_path.trim_end_matches('/'), r.to_path.trim_end_matches('/'));
     let to_name = to_root.rsplit('/').next().unwrap_or_default();
@@ -796,20 +805,25 @@ async fn plan(inner: &Inner, job: &Job) -> Result<()> {
         if same_place(job) && format!("{to_root}/").starts_with(&format!("{from_root}/")) {
             return Err(Error::Invalid(say("a folder cannot be copied into itself")));
         }
-        let mut folders =
-            vec![Folder { from: r.from_path.clone(), to: r.to_path.clone(), above: None, listed: false }];
+        let mut folders = vec![Folder {
+            from: r.from_path.clone(),
+            to: to_root.into(),
+            entry: root,
+            above: None,
+            listed: false,
+        }];
         // Files found: the folder they are in, where they are and go, and what they are.
-        let mut found: Vec<(usize, String, String, Entry)> = Vec::new();
+        let mut found: Vec<(usize, String, Entry)> = Vec::new();
         let mut todo = vec![(0, 0)];
         let mut size = 0u64;
         while let Some((at, depth)) = todo.pop() {
             let Some(folder) = folders.get(at) else { continue };
-            let (from, to) = (folder.from.clone(), folder.to.clone());
+            let from = folder.from.clone();
             let mut list = match r.from.list(&from).await {
                 Ok(list) => list,
                 Err(e) if depth == 0 => return Err(e),
                 Err(e) => {
-                    problems.push((from, words::error(&e), passing(&e)));
+                    problems.push((from, words::plain(&e), passing(&e)));
                     continue;
                 }
             };
@@ -829,10 +843,10 @@ async fn plan(inner: &Inner, job: &Job) -> Result<()> {
                 if unfinished_name(&e.name).is_some() {
                     // Shaped like a file still being written here: copying it would be taken for one.
                     let at = join(&from, &e.name);
-                    problems.push((at, say("left out: the name is the one an unfinished file has"), false));
+                    problems.push((at, say("left out: it has the name of an unfinished transfer"), false));
                     continue;
                 }
-                let (from, to) = (join(&from, &e.name), join(&to, &e.name));
+                let from = join(&from, &e.name);
                 if e.kind == EntryKind::Link {
                     if !job.options.copy_links {
                         problems.push((from, say("left out: it is a link"), false));
@@ -843,18 +857,25 @@ async fn plan(inner: &Inner, job: &Job) -> Result<()> {
                         Ok(real) if real.kind == EntryKind::Folder => continue,
                         Ok(real) => e = Entry { name: e.name, ..real },
                         Err(error) => {
-                            problems.push((from, words::error(&error), passing(&error)));
+                            problems.push((from, words::plain(&error), passing(&error)));
                             continue;
                         }
                     }
                 }
                 if e.kind != EntryKind::Folder {
                     size = size.saturating_add(e.size);
-                    found.push((at, from, to, e));
+                    found.push((at, from, e));
                 } else if depth >= MAX_DEPTH {
                     problems.push((from, say("the folders go too deep"), false));
                 } else {
-                    folders.push(Folder { from, to, above: Some(at), listed: false });
+                    // Where it goes is settled once the folder it is in is.
+                    folders.push(Folder {
+                        from,
+                        to: String::new(),
+                        entry: e,
+                        above: Some(at),
+                        listed: false,
+                    });
                     todo.push((folders.len() - 1, depth + 1));
                 }
                 if found.len().saturating_add(folders.len()) > MAX_ITEMS {
@@ -866,36 +887,40 @@ async fn plan(inner: &Inner, job: &Job) -> Result<()> {
         }
         // A folder comes after the one it is in, so that one is settled first. `None` is a folder that
         // could not be read or made: what is inside it is left out.
-        let mut fresh: Vec<Option<bool>> = Vec::with_capacity(folders.len());
-        for (n, folder) in folders.iter().enumerate() {
-            let above = folder.above.map(|a| fresh.get(a).copied().flatten());
+        let mut settled: Vec<Option<(String, bool)>> = Vec::with_capacity(folders.len());
+        for (n, folder) in folders.iter_mut().enumerate() {
+            let above = folder.above.map(|a| settled.get(a).cloned().flatten());
+            if let Some(Some((above, _))) = &above {
+                folder.to = join(above, &folder.entry.name);
+            }
             let made = match above {
-                _ if !folder.listed => None,
-                Some(None) => None,
+                _ if !folder.listed => Ok(None),
+                Some(None) => Ok(None),
                 // Inside a folder this job made, nothing can be in the way.
-                Some(Some(true)) => Some(r.to.make_destination(&folder.to).await.map(|()| true)),
-                _ => Some(match find(r.to.as_ref(), &folder.to).await {
-                    Ok(Some(e)) if e.kind == EntryKind::File => {
-                        Err(Error::Invalid(fill("{} is a file, not a folder", &[&folder.to])))
+                Some(Some((_, true))) => {
+                    r.to.make_destination(&folder.to).await.map(|()| Some((folder.to.clone(), true)))
+                }
+                _ => match into_folder(inner, job, &mut slot, folder, &mut problems).await {
+                    Ok(None) => {
+                        left_out = true;
+                        Ok(None)
                     }
-                    Ok(Some(_)) => Ok(false),
-                    Ok(None) => r.to.make_destination(&folder.to).await.map(|()| true),
-                    Err(e) => Err(e),
-                }),
+                    other => other,
+                },
             };
-            fresh.push(match made {
-                None => None,
-                Some(Ok(new)) => Some(new),
-                Some(Err(e)) if n == 0 => return Err(e),
-                Some(Err(e)) => {
-                    problems.push((folder.from.clone(), words::error(&e), passing(&e)));
+            settled.push(match made {
+                Ok(place) => place,
+                Err(Error::Cancelled) => return Err(Error::Cancelled),
+                Err(e) if n == 0 => return Err(e),
+                Err(e) => {
+                    problems.push((folder.from.clone(), words::plain(&e), passing(&e)));
                     None
                 }
             });
         }
-        for (at, from, to, e) in found {
-            if let Some(Some(made)) = fresh.get(at) {
-                items.push(new(from, to, e, *made));
+        for (at, from, e) in found {
+            if let Some(Some((folder, made))) = settled.get(at) {
+                items.push(new(from, join(folder, &e.name), e, *made));
             }
         }
     }
@@ -926,8 +951,119 @@ async fn plan(inner: &Inner, job: &Job) -> Result<()> {
         .fold(0u64, u64::saturating_add);
     d.items = items;
     d.problems = problems;
+    d.left_out = left_out;
     d.planned = true;
     Ok(())
+}
+
+/// Where a folder's contents go, and whether this job made that folder; `None` leaves the folder out. A file that
+/// has its name is settled like any other that is in the way.
+async fn into_folder(
+    inner: &Arc<Inner>,
+    job: &Job,
+    working: &mut Option<Slot>,
+    folder: &Folder,
+    problems: &mut Vec<(String, String, bool)>,
+) -> Result<Option<(String, bool)>> {
+    let r = &job.request;
+    let to = folder.to.as_str();
+    let existing = match find(r.to.as_ref(), to).await? {
+        Some(e) if e.kind == EntryKind::File => e,
+        Some(_) => return Ok(Some((to.into(), false))),
+        None => {
+            r.to.make_destination(to).await?;
+            return Ok(Some((to.into(), true)));
+        }
+    };
+    // On a second look, it stays with the folder that was made beside the file the first time.
+    if let Some(before) = went_to(job, &folder.from).filter(|before| before != to)
+        && find(r.to.as_ref(), &before).await?.is_some_and(|e| e.kind == EntryKind::Folder)
+    {
+        return Ok(Some((before, false)));
+    }
+    let standing = job.data().standing.unwrap_or(r.policy);
+    let policy = match standing {
+        ConflictPolicy::Ask => {
+            // Nobody else waits while a person thinks.
+            working.take();
+            let policy = ask(inner, job, &folder.from, to, &folder.entry, &existing).await?;
+            *working = Some(slot(inner, job).await?);
+            policy
+        }
+        policy => policy,
+    };
+    match policy {
+        ConflictPolicy::Ask | ConflictPolicy::Skip => Ok(None),
+        ConflictPolicy::Rename => {
+            let (to, _claim) = free_name(inner, r.to.as_ref(), to).await?;
+            r.to.make_destination(&to).await?;
+            Ok(Some((to, true)))
+        }
+        ConflictPolicy::Overwrite if job.options.expected_destination.is_none() => {
+            match find(r.to.as_ref(), to).await? {
+                None => r.to.make_destination(to).await?,
+                Some(now) if now.kind == EntryKind::Folder => return Ok(Some((to.into(), false))),
+                Some(now) if now.size == existing.size && now.modified == existing.modified => {
+                    if let Some(left) = swap_for_folder(inner, job, to).await? {
+                        let why =
+                            fill("the replaced file could not be removed and is now called {}", &[&left]);
+                        problems.push((folder.from.clone(), why, false));
+                    }
+                }
+                Some(_) => {
+                    return Err(Error::Invalid(say(
+                        "the file there changed while it was being replaced, so it was left as it is",
+                    )));
+                }
+            }
+            Ok(Some((to.into(), true)))
+        }
+        _ => Err(Error::Invalid(say(
+            "there's a file with this folder's name there. Rename or move it, then try again.",
+        ))),
+    }
+}
+
+/// Where the files of a folder went when this job looked at it before.
+fn went_to(job: &Job, from: &str) -> Option<String> {
+    let below = format!("{}/", from.trim_end_matches('/'));
+    job.data().items.iter().find_map(|i| {
+        let rest = i.from.strip_prefix(&below)?;
+        i.to.strip_suffix(rest)?.strip_suffix('/').map(str::to_string)
+    })
+}
+
+/// Makes a folder where a file is. The file only steps aside until the folder is there, and comes back if it can't
+/// be made. The name it is left with, when it could not be removed afterwards.
+async fn swap_for_folder(inner: &Arc<Inner>, job: &Job, path: &str) -> Result<Option<String>> {
+    let to = job.request.to.clone();
+    for change in [Operation::Modify, Operation::Delete] {
+        inner.policy.borrow().check_change(to.as_ref(), change)?;
+    }
+    let held = keep(inner, to.as_ref(), path)?;
+    // Never over something a crash left there: that may be the only copy of somebody's file.
+    let (aside, aside_held) = free_name(inner, to.as_ref(), &format!("{}-old", partial_path(path))).await?;
+    let Some(moving) = Moving::new(inner) else { return std::future::pending().await };
+    let path = path.to_string();
+    // On its own, so that cancelling the job never stops it half-way, with the file nowhere to be seen.
+    let swapping = tokio::spawn(async move {
+        let _held = (held, aside_held, moving);
+        to.rename_new(&path, &aside).await?;
+        if let Err(e) = to.make_destination(&path).await {
+            return match to.rename_new(&aside, &path).await {
+                Ok(()) => Err(e),
+                Err(_) => Err(Error::Invalid(fill(
+                    "the folder could not be made, and the file that was there is now called {}",
+                    &[&aside],
+                ))),
+            };
+        }
+        Ok(match to.remove(&aside, false).await {
+            Ok(()) | Err(Error::NotFound(_)) => None,
+            Err(_) => Some(aside),
+        })
+    });
+    swapping.await.map_err(|e| Error::Store(e.to_string()))?
 }
 
 /// Where and from which byte a file is written.
@@ -1044,8 +1180,8 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Fini
         if let Ok(space) = r.to.space(&parent(&to)).await
             && space.available < left
         {
-            let (needed, free) = (left.to_string(), space.available.to_string());
-            let why = fill("there is not enough room: {} bytes are needed, {} are free", &[&needed, &free]);
+            let (needed, free) = (human(left as f64), human(space.available as f64));
+            let why = fill("there is not enough room: {} needed, {} free", &[&needed, &free]);
             return Err(Error::Io(std::io::Error::new(std::io::ErrorKind::StorageFull, why)));
         }
     }
@@ -1188,8 +1324,8 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Fini
             }
             let why = result_words(&found);
             return Err(Error::Invalid(fill(
-                "the copy for {} did not pass its check and was not put in place: {}",
-                &[&to, &why],
+                "the copy did not pass its check and was not put in place: {}",
+                &[&why],
             )));
         }
         checked = Some(found);
@@ -1219,9 +1355,8 @@ async fn copy(inner: &Arc<Inner>, job: &Arc<Job>, index: usize, finishing: &Fini
             if let Some(item) = job.data().items.get_mut(index) {
                 item.target = None;
             }
-            return Err(Error::Invalid(fill(
-                "{} changed while it was being replaced; nothing there was touched",
-                &[&to],
+            return Err(Error::Invalid(say(
+                "the file there changed while it was being replaced, so it was left as it is",
             )));
         }
     }
@@ -1369,37 +1504,35 @@ async fn settle_copy(inner: &Arc<Inner>, job: &Job, copy: Placed<'_>) -> Result<
         return Err(Error::Invalid(match replaced {
             // This place has nowhere to check a copy before it counts, and that is said as it is.
             true => fill(
-                "{} was copied, but checking it did not succeed: {}. The file that was there before is already replaced.",
-                &[to, &why],
+                "it was copied, but did not pass its check: {}. The file that was there before is already replaced.",
+                &[&why],
             ),
-            false => fill("{} was copied, but checking it did not succeed: {}", &[to, &why]),
+            false => fill("it was copied, but did not pass its check: {}", &[&why]),
         }));
     }
     if job.options.move_source {
         // Looked at once more: only the very copy that was checked is worth its source.
         let now = r.to.version(to).await?;
         if now.size != bytes {
-            return Err(Error::Invalid(fill(
-                "{} has a different size than what was copied; the original was kept",
-                &[to],
+            return Err(Error::Invalid(say(
+                "the copy has a different size than the original; the original was kept",
             )));
         }
         if !placed.is_some_and(|placed| now.compare(&placed) == Sameness::Same) {
-            return Err(Error::Invalid(fill(
-                "{} can't be shown to still be the copy that was made; the original was kept",
-                &[to],
+            return Err(Error::Invalid(say(
+                "the copy may have changed since it was made; the original was kept",
             )));
         }
         if let Some(began) = began
             && r.from.version(from).await?.compare(began) == Sameness::Changed
         {
-            return Err(Error::Invalid(fill("{} changed after it was copied, so it was kept", &[from])));
+            return Err(Error::Invalid(say("the original changed after it was copied, so it was kept")));
         }
         if let Err(why) = inner.policy.borrow().check_change(r.from.as_ref(), Operation::Delete) {
             return Err(Error::Denied(fill("the original was kept: {}", &[&why.to_string()])));
         }
         r.from.remove(from, false).await.map_err(|e| {
-            let why = words::error(&e);
+            let why = words::plain(&e);
             Error::Invalid(fill("it was copied, but the original could not be removed: {}", &[&why]))
         })?;
         inner.audit(job, AuditAction::SourceRemoved, Some(from));
@@ -1410,7 +1543,7 @@ async fn settle_copy(inner: &Arc<Inner>, job: &Job, copy: Placed<'_>) -> Result<
 fn result_words(v: &Verification) -> String {
     use Verification as V;
     match v {
-        V::Failed { expected, found, .. } => fill("expected {}, found {}", &[expected, found]),
+        V::Failed { .. } => say("what it holds is not what was sent"),
         V::Unsupported { reason } | V::Inconclusive { reason } => reason.clone(),
         V::Verified { .. } => say("only the size could be compared"),
         V::Skipped => say("it was not checked"),
@@ -1520,7 +1653,7 @@ async fn go_on(
     let Some(claim) = claim(inner, r.to.as_ref(), &path) else {
         // Held by someone else now: what was left there is no longer this job's to clean up.
         forget();
-        return Err(busy(&path));
+        return Err(busy());
     };
     // Continue there if the source is still the same file, and what is there is still its beginning.
     let now = r.from.stat(&from).await?;
@@ -1633,7 +1766,22 @@ async fn decide(inner: &Arc<Inner>, job: &Job, index: usize) -> Result<Option<Be
         return Ok(Some(Begin { offset, sent, ..Begin::afresh(to, claim, None) }));
     };
     if existing.kind == EntryKind::Folder {
-        return Err(Error::Invalid(fill("{} is a folder, not a file", &[&to])));
+        // A whole folder is never replaced, so being told to replace files settles nothing here.
+        let policy = match standing {
+            ConflictPolicy::Skip | ConflictPolicy::Rename => standing,
+            _ if r.policy == ConflictPolicy::Ask => ask(inner, job, &from, &to, &source, &existing).await?,
+            policy => policy,
+        };
+        return match policy {
+            ConflictPolicy::Ask | ConflictPolicy::Skip => Ok(None),
+            ConflictPolicy::Rename => {
+                let (to, claim) = free_name(inner, r.to.as_ref(), &to).await?;
+                Ok(Some(Begin::afresh(to, claim, None)))
+            }
+            _ => Err(Error::Invalid(say(
+                "there's a folder with this name there. Rename or move it, then try again.",
+            ))),
+        };
     }
     // Only the version that was looked at before may be replaced, and only by the one that was looked at.
     let looked_at = [
@@ -1643,9 +1791,8 @@ async fn decide(inner: &Arc<Inner>, job: &Job, index: usize) -> Result<Option<Be
     for (expected, place, path) in looked_at {
         let Some(expected) = expected else { continue };
         if place.version(path).await?.compare(expected) != Sameness::Same {
-            return Err(Error::Invalid(fill(
-                "{} changed since it was looked at; nothing there was touched",
-                &[path],
+            return Err(Error::Invalid(say(
+                "the file changed since it was compared, so nothing was replaced",
             )));
         }
     }
@@ -1837,7 +1984,11 @@ async fn ask(
     };
     {
         let mut d = job.data();
-        if let Some(policy) = d.standing {
+        // What was said for all the files is no answer about a whole folder.
+        let about_folder = existing.kind == EntryKind::Folder;
+        if let Some(policy) = d.standing
+            && (!about_folder || matches!(policy, ConflictPolicy::Skip | ConflictPolicy::Rename))
+        {
             return Ok(policy);
         }
         d.waiting = true;
@@ -1879,5 +2030,5 @@ async fn free_name(inner: &Inner, fs: &dyn FileSystem, path: &str) -> Result<(St
             return Ok((candidate, claim));
         }
     }
-    Err(Error::Invalid(fill("there are too many copies of {}", &[name])))
+    Err(Error::Invalid(say("there are too many copies with this name")))
 }

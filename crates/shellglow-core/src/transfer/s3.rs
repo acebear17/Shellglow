@@ -303,7 +303,7 @@ fn split(path: &str) -> (&str, &str) {
 fn object_path(path: &str) -> Result<(&str, &str)> {
     let (bucket, key) = split(path);
     if bucket.is_empty() || key.is_empty() {
-        return Err(Error::Invalid("files live inside a bucket".into()));
+        return Err(Error::Invalid("choose a bucket first: files can't be outside one".into()));
     }
     Ok((bucket, key))
 }
@@ -807,7 +807,7 @@ impl S3Fs {
         match self.find(to).await {
             Err(Error::NotFound(_)) => {}
             Err(e) => return Err(e),
-            Ok(_) => return Err(Error::Invalid(format!("{to} already exists"))),
+            Ok(_) => return Err(Error::Invalid(crate::words::fill("{} already exists", &[to]))),
         }
         let found = self.find(from).await?;
         if found.kind == EntryKind::File {
@@ -886,6 +886,10 @@ fn failure(status: u16, xml: &Xml, what: &str) -> Error {
     let code = xml.value("Code");
     let message = xml.value("Message");
     let said = if message.is_empty() { format!("the server answered {status}") } else { message.to_string() };
+    let quoted = || match message.is_empty() {
+        true => crate::words::fill("the server answered {}", &[&status.to_string()]),
+        false => crate::words::fill("the server said: {}", &[message]),
+    };
     match (status, code) {
         (_, "InvalidAccessKeyId" | "SignatureDoesNotMatch" | "ExpiredToken" | "InvalidToken") => {
             Error::Auth(said)
@@ -893,9 +897,9 @@ fn failure(status: u16, xml: &Xml, what: &str) -> Error {
         (_, "RequestTimeTooSkewed") => Error::Auth("this computer's clock differs from the server's".into()),
         (404, _) => Error::NotFound(what.into()),
         // Asked for only where a file must still be the one that was looked at.
-        (412, _) => Error::Invalid(format!("{what} changed meanwhile")),
-        (401 | 403, _) => Error::Denied(format!("{what}: {said}")),
-        _ => Error::Protocol(format!("{what}: {said}")),
+        (412, _) => Error::Invalid(crate::words::fill("{} changed meanwhile", &[what])),
+        (401 | 403, _) => Error::Denied(format!("{what}: {}", quoted())),
+        _ => Error::Protocol(format!("{what}: {}", quoted())),
     }
 }
 
@@ -1008,7 +1012,7 @@ impl FileSystem for S3Fs {
             // Looked at first; S3 has no copy that refuses to replace, so one written in between is replaced.
             match self.find(to).await {
                 Err(Error::NotFound(_)) => {}
-                Ok(_) => return Err(Error::Invalid(format!("{to} already exists"))),
+                Ok(_) => return Err(Error::Invalid(crate::words::fill("{} already exists", &[to]))),
                 Err(e) => return Err(e),
             }
             self.copy(source, target, size).await

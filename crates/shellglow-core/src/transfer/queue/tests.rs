@@ -140,7 +140,7 @@ async fn a_failed_copy_continues_where_it_stopped() {
     f.b.fail_writes_after(Some(CHUNK * 2 + 10));
     let status = f.copy("/s", "/s", Ask).await;
     assert_eq!((status.state, status.files_failed, status.files_done), (JobState::Failed, 1, 1));
-    assert_eq!(status.error.as_deref(), Some("/s/big: the disk is full"));
+    assert_eq!(status.error.as_deref(), Some("big: The disk is full"));
     assert_eq!(f.b.get("/s/big").unwrap().len(), CHUNK * 2);
     // Enough room for the rest, not for starting over.
     f.b.fail_writes_after(Some(CHUNK + 5));
@@ -368,7 +368,7 @@ async fn two_jobs_never_write_one_file_at_once() {
     let states = [first.state, second.state];
     assert!(states.contains(&JobState::Completed) && states.contains(&JobState::Failed), "{states:?}");
     let failed = if first.state == JobState::Failed { first } else { second };
-    assert!(failed.error.unwrap().contains("another transfer is writing"));
+    assert!(failed.error.unwrap().contains("nother transfer is writing"));
     let t = f.b.get("/t").unwrap();
     assert!(t == vec![1; CHUNK * 6] || t == vec![2; CHUNK * 6], "the file is one or the other, whole");
     // Keeping both picks two different names.
@@ -746,4 +746,241 @@ async fn copies_a_crash_left_are_cleared_but_never_unsent_work() {
     clear_left_edits(&dir.0);
     assert!(!half.exists());
     assert!(bare.exists() && damaged.exists() && other.exists());
+}
+
+/// The question a job waits with.
+async fn asked(f: &Fixture, id: JobId) -> Conflict {
+    match f.until(id, |s| s.asks.is_some() || s.state.is_over()).await.asks.map(|a| *a) {
+        Some(Asked::Conflict(c)) => c,
+        other => panic!("no conflict was asked about: {other:?}"),
+    }
+}
+
+fn answer(f: &Fixture, id: JobId, policy: ConflictPolicy) {
+    f.queue.answer(id, ConflictAnswer { policy, for_all: false }).unwrap();
+}
+
+#[tokio::test]
+async fn a_folder_where_a_file_is_asks_and_replaces_only_when_told() {
+    let f = fixture(1);
+    f.a.put("/s/README.md/in/x", b"x", 1);
+    f.b.put("/d/README.md", b"mine", 5);
+    let id = f.add("/s/README.md", "/d/README.md", Ask);
+    let c = asked(&f, id).await;
+    assert_eq!((c.new.kind, c.existing.kind), (EntryKind::Folder, EntryKind::File));
+    assert_eq!(f.b.get("/d/README.md").unwrap(), b"mine", "nothing happens before the answer");
+    // Whoever thinks about it holds nobody up, though only one file may be copied at a time.
+    f.a.put("/s/other", b"o", 1);
+    assert_eq!(f.copy("/s/other", "/d/other", Ask).await.state, JobState::Completed);
+    answer(&f, id, Overwrite);
+    let s = f.over(id).await;
+    assert_eq!((s.state, s.files_done), (JobState::Completed, 1), "{:?}", s.error);
+    assert_eq!(f.b.get("/d/README.md/in/x").unwrap(), b"x");
+    assert!(!f.b.paths().iter().any(|p| p.contains("-old")), "nothing is left aside: {:?}", f.b.paths());
+}
+
+#[tokio::test]
+async fn a_folder_where_a_file_is_can_be_kept_beside_it_or_left_out() {
+    let f = fixture(1);
+    f.a.put("/s/README.md/x", b"x", 1);
+    f.b.put("/d/README.md", b"mine", 5);
+    let id = f.add("/s/README.md", "/d/README.md", Ask);
+    asked(&f, id).await;
+    answer(&f, id, Rename);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
+    assert_eq!(f.b.get("/d/README (1).md/x").unwrap(), b"x");
+    let id = f.add("/s/README.md", "/d/README.md", Ask);
+    asked(&f, id).await;
+    answer(&f, id, Skip);
+    assert_eq!(f.over(id).await.state, JobState::Skipped);
+    assert_eq!(f.b.get("/d/README.md").unwrap(), b"mine");
+}
+
+#[tokio::test]
+async fn an_empty_folder_where_a_file_is_is_settled_too() {
+    let f = fixture(1);
+    f.a.mkdir("/README.md").await.unwrap();
+    f.b.put("/README.md", b"mine", 5);
+    let id = f.add("/README.md", "/README.md", Ask);
+    asked(&f, id).await;
+    answer(&f, id, Skip);
+    assert_eq!(f.over(id).await.state, JobState::Skipped);
+    let id = f.add("/README.md", "/README.md", Ask);
+    asked(&f, id).await;
+    answer(&f, id, Overwrite);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
+    assert_eq!(f.b.stat("/README.md").await.unwrap().kind, EntryKind::Folder);
+}
+
+#[tokio::test]
+async fn a_file_in_the_way_deep_inside_is_asked_about_and_the_rest_is_copied() {
+    let f = fixture(2);
+    f.a.put("/s/a/b/one", b"1", 1);
+    f.a.put("/s/a/b/c/two", b"2", 1);
+    f.a.put("/s/a/three", b"3", 1);
+    f.b.put("/s/a/b", b"mine", 5);
+    let id = f.add("/s", "/s", Ask);
+    assert_eq!(asked(&f, id).await.to, "/s/a/b");
+    answer(&f, id, Rename);
+    let s = f.over(id).await;
+    assert_eq!((s.state, s.files_done), (JobState::Completed, 3), "{:?}", s.error);
+    assert_eq!(f.b.get("/s/a/b").unwrap(), b"mine");
+    assert_eq!(f.b.get("/s/a/b (1)/one").unwrap(), b"1");
+    assert_eq!(f.b.get("/s/a/b (1)/c/two").unwrap(), b"2");
+    assert_eq!(f.b.get("/s/a/three").unwrap(), b"3");
+}
+
+#[tokio::test]
+async fn looking_again_goes_on_in_the_folder_that_was_kept_beside_the_file() {
+    let f = fixture(1);
+    f.a.put("/s/one", b"1", 1);
+    f.a.put("/s/shut/two", b"2", 1);
+    f.a.refuse_list("/s/shut");
+    f.b.put("/s", b"mine", 5);
+    let id = f.add("/s", "/s", Ask);
+    asked(&f, id).await;
+    answer(&f, id, Rename);
+    assert_eq!(f.over(id).await.state, JobState::Failed);
+    f.a.allow_list("/s/shut");
+    f.queue.retry(id).unwrap();
+    let s = f.until(id, |s| s.asks.is_some() || s.state.is_over()).await;
+    assert_eq!((s.state, s.files_done), (JobState::Completed, 2), "not asked again: {:?}", s.asks);
+    assert_eq!(f.b.get("/s (1)/shut/two").unwrap(), b"2");
+    assert!(f.b.get("/s (2)/shut/two").is_none());
+}
+
+#[tokio::test]
+async fn a_file_that_can_t_make_room_for_a_folder_comes_back() {
+    let f = fixture(1);
+    f.a.put("/s/x", b"x", 1);
+    f.b.put("/s", b"mine", 5);
+    f.b.refuse_mkdir(true);
+    let s = f.copy("/s", "/s", Overwrite).await;
+    assert_eq!(s.state, JobState::Failed);
+    assert_eq!(f.b.get("/s").unwrap(), b"mine");
+    assert_eq!(f.b.paths(), ["/s"]);
+}
+
+#[tokio::test]
+async fn a_file_changed_while_the_question_was_open_is_not_replaced() {
+    let f = fixture(1);
+    f.a.put("/s/x", b"x", 1);
+    f.b.put("/s", b"mine", 5);
+    let id = f.add("/s", "/s", Ask);
+    asked(&f, id).await;
+    f.b.put("/s", b"mine, and more", 6);
+    answer(&f, id, Overwrite);
+    assert_eq!(f.over(id).await.state, JobState::Failed);
+    assert_eq!(f.b.get("/s").unwrap(), b"mine, and more");
+}
+
+#[tokio::test]
+async fn a_folder_is_never_replaced_by_a_file() {
+    let f = fixture(1);
+    f.a.put("/s/n", b"new", 1);
+    f.a.put("/s/m", b"new", 1);
+    f.b.put("/s/m", b"old", 5);
+    f.b.put("/s/n/keep", b"mine", 5);
+    let id = f.add("/s", "/s", Ask);
+    // "Replace all" was said about a file: it says nothing about a whole folder.
+    assert_eq!(asked(&f, id).await.existing.kind, EntryKind::File);
+    f.queue.answer(id, ConflictAnswer { policy: Overwrite, for_all: true }).unwrap();
+    let s = f.until(id, |s| {
+        s.state.is_over()
+            || matches!(s.asks.as_deref(), Some(Asked::Conflict(c)) if c.existing.kind == EntryKind::Folder)
+    });
+    assert!(!s.await.state.is_over());
+    answer(&f, id, Rename);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
+    assert_eq!(f.b.get("/s/n/keep").unwrap(), b"mine");
+    assert_eq!(f.b.get("/s/n (1)").unwrap(), b"new");
+    assert_eq!(f.b.get("/s/m").unwrap(), b"new");
+    // With nobody to ask, it is refused in words that say what to do.
+    let s = f.copy("/s/n", "/s/n", Overwrite).await;
+    assert_eq!(s.state, JobState::Failed);
+    assert_eq!(s.error.unwrap(), "There's a folder with this name there. Rename or move it, then try again.");
+}
+
+#[tokio::test]
+async fn what_went_wrong_is_said_once_and_without_jargon() {
+    let f = fixture(1);
+    // The row already names the file.
+    assert_eq!(f.copy("/gone", "/x", Ask).await.error.unwrap(), "Not found: /gone");
+    f.a.put("/s/one", b"1", 1);
+    f.a.put("/s/sub/two", b"2", 1);
+    f.a.refuse_list("/s/sub");
+    let said = f.copy("/s", "/s", Ask).await.error.unwrap();
+    assert_eq!(said, "sub: No access to /s/sub");
+}
+
+#[tokio::test]
+async fn a_folder_downloads_over_a_file_on_this_computer() {
+    let f = fixture(2);
+    let dir = TempDir::new();
+    let to = format!("{}/README.md", dir.path());
+    let start = |policy| {
+        let local: Arc<dyn FileSystem> = Arc::new(LocalFs::new());
+        f.queue.add(TransferRequest { to: local, ..f.request("/README.md", &to, policy) })
+    };
+    f.a.mkdir("/README.md").await.unwrap();
+    std::fs::write(&to, "mine").unwrap();
+    let id = start(Ask);
+    asked(&f, id).await;
+    answer(&f, id, Rename);
+    assert_eq!(f.over(id).await.state, JobState::Completed);
+    assert_eq!(std::fs::read_to_string(&to).unwrap(), "mine");
+    assert!(dir.0.join("README (1).md").is_dir());
+    let id = start(Overwrite);
+    let s = f.over(id).await;
+    assert_eq!(s.state, JobState::Completed, "{:?}", s.error);
+    assert!(dir.0.join("README.md").is_dir());
+    assert_eq!(std::fs::read_dir(&dir.0).unwrap().count(), 2, "nothing is left aside");
+}
+
+#[tokio::test]
+async fn a_question_about_a_folder_can_be_cancelled_and_touches_nothing() {
+    let f = fixture(1);
+    f.a.put("/s/x", b"x", 1);
+    f.b.put("/s", b"mine", 5);
+    let id = f.add("/s", "/s", Ask);
+    asked(&f, id).await;
+    f.queue.cancel(id).unwrap();
+    assert_eq!(f.over(id).await.state, JobState::Cancelled);
+    assert_eq!(f.b.paths(), ["/s"]);
+    assert_eq!(f.b.get("/s").unwrap(), b"mine");
+}
+
+#[tokio::test]
+async fn policy_that_forbids_removing_keeps_the_file_a_folder_would_replace() {
+    let f = fixture(1);
+    f.queue.set_policy(TransferPolicy { allow_remote_delete: false, ..TransferPolicy::default() });
+    f.a.put("/s/x", b"x", 1);
+    f.b.put("/s", b"mine", 5);
+    let s = f.copy("/s", "/s", Overwrite).await;
+    assert_eq!(s.state, JobState::Failed);
+    assert!(s.error.unwrap().contains("policy does not allow"));
+    assert_eq!(f.b.get("/s").unwrap(), b"mine");
+}
+
+#[tokio::test]
+async fn cancelling_while_a_file_is_aside_still_puts_it_back() {
+    let f = fixture(1);
+    f.a.put("/s/x", b"x", 1);
+    f.b.put("/s", b"mine", 5);
+    let (started, release) = f.b.hold_mkdir();
+    let id = f.add("/s", "/s", Overwrite);
+    started.notified().await;
+    assert!(f.b.get("/s").is_none(), "it is aside now");
+    f.queue.cancel(id).unwrap();
+    assert_eq!(f.over(id).await.state, JobState::Cancelled);
+    f.b.refuse_mkdir(true);
+    release.notify_one();
+    for _ in 0..200 {
+        if f.b.get("/s").is_some() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(5)).await;
+    }
+    assert_eq!(f.b.get("/s").unwrap(), b"mine");
+    assert_eq!(f.b.paths(), ["/s"]);
 }

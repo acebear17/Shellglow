@@ -104,63 +104,155 @@ export global PlainWords {
         if (i == 97) { return @tr("nothing can open its places again"); }
         if (i == 98) { return @tr("{} is not the same server or account as when this transfer was made", ""); }
         if (i == 99) { return @tr("its start time passed while Shellglow was closed"); }
-        if (i == 100) { return @tr("{} can't be shown to be from this transfer, so it was left there", ""); }
-        if (i == 101) { return @tr("another transfer is writing to {}", ""); }
-        if (i == 102) { return @tr("that name isn't allowed"); }
-        if (i == 103) { return @tr("a folder cannot be copied into itself"); }
-        if (i == 104) { return @tr("{} is not an allowed name", ""); }
-        if (i == 105) { return @tr("left out: the name is the one an unfinished file has"); }
-        if (i == 106) { return @tr("the folders go too deep"); }
-        if (i == 107) { return @tr("there are too many files for one transfer"); }
-        if (i == 108) { return @tr("{} is a file, not a folder", ""); }
-        if (i == 109) { return @tr("another file's name differs only in capital letters"); }
-        if (i == 110) { return @tr("the source changed while it was being copied; try again"); }
-        if (i == 111) { return @tr("there is not enough room: {} bytes are needed, {} are free", "", ""); }
-        if (i == 112) { return @tr("this place can't continue the file; add it again"); }
-        if (i == 113) { return @tr("the copy for {} did not pass its check and was not put in place: {}", "", ""); }
-        if (i == 114) { return @tr("{} changed while it was being replaced; nothing there was touched", ""); }
-        if (i == 115) { return @tr("{} was copied, but checking it did not succeed: {}. The file that was there before is already replaced.", "", ""); }
-        if (i == 116) { return @tr("{} was copied, but checking it did not succeed: {}", "", ""); }
-        if (i == 117) { return @tr("{} has a different size than what was copied; the original was kept", ""); }
-        if (i == 118) { return @tr("{} can't be shown to still be the copy that was made; the original was kept", ""); }
-        if (i == 119) { return @tr("{} changed after it was copied, so it was kept", ""); }
-        if (i == 120) { return @tr("the original was kept: {}", ""); }
-        if (i == 121) { return @tr("it was copied, but the original could not be removed: {}", ""); }
-        if (i == 122) { return @tr("expected {}, found {}", "", ""); }
-        if (i == 123) { return @tr("only the size could be compared"); }
-        if (i == 124) { return @tr("it was not checked"); }
-        if (i == 125) { return @tr("{} is a folder, not a file", ""); }
-        if (i == 126) { return @tr("{} changed since it was looked at; nothing there was touched", ""); }
-        if (i == 127) { return @tr("a file cannot be copied onto itself"); }
-        if (i == 128) { return @tr("there are too many copies of {}", ""); }
-        if (i == 129) { return @tr("kept transfers that could not be read and are not shown: {}", ""); }
-        if (i == 130) { return @tr("transfers from before can't be shown, and new ones won't be there after a restart: {}", ""); }
-        if (i == 131) { return @tr("left out: it is a link"); }
-        if (i == 132) { return @tr("the token file couldn't be made private"); }
-        if (i == 133) { return @tr("Shellglow is already open with another data folder. Close it first."); }
-        if (i == 134) { return @tr("Shellglow is already open in another sign-in session of this account. Close it there first."); }
-        if (i == 135) { return @tr("Shellglow is already open as administrator. Use that window, or close it first."); }
-        if (i == 136) { return @tr("Shellglow is already open in another version, which doesn't know this request. Close it first."); }
-        if (i == 137) { return @tr("Shellglow is already open but doesn't answer. Wait a moment and try again."); }
-        if (i == 138) { return @tr("{} didn't accept the sign-in for {}.", "", ""); }
-        if (i == 139) { return @tr("Your SSH key didn't work."); }
-        if (i == 140) { return @tr("The keys in your SSH agent didn't work."); }
-        if (i == 141) { return @tr("Your SSH key and the keys in your SSH agent didn't work."); }
-        if (i == 142) { return @tr("Your SSH key didn't work, and the server doesn't allow passwords."); }
-        if (i == 143) { return @tr("The keys in your SSH agent didn't work, and the server doesn't allow passwords."); }
-        if (i == 144) { return @tr("Your SSH key and the keys in your SSH agent didn't work, and the server doesn't allow passwords."); }
-        if (i == 145) { return @tr("Your SSH key wasn't unlocked, so it wasn't tried."); }
-        if (i == 146) { return @tr("The server doesn't allow passwords."); }
-        if (i == 147) { return @tr("There was no SSH key to try, and the server doesn't allow passwords."); }
-        if (i == 148) { return @tr("It offers no way to sign in that Shellglow could use."); }
-        if (i == 149) { return @tr("The password didn't work."); }
-        if (i == 150) { return @tr("The answers to the server's questions didn't work."); }
-        if (i == 151) { return @tr("The server accepted part of the sign-in, but asks for more."); }
-        if (i == 152) { return @tr("Check the username, or add your key to the server."); }
-        if (i == 153) { return @tr("Check the username and password."); }
-        if (i == 154) { return @tr("Check the username and your answers."); }
-        if (i == 155) { return @tr("Connect again and enter its passphrase."); }
-        if (i == 156) { return @tr("Choose a key for this host."); }
+        if (i == 100) { return @tr("that name isn't allowed"); }
+        if (i == 101) { return @tr("a folder cannot be copied into itself"); }
+        if (i == 102) { return @tr("{} is not an allowed name", ""); }
+        if (i == 103) { return @tr("the folders go too deep"); }
+        if (i == 104) { return @tr("there are too many files for one transfer"); }
+        if (i == 105) { return @tr("another file's name differs only in capital letters"); }
+        if (i == 106) { return @tr("the source changed while it was being copied; try again"); }
+        if (i == 107) { return @tr("this place can't continue the file; add it again"); }
+        if (i == 108) { return @tr("the original was kept: {}", ""); }
+        if (i == 109) { return @tr("it was copied, but the original could not be removed: {}", ""); }
+        if (i == 110) { return @tr("only the size could be compared"); }
+        if (i == 111) { return @tr("it was not checked"); }
+        if (i == 112) { return @tr("a file cannot be copied onto itself"); }
+        if (i == 113) { return @tr("kept transfers that could not be read and are not shown: {}", ""); }
+        if (i == 114) { return @tr("transfers from before can't be shown, and new ones won't be there after a restart: {}", ""); }
+        if (i == 115) { return @tr("left out: it is a link"); }
+        if (i == 116) { return @tr("the token file couldn't be made private"); }
+        if (i == 117) { return @tr("Shellglow is already open with another data folder. Close it first."); }
+        if (i == 118) { return @tr("Shellglow is already open in another sign-in session of this account. Close it there first."); }
+        if (i == 119) { return @tr("Shellglow is already open as administrator. Use that window, or close it first."); }
+        if (i == 120) { return @tr("Shellglow is already open in another version, which doesn't know this request. Close it first."); }
+        if (i == 121) { return @tr("Shellglow is already open but doesn't answer. Wait a moment and try again."); }
+        if (i == 122) { return @tr("{} didn't accept the sign-in for {}.", "", ""); }
+        if (i == 123) { return @tr("Your SSH key didn't work."); }
+        if (i == 124) { return @tr("The keys in your SSH agent didn't work."); }
+        if (i == 125) { return @tr("Your SSH key and the keys in your SSH agent didn't work."); }
+        if (i == 126) { return @tr("Your SSH key didn't work, and the server doesn't allow passwords."); }
+        if (i == 127) { return @tr("The keys in your SSH agent didn't work, and the server doesn't allow passwords."); }
+        if (i == 128) { return @tr("Your SSH key and the keys in your SSH agent didn't work, and the server doesn't allow passwords."); }
+        if (i == 129) { return @tr("Your SSH key wasn't unlocked, so it wasn't tried."); }
+        if (i == 130) { return @tr("The server doesn't allow passwords."); }
+        if (i == 131) { return @tr("There was no SSH key to try, and the server doesn't allow passwords."); }
+        if (i == 132) { return @tr("It offers no way to sign in that Shellglow could use."); }
+        if (i == 133) { return @tr("The password didn't work."); }
+        if (i == 134) { return @tr("The answers to the server's questions didn't work."); }
+        if (i == 135) { return @tr("The server accepted part of the sign-in, but asks for more."); }
+        if (i == 136) { return @tr("Check the username, or add your key to the server."); }
+        if (i == 137) { return @tr("Check the username and password."); }
+        if (i == 138) { return @tr("Check the username and your answers."); }
+        if (i == 139) { return @tr("Connect again and enter its passphrase."); }
+        if (i == 140) { return @tr("Choose a key for this host."); }
+        if (i == 141) { return @tr("no access to {}", ""); }
+        if (i == 142) { return @tr("another program is using the file"); }
+        if (i == 143) { return @tr("the file or folder isn't there"); }
+        if (i == 144) { return @tr("access was denied"); }
+        if (i == 145) { return @tr("there isn't enough room on the disk"); }
+        if (i == 146) { return @tr("the disk is read-only"); }
+        if (i == 147) { return @tr("the connection was lost"); }
+        if (i == 148) { return @tr("the server took too long to answer"); }
+        if (i == 149) { return @tr("the network can't be reached"); }
+        if (i == 150) { return @tr("{} (and {} more)", "", ""); }
+        if (i == 151) { return @tr("{} may not be from this transfer, so it was left there", ""); }
+        if (i == 152) { return @tr("another transfer is writing to this file"); }
+        if (i == 153) { return @tr("left out: it has the name of an unfinished transfer"); }
+        if (i == 154) { return @tr("the replaced file could not be removed and is now called {}", ""); }
+        if (i == 155) { return @tr("the file there changed while it was being replaced, so it was left as it is"); }
+        if (i == 156) { return @tr("there's a file with this folder's name there. Rename or move it, then try again."); }
+        if (i == 157) { return @tr("there's a folder with this name there. Rename or move it, then try again."); }
+        if (i == 158) { return @tr("the folder could not be made, and the file that was there is now called {}", ""); }
+        if (i == 159) { return @tr("there is not enough room: {} needed, {} free", "", ""); }
+        if (i == 160) { return @tr("the copy did not pass its check and was not put in place: {}", ""); }
+        if (i == 161) { return @tr("it was copied, but did not pass its check: {}. The file that was there before is already replaced.", ""); }
+        if (i == 162) { return @tr("it was copied, but did not pass its check: {}", ""); }
+        if (i == 163) { return @tr("the copy has a different size than the original; the original was kept"); }
+        if (i == 164) { return @tr("the copy may have changed since it was made; the original was kept"); }
+        if (i == 165) { return @tr("the original changed after it was copied, so it was kept"); }
+        if (i == 166) { return @tr("what it holds is not what was sent"); }
+        if (i == 167) { return @tr("the file changed since it was compared, so nothing was replaced"); }
+        if (i == 168) { return @tr("there are too many copies with this name"); }
+        if (i == 169) { return @tr("there is no such file or folder"); }
+        if (i == 170) { return @tr("the server doesn't let you do that"); }
+        if (i == 171) { return @tr("the server can't do that"); }
+        if (i == 172) { return @tr("the server couldn't do that, and didn't say why"); }
+        if (i == 173) { return @tr("the server said: {}", ""); }
+        if (i == 174) { return @tr("the unfinished file is not as long as it should be"); }
+        if (i == 175) { return @tr("the folder is too large to list"); }
+        if (i == 176) { return @tr("it isn't certain where that path leads"); }
+        if (i == 177) { return @tr("the file there was made by someone else meanwhile, so it was left as it is"); }
+        if (i == 178) { return @tr("that date is out of range"); }
+        if (i == 179) { return @tr("the server sent data before TLS started"); }
+        if (i == 180) { return @tr("the server does not encrypt files"); }
+        if (i == 181) { return @tr("that server does not speak FTP"); }
+        if (i == 182) { return @tr("the server's answer is too long"); }
+        if (i == 183) { return @tr("the server sent a line that is too long"); }
+        if (i == 184) { return @tr("the name has a character that is not allowed"); }
+        if (i == 185) { return @tr("a name has a character that is not allowed"); }
+        if (i == 186) { return @tr("the folder's listing was cut short"); }
+        if (i == 187) { return @tr("the server's answer could not be read"); }
+        if (i == 188) { return @tr("the server sent a broken size"); }
+        if (i == 189) { return @tr("the server's name is not valid"); }
+        if (i == 190) { return @tr("text transfers cannot be continued from the middle"); }
+        if (i == 191) { return @tr("the connection was lost during the download"); }
+        if (i == 192) { return @tr("the connection was lost during the upload"); }
+        if (i == 193) { return @tr("the server has a different part of the file"); }
+        if (i == 194) { return @tr("the file could not be replaced ({}), and the old one is now called {} ({})", "", "", ""); }
+        if (i == 195) { return @tr("the server is not the one it was before the connection was lost"); }
+        if (i == 196) { return @tr("the connection was lost while the file was being written"); }
+        if (i == 197) { return @tr("the server sent a broken answer"); }
+        if (i == 198) { return @tr("the server sent too many trailers"); }
+        if (i == 199) { return @tr("the server closed the connection too early"); }
+        if (i == 200) { return @tr("the server's answer is too large"); }
+        if (i == 201) { return @tr("that server does not speak HTTP"); }
+        if (i == 202) { return @tr("the server's headers are too large"); }
+        if (i == 203) { return @tr("the server never gave its answer"); }
+        if (i == 204) { return @tr("the list of drives cannot be changed"); }
+        if (i == 205) { return @tr("a whole drive cannot be changed"); }
+        if (i == 206) { return @tr("the file has changed meanwhile"); }
+        if (i == 207) { return @tr("the file ends before the place to continue from"); }
+        if (i == 208) { return @tr("Windows has no Unix permissions"); }
+        if (i == 209) { return @tr("Windows doesn't allow the name {}", ""); }
+        if (i == 210) { return @tr("a path can't have .. in it"); }
+        if (i == 211) { return @tr("the path must start with /"); }
+        if (i == 212) { return @tr("the path must start with a drive, like C:/"); }
+        if (i == 213) { return @tr("{} is a link that leads nowhere", ""); }
+        if (i == 214) { return @tr("{} already exists", ""); }
+        if (i == 215) { return @tr("{} is a folder", ""); }
+        if (i == 216) { return @tr("{} is not a plain file", ""); }
+        if (i == 217) { return @tr("{} changed meanwhile", ""); }
+        if (i == 218) { return @tr("what was written for {} is gone, so nothing was put in its place", ""); }
+        if (i == 219) { return @tr("this place can't say where a path leads"); }
+        if (i == 220) { return @tr("the root folder cannot be removed"); }
+        if (i == 221) { return @tr("the server sent a name that is not allowed"); }
+        if (i == 222) { return @tr("the server sent an answer that could not be read"); }
+        if (i == 223) { return @tr("choose a bucket first: files can't be outside one"); }
+        if (i == 224) { return @tr("this computer's clock is wrong"); }
+        if (i == 225) { return @tr("this computer's clock differs from the server's"); }
+        if (i == 226) { return @tr("the server's listing stops half-way"); }
+        if (i == 227) { return @tr("there are too many files to list"); }
+        if (i == 228) { return @tr("this server cannot read from the middle of a file"); }
+        if (i == 229) { return @tr("a file here cannot be continued from the middle"); }
+        if (i == 230) { return @tr("the server did not start the upload"); }
+        if (i == 231) { return @tr("this server can't copy a file this large without risk of mixing versions"); }
+        if (i == 232) { return @tr("a folder cannot be moved into itself"); }
+        if (i == 233) { return @tr("the list of buckets cannot be removed"); }
+        if (i == 234) { return @tr("the folder needs a name"); }
+        if (i == 235) { return @tr("object storage has no file permissions"); }
+        if (i == 236) { return @tr("object storage sets its own dates"); }
+        if (i == 237) { return @tr("your organisation's policy does not allow uploads"); }
+        if (i == 238) { return @tr("your organisation's policy does not allow downloads"); }
+        if (i == 239) { return @tr("your organisation's policy does not allow transfers from one server to another"); }
+        if (i == 240) { return @tr("your organisation's policy does not allow copies on this computer"); }
+        if (i == 241) { return @tr("your organisation's policy does not allow changes to files on servers"); }
+        if (i == 242) { return @tr("your organisation's policy does not allow removing files from servers"); }
+        if (i == 243) { return @tr("your organisation's policy does not allow changing permissions"); }
+        if (i == 244) { return @tr("your organisation's policy does not allow keeping transfers across restarts"); }
+        if (i == 245) { return @tr("your organisation's policy does not allow scheduled transfers"); }
+        if (i == 246) { return @tr("your organisation's policy does not allow dragging files from or to other programs"); }
+        if (i == 247) { return @tr("the server answered {}", ""); }
+        if (i == 248) { return @tr("the server's answer could not be used: {}", ""); }
         return "";
     }
 }

@@ -1161,7 +1161,7 @@ async fn the_time_for_tries_runs_from_the_first_one_and_a_pause_can_use_it_up() 
     f.queue.resume(id).unwrap();
     let s = over(&f.queue, id).await;
     assert_eq!((s.state, s.attempts), (JobState::Failed, 1), "the time is over");
-    assert!(s.error.unwrap().contains("the connection was lost"), "what went wrong is still said");
+    assert!(s.error.unwrap().contains("he connection was lost"), "what went wrong is still said");
 }
 
 #[tokio::test(start_paused = true)]

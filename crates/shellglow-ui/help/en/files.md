@@ -49,11 +49,13 @@ Transfers appear in a list below the two sides, each with a progress bar. Severa
 - **Try again** restarts one that failed.
 - **Stop or clear** stops a transfer, or clears a finished one from the list.
 
-Transfers that aren't finished stay in the list when you close Shellglow. The next time you open it they are paused: click **Go on** to continue. Before adding to a half-copied file, Shellglow checks that the file and the server are still the same. If they aren't, it asks: **Replace** copies the file again from the start, **Skip** leaves it out.
+Transfers that aren't finished stay in the list when you close Shellglow. The next time you open it they are paused: click **Go on** to continue. Before adding to a half-copied file, Shellglow checks that the file and the server are still the same. If they aren't, it asks: **Start over** copies the file again from the start, **Skip** leaves it out.
 
 If changes to the list can't be saved, for example because the disk is full, a warning stays on screen until they are. Transfers go on meanwhile. If you close Shellglow before then, the list may be out of date the next time it starts.
 
-When a file of the same name is already there, Shellglow asks: **Replace**, **Skip** or **Replace all**.
+When a file of the same name is already there, Shellglow asks: **Replace**, **Keep both** (the new one becomes `name (1)`) or **Skip**. When several files are copied, **Replace all** and **Skip all** answer for the rest too.
+
+It also asks when a folder has the name of a file that is there, or the other way round. A folder that is there is never replaced by a file: choose **Keep both** or **Skip**.
 
 Dragging files out of Shellglow onto your desktop isn't possible yet: use **Copy** to this computer instead.
 

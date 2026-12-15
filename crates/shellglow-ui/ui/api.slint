@@ -27,7 +27,9 @@ export struct MarkRow { line: int, start: int, len: int, gone: bool }
 export struct MeterRow { text: string, level: int, value: float, system: string }
 export struct FileRow { name: string, kind: int, size: string, date: string, mode: string, chosen: bool, hidden: bool }
 export struct SideData { host: string, path: string, files: [FileRow], busy: bool, problem: string, chosen: int, filter: string, hidden: bool, sort: int, down: bool, place: int, cursor: int }
-export struct JobRow { id: int, title: string, detail: string, part: float, state: int }
+// asks: 0 nothing, 1 a file is in the way, 2 a file is in a folder's way, 3 a folder is in a file's way, 4 a
+// half-copied file has to start over
+export struct JobRow { id: int, title: string, detail: string, part: float, state: int, asks: int, many: bool }
 export struct ForwardRow { id: string, title: string, detail: string, kind: int, running: bool, note: string }
 export struct SnippetRow { id: string, title: string, detail: string, package: string }
 export struct KeyRow { id: string, title: string, detail: string, public: string }
@@ -1394,6 +1396,14 @@ export global Words {
         if (id == "tab-menu") { return @tr("Tab menu"); }
         if (id == "space-name") { return @tr("Workspace name"); }
         if (id == "lock") { return @tr("Lock"); }
+        if (id == "clash-file") { return @tr("{} already has a file called {}", a, b); }
+        if (id == "clash-for-folder") { return @tr("{} already has a file called {}. This one is a folder.", a, b); }
+        if (id == "clash-for-file") { return @tr("{} already has a folder called {}. This one is a file.", a, b); }
+        if (id == "half-changed") { return @tr("{} changed since this copy began, so it has to start over", a); }
+        if (id == "half-differs") { return @tr("The part of {} copied so far doesn't match, so it has to start over", a); }
+        if (id == "half-not-here") { return @tr("{} can't be continued there, so it has to start over", a); }
+        if (id == "left-out") { return @tr("Skipped"); }
+        if (id == "trying-again") { return @tr("{}. Trying again soon.", a); }
         if (id == "nothing-chosen") { return @tr("Choose something first"); }
         if (id == "run-choose") { return @tr("Choose the hosts to run on first"); }
         if (id == "run-busy") { return @tr("A run is still going. Stop it or wait for it to end."); }

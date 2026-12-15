@@ -266,7 +266,7 @@ impl EditSession {
 
     fn failed(&mut self, save: Stamp, e: &Error) -> EditEvent {
         self.reported = Some(save);
-        EditEvent::Failed(e.to_string())
+        EditEvent::Failed(crate::words::plain(e))
     }
 
     /// Sends the local file to the server, whatever is there now.

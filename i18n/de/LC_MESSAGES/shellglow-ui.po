@@ -7137,16 +7137,6 @@ msgctxt "PlainWords"
 msgid "its start time passed while Shellglow was closed"
 msgstr "die Startzeit verging, während Shellglow geschlossen war"
 
-#: ui/plain-words.slint:107
-msgctxt "PlainWords"
-msgid "{} can't be shown to be from this transfer, so it was left there"
-msgstr "{} stammt nicht nachweisbar von dieser Übertragung und wurde deshalb dort gelassen"
-
-#: ui/plain-words.slint:108
-msgctxt "PlainWords"
-msgid "another transfer is writing to {}"
-msgstr "eine andere Übertragung schreibt gerade in {}"
-
 #: ui/plain-words.slint:109
 msgctxt "PlainWords"
 msgid "that name isn't allowed"
@@ -7162,11 +7152,6 @@ msgctxt "PlainWords"
 msgid "{} is not an allowed name"
 msgstr "{} ist kein erlaubter Name"
 
-#: ui/plain-words.slint:112
-msgctxt "PlainWords"
-msgid "left out: the name is the one an unfinished file has"
-msgstr "ausgelassen: der Name ist der einer unfertigen Datei"
-
 #: ui/plain-words.slint:113
 msgctxt "PlainWords"
 msgid "the folders go too deep"
@@ -7176,11 +7161,6 @@ msgstr "die Ordner sind zu tief verschachtelt"
 msgctxt "PlainWords"
 msgid "there are too many files for one transfer"
 msgstr "es sind zu viele Dateien für eine Übertragung"
-
-#: ui/plain-words.slint:115
-msgctxt "PlainWords"
-msgid "{} is a file, not a folder"
-msgstr "{} ist eine Datei, kein Ordner"
 
 #: ui/plain-words.slint:116
 msgctxt "PlainWords"
@@ -7192,50 +7172,10 @@ msgctxt "PlainWords"
 msgid "the source changed while it was being copied; try again"
 msgstr "die Quelle wurde während des Kopierens geändert; versuchen Sie es noch einmal"
 
-#: ui/plain-words.slint:118
-msgctxt "PlainWords"
-msgid "there is not enough room: {} bytes are needed, {} are free"
-msgstr "es ist nicht genug Platz: {} Bytes werden gebraucht, {} sind frei"
-
 #: ui/plain-words.slint:119
 msgctxt "PlainWords"
 msgid "this place can't continue the file; add it again"
 msgstr "dieser Ort kann die Datei nicht fortsetzen; fügen Sie sie noch einmal hinzu"
-
-#: ui/plain-words.slint:120
-msgctxt "PlainWords"
-msgid "the copy for {} did not pass its check and was not put in place: {}"
-msgstr "die Kopie für {} hat die Prüfung nicht bestanden und wurde nicht übernommen: {}"
-
-#: ui/plain-words.slint:121
-msgctxt "PlainWords"
-msgid "{} changed while it was being replaced; nothing there was touched"
-msgstr "{} wurde geändert, während es ersetzt werden sollte; dort wurde nichts angefasst"
-
-#: ui/plain-words.slint:122
-msgctxt "PlainWords"
-msgid "{} was copied, but checking it did not succeed: {}. The file that was there before is already replaced."
-msgstr "{} wurde kopiert, aber die Prüfung ist nicht gelungen: {}. Die vorherige Datei ist schon ersetzt."
-
-#: ui/plain-words.slint:123
-msgctxt "PlainWords"
-msgid "{} was copied, but checking it did not succeed: {}"
-msgstr "{} wurde kopiert, aber die Prüfung ist nicht gelungen: {}"
-
-#: ui/plain-words.slint:124
-msgctxt "PlainWords"
-msgid "{} has a different size than what was copied; the original was kept"
-msgstr "{} hat eine andere Größe als das Kopierte; das Original wurde behalten"
-
-#: ui/plain-words.slint:125
-msgctxt "PlainWords"
-msgid "{} can't be shown to still be the copy that was made; the original was kept"
-msgstr "{} ist nicht nachweisbar noch die erstellte Kopie; das Original wurde behalten"
-
-#: ui/plain-words.slint:126
-msgctxt "PlainWords"
-msgid "{} changed after it was copied, so it was kept"
-msgstr "{} wurde nach dem Kopieren geändert und deshalb behalten"
 
 #: ui/plain-words.slint:127
 msgctxt "PlainWords"
@@ -7247,11 +7187,6 @@ msgctxt "PlainWords"
 msgid "it was copied, but the original could not be removed: {}"
 msgstr "es wurde kopiert, aber das Original konnte nicht entfernt werden: {}"
 
-#: ui/plain-words.slint:129
-msgctxt "PlainWords"
-msgid "expected {}, found {}"
-msgstr "erwartet: {}, gefunden: {}"
-
 #: ui/plain-words.slint:130
 msgctxt "PlainWords"
 msgid "only the size could be compared"
@@ -7262,25 +7197,10 @@ msgctxt "PlainWords"
 msgid "it was not checked"
 msgstr "es wurde nicht geprüft"
 
-#: ui/plain-words.slint:132
-msgctxt "PlainWords"
-msgid "{} is a folder, not a file"
-msgstr "{} ist ein Ordner, keine Datei"
-
-#: ui/plain-words.slint:133
-msgctxt "PlainWords"
-msgid "{} changed since it was looked at; nothing there was touched"
-msgstr "{} wurde seit der Anzeige geändert; dort wurde nichts angefasst"
-
 #: ui/plain-words.slint:134
 msgctxt "PlainWords"
 msgid "a file cannot be copied onto itself"
 msgstr "eine Datei kann nicht auf sich selbst kopiert werden"
-
-#: ui/plain-words.slint:135
-msgctxt "PlainWords"
-msgid "there are too many copies of {}"
-msgstr "es gibt zu viele Kopien von {}"
 
 #: ui/plain-words.slint:136
 msgctxt "PlainWords"
@@ -8642,3 +8562,479 @@ msgstr "Trennlinie zwischen Bereichen nebeneinander"
 msgctxt "TerminalPage"
 msgid "Divider between panes one above the other"
 msgstr "Trennlinie zwischen Bereichen übereinander"
+
+msgctxt "Words"
+msgid "{} already has a file called {}"
+msgstr "{} enthält schon eine Datei namens {}"
+
+msgctxt "Words"
+msgid "{} already has a file called {}. This one is a folder."
+msgstr "{} enthält schon eine Datei namens {}. Dies hier ist ein Ordner."
+
+msgctxt "Words"
+msgid "{} already has a folder called {}. This one is a file."
+msgstr "{} enthält schon einen Ordner namens {}. Dies hier ist eine Datei."
+
+msgctxt "Words"
+msgid "{} changed since this copy began, so it has to start over"
+msgstr "{} hat sich seit Beginn der Kopie geändert und muss von vorn kopiert werden"
+
+msgctxt "Words"
+msgid "The part of {} copied so far doesn't match, so it has to start over"
+msgstr "Der bisher kopierte Teil von {} stimmt nicht überein und muss von vorn kopiert werden"
+
+msgctxt "Words"
+msgid "{} can't be continued there, so it has to start over"
+msgstr "{} kann dort nicht fortgesetzt werden und muss von vorn kopiert werden"
+
+msgctxt "Words"
+msgid "Skipped"
+msgstr "Übersprungen"
+
+msgctxt "Words"
+msgid "{}. Trying again soon."
+msgstr "{}. Neuer Versuch in Kürze."
+
+msgctxt "JobList"
+msgid "Start over"
+msgstr "Von vorn beginnen"
+
+msgctxt "JobList"
+msgid "Keep both"
+msgstr "Beide behalten"
+
+msgctxt "JobList"
+msgid "Skip all"
+msgstr "Alle überspringen"
+
+msgctxt "PlainWords"
+msgid "no access to {}"
+msgstr "kein Zugriff auf {}"
+
+msgctxt "PlainWords"
+msgid "another program is using the file"
+msgstr "ein anderes Programm verwendet die Datei"
+
+msgctxt "PlainWords"
+msgid "the file or folder isn't there"
+msgstr "die Datei oder der Ordner ist nicht da"
+
+msgctxt "PlainWords"
+msgid "access was denied"
+msgstr "der Zugriff wurde verweigert"
+
+msgctxt "PlainWords"
+msgid "there isn't enough room on the disk"
+msgstr "auf dem Datenträger ist nicht genug Platz"
+
+msgctxt "PlainWords"
+msgid "the disk is read-only"
+msgstr "der Datenträger ist schreibgeschützt"
+
+msgctxt "PlainWords"
+msgid "the connection was lost"
+msgstr "die Verbindung ist abgebrochen"
+
+msgctxt "PlainWords"
+msgid "the server took too long to answer"
+msgstr "der Server hat zu lange nicht geantwortet"
+
+msgctxt "PlainWords"
+msgid "the network can't be reached"
+msgstr "das Netzwerk ist nicht erreichbar"
+
+msgctxt "PlainWords"
+msgid "{} (and {} more)"
+msgstr "{} (und {} weitere)"
+
+msgctxt "PlainWords"
+msgid "{} may not be from this transfer, so it was left there"
+msgstr "{} stammt vielleicht nicht von dieser Übertragung und wurde dort gelassen"
+
+msgctxt "PlainWords"
+msgid "another transfer is writing to this file"
+msgstr "eine andere Übertragung schreibt gerade in diese Datei"
+
+msgctxt "PlainWords"
+msgid "left out: it has the name of an unfinished transfer"
+msgstr "ausgelassen: Der Name ist der einer unfertigen Übertragung"
+
+msgctxt "PlainWords"
+msgid "the replaced file could not be removed and is now called {}"
+msgstr "die ersetzte Datei konnte nicht entfernt werden und heißt jetzt {}"
+
+msgctxt "PlainWords"
+msgid "the file there changed while it was being replaced, so it was left as it is"
+msgstr "die Datei dort hat sich beim Ersetzen geändert und wurde so gelassen, wie sie ist"
+
+msgctxt "PlainWords"
+msgid "there's a file with this folder's name there. Rename or move it, then try again."
+msgstr "Dort gibt es eine Datei mit dem Namen dieses Ordners. Benennen Sie sie um oder verschieben Sie sie und versuchen Sie es erneut."
+
+msgctxt "PlainWords"
+msgid "there's a folder with this name there. Rename or move it, then try again."
+msgstr "Dort gibt es einen Ordner mit diesem Namen. Benennen Sie ihn um oder verschieben Sie ihn und versuchen Sie es erneut."
+
+msgctxt "PlainWords"
+msgid "the folder could not be made, and the file that was there is now called {}"
+msgstr "der Ordner konnte nicht angelegt werden, und die Datei, die dort war, heißt jetzt {}"
+
+msgctxt "PlainWords"
+msgid "there is not enough room: {} needed, {} free"
+msgstr "es ist nicht genug Platz: {} nötig, {} frei"
+
+msgctxt "PlainWords"
+msgid "the copy did not pass its check and was not put in place: {}"
+msgstr "die Kopie hat die Prüfung nicht bestanden und wurde nicht eingesetzt: {}"
+
+msgctxt "PlainWords"
+msgid "it was copied, but did not pass its check: {}. The file that was there before is already replaced."
+msgstr "sie wurde kopiert, hat aber die Prüfung nicht bestanden: {}. Die vorherige Datei ist bereits ersetzt."
+
+msgctxt "PlainWords"
+msgid "it was copied, but did not pass its check: {}"
+msgstr "sie wurde kopiert, hat aber die Prüfung nicht bestanden: {}"
+
+msgctxt "PlainWords"
+msgid "the copy has a different size than the original; the original was kept"
+msgstr "die Kopie ist anders groß als das Original; das Original wurde behalten"
+
+msgctxt "PlainWords"
+msgid "the copy may have changed since it was made; the original was kept"
+msgstr "die Kopie wurde seither vielleicht geändert; das Original wurde behalten"
+
+msgctxt "PlainWords"
+msgid "the original changed after it was copied, so it was kept"
+msgstr "das Original hat sich nach dem Kopieren geändert und wurde behalten"
+
+msgctxt "PlainWords"
+msgid "what it holds is not what was sent"
+msgstr "der Inhalt ist nicht der gesendete"
+
+msgctxt "PlainWords"
+msgid "the file changed since it was compared, so nothing was replaced"
+msgstr "die Datei hat sich seit dem Vergleich geändert, daher wurde nichts ersetzt"
+
+msgctxt "PlainWords"
+msgid "there are too many copies with this name"
+msgstr "es gibt zu viele Kopien mit diesem Namen"
+
+msgctxt "PlainWords"
+msgid "there is no such file or folder"
+msgstr "diese Datei oder diesen Ordner gibt es nicht"
+
+msgctxt "PlainWords"
+msgid "the server doesn't let you do that"
+msgstr "der Server erlaubt Ihnen das nicht"
+
+msgctxt "PlainWords"
+msgid "the server can't do that"
+msgstr "der Server kann das nicht"
+
+msgctxt "PlainWords"
+msgid "the server couldn't do that, and didn't say why"
+msgstr "der Server konnte das nicht tun und hat keinen Grund genannt"
+
+msgctxt "PlainWords"
+msgid "the server said: {}"
+msgstr "der Server meldet: {}"
+
+msgctxt "PlainWords"
+msgid "the unfinished file is not as long as it should be"
+msgstr "die unfertige Datei ist nicht so lang, wie sie sein sollte"
+
+msgctxt "PlainWords"
+msgid "the folder is too large to list"
+msgstr "der Ordner ist zu groß zum Auflisten"
+
+msgctxt "PlainWords"
+msgid "it isn't certain where that path leads"
+msgstr "es ist nicht sicher, wohin dieser Pfad führt"
+
+msgctxt "PlainWords"
+msgid "the file there was made by someone else meanwhile, so it was left as it is"
+msgstr "die Datei dort wurde inzwischen von jemand anderem angelegt und so gelassen, wie sie ist"
+
+msgctxt "PlainWords"
+msgid "that date is out of range"
+msgstr "dieses Datum liegt außerhalb des möglichen Bereichs"
+
+msgctxt "PlainWords"
+msgid "the server sent data before TLS started"
+msgstr "der Server hat vor dem Start von TLS Daten gesendet"
+
+msgctxt "PlainWords"
+msgid "the server does not encrypt files"
+msgstr "der Server verschlüsselt Dateien nicht"
+
+msgctxt "PlainWords"
+msgid "that server does not speak FTP"
+msgstr "dieser Server spricht kein FTP"
+
+msgctxt "PlainWords"
+msgid "the server's answer is too long"
+msgstr "die Antwort des Servers ist zu lang"
+
+msgctxt "PlainWords"
+msgid "the server sent a line that is too long"
+msgstr "der Server hat eine zu lange Zeile gesendet"
+
+msgctxt "PlainWords"
+msgid "the name has a character that is not allowed"
+msgstr "der Name enthält ein nicht erlaubtes Zeichen"
+
+msgctxt "PlainWords"
+msgid "a name has a character that is not allowed"
+msgstr "ein Name enthält ein nicht erlaubtes Zeichen"
+
+msgctxt "PlainWords"
+msgid "the folder's listing was cut short"
+msgstr "die Auflistung des Ordners wurde abgebrochen"
+
+msgctxt "PlainWords"
+msgid "the server's answer could not be read"
+msgstr "die Antwort des Servers war nicht lesbar"
+
+msgctxt "PlainWords"
+msgid "the server sent a broken size"
+msgstr "der Server hat eine ungültige Größe gesendet"
+
+msgctxt "PlainWords"
+msgid "the server's name is not valid"
+msgstr "der Name des Servers ist ungültig"
+
+msgctxt "PlainWords"
+msgid "text transfers cannot be continued from the middle"
+msgstr "Textübertragungen können nicht mittendrin fortgesetzt werden"
+
+msgctxt "PlainWords"
+msgid "the connection was lost during the download"
+msgstr "die Verbindung ist beim Herunterladen abgebrochen"
+
+msgctxt "PlainWords"
+msgid "the connection was lost during the upload"
+msgstr "die Verbindung ist beim Hochladen abgebrochen"
+
+msgctxt "PlainWords"
+msgid "the server has a different part of the file"
+msgstr "der Server hat einen anderen Teil der Datei"
+
+msgctxt "PlainWords"
+msgid "the file could not be replaced ({}), and the old one is now called {} ({})"
+msgstr "die Datei konnte nicht ersetzt werden ({}), und die alte heißt jetzt {} ({})"
+
+msgctxt "PlainWords"
+msgid "the server is not the one it was before the connection was lost"
+msgstr "der Server ist nicht mehr derselbe wie vor dem Abbruch der Verbindung"
+
+msgctxt "PlainWords"
+msgid "the connection was lost while the file was being written"
+msgstr "die Verbindung ist beim Schreiben der Datei abgebrochen"
+
+msgctxt "PlainWords"
+msgid "the server sent a broken answer"
+msgstr "der Server hat eine fehlerhafte Antwort gesendet"
+
+msgctxt "PlainWords"
+msgid "the server sent too many trailers"
+msgstr "der Server hat zu viele Angaben am Ende seiner Antwort gesendet"
+
+msgctxt "PlainWords"
+msgid "the server closed the connection too early"
+msgstr "der Server hat die Verbindung zu früh geschlossen"
+
+msgctxt "PlainWords"
+msgid "the server's answer is too large"
+msgstr "die Antwort des Servers ist zu groß"
+
+msgctxt "PlainWords"
+msgid "that server does not speak HTTP"
+msgstr "dieser Server spricht kein HTTP"
+
+msgctxt "PlainWords"
+msgid "the server's headers are too large"
+msgstr "die Kopfzeilen des Servers sind zu groß"
+
+msgctxt "PlainWords"
+msgid "the server never gave its answer"
+msgstr "der Server hat nie geantwortet"
+
+msgctxt "PlainWords"
+msgid "the list of drives cannot be changed"
+msgstr "die Liste der Laufwerke kann nicht geändert werden"
+
+msgctxt "PlainWords"
+msgid "a whole drive cannot be changed"
+msgstr "ein ganzes Laufwerk kann nicht geändert werden"
+
+msgctxt "PlainWords"
+msgid "the file has changed meanwhile"
+msgstr "die Datei hat sich inzwischen geändert"
+
+msgctxt "PlainWords"
+msgid "the file ends before the place to continue from"
+msgstr "die Datei endet vor der Stelle, an der es weitergehen soll"
+
+msgctxt "PlainWords"
+msgid "Windows has no Unix permissions"
+msgstr "Windows hat keine Unix-Berechtigungen"
+
+msgctxt "PlainWords"
+msgid "Windows doesn't allow the name {}"
+msgstr "Windows erlaubt den Namen {} nicht"
+
+msgctxt "PlainWords"
+msgid "a path can't have .. in it"
+msgstr "ein Pfad darf kein .. enthalten"
+
+msgctxt "PlainWords"
+msgid "the path must start with /"
+msgstr "der Pfad muss mit / beginnen"
+
+msgctxt "PlainWords"
+msgid "the path must start with a drive, like C:/"
+msgstr "der Pfad muss mit einem Laufwerk beginnen, etwa C:/"
+
+msgctxt "PlainWords"
+msgid "{} is a link that leads nowhere"
+msgstr "{} ist ein Link, der nirgendwohin führt"
+
+msgctxt "PlainWords"
+msgid "{} already exists"
+msgstr "{} ist schon vorhanden"
+
+msgctxt "PlainWords"
+msgid "{} is a folder"
+msgstr "{} ist ein Ordner"
+
+msgctxt "PlainWords"
+msgid "{} is not a plain file"
+msgstr "{} ist keine gewöhnliche Datei"
+
+msgctxt "PlainWords"
+msgid "{} changed meanwhile"
+msgstr "{} hat sich inzwischen geändert"
+
+msgctxt "PlainWords"
+msgid "what was written for {} is gone, so nothing was put in its place"
+msgstr "was für {} geschrieben wurde, ist weg, daher wurde nichts eingesetzt"
+
+msgctxt "PlainWords"
+msgid "this place can't say where a path leads"
+msgstr "dieser Ort kann nicht sagen, wohin ein Pfad führt"
+
+msgctxt "PlainWords"
+msgid "the root folder cannot be removed"
+msgstr "der Stammordner kann nicht gelöscht werden"
+
+msgctxt "PlainWords"
+msgid "the server sent a name that is not allowed"
+msgstr "der Server hat einen nicht erlaubten Namen gesendet"
+
+msgctxt "PlainWords"
+msgid "the server sent an answer that could not be read"
+msgstr "der Server hat eine unlesbare Antwort gesendet"
+
+msgctxt "PlainWords"
+msgid "choose a bucket first: files can't be outside one"
+msgstr "wählen Sie zuerst einen Bucket: Dateien können nicht außerhalb liegen"
+
+msgctxt "PlainWords"
+msgid "this computer's clock is wrong"
+msgstr "die Uhr dieses Computers geht falsch"
+
+msgctxt "PlainWords"
+msgid "this computer's clock differs from the server's"
+msgstr "die Uhr dieses Computers weicht von der des Servers ab"
+
+msgctxt "PlainWords"
+msgid "the server's listing stops half-way"
+msgstr "die Auflistung des Servers bricht mittendrin ab"
+
+msgctxt "PlainWords"
+msgid "there are too many files to list"
+msgstr "es sind zu viele Dateien zum Auflisten"
+
+msgctxt "PlainWords"
+msgid "this server cannot read from the middle of a file"
+msgstr "dieser Server kann nicht mitten aus einer Datei lesen"
+
+msgctxt "PlainWords"
+msgid "a file here cannot be continued from the middle"
+msgstr "eine Datei kann hier nicht mittendrin fortgesetzt werden"
+
+msgctxt "PlainWords"
+msgid "the server did not start the upload"
+msgstr "der Server hat das Hochladen nicht begonnen"
+
+msgctxt "PlainWords"
+msgid "this server can't copy a file this large without risk of mixing versions"
+msgstr "dieser Server kann eine so große Datei nicht kopieren, ohne dass Versionen vermischt werden könnten"
+
+msgctxt "PlainWords"
+msgid "a folder cannot be moved into itself"
+msgstr "ein Ordner kann nicht in sich selbst verschoben werden"
+
+msgctxt "PlainWords"
+msgid "the list of buckets cannot be removed"
+msgstr "die Liste der Buckets kann nicht gelöscht werden"
+
+msgctxt "PlainWords"
+msgid "the folder needs a name"
+msgstr "der Ordner braucht einen Namen"
+
+msgctxt "PlainWords"
+msgid "object storage has no file permissions"
+msgstr "Objektspeicher kennt keine Dateiberechtigungen"
+
+msgctxt "PlainWords"
+msgid "object storage sets its own dates"
+msgstr "Objektspeicher setzt seine Datumsangaben selbst"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow uploads"
+msgstr "die Richtlinie Ihrer Organisation erlaubt das Hochladen nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow downloads"
+msgstr "die Richtlinie Ihrer Organisation erlaubt das Herunterladen nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow transfers from one server to another"
+msgstr "die Richtlinie Ihrer Organisation erlaubt Übertragungen von einem Server zum anderen nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow copies on this computer"
+msgstr "die Richtlinie Ihrer Organisation erlaubt Kopien auf diesem Computer nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow changes to files on servers"
+msgstr "die Richtlinie Ihrer Organisation erlaubt Änderungen an Dateien auf Servern nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow removing files from servers"
+msgstr "die Richtlinie Ihrer Organisation erlaubt das Löschen von Dateien auf Servern nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow changing permissions"
+msgstr "die Richtlinie Ihrer Organisation erlaubt das Ändern von Berechtigungen nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow keeping transfers across restarts"
+msgstr "die Richtlinie Ihrer Organisation erlaubt das Behalten von Übertragungen über Neustarts hinweg nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow scheduled transfers"
+msgstr "die Richtlinie Ihrer Organisation erlaubt geplante Übertragungen nicht"
+
+msgctxt "PlainWords"
+msgid "your organisation's policy does not allow dragging files from or to other programs"
+msgstr "die Richtlinie Ihrer Organisation erlaubt das Ziehen von Dateien aus anderen oder in andere Programme nicht"
+
+msgctxt "PlainWords"
+msgid "the server answered {}"
+msgstr "der Server antwortete mit {}"
+
+msgctxt "PlainWords"
+msgid "the server's answer could not be used: {}"
+msgstr "die Antwort des Servers war unbrauchbar: {}"

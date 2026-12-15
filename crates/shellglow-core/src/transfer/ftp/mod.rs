@@ -556,8 +556,9 @@ impl FtpFs {
         if let Err(e) = self.move_to_free(place, path).await {
             return Err(match self.move_to_free(&aside, path).await {
                 Ok(()) => e,
-                Err(back) => Error::Invalid(format!(
-                    "{path} could not be replaced ({e}), and the old file is now {aside}: {back}"
+                Err(back) => Error::Invalid(crate::words::fill(
+                    "the file could not be replaced ({}), and the old one is now called {} ({})",
+                    &[&crate::words::plain(&e), &aside, &crate::words::plain(&back)],
                 )),
             });
         }

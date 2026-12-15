@@ -135,7 +135,7 @@ pub trait FileSystem: Send + Sync {
         Box::pin(async move {
             match self.stat_link(to).await {
                 Err(crate::Error::NotFound(_)) => self.rename(from, to).await,
-                Ok(_) => Err(crate::Error::Invalid(format!("{to} already exists"))),
+                Ok(_) => Err(crate::Error::Invalid(crate::words::fill("{} already exists", &[to]))),
                 Err(e) => Err(e),
             }
         })
@@ -177,7 +177,10 @@ pub trait FileSystem: Send + Sync {
 
 /// What [`FileSystem::finish`] says when the file written beside `path` is no longer there.
 pub(crate) fn vanished(path: &str) -> crate::Error {
-    crate::Error::Invalid(format!("what was written for {path} is gone, so nothing was put in its place"))
+    crate::Error::Invalid(crate::words::fill(
+        "what was written for {} is gone, so nothing was put in its place",
+        &[path],
+    ))
 }
 
 /// [`FileSystem::finish`] on a task of its own. Putting a file in place may move the one it replaces out of the

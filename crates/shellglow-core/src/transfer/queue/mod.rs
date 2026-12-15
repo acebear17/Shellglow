@@ -32,6 +32,7 @@ use crate::access::clock::{Clock, SystemClock};
 use crate::fs::{Entry, FileSystem, VersionToken};
 use crate::transfer::policy::{Operation, TransferPolicy, direction};
 use crate::transfer::verify::{Verification, VerifyPolicy};
+use crate::words::fill;
 use crate::{Error, Result};
 use serde::{Deserialize, Serialize};
 use slots::{Order, Slots, Ticket};
@@ -276,6 +277,8 @@ pub struct JobStatus {
     pub problems: usize,
     /// The number of the question it waits with, for [`TransferQueue::reply`]; each new one has its own.
     pub question: Option<u64>,
+    /// That question.
+    pub asks: Option<Box<Asked>>,
 }
 
 impl JobStatus {
@@ -349,7 +352,8 @@ pub struct FileResult {
     pub verification: Option<Verification>,
 }
 
-/// A file that is already there.
+/// Something that is already there: a file where a file goes, or a file and a folder that can't both have the name.
+/// A folder there is only ever kept, whatever the answer.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Conflict {
     pub job: JobId,
@@ -368,6 +372,13 @@ pub enum ResumeProblem {
     PartialDiffers,
     /// This place can't continue a file from the middle.
     NotSupported,
+}
+
+/// What a job waits to be told.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Asked {
+    Conflict(Conflict),
+    Resume(ResumeQuestion),
 }
 
 /// A half-copied file that can't go on safely, and would lose `kept` bytes by starting over.
@@ -543,6 +554,8 @@ struct Data {
     next_try: Option<Instant>,
     starts_at: Option<i64>,
     items: Vec<Item>,
+    /// A folder was left out because of a file with its name, as the person or the job said.
+    left_out: bool,
     /// Folders that could not be listed or made, and whether another try may get past it.
     problems: Vec<(String, String, bool)>,
     current: String,
@@ -717,10 +730,15 @@ impl Job {
         let count = |f: fn(&Outcome) -> bool| d.items.iter().filter(|i| f(&i.outcome)).count();
         let files_skipped = count(|o| *o == Outcome::Skipped);
         let first_failed = d.items.iter().find_map(|i| match &i.outcome {
-            Outcome::Failed(why) => Some(format!("{}: {why}", i.from)),
+            Outcome::Failed(why) => Some(self.about(&i.from, why)),
             _ => None,
         });
-        let first_problem = d.problems.first().map(|(path, why, _)| format!("{path}: {why}"));
+        let first_problem = d.problems.first().map(|(path, why, _)| self.about(path, why));
+        let files_failed = count(|o| matches!(o, Outcome::Failed(_))) + d.problems.len();
+        let wrong = first_problem.or(first_failed).map(|first| match files_failed {
+            0 | 1 => first,
+            n => fill("{} (and {} more)", &[&first, &n.saturating_sub(1).to_string()]),
+        });
         let moving = state.is_moving() && d.speed >= 1.0;
         let left = d.total_bytes.saturating_sub(d.bytes);
         let mut verification = VerificationCounts::default();
@@ -749,17 +767,11 @@ impl Job {
             files_done: count(|o| *o == Outcome::Copied),
             files_total: d.items.len().saturating_sub(files_skipped),
             files_skipped,
-            files_failed: count(|o| matches!(o, Outcome::Failed(_))) + d.problems.len(),
+            files_failed,
             speed: if moving { d.speed as u64 } else { 0 },
             average_speed: if active > 0.0 { (d.moved as f64 / active) as u64 } else { 0 },
             eta: moving.then(|| Duration::from_secs((left as f64 / d.speed) as u64)),
-            error: d
-                .refused
-                .clone()
-                .filter(|_| !state.is_over())
-                .or(first_problem)
-                .or(first_failed)
-                .or_else(|| d.note.clone()),
+            error: d.refused.clone().filter(|_| !state.is_over()).or(wrong).or_else(|| d.note.clone()),
             priority: self.order.priority.load(Ordering::Relaxed),
             position: self.order.position.load(Ordering::Relaxed),
             attempts: d.attempts,
@@ -768,6 +780,23 @@ impl Job {
             verification,
             problems: d.problems.len(),
             question: d.waiting.then_some(d.asked),
+            asks: d
+                .question
+                .clone()
+                .map(Asked::Conflict)
+                .or_else(|| d.resume_question.clone().map(Asked::Resume))
+                .filter(|_| d.waiting)
+                .map(Box::new),
+        }
+    }
+
+    /// What went wrong with a file, and which one it is when the job is about more than that one.
+    fn about(&self, path: &str, why: &str) -> String {
+        let root = self.request.from_path.trim_end_matches('/');
+        match path.strip_prefix(root).map(|rest| rest.trim_matches('/')) {
+            Some("") => why.to_string(),
+            Some(rest) => format!("{rest}: {why}"),
+            None => format!("{path}: {why}"),
         }
     }
 
