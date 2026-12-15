@@ -481,7 +481,7 @@ When set, users cannot change it.</string>
       <string id="Cat_Sessions">Sessions</string>
       <string id="sessions_allowed_protocols_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
-Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, rdp, vnc, browser
+Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, rdp, vnc, browser
 Allowed, each written exactly as shown:
 ssh
 sftp
@@ -494,6 +494,7 @@ mosh
 ftp
 s3
 webdav
+azure_blob
 rdp
 vnc
 browser
@@ -554,6 +555,13 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="sessions_disable_webdav">Disable WebDAV sessions</string>
+      <string id="sessions_disable_azure_blob_help">Blocks sessions to Azure Blob Storage.
+
+Default: off
+Example: Enabled (1) turns it on; Disabled (0) turns it off.
+
+When set, users cannot change it.</string>
+      <string id="sessions_disable_azure_blob">Disable Azure Blob Storage sessions</string>
       <string id="sessions_disable_mosh_help">Blocks Mosh sessions.
 
 Default: off
@@ -2332,7 +2340,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <string id="Cat_Sessions_recommended">Sessions</string>
       <string id="sessions_allowed_protocols_recommended_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
 
-Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, rdp, vnc, browser
+Default: ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, rdp, vnc, browser
 Allowed, each written exactly as shown:
 ssh
 sftp
@@ -2345,6 +2353,7 @@ mosh
 ftp
 s3
 webdav
+azure_blob
 rdp
 vnc
 browser
@@ -3671,6 +3680,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
       <presentation id="sessions_disable_ftp" />
       <presentation id="sessions_disable_s3" />
       <presentation id="sessions_disable_webdav" />
+      <presentation id="sessions_disable_azure_blob" />
       <presentation id="sessions_disable_mosh" />
       <presentation id="sessions_disable_vnc" />
       <presentation id="sessions_disable_rdp" />

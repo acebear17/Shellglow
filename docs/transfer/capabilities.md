@@ -5,30 +5,30 @@ Each `FileSystem` reports this through `capabilities()` (ADR 0050). **Yes** mean
 **No** means it is known not to, and asking for it fails with `Unavailable`. **Tried** means only trying shows:
 the value starts as unknown and becomes yes or no once the server has answered. Nothing marked No is imitated.
 
-| Capability | This computer | SFTP | FTP / FTPS | S3 | WebDAV |
-|---|---|---|---|---|---|
-| Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes | Yes |
-| Rename that never replaces, in one step | Linux: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`) |
-| Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] | No [10] |
-| Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) | Yes (ranges) |
-| Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] | No [11] |
-| Server-side copy | Yes | No [4] | No | Yes (`CopyObject`) | Yes (`COPY`) |
-| Native checksum | No | No [4] | No | No [5] | No |
-| Permissions | Unix only | Yes | Tried (`SITE CHMOD`) | No | No |
-| Ownership | Unix only | Yes | Tried (listing) | No | No |
-| Preserve modification time | Yes | Yes | Tried (`MFMT`) | No (the server sets it) | No (the server sets it) |
-| Symbolic links | Yes | Yes | No | No | No |
-| Available space | No [6] | Tried (`statvfs`) | No | No | No |
-| Multipart | No | No | No | Yes | No |
-| Conditional replace | No | No | No | No [7] | No [12] |
+| Capability | This computer | SFTP | FTP / FTPS | S3 | WebDAV | Azure Blob |
+|---|---|---|---|---|---|---|
+| Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes | Yes | Yes [13] |
+| Rename that never replaces, in one step | Linux: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`) | No [8] |
+| Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] | No [10] | No [1] |
+| Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) | Yes (ranges) | Yes (ranges) |
+| Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] | No [11] | Yes [3] |
+| Server-side copy | Yes | No [4] | No | Yes (`CopyObject`) | Yes (`COPY`) | Yes (`Copy Blob`) |
+| Native checksum | No | No [4] | No | No [5] | No | No [5] |
+| Permissions | Unix only | Yes | Tried (`SITE CHMOD`) | No | No | No |
+| Ownership | Unix only | Yes | Tried (listing) | No | No | No |
+| Preserve modification time | Yes | Yes | Tried (`MFMT`) | No (the server sets it) | No (the server sets it) | No (the server sets it) |
+| Symbolic links | Yes | Yes | No | No | No | No |
+| Available space | No [6] | Tried (`statvfs`) | No | No | No | No |
+| Multipart | No | No | No | Yes | No | Yes (blocks) |
+| Conditional replace | No | No | No | No [7] | No [12] | No [12] |
 
-1. A multipart upload's parts are kept only for one connection's life, so resuming after a restart is not
-   claimed.
+1. A multipart upload's parts (on Azure, its blocks) are kept only for one connection's life, so resuming after
+   a restart is not claimed.
 2. Renaming over an existing file is up to each FTP server. Before an existing file is overwritten, the
    limitation is shown. Where the server refuses, the old file steps aside under the name
    `.name.shellglow-part-old`, the new one takes its place, and then the old one goes. If the new one can't be
    put there, the old one comes back; if that fails too, the error says where it is. It is never removed first.
-3. An object appears whole when its upload completes.
+3. An object appears whole when its upload completes, a blob when its list of blocks is put.
 4. SFTP v3 has neither. The `copy-data` and `check-file` extensions are not used.
 5. ETags are not checksums (multipart and encrypted objects), so they are never reported as one (ADR 0052).
 6. It would need `statvfs` or `GetDiskFreeSpaceExW`, both unsafe calls, which core does not make.
@@ -43,8 +43,11 @@ the value starts as unknown and becomes yes or no once the server has answered. 
     16 MiB it is sent with its size. A larger one is sent in pieces as it is written, which a few servers refuse,
     under a hidden name beside its place, and moved there once whole.
 11. Most servers keep a file out of sight until all of it has arrived, but WebDAV doesn't promise it.
-12. A new file is sent with `If-None-Match: *`, or moved to its place with `Overwrite: F`, so it never replaces
-    one that came meanwhile. Saving only over the version that was read (`If-Match`) is not done yet (ADR 0061).
+12. A new file is sent with `If-None-Match: *`, or on WebDAV moved to its place with `Overwrite: F`, so it never
+    replaces one that came meanwhile. On Azure a copy is sent with `If-None-Match: *` too. Saving only over the
+    version that was read (`If-Match`) is not done yet (ADR 0061).
+13. Containers are the top-level folders. One is removed only once it is empty, because Azure would remove
+    everything in it. A folder made here is an empty blob whose name ends in `/`.
 
 ## Finishing a file
 
@@ -54,7 +57,7 @@ name; there the file itself is written, and `writes_in_place` says so until the 
 
 ## Where a path really leads
 
-`real_path` follows every link. This computer and SFTP can tell. S3 and WebDAV have no links, so a path leads where it says. FTP
+`real_path` follows every link. This computer and SFTP can tell. S3, WebDAV and Azure have no links, so a path leads where it says. FTP
 can't tell, so a script can't be granted one folder of an FTP server, only the whole of it (`transfer::automation`).
 
 ## What policy asks of a server's files

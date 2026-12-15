@@ -5168,6 +5168,36 @@ msgctxt "HostSheet"
 msgid "Folder address"
 msgstr ""
 
+#: ui\hosts.slint:473
+msgctxt "HostSheet"
+msgid "Server (empty for Azure)"
+msgstr ""
+
+#: ui\hosts.slint:500
+msgctxt "HostSheet"
+msgid "Sign in with"
+msgstr ""
+
+#: ui\hosts.slint:500
+msgctxt "HostSheet"
+msgid "Account key"
+msgstr ""
+
+#: ui\hosts.slint:500
+msgctxt "HostSheet"
+msgid "SAS token"
+msgstr ""
+
+#: ui\hosts.slint:501
+msgctxt "HostSheet"
+msgid "Storage account"
+msgstr ""
+
+#: ui\hosts.slint:526
+msgctxt "HostSheet"
+msgid "Container"
+msgstr ""
+
 #: ui\hosts.slint:470
 msgctxt "HostSheet"
 msgid "Address"
@@ -11605,4 +11635,179 @@ msgstr ""
 #: ui/plain-words.slint:255
 msgctxt "PlainWords"
 msgid "the server's answer could not be used: {}"
+msgstr ""
+
+#: ui/plain-words.slint:256
+msgctxt "PlainWords"
+msgid "{} climbs out of the folder"
+msgstr ""
+
+#: ui/plain-words.slint:257
+msgctxt "PlainWords"
+msgid "the server refused the user name or password"
+msgstr ""
+
+#: ui/plain-words.slint:258
+msgctxt "PlainWords"
+msgid "the server doesn't allow that for {}"
+msgstr ""
+
+#: ui/plain-words.slint:259
+msgctxt "PlainWords"
+msgid "the folder that holds {}"
+msgstr ""
+
+#: ui/plain-words.slint:260
+msgctxt "PlainWords"
+msgid "this server needs a file's size before it is sent, so files over {} MiB can't be sent to it"
+msgstr ""
+
+#: ui/plain-words.slint:261
+msgctxt "PlainWords"
+msgid "{} is larger than the server takes"
+msgstr ""
+
+#: ui/plain-words.slint:262
+msgctxt "PlainWords"
+msgid "{} is locked on the server"
+msgstr ""
+
+#: ui/plain-words.slint:263
+msgctxt "PlainWords"
+msgid "the server has no space left"
+msgstr ""
+
+#: ui/plain-words.slint:264
+msgctxt "PlainWords"
+msgid "the server answered {} for {}"
+msgstr ""
+
+#: ui/plain-words.slint:265
+msgctxt "PlainWords"
+msgid "the server asks for a user name and password"
+msgstr ""
+
+#: ui/plain-words.slint:266
+msgctxt "PlainWords"
+msgid "the server only signs in with Digest {}; Shellglow signs in with Basic or Digest SHA-256 or MD5"
+msgstr ""
+
+#: ui/plain-words.slint:267
+msgctxt "PlainWords"
+msgid "the server signs in with {}; Shellglow signs in with Basic or Digest"
+msgstr ""
+
+#: ui/plain-words.slint:268
+msgctxt "PlainWords"
+msgid "a way it doesn't name"
+msgstr ""
+
+#: ui/plain-words.slint:269
+msgctxt "PlainWords"
+msgid "{} is a file, not a folder"
+msgstr ""
+
+#: ui/plain-words.slint:270
+msgctxt "PlainWords"
+msgid "the upload was cut off"
+msgstr ""
+
+#: ui/plain-words.slint:271
+msgctxt "PlainWords"
+msgid "the starting folder can't be moved or copied"
+msgstr ""
+
+#: ui/plain-words.slint:272
+msgctxt "PlainWords"
+msgid "the starting folder cannot be removed"
+msgstr ""
+
+#: ui/plain-words.slint:273
+msgctxt "PlainWords"
+msgid "WebDAV servers have no file permissions"
+msgstr ""
+
+#: ui/plain-words.slint:274
+msgctxt "PlainWords"
+msgid "WebDAV servers set their own dates"
+msgstr ""
+
+#: ui/plain-words.slint:275
+msgctxt "PlainWords"
+msgid "Shellglow can't sign in to Azure with {} yet"
+msgstr ""
+
+#: ui/plain-words.slint:276
+msgctxt "PlainWords"
+msgid "the account key is not one Azure gives: it should end in =="
+msgstr ""
+
+#: ui/plain-words.slint:277
+msgctxt "PlainWords"
+msgid "choose a container first: files can't be outside one"
+msgstr ""
+
+#: ui/plain-words.slint:278
+msgctxt "PlainWords"
+msgid "Azure didn't accept the account key or SAS token"
+msgstr ""
+
+#: ui/plain-words.slint:279
+msgctxt "PlainWords"
+msgid "{} is not a storage account's name"
+msgstr ""
+
+#: ui/plain-words.slint:280
+msgctxt "PlainWords"
+msgid "the storage account's name is needed"
+msgstr ""
+
+#: ui/plain-words.slint:281
+msgctxt "PlainWords"
+msgid "that SAS token has no signature (sig=)"
+msgstr ""
+
+#: ui/plain-words.slint:282
+msgctxt "PlainWords"
+msgid "there are too many containers to list"
+msgstr ""
+
+#: ui/plain-words.slint:283
+msgctxt "PlainWords"
+msgid "Azure took too long to copy {}"
+msgstr ""
+
+#: ui/plain-words.slint:284
+msgctxt "PlainWords"
+msgid "Azure couldn't copy {} ({})"
+msgstr ""
+
+#: ui/plain-words.slint:285
+msgctxt "PlainWords"
+msgid "the list of containers cannot be removed"
+msgstr ""
+
+#: ui/plain-words.slint:286
+msgctxt "PlainWords"
+msgid "{} isn't empty: remove what is in it first"
+msgstr ""
+
+#: ui/plain-words.slint:287
+msgctxt "PlainWords"
+msgid "blob storage has no file permissions"
+msgstr ""
+
+#: ui/plain-words.slint:288
+msgctxt "PlainWords"
+msgid "blob storage sets its own dates"
+msgstr ""
+
+#: ui/plain-words.slint:289
+msgctxt "PlainWords"
+msgid "{} is not the address of a folder"
+msgstr ""
+
+#: ui/plain-words.slint:290
+msgctxt "PlainWords"
+msgid "the server named a file in a way that is not allowed"
 msgstr ""

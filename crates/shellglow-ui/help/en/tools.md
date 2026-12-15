@@ -172,7 +172,7 @@ It's handy when someone helping you asks what computer you have.
 
 For each side:
 
-1. Choose where the file is in the list above its field: **This computer**, or one of your saved SSH, SFTP, FTP, S3 or WebDAV hosts.
+1. Choose where the file is in the list above its field: **This computer**, or one of your saved SSH, SFTP, FTP, S3, WebDAV or Azure Blob Storage hosts.
 2. Type the file's path, or press **Browse** (the folder button) to pick it.
 
 Press **Compare**. If the files are the same, the answer is a single =. Otherwise you see the changed lines in the usual unified form: lines starting with - are only in the first file, lines with + only in the second, with a few unchanged lines around each change for context.

@@ -1307,6 +1307,7 @@
         "ftp",
         "s3",
         "webdav",
+        "azure_blob",
         "rdp",
         "vnc",
         "browser"
@@ -1331,6 +1332,7 @@
           "ftp",
           "s3",
           "webdav",
+          "azure_blob",
           "rdp",
           "vnc",
           "browser"
@@ -1339,6 +1341,15 @@
       },
       "title": "Allowed session types",
       "type": "array"
+    },
+    "sessions.disable_azure_blob": {
+      "default": false,
+      "description": "Blocks sessions to Azure Blob Storage.",
+      "examples": [
+        true
+      ],
+      "title": "Disable Azure Blob Storage sessions",
+      "type": "boolean"
     },
     "sessions.disable_browser": {
       "default": false,

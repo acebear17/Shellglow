@@ -703,8 +703,8 @@ platforms = ["windows", "linux"]
 [[setting]]
 key = "sessions.allowed_protocols"
 type = "string_list"
-default = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "rdp", "vnc", "browser"]
-values = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "rdp", "vnc", "browser"]
+default = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "azure_blob", "rdp", "vnc", "browser"]
+values = ["ssh", "sftp", "local_shell", "wsl", "telnet", "rlogin", "serial", "mosh", "ftp", "s3", "webdav", "azure_blob", "rdp", "vnc", "browser"]
 enforced = true
 recommended = true
 show = false
@@ -795,6 +795,18 @@ show = false
 category = "Sessions"
 title = "Disable WebDAV sessions"
 description = "Blocks sessions to WebDAV servers."
+platforms = ["windows", "linux"]
+
+[[setting]]
+key = "sessions.disable_azure_blob"
+type = "bool"
+default = false
+enforced = true
+recommended = false
+show = false
+category = "Sessions"
+title = "Disable Azure Blob Storage sessions"
+description = "Blocks sessions to Azure Blob Storage."
 platforms = ["windows", "linux"]
 
 [[setting]]

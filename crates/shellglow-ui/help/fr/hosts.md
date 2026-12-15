@@ -61,13 +61,14 @@ La liste **Type** de l'éditeur d'hôte propose ces types de connexion. Les cham
 - **WSL** : une distribution Linux installée dans Windows, choisie sous **Distribution**.
 - **SFTP**, **FTP** et **S3** : stockage de fichiers, ouvert sur la page [Fichiers](#files). FTP a un choix de **Chiffrement** ; S3 a **Clé d'accès**, **Clé secrète**, **Région** et **Compartiment**. Un serveur dont l'adresse commence par http:// n'est pas chiffré.
 - **WebDAV** : stockage de fichiers sur des serveurs comme Nextcloud, ownCloud et de nombreux NAS, ouvert sur la page [Fichiers](#files). **Adresse du dossier** est l'adresse complète du dossier à ouvrir, par exemple https://cloud.example.com/remote.php/dav/files/moi. Laissez **Nom d'utilisateur** vide pour un serveur qui n'en demande pas. Les fichiers de plus de 16 Mo ne peuvent pas être envoyés à un serveur qui a besoin de la taille d'un fichier avant qu'il arrive.
+- **Azure Blob Storage** : le stockage de fichiers de Microsoft, ouvert sur la page [Fichiers](#files). Saisissez le nom du compte dans **Compte de stockage**, choisissez **Clé du compte** ou **Jeton SAS** dans **Se connecter avec**, et collez la clé ou le jeton. Les conteneurs apparaissent comme des dossiers ; remplissez **Conteneur** quand la clé ou le jeton ne peut en utiliser qu'un. Laissez **Serveur (vide pour Azure)** vide, ou donnez une autre adresse, par exemple http://127.0.0.1:10000/devstoreaccount1 pour l'émulateur Azurite.
 - **VNC** et **RDP** : l'écran d'un autre ordinateur, dans un onglet ou un volet à côté de vos terminaux. Voir [Bureaux à distance](#hosts-desktops).
 - **XDMCP** : un bureau X distant, ouvert avec un serveur X installé sur votre ordinateur.
 - Page web, et fichier, dossier ou lien : ouverts avec votre navigateur ou le programme qu'utilise votre système.
 
 Votre organisation peut désactiver certains de ces types. La connexion indique alors qu'elle n'est pas autorisée.
 
-@index: protocoles; types de connexion; SSH; Telnet; port série; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; bureau à distance
+@index: protocoles; types de connexion; SSH; Telnet; port série; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; bureau à distance
 
 ## Bureaux à distance {#hosts-desktops}
 
@@ -260,7 +261,7 @@ Pour qu'un hôte ne clignote pas entre les deux états, un hôte n'est dit hors 
 
 Les hôtes qui répondent sont vérifiés toutes les deux minutes. Les hôtes hors ligne sont vérifiés de moins en moins souvent, jusqu'à toutes les dix minutes. Seules quelques vérifications ont lieu en même temps, et rien n'est vérifié tant que Shellglow est verrouillé.
 
-Certains hôtes ne sont jamais vérifiés par le réseau : les ports série, les shells et WSL de cet ordinateur, les fichiers et les pages web, le stockage S3 et WebDAV, XDMCP, et les hôtes atteints via un hôte de rebond ou un proxy. Les shells et systèmes WSL de cet ordinateur sont affichés en ligne quand leur programme est trouvé (PowerShell, l'Invite de commandes et Git Bash sous **Cet ordinateur** le sont toujours), et grisés avec **Introuvable sur cet ordinateur** quand il ne l'est pas.
+Certains hôtes ne sont jamais vérifiés par le réseau : les ports série, les shells et WSL de cet ordinateur, les fichiers et les pages web, le stockage S3, WebDAV et Azure, XDMCP, et les hôtes atteints via un hôte de rebond ou un proxy. Les shells et systèmes WSL de cet ordinateur sont affichés en ligne quand leur programme est trouvé (PowerShell, l'Invite de commandes et Git Bash sous **Cet ordinateur** le sont toujours), et grisés avec **Introuvable sur cet ordinateur** quand il ne l'est pas.
 
 **Masquer hors ligne**, à côté du choix de tri, retire de la liste les hôtes hors ligne. Shellglow s'en souvient. Quand tous les hôtes sont masqués, la page le dit, avec **Afficher les hôtes hors ligne**.
 

@@ -40,10 +40,11 @@ pub enum Protocol {
     Browser,
     File,
     WebDav,
+    AzureBlob,
 }
 
 impl Protocol {
-    pub const ALL: [Protocol; 16] = [
+    pub const ALL: [Protocol; 17] = [
         Self::Ssh,
         Self::Mosh,
         Self::Telnet,
@@ -60,6 +61,7 @@ impl Protocol {
         Self::Browser,
         Self::File,
         Self::WebDav,
+        Self::AzureBlob,
     ];
     pub fn default_port(self) -> u16 {
         match self {
@@ -70,7 +72,7 @@ impl Protocol {
             Self::Vnc => 5900,
             Self::Rdp => 3389,
             Self::Xdmcp => 177,
-            Self::S3 | Self::Browser | Self::WebDav => 443,
+            Self::S3 | Self::Browser | Self::WebDav | Self::AzureBlob => 443,
             Self::Serial | Self::Shell | Self::Wsl | Self::File => 0,
         }
     }
@@ -92,6 +94,7 @@ impl Protocol {
             Self::Browser => "browser",
             Self::File => "file",
             Self::WebDav => "webdav",
+            Self::AzureBlob => "azure_blob",
         }
     }
     pub fn from_id(s: &str) -> Option<Self> {

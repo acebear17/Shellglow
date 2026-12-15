@@ -2,13 +2,13 @@
 
 The **Files** page is a file browser with two sides, so you can copy files between your computer and a server, or between two servers.
 
-Each side can show this computer or any of your hosts that offer files: SSH, SFTP, FTP, S3 and WebDAV hosts. To open a host's files straight away, choose **Files on this host** in the host's menu on the **Hosts** page; the host opens on the right side.
+Each side can show this computer or any of your hosts that offer files: SSH, SFTP, FTP, S3, WebDAV and Azure Blob Storage hosts. To open a host's files straight away, choose **Files on this host** in the host's menu on the **Hosts** page; the host opens on the right side.
 
 You can also see a server's files beside its terminal (see [Files beside a terminal](#terminal-files)).
 
 Your organisation can turn the file browser off.
 
-@index: files; file browser; SFTP; FTP; S3; WebDAV; file manager
+@index: files; file browser; SFTP; FTP; S3; WebDAV; Azure; file manager
 
 ## The two sides {#files-sides}
 

@@ -2,13 +2,13 @@
 
 A página **Ficheiros** é um explorador de ficheiros com dois lados, para copiar ficheiros entre o seu computador e um servidor, ou entre dois servidores.
 
-Cada lado pode mostrar este computador ou qualquer dos seus servidores que ofereça ficheiros: servidores SSH, SFTP, FTP, S3 e WebDAV. Para abrir logo os ficheiros de um servidor, escolha **Ficheiros neste servidor** no menu do servidor, na página **Servidores**; o servidor abre no lado direito.
+Cada lado pode mostrar este computador ou qualquer dos seus servidores que ofereça ficheiros: servidores SSH, SFTP, FTP, S3, WebDAV e Azure Blob Storage. Para abrir logo os ficheiros de um servidor, escolha **Ficheiros neste servidor** no menu do servidor, na página **Servidores**; o servidor abre no lado direito.
 
 Também pode ver os ficheiros de um servidor ao lado do seu terminal (consulte [Ficheiros ao lado de um terminal](#terminal-files)).
 
 A sua organização pode desligar o explorador de ficheiros.
 
-@index: ficheiros; explorador de ficheiros; SFTP; FTP; S3; WebDAV; gestor de ficheiros
+@index: ficheiros; explorador de ficheiros; SFTP; FTP; S3; WebDAV; Azure; gestor de ficheiros
 
 ## Os dois lados {#files-sides}
 

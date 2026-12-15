@@ -7,7 +7,7 @@
 use super::http::{Endpoint, HttpClient, Outgoing, Request, Response};
 use super::local::{partial_path, unfinished_name};
 use super::net::{Dial, Tls, hex};
-use super::web::{Xml, decode, encode};
+use super::web::{Xml, decode_path, encode, split_url};
 use crate::fs::{BoxFuture, Capabilities, Capability, Entry, EntryKind, FileSystem, Strength, VersionToken};
 use crate::secret::Secret;
 use crate::{Error, Result};
@@ -61,30 +61,6 @@ impl WebDavConfig {
 #[must_use]
 pub fn is_plain(url: &str) -> bool {
     split_url(url).is_ok_and(|(e, _)| !e.https)
-}
-
-/// Splits `https://host:port/some/folder` into the server and the folder, decoded, without a `/` at the end.
-fn split_url(url: &str) -> Result<(Endpoint, String)> {
-    let url = url.trim();
-    let after = url.find("://").map_or(0, |i| i + 3);
-    let (server, path) = match url.get(after..).and_then(|rest| rest.find('/')) {
-        Some(i) => url.split_at(after + i),
-        None => (url, ""),
-    };
-    if path.contains(['?', '#']) {
-        return Err(Error::Invalid(format!("{url} is not the address of a folder")));
-    }
-    let base = decode_path(path)?;
-    Ok((Endpoint::parse(server)?, base.trim_end_matches('/').to_string()))
-}
-
-/// A path as a server writes it, decoded. `+` stays a `+`: it is a space only in queries.
-fn decode_path(path: &str) -> Result<String> {
-    let decoded = decode(&path.replace('+', "%2B"));
-    if decoded.contains(['\0', '\r', '\n']) || decoded.split('/').any(|s| s == "..") {
-        return Err(Error::Protocol("the server named a file in a way that is not allowed".into()));
-    }
-    Ok(decoded)
 }
 
 /// How the server wants to be signed in to, once it has said.
@@ -269,7 +245,7 @@ fn tidy(path: &str) -> Result<String> {
     let mut out = String::with_capacity(path.len() + 1);
     for part in path.split('/').filter(|p| !p.is_empty() && *p != ".") {
         if part == ".." {
-            return Err(Error::Invalid(format!("{path} climbs out of the folder")));
+            return Err(Error::Invalid(crate::words::fill("{} climbs out of the folder", &[path])));
         }
         out.push('/');
         out.push_str(part);
@@ -283,17 +259,17 @@ fn failure(status: u16, what: &str) -> Error {
         401 => Error::Auth("the server refused the user name or password".into()),
         403 => Error::Denied(what.into()),
         404 | 410 => Error::NotFound(what.into()),
-        405 => Error::Unsupported(format!("the server doesn't allow that for {what}")),
-        409 => Error::NotFound(format!("the folder that holds {what}")),
-        412 => Error::Invalid(format!("{what} already exists")),
-        411 => Error::Unsupported(format!(
+        405 => Error::Unsupported(crate::words::fill("the server doesn't allow that for {}", &[what])),
+        409 => Error::NotFound(crate::words::fill("the folder that holds {}", &[what])),
+        412 => Error::Invalid(crate::words::fill("{} already exists", &[what])),
+        411 => Error::Unsupported(crate::words::fill(
             "this server needs a file's size before it is sent, so files over {} MiB can't be sent to it",
-            WHOLE_UP_TO / MIB
+            &[&(WHOLE_UP_TO / MIB).to_string()],
         )),
-        413 => Error::Invalid(format!("{what} is larger than the server takes")),
-        423 => Error::Invalid(format!("{what} is locked on the server")),
+        413 => Error::Invalid(crate::words::fill("{} is larger than the server takes", &[what])),
+        423 => Error::Invalid(crate::words::fill("{} is locked on the server", &[what])),
         507 => Error::Invalid("the server has no space left".into()),
-        s => Error::Protocol(format!("the server answered {s} for {what}")),
+        s => Error::Protocol(crate::words::fill("the server answered {} for {}", &[&s.to_string(), what])),
     }
 }
 
@@ -435,17 +411,18 @@ impl WebDavFs {
             Auth::Basic
         } else if let Some(Offer::OtherDigest(a)) = offers.iter().find(|o| matches!(o, Offer::OtherDigest(_)))
         {
-            return Err(Error::Unsupported(format!(
-                "the server only signs in with Digest {a}; Shellglow signs in with Basic or Digest SHA-256 or MD5"
+            return Err(Error::Unsupported(crate::words::fill(
+                "the server only signs in with Digest {}; Shellglow signs in with Basic or Digest SHA-256 or MD5",
+                &[a],
             )));
         } else {
             let named = offers.iter().find_map(|o| match o {
                 Offer::Other(s) => Some(s.as_str()),
                 _ => None,
             });
-            return Err(Error::Unsupported(format!(
+            return Err(Error::Unsupported(crate::words::fill(
                 "the server signs in with {}; Shellglow signs in with Basic or Digest",
-                named.unwrap_or("a way it doesn't name")
+                &[&named.map_or_else(|| crate::words::say("a way it doesn't name"), String::from)],
             )));
         };
         *lock(&self.auth) = next;
@@ -567,7 +544,7 @@ impl WebDavFs {
         let at = tidy(path)?;
         let found = self.propfind(&at, "1", true).await?;
         if found.len() == 1 && found.iter().all(|f| f.path == at && f.entry.kind == EntryKind::File) {
-            return Err(Error::Invalid(format!("{path} is a file, not a folder")));
+            return Err(Error::Invalid(crate::words::fill("{} is a file, not a folder", &[path])));
         }
         let shown =
             |f: &Found| f.path != at && !f.entry.name.is_empty() && unfinished_name(&f.entry.name).is_none();
@@ -762,7 +739,7 @@ impl WebDavFs {
         let _ = response.body.all(MAX_SMALL).await;
         match response.status {
             s if s < 300 => Ok(()),
-            405 => Err(Error::Invalid(format!("{path} already exists"))),
+            405 => Err(Error::Invalid(crate::words::fill("{} already exists", &[path]))),
             s => Err(failure(s, path)),
         }
     }
@@ -777,7 +754,7 @@ impl WebDavFs {
             return if method == "MOVE" {
                 Ok(())
             } else {
-                Err(Error::Invalid(format!("{to} already exists")))
+                Err(Error::Invalid(crate::words::fill("{} already exists", &[to])))
             };
         }
         if target.starts_with(&format!("{source}/")) {
@@ -792,9 +769,9 @@ impl WebDavFs {
         let _ = response.body.all(MAX_SMALL).await;
         match response.status {
             s if s < 300 => Ok(()),
-            412 => Err(Error::Invalid(format!("{to} already exists"))),
+            412 => Err(Error::Invalid(crate::words::fill("{} already exists", &[to]))),
             // Some servers answer for the destination's folder.
-            409 => Err(Error::NotFound(format!("the folder that holds {to}"))),
+            409 => Err(Error::NotFound(crate::words::fill("the folder that holds {}", &[to]))),
             s => Err(failure(s, from)),
         }
     }

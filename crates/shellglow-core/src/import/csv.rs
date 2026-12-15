@@ -271,7 +271,8 @@ fn import_row(
         | Protocol::File
         | Protocol::Browser
         | Protocol::S3
-        | Protocol::WebDav => {
+        | Protocol::WebDav
+        | Protocol::AzureBlob => {
             host.address = cell(Column::Host).to_string();
         }
         _ => {

@@ -172,7 +172,7 @@ Das ist praktisch, wenn jemand, der Ihnen hilft, wissen will, was für einen Com
 
 Für jede Seite:
 
-1. Wählen Sie in der Liste über ihrem Feld, wo die Datei liegt: **Dieser Computer** oder einer Ihrer gespeicherten SSH-, SFTP-, FTP-, S3- oder WebDAV-Hosts.
+1. Wählen Sie in der Liste über ihrem Feld, wo die Datei liegt: **Dieser Computer** oder einer Ihrer gespeicherten SSH-, SFTP-, FTP-, S3-, WebDAV- oder Azure-Blob-Storage-Hosts.
 2. Geben Sie den Pfad der Datei ein, oder klicken Sie auf **Durchsuchen** (die Ordner-Schaltfläche), um sie auszuwählen.
 
 Klicken Sie auf **Vergleichen**. Sind die Dateien gleich, besteht die Antwort aus einem einzelnen =. Andernfalls sehen Sie die geänderten Zeilen in der üblichen Unified-Form: Zeilen, die mit - beginnen, stehen nur in der ersten Datei, Zeilen mit + nur in der zweiten, mit einigen unveränderten Zeilen um jede Änderung als Kontext.

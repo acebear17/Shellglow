@@ -1797,7 +1797,7 @@ impl Ui {
         let Some(h) = self.core.host(id) else { return };
         use Protocol as P;
         match h.protocol {
-            P::Sftp | P::Ftp | P::S3 => self.open_files(id),
+            P::Sftp | P::Ftp | P::S3 | P::WebDav | P::AzureBlob => self.open_files(id),
             // A remote desktop: in a pane here or in the system's own program, as the host, the settings
             // and policy say (ADR 0038).
             P::Vnc | P::Rdp => match self.core.desktop_client(&h) {
@@ -2708,6 +2708,7 @@ pub fn protocol_name(ui: &Ui, p: Protocol) -> String {
         Protocol::Browser => ui.say("proto-browser", "", ""),
         Protocol::File => ui.say("proto-file", "", ""),
         Protocol::WebDav => "WebDAV".into(),
+        Protocol::AzureBlob => "Azure Blob Storage".into(),
         p => p.id().to_uppercase(),
     }
 }
@@ -2718,7 +2719,7 @@ pub fn icon(p: Protocol) -> &'static str {
         P::Mosh | P::Telnet | P::Rlogin | P::Shell | P::Wsl => "terminal",
         P::Serial => "serial",
         P::Sftp | P::Ftp | P::WebDav => "files",
-        P::S3 => "cloud",
+        P::S3 | P::AzureBlob => "cloud",
         P::Vnc | P::Rdp | P::Xdmcp => "screen",
         P::Browser => "globe",
         P::File => "file",
