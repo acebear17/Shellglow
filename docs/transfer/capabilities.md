@@ -5,22 +5,22 @@ Each `FileSystem` reports this through `capabilities()` (ADR 0050). **Yes** mean
 **No** means it is known not to, and asking for it fails with `Unavailable`. **Tried** means only trying shows:
 the value starts as unknown and becomes yes or no once the server has answered. Nothing marked No is imitated.
 
-| Capability | This computer | SFTP | FTP / FTPS | S3 | WebDAV | Azure Blob |
-|---|---|---|---|---|---|---|
-| Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes | Yes | Yes [13] |
-| Rename that never replaces, in one step | Linux: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`) | No [8] |
-| Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] | No [10] | No [1] |
-| Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) | Yes (ranges) | Yes (ranges) |
-| Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] | No [11] | Yes [3] |
-| Server-side copy | Yes | No [4] | No | Yes (`CopyObject`) | Yes (`COPY`) | Yes (`Copy Blob`) |
-| Native checksum | No | No [4] | No | No [5] | No | No [5] |
-| Permissions | Unix only | Yes | Tried (`SITE CHMOD`) | No | No | No |
-| Ownership | Unix only | Yes | Tried (listing) | No | No | No |
-| Preserve modification time | Yes | Yes | Tried (`MFMT`) | No (the server sets it) | No (the server sets it) | No (the server sets it) |
-| Symbolic links | Yes | Yes | No | No | No | No |
-| Available space | No [6] | Tried (`statvfs`) | No | No | No | No |
-| Multipart | No | No | No | Yes | No | Yes (blocks) |
-| Conditional replace | No | No | No | No [7] | No [12] | No [12] |
+| Capability | This computer | SFTP | FTP / FTPS | S3 | WebDAV | Azure Blob | Google Cloud |
+|---|---|---|---|---|---|---|---|
+| Read, write, make folder, rename, remove | Yes | Yes | Yes | Yes | Yes | Yes [13] | Yes [14] |
+| Rename that never replaces, in one step | Linux: tried [8]. Windows: no [8] | Unknown [8] | No [8] | No [8] | Yes (`MOVE` with `Overwrite: F`) | No [8] | No [8] |
+| Resume from an offset | Yes | Yes | Yes (`REST`), except in text mode [9] | No [1] | No [10] | No [1] | No [1] |
+| Random access reads | Yes | Yes | Yes, except in text mode [9] | Yes (ranges) | Yes (ranges) | Yes (ranges) | Yes (ranges) |
+| Atomic replace | Yes | Tried (`posix-rename`) | No [2] | Yes [3] | No [11] | Yes [3] | Yes [3] |
+| Server-side copy | Yes | No [4] | No | Yes (`CopyObject`) | Yes (`COPY`) | Yes (`Copy Blob`) | Yes (one request) |
+| Native checksum | No | No [4] | No | No [5] | No | No [5] | No [5] |
+| Permissions | Unix only | Yes | Tried (`SITE CHMOD`) | No | No | No | No |
+| Ownership | Unix only | Yes | Tried (listing) | No | No | No | No |
+| Preserve modification time | Yes | Yes | Tried (`MFMT`) | No (the server sets it) | No (the server sets it) | No (the server sets it) | No (the server sets it) |
+| Symbolic links | Yes | Yes | No | No | No | No | No |
+| Available space | No [6] | Tried (`statvfs`) | No | No | No | No | No |
+| Multipart | No | No | No | Yes | No | Yes (blocks) | Yes |
+| Conditional replace | No | No | No | No [7] | No [12] | No [12] | No [7] |
 
 1. A multipart upload's parts (on Azure, its blocks) are kept only for one connection's life, so resuming after
    a restart is not claimed.
@@ -48,6 +48,8 @@ the value starts as unknown and becomes yes or no once the server has answered. 
     version that was read (`If-Match`) is not done yet (ADR 0061).
 13. Containers are the top-level folders. One is removed only once it is empty, because Azure would remove
     everything in it. A folder made here is an empty blob whose name ends in `/`.
+14. Google Cloud Storage is reached through its XML API, which speaks as S3 does (ADR 0061). Buckets are the
+    top-level folders. The server copies an object of any size in one request, so it is never copied in parts.
 
 ## Finishing a file
 
@@ -57,7 +59,7 @@ name; there the file itself is written, and `writes_in_place` says so until the 
 
 ## Where a path really leads
 
-`real_path` follows every link. This computer and SFTP can tell. S3, WebDAV and Azure have no links, so a path leads where it says. FTP
+`real_path` follows every link. This computer and SFTP can tell. S3, WebDAV, Azure and Google Cloud Storage have no links, so a path leads where it says. FTP
 can't tell, so a script can't be granted one folder of an FTP server, only the whole of it (`transfer::automation`).
 
 ## What policy asks of a server's files
