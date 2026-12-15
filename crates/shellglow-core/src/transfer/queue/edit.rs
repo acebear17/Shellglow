@@ -9,6 +9,7 @@ use crate::{Error, Result};
 use std::io::{Read as _, Seek as _, Write as _};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
@@ -115,6 +116,50 @@ fn only_unchanged(folder: &Path, synced: &str) -> std::io::Result<bool> {
         && stamp_text((m.modified().ok(), m.len())).is_some_and(|now| now == synced))
 }
 
+/// How many files being edited elsewhere hold a save their server doesn't have yet: closing the program asks
+/// first. Each [`EditSession`] that is [counted](EditSession::counted) keeps its own part up to date, and takes it
+/// back when it ends.
+#[derive(Clone, Debug, Default)]
+pub struct UnsentEdits(Arc<AtomicUsize>);
+
+impl UnsentEdits {
+    pub fn new() -> Self {
+        Self::default()
+    }
+    pub fn count(&self) -> usize {
+        self.0.load(Ordering::SeqCst)
+    }
+    fn mark(&self) -> UnsentMark {
+        UnsentMark { of: self.clone(), on: false }
+    }
+}
+
+/// One session's part of [`UnsentEdits`].
+#[derive(Debug)]
+struct UnsentMark {
+    of: UnsentEdits,
+    on: bool,
+}
+
+impl UnsentMark {
+    fn set(&mut self, on: bool) {
+        if on != self.on {
+            if on {
+                self.of.0.fetch_add(1, Ordering::SeqCst);
+            } else {
+                self.of.0.fetch_sub(1, Ordering::SeqCst);
+            }
+            self.on = on;
+        }
+    }
+}
+
+impl Drop for UnsentMark {
+    fn drop(&mut self) {
+        self.set(false);
+    }
+}
+
 /// One file being edited. Its private folder is removed when the session ends, unless a save in it
 /// was never uploaded.
 pub struct EditSession {
@@ -133,6 +178,8 @@ pub struct EditSession {
     reported: Option<Stamp>,
     /// The private folder was already dealt with, so dropping has nothing left to do.
     cleaned: bool,
+    /// Its part of the count of edits not sent yet, once it is counted.
+    unsent: Option<UnsentMark>,
 }
 
 impl EditSession {
@@ -166,6 +213,7 @@ impl EditSession {
             server: None,
             reported: None,
             cleaned: false,
+            unsent: None,
         };
         if let Err(e) = session.download(cancel).await {
             session.tidy().await;
@@ -177,6 +225,21 @@ impl EditSession {
     /// The file to open in an editor.
     pub fn local_path(&self) -> &Path {
         &self.file
+    }
+
+    /// Counts it in `all` while it holds a save the server doesn't have yet, as [`Self::watch`] finds.
+    pub fn counted(mut self, all: &UnsentEdits) -> Self {
+        self.unsent = Some(all.mark());
+        self.note_unsent();
+        self
+    }
+
+    /// Brings its part of the count up to date with what was seen at the last look.
+    fn note_unsent(&mut self) {
+        let unsent = self.seen != self.synced;
+        if let Some(mark) = self.unsent.as_mut() {
+            mark.set(unsent);
+        }
     }
 
     async fn on_server(&self) -> Result<(u64, Option<i64>)> {
@@ -243,6 +306,12 @@ impl EditSession {
     /// Looks once. A save is sent when it looked the same at two looks in a row, so that an editor
     /// is never interrupted half-way.
     pub async fn check(&mut self) -> Option<EditEvent> {
+        let event = self.look_once().await;
+        self.note_unsent();
+        event
+    }
+
+    async fn look_once(&mut self) -> Option<EditEvent> {
         let now = self.look().await?;
         let settled = now == self.seen;
         self.seen = now;
@@ -295,6 +364,7 @@ impl EditSession {
         let _ = self.note.synced(stamp);
         self.reported = None;
         self.server = self.on_server().await.ok();
+        self.note_unsent();
         Ok(())
     }
 }

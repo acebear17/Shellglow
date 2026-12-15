@@ -984,3 +984,121 @@ async fn cancelling_while_a_file_is_aside_still_puts_it_back() {
     assert_eq!(f.b.get("/s").unwrap(), b"mine");
     assert_eq!(f.b.paths(), ["/s"]);
 }
+
+/// Three finished copies, oldest first.
+async fn three_finished(f: &Fixture) -> [JobId; 3] {
+    for n in ["/1", "/2", "/3"] {
+        f.a.put(n, b"x", 1);
+    }
+    let mut ids = [0; 3];
+    for (id, n) in ids.iter_mut().zip(["/1", "/2", "/3"]) {
+        let s = f.copy(n, &format!("{n}.copy"), Overwrite).await;
+        assert_eq!(s.state, JobState::Completed);
+        *id = s.id;
+    }
+    ids
+}
+
+fn listed(f: &Fixture) -> Vec<JobId> {
+    f.queue.jobs().iter().map(|j| j.id).collect()
+}
+
+#[tokio::test]
+async fn removing_one_finished_transfer_leaves_every_other_one() {
+    // The first, the middle and the last row each.
+    for gone in 0..3 {
+        let f = fixture(2);
+        let ids = three_finished(&f).await;
+        let mut events = f.queue.subscribe();
+        f.queue.remove(ids[gone]).unwrap();
+        let mut left = ids.to_vec();
+        left.remove(gone);
+        assert_eq!(listed(&f), left);
+        assert!(matches!(events.try_recv(), Ok(TransferEvent::Removed(id)) if id == ids[gone]));
+        // What was copied stays where it was copied to, and where it came from.
+        assert_eq!(f.b.paths(), ["/1.copy", "/2.copy", "/3.copy"]);
+        assert_eq!(f.a.paths(), ["/1", "/2", "/3"]);
+    }
+}
+
+#[tokio::test]
+async fn removing_a_transfer_that_is_gone_or_still_going_changes_nothing() {
+    let f = fixture(1);
+    let ids = three_finished(&f).await;
+    f.queue.remove(ids[1]).unwrap();
+    // A second click on the same row, and one nobody ever had.
+    assert!(matches!(f.queue.remove(ids[1]), Err(Error::NotFound(_))));
+    assert!(matches!(f.queue.remove(999_999), Err(Error::NotFound(_))));
+    assert_eq!(listed(&f), [ids[0], ids[2]]);
+    // One that is going on is stopped with Cancel, never taken off the list.
+    f.a.put("/slow", &vec![1; CHUNK * 40], 1);
+    f.a.set_delay(Duration::from_millis(5));
+    let going = f.add("/slow", "/slow.copy", Overwrite);
+    f.until(going, |s| s.bytes > 0).await;
+    assert!(matches!(f.queue.remove(going), Err(Error::Invalid(_))));
+    assert!(listed(&f).contains(&going));
+    assert!(!f.queue.status(going).unwrap().state.is_over());
+    // Changes meanwhile don't move what the others are: removal goes by the job, never by its place in the list.
+    f.queue.remove(ids[0]).unwrap();
+    assert_eq!(listed(&f), [ids[2], going]);
+    f.queue.cancel(going).unwrap();
+    assert_eq!(f.over(going).await.state, JobState::Cancelled);
+}
+
+#[tokio::test]
+async fn clearing_completed_transfers_keeps_failed_ones_with_what_they_left() {
+    let f = fixture(1);
+    let dir = TempDir::new();
+    let (failed, _, _) = left_half_written(&f, &dir).await;
+    let left = || std::fs::read_dir(&dir.0).unwrap().count();
+    f.a.put("/ok", b"x", 1);
+    let done = f.copy("/ok", "/ok.copy", Overwrite).await.id;
+    f.queue.clear_done();
+    // Only the one that finished well went: the failed one can still be tried again, from what it wrote.
+    assert_eq!(listed(&f), [failed]);
+    assert_eq!(left(), 1);
+    assert!(matches!(f.queue.remove(done), Err(Error::NotFound(_))));
+    // Its own row taken away: what it left goes with it.
+    f.queue.remove(failed).unwrap();
+    assert!(listed(&f).is_empty());
+    tokio::time::timeout(Duration::from_secs(5), async {
+        while left() > 0 {
+            tokio::time::sleep(Duration::from_millis(10)).await;
+        }
+    })
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn an_edit_counts_as_unsent_only_while_a_save_is_not_on_the_server() {
+    let f = fixture(1);
+    let dir = TempDir::new();
+    let all = UnsentEdits::new();
+    f.a.put("/one", b"1", 1);
+    f.a.put("/two", b"2", 1);
+    let mut one = EditSession::open(f.a.clone(), "/one", &dir.0, &Cancel::new()).await.unwrap().counted(&all);
+    let mut two = EditSession::open(f.a.clone(), "/two", &dir.0, &Cancel::new()).await.unwrap().counted(&all);
+    assert_eq!(all.count(), 0, "opened, nothing changed yet");
+    // A save that is sent goes off the count once it is on the server.
+    std::fs::write(one.local_path(), b"1!").unwrap();
+    assert_eq!(one.check().await, None);
+    assert_eq!(all.count(), 1, "saved, not sent yet");
+    assert_eq!(one.check().await, Some(EditEvent::Uploaded));
+    assert_eq!(all.count(), 0);
+    // One the server changed meanwhile isn't sent, and stays on the count until it is.
+    f.a.put("/two", b"theirs", 77);
+    std::fs::write(two.local_path(), b"2!").unwrap();
+    two.check().await;
+    assert_eq!(two.check().await, Some(EditEvent::ChangedOnServer));
+    std::fs::write(one.local_path(), b"1!!").unwrap();
+    one.check().await;
+    assert_eq!(all.count(), 2);
+    two.upload().await.unwrap();
+    assert_eq!(all.count(), 1);
+    // A session that ends takes its part with it.
+    drop(one);
+    assert_eq!(all.count(), 0);
+    drop(two);
+    assert_eq!(all.count(), 0);
+}
