@@ -160,7 +160,11 @@ Unter Windows legt Shellglow ein Symbol in den Infobereich neben der Uhr. Klicke
 
 Wenn Sie das Hauptfenster zum ersten Mal schließen, fragt Shellglow **Shellglow im Infobereich weiterlaufen lassen?** Wählen Sie **Im Infobereich lassen**, damit Verbindungen, Weiterleitungen und lokale Server im Hintergrund weiterlaufen, oder **Beenden**, um alles zu schließen. Sie können Ihre Antwort später in den [Einstellungen](#settings) ändern.
 
-Wenn Sie beenden, während noch Sitzungen laufen, fragt Shellglow zuerst **Shellglow schließen?**, denn **Noch laufende Sitzungen werden beendet.**
+Wenn durch das Schließen etwas enden würde, fragt Shellglow zuerst **Shellglow schließen?** und nennt, was enden würde, mit der Anzahl: verbundene Terminals, verbundene Remote-Desktops, laufende oder wartende Übertragungen, Dateien, die Sie in einem anderen Programm bearbeitet haben und die noch nicht an ihren Server zurückgesendet wurden, und Hosts, auf denen noch ein Snippet läuft. Wählen Sie **Schließen**, um zu beenden, oder **Abbrechen**, um wie bisher weiterzuarbeiten. Wird erneut gefragt, während die Frage offen ist, öffnet sich keine zweite. Dieselbe Frage kommt von der Schließen-Schaltfläche, von **Shellglow beenden** im Infobereich und vom Sperrbildschirm.
+
+Wenn nur noch Übertragungen laufen, hält **Schließen, wenn die Übertragungen fertig sind** Shellglow offen, bis sie fertig sind, und schließt es dann; **Geöffnet lassen** in der Meldung, die erscheint, nimmt das zurück. Abgebrochene Übertragungen machen beim nächsten Start von Shellglow dort weiter, wo sie aufgehört haben, und bearbeitete Dateien, die nicht zurückgesendet wurden, bleiben auf diesem Computer.
+
+Ob nach Terminals und Remote-Desktops gefragt wird, richtet sich nach **Vor dem Schließen einer laufenden Sitzung bestätigen** und **Vor dem Schließen eines verbundenen Desktops fragen** in den [Einstellungen](#settings). Nach Übertragungen und nicht zurückgesendeten Bearbeitungen wird immer gefragt.
 
 Unter Linux gibt es noch kein Symbol im Infobereich, daher beendet das Schließen des Fensters Shellglow.
 

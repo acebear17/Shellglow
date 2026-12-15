@@ -47,7 +47,11 @@ Sie können auch Dateien von Ihrem Computer (zum Beispiel aus dem Windows-Explor
 
 - **Pausieren** und **Fortsetzen** halten eine Übertragung an und setzen sie fort.
 - **Erneut versuchen** startet eine fehlgeschlagene neu.
-- **Stoppen oder leeren** stoppt eine Übertragung oder entfernt eine abgeschlossene aus der Liste.
+- **Stoppen** (das Kreuz bei einer Übertragung, die noch läuft) hält sie an. Sie bleibt in der Liste.
+- **Aus der Liste entfernen** (das Kreuz bei einer abgeschlossenen Übertragung) entfernt genau diese eine Übertragung und keine andere. Ist sie fehlgeschlagen, wird die halb kopierte Datei, die sie hinterlassen hat, mit ihr gelöscht.
+- **Abgeschlossene entfernen** oben in der Liste entfernt alle Übertragungen, die erfolgreich beendet wurden. Fehlgeschlagene und gestoppte Übertragungen bleiben, damit Sie sie erneut versuchen können.
+
+Wenn Sie eine Übertragung aus der Liste entfernen, werden die kopierten Dateien nie gelöscht.
 
 Nicht abgeschlossene Übertragungen bleiben in der Liste, wenn Sie Shellglow schließen. Beim nächsten Öffnen sind sie pausiert: Klicken Sie auf **Fortsetzen**, um weiterzumachen. Bevor Shellglow eine halb kopierte Datei ergänzt, prüft es, ob die Datei und der Server noch dieselben sind. Wenn nicht, fragt es: **Von vorn beginnen** kopiert die Datei noch einmal von Anfang an, **Überspringen** lässt sie aus.
 

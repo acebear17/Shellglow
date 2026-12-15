@@ -188,7 +188,7 @@ In the file pane you can:
 - choose files and click **Download** to copy them to your Downloads folder;
 - drop files from your computer onto it (**Drop to copy here**) to copy them to the folder shown.
 
-Transfers appear at the bottom of the pane. If the tab isn't an SSH connection, the pane says **No files to show**.
+Transfers appear at the bottom of the pane. When there are no files to show, the pane says why: **No files to show** when the tab isn't an SSH connection, with **Choose a host** and **This computer's files**; **Connecting…** while the terminal connects; and **Not connected** once its connection has ended, with **Connect again** for a saved host. The files appear by themselves as soon as the terminal is connected, also after it reconnects, and the pane never shows files from a connection that has ended.
 
 @index: file pane; files beside terminal; Follow terminal folder; download; upload; drag and drop
 

@@ -353,3 +353,31 @@ fn stopping_a_run_says_how_each_host_ended() {
     assert_eq!((run.stopped, run.over), (1, true));
     assert_eq!(a.get_run_rows().row_data(0).unwrap().state, "Stopped before it ran");
 }
+
+#[test]
+fn closing_shellglow_names_a_run_that_is_still_going_on() {
+    let w = world();
+    let ui = &w.ui;
+    let snippet = page(&w, &[], "uptime");
+    let _in = w._rt.enter();
+    // Takes the connection and never says a word.
+    let silent = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    host(ui, "slow-1", None, silent.local_addr().unwrap().port());
+    ui.refresh_hosts();
+    ui.refresh_snippets();
+    ui.targets_toggle_shown();
+    ui.snippet_run(&snippet);
+    ui.run_confirm();
+    settle();
+    assert_eq!(ui.activity(), crate::quit::Activity { runs: 1, ..Default::default() });
+    assert!(!ui.may_quit());
+    let a = ui.api();
+    assert_eq!(a.get_prompt_title(), "Close Shellglow?");
+    assert!(a.get_prompt_note().contains("1 host still running a snippet"), "{}", a.get_prompt_note());
+    assert!(labelled(ui, "Close when transfers finish").is_empty());
+    ui.prompt_done(false);
+    // Once it is over, closing loses nothing.
+    ui.run_stop();
+    finish(&w);
+    assert!(ui.closing_loses_nothing(), "{:?}", ui.activity());
+}

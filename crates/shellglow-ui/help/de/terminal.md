@@ -188,7 +188,7 @@ Im Dateibereich können Sie:
 - Dateien auswählen und auf **Herunterladen** klicken, um sie in Ihren Download-Ordner zu kopieren;
 - Dateien von Ihrem Computer darauf ziehen (**Zum Kopieren hier ablegen**), um sie in den angezeigten Ordner zu kopieren.
 
-Übertragungen erscheinen unten im Bereich. Ist der Tab keine SSH-Verbindung, zeigt der Bereich **Keine Dateien anzuzeigen**.
+Übertragungen erscheinen unten im Bereich. Gibt es keine Dateien anzuzeigen, sagt der Bereich, warum: **Keine Dateien anzuzeigen**, wenn der Tab keine SSH-Verbindung ist, mit **Host auswählen** und **Dateien dieses Computers**; **Verbinde…**, während das Terminal sich verbindet; und **Nicht verbunden**, sobald seine Verbindung beendet ist, mit **Erneut verbinden** für einen gespeicherten Host. Die Dateien erscheinen von selbst, sobald das Terminal verbunden ist, auch nach einer erneuten Verbindung, und der Bereich zeigt nie Dateien einer beendeten Verbindung.
 
 @index: Dateibereich; Dateien neben dem Terminal; Dem Terminalordner folgen; herunterladen; hochladen; Drag and Drop; ziehen und ablegen
 

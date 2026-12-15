@@ -47,7 +47,11 @@ Transfers appear in a list below the two sides, each with a progress bar. Severa
 
 - **Pause** and **Go on** stop and continue a transfer.
 - **Try again** restarts one that failed.
-- **Stop or clear** stops a transfer, or clears a finished one from the list.
+- **Stop** (the cross on a transfer that is still going on) stops it. It stays in the list.
+- **Remove from the list** (the cross on a finished transfer) takes away that one transfer and no other. If it failed, the half-copied file it left is deleted with it.
+- **Clear completed**, at the top of the list, takes away every transfer that finished well. Failed and stopped transfers stay, so you can still try them again.
+
+Taking a transfer off the list never deletes the files it copied.
 
 Transfers that aren't finished stay in the list when you close Shellglow. The next time you open it they are paused: click **Go on** to continue. Before adding to a half-copied file, Shellglow checks that the file and the server are still the same. If they aren't, it asks: **Start over** copies the file again from the start, **Skip** leaves it out.
 

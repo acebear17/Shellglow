@@ -194,6 +194,12 @@ export component JobList inherits Flickable {
         width: root.width;
         height: self.preferred-height;
         alignment: start;
+        // Every row that finished well at once, in words, apart from the ✕ of each row.
+        if Api.jobs-done > 0 : HorizontalLayout {
+            alignment: end;
+            padding-right: Theme.s2;
+            Button { height: Theme.h1; quiet: true; text: @tr("Clear completed"); clicked => { Api.job(-1, "clear-done"); } }
+        }
         for j[i] in Api.jobs : Rectangle {
             property <bool> told: j.state == 2 || j.state == 4;
             height: !self.told ? root.row-h : max(root.row-h, said.preferred-height + 22px * Theme.scale + Theme.s1 * 3)
@@ -234,7 +240,9 @@ export component JobList inherits Flickable {
                             if j.state == 0 : IconButton { icon: Icons.pause; tip: @tr("Pause"); clicked => { Api.job(j.id, "pause"); } }
                             if j.state == 3 : IconButton { icon: Icons.play; tip: @tr("Go on"); clicked => { Api.job(j.id, "resume"); } }
                             if j.state == 2 : IconButton { icon: Icons.refresh; tip: @tr("Try again"); clicked => { Api.job(j.id, "retry"); } }
-                            IconButton { icon: Icons.close; tip: @tr("Stop or clear"); clicked => { Api.job(j.id, "cancel"); } }
+                            // Over: takes this row off the list, and only it. Still going on: stops it.
+                            if j.state == 1 || j.state == 2 : IconButton { icon: Icons.close; tip: @tr("Remove from the list"); clicked => { Api.job(j.id, "remove"); } }
+                            if j.state != 1 && j.state != 2 : IconButton { icon: Icons.close; tip: @tr("Stop"); clicked => { Api.job(j.id, "cancel"); } }
                         }
                     }
                 }

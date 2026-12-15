@@ -585,10 +585,6 @@ msgid "Use at least {} characters."
 msgstr "Use pelo menos {} caracteres."
 
 msgctxt "Words"
-msgid "Sessions are still running: select Quit Shellglow again to end them."
-msgstr "Ainda há sessões em curso: selecione Sair do Shellglow de novo para as terminar."
-
-msgctxt "Words"
 msgid "Your account's keyring is locked or not running (GNOME Keyring, KWallet or KeePassXC). Unlock it, then try again."
 msgstr "O porta-chaves da sua conta está bloqueado ou não está a funcionar (GNOME Keyring, KWallet ou KeePassXC). Desbloqueie-o e tente de novo."
 
@@ -903,10 +899,6 @@ msgstr "Abrir este ficheiro?"
 msgctxt "Words"
 msgid "Close Shellglow?"
 msgstr "Fechar o Shellglow?"
-
-msgctxt "Words"
-msgid "Sessions that are still running will end."
-msgstr "As sessões ainda em curso vão terminar."
 
 msgctxt "Words"
 msgid "An installer needs Shellglow closed. Sessions, transfers and servers that are still running will end, and what you haven't saved is lost."
@@ -8512,10 +8504,6 @@ msgid "Try again"
 msgstr "Tentar de novo"
 
 msgctxt "JobList"
-msgid "Stop or clear"
-msgstr "Parar ou limpar"
-
-msgctxt "JobList"
 msgid "Replace"
 msgstr "Substituir"
 
@@ -9682,3 +9670,108 @@ msgstr "A Google recusou a chave da conta de serviço ({})"
 msgctxt "PlainWords"
 msgid "Google gave no access token"
 msgstr "A Google não deu nenhum token de acesso"
+
+msgctxt "JobList"
+msgid "Remove from the list"
+msgstr "Remover da lista"
+
+msgctxt "JobList"
+msgid "Stop"
+msgstr "Parar"
+
+msgctxt "JobList"
+msgid "Clear completed"
+msgstr "Limpar concluídas"
+
+msgctxt "TerminalPage"
+msgid "Connecting…"
+msgstr "A ligar…"
+
+msgctxt "TerminalPage"
+msgid "Not connected"
+msgstr "Sem ligação"
+
+msgctxt "TerminalPage"
+msgid "The server's files appear here once the terminal is connected."
+msgstr "Os ficheiros do servidor aparecem aqui quando o terminal estiver ligado."
+
+msgctxt "TerminalPage"
+msgid "The terminal's connection ended, and its files with it."
+msgstr "A ligação do terminal terminou, e os ficheiros com ela."
+
+msgctxt "TerminalPage"
+msgid "Connect again"
+msgstr "Ligar de novo"
+
+msgctxt "TerminalPage"
+msgid "Choose a host"
+msgstr "Escolher um servidor"
+
+msgctxt "TerminalPage"
+msgid "This computer's files"
+msgstr "Ficheiros deste computador"
+
+msgctxt "Words"
+msgid "Something is still running: select Quit Shellglow again to end it."
+msgstr "Ainda há algo em curso: selecione Sair do Shellglow de novo para o terminar."
+
+msgctxt "Words"
+msgid "Closing Shellglow now ends:"
+msgstr "Fechar o Shellglow agora termina:"
+
+msgctxt "Words"
+msgid "{n} connected terminal"
+msgid_plural "{n} connected terminals"
+msgstr[0] "{n} terminal ligado"
+msgstr[1] "{n} terminais ligados"
+
+msgctxt "Words"
+msgid "{n} connected remote desktop"
+msgid_plural "{n} connected remote desktops"
+msgstr[0] "{n} ambiente de trabalho remoto ligado"
+msgstr[1] "{n} ambientes de trabalho remotos ligados"
+
+msgctxt "Words"
+msgid "{n} document with unsaved changes"
+msgid_plural "{n} documents with unsaved changes"
+msgstr[0] "{n} documento com alterações por guardar"
+msgstr[1] "{n} documentos com alterações por guardar"
+
+msgctxt "Words"
+msgid "{n} transfer in progress or waiting"
+msgid_plural "{n} transfers in progress or waiting"
+msgstr[0] "{n} transferência em curso ou em espera"
+msgstr[1] "{n} transferências em curso ou em espera"
+
+msgctxt "Words"
+msgid "{n} edited file not sent back to its server yet"
+msgid_plural "{n} edited files not sent back to their servers yet"
+msgstr[0] "{n} ficheiro editado ainda não enviado de volta para o servidor"
+msgstr[1] "{n} ficheiros editados ainda não enviados de volta para os servidores"
+
+msgctxt "Words"
+msgid "Transfers can go on from where they stopped the next time Shellglow starts."
+msgstr "As transferências podem continuar de onde pararam da próxima vez que o Shellglow iniciar."
+
+msgctxt "Words"
+msgid "Edited files that weren't sent back stay on this computer."
+msgstr "Os ficheiros editados que não foram enviados de volta ficam neste computador."
+
+msgctxt "Words"
+msgid "Close when transfers finish"
+msgstr "Fechar quando as transferências terminarem"
+
+msgctxt "Words"
+msgid "Shellglow closes when the transfers finish."
+msgstr "O Shellglow fecha quando as transferências terminarem."
+
+msgctxt "Words"
+msgid "Keep open"
+msgstr "Manter aberto"
+
+
+msgctxt "Words"
+msgid "{n} host still running a snippet"
+msgid_plural "{n} hosts still running a snippet"
+msgstr[0] "{n} servidor ainda a executar um excerto"
+msgstr[1] "{n} servidores ainda a executar um excerto"

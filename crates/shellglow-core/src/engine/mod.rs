@@ -46,7 +46,7 @@ use crate::settings::Settings;
 use crate::store::Store;
 use crate::terminal::highlight::profiles;
 use crate::terminal::{Cursor, TermOptions};
-use crate::transfer::queue::TransferQueue;
+use crate::transfer::queue::{TransferQueue, UnsentEdits};
 use crate::tunnel::Running;
 use crate::workspace::Visit;
 use crate::{Error, Result, hosts};
@@ -252,6 +252,8 @@ pub struct Core {
     bitwarden: Arc<Bitwarden>,
     keepassxc: Arc<KeePassXc>,
     pub transfers: TransferQueue,
+    /// Files opened in a program of this computer whose last save isn't on their server yet.
+    pub edits: UnsentEdits,
     /// The firewall's way in for each server other computers may reach, open only while it runs (ADR 0024).
     pub firewall: Arc<crate::servers::firewall::Keeper>,
     /// The servers running on this computer (ADR 0024).
@@ -412,6 +414,7 @@ impl Core {
                 bitwarden,
                 keepassxc,
                 transfers,
+                edits: UnsentEdits::new(),
                 firewall,
                 servers,
                 runtime: p.runtime,
@@ -1290,7 +1293,17 @@ impl Core {
     }
     /// Show a link that is already running (recordings, demos).
     pub fn open_link(&self, title: &str, link: Link, size: (usize, usize)) -> Arc<Live> {
-        let l = self.new_live(title, None, Protocol::Shell, size);
+        self.open_link_as(title, link, size, Protocol::Shell)
+    }
+    /// The same, shown as a terminal of this kind (a recorded SSH session, for one).
+    pub fn open_link_as(
+        &self,
+        title: &str,
+        link: Link,
+        size: (usize, usize),
+        protocol: Protocol,
+    ) -> Arc<Live> {
+        let l = self.new_live(title, None, protocol, size);
         let l2 = l.clone();
         self.runtime.spawn(async move {
             let (_, why) = l2.serve(link, &work::time_text).await;

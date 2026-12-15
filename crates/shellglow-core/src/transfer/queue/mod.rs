@@ -22,7 +22,7 @@ pub mod slots;
 mod tests;
 mod work;
 
-pub use edit::{EditEvent, EditSession, clear_left_edits};
+pub use edit::{EditEvent, EditSession, UnsentEdits, clear_left_edits};
 pub use limit::{Bandwidth, Direction};
 pub use persist::{EndpointRef, EndpointResolver, HistoryEntry, QueueStore};
 pub use schedule::{Missed, QuietPeriod, Start};
@@ -1546,14 +1546,47 @@ impl TransferQueue {
     /// Takes jobs that are over off the list. What failed jobs left half-written can no longer be continued,
     /// so it is removed.
     pub fn clear_finished(&self) {
+        self.clear_where(|_| true);
+    }
+
+    /// Takes the jobs that finished well (copied, or had nothing to copy) off the list. Failed and cancelled
+    /// ones stay, with what they left half-written, so they can still be tried again.
+    pub fn clear_done(&self) {
+        self.clear_where(|s| matches!(s, JobState::Completed | JobState::Skipped));
+    }
+
+    /// Takes this one job off the list, when it is over, and what it left half-written with it. Nothing else
+    /// changes. A job that is still going on is refused: it is stopped with [`TransferQueue::cancel`].
+    pub fn remove(&self, id: JobId) -> Result<()> {
+        let job = {
+            let mut jobs = lock(&self.inner.jobs);
+            let job = jobs.get(&id).cloned().ok_or_else(|| Error::NotFound(format!("transfer {id}")))?;
+            if !job.is_over() {
+                return Err(Error::Invalid("the transfer is still going on".into()));
+            }
+            jobs.remove(&id);
+            job
+        };
+        self.forget(vec![job]);
+        Ok(())
+    }
+
+    /// Takes the jobs that are over, and whose end `which` picks, off the list.
+    fn clear_where(&self, which: impl Fn(JobState) -> bool) {
         let gone: Vec<Arc<Job>> = {
             let mut jobs = lock(&self.inner.jobs);
-            let gone = jobs.values().filter(|j| j.is_over()).cloned().collect::<Vec<_>>();
+            let gone =
+                jobs.values().filter(|j| j.data().over.is_some_and(&which)).cloned().collect::<Vec<_>>();
             for job in &gone {
                 jobs.remove(&job.id);
             }
             gone
         };
+        self.forget(gone);
+    }
+
+    /// Says that these jobs, already taken off the list, are gone, and removes what they left half-written.
+    fn forget(&self, gone: Vec<Arc<Job>>) {
         for job in gone {
             self.inner.note_removed(job.id);
             let _ = self.inner.events.send(TransferEvent::Removed(job.id));
