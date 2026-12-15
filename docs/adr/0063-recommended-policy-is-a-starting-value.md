@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0063 — Recommended policy is a starting value
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Amends:** [ADR 0004](0004-runtime-data-and-enterprise-management.md) M2 (the order of the sources) and
   [ADR 0021](0021-amendments-to-the-founding-adrs.md) R11 (which policy stops the updater)

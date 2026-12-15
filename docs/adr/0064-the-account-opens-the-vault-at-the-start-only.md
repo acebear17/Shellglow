@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0064 — The account opens the vault at the start only
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-15
 - **Amends:** [ADR 0020](0020-vault-file-cryptography-and-user-binding.md) D2 (how the OS-unlock slot is turned on
   and when it opens the vault)
