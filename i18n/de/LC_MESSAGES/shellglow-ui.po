@@ -645,12 +645,12 @@ msgid "{} isn't encrypted"
 msgstr "{} ist nicht verschlüsselt"
 
 msgctxt "Words"
-msgid "Anyone on the network between here and this computer can see its screen and what you type. Connect through an SSH tunnel, or use a server that offers encryption."
-msgstr "Jeder im Netzwerk zwischen hier und diesem Computer kann seinen Bildschirm und Ihre Eingaben sehen. Verbinden Sie sich über einen SSH-Tunnel oder verwenden Sie einen Server mit Verschlüsselung."
+msgid "Anyone on the network between you and the remote computer can see its screen and what you type. Connect through an SSH tunnel, or use a server that offers encryption."
+msgstr "Jeder im Netzwerk zwischen Ihnen und dem entfernten Computer kann dessen Bildschirm und Ihre Eingaben sehen. Verbinden Sie sich über einen SSH-Tunnel oder verwenden Sie einen Server mit Verschlüsselung."
 
 msgctxt "Words"
-msgid "Anyone on the network between here and this computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."
-msgstr "Jeder im Netzwerk zwischen hier und diesem Computer kann seinen Bildschirm und Ihre Eingaben sehen und aus der Anmeldung sein VNC-Passwort ermitteln. Verbinden Sie sich über einen SSH-Tunnel oder einen Server mit Verschlüsselung, und verwenden Sie dieses Passwort nirgendwo sonst."
+msgid "Anyone on the network between you and the remote computer can see its screen and what you type, and can work out its VNC password from the sign-in. Connect through an SSH tunnel or a server that offers encryption, and don't use that password anywhere else."
+msgstr "Jeder im Netzwerk zwischen Ihnen und dem entfernten Computer kann dessen Bildschirm und Ihre Eingaben sehen und aus der Anmeldung dessen VNC-Passwort ermitteln. Verbinden Sie sich über einen SSH-Tunnel oder einen Server mit Verschlüsselung, und verwenden Sie dieses Passwort nirgendwo sonst."
 
 msgctxt "Words"
 msgid "{} put text on your clipboard."

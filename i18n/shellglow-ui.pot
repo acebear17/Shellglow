@@ -915,18 +915,18 @@ msgstr ""
 #: ui\api.slint:913
 msgctxt "Words"
 msgid ""
-"Anyone on the network between here and this computer can see its screen and "
-"what you type. Connect through an SSH tunnel, or use a server that offers "
-"encryption."
+"Anyone on the network between you and the remote computer can see its screen "
+"and what you type. Connect through an SSH tunnel, or use a server that "
+"offers encryption."
 msgstr ""
 
 #: ui\api.slint:914
 msgctxt "Words"
 msgid ""
-"Anyone on the network between here and this computer can see its screen and "
-"what you type, and can work out its VNC password from the sign-in. Connect "
-"through an SSH tunnel or a server that offers encryption, and don't use that "
-"password anywhere else."
+"Anyone on the network between you and the remote computer can see its screen "
+"and what you type, and can work out its VNC password from the sign-in. "
+"Connect through an SSH tunnel or a server that offers encryption, and don't "
+"use that password anywhere else."
 msgstr ""
 
 #: ui\api.slint:915
