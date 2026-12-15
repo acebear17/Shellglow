@@ -11852,6 +11852,7 @@ msgctxt "PlainWords"
 msgid "Google gave no access token"
 msgstr ""
 
+#. Over: takes this row off the list, and only it. Still going on: stops it.
 msgctxt "JobList"
 msgid "Remove from the list"
 msgstr ""
