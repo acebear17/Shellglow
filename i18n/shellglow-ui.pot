@@ -140,13 +140,12 @@ msgctxt "Words"
 msgid "Download and run Proton's installer?"
 msgstr ""
 
-#: ui\api.slint:770
+#: ui\api.slint:848
 msgctxt "Words"
 msgid ""
 "Shellglow opens a terminal tab on this computer and runs the command shown "
 "in it. That command downloads Proton's installer from proton.me and runs it "
-"with your account's rights. You see everything it does there and answer "
-"anything it asks."
+"with your account's rights."
 msgstr ""
 
 #: ui\api.slint:771
@@ -1685,9 +1684,9 @@ msgctxt "Words"
 msgid "Check the addresses: each is four numbers, such as 192.168.1.10"
 msgstr ""
 
-#: ui\api.slint:1060
+#: ui\api.slint:1138
 msgctxt "Words"
-msgid "Turn on “Let other computers connect” first: DHCP is for other devices."
+msgid "Turn on “Let other computers connect” first."
 msgstr ""
 
 #: ui\api.slint:1062
@@ -2562,32 +2561,40 @@ msgctxt "Words"
 msgid "AI use was stopped. Turn AI access on again to use AI Assist"
 msgstr ""
 
+#: ui\api.slint:1302
 msgctxt "Words"
-msgid "AI Assist needs an AI app"
+msgid "AI Assist can't start"
 msgstr ""
 
+#: ui\api.slint:1303
 msgctxt "Words"
-msgid "No AI app is chosen for AI Assist yet. The programs on the AI access page, such as Claude Desktop, use Shellglow and can't answer here."
+msgid "Choose an AI app"
 msgstr ""
 
+#: ui\api.slint:1304
 msgctxt "Words"
-msgid "Ollama is the AI app chosen, but it isn't running on this computer."
+msgid "Pick one in Settings › AI Assist."
 msgstr ""
 
+#: ui\api.slint:1305
 msgctxt "Words"
-msgid "{} is the AI app chosen, but it wasn't found on this computer."
+msgid "Start Ollama on this computer, then try again."
 msgstr ""
 
+#: ui\api.slint:1306
 msgctxt "Words"
-msgid "{0} is the AI app chosen, but it isn't signed in. To sign in, run {1} in a terminal."
+msgid ""
+"Install {} on this computer, or pick another app in Settings › AI Assist."
 msgstr ""
 
+#: ui\api.slint:1307
 msgctxt "Words"
-msgid "{} is the AI app chosen, but none of its models is."
+msgid "Sign in to {0}: run {1} in a terminal."
 msgstr ""
 
+#: ui\api.slint:1308
 msgctxt "Words"
-msgid "AI Assist stays off until an app is ready."
+msgid "In Settings › AI Assist, choose a model for {}."
 msgstr ""
 
 msgctxt "Words"
@@ -2721,19 +2728,16 @@ msgctxt "Words"
 msgid "Force the model to answer quickly?"
 msgstr ""
 
-#: ui\api.slint:1280
+#: ui\api.slint:1335
 msgctxt "Words"
-msgid "This isn't recommended. The model answers without thinking first, which can make AI Assist much worse: it may miss mistakes and risky commands, or suggest wrong ones."
+msgid ""
+"Not recommended: without thinking first, AI Assist can get much worse and "
+"may miss risky commands or suggest wrong ones."
 msgstr ""
 
 #: ui\api.slint:1281
 msgctxt "Words"
 msgid "Try a lower reasoning effort first, if your model has that setting."
-msgstr ""
-
-#: ui\api.slint:1282
-msgctxt "Words"
-msgid "How much faster it gets differs from model to model. Check for yourself that it helps with yours."
 msgstr ""
 
 #: ui\api.slint:1283
@@ -3806,12 +3810,11 @@ msgctxt "App"
 msgid "Command"
 msgstr ""
 
-#: ui\app.slint:1288
+#: ui\app.slint:1320
 msgctxt "App"
 msgid ""
-"Install it for me runs that command in a new terminal tab, where you see "
-"everything it does and answer anything it asks. Shellglow checks again when "
-"it ends."
+"Install it for me runs that command in a new terminal tab. Shellglow checks "
+"again when it ends."
 msgstr ""
 
 #: ui\app.slint:1293
@@ -10914,11 +10917,9 @@ msgid_plural "Run “{}” on {n} hosts?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: ui\run.slint:386
+#: ui\run.slint:388
 msgctxt "RunReview"
-msgid ""
-"This script has commands that can delete or overwrite things. Read it before "
-"you run it."
+msgid "This script has commands that can delete or overwrite things."
 msgstr ""
 
 #: ui\run.slint:389

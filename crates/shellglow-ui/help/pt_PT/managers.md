@@ -62,7 +62,7 @@ Se ligar o Proton Pass e o pass-cli não for encontrado, abre **Instalar o progr
 - Windows: **Invoke-WebRequest -Uri https://proton.me/download/pass-cli/install.ps1 -OutFile install.ps1; .\install.ps1**
 - Linux: **curl -fsSL https://proton.me/download/pass-cli/install.sh | bash**
 
-**Copiar o comando** copia-o e **Página de instalação** abre a página da Proton no seu navegador. **Instalar por mim** pergunta primeiro e depois abre um novo separador de terminal que executa exatamente esse comando (no Windows PowerShell, no Windows; na sua própria shell, no Linux), para que veja tudo o que ele faz e responda ao que ele perguntar. Descarrega o instalador da Proton a partir de proton.me e executa-o com os direitos da sua conta. O Shellglow nunca o executa às escondidas. Quando o comando do separador termina, o Shellglow volta a procurar o pass-cli; **Verificar de novo** faz o mesmo a qualquer momento. Enquanto o pass-cli faltar, a linha do Proton Pass tem **Instalar** para abrir isto de novo.
+**Copiar o comando** copia-o e **Página de instalação** abre a página da Proton no seu navegador. **Instalar por mim** pergunta primeiro e depois abre um novo separador de terminal que executa exatamente esse comando (no Windows PowerShell, no Windows; na sua própria shell, no Linux). Descarrega o instalador da Proton a partir de proton.me e executa-o com os direitos da sua conta. O Shellglow nunca o executa às escondidas. Quando o comando do separador termina, o Shellglow volta a procurar o pass-cli; **Verificar de novo** faz o mesmo a qualquer momento. Enquanto o pass-cli faltar, a linha do Proton Pass tem **Instalar** para abrir isto de novo.
 
 A sua organização pode ocultar **Instalar por mim**; o comando e a página continuam a aparecer.
 

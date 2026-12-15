@@ -1317,7 +1317,7 @@ export component App inherits Window {
                 accessible-role: none;
             }
         }
-        if Api.pass-install-can : Label { text: @tr("Install it for me runs that command in a new terminal tab, where you see everything it does and answer anything it asks. Shellglow checks again when it ends."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+        if Api.pass-install-can : Label { text: @tr("Install it for me runs that command in a new terminal tab. Shellglow checks again when it ends."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
         // Always there, so a screen reader says it as soon as it changes.
         Label { visible: Api.pass-install-note != ""; height: Api.pass-install-note != "" ? self.preferred-height : 0px; text: Api.pass-install-note; color: Theme.soft; wrap: word-wrap; accessible-live-region: polite; }
         HorizontalLayout {

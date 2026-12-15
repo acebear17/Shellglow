@@ -1317,8 +1317,8 @@ msgid "Check the addresses: each is four numbers, such as 192.168.1.10"
 msgstr "Verifique os endereços: cada um são quatro números, como 192.168.1.10"
 
 msgctxt "Words"
-msgid "Turn on “Let other computers connect” first: DHCP is for other devices."
-msgstr "Ligue primeiro “Permitir que outros computadores se liguem”: o DHCP é para outros dispositivos."
+msgid "Turn on “Let other computers connect” first."
+msgstr "Ligue primeiro “Permitir que outros computadores se liguem”."
 
 msgctxt "Words"
 msgid "Exported to {}"
@@ -5517,32 +5517,32 @@ msgid "AI use was stopped. Turn AI access on again to use AI Assist"
 msgstr "O uso de IA foi parado. Volte a ligar o acesso de IA para usar o Assistente IA"
 
 msgctxt "Words"
-msgid "AI Assist needs an AI app"
-msgstr "O Assistente IA precisa de uma aplicação de IA"
+msgid "AI Assist can't start"
+msgstr "O Assistente IA não consegue arrancar"
 
 msgctxt "Words"
-msgid "No AI app is chosen for AI Assist yet. The programs on the AI access page, such as Claude Desktop, use Shellglow and can't answer here."
-msgstr "Ainda não escolheu uma aplicação de IA para o Assistente IA. Os programas na página Acesso de IA, como o Claude Desktop, usam o Shellglow e não podem responder aqui."
+msgid "Choose an AI app"
+msgstr "Escolha uma aplicação de IA"
 
 msgctxt "Words"
-msgid "Ollama is the AI app chosen, but it isn't running on this computer."
-msgstr "O Ollama é a aplicação de IA escolhida, mas não está a correr neste computador."
+msgid "Pick one in Settings › AI Assist."
+msgstr "Escolha uma em Definições › Assistente IA."
 
 msgctxt "Words"
-msgid "{} is the AI app chosen, but it wasn't found on this computer."
-msgstr "{} é a aplicação de IA escolhida, mas não foi encontrada neste computador."
+msgid "Start Ollama on this computer, then try again."
+msgstr "Inicie o Ollama neste computador e tente de novo."
 
 msgctxt "Words"
-msgid "{0} is the AI app chosen, but it isn't signed in. To sign in, run {1} in a terminal."
-msgstr "{0} é a aplicação de IA escolhida, mas não tem sessão iniciada. Para iniciar sessão, execute {1} num terminal."
+msgid "Install {} on this computer, or pick another app in Settings › AI Assist."
+msgstr "Instale {} neste computador ou escolha outra aplicação em Definições › Assistente IA."
 
 msgctxt "Words"
-msgid "{} is the AI app chosen, but none of its models is."
-msgstr "{} é a aplicação de IA escolhida, mas falta escolher um dos seus modelos."
+msgid "Sign in to {0}: run {1} in a terminal."
+msgstr "Inicie sessão em {0}: execute {1} num terminal."
 
 msgctxt "Words"
-msgid "AI Assist stays off until an app is ready."
-msgstr "O Assistente IA fica desligado até haver uma aplicação pronta."
+msgid "In Settings › AI Assist, choose a model for {}."
+msgstr "Em Definições › Assistente IA, escolha um modelo para {}."
 
 msgctxt "Words"
 msgid "Open AI Assist settings"
@@ -5667,16 +5667,12 @@ msgid "Force the model to answer quickly?"
 msgstr "Forçar o modelo a responder depressa?"
 
 msgctxt "Words"
-msgid "This isn't recommended. The model answers without thinking first, which can make AI Assist much worse: it may miss mistakes and risky commands, or suggest wrong ones."
-msgstr "Isto não é recomendado. O modelo responde sem pensar primeiro, o que pode tornar o Assistente IA muito pior: pode deixar passar erros e comandos arriscados, ou sugerir comandos errados."
+msgid "Not recommended: without thinking first, AI Assist can get much worse and may miss risky commands or suggest wrong ones."
+msgstr "Não recomendado: sem pensar primeiro, o Assistente IA pode ficar muito pior e deixar passar comandos arriscados ou sugerir comandos errados."
 
 msgctxt "Words"
 msgid "Try a lower reasoning effort first, if your model has that setting."
 msgstr "Experimente primeiro um esforço de raciocínio mais baixo, se o seu modelo tiver essa definição."
-
-msgctxt "Words"
-msgid "How much faster it gets differs from model to model. Check for yourself that it helps with yours."
-msgstr "O ganho de velocidade varia de modelo para modelo. Verifique por si se ajuda com o seu."
 
 msgctxt "Words"
 msgid "I understand, turn it on"
@@ -6826,8 +6822,8 @@ msgstr "Comando"
 
 #: ui/app.slint:1248
 msgctxt "App"
-msgid "Install it for me runs that command in a new terminal tab, where you see everything it does and answer anything it asks. Shellglow checks again when it ends."
-msgstr "Instalar por mim executa esse comando num novo separador de terminal, onde vê tudo o que ele faz e responde ao que ele perguntar. O Shellglow volta a verificar quando ele terminar."
+msgid "Install it for me runs that command in a new terminal tab. Shellglow checks again when it ends."
+msgstr "Instalar por mim executa esse comando num novo separador de terminal. O Shellglow volta a verificar quando ele terminar."
 
 #: ui/app.slint:1253
 msgctxt "App"
@@ -6876,8 +6872,8 @@ msgstr "Descarregar e executar o instalador da Proton?"
 
 #: ui/api.slint:716
 msgctxt "Words"
-msgid "Shellglow opens a terminal tab on this computer and runs the command shown in it. That command downloads Proton's installer from proton.me and runs it with your account's rights. You see everything it does there and answer anything it asks."
-msgstr "O Shellglow abre um separador de terminal neste computador e executa nele o comando mostrado. Esse comando descarrega o instalador da Proton a partir de proton.me e executa-o com os direitos da sua conta. Vê lá tudo o que ele faz e responde ao que ele perguntar."
+msgid "Shellglow opens a terminal tab on this computer and runs the command shown in it. That command downloads Proton's installer from proton.me and runs it with your account's rights."
+msgstr "O Shellglow abre um separador de terminal neste computador e executa nele o comando mostrado. Esse comando descarrega o instalador da Proton a partir de proton.me e executa-o com os direitos da sua conta."
 
 #: ui/api.slint:717
 msgctxt "Words"
@@ -8956,8 +8952,8 @@ msgstr[0] "Executar “{}” em {n} servidor?"
 msgstr[1] "Executar “{}” em {n} servidores?"
 
 msgctxt "RunReview"
-msgid "This script has commands that can delete or overwrite things. Read it before you run it."
-msgstr "Este script tem comandos que podem apagar ou substituir coisas. Leia-o antes de o executar."
+msgid "This script has commands that can delete or overwrite things."
+msgstr "Este script tem comandos que podem apagar ou substituir coisas."
 
 msgctxt "RunReview"
 msgid "The script already reached {n} of these hosts. Running it again repeats whatever it did there."

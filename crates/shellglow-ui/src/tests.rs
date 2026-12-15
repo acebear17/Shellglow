@@ -5105,8 +5105,8 @@ fn the_robot_button_sits_between_save_and_files_and_says_its_state() {
     assert_eq!((ui.api().get_assist_state(), r.accessible_description().as_deref()), (3, Some("Checking…")));
     ui.assist_pressed(Ok(Pressed::NeedsSetup(Missing::NoApp)));
     assert!(ui.api().get_prompt_open());
-    assert_eq!(ui.api().get_prompt_title(), "AI Assist needs an AI app");
-    assert!(ui.api().get_prompt_note().contains("Claude Desktop"));
+    assert_eq!(ui.api().get_prompt_title(), "Choose an AI app");
+    assert_eq!(ui.api().get_prompt_note(), "Pick one in Settings › AI Assist.");
     press(ui, "Cancel");
     assert!(!ui.api().get_prompt_open());
     assert_eq!((ui.api().get_page().as_str(), ui.api().get_assist_state()), ("terminal", 0));
@@ -5172,17 +5172,24 @@ fn an_ai_app_that_cant_answer_is_named_with_what_it_lacks() {
     let says = |app: &str, missing| {
         ui.core.change_setting("ai_assist.provider", shellglow_policy::Value::Str(app.into())).unwrap();
         ui.assist_pressed(Ok(Pressed::NeedsSetup(missing)));
+        let title = ui.api().get_prompt_title().to_string();
         let note = ui.api().get_prompt_note().to_string();
         ui.prompt_done(false);
-        assert!(note.ends_with("AI Assist stays off until an app is ready."), "{note}");
-        note
+        (title, note)
     };
-    assert!(
-        says("ollama", Missing::NotFound).starts_with("Ollama is the AI app chosen, but it isn't running")
+    assert_eq!(
+        says("claude_code", Missing::NoApp),
+        ("Choose an AI app".into(), "Pick one in Settings › AI Assist.".into())
     );
-    assert!(says("ollama", Missing::NoModel).contains("none of its models is"));
-    assert!(says("codex", Missing::NotFound).starts_with("Codex is the AI app chosen, but it wasn't found"));
-    assert!(says("claude_code", Missing::SignedOut).contains("run claude auth login in a terminal"));
+    let (title, note) = says("ollama", Missing::NotFound);
+    assert_eq!(title, "AI Assist can't start");
+    assert_eq!(note, "Start Ollama on this computer, then try again.");
+    assert_eq!(
+        says("ollama", Missing::NoModel).1,
+        "In Settings › AI Assist, choose a model for Ollama on this computer."
+    );
+    assert!(says("codex", Missing::NotFound).1.starts_with("Install Codex on this computer"));
+    assert!(says("claude_code", Missing::SignedOut).1.contains("run claude auth login in a terminal"));
 }
 
 #[test]
@@ -5198,9 +5205,7 @@ fn forcing_quick_answers_warns_first_and_cancel_leaves_it_off() {
     ui.set_setting(QUICK, "true");
     assert!(ui.api().get_prompt_open());
     let note = ui.api().get_prompt_note();
-    for words in
-        ["isn't recommended", "much worse", "lower reasoning effort first", "differs from model to model"]
-    {
+    for words in ["Not recommended", "much worse", "lower reasoning effort first"] {
         assert!(note.contains(words), "{words}: {note}");
     }
     assert!(!ui.core.settings.bool(QUICK));

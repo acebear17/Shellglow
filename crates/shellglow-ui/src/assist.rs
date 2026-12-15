@@ -138,9 +138,11 @@ impl Ui {
             }
             Missing::NoModel => self.say("assist-setup-model", &name, ""),
         };
+        let title =
+            if matches!(missing, Missing::NoApp) { "assist-setup-none-title" } else { "assist-setup-title" };
         self.prompt(
-            &self.say("assist-setup-title", "", ""),
-            &format!("{why}\n\n{}", self.say("assist-setup-off", "", "")),
+            &self.say(title, "", ""),
+            &why,
             None,
             &self.say("assist-setup-open", "", ""),
             false,
@@ -156,9 +158,7 @@ impl Ui {
 
     /// Before the model is told to answer without thinking: what that costs. Cancel leaves it off.
     pub(crate) fn assist_offer_quick(&self) {
-        let note = ["assist-quick-warning", "assist-quick-first", "assist-quick-varies"]
-            .map(|w| self.say(w, "", ""))
-            .join("\n\n");
+        let note = ["assist-quick-warning", "assist-quick-first"].map(|w| self.say(w, "", "")).join("\n\n");
         self.prompt(
             &self.say("assist-quick-title", "", ""),
             &note,

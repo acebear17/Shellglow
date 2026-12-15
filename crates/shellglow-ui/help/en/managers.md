@@ -62,7 +62,7 @@ If you turn on Proton Pass and pass-cli isn't found, **Install Proton Pass's pro
 - Windows: **Invoke-WebRequest -Uri https://proton.me/download/pass-cli/install.ps1 -OutFile install.ps1; .\install.ps1**
 - Linux: **curl -fsSL https://proton.me/download/pass-cli/install.sh | bash**
 
-**Copy the command** copies it, and **Installation page** opens Proton's page in your browser. **Install it for me** asks first, then opens a new terminal tab that runs exactly that command (in Windows PowerShell on Windows, in your own shell on Linux), so you see everything it does and answer anything it asks. It downloads Proton's installer from proton.me and runs it with your account's rights. Shellglow never runs it unseen. When the tab's command ends, Shellglow looks for pass-cli again; **Check again** does the same at any time. While pass-cli is missing, Proton Pass's line has **Install** to open this again.
+**Copy the command** copies it, and **Installation page** opens Proton's page in your browser. **Install it for me** asks first, then opens a new terminal tab that runs exactly that command (in Windows PowerShell on Windows, in your own shell on Linux). It downloads Proton's installer from proton.me and runs it with your account's rights. Shellglow never runs it unseen. When the tab's command ends, Shellglow looks for pass-cli again; **Check again** does the same at any time. While pass-cli is missing, Proton Pass's line has **Install** to open this again.
 
 Your organisation can hide **Install it for me**; the command and the page are still shown.
 
