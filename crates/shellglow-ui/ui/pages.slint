@@ -954,8 +954,40 @@ component About inherits Rectangle {
     init => { if (!Theme.still) { self.breath = 1; } }
     // Reduced motion turned on while it is open stops it at once (its duration is then zero); off starts it again.
     property <bool> still: Theme.still;
-    changed still => { self.breath = self.still ? 0 : 1; }
+    changed still => {
+        self.breath = self.still ? 0 : 1;
+        self.lit = true;
+        // A line being typed or taken away is shown whole instead.
+        if (self.still && (self.step == 1 || self.step == 3)) { self.typed = self.said.character-count; self.step = 2; }
+    }
     animate breath { duration: Theme.m-breath; easing: ease-in-out; iteration-count: -1; direction: alternate; }
+    // Shellglow's logo is a prompt, ">_", and its cursor blinks as a terminal's does. Clicking the logo makes the
+    // cursor type a line where the version is, which it takes back after a moment. An organisation's logo stays as
+    // it is, and so does the logo everywhere else.
+    property <bool> own-logo: Api.about-logo.width == 0;
+    property <string> said: @tr("Hi! Thanks for using Shellglow.");
+    property <int> typed: 0;
+    // 0 the cursor is in the logo, 1 typing, 2 the line is whole, 3 taking it back.
+    property <int> step: 0;
+    property <bool> lit: true;
+    Timer { interval: Theme.m-blink; running: root.own-logo && !Theme.still; triggered => { root.lit = !root.lit; } }
+    Timer {
+        interval: root.step == 2 ? Theme.m-typed-hold : root.step == 3 ? Theme.m-erase : Theme.m-type;
+        running: root.step != 0;
+        triggered => {
+            // Lit while it types, as a terminal's cursor is.
+            root.lit = true;
+            if (root.step == 1) {
+                root.typed += 1;
+                if (root.typed >= root.said.character-count) { root.step = 2; }
+            } else if (root.step == 2) {
+                if (Theme.still) { root.typed = 0; root.step = 0; } else { root.step = 3; }
+            } else {
+                root.typed -= 1;
+                if (root.typed <= 0) { root.typed = 0; root.step = 0; }
+            }
+        }
+    }
     // Centred when it fits; on a short window it scrolls instead of losing its foot.
     Flickable {
     content-height: about.height;
@@ -982,20 +1014,67 @@ component About inherits Rectangle {
                     drop-shadow-color: Theme.logo-glow.with-alpha(0.18 + 0.32 * root.breath);
                     drop-shadow-blur: (18px + 26px * root.breath) * Theme.scale;
                 }
-                Image {
+                Rectangle {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                     width: 128px * Theme.scale;
                     height: 128px * Theme.scale;
-                    // The organisation's own About logo, when policy sets one; "Powered by Shellglow" stays below.
-                    source: Api.about-logo.width > 0 ? Api.about-logo : Icons.logo;
-                    image-fit: contain;
+                    Image {
+                        width: parent.width;
+                        height: parent.height;
+                        // The organisation's own About logo, when policy sets one; "Powered by Shellglow" stays below.
+                        source: root.own-logo ? Icons.logo-about : Api.about-logo;
+                        image-fit: contain;
+                    }
+                    // The logo's cursor, where logo.svg draws it (its 64-unit square at twice the size).
+                    if root.own-logo : Rectangle {
+                        x: 66px * Theme.scale;
+                        y: 77.2px * Theme.scale;
+                        width: 26px * Theme.scale;
+                        height: 10.8px * Theme.scale;
+                        border-radius: 2.5px * Theme.scale;
+                        background: Theme.logo-ink;
+                        visible: root.step == 0 && root.lit;
+                    }
+                    TouchArea {
+                        enabled: root.own-logo;
+                        clicked => {
+                            if (root.step == 0) {
+                                root.lit = true;
+                                if (Theme.still) { root.typed = root.said.character-count; root.step = 2; } else { root.typed = 0; root.step = 1; }
+                            }
+                        }
+                    }
                 }
             }
         }
         Rectangle { height: Theme.s3; }
         Label { text: "Shellglow"; font-size: Theme.t-title * 1.6; font-weight: 700; horizontal-alignment: center; }
-        Label { text: Api.about-version; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: center; }
+        // The version, or the line the logo's cursor types in its place.
+        Rectangle {
+            height: version.preferred-height;
+            version := Label { width: parent.width; height: parent.height; text: Api.about-version; color: Theme.faint; font-size: Theme.t-small; horizontal-alignment: center; visible: root.step == 0; }
+            whole := Text { text: root.said; font-family: Theme.mono; font-size: Theme.t-small; visible: false; }
+            // The font is monospaced, so each character is as wide as the next.
+            property <length> cell: whole.preferred-width / max(1, root.said.character-count);
+            // It starts where the whole line, centred with its cursor, would: so it grows to the right.
+            line := Rectangle {
+                x: (parent.width - whole.preferred-width - parent.cell) / 2;
+                width: parent.cell * root.typed;
+                height: parent.height;
+                clip: true;
+                visible: root.step != 0;
+                Text { x: 0; width: whole.preferred-width; height: parent.height; text: root.said; font-family: Theme.mono; font-size: Theme.t-small; color: Theme.text; vertical-alignment: center; }
+            }
+            Rectangle {
+                x: line.x + line.width;
+                y: (parent.height + Theme.t-small) / 2 - self.height;
+                width: parent.cell;
+                height: Theme.t-small * 0.2;
+                background: Theme.text;
+                visible: root.step != 0 && root.lit;
+            }
+        }
         // The spacers keep the column as wide as the page: a narrow line alone would narrow all of it.
         HorizontalLayout {
             Rectangle { horizontal-stretch: 1; }

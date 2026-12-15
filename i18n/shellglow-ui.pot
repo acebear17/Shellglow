@@ -7532,6 +7532,11 @@ msgctxt "About"
 msgid "Free software under the GNU General Public License, version 3."
 msgstr ""
 
+#: ui\pages.slint:967
+msgctxt "About"
+msgid "Hi! Thanks for using Shellglow."
+msgstr ""
+
 #. Always there, whatever branding policy says (ADR 0005 B1).
 #: ui\pages.slint:1031
 msgctxt "About"
