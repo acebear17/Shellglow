@@ -629,6 +629,69 @@ fn the_file_pane_opens_closes_and_can_stop_following() {
     assert!(!ui.api().get_dock_open());
 }
 
+/// The pane beside the terminal in front, showing a folder of this computer: `sub/` and `a.txt`.
+fn dock_side(w: &World) -> (String, String) {
+    use shellglow_core::fs::{Entry, EntryKind};
+    let ui = &w.ui;
+    three_tabs(w);
+    let id = ui.active().unwrap();
+    let entry = |name: &str, kind| Entry {
+        name: name.into(),
+        kind,
+        size: 1,
+        modified: None,
+        mode: None,
+        owner: None,
+    };
+    let dir = std::env::temp_dir().join(format!("sy-dock-{}", shellglow_core::model::new_id()));
+    std::fs::create_dir_all(dir.join("sub")).unwrap();
+    let path = dir.to_string_lossy().replace('\\', "/");
+    {
+        let mut state = ui.state.borrow_mut();
+        let side = state.sides.entry(10).or_default();
+        side.session = Some(id.clone());
+        side.fs = Some(ui.core.local_files());
+        side.path = path.clone();
+        side.files = vec![entry("sub", EntryKind::Folder), entry("a.txt", EntryKind::File)];
+        side.busy = false;
+    }
+    ui.show_side(10);
+    (id, path)
+}
+
+#[test]
+fn choosing_a_row_beside_the_terminal_keeps_the_list_so_a_double_click_reaches_it() {
+    let w = world();
+    let ui = &w.ui;
+    let _ = dock_side(&w);
+    let before = ui.api().get_dock().files;
+    assert_eq!(before.row_count(), 2);
+    ui.file_pick(10, 0, false, false);
+    let after = ui.api().get_dock().files;
+    assert!(before == after, "the same rows, not a new list");
+    assert!(after.row_data(0).unwrap().chosen && ui.api().get_dock().chosen == 1);
+}
+
+#[test]
+fn a_pane_opened_elsewhere_by_hand_follows_only_the_terminal_s_next_folder() {
+    let w = world();
+    let _in = w._rt.enter();
+    let ui = &w.ui;
+    let (id, path) = dock_side(&w);
+    let busy = || ui.state.borrow().sides.get(&10).unwrap().busy;
+    // The terminal is where the pane is: nothing to do.
+    ui.follow_to(&id, None, &path);
+    assert!(!busy());
+    // Opened a folder by hand, then the prompt tells the same folder again: the pane stays.
+    ui.state.borrow_mut().sides.get_mut(&10).unwrap().path = format!("{path}/sub");
+    ui.follow_to(&id, None, &path);
+    ui.follow_to(&id, None, &format!("{path}/"));
+    assert!(!busy(), "a prompt in the same folder doesn't undo browsing");
+    // The terminal went somewhere else: the pane goes with it.
+    ui.follow_to(&id, None, "/tmp");
+    assert!(busy());
+}
+
 #[test]
 fn a_paste_can_be_changed_and_shows_what_is_risky() {
     let w = world();
