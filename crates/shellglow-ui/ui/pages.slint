@@ -4,6 +4,7 @@ import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Highlight, HighlightPage } from "highlight.slint";
 import { HostPicker, RunView, RunReview } from "run.slint";
+import { MacroEditor } from "macro.slint";
 import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status, Hit, Held } from "widgets.slint";
 
 component Panel inherits Rectangle {
@@ -135,14 +136,15 @@ export component SnippetsPage inherits Rectangle {
                             icon: Icons.macro;
                             title: m.title;
                             detail: m.detail;
-                            room: 80px * Theme.scale;
-                            plain: Api.macros-off;
-                            clicked => { Api.macro-play(m.id); }
+                            room: 112px * Theme.scale;
+                            clicked => { Api.macro-edit(m.id); }
                             HorizontalLayout {
-                                x: parent.width - 78px * Theme.scale;
-                                width: 70px * Theme.scale;
+                                x: parent.width - 108px * Theme.scale;
+                                width: 100px * Theme.scale;
                                 alignment: end;
+                                spacing: Theme.s-hair;
                                 padding-top: (parent.height - 28px * Theme.scale) / 2;
+                                IconButton { icon: Icons.edit; tip: @tr("Edit"); clicked => { Api.macro-edit(m.id); } }
                                 IconButton { icon: Icons.play; tip: @tr("Play"); enabled: !Api.macros-off; description: Api.macros-off ? Words.off("macros") : ""; clicked => { Api.macro-play(m.id); } }
                                 IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.macro-remove(m.id); } }
                             }
@@ -161,6 +163,7 @@ export component SnippetsPage inherits Rectangle {
         }
     }
     if Api.run-review-open : RunReview { visible: !Api.locked; }
+    if Api.macro-open : MacroEditor { }
     if Api.snippet-open : Dialog {
         card-width: 620px * Theme.scale;
         title: Api.snippet-form.id == "" ? @tr("New snippet") : @tr("Edit snippet");

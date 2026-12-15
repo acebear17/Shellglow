@@ -9442,3 +9442,143 @@ msgstr "Suivre le dossier du terminal"
 msgctxt "HostSheet"
 msgid "Local shells start in folder"
 msgstr "Les shells locaux démarrent dans le dossier"
+
+msgctxt "Words"
+msgid "Give it a name."
+msgstr "Donnez-lui un nom."
+
+msgctxt "Words"
+msgid "Another macro has this name."
+msgstr "Une autre macro porte déjà ce nom."
+
+msgctxt "Words"
+msgid "Write what to type, or remove this step."
+msgstr "Écrivez le texte à taper ou supprimez cette étape."
+
+msgctxt "Words"
+msgid "Write the text to wait for, or remove this step."
+msgstr "Écrivez le texte à attendre ou supprimez cette étape."
+
+msgctxt "Words"
+msgid "Write a number of seconds, such as 2 or 0.5."
+msgstr "Écrivez un nombre de secondes, par exemple 2 ou 0,5."
+
+msgctxt "Words"
+msgid "Choose a macro."
+msgstr "Choisissez une macro."
+
+msgctxt "Words"
+msgid "This would play the macro again from inside itself. Choose another macro."
+msgstr "La macro se relancerait elle-même. Choisissez une autre macro."
+
+msgctxt "Words"
+msgid "Add at least one step."
+msgstr "Ajoutez au moins une étape."
+
+msgctxt "Words"
+msgid "Step {}: {}"
+msgstr "Étape {} : {}"
+
+msgctxt "Words"
+msgid "A macro that was removed"
+msgstr "Une macro supprimée"
+
+msgctxt "MacroEditor"
+msgid "Edit macro"
+msgstr "Modifier la macro"
+
+msgctxt "MacroEditor"
+msgid "Name"
+msgstr "Nom"
+
+msgctxt "MacroEditor"
+msgid "Steps"
+msgstr "Étapes"
+
+msgctxt "MacroEditor"
+msgid "Write keys as <Enter>, <Tab>, <Esc>, <Up> or <Ctrl+C>. ${{HOST}}, ${{USER}} and ${{DATE}} are filled in when it plays."
+msgstr "Écrivez les touches sous la forme <Enter>, <Tab>, <Esc>, <Up> ou <Ctrl+C>. ${{HOST}}, ${{USER}} et ${{DATE}} sont remplacés à la lecture."
+
+msgctxt "MacroEditor"
+msgid "Step {}"
+msgstr "Étape {}"
+
+msgctxt "MacroEditor"
+msgid "What this step does"
+msgstr "Ce que fait cette étape"
+
+msgctxt "MacroEditor"
+msgid "Type"
+msgstr "Taper"
+
+msgctxt "MacroEditor"
+msgid "Wait"
+msgstr "Attendre"
+
+msgctxt "MacroEditor"
+msgid "Wait for text"
+msgstr "Attendre un texte"
+
+msgctxt "MacroEditor"
+msgid "Play a macro"
+msgstr "Lire une macro"
+
+msgctxt "MacroEditor"
+msgid "What to type"
+msgstr "Texte à taper"
+
+msgctxt "MacroEditor"
+msgid "Text to wait for"
+msgstr "Texte à attendre"
+
+msgctxt "MacroEditor"
+msgid "Seconds"
+msgstr "Secondes"
+
+msgctxt "MacroEditor"
+msgid "seconds"
+msgstr "secondes"
+
+msgctxt "MacroEditor"
+msgid "seconds at most, then the macro stops"
+msgstr "secondes au plus, puis la macro s'arrête"
+
+msgctxt "MacroEditor"
+msgid "Macro to play"
+msgstr "Macro à lire"
+
+msgctxt "MacroEditor"
+msgid "Move up"
+msgstr "Monter"
+
+msgctxt "MacroEditor"
+msgid "Move down"
+msgstr "Descendre"
+
+msgctxt "MacroEditor"
+msgid "Remove"
+msgstr "Supprimer"
+
+msgctxt "MacroEditor"
+msgid "Show more steps"
+msgstr "Afficher plus d'étapes"
+
+msgctxt "MacroEditor"
+msgid "Add step"
+msgstr "Ajouter une étape"
+
+msgctxt "MacroEditor"
+msgid "Don't write passwords in a macro: they would be saved and typed as they are."
+msgstr "N'écrivez pas de mot de passe dans une macro : il serait enregistré et tapé tel quel."
+
+msgctxt "MacroEditor"
+msgid "Cancel"
+msgstr "Annuler"
+
+msgctxt "MacroEditor"
+msgid "Save"
+msgstr "Enregistrer"
+
+msgctxt "SnippetsPage"
+msgid "Edit"
+msgstr "Modifier"

@@ -16,6 +16,7 @@ mod desktops;
 mod highlight;
 mod host_editor;
 mod keyboard;
+mod macros;
 mod panes;
 mod runs;
 mod shortcuts;

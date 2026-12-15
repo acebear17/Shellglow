@@ -155,8 +155,23 @@ As palavras-passe nunca são gravadas: o que escrever enquanto o terminal escond
 
 #### Reproduzir
 
-As macros aparecem na página **Excertos**, em **Macros**. Abra o terminal que quer usar e depois clique na macro ou prima **Reproduzir**. O Shellglow passa para o terminal e escreve lá os passos. Fechar o separador para a reprodução.
+As macros aparecem na página **Excertos**, em **Macros**. Abra o terminal que quer usar e depois prima **Reproduzir** ao lado da macro. O Shellglow passa para o terminal e escreve lá os passos. Fechar o separador para a reprodução.
+
+#### Alterar
+
+Clique numa macro para lhe mudar o nome ou os passos. Nada é reproduzido enquanto a edita.
+
+- **Escrever** escreve texto. As teclas escrevem-se `<Enter>`, `<Tab>`, `<Esc>`, `<Up>` ou `<Ctrl+C>`; termine um comando com `<Enter>`. Para escrever uma destas palavras tal como está, escreva o `<` como `<lt>`.
+- **Esperar** faz uma pausa de um número de segundos.
+- **Esperar por texto** espera até o texto aparecer no terminal. Se não aparecer a tempo, a macro para aí.
+- **Reproduzir uma macro** reproduz outra macro e depois continua.
+
+`${HOST}`, `${USER}` e `${DATE}` representam o endereço do servidor, o utilizador e a data de hoje. Escreva `$${HOST}` para escrever `${HOST}` tal como está.
+
+As setas mudam a ordem dos passos. Não escreva palavras-passe numa macro: seriam guardadas e escritas tal como estão. Se inicia uma macro com `--run-macro`, use o novo nome depois de o mudar.
+
+A sua organização pode desligar as macros. Continua a poder mudar-lhes o nome, alterá-las e removê-las, mas não gravá-las nem reproduzi-las.
 
 Prima **Remover** para eliminar uma macro; uma mensagem permite anular.
 
-@index: macros; gravar uma macro; reproduzir macro; gravar teclas; repetir escrita
+@index: macros; gravar uma macro; reproduzir macro; editar uma macro; mudar o nome de uma macro; gravar teclas; repetir escrita

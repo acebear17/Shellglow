@@ -556,6 +556,8 @@ pub struct Dialogs {
     pub reservations: bool,
     pub forward: bool,
     pub snippet: bool,
+    /// A macro being changed.
+    pub recorded: bool,
     /// The host editor's list of logins from password managers.
     pub form_logins: bool,
     pub find: bool,
@@ -577,6 +579,7 @@ pub fn dialog_section(d: &Dialogs) -> &'static str {
         Dialogs { reservations: true, .. } => "servers-dhcp-reservations",
         Dialogs { forward: true, .. } => "forwards",
         Dialogs { snippet: true, .. } => "snippets-write",
+        Dialogs { recorded: true, .. } => "snippets-macros",
         Dialogs { form_logins: true, .. } => "hosts-managers",
         Dialogs { find: true, .. } => "terminal-find",
         _ => "",
@@ -598,6 +601,7 @@ fn open_dialog(a: &crate::Api<'_>, sheet: bool) -> &'static str {
         reservations: a.get_reservations_open(),
         forward: a.get_forward_open(),
         snippet: a.get_snippet_open(),
+        recorded: a.get_macro_open(),
         form_logins: sheet && a.get_form_logins_open(),
         find: a.get_find_open() && a.get_page() == "terminal",
     })
@@ -1203,6 +1207,7 @@ mod tests {
             Dialogs { reservations: true, ..none },
             Dialogs { forward: true, ..none },
             Dialogs { snippet: true, ..none },
+            Dialogs { recorded: true, ..none },
             Dialogs { form_logins: true, ..none },
             Dialogs { find: true, ..none },
         ]

@@ -155,8 +155,23 @@ Passwords are never recorded: anything typed while the terminal hides your typin
 
 #### Playing
 
-Macros are listed on the **Snippets** page under **Macros**. Open the terminal you want to use, then click the macro or press **Play**. Shellglow switches to the terminal and types the steps there. Closing the tab stops it.
+Macros are listed on the **Snippets** page under **Macros**. Open the terminal you want to use, then press **Play** next to the macro. Shellglow switches to the terminal and types the steps there. Closing the tab stops it.
+
+#### Changing
+
+Click a macro to rename it or change its steps. Nothing is played while you edit it.
+
+- **Type** types text. Keys are written as `<Enter>`, `<Tab>`, `<Esc>`, `<Up>` or `<Ctrl+C>`; end a command with `<Enter>`. To type such a word itself, write its `<` as `<lt>`.
+- **Wait** pauses for a number of seconds.
+- **Wait for text** pauses until the text appears in the terminal. If it doesn't appear in time, the macro stops there.
+- **Play a macro** plays another macro, then goes on.
+
+`${HOST}`, `${USER}` and `${DATE}` stand for the host's address, its user and today's date. Write `$${HOST}` to type `${HOST}` itself.
+
+The arrows change the order of the steps. Don't write passwords in a macro: they would be saved and typed as they are. If you start a macro with `--run-macro`, use its new name after renaming it.
+
+Your organisation can turn macros off. You can still rename, change and remove them, but not record or play them.
 
 Press **Remove** to delete a macro; a message offers to undo it.
 
-@index: macros; record a macro; play macro; recording keystrokes; replay typing
+@index: macros; record a macro; play macro; edit a macro; rename a macro; recording keystrokes; replay typing

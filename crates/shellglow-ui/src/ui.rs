@@ -144,6 +144,7 @@ pub struct State {
     pub form_was_saved: bool,
     pub original_host: crate::HostForm,
     pub original_snippet: crate::SnippetForm,
+    pub macro_draft: crate::macros::MacroDraft,
     /// The folder the form's inherited choices are shown for.
     pub form_shown_group: Option<String>,
     /// Which of the form's X11 choices (forwarding, untrusted) the person made: folders no longer change them.
@@ -2060,17 +2061,20 @@ impl Ui {
         } else {
             a.get_form() != self.state.borrow().original_host
         };
-        let close = move |ui: &Self| {
+        let turn = self.state.borrow().form_turn;
+        self.close_asking(dirty, move |ui| {
             if snippet {
                 ui.api().set_snippet_open(false);
-            } else {
+            } else if ui.state.borrow().form_turn == turn {
                 ui.close_sheet();
             }
-        };
+        });
+    }
+    /// Close an editor with `close`, asking first when it is `dirty`: something in it would be lost.
+    pub fn close_asking(&self, dirty: bool, close: impl FnOnce(&Self) + 'static) {
         if !dirty {
             return close(self);
         }
-        let turn = self.state.borrow().form_turn;
         self.prompt(
             &self.say("discard-title", "", ""),
             &self.say("discard-note", "", ""),
@@ -2078,7 +2082,7 @@ impl Ui {
             &self.say("discard", "", ""),
             true,
             Box::new(move |ui, yes, _| {
-                if yes && (snippet || ui.state.borrow().form_turn == turn) {
+                if yes {
                     close(ui);
                 }
             }),

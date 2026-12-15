@@ -155,8 +155,23 @@ Les mots de passe ne sont jamais enregistrés : tout ce qui est tapé pendant qu
 
 #### Lire
 
-Les macros sont listées sur la page **Extraits**, sous **Macros**. Ouvrez le terminal que vous voulez utiliser, puis cliquez sur la macro ou appuyez sur **Lire**. Shellglow passe au terminal et y tape les étapes. Fermer l'onglet l'arrête.
+Les macros sont listées sur la page **Extraits**, sous **Macros**. Ouvrez le terminal que vous voulez utiliser, puis appuyez sur **Lire** à côté de la macro. Shellglow passe au terminal et y tape les étapes. Fermer l'onglet l'arrête.
+
+#### Modifier
+
+Cliquez sur une macro pour la renommer ou changer ses étapes. Rien n'est lu pendant la modification.
+
+- **Taper** tape du texte. Les touches s'écrivent `<Enter>`, `<Tab>`, `<Esc>`, `<Up>` ou `<Ctrl+C>` ; terminez une commande par `<Enter>`. Pour taper un tel mot lui-même, écrivez son `<` sous la forme `<lt>`.
+- **Attendre** fait une pause d'un nombre de secondes.
+- **Attendre un texte** attend que le texte apparaisse dans le terminal. S'il n'apparaît pas à temps, la macro s'arrête là.
+- **Lire une macro** lit une autre macro, puis continue.
+
+`${HOST}`, `${USER}` et `${DATE}` représentent l'adresse de l'hôte, son utilisateur et la date du jour. Écrivez `$${HOST}` pour taper `${HOST}` lui-même.
+
+Les flèches changent l'ordre des étapes. N'écrivez pas de mot de passe dans une macro : il serait enregistré et tapé tel quel. Si vous lancez une macro avec `--run-macro`, utilisez son nouveau nom après l'avoir renommée.
+
+Votre organisation peut désactiver les macros. Vous pouvez toujours les renommer, les modifier et les supprimer, mais pas les enregistrer ni les lire.
 
 Appuyez sur **Supprimer** pour supprimer une macro ; un message propose d'annuler.
 
-@index: macros; enregistrer une macro; lire une macro; rejouer une macro; enregistrement des frappes; rejouer la saisie
+@index: macros; enregistrer une macro; lire une macro; modifier une macro; renommer une macro; rejouer une macro; enregistrement des frappes; rejouer la saisie

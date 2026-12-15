@@ -155,8 +155,23 @@ Passwörter werden nie aufgezeichnet: Alles, was getippt wird, während das Term
 
 #### Abspielen
 
-Makros stehen auf der Seite **Snippets** unter **Makros**. Öffnen Sie das Terminal, das Sie verwenden möchten, und klicken Sie dann auf das Makro oder auf **Abspielen**. Shellglow wechselt zum Terminal und tippt die Schritte dort ein. Das Schließen des Tabs stoppt es.
+Makros stehen auf der Seite **Snippets** unter **Makros**. Öffnen Sie das Terminal, das Sie verwenden möchten, und klicken Sie dann neben dem Makro auf **Abspielen**. Shellglow wechselt zum Terminal und tippt die Schritte dort ein. Das Schließen des Tabs stoppt es.
+
+#### Ändern
+
+Klicken Sie auf ein Makro, um es umzubenennen oder seine Schritte zu ändern. Beim Bearbeiten wird nichts abgespielt.
+
+- **Tippen** tippt Text. Tasten schreiben Sie als `<Enter>`, `<Tab>`, `<Esc>`, `<Up>` oder `<Ctrl+C>`; beenden Sie einen Befehl mit `<Enter>`. Um ein solches Wort selbst zu tippen, schreiben Sie sein `<` als `<lt>`.
+- **Warten** macht eine Pause von so vielen Sekunden.
+- **Auf Text warten** wartet, bis der Text im Terminal erscheint. Erscheint er nicht rechtzeitig, endet das Makro dort.
+- **Makro abspielen** spielt ein anderes Makro ab und macht dann weiter.
+
+`${HOST}`, `${USER}` und `${DATE}` stehen für die Adresse des Hosts, seinen Benutzer und das heutige Datum. Schreiben Sie `$${HOST}`, um `${HOST}` selbst zu tippen.
+
+Mit den Pfeilen ändern Sie die Reihenfolge der Schritte. Schreiben Sie keine Passwörter in ein Makro: Sie würden so gespeichert und getippt, wie sie sind. Wenn Sie ein Makro mit `--run-macro` starten, verwenden Sie nach dem Umbenennen den neuen Namen.
+
+Ihre Organisation kann Makros ausschalten. Sie können sie dann weiterhin umbenennen, ändern und entfernen, aber nicht aufzeichnen oder abspielen.
 
 Klicken Sie auf **Entfernen**, um ein Makro zu löschen; eine Meldung bietet an, es rückgängig zu machen.
 
-@index: Makros; Makro aufzeichnen; Makro abspielen; Tastenanschläge aufzeichnen; Eingaben wiederholen
+@index: Makros; Makro aufzeichnen; Makro abspielen; Makro bearbeiten; Makro umbenennen; Tastenanschläge aufzeichnen; Eingaben wiederholen

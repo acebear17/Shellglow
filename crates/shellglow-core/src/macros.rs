@@ -197,6 +197,141 @@ fn at_shell_prompt(line: &str, typed: &str) -> bool {
     before.trim_end().ends_with(['$', '#', '>', '%', '❯', '➜', '»'])
 }
 
+// ---- Editing ----
+
+/// Keys with a name of their own, and what a terminal sends for each.
+const KEYS: [(&str, &str); 15] = [
+    ("Enter", "\r"),
+    ("Tab", "\t"),
+    ("Esc", "\u{1b}"),
+    ("Backspace", "\u{7f}"),
+    ("Up", "\u{1b}[A"),
+    ("Down", "\u{1b}[B"),
+    ("Right", "\u{1b}[C"),
+    ("Left", "\u{1b}[D"),
+    ("Home", "\u{1b}[H"),
+    ("End", "\u{1b}[F"),
+    ("Insert", "\u{1b}[2~"),
+    ("Delete", "\u{1b}[3~"),
+    ("PageUp", "\u{1b}[5~"),
+    ("PageDown", "\u{1b}[6~"),
+    // For text that would read as a key.
+    ("lt", "<"),
+];
+
+/// A step's text the way it is edited: on one line, each key that isn't a letter written as `<Enter>`,
+/// `<Ctrl+C>` or `<U+200B>`. [`read_keys`] gives back exactly the same text.
+pub fn show_keys(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(c) = rest.chars().next() {
+        // The longest first: an arrow key starts with what Esc alone sends.
+        let named = KEYS.iter().filter(|(_, sent)| *sent != "<" && rest.starts_with(sent));
+        if let Some((name, sent)) = named.max_by_key(|(_, sent)| sent.len()) {
+            out.push_str(&format!("<{name}>"));
+            rest = rest.get(sent.len()..).unwrap_or_default();
+            continue;
+        }
+        match c {
+            '<' if key_at(rest).is_some() => out.push_str("<lt>"),
+            '\0' => out.push_str("<Ctrl+Space>"),
+            '\u{1}'..='\u{1f}' => out.push_str(&format!("<Ctrl+{}>", char::from(c as u8 + 0x40))),
+            // Nothing unseen, or that puts the text after it in another order.
+            c if c.is_control() || crate::access::command::is_invisible(c) => {
+                out.push_str(&format!("<U+{:04X}>", u32::from(c)));
+            }
+            c => out.push(c),
+        }
+        rest = rest.get(c.len_utf8()..).unwrap_or_default();
+    }
+    out
+}
+
+/// What [`show_keys`] wrote, or someone typed the same way, as the text to send.
+pub fn read_keys(shown: &str) -> String {
+    let mut out = String::new();
+    let mut rest = shown;
+    while let Some(c) = rest.chars().next() {
+        let used = if let Some((sent, used)) = key_at(rest) {
+            out.push_str(&sent);
+            used
+        } else {
+            out.push(c);
+            c.len_utf8()
+        };
+        rest = rest.get(used..).unwrap_or_default();
+    }
+    out
+}
+
+/// The key `text` starts with, as what it sends, and how much of `text` names it.
+fn key_at(text: &str) -> Option<(String, usize)> {
+    let (name, _) = text.strip_prefix('<')?.split_once('>')?;
+    let used = name.len() + 2;
+    if let Some((_, sent)) = KEYS.iter().find(|(known, _)| known.eq_ignore_ascii_case(name)) {
+        return Some(((*sent).to_string(), used));
+    }
+    let (kind, what) = name.split_once('+')?;
+    if kind.eq_ignore_ascii_case("u") {
+        let hex = (4..=6).contains(&what.len()) && what.bytes().all(|b| b.is_ascii_hexdigit());
+        let c = char::from_u32(u32::from_str_radix(what, 16).ok().filter(|_| hex)?)?;
+        return Some((c.to_string(), used));
+    }
+    if !kind.eq_ignore_ascii_case("ctrl") {
+        return None;
+    }
+    if what.eq_ignore_ascii_case("space") {
+        return Some(("\0".into(), used));
+    }
+    let [letter] = what.as_bytes() else { return None };
+    let letter = letter.to_ascii_uppercase();
+    matches!(letter, b'A'..=b'_').then(|| (char::from(letter - 0x40).to_string(), used))
+}
+
+/// Milliseconds as seconds, with as many decimals as they need: `2`, `0.25`.
+pub fn show_seconds(ms: u64) -> String {
+    let (whole, part) = (ms / 1000, ms % 1000);
+    if part == 0 {
+        return whole.to_string();
+    }
+    format!("{whole}.{part:03}").trim_end_matches('0').to_string()
+}
+
+/// Seconds as typed, with a point or a comma, as milliseconds.
+pub fn read_seconds(typed: &str) -> Option<u64> {
+    let typed = typed.trim().replace(',', ".");
+    let (whole, part) = typed.split_once('.').unwrap_or((&typed, ""));
+    let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(whole) || !digits(part) || part.len() > 3 || (whole.is_empty() && part.is_empty()) {
+        return None;
+    }
+    let whole: u64 = if whole.is_empty() { 0 } else { whole.parse().ok()? };
+    let part: u64 = format!("{part:0<3}").parse().ok()?;
+    whole.checked_mul(1000)?.checked_add(part)
+}
+
+/// Whether the macro `id`, once it has these steps, would get back to itself and never end.
+pub fn plays_itself(id: &str, steps: &[MacroStep], library: &HashMap<Id, Macro>) -> bool {
+    let runs = |steps: &[MacroStep]| -> Vec<Id> {
+        let ids = steps.iter().filter_map(|s| match s {
+            MacroStep::Run { macro_id } => Some(macro_id.clone()),
+            _ => None,
+        });
+        ids.collect()
+    };
+    let mut seen = HashSet::new();
+    let mut next = runs(steps);
+    while let Some(at) = next.pop() {
+        if at == id {
+            return true;
+        }
+        if let Some(m) = library.get(&at).filter(|_| seen.insert(at.clone())) {
+            next.extend(runs(&m.steps));
+        }
+    }
+    false
+}
+
 /// The first command typed, shortened to 40 letters.
 pub fn suggested_title(steps: &[MacroStep]) -> String {
     let first = steps.iter().find_map(|step| match step {
@@ -484,7 +619,7 @@ pub fn export_json(macros: &[Macro]) -> Result<String> {
 }
 
 /// Read exported macros. Ids that are missing or in `taken` get new ones, and macros that run each other still
-/// find each other. Shortcuts are dropped, so an import never takes over a key.
+/// find each other.
 pub fn import_json(text: &str, taken: &HashSet<Id>) -> Result<Vec<Macro>> {
     let shared: Shared = serde_json::from_str(text)
         // Where, not what: serde's message quotes the file, and that could be anything.
@@ -509,7 +644,6 @@ pub fn import_json(text: &str, taken: &HashSet<Id>) -> Result<Vec<Macro>> {
             renamed.entry(std::mem::replace(&mut m.id, fresh.clone())).or_insert(fresh.clone());
             used.insert(fresh);
         }
-        m.shortcut.clear();
         if m.label.trim().is_empty() {
             m.label = suggested_title(&m.steps);
         }
@@ -772,18 +906,83 @@ mod tests {
     }
 
     #[test]
+    fn a_step_is_edited_as_text_and_comes_back_the_same() {
+        for (sent, shown) in [
+            ("ls\r", "ls<Enter>"),
+            ("\u{1b}[A\r", "<Up><Enter>"),
+            ("\u{1b}:wq\r", "<Esc>:wq<Enter>"),
+            ("\u{1b}OA", "<Esc>OA"),
+            ("a\tb\u{7f}\u{3}", "a<Tab>b<Backspace><Ctrl+C>"),
+            ("\0\n\u{1c}\u{1f}", "<Ctrl+Space><Ctrl+J><Ctrl+\\><Ctrl+_>"),
+            // What looks like a key and isn't one stays apart from a key.
+            ("echo '<Enter>'", "echo '<lt>Enter>'"),
+            ("<lt>", "<lt>lt>"),
+            ("a < b > c <\t>", "a < b > c <<Tab>>"),
+            ("<b>olá</b> 東京", "<b>olá</b> 東京"),
+            ("a\u{202e}b\u{9b}", "a<U+202E>b<U+009B>"),
+            ("${HOST} $${USER}", "${HOST} $${USER}"),
+        ] {
+            assert_eq!(show_keys(sent), shown);
+            assert_eq!(read_keys(shown), sent);
+        }
+        // However someone writes them.
+        assert_eq!(read_keys("x<enter><CTRL+d><u+41><Ctrl+é><U+110000><U+D800><Alt+X>"), {
+            "x\r\u{4}<u+41><Ctrl+é><U+110000><U+D800><Alt+X>"
+        });
+        // Every short mix of the awkward pieces.
+        let pieces = ["<", ">", "\u{1b}", "[A", "lt", "Enter", "Ctrl+", "C", "\r", "\u{200b}"];
+        for n in 0..10_000usize {
+            let text: String = [n % 10, n / 10 % 10, n / 100 % 10, n / 1000].map(|i| pieces[i]).concat();
+            assert_eq!(read_keys(&show_keys(&text)), text);
+        }
+    }
+
+    #[test]
+    fn waits_are_edited_in_seconds() {
+        for (ms, shown) in [(0, "0"), (2000, "2"), (250, "0.25"), (1050, "1.05"), (7, "0.007")] {
+            assert_eq!(show_seconds(ms), shown);
+            assert_eq!(read_seconds(shown), Some(ms));
+        }
+        assert_eq!(read_seconds(&show_seconds(u64::MAX)), Some(u64::MAX));
+        assert_eq!((read_seconds(" 1,5 "), read_seconds(".5")), (Some(1500), Some(500)));
+        for bad in ["", ".", "-1", "1e3", "1.2345", "two", "1.2.3", "99999999999999999999"] {
+            assert_eq!(read_seconds(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn a_macro_that_would_play_itself_is_found() {
+        let library: HashMap<Id, Macro> = [
+            make("a", vec![typed("x")]),
+            make("b", vec![run_step("a"), run_step("gone")]),
+            make("c", vec![run_step("d")]),
+            make("d", vec![run_step("c")]),
+        ]
+        .into_iter()
+        .map(|m| (m.id.clone(), m))
+        .collect();
+        assert!(plays_itself("a", &[run_step("a")], &library));
+        assert!(plays_itself("a", &[typed("x"), run_step("b")], &library));
+        assert!(!plays_itself("b", &[run_step("a"), run_step("gone")], &library));
+        // Others that go round don't hold it up.
+        assert!(!plays_itself("a", &[run_step("c")], &library));
+    }
+
+    #[test]
     fn shared_macros_keep_working() {
-        let mut a = make("a", vec![run_step("b"), typed("x")]);
-        a.shortcut = "Ctrl+1".into();
+        let a = make("a", vec![run_step("b"), typed("x")]);
         let b = make("b", vec![MacroStep::Wait { ms: 5 }]);
         let text = export_json(&[a, b]).unwrap();
         let same = import_json(&text, &HashSet::new()).unwrap();
         assert_eq!((same[0].id.as_str(), same[0].steps[0].clone()), ("a", run_step("b")));
-        assert_eq!(same[0].shortcut, "");
         let fresh = import_json(&text, &HashSet::from(["b".to_string()])).unwrap();
         assert_ne!(fresh[1].id, "b");
         assert_eq!(fresh[0].steps[0], run_step(&fresh[1].id));
         assert!(matches!(import_json("{}", &HashSet::new()), Err(Error::Invalid(_))));
+        // A file from when a macro could hold a shortcut still reads.
+        let older = text.replace("\"folder\": \"\"", "\"folder\": \"\", \"shortcut\": \"Ctrl+1\"");
+        assert_ne!(older, text);
+        assert_eq!(import_json(&older, &HashSet::new()).unwrap(), same);
         let newer = text.replace("\"version\": 1", "\"version\": 2");
         assert!(matches!(import_json(&newer, &HashSet::new()), Err(Error::Unsupported(_))));
     }

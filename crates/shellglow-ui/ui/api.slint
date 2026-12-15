@@ -90,6 +90,10 @@ export struct HostHint { text: string, fixed: bool }
 export struct HostHints { font-size: HostHint, backspace: HostHint, paste-delay: HostHint, title: HostHint, follow: HostHint, post-quantum: HostHint, remote-folder: string, local-folder: string, proxy: string }
 export struct ForwardForm { id: string, label: string, kind: int, host: int, bind-address: string, bind-port: string, target-host: string, target-port: string, auto-start: bool }
 export struct SnippetForm { id: string, label: string, script: string, package: string }
+export struct MacroForm { id: string, label: string }
+// A step of a macro. kind: 0 types text, 1 waits, 2 waits for text (seconds at most), 3 plays the macro at
+// `target` in macro-targets.
+export struct MacroStepRow { kind: int, text: string, seconds: string, target: int, problem: string }
 
 export global Api {
     // where we are
@@ -459,6 +463,20 @@ export global Api {
     callback target-toggle(string);
     callback macro-play(string);
     callback macro-remove(string);
+    in-out property <bool> macro-open;
+    in-out property <MacroForm> macro-form;
+    in-out property <[MacroStepRow]> macro-steps;
+    in property <[string]> macro-targets;
+    // The step just added, to write in it at once; -1 for none.
+    in property <int> macro-step-new: -1;
+    in property <string> macro-name-problem;
+    in property <string> macro-problem;
+    callback macro-edit(string);
+    callback macro-save();
+    callback macro-dismiss();
+    callback macro-step-add();
+    callback macro-step-remove(int);
+    callback macro-step-move(int, int);
 
     // keys and sign-ins
     in property <[KeyRow]> keys;
@@ -1286,6 +1304,16 @@ export global Words {
         if (id == "disk") { return @tr("{} {}%", a, b); }
         if (id == "uptime") { return @tr("Up {}", a); }
         if (id == "users") { return @tr("{} signed in", a); }
+        if (id == "macro-name") { return @tr("Give it a name."); }
+        if (id == "macro-taken") { return @tr("Another macro has this name."); }
+        if (id == "macro-type") { return @tr("Write what to type, or remove this step."); }
+        if (id == "macro-expect") { return @tr("Write the text to wait for, or remove this step."); }
+        if (id == "macro-seconds") { return @tr("Write a number of seconds, such as 2 or 0.5."); }
+        if (id == "macro-target") { return @tr("Choose a macro."); }
+        if (id == "macro-loop") { return @tr("This would play the macro again from inside itself. Choose another macro."); }
+        if (id == "macro-empty") { return @tr("Add at least one step."); }
+        if (id == "macro-step") { return @tr("Step {}: {}", a, b); }
+        if (id == "macro-gone") { return @tr("A macro that was removed"); }
         if (id == "macro-saved") { return @tr("Macro saved as {}", a); }
         if (id == "log-on") { return @tr("Recording this session"); }
         if (id == "log-off") { return @tr("Recording stopped"); }

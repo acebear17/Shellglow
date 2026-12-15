@@ -12131,3 +12131,182 @@ msgstr ""
 msgctxt "HostSheet"
 msgid "Local shells start in folder"
 msgstr ""
+
+#: ui\api.slint:1307
+msgctxt "Words"
+msgid "Give it a name."
+msgstr ""
+
+#: ui\api.slint:1308
+msgctxt "Words"
+msgid "Another macro has this name."
+msgstr ""
+
+#: ui\api.slint:1309
+msgctxt "Words"
+msgid "Write what to type, or remove this step."
+msgstr ""
+
+#: ui\api.slint:1310
+msgctxt "Words"
+msgid "Write the text to wait for, or remove this step."
+msgstr ""
+
+#: ui\api.slint:1311
+msgctxt "Words"
+msgid "Write a number of seconds, such as 2 or 0.5."
+msgstr ""
+
+#: ui\api.slint:1312
+msgctxt "Words"
+msgid "Choose a macro."
+msgstr ""
+
+#: ui\api.slint:1313
+msgctxt "Words"
+msgid ""
+"This would play the macro again from inside itself. Choose another macro."
+msgstr ""
+
+#: ui\api.slint:1314
+msgctxt "Words"
+msgid "Add at least one step."
+msgstr ""
+
+#: ui\api.slint:1315
+msgctxt "Words"
+msgid "Step {}: {}"
+msgstr ""
+
+#: ui\api.slint:1316
+msgctxt "Words"
+msgid "A macro that was removed"
+msgstr ""
+
+#: ui\macro.slint:12
+msgctxt "MacroEditor"
+msgid "Edit macro"
+msgstr ""
+
+#: ui\macro.slint:16
+msgctxt "MacroEditor"
+msgid "Name"
+msgstr ""
+
+#: ui\macro.slint:17
+msgctxt "MacroEditor"
+msgid "Steps"
+msgstr ""
+
+#: ui\macro.slint:18
+msgctxt "MacroEditor"
+msgid ""
+"Write keys as <Enter>, <Tab>, <Esc>, <Up> or <Ctrl+C>. ${{HOST}}, ${{USER}} "
+"and ${{DATE}} are filled in when it plays."
+msgstr ""
+
+#: ui\macro.slint:25
+msgctxt "MacroEditor"
+msgid "Step {}"
+msgstr ""
+
+#: ui\macro.slint:31
+msgctxt "MacroEditor"
+msgid "What this step does"
+msgstr ""
+
+#: ui\macro.slint:32
+msgctxt "MacroEditor"
+msgid "Type"
+msgstr ""
+
+#: ui\macro.slint:32
+msgctxt "MacroEditor"
+msgid "Wait"
+msgstr ""
+
+#: ui\macro.slint:32
+msgctxt "MacroEditor"
+msgid "Wait for text"
+msgstr ""
+
+#: ui\macro.slint:32
+msgctxt "MacroEditor"
+msgid "Play a macro"
+msgstr ""
+
+#: ui\macro.slint:42
+msgctxt "MacroEditor"
+msgid "What to type"
+msgstr ""
+
+#: ui\macro.slint:42
+msgctxt "MacroEditor"
+msgid "Text to wait for"
+msgstr ""
+
+#: ui\macro.slint:52
+msgctxt "MacroEditor"
+msgid "Seconds"
+msgstr ""
+
+#: ui\macro.slint:53
+msgctxt "MacroEditor"
+msgid "seconds"
+msgstr ""
+
+#: ui\macro.slint:53
+msgctxt "MacroEditor"
+msgid "seconds at most, then the macro stops"
+msgstr ""
+
+#: ui\macro.slint:55
+msgctxt "MacroEditor"
+msgid "Macro to play"
+msgstr ""
+
+#: ui\macro.slint:63
+msgctxt "MacroEditor"
+msgid "Move up"
+msgstr ""
+
+#: ui\macro.slint:64
+msgctxt "MacroEditor"
+msgid "Move down"
+msgstr ""
+
+#: ui\macro.slint:65
+msgctxt "MacroEditor"
+msgid "Remove"
+msgstr ""
+
+#: ui\macro.slint:73
+msgctxt "MacroEditor"
+msgid "Show more steps"
+msgstr ""
+
+#: ui\macro.slint:74
+msgctxt "MacroEditor"
+msgid "Add step"
+msgstr ""
+
+#: ui\macro.slint:77
+msgctxt "MacroEditor"
+msgid ""
+"Don't write passwords in a macro: they would be saved and typed as they are."
+msgstr ""
+
+#: ui\macro.slint:81
+msgctxt "MacroEditor"
+msgid "Cancel"
+msgstr ""
+
+#: ui\macro.slint:82
+msgctxt "MacroEditor"
+msgid "Save"
+msgstr ""
+
+#: ui\pages.slint:147
+msgctxt "SnippetsPage"
+msgid "Edit"
+msgstr ""

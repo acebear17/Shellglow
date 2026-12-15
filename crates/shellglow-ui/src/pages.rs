@@ -166,7 +166,7 @@ impl Ui {
     }
     /// What a form is about to show: a new one without an id. One that is gone or can't be read is said, and
     /// never shown as a new one.
-    fn to_edit<T: Item + Default>(&self, id: &str) -> Option<T> {
+    pub(crate) fn to_edit<T: Item + Default>(&self, id: &str) -> Option<T> {
         if id.is_empty() {
             return Some(T::default());
         }
