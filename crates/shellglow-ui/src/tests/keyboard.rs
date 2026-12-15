@@ -426,6 +426,27 @@ fn the_window_s_keys_go_on_working_once_the_palette_closes() {
 }
 
 #[test]
+fn the_window_s_keys_go_on_working_once_it_is_unlocked() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let settle = || {
+        i_slint_backend_testing::mock_elapsed_time(std::time::Duration::from_millis(100));
+        labelled(ui, "Unlock").len()
+    };
+    ui.go("hosts");
+    ui.cover(true);
+    a.set_lock_mode(2);
+    assert!(settle() > 0);
+    with(ui, &[Key::Control], "k");
+    assert!(!a.get_palette_open(), "not from behind the lock");
+    ui.cover(false);
+    assert_eq!(settle(), 0);
+    with(ui, &[Key::Control], "k");
+    assert!(a.get_palette_open());
+}
+
+#[test]
 fn states_are_named_not_only_coloured() {
     let w = world();
     let ui = &w.ui;

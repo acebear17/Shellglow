@@ -653,8 +653,10 @@ impl Ui {
         for (win, asked) in requeue {
             self.within(win, || self.ask_or_wait(asked));
         }
-        // The organisation's notice isn't shown over the lock, and goes with it: it is asked now.
         if was_covered && !on {
+            // The lock's field had the keyboard and is gone; a dialog or a terminal behind it takes it from here.
+            self.app.invoke_take_keyboard();
+            // The organisation's notice isn't shown over the lock, and goes with it: it is asked now.
             self.show_notice();
         }
     }
