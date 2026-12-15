@@ -81,11 +81,11 @@ Les fichiers de cet ordinateur s'ouvrent directement, de la même façon.
 
 ## Permissions, renommage et suppression {#files-permissions}
 
-Faites un clic droit sur un fichier ou un dossier pour ouvrir un menu : **Ouvrir**, **Modifier**, **Copier**, **Renommer**, **Permissions (par exemple 644)**, **Nouveau dossier** et **Supprimer**.
+Faites un clic droit sur un fichier ou un dossier pour ouvrir un menu : **Ouvrir**, **Modifier**, **Copier**, **Renommer**, **Permissions**, **Nouveau dossier** et **Supprimer**.
 
 #### Permissions
 
-La colonne **Permissions** indique qui peut lire, écrire et exécuter chaque fichier, comme sous Linux (par exemple **rw-r--r--**). Pour les changer, choisissez le fichier, faites un clic droit, choisissez **Permissions (par exemple 644)** et saisissez la nouvelle valeur sous forme de trois chiffres :
+La colonne **Permissions** indique qui peut lire, écrire et exécuter chaque fichier, comme sous Linux (par exemple **rw-r--r--**). Pour les changer, choisissez le fichier, faites un clic droit, choisissez **Permissions** et saisissez la nouvelle valeur sous forme de trois chiffres :
 
 - **644** : le propriétaire peut lire et écrire ; tous les autres peuvent seulement lire.
 - **755** : comme 644, et tout le monde peut aussi l'exécuter (ou ouvrir le dossier).

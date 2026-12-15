@@ -81,11 +81,11 @@ Files on this computer open directly, in the same way.
 
 ## Permissions, renaming and deleting {#files-permissions}
 
-Right-click a file or folder for a menu: **Open**, **Edit**, **Copy**, **Rename**, **Permissions (such as 644)**, **New folder** and **Delete**.
+Right-click a file or folder for a menu: **Open**, **Edit**, **Copy**, **Rename**, **Permissions**, **New folder** and **Delete**.
 
 #### Permissions
 
-The **Permissions** column shows who may read, write and run each file, as on Linux (for example **rw-r--r--**). To change them, choose the file, right-click, choose **Permissions (such as 644)** and type the new value as three digits:
+The **Permissions** column shows who may read, write and run each file, as on Linux (for example **rw-r--r--**). To change them, choose the file, right-click, choose **Permissions** and type the new value as three digits:
 
 - **644**: the owner can read and write; everyone else can only read.
 - **755**: as 644, and everyone may also run it (or open the folder).

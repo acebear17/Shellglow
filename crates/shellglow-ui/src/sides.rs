@@ -839,12 +839,14 @@ impl Ui {
                     .side(which, |s| s.files.iter().find(|f| f.name == name).and_then(|f| f.mode))
                     .flatten();
                 let title = self.say(what, "", "");
+                // The example of what to type belongs in the dialog, not in the menu's word.
+                let note = if is_mode { self.say("mode-hint", "", "") } else { String::new() };
                 let yes_word = self.say("ok", "", "");
                 let start =
                     if is_mode { mode.map_or_else(|| "644".into(), |m| format!("{m:o}")) } else { name };
                 self.prompt(
                     &title,
-                    "",
+                    &note,
                     Some(&start),
                     &yes_word,
                     false,
