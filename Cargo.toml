@@ -27,11 +27,16 @@ slint = { version = "=1.19.1", default-features = false, features = ["std", "com
 slint-build = "=1.19.1"
 i-slint-backend-testing = "=1.19.1"
 tray-icon = { version = "0.28.0", default-features = false }
-tokio = { version = "=1.54.1", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros", "process", "fs"] }
-russh = { version = "=0.65.4", default-features = false, features = ["ring", "flate2", "rsa"] }
+tokio = { version = "=1.54.2", features = ["rt-multi-thread", "net", "io-util", "time", "sync", "macros", "process", "fs"] }
+# 0.66 gates algorithms individually. session::ssh::preferred still limits legacy choices.
+russh = { version = "=0.66.1", default-features = false, features = [
+    "ring", "flate2", "key-rsa", "key-encryption", "key-ecdsa",
+    "kex-dh", "kex-ecdh", "kex-mlkem", "cipher-aes-cbc", "cipher-aes-ctr",
+    "cipher-aes-gcm", "hash-sha1",
+] }
 russh-sftp = "=4.0.0"
 alacritty_terminal = "=0.26.0"
-rmcp = { version = "=3.12.1", features = ["transport-io", "server"] }
+rmcp = { version = "=3.14.0", features = ["transport-io", "server"] }
 hyper = { version = "1", features = ["server", "http1"] }
 hyper-util = { version = "0.1", features = ["tokio"] }
 notify-rust = "4.19"
@@ -92,12 +97,13 @@ arboard = { version = "3", default-features = false, features = ["wayland-data-c
 webbrowser = "1"
 sys-locale = "0.3"
 # The vault file (ADR 0020 D3). libcrux is pre-1.0: every update is reviewed by hand.
-libcrux-chacha20poly1305 = "=0.0.11"
-libcrux-hkdf = "=0.0.10"
-libcrux-hmac = "=0.0.10"
-argon2 = { version = "=0.5.3", default-features = false, features = ["alloc", "zeroize"] }
+libcrux-chacha20poly1305 = "=0.0.12"
+libcrux-hkdf = "=0.0.11"
+libcrux-hmac = "=0.0.11"
+# Run the vault's existing Argon2id lanes concurrently (ADR 0020 D3).
+argon2 = { version = "=0.6.0", default-features = false, features = ["alloc", "parallel", "zeroize"] }
 # The built-in Passbolt client (ADR 0023): OpenPGP in pure Rust, no C. Pre-1.0: every update is reviewed by hand.
-pgp = { version = "=0.21.1", default-features = false }
+pgp = { version = "=0.22.1", default-features = false }
 # KeePassXC's browser protocol (ADR 0031): NaCl's crypto_box (X25519 + XSalsa20-Poly1305), pure Rust.
 # Pre-1.0: every update is reviewed by hand.
 crypto_box = { version = "=0.9.1", default-features = false, features = ["alloc", "salsa20"] }

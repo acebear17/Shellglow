@@ -373,7 +373,8 @@ fn text(mut message: Message<'_>, hint: usize) -> Step<Zeroizing<Vec<u8>>> {
     let plain = match &message {
         Message::Literal { .. } => true,
         Message::Signed { reader, .. } => {
-            reader.num_signatures() <= MOST_SIGNATURES && matches!(reader.get_ref(), Message::Literal { .. })
+            reader.num_signatures().is_ok_and(|n| n <= MOST_SIGNATURES)
+                && matches!(reader.get_ref(), Ok(Message::Literal { .. }))
         }
         _ => false,
     };

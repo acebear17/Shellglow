@@ -868,13 +868,13 @@ async fn sign_in(h: &mut Handle<Client>, t: &Target, env: &Env, who: &mut Who) -
             refused.locked = true;
             continue;
         };
-        let key = Arc::new(key);
+        let key = PrivateKeyWithHashAlg::new(Arc::new(key), rsa);
         let r = match &k.certificate {
             Some(c) => match russh::keys::Certificate::from_openssh(c) {
                 Ok(c) => h.authenticate_openssh_cert(&user, key, c).await?,
                 Err(e) => return Err(Error::Invalid(format!("the certificate of {}: {e}", k.label))),
             },
-            None => h.authenticate_publickey(&user, PrivateKeyWithHashAlg::new(key, rsa)).await?,
+            None => h.authenticate_publickey(&user, key).await?,
         };
         match r {
             AuthResult::Success => return Ok(true),

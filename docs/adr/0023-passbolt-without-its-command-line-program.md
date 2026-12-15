@@ -3,6 +3,7 @@
 
 - **Status:** Accepted (2026-12-06)
 - **Date:** 2026-12-06
+- **Amended:** 2026-12-14. rPGP 0.22.1 bounds armor parsing and reports reader errors. Refuse a signed message if its signature count or inner message cannot be read.
 - **Relates to:** ADR 0006 (P3, P4), ADR 0015, ADR 0020, AGENTS.md "Secrets", "Supply chain"
 
 ## Context
@@ -30,7 +31,7 @@ Passbolt's own repositories, checked on 2026-12-06, hold no library Shellglow ca
    update a third-party program, and the key would still leave the process.
 
 ## Decision
-Option 2 with rPGP 0.21 (`default-features = false`: no bzip2, so no C), and the program is no longer used
+Option 2 with rPGP 0.22 (`default-features = false`: no bzip2, so no C), and the program is no longer used
 at all. go-passbolt is the protocol's reference: the client takes the same steps as its `api` and `helper`
 packages, which Passbolt publishes for exactly this, apps that integrate Passbolt.
 
