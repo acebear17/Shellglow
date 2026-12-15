@@ -438,9 +438,13 @@ fn the_window_s_keys_go_on_working_once_it_is_unlocked() {
     ui.cover(true);
     a.set_lock_mode(2);
     assert!(settle() > 0);
+    a.set_lock_busy(true);
+    settle();
     with(ui, &[Key::Control], "k");
     assert!(!a.get_palette_open(), "not from behind the lock");
+    // As an unlock that worked does: uncovered, then no longer busy.
     ui.cover(false);
+    a.set_lock_busy(false);
     assert_eq!(settle(), 0);
     with(ui, &[Key::Control], "k");
     assert!(a.get_palette_open());

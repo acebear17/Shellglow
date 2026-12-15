@@ -1651,7 +1651,8 @@ export component App inherits Window {
                         placeholder: Api.lock-mode == 2 ? @tr("PIN") : Api.lock-mode == 3 ? @tr("Recovery code") : Api.lock-mode == 4 ? @tr("New master password") : Api.lock-mode == 5 ? @tr("New master password again") : @tr("Master password");
                         accepted(t) => { Api.unlock(t); self.text = ""; }
                         init => { self.grab(); }
-                        changed enabled => { if (self.enabled) { self.grab(); } }
+                        // Not as it goes: the window has the keyboard again by then.
+                        changed enabled => { if (self.enabled && Api.locked) { self.grab(); } }
                         // Each step starts empty.
                         property <int> step: Api.lock-mode;
                         changed step => { self.text = ""; }
