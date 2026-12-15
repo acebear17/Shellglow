@@ -738,6 +738,8 @@ export global Api {
     in property <bool> prompt-mono;
     in property <string> prompt-yes;
     callback prompt-done(bool);
+    // Copy the code shown once, for a password manager.
+    callback prompt-copy();
     // A second way forward besides yes, such as Quit beside Keep in tray.
     in property <string> prompt-other;
     callback prompt-chose-other();

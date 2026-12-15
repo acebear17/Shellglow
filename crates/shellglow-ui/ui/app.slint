@@ -309,6 +309,7 @@ component Overlays inherits Rectangle {
             alignment: end;
             spacing: Theme.s2;
             if !Api.prompt-held : Button { text: Api.prompt-must ? @tr("Decline and quit") : @tr("Cancel"); clicked => { Api.prompt-done(false); } }
+            if Api.prompt-held : Button { icon: Icons.copy; text: Words.say("copy", "", ""); clicked => { Api.prompt-copy(); } }
             Button { text: Api.prompt-yes; primary: !Api.prompt-danger; danger: Api.prompt-danger; enabled: !Api.prompt-secret || Api.prompt-text != ""; clicked => { Api.prompt-done(true); } }
         }
         // Two ways forward: one under the other, the first one first, so longer words never squeeze.

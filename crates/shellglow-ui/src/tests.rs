@@ -3617,6 +3617,23 @@ fn a_vault_that_can_t_be_checked_keeps_the_window_covered() {
 }
 
 #[test]
+fn only_a_code_shown_once_can_be_copied_from_a_question() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    let toasts = a.get_toasts().iter().count();
+    // Something typed (a PIN) is never copied out of its field.
+    ui.prompt_secret("PIN", "", "OK", Box::new(|_, _, _| {}));
+    a.set_prompt_text("1234".into());
+    a.invoke_prompt_copy();
+    assert_eq!(a.get_toasts().iter().count(), toasts, "nothing was copied");
+    ui.prompt_done(false);
+    // Nothing asked: nothing to copy.
+    a.invoke_prompt_copy();
+    assert_eq!(a.get_toasts().iter().count(), toasts);
+}
+
+#[test]
 fn a_forgotten_master_password_is_replaced_on_the_lock_screen_with_the_recovery_code() {
     let w = world();
     let ui = &w.ui;
