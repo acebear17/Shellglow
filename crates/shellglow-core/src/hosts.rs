@@ -247,8 +247,17 @@ fn says(h: &Host, words: &[String]) -> bool {
     }
     let user = h.options.username.as_deref().unwrap_or("");
     let tags = h.tags.join(" ");
-    let text =
-        format!("{} {} {user} {tags} {} {}", h.label, h.address, h.notes, h.protocol.id()).to_lowercase();
+    let alias = |key: &str| h.extra.get(key).map_or("", String::as_str);
+    let text = format!(
+        "{} {} {user} {tags} {} {} {} {}",
+        h.label,
+        h.address,
+        h.notes,
+        h.protocol.id(),
+        alias(crate::import::ALIASES),
+        alias(crate::openssh::source::FROM_NAME)
+    )
+    .to_lowercase();
     words.iter().all(|w| text.contains(w))
 }
 

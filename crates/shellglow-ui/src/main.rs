@@ -294,9 +294,12 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         });
     });
 
-    if cli.screenshot.is_some() {
+    let _examples = if cli.screenshot.is_some() {
         ui.demo();
-    }
+        demo::examples(&ui)?
+    } else {
+        None
+    };
     watch_window(app.window(), 0);
     // The main window is the program: the others don't go on without it.
     app.window().on_close_requested(|| {
@@ -726,13 +729,19 @@ pub fn start_action(ui: &Rc<Ui>, a: &Action) {
                 ui.toast_error(&e);
             }
         }
-        Action::CompareFiles(x, y) => {
+        Action::CompareFiles(x, y) | Action::CompareFolders(x, y) => {
+            let folders = matches!(a, Action::CompareFolders(..));
+            let (x, y) = (x.to_string_lossy(), y.to_string_lossy());
             ui.go("tools");
-            ui.tool_run("diff", &x.to_string_lossy(), &y.to_string_lossy());
-        }
-        Action::CompareFolders(x, y) => {
-            ui.go("tools");
-            ui.tool_run("folders", &x.to_string_lossy(), &y.to_string_lossy());
+            let api = ui.api();
+            // The order of the two comparison tools in ToolsPage.
+            api.set_tool_at(if folders { 12 } else { 11 });
+            ui.state.borrow_mut().compare = [None, None];
+            api.set_compare_left(0);
+            api.set_compare_right(0);
+            api.set_compare_a(x.as_ref().into());
+            api.set_compare_b(y.as_ref().into());
+            ui.tool_run(if folders { "folders" } else { "diff" }, &x, &y);
         }
         Action::RunMacro(name) => {
             let all = ui.core.store.all::<shellglow_core::model::Macro>().unwrap_or_default();

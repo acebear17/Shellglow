@@ -557,7 +557,8 @@ export component HostSheet inherits Rectangle {
                     if !Api.form.is-group : Field { label: @tr("Tags"); text <=> Api.form.tags; placeholder: @tr("prod, web"); accepted => { Api.save-form(); } }
                     Section {
                         title: @tr("Getting there");
-                        Choice { label: @tr("Go through"); options: Api.jump-names; index <=> Api.form.jump; }
+                        Choice { label: @tr("Go through"); options: Api.jump-names; index <=> Api.form.jump; picked(i) => { Api.jump-route = ""; } }
+                        if Api.jump-route != "" : Label { text: Api.jump-route; wrap: word-wrap; color: Theme.soft; font-size: Theme.t-small; }
                         Choice { label: @tr("Proxy"); options: [@tr("None"), "SOCKS5", "HTTP", @tr("Command")]; index <=> Api.form.proxy-kind; }
                         if Api.form.proxy-kind > 0 : HorizontalLayout {
                             spacing: Theme.s2;

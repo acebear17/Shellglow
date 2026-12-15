@@ -2630,6 +2630,8 @@ impl Ui {
 
     /// First: where are the hosts now?
     pub fn import_open(&self) {
+        self.begin_run("import");
+        self.state.borrow_mut().importing = None;
         self.in_main(|| {
             let rows = SOURCES
                 .iter()
@@ -2649,11 +2651,14 @@ impl Ui {
     }
     /// Then: how to get them out of there.
     pub fn import_pick(&self, id: &str) {
+        self.begin_run("import");
+        self.state.borrow_mut().importing = None;
         self.state.borrow_mut().import_from = id.into();
         let a = self.api();
         a.set_import_title(self.say(&format!("from-{id}"), "", "").into());
         a.set_import_how(self.say(&format!("how-{id}"), "", "").into());
         a.set_import_here(self.core.can_read_here(id));
+        a.set_ssh_import(id == "openssh");
         a.set_import_sheet(id == "csv");
         a.set_import_problem("".into());
         a.set_import_step(2);
@@ -2662,6 +2667,7 @@ impl Ui {
     pub fn import_read(&self, here: bool) {
         let core = self.core.clone();
         let from = self.state.borrow().import_from.clone();
+        let run = self.begin_run("import");
         self.spawn(
             async move {
                 let path = if here {
@@ -2674,17 +2680,20 @@ impl Ui {
                     }
                 };
                 tokio::task::spawn_blocking(move || match path {
+                    Some(p) if from == "openssh" => core.preview_ssh_file(&p),
                     Some(p) => core.read_import(&p),
                     None => core.read_here(&from),
                 })
                 .await
                 .map_err(|_| Error::Cancelled)?
             },
-            |ui, r| match r {
-                // Closed meanwhile.
-                _ if ui.api().get_import_step() == 0 => {}
+            move |ui, r| match r {
+                _ if !ui.is_newest("import", run) || ui.api().get_import_step() != 2 => {}
                 Ok(p) => ui.import_show(p),
                 Err(Error::Cancelled) => {}
+                Err(e) if ui.state.borrow().import_from == "openssh" => {
+                    ui.api().set_import_problem(ui.explain(&e).into())
+                }
                 Err(_) => {
                     let name = ui.api().get_import_title();
                     ui.api().set_import_problem(ui.say("import-unread", &name, "").into());
@@ -2695,7 +2704,13 @@ impl Ui {
     /// Last: look at what was found, before anything is added.
     pub fn import_show(&self, p: shellglow_core::engine::Preview) {
         let a = self.api();
-        if p.added.is_empty() && p.updated.is_empty() && p.same.is_empty() && p.others == 0 {
+        if p.added.is_empty()
+            && p.updated.is_empty()
+            && p.same.is_empty()
+            && p.others == 0
+            && p.details.is_empty()
+            && p.warnings.len() <= 1
+        {
             let why = p.warnings.first().cloned().unwrap_or_else(|| self.say("import-empty", "", ""));
             return a.set_import_problem(why.into());
         }
@@ -2730,10 +2745,25 @@ impl Ui {
             .into(),
         );
         a.set_import_rows(model(rows));
-        a.set_import_warnings(strings(p.warnings));
+        a.set_import_warnings(strings(p.warnings.clone()));
+        a.set_import_details(strings(p.details.clone()));
+        a.set_inspecting(false);
+        if p.is_refresh() && !p.updated.is_empty() {
+            a.set_import_yes(self.say("apply-refresh", "", "").into());
+        }
         a.set_import_problem("".into());
         a.set_import_step(3);
-        self.state.borrow_mut().importing = Some(p.found);
+        let generation = self.begin_run("ssh-watch");
+        if let Some(watch) = self.core.preview_changed(&p) {
+            self.spawn(watch, move |ui, changed| {
+                if changed && ui.is_newest("ssh-watch", generation) && ui.api().get_import_step() == 3 {
+                    ui.state.borrow_mut().importing = None;
+                    ui.api().set_import_step(2);
+                    ui.api().set_import_problem(ui.say("ssh-changed", "", "").into());
+                }
+            });
+        }
+        self.state.borrow_mut().importing = Some(p);
     }
     pub fn import_apply(&self) {
         let found = self.state.borrow_mut().importing.take();
@@ -2742,7 +2772,7 @@ impl Ui {
         if self.api().get_import_count() == 0 {
             return;
         }
-        match self.core.add_import(found) {
+        match self.core.apply_preview(found) {
             Ok((r, change)) => {
                 let text = self.say("imported", &r.added.len().to_string(), &r.updated.len().to_string());
                 self.toast_undo(&text, change);
@@ -2752,6 +2782,7 @@ impl Ui {
         }
     }
     pub fn import_close(&self) {
+        self.begin_run("import");
         self.state.borrow_mut().importing = None;
         self.api().set_import_step(0);
     }

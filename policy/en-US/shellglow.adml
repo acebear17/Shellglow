@@ -462,7 +462,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="ssh_system_client">Allow the system OpenSSH client</string>
-      <string id="ssh_config_local_source_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files.
+      <string id="ssh_config_local_source_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. The OpenSSH import preview shows resolved settings. Watch warns about changes while the preview is open. Shellglow never writes to these files.
 
 Default: off
 Allowed: off, manual, watch
@@ -2329,7 +2329,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
       <string id="ssh_system_client_recommended">Allow the system OpenSSH client</string>
-      <string id="ssh_config_local_source_recommended_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. No page shows them yet. Shellglow never writes to these files.
+      <string id="ssh_config_local_source_recommended_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. The OpenSSH import preview shows resolved settings. Watch warns about changes while the preview is open. Shellglow never writes to these files.
 
 Default: off
 Allowed: off, manual, watch

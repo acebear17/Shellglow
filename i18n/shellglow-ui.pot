@@ -11852,6 +11852,89 @@ msgctxt "PlainWords"
 msgid "Google gave no access token"
 msgstr ""
 
+#: ui\plain-words.slint:298
+msgctxt "PlainWords"
+msgid "File not found. Check the path or choose another key."
+msgstr ""
+
+#: ui\plain-words.slint:299
+msgctxt "PlainWords"
+msgid "Cannot read this file. Check its permissions and contents."
+msgstr ""
+
+#: ui\plain-words.slint:300
+msgctxt "PlainWords"
+msgid "Choose a valid OpenSSH user certificate."
+msgstr ""
+
+#: ui\plain-words.slint:301
+msgctxt "PlainWords"
+msgid "The certificate does not match the key."
+msgstr ""
+
+#: ui\plain-words.slint:302
+msgctxt "PlainWords"
+msgid "Only the first CertificateFile is used."
+msgstr ""
+
+#: ui\plain-words.slint:303
+msgctxt "PlainWords"
+msgid "Choose a local file without tokens."
+msgstr ""
+
+#: ui\plain-words.slint:304
+msgctxt "PlainWords"
+msgid ""
+"Review each change. Applying replaces the listed saved values and keeps your "
+"sign-in settings. Cancel to keep all saved values."
+msgstr ""
+
+#: ui\plain-words.slint:305
+msgctxt "PlainWords"
+msgid "Saved hosts or policy changed. Read the file again."
+msgstr ""
+
+#: ui\plain-words.slint:306
+msgctxt "PlainWords"
+msgid "No longer in the file. The saved host stays."
+msgstr ""
+
+#: ui\plain-words.slint:307
+msgctxt "PlainWords"
+msgid "A local host already has this name. It stays unchanged."
+msgstr ""
+
+#: ui\api.slint:1081
+msgctxt "Words"
+msgid "Apply changes"
+msgstr ""
+
+#: ui\app.slint:1110
+msgctxt "App"
+msgid "Show changes"
+msgstr ""
+
+#: ui\app.slint:1110
+msgctxt "App"
+msgid "Effective OpenSSH settings"
+msgstr ""
+
+#: ui\api.slint:1080
+msgctxt "Words"
+msgid "The SSH configuration changed. Read it again to review the changes."
+msgstr ""
+
+#: ui\app.slint:1107
+msgctxt "App"
+msgid "To refresh saved hosts, choose the same file again."
+msgstr ""
+
+#: ui\plain-words.slint:308
+msgctxt "PlainWords"
+msgid ""
+"The key or certificate differs. The saved choice stays. Edit the host to "
+"change it."
+msgstr ""
 #. Over: takes this row off the list, and only it. Still going on: stops it.
 msgctxt "JobList"
 msgid "Remove from the list"

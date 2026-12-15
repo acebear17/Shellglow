@@ -167,10 +167,14 @@ export global Api {
     in-out property <string> import-title;
     in property <string> import-how;
     in property <bool> import-here;
+    in property <bool> ssh-import;
     in property <bool> import-sheet;
     in property <string> import-problem;
     in property <[PlainRow]> import-rows;
     in property <[string]> import-warnings;
+    in property <[string]> import-details;
+    in-out property <bool> inspecting;
+    in-out property <string> jump-route;
     in-out property <int> import-count;
     in property <string> import-yes;
     callback import-open();
@@ -478,6 +482,8 @@ export global Api {
     pure callback s3-plain(string) -> bool;
     pure callback webdav-plain(string) -> bool;
     pure callback azure-plain(string) -> bool;
+    in property <int> compare-left;
+    in property <int> compare-right;
     in-out property <string> compare-a;
     in-out property <string> compare-b;
     // Which tool or server the Tools page shows.
@@ -1089,6 +1095,8 @@ export global Words {
         if (id == "done") { return @tr("Done"); }
         if (id == "import-n") { return @tr("Import {}", a); }
         if (id == "import-rest") { return @tr("Import the rest"); }
+        if (id == "ssh-changed") { return @tr("The SSH configuration changed. Read it again to review the changes."); }
+        if (id == "apply-refresh") { return @tr("Apply changes"); }
         if (id == "import-more") { return @tr("already here, will gain details"); }
         if (id == "import-same") { return @tr("already here"); }
         if (id == "import-empty") { return @tr("No hosts were found in that file."); }

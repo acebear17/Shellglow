@@ -146,7 +146,7 @@ Shellglow kann Sie auf mehrere Arten bei einem Host anmelden. Es versucht, womit
 - **Passwort**: Geben Sie es im Host-Editor ein, um es im verschlüsselten Tresor zu speichern (das Feld zeigt dann **Im Tresor gespeichert**). Lassen Sie es leer, zeigt es **Jedes Mal fragen**. Das Passwortfeld erscheint erst, wenn Sie [einen Tresor](#vault) haben.
 - **Schlüssel**: ein SSH-Schlüssel, ausgewählt unter **Schlüssel** (siehe [Schlüssel an einem Host](#hosts-keys)).
 - **SSH-Agent**: Schalten Sie **SSH-Agent verwenden** ein, um die Schlüssel zu nutzen, die der SSH-Agent Ihres Systems hält. **Agent weiterleiten** lässt den Server diese Schlüssel verwenden, solange Sie verbunden sind; schalten Sie es nur für Server ein, denen Sie vertrauen.
-- Zertifikate: Ein Schlüssel kann ein OpenSSH-Zertifikat tragen, zum Beispiel eines, das beim Import aus einer SSH-Konfigurationsdatei übernommen wurde. Zertifikate, die der SSH-Agent hält, werden ebenfalls versucht.
+- Shellglow liest bei jeder Verbindung die erste **CertificateFile**. Das Zertifikat muss zum privaten Schlüssel passen. Zertifikate vom SSH-Agenten funktionieren ebenfalls.
 - **Anmeldung**: gespeicherte Zugangsdaten aus Benutzername und Passwort, die Sie für viele Hosts gemeinsam nutzen können, angelegt auf der Seite **Schlüssel** unter **Schlüssel und Zugangsdaten**.
 
 #### Wenn Shellglow fragt
@@ -287,6 +287,8 @@ Shellglow liest die Datei und zeigt **Das wurde gefunden**, bevor etwas hinzugef
 **Passwörter werden nie importiert.** Sie geben sie beim ersten Verbinden ein.
 
 **Von diesem Computer lesen** liest auch die Dateien, die Ihre OpenSSH-Konfiguration aus Ihrem .ssh-Ordner und dem SSH-Ordner des Systems einbindet. Wählen Sie stattdessen eine Konfigurationsdatei, werden die eingebundenen Dateien genannt, aber nicht gelesen. Beim Lesen wird nichts daraus ausgeführt. Startet ein Host beim Verbinden ein Programm auf diesem Computer (ProxyCommand), wird der Befehl vor dem Importieren angezeigt. Ihre Organisation kann solche Programme verhindern. Shellglow ändert Ihre SSH-Dateien nie.
+
+Wählen Sie zum Aktualisieren **OpenSSH** und erneut dieselbe Datei. Sie können nach jedem Alias suchen. **Wirksame OpenSSH-Einstellungen** zeigt die Herkunft der Werte. Prüfen Sie Adresse, Port, Benutzer und Keepalive-Intervall und übernehmen Sie die Änderungen gemeinsam oder brechen Sie ab. Entfernte Hosts, lokale Namen, Notizen, Anmeldedaten und Zwischenstationen bleiben gespeichert. Stellen Sie fehlende Dateien am angegebenen Pfad wieder her oder wählen Sie im Hosteditor einen anderen Schlüssel. Shellglow überspringt fehlende Schlüssel und versucht andere erlaubte Anmeldeverfahren.
 
 #### Exportieren
 

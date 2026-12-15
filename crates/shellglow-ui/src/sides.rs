@@ -273,6 +273,11 @@ impl Ui {
         if let Some(p) = self.state.borrow_mut().compare.get_mut(n) {
             *p = id;
         }
+        if n == 0 {
+            self.api().set_compare_left(place);
+        } else {
+            self.api().set_compare_right(place);
+        }
         self.compare_put(n, "");
     }
     fn compare_put(&self, n: usize, path: &str) {

@@ -309,3 +309,53 @@ pub fn fill(ui: &Rc<Ui>) {
         p => ui.go(p),
     }
 }
+
+/// Files for screenshots of the production comparison and import actions.
+/// The picture mode never takes real inputs or uses the account's vault.
+pub struct Examples(std::path::PathBuf);
+
+impl Drop for Examples {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+pub fn examples(ui: &Rc<Ui>) -> shellglow_core::Result<Option<Examples>> {
+    use shellglow_core::cli::Cli;
+    use std::fs;
+    let page = std::env::var("SHELLGLOW_DEMO_PAGE").unwrap_or_default();
+    if !matches!(page.as_str(), "compare-files" | "compare-folders" | "ssh-refresh" | "ssh-settings") {
+        return Ok(None);
+    }
+    let dir = std::env::temp_dir().join(shellglow_core::model::new_id());
+    fs::create_dir(&dir)?;
+    let guard = Examples(dir.clone());
+    if page.starts_with("compare-") {
+        let mut a = dir.join("Lisboa");
+        let mut b = dir.join("São Paulo");
+        fs::create_dir(&a)?;
+        fs::create_dir(&b)?;
+        fs::write(a.join("site.conf"), "Port 22\nUser ana\n")?;
+        fs::write(b.join("site.conf"), "Port 2222\nUser ana\n")?;
+        if page == "compare-files" {
+            a.push("site.conf");
+            b.push("site.conf");
+        }
+        let cli = Cli::parse([format!("--{page}"), a.display().to_string(), b.display().to_string()])?;
+        ui.start_vault(cli.action);
+    } else {
+        let file = dir.join("config");
+        fs::write(&file, "Host coast-api\n HostName old.example\nHost archive\n")?;
+        ui.core.apply_preview(ui.core.preview_ssh_file(&file)?)?;
+        fs::write(
+            &file,
+            "Host coast-api beacon\n HostName new.example\n Port 2222\n ServerAliveInterval 1m\nHost harbour\n User ana\n",
+        )?;
+        ui.go("hosts");
+        ui.import_open();
+        ui.import_pick("shellglow");
+        ui.import_show(ui.core.preview_ssh_file(&file)?);
+        ui.api().set_inspecting(page == "ssh-settings");
+    }
+    Ok(Some(guard))
+}

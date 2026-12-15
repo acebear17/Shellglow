@@ -9239,6 +9239,69 @@ msgctxt "PlainWords"
 msgid "Google gave no access token"
 msgstr "Google hat kein Zugriffstoken gegeben"
 
+msgctxt "PlainWords"
+msgid "File not found. Check the path or choose another key."
+msgstr "Datei nicht gefunden. Prüfen Sie den Pfad oder wählen Sie einen anderen Schlüssel."
+
+msgctxt "PlainWords"
+msgid "Cannot read this file. Check its permissions and contents."
+msgstr "Datei nicht lesbar. Prüfen Sie die Berechtigungen und den Inhalt."
+
+msgctxt "PlainWords"
+msgid "Choose a valid OpenSSH user certificate."
+msgstr "Wählen Sie ein gültiges OpenSSH-Benutzerzertifikat."
+
+msgctxt "PlainWords"
+msgid "The certificate does not match the key."
+msgstr "Das Zertifikat passt nicht zum Schlüssel."
+
+msgctxt "PlainWords"
+msgid "Only the first CertificateFile is used."
+msgstr "Nur die erste CertificateFile wird verwendet."
+
+msgctxt "PlainWords"
+msgid "Choose a local file without tokens."
+msgstr "Wählen Sie eine lokale Datei ohne Platzhalter."
+
+msgctxt "PlainWords"
+msgid "Review each change. Applying replaces the listed saved values and keeps your sign-in settings. Cancel to keep all saved values."
+msgstr "Prüfen Sie jede Änderung. Beim Anwenden werden die aufgeführten Werte ersetzt. Die Anmeldedaten bleiben erhalten. Abbrechen behält alle gespeicherten Werte bei."
+
+msgctxt "PlainWords"
+msgid "Saved hosts or policy changed. Read the file again."
+msgstr "Gespeicherte Hosts oder Richtlinien haben sich geändert. Lesen Sie die Datei erneut ein."
+
+msgctxt "PlainWords"
+msgid "No longer in the file. The saved host stays."
+msgstr "Nicht mehr in der Datei. Der gespeicherte Host bleibt erhalten."
+
+msgctxt "PlainWords"
+msgid "A local host already has this name. It stays unchanged."
+msgstr "Ein lokaler Host hat bereits diesen Namen. Er bleibt unverändert."
+
+msgctxt "Words"
+msgid "Apply changes"
+msgstr "Änderungen übernehmen"
+
+msgctxt "App"
+msgid "Show changes"
+msgstr "Änderungen anzeigen"
+
+msgctxt "App"
+msgid "Effective OpenSSH settings"
+msgstr "Wirksame OpenSSH-Einstellungen"
+
+msgctxt "Words"
+msgid "The SSH configuration changed. Read it again to review the changes."
+msgstr "Die SSH-Konfiguration wurde geändert. Lesen Sie sie erneut ein, um die Änderungen zu prüfen."
+
+msgctxt "App"
+msgid "To refresh saved hosts, choose the same file again."
+msgstr "Zum Aktualisieren gespeicherter Hosts wählen Sie dieselbe Datei erneut."
+
+msgctxt "PlainWords"
+msgid "The key or certificate differs. The saved choice stays. Edit the host to change it."
+msgstr "Schlüssel oder Zertifikat weicht ab. Die gespeicherte Auswahl bleibt erhalten. Ändern Sie sie im Hosteditor."
 msgctxt "JobList"
 msgid "Remove from the list"
 msgstr "Aus der Liste entfernen"

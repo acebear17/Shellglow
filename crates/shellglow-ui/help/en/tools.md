@@ -168,6 +168,10 @@ It's handy when someone helping you asks what computer you have.
 
 ## Compare files {#tools-compare-files}
 
+**shellglow --compare-files "a 1" "b 2"** · **shellglow --compare-folders a b**
+
+Both paths are local and start in the folder where you ran the command unless absolute.
+
 **Compare files** shows the differences between two text files, which can be on this computer or on your servers.
 
 For each side:
