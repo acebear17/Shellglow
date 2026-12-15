@@ -2151,6 +2151,20 @@ fn ntp_offers_its_usual_stratum_and_refuses_one_it_cannot_give() {
 }
 
 #[test]
+fn an_empty_port_shows_the_port_it_will_use() {
+    use shellglow_core::model::Protocol;
+    let w = world();
+    let ui = &w.ui;
+    press(ui, "New host");
+    let ports = ui.api().get_default_ports();
+    assert_eq!(ports.row_count(), Protocol::ALL.len());
+    let at = |p: Protocol| ports.row_data(Protocol::ALL.iter().position(|q| *q == p).unwrap()).unwrap();
+    assert_eq!(at(Protocol::Ssh), "22");
+    assert_eq!(at(Protocol::Rdp), "3389");
+    assert_eq!(at(Protocol::Shell), "", "a type without a port shows nothing");
+}
+
+#[test]
 fn serial_hosts_choose_from_lists() {
     let w = world();
     let ui = &w.ui;

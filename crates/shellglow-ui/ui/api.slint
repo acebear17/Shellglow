@@ -185,6 +185,8 @@ export global Api {
     in property <int> sheet-turn;
     in-out property <HostForm> form;
     in property <[string]> protocols;
+    // The port each type uses when none is given, in the order of protocols; empty when it has none.
+    in property <[string]> default-ports;
     in property <[string]> group-names;
     in property <[string]> identity-names;
     in property <[string]> key-names;

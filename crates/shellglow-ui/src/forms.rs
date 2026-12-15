@@ -92,6 +92,10 @@ impl Ui {
         themes.extend(shellglow_core::terminal::theme::built_in().into_iter().map(|t| t.name));
         a.set_theme_names(strings(themes));
         a.set_protocols(strings(Protocol::ALL.iter().map(|p| crate::ui::protocol_name(self, *p))));
+        a.set_default_ports(strings(Protocol::ALL.iter().map(|p| match p.default_port() {
+            0 => String::new(),
+            n => n.to_string(),
+        })));
         let mut port_names = vec![String::new()];
         let mut ports = vec![self.say("port-later", "", "")];
         for p in shellglow_core::session::serial::ports() {
