@@ -1880,7 +1880,12 @@ msgstr ""
 
 #: ui\api.slint:1099
 msgctxt "Words"
-msgid "Permissions (such as 644)"
+msgid "Permissions"
+msgstr ""
+
+#: ui\api.slint:1100
+msgctxt "Words"
+msgid "Three digits, such as 644"
 msgstr ""
 
 #: ui\api.slint:1100

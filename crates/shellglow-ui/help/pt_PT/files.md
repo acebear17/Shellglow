@@ -81,11 +81,11 @@ Os ficheiros deste computador abrem diretamente, da mesma forma.
 
 ## Permissões, mudar o nome e eliminar {#files-permissions}
 
-Clique com o botão direito num ficheiro ou pasta para ver um menu: **Abrir**, **Editar**, **Copiar**, **Mudar o nome**, **Permissões (por exemplo, 644)**, **Nova pasta** e **Eliminar**.
+Clique com o botão direito num ficheiro ou pasta para ver um menu: **Abrir**, **Editar**, **Copiar**, **Mudar o nome**, **Permissões**, **Nova pasta** e **Eliminar**.
 
 #### Permissões
 
-A coluna **Permissões** mostra quem pode ler, escrever e executar cada ficheiro, como no Linux (por exemplo **rw-r--r--**). Para as alterar, escolha o ficheiro, clique com o botão direito, escolha **Permissões (por exemplo, 644)** e escreva o novo valor com três algarismos:
+A coluna **Permissões** mostra quem pode ler, escrever e executar cada ficheiro, como no Linux (por exemplo **rw-r--r--**). Para as alterar, escolha o ficheiro, clique com o botão direito, escolha **Permissões** e escreva o novo valor com três algarismos:
 
 - **644**: o dono pode ler e escrever; todos os outros só podem ler.
 - **755**: como 644, e todos podem também executá-lo (ou abrir a pasta).

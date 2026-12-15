@@ -1189,8 +1189,12 @@ msgid "Rename"
 msgstr "Umbenennen"
 
 msgctxt "Words"
-msgid "Permissions (such as 644)"
-msgstr "Berechtigungen (etwa 644)"
+msgid "Permissions"
+msgstr "Berechtigungen"
+
+msgctxt "Words"
+msgid "Three digits, such as 644"
+msgstr "Drei Ziffern, etwa 644"
 
 msgctxt "Words"
 msgid "Delete"

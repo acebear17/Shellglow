@@ -81,11 +81,11 @@ Dateien auf diesem Computer öffnen sich direkt, auf dieselbe Weise.
 
 ## Berechtigungen, umbenennen und löschen {#files-permissions}
 
-Ein Rechtsklick auf eine Datei oder einen Ordner öffnet ein Menü: **Öffnen**, **Bearbeiten**, **Kopieren**, **Umbenennen**, **Berechtigungen (etwa 644)**, **Neuer Ordner** und **Löschen**.
+Ein Rechtsklick auf eine Datei oder einen Ordner öffnet ein Menü: **Öffnen**, **Bearbeiten**, **Kopieren**, **Umbenennen**, **Berechtigungen**, **Neuer Ordner** und **Löschen**.
 
 #### Berechtigungen
 
-Die Spalte **Berechtigungen** zeigt, wer jede Datei lesen, schreiben und ausführen darf, wie unter Linux (zum Beispiel **rw-r--r--**). Um sie zu ändern, wählen Sie die Datei aus, klicken Sie mit der rechten Maustaste, wählen Sie **Berechtigungen (etwa 644)** und geben Sie den neuen Wert als drei Ziffern ein:
+Die Spalte **Berechtigungen** zeigt, wer jede Datei lesen, schreiben und ausführen darf, wie unter Linux (zum Beispiel **rw-r--r--**). Um sie zu ändern, wählen Sie die Datei aus, klicken Sie mit der rechten Maustaste, wählen Sie **Berechtigungen** und geben Sie den neuen Wert als drei Ziffern ein:
 
 - **644**: Der Eigentümer darf lesen und schreiben; alle anderen dürfen nur lesen.
 - **755**: wie 644, und alle dürfen sie außerdem ausführen (bzw. den Ordner öffnen).

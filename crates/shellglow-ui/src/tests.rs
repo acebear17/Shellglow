@@ -5579,6 +5579,53 @@ fn far_side(ui: &Ui, folder: &std::path::Path) {
 }
 
 #[test]
+fn the_permissions_word_is_short_and_its_dialog_says_what_to_type() {
+    use shellglow_core::fs::{Entry, EntryKind};
+    let w = world();
+    let ui = &w.ui;
+    let dir = std::env::temp_dir().join(format!("sy-mode-{}", shellglow_core::model::new_id()));
+    far_side(ui, &dir);
+    {
+        let mut state = ui.state.borrow_mut();
+        let side = state.sides.entry(1).or_default();
+        side.files = vec![Entry {
+            name: "run.sh".into(),
+            kind: EntryKind::File,
+            size: 1,
+            modified: None,
+            mode: Some(0o755),
+            owner: None,
+        }];
+        side.chosen = [0].into();
+    }
+    let a = ui.api();
+    // In the menu it is one word, like Rename and Delete.
+    ui.file_menu(1);
+    let titles: Vec<String> = a.get_menu().iter().map(|r| r.title.to_string()).collect();
+    assert!(titles.contains(&"Permissions".to_string()), "{titles:?}");
+    assert!(!titles.iter().any(|t| t.contains("644")), "{titles:?}");
+    // Its dialog has the same title, and the example in its text.
+    ui.side_action(1, "mode");
+    assert!(a.get_prompt_open());
+    assert_eq!(a.get_prompt_title(), "Permissions");
+    assert_eq!(a.get_prompt_note(), "Three digits, such as 644");
+    assert_eq!(a.get_prompt_text(), "755");
+    ui.prompt_done(false);
+    // Renaming needs no example.
+    ui.side_action(1, "rename");
+    assert!(a.get_prompt_open());
+    assert_eq!(a.get_prompt_title(), "Rename");
+    assert_eq!(a.get_prompt_note(), "");
+    ui.prompt_done(false);
+    let _ = std::fs::remove_dir_all(&dir);
+    // Both words are translated.
+    slint::select_bundled_translation("de").unwrap();
+    let say = |id: &str| ui.app.global::<Words>().invoke_say(id.into(), "".into(), "".into());
+    assert_eq!(say("mode"), "Berechtigungen");
+    assert_eq!(say("mode-hint"), "Drei Ziffern, etwa 644");
+}
+
+#[test]
 fn files_dropped_from_other_programs_follow_the_organisation_s_rule() {
     use shellglow_policy::Value;
     let w = world();
