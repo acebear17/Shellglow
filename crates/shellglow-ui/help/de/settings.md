@@ -30,7 +30,7 @@ Kann ein Wert nicht verwendet werden, sagt eine kurze Meldung, warum, und der al
 
 #### Einstellungen, die Ihre Organisation verwaltet
 
-Ihre Organisation kann Einstellungen per Richtlinie für alle festlegen. Eine so festgelegte Zeile zeigt statt ihrer Erklärung **Von Ihrer Organisation verwaltet**, und ihr Bedienelement lässt sich nicht ändern. **Über**, dann **Richtlinien**, listet jeden Wert, den eine Richtlinie festgelegt hat, und woher er kommt. Siehe [Richtlinien der Organisation](#policies).
+Ihre Organisation kann Einstellungen per Richtlinie für alle festlegen. Eine so festgelegte Zeile zeigt statt ihrer Erklärung **Von Ihrer Organisation verwaltet** mit einem Schloss, und ihr Bedienelement ist ausgegraut und lässt sich nicht ändern. Eine so festgelegte Akzentfarbe wird als einzige angezeigt. **Über**, dann **Richtlinien**, listet jeden Wert, den eine Richtlinie festgelegt hat, und woher er kommt. Siehe [Richtlinien der Organisation](#policies).
 
 Die Einstellungen unter **KI-Zugriff** funktionieren anders: Eine Richtlinie kann sie nur strenger machen, sodass Sie sie innerhalb der verbleibenden Grenzen weiterhin ändern können.
 

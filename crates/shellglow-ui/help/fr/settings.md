@@ -30,7 +30,7 @@ Si une valeur ne peut pas être utilisée, un court message en donne la raison e
 
 #### Paramètres gérés par votre organisation
 
-Votre organisation peut fixer des paramètres pour tout le monde au moyen de stratégies. Une ligne qu'elle a fixée affiche **Géré par votre organisation** à la place de son explication, et sa commande ne peut pas être modifiée. **À propos**, puis **Stratégies**, liste chaque valeur définie par une stratégie et sa provenance. Voir [Stratégies](#policies).
+Votre organisation peut fixer des paramètres pour tout le monde au moyen de stratégies. Une ligne qu'elle a fixée affiche **Géré par votre organisation** avec un cadenas à la place de son explication, et sa commande est grisée et ne peut pas être modifiée. Une couleur d'accentuation qu'elle a fixée est la seule affichée. **À propos**, puis **Stratégies**, liste chaque valeur définie par une stratégie et sa provenance. Voir [Stratégies](#policies).
 
 Les paramètres d'**Accès IA** fonctionnent autrement : une stratégie ne peut que les rendre plus stricts, vous pouvez donc toujours les modifier dans les limites qu'elle laisse.
 
