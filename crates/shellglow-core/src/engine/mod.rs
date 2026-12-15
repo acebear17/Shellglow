@@ -1567,15 +1567,16 @@ impl Core {
             if h.os.is_empty()
                 && let Some(c) = conn
                 && let Ok(out) = c.exec(hosts::OS_PROBE, None, 8192, Duration::from_secs(8)).await
-                && let Ok(Some(mut h)) = core.store.get::<Host>(&h.id)
             {
                 // Windows' shells answer the probe on their error output.
-                h.os = hosts::detect_os_output(
+                let os = hosts::detect_os_output(
                     &String::from_utf8_lossy(&out.stdout),
                     &String::from_utf8_lossy(&out.stderr),
                 );
-                let _ = core.store.put(&h);
-                core.tell(Event::Saved);
+                // In one step: the host may be saved with other changes at this very moment.
+                if core.store.edit::<Host>(&h.id, "", |h| h.os = os).is_ok() {
+                    core.tell(Event::Saved);
+                }
             }
             if core.decided(o.monitoring, "ssh.monitoring") {
                 core.start_monitor(&l.id);
