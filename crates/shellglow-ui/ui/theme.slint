@@ -30,6 +30,7 @@ export global Theme {
     // The logo's own colours, the same in every look.
     out property <color> logo-ground: #22262e;
     out property <color> logo-glow: #f0a94b;
+    out property <color> logo-ink: #ece7da;
     out property <color> on-accent: l ? #ffffff : #1b1408;
     out property <color> tint: accent.with-alpha(d ? 0.16 : l ? 0.13 : 0.3);
     out property <color> good: d ? #7fc08a : l ? #2f7a3d : #5fff5f;
@@ -111,5 +112,11 @@ export global Theme {
     out property <duration> m-breath: still ? 0ms : 2600ms;
     // Once round, for the ring that says something is being worked on.
     out property <duration> m-spin: still ? 0ms : 900ms;
+    // The About logo's cursor: on and off like a terminal's, and the line it types when the logo is clicked.
+    // Not zero when still: the page then keeps the cursor lit and shows the line whole instead.
+    out property <duration> m-blink: 530ms;
+    out property <duration> m-type: 70ms;
+    out property <duration> m-erase: 30ms;
+    out property <duration> m-typed-hold: 2400ms;
     out property <easing> e-out: cubic-bezier(0.16, 1, 0.3, 1);
 }

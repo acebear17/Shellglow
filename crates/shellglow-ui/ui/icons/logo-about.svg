@@ -1,0 +1,12 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- logo.svg without its cursor: the About page draws the cursor itself, so that it can blink. -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 64 64">
+  <title>Shellglow — Clean &amp; Crisp</title>
+  <path fill="#22262e" d="M20 0h24C58 0 64 6 64 20v24c0 14-6 20-20 20H20C6 64 0 58 0 44V20C0 6 6 0 20 0Z"/>
+  <rect x="10" y="10" width="44" height="44" rx="8"
+        fill="none" stroke="#f0a94b" stroke-width="4"/>
+  <g fill="#ece7da">
+    <path d="M17.9 24.2a1.2 1.2 0 0 1 0-1.7l2.1-2.1a1.2 1.2 0 0 1 1.7 0l10.2 10.2a2 2 0 0 1 0 2.8L21.7 43.6a1.2 1.2 0 0 1-1.7 0l-2.1-2.1a1.2 1.2 0 0 1 0-1.7l7.8-7.8Z"/>
+  </g>
+  <circle cx="42" cy="23" r="4" fill="#62b5ad"/>
+</svg>
