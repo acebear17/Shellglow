@@ -3081,6 +3081,42 @@ fn the_organisation_s_accent_colour_can_t_be_changed_in_settings() {
     ui.open_settings("Interface");
     let r = ui.api().get_settings().iter().find(|s| s.key == "ui.accent").unwrap();
     assert_eq!((r.locked, r.text.as_str(), r.from.as_str()), (true, "#2255aa", "Managed by Acme"));
+    // That colour alone, chosen, as the window wears it: not a row of others to pick from.
+    Typing::of(ui).settle();
+    assert_eq!((r.index, r.colors.row_count(), r.options.row_count()), (0, 1, 1));
+    assert_eq!(r.colors.row_data(0), Some(ui.app.global::<Theme>().get_accent()));
+    assert!(labelled(ui, "Accent colour: Blue").is_empty());
+    let swatch = labelled(ui, "Accent colour: #2255aa").remove(0);
+    assert_eq!((swatch.accessible_checked(), swatch.accessible_enabled()), (Some(true), Some(false)));
+    assert_eq!(swatch.computed_opacity(), 1.0, "the colour as it is, not faded");
+}
+
+#[test]
+fn a_setting_the_organisation_fixed_looks_locked() {
+    use shellglow_policy::{Layer, RawValue, Source};
+    use std::collections::BTreeMap;
+    struct Fixed;
+    impl Source for Fixed {
+        fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
+            match layer {
+                Layer::MachineManaged => [("logs.retention_days".to_string(), RawValue::Dword(30))].into(),
+                _ => BTreeMap::new(),
+            }
+        }
+    }
+    let w = world_with(shellglow_policy::Policy::load(&Fixed));
+    let ui = &w.ui;
+    ui.open_settings("Logs");
+    Typing::of(ui).settle();
+    let solid = |key: &str| {
+        let title = ui.api().get_settings().iter().find(|s| s.key == key).unwrap().title;
+        let field = labelled(ui, &title).into_iter().find(|e| e.accessible_value().is_some()).unwrap();
+        field.query_descendants().match_id("Field::box").find_first().unwrap().computed_opacity()
+    };
+    assert!(solid("logs.retention_days") < 1.0, "a box that can't be typed in is greyed");
+    assert_eq!(solid("terminal.log_folder"), 1.0, "one that can isn't");
+    let locks = ElementHandle::find_by_element_id(&ui.app, "SettingsPage::fixed-lock").count();
+    assert_eq!(locks, 1, "only the row that is fixed has a lock");
 }
 
 #[test]

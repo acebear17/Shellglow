@@ -30,7 +30,7 @@ Se um valor não puder ser usado, uma mensagem curta diz porquê e o valor antig
 
 #### Definições geridas pela sua organização
 
-A sua organização pode fixar definições para todos através de políticas. Uma linha fixada mostra **Gerido pela sua organização** em vez da explicação, e o controlo não pode ser alterado. Em **Acerca**, depois **Políticas**, vê todos os valores definidos por políticas e de onde vêm. Consulte [Políticas](#policies).
+A sua organização pode fixar definições para todos através de políticas. Uma linha fixada mostra **Gerido pela sua organização** com um cadeado em vez da explicação, e o controlo fica esbatido e não pode ser alterado. Uma cor de destaque fixada é a única mostrada. Em **Acerca**, depois **Políticas**, vê todos os valores definidos por políticas e de onde vêm. Consulte [Políticas](#policies).
 
 As definições do **Acesso de IA** funcionam de outra forma: uma política só as pode tornar mais restritas, por isso continua a poder alterá-las dentro dos limites que ela deixa.
 

@@ -414,7 +414,7 @@ export component ToolsPage inherits Rectangle {
                             property <string> typed;
                             property <bool> given: Api.mask-of(net.text) != "";
                             height: net.height;
-                            if mask.given : Field { width: 100%; opacity: 0.55; enabled: false; label: @tr("Subnet mask"); text: Api.mask-of(net.text); }
+                            if mask.given : Field { width: 100%; enabled: false; label: @tr("Subnet mask"); text: Api.mask-of(net.text); }
                             if !mask.given : Field { width: 100%; label: @tr("Subnet mask"); placeholder: "255.255.252.0"; text <=> mask.typed; accepted => { Api.tool-run("subnet", net.text, mask.typed); } }
                         }
                         VerticalLayout { alignment: end; Button { primary: true; text: @tr("Calculate"); clicked => { Api.tool-run("subnet", net.text, mask.typed); } } }
@@ -1214,7 +1214,11 @@ export component SettingsPage inherits Rectangle {
                                 alignment: center;
                                 spacing: Theme.s-hair;
                                 Label { text: s.title; font-weight: 500; wrap: word-wrap; }
-                                Label { text: !s.locked ? s.note : s.free-action ? s.from + " · " + s.note : s.from; font-size: Theme.t-small; color: s.locked ? Theme.warn : Theme.soft; wrap: word-wrap; }
+                                HorizontalLayout {
+                                    spacing: Theme.s1;
+                                    if s.locked : VerticalLayout { alignment: start; fixed-lock := Icon { source: Icons.lock; size: 14px * Theme.scale; tone: Theme.warn; } }
+                                    Label { text: !s.locked ? s.note : s.free-action ? s.from + " · " + s.note : s.from; font-size: Theme.t-small; color: s.locked ? Theme.warn : Theme.soft; wrap: word-wrap; horizontal-stretch: 1; }
+                                }
                                 // No room beside the switch (large text, a small window): the button goes under the words.
                                 if root.tight && (s.kind == 0 || s.kind == 5) && s.action != "" : HorizontalLayout { alignment: start; padding-top: Theme.s1; Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked || s.free-action; clicked => { Api.setting-action(s.key); } } }
                             }
@@ -1241,7 +1245,8 @@ export component SettingsPage inherits Rectangle {
                                     changed has-focus => { if (!self.has-focus && self.text != s.text) { Api.set-setting(s.key, self.text); } }
                                 }
                                 if s.kind == 3 : Choice { hint: s.title; options: s.options; index <=> s.index; enabled: !s.locked; picked(i) => { Api.pick-setting(s.key, i); } }
-                                // Colours to pick from, and one typed under them.
+                                // Colours to pick from, and one typed under them. One the organisation fixed is the only one there,
+                                // as the window wears it.
                                 if s.kind == 7 : VerticalLayout {
                                     spacing: Theme.s-snug;
                                     HorizontalLayout {
@@ -1251,12 +1256,11 @@ export component SettingsPage inherits Rectangle {
                                             width: min(Theme.chip, (side.width - (s.colors.length - 1) * Theme.s1) / s.colors.length);
                                             height: Theme.chip;
                                             enabled: !s.locked;
-                                            opacity: self.enabled ? 1 : 0.5;
                                             name: s.title + ": " + s.options[i];
                                             checkable: true;
                                             checked: s.index == i;
                                             border-radius: Theme.r0;
-                                            background: i == 0 ? Theme.own-accent : c;
+                                            background: s.locked ? Theme.accent : i == 0 ? Theme.own-accent : c;
                                             border-width: self.checked ? Theme.edge-strong : Theme.edge;
                                             border-color: self.checked ? Theme.text : Theme.line;
                                             clicked => { Api.pick-setting(s.key, i); }
