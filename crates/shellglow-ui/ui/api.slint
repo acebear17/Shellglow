@@ -340,6 +340,10 @@ export global Api {
     in-out property <SideData> dock;
     in-out property <bool> dock-open;
     in property <bool> dock-ready;
+    // Why the pane beside the terminal shows no files (sides.rs dock_empty): "none", "waiting", "retry" or
+    // "ended"; and the terminal in front, for connecting it again.
+    in property <string> dock-empty: "none";
+    in property <string> dock-for;
     in-out property <length> dock-width: 340px;
     in property <bool> follow;
     // Text to look over, and change, before it is pasted.
@@ -358,6 +362,8 @@ export global Api {
     callback toggle-dock();
     callback set-follow(bool);
     in property <[JobRow]> jobs;
+    // How many transfers finished well, for "Clear completed".
+    in property <int> jobs-done;
     callback file-open(int, int);
     callback file-pick(int, int, bool, bool);
     // The keys moved to a row: with Ctrl nothing is chosen, with Shift the run from where it started.
@@ -869,7 +875,7 @@ export global Words {
         if (id == "pin-short") { return @tr("A PIN needs at least {} characters.", a); }
         if (id == "pin-gone") { return @tr("Too many wrong PINs: type the master password."); }
         if (id == "lock-new-note") { return @tr("Use at least {} characters.", a); }
-        if (id == "quit-again") { return @tr("Sessions are still running: select Quit Shellglow again to end them."); }
+        if (id == "quit-again") { return @tr("Something is still running: select Quit Shellglow again to end it."); }
         if (id == "keyring-locked") { return @tr("Your account's keyring is locked or not running (GNOME Keyring, KWallet or KeePassXC). Unlock it, then try again."); }
         if (id == "lock-newer-note") { return @tr("Quit Shellglow and open it with the newer version; the file is kept as it is."); }
         if (id == "lock-gone-note") { return @tr("Put the vault's file back, then type the master password; or quit Shellglow."); }
@@ -963,7 +969,19 @@ export global Words {
         if (id == "x11-program") { return @tr("An X11 program was turned away: no untrusted cookie could be made for it. Programs already connected carry on. {}", a); }
         if (id == "open-file-title") { return @tr("Open this file?"); }
         if (id == "quit-title") { return @tr("Close Shellglow?"); }
-        if (id == "quit-text") { return @tr("Sessions that are still running will end."); }
+        // What closing Shellglow ends, one line for each kind (quit.rs).
+        if (id == "quit-ends") { return @tr("Closing Shellglow now ends:"); }
+        if (id == "quit-terminals") { return @tr("{n} connected terminal" | "{n} connected terminals" % a.to-float()); }
+        if (id == "quit-desktops") { return @tr("{n} connected remote desktop" | "{n} connected remote desktops" % a.to-float()); }
+        if (id == "quit-documents") { return @tr("{n} document with unsaved changes" | "{n} documents with unsaved changes" % a.to-float()); }
+        if (id == "quit-transfers") { return @tr("{n} transfer in progress or waiting" | "{n} transfers in progress or waiting" % a.to-float()); }
+        if (id == "quit-edits") { return @tr("{n} edited file not sent back to its server yet" | "{n} edited files not sent back to their servers yet" % a.to-float()); }
+        if (id == "quit-runs") { return @tr("{n} host still running a snippet" | "{n} hosts still running a snippet" % a.to-float()); }
+        if (id == "quit-transfers-after") { return @tr("Transfers can go on from where they stopped the next time Shellglow starts."); }
+        if (id == "quit-edits-after") { return @tr("Edited files that weren't sent back stay on this computer."); }
+        if (id == "quit-wait") { return @tr("Close when transfers finish"); }
+        if (id == "quit-waiting") { return @tr("Shellglow closes when the transfers finish."); }
+        if (id == "quit-keep") { return @tr("Keep open"); }
         if (id == "setup-text") { return @tr("An installer needs Shellglow closed. Sessions, transfers and servers that are still running will end, and what you haven't saved is lost."); }
         if (id == "ai-record") { return @tr("Warning: {}", a); }
         // The kinds of entry in the AI audit log, and what its filter button says.

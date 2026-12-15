@@ -1467,3 +1467,23 @@ async fn restored_partial_waits_for_current_policy_before_resuming() {
     assert!(!f.b.has_partial("/f"));
     assert!(f.a.open_readers().is_empty() && f.b.open_readers().is_empty());
 }
+
+#[tokio::test]
+async fn a_transfer_taken_off_the_list_stays_in_the_history() {
+    let f = fixture();
+    let dir = TempDir::new();
+    let store = QueueStore::open(&dir.0.join("queue.db")).unwrap();
+    f.queue.restore(store, places(&f), true).unwrap();
+    f.a.put("/f", b"x", 1);
+    f.a.put("/g", b"y", 1);
+    let one = f.add("/f", ConflictPolicy::Overwrite, f.kept());
+    let two = f.add("/g", ConflictPolicy::Overwrite, f.kept());
+    assert_eq!(over(&f.queue, one).await.state, JobState::Completed);
+    assert_eq!(over(&f.queue, two).await.state, JobState::Completed);
+    f.queue.remove(one).unwrap();
+    assert_eq!(f.queue.jobs().iter().map(|j| j.id).collect::<Vec<_>>(), [two]);
+    // The list is what is shown now; what happened is still on record, for both.
+    let mut kept: Vec<JobId> = f.queue.history("", 10).unwrap().iter().map(|h| h.id).collect();
+    kept.sort_unstable();
+    assert_eq!(kept, [one, two]);
+}

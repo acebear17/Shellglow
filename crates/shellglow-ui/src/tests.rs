@@ -13,9 +13,12 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 mod desktops;
+mod dock;
 mod highlight;
+mod job_rows;
 mod keyboard;
 mod panes;
+mod quitting;
 mod runs;
 mod shortcuts;
 

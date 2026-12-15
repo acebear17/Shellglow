@@ -302,6 +302,8 @@ pub struct Ui {
     pub held_codes: RefCell<BTreeMap<u32, Secret>>,
     /// "Quit Shellglow" on the lock screen was selected once while sessions run.
     pub quit_armed: Cell<bool>,
+    /// The person chose to close once the transfers are done (quit.rs).
+    pub quit_waiting: Cell<bool>,
     /// When the question on screen came up.
     pub asked_at: Cell<Option<std::time::Instant>>,
     /// When a key was last typed in a terminal.
@@ -434,6 +436,7 @@ impl Ui {
             restoring: RefCell::default(),
             held_codes: RefCell::default(),
             quit_armed: Cell::default(),
+            quit_waiting: Cell::default(),
             asked_at: Cell::new(None),
             typed_at: Cell::new(None),
             approvals_at: Cell::new(None),
@@ -771,33 +774,6 @@ impl Ui {
             _ => {}
         }
     }
-    /// Nothing open would be lost by closing now (or the person turned the question off).
-    pub fn closing_loses_nothing(&self) -> bool {
-        let running = self.core.sessions().iter().any(|s| s.state() == shellglow_core::live::State::Ready);
-        !running || !self.core.settings.bool("terminal.confirm_close_running")
-    }
-    /// Whether the program may end now; asks first when something is still running.
-    pub fn may_quit(self: &Rc<Self>) -> bool {
-        if self.closing_loses_nothing() || self.is_locked() {
-            return true;
-        }
-        let word = |id: &str| self.say(id, "", "");
-        self.in_main(|| {
-            self.prompt(
-                &word("quit-title"),
-                &word("quit-text"),
-                None,
-                &word("close"),
-                true,
-                Box::new(|_, yes, _| {
-                    if yes {
-                        let _ = slint::quit_event_loop();
-                    }
-                }),
-            );
-        });
-        false
-    }
     /// Whether an installer that has to replace Shellglow may close it (ADR 0034). Not while anything would be lost,
     /// whatever the person chose for closing it themselves: then they are asked here.
     #[cfg_attr(not(windows), allow(dead_code, reason = "only Windows' installer asks"))]
@@ -812,7 +788,8 @@ impl Ui {
         let moving = |s: JobState| {
             matches!(s, JobState::Preparing | JobState::Running | JobState::Verifying | JobState::Finalising)
         };
-        let lost = self.core.sessions().iter().any(|s| s.state() == State::Ready)
+        let lost = !self.activity().is_empty()
+            || self.core.sessions().iter().any(|s| s.state() == State::Ready)
             || self.core.transfers.jobs().iter().any(|j| moving(j.state))
             || self.core.servers.any_running()
             || a.get_sheet_open()
@@ -1077,6 +1054,9 @@ impl Ui {
             return;
         }
         self.close_toast(id);
+        if what.as_deref().is_some_and(Self::is_quit_wait) {
+            return self.stop_quit_wait();
+        }
         if let Some(id) = what.as_deref().and_then(|w| w.strip_prefix("grant:")) {
             return self.grant_back(id);
         }
@@ -1210,6 +1190,20 @@ impl Ui {
         });
     }
     /// One question at a time in a window: a second waits for the first to be answered.
+    /// Whether a question with this title is on screen in that window, or waits there behind another.
+    pub fn is_asking(&self, win: u32, title: &str) -> bool {
+        let shown = self.within(win, || {
+            let a = self.api();
+            a.get_prompt_open() && a.get_prompt_title() == title
+        });
+        shown
+            || self
+                .state
+                .borrow()
+                .prompts_waiting
+                .get(&win)
+                .is_some_and(|q| q.iter().any(|x| x.title == title))
+    }
     fn ask_or_wait(&self, asked: Asked) {
         let win = self.win.get();
         // Before the state is borrowed: the check may cover the windows, which changes it.

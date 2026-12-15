@@ -29,6 +29,7 @@ mod nav;
 mod notice;
 mod outside;
 mod pages;
+mod quit;
 mod runs;
 mod sides;
 mod term;
@@ -614,6 +615,7 @@ pub fn raise(w: &slint::Window) {
 pub fn new_window(ui: &Ui, win: u32) -> Option<TabWindow> {
     let w = TabWindow::new().ok()?;
     w.global::<Api>().set_jobs(slint::ModelRc::from(ui.job_rows.clone()));
+    w.global::<Api>().set_jobs_done(ui.jobs_done());
     wire(w.global::<Api>(), win);
     wire_keys(&w);
     w.window().on_close_requested(move || {

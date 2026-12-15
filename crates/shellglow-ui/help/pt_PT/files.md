@@ -47,7 +47,11 @@ As transferências aparecem numa lista por baixo dos dois lados, cada uma com um
 
 - **Pausar** e **Retomar** param e continuam uma transferência.
 - **Tentar de novo** recomeça uma que falhou.
-- **Parar ou limpar** para uma transferência, ou tira da lista uma que terminou.
+- **Parar** (a cruz de uma transferência ainda em curso) para-a. Ela fica na lista.
+- **Remover da lista** (a cruz de uma transferência que terminou) tira essa transferência, e nenhuma outra. Se falhou, o ficheiro meio copiado que deixou é apagado com ela.
+- **Limpar concluídas**, no topo da lista, tira todas as transferências que terminaram bem. As que falharam ou foram paradas ficam, para as poder tentar de novo.
+
+Tirar uma transferência da lista nunca apaga os ficheiros que ela copiou.
 
 As transferências por terminar ficam na lista quando fecha o Shellglow. Da próxima vez que o abrir, estão em pausa: clique em **Retomar** para continuar. Antes de completar um ficheiro copiado a meio, o Shellglow verifica se o ficheiro e o servidor ainda são os mesmos. Se não forem, pergunta: **Recomeçar** copia o ficheiro de novo desde o início, **Ignorar** deixa-o de fora.
 
