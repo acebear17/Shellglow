@@ -1081,6 +1081,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_ask_use_login => |ui, id, i| ui.ask_use_login(id, i);
         on_toast_action => |ui, id| ui.toast_action(id);
         on_prompt_done => |ui, yes| ui.prompt_done(yes);
+        on_prompt_copy => |ui| ui.prompt_copy();
         on_prompt_chose_other => |ui| ui.prompt_other();
         on_menu_pick => |ui, id| ui.menu_pick(&id);
         on_shortcut_search => |ui, _t| ui.show_shortcuts();

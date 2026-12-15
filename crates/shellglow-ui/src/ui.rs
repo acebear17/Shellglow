@@ -1264,6 +1264,18 @@ impl Ui {
         a.set_prompt_danger(danger);
         a.set_prompt_open(true);
     }
+    /// The code shown once, copied for a password manager: kept out of the clipboard's history, and off the
+    /// clipboard again in a minute.
+    pub fn prompt_copy(&self) {
+        let a = self.api();
+        if !a.get_prompt_open() || !a.get_prompt_held() || self.is_locked() {
+            return;
+        }
+        let code = Secret::new(a.get_prompt_text().to_string());
+        if crate::outside::set_secret_clipboard(code.expose(), std::time::Duration::from_secs(60)) {
+            self.toast(&self.say("copied-for-a-minute", "", ""), 0);
+        }
+    }
     pub fn prompt_done(self: &Rc<Self>, yes: bool) {
         // What was only shown (a recovery code) isn't copied anywhere on its way out.
         let text: String =
