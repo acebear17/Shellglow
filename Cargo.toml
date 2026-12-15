@@ -59,6 +59,8 @@ regex-syntax = "0.8"
 time = { version = "0.3", features = ["formatting", "parsing", "macros", "local-offset"] }
 sha2 = "0.10"
 hmac = "0.12"
+# Digest MD5 sign-in for WebDAV servers that offer nothing better (ADR 0062).
+md-5 = "0.10"
 base64 = "0.22"
 getrandom = "0.3"
 # Unix system calls (O_NONBLOCK, process groups): the version tokio already brings, pinned so the lock file keeps it.

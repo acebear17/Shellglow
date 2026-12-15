@@ -3,6 +3,7 @@
 
 - **Status:** Accepted
 - **Date:** 2026-12-15
+- **Amended:** 2026-12-15 by [ADR 0062](0062-digest-md5-sign-in-for-webdav.md): `md-5` is added so WebDAV can sign in with Digest MD5 when the server offers nothing better.
 - **Relates to:** ADR 0004 (#1 budgets), ADR 0006 and 0020 (secrets), ADR 0050 (capabilities and versions),
   ADR 0051 (transfer policy), ADR 0052 (verification), AGENTS.md "Secrets", "Dependencies"
 
