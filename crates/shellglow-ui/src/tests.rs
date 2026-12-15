@@ -5059,6 +5059,11 @@ fn what_the_organisation_turned_off_is_disabled_and_says_who_decided() {
     assert!(ui.api().get_menu().iter().all(|r| r.id != "files-here"));
     ui.toggle_dock();
     assert!(!ui.api().get_dock_open());
+    // A dock still open from before offers no host to choose: it says who decided.
+    ui.api().set_dock_open(true);
+    ui.refresh_dock();
+    assert!(ui.api().get_dock_empty() == "off" && !ui.api().get_dock_ready());
+    ui.api().set_dock_open(false);
     ui.toggle_macro();
     assert_eq!(last(), off("macros"));
     assert!(!ui.api().get_macro_on());

@@ -283,4 +283,9 @@ fn the_editor_shows_files_and_text_only_where_they_mean_something() {
     assert_eq!(sections(Protocol::Sftp), [true, false]);
     assert_eq!(sections(Protocol::Telnet), [false, true]);
     assert_eq!(sections(Protocol::Vnc), [false, false]);
+    // The same hosts as the Files page opens, whatever kinds there are.
+    for p in Protocol::ALL {
+        let opens = Ui::keeps_files(&Host { protocol: p, ..Host::default() });
+        assert_eq!(sections(p)[0], opens, "{p:?}");
+    }
 }
