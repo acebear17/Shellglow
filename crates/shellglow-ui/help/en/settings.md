@@ -30,7 +30,7 @@ If a value can't be used, a short message says why and the old value stays.
 
 #### Settings your organisation manages
 
-Your organisation can fix settings for everybody with policies. A row it has fixed shows **Managed by your organisation** in place of its explanation, and its control can't be changed. **About**, then **Policies**, lists every value a policy has set and where it comes from. See [Policies](#policies).
+Your organisation can fix settings for everybody with policies. A row it has fixed shows **Managed by your organisation** with a lock in place of its explanation, and its control is greyed and can't be changed. An accent colour it has fixed is the only one shown. **About**, then **Policies**, lists every value a policy has set and where it comes from. See [Policies](#policies).
 
 The settings of **AI access** work differently: a policy can only make them stricter, so you can still change them within the limits it leaves.
 

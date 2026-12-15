@@ -56,7 +56,7 @@ export struct ShortcutRow { id: string, heading: bool, title: string, detail: st
 // A policy value as About → Policies lists it (ADR 0004 M8).
 export struct PolicyRow { key: string, value: string, source: string, status: string, ok: bool }
 export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool }
-// kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed). action: the words of a button beside a switch, if it has one.
+// kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed; only the organisation's when locked). action: the words of a button beside a switch, if it has one.
 // idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
 // free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
 // advice: what the organisation recommends for it, or that the system asks for it, in words; advised: the person chose otherwise, and can go back to it.

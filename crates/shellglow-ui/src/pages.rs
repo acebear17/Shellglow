@@ -2470,6 +2470,19 @@ impl Ui {
             let said = self.say("system-asks", "", "");
             advice = if advice.is_empty() { said } else { format!("{said}\n{advice}") };
         }
+        // A colour that isn't one of those offered is none of them.
+        let at = values.iter().position(|v| v.eq_ignore_ascii_case(&text));
+        let index = at.map_or(if accent { -1 } else { 0 }, |i| i as i32);
+        let options: Vec<_> = shown.iter().map(|l| self.setting_word(l)).collect();
+        let (index, options, colors) = if accent && r.locked {
+            // The organisation's colour alone, by its name if it is one of those offered: there is nothing to pick.
+            let name = at.and_then(|i| options.get(i).cloned()).unwrap_or_else(|| text.clone());
+            (0, vec![name], vec![self.accent_color(&text)])
+        } else if accent {
+            (index, options, ACCENTS.iter().map(|c| self.accent_color(c)).collect())
+        } else {
+            (index, options, Vec::new())
+        };
         SettingRow {
             key: s.key.as_str().into(),
             title: self.setting_word(&s.title).into(),
@@ -2484,13 +2497,9 @@ impl Ui {
                 Kind::StringList => 4,
                 Kind::String | Kind::Enum => 2,
             },
-            // A colour that isn't one of those offered is none of them.
-            index: values
-                .iter()
-                .position(|v| v.eq_ignore_ascii_case(&text))
-                .map_or(if accent { -1 } else { 0 }, |i| i as i32),
-            colors: model(if accent { self.accent_colors() } else { Vec::new() }),
-            options: strings(shown.iter().map(|l| self.setting_word(l)).collect::<Vec<_>>()),
+            index,
+            colors: model(colors),
+            options: strings(options),
             text: if never { self.say("never", "", "").into() } else { text.into() },
             // Shown as it really is: off, when the organisation's hours rule Never out.
             on: r.as_bool() && !hours_fixed,
@@ -2535,10 +2544,10 @@ impl Ui {
         let shown = if shown.is_empty() { self.say("none", "", "") } else { shown };
         (self.say("recommends", &shown, ""), value != self.core.settings.get(&s.key).value)
     }
-    /// The accent colours offered, as the window's look shows them. The first, the look's own, is the theme's to say.
-    fn accent_colors(&self) -> Vec<slint::Color> {
+    /// An accent colour as the window's look shows it. The look's own (empty) is the theme's to say.
+    fn accent_color(&self, color: &str) -> slint::Color {
         let look = slint::ComponentHandle::global::<crate::Theme>(&self.app).get_look();
-        ACCENTS.iter().map(|c| crate::ui::readable(c, look).unwrap_or_default()).collect()
+        crate::ui::readable(color, look).unwrap_or_default()
     }
     /// What a button for choosing any of a few says: the ones chosen, or how many when that is too long.
     pub(crate) fn picked_summary(&self, chosen: &[String]) -> String {
