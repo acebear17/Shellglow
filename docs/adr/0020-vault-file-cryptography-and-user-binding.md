@@ -4,6 +4,7 @@
 - **Date:** 2026-12-05 (proposed and accepted the same day); D12 added 2026-12-06
 - **Amends:** ADR 0004 #4 (this is the vault crypto ADR that #4 asked for), ADR 0001 #5, ADR 0002 #5, ADR 0006 P1/P4/P5, ADR 0015, and the earlier PIN storage
 - **Amended:** 2026-12-07 by [ADR 0027](0027-a-pin-kept-in-the-vault-and-the-master-password-first.md) (D12: a PIN kept in the vault, a PIN at start, minimum 4)
+- **Amended:** 2026-12-14. RustCrypto Argon2 0.6 runs the existing lanes in parallel. The profiles, file format and memory wiping requirements are unchanged.
 
 ## Context
 The initial build replaced the encrypted vault file of ADR 0004 #4 with the OS keychain. The maintainer decided to return to the file. This ADR fixes the cryptography and adds one requirement: **the vault is bound to the signed-in OS user.** On a shared machine Shellglow never opens, lists or asks for the password of another user's vault.
@@ -32,6 +33,12 @@ Threat model: offline theft of the vault file; other non-admin users on the same
 - Changing the master password rewraps the DEK only; contents aren't re-encrypted.
 
 ### D3 — Algorithms (all 256-bit symmetric; matches CNSA 2.0's 256-bit key rule)
+
+The Argon2 `parallel` feature lets Rayon schedule independent segments of the same slice concurrently.
+The lane count comes from the vault header, independent of the number of available CPU threads.
+Shellglow still owns and wipes the full working buffer. The updated libcrux HMAC and SHA-2 implementations
+also wipe intermediate key and hash state.
+
 | Job | Algorithm | Parameters | Implementation |
 |---|---|---|---|
 | Contents and slot encryption | **XChaCha20-Poly1305** | 256-bit key, fresh random 192-bit nonce on every write | `libcrux-chacha20poly1305` (Rust compiled from HACL*-verified code) |

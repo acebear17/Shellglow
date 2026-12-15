@@ -34,7 +34,16 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | `stability` | every test five times, on Windows, Linux and Linux on ARM; fails with the name of each test that failed, and how often. Then the `extended_` and `soak_` cases of [docs/testing.md](../testing.md) once |
 | `properties` | the editor's property tests with 20,000 cases |
 | `performance` | `main` against the last release on one machine; only reports |
-| `advisories` | new advisories; runs every night and every week, changed or not |
+| `advisories` | RustSec and published GitHub advisories, every night and every week even when the code is unchanged |
+
+Run `cargo deny check advisories` for the whole dependency graph. With GitHub CLI signed in,
+run `python3 scripts/quality/advisories.py` to check the upstream GitHub repositories of direct
+dependencies, including build, test and platform-specific crates. The script uses the versions
+in the lockfile. A matching version or failed query fails the scheduled check. A warning asks
+for manual review when an upstream range is ambiguous or a crate has no GitHub repository.
+One version-specific warning covers [GHSA-hx59-ghm8-pvc8](https://github.com/RustCrypto/formats/security/advisories/GHSA-hx59-ghm8-pvc8).
+The affected CRL builder is absent from `x509-cert` 0.2.5. Shellglow uses the certificate decoder for RDP.
+Check the affected feature and call sites before updating a pin. Neither check edits dependencies.
 
 Run `python3 scripts/quality/stability.py 5` locally. Set `STABILITY_LOG_DIR` to an empty directory to keep the combined Cargo output from each failed round. On Actions, download `stability-<os>` within 14 days. The table counts rounds with each failure. An incomplete round (no tests detected or Cargo failed without a named failure) fails the job separately. Ignored tests do not count as executed.
 
