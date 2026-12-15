@@ -87,6 +87,11 @@ export global Api {
     in-out property <string> page: "hosts";
     in-out property <bool> rail-open: true;
     in property <string> company;
+    // What the organisation turned off. Its controls say so (`Words.off`) and can't be used.
+    in property <bool> forwards-off;
+    in property <bool> snippets-off;
+    in property <bool> macros-off;
+    in property <bool> sftp-off;
     in property <image> company-logo;
     // Branding a policy sets (ADR 0005 B1); each shows only when it is set.
     in property <string> title-suffix;
@@ -807,6 +812,13 @@ export global Words {
     pure public function managed() -> string {
         return Api.company != "" ? @tr("Managed by {}", Api.company) : @tr("Managed by your organisation");
     }
+    // Why a feature can't be used here, and who decided it.
+    pure public function off(feature: string) -> string {
+        return (feature == "forwards" ? @tr("Forwarding is turned off, so rules can't be started")
+            : feature == "snippets" ? @tr("Snippets are turned off, so they can't be run")
+            : feature == "macros" ? @tr("Macros are turned off, so they can't be recorded or played")
+            : @tr("SFTP is turned off, so files on SSH hosts can't be opened")) + ". " + root.managed() + ".";
+    }
     pure public function updates-managed() -> string {
         return Api.company != "" ? @tr("Updates are managed by {}", Api.company) : @tr("Updates are managed by your organisation");
     }
@@ -1199,6 +1211,7 @@ export global Words {
         if (id == "none") { return @tr("None"); }
         if (id == "default") { return @tr("Default"); }
         if (id == "managed") { return root.managed(); }
+        if (id == "turned-off") { return root.off(a); }
         if (id == "recommended") { return Api.company != "" ? @tr("Recommended by {}", Api.company) : @tr("Recommended by your organisation"); }
         if (id == "recommends") { return Api.company != "" ? @tr("{} recommends: {}", Api.company, a) : @tr("Your organisation recommends: {}", a); }
         if (id == "system-asks") { return @tr("On now: your system's settings ask for it."); }

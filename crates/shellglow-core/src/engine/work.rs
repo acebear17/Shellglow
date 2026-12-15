@@ -580,8 +580,15 @@ impl Core {
         Err(Error::Denied("your organisation turned macros off".into()))
     }
     pub fn record_macro(&self, id: &str, on: bool) -> Result<Option<Macro>> {
-        self.macros_allowed()?;
-        let s = self.session(id).ok_or_else(|| Error::NotFound("that session".into()))?;
+        let s = self.session(id);
+        if let Err(e) = self.macros_allowed() {
+            // Turned off while one was being recorded: what it holds goes.
+            if let Some(s) = s {
+                *lock(&s.macro_recorder) = None;
+            }
+            return Err(e);
+        }
+        let s = s.ok_or_else(|| Error::NotFound("that session".into()))?;
         let mut r = lock(&s.macro_recorder);
         if on {
             *r = Some(crate::macros::Recorder::new(crate::macros::RecorderOptions::default()));
@@ -625,6 +632,9 @@ impl Core {
         script: &str,
         values: &std::collections::BTreeMap<String, String>,
     ) -> Result<String> {
+        if !self.settings.bool("snippets.enabled") {
+            return Err(Error::Denied("your organisation turned snippets off".into()));
+        }
         let mut here = snippets::Here::default();
         if let Some(s) = self.session(session) {
             if let Some(h) = s.host.as_deref().and_then(|h| self.host(h)) {
@@ -727,7 +737,8 @@ impl Core {
         f.iter().map(|r| (r.rule.id.clone(), r.port, open(r))).collect()
     }
     pub async fn auto_start_forwards(&self) {
-        if !self.settings.bool("forwarding.auto_start") {
+        // Turned off: no rule can start, and saying so for each at every start would only be noise.
+        if !self.settings.bool("forwarding.auto_start") || !self.settings.bool("forwarding.enabled") {
             return;
         }
         for f in self.store.all::<Forward>().unwrap_or_default().into_iter().filter(|f| f.auto_start) {

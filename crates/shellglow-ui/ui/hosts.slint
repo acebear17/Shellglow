@@ -579,7 +579,8 @@ export component HostSheet inherits Rectangle {
                         Choice { label: @tr("Colours"); options: Api.theme-names; index <=> Api.form.theme; }
                         Choice { label: @tr("Highlighting"); options: Api.highlight-names; enabled: !Api.highlight-decided; index <=> Api.form.highlight; }
                         if Api.highlight-decided : Label { text: Words.managed(); font-size: Theme.t-small; color: Theme.warn; }
-                        Choice { label: @tr("Run when connected"); options: Api.snippet-names; index <=> Api.form.snippet; }
+                        Choice { label: @tr("Run when connected"); options: Api.snippet-names; enabled: !Api.snippets-off; index <=> Api.form.snippet; }
+                        if Api.snippets-off : Label { text: Words.off("snippets"); font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; }
                         Field { label: @tr("Terminal type"); text <=> Api.form.term; placeholder: "xterm-256color"; accepted => { Api.save-form(); } }
                         Toggle { text: @tr("Connect again when the line drops"); value: Api.form.reconnect; changed(v) => { Api.form.reconnect = v; } }
                         Toggle { text: @tr("Record output"); value: Api.form.log; changed(v) => { Api.form.log = v; } }

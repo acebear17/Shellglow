@@ -11868,3 +11868,23 @@ msgid ""
 "Replaces see-through surfaces with solid ones. The Windows setting for this "
 "is always honoured as well."
 msgstr ""
+
+#: ui\api.slint:817
+msgctxt "Words"
+msgid "Forwarding is turned off, so rules can't be started"
+msgstr ""
+
+#: ui\api.slint:818
+msgctxt "Words"
+msgid "Snippets are turned off, so they can't be run"
+msgstr ""
+
+#: ui\api.slint:819
+msgctxt "Words"
+msgid "Macros are turned off, so they can't be recorded or played"
+msgstr ""
+
+#: ui\api.slint:820
+msgctxt "Words"
+msgid "SFTP is turned off, so files on SSH hosts can't be opened"
+msgstr ""

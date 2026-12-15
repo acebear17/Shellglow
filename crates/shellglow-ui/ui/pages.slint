@@ -4,7 +4,7 @@ import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Highlight, HighlightPage } from "highlight.slint";
 import { HostPicker, RunView, RunReview } from "run.slint";
-import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status, Hit } from "widgets.slint";
+import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status, Hit, Held } from "widgets.slint";
 
 component Panel inherits Rectangle {
     in property <string> title;
@@ -30,9 +30,10 @@ export component ForwardsPage inherits Rectangle {
         PageHead {
             title: @tr("Forwarding");
             note: @tr("Reach a service on the far side as if it were here.");
-            Button { text: @tr("New rule"); icon: Icons.plus; primary: true; clicked => { Api.forward-edit(""); } }
+            Button { text: @tr("New rule"); icon: Icons.plus; primary: true; enabled: !Api.forwards-off; description: Api.forwards-off ? Words.off("forwards") : ""; clicked => { Api.forward-edit(""); } }
         }
-        if Api.forwards.length == 0 : Empty { icon: Icons.forward; title: @tr("No rules yet"); note: @tr("A rule keeps a tunnel ready to start with one click."); Button { primary: true; text: @tr("New rule"); clicked => { Api.forward-edit(""); } } }
+        if Api.forwards-off : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Held { text: Words.off("forwards"); } }
+        if Api.forwards.length == 0 : Empty { icon: Icons.forward; title: @tr("No rules yet"); note: @tr("A rule keeps a tunnel ready to start with one click."); if !Api.forwards-off : Button { primary: true; text: @tr("New rule"); clicked => { Api.forward-edit(""); } } }
         if Api.forwards.length > 0 : Rows {
             count: Api.forwards.length;
             VerticalLayout {
@@ -55,9 +56,9 @@ export component ForwardsPage inherits Rectangle {
                         spacing: Theme.s1;
                         padding-top: (parent.height - Theme.control) / 2;
                         padding-bottom: self.padding-top;
-                        IconButton { size: Theme.control; icon: Icons.copy; tip: @tr("Duplicate"); clicked => { Api.forward-copy(f.id); } }
+                        IconButton { size: Theme.control; icon: Icons.copy; tip: @tr("Duplicate"); enabled: !Api.forwards-off; description: Api.forwards-off ? Words.off("forwards") : ""; clicked => { Api.forward-copy(f.id); } }
                         IconButton { size: Theme.control; icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.forward-remove(f.id); } }
-                        Button { width: 92px * Theme.scale; text: f.running ? @tr("Stop") : @tr("Start"); primary: !f.running; clicked => { Api.forward-toggle(f.id); } }
+                        Button { width: 92px * Theme.scale; text: f.running ? @tr("Stop") : @tr("Start"); primary: !f.running; enabled: f.running || !Api.forwards-off; description: self.enabled ? "" : Words.off("forwards"); clicked => { Api.forward-toggle(f.id); } }
                     }
                 }
             }
@@ -92,8 +93,10 @@ export component SnippetsPage inherits Rectangle {
             title: @tr("Snippets");
             note: @tr("Scripts and macros you run often.");
             Field { width: 220px * Theme.scale; icon: Icons.search; placeholder: @tr("Search"); text <=> Api.snippet-search; edited(t) => { Api.snippet-search-changed(t); } }
-            Button { text: @tr("New snippet"); icon: Icons.plus; primary: true; clicked => { Api.snippet-edit(""); } }
+            Button { text: @tr("New snippet"); icon: Icons.plus; primary: true; enabled: !Api.snippets-off; description: Api.snippets-off ? Words.off("snippets") : ""; clicked => { Api.snippet-edit(""); } }
         }
+        if Api.snippets-off : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Held { text: Words.off("snippets"); } }
+        if Api.macros-off : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Held { text: Words.off("macros"); } }
         HorizontalLayout {
             padding-left: Theme.s4;
             padding-right: Theme.s4;
@@ -103,7 +106,7 @@ export component SnippetsPage inherits Rectangle {
             Panel {
                 horizontal-stretch: 2;
                 preferred-width: 200px;
-                if Api.snippets.length == 0 : Empty { icon: Icons.snippets; title: @tr("No snippets"); note: @tr("Write variables as {{{{name}}}} and Shellglow asks for them. It fills in {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} and {{{{uptime}}}} by itself."); Button { text: @tr("New snippet"); primary: true; clicked => { Api.snippet-edit(""); } } }
+                if Api.snippets.length == 0 : Empty { icon: Icons.snippets; title: @tr("No snippets"); note: @tr("Write variables as {{{{name}}}} and Shellglow asks for them. It fills in {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} and {{{{uptime}}}} by itself."); if !Api.snippets-off : Button { text: @tr("New snippet"); primary: true; clicked => { Api.snippet-edit(""); } } }
                 Rows {
                     count: Api.snippets.length;
                     VerticalLayout {
@@ -122,8 +125,8 @@ export component SnippetsPage inherits Rectangle {
                                 alignment: end;
                                 spacing: Theme.s-hair;
                                 padding-top: (parent.height - 28px * Theme.scale) / 2;
-                                IconButton { icon: Icons.terminal; tip: @tr("Run in this terminal"); clicked => { Api.snippet-here(s.id); } }
-                                IconButton { icon: Icons.play; tip: @tr("Run on chosen hosts"); clicked => { Api.snippet-run(s.id); } }
+                                IconButton { icon: Icons.terminal; tip: @tr("Run in this terminal"); enabled: !Api.snippets-off; description: Api.snippets-off ? Words.off("snippets") : ""; clicked => { Api.snippet-here(s.id); } }
+                                IconButton { icon: Icons.play; tip: @tr("Run on chosen hosts"); enabled: !Api.snippets-off; description: Api.snippets-off ? Words.off("snippets") : ""; clicked => { Api.snippet-run(s.id); } }
                                 IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.snippet-remove(s.id); } }
                             }
                         }
@@ -133,13 +136,14 @@ export component SnippetsPage inherits Rectangle {
                             title: m.title;
                             detail: m.detail;
                             room: 80px * Theme.scale;
+                            plain: Api.macros-off;
                             clicked => { Api.macro-play(m.id); }
                             HorizontalLayout {
                                 x: parent.width - 78px * Theme.scale;
                                 width: 70px * Theme.scale;
                                 alignment: end;
                                 padding-top: (parent.height - 28px * Theme.scale) / 2;
-                                IconButton { icon: Icons.play; tip: @tr("Play"); clicked => { Api.macro-play(m.id); } }
+                                IconButton { icon: Icons.play; tip: @tr("Play"); enabled: !Api.macros-off; description: Api.macros-off ? Words.off("macros") : ""; clicked => { Api.macro-play(m.id); } }
                                 IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.macro-remove(m.id); } }
                             }
                         }

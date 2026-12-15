@@ -9682,3 +9682,19 @@ msgstr "Reduzir transparência"
 msgctxt "SettingWords"
 msgid "Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well."
 msgstr "Substitui superfícies translúcidas por opacas. A definição do Windows para isto também é sempre respeitada."
+
+msgctxt "Words"
+msgid "Forwarding is turned off, so rules can't be started"
+msgstr "O reencaminhamento está desativado, por isso não é possível iniciar regras"
+
+msgctxt "Words"
+msgid "Snippets are turned off, so they can't be run"
+msgstr "Os excertos estão desativados, por isso não podem ser executados"
+
+msgctxt "Words"
+msgid "Macros are turned off, so they can't be recorded or played"
+msgstr "As macros estão desativadas, por isso não podem ser gravadas nem reproduzidas"
+
+msgctxt "Words"
+msgid "SFTP is turned off, so files on SSH hosts can't be opened"
+msgstr "O SFTP está desativado, por isso não é possível abrir ficheiros em servidores SSH"

@@ -9,6 +9,8 @@ Há dois tipos:
 
 As políticas podem ser definidas para o computador inteiro ou para uma pessoa. Quase todas as definições do Shellglow podem ser definidas por política, e algumas, como as regras do cofre e a lista de gestores de palavras-passe permitidos, só por política.
 
+Uma organização também pode desativar funções inteiras: o reencaminhamento, os excertos, as macros e a abertura de ficheiros por SFTP. Os botões ficam então a cinzento, e a página ou o botão diz isso mesmo e quem o decidiu. O que guardou mantém-se.
+
 Um valor que o Shellglow não consegue usar (fora dos limites, mal escrito, um logótipo demasiado grande) é ignorado e indicado como tal. Nunca impede o Shellglow de arrancar.
 
 Só uma política gerida que desliga as atualizações impede o Shellglow de se atualizar sozinho; as outras políticas deixam as atualizações como estão. Consulte [Atualizações geridas pela sua organização](#updates-managed).

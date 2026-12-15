@@ -1389,8 +1389,21 @@ impl Ui {
             .take(12)
             .collect();
         a.set_docs(model(docs));
+        a.set_forwards_off(!s.bool("forwarding.enabled"));
+        a.set_snippets_off(!s.bool("snippets.enabled"));
+        a.set_macros_off(!s.bool("macros.enabled"));
+        a.set_sftp_off(self.sftp_off());
         a.set_ai_on(s.bool("ai_access.enabled"));
         a.set_ai_state(self.say(if s.bool("ai_access.enabled") { "ai-on" } else { "ai-off" }, "", "").into());
+    }
+
+    /// Whether files on SSH hosts can't be opened here: turned off, or not among the allowed protocols.
+    pub fn sftp_off(&self) -> bool {
+        self.core.allowed(Protocol::Sftp).is_err()
+    }
+    /// Says why something the organisation turned off can't be used.
+    pub fn say_off(&self, feature: &str) {
+        self.toast(&self.say("turned-off", feature, ""), 1);
     }
 
     /// A branding picture by its policy key: the kept copy, read once (ADR 0005 B2). Empty when there is none.
@@ -2485,10 +2498,14 @@ impl Ui {
                 items.push((format!("content:{}:{}", c.id(), a.id), a.title, c.title(self), a.icon, None));
             }
         }
-        for s in self.core.store.all::<shellglow_core::model::Snippet>().unwrap_or_default() {
+        // Nothing that would only be refused.
+        let on = |key: &str| self.core.settings.bool(key);
+        let snippets = self.core.store.all::<shellglow_core::model::Snippet>().unwrap_or_default();
+        for s in snippets.into_iter().filter(|_| on("snippets.enabled")) {
             items.push((format!("snippet:{}", s.id), s.label, s.package, "snippets", None));
         }
-        for m in self.core.store.all::<shellglow_core::model::Macro>().unwrap_or_default() {
+        let macros = self.core.store.all::<shellglow_core::model::Macro>().unwrap_or_default();
+        for m in macros.into_iter().filter(|_| on("macros.enabled")) {
             items.push((format!("macro:{}", m.id), m.label, String::new(), "macro", None));
         }
         for w in self.core.store.all::<shellglow_core::workspace::Workspace>().unwrap_or_default() {
@@ -2601,18 +2618,19 @@ impl Ui {
             let target = format!("visit:{v}");
             return self.menu(&target, &[("connect", "terminal", "", false), ("forget", "trash", "", false)]);
         }
-        self.menu(
-            &format!("host:{id}"),
-            &[
-                ("connect", "terminal", "", false),
-                ("files-here", "files", "", false),
-                ("edit", "edit", "", false),
-                ("duplicate", "copy", "", false),
-                ("favorite", "star", "", false),
-                ("copy-link", "link", "", false),
-                ("delete", "trash", "", true),
-            ],
-        );
+        let mut items = vec![
+            ("connect", "terminal", "", false),
+            ("files-here", "files", "", false),
+            ("edit", "edit", "", false),
+            ("duplicate", "copy", "", false),
+            ("favorite", "star", "", false),
+            ("copy-link", "link", "", false),
+            ("delete", "trash", "", true),
+        ];
+        if self.files_refused(id) {
+            items.retain(|i| i.0 != "files-here");
+        }
+        self.menu(&format!("host:{id}"), &items);
     }
     pub fn menu_pick(self: &Rc<Self>, id: &str) {
         match id {

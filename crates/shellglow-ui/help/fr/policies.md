@@ -9,6 +9,8 @@ Il en existe deux sortes :
 
 Les stratégies peuvent être définies pour tout l'ordinateur ou pour une seule personne. Presque tous les paramètres de Shellglow peuvent être définis par stratégie, et certains, comme les règles du coffre et la liste des gestionnaires de mots de passe autorisés, uniquement par stratégie.
 
+Une organisation peut aussi désactiver des fonctions entières : la redirection, les extraits, les macros et l'ouverture de fichiers par SFTP. Leurs boutons sont alors grisés, et la page ou le bouton le dit et indique qui l'a décidé. Ce que vous avez enregistré est conservé.
+
 Une valeur que Shellglow ne peut pas utiliser (hors plage, mal orthographiée, un logo trop grand) est ignorée et listée comme telle. Elle n'empêche jamais Shellglow de démarrer.
 
 Seule une stratégie gérée qui désactive les mises à jour empêche Shellglow de se mettre à jour lui-même ; les autres stratégies laissent les mises à jour telles quelles. Voir [Mises à jour gérées par votre organisation](#updates-managed).

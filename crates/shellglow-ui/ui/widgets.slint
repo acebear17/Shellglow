@@ -981,6 +981,22 @@ export component PageHead inherits Rectangle {
     }
 }
 
+// Why part of a page can't be used, over what it is about: a lock and the words.
+export component Held inherits Rectangle {
+    in property <string> text;
+    background: Theme.raised;
+    border-radius: Theme.r1;
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: Theme.s2;
+        padding-left: Theme.s3;
+        padding-right: Theme.s3;
+        spacing: Theme.s2;
+        VerticalLayout { alignment: center; Icon { source: Icons.lock; size: 14px * Theme.scale; tone: Theme.warn; } }
+        Label { horizontal-stretch: 1; text: root.text; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; vertical-alignment: center; }
+    }
+}
+
 export component Empty inherits Rectangle {
     in property <image> icon;
     in property <string> title;

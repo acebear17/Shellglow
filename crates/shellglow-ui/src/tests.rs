@@ -79,6 +79,10 @@ fn world_full(
 fn labelled(ui: &Ui, label: &str) -> Vec<ElementHandle> {
     ElementHandle::find_by_accessible_label(&ui.app, label).collect()
 }
+/// What is called `label` and can be used, or could be: not the words drawn on it.
+fn controls(ui: &Ui, label: &str) -> Vec<ElementHandle> {
+    labelled(ui, label).into_iter().filter(|e| e.accessible_enabled().is_some()).collect()
+}
 fn press(ui: &Ui, label: &str) {
     let found = labelled(ui, label);
     assert!(!found.is_empty(), "nothing is called {label}");
@@ -4732,6 +4736,116 @@ fn a_snippet_asks_only_for_its_own_variables_never_the_built_in_ones() {
     assert_eq!(a.get_prompt_title(), "service", "the first one asked is the person's own");
     ui.prompt_done(true);
     assert!(!a.get_prompt_open(), "nothing else is asked");
+}
+
+/// Forwarding, snippets, macros and SFTP turned off by the organisation.
+struct FeaturesOff;
+impl shellglow_policy::Source for FeaturesOff {
+    fn read(
+        &self,
+        layer: shellglow_policy::Layer,
+    ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+        if layer != shellglow_policy::Layer::MachineManaged {
+            return Default::default();
+        }
+        ["forwarding.enabled", "snippets.enabled", "macros.enabled", "sftp.enabled"]
+            .into_iter()
+            .map(|k| (k.to_string(), shellglow_policy::RawValue::Dword(0)))
+            .collect()
+    }
+}
+
+/// A rule, a snippet, a macro and an SSH host to try them on.
+fn with_one_of_each(ui: &Ui) {
+    use shellglow_core::model::{Forward, Host, Macro, Snippet};
+    let host =
+        Host { id: "h1".into(), label: "box".into(), address: "box.example".into(), ..Host::default() };
+    let rule = Forward { id: "f1".into(), label: "db".into(), host: "h1".into(), ..Forward::default() };
+    let snippet =
+        Snippet { id: "s1".into(), label: "uptime".into(), script: "uptime".into(), ..Default::default() };
+    let recorded = Macro { id: "m1".into(), label: "greet".into(), ..Macro::default() };
+    ui.core.store.put_all(&[host], "test").unwrap();
+    ui.core.store.put_all(&[rule], "test").unwrap();
+    ui.core.store.put_all(&[snippet], "test").unwrap();
+    ui.core.store.put_all(&[recorded], "test").unwrap();
+}
+
+#[test]
+fn what_the_organisation_turned_off_is_disabled_and_says_who_decided() {
+    let w = world_with(shellglow_policy::Policy::load(&FeaturesOff));
+    let ui = &w.ui;
+    with_one_of_each(ui);
+    let off = |feature: &str| ui.say("turned-off", feature, "");
+    for feature in ["forwards", "snippets", "macros", "sftp"] {
+        assert!(off(feature).contains("Managed by your organisation"), "{}", off(feature));
+    }
+    let held = |label: &str, feature: &str| {
+        let found = controls(ui, label);
+        assert!(!found.is_empty(), "nothing is called {label}");
+        for e in found {
+            assert_eq!(e.accessible_enabled(), Some(false), "{label} can be used");
+            assert_eq!(e.accessible_description().unwrap_or_default(), off(feature).as_str(), "{label}");
+        }
+    };
+
+    ui.go("forwards");
+    let rule = crate::ForwardRow { id: "f1".into(), title: "db".into(), ..Default::default() };
+    ui.api().set_forwards(crate::ui::model(vec![rule]));
+    assert!(!labelled(ui, &off("forwards")).is_empty(), "the page says why");
+    held("New rule", "forwards");
+    held("Duplicate", "forwards");
+    held("Start", "forwards");
+
+    ui.go("snippets");
+    assert!(!labelled(ui, &off("snippets")).is_empty());
+    assert!(!labelled(ui, &off("macros")).is_empty());
+    held("New snippet", "snippets");
+    held("Run in this terminal", "snippets");
+    held("Run on chosen hosts", "snippets");
+    held("Play", "macros");
+
+    ui.go("files");
+    assert!(!labelled(ui, &off("sftp")).is_empty());
+    assert_eq!(ui.api().get_places().iter().collect::<Vec<_>>(), ["This computer"]);
+    let last = || ui.api().get_toasts().iter().last().map(|t| t.text.to_string()).unwrap_or_default();
+    ui.go("hosts");
+    ui.open_files("h1");
+    assert_eq!(ui.api().get_page(), "hosts", "nothing opens only to fail");
+    assert_eq!(last(), off("sftp"));
+    ui.host_menu("h1");
+    assert!(ui.api().get_menu().iter().all(|r| r.id != "files-here"));
+    ui.toggle_dock();
+    assert!(!ui.api().get_dock_open());
+    ui.toggle_macro();
+    assert_eq!(last(), off("macros"));
+    assert!(!ui.api().get_macro_on());
+
+    ui.palette_search("");
+    for (name, id) in [("uptime", "snippet:s1"), ("greet", "macro:m1")] {
+        ui.palette_search(name);
+        assert!(ui.api().get_palette().iter().all(|r| r.id != id), "{name} is offered");
+    }
+}
+
+#[test]
+fn features_nobody_turned_off_stay_usable_and_say_nothing() {
+    let w = world();
+    let ui = &w.ui;
+    with_one_of_each(ui);
+    ui.go("snippets");
+    for feature in ["forwards", "snippets", "macros", "sftp"] {
+        assert!(labelled(ui, &ui.say("turned-off", feature, "")).is_empty());
+    }
+    for label in ["New snippet", "Run in this terminal", "Run on chosen hosts", "Play"] {
+        for e in controls(ui, label) {
+            assert_eq!(e.accessible_enabled(), Some(true), "{label}");
+            assert_eq!(e.accessible_description().unwrap_or_default(), "");
+        }
+    }
+    ui.go("files");
+    assert!(ui.api().get_places().iter().any(|p| p == "box"));
+    ui.host_menu("h1");
+    assert!(ui.api().get_menu().iter().any(|r| r.id == "files-here"));
 }
 
 #[test]

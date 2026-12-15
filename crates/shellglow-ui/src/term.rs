@@ -2255,6 +2255,7 @@ impl Ui {
                         ("save-text", "save", String::new()),
                     ];
                     let decided = self.highlight_decided();
+                    let no_files = s.host.as_deref().is_some_and(|h| self.files_refused(h));
                     // The pane's size, when there are others to share the room with.
                     let split = self.active_panes() > 1;
                     let sizes = [
@@ -2269,6 +2270,7 @@ impl Ui {
                         .chain(hints.iter().skip(6))
                         // Nothing to choose when the organisation chose.
                         .filter(|(id, ..)| !decided || *id != "highlighting")
+                        .filter(|(id, ..)| !no_files || *id != "files-here")
                         .map(|(id, icon, keys)| (*id, *icon, keys.as_str(), false))
                         .collect();
                     self.menu("term:", &items);
@@ -2602,6 +2604,14 @@ impl Ui {
         self.touch_pane(&id);
     }
     pub fn toggle_macro(self: &Rc<Self>) {
+        if !self.core.settings.bool("macros.enabled") {
+            // One being recorded when it was turned off ends here, and isn't kept.
+            if let Some(id) = self.active() {
+                let _ = self.core.record_macro(&id, false);
+            }
+            self.api().set_macro_on(false);
+            return self.say_off("macros");
+        }
         let Some(id) = self.active() else { return };
         let on = !self.api().get_macro_on();
         match self.core.record_macro(&id, on) {

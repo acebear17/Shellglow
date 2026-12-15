@@ -25,12 +25,22 @@ impl Ui {
 
     // ---- places ----
 
+    /// Whether a host's files go over SFTP while that is turned off.
+    pub fn files_refused(&self, host: &str) -> bool {
+        self.sftp_off()
+            && self.core.host(host).is_some_and(|h| matches!(h.protocol, Protocol::Ssh | Protocol::Sftp))
+    }
+
     pub fn refresh_places(self: &Rc<Self>) {
         let mut ids: Vec<Option<Id>> = vec![None];
         let mut names = vec![self.say("local", "", "")];
         use Protocol as P;
+        // SSH hosts are left out while SFTP is turned off; the page says why.
+        let off = self.sftp_off();
         for h in self.core.hosts() {
-            if matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3 | P::WebDav | P::AzureBlob) {
+            if matches!(h.protocol, P::Ftp | P::S3 | P::WebDav | P::AzureBlob)
+                || (!off && matches!(h.protocol, P::Ssh | P::Sftp))
+            {
                 ids.push(Some(h.id.clone()));
                 names.push(h.label);
             }
@@ -170,6 +180,9 @@ impl Ui {
     }
     /// Open a host's files on the right, this computer on the which.
     pub fn open_files(self: &Rc<Self>, host: &str) {
+        if self.files_refused(host) {
+            return self.say_off("sftp");
+        }
         // The file page is the main window's.
         self.in_main(|| {
             self.api().set_page("files".into());
@@ -345,6 +358,9 @@ impl Ui {
     }
     pub fn toggle_dock(self: &Rc<Self>) {
         let on = !self.api().get_dock_open();
+        if on && self.sftp_off() {
+            return self.say_off("sftp");
+        }
         self.api().set_dock_open(on);
         if let Err(e) = self.core.store.set_setting("window.dock", &on) {
             self.toast_error(&e);
@@ -372,10 +388,10 @@ impl Ui {
                 st.sides.remove(&w);
             }
         }
-        let ready = self
-            .active()
-            .and_then(|id| self.core.session(&id))
-            .is_some_and(|s| s.protocol == Protocol::Ssh && s.state() == shellglow_core::live::State::Ready);
+        let ready = !self.sftp_off()
+            && self.active().and_then(|id| self.core.session(&id)).is_some_and(|s| {
+                s.protocol == Protocol::Ssh && s.state() == shellglow_core::live::State::Ready
+            });
         a.set_dock_ready(ready);
         let Some(which) = self.dock_id().filter(|_| ready) else { return };
         if self.side(which, |s| s.fs.is_none() && !s.busy && s.problem.is_empty()) == Some(true) {
