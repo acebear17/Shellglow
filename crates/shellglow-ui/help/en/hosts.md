@@ -62,13 +62,14 @@ The **Type** list in the host editor offers these kinds of connection. The field
 - **SFTP**, **FTP** and **S3**: file storage, opened on the [Files](#files) page. FTP has an **Encryption** choice; S3 has **Access key**, **Secret key**, **Region** and **Bucket**. A server whose address starts with http:// is not encrypted.
 - **WebDAV**: file storage on servers such as Nextcloud, ownCloud and many NAS boxes, opened on the [Files](#files) page. **Folder address** is the whole address of the folder to open, for example https://cloud.example.com/remote.php/dav/files/me. Leave **Username** empty for a server that doesn't ask for one. Files over 16 MB can't be sent to a server that needs a file's size before it arrives.
 - **Azure Blob Storage**: Microsoft's storage for files, opened on the [Files](#files) page. Type the account's name in **Storage account**, choose **Account key** or **SAS token** in **Sign in with**, and paste the key or the token. Containers show as folders; fill in **Container** when the key or token can only use one. Leave **Server (empty for Azure)** empty, or give another address, such as http://127.0.0.1:10000/devstoreaccount1 for the Azurite emulator.
+- **Google Cloud Storage**: Google's storage for files, opened on the [Files](#files) page. Choose **HMAC keys** in **Sign in with** and give the **Access key** and **Secret key**, or choose **Service account key** and paste all of the JSON file Google gave for the service account. Buckets show as folders; fill in **Bucket** when the key can only use one. Leave **Server (empty for Google)** empty.
 - **VNC** and **RDP**: another computer's screen, in a tab or a pane beside your terminals. See [Remote desktops](#hosts-desktops).
 - **XDMCP**: a remote X desktop, opened with an X server installed on your computer.
 - Web page, and file, folder or link: opened with your browser or the program your system uses.
 
 Your organisation can turn some of these off. Then connecting says it isn't allowed.
 
-@index: protocols; SSH; Telnet; serial port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; remote desktop
+@index: protocols; SSH; Telnet; serial port; Mosh; WSL; RDP; VNC; SFTP; FTP; S3; WebDAV; Nextcloud; Azure; Azure Blob Storage; Google Cloud Storage; GCS; remote desktop
 
 ## Remote desktops {#hosts-desktops}
 
@@ -261,7 +262,7 @@ So that a host doesn't flicker between the two, a host is called offline only af
 
 Hosts that answer are checked every two minutes. Offline hosts are checked less and less often, up to every ten minutes. Only a few checks run at once, and nothing is checked while Shellglow is locked.
 
-Some hosts are never checked over the network: serial ports, this computer's shells and WSL, files and web pages, S3, WebDAV and Azure storage, XDMCP, and hosts reached through a jump host or a proxy. This computer's shells and WSL systems are shown as online when their program is found (PowerShell, Command Prompt and Git Bash under **This computer** always are), and greyed out with **Not found on this computer** when it isn't.
+Some hosts are never checked over the network: serial ports, this computer's shells and WSL, files and web pages, S3, WebDAV, Azure and Google storage, XDMCP, and hosts reached through a jump host or a proxy. This computer's shells and WSL systems are shown as online when their program is found (PowerShell, Command Prompt and Git Bash under **This computer** always are), and greyed out with **Not found on this computer** when it isn't.
 
 **Hide offline**, next to the sort choice, leaves offline hosts out of the list. Shellglow remembers it. When every host is hidden, the page says so, with **Show offline hosts**.
 

@@ -272,7 +272,8 @@ fn import_row(
         | Protocol::Browser
         | Protocol::S3
         | Protocol::WebDav
-        | Protocol::AzureBlob => {
+        | Protocol::AzureBlob
+        | Protocol::Gcs => {
             host.address = cell(Column::Host).to_string();
         }
         _ => {

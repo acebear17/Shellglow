@@ -147,7 +147,7 @@ setting stricter.
 
 | Key | Type | Default | Allowed | Policy | Description |
 |---|---|---|---|---|---|
-| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, rdp, vnc, browser | `ssh`, `sftp`, `local_shell`, `wsl`, `telnet`, `rlogin`, `serial`, `mosh`, `ftp`, `s3`, `webdav`, `azure_blob`, `rdp`, `vnc`, `browser` | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
+| `sessions.allowed_protocols` | list | ssh, sftp, local_shell, wsl, telnet, rlogin, serial, mosh, ftp, s3, webdav, azure_blob, gcs, rdp, vnc, browser | `ssh`, `sftp`, `local_shell`, `wsl`, `telnet`, `rlogin`, `serial`, `mosh`, `ftp`, `s3`, `webdav`, `azure_blob`, `gcs`, `rdp`, `vnc`, `browser` | managed, recommended | Session types that may be opened. The "Disable" settings below are applied on top of this list. Example: `ssh`, `sftp` |
 | `sessions.disable_local_shell` | on/off | off |  | managed | Blocks terminals that run on this computer. |
 | `sessions.disable_serial` | on/off | off |  | managed | Blocks serial port sessions. |
 | `sessions.disable_browser` | on/off | off |  | managed | Blocks browser sessions. |
@@ -156,6 +156,7 @@ setting stricter.
 | `sessions.disable_s3` | on/off | off |  | managed | Blocks sessions to S3 storage. |
 | `sessions.disable_webdav` | on/off | off |  | managed | Blocks sessions to WebDAV servers. |
 | `sessions.disable_azure_blob` | on/off | off |  | managed | Blocks sessions to Azure Blob Storage. |
+| `sessions.disable_gcs` | on/off | off |  | managed | Blocks sessions to Google Cloud Storage. |
 | `sessions.disable_mosh` | on/off | off |  | managed | Blocks Mosh sessions. |
 | `sessions.disable_vnc` | on/off | off |  | managed | Blocks VNC sessions. |
 | `sessions.disable_rdp` | on/off | off |  | managed | Blocks RDP sessions. |

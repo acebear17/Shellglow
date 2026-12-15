@@ -233,6 +233,7 @@ impl Ui {
             Protocol::Ftp => (ext("security"), String::new()),
             Protocol::S3 => (ext("region"), ext("bucket")),
             Protocol::AzureBlob => (ext("signin"), ext("container")),
+            Protocol::Gcs => (ext("signin"), ext("bucket")),
             Protocol::Rdp => (ext(host_keys::DOMAIN), String::new()),
             _ => Default::default(),
         };
@@ -489,6 +490,10 @@ impl Ui {
             Protocol::AzureBlob => {
                 h.extra.insert("signin".into(), f.extra_a.as_str().into());
                 h.extra.insert("container".into(), f.extra_b.as_str().into());
+            }
+            Protocol::Gcs => {
+                h.extra.insert("signin".into(), f.extra_a.as_str().into());
+                h.extra.insert("bucket".into(), f.extra_b.as_str().into());
             }
             Protocol::Rdp | Protocol::Vnc => {
                 // Each is kept only when the host chooses for itself: left out, Settings decide.

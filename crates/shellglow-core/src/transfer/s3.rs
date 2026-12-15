@@ -45,6 +45,12 @@ pub struct S3Config {
     /// Files larger than this are sent in parts. Amazon's smallest part is 5 MiB.
     pub part_size: usize,
     pub timeout: Duration,
+    /// Google Cloud Storage, through its interface shaped like this one (ADR 0061): `x-goog-` headers, no regions.
+    pub google: bool,
+    /// Requests carry an access token instead of a signature: a Google service account's.
+    pub bearer: Option<Arc<super::gcs::Tokens>>,
+    /// The Google project new buckets go in.
+    pub project: Option<String>,
 }
 
 /// Whether what is typed as a server's address means a connection without encryption.
@@ -65,6 +71,9 @@ impl S3Config {
             bucket: None,
             part_size: 8 * MIB,
             timeout: Duration::from_secs(60),
+            google: false,
+            bearer: None,
+            project: None,
         }
     }
     /// A compatible server at its own address, with buckets in the path.
@@ -246,6 +255,7 @@ impl S3Fs {
         let body_hash = hex(&Sha256::digest(body));
         let mut busy = 0;
         let mut moved = false;
+        let mut renewed = false;
         loop {
             let region =
                 lock(&self.regions).get(bucket).cloned().unwrap_or_else(|| self.config.region.clone());
@@ -267,38 +277,11 @@ impl S3Fs {
                     format!("/{}{path}", encode(bucket, false))
                 };
             }
-            let now = OffsetDateTime::from_unix_timestamp((self.clock)())
-                .map_err(|_| Error::Invalid("this computer's clock is wrong".into()))?;
-            let amz_date = format!(
-                "{:04}{:02}{:02}T{:02}{:02}{:02}Z",
-                now.year(),
-                u8::from(now.month()),
-                now.day(),
-                now.hour(),
-                now.minute(),
-                now.second()
-            );
             let mut headers = extra.to_vec();
-            headers.push(("x-amz-content-sha256".into(), body_hash.clone()));
-            headers.push(("x-amz-date".into(), amz_date.clone()));
-            if let Some(token) = &self.config.session_token {
-                headers.push(("x-amz-security-token".into(), token.expose().into()));
-            }
-            let mut signed = headers.clone();
-            signed.push(("host".into(), endpoint.authority()));
-            let signable =
-                Signable { method, path: &path, query: &query, headers: &signed, body_hash: &body_hash };
-            let authorization = sign_v4(
-                &signable,
-                &self.config.access_key,
-                &self.config.secret_key,
-                &region,
-                "s3",
-                &amz_date,
-            );
-            headers.push(("Authorization".into(), authorization));
-            for (_, value) in &mut signed {
-                value.zeroize();
+            if let Some(tokens) = &self.config.bearer {
+                headers.push(("Authorization".into(), tokens.header().await?));
+            } else {
+                self.sign(method, &path, &query, &endpoint, &region, &body_hash, &mut headers)?;
             }
             let target =
                 if query.is_empty() { path.clone() } else { format!("{path}?{}", encode_query(&query)) };
@@ -308,7 +291,19 @@ impl S3Fs {
                 value.zeroize();
             }
             let mut response = sent?;
-            if matches!(response.status, 301 | 307 | 400 | 403) && !moved && !bucket.is_empty() {
+            // An access token that ran out early: a new one, once.
+            if response.status == 401
+                && !renewed
+                && let Some(tokens) = &self.config.bearer
+            {
+                let _ = response.body.all(MAX_XML).await;
+                tokens.forget();
+                renewed = true;
+                continue;
+            }
+            if self.config.google {
+                // Google has no regions to follow.
+            } else if matches!(response.status, 301 | 307 | 400 | 403) && !moved && !bucket.is_empty() {
                 let real = response.header("x-amz-bucket-region").map(str::to_string);
                 if let Some(real) = real.filter(|r| *r != region) {
                     let _ = response.body.all(MAX_XML).await;
@@ -325,6 +320,46 @@ impl S3Fs {
             }
             return Ok(response);
         }
+    }
+
+    /// Signs a request with the keys (AWS Signature Version 4), adding the headers that go with it.
+    #[allow(clippy::too_many_arguments)]
+    fn sign(
+        &self,
+        method: &str,
+        path: &str,
+        query: &[(String, String)],
+        endpoint: &Endpoint,
+        region: &str,
+        body_hash: &str,
+        headers: &mut Vec<(String, String)>,
+    ) -> Result<()> {
+        let now = OffsetDateTime::from_unix_timestamp((self.clock)())
+            .map_err(|_| Error::Invalid("this computer's clock is wrong".into()))?;
+        let amz_date = format!(
+            "{:04}{:02}{:02}T{:02}{:02}{:02}Z",
+            now.year(),
+            u8::from(now.month()),
+            now.day(),
+            now.hour(),
+            now.minute(),
+            now.second()
+        );
+        headers.push(("x-amz-content-sha256".into(), body_hash.to_string()));
+        headers.push(("x-amz-date".into(), amz_date.clone()));
+        if let Some(token) = &self.config.session_token {
+            headers.push(("x-amz-security-token".into(), token.expose().into()));
+        }
+        let mut signed = headers.clone();
+        signed.push(("host".into(), endpoint.authority()));
+        let signable = Signable { method, path, query, headers: &signed, body_hash };
+        let authorization =
+            sign_v4(&signable, &self.config.access_key, &self.config.secret_key, region, "s3", &amz_date);
+        headers.push(("Authorization".into(), authorization));
+        for (_, value) in &mut signed {
+            value.zeroize();
+        }
+        Ok(())
     }
 
     /// Turns a failed answer into an error.
@@ -628,10 +663,16 @@ impl S3Fs {
         Ok(())
     }
 
+    /// The header naming a copy's source.
+    fn copy_source(&self, from: (&str, &str)) -> (String, String) {
+        let name = if self.config.google { "x-goog-copy-source" } else { "x-amz-copy-source" };
+        (name.to_string(), format!("/{}/{}", encode(from.0, false), encode(from.1, true)))
+    }
+
     async fn copy(&self, from: (&str, &str), to: (&str, &str), size: u64) -> Result<()> {
-        let source = format!("/{}/{}", encode(from.0, false), encode(from.1, true));
-        let source = ("x-amz-copy-source".to_string(), source);
-        if size <= MAX_COPY {
+        let source = self.copy_source(from);
+        // Google copies an object of any size in one request.
+        if size <= MAX_COPY || self.config.google {
             self.xml("PUT", to, &[], &[source], &[]).await?;
             return Ok(());
         }
@@ -641,8 +682,7 @@ impl S3Fs {
     /// Copies a large object in parts of `part` bytes, all of one version of it: the server refuses a part once the
     /// object has changed, and then there is no copy.
     async fn copy_parts(&self, from: (&str, &str), to: (&str, &str), size: u64, part: u64) -> Result<()> {
-        let source = format!("/{}/{}", encode(from.0, false), encode(from.1, true));
-        let source = ("x-amz-copy-source".to_string(), source);
+        let source = self.copy_source(from);
         let path = format!("/{}/{}", from.0, from.1);
         let (now, tag) = self.look(&path).await?;
         if now.kind != EntryKind::File || now.size != size {
@@ -750,6 +790,12 @@ impl S3Fs {
             self.done("PUT", (bucket, &format!("{key}/")), &[], &[], &[]).await?;
             return Ok(());
         }
+        if self.config.google {
+            // Google puts a bucket in the project named, or in the keys' own, where it chooses.
+            let project = self.config.project.iter().map(|p| ("x-goog-project-id".to_string(), p.clone()));
+            self.done("PUT", (bucket, ""), &[], &project.collect::<Vec<_>>(), &[]).await?;
+            return Ok(());
+        }
         let region = &self.config.region;
         let body = if region == "us-east-1" {
             String::new()
@@ -778,9 +824,10 @@ fn failure(status: u16, xml: &Xml, what: &str) -> Error {
         }
         (_, "RequestTimeTooSkewed") => Error::Auth("this computer's clock differs from the server's".into()),
         (404, _) => Error::NotFound(what.into()),
+        (401, _) => Error::Auth(said),
         // Asked for only where a file must still be the one that was looked at.
         (412, _) => Error::Invalid(crate::words::fill("{} changed meanwhile", &[what])),
-        (401 | 403, _) => Error::Denied(format!("{what}: {}", quoted())),
+        (403, _) => Error::Denied(format!("{what}: {}", quoted())),
         _ => Error::Protocol(format!("{what}: {}", quoted())),
     }
 }
@@ -790,12 +837,13 @@ impl FileSystem for S3Fs {
         self.config.bucket.clone().unwrap_or_else(|| self.endpoint.host.clone())
     }
     fn protocol(&self) -> &'static str {
-        "s3"
+        if self.config.google { "gcs" } else { "s3" }
     }
     /// The server, not the bucket's name, which another server may have too.
     fn identity(&self) -> String {
         let e = &self.endpoint;
-        format!("s3 {}://{}:{}", if e.https { "https" } else { "http" }, e.host.to_lowercase(), e.port)
+        let scheme = if e.https { "https" } else { "http" };
+        format!("{} {scheme}://{}:{}", self.protocol(), e.host.to_lowercase(), e.port)
     }
     fn home(&self) -> BoxFuture<'_, Result<String>> {
         Box::pin(async move { Ok(self.config.bucket.as_ref().map_or("/".into(), |b| format!("/{b}"))) })

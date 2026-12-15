@@ -5173,6 +5173,26 @@ msgctxt "HostSheet"
 msgid "Server (empty for Azure)"
 msgstr ""
 
+#: ui\hosts.slint:475
+msgctxt "HostSheet"
+msgid "Server (empty for Google)"
+msgstr ""
+
+#: ui\hosts.slint:503
+msgctxt "HostSheet"
+msgid "HMAC keys"
+msgstr ""
+
+#: ui\hosts.slint:503
+msgctxt "HostSheet"
+msgid "Service account key"
+msgstr ""
+
+#: ui\hosts.slint:506
+msgctxt "HostSheet"
+msgid "Service account key (all of the JSON file)"
+msgstr ""
+
 #: ui\hosts.slint:500
 msgctxt "HostSheet"
 msgid "Sign in with"
@@ -11812,54 +11832,89 @@ msgctxt "PlainWords"
 msgid "the server named a file in a way that is not allowed"
 msgstr ""
 
-#: ui\plain-words.slint:291
+#: ui/plain-words.slint:291
+msgctxt "PlainWords"
+msgid "Shellglow can't sign in to Google with {} yet"
+msgstr ""
+
+#: ui/plain-words.slint:292
+msgctxt "PlainWords"
+msgid "that isn't a service account key: paste all of the JSON file Google gave"
+msgstr ""
+
+#: ui/plain-words.slint:293
+msgctxt "PlainWords"
+msgid "the service account's key can't sign"
+msgstr ""
+
+#: ui/plain-words.slint:294
+msgctxt "PlainWords"
+msgid "{} isn't encrypted, so a token can't be asked for there"
+msgstr ""
+
+#: ui/plain-words.slint:295
+msgctxt "PlainWords"
+msgid "Google refused the service account key: {}"
+msgstr ""
+
+#: ui/plain-words.slint:296
+msgctxt "PlainWords"
+msgid "Google refused the service account key ({})"
+msgstr ""
+
+#: ui/plain-words.slint:297
+msgctxt "PlainWords"
+msgid "Google gave no access token"
+msgstr ""
+
+#: ui\plain-words.slint:298
 msgctxt "PlainWords"
 msgid "File not found. Check the path or choose another key."
 msgstr ""
 
-#: ui\plain-words.slint:292
+#: ui\plain-words.slint:299
 msgctxt "PlainWords"
 msgid "Cannot read this file. Check its permissions and contents."
 msgstr ""
 
-#: ui\plain-words.slint:293
+#: ui\plain-words.slint:300
 msgctxt "PlainWords"
 msgid "Choose a valid OpenSSH user certificate."
 msgstr ""
 
-#: ui\plain-words.slint:294
+#: ui\plain-words.slint:301
 msgctxt "PlainWords"
 msgid "The certificate does not match the key."
 msgstr ""
 
-#: ui\plain-words.slint:295
+#: ui\plain-words.slint:302
 msgctxt "PlainWords"
 msgid "Only the first CertificateFile is used."
 msgstr ""
 
-#: ui\plain-words.slint:296
+#: ui\plain-words.slint:303
 msgctxt "PlainWords"
 msgid "Choose a local file without tokens."
 msgstr ""
 
-#: ui\plain-words.slint:297
+#: ui\plain-words.slint:304
 msgctxt "PlainWords"
 msgid ""
 "Review each change. Applying replaces the listed saved values and keeps your "
 "sign-in settings. Cancel to keep all saved values."
 msgstr ""
 
-#: ui\plain-words.slint:298
+#: ui\plain-words.slint:305
 msgctxt "PlainWords"
 msgid "Saved hosts or policy changed. Read the file again."
 msgstr ""
 
-#: ui\plain-words.slint:299
+#: ui\plain-words.slint:306
 msgctxt "PlainWords"
 msgid "No longer in the file. The saved host stays."
 msgstr ""
 
-#: ui\plain-words.slint:300
+#: ui\plain-words.slint:307
 msgctxt "PlainWords"
 msgid "A local host already has this name. It stays unchanged."
 msgstr ""
@@ -11889,7 +11944,7 @@ msgctxt "App"
 msgid "To refresh saved hosts, choose the same file again."
 msgstr ""
 
-#: ui\plain-words.slint:301
+#: ui\plain-words.slint:308
 msgctxt "PlainWords"
 msgid ""
 "The key or certificate differs. The saved choice stays. Edit the host to "

@@ -2097,6 +2097,22 @@ msgid "Server (empty for Azure)"
 msgstr "Servidor (vazio para Azure)"
 
 msgctxt "HostSheet"
+msgid "Server (empty for Google)"
+msgstr "Servidor (vazio para Google)"
+
+msgctxt "HostSheet"
+msgid "HMAC keys"
+msgstr "Chaves HMAC"
+
+msgctxt "HostSheet"
+msgid "Service account key"
+msgstr "Chave da conta de serviço"
+
+msgctxt "HostSheet"
+msgid "Service account key (all of the JSON file)"
+msgstr "Chave da conta de serviço (todo o ficheiro JSON)"
+
+msgctxt "HostSheet"
 msgid "Sign in with"
 msgstr "Iniciar sessão com"
 
@@ -9638,6 +9654,34 @@ msgstr "{} não é o endereço de uma pasta"
 msgctxt "PlainWords"
 msgid "the server named a file in a way that is not allowed"
 msgstr "o servidor deu a um ficheiro um nome que não é permitido"
+
+msgctxt "PlainWords"
+msgid "Shellglow can't sign in to Google with {} yet"
+msgstr "O Shellglow ainda não consegue entrar na Google com {}"
+
+msgctxt "PlainWords"
+msgid "that isn't a service account key: paste all of the JSON file Google gave"
+msgstr "isso não é uma chave de conta de serviço: cole todo o ficheiro JSON que a Google deu"
+
+msgctxt "PlainWords"
+msgid "the service account's key can't sign"
+msgstr "a chave da conta de serviço não consegue assinar"
+
+msgctxt "PlainWords"
+msgid "{} isn't encrypted, so a token can't be asked for there"
+msgstr "{} não é cifrado, por isso não se pode pedir um token aí"
+
+msgctxt "PlainWords"
+msgid "Google refused the service account key: {}"
+msgstr "A Google recusou a chave da conta de serviço: {}"
+
+msgctxt "PlainWords"
+msgid "Google refused the service account key ({})"
+msgstr "A Google recusou a chave da conta de serviço ({})"
+
+msgctxt "PlainWords"
+msgid "Google gave no access token"
+msgstr "A Google não deu nenhum token de acesso"
 
 msgctxt "PlainWords"
 msgid "File not found. Check the path or choose another key."

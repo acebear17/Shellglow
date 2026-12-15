@@ -625,6 +625,7 @@ impl Core {
             Protocol::S3 => off("sessions.disable_s3"),
             Protocol::WebDav => off("sessions.disable_webdav"),
             Protocol::AzureBlob => off("sessions.disable_azure_blob"),
+            Protocol::Gcs => off("sessions.disable_gcs"),
             Protocol::Mosh => off("sessions.disable_mosh"),
             Protocol::Vnc => off("sessions.disable_vnc"),
             Protocol::Rdp => off("sessions.disable_rdp"),

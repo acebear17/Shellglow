@@ -294,12 +294,13 @@ pub fn validate(h: &Host) -> Vec<(&'static str, &'static str)> {
     use crate::model::Protocol as P;
     let mut out = Vec::new();
     let needs_address =
-        !matches!(h.protocol, P::Serial | P::Shell | P::Wsl | P::S3 | P::AzureBlob | P::Xdmcp);
+        !matches!(h.protocol, P::Serial | P::Shell | P::Wsl | P::S3 | P::AzureBlob | P::Gcs | P::Xdmcp);
     let a = h.address.trim();
     if needs_address && a.is_empty() {
         out.push(("address", "needed"));
     }
-    let free = matches!(h.protocol, P::File | P::Shell | P::Browser | P::S3 | P::WebDav | P::AzureBlob);
+    let free =
+        matches!(h.protocol, P::File | P::Shell | P::Browser | P::S3 | P::WebDav | P::AzureBlob | P::Gcs);
     let plain = if free {
         !a.starts_with('-') && !a.chars().any(char::is_control)
     } else {

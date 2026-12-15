@@ -176,7 +176,7 @@ Ambos os caminhos são locais. Os caminhos relativos partem da pasta onde execut
 
 Para cada lado:
 
-1. Escolha onde está o ficheiro na lista por cima do campo: **Este computador**, ou um dos seus servidores SSH, SFTP, FTP, S3, WebDAV ou Azure Blob Storage guardados.
+1. Escolha onde está o ficheiro na lista por cima do campo: **Este computador**, ou um dos seus servidores SSH, SFTP, FTP, S3, WebDAV, Azure Blob Storage ou Google Cloud Storage guardados.
 2. Escreva o caminho do ficheiro, ou prima **Procurar** (o botão da pasta) para o escolher.
 
 Prima **Comparar**. Se os ficheiros forem iguais, a resposta é um simples =. Caso contrário, vê as linhas alteradas na forma unificada habitual: as linhas começadas por - só existem no primeiro ficheiro e as começadas por + só no segundo, com algumas linhas iguais à volta de cada alteração para dar contexto.
