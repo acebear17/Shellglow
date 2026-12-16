@@ -263,8 +263,24 @@ impl Live {
         *lock(&self.state) = s.clone();
         (self.tell)(&self.id, Notice::State(s));
     }
+    /// The folder it is in, if that is known. Nobody checked that it exists.
     pub fn folder(&self) -> Option<String> {
-        lock(&self.folder).clone()
+        let told = lock(&self.folder).clone();
+        match &*lock(&self.place) {
+            Some(place) => place.now(told),
+            None => told,
+        }
+    }
+    /// A folder was said in the terminal. Of a shell of this computer not everyone is believed, but it may be the
+    /// moment to look where it is.
+    fn told_folder(&self, code: Option<&str>, folder: String) {
+        let believed = lock(&self.place).as_ref().map_or(code.is_none(), |p| p.believes(code));
+        if believed {
+            *lock(&self.folder) = Some(folder.clone());
+        }
+        if believed || self.is_here() {
+            (self.tell)(&self.id, Notice::Term(TermEvent::Folder(folder)));
+        }
     }
     /// It starts anew: what it said before no longer counts.
     pub(crate) fn forget_folder(&self) {
@@ -427,10 +443,8 @@ impl Live {
                     self.set_title(&t);
                     (self.tell)(&self.id, Notice::Term(TermEvent::Title(t)));
                 }
-                TermEvent::Folder(f) => {
-                    *lock(&self.folder) = Some(f.clone());
-                    (self.tell)(&self.id, Notice::Term(TermEvent::Folder(f)));
-                }
+                TermEvent::Folder(f) => self.told_folder(None, f),
+                TermEvent::FolderWithCode { code, folder } => self.told_folder(Some(&code), folder),
                 e => (self.tell)(&self.id, Notice::Term(e)),
             }
         }

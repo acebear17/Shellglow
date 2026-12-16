@@ -4,11 +4,14 @@
 
 use super::local::{GIT_BASH_ARGS, POWERSHELL_ARGS, Program};
 use crate::transfer::local::{native, told_folder};
-use std::path::Path;
 
-// What is added to a shell says its folder as OSC 9;9. It is fixed text: nothing from a host, a setting or a path
-// goes in it.
+// What is added to a shell says its folder as OSC 1337;ShellglowFolder=code;folder. The code is random, made for each
+// start and known only to the shell and what it starts here: anything shown in a terminal can send a sequence, a server
+// someone went on to from here included, but not with the code. The rest is fixed text: nothing from a host, a setting
+// or a path goes in it.
 
+/// The variable that gives a shell its code.
+const CODE: &str = "SHELLGLOW_TAB_CODE";
 /// What PowerShell runs once the person's profile has. Their own prompt runs first, so it still sees how the last
 /// command ended. A folder with control characters in its name isn't said: they could end the sequence and start
 /// another. Where the prompt can't be replaced, the shell stays as it was. There are no double quotes, which
@@ -17,63 +20,92 @@ const POWERSHELL: &str = "try{$global:__shellglowPrompt=$function:prompt;\
     function global:prompt{& $global:__shellglowPrompt;\
     $l=$ExecutionContext.SessionState.Path.CurrentLocation;\
     if($l.Provider.Name -eq 'FileSystem' -and $l.ProviderPath -notmatch '[\\x00-\\x1f\\x7f-\\x9f]'){\
-    Microsoft.PowerShell.Utility\\Write-Host -NoNewline ([string][char]27+']9;9;'+$l.ProviderPath+[char]7)}}\
+    Microsoft.PowerShell.Utility\\Write-Host -NoNewline \
+    ([string][char]27+']1337;ShellglowFolder='+$env:SHELLGLOW_TAB_CODE+';'+$l.ProviderPath+[char]7)}}\
     }catch{}";
-/// What Command Prompt's `PROMPT` starts with.
-const COMMAND_PROMPT: &str = r"$e]9;9;$P$e\";
 /// What Git Bash runs before each prompt. It knows how Windows writes its folder, but asking starts a process, which
 /// takes Windows long, so it asks only when the folder changed.
-const GIT_BASH: &str = r#"[ "$PWD" = "${__shellglow_at-}" ]||{ __shellglow_at=$PWD;__shellglow_folder=$(pwd -W 2>/dev/null);};printf '\033]9;9;%s\033\\' "$__shellglow_folder""#;
+const GIT_BASH: &str = r#"[ "$PWD" = "${__shellglow_at-}" ]||{ __shellglow_at=$PWD;__shellglow_folder=$(pwd -W 2>/dev/null);};printf '\033]1337;ShellglowFolder=%s;%s\033\\' "${SHELLGLOW_TAB_CODE-}" "$__shellglow_folder""#;
+/// What Command Prompt's `PROMPT` starts with, before and after the code: it can't read a variable there.
+const COMMAND_PROMPT: (&str, &str) = ("$e]1337;ShellglowFolder=", r";$P$e\");
 
-/// The same program, asked to say its folder at each prompt. Only a shell started just as
-/// [`super::local::shells`] lists it: one with arguments of its own, a script or any other program stays as it is.
-pub(crate) fn asked(program: &Program) -> Program {
-    let mut p = program.clone();
-    let args: Vec<&str> = program.args.iter().map(String::as_str).collect();
-    match program.name().as_str() {
-        "powershell" | "pwsh" if args == POWERSHELL_ARGS => {
-            p.args.extend(["-NoExit", "-Command", POWERSHELL].map(String::from));
-        }
-        "cmd" if cfg!(windows) && args.is_empty() => add_to(&mut p, "PROMPT", COMMAND_PROMPT, |own| {
-            format!("{COMMAND_PROMPT}{}", own.unwrap_or("$P$G"))
-        }),
-        // Their own runs first, so it still sees how the last command ended.
-        "bash" if cfg!(windows) && args == GIT_BASH_ARGS => {
-            add_to(&mut p, "PROMPT_COMMAND", GIT_BASH, |own| {
-                own.map_or_else(|| GIT_BASH.to_string(), |own| format!("{own}\n{GIT_BASH}"))
-            })
-        }
-        _ => {}
-    }
-    p
+/// The shells that can be asked to say their folder.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Asked {
+    PowerShell,
+    CommandPrompt,
+    GitBash,
 }
 
-/// Join `added` to a variable of a program: to the one its host gives it, else Shellglow's own, if either has a value.
-/// Shellglow started from one of its own terminals has it already. Windows doesn't tell capitals apart in the names.
-fn add_to(p: &mut Program, name: &str, added: &str, join: impl Fn(Option<&str>) -> String) {
+impl Asked {
+    /// Only a shell started just as [`super::local::shells`] lists it: one with arguments of its own, a script or any
+    /// other program stays as it is.
+    fn of(program: &Program) -> Option<Self> {
+        let args: Vec<&str> = program.args.iter().map(String::as_str).collect();
+        match program.name().as_str() {
+            "powershell" | "pwsh" if args == POWERSHELL_ARGS => Some(Self::PowerShell),
+            "cmd" if cfg!(windows) && args.is_empty() => Some(Self::CommandPrompt),
+            "bash" if cfg!(windows) && args == GIT_BASH_ARGS => Some(Self::GitBash),
+            _ => None,
+        }
+    }
+}
+
+/// The same program, asked to say its folder with this code at each prompt. None for one that can't be.
+pub(crate) fn asked(program: &Program, code: &str) -> Option<Program> {
+    let mut p = program.clone();
+    match Asked::of(program)? {
+        Asked::PowerShell => {
+            p.args.extend(["-NoExit", "-Command", POWERSHELL].map(String::from));
+            change_variable(&mut p, CODE, |_| code.to_string());
+        }
+        Asked::GitBash => {
+            change_variable(&mut p, "PROMPT_COMMAND", |own| match own {
+                Some(own) if own.contains(GIT_BASH) => own.to_string(),
+                // Their own runs first, so it still sees how the last command ended.
+                Some(own) => format!("{own}\n{GIT_BASH}"),
+                None => GIT_BASH.to_string(),
+            });
+            change_variable(&mut p, CODE, |_| code.to_string());
+        }
+        Asked::CommandPrompt => {
+            let (before, after) = COMMAND_PROMPT;
+            change_variable(&mut p, "PROMPT", |own| {
+                let own = own.unwrap_or("$P$G");
+                // Shellglow started from one of its own terminals has that one's.
+                let own =
+                    own.strip_prefix(before).and_then(|o| o.split_once(after)).map_or(own, |(_, own)| own);
+                format!("{before}{code}{after}{own}")
+            });
+        }
+    }
+    Some(p)
+}
+
+/// Give a program a variable made from the one it would have had: its host's, else Shellglow's own, if that has a
+/// value. Windows doesn't tell capitals apart in the names.
+fn change_variable(p: &mut Program, name: &str, change: impl Fn(Option<&str>) -> String) {
     let of_host = p.env.iter().rfind(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone());
     let own = of_host.or_else(|| std::env::var(name).ok()).filter(|v| !v.trim().is_empty());
-    if own.as_ref().is_some_and(|v| v.contains(added)) {
-        return;
-    }
     p.env.retain(|(k, _)| !k.eq_ignore_ascii_case(name));
-    p.env.push((name.to_string(), join(own.as_deref())));
+    p.env.push((name.to_string(), change(own.as_deref())));
 }
 
 /// Shells whose process goes along on `cd`. Others, PowerShell and Nushell among them, keep theirs where it started.
 const MOVING: &[&str] =
     &["ash", "bash", "csh", "dash", "elvish", "fish", "ksh", "mksh", "sh", "tcsh", "xonsh", "yash", "zsh"];
 
-/// What knows where a shell is.
-#[derive(Clone, Copy, Debug)]
+/// Who is believed about where a shell is.
+#[derive(Clone, Debug)]
 enum Source {
-    /// What was last said in its terminal. Anything shown there can say a folder, a server someone went on to from
-    /// here included.
-    Terminal,
-    /// The system, which is asked about this process: what the terminal shows isn't used.
+    /// The system, asked about this process.
     System(u32),
-    /// Nobody any more: the process the system was asked about has ended.
-    Ended,
+    /// The shell itself, which knows this code.
+    Shell(String),
+    /// Whatever its terminal shows: for a shell Shellglow doesn't know, which may say its folder by itself.
+    Terminal,
+    /// Nobody: it has ended, or wasn't asked.
+    Nobody,
 }
 
 /// What is known of where a shell of this computer is.
@@ -86,34 +118,50 @@ pub(crate) struct Place {
 
 impl Place {
     pub(crate) fn starting_in(folder: String) -> Self {
-        Self { last: folder, source: Source::Terminal }
+        Self { last: folder, source: Source::Nobody }
     }
-    /// The program runs as this process now.
-    pub(crate) fn runs(&mut self, program: &Program, process: Option<u32>) {
-        let known = cfg!(target_os = "linux") && MOVING.contains(&program.name().as_str());
-        self.source = process.filter(|_| known).map_or(Source::Terminal, Source::System);
+    /// The program runs as this process now, with this code if it was asked to say its folder.
+    pub(crate) fn runs(&mut self, program: &Program, process: Option<u32>, code: Option<String>) {
+        let moving = cfg!(target_os = "linux") && MOVING.contains(&program.name().as_str());
+        self.source = match (process.filter(|_| moving), code) {
+            (Some(process), _) => Source::System(process),
+            (None, Some(code)) => Source::Shell(code),
+            (None, None) if Asked::of(program).is_some() => Source::Nobody,
+            (None, None) => Source::Terminal,
+        };
     }
     pub(crate) fn ended(&mut self) {
         if matches!(self.source, Source::System(_)) {
-            self.source = Source::Ended;
+            self.source = Source::Nobody;
         }
     }
-    /// The folder it is in, `told` being what was last said in its terminal. None when it can't be told. This looks
-    /// at the disk, so it may take long.
-    pub(crate) fn find(&self, told: Option<&str>) -> Option<String> {
-        match (self.source, told) {
-            (Source::Terminal, Some(told)) => existing(told),
-            (Source::Terminal, None) | (Source::Ended, _) => Some(self.last.clone()),
-            (Source::System(process), _) => match std::fs::read_link(format!("/proc/{process}/cwd")) {
-                // A name that isn't text becomes one that doesn't exist, which is right: it can't be shown.
-                Ok(folder) => Some(folder.to_string_lossy().into_owned()).filter(|f| Path::new(f).is_dir()),
-                Err(_) => Some(self.last.clone()),
-            },
+    /// Whether a folder said in its terminal, with this code if any, is believed.
+    pub(crate) fn believes(&self, code: Option<&str>) -> bool {
+        match &self.source {
+            Source::Shell(own) => code == Some(own),
+            Source::Terminal => code.is_none(),
+            Source::System(_) | Source::Nobody => false,
         }
+    }
+    /// The folder it is in, `told` being the last one believed. Quick, so it isn't checked.
+    pub(crate) fn now(&self, told: Option<String>) -> Option<String> {
+        match self.source {
+            // A name that isn't text becomes one that doesn't exist, which is right: it can't be shown.
+            Source::System(process) => std::fs::read_link(format!("/proc/{process}/cwd"))
+                .ok()
+                .map(|f| f.to_string_lossy().into_owned()),
+            Source::Shell(_) | Source::Terminal => told,
+            Source::Nobody => None,
+        }
+    }
+    /// The same, if it exists, or where it was last found if nobody says. This looks at the disk, so it may take
+    /// long.
+    pub(crate) fn find(&self, told: Option<String>) -> Option<String> {
+        self.now(told).map_or_else(|| Some(self.last.clone()), |f| existing(&f))
     }
 }
 
-/// A folder said in a terminal of this computer, as Shellglow writes it, if it exists here. What can't be a folder of
+/// A folder of this computer, as Shellglow writes it, if it exists here. What can't be a folder of
 /// this computer isn't even looked at: on Windows a network path would sign in to whichever computer it names, and
 /// a device's name would open the device.
 pub fn existing(told: &str) -> Option<String> {
@@ -139,7 +187,7 @@ mod tests {
     fn the_listed_shells_that_can_are_asked_and_nothing_else_is() {
         for p in shells(&|_| true) {
             let can = if cfg!(windows) { p.label != "WSL" } else { p.label == "PowerShell" };
-            assert_eq!(asked(&p) != p, can, "{}", p.label);
+            assert_eq!(asked(&p, "c").is_some(), can, "{}", p.label);
         }
         assert!(!POWERSHELL.contains('"'));
         for other in [
@@ -150,45 +198,63 @@ mod tests {
             program("bash", &["-l"]),
             program("nu", &[]),
         ] {
-            assert_eq!(asked(&other), other);
+            assert_eq!(asked(&other, "c"), None);
         }
     }
 
     #[cfg(windows)]
     #[test]
     fn a_prompt_of_ones_own_stays() {
-        let env = |p: &Program| p.env.clone();
-        let pair = |k: &str, v: String| (k.to_string(), v);
-        let mut cmd = program(r"C:\Windows\System32\cmd.exe", &[]);
-        cmd.env = vec![pair("Prompt", "$G".into()), pair("A", "b".into())];
-        let told = asked(&cmd);
-        assert_eq!(env(&told), [pair("A", "b".into()), pair("PROMPT", format!("{COMMAND_PROMPT}$G"))]);
+        let pair = |k: &str, v: &str| (k.to_string(), v.to_string());
+        let with = |mut p: Program, env: Vec<(String, String)>, code: &str| {
+            p.env = env;
+            asked(&p, code).unwrap().env
+        };
+        let (before, after) = COMMAND_PROMPT;
+        let cmd = || program(r"C:\Windows\System32\cmd.exe", &[]);
+        let told = |code: &str, own: &str| pair("PROMPT", &format!("{before}{code}{after}{own}"));
+        let first = with(cmd(), vec![pair("Prompt", "$G"), pair("A", "b")], "1");
+        assert_eq!(first, [pair("A", "b"), told("1", "$G")]);
         // Shellglow started from one of its own terminals finds its text there already: once is enough.
-        assert_eq!(asked(&told), told);
+        assert_eq!(with(cmd(), first, "2"), [pair("A", "b"), told("2", "$G")]);
         // A space at its end is part of it.
-        cmd.env = vec![pair("PROMPT", "$P$G ".into())];
-        assert_eq!(env(&asked(&cmd)), [pair("PROMPT", format!("{COMMAND_PROMPT}$P$G "))]);
-        cmd.env = vec![pair("PROMPT", " ".into())];
-        assert_eq!(env(&asked(&cmd)), [pair("PROMPT", format!("{COMMAND_PROMPT}$P$G"))]);
+        assert_eq!(with(cmd(), vec![pair("PROMPT", "$P$G ")], "1"), [told("1", "$P$G ")]);
+        assert_eq!(with(cmd(), vec![pair("PROMPT", " ")], "1"), [told("1", "$P$G")]);
 
-        let mut bash = program("C:/Program Files/Git/bin/bash.exe", GIT_BASH_ARGS);
-        bash.env = vec![pair("PROMPT_COMMAND", "mine;".into())];
-        let told = asked(&bash);
-        assert_eq!(env(&told), [pair("PROMPT_COMMAND", format!("mine;\n{GIT_BASH}"))]);
-        assert_eq!(asked(&told), told);
+        let bash = || program("C:/Program Files/Git/bin/bash.exe", GIT_BASH_ARGS);
+        let told = |code: &str| [pair("PROMPT_COMMAND", &format!("mine;\n{GIT_BASH}")), pair(CODE, code)];
+        let first = with(bash(), vec![pair("PROMPT_COMMAND", "mine;")], "1");
+        assert_eq!(first, told("1"));
+        assert_eq!(with(bash(), first, "2"), told("2"));
+    }
+
+    #[test]
+    fn only_the_shell_itself_is_believed_where_it_can_be_asked() {
+        let mut place = Place::starting_in("start".into());
+        let believes = |p: &Place| [None, Some("c"), Some("d"), Some("")].map(|c| p.believes(c));
+        assert_eq!(believes(&place), [false; 4]);
+        let shell = program("pwsh", POWERSHELL_ARGS);
+        place.runs(&shell, Some(1), Some("c".into()));
+        assert_eq!(believes(&place), [false, true, false, false]);
+        // Not asked, as when the pane doesn't follow.
+        place.runs(&shell, Some(1), None);
+        assert_eq!(believes(&place), [false; 4]);
+        place.runs(&program("nu", &[]), Some(1), None);
+        assert_eq!(believes(&place), [true, false, false, false]);
     }
 
     #[test]
     fn what_is_said_counts_only_if_it_exists_here() {
         let dir = crate::transfer::testing::TempDir::new();
         let here = crate::transfer::local::with_slashes(&dir.path());
-        let place = Place::starting_in("start".into());
+        let mut place = Place::starting_in("start".into());
+        place.runs(&program("nu", &[]), None, None);
         assert_eq!(place.find(None).as_deref(), Some("start"));
-        assert_eq!(place.find(Some(&here)).as_deref(), Some(here.as_str()));
-        assert_eq!(place.find(Some(&format!("{here}/gone"))), None);
+        assert_eq!(place.find(Some(here.clone())).as_deref(), Some(here.as_str()));
+        assert_eq!(place.find(Some(format!("{here}/gone"))), None);
         let up = format!("{here}/../{}", here.rsplit('/').next().unwrap());
         for no in ["", "relative", up.as_str()] {
-            assert_eq!(place.find(Some(no)), None, "{no}");
+            assert_eq!(place.find(Some(no.into())), None, "{no}");
         }
         #[cfg(windows)]
         for no in [
@@ -199,7 +265,7 @@ mod tests {
             "C:/Windows/NUL",
             "C:/COM1",
         ] {
-            assert_eq!(place.find(Some(no)), None, "{no}");
+            assert_eq!(place.find(Some(no.into())), None, "{no}");
         }
     }
 
@@ -209,19 +275,19 @@ mod tests {
     fn the_system_knows_better_than_the_terminal() {
         let here = std::env::current_dir().unwrap().to_string_lossy().into_owned();
         let mut place = Place::starting_in("start".into());
-        place.runs(&program("/usr/bin/bash", &[]), Some(std::process::id()));
-        assert_eq!(place.find(Some("/")).as_deref(), Some(here.as_str()));
+        place.runs(&program("/usr/bin/bash", &[]), Some(std::process::id()), None);
+        assert_eq!(place.find(Some("/".into())).as_deref(), Some(here.as_str()));
         // Also when the system won't say, as for a program that became another person's.
         place.last.clone_from(&here);
-        place.runs(&program("bash", &[]), Some(u32::MAX));
-        assert_eq!(place.find(Some("/")).as_deref(), Some(here.as_str()));
+        place.runs(&program("bash", &[]), Some(u32::MAX), None);
+        assert_eq!(place.find(Some("/".into())).as_deref(), Some(here.as_str()));
         // Nor does what the terminal showed count once it has ended.
         place.ended();
-        assert_eq!(place.find(Some("/")).as_deref(), Some(here.as_str()));
+        assert_eq!(place.find(Some("/".into())).as_deref(), Some(here.as_str()));
         place.last = "start".into();
         for still in ["pwsh", "nu"] {
-            place.runs(&program(still, &[]), Some(std::process::id()));
-            assert_eq!(place.find(Some("/")).as_deref(), Some("/"), "{still}");
+            place.runs(&program(still, &[]), Some(std::process::id()), None);
+            assert_eq!(place.find(Some("/".into())).as_deref(), Some("/"), "{still}");
             assert_eq!(place.find(None).as_deref(), Some("start"), "{still}");
         }
     }
@@ -255,7 +321,7 @@ mod tests {
 
     /// A PowerShell whose profile would have run this first.
     fn powershell(name: &str, profile: &str) -> Program {
-        let mut p = asked(&program(name, POWERSHELL_ARGS));
+        let mut p = asked(&program(name, POWERSHELL_ARGS), "c0de").unwrap();
         let line = p.args.pop().unwrap();
         p.args.push(format!("{profile};{line}"));
         p.args.insert(1, "-NoProfile".into());
@@ -274,13 +340,13 @@ mod tests {
                 );
                 let steps = [
                     ("mine True> ", "cd src\r"),
-                    ("src\u{7}", ""),
+                    ("\\src\u{7}", ""),
                     ("mine True> ", "Get-Item ./no-such-file\r"),
                     ("mine False> ", "cd Env:\r"),
                     ("mine True> ", ""),
                 ];
                 let text = talk(&powershell(name, &profile), &steps).await;
-                assert!(!text.contains("9;9;Env"), "{name} {mode}: {text:?}");
+                assert!(!text.contains(";Env"), "{name} {mode}: {text:?}");
             }
         }
     }
@@ -290,7 +356,7 @@ mod tests {
         for name in ["powershell.exe", "pwsh"].into_iter().filter(|n| program_found(n)) {
             let profile = "function prompt{'mine> '};Set-Item function:prompt -Options ReadOnly -Value $function:prompt";
             let text = talk(&powershell(name, profile), &[("mine> ", "cd src\r"), ("mine> ", "")]).await;
-            assert!(!text.contains("]9;9;") && !text.contains("prompt"), "{name}: {text:?}");
+            assert!(!text.contains("ShellglowFolder") && !text.contains("prompt"), "{name}: {text:?}");
         }
     }
 }

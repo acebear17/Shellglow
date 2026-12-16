@@ -32,6 +32,11 @@ pub enum TermEvent {
     Reply(Vec<u8>),
     /// The folder the shell is in (OSC 7).
     Folder(String),
+    /// The same, with the code that shows who says it ([`crate::session::folder`]).
+    FolderWithCode {
+        code: String,
+        folder: String,
+    },
     /// A command finished, with its exit code when known (OSC 133;D).
     CommandDone(Option<i32>),
     /// A progress or status report (OSC 9;4): state and percent.
@@ -407,6 +412,10 @@ impl Osc {
             out.push(TermEvent::Folder(percent_decode(path)));
         } else if let Some(p) = s.strip_prefix("9;9;") {
             out.push(TermEvent::Folder(p.trim_matches('"').replace('\\', "/")));
+        } else if let Some((code, p)) =
+            s.strip_prefix("1337;ShellglowFolder=").and_then(|r| r.split_once(';'))
+        {
+            out.push(TermEvent::FolderWithCode { code: code.into(), folder: p.replace('\\', "/") });
         } else if let Some(r) = s.strip_prefix("133;D") {
             self.new_mark = Some(b'D');
             out.push(TermEvent::CommandDone(

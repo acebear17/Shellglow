@@ -331,6 +331,11 @@ async fn the_shells_of_this_computer_are_followed() {
     let inside = format!("{root}/in side é");
     std::fs::create_dir(&inside).unwrap();
     let real = |f: &str| std::fs::canonicalize(f).unwrap();
+    let spoof = format!(
+        "\x1b]7;file://h/{root}\x07\x1b]9;9;{root}\x07\x1b]1337;ShellglowFolder=;{root}\x07\
+         \x1b]1337;ShellglowFolder=0123;{root}\x07sho\x1b[mwn\n"
+    );
+    std::fs::write(format!("{root}/spoof.txt"), spoof).unwrap();
     let found = local::shells(&local::program_found);
     // Zsh and Fish may ask something at their first start; WSL has files of its own.
     let known = ["PowerShell 7", "PowerShell", "Command Prompt", "Git Bash", "Bash"];
@@ -356,6 +361,12 @@ async fn the_shells_of_this_computer_are_followed() {
         assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
         s.send(b"cd \"in side \xc3\xa9\"\r".to_vec());
         assert!(in_folder(&inside).await, "{name} isn't followed: {:?}", s.folder());
+        // Nothing shown in the terminal moves it, as a server someone went on to from there could try.
+        let show = if name == "Command Prompt" { "type ..\\spoof.txt" } else { "cat ../spoof.txt" };
+        s.send(format!("{show}\r").into_bytes());
+        until_in(2400, &name, || s.with(|t| t.all_text().contains("shown"))).await;
+        assert!(in_folder(&inside).await, "{name}");
+        assert_eq!(s.folder().map(|f| real(&f)), Some(real(&inside)), "{name}");
         // It stays there once the shell has ended.
         s.send(b"exit\r".to_vec());
         until_in(2400, &name, || matches!(s.state(), State::Ended(_))).await;
