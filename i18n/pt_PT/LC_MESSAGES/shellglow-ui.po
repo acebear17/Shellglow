@@ -10274,6 +10274,10 @@ msgctxt "PlainWords"
 msgid "The key or certificate differs. The saved choice stays. Edit the host to change it."
 msgstr "A chave ou o certificado é diferente. A opção guardada mantém-se. Edite o servidor para a alterar."
 
+msgctxt "PlainWords"
+msgid "the host was changed while it was connecting, so the sign-in wasn't kept"
+msgstr "o servidor foi alterado durante a ligação, por isso o início de sessão não foi guardado"
+
 msgctxt "JobList"
 msgid "Remove from the list"
 msgstr "Remover da lista"

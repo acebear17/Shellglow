@@ -101,6 +101,45 @@ pub fn effective(host: &Host, groups: &(impl Groups + ?Sized)) -> Options {
     o
 }
 
+/// What work on a host started from: the server it reaches, and how it signs in there, with what its groups give
+/// it. What the work finds out later (a sign-in to keep, that the server encrypts) belongs to the host only while
+/// this still holds: a host edited meanwhile to reach another server, or to sign in another way, doesn't get it.
+/// What else was edited meanwhile (its name, its group, how it looks) makes no difference.
+#[derive(Clone, Debug)]
+pub struct Basis {
+    place: (crate::model::Protocol, String, u16, Option<String>, Vec<Id>, Option<crate::model::Proxy>),
+    sign_in: (Option<String>, Option<crate::secret::SecretRef>),
+    saved: bool,
+}
+
+impl Basis {
+    /// `saved`: the host was saved when the work began, so once it is gone it was removed, and isn't made again.
+    pub fn of(host: &Host, groups: &(impl Groups + ?Sized), saved: bool) -> Self {
+        let o = effective(host, groups);
+        let port = o.port.unwrap_or(host.protocol.default_port());
+        let serial = host.serial.as_ref().map(|s| s.port.clone());
+        let jump = o.jump.clone().unwrap_or_default();
+        let user = o.username.clone().filter(|u| !u.is_empty());
+        Self {
+            place: (host.protocol, host.address.trim().to_lowercase(), port, serial, jump, o.proxy.clone()),
+            sign_in: (user, o.password.clone()),
+            saved,
+        }
+    }
+    /// The host was saved when the work began.
+    pub fn saved(&self) -> bool {
+        self.saved
+    }
+    /// It still reaches the same server, the same way.
+    pub fn same_server(&self, now: &Basis) -> bool {
+        self.place == now.place
+    }
+    /// The same server, signing in as the same user with the same password.
+    pub fn same_sign_in(&self, now: &Basis) -> bool {
+        self.same_server(now) && self.sign_in == now.sign_in
+    }
+}
+
 /// What these groups, nearest first, give to a host.
 fn handed_down(groups: &[&Group]) -> Options {
     let mut o = Options::default();

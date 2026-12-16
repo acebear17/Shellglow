@@ -167,6 +167,14 @@ pub const LEFT_BESIDE: &str = "what took the name of a cancelled download couldn
 /// couldn't be removed; where it is follows. Found and said in the person's language like [`LEFT_BESIDE`].
 pub const LEFT_PARTIAL: &str =
     "what was fetched of a download that didn't finish couldn't be removed, and is at ";
+/// Why a sign-in someone asked to keep wasn't kept: while it connected, its host was edited to reach another
+/// server or to sign in another way, and what the person gave it stays. Said in their language (`plain-words.slint`).
+pub const CHANGED_WHILE_CONNECTING: &str =
+    "the host was changed while it was connecting, so the sign-in wasn't kept";
+
+fn changed_while_connecting() -> Error {
+    Error::Invalid(CHANGED_WHILE_CONNECTING.into())
+}
 
 type Tell = Arc<dyn Fn(Event) + Send + Sync>;
 
@@ -855,22 +863,40 @@ impl Core {
     }
 
     /// Keep the name and password of a session with its host; a host that isn't kept yet is added. The
-    /// password goes to the vault, never to our own files.
-    pub async fn keep_sign_in(&self, session: &str, user: String, password: Secret) -> Result<()> {
+    /// password goes to the vault, never to our own files. `from` is what the connection started from
+    /// ([`Core::basis`]): a host edited since to reach another server, or to sign in another way, keeps what the
+    /// person gave it, and one removed since isn't made again.
+    pub async fn keep_sign_in(
+        &self,
+        session: &str,
+        from: &hosts::Basis,
+        user: String,
+        password: Secret,
+    ) -> Result<()> {
         let live = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
         let mut id = live.host.clone().ok_or_else(|| Error::NotFound("that host".into()))?;
-        if self.store.get::<Host>(&id)?.is_none() {
-            // Not the terminal's title: the server sets that.
-            let h = self.host(&id).ok_or_else(|| Error::NotFound("that host".into()))?;
-            let label = if h.label.is_empty() { h.address } else { h.label };
-            id = self.keep_session(session, &label)?;
+        // The name and password are for what it was then; a host that was only now added has nothing else.
+        let mut sign_in = true;
+        match self.store.get::<Host>(&id)? {
+            Some(now) if !from.same_sign_in(&self.basis(&now)) => return Err(changed_while_connecting()),
+            Some(_) => {}
+            None if from.saved() => return Err(Error::NotFound("that host".into())),
+            None => {
+                // Not the terminal's title: the server sets that.
+                let h = self.host(&id).ok_or_else(|| Error::NotFound("that host".into()))?;
+                let label = if h.label.is_empty() { h.address } else { h.label };
+                id = self.keep_session(session, &label)?;
+                sign_in = false;
+            }
         }
         let r = self.keep_secret("password", password).await?;
-        let mut h = self.store.get::<Host>(&id)?.ok_or_else(|| Error::NotFound("that host".into()))?;
-        h.options.username = Some(user);
-        h.options.password = Some(r);
-        self.store.put(&h)?;
-        self.tell(Event::Saved);
+        let kept = self.keep_found(&id, from, sign_in, |h| {
+            h.options.username = Some(user);
+            h.options.password = Some(r);
+        })?;
+        if !kept {
+            return Err(changed_while_connecting());
+        }
         Ok(())
     }
     /// Forget every password typed in this run.
@@ -1295,10 +1321,8 @@ impl Core {
             return Err(Error::Unsupported(format!("{} doesn't open in a terminal", h.protocol.id())));
         }
         h.last_used = self.now();
-        if self.store.get::<Host>(id)?.is_some() {
-            self.store.put(&h)?;
-            self.tell(Event::Saved);
-        }
+        // Only when it was used, on the host as it is saved: not this copy of it.
+        self.note_used(id, h.last_used)?;
         let title = if h.label.is_empty() { h.address.clone() } else { h.label.clone() };
         let l = self.new_live(&title, Some(&h), h.protocol, size);
         self.run(l.clone(), Source::Host(h.id))?;
@@ -1499,11 +1523,13 @@ impl Core {
                     *lock(&live.typed) = Some((user.clone(), password.clone()));
                     if save && let Ok(core) = self.arc() {
                         let (id, title) = (live.id.clone(), live.title());
+                        // What it connected with: the host may be edited before this is kept.
+                        let from = self.basis(&h);
                         *lock(&live.ssh) = Some(c.clone());
                         self.runtime.spawn(async move {
-                            match core.keep_sign_in(&id, user, password).await {
+                            match core.keep_sign_in(&id, &from, user, password).await {
                                 Ok(()) => core.tell(Event::Toast(Toast::Done(title))),
-                                Err(e) => core.tell(Event::Toast(Toast::Error(e.to_string()))),
+                                Err(e) => core.tell(Event::Toast(Toast::Error(crate::words::plain(&e)))),
                             }
                         });
                     }
