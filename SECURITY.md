@@ -10,9 +10,29 @@ Please don't open a public issue for a security problem. Report it privately ins
 
 1. Open the repository's [**Security** tab](https://github.com/acebear17/Shellglow/security).
 2. Choose **Report a vulnerability**.
-3. Say what is affected, how to reproduce it, and what someone could do with it. The Shellglow version and your operating system help.
+3. Say what is affected, how to reproduce it, and what someone could do with it. The Shellglow version and your operating system help. A proof of concept, or the cause if you found it, helps more.
 
-You'll get an answer in the same report. Once a fix is released, the advisory is published with it, and you're credited unless you'd rather not be.
+## What happens next
+
+- **A first answer within 7 days**, in the same report: whether it reproduces, and what happens next.
+- **The fix.** Serious problems are fixed before other work, in a release of their own when needed. You're kept up to date in the report and asked to try the fix before it ships.
+- **The advisory** is published with the release that fixes it, with a CVE when the problem warrants one. You're credited unless you'd rather not be.
+
+How the project handles a report is in [docs/security/handling-reports.md](docs/security/handling-reports.md).
+
+## What we ask
+
+- Keep the problem private until the fix is released, or for 90 days after your report, whichever comes first. If a fix needs longer, we'll say why and agree a new date with you.
+- Test only on computers, servers and accounts that are yours or that you're allowed to test.
+- Don't read, change or delete other people's data, and stop once you've shown the problem.
+
+## Good-faith research
+
+We won't take legal action, or ask anyone else to, over research that follows the points above and is reported here first. If you aren't sure whether something is allowed, ask in a report before you try it.
+
+## Rewards
+
+Shellglow has no bug bounty and pays no rewards. You're credited in the advisory and the release notes.
 
 ## What counts
 
