@@ -122,8 +122,6 @@ impl Packer {
     }
 
     /// Add one line: the rows it wraps over, all but the last of them full. `open`: it goes on after them.
-    // On its own: merged into its caller, the loop over the cells takes about 7 % more instructions.
-    #[inline(never)]
     pub fn line<'a>(&mut self, rows: impl Iterator<Item = &'a Row<Cell>>, open: bool) {
         let mut rows = rows.peekable();
 
