@@ -47,9 +47,8 @@ nobody to ask on Windows, and the shells there say nothing by default:
 4. **Apart from the code, what is added is fixed text.** Nothing from a host, a setting or a path is put in it.
 5. **A shell started with arguments or a command of the person's own is left alone.** So are scripts and the programs
    Shellglow runs for other features.
-6. **It goes with "Follow terminal folder".** With `sftp.follow_terminal` off when the tab opens, nothing is added, and the
-   pane stays in the folder the shell started in. No
-   new setting or policy key.
+6. **It goes with "Follow terminal folder".** With `sftp.follow_terminal` off when the tab opens,
+   nothing is added, and the pane stays in the folder the shell started in. No new setting or policy key.
 7. **WSL waits.** Its files would need `\\wsl.localhost\…`, which decision 3 refuses as a network path, so it needs a
    design of its own.
 
@@ -60,21 +59,20 @@ nobody to ask on Windows, and the shells there say nothing by default:
 - If a profile or startup file sets `PROMPT_COMMAND` afresh, or replaces the PowerShell prompt later, the pane stays
   where it is. Nothing else breaks.
 - Command-line records of the computer show the added PowerShell line. Where PowerShell is restricted and refuses it,
-  the shell must still open as before; the tests have to cover constrained language mode.
+  the shell still opens as before.
 - The code keeps out what only writes to the terminal. A program running on this computer as the person can read it, and
   could do far more than move a pane. `ssh` doesn't send the variable on unless it is set to send all of them.
 - A shell started inside one of these isn't followed by what it says on its own; the pane waits for the first shell.
-
 - Programs started from Command Prompt inherit its `PROMPT`, so a batch file with echo on writes the sequence into its
   output too.
 
 ## Checked
 
-On Windows 11: Windows PowerShell 5.1, Command Prompt and Git Bash are followed after `cd`, into a folder with spaces and an
-accent in its name. PowerShell keeps a customised prompt, which still sees how the last command ended, in constrained
-language mode too, and says nothing for a place that isn't a folder (`Env:`). On Ubuntu: Bash is followed. In each, text shown in the
-terminal that names another folder doesn't move it. PowerShell 7
-is covered by the tests on GitHub's Windows computers. Zsh and Fish haven't been tried.
+On Windows 11: Windows PowerShell 5.1, Command Prompt and Git Bash are followed after `cd`, into a folder with spaces
+and an accent in its name. PowerShell keeps a customised prompt, which still sees how the last command ended, in
+constrained language mode too, and says nothing for a place that isn't a folder (`Env:`). On Ubuntu: Bash is followed.
+In each, text shown in the terminal that names another folder doesn't move the pane. PowerShell 7 is covered by the
+tests on GitHub's Windows computers. Zsh and Fish haven't been tried.
 
 ## Alternatives
 
