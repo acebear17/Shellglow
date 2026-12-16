@@ -12,6 +12,8 @@ mod across;
 pub(crate) use across::{open as open_lock, prepared as prepared_for_locks};
 mod edit;
 #[cfg(test)]
+mod edit_tests;
+#[cfg(test)]
 mod engine_tests;
 pub mod limit;
 pub mod persist;
@@ -22,7 +24,10 @@ pub mod slots;
 mod tests;
 mod work;
 
-pub use edit::{EditEvent, EditSession, UnsentEdits, clear_left_edits};
+pub use edit::{
+    EditConflict, EditConflictKind, EditEvent, EditInfo, EditManager, EditManagerEvent, EditResolution,
+    EditSession, EditState, UnsentEdits, clear_left_edits,
+};
 pub use limit::{Bandwidth, Direction};
 pub use persist::{EndpointRef, EndpointResolver, HistoryEntry, QueueStore};
 pub use schedule::{Missed, QuietPeriod, Start};
