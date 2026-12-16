@@ -63,4 +63,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0062](0062-digest-md5-sign-in-for-webdav.md) | Digest MD5 sign-in for WebDAV, with `md-5` | Accepted |
 | [0063](0063-recommended-policy-is-a-starting-value.md) | Recommended policy is a starting value | Accepted |
 | [0064](0064-the-account-opens-the-vault-at-the-start-only.md) | The account opens the vault at the start only | Accepted |
-| [0065](0065-local-shells-say-which-folder-they-are-in.md) | Local shells say which folder they are in | Proposed |
+| [0065](0065-local-shells-say-which-folder-they-are-in.md) | Local shells say which folder they are in | Accepted |

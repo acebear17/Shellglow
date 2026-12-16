@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0065 — Local shells say which folder they are in
 
-- **Status:** Proposed
+- **Status:** Accepted
 - **Date:** 2026-12-16
 - **Relates to:** [ADR 0032](0032-in-terminal-ai-assist.md) (which keeps shell-integration scripts out of remote
   shells; that stays)
