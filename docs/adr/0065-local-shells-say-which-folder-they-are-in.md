@@ -24,9 +24,11 @@ nobody to ask on Windows, and the shells there say nothing by default:
 
    | Shell | How |
    |---|---|
-   | PowerShell 5 and 7 | `-NoExit -Command` with a fixed line that wraps the `prompt` function after the profile has run, and calls the person's own prompt |
+   | PowerShell 5 and 7 | `-NoExit -Command` with a fixed line that wraps the `prompt` function after the profile has run: the person's own prompt first, then OSC 9;9 |
    | Command Prompt | the `PROMPT` variable: OSC 9;9 with `$P`, then the person's own `PROMPT`, or `$P$G` |
-   | Git Bash | the `PROMPT_COMMAND` variable: OSC 9;9 with the folder as Windows writes it, then the person's own |
+   | Git Bash | the `PROMPT_COMMAND` variable: the person's own, then OSC 9;9 with the folder as Windows writes it |
+
+   In PowerShell and Git Bash the person's own part runs first, so it still sees how the last command ended.
 
 2. **On Linux nothing is added.** Shellglow reads `/proc/<pid>/cwd` of the shell it started, which is the person's own
    process. Bash, Zsh and Fish change it on `cd`. PowerShell on Linux gets the line of decision 1.
@@ -52,11 +54,12 @@ nobody to ask on Windows, and the shells there say nothing by default:
 - A server reached with `ssh` from a local shell may name a folder that also exists here, and the pane would go there.
   The terminal drops the computer's name that OSC 7 carries; keeping it would let Shellglow tell them apart.
 
-## Checked so far
+## Checked
 
-On Windows 11, outside Shellglow: the Windows PowerShell 5.1 wrapper, the Command Prompt variable and the Git Bash
-variable each sent the new folder after `cd`. PowerShell sent nothing for a place that isn't a folder (`HKCU:\`).
-PowerShell 7, a customised prompt, constrained language mode and Linux haven't been tried.
+On Windows 11: Windows PowerShell 5.1, Command Prompt and Git Bash are followed after `cd`, into a folder with spaces and an
+accent in its name. PowerShell keeps a customised prompt, which still sees how the last command ended, in constrained
+language mode too, and says nothing for a place that isn't a folder (`Env:`). On Ubuntu: Bash is followed. The tests
+cover PowerShell 7 where it is installed; it wasn't on either computer. Zsh and Fish haven't been tried.
 
 ## Alternatives
 
