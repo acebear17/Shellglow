@@ -5415,6 +5415,20 @@ fn offline_hosts_are_greyed_said_and_can_be_hidden() {
     assert_eq!(row.reach, 2);
     assert!(row.reach_note.starts_with("Offline: no answer on port 22."), "{}", row.reach_note);
     assert_eq!(host_row(&w.ui, &up).unwrap().reach, 1);
+    // History says the same of each host as its card does.
+    for (id, title) in [(&down, "far"), (&up, "near")] {
+        let visit = shellglow_core::workspace::Visit {
+            id: format!("host:{id}"),
+            title: title.into(),
+            host: w.ui.core.host(id),
+            ..Default::default()
+        };
+        w.ui.core.store.put(&visit).unwrap();
+    }
+    w.ui.refresh_hosts();
+    let past = |title: &str| w.ui.api().get_history().iter().find(|h| h.title == title).unwrap();
+    assert_eq!((past("far").reach, past("near").reach), (2, 1));
+    assert_eq!(past("far").reach_note, host_row(&w.ui, &down).unwrap().reach_note);
     // A screen reader says it.
     let card = labelled(&w.ui, "far")
         .into_iter()
