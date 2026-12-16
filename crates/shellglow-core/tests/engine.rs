@@ -337,6 +337,7 @@ async fn the_shells_of_this_computer_are_followed() {
     let root = w.root.to_string_lossy().replace('\\', "/");
     let inside = format!("{root}/in side é");
     std::fs::create_dir(&inside).unwrap();
+    let real = |f: &str| std::fs::canonicalize(f).unwrap();
     let found = local::shells(&local::program_found);
     // Zsh and Fish may ask something at their first start; WSL has files of its own.
     let known = ["PowerShell 7", "PowerShell", "Command Prompt", "Git Bash", "Bash"];
@@ -346,7 +347,9 @@ async fn the_shells_of_this_computer_are_followed() {
         let s = w.core.open_program(p.clone(), (120, 30)).unwrap();
         let in_folder = async |wanted: &str| {
             for _ in 0..600 {
-                if w.core.session_folder(&s.id).await.is_some_and(|f| f.eq_ignore_ascii_case(wanted)) {
+                // The folder itself: a shell may say the long name of one Windows gave a short one.
+                let found = w.core.session_folder(&s.id).await;
+                if found.is_some_and(|f| real(&f) == real(wanted)) {
                     return true;
                 }
                 tokio::time::sleep(Duration::from_millis(100)).await;
