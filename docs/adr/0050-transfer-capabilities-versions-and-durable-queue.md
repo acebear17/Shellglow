@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0050 — Transfer capabilities, file versions and a durable queue
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-16)
 - **Date:** 2026-12-12
 - **Relates to:** ADR 0004 (#1 budgets), ADR 0020 (secrets), ADR 0051 (policy, limits, scheduling of slots),
   ADR 0052 (verification), ADR 0053 (scheduled transfers), AGENTS.md "Secrets", "Threading"
@@ -60,8 +60,10 @@ and S3. They differ widely, and more will come.
   in the partial file is the beginning of the source. All of it is compared, not its last piece, while the job
   holds the claim on the destination. A complete file found under its final name after a crash counts as copied
   only if the whole of it equals the source. This costs reading the part that is already there once, at both
-  ends. If a file cannot be resumed safely, the job asks a `ResumeQuestion` (restart, rename, skip or cancel)
-  instead of silently starting over. An answer names the question it was shown with; an answer to an earlier
+  ends. If a file cannot be resumed safely and starting over would throw away 16 MiB or more already copied, the
+  job asks a `ResumeQuestion` (restart, rename, skip or cancel) first; below that it starts over, as copying so
+  little again costs less than the question. A job can set another size (`ask_before_restart`; 0 always asks).
+  An answer names the question it was shown with; an answer to an earlier
   question changes nothing.
 - **Only its own leftovers are removed.** Cancelling and tidying up, also after a restart, take the claim on the
   destination and remove a partial file only when it is shown to be the job's: it is still the version the job let

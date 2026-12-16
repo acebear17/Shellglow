@@ -1,0 +1,143 @@
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+# Threat model
+
+What Shellglow protects, from whom, how, and what it leaves open. It is a summary: each section points to the decision (ADR) that has the detail. To report a way around any of this, see [SECURITY.md](../SECURITY.md).
+
+Shellglow has had no independent security audit. The project's own review of 0.1.0 is in [audit-0.1.0.md](audit-0.1.0.md).
+
+## What is protected
+
+| Asset | Where it lives |
+|---|---|
+| Passwords, private keys, passphrases, password-manager sign-ins | The vault file, encrypted and tied to the signed-in OS user (ADR 0020). Hosts hold references to secrets, never the secrets themselves |
+| The servers a person reaches | Host keys and remote-desktop certificates in Shellglow's known hosts |
+| This computer | What servers, AI programs, scripts and downloaded updates are allowed to do on it |
+| Shellglow itself | The releases and updates the project publishes |
+| What a person sees and types in a session | The terminal, remote desktops, the clipboard |
+
+## Who it defends against
+
+| Attacker | In scope |
+|---|---|
+| Someone on the network between Shellglow and a server | Yes |
+| A server that is hostile or has been taken over | Yes: what it sends is data, never instructions |
+| An AI program the person connected | Yes: it gets only what its rules allow |
+| Another account on the same computer | Yes |
+| Someone who copies the vault file, or a backup of it | Yes |
+| Someone who gets into the GitHub project, or the path to a download | Yes, for updates installed from inside the app |
+| Someone holding the unlocked computer while Shellglow is open | Partly: the vault locks after a time without use, and with a PIN or master password |
+
+## Out of scope
+
+- **Malware running as the same user.** It can read Shellglow's memory, change its settings and programs, or log keys. No desktop app can stop that; Shellglow doesn't claim to.
+- **An administrator or root on this computer.** They can do anything the user can, and more.
+- **A server's own security.** Shellglow checks it is talking to the right server, not that the server is safe to use.
+- **The password managers' own programs** (`op`, `pass-cli`, `bw`). Shellglow runs the copy the person installed (ADR 0006).
+- **AI providers' handling of data** that the person chose to send them (see [AI Assist](#ai-assist)).
+
+## Threats and defences
+
+### The vault
+
+| Threat | Defence |
+|---|---|
+| Vault file copied to another machine or account | Its password slot also needs a secret kept by the OS for this user: DPAPI on Windows; `systemd-creds --user` or the Secret Service on Linux. The password alone doesn't open it (ADR 0020 D4) |
+| Guessing the master password offline | Argon2id with RFC 9106 parameters, 2 GiB by default; 256-bit keys throughout (ADR 0020 D3) |
+| Tampered vault file, or a partitioning-oracle attack | XChaCha20-Poly1305, with an HMAC-SHA-512 key commitment checked before anything is decrypted (ADR 0020 D3) |
+| Tricking Shellglow into opening another user's vault | The path comes from the effective user, never `$HOME`. Owner, permissions and an owner tag are checked before any prompt; another account's vault is refused without asking for its password (ADR 0020 D1, D5) |
+| Guessing a short PIN | The PIN is a key slot in the vault, wrong tries are counted, and the master password comes first (ADR 0027) |
+| Secrets leaking through files | Secrets stay in zeroised memory while in use. They are never written to the database, logs, crash reports, exports, command lines or AI responses (AGENTS.md "Secrets") |
+
+What is left open:
+
+- **The recovery code bypasses the user binding** on purpose, for a lost profile or a new PC. Policy `vault.allow_recovery_code` can forbid it (ADR 0020 D5b).
+- **Unlocking with the OS account** is off by default. Once turned on, whoever can use the account can open the vault at start (ADR 0064). Policy `vault.allow_os_unlock` can forbid it.
+- **On Linux without `systemd-creds --user` or a Secret Service**, a vault isn't created unless policy turns `vault.require_user_binding` off. If it does, the vault shows a warning that it isn't tied to the account.
+- **Locking the computer doesn't lock the vault yet**; it locks after the idle time. ADR 0058 (proposed) would change that.
+
+### Connections to servers
+
+| Threat | Defence |
+|---|---|
+| Someone posing as an SSH server | Host keys are checked against known hosts. A new or changed key is asked about, and a change shows the old fingerprint next to the new one |
+| Someone posing as an RDP server | TLS always; Standard RDP Security (RC4) is never offered. An untrusted certificate is checked by its fingerprint after the TLS handshake and before CredSSP, so no credential has been sent. Automatic reconnection never sends a password to a server whose certificate changed (ADR 0040) |
+| An unencrypted VNC session mistaken for a safe one | Each VNC pane always shows Encrypted, Tunnelled or Not encrypted, and an unencrypted one never shows a lock. Policy `desktop.require_encryption` refuses it (ADR 0040 §10–11) |
+| A server reading the local clipboard | A terminal may put text on the clipboard (OSC 52), never read it. Remote desktops share the clipboard only when turned on, text only, and never while Shellglow is locked (ADR 0040 §12–13) |
+| A server reaching local files or devices through a remote desktop | No drive, printer, smart card, microphone or sound is shared (ADR 0040 §14) |
+| An X11 program snooping on the local display | Untrusted forwarding can be chosen per host or required by policy. Its cookie is made fresh and short-lived, and Shellglow never falls back to the trusted one (ADR 0041) |
+| A server getting a file run on this computer | Files open with their system program. Scripts open in a plain editor, and programs aren't opened at all (ADR 0012) |
+| Weak or future-broken key exchange | Hybrid ML-KEM key exchange is offered for SSH |
+
+What is left open:
+
+- **IronRDP holds the password in a plain `String`** for the length of the sign-in; Shellglow zeroises its own copy (ADR 0040 §9).
+- **A tunnelled VNC session is unencrypted from the jump host on**, and the pane says so.
+- **Session logs**, when turned on, write terminal output to disk unencrypted. Text typed with echo off isn't in them. Policy `terminal.log_output` can force them off.
+
+### AI access
+
+AI programs reach Shellglow only when the person turns AI access on. It is off by default (ADR 0003, 0010, 0016).
+
+| Threat | Defence |
+|---|---|
+| Another program or account using the AI endpoint | A named pipe (Windows) or socket (Linux) only this account can open (ADR 0018). The client must also prove it knows a per-run token, which is never sent (ADR 0010) |
+| An AI program doing more than allowed | Every call passes through `Permissions`: scope, tool, mode, command and path rules, expiry and a kill switch. Policy can only tighten them (AGENTS.md "MCP and AI access", ADR 0037) |
+| Hiding a denied command inside another one | Deny rules cover the command and each piece of it (ADR 0011) |
+| Instructions planted in server output | Server text reaches AI programs as data, and things that look like secrets are replaced with `[redacted]` |
+| Use while nobody is at the screen | While Shellglow is locked, every call is refused (ADR 0010) |
+| Covering tracks | Every call is written to an audit file in which each line carries the fingerprint of the one before (ADR 0013) |
+
+What is left open:
+
+- **Lines removed from the end of the audit file while Shellglow is closed** aren't noticed. Whoever can change that file can change any note about it too (ADR 0013).
+- **What a person approves is theirs to judge.** The questions say what will be done; they can't say whether it is wise.
+
+### AI Assist
+
+Assist only suggests: it never sends keys, runs commands or touches files. A suggestion reaches the terminal only when the person accepts it, and accepting never presses Enter. The AI programs it uses run with their tools off (ADR 0032 §1).
+
+What it sends **does leave the computer**, to the provider the person chose (Claude Code, Codex, Gemini, Ollama Cloud), unless that is a local Ollama model. Before sending, Shellglow strips escape codes, replaces anything that looks like a key, token or password, and replaces host names (ADR 0032 §3). A pattern the redactor doesn't know can still get through. The AI kill switch stops Assist too.
+
+### Built-in servers
+
+Shellglow can act as an HTTP, FTP, TFTP, SSH, Telnet, DNS, DHCP, NTP or syslog server (ADR 0009).
+
+| Threat | Defence |
+|---|---|
+| A server left reachable by mistake | The servers page is off by default (`servers.enabled`), and nothing runs until started there. Only programs on this computer can connect until **Let other computers connect** is turned on (`servers.allow_non_loopback`, off by default) |
+| Firewall holes left behind | A rule opens one port, only while a server needs it, and closes when it stops, when other computers are no longer let in, and when Shellglow quits. Rules left behind by a crash are recorded and closed later (ADR 0024) |
+
+Telnet, FTP and TFTP aren't encrypted. They're there for devices that only speak them.
+
+### Updates and releases
+
+| Threat | Defence |
+|---|---|
+| A changed download | The file must match its SHA-256 in the release's `SHA256SUMS`, its size, and GitHub's own digest when GitHub gives one. Otherwise it is deleted (ADR 0019 §5) |
+| A release replaced by someone who got into the GitHub project | `SHA256SUMS` is signed with Ed25519. The key is a secret only the signing job reads, in an environment that needs a maintainer's approval for each run (ADR 0019 §5) |
+| An old signed file offered as a newer one | The signed list covers file names, and each name carries its version (ADR 0019 §4) |
+| A build without the release key installing an update | It never installs from the app; it only offers the download (ADR 0019 §4) |
+
+What is left open:
+
+- **The Windows installer isn't code-signed**, so Windows warns when it is opened. A first download from the website relies on checking `SHA256SUMS.sig` by hand (README). Code signing is on the [roadmap](../ROADMAP.md).
+- **Between the check and the install**, the file sits in the user's profile, where malware running as that user could swap it. That malware could already change Shellglow itself (ADR 0019 §6).
+
+### Scripts
+
+Lua scripts don't run in the app yet (ADR 0049). When they do, imported scripts, and any script Shellglow didn't put in its library itself, run only in a worker the OS contains: no files, network or child processes (an AppContainer on Windows; Landlock and seccomp on Linux). Where that containment isn't available, the script doesn't run (ADR 0056).
+
+### Other accounts on the same computer
+
+- One Shellglow runs per account. A second start hands its request over and ends. An ordinary program can't send a command to one running as administrator (ADR 0057).
+- The vault, the AI endpoint, cookies and lock files sit in folders only the account can read (ADR 0018, 0020, 0041, 0057).
+
+### Organisations
+
+Managed policy outranks the person's settings, and invalid policy values are ignored and logged (ADR 0004, 0063). Policy can turn off AI access, saved passwords for remote desktops, unencrypted VNC, recovery codes, OS unlock, session logs and the built-in servers. It can also restrict which AI programs may connect. The full list is in [policy-reference.md](policy-reference.md).
+
+## What the code relies on
+
+- `unsafe` code is allowed only in `shellglow-osbind`, with a reason on each block. `shellglow-core` forbids it (ADR 0020, ADR 0021 R9).
+- `cargo deny` checks every dependency's licence and known advisories, for Windows and Linux on x64 and ARM64.
+- Startup never waits on the network, and nothing is sent anywhere without being asked: there is no telemetry, and crash reports stay on the computer (ADR 0004 #6, [PRIVACY.md](../PRIVACY.md)).
