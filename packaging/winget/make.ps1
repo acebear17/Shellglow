@@ -60,7 +60,7 @@ PackageName: Shellglow
 PackageUrl: https://github.com/acebear17/Shellglow
 License: GPL-3.0-only
 LicenseUrl: https://github.com/acebear17/Shellglow/blob/main/LICENSE
-ShortDescription: A fast SSH and terminal workspace.
+ShortDescription: A modern, open-source remote connection manager built for professionals who value performance, privacy and control.
 Tags:
 - ssh
 - terminal

@@ -5,7 +5,7 @@
 <h1 align="center">Shellglow</h1>
 
 <p align="center">
-  <strong>An open-source SSH and terminal workspace for Windows and Linux, built in Rust.</strong><br />
+  <strong>A modern, open-source remote connection manager built for professionals who value performance, privacy and control.</strong><br />
   Keep your hosts in groups, open terminals and remote desktops (RDP, VNC) in tabs and split
   panes, move files, forward ports and run snippets from one fast window. Companies can manage it with policy, and AI programs
   can work through it only as far as you allow.

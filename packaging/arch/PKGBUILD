@@ -2,7 +2,7 @@
 pkgname=shellglow
 pkgver=0.3.0
 pkgrel=1
-pkgdesc="SSH and terminal workspace"
+pkgdesc="Modern, open-source remote connection manager"
 arch=('x86_64' 'aarch64')
 url="https://github.com/acebear17/Shellglow"
 license=('GPL-3.0-only')

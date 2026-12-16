@@ -7523,8 +7523,8 @@ msgstr ""
 #: ui\pages.slint:1020
 msgctxt "About"
 msgid ""
-"An SSH and terminal workspace: your hosts, terminals, files, forwarding and "
-"small servers in one place."
+"A modern, open-source remote connection manager built for professionals who "
+"value performance, privacy and control."
 msgstr ""
 
 #: ui\pages.slint:1029

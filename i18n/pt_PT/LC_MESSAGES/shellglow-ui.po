@@ -3293,8 +3293,8 @@ msgid "Private keys, password stores and system secrets are always refused."
 msgstr "Chaves privadas, gestores de palavras-passe e segredos do sistema são sempre recusados."
 
 msgctxt "About"
-msgid "An SSH and terminal workspace: your hosts, terminals, files, forwarding and small servers in one place."
-msgstr "Um espaço de trabalho de SSH e terminais: os seus servidores, terminais, ficheiros, reencaminhamentos e pequenos servidores num só lugar."
+msgid "A modern, open-source remote connection manager built for professionals who value performance, privacy and control."
+msgstr "Um gestor de ligações remotas moderno e de código aberto, feito para profissionais que valorizam o desempenho, a privacidade e o controlo."
 
 msgctxt "About"
 msgid "Free software under the GNU General Public License, version 3."
