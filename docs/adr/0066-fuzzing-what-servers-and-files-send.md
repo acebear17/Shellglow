@@ -15,7 +15,8 @@ without bound, whatever it is given.
 
 The tests cover the inputs people thought of: recorded sessions, terminal fixtures, and property tests in the editor.
 Nothing yet tries the inputs nobody thought of. OpenSSF's guides and its Scorecard count fuzzing as a basic practice
-for a program that reads what servers and files send.
+for a program that reads what servers and files send, and the [threat model](../threat-model.md) names both as
+attackers.
 
 ## Decisions
 
