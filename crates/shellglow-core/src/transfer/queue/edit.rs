@@ -2069,7 +2069,6 @@ async fn find_free_remote_copy(fs: &dyn FileSystem, remote: &str) -> Result<Stri
 
 #[cfg(unix)]
 async fn private_folder(path: &Path) -> Result<()> {
-    use std::os::unix::fs::DirBuilderExt;
     Ok(tokio::fs::DirBuilder::new().mode(0o700).create(path).await?)
 }
 #[cfg(not(unix))]
