@@ -83,6 +83,20 @@ fn windows_powershell() -> String {
 }
 
 impl Program {
+    /// The folder of this computer it starts in, as Shellglow writes paths. None for WSL, whose files are its
+    /// own.
+    pub fn starts_in(&self) -> Option<String> {
+        let path = self.path.replace('\\', "/");
+        let name = path.rsplit('/').next().unwrap_or_default();
+        if cfg!(windows) && (name.eq_ignore_ascii_case("wsl.exe") || name.eq_ignore_ascii_case("wsl")) {
+            return None;
+        }
+        let folder = match &self.folder {
+            Some(f) => f.clone(),
+            None => dirs::home_dir()?.to_string_lossy().into_owned(),
+        };
+        Some(crate::transfer::local::with_slashes(&folder))
+    }
     /// Whether a saved local shell's address names this program: by its label, its path, or (on Windows, where
     /// Windows' own programs are named in full) the file name of its path in any capitals.
     pub fn answers_to(&self, address: &str) -> bool {

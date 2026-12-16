@@ -2517,6 +2517,10 @@ msgid "Follow terminal folder"
 msgstr "Seguir a pasta do terminal"
 
 msgctxt "TerminalPage"
+msgid "Drop to type its name"
+msgstr "Largue para escrever o nome"
+
+msgctxt "TerminalPage"
 msgid "Drop to copy here"
 msgstr "Largue para copiar para aqui"
 

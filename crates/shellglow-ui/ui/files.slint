@@ -163,7 +163,7 @@ export component Side inherits Rectangle {
                 if !root.picker : IconButton { icon: Icons.folder; tip: @tr("New folder"); clicked => { Api.menu-pick("folder-" + root.which); } }
                 if !root.picker : IconButton { icon: Icons.edit; tip: @tr("Edit"); enabled: root.data.chosen == 1; clicked => { Api.file-edit(root.which); } }
                 if !root.picker : IconButton { icon: Icons.trash; tip: @tr("Delete"); enabled: root.data.chosen > 0; clicked => { Api.file-remove(root.which); } }
-                if !root.picker : Button { height: Theme.h2; primary: root.data.chosen > 0; enabled: root.data.chosen > 0; text: root.dock ? @tr("Download") : root.which == 0 ? @tr("Copy →") : @tr("← Copy"); clicked => { Api.file-copy(root.which); } }
+                if !root.picker && !(root.dock && Api.dock-here) : Button { height: Theme.h2; primary: root.data.chosen > 0; enabled: root.data.chosen > 0; text: root.dock ? @tr("Download") : root.which == 0 ? @tr("Copy →") : @tr("← Copy"); clicked => { Api.file-copy(root.which); } }
                 if root.picker : Button { height: Theme.h2; text: @tr("Cancel"); clicked => { Api.picker-open = false; } }
                 if root.picker : Button { height: Theme.h2; primary: true; enabled: Api.compare-folders || root.data.chosen > 0; text: @tr("Choose"); clicked => { Api.compare-choose(); } }
             }

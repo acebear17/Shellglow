@@ -170,3 +170,80 @@ fn a_terminal_in_its_own_window_fills_the_pane_there() {
     assert!(!w.ui.api().get_dock_ready());
     assert_eq!(w.ui.api().get_tabs().row_count(), 0);
 }
+
+/// A shell of this computer that ends at once: the pane beside it doesn't depend on it running.
+fn local_shell(w: &World, folder: &std::path::Path, path: &str) -> String {
+    let _in = w._rt.enter();
+    let p = shellglow_core::session::local::Program {
+        label: "here".into(),
+        path: path.into(),
+        folder: Some(folder.to_string_lossy().into_owned()),
+        ..Default::default()
+    };
+    let s = w.ui.core.open_program(p, (80, 24)).unwrap();
+    w.ui.show_session(&s);
+    s.id.clone()
+}
+
+#[test]
+fn a_shell_of_this_computer_has_this_computers_files_beside_it() {
+    let w = world();
+    let a = w.ui.api();
+    a.set_page("terminal".into());
+    open_dock(&w);
+    let id = local_shell(&w, &std::env::temp_dir(), "no-such-shell-here");
+    w.ui.refresh_dock();
+    assert!(a.get_dock_here());
+    assert!(a.get_dock_ready());
+    let which = side_of(&w, &id).expect("a pane for this terminal");
+    assert!(opening(&w, which));
+    // The shell ended: its files are this computer's, and stay.
+    becomes(&w, &id, State::Ended("the program ended".into()));
+    assert!(a.get_dock_ready());
+    assert!(opening(&w, which));
+    // Nothing to download from this computer to itself.
+    w.ui.file_menu(which);
+    assert!(a.get_menu().iter().all(|r| r.id != "download"));
+    assert!(a.get_menu().iter().any(|r| r.id == "open"));
+    assert!(labelled(&w.ui, "Download").is_empty());
+    // A server's terminal in front again: its own pane, with its own rules.
+    ssh(&w, "web");
+    w.ui.refresh_dock();
+    assert!(!a.get_dock_here());
+    assert_eq!(a.get_dock_empty(), "waiting");
+}
+
+#[cfg(windows)]
+#[test]
+fn wsl_has_files_of_its_own() {
+    let w = world();
+    open_dock(&w);
+    // Only its name counts: this one doesn't exist, so nothing starts.
+    local_shell(&w, &std::env::temp_dir(), "C:/no-such-folder/wsl.exe");
+    w.ui.refresh_dock();
+    assert!(!w.ui.api().get_dock_ready());
+    assert_eq!(w.ui.api().get_dock_empty(), "none");
+}
+
+#[test]
+fn only_the_pane_beside_it_follows_a_shell_of_this_computer() {
+    let w = world();
+    w.ui.api().set_page("terminal".into());
+    open_dock(&w);
+    let id = local_shell(&w, &std::env::temp_dir(), "no-such-shell-here");
+    w.ui.refresh_dock();
+    let which = side_of(&w, &id).unwrap();
+    // The Files page shows this computer too.
+    for n in [0, which] {
+        let mut st = w.ui.state.borrow_mut();
+        let s = st.sides.entry(n).or_default();
+        s.fs = Some(w.ui.core.local_files());
+        s.busy = false;
+        s.path = "/before".into();
+        s.followed = None;
+    }
+    w.ui.follow_folder(&id, "/after");
+    let st = w.ui.state.borrow();
+    assert_eq!(st.sides.get(&which).unwrap().followed.as_deref(), Some("/after"));
+    assert_eq!(st.sides.get(&0).unwrap().followed, None);
+}

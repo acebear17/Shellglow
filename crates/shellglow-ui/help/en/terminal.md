@@ -178,9 +178,9 @@ Your organisation may turn local shells off.
 
 ## Files beside a terminal {#terminal-files}
 
-While you work in an SSH terminal, you can see the server's files beside it. Click **Files on this host** in the toolbar, or choose it in the right-click menu. A file pane opens on the right; drag its left edge to make it wider or narrower, and click **Hide files** to close it.
+While you work in an SSH terminal, you can see the server's files beside it. Beside a shell on this computer, the pane shows this computer's files. Click **Files on this host** (**This computer's files** for a local shell) in the toolbar, or choose it in the right-click menu. A file pane opens on the right; drag its left edge to make it wider or narrower, and click **Hide files** to close it.
 
-With **Follow terminal folder** on, the file pane moves to the folder the terminal is in each time you change folder.
+With **Follow terminal folder** on, the file pane moves to the folder the terminal is in each time you change folder. A local shell starts in its own folder, and the pane follows it when the shell tells Shellglow where it is; not every shell does by itself.
 
 In the file pane you can:
 
@@ -188,7 +188,9 @@ In the file pane you can:
 - choose files and click **Download** to copy them to your Downloads folder;
 - drop files from your computer onto it (**Drop to copy here**) to copy them to the folder shown.
 
-Transfers appear at the bottom of the pane. When there are no files to show, the pane says why: **No files to show** when the tab isn't an SSH connection, with **Choose a host** and **This computer's files**; **Connecting…** while the terminal connects; and **Not connected** once its connection has ended, with **Connect again** for a saved host. The files appear by themselves as soon as the terminal is connected, also after it reconnects, and the pane never shows files from a connection that has ended.
+Beside a local shell there is nothing to download, and a file you drop has its name typed in the terminal.
+
+Transfers appear at the bottom of the pane. When there are no files to show, the pane says why: **No files to show** when the tab is neither an SSH connection nor a shell on this computer (WSL has files of its own), with **Choose a host** and **This computer's files**; **Connecting…** while the terminal connects; and **Not connected** once its connection has ended, with **Connect again** for a saved host. The files appear by themselves as soon as the terminal is connected, also after it reconnects, and the pane never shows files from a connection that has ended.
 
 @index: file pane; files beside terminal; Follow terminal folder; download; upload; drag and drop
 

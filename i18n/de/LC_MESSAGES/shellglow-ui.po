@@ -6429,6 +6429,10 @@ msgid "Follow terminal folder"
 msgstr "Dem Terminalordner folgen"
 
 msgctxt "TerminalPage"
+msgid "Drop to type its name"
+msgstr "Ablegen, um den Namen einzufügen"
+
+msgctxt "TerminalPage"
 msgid "Drop to copy here"
 msgstr "Zum Kopieren hier ablegen"
 

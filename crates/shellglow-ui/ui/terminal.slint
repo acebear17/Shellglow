@@ -214,6 +214,10 @@ export component TerminalPage inherits Rectangle {
     // Tools for the tab you are in.
     // What only a terminal has a use for is left out while another kind of content has the keyboard.
     property <bool> terminal-tools: Api.pane-kind == "";
+    // This computer's files don't go over SFTP.
+    property <bool> files-off: Api.sftp-off && !Api.dock-here;
+    // Beside a shell of this computer, what is dropped goes to the terminal.
+    property <bool> drop-on-dock: Api.dock-open && !Api.dock-here;
     bar := Rectangle {
         y: 0;
         height: Api.fullscreen ? 0px : 42px * Theme.scale;
@@ -279,7 +283,7 @@ export component TerminalPage inherits Rectangle {
                 tip: Api.assist-state >= 2 ? Api.assist-why : self.on ? @tr("AI Assist is on: suggestions and remarks") : @tr("AI Assist: suggestions and remarks");
                 clicked => { Api.toggle-assist(); }
             }
-            if root.terminal-tools || Api.dock-open : IconButton { size: 32px * Theme.scale; icon: Icons.files; on: Api.dock-open; tone: Api.sftp-off ? Theme.faint.with-alpha(0.6) : self.on ? Theme.accent : Theme.soft; name: @tr("Files on this host"); description: Api.sftp-off ? Words.off("sftp") : ""; tip: Api.sftp-off ? Words.off("sftp") : self.name; clicked => { Api.toggle-dock(); } }
+            if root.terminal-tools || Api.dock-open : IconButton { size: 32px * Theme.scale; icon: Icons.files; on: Api.dock-open; tone: root.files-off ? Theme.faint.with-alpha(0.6) : self.on ? Theme.accent : Theme.soft; name: Api.dock-here ? @tr("This computer's files") : @tr("Files on this host"); description: root.files-off ? Words.off("sftp") : ""; tip: root.files-off ? Words.off("sftp") : self.name; clicked => { Api.toggle-dock(); } }
         }
     }
     area := Rectangle {
@@ -441,10 +445,10 @@ export component TerminalPage inherits Rectangle {
         }
     }
     if Api.dropping && Api.page == "terminal" : Rectangle {
-        x: Api.dock-open ? dock.x : Theme.s2;
-        y: dock.y + (Api.dock-open ? 0px : 8px);
-        width: Api.dock-open ? dock.width : root.width - 16px;
-        height: dock.height - (Api.dock-open ? 0px : 16px);
+        x: root.drop-on-dock ? dock.x : Theme.s2;
+        y: dock.y + (root.drop-on-dock ? 0px : 8px);
+        width: root.drop-on-dock ? dock.width : root.width - 16px;
+        height: dock.height - (root.drop-on-dock ? 0px : 16px);
         border-width: Theme.edge-strong;
         border-color: Theme.accent;
         border-radius: Theme.r2;
@@ -453,8 +457,8 @@ export component TerminalPage inherits Rectangle {
             alignment: center;
             spacing: Theme.s2;
             HorizontalLayout { alignment: center; Icon { source: Icons.files; tone: Theme.accent; size: 30px; } }
-            Label { text: @tr("Drop to copy here"); horizontal-alignment: center; font-weight: 600; }
-            if Api.dock-ready && Api.dock.path != "" : Label { text: Api.dock.path; horizontal-alignment: center; color: Theme.soft; font-family: Theme.mono; font-size: Theme.t-small; }
+            Label { text: Api.dock-here ? @tr("Drop to type its name") : @tr("Drop to copy here"); horizontal-alignment: center; font-weight: 600; }
+            if Api.dock-ready && !Api.dock-here && Api.dock.path != "" : Label { text: Api.dock.path; horizontal-alignment: center; color: Theme.soft; font-family: Theme.mono; font-size: Theme.t-small; }
         }
     }
     meters := Rectangle {
