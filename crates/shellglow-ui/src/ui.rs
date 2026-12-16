@@ -320,6 +320,9 @@ pub struct Ui {
     pub dpi: Cell<f32>,
     /// What the person asked of the whole system: honoured on top of Shellglow's own settings.
     pub system_looks: Cell<shellglow_osbind::SystemLooks>,
+    /// Whether the system may be asked yet (once the first frame is up), and whether it is being asked now.
+    pub looks_ready: Cell<bool>,
+    pub looks_asked: Cell<bool>,
     /// The icon in the system tray, while there is one.
     pub tray: RefCell<Option<crate::tray::Tray>>,
     /// Branding pictures already read, by the kept copy's path.
@@ -475,6 +478,8 @@ impl Ui {
             runs: RefCell::default(),
             dpi: Cell::new(1.0),
             system_looks: Cell::default(),
+            looks_ready: Cell::new(false),
+            looks_asked: Cell::new(false),
             logo: RefCell::default(),
             labels: RefCell::default(),
             jobs_soon: Cell::new(false),
@@ -1347,10 +1352,15 @@ impl Ui {
     }
     /// Ask the system again what the person wants of it: at start, and each time a window comes back to the
     /// front, which it does after its settings were changed. Off the window's thread.
+    /// Once at a time: a window that comes to the front while the answer is on its way doesn't ask again.
     pub fn ask_system_looks(&self) {
+        if !self.looks_ready.get() || self.looks_asked.replace(true) {
+            return;
+        }
         self.spawn(
             async { tokio::task::spawn_blocking(shellglow_osbind::system_looks).await },
             |ui, looks| {
+                ui.looks_asked.set(false);
                 if let Ok(looks) = looks {
                     ui.system_looks_are(looks);
                 }

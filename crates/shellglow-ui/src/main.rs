@@ -314,13 +314,19 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         });
         said
     });
-    // Whether the system asks for less motion; a picture is the same everywhere.
-    if cli.screenshot.is_none() {
-        ui.ask_system_looks();
-    }
-    // The operating system tells its colours once there is a window.
+    // The operating system tells its colours once there is a window. Whether it asks for less motion is asked
+    // then too, not before the first frame: on Linux that starts a program. A picture is the same everywhere.
+    let asks = cli.screenshot.is_none();
     let first = slint::Timer::default();
-    first.start(slint::TimerMode::SingleShot, Duration::from_millis(60), || with_ui(|ui| ui.dress()));
+    first.start(slint::TimerMode::SingleShot, Duration::from_millis(60), move || {
+        with_ui(|ui| {
+            ui.dress();
+            if asks {
+                ui.looks_ready.set(true);
+                ui.ask_system_looks();
+            }
+        });
+    });
     app.show()?;
     post.wake();
     if cli.startup_probe {

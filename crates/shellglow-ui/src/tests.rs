@@ -360,6 +360,21 @@ fn the_system_s_wish_for_less_motion_is_followed_with_or_without_the_setting() {
 }
 
 #[test]
+fn the_system_is_asked_once_the_window_is_up_and_once_at_a_time() {
+    let w = world();
+    let ui = &w.ui;
+    // Before the first frame: not asked (on Linux, asking starts a program).
+    ui.ask_system_looks();
+    assert!(!ui.looks_asked.get());
+    ui.looks_ready.set(true);
+    ui.ask_system_looks();
+    assert!(ui.looks_asked.get());
+    // A window coming to the front meanwhile doesn't ask again; the answer lets the next one ask.
+    ui.ask_system_looks();
+    assert!(ui.looks_asked.get());
+}
+
+#[test]
 fn the_palette_finds_hosts_and_actions() {
     let w = world();
     let ui = &w.ui;
