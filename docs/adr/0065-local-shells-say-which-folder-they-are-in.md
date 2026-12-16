@@ -26,15 +26,18 @@ nobody to ask on Windows, and the shells there say nothing by default:
    |---|---|
    | PowerShell 5 and 7 | `-NoExit -Command` with a fixed line that wraps the `prompt` function after the profile has run: the person's own prompt first, then OSC 9;9 |
    | Command Prompt | the `PROMPT` variable: OSC 9;9 with `$P`, then the person's own `PROMPT`, or `$P$G` |
-   | Git Bash | the `PROMPT_COMMAND` variable: the person's own, then OSC 9;9 with the folder as Windows writes it |
+   | Git Bash | the `PROMPT_COMMAND` variable: the person's own, then OSC 9;9 with the folder as Windows writes it, looked up only when it changed: that starts a process, about 70 ms at each prompt |
 
    In PowerShell and Git Bash the person's own part runs first, so it still sees how the last command ended.
 
 2. **On Linux nothing is added.** Shellglow reads `/proc/<pid>/cwd` of the shell it started, which is the person's own
-   process. Bash, Zsh and Fish change it on `cd`. PowerShell on Linux gets the line of decision 1.
+   process. Bash, Zsh, Fish and other shells known to change it on `cd` are read this way, and what their
+   terminal says isn't used while they run. PowerShell on Linux gets the line of decision 1. Any other shell is followed
+   when it says its folder: Nushell, for one, does, and its process stays where it started.
 3. **What a shell says is only a hint.** Anything shown in a terminal can send these sequences, a server reached from
    the local shell included. A folder counts only when it is a full path on a drive of this computer and exists. On
-   Windows a network path is never looked at, because looking would sign in to whichever computer it names.
+   Windows a network path is never looked at, because looking would sign in to whichever computer it names; nor is
+   a device's name. The folder kept with the open tabs is checked the same way before a shell starts there.
 4. **What is added is fixed text.** Nothing from a host, a setting or a path is put in it.
 5. **A shell started with arguments or a command of the person's own is left alone.** So are scripts and the programs
    Shellglow runs for other features.
@@ -45,8 +48,8 @@ nobody to ask on Windows, and the shells there say nothing by default:
 
 ## Consequences
 
-- The pane follows `cd` in local shells as it does over SSH. AI Assist also learns the folder of these shells
-  (ADR 0032 already gives it the folder a shell reports).
+- The pane follows `cd` in local shells as it does over SSH. AI Assist also learns the folder of the shells
+  of decision 1 (ADR 0032 already gives it the folder a shell reports).
 - If a profile or startup file sets `PROMPT_COMMAND` afresh, or replaces the PowerShell prompt later, the pane stays
   where it is. Nothing else breaks.
 - Command-line records of the computer show the added PowerShell line. Where PowerShell is restricted and refuses it,
@@ -54,12 +57,15 @@ nobody to ask on Windows, and the shells there say nothing by default:
 - A server reached with `ssh` from a local shell may name a folder that also exists here, and the pane would go there.
   The terminal drops the computer's name that OSC 7 carries; keeping it would let Shellglow tell them apart.
 
+- Programs started from Command Prompt inherit its `PROMPT`, so a batch file with echo on writes the sequence into its
+  output too.
+
 ## Checked
 
 On Windows 11: Windows PowerShell 5.1, Command Prompt and Git Bash are followed after `cd`, into a folder with spaces and an
 accent in its name. PowerShell keeps a customised prompt, which still sees how the last command ended, in constrained
-language mode too, and says nothing for a place that isn't a folder (`Env:`). On Ubuntu: Bash is followed. The tests
-cover PowerShell 7 where it is installed; it wasn't on either computer. Zsh and Fish haven't been tried.
+language mode too, and says nothing for a place that isn't a folder (`Env:`). On Ubuntu: Bash is followed. PowerShell 7
+is covered by the tests on GitHub's Windows computers. Zsh and Fish haven't been tried.
 
 ## Alternatives
 
