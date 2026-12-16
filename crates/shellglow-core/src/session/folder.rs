@@ -338,9 +338,11 @@ mod tests {
                     "function global:prompt{{'mine '+$?+'> '}};\
                      $ExecutionContext.SessionState.LanguageMode='{mode}'"
                 );
+                // The folder it went to, as this computer writes it.
+                let said_src = format!("{}src\u{7}", std::path::MAIN_SEPARATOR);
                 let steps = [
                     ("mine True> ", "cd src\r"),
-                    ("\\src\u{7}", ""),
+                    (&said_src, ""),
                     ("mine True> ", "Get-Item ./no-such-file\r"),
                     ("mine False> ", "cd Env:\r"),
                     ("mine True> ", ""),
