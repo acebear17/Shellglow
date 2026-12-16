@@ -64,3 +64,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0063](0063-recommended-policy-is-a-starting-value.md) | Recommended policy is a starting value | Accepted |
 | [0064](0064-the-account-opens-the-vault-at-the-start-only.md) | The account opens the vault at the start only | Accepted |
 | [0065](0065-local-shells-say-which-folder-they-are-in.md) | Local shells say which folder they are in | Accepted |
+| [0066](0066-what-a-workspace-can-reopen.md) | What a workspace can reopen | Proposed |
