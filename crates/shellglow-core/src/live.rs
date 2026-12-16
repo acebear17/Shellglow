@@ -7,6 +7,7 @@ use crate::macros;
 use crate::model::{Id, Protocol};
 use crate::monitor::Sample;
 use crate::scrollback::Scrollback;
+use crate::session::folder::Place;
 use crate::session::ssh::Ssh;
 use crate::session::{FromRemote, Link, ToRemote};
 use crate::terminal::{TermEvent, TermOptions, Terminal};
@@ -61,11 +62,9 @@ pub struct Live {
     resized: tokio::sync::Notify,
     pub ssh: Mutex<Option<Ssh>>,
     folder: Mutex<Option<String>>,
-    /// The folder a shell of this computer started in. None for anything whose files are elsewhere: another
-    /// computer, a WSL system, a recording.
-    started_in: Mutex<Option<String>>,
-    /// The process of the shell of this computer that runs here, while it does, if its folder is the shell's.
-    process: Mutex<Option<u32>>,
+    /// Where a shell of this computer is. None for anything whose files are elsewhere: another computer, a WSL
+    /// system, a recording.
+    pub(crate) place: Mutex<Option<Place>>,
     pub recorder: Mutex<Option<Recorder>>,
     pub macro_recorder: Mutex<Option<macros::Recorder>>,
     watchers: Mutex<Vec<mpsc::Sender<String>>>,
@@ -150,8 +149,7 @@ impl Live {
             resized: tokio::sync::Notify::new(),
             ssh: Mutex::new(None),
             folder: Mutex::new(None),
-            started_in: Mutex::new(None),
-            process: Mutex::new(None),
+            place: Mutex::new(None),
             recorder: Mutex::new(None),
             macro_recorder: Mutex::new(None),
             watchers: Mutex::new(Vec::new()),
@@ -268,22 +266,13 @@ impl Live {
     pub fn folder(&self) -> Option<String> {
         lock(&self.folder).clone()
     }
-    /// The folder a shell of this computer started in.
-    pub fn started_in(&self) -> Option<String> {
-        lock(&self.started_in).clone()
-    }
-    pub(crate) fn set_started_in(&self, folder: Option<String>) {
-        *lock(&self.started_in) = folder;
-    }
-    pub(crate) fn process(&self) -> Option<u32> {
-        *lock(&self.process)
-    }
-    pub(crate) fn set_process(&self, process: Option<u32>) {
-        *lock(&self.process) = process;
+    /// It starts anew: what it said before no longer counts.
+    pub(crate) fn forget_folder(&self) {
+        *lock(&self.folder) = None;
     }
     /// Whether what runs here works with this computer's files.
     pub fn is_here(&self) -> bool {
-        lock(&self.started_in).is_some()
+        lock(&self.place).is_some()
     }
     pub fn is_closed(&self) -> bool {
         *self.closed.borrow()

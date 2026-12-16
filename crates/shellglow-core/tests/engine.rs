@@ -91,23 +91,17 @@ async fn sign_in_question(core: &Arc<Core>) -> shellglow_core::engine::Pending {
 }
 
 /// Wait until something is true, or fail.
-async fn until(what: &str, mut f: impl FnMut() -> bool) {
-    for _ in 0..400 {
+async fn until(what: &str, f: impl FnMut() -> bool) {
+    until_in(400, what, f).await;
+}
+
+/// The same, looking this many times: a shell may take long to start on a busy computer.
+async fn until_in(times: usize, what: &str, mut f: impl FnMut() -> bool) {
+    for _ in 0..times {
         if f() {
             return;
         }
         tokio::time::sleep(Duration::from_millis(25)).await;
-    }
-    panic!("never happened: {what}");
-}
-
-/// The same for what a computer under load may take long to start.
-async fn until_long(what: &str, mut f: impl FnMut() -> bool) {
-    for _ in 0..600 {
-        if f() {
-            return;
-        }
-        tokio::time::sleep(Duration::from_millis(100)).await;
     }
     panic!("never happened: {what}");
 }
@@ -317,14 +311,12 @@ async fn a_shell_of_this_computer_says_where_it_is() {
     let inside = format!("{root}/inside");
     std::fs::create_dir(&inside).unwrap();
     let s = open(&inside);
-    assert_eq!(s.started_in().as_deref(), Some(root.as_str()));
+    assert!(s.is_here());
     // Its files need no SFTP.
     w.core.session_files(&s.id).await.unwrap().list(&root).await.unwrap();
-    // While it runs, Linux itself says where it is.
     until("told and ended", || s.folder().is_some() && matches!(s.state(), State::Ended(_))).await;
     assert_eq!(w.core.session_folder(&s.id).await.as_deref(), Some(inside.as_str()));
     let s = open(&format!("{root}/not-here"));
-    // While it runs, Linux itself says where it is.
     until("told and ended", || s.folder().is_some() && matches!(s.state(), State::Ended(_))).await;
     assert_eq!(w.core.session_folder(&s.id).await, None);
 }
@@ -343,6 +335,8 @@ async fn the_shells_of_this_computer_are_followed() {
     for mut p in found.into_iter().filter(|p| known.contains(&p.label.as_str())) {
         let name = p.label.clone();
         p.folder = Some(root.clone());
+        // Bash reads nobody's own startup files there.
+        p.env.push(("HOME".into(), root.clone()));
         let s = w.core.open_program(p.clone(), (120, 30)).unwrap();
         let in_folder = async |wanted: &str| {
             for _ in 0..600 {
@@ -354,16 +348,20 @@ async fn the_shells_of_this_computer_are_followed() {
             false
         };
         // Typed only once it listens: something is on the screen.
-        until_long(&name, || s.with(|t| !t.all_text().trim().is_empty())).await;
+        until_in(2400, &name, || s.with(|t| !t.all_text().trim().is_empty())).await;
         assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
         s.send(b"cd \"in side \xc3\xa9\"\r".to_vec());
         assert!(in_folder(&inside).await, "{name} isn't followed: {:?}", s.folder());
-        s.close();
+        // It stays there once the shell has ended.
+        s.send(b"exit\r".to_vec());
+        until_in(2400, &name, || matches!(s.state(), State::Ended(_))).await;
+        assert!(in_folder(&inside).await, "{name} went elsewhere at its end: {:?}", s.folder());
+        w.core.close_session(&s.id);
         // Not followed, nothing is added to it.
         if cfg!(windows) {
             w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(false)).unwrap();
             let s = w.core.open_program(p, (120, 30)).unwrap();
-            until_long(&name, || s.with(|t| t.all_text().contains(['>', '$']))).await;
+            until_in(2400, &name, || s.with(|t| t.all_text().contains(['>', '$']))).await;
             assert_eq!(s.folder(), None, "{name}");
             s.close();
             w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(true)).unwrap();

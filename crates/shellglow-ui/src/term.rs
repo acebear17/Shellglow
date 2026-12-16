@@ -2911,7 +2911,8 @@ impl Ui {
                     }
                     (None, Some(_)) => match self.core.shells().into_iter().next() {
                         Some(mut x) => {
-                            x.folder = p.folder.clone().filter(|f| std::path::Path::new(f).is_dir());
+                            x.folder =
+                                p.folder.as_deref().and_then(shellglow_core::session::folder::existing);
                             self.core.open_program(x, (80, 24))
                         }
                         None => continue,

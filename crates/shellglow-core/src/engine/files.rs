@@ -158,19 +158,15 @@ impl Core {
     /// The folder a terminal is in: told by its shell, or read from the server without typing anything.
     pub async fn session_folder(&self, session: &str) -> Option<String> {
         let live = self.session(session)?;
-        if let Some(started) = live.started_in() {
-            let (told, process) = (live.folder(), live.process());
-            let found = tokio::task::spawn_blocking(move || {
-                // The system knows better than what was shown in the terminal, which a server someone went on to
-                // from here may have said: of that, only a folder that exists here counts.
-                let f = match (process.and_then(crate::session::local::folder_of), told) {
-                    (Some(f), _) => f,
-                    (None, Some(told)) => crate::transfer::local::told_folder(&told)?,
-                    (None, None) => started,
-                };
-                std::path::Path::new(&f).is_dir().then_some(f)
-            });
-            return found.await.ok().flatten();
+        let place = crate::live::lock(&live.place).clone();
+        if let Some(place) = place {
+            let told = live.folder();
+            let found = tokio::task::spawn_blocking(move || place.find(told.as_deref())).await.ok()??;
+            // Once the shell has ended, this is what is still known.
+            if let Some(place) = crate::live::lock(&live.place).as_mut() {
+                place.last.clone_from(&found);
+            }
+            return Some(found);
         }
         if let Some(f) = live.folder() {
             return Some(f);
