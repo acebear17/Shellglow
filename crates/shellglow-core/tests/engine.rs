@@ -359,12 +359,8 @@ async fn the_shells_of_this_computer_are_followed() {
         // Typed only once it listens: something is on the screen.
         until_in(2400, &name, || s.with(|t| !t.all_text().trim().is_empty())).await;
         assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
-        // Typed as a person would: PowerShell on Linux misreads a letter of two bytes that comes in one burst with
-        // other keys.
-        for keys in [&b"cd \"in side "[..], b"\xc3\xa9", b"\"\r"] {
-            s.send(keys.to_vec());
-            tokio::time::sleep(Duration::from_millis(300)).await;
-        }
+        // Not typed in full: without a UTF-8 locale, or in one burst to PowerShell on Linux, a shell misreads the é.
+        s.send(b"cd in*\r".to_vec());
         assert!(
             in_folder(&inside).await,
             "{name} isn't followed: {:?} {:?}",
