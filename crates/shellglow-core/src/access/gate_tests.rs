@@ -505,7 +505,8 @@ async fn a_person_is_asked_and_their_answer_counts() {
     let call = w.start("run_command", json!({"host": "web", "command": "touch a\u{1b}[2Kb\u{202e}"}));
     w.until(|w| !w.queue.pending().is_empty()).await;
     let q = w.gate.pending();
-    assert_eq!((q.len(), q[0].tool, q[0].host.as_deref()), (1, Tool::RunCommand, Some("web-label")));
+    // The host by its id, which the window turns into the name it has now.
+    assert_eq!((q.len(), q[0].tool, q[0].host.as_deref()), (1, Tool::RunCommand, Some("web")));
     // What the person sees can't play tricks.
     assert!(
         !q[0].what.contains('\u{1b}') && !q[0].what.contains('\u{202e}') && q[0].what.contains("\\u{1b}")
