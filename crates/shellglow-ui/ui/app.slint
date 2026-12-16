@@ -4,7 +4,7 @@ import { Palette } from "std-widgets.slint";
 import { Theme, Look } from "theme.slint";
 import { Api, Words, TabRow, HostForm } from "api.slint";
 import { Icons } from "icons.slint";
-import { Button, IconButton, Field, Choice, Toggle, Label, Icon, Dialog, Line, Tip, TipLayer, Hit, Spinner, Keys, Dot, Ghost, Status, Roving } from "widgets.slint";
+import { Button, IconButton, Field, Choice, Toggle, Label, Icon, Dialog, Line, Tip, TipLayer, Hit, Spinner, Keys, Dot, Ghost, Status, Roving, Uncovered } from "widgets.slint";
 import { HostsPage, HostSheet } from "hosts.slint";
 import { TerminalPage } from "terminal.slint";
 import { FilesPage, Side } from "files.slint";
@@ -274,6 +274,7 @@ component Overlays inherits Rectangle {
     }
 
     if Api.prompt-open : Dialog {
+        up: Api.prompt-open;
         visible: !Api.locked;
         title: Api.prompt-title;
         hold: !Api.prompt-field || Api.prompt-held;
@@ -322,6 +323,7 @@ component Overlays inherits Rectangle {
     }
 
     if Api.paste-open : Dialog {
+        up: Api.paste-open;
         visible: !Api.locked;
         title: @tr("Paste this?");
         card-width: 640px * Theme.scale;
@@ -425,6 +427,7 @@ component Overlays inherits Rectangle {
 
     // A new version: what changed, and getting it. Closing it doesn't stop a download.
     if Api.update-open : Dialog {
+        up: Api.update-open;
         visible: !Api.locked;
         property <bool> working: Api.update-step == 3 || Api.update-step == 5 || Api.update-step == 7 || Api.update-step == 8 || Api.update-step == 9;
         title: !self.working ? @tr("Update available")
@@ -757,6 +760,9 @@ export component TabWindow inherits Window {
     // Locking hides what had the keyboard: it comes here, so Enter still brings up the main window.
     property <bool> locked: Api.locked;
     changed locked => { if (self.locked) { keys.focus(); } }
+    // A dialog, a menu or the lock went with what had the keyboard: the window takes it back.
+    uncovered := Uncovered { covered: Api.covered || Api.locked; }
+    if uncovered.due : Rectangle { width: 0px; height: 0px; init => { uncovered.taken(); keys.focus(); } }
     keys := FocusScope {
         capture-key-pressed(e) => {
             // Locked: Enter or Space brings up the main window, where it is unlocked; nothing else goes through.
@@ -842,6 +848,8 @@ export component App inherits Window {
         if (self.page != "servers" && Api.server-form.password != "") { Api.server-form.password = ""; }
         // Nor does a run waiting to be confirmed.
         if (self.page != "snippets") { Api.run-review-open = false; }
+        // Nor do the Keys page's own dialogs, which would be left covering the window unseen.
+        if (self.page != "keys") { Api.key-making = false; Api.identity-adding = false; }
     }
 
     // What Tab goes through on the lock screen: the field, the way to another step, leaving it for later.
@@ -856,6 +864,9 @@ export component App inherits Window {
     // What had the keyboard goes away (the palette, the lock): it comes here first, so the window's keys go on working, and
     // what was chosen may take it from there.
     public function take-keyboard() { keys.focus(); }
+    // A dialog, the palette, a menu, the sheet or the lock went with what had the keyboard: the window takes it back.
+    uncovered := Uncovered { covered: Api.covered || Api.locked; }
+    if uncovered.due : Rectangle { width: 0px; height: 0px; init => { uncovered.taken(); root.take-keyboard(); } }
     keys := FocusScope {
         // Hidden under the lock: out of the accessibility tree, and nothing in it takes the keyboard.
         visible: !Api.locked;
@@ -1095,6 +1106,7 @@ export component App inherits Window {
     }
 
     if Api.import-step > 0 : Dialog {
+        up: Api.import-step > 0;
         visible: !Api.locked;
         hold: true;
         card-width: 560px * Theme.scale;
@@ -1182,6 +1194,7 @@ export component App inherits Window {
     }
 
     if Api.passbolt-open : passbolt := Dialog {
+        up: Api.passbolt-open;
         visible: !Api.locked;
         title: @tr("Connect Passbolt");
         // Everything Connect needs: an address, a key file that holds a key, and its passphrase.
@@ -1249,6 +1262,7 @@ export component App inherits Window {
     }
 
     if Api.bitwarden-open : bitwarden := Dialog {
+        up: Api.bitwarden-open;
         visible: !Api.locked;
         title: @tr("Connect Bitwarden");
         keep: true;
@@ -1336,6 +1350,7 @@ export component App inherits Window {
     // Proton Pass is on and its program isn't found (ADR 0025 §A2): where to get it, Proton's own command for this
     // computer, and, when the organisation allows it, running that command in a terminal tab the person watches.
     if Api.pass-install-open : Dialog {
+        up: Api.pass-install-open;
         visible: !Api.locked;
         title: @tr("Install Proton Pass's program");
         hold: true;
@@ -1381,6 +1396,7 @@ export component App inherits Window {
     }
 
     if Api.reservations-open : reservations := Dialog {
+        up: Api.reservations-open;
         visible: !Api.locked;
         title: @tr("DHCP reservations");
         hold: true;
@@ -1428,6 +1444,7 @@ export component App inherits Window {
     }
 
     if Api.ai-add-open : Dialog {
+        up: Api.ai-add-open;
         visible: !Api.locked;
         title: @tr("Add an AI program");
         hold: true;
@@ -1487,6 +1504,7 @@ export component App inherits Window {
     }
 
     if Api.picker-open : Dialog {
+        up: Api.picker-open;
         visible: !Api.locked;
         hold: true;
         title: Api.compare-folders ? @tr("Choose a folder") : @tr("Choose a file");
@@ -1499,6 +1517,7 @@ export component App inherits Window {
     // New keys for an action (ADR 0033): pressed, shown, then saved or not. Esc cancels; nothing is saved until
     // Save (or Replace) is pressed.
     if Api.recording != "" : Dialog {
+        up: Api.recording != "";
         visible: !Api.locked;
         // The keyboard goes to the listening below, not to the card.
         hold: false;
@@ -1552,6 +1571,7 @@ export component App inherits Window {
     }
 
     if Api.asking && !Api.locked : question := Dialog {
+        up: Api.asking && !Api.locked;
         title: Api.ask.title;
         hold: Api.ask.kind == 0 || Api.ask-hold;
         // Another question in its place, still held: what had the keyboard (its field, its button) is gone.

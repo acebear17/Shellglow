@@ -823,6 +823,18 @@ export global Api {
     in property <string> prompt-other;
     callback prompt-chose-other();
 
+    // Something over the window holds the keyboard, out of the reach of the window's own keys: a dialog, the
+    // palette, a menu, the host sheet. What had the keyboard goes with it; once none is left, the window takes
+    // the keyboard back (`Uncovered`). A dialog added over the window belongs here.
+    out property <bool> covered: self.palette-open || self.prompt-open || self.paste-open || self.update-open
+        || self.import-step > 0 || self.passbolt-open || self.bitwarden-open || self.pass-install-open
+        || self.reservations-open || self.ai-add-open || self.picker-open || self.recording != "" || self.asking
+        || self.menu-open || self.sheet-open || self.forward-open || self.snippet-open || self.run-review-open
+        || self.macro-open || self.key-making || self.identity-adding;
+    // The Keys page's own two dialogs: a new key, a new sign-in.
+    in-out property <bool> key-making;
+    in-out property <bool> identity-adding;
+
     // a menu at the pointer
     in-out property <bool> menu-open;
     in property <[PlainRow]> menu;
