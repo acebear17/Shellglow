@@ -1366,8 +1366,32 @@ impl Core {
         self.run(s, Source::Host(host))
     }
 
+    /// The program a saved local shell runs.
+    fn local_program(&self, h: &Host, o: &crate::model::Options) -> Program {
+        let found = self.shells().into_iter().find(|s| h.address.is_empty() || s.answers_to(&h.address));
+        let other = Program { label: h.label.clone(), path: h.address.clone(), ..Program::default() };
+        let mut p = found.unwrap_or(other);
+        p.folder = o.local_folder.clone().filter(|f| !f.is_empty());
+        p.env = o.env.clone().unwrap_or_default().into_iter().collect();
+        p
+    }
+    /// The folder of this computer a source starts in, if it works with this computer's files.
+    fn starts_in(&self, source: &Source) -> Option<String> {
+        let found;
+        let p = match source {
+            Source::Program(p) => p,
+            Source::Host(id) => {
+                let h = self.host(id).filter(|h| h.protocol == Protocol::Shell)?;
+                found = self.local_program(&h, &hosts::effective(&h, &self.groups()));
+                &found
+            }
+        };
+        p.starts_in()
+    }
+
     fn run(&self, live: Arc<Live>, source: Source) -> Result<()> {
         let core = self.arc()?;
+        live.set_started_in(self.starts_in(&source));
         self.start_log(&live);
         live.set_state(State::Connecting(String::new()));
         let turn = live.runs.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
@@ -1485,15 +1509,7 @@ impl Core {
             Protocol::Serial => serial::open(&h.serial.clone().unwrap_or_default()),
             Protocol::Mosh => local::open(&local::mosh(&user, &h.address, port)?, cols, rows),
             Protocol::Wsl => local::open(&local::wsl(&h.address, &user), cols, rows),
-            Protocol::Shell => {
-                let found =
-                    self.shells().into_iter().find(|s| h.address.is_empty() || s.answers_to(&h.address));
-                let other = Program { label: h.label.clone(), path: h.address.clone(), ..Program::default() };
-                let mut p = found.unwrap_or(other);
-                p.folder = o.local_folder.clone().filter(|f| !f.is_empty());
-                p.env = o.env.clone().unwrap_or_default().into_iter().collect();
-                local::open(&p, cols, rows)
-            }
+            Protocol::Shell => local::open(&self.local_program(&h, &o), cols, rows),
             p => Err(Error::Unsupported(format!("{} doesn't open in a terminal", p.id()))),
         }
     }

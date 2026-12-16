@@ -167,6 +167,32 @@ pub(crate) fn with_slashes(path: &str) -> String {
     if cfg!(windows) { path.replace('\\', "/") } else { path.to_string() }
 }
 
+/// A folder a shell of this computer said it is in, as Shellglow writes it: `/C:/Users` from a file address and
+/// `/c/Users` from Git Bash are `C:/Users`. None for what can't be one here. A network path is refused: anything
+/// shown in the terminal can name one, and only looking at it would sign in to that computer.
+pub(crate) fn told_folder(told: &str) -> Option<String> {
+    if !cfg!(windows) {
+        return told.starts_with('/').then(|| told.to_string());
+    }
+    let told = told.replace('\\', "/");
+    if told.starts_with("//") {
+        return None;
+    }
+    let path = told.strip_prefix('/').unwrap_or(&told);
+    let (drive, rest) = path.split_once('/').unwrap_or((path, ""));
+    let letter = match drive.strip_suffix(':') {
+        Some(l) => l,
+        // Only Git Bash writes a drive without its colon, and always after a `/`.
+        None if told.starts_with('/') => drive,
+        None => return None,
+    };
+    let mut letters = letter.chars();
+    match (letters.next(), letters.next()) {
+        (Some(l), None) if l.is_ascii_alphabetic() => Some(format!("{}:/{rest}", l.to_ascii_uppercase())),
+        _ => None,
+    }
+}
+
 /// Where a path really leads, every link followed. Its last part may not exist yet.
 fn real_path(path: &Path) -> Result<String> {
     let found = match fs::canonicalize(path) {
@@ -822,6 +848,28 @@ mod tests {
     use super::*;
     use crate::fs::join;
     use crate::transfer::testing::TempDir;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_folder_told_by_a_shell_is_one_of_this_computer() {
+        let t = |s: &str| told_folder(s);
+        assert_eq!(t("C:/Users/ana").as_deref(), Some("C:/Users/ana"));
+        assert_eq!(t(r"d:\work").as_deref(), Some("D:/work"));
+        assert_eq!(t("/C:/Users").as_deref(), Some("C:/Users"));
+        assert_eq!(t("/c/Users").as_deref(), Some("C:/Users"));
+        assert_eq!(t("/c").as_deref(), Some("C:/"));
+        assert_eq!(t("C:").as_deref(), Some("C:/"));
+        // Never another computer, nor a folder of a server someone went on to from here.
+        for no in ["//evil/share", r"\\evil\share", "///evil/share", "/home/ana", "c/Users", "", "/", "~"] {
+            assert_eq!(t(no), None, "{no}");
+        }
+    }
+    #[cfg(not(windows))]
+    #[test]
+    fn a_folder_told_by_a_shell_is_one_of_this_computer() {
+        assert_eq!(told_folder("/home/ana").as_deref(), Some("/home/ana"));
+        assert_eq!(told_folder("home"), None);
+    }
 
     #[test]
     fn an_unfinished_file_is_beside_its_place_also_without_a_folder() {

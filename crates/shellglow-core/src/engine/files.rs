@@ -143,9 +143,13 @@ impl Core {
         Ok(Arc::new(Sftp::open(&self.ssh(host).await?, &label).await?))
     }
     /// The files of the server a terminal is on, over that terminal's own connection: nothing is asked again.
+    /// For a shell of this computer, this computer's files.
     pub async fn session_files(&self, session: &str) -> Result<Arc<dyn FileSystem>> {
-        self.allowed(Protocol::Sftp)?;
         let live = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+        if live.is_here() {
+            return Ok(self.local_files());
+        }
+        self.allowed(Protocol::Sftp)?;
         let c = crate::live::lock(&live.ssh).clone();
         let c = c.ok_or_else(|| Error::NotFound("an SSH connection".into()))?;
         let fs = Sftp::open(&c, &live.title()).await?;
@@ -154,6 +158,14 @@ impl Core {
     /// The folder a terminal is in: told by its shell, or read from the server without typing anything.
     pub async fn session_folder(&self, session: &str) -> Option<String> {
         let live = self.session(session)?;
+        if let Some(started) = live.started_in() {
+            let Some(told) = live.folder() else { return Some(started) };
+            // It may be a folder of a server someone went on to from here: only one that exists here counts.
+            let f = crate::transfer::local::told_folder(&told)?;
+            let there = f.clone();
+            let is = tokio::task::spawn_blocking(move || std::path::Path::new(&there).is_dir()).await;
+            return is.unwrap_or(false).then_some(f);
+        }
         if let Some(f) = live.folder() {
             return Some(f);
         }

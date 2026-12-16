@@ -379,6 +379,8 @@ export global Api {
     in-out property <SideData> dock;
     in-out property <bool> dock-open;
     in property <bool> dock-ready;
+    // The terminal in front is a shell of this computer: the pane shows this computer's files.
+    in property <bool> dock-here;
     // Why the pane beside the terminal shows no files (sides.rs dock_empty): "none", "waiting", "retry" or
     // "ended", or "off" where the organisation turned SFTP off; and the terminal in front, for connecting it again.
     in property <string> dock-empty: "none";

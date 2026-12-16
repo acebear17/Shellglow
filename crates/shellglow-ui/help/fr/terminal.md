@@ -178,9 +178,9 @@ Votre organisation peut désactiver les shells locaux.
 
 ## Les fichiers à côté d'un terminal {#terminal-files}
 
-Pendant que vous travaillez dans un terminal SSH, vous pouvez voir les fichiers du serveur à côté. Cliquez sur **Fichiers sur cet hôte** dans la barre d'outils, ou choisissez-le dans le menu du clic droit. Un volet de fichiers s'ouvre à droite ; faites glisser son bord gauche pour l'élargir ou le rétrécir, et cliquez sur **Masquer les fichiers** pour le fermer.
+Pendant que vous travaillez dans un terminal SSH, vous pouvez voir les fichiers du serveur à côté. À côté d'un shell de cet ordinateur, le volet montre les fichiers de cet ordinateur. Cliquez sur **Fichiers sur cet hôte** (**Fichiers de cet ordinateur** pour un shell local) dans la barre d'outils, ou choisissez-le dans le menu du clic droit. Un volet de fichiers s'ouvre à droite ; faites glisser son bord gauche pour l'élargir ou le rétrécir, et cliquez sur **Masquer les fichiers** pour le fermer.
 
-Avec **Suivre le dossier du terminal** activé, le volet des fichiers va dans le dossier où se trouve le terminal chaque fois que vous changez de dossier.
+Avec **Suivre le dossier du terminal** activé, le volet des fichiers va dans le dossier où se trouve le terminal chaque fois que vous changez de dossier. Un shell local commence dans son propre dossier, et le volet le suit quand le shell indique à Shellglow où il se trouve ; tous ne le font pas d'eux-mêmes.
 
 Dans le volet des fichiers, vous pouvez :
 
@@ -188,7 +188,9 @@ Dans le volet des fichiers, vous pouvez :
 - choisir des fichiers et cliquer sur **Télécharger** pour les copier dans votre dossier Téléchargements ;
 - y déposer des fichiers de votre ordinateur (**Déposez pour copier ici**) pour les copier dans le dossier affiché.
 
-Les transferts apparaissent en bas du volet. Quand il n'y a aucun fichier à afficher, le volet dit pourquoi : **Aucun fichier à afficher** quand l'onglet n'est pas une connexion SSH, avec **Choisir un hôte** et **Fichiers de cet ordinateur** ; **Connexion…** pendant que le terminal se connecte ; et **Non connecté** une fois sa connexion terminée, avec **Se reconnecter** pour un hôte enregistré. Les fichiers apparaissent d'eux-mêmes dès que le terminal est connecté, y compris après une reconnexion, et le volet n'affiche jamais les fichiers d'une connexion terminée.
+À côté d'un shell local, il n'y a rien à télécharger, et le nom d'un fichier déposé est écrit dans le terminal.
+
+Les transferts apparaissent en bas du volet. Quand il n'y a aucun fichier à afficher, le volet dit pourquoi : **Aucun fichier à afficher** quand l'onglet n'est ni une connexion SSH ni un shell de cet ordinateur (WSL a ses propres fichiers), avec **Choisir un hôte** et **Fichiers de cet ordinateur** ; **Connexion…** pendant que le terminal se connecte ; et **Non connecté** une fois sa connexion terminée, avec **Se reconnecter** pour un hôte enregistré. Les fichiers apparaissent d'eux-mêmes dès que le terminal est connecté, y compris après une reconnexion, et le volet n'affiche jamais les fichiers d'une connexion terminée.
 
 @index: volet des fichiers; fichiers à côté du terminal; Suivre le dossier du terminal; télécharger; envoyer; glisser-déposer
 

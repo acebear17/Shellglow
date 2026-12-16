@@ -61,6 +61,9 @@ pub struct Live {
     resized: tokio::sync::Notify,
     pub ssh: Mutex<Option<Ssh>>,
     folder: Mutex<Option<String>>,
+    /// The folder a shell of this computer started in. None for anything whose files are elsewhere: another
+    /// computer, a WSL system, a recording.
+    started_in: Mutex<Option<String>>,
     pub recorder: Mutex<Option<Recorder>>,
     pub macro_recorder: Mutex<Option<macros::Recorder>>,
     watchers: Mutex<Vec<mpsc::Sender<String>>>,
@@ -145,6 +148,7 @@ impl Live {
             resized: tokio::sync::Notify::new(),
             ssh: Mutex::new(None),
             folder: Mutex::new(None),
+            started_in: Mutex::new(None),
             recorder: Mutex::new(None),
             macro_recorder: Mutex::new(None),
             watchers: Mutex::new(Vec::new()),
@@ -260,6 +264,17 @@ impl Live {
     }
     pub fn folder(&self) -> Option<String> {
         lock(&self.folder).clone()
+    }
+    /// The folder a shell of this computer started in.
+    pub fn started_in(&self) -> Option<String> {
+        lock(&self.started_in).clone()
+    }
+    pub(crate) fn set_started_in(&self, folder: Option<String>) {
+        *lock(&self.started_in) = folder;
+    }
+    /// Whether what runs here works with this computer's files.
+    pub fn is_here(&self) -> bool {
+        lock(&self.started_in).is_some()
     }
     pub fn is_closed(&self) -> bool {
         *self.closed.borrow()

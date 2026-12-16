@@ -178,9 +178,9 @@ A sua organização pode desligar as linhas de comandos locais.
 
 ## Ficheiros ao lado de um terminal {#terminal-files}
 
-Enquanto trabalha num terminal SSH, pode ver os ficheiros do servidor ao lado. Clique em **Ficheiros neste servidor** na barra de ferramentas, ou escolha essa opção no menu do botão direito. Abre-se um painel de ficheiros à direita; arraste a margem esquerda para o alargar ou estreitar, e clique em **Esconder ficheiros** para o fechar.
+Enquanto trabalha num terminal SSH, pode ver os ficheiros do servidor ao lado. Ao lado de uma shell deste computador, o painel mostra os ficheiros deste computador. Clique em **Ficheiros neste servidor** (**Ficheiros deste computador** numa shell local) na barra de ferramentas, ou escolha essa opção no menu do botão direito. Abre-se um painel de ficheiros à direita; arraste a margem esquerda para o alargar ou estreitar, e clique em **Esconder ficheiros** para o fechar.
 
-Com **Seguir a pasta do terminal** ligado, o painel de ficheiros vai para a pasta em que o terminal está, sempre que muda de pasta.
+Com **Seguir a pasta do terminal** ligado, o painel de ficheiros vai para a pasta em que o terminal está, sempre que muda de pasta. Uma shell local começa na sua própria pasta, e o painel segue-a quando a shell diz ao Shellglow onde está; nem todas o fazem por si.
 
 No painel de ficheiros pode:
 
@@ -188,7 +188,9 @@ No painel de ficheiros pode:
 - escolher ficheiros e clicar em **Transferir** para os copiar para a sua pasta de Transferências;
 - largar ficheiros do seu computador no painel (**Largue para copiar para aqui**) para os copiar para a pasta mostrada.
 
-As transferências aparecem no fundo do painel. Quando não há ficheiros para mostrar, o painel diz porquê: **Sem ficheiros para mostrar** quando o separador não é uma ligação SSH, com **Escolher um servidor** e **Ficheiros deste computador**; **A ligar…** enquanto o terminal se liga; e **Sem ligação** quando a ligação terminou, com **Ligar de novo** para um servidor guardado. Os ficheiros aparecem sozinhos assim que o terminal está ligado, também depois de voltar a ligar, e o painel nunca mostra ficheiros de uma ligação que terminou.
+Ao lado de uma shell local não há nada para transferir, e o nome de um ficheiro largado é escrito no terminal.
+
+As transferências aparecem no fundo do painel. Quando não há ficheiros para mostrar, o painel diz porquê: **Sem ficheiros para mostrar** quando o separador não é uma ligação SSH nem uma shell deste computador (o WSL tem os seus próprios ficheiros), com **Escolher um servidor** e **Ficheiros deste computador**; **A ligar…** enquanto o terminal se liga; e **Sem ligação** quando a ligação terminou, com **Ligar de novo** para um servidor guardado. Os ficheiros aparecem sozinhos assim que o terminal está ligado, também depois de voltar a ligar, e o painel nunca mostra ficheiros de uma ligação que terminou.
 
 @index: painel de ficheiros; ficheiros ao lado do terminal; Seguir a pasta do terminal; transferir; enviar; arrastar e largar
 

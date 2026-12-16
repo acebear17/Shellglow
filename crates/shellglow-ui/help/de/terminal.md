@@ -178,9 +178,9 @@ Ihre Organisation kann lokale Shells ausschalten.
 
 ## Dateien neben einem Terminal {#terminal-files}
 
-Während Sie in einem SSH-Terminal arbeiten, können Sie die Dateien des Servers daneben sehen. Klicken Sie in der Symbolleiste auf **Dateien auf diesem Host**, oder wählen Sie es im Kontextmenü. Rechts öffnet sich ein Dateibereich; ziehen Sie seinen linken Rand, um ihn breiter oder schmaler zu machen, und klicken Sie auf **Dateien ausblenden**, um ihn zu schließen.
+Während Sie in einem SSH-Terminal arbeiten, können Sie die Dateien des Servers daneben sehen. Neben einer Shell auf diesem Computer zeigt der Bereich die Dateien dieses Computers. Klicken Sie in der Symbolleiste auf **Dateien auf diesem Host** (bei einer lokalen Shell **Dateien dieses Computers**), oder wählen Sie es im Kontextmenü. Rechts öffnet sich ein Dateibereich; ziehen Sie seinen linken Rand, um ihn breiter oder schmaler zu machen, und klicken Sie auf **Dateien ausblenden**, um ihn zu schließen.
 
-Ist **Dem Terminalordner folgen** eingeschaltet, wechselt der Dateibereich jedes Mal in den Ordner, in dem sich das Terminal befindet, wenn Sie den Ordner wechseln.
+Ist **Dem Terminalordner folgen** eingeschaltet, wechselt der Dateibereich jedes Mal in den Ordner, in dem sich das Terminal befindet, wenn Sie den Ordner wechseln. Eine lokale Shell beginnt in ihrem eigenen Ordner, und der Bereich folgt ihr, wenn die Shell Shellglow mitteilt, wo sie ist; nicht jede Shell tut das von selbst.
 
 Im Dateibereich können Sie:
 
@@ -188,7 +188,9 @@ Im Dateibereich können Sie:
 - Dateien auswählen und auf **Herunterladen** klicken, um sie in Ihren Download-Ordner zu kopieren;
 - Dateien von Ihrem Computer darauf ziehen (**Zum Kopieren hier ablegen**), um sie in den angezeigten Ordner zu kopieren.
 
-Übertragungen erscheinen unten im Bereich. Gibt es keine Dateien anzuzeigen, sagt der Bereich, warum: **Keine Dateien anzuzeigen**, wenn der Tab keine SSH-Verbindung ist, mit **Host auswählen** und **Dateien dieses Computers**; **Verbinde…**, während das Terminal sich verbindet; und **Nicht verbunden**, sobald seine Verbindung beendet ist, mit **Erneut verbinden** für einen gespeicherten Host. Die Dateien erscheinen von selbst, sobald das Terminal verbunden ist, auch nach einer erneuten Verbindung, und der Bereich zeigt nie Dateien einer beendeten Verbindung.
+Neben einer lokalen Shell gibt es nichts herunterzuladen, und der Name einer abgelegten Datei wird in das Terminal geschrieben.
+
+Übertragungen erscheinen unten im Bereich. Gibt es keine Dateien anzuzeigen, sagt der Bereich, warum: **Keine Dateien anzuzeigen**, wenn der Tab weder eine SSH-Verbindung noch eine Shell auf diesem Computer ist (WSL hat eigene Dateien), mit **Host auswählen** und **Dateien dieses Computers**; **Verbinde…**, während das Terminal sich verbindet; und **Nicht verbunden**, sobald seine Verbindung beendet ist, mit **Erneut verbinden** für einen gespeicherten Host. Die Dateien erscheinen von selbst, sobald das Terminal verbunden ist, auch nach einer erneuten Verbindung, und der Bereich zeigt nie Dateien einer beendeten Verbindung.
 
 @index: Dateibereich; Dateien neben dem Terminal; Dem Terminalordner folgen; herunterladen; hochladen; Drag and Drop; ziehen und ablegen
 

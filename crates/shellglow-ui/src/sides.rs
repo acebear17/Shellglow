@@ -104,7 +104,8 @@ impl Ui {
             return self.spawn(
                 async move {
                     let fs = core.session_files(&session).await?;
-                    let start = if core.settings.bool("sftp.follow_terminal") {
+                    let here = core.session(&session).is_some_and(|s| s.is_here());
+                    let start = if here || core.settings.bool("sftp.follow_terminal") {
                         core.session_folder(&session).await
                     } else {
                         None
@@ -243,13 +244,15 @@ impl Ui {
     }
     /// The terminal changed folder: what shows its files follows, when wanted.
     pub fn follow_folder(self: &Rc<Self>, session: &str, folder: &str) {
-        let host = self.core.session(session).and_then(|s| s.host.clone());
+        let live = self.core.session(session);
+        let here = live.as_ref().is_some_and(|s| s.is_here());
+        let host = live.and_then(|s| s.host.clone());
         let own = host
             .as_deref()
             .and_then(|h| self.core.host(h))
             .map(|h| shellglow_core::hosts::effective(&h, &self.core.groups()))
             .and_then(|o| o.follow_folder);
-        if host.is_none() || !self.core.decided(own, "sftp.follow_terminal") {
+        if (host.is_none() && !here) || !self.core.decided(own, "sftp.follow_terminal") {
             return;
         }
         self.follow_to(session, host.as_ref(), folder);
@@ -266,7 +269,8 @@ impl Ui {
             .filter(|(_, s)| s.fs.is_some() && !s.busy)
             .filter(|(_, s)| match &s.session {
                 Some(x) => x == session,
-                None => s.host.as_ref() == host,
+                // Without a host it is this computer: its lists on the Files page are nobody's terminal.
+                None => host.is_some() && s.host.as_ref() == host,
             })
             .filter(|(_, s)| !s.followed.as_deref().is_some_and(|f| same(f, folder)))
             .filter_map(|(w, s)| {
@@ -346,11 +350,24 @@ impl Ui {
 
     // ---- the pane beside a terminal ----
 
-    /// The number of the side the window's current terminal has; none when it isn't on SSH.
+    /// Whether a terminal is a shell of this computer, with this computer's files beside it.
+    fn shell_here(&self, session: &str) -> bool {
+        self.core.session(session).is_some_and(|s| s.is_here())
+    }
+    /// Whether the terminal in front is one.
+    fn front_here(&self) -> bool {
+        self.active().is_some_and(|id| self.shell_here(&id))
+    }
+    /// Whether a side is the pane beside a shell of this computer.
+    fn beside_here(&self, which: i32) -> bool {
+        self.side(which, |s| s.session.clone()).flatten().is_some_and(|id| self.shell_here(&id))
+    }
+    /// The number of the side the window's current terminal has; none when it is neither on SSH nor a shell of
+    /// this computer.
     fn dock_id(&self) -> Option<i32> {
         let id = self.active()?;
         let s = self.core.session(&id)?;
-        if s.protocol != Protocol::Ssh {
+        if s.protocol != Protocol::Ssh && !s.is_here() {
             return None;
         }
         let mut st = self.state.borrow_mut();
@@ -365,7 +382,7 @@ impl Ui {
     }
     pub fn toggle_dock(self: &Rc<Self>) {
         let on = !self.api().get_dock_open();
-        if on && self.sftp_off() {
+        if on && self.sftp_off() && !self.front_here() {
             return self.say_off("sftp");
         }
         self.api().set_dock_open(on);
@@ -374,10 +391,12 @@ impl Ui {
         }
         self.refresh_dock();
     }
-    /// Show the files of the current terminal's server.
+    /// Show the files of the current terminal's server, or this computer's beside one of its own shells.
     pub fn refresh_dock(self: &Rc<Self>) {
         let a = self.api();
         a.set_follow(self.core.settings.bool("sftp.follow_terminal"));
+        let here = self.front_here();
+        a.set_dock_here(here);
         if !a.get_dock_open() {
             return;
         }
@@ -396,7 +415,10 @@ impl Ui {
             }
         }
         let ssh = self.active().and_then(|id| self.core.session(&id)).filter(|s| s.protocol == Protocol::Ssh);
-        let empty = if self.sftp_off() {
+        // This computer's files need no connection: they are there before the shell starts and after it ends.
+        let empty = if here {
+            ""
+        } else if self.sftp_off() {
             "off"
         } else {
             dock_empty(ssh.as_ref().map(|s| (s.state(), s.host.is_some())))
@@ -418,7 +440,7 @@ impl Ui {
     /// that is lost it is let go of, so nothing of it is taken for the server's files now, and the pane fills again
     /// by itself when the terminal is back. The pane follows at once when it is beside that terminal.
     pub fn dock_session_changed(self: &Rc<Self>, id: &str, ready: bool) {
-        if !ready {
+        if !ready && !self.shell_here(id) {
             let which = self.state.borrow().docks.get(id).copied();
             if let Some(which) = which {
                 self.side(which, |s| {
@@ -471,7 +493,9 @@ impl Ui {
         a.set_dropping(false);
         let page = a.get_page();
         let which = if page == "terminal" {
-            match self.dock_id() {
+            // Where in the window it was dropped isn't known, so beside a shell of this computer it is always
+            // the terminal that gets it.
+            match self.dock_id().filter(|_| !self.front_here()) {
                 Some(w) => w,
                 None => {
                     // A terminal of this computer gets the name, as others do.
@@ -780,6 +804,10 @@ impl Ui {
     // ---- doing ----
 
     pub fn file_copy(&self, which: i32) {
+        if self.beside_here(which) {
+            // Already on this computer: nothing to download.
+            return;
+        }
         let from = self.side(which, |s| s.fs.clone()).flatten();
         let to = if which > 1 {
             // Beside a terminal, copying means downloading.
@@ -877,18 +905,19 @@ impl Ui {
         });
     }
     pub fn file_menu(&self, which: i32) {
-        self.menu(
-            &format!("side:{which}"),
-            &[
-                ("open", "folder", "", false),
-                ("edit", "edit", "", false),
-                (if which > 1 { "download" } else { "copy" }, "copy", "", false),
-                ("rename", "file", "", false),
-                ("mode", "lock", "", false),
-                ("new-folder", "plus", "", false),
-                ("delete", "trash", "", true),
-            ],
-        );
+        let mut items = vec![
+            ("open", "folder", "", false),
+            ("edit", "edit", "", false),
+            (if which > 1 { "download" } else { "copy" }, "copy", "", false),
+            ("rename", "file", "", false),
+            ("mode", "lock", "", false),
+            ("new-folder", "plus", "", false),
+            ("delete", "trash", "", true),
+        ];
+        if self.beside_here(which) {
+            items.retain(|i| i.0 != "download");
+        }
+        self.menu(&format!("side:{which}"), &items);
     }
     pub fn side_action(self: &Rc<Self>, which: i32, what: &str) {
         match what {
@@ -960,7 +989,9 @@ impl Ui {
         let [(path, name, false)] = list.as_slice() else { return };
         let (path, name) = (path.clone(), name.clone());
         let Some(fs) = self.side(which, |s| s.fs.clone()).flatten() else { return };
-        if self.side(which, |s| s.host.is_none() && s.session.is_none()) == Some(true) {
+        if self.beside_here(which)
+            || self.side(which, |s| s.host.is_none() && s.session.is_none()) == Some(true)
+        {
             let native = path.trim_start_matches('/').to_string();
             let p = if cfg!(windows) { native } else { path };
             return self.open_file(std::path::Path::new(&p));

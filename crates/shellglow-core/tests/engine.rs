@@ -281,6 +281,41 @@ async fn a_terminal_shows_its_servers_files_without_asking_again() {
     assert!(w.core.questions().is_empty());
 }
 
+/// A shell that says where it is moves what follows it, but only to folders of this computer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_shell_of_this_computer_says_where_it_is() {
+    use shellglow_core::session::local::Program;
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    let open = |told: &str| {
+        let (path, args) = if cfg!(windows) {
+            let said = format!("[Console]::Write([char]27+']9;9;{told}'+[char]7)");
+            ("powershell.exe", vec!["-NoProfile".into(), "-Command".into(), said])
+        } else {
+            ("sh", vec!["-c".into(), format!("printf '\\033]9;9;{told}\\007'")])
+        };
+        let p = Program {
+            label: "here".into(),
+            path: path.into(),
+            args,
+            folder: Some(root.clone()),
+            ..Program::default()
+        };
+        w.core.open_program(p, (80, 24)).unwrap()
+    };
+    let inside = format!("{root}/inside");
+    std::fs::create_dir(&inside).unwrap();
+    let s = open(&inside);
+    assert_eq!(s.started_in().as_deref(), Some(root.as_str()));
+    // Its files need no SFTP.
+    w.core.session_files(&s.id).await.unwrap().list(&root).await.unwrap();
+    until("told", || s.folder().is_some()).await;
+    assert_eq!(w.core.session_folder(&s.id).await.as_deref(), Some(inside.as_str()));
+    let s = open(&format!("{root}/not-here"));
+    until("told", || s.folder().is_some()).await;
+    assert_eq!(w.core.session_folder(&s.id).await, None);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn a_file_here_is_compared_with_one_on_a_server() {
     use shellglow_core::tools::{Cancel, run};

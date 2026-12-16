@@ -1607,6 +1607,10 @@ impl Ui {
                 self.refresh_tabs();
                 self.touch_pane(id);
             }
+            // What a shell of this computer says is checked first, off this thread.
+            Notice::Term(TermEvent::Folder(_)) if self.core.session(id).is_some_and(|s| s.is_here()) => {
+                self.poll_folder();
+            }
             Notice::Term(TermEvent::Folder(f)) => self.follow_folder(id, &f),
             Notice::Term(TermEvent::CommandDone(code)) if !self.visible(id) => {
                 let title = self.core.session(id).map(|s| s.title()).unwrap_or_default();
@@ -2492,8 +2496,8 @@ impl Ui {
             "split-right" => self.split(true),
             "split-down" => self.split(false),
             "files" | "files-here" => match &s.host {
-                Some(h) => self.open_files(h),
-                None => self.go("files"),
+                Some(h) if !s.is_here() => self.open_files(h),
+                _ => self.go("files"),
             },
             "save-text" => {
                 let text = s.with(|t| t.all_text());
