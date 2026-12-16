@@ -2,14 +2,15 @@
 //! The file page: two sides and the list of transfers.
 
 use crate::ui::{Side, Ui, model, strings};
-use crate::{FileRow, JobRow, SideData};
+use crate::{EditConflictData, EditRow, FileRow, JobRow, SideData};
 use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
 use shellglow_core::model::{Host, Id, Protocol};
 use shellglow_core::monitor::human;
+use shellglow_core::transfer::document::ConflictDetection;
 use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
-    Asked, ConflictAnswer, ConflictPolicy, EditEvent, EditSession, JobChanges, JobState, JobStatus,
-    ResumeProblem, TransferEvent, TransferRequest,
+    Asked, ConflictAnswer, ConflictPolicy, EditConflictKind, EditInfo, EditManagerEvent, EditResolution,
+    EditState, JobChanges, JobState, JobStatus, ResumeProblem, TransferEvent, TransferRequest,
 };
 use shellglow_core::words::plain;
 use slint::Model;
@@ -619,6 +620,12 @@ impl Ui {
                 .collect();
             s.shown = v;
             let cursor = s.cursor.and_then(|c| s.shown.iter().position(|i| *i == c)).unwrap_or(0);
+            let can_edit = s.chosen.len() == 1
+                && s.chosen
+                    .iter()
+                    .next()
+                    .and_then(|i| s.files.get(*i))
+                    .is_some_and(|f| f.kind != EntryKind::Folder);
             SideData {
                 cursor: i32::try_from(cursor).unwrap_or(0),
                 host: s.host.clone().unwrap_or_default().into(),
@@ -627,6 +634,7 @@ impl Ui {
                 busy: s.busy,
                 problem: s.problem.as_str().into(),
                 chosen: s.chosen.len() as i32,
+                can_edit,
                 filter: s.filter.as_str().into(),
                 hidden: s.hidden,
                 sort: s.sort,
@@ -713,10 +721,16 @@ impl Ui {
             3 => a.get_picker(),
             _ => a.get_dock(),
         };
-        let Some((flags, count, cursor)) = self.side(which, |s| {
+        let Some((flags, count, can_edit, cursor)) = self.side(which, |s| {
             let flags: Vec<bool> = s.shown.iter().map(|r| s.chosen.contains(r)).collect();
             let cursor = s.cursor.and_then(|c| s.shown.iter().position(|i| *i == c)).unwrap_or(0);
-            (flags, s.chosen.len(), cursor)
+            let can_edit = s.chosen.len() == 1
+                && s.chosen
+                    .iter()
+                    .next()
+                    .and_then(|i| s.files.get(*i))
+                    .is_some_and(|f| f.kind != EntryKind::Folder);
+            (flags, s.chosen.len(), can_edit, cursor)
         }) else {
             return;
         };
@@ -732,6 +746,7 @@ impl Ui {
             }
         }
         d.chosen = i32::try_from(count).unwrap_or(i32::MAX);
+        d.can_edit = can_edit;
         d.cursor = i32::try_from(cursor).unwrap_or(0);
         match which {
             0 => a.set_left(d),
@@ -905,15 +920,18 @@ impl Ui {
         });
     }
     pub fn file_menu(&self, which: i32) {
+        let can_edit = matches!(self.chosen(which).as_slice(), [(_, _, false)]);
         let mut items = vec![
             ("open", "folder", "", false),
-            ("edit", "edit", "", false),
             (if which > 1 { "download" } else { "copy" }, "copy", "", false),
             ("rename", "file", "", false),
             ("mode", "lock", "", false),
             ("new-folder", "plus", "", false),
             ("delete", "trash", "", true),
         ];
+        if can_edit {
+            items.insert(1, ("edit", "edit", "", false));
+        }
         if self.beside_here(which) {
             items.retain(|i| i.0 != "download");
         }
@@ -983,43 +1001,260 @@ impl Ui {
         );
     }
 
-    /// Open a file in the system's editor and send changes back as they are saved.
+    /// Open a file in the system's editor and send changes back through the transfer queue as they are saved.
     pub fn file_edit(&self, which: i32) {
         let list = self.chosen(which);
-        let [(path, name, false)] = list.as_slice() else { return };
-        let (path, name) = (path.clone(), name.clone());
+        let [(path, _name, false)] = list.as_slice() else { return };
+        let path = path.clone();
         let Some(fs) = self.side(which, |s| s.fs.clone()).flatten() else { return };
         if self.beside_here(which)
             || self.side(which, |s| s.host.is_none() && s.session.is_none()) == Some(true)
         {
-            let native = path.trim_start_matches('/').to_string();
-            let p = if cfg!(windows) { native } else { path };
-            return self.open_file(std::path::Path::new(&p));
+            // Use LocalFs::native so Windows UNC network shares (//server/share/file) are preserved.
+            match shellglow_core::transfer::local::native(&path) {
+                Ok(Some(native)) => self.open_file(&native),
+                Ok(None) => {}
+                Err(e) => self.toast_error(&e),
+            }
+            return;
         }
-        let temp = self.core.editing_folder();
+        let host_label = self
+            .side(which, |s| {
+                if let Some(id) = s.host.as_deref() {
+                    self.core.host(id).map(|h| h.label).unwrap_or_else(|| fs.label().to_string())
+                } else {
+                    fs.label().to_string()
+                }
+            })
+            .unwrap_or_else(|| fs.label().to_string());
         let allowed = self.core.may_download();
+        let manager = self.core.edit_manager.clone();
         self.attempt(
             async move {
                 allowed?;
-                tokio::fs::create_dir_all(&temp).await?;
-                // Nothing cancels it from here; a file that never ends stops at the editing limit by itself.
-                EditSession::open(fs, &path, &temp, &shellglow_core::tools::Cancel::new()).await
+                manager.open(fs, &path, &host_label, None, &shellglow_core::tools::Cancel::new()).await
             },
-            move |ui, edit| {
-                ui.open_file(edit.local_path());
-                // Counted while a save isn't on the server yet: closing Shellglow asks first.
-                ui.core.runtime.spawn(edit.counted(&ui.core.edits).watch(move |e| {
-                    let name = name.clone();
-                    let _ = slint::invoke_from_event_loop(move || {
-                        crate::ui::with_ui(|ui| match e {
-                            EditEvent::Uploaded => ui.toast(&ui.say("edited", &name, ""), 0),
-                            EditEvent::Failed(e) => ui.toast(&ui.say("fail", &e, ""), 2),
-                            EditEvent::ChangedOnServer => ui.toast(&ui.say("edit-changed", &name, ""), 2),
-                        });
-                    });
-                }));
+            move |ui, info| {
+                ui.open_file(&info.local_path);
+                ui.refresh_edits();
             },
         );
+    }
+
+    pub fn edit_event(&self, e: &EditManagerEvent) {
+        self.refresh_edits();
+        match e {
+            EditManagerEvent::Changed(info) => {
+                match &info.state {
+                    EditState::Synced => {
+                        self.toast(&self.say("edited", &info.file_name, ""), 0);
+                    }
+                    EditState::Conflict(_) => {
+                        // Refresh conflict dialog if already open for this session; otherwise toast with action.
+                        let open_id = self.api().get_edit_conflict().id;
+                        if self.api().get_edit_conflict().open && open_id.as_str() == info.id {
+                            self.open_edit_conflict(info);
+                        } else {
+                            self.toast(&self.say("edit-changed", &info.file_name, ""), 2);
+                        }
+                    }
+                    EditState::Failed { message, .. } => {
+                        self.toast(&self.say("fail", message, ""), 2);
+                    }
+                    _ => {}
+                }
+            }
+            EditManagerEvent::Removed(id) => {
+                if self.api().get_edit_conflict().open && self.api().get_edit_conflict().id.as_str() == id {
+                    self.close_edit_conflict();
+                }
+            }
+        }
+    }
+
+    pub fn refresh_edits(&self) {
+        let rows: Vec<EditRow> =
+            self.core.edit_manager.list().iter().map(|info| self.format_edit_row(info)).collect();
+        self.edit_rows.set_vec(rows);
+    }
+
+    fn format_edit_row(&self, info: &EditInfo) -> EditRow {
+        let (state, status, can_retry, can_resolve) = match &info.state {
+            EditState::Preparing => (0, self.say("edit-preparing", "", ""), false, false),
+            EditState::Watching | EditState::Synced => (1, self.say("edit-watching", "", ""), false, false),
+            EditState::LocalChanges => (2, self.say("edit-local", "", ""), true, false),
+            EditState::UploadQueued { .. } => (2, self.say("edit-queued", "", ""), false, false),
+            EditState::Uploading { .. } => (2, self.say("edit-uploading", "", ""), false, false),
+            EditState::Conflict(c) => {
+                let key = match c.kind {
+                    EditConflictKind::DeletedOnServer => "edit-deleted",
+                    EditConflictKind::Unverifiable => "edit-unverifiable",
+                    EditConflictKind::ChangedDuringResolution => "edit-changed-again",
+                    EditConflictKind::ModifiedOnServer => "edit-conflict",
+                };
+                (3, self.say(key, "", ""), false, true)
+            }
+            EditState::Failed { message, recoverable, .. } => (4, message.clone(), *recoverable, false),
+            EditState::Recovered => (5, self.say("edit-recovered", "", ""), info.endpoint.is_some(), false),
+            EditState::Closed => (1, String::new(), false, false),
+        };
+        EditRow {
+            id: info.id.as_str().into(),
+            name: info.file_name.as_str().into(),
+            place: self.place_label(&info.host_label).into(),
+            folder: info.remote_dir.as_str().into(),
+            state,
+            status: status.into(),
+            unsent: info.has_unsent_changes,
+            can_open: !matches!(info.state, EditState::Preparing | EditState::Closed),
+            can_retry,
+            can_resolve,
+            can_save_copy: !matches!(info.state, EditState::Preparing | EditState::Closed),
+        }
+    }
+
+    pub fn open_edit_conflict(&self, info: &EditInfo) {
+        let EditState::Conflict(ref c) = info.state else { return };
+        let fmt_meta = |size: u64, modified: Option<i64>| match modified {
+            Some(ts) => format!("{}  ·  {}", human(size as f64), date(ts)),
+            None => human(size as f64),
+        };
+        let local_info = self.say("edit-local-info", &fmt_meta(c.local_size, c.local_modified), "");
+        let remote_info = match c.remote_size {
+            Some(sz) => self.say("edit-remote-info", &fmt_meta(sz, c.remote_modified), ""),
+            None => String::new(),
+        };
+        let limited_note = match c.detection {
+            ConflictDetection::Limited { .. } => self.say("edit-limited", "", ""),
+            _ => String::new(),
+        };
+        let data = EditConflictData {
+            open: true,
+            id: info.id.as_str().into(),
+            name: info.file_name.as_str().into(),
+            place: self.place_label(&info.host_label).into(),
+            remote_path: info.remote_path.as_str().into(),
+            deleted: c.kind == EditConflictKind::DeletedOnServer,
+            changed_again: c.kind == EditConflictKind::ChangedDuringResolution,
+            limited_note: limited_note.into(),
+            local_info: local_info.into(),
+            remote_info: remote_info.into(),
+            local_changed_again: c.local_changed_since_conflict,
+        };
+        self.each_window(|a| a.set_edit_conflict(data.clone()));
+    }
+
+    pub fn close_edit_conflict(&self) {
+        let closed = EditConflictData::default();
+        self.each_window(|a| a.set_edit_conflict(closed.clone()));
+    }
+
+    pub fn edit_action(self: &Rc<Self>, id: &str, what: &str) {
+        let Some(info) = self.core.edit_manager.get(id) else {
+            self.refresh_edits();
+            return;
+        };
+        match what {
+            "open" => self.open_file(&info.local_path),
+            "resolve" => self.open_edit_conflict(&info),
+            "retry" => {
+                let manager = self.core.edit_manager.clone();
+                let id = id.to_string();
+                self.attempt(async move { manager.retry(&id).await }, |ui, info| {
+                    ui.refresh_edits();
+                    if matches!(info.state, EditState::Conflict(_)) {
+                        ui.open_edit_conflict(&info);
+                    }
+                });
+            }
+            "save-copy" => {
+                let manager = self.core.edit_manager.clone();
+                let id = id.to_string();
+                let name = info.file_name.clone();
+                self.spawn(
+                    async move {
+                        let Some(dest) = crate::outside::pick_save(&name).await else {
+                            return Ok::<Option<String>, shellglow_core::Error>(None);
+                        };
+                        manager.resolve(&id, EditResolution::SaveCopyLocal(dest)).await?;
+                        Ok(Some(name))
+                    },
+                    |ui, r| match r {
+                        Ok(Some(name)) => ui.toast(&ui.say("edit-saved-copy", &name, ""), 0),
+                        Ok(None) => {}
+                        Err(e) => ui.toast_error(&e),
+                    },
+                );
+            }
+            "cancel" => {
+                let manager = self.core.edit_manager.clone();
+                let id = id.to_string();
+                self.attempt(async move { manager.cancel_upload(&id).await }, |ui, _| {
+                    ui.refresh_edits();
+                });
+            }
+            "finish" => {
+                let manager = self.core.edit_manager.clone();
+                let id_owned = id.to_string();
+                if info.has_unsent_changes {
+                    let title = self.say("edit-discard-title", "", "");
+                    let note = self.say("edit-discard-note", &info.file_name, "");
+                    let yes = self.say("edit-discard-yes", "", "");
+                    self.prompt(
+                        &title,
+                        &note,
+                        None,
+                        &yes,
+                        true,
+                        Box::new(move |ui, confirmed, _| {
+                            if !confirmed {
+                                return;
+                            }
+                            let m = manager.clone();
+                            let id = id_owned.clone();
+                            ui.attempt(async move { m.finish(&id, true).await }, |ui, _| {
+                                ui.refresh_edits();
+                            });
+                        }),
+                    );
+                } else {
+                    self.attempt(async move { manager.finish(&id_owned, false).await }, |ui, _| {
+                        ui.refresh_edits();
+                    });
+                }
+            }
+            _ => {}
+        }
+    }
+
+    pub fn edit_resolve(self: &Rc<Self>, id: &str, how: &str) {
+        if how == "cancel" {
+            self.close_edit_conflict();
+            return;
+        }
+        if how == "save-copy" {
+            self.edit_action(id, "save-copy");
+            return;
+        }
+        let resolution = match how {
+            "overwrite" => EditResolution::OverwriteRemote,
+            "reload" => EditResolution::KeepRemoteReload,
+            "keep-both" => EditResolution::SaveCopyRemote,
+            _ => return,
+        };
+        let is_reload = how == "reload";
+        let manager = self.core.edit_manager.clone();
+        let id = id.to_string();
+        self.close_edit_conflict();
+        self.attempt(async move { manager.resolve(&id, resolution).await }, move |ui, info| {
+            ui.refresh_edits();
+            if matches!(info.state, EditState::Conflict(_)) {
+                // Remote changed again while resolving: reopen conflict dialog with updated details!
+                ui.open_edit_conflict(&info);
+            } else if is_reload {
+                ui.toast(&ui.say("edit-reloaded", &info.file_name, ""), 0);
+            }
+        });
     }
 
     // ---- transfers ----
