@@ -39,6 +39,9 @@ const SETTLE: std::time::Duration = std::time::Duration::from_millis(if cfg!(tes
 /// How long after a key typed in a terminal a question that comes doesn't take the keyboard.
 pub(crate) const TYPED: std::time::Duration = std::time::Duration::from_secs(2);
 
+/// How long a desktop that lost its tray has to bring it back before a window left in it is shown again.
+const TRAY_BACK: std::time::Duration = std::time::Duration::from_secs(10);
+
 /// What a prompt's second way forward answers with.
 pub const OTHER: &str = "\u{0}other";
 /// "Hide grouped" on the Hosts page, remembered.
@@ -594,7 +597,7 @@ impl Ui {
         }
         let mode = self.lock_mode();
         let recovery = self.core.vault_rules().allow_recovery;
-        let no_tray = self.tray.borrow().is_none();
+        let no_tray = !self.has_tray();
         if on && !self.api().get_locked() {
             // A Quit selected once under an earlier lock doesn't carry over.
             self.quit_armed.set(false);
@@ -687,8 +690,7 @@ impl Ui {
             let _ = slint::quit_event_loop();
             return HideWindow;
         }
-        let has_tray = self.tray.borrow().is_some();
-        let way = if has_tray { self.core.settings.text("ui.close_to_tray") } else { "quit".into() };
+        let way = if self.has_tray() { self.core.settings.text("ui.close_to_tray") } else { "quit".into() };
         match way.as_str() {
             "tray" => HideWindow,
             // Nothing is asked of whoever is at a locked window: it only goes to the tray.
@@ -714,6 +716,37 @@ impl Ui {
     /// the person (or their organisation) picks Ask, it asks every time.
     pub fn tray_answer_kept(&self) -> bool {
         self.core.settings.get("ui.close_to_tray").origin == shellglow_policy::Origin::Default
+    }
+    /// Whether a tray is there to leave the window in, and to bring it back from.
+    pub fn has_tray(&self) -> bool {
+        self.tray.borrow().as_ref().is_some_and(crate::tray::Tray::is_there)
+    }
+    /// The desktop's tray came or went (Linux). Gone for good, nothing would bring a window left in it back, so it
+    /// is shown again; a panel that only starts over is given the time to.
+    #[cfg_attr(not(target_os = "linux"), allow(dead_code, reason = "elsewhere the tray doesn't come and go"))]
+    pub fn tray_changed(self: &Rc<Self>) {
+        self.reword_tray();
+        if self.api().get_page() == "settings" {
+            self.refresh_settings();
+        }
+        if !self.has_tray() {
+            // Without a tray, the lock screen is the way to leave.
+            if self.is_locked() {
+                self.each_window(|a| a.set_lock_quit(true));
+            }
+            slint::Timer::single_shot(TRAY_BACK, || with_ui(|ui| ui.leave_lost_tray()));
+        }
+    }
+    /// Show a window left in a tray that is no longer there.
+    pub fn leave_lost_tray(&self) {
+        if !self.has_tray() && !self.app.window().is_visible() {
+            self.show_main();
+        }
+    }
+    fn reword_tray(&self) {
+        if let Some(t) = self.tray.borrow().as_ref() {
+            t.reword(|word| self.say(word, "", ""));
+        }
     }
     fn ask_about_tray(self: &Rc<Self>, keep: bool) {
         let word = |id: &str| self.say(id, "", "");
@@ -1346,9 +1379,7 @@ impl Ui {
         }
         self.dress_help(dark);
         self.show_key_hints();
-        if let Some(t) = self.tray.borrow().as_ref() {
-            t.reword(|word| self.say(word, "", ""));
-        }
+        self.reword_tray();
     }
     /// Ask the system again what the person wants of it: at start, and each time a window comes back to the
     /// front, which it does after its settings were changed. Off the window's thread.

@@ -150,7 +150,7 @@ Quand vous démarrez Shellglow et que votre dernière session avait des onglets 
 
 ## La zone de notification et la fermeture {#start-tray}
 
-Sous Windows, Shellglow place une icône dans la zone de notification, près de l'horloge. Cliquez dessus pour faire revenir la fenêtre. Faites un clic droit dessus pour un menu :
+Shellglow place une icône dans la zone de notification, près de l'horloge. Cliquez dessus pour faire revenir la fenêtre. Faites un clic droit dessus pour un menu :
 
 - **Afficher Shellglow**
 - **Nouveau terminal**
@@ -169,6 +169,6 @@ Quand il ne reste que des transferts, **Fermer à la fin des transferts** garde 
 
 Les terminaux et les bureaux à distance sont mentionnés selon **Confirmer avant de fermer une session en cours** et **Demander avant de fermer un bureau connecté** dans les [Paramètres](#settings). Les transferts et les modifications non renvoyées sont toujours mentionnés.
 
-Sous Linux, il n'y a pas encore d'icône dans la zone de notification : fermer la fenêtre quitte donc Shellglow.
+Sous Linux, le bureau doit avoir une zone de notification. KDE Plasma, Cinnamon, Xfce et Ubuntu en ont une ; sur les autres bureaux GNOME, installez et activez l'extension **AppIndicator and KStatusNotifierItem Support**. Sans zone de notification, fermer la fenêtre quitte Shellglow.
 
 @index: zone de notification; icône de notification; barre d'état système; fermer; quitter; garder en arrière-plan; réduire dans la zone de notification

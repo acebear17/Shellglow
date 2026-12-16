@@ -4487,8 +4487,44 @@ fn settings_only_show_what_this_system_has() {
         keys.extend(a.get_settings().iter().map(|s| s.key.to_string()));
     }
     assert!(keys.contains(&"terminal.confirm_close_running".to_string()), "{keys:?}");
-    // The tray is Windows-only.
+    // Windows always has a tray; no Linux desktop does until it shows the icon.
     assert_eq!(keys.contains(&"ui.close_to_tray".to_string()), cfg!(windows), "{keys:?}");
+}
+
+#[test]
+fn a_window_is_only_left_in_a_tray_that_is_there() {
+    let w = world();
+    let ui = &w.ui;
+    let offered = || ui.visible_settings(None).any(|s| s.key == "ui.close_to_tray");
+    ui.app.show().unwrap();
+    ui.core.change_setting("ui.close_to_tray", shellglow_policy::Value::Str("tray".into())).unwrap();
+    *ui.tray.borrow_mut() = Some(crate::tray::Tray::pretend(true));
+    assert!(ui.has_tray());
+    assert_eq!(offered(), cfg!(any(windows, target_os = "linux")));
+    ui.app.hide().unwrap();
+    ui.leave_lost_tray();
+    assert!(!ui.app.window().is_visible(), "its icon brings it back");
+    // The desktop's panel ended, and stays away.
+    ui.tray.borrow().as_ref().unwrap().pretend_there(false);
+    assert!(!ui.has_tray());
+    assert_eq!(offered(), cfg!(windows));
+    ui.leave_lost_tray();
+    assert!(ui.app.window().is_visible(), "nothing else would bring it back");
+}
+
+#[test]
+fn a_tray_lost_behind_the_lock_leaves_quit_on_the_lock_screen() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    *ui.tray.borrow_mut() = Some(crate::tray::Tray::pretend(true));
+    ui.action("lock");
+    assert!(a.get_locked() && !a.get_lock_quit(), "the tray has Quit");
+    ui.tray.borrow().as_ref().unwrap().pretend_there(false);
+    ui.tray_changed();
+    assert!(a.get_lock_quit());
 }
 
 #[test]

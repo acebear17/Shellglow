@@ -150,7 +150,7 @@ When you start Shellglow and your last session had open tabs, the **Hosts** page
 
 ## The system tray and closing {#start-tray}
 
-On Windows, Shellglow puts an icon in the system tray, next to the clock. Click it to bring the window back. Right-click it for a menu:
+Shellglow puts an icon in the system tray, next to the clock. Click it to bring the window back. Right-click it for a menu:
 
 - **Show Shellglow**
 - **New terminal**
@@ -169,6 +169,6 @@ When only transfers are left, **Close when transfers finish** keeps Shellglow op
 
 Whether terminals and remote desktops are asked about follows **Confirm before closing a running session** and **Ask before closing a connected desktop** in [Settings](#settings). Transfers and edits that weren't sent back are always asked about.
 
-On Linux there is no tray icon yet, so closing the window quits Shellglow.
+On Linux, the desktop has to have a tray. KDE Plasma, Cinnamon, Xfce and Ubuntu have one; on other GNOME desktops, install and turn on the **AppIndicator and KStatusNotifierItem Support** extension. Without a tray, closing the window quits Shellglow.
 
 @index: system tray; tray icon; close; quit; keep running in the background; minimise to tray

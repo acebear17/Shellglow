@@ -51,6 +51,14 @@ workspace = true
 tray-icon.workspace = true
 winreg.workspace = true
 
+[target."cfg(target_os = \"linux\")".dependencies]
+ksni.workspace = true
+
+# The tray's test is the desktop: its bus, its tray and what closes a window.
+[target."cfg(target_os = \"linux\")".dev-dependencies]
+x11rb = "0.13"
+zbus = "5"
+
 [package.metadata.deb]
 name = "shellglow"
 maintainer = "Shellglow contributors"
@@ -60,7 +68,8 @@ depends = "$auto, libfontconfig1, libxkbcommon0, libxkbcommon-x11-0, libwayland-
 # pkexec lets the in-app updater ask for the system password (its own package from Debian 12; part of
 # policykit-1 before).
 recommends = "gnome-keyring | kwalletd6 | libkf5wallet-bin | keepassxc, pkexec | policykit-1, xdg-desktop-portal, xdg-desktop-portal-gtk | xdg-desktop-portal-kde | zenity, xdg-utils, fonts-dejavu-core"
-suggests = "freerdp3-x11 | freerdp2-x11, mosh, xserver-xephyr, cloudflared"
+# GNOME shows tray icons through an extension; other desktops by themselves.
+suggests = "gnome-shell-extension-appindicator, freerdp3-x11 | freerdp2-x11, mosh, xserver-xephyr, cloudflared"
 assets = [
     ["target/release/shellglow", "usr/bin/", "755"],
     ["target/release/shellglow-mcp", "usr/bin/", "755"],
@@ -103,4 +112,6 @@ ca-certificates = "*"
 "/usr/bin/pkexec" = "*"
 xdg-desktop-portal = "*"
 xdg-utils = "*"
+# GNOME shows tray icons through an extension; other desktops by themselves.
+"(gnome-shell-extension-appindicator if gnome-shell)" = "*"
 "(dejavu-sans-mono-fonts or dejavu-fonts)" = "*"

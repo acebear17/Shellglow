@@ -51,6 +51,8 @@ pub use files::{
     rename_over_while, vault_folder,
 };
 #[cfg(target_os = "linux")]
+pub use linux::portal_picks_files;
+#[cfg(target_os = "linux")]
 pub use linux_contain::contained_start;
 pub use looks::{SystemLooks, system_looks};
 #[cfg(unix)]

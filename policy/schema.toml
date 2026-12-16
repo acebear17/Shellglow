@@ -65,7 +65,7 @@ recommended = true
 category = "Interface"
 title = "When the window is closed"
 description = "Shellglow can keep running in the system tray, so connections, forwarding and servers stay on."
-platforms = ["windows"]
+platforms = ["windows", "linux"]
 
 [[setting]]
 key = "ui.reduced_transparency"
