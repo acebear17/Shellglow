@@ -297,7 +297,8 @@ async fn a_shell_of_this_computer_says_where_it_is() {
             let said = format!("[Console]::Write([char]27+']9;9;{told}'+[char]7)");
             ("powershell.exe", vec!["-NoProfile".into(), "-Command".into(), said])
         } else {
-            ("sh", vec!["-c".into(), format!("printf '\\033]9;9;{told}\\007'")])
+            // Not a shell whose folder Linux tells: that comes before what is said.
+            ("printf", vec![format!("\\033]9;9;{told}\\007")])
         };
         let p = Program {
             label: "here".into(),
