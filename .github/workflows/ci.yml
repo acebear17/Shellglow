@@ -137,6 +137,27 @@ jobs:
       - if: matrix.name == 'windows' || matrix.name == 'debian'
         run: cargo clippy --locked --workspace --all-targets -- -D warnings
       - run: cargo test --locked --workspace
+  # macOS isn't supported yet: this only shows how far the build and the tests get there, on Apple silicon and on
+  # Intel. It never stops a merge (continue-on-error), and the merge rules don't name it. Every crate is built and
+  # every test run even after one fails, so one run lists all that is wrong. No cache: the caches are near the limit.
+  macos:
+    needs: baseline
+    if: needs.baseline.outputs.code == 'true'
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { arch: arm64, os: macos-latest }
+          - { arch: x64, os: macos-15-intel }
+    name: macos ${{ matrix.arch }} (not required)
+    timeout-minutes: 60
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: cargo build --locked --workspace --all-targets --keep-going
+      - if: success() || failure()
+        run: cargo test --locked --workspace --no-fail-fast
   # The merge rules require a check from each platform by name. A matrix job skipped as a whole never takes those
   # names, so when there is nothing to build this reports them instead.
   check-skipped:
