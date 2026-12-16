@@ -61,3 +61,4 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0060](0060-one-way-to-replace-a-file.md) | One way to put a file in another's place | Proposed |
 | [0061](0061-webdav-azure-blob-and-google-cloud-storage.md) | WebDAV, Azure Blob Storage and Google Cloud Storage as places for files | Accepted |
 | [0062](0062-digest-md5-sign-in-for-webdav.md) | Digest MD5 sign-in for WebDAV, with `md-5` | Accepted |
+| [0065](0065-software-factory.md) | Software factory | Proposed |
