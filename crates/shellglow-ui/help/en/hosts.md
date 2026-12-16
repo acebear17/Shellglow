@@ -83,7 +83,7 @@ Your organisation can turn some of these off. Then connecting says it isn't allo
 
 ## Remote desktops {#hosts-desktops}
 
-A host of type **RDP** (a Windows remote desktop) or **VNC** opens in a tab, like a terminal. You can split it, drag it beside a terminal, move it to a window of its own and keep it in a workspace. What you type is never sent to several remote desktops at once.
+A host of type **RDP** (a Windows remote desktop) or **VNC** opens in a tab, like a terminal. You can split it, drag it beside a terminal, move it to a window of its own and keep it in a workspace. What you type is never sent to several remote desktops at once. **Scaling** and **Clipboard**, chosen in the toolbar, are kept with the host: the host editor shows them and can change them, and connecting again uses what the host says then.
 
 #### The toolbar
 
@@ -246,7 +246,7 @@ The sort choice also offers **By last used**, and **By address**, which puts add
 
 ## History of sessions {#hosts-history}
 
-At the bottom of the **Hosts** page, **History** lists the sessions you opened recently, including quick connections you never saved. Click one to open it again.
+At the bottom of the **Hosts** page, **History** lists the sessions you opened recently, including quick connections you never saved. Click one to open it again. Remote desktops you connected to are listed too, under their host's current name. One whose host was deleted can't be opened from here.
 
 Right-click an entry for **Connect** and **Remove from history**. **Clear history** empties the whole list, and forgets the commands you typed too.
 

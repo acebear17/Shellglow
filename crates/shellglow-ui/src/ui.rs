@@ -1728,6 +1728,13 @@ impl Ui {
             .visits()
             .into_iter()
             .map(|v| {
+                if let Some(protocol) = v.desktop {
+                    let h = self.core.host(&v.id).filter(|h| h.protocol == protocol);
+                    let what =
+                        h.as_ref().map_or_else(|| protocol.id().to_uppercase(), |h| detail(self, h, &groups));
+                    let title = h.map_or(v.title, |h| if h.label.is_empty() { h.address } else { h.label });
+                    return (v.id, title, what, icon(protocol), v.at);
+                }
                 let what = match &v.host {
                     Some(h) => detail(self, h, &groups),
                     None => self.say("local", "", ""),
@@ -2787,7 +2794,7 @@ impl Ui {
             ("copy-link", "link", "", false),
             ("delete", "trash", "", true),
         ];
-        if self.files_refused(id) {
+        if !self.core.host(id).is_some_and(|h| Self::keeps_files(&h)) || self.files_refused(id) {
             items.retain(|i| i.0 != "files-here");
         }
         self.menu(&format!("host:{id}"), &items);

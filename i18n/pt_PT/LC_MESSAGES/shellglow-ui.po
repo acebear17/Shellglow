@@ -10377,3 +10377,19 @@ msgid "{n} host still running a snippet"
 msgid_plural "{n} hosts still running a snippet"
 msgstr[0] "{n} servidor ainda a executar um excerto"
 msgstr[1] "{n} servidores ainda a executar um excerto"
+
+msgctxt "Words"
+msgid "Skipped workspace panes: {}"
+msgstr "Painéis ignorados na área de trabalho: {}"
+
+msgctxt "Words"
+msgid "No shell was recorded"
+msgstr "Não foi registada nenhuma shell"
+
+msgctxt "HostSheet"
+msgid "Scaling"
+msgstr "Escala"
+
+msgctxt "HostSheet"
+msgid "Clipboard"
+msgstr "Área de transferência"

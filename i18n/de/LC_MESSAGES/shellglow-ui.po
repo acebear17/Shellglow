@@ -9946,3 +9946,19 @@ msgid "{n} host still running a snippet"
 msgid_plural "{n} hosts still running a snippet"
 msgstr[0] "{n} Host, auf dem noch ein Snippet läuft"
 msgstr[1] "{n} Hosts, auf denen noch ein Snippet läuft"
+
+msgctxt "Words"
+msgid "Skipped workspace panes: {}"
+msgstr "Übersprungene Arbeitsbereichsfenster: {}"
+
+msgctxt "Words"
+msgid "No shell was recorded"
+msgstr "Keine Shell gespeichert"
+
+msgctxt "HostSheet"
+msgid "Scaling"
+msgstr "Skalierung"
+
+msgctxt "HostSheet"
+msgid "Clipboard"
+msgstr "Zwischenablage"

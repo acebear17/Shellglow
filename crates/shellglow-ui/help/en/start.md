@@ -138,7 +138,7 @@ A workspace remembers a set of tabs, with their split panes, so you can open the
 
 #### Opening a workspace
 
-Saved workspaces are listed under **Workspaces** in the rail (unfold the rail if you only see icons). Click one to open its tabs and panes again: each pane connects to its host or opens its local shell. A quick connection that was never saved as a host can't be reopened, so it is left out.
+Saved workspaces are listed under **Workspaces** in the rail (unfold the rail if you only see icons). Click one to open its tabs and panes again: each pane connects to its host or opens its local shell. A quick connection that was never saved as a host can't be reopened, so it is left out. Each local shell opens with the shell you chose for it, in its folder. If a pane can't be opened, for example because its host was deleted or its shell is no longer installed, the other panes still open and a message names the tab it was in. A workspace saved by an older version doesn't say which shell a local pane used: open those shells again and save the workspace.
 
 To remove a workspace, point at it and click the **×** that appears, or select it with the keyboard and press **Delete**.
 

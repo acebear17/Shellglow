@@ -138,7 +138,7 @@ Uma área de trabalho lembra-se de um conjunto de separadores, com os seus pain�
 
 #### Abrir uma área de trabalho
 
-As áreas de trabalho guardadas aparecem em **Áreas de trabalho** na barra lateral (abra a barra se só vir ícones). Clique numa para voltar a abrir os seus separadores e painéis: cada painel liga-se ao seu servidor ou abre a sua linha de comandos local. Uma ligação rápida que nunca foi guardada como servidor não pode ser reaberta, por isso fica de fora.
+As áreas de trabalho guardadas aparecem em **Áreas de trabalho** na barra lateral (abra a barra se só vir ícones). Clique numa para voltar a abrir os seus separadores e painéis: cada painel liga-se ao seu servidor ou abre a sua linha de comandos local. Uma ligação rápida que nunca foi guardada como servidor não pode ser reaberta, por isso fica de fora. Cada linha de comandos local abre com a que escolheu para ela, na sua pasta. Se um painel não puder ser aberto, por exemplo porque o seu servidor foi apagado ou a sua linha de comandos já não está instalada, os outros painéis abrem na mesma e uma mensagem indica o separador onde estava. Uma área de trabalho guardada por uma versão mais antiga não indica que linha de comandos usava um painel local: abra essas linhas de comandos de novo e guarde a área de trabalho.
 
 Para remover uma área de trabalho, aponte para ela e clique no **×** que aparece, ou escolha-a com o teclado e prima **Delete**.
 

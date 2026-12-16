@@ -83,7 +83,7 @@ Votre organisation peut désactiver certains de ces types. La connexion indique 
 
 ## Bureaux à distance {#hosts-desktops}
 
-Un hôte de type **RDP** (un bureau à distance Windows) ou **VNC** s'ouvre dans un onglet, comme un terminal. Vous pouvez le diviser, le faire glisser à côté d'un terminal, le déplacer dans une fenêtre à part et le conserver dans un espace de travail. Ce que vous tapez n'est jamais envoyé à plusieurs bureaux à distance à la fois.
+Un hôte de type **RDP** (un bureau à distance Windows) ou **VNC** s'ouvre dans un onglet, comme un terminal. Vous pouvez le diviser, le faire glisser à côté d'un terminal, le déplacer dans une fenêtre à part et le conserver dans un espace de travail. Ce que vous tapez n'est jamais envoyé à plusieurs bureaux à distance à la fois. La **Mise à l'échelle** et le **Presse-papiers**, choisis dans la barre d'outils, sont gardés avec l'hôte : l'éditeur d'hôte les affiche et peut les changer, et une nouvelle connexion utilise ce que l'hôte indique alors.
 
 #### La barre d'outils
 
@@ -246,7 +246,7 @@ Le choix de tri propose aussi **Par dernière utilisation**, et **Par adresse**,
 
 ## Historique des sessions {#hosts-history}
 
-En bas de la page **Hôtes**, **Historique** liste les sessions que vous avez ouvertes récemment, y compris les connexions rapides que vous n'avez jamais enregistrées. Cliquez sur l'une d'elles pour la rouvrir.
+En bas de la page **Hôtes**, **Historique** liste les sessions que vous avez ouvertes récemment, y compris les connexions rapides que vous n'avez jamais enregistrées. Cliquez sur l'une d'elles pour la rouvrir. Les bureaux à distance auxquels vous vous êtes connecté y figurent aussi, sous le nom actuel de leur hôte. Celui dont l'hôte a été supprimé ne peut pas être ouvert d'ici.
 
 Faites un clic droit sur une entrée pour **Se connecter** et **Retirer de l'historique**. **Effacer l'historique** vide toute la liste et oublie aussi les commandes que vous avez tapées.
 

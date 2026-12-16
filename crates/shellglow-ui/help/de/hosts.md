@@ -83,7 +83,7 @@ Ihre Organisation kann einige davon ausschalten. Beim Verbinden heißt es dann, 
 
 ## Remotedesktops {#hosts-desktops}
 
-Ein Host vom Typ **RDP** (ein Windows-Remotedesktop) oder **VNC** öffnet sich in einem Tab, wie ein Terminal. Sie können ihn teilen, neben ein Terminal ziehen, in ein eigenes Fenster verschieben und in einem Arbeitsbereich speichern. Was Sie tippen, wird nie an mehrere Remotedesktops gleichzeitig gesendet.
+Ein Host vom Typ **RDP** (ein Windows-Remotedesktop) oder **VNC** öffnet sich in einem Tab, wie ein Terminal. Sie können ihn teilen, neben ein Terminal ziehen, in ein eigenes Fenster verschieben und in einem Arbeitsbereich speichern. Was Sie tippen, wird nie an mehrere Remotedesktops gleichzeitig gesendet. **Skalierung** und **Zwischenablage**, in der Werkzeugleiste gewählt, werden beim Host gespeichert: Der Host-Editor zeigt sie und kann sie ändern, und eine neue Verbindung verwendet, was der Host dann vorgibt.
 
 #### Die Symbolleiste
 
@@ -246,7 +246,7 @@ Die Sortierung bietet außerdem **Nach letzter Nutzung** und **Nach Adresse**, d
 
 ## Verlauf der Sitzungen {#hosts-history}
 
-Unten auf der Seite **Hosts** listet **Verlauf** die Sitzungen, die Sie kürzlich geöffnet haben, auch Schnellverbindungen, die Sie nie gespeichert haben. Klicken Sie auf eine, um sie erneut zu öffnen.
+Unten auf der Seite **Hosts** listet **Verlauf** die Sitzungen, die Sie kürzlich geöffnet haben, auch Schnellverbindungen, die Sie nie gespeichert haben. Klicken Sie auf eine, um sie erneut zu öffnen. Remote-Desktops, mit denen Sie verbunden waren, stehen ebenfalls hier, unter dem aktuellen Namen ihres Hosts. Einer, dessen Host gelöscht wurde, lässt sich von hier nicht öffnen.
 
 Ein Rechtsklick auf einen Eintrag bietet **Verbinden** und **Aus dem Verlauf entfernen**. **Verlauf löschen** leert die ganze Liste und vergisst auch die Befehle, die Sie getippt haben.
 

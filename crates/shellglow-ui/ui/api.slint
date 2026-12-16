@@ -82,7 +82,7 @@ export struct HostForm {
     recorded: int, font-size: string, backspace: int, paste-delay: string, title: int, follow: int, post-quantum: int,
     remote-folder: string, local-folder: string,
     // A remote desktop's own choices; 0 and empty leave each to Settings.
-    desk-client: int, desk-size: string, desk-colors: int, desk-quality: int, desk-monitors: bool
+    desk-client: int, desk-scaling: int, desk-clipboard: int, desk-size: string, desk-colors: int, desk-quality: int, desk-monitors: bool
 }
 // What a choice the host leaves open comes to, and who says so; fixed: the organisation decides it, whatever the
 // host says.
@@ -1579,6 +1579,8 @@ export global Words {
         if (id == "ai-kept-new-key") { return @tr("Still connected, with a new key"); }
         if (id == "fail-key") { return @tr("The server's identity isn't trusted: {}", a); }
         if (id == "settings") { return @tr("Settings"); }
+        if (id == "workspace-skipped") { return @tr("Skipped workspace panes: {}", a); }
+        if (id == "workspace-shell-unknown") { return @tr("No shell was recorded"); }
         if (id == "save-space") { return @tr("Save workspace"); }
         if (id == "rename-tab") { return @tr("Rename tab"); }
         if (id == "tab-menu") { return @tr("Tab menu"); }

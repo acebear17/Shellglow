@@ -213,12 +213,22 @@ pub(crate) enum Next {
     Ended(String),
 }
 
+/// What a typed sign-in was given for: the address, the effective options, the domain, and whether saved
+/// passwords were allowed. When any of it changes, the sign-in typed for the old one is forgotten.
+pub(crate) type SignInContext = (String, crate::model::Options, Option<String>, bool);
+
 /// A remote desktop in a tab or pane.
 pub struct Desktop {
     pub id: Id,
     pub host: Id,
     pub kind: Kind,
-    plan: Plan,
+    /// Read again from the host each time it connects, so a reconnect uses what is saved now.
+    plan: Mutex<Plan>,
+    /// The task connecting it, so a new connection never runs beside an old one.
+    pub(crate) worker: Mutex<Option<tokio::task::JoinHandle<()>>>,
+    /// Counts connections that reached the server, so a choice made for one isn't reused for the next.
+    connection: AtomicU64,
+    pub(crate) sign_in_context: Mutex<Option<SignInContext>>,
     title: Mutex<String>,
     screen: Arc<Screen>,
     state: Mutex<State>,
@@ -271,13 +281,26 @@ impl Desktop {
             typed: Mutex::new(None),
             runs: AtomicU64::new(0),
             closed: watch::channel(false).0,
-            plan,
+            plan: Mutex::new(plan),
+            worker: Mutex::new(None),
+            connection: AtomicU64::new(0),
+            sign_in_context: Mutex::new(None),
             tell,
         }))
     }
 
-    pub fn plan(&self) -> &Plan {
-        &self.plan
+    pub fn plan(&self) -> Plan {
+        lock(&self.plan).clone()
+    }
+    pub(crate) fn apply_plan(&self, plan: Plan) {
+        self.set_keep_meta(plan.keep_meta);
+        self.set_view_only(plan.view_only);
+        let clipboard = plan.clipboard;
+        *lock(&self.plan) = plan;
+        self.set_clipboard(clipboard);
+    }
+    pub fn connection_number(&self) -> u64 {
+        self.connection.load(Ordering::Acquire)
     }
     pub fn title(&self) -> String {
         lock(&self.title).clone()
@@ -324,7 +347,7 @@ impl Desktop {
     }
     /// Whether the remote screen follows the pane's size.
     pub fn follows_pane(&self) -> bool {
-        self.plan.resolution.is_none()
+        lock(&self.plan).resolution.is_none()
     }
 
     /// What changed in the picture since this was last asked. The window is told again after it.
@@ -420,7 +443,7 @@ impl Desktop {
     }
     /// Chooses which way clipboard text goes, within what the plan allows. Says what it became.
     pub fn set_clipboard(&self, wanted: Clipboard) -> Clipboard {
-        let now = wanted.within(self.plan.clipboard_most);
+        let now = wanted.within(lock(&self.plan).clipboard_most);
         *lock(&self.clipboard) = now;
         if let Some(r) = lock(&self.remote).clone() {
             r.clipboard(now);
@@ -462,7 +485,7 @@ impl Desktop {
     /// The size to ask a server for, and the scale.
     pub fn wanted(&self) -> (u16, u16, u32) {
         let (w, h, scale) = *lock(&self.pane);
-        let (w, h) = self.plan.resolution.unwrap_or_else(|| fit_size(w, h));
+        let (w, h) = lock(&self.plan).resolution.unwrap_or_else(|| fit_size(w, h));
         (w, h, scale.clamp(100, 500))
     }
     /// Asks for the whole picture again.
@@ -482,6 +505,9 @@ impl Desktop {
 
     /// Ends it for good: the session says goodbye, and the picture is forgotten.
     pub fn close(&self) {
+        if let Some(worker) = lock(&self.worker).take() {
+            worker.abort();
+        }
         if self.closed.send_replace(true) {
             return;
         }
@@ -514,6 +540,7 @@ impl Desktop {
             *lock(&self.remote) = None;
             return;
         }
+        self.connection.fetch_add(1, Ordering::AcqRel);
         self.set_state(State::Ready);
         // The pane may have changed size while this connected.
         let (width, height, scale) = *lock(&self.pane);

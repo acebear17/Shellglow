@@ -816,6 +816,10 @@ mod tests {
         let mut w = Workspace {
             id: "last".into(),
             tabs: vec![SavedTab {
+                renamed: None,
+                active: None,
+                selected: false,
+                window: 0,
                 title: "first".into(),
                 color: String::new(),
                 pinned: false,

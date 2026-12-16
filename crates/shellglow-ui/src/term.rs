@@ -276,19 +276,20 @@ impl Ui {
     }
     /// Open the first shell of this computer.
     pub fn local_shell(self: &Rc<Self>) {
-        if let Some(p) = self.core.shells().into_iter().next() {
-            self.new_shell(&p.label);
-        }
+        self.open_shell_choice("");
     }
     pub fn new_shell(self: &Rc<Self>, label: &str) {
         if let Some(p) = self.core.shells().into_iter().find(|p| p.label == label) {
-            match self.core.open_program(p, (100, 30)) {
-                Ok(s) => {
-                    self.add_tab(&s);
-                    self.core.remember_shell(label);
-                }
-                Err(e) => self.toast_error(&e),
+            self.open_shell_choice(&p.path);
+        }
+    }
+    fn open_shell_choice(self: &Rc<Self>, choice: &str) {
+        match self.core.open_shell(choice, None, (100, 30)) {
+            Ok(s) => {
+                self.core.remember_shell(&s.title());
+                self.add_tab(&s);
             }
+            Err(e) => self.toast_error(&e),
         }
     }
 
@@ -1403,29 +1404,6 @@ impl Ui {
         let a = self.api();
         a.set_desk_release(a.get_desk_release().wrapping_add(1));
     }
-    /// A pane's content is replaced by another of its kind, in the same place.
-    pub fn swap_content(&self, old: &str, new: Rc<dyn Content>) {
-        let id = new.id().to_string();
-        self.hold_content(new);
-        {
-            let mut st = self.state.borrow_mut();
-            for t in st.tabs.iter_mut().filter(|t| holds(&t.layout, old)) {
-                t.layout.swap(old, &id);
-                if t.active == old {
-                    t.active = id.clone();
-                }
-            }
-            if st.typing_in.as_deref() == Some(old) {
-                st.typing_in = None;
-            }
-        }
-        self.end_content(old);
-        self.within(self.win_of(&id), || {
-            self.refresh_tabs();
-            self.refresh_panes();
-        });
-    }
-
     pub fn pane_resized(&self, id: &str, w: f32, h: f32) {
         // The window it has left may still be closing its pane.
         if w < 20.0 || h < 20.0 || self.win.get() != self.win_of(id) {
@@ -1726,10 +1704,14 @@ impl Ui {
         let Some(s) = self.core.session(&id) else { return };
         let new = match &s.host {
             Some(h) => self.core.open_host(h, (80, 24)),
-            None => match self.core.shells().into_iter().next() {
-                Some(p) => self.core.open_program(p, (80, 24)),
-                None => return,
-            },
+            None => {
+                let pane = self.core.saved_terminal(&id);
+                self.core.open_shell(
+                    pane.as_ref().and_then(|p| p.shell.as_deref()).unwrap_or(""),
+                    None,
+                    (80, 24),
+                )
+            }
         };
         let new = match new {
             Ok(n) => n,
@@ -2792,13 +2774,19 @@ impl Ui {
 
     // ---- workspaces ----
 
-    fn snapshot(&self, name: &str) -> Workspace {
+    fn snapshot(&self, name: &str) -> (Workspace, Vec<String>) {
+        let mut skipped = Vec::new();
         let open: Vec<SavedTab> = {
             let st = self.state.borrow();
             st.tabs
                 .iter()
-                .filter(|t| !t.blank)
-                .map(|t| SavedTab {
+                .enumerate()
+                .filter(|(_, t)| !t.blank)
+                .map(|(index, t)| SavedTab {
+                    selected: index == st.at(t.win),
+                    window: t.win,
+                    active: Some(t.active.clone()),
+                    renamed: Some(t.renamed),
                     title: t.title.clone(),
                     color: t.color.clone(),
                     pinned: t.pinned,
@@ -2814,33 +2802,30 @@ impl Ui {
                 let saved = match self.content(&p) {
                     // What isn't a terminal says what is kept of it, if anything is.
                     Some(c) => c.save(self),
-                    None => self.core.session(&p).map(|s| SavedPane {
-                        id: s.id.clone(),
-                        host: s.host.clone().filter(|h| self.core.host(h).is_some()),
-                        shell: s.host.is_none().then(|| "local".to_string()),
-                        folder: s.folder(),
-                        ..SavedPane::default()
-                    }),
+                    None => self.core.saved_terminal(&p),
                 };
                 match saved {
                     Some(s) => t.panes.push(s),
                     // Not kept: the others take its room.
-                    None => match t.layout.clone().remove(&p) {
-                        Some(rest) => t.layout = rest,
-                        None => t.panes.clear(),
-                    },
+                    None => {
+                        skipped.push(t.title.clone());
+                        if let Some(rest) = t.layout.clone().remove(&p) {
+                            t.layout = rest;
+                        }
+                    }
                 }
             }
             if !t.panes.is_empty() {
                 tabs.push(t);
             }
         }
-        Workspace { id: String::new(), name: name.into(), tabs }
+        (Workspace { id: String::new(), name: name.into(), tabs }, skipped)
     }
     pub fn workspace_save(&self, name: &str) {
-        let w = self.snapshot(name);
+        let (w, skipped) = self.snapshot(name);
         match self.core.store.put(&w) {
-            Ok(_) => self.toast(&self.say("saved", name, ""), 0),
+            Ok(_) if skipped.is_empty() => self.toast(&self.say("saved", name, ""), 0),
+            Ok(_) => self.toast(&self.say("workspace-skipped", &skipped.join(", "), ""), 1),
             Err(e) => self.toast_error(&e),
         }
         self.refresh_workspaces();
@@ -2848,7 +2833,7 @@ impl Ui {
     /// Remember what is open, so it can come back next time.
     /// Keep what is open, for next time. Written only when it changed since it was last kept.
     pub fn remember_open(&self) {
-        let mut w = self.snapshot("");
+        let (mut w, _) = self.snapshot("");
         w.id = "last".into();
         if self.kept_open.borrow().as_ref() == Some(&w) {
             return;
@@ -2880,78 +2865,88 @@ impl Ui {
         }
     }
     pub fn workspace_open(self: &Rc<Self>, id: &str) {
-        let Ok(Some(w)) = self.core.store.get::<Workspace>(id) else { return };
+        let w = match self.core.store.get::<Workspace>(id) {
+            Ok(Some(w)) => w,
+            Ok(None) => return,
+            Err(e) => return self.toast_error(&e),
+        };
+        let mut skipped = Vec::new();
+        let mut selected = std::collections::BTreeMap::new();
+        let mut windows = std::collections::BTreeMap::new();
         for t in w.tabs {
-            let mut layout = t.layout.clone();
-            let mut first = None;
-            for p in &t.panes {
-                if !p.kind.is_empty() {
-                    // Not a terminal: its kind opens it again, if that kind is known here.
-                    match self.restore_content(p) {
-                        Some(c) => {
-                            layout.swap(&p.id, c.id());
-                            first.get_or_insert_with(|| c.id().to_string());
+            let mut active_pane = None;
+            let layout = t.layout.reopen(&mut |pane| {
+                let restored = t
+                    .panes
+                    .iter()
+                    .find(|p| p.id == pane)
+                    .ok_or_else(|| shellglow_core::Error::NotFound(pane.into()))
+                    .and_then(|p| self.reopen_workspace_pane(p));
+                match restored {
+                    Ok(id) => {
+                        if t.active.as_deref() == Some(pane) {
+                            active_pane = Some(id.clone());
                         }
-                        None => {
-                            if let Some(l) = layout.clone().remove(&p.id) {
-                                layout = l;
-                            }
-                        }
-                    }
-                    continue;
-                }
-                let opened = match (&p.host, &p.shell) {
-                    (Some(h), _) => self.core.open_host(h, (80, 24)),
-                    // Not kept as a host and not of this computer: there is nothing to open it with.
-                    (None, None) => {
-                        if let Some(l) = layout.clone().remove(&p.id) {
-                            layout = l;
-                        }
-                        continue;
-                    }
-                    (None, Some(_)) => match self.core.shells().into_iter().next() {
-                        Some(mut x) => {
-                            x.folder =
-                                p.folder.as_deref().and_then(shellglow_core::session::folder::existing);
-                            self.core.open_program(x, (80, 24))
-                        }
-                        None => continue,
-                    },
-                };
-                match opened {
-                    Ok(s) => {
-                        if let Some(v) = self.view_for(&s) {
-                            self.state.borrow_mut().views.insert(s.id.clone(), v);
-                        }
-                        layout.swap(&p.id, &s.id);
-                        first.get_or_insert_with(|| s.id.clone());
-                        self.restore_pane(&s, p.clone());
+                        Some(id)
                     }
                     Err(e) => {
-                        self.toast_error(&e);
-                        if let Some(l) = layout.clone().remove(&p.id) {
-                            layout = l;
-                        }
+                        skipped.push(format!("{} ({})", t.title, shellglow_core::words::error(&e)));
+                        None
                     }
                 }
-            }
-            if let Some(active) = first {
+            });
+            if let Some(layout) = layout {
+                let Some(active) = active_pane.or_else(|| layout.panes().into_iter().next()) else {
+                    continue;
+                };
+                let renamed = t.renamed.unwrap_or(true);
+                let title = if renamed {
+                    t.title
+                } else {
+                    self.content(&active)
+                        .map(|c| c.title(self))
+                        .or_else(|| self.core.session(&active).map(|s| self.name_of(&s)))
+                        .unwrap_or(t.title)
+                };
                 let mut st = self.state.borrow_mut();
                 st.tabs.push(Tab {
                     id: active.clone(),
-                    title: t.title,
+                    title,
                     color: t.color,
                     pinned: t.pinned,
                     layout,
                     active,
                     focus_mode: t.focus_mode,
                     unseen: false,
-                    renamed: false,
+                    renamed,
                     blank: false,
                     win: 0,
                 });
-                st.tab = st.tabs.len() - 1;
+                let tab = st.tabs.last().map(|t| t.id.clone()).unwrap_or_default();
+                drop(st);
+                let mut win = 0;
+                if t.window != 0 {
+                    if let Some(&known) = windows.get(&t.window) {
+                        self.dock(&tab, known, i32::MAX);
+                        win = known;
+                    } else {
+                        self.detach_tab(&tab, None);
+                        win = self.win_of(&tab);
+                        windows.insert(t.window, win);
+                    }
+                }
+                if t.selected || !selected.contains_key(&win) {
+                    selected.insert(win, tab);
+                }
             }
+        }
+        for (win, tab) in selected.into_iter().rev() {
+            if let Some(index) = self.tab_index(&tab) {
+                self.within(win, || self.pick_tab(index));
+            }
+        }
+        if !skipped.is_empty() {
+            self.toast(&self.say("workspace-skipped", &skipped.join(", "), ""), 1);
         }
         self.api().set_can_restore(false);
         if !self.state.borrow().tabs.is_empty() {
@@ -2959,6 +2954,31 @@ impl Ui {
         }
         self.refresh_tabs();
         self.refresh_panes();
+    }
+    fn reopen_workspace_pane(self: &Rc<Self>, p: &SavedPane) -> shellglow_core::Result<Id> {
+        if let Some(host) = &p.host
+            && self.core.workspace_host(host).is_none()
+        {
+            return Err(shellglow_core::Error::NotFound(host.clone()));
+        }
+        if !p.kind.is_empty() {
+            return self
+                .restore_content(p)
+                .map(|c| c.id().into())
+                .ok_or_else(|| shellglow_core::Error::Unsupported(p.kind.clone()));
+        }
+        let session = match (&p.host, &p.shell) {
+            (Some(h), None) => self.core.open_host(h, (80, 24))?,
+            (None, Some(choice)) if choice != "local" => {
+                self.core.open_shell(choice, p.folder.as_deref(), (80, 24))?
+            }
+            _ => return Err(shellglow_core::Error::Invalid(self.say("workspace-shell-unknown", "", ""))),
+        };
+        if let Some(view) = self.view_for(&session) {
+            self.state.borrow_mut().views.insert(session.id.clone(), view);
+        }
+        self.restore_pane(&session, p.clone());
+        Ok(session.id.clone())
     }
     /// Put a pane back in its folder once it is connected.
     fn restore_pane(&self, s: &std::sync::Arc<Live>, p: SavedPane) {

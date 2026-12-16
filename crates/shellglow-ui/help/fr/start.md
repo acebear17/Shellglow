@@ -138,7 +138,7 @@ Un espace de travail retient un ensemble d'onglets, avec leurs volets divisés, 
 
 #### Ouvrir un espace de travail
 
-Les espaces de travail enregistrés sont listés sous **Espaces de travail** dans le rail (dépliez le rail si vous ne voyez que des icônes). Cliquez sur l'un d'eux pour rouvrir ses onglets et ses volets : chaque volet se connecte à son hôte ou ouvre son shell local. Une connexion rapide qui n'a jamais été enregistrée comme hôte ne peut pas être rouverte : elle est donc omise.
+Les espaces de travail enregistrés sont listés sous **Espaces de travail** dans le rail (dépliez le rail si vous ne voyez que des icônes). Cliquez sur l'un d'eux pour rouvrir ses onglets et ses volets : chaque volet se connecte à son hôte ou ouvre son shell local. Une connexion rapide qui n'a jamais été enregistrée comme hôte ne peut pas être rouverte : elle est donc omise. Chaque shell local s'ouvre avec le shell que vous aviez choisi, dans son dossier. Si un volet ne peut pas être ouvert, par exemple parce que son hôte a été supprimé ou que son shell n'est plus installé, les autres volets s'ouvrent quand même et un message indique l'onglet où il se trouvait. Un espace de travail enregistré par une version plus ancienne n'indique pas quel shell utilisait un volet local : rouvrez ces shells et enregistrez de nouveau l'espace de travail.
 
 Pour supprimer un espace de travail, pointez dessus et cliquez sur le **×** qui apparaît, ou sélectionnez-le au clavier et appuyez sur **Suppr**.
 

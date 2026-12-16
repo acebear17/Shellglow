@@ -83,7 +83,7 @@ A sua organização pode desligar alguns destes tipos. Nesse caso, ao ligar, é 
 
 ## Ambientes de trabalho remotos {#hosts-desktops}
 
-Um servidor do tipo **RDP** (um ambiente de trabalho remoto do Windows) ou **VNC** abre num separador, como um terminal. Pode dividi-lo, arrastá-lo para o lado de um terminal, passá-lo para uma janela própria e guardá-lo numa área de trabalho. O que escreve nunca é enviado para vários ambientes de trabalho remotos ao mesmo tempo.
+Um servidor do tipo **RDP** (um ambiente de trabalho remoto do Windows) ou **VNC** abre num separador, como um terminal. Pode dividi-lo, arrastá-lo para o lado de um terminal, passá-lo para uma janela própria e guardá-lo numa área de trabalho. O que escreve nunca é enviado para vários ambientes de trabalho remotos ao mesmo tempo. A **Escala** e a **Área de transferência**, escolhidas na barra de ferramentas, ficam guardadas no servidor: o editor do servidor mostra-as e pode alterá-las, e uma nova ligação usa o que o servidor indicar nesse momento.
 
 #### A barra de ferramentas
 
@@ -246,7 +246,7 @@ A escolha de ordenação oferece também **Por última utilização** e **Por en
 
 ## Histórico de sessões {#hosts-history}
 
-No fundo da página **Servidores**, **Histórico** mostra as sessões que abriu recentemente, incluindo ligações rápidas que nunca guardou. Clique numa para a abrir de novo.
+No fundo da página **Servidores**, **Histórico** mostra as sessões que abriu recentemente, incluindo ligações rápidas que nunca guardou. Clique numa para a abrir de novo. Os ambientes de trabalho remotos a que se ligou também aparecem, com o nome atual do seu servidor. Um cujo servidor foi apagado não pode ser aberto daqui.
 
 Clique com o botão direito numa entrada para ver **Ligar** e **Remover do histórico**. **Limpar histórico** esvazia a lista toda e esquece também os comandos que escreveu.
 

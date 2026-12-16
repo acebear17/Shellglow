@@ -718,14 +718,10 @@ pub fn start_action(ui: &Rc<Ui>, a: &Action) {
                 Err(e) => ui.toast_error(&e),
             }
         }
-        Action::OpenFolder(p) => {
-            if let Some(mut s) = ui.core.shells().into_iter().next() {
-                s.folder = Some(p.to_string_lossy().into_owned());
-                if let Ok(l) = ui.core.open_program(s, (100, 30)) {
-                    ui.show_session(&l);
-                }
-            }
-        }
+        Action::OpenFolder(p) => match ui.core.open_shell("", Some(&p.to_string_lossy()), (100, 30)) {
+            Ok(l) => ui.show_session(&l),
+            Err(e) => ui.toast_error(&e),
+        },
         // Looked at first, like any other import.
         Action::Import(p) => {
             ui.import_open();
