@@ -97,6 +97,19 @@ Not measured, because it needs a real server and a real display: the frame rate 
 
 A setting or policy key is added only with the capability it controls.
 
+### Workspace restoration (proposed clarification for #151)
+
+Each pane identifies what the ordinary session opener needs to reopen it. For a saved or managed host,
+keep its stable host id and apply current host configuration and policy when opening it. ADR 0040 §18
+specifies the desktop case. For a local shell chosen by the person, keep its executable identity and
+resolve it through the shell chooser. A request to use the application default remains a distinct choice.
+Command lines, environment variables and runtime approvals stay out of workspace records.
+
+Keep the order and layout of surviving panes and tabs, their selection, and titles the person set.
+If an entry cannot be reopened, name it in the restore result and open the remaining entries.
+Older records containing the ambiguous `"shell":"local"` marker have lost the shell choice. Report the
+affected pane through the same recovery path and leave the saved workspace intact.
+
 ## Consequences
 
 - One `Desktop` interface: the window, saved workspaces and the palette treat RDP and VNC alike, and the next protocol is an adapter.
