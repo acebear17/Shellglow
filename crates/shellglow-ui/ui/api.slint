@@ -26,10 +26,13 @@ export struct ServerForm { list: string, folder: string, password: string, port:
 export struct MarkRow { line: int, start: int, len: int, gone: bool }
 export struct MeterRow { text: string, level: int, value: float, system: string }
 export struct FileRow { name: string, kind: int, size: string, date: string, mode: string, chosen: bool, hidden: bool }
-export struct SideData { host: string, path: string, files: [FileRow], busy: bool, problem: string, chosen: int, filter: string, hidden: bool, sort: int, down: bool, place: int, cursor: int }
+export struct SideData { host: string, path: string, files: [FileRow], busy: bool, problem: string, chosen: int, can-edit: bool, filter: string, hidden: bool, sort: int, down: bool, place: int, cursor: int }
 // asks: 0 nothing, 1 a file is in the way, 2 a file is in a folder's way, 3 a folder is in a file's way, 4 a
 // half-copied file has to start over
 export struct JobRow { id: int, title: string, detail: string, part: float, state: int, asks: int, many: bool }
+// state: 0 preparing, 1 watching/synced, 2 local changes or uploading, 3 conflict, 4 failed, 5 recovered
+export struct EditRow { id: string, name: string, place: string, folder: string, state: int, status: string, unsent: bool, can-open: bool, can-retry: bool, can-resolve: bool, can-save-copy: bool }
+export struct EditConflictData { open: bool, id: string, name: string, place: string, remote-path: string, deleted: bool, changed-again: bool, limited-note: string, local-info: string, remote-info: string, local-changed-again: bool }
 export struct ForwardRow { id: string, title: string, detail: string, kind: int, running: bool, note: string }
 export struct SnippetRow { id: string, title: string, detail: string, package: string }
 export struct KeyRow { id: string, title: string, detail: string, public: string }
@@ -405,6 +408,11 @@ export global Api {
     in property <[JobRow]> jobs;
     // How many transfers finished well, for "Clear completed".
     in property <int> jobs-done;
+    // Active and recovered external remote file editing sessions.
+    in property <[EditRow]> edits;
+    in property <EditConflictData> edit-conflict;
+    callback edit-action(string, string);
+    callback edit-resolve(string, string);
     callback file-open(int, int);
     callback file-pick(int, int, bool, bool);
     // The keys moved to a row: with Ctrl nothing is chosen, with Shift the run from where it started.
@@ -1112,6 +1120,25 @@ export global Words {
         if (id == "update-after") { return @tr("An update is ready: it shows once you have finished here."); }
         if (id == "asks-main") { return @tr("A connection has a question for you in the main window."); }
         if (id == "edit-changed") { return @tr("{} was changed on the server meanwhile, so your save was not sent.", a); }
+        if (id == "edit-preparing") { return @tr("Opening…"); }
+        if (id == "edit-watching") { return @tr("Up to date"); }
+        if (id == "edit-local") { return @tr("Changes waiting to be sent"); }
+        if (id == "edit-queued") { return @tr("Waiting in the transfer list"); }
+        if (id == "edit-uploading") { return @tr("Sending changes…"); }
+        if (id == "edit-conflict") { return @tr("Changed on the server — choose what to keep"); }
+        if (id == "edit-deleted") { return @tr("Removed on the server — choose what to keep"); }
+        if (id == "edit-unverifiable") { return @tr("Couldn't verify the server file — choose what to do"); }
+        if (id == "edit-changed-again") { return @tr("Changed on the server again while you were deciding"); }
+        if (id == "edit-recovered") { return @tr("Unsent copy from an earlier session"); }
+        if (id == "edit-limited") { return @tr("This server only reports times to the second, so a same-size change within the same second can't be detected."); }
+        if (id == "edit-discard-title") { return @tr("Discard unsent changes?"); }
+        if (id == "edit-discard-note") { return @tr("Your changes to {} haven't reached the server. Closing this edit will delete the local copy.", a); }
+        if (id == "edit-discard-yes") { return @tr("Discard"); }
+        if (id == "edit-saved-copy") { return @tr("Saved a copy of {}", a); }
+        if (id == "edit-reloaded") { return @tr("Reloaded {} from the server", a); }
+        if (id == "edit-local-info") { return @tr("Your copy: {}", a); }
+        if (id == "edit-remote-info") { return @tr("Server file: {}", a); }
+        if (id == "edit-recovered-toast") { return @tr("{n} unsent edited file was found from an earlier session." | "{n} unsent edited files were found from earlier sessions." % a.to-float()); }
         if (id == "too-many-panes") { return @tr("A tab can't hold that many terminals."); }
         if (id == "own-tab") { return @tr("Own tab"); }
         if (id == "own-win") { return @tr("Own window"); }

@@ -69,11 +69,13 @@ Dateien aus Shellglow auf Ihren Desktop zu ziehen, ist noch nicht möglich: Verw
 
 Um eine Datei auf einem Server zu bearbeiten, doppelklicken Sie darauf, oder wählen Sie sie aus und klicken Sie auf **Bearbeiten** (die Stift-Schaltfläche).
 
-Shellglow holt eine Kopie und öffnet sie in einem Programm auf Ihrem Computer. Jedes Mal, wenn Sie sie dort speichern, sendet Shellglow Ihre Änderungen zurück an den Server und meldet **Ihre Änderungen wurden an** die Datei **gesendet**.
+Shellglow holt eine Kopie und öffnet sie in einem Programm auf Ihrem Computer. Jedes Mal, wenn Sie sie dort speichern, sendet Shellglow Ihre Änderungen über die Übertragungsliste zurück an den Server und meldet **Ihre Änderungen wurden an** die Datei **gesendet**.
 
-Hat jemand die Datei auf dem Server geändert, während Sie sie bearbeitet haben, wird Ihr Speichern nicht gesendet, damit dessen Änderungen nicht verloren gehen. Shellglow teilt es Ihnen mit, und Sie können die Datei erneut öffnen, um mit der neuen Version zu beginnen.
+Aktive Bearbeitungen erscheinen im Bereich **Offene Bearbeitungen** auf der Seite **Dateien** sowie im Dateibereich des Terminals mit Host, Ordner und Status jeder Datei. Dort können Sie die Datei erneut im Editor öffnen, ausstehende oder fehlgeschlagene Änderungen erneut senden, eine Kopie auf diesem Computer speichern oder die Bearbeitung schließen.
 
-Die Kopie wird entfernt, wenn die Bearbeitung endet. Wurde Shellglow abrupt beendet, entfernt es unveränderte Kopien beim nächsten Start. Eine Kopie mit Änderungen, die den Server nie erreicht haben, bleibt im Ordner **editing** im [Datenordner von Shellglow](#trouble-data) erhalten.
+Hat jemand die Datei auf dem Server geändert oder entfernt, während Sie sie bearbeitet haben, wird Ihr Speichern nicht gesendet, damit keine der beiden Versionen verloren geht. Wählen Sie **Lösen…**, um zu entscheiden, ob Sie **Serverdatei ersetzen** (oder **Auf Server neu anlegen**), **Serverversion behalten und neu laden**, **Als neue Datei auf dem Server speichern**, **Kopie auf diesem Computer speichern** oder **Später entscheiden** möchten.
+
+Die Kopie wird entfernt, wenn Sie die Bearbeitung schließen. Wird Shellglow geschlossen, während Änderungen den Server noch nicht erreicht haben, fragt es vorher nach; ungesendete Kopien bleiben im Ordner **editing** im [Datenordner von Shellglow](#trouble-data) erhalten und erscheinen beim nächsten Start wieder unter **Offene Bearbeitungen**, sodass Sie sie erneut öffnen, senden, als Kopie speichern oder verwerfen können.
 
 #### Welches Programm sie öffnet
 

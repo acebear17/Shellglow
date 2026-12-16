@@ -270,6 +270,23 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
             }
         }
     });
+    // External editing sessions tell the window about themselves.
+    let mut edit_events = core.edit_manager.subscribe();
+    rt.spawn(async move {
+        use tokio::sync::broadcast::error::RecvError;
+        loop {
+            match edit_events.recv().await {
+                Ok(e) => {
+                    let _ = slint::invoke_from_event_loop(move || with_ui(|ui| ui.edit_event(&e)));
+                }
+                Err(RecvError::Lagged(_)) => {
+                    let _ = slint::invoke_from_event_loop(|| with_ui(|ui| ui.refresh_edits()));
+                }
+                Err(RecvError::Closed) => return,
+            }
+        }
+    });
+    ui.refresh_edits();
     // Once somebody listens to what it puts back.
     core.keep_transfers_soon();
     let blink = slint::Timer::default();
@@ -627,6 +644,7 @@ pub fn raise(w: &slint::Window) {
 pub fn new_window(ui: &Ui, win: u32) -> Option<TabWindow> {
     let w = TabWindow::new().ok()?;
     w.global::<Api>().set_jobs(slint::ModelRc::from(ui.job_rows.clone()));
+    w.global::<Api>().set_edits(slint::ModelRc::from(ui.edit_rows.clone()));
     w.global::<Api>().set_jobs_done(ui.jobs_done());
     wire(w.global::<Api>(), win);
     wire_keys(&w);
@@ -1006,6 +1024,8 @@ fn wire(a: Api<'_>, win: u32) {
         on_file_sort => |ui, l, i| ui.file_sort(ui.which(l), i);
         on_file_place => |ui, l, i| ui.file_place(ui.which(l), i);
         on_job => |ui, id, w| ui.job(id, &w);
+        on_edit_action => |ui, id, w| ui.edit_action(&id, &w);
+        on_edit_resolve => |ui, id, how| ui.edit_resolve(&id, &how);
         on_forward_edit => |ui, id| ui.forward_edit(&id);
         on_forward_save => |ui| ui.forward_save();
         on_forward_toggle => |ui, id| ui.forward_toggle(&id);

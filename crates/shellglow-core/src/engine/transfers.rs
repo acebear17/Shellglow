@@ -25,7 +25,7 @@ const HOST: &str = "host";
 const LOCAL: &str = "local";
 
 /// Opens a kept transfer's places again, as a person opening them would.
-struct Places(Weak<Core>);
+pub(super) struct Places(pub(super) Weak<Core>);
 
 impl EndpointResolver for Places {
     fn resolve<'a>(&'a self, place: &'a EndpointRef) -> BoxFuture<'a, Result<Arc<dyn FileSystem>>> {

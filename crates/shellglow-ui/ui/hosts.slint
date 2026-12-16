@@ -391,9 +391,13 @@ export component HostsPage inherits Rectangle {
                         true
                     }
                     icon: Icons.named(h.icon);
-                    icon-tone: Theme.soft;
+                    // Lit, greyed and dotted as the same host's card above, so one host reads the same in both.
+                    icon-tone: h.reach == 2 ? Theme.faint : Tone.named(h.tone);
+                    status: h.reach-note;
                     title: h.title;
                     detail: h.detail;
+                    state: h.state < 0 ? -2 : h.state;
+                    state-name: Dot.name(h.state);
                     clicked => { Api.connect-host(h.id); }
                     menu(x, y) => { Api.point(self.absolute-position.x + x, self.absolute-position.y + y); Api.host-menu(h.id); }
                 }
