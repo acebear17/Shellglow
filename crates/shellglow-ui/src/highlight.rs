@@ -18,6 +18,7 @@ use shellglow_core::terminal::{TermOptions, Terminal};
 use slint::{ComponentHandle, Image, Model, Rgb8Pixel, SharedPixelBuffer, VecModel};
 use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 use std::time::Duration;
 
 /// How long typing stops before what was typed is kept, and terminals are coloured with it.
@@ -135,10 +136,15 @@ impl Ui {
     }
     /// Colour every open terminal again, after a profile or a choice of one changed.
     pub fn rehighlight(&self) {
+        let entries = self.rehighlight_these(self.core.sessions());
+        self.state.borrow_mut().highlight.applied = entries;
+    }
+    /// Colour these terminals again. Returns the profiles it did so with.
+    pub fn rehighlight_these(&self, sessions: Vec<Arc<Live>>) -> Vec<Entry> {
         let entries = self.core.highlight_profiles();
         // Terminals mostly share a profile, and compiling one takes milliseconds: once for all of them.
         let mut ready: HashMap<String, Highlighter> = HashMap::new();
-        for s in self.core.sessions() {
+        for s in sessions {
             let o = self.options_of(&s).unwrap_or_default();
             let id = self.highlight_id(&s, &o, &entries);
             let h = ready.entry(id).or_insert_with_key(|id| compiled(&entries, id)).clone();
@@ -150,7 +156,7 @@ impl Ui {
             s.with(|t| t.mark_all_changed());
             self.paint(&s.id);
         }
-        self.state.borrow_mut().highlight.applied = entries;
+        entries
     }
     /// Profiles may have changed elsewhere: terminals and the page follow, when they did.
     pub fn highlight_changed(&self) {

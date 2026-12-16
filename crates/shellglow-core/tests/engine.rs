@@ -4,10 +4,12 @@
 #![allow(clippy::unwrap_used, clippy::expect_used, clippy::panic, clippy::indexing_slicing)]
 
 use shellglow_core::access::{Grant, Mode, Scope, SystemClock, Tool};
-use shellglow_core::engine::{Core, Event, Parts};
+use shellglow_core::engine::{Core, Event, NotRun, Parts};
 use shellglow_core::fs::EntryKind;
 use shellglow_core::live::{Live, State};
-use shellglow_core::model::{Forward, ForwardKind, Host, KnownHost, Macro, MacroStep, Options, Protocol};
+use shellglow_core::model::{
+    Forward, ForwardKind, Host, KnownHost, Macro, MacroStep, Options, Protocol, Snippet,
+};
 use shellglow_core::secret::Secret;
 use shellglow_core::secrets::MemoryKeychain;
 use shellglow_core::servers::{self, EchoShell, ServerConfig, ServerGuard, ServerHandle, ServerKind};
@@ -408,6 +410,128 @@ async fn a_forward_starts_listens_and_stops() {
     assert!(tokio::net::TcpStream::connect(("127.0.0.1", free)).await.is_err());
 }
 
+/// The host runs this when it connects.
+fn runs_at_start(w: &World, snippet: Option<&str>, recorded: Option<&str>) {
+    let mut h = w.core.host(&w.host).unwrap();
+    h.options.startup_snippet = snippet.map(String::from);
+    h.options.startup_macro = recorded.map(String::from);
+    h.options.log_output = Some(true);
+    w.core.save_host(h).unwrap();
+}
+/// How often the server printed this: in the log, since on the screen a line typed twice covers itself.
+fn printed(w: &World, s: &Live, what: &str) -> usize {
+    s.flush_recording();
+    let logs = w.core.store.logs().unwrap();
+    let text = |path: &str| shellglow_core::logs::plain(&std::fs::read(path).unwrap_or_default());
+    logs.iter().map(|l| text(&l.path).matches(what).count()).sum()
+}
+fn not_run(w: &World) -> Vec<NotRun> {
+    let events = w.events.lock().unwrap();
+    events
+        .iter()
+        .filter_map(|e| if let Event::NotRun(_, why) = e { Some(why.clone()) } else { None })
+        .collect()
+}
+fn shown(s: &Live) -> String {
+    s.with(|t| t.all_text())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn the_snippet_run_when_connected_is_filled_in_as_one_run_by_hand() {
+    let w = world().await;
+    trusting(&w.core);
+    let script = "echo '{{host}}' {{user}} {{folder:/tmp}} {{.Names}}\r\n";
+    let snippet = Snippet { label: "hello".into(), script: script.into(), ..Snippet::default() };
+    let id = w.core.store.put(&snippet).unwrap();
+    runs_at_start(&w, Some(&id), None);
+    let s = open(&w).await;
+    until("typed", || printed(&w, &s, "{{.Names}}") > 0).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    let by_hand =
+        w.core.snippet_here(&s.id, script, &[("folder".to_string(), "/tmp".to_string())].into()).unwrap();
+    let first = by_hand.trim();
+    assert!(first.contains("SG_HOST=test") && first.contains("/tmp"), "{first}");
+    // Joined again where the terminal wrapped it.
+    let flat = |t: &str| t.replace(['\r', '\n'], "");
+    assert!(flat(&shown(&s)).contains(&flat(first)), "{}", shown(&s));
+    assert_eq!(printed(&w, &s, first), 1, "once for the connection");
+    assert!(not_run(&w).is_empty());
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_snippet_that_can_t_run_by_itself_is_never_typed_and_says_why() {
+    let w = world().await;
+    trusting(&w.core);
+    let put = |script: &str| {
+        let s = Snippet { label: "restart".into(), script: script.into(), ..Snippet::default() };
+        w.core.store.put(&s).unwrap()
+    };
+    let cases = [
+        (
+            put("restart {{service}} {{when}} {{folder:/tmp}}"),
+            NotRun::Asks { snippet: "restart".into(), variables: vec!["service".into(), "when".into()] },
+        ),
+        ("removed since".to_string(), NotRun::SnippetGone),
+    ];
+    for (id, why) in cases {
+        runs_at_start(&w, Some(&id), None);
+        w.events.lock().unwrap().clear();
+        let s = open(&w).await;
+        until("the reason", || !not_run(&w).is_empty()).await;
+        assert_eq!(not_run(&w), [why]);
+        assert_eq!(shown(&s).trim(), "", "nothing is typed");
+        w.core.close_session(&s.id);
+    }
+    // A name that can't safely go into a script is refused as it is by hand.
+    let mut h = w.core.host(&w.host).unwrap();
+    h.label = "web; reboot".into();
+    w.core.save_host(h).unwrap();
+    runs_at_start(&w, Some(&put("echo {{host}}")), None);
+    w.events.lock().unwrap().clear();
+    let s = open(&w).await;
+    until("the reason", || !not_run(&w).is_empty()).await;
+    assert!(matches!(&not_run(&w)[..], [NotRun::Refused { name, .. }] if name == "restart"));
+    assert_eq!(shown(&s).trim(), "");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn nothing_runs_when_connected_where_snippets_and_macros_are_turned_off() {
+    let w = world().await;
+    trusting(&w.core);
+    let snippet = Snippet { label: "hello".into(), script: "echo hello".into(), ..Snippet::default() };
+    let id = w.core.store.put(&snippet).unwrap();
+    let steps = vec![MacroStep::Type { text: "polo".into() }];
+    let m = w.core.store.put(&Macro { label: "greet".into(), steps, ..Macro::default() }).unwrap();
+    runs_at_start(&w, Some(&id), Some(&m));
+    for key in ["snippets.enabled", "macros.enabled"] {
+        w.core.change_setting(key, shellglow_policy::Value::Bool(false)).unwrap();
+    }
+    let s = open(&w).await;
+    until("both reasons", || not_run(&w).len() == 2).await;
+    assert_eq!(not_run(&w), [NotRun::SnippetsOff("hello".into()), NotRun::MacrosOff("greet".into())]);
+    assert_eq!(shown(&s).trim(), "");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn connecting_again_runs_it_once_more_and_says_a_reason_only_the_first_time() {
+    let w = world().await;
+    trusting(&w.core);
+    let snippet = Snippet { label: "hello".into(), script: "echo hello".into(), ..Snippet::default() };
+    let id = w.core.store.put(&snippet).unwrap();
+    runs_at_start(&w, Some(&id), Some("removed since"));
+    let s = open(&w).await;
+    until("the first", || printed(&w, &s, "echo hello") == 1).await;
+    until("the reason", || not_run(&w) == [NotRun::MacroGone]).await;
+    // The shell ends: connecting again in the same tab is a new connection, and runs it again, once.
+    s.send(vec![4]);
+    until("ended", || matches!(s.state(), State::Ended(_))).await;
+    w.core.reconnect(&s.id).unwrap();
+    until("the second", || printed(&w, &s, "echo hello") == 2).await;
+    tokio::time::sleep(Duration::from_millis(500)).await;
+    assert_eq!(printed(&w, &s, "echo hello"), 2);
+    assert_eq!(not_run(&w), [NotRun::MacroGone]);
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn macros_record_and_play_and_logs_keep_output() {
     let w = world().await;
@@ -703,6 +827,7 @@ async fn release_recordings_in_one_second_remain_distinct() {
         w.core.record(&s.id, true).unwrap();
         w.core.record(&s.id, false).unwrap();
     }
+    s.flush_recording();
     let logs = w.core.store.logs().unwrap();
     assert_eq!(logs.len(), 2);
     assert_ne!(logs[0].path, logs[1].path);

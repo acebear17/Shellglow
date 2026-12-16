@@ -5,6 +5,7 @@
 - **Amends:** ADR 0004 #4 (this is the vault crypto ADR that #4 asked for), ADR 0001 #5, ADR 0002 #5, ADR 0006 P1/P4/P5, ADR 0015, and the earlier PIN storage
 - **Amended:** 2026-12-07 by [ADR 0027](0027-a-pin-kept-in-the-vault-and-the-master-password-first.md) (D12: a PIN kept in the vault, a PIN at start, minimum 4)
 - **Amended:** 2026-12-14. RustCrypto Argon2 0.6 runs the existing lanes in parallel. The profiles, file format and memory wiping requirements are unchanged.
+- **Amended:** 2026-12-15 by [ADR 0064](0064-the-account-opens-the-vault-at-the-start-only.md) (D2: how OS unlock is turned on, and that it opens the vault at the start only)
 
 ## Context
 The initial build replaced the encrypted vault file of ADR 0004 #4 with the OS keychain. The maintainer decided to return to the file. This ADR fixes the cryptography and adds one requirement: **the vault is bound to the signed-in OS user.** On a shared machine Shellglow never opens, lists or asks for the password of another user's vault.

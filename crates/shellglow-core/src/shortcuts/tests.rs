@@ -305,9 +305,22 @@ fn the_older_assist_key_policies_still_apply() {
     assert!(s.managed("assist.toggle"));
     assert_eq!(s.set("assist.toggle", keys("Ctrl+Alt+J"), false), Err(Problem::Managed));
     assert_eq!(s.unbind("assist.toggle"), Err(Problem::Managed));
-    // A recommendation applies the same way (policy's recommended layer fixes a value here too).
+    // A recommendation only changes what the action starts with (ADR 0063): nothing is kept as the person's,
+    // their own keys win, and giving those up goes back to it.
     assert_eq!(s.keys("assist.accept"), Some(keys("End")));
-    assert!(s.managed("assist.accept"));
+    assert!(!s.managed("assist.accept") && !s.changed("assist.accept"));
+    assert!(s.kept().is_empty());
+    s.set("assist.accept", keys("Alt+E"), false).unwrap();
+    save(&settings, &s).unwrap();
+    s = from_settings(&settings, Platform::Windows);
+    assert_eq!(s.keys("assist.accept"), Some(keys("Alt+E")));
+    // Shellglow's own default is a choice of its own there.
+    s.set("assist.accept", keys("Right"), false).unwrap();
+    save(&settings, &s).unwrap();
+    s = from_settings(&settings, Platform::Windows);
+    assert_eq!(s.keys("assist.accept"), Some(keys("Right")));
+    s.reset("assist.accept", false).unwrap();
+    assert_eq!(s.keys("assist.accept"), Some(keys("End")));
     // The rest stay the person's.
     s.set("assist.accept_word", keys("Alt+F"), false).unwrap();
     // Nobody takes the organisation's keys by replacing.

@@ -365,10 +365,13 @@ fn help(setting: &Setting, form: Form) -> String {
     text.push_str("\n\n");
     text.push_str(match (setting.tighten, form) {
         (Tighten::None, Form::Managed) => "When set, users cannot change it.",
+        (_, Form::Managed) => "It can only make the user's own choice stricter.",
         (Tighten::None, Form::Recommended) => {
-            "When set, it outranks the user's own choice. Managed policy outranks it."
+            "It only chooses the starting value: the user's own choice and managed policy outrank it."
         }
-        _ => "It can only make the user's own choice stricter.",
+        (_, Form::Recommended) => {
+            "It only makes the starting value stricter: the user's own choice and managed policy outrank it."
+        }
     });
     text
 }
@@ -585,10 +588,13 @@ The first of these that is set:
 
 1. Managed policy for the machine
 2. Managed policy for the user
-3. Recommended policy for the machine
-4. Recommended policy for the user
-5. The user's own setting
+3. The user's own setting
+4. Recommended policy for the machine
+5. Recommended policy for the user
 6. The default
+
+Managed policy fixes a setting. Recommended policy only chooses its starting value: the user can change it in
+Settings, and goes back to the recommended value by giving up their own.
 
 A value that is not allowed is ignored and reported. It never stops Shellglow.
 

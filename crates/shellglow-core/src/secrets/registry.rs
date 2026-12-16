@@ -310,6 +310,11 @@ impl Secrets {
         self.vault.has_pin()
     }
 
+    /// Whether the PIN works only once the master password has been typed (ADR 0064).
+    pub fn pin_waits(&self) -> bool {
+        self.vault.pin_waits()
+    }
+
     /// Call this every few seconds so the lock closes on time. True when locked.
     pub fn tick(&self) -> bool {
         self.vault.forget_stale_pin();
@@ -342,6 +347,13 @@ impl Secrets {
     /// Open the vault with the PIN, after an auto-lock (ADR 0020 D12).
     pub fn unlock_pin(&self, pin: &Secret) -> Result<()> {
         self.vault.unlock_pin(pin)?;
+        lock(&self.state).used = self.now();
+        Ok(())
+    }
+
+    /// Open the vault with the signed-in account alone, at the start of a run (ADR 0064). It can take seconds.
+    pub fn unlock_with_account(&self) -> Result<()> {
+        self.vault.unlock_with_account()?;
         lock(&self.state).used = self.now();
         Ok(())
     }

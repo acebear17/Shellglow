@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Theme } from "theme.slint";
-import { Api, PaneRow, DividerRow } from "api.slint";
+import { Api, PaneRow, DividerRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton, Field, Toggle, Empty, Label, Icon, Status, Dot } from "widgets.slint";
 import { Side, JobList } from "files.slint";
@@ -230,8 +230,8 @@ export component TerminalPage inherits Rectangle {
             IconButton { size: 32px * Theme.scale; icon: Icons.focus; tip: @tr("Focus on one pane"); on: Api.focus-mode; clicked => { Api.toggle-focus-mode(); } }
             if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.broadcast; tip: @tr("Type into all panes"); on: Api.broadcast; clicked => { Api.toggle-broadcast(); } }
             Rectangle { width: 10px * Theme.scale; }
-            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.record; tip: @tr("Record output"); clicked => { Api.toggle-record(); } }
-            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.macro; tip: @tr("Record a macro"); on: Api.macro-on; clicked => { Api.toggle-macro(); } }
+            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.record; tip: @tr("Record output"); enabled: !Api.record-locked; description: Api.record-locked ? Words.off("recording") : ""; clicked => { Api.toggle-record(); } }
+            if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.macro; on: Api.macro-on; tone: Api.macros-off ? Theme.faint.with-alpha(0.6) : self.on ? Theme.accent : Theme.soft; name: @tr("Record a macro"); description: Api.macros-off ? Words.off("macros") : ""; tip: Api.macros-off ? Words.off("macros") : self.name; clicked => { Api.toggle-macro(); } }
             if root.terminal-tools : IconButton { size: 32px * Theme.scale; icon: Icons.search; tip: @tr("Find"); on: Api.find-open; clicked => { Api.term-action("find"); } }
             // Shown while the terminal with the keyboard is scrolled back. Up here it covers no output.
             if Api.back-pane != "" : Rectangle {
@@ -279,7 +279,7 @@ export component TerminalPage inherits Rectangle {
                 tip: Api.assist-state >= 2 ? Api.assist-why : self.on ? @tr("AI Assist is on: suggestions and remarks") : @tr("AI Assist: suggestions and remarks");
                 clicked => { Api.toggle-assist(); }
             }
-            if root.terminal-tools || Api.dock-open : IconButton { size: 32px * Theme.scale; icon: Icons.files; tip: @tr("Files on this host"); on: Api.dock-open; clicked => { Api.toggle-dock(); } }
+            if root.terminal-tools || Api.dock-open : IconButton { size: 32px * Theme.scale; icon: Icons.files; on: Api.dock-open; tone: Api.sftp-off ? Theme.faint.with-alpha(0.6) : self.on ? Theme.accent : Theme.soft; name: @tr("Files on this host"); description: Api.sftp-off ? Words.off("sftp") : ""; tip: Api.sftp-off ? Words.off("sftp") : self.name; clicked => { Api.toggle-dock(); } }
         }
     }
     area := Rectangle {
@@ -407,7 +407,8 @@ export component TerminalPage inherits Rectangle {
                     title: Api.dock-empty == "waiting" ? @tr("Connecting…")
                         : Api.dock-empty == "retry" || Api.dock-empty == "ended" ? @tr("Not connected")
                         : @tr("No files to show");
-                    note: Api.dock-empty == "waiting" ? @tr("The server's files appear here once the terminal is connected.")
+                    note: Api.dock-empty == "off" ? Words.off("sftp")
+                        : Api.dock-empty == "waiting" ? @tr("The server's files appear here once the terminal is connected.")
                         : Api.dock-empty == "retry" || Api.dock-empty == "ended" ? @tr("The terminal's connection ended, and its files with it.")
                         : @tr("Connect over SSH and the server's files appear here.");
                     if Api.dock-empty == "retry" : Button { text: @tr("Connect again"); primary: true; clicked => { Api.reconnect(Api.dock-for); } }

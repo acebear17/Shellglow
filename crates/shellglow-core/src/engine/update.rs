@@ -131,8 +131,8 @@ impl Updates {
     }
 }
 
-/// The organisation updates this copy when its policy turns updates off (an `updates.check` of false from any policy
-/// source) or it was installed for everyone on the computer. Any other policy leaves updates as they are.
+/// The organisation updates this copy when its policy turns updates off (an `updates.check` of false from managed
+/// policy; a recommended one only starts them off, ADR 0063) or it was installed for everyone on the computer. Any other policy leaves updates as they are.
 fn managed(updates_off: bool, install: Install) -> bool {
     updates_off || install == Install::Msi
 }
@@ -718,15 +718,18 @@ mod tests {
             let view = c.update_view();
             assert!(!view.managed && view.allowed, "{layer:?}");
         }
-        // Updates turned off by policy, from any source (each holds its value): the organisation updates this copy.
+        // Updates turned off by policy: managed, the organisation updates this copy; recommended, they start off.
         for layer in Layer::ALL {
             let c = with(One(layer, "updates.check", RawValue::Bool(false)));
             let view = c.update_view();
-            assert!(view.managed && !view.allowed, "{layer:?}");
+            assert!(view.managed == layer.is_managed() && !view.allowed, "{layer:?}");
             c.check_updates(true);
             c.updates_due();
             tokio::time::sleep(Duration::from_millis(50)).await;
             assert_eq!(c.update_view().version, "", "nothing was looked for");
+            // Only a recommendation leaves them to the person.
+            let on = c.change_setting("updates.check", shellglow_policy::Value::Bool(true));
+            assert_eq!((on.is_ok(), c.update_view().allowed), (!layer.is_managed(), !layer.is_managed()));
         }
         // A policy that turns updates on, from any source: updates go on.
         for layer in Layer::ALL {

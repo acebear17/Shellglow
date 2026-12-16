@@ -77,7 +77,7 @@ Other key combinations your own computer keeps for itself are under **Send speci
 
 ## Command palette {#shortcuts-palette}
 
-The palette finds hosts, pages and snippets, and connects to an address you type, such as ssh user@host.
+The palette finds hosts, pages, snippets, tools and things to do, and connects to an address you type, such as ssh user@host.
 
 - **Ctrl+K**: opens and closes it. The palette's button in the title bar shows its keys as they are now.
 - Type to search; actions show their keys beside them; **Up** and **Down** move through what it found.

@@ -171,6 +171,15 @@ pub fn ancestors<'a>(id: Option<&str>, groups: &'a (impl Groups + ?Sized)) -> Ve
     out
 }
 
+/// The nearest of these groups that decides something a host leaves open: its name and what it says.
+pub fn given<T>(
+    group: Option<&str>,
+    groups: &(impl Groups + ?Sized),
+    field: impl Fn(&Options) -> Option<T>,
+) -> Option<(String, T)> {
+    ancestors(group, groups).into_iter().find_map(|g| Some((g.name.clone(), field(&g.options)?)))
+}
+
 /// "Company / Production / Web".
 pub fn path(id: Option<&str>, groups: &(impl Groups + ?Sized)) -> String {
     joined(&ancestors(id, groups))
@@ -415,6 +424,20 @@ mod tests {
             group: group.map(Into::into),
             ..Default::default()
         }
+    }
+    #[test]
+    fn what_a_host_leaves_open_is_traced_to_the_nearest_group_that_decides_it() {
+        let size = |n| Options { font_size: Some(n), ..Options::default() };
+        let mut top = size(20);
+        top.lock_title = Some(true);
+        let groups =
+            [g("top", None, top), g("mid", Some("top"), size(14)), g("low", Some("mid"), <_>::default())];
+        let from = |group| given(group, &groups[..], |o| o.font_size);
+        assert_eq!(from(Some("low")), Some(("MID".into(), 14)));
+        assert_eq!(from(Some("top")), Some(("TOP".into(), 20)));
+        assert_eq!(from(None), None);
+        assert_eq!(given(Some("low"), &groups[..], |o| o.lock_title), Some(("TOP".into(), true)));
+        assert_eq!(given(Some("low"), &groups[..], |o| o.charset.clone()), None);
     }
     #[test]
     fn the_nearest_group_wins_and_sign_in_stays_together() {

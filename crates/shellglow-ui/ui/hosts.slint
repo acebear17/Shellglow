@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Theme } from "theme.slint";
-import { Api, HostForm, HostRow, GroupRow, Words } from "api.slint";
+import { Api, HostForm, HostHint, HostRow, GroupRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton, Field, Area, Toggle, Choice, Chip, Line, PageHead, Empty, Label, Icon, Dot, Roving } from "widgets.slint";
 
@@ -425,12 +425,24 @@ component Section inherits Rectangle {
     }
 }
 
+// A choice a host may leave open: the first line is what its folder or Settings make of it. Where the organisation
+// decides, only that is shown.
+component Own inherits VerticalLayout {
+    in property <string> label;
+    in property <HostHint> hint;
+    in property <[string]> options;
+    in-out property <int> index;
+    if !root.hint.fixed : Choice { label: root.label; options: [root.hint.text, root.options[0], root.options[1]]; index <=> root.index; }
+    if root.hint.fixed : Field { label: root.label; enabled: false; text: root.hint.text; }
+}
+
 // The host editor: the common path first, the rest one level deeper.
 export component HostSheet inherits Rectangle {
     property <int> p: Api.form.protocol;
     // ssh 0, mosh 1, telnet 2, rlogin 3, serial 4, shell 5, wsl 6, sftp 7, ftp 8, s3 9, vnc 10, rdp 11, xdmcp 12, browser 13, file 14, webdav 15, azure_blob 16, gcs 17
     property <bool> net: p != 4 && p != 5 && p != 6 && p != 14;
     property <bool> sshy: p == 0 || p == 1 || p == 7;
+    property <bool> keeps-files: p == 0 || p == 7 || p == 8 || p == 9 || p == 15 || p == 16 || p == 17;
     // Each form put in the sheet takes the keyboard, so Tab and Escape work at once.
     // Every picker follows the form both ways (`<=>`): a one-way `index:` would be cut the first time something is
     // picked, and the next host would open showing the last pick instead of its own. FTP's encryption is a word in the
@@ -440,6 +452,18 @@ export component HostSheet inherits Rectangle {
     // Azure's way of signing in is a word in the form too: more ways may join the list later.
     pure function azure-sign-in-of(w: string) -> int { w == "sas" ? 1 : 0 }
     property <int> azure-sign-in: azure-sign-in-of(Api.form.extra-a);
+    // What is wrong further down opens its section, and is said beside Save as well.
+    property <bool> getting-open;
+    property <bool> terminal-open;
+    property <bool> files-open;
+    property <int> problem-turn: Api.form-problem-turn;
+    changed problem-turn => {
+        if (Api.form-problem-at == "proxy" || Api.form-problem-at == "proxy-port" || Api.form-problem-at == "proxy-user" || Api.form-problem-at == "reference") { root.getting-open = true; }
+        if (Api.form-problem-at == "font-size" || Api.form-problem-at == "paste-delay") { root.terminal-open = true; }
+        if (Api.form-problem-at == "remote-folder") { root.files-open = true; }
+    }
+    pure function said(at: string) -> string { Api.form-problem-at == at ? Api.form-problem : "" }
+    property <bool> proxy-kept: Api.form.proxy-kept != "" && Api.form.proxy-kept == Api.form.proxy-host + ":" + Api.form.proxy-port;
     pure function gcs-sign-in-of(w: string) -> int { w == "service_account" ? 1 : 0 }
     property <int> gcs-sign-in: gcs-sign-in-of(Api.form.extra-a);
     property <int> turn: Api.sheet-turn;
@@ -475,14 +499,15 @@ export component HostSheet inherits Rectangle {
                             label: root.p == 13 ? @tr("Web address") : root.p == 9 ? @tr("Server (empty for Amazon)") : root.p == 16 ? @tr("Server (empty for Azure)") : root.p == 17 ? @tr("Server (empty for Google)") : root.p == 15 ? @tr("Folder address") : @tr("Address");
                             placeholder: root.p == 15 ? "https://cloud.example.com/remote.php/dav/files/me" : "";
                             text <=> Api.form.address;
-                            problem: Api.form-problem;
+                            problem: root.said("");
                             accepted => { Api.save-form(); }
                         }
                         if root.p != 13 && root.p != 9 && root.p != 15 && root.p != 16 && root.p != 17 : Field { width: 84px * Theme.scale; label: @tr("Port"); placeholder: Api.default-ports[root.p]; text <=> Api.form.port; accepted => { Api.save-form(); } }
                     }
                     if root.p == 5 : Field { label: @tr("Program"); text <=> Api.form.address; placeholder: @tr("Default shell"); accepted => { Api.save-form(); } }
+                    if root.p == 5 && !Api.form.is-group : Field { label: @tr("Start in folder"); text <=> Api.form.local-folder; placeholder: Api.form-hints.local-folder; accepted => { Api.save-form(); } }
                     if root.p == 6 : Choice { label: @tr("Distribution"); options: Api.wsl-names; index <=> Api.form.distro; }
-                    if root.p == 14 : Field { label: @tr("File, folder or link"); text <=> Api.form.address; problem: Api.form-problem; accepted => { Api.save-form(); } }
+                    if root.p == 14 : Field { label: @tr("File, folder or link"); text <=> Api.form.address; problem: root.said(""); accepted => { Api.save-form(); } }
                     if root.p == 4 : HorizontalLayout {
                         spacing: Theme.s2;
                         Choice { horizontal-stretch: 2; label: @tr("Serial port"); options: Api.serial-ports; index <=> Api.form.serial-port; }
@@ -557,14 +582,21 @@ export component HostSheet inherits Rectangle {
                     if !Api.form.is-group : Field { label: @tr("Tags"); text <=> Api.form.tags; placeholder: @tr("prod, web"); accepted => { Api.save-form(); } }
                     Section {
                         title: @tr("Getting there");
+                        open <=> root.getting-open;
                         Choice { label: @tr("Go through"); options: Api.jump-names; index <=> Api.form.jump; picked(i) => { Api.jump-route = ""; } }
                         if Api.jump-route != "" : Label { text: Api.jump-route; wrap: word-wrap; color: Theme.soft; font-size: Theme.t-small; }
-                        Choice { label: @tr("Proxy"); options: [@tr("None"), "SOCKS5", "HTTP", @tr("Command")]; index <=> Api.form.proxy-kind; }
+                        Choice { label: @tr("Proxy"); options: [Api.form-hints.proxy, "SOCKS5", "HTTP", @tr("Command")]; index <=> Api.form.proxy-kind; }
                         if Api.form.proxy-kind > 0 : HorizontalLayout {
                             spacing: Theme.s2;
-                            Field { horizontal-stretch: 1; label: Api.form.proxy-kind == 3 ? @tr("Command (%host, %port, %user)") : @tr("Proxy address"); text <=> Api.form.proxy-host; accepted => { Api.save-form(); } }
-                            if Api.form.proxy-kind < 3 : Field { width: 84px * Theme.scale; label: @tr("Port"); text <=> Api.form.proxy-port; accepted => { Api.save-form(); } }
+                            Field { horizontal-stretch: 1; label: Api.form.proxy-kind == 3 ? @tr("Command (%host, %port, %user)") : @tr("Proxy address"); text <=> Api.form.proxy-host; problem: root.said("proxy"); accepted => { Api.save-form(); } }
+                            if Api.form.proxy-kind < 3 : Field { width: 84px * Theme.scale; label: @tr("Port"); text <=> Api.form.proxy-port; placeholder: Api.form.proxy-kind == 2 ? "3128" : "1080"; accepted => { Api.save-form(); } }
                         }
+                        if Api.form.proxy-kind == 1 || Api.form.proxy-kind == 2 : HorizontalLayout {
+                            spacing: Theme.s2;
+                            Field { horizontal-stretch: 1; label: @tr("Proxy username"); placeholder: @tr("If it asks for one"); text <=> Api.form.proxy-user; problem: root.said("proxy-user"); accepted => { Api.save-form(); } }
+                            if Api.form-can-keep : Field { horizontal-stretch: 1; label: @tr("Proxy password"); secret: true; text <=> Api.form.proxy-password; placeholder: root.proxy-kept ? @tr("Kept in the vault") : ""; accepted => { Api.save-form(); } }
+                        }
+                        if (Api.form.proxy-kind == 1 || Api.form.proxy-kind == 2) && !Api.form-can-keep && Api.form.proxy-user != "" : Label { text: @tr("To save the proxy's password, set a master password in Settings, Vault."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
                         Field { label: @tr("Keep alive every (seconds)"); text <=> Api.form.keepalive; placeholder: "60"; accepted => { Api.save-form(); } }
                         if Api.form-can-refer : Field { label: @tr("Password manager reference"); text <=> Api.form.secret-ref; placeholder: "op://vault/item/password"; accepted => { Api.save-form(); } }
                     }
@@ -576,6 +608,7 @@ export component HostSheet inherits Rectangle {
                         if Api.form.x11 : Toggle { text: @tr("Untrusted X11 forwarding"); note: @tr("Remote programs get less access to your screen and keyboard. Some may not work."); value: Api.form.x11-untrusted; changed(v) => { Api.form.x11-untrusted = v; } }
                         Toggle { text: @tr("Compression"); value: Api.form.compression; changed(v) => { Api.form.compression = v; } }
                         Toggle { text: @tr("Allow old algorithms"); note: @tr("Only for old devices. They are weak."); value: Api.form.legacy; changed(v) => { Api.form.legacy = v; } }
+                        Own { label: @tr("Post-quantum key exchange"); hint: Api.form-hints.post-quantum; options: [Words.say("on", "", ""), Words.say("off", "", "")]; index <=> Api.form.post-quantum; }
                         Toggle { text: @tr("Show server load"); value: Api.form.monitor; changed(v) => { Api.form.monitor = v; } }
                         Field { label: @tr("Run instead of the shell"); text <=> Api.form.command; accepted => { Api.save-form(); } }
                         Area { label: @tr("Environment (NAME=value)"); text <=> Api.form.env; min-height: 96px * Theme.scale; }
@@ -585,11 +618,37 @@ export component HostSheet inherits Rectangle {
                         Choice { label: @tr("Colours"); options: Api.theme-names; index <=> Api.form.theme; }
                         Choice { label: @tr("Highlighting"); options: Api.highlight-names; enabled: !Api.highlight-decided; index <=> Api.form.highlight; }
                         if Api.highlight-decided : Label { text: Words.managed(); font-size: Theme.t-small; color: Theme.warn; }
-                        Choice { label: @tr("Run when connected"); options: Api.snippet-names; index <=> Api.form.snippet; }
+                        Choice { label: @tr("Run when connected"); options: Api.snippet-names; enabled: !Api.snippets-off; index <=> Api.form.snippet; }
+                        if !Api.snippets-off && Api.snippet-asks[Api.form.snippet] != "" : Label { text: @tr("It asks for {}, so it won't run by itself. Write a suggested answer in the snippet, as in {}.", Api.snippet-asks[Api.form.snippet], "{{folder:/tmp}}"); font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; }
+                        if Api.snippets-off : Label { text: Words.off("snippets"); font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; }
+                        Choice { label: @tr("Macro when connected"); options: Api.macro-names; enabled: !Api.macros-off; index <=> Api.form.recorded; }
+                        if Api.macros-off : Label { text: Words.off("macros"); font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; }
                         Field { label: @tr("Terminal type"); text <=> Api.form.term; placeholder: "xterm-256color"; accepted => { Api.save-form(); } }
                         Toggle { text: @tr("Connect again when the line drops"); value: Api.form.reconnect; changed(v) => { Api.form.reconnect = v; } }
                         Toggle { text: @tr("Record output"); value: Api.form.log; changed(v) => { Api.form.log = v; } }
                         Toggle { text: @tr("Read only"); value: Api.form.read-only; changed(v) => { Api.form.read-only = v; } }
+                    }
+                    if root.p <= 6 || Api.form.is-group : Section {
+                        title: @tr("Text, keys and paste");
+                        open <=> root.terminal-open;
+                        if !Api.form-hints.font-size.fixed : Field { label: @tr("Text size"); text <=> Api.form.font-size; placeholder: Api.form-hints.font-size.text; problem: root.said("font-size"); accepted => { Api.save-form(); } }
+                        if Api.form-hints.font-size.fixed : Field { label: @tr("Text size"); enabled: false; text: Api.form-hints.font-size.text; }
+                        Own { label: @tr("Backspace sends"); hint: Api.form-hints.backspace; options: ["Ctrl+H", "Ctrl+?"]; index <=> Api.form.backspace; }
+                        if !Api.form-hints.paste-delay.fixed : Field { label: @tr("Wait after each pasted line (milliseconds)"); text <=> Api.form.paste-delay; placeholder: Api.form-hints.paste-delay.text; problem: root.said("paste-delay"); accepted => { Api.save-form(); } }
+                        if Api.form-hints.paste-delay.fixed : Field { label: @tr("Wait after each pasted line (milliseconds)"); enabled: false; text: Api.form-hints.paste-delay.text; }
+                        Own { label: @tr("Tab title"); hint: Api.form-hints.title; options: [Words.say("title-keep", "", ""), Words.say("title-server", "", "")]; index <=> Api.form.title; }
+                        if Api.form.charset != "" : HorizontalLayout {
+                            spacing: Theme.s2;
+                            Label { horizontal-stretch: 1; text: @tr("Imported with the character set {}. Shellglow shows every terminal as UTF-8, so it isn't used.", Api.form.charset); font-size: Theme.t-small; color: Theme.warn; wrap: word-wrap; vertical-alignment: center; }
+                            VerticalLayout { alignment: center; Button { text: @tr("Forget it"); clicked => { Api.form.charset = ""; } } }
+                        }
+                    }
+                    if root.keeps-files || Api.form.is-group : Section {
+                        title: @tr("Files");
+                        open <=> root.files-open;
+                        Field { label: @tr("Open in this folder on the server"); text <=> Api.form.remote-folder; placeholder: Api.form-hints.remote-folder; problem: root.said("remote-folder"); accepted => { Api.save-form(); } }
+                        if root.p == 0 || Api.form.is-group : Own { label: @tr("Follow the terminal's folder"); hint: Api.form-hints.follow; options: [Words.say("on", "", ""), Words.say("off", "", "")]; index <=> Api.form.follow; }
+                        if Api.form.is-group : Field { label: @tr("Local shells start in folder"); text <=> Api.form.local-folder; placeholder: Api.form-hints.local-folder; accepted => { Api.save-form(); } }
                     }
                     if !Api.form.is-group : Section {
                         title: @tr("Notes and colour");
@@ -597,6 +656,12 @@ export component HostSheet inherits Rectangle {
                         Area { label: @tr("Notes"); text <=> Api.form.notes; min-height: 110px * Theme.scale; }
                     }
                 }
+            }
+            if Api.form-problem-at != "" && Api.form-problem != "" : HorizontalLayout {
+                padding: Theme.s3;
+                padding-left: Theme.s5;
+                padding-right: Theme.s5;
+                Label { text: Api.form-problem; color: Theme.bad; wrap: word-wrap; }
             }
             Rectangle {
                 height: 64px * Theme.scale;

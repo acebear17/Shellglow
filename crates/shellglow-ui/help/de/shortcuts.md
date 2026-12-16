@@ -77,7 +77,7 @@ Weitere Tastenkombinationen, die Ihr eigener Computer für sich behält, stehen 
 
 ## Befehlspalette {#shortcuts-palette}
 
-Die Palette findet Hosts, Seiten und Snippets und verbindet sich mit einer Adresse, die Sie eingeben, etwa ssh user@host.
+Die Palette findet Hosts, Seiten, Snippets, Werkzeuge und Aktionen und verbindet sich mit einer Adresse, die Sie eingeben, etwa ssh user@host.
 
 - **Strg+K**: öffnet und schließt sie. Die Schaltfläche der Palette in der Titelleiste zeigt ihre Tasten so, wie sie aktuell sind.
 - Tippen Sie, um zu suchen; Aktionen zeigen ihre Tasten daneben; **Pfeil oben** und **Pfeil unten** bewegen sich durch die Treffer.

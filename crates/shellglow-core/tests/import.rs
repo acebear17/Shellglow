@@ -317,6 +317,24 @@ fn putty_reads_a_linux_session_file() {
     assert_eq!(h.options.proxy, Some(Proxy::Command { command: "connect %host %port".into() }));
 }
 
+#[test]
+fn putty_s_character_set_is_kept_and_said_to_do_nothing() {
+    let session = |set: &str| {
+        let text =
+            format!("HostName=old.example.com\nProtocol=ssh\nLineCodePage={set}\nBackspaceIsDelete=0\n");
+        import_putty_session("old", &text)
+    };
+    let i = session("ISO-8859-1:1998 (Latin-1, West Europe)");
+    let o = &host!(i, "old").options;
+    assert_eq!(o.charset.as_deref(), Some("ISO-8859-1:1998 (Latin-1, West Europe)"));
+    assert_eq!(o.backspace_is_ctrl_h, Some(true));
+    warned!(i, "old", "UTF-8", "ISO-8859-1");
+    for usual in ["", "UTF-8"] {
+        let i = session(usual);
+        assert!(host!(i, "old").options.charset.is_none() && i.warnings.is_empty(), "{usual}");
+    }
+}
+
 // ---- CSV ----
 
 #[test]
@@ -369,7 +387,7 @@ fn csv_leaves_out_secrets_and_bad_rows() {
     warned!(i, "pasted", "private key");
     assert_eq!(host!(i, "pasted").options.key, None);
     warned!(i, "port must be a number");
-    warned!(i, "hologram");
+    warned!(i, "its type is not one Shellglow knows");
     assert!(!i.hosts.iter().any(|h| h.label.starts_with("bad")));
 }
 
@@ -391,6 +409,64 @@ fn csv_columns_can_be_remapped() {
     // A meaning belongs to one column only.
     m.remap(5, Some(Column::Name));
     assert_eq!(m.columns, [Some(Column::Host), Some(Column::User), None, None, None, Some(Column::Name)]);
+}
+
+#[test]
+fn a_sheet_s_columns_are_chosen_when_the_guess_fails() {
+    // Headings in another language, two that are the same, a row with too much in it and a bad port.
+    let text = "Servidor;Porta;Utilizador;Utilizador;Senha;Notas\r\n\
+                10.0.0.1;22;ana;root;hunter2;\"first\r\nsecond\"\r\n\
+                10.0.0.2;hunter3;ana;;;;;more\r\n\
+                ;22;nobody\r\n\
+                10.0.0.4;2222\r\n";
+    assert_eq!(detect(text.as_bytes(), "x.csv"), Some(Format::Csv));
+    let mut s = Sheet::read(text);
+    assert!(s.mapping.has_header && !s.has_address());
+    assert_eq!(s.mapping.columns, [None; 8]);
+    assert_eq!(s.mapping.headings[..2], ["Servidor", "Porta"]);
+    let examples: Vec<String> = (0..9).map(|i| s.example(i)).collect();
+    assert_eq!(examples, ["10.0.0.1", "22", "ana", "root", "", "first", "", "more", ""]);
+    s.mapping.remap(0, Some(Column::Host));
+    s.mapping.remap(1, Some(Column::Port));
+    s.mapping.remap(2, Some(Column::User));
+    s.mapping.remap(4, Some(Column::Password));
+    let i = s.import();
+    assert_eq!(i.hosts.iter().map(|h| h.address.as_str()).collect::<Vec<_>>(), ["10.0.0.1", "10.0.0.4"]);
+    assert_eq!((i.hosts[1].options.port, i.hosts[0].options.username.as_deref()), (Some(2222), Some("ana")));
+    warned!(i, "password was left out");
+    warned!(i, "Row 3 was left out: the port must be a number");
+    warned!(i, "Row 4 was left out: the host is missing");
+    // Whatever column is chosen, nothing says what is in a cell that couldn't be read.
+    s.mapping.remap(4, Some(Column::Type));
+    let i = s.import();
+    warned!(i, "its type is not one Shellglow knows");
+    assert!(!format!("{:?} {s:?}", i.warnings).contains("hunter"));
+}
+
+#[test]
+fn a_sheet_without_headings_keeps_its_first_row() {
+    let mut s = Sheet::read("10.0.0.1,web\n10.0.0.2,db\n");
+    assert!(!s.mapping.has_header && s.mapping.headings.is_empty());
+    assert_eq!((s.example(0), s.example(1)), ("10.0.0.1".into(), "web".into()));
+    s.mapping.remap(0, Some(Column::Host));
+    s.mapping.remap(1, Some(Column::Name));
+    assert_eq!(s.import().hosts.len(), 2);
+    s.set_header(true);
+    assert_eq!((s.example(0), s.mapping.headings.len(), s.import().hosts.len()), ("10.0.0.2".into(), 2, 1));
+    // What was recognised is kept for the person to complete, and a sheet that is understood needs nothing.
+    let s = Sheet::read("Maschine;user;port\nbox;ana;22\n");
+    assert!(s.mapping.has_header && !s.has_address());
+    assert_eq!(s.mapping.columns, [None, Some(Column::User), Some(Column::Port)]);
+    assert!(Sheet::read(&sheet_to_fill()).has_address());
+    // Nothing, and nothing but a heading.
+    assert!(Sheet::read("").mapping.columns.is_empty());
+    assert_eq!(Sheet::read("Maschine").import().hosts.len(), 0);
+}
+
+#[test]
+fn a_sheet_by_name_isn_t_taken_for_an_ssh_config() {
+    assert_eq!(detect(b"Host name,User\nweb,ana\n", "list.csv"), Some(Format::Csv));
+    assert_eq!(detect(b"Host web\n  User ana\n", "config"), Some(Format::SshConfig));
 }
 
 #[test]

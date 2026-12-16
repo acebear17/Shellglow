@@ -25,6 +25,7 @@ mod help;
 mod highlight;
 mod keys;
 mod logins;
+mod macros;
 mod nav;
 mod notice;
 mod outside;
@@ -313,9 +314,19 @@ fn run(cli: &Cli, started: Instant, only: Option<&Only>) -> Result<(), Fail> {
         });
         said
     });
-    // The operating system tells its colours once there is a window.
+    // The operating system tells its colours once there is a window. Whether it asks for less motion is asked
+    // then too, not before the first frame: on Linux that starts a program. A picture is the same everywhere.
+    let asks = cli.screenshot.is_none();
     let first = slint::Timer::default();
-    first.start(slint::TimerMode::SingleShot, Duration::from_millis(60), || with_ui(|ui| ui.dress()));
+    first.start(slint::TimerMode::SingleShot, Duration::from_millis(60), move || {
+        with_ui(|ui| {
+            ui.dress();
+            if asks {
+                ui.looks_ready.set(true);
+                ui.ask_system_looks();
+            }
+        });
+    });
     app.show()?;
     post.wake();
     if cli.startup_probe {
@@ -514,6 +525,7 @@ fn watch_window(window: &slint::Window, win: u32) {
                 let _ = slint::invoke_from_event_loop(move || {
                     with_ui(|ui| {
                         if on {
+                            ui.ask_system_looks();
                             ui.focused_win.set(Some(win));
                         } else {
                             ui.end_lost_drag(win);
@@ -718,8 +730,8 @@ pub fn start_action(ui: &Rc<Ui>, a: &Action) {
         Action::Import(p) => {
             ui.import_open();
             ui.import_pick("shellglow");
-            match ui.core.read_import(p) {
-                Ok(x) => ui.import_show(x),
+            match ui.core.open_import(p) {
+                Ok(x) => ui.import_opened(x),
                 Err(e) => ui.toast_error(&e),
             }
         }
@@ -860,6 +872,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_lock_use_password => |ui| ui.use_password();
         on_lock_use_recovery => |ui| ui.use_recovery();
         on_lock_skip_clicked => |ui| ui.lock_skip();
+        on_lock_account_clicked => |ui| ui.unlock_with_account();
         on_lock_quit_clicked => |ui| ui.lock_quit();
         on_system_look => |ui| ui.dress();
         on_window_do => |ui, what| ui.window_do(&what);
@@ -921,6 +934,10 @@ fn wire(a: Api<'_>, win: u32) {
         on_import_open => |ui| ui.import_open();
         on_import_pick => |ui, id| ui.import_pick(&id);
         on_import_read => |ui, here| ui.import_read(here);
+        on_import_choose_columns => |ui| ui.import_choose_columns();
+        on_import_column => |ui, at, meaning| ui.import_column(at, meaning);
+        on_import_set_heading => |ui, on| ui.import_set_heading(on);
+        on_import_columns_done => |ui| ui.import_columns_done();
         on_import_apply => |ui| ui.import_apply();
         on_import_close => |ui| ui.import_close();
         on_import_template => |ui| ui.import_sheet();
@@ -953,6 +970,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_tick_setting => |ui, k, i, on| ui.tick_setting(&k, i, on);
         on_audit_show => |ui, i, on| ui.audit_show(i, on);
         on_step_setting => |ui, k, by| ui.step_setting(&k, by);
+        on_reset_setting => |ui, k| ui.reset_setting(&k);
         on_open_settings => |ui, name| ui.open_settings(&name);
         on_new_tab => |ui| ui.new_tab();
         on_split => |ui, c| ui.split(c);
@@ -1018,6 +1036,12 @@ fn wire(a: Api<'_>, win: u32) {
         on_run_tick => |ui| ui.run_tick();
         on_macro_play => |ui, id| ui.macro_play(&id);
         on_macro_remove => |ui, id| ui.macro_remove(&id);
+        on_macro_edit => |ui, id| ui.macro_edit(&id);
+        on_macro_save => |ui| ui.macro_save();
+        on_macro_dismiss => |ui| ui.macro_dismiss();
+        on_macro_step_add => |ui| ui.macro_step_add();
+        on_macro_step_remove => |ui, at| ui.macro_step_remove(at);
+        on_macro_step_move => |ui, at, by| ui.macro_step_move(at, by);
         on_key_make => |ui, n, k, p| ui.key_make(&n, k, &p);
         on_key_import => |ui| ui.key_import();
         on_key_copy => |ui, id| ui.key_copy(&id);
@@ -1036,6 +1060,7 @@ fn wire(a: Api<'_>, win: u32) {
         on_compare_pick => |ui, n, folders| ui.compare_pick(n, folders);
         on_compare_choose => |ui| ui.compare_choose();
         on_tool_folder_pick => |ui| ui.tool_folder_pick();
+        on_server_copy_key => |ui, id| ui.server_copy_key(&id);
         on_server_toggle => |ui, id| ui.server_toggle(&id);
         on_server_enable => |ui, id, on| ui.server_enable(&id, on);
         on_server_share => |ui, on| ui.server_network(on);

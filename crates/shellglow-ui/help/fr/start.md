@@ -63,7 +63,10 @@ Commencez à taper, et la palette liste ce qui correspond :
 - vos hôtes, pour vous connecter immédiatement à l'un d'eux ;
 - les pages de Shellglow, comme **Paramètres** ou **Clés** ;
 - vos extraits ;
-- des actions, comme ouvrir un nouvel onglet.
+- les outils, par leur nom, comme **Scan de ports** ou **Comparer des fichiers** ;
+- des actions, comme ouvrir un nouvel onglet, **Taper dans tous les volets**, **Enregistrer la sortie**, exporter les hôtes ou ouvrir cette aide.
+
+Ce que votre organisation a désactivé reste dans la liste, qui l'indique.
 
 Inutile de taper des mots entiers : les premières lettres de chaque mot, dans l'ordre, suffisent. Utilisez les touches **Flèche haut** et **Flèche bas** pour choisir, et **Entrée** pour exécuter ce qui est choisi. **Échap** ferme la palette.
 

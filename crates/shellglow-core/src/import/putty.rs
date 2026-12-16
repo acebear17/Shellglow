@@ -121,6 +121,11 @@ fn session(b: &mut Builder, name: &str, values: &Values) {
     let text = |k: &str| Some(get(k)).filter(|v| !v.is_empty()).map(str::to_string);
     host.options.term = text("TerminalType").filter(|t| t != "xterm");
     host.options.charset = text("LineCodePage").filter(|c| !c.eq_ignore_ascii_case("utf-8"));
+    if let Some(c) = &host.options.charset {
+        b.warn(format!(
+            "{name}: Shellglow shows every terminal as UTF-8, so its character set {c} isn't used."
+        ));
+    }
     host.options.command = text("RemoteCommand");
     if number("BackspaceIsDelete") == Some(0) {
         host.options.backspace_is_ctrl_h = Some(true);

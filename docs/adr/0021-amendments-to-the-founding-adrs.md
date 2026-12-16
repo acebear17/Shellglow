@@ -51,7 +51,7 @@ Several decisions in ADRs 0002–0008 changed once the app was built and measure
 - The bridge is the separate program `shellglow-mcp` (as built), not a `shellglow mcp` subcommand.
 
 ### R11 — In-app updates (ADR 0004 M6)
-- ADR 0019 is the updater ADR 0004 M6 asked for. M6's rule still applies on top of it: the built-in updater turns itself off when **any** enterprise policy is present or the install is the **per-machine** MSI; unmanaged per-user installs update themselves. **Amended 2026-12-08:** only a policy that turns updates off (`updates.check` = false from any policy source, managed or recommended) stops the updater, with the per-machine MSI; a policy about anything else leaves updates as they are (the person asked for this: "only an org policy that blocks updates should block updates").
+- ADR 0019 is the updater ADR 0004 M6 asked for. M6's rule still applies on top of it: the built-in updater turns itself off when **any** enterprise policy is present or the install is the **per-machine** MSI; unmanaged per-user installs update themselves. **Amended 2026-12-08:** only a policy that turns updates off (`updates.check` = false from any policy source, managed or recommended) stops the updater, with the per-machine MSI; a policy about anything else leaves updates as they are (the person asked for this: "only an org policy that blocks updates should block updates"). **Amended (ADR 0063):** only managed policy stops the updater; a recommended value starts updates off, and the person may turn them on.
 
 
 ## Skia evaluation specification (R4)

@@ -6951,131 +6951,6 @@ msgctxt "LogsPage"
 msgid "Remove"
 msgstr ""
 
-#: ui\pages.slint:347
-msgctxt "ToolsPage"
-msgid "Port scan"
-msgstr ""
-
-#: ui\pages.slint:347 ui\pages.slint:349
-msgctxt "ToolsPage"
-msgid "Host"
-msgstr ""
-
-#: ui\pages.slint:348
-msgctxt "ToolsPage"
-msgid "Network scan"
-msgstr ""
-
-#: ui\pages.slint:349
-msgctxt "ToolsPage"
-msgid "Reach test"
-msgstr ""
-
-#: ui\pages.slint:350
-msgctxt "ToolsPage"
-msgid "Name lookup"
-msgstr ""
-
-#: ui\pages.slint:350
-msgctxt "ToolsPage"
-msgid "Name or address"
-msgstr ""
-
-#: ui\pages.slint:351
-msgctxt "ToolsPage"
-msgid "Web timing"
-msgstr ""
-
-#: ui\pages.slint:352
-msgctxt "ToolsPage"
-msgid "Domain"
-msgstr ""
-
-#: ui\pages.slint:353
-msgctxt "ToolsPage"
-msgid "Wake a computer"
-msgstr ""
-
-#: ui\pages.slint:354
-msgctxt "ToolsPage"
-msgid "Subnet calculator"
-msgstr ""
-
-#: ui\pages.slint:355
-msgctxt "ToolsPage"
-msgid "Open ports here"
-msgstr ""
-
-#: ui\pages.slint:356
-msgctxt "ToolsPage"
-msgid "Programs running"
-msgstr ""
-
-#: ui\pages.slint:356
-msgctxt "ToolsPage"
-msgid "Filter"
-msgstr ""
-
-#: ui\pages.slint:357
-msgctxt "ToolsPage"
-msgid "This computer"
-msgstr ""
-
-#: ui\pages.slint:358
-msgctxt "ToolsPage"
-msgid "Compare files"
-msgstr ""
-
-#: ui\pages.slint:358
-msgctxt "ToolsPage"
-msgid "First file"
-msgstr ""
-
-#: ui\pages.slint:358
-msgctxt "ToolsPage"
-msgid "Second file"
-msgstr ""
-
-#: ui\pages.slint:359
-msgctxt "ToolsPage"
-msgid "Compare folders"
-msgstr ""
-
-#: ui\pages.slint:359
-msgctxt "ToolsPage"
-msgid "First folder"
-msgstr ""
-
-#: ui\pages.slint:359
-msgctxt "ToolsPage"
-msgid "Second folder"
-msgstr ""
-
-#: ui\pages.slint:360
-msgctxt "ToolsPage"
-msgid "Duplicated files"
-msgstr ""
-
-#: ui\pages.slint:360 ui\pages.slint:361
-msgctxt "ToolsPage"
-msgid "Folder"
-msgstr ""
-
-#: ui\pages.slint:361
-msgctxt "ToolsPage"
-msgid "Find in files"
-msgstr ""
-
-#: ui\pages.slint:361 ui\pages.slint:362
-msgctxt "ToolsPage"
-msgid "Text"
-msgstr ""
-
-#: ui\pages.slint:362
-msgctxt "ToolsPage"
-msgid "Convert text"
-msgstr ""
-
 #: ui\pages.slint:368
 msgctxt "ToolsPage"
 msgid "Tools"
@@ -11822,6 +11697,827 @@ msgctxt "PlainWords"
 msgid "the server named a file in a way that is not allowed"
 msgstr ""
 
+#: ui\api.slint:1202
+msgctxt "Words"
+msgid "Recommended by {}"
+msgstr ""
+
+#: ui\api.slint:1202
+msgctxt "Words"
+msgid "Recommended by your organisation"
+msgstr ""
+
+#: ui\api.slint:1203
+msgctxt "Words"
+msgid "{} recommends: {}"
+msgstr ""
+
+#: ui\api.slint:1203
+msgctxt "Words"
+msgid "Your organisation recommends: {}"
+msgstr ""
+
+#: ui\api.slint:1204
+msgctxt "Words"
+msgid "On"
+msgstr ""
+
+#: ui\api.slint:1205
+msgctxt "Words"
+msgid "Off"
+msgstr ""
+
+#: ui\api.slint:1215
+msgctxt "Words"
+msgid "Not in effect: you chose another value"
+msgstr ""
+
+#: ui\pages.slint:1213
+msgctxt "SettingsPage"
+msgid "Use recommended"
+msgstr ""
+
+#: ui\api.slint:1204
+msgctxt "Words"
+msgid "On now: your system's settings ask for it."
+msgstr ""
+
+#: ui\setting-words.slint:35
+msgctxt "SettingWords"
+msgid "Reduce transparency"
+msgstr ""
+
+#: ui\setting-words.slint:36
+msgctxt "SettingWords"
+msgid ""
+"Replaces see-through surfaces with solid ones. The Windows setting for this "
+"is always honoured as well."
+msgstr ""
+
+#: ui\api.slint:817
+msgctxt "Words"
+msgid "Forwarding is turned off, so rules can't be started"
+msgstr ""
+
+#: ui\api.slint:818
+msgctxt "Words"
+msgid "Snippets are turned off, so they can't be run"
+msgstr ""
+
+#: ui\api.slint:819
+msgctxt "Words"
+msgid "Macros are turned off, so they can't be recorded or played"
+msgstr ""
+
+#: ui\api.slint:820
+msgctxt "Words"
+msgid "SFTP is turned off, so files on SSH hosts can't be opened"
+msgstr ""
+
+#: ui\api.slint:915
+msgctxt "Words"
+msgid "Unlock with your account"
+msgstr ""
+
+#: ui\api.slint:916
+msgctxt "Words"
+msgid ""
+"When Shellglow starts, your account on this computer can open the vault "
+"without the master password. After a lock, the PIN or the master password is "
+"still asked for."
+msgstr ""
+
+#: ui\api.slint:917
+msgctxt "Words"
+msgid ""
+"On. When Shellglow starts, your account on this computer can open the vault "
+"without the master password."
+msgstr ""
+
+#: ui\api.slint:918
+msgctxt "Words"
+msgid ""
+"Whoever uses your account on this computer will be able to open Shellglow "
+"and use what the vault holds. Keep your master password: it still opens the "
+"vault, and it is asked for when your account can't. Type it to turn this on."
+msgstr ""
+
+#: ui\api.slint:919
+msgctxt "Words"
+msgid "Your account can now open the vault when Shellglow starts."
+msgstr ""
+
+#: ui\api.slint:920
+msgctxt "Words"
+msgid "Your account no longer opens the vault."
+msgstr ""
+
+#: ui\api.slint:921
+msgctxt "Words"
+msgid ""
+"Your account can open the vault instead while Unlock with your account is on."
+msgstr ""
+
+#: ui\api.slint:922
+msgctxt "Words"
+msgid "Your organisation doesn't allow unlocking with your account."
+msgstr ""
+
+#: ui\api.slint:923
+msgctxt "Words"
+msgid "Unlocking with your account isn't turned on. Type the master password."
+msgstr ""
+
+#: ui\api.slint:924
+msgctxt "Words"
+msgid "Unlocking with your account couldn't be set up. Nothing changed."
+msgstr ""
+
+#: ui\api.slint:925
+msgctxt "Words"
+msgid ""
+"Your account couldn't open the vault. Type the master password, then turn "
+"Unlock with your account off and on again in Settings › Vault."
+msgstr ""
+
+#: ui\app.slint:1655
+msgctxt "App"
+msgid "Unlock with your account"
+msgstr ""
+
+#: ui\api.slint:917
+msgctxt "Words"
+msgid "{} didn't run when connected: snippets are turned off. {}."
+msgstr ""
+
+#: ui\api.slint:918
+msgctxt "Words"
+msgid "{} didn't run when connected: macros are turned off. {}."
+msgstr ""
+
+#: ui\api.slint:919
+msgctxt "Words"
+msgid ""
+"The snippet this host runs when connected was removed. Choose another in the "
+"host's settings."
+msgstr ""
+
+#: ui\api.slint:920
+msgctxt "Words"
+msgid ""
+"The macro this host runs when connected was removed. Choose another in the "
+"host's settings."
+msgstr ""
+
+#: ui\api.slint:921
+msgctxt "Words"
+msgid ""
+"{} didn't run when connected: it asks for {}. Run it from Snippets, or write "
+"a suggested answer in it."
+msgstr ""
+
+#: ui\api.slint:922
+msgctxt "Words"
+msgid "{} didn't run when connected. {}"
+msgstr ""
+
+#: ui\api.slint:923
+msgctxt "Words"
+msgid ""
+"Your PIN is set. Your account opened the vault, so the PIN works once you "
+"have typed the master password."
+msgstr ""
+
+#: ui\hosts.slint:583
+msgctxt "HostSheet"
+msgid ""
+"It asks for {}, so it won't run by itself. Write a suggested answer in the "
+"snippet, as in {}."
+msgstr ""
+
+#: ui\api.slint:1249
+msgctxt "Words"
+msgid "{}: {}"
+msgstr ""
+
+#: ui\api.slint:1250
+msgctxt "Words"
+msgid "Keep the host's name"
+msgstr ""
+
+#: ui\api.slint:1251
+msgctxt "Words"
+msgid "The server may change it"
+msgstr ""
+
+#: ui\api.slint:1252
+msgctxt "Words"
+msgid "Your home folder"
+msgstr ""
+
+#: ui\api.slint:1253
+msgctxt "Words"
+msgid "Use a number from {} to {}"
+msgstr ""
+
+#: ui\api.slint:1254
+msgctxt "Words"
+msgid "Write the whole path, starting with /"
+msgstr ""
+
+#: ui\hosts.slint:506
+msgctxt "HostSheet"
+msgid "Start in folder"
+msgstr ""
+
+#: ui\hosts.slint:590
+msgctxt "HostSheet"
+msgid "Proxy username"
+msgstr ""
+
+#: ui\hosts.slint:590
+msgctxt "HostSheet"
+msgid "If it asks for one"
+msgstr ""
+
+#: ui\hosts.slint:591
+msgctxt "HostSheet"
+msgid "Proxy password"
+msgstr ""
+
+#: ui\hosts.slint:593
+msgctxt "HostSheet"
+msgid "To save the proxy's password, set a master password in Settings, Vault."
+msgstr ""
+
+#: ui\hosts.slint:605
+msgctxt "HostSheet"
+msgid "Post-quantum key exchange"
+msgstr ""
+
+#: ui\hosts.slint:618
+msgctxt "HostSheet"
+msgid "Macro when connected"
+msgstr ""
+
+#: ui\hosts.slint:626
+msgctxt "HostSheet"
+msgid "Text, keys and paste"
+msgstr ""
+
+#: ui\hosts.slint:628 ui\hosts.slint:629
+msgctxt "HostSheet"
+msgid "Text size"
+msgstr ""
+
+#: ui\hosts.slint:630
+msgctxt "HostSheet"
+msgid "Backspace sends"
+msgstr ""
+
+#: ui\hosts.slint:631 ui\hosts.slint:632
+msgctxt "HostSheet"
+msgid "Wait after each pasted line (milliseconds)"
+msgstr ""
+
+#: ui\hosts.slint:633
+msgctxt "HostSheet"
+msgid "Tab title"
+msgstr ""
+
+#: ui\hosts.slint:636
+msgctxt "HostSheet"
+msgid ""
+"Imported with the character set {}. Shellglow shows every terminal as UTF-8, "
+"so it isn't used."
+msgstr ""
+
+#: ui\hosts.slint:637
+msgctxt "HostSheet"
+msgid "Forget it"
+msgstr ""
+
+#: ui\hosts.slint:641
+msgctxt "HostSheet"
+msgid "Files"
+msgstr ""
+
+#: ui\hosts.slint:643
+msgctxt "HostSheet"
+msgid "Open in this folder on the server"
+msgstr ""
+
+#: ui\hosts.slint:644
+msgctxt "HostSheet"
+msgid "Follow the terminal's folder"
+msgstr ""
+
+#: ui\hosts.slint:645
+msgctxt "HostSheet"
+msgid "Local shells start in folder"
+msgstr ""
+
+#: ui\api.slint:1307
+msgctxt "Words"
+msgid "Give it a name."
+msgstr ""
+
+#: ui\api.slint:1308
+msgctxt "Words"
+msgid "Another macro has this name."
+msgstr ""
+
+#: ui\api.slint:1309
+msgctxt "Words"
+msgid "Write what to type, or remove this step."
+msgstr ""
+
+#: ui\api.slint:1310
+msgctxt "Words"
+msgid "Write the text to wait for, or remove this step."
+msgstr ""
+
+#: ui\api.slint:1311
+msgctxt "Words"
+msgid "Write a number of seconds, such as 2 or 0.5."
+msgstr ""
+
+#: ui\api.slint:1312
+msgctxt "Words"
+msgid "Choose a macro."
+msgstr ""
+
+#: ui\api.slint:1313
+msgctxt "Words"
+msgid ""
+"This would play the macro again from inside itself. Choose another macro."
+msgstr ""
+
+#: ui\api.slint:1314
+msgctxt "Words"
+msgid "Add at least one step."
+msgstr ""
+
+#: ui\api.slint:1315
+msgctxt "Words"
+msgid "Step {}: {}"
+msgstr ""
+
+#: ui\api.slint:1316
+msgctxt "Words"
+msgid "A macro that was removed"
+msgstr ""
+
+#: ui\macro.slint:12
+msgctxt "MacroEditor"
+msgid "Edit macro"
+msgstr ""
+
+#: ui\macro.slint:16
+msgctxt "MacroEditor"
+msgid "Name"
+msgstr ""
+
+#: ui\macro.slint:17
+msgctxt "MacroEditor"
+msgid "Steps"
+msgstr ""
+
+#: ui\macro.slint:18
+msgctxt "MacroEditor"
+msgid ""
+"Write keys as <Enter>, <Tab>, <Esc>, <Up> or <Ctrl+C>. ${{HOST}}, ${{USER}} "
+"and ${{DATE}} are filled in when it plays."
+msgstr ""
+
+#: ui\macro.slint:25
+msgctxt "MacroEditor"
+msgid "Step {}"
+msgstr ""
+
+#: ui\macro.slint:31
+msgctxt "MacroEditor"
+msgid "What this step does"
+msgstr ""
+
+#: ui\macro.slint:32
+msgctxt "MacroEditor"
+msgid "Type"
+msgstr ""
+
+#: ui\macro.slint:32
+msgctxt "MacroEditor"
+msgid "Wait"
+msgstr ""
+
+#: ui\macro.slint:32
+msgctxt "MacroEditor"
+msgid "Wait for text"
+msgstr ""
+
+#: ui\macro.slint:32
+msgctxt "MacroEditor"
+msgid "Play a macro"
+msgstr ""
+
+#: ui\macro.slint:42
+msgctxt "MacroEditor"
+msgid "What to type"
+msgstr ""
+
+#: ui\macro.slint:42
+msgctxt "MacroEditor"
+msgid "Text to wait for"
+msgstr ""
+
+#: ui\macro.slint:52
+msgctxt "MacroEditor"
+msgid "Seconds"
+msgstr ""
+
+#: ui\macro.slint:53
+msgctxt "MacroEditor"
+msgid "seconds"
+msgstr ""
+
+#: ui\macro.slint:53
+msgctxt "MacroEditor"
+msgid "seconds at most, then the macro stops"
+msgstr ""
+
+#: ui\macro.slint:55
+msgctxt "MacroEditor"
+msgid "Macro to play"
+msgstr ""
+
+#: ui\macro.slint:63
+msgctxt "MacroEditor"
+msgid "Move up"
+msgstr ""
+
+#: ui\macro.slint:64
+msgctxt "MacroEditor"
+msgid "Move down"
+msgstr ""
+
+#: ui\macro.slint:65
+msgctxt "MacroEditor"
+msgid "Remove"
+msgstr ""
+
+#: ui\macro.slint:73
+msgctxt "MacroEditor"
+msgid "Show more steps"
+msgstr ""
+
+#: ui\macro.slint:74
+msgctxt "MacroEditor"
+msgid "Add step"
+msgstr ""
+
+#: ui\macro.slint:77
+msgctxt "MacroEditor"
+msgid ""
+"Don't write passwords in a macro: they would be saved and typed as they are."
+msgstr ""
+
+#: ui\macro.slint:81
+msgctxt "MacroEditor"
+msgid "Cancel"
+msgstr ""
+
+#: ui\macro.slint:82
+msgctxt "MacroEditor"
+msgid "Save"
+msgstr ""
+
+#: ui\pages.slint:147
+msgctxt "SnippetsPage"
+msgid "Edit"
+msgstr ""
+
+#: ui\api.slint:1158
+msgctxt "Words"
+msgid "Column {}"
+msgstr ""
+
+#: ui\api.slint:1159
+msgctxt "Words"
+msgid "Choose the column that holds the address."
+msgstr ""
+
+#: ui\api.slint:1160
+msgctxt "Words"
+msgid "Leave out"
+msgstr ""
+
+#: ui\api.slint:1161
+msgctxt "Words"
+msgid "Address"
+msgstr ""
+
+#: ui\api.slint:1162
+msgctxt "Words"
+msgid "Name"
+msgstr ""
+
+#: ui\api.slint:1164
+msgctxt "Words"
+msgid "Port"
+msgstr ""
+
+#: ui\api.slint:1165
+msgctxt "Words"
+msgid "Kind of connection"
+msgstr ""
+
+#: ui\api.slint:1166
+msgctxt "Words"
+msgid "Group"
+msgstr ""
+
+#: ui\api.slint:1167
+msgctxt "Words"
+msgid "Tags"
+msgstr ""
+
+#: ui\api.slint:1168
+msgctxt "Words"
+msgid "Notes"
+msgstr ""
+
+#: ui\api.slint:1169
+msgctxt "Words"
+msgid "Key file"
+msgstr ""
+
+#: ui\api.slint:1170
+msgctxt "Words"
+msgid "Command"
+msgstr ""
+
+#: ui\api.slint:1171
+msgctxt "Words"
+msgid "Key certificate"
+msgstr ""
+
+#: ui\api.slint:1172
+msgctxt "Words"
+msgid "Host certificate"
+msgstr ""
+
+#: ui\api.slint:1173
+msgctxt "Words"
+msgid "Jump host address"
+msgstr ""
+
+#: ui\api.slint:1174
+msgctxt "Words"
+msgid "Jump host username"
+msgstr ""
+
+#: ui\api.slint:1175
+msgctxt "Words"
+msgid "Jump host port"
+msgstr ""
+
+#: ui\api.slint:1176
+msgctxt "Words"
+msgid "Proxy type"
+msgstr ""
+
+#: ui\api.slint:1177
+msgctxt "Words"
+msgid "Proxy address"
+msgstr ""
+
+#: ui\api.slint:1178
+msgctxt "Words"
+msgid "Proxy username"
+msgstr ""
+
+#: ui\api.slint:1179
+msgctxt "Words"
+msgid "Proxy port"
+msgstr ""
+
+#: ui\api.slint:1180
+msgctxt "Words"
+msgid "Proxy command"
+msgstr ""
+
+#: ui\api.slint:1181
+msgctxt "Words"
+msgid "Password (not imported)"
+msgstr ""
+
+#: ui\app.slint:1094
+msgctxt "App"
+msgid "What is in each column?"
+msgstr ""
+
+#: ui\app.slint:1129
+msgctxt "App"
+msgid "Only the address is needed. Leave out what you don't want to bring in."
+msgstr ""
+
+#: ui\app.slint:1130
+msgctxt "App"
+msgid "The first row names the columns"
+msgstr ""
+
+#: ui\app.slint:1157
+msgctxt "App"
+msgid "Change columns"
+msgstr ""
+
+#: ui\api.slint:859
+msgctxt "Tools"
+msgid "Port scan"
+msgstr ""
+
+#: ui\api.slint:859 ui\api.slint:861
+msgctxt "Tools"
+msgid "Host"
+msgstr ""
+
+#: ui\api.slint:860
+msgctxt "Tools"
+msgid "Network scan"
+msgstr ""
+
+#: ui\api.slint:861
+msgctxt "Tools"
+msgid "Reach test"
+msgstr ""
+
+#: ui\api.slint:862
+msgctxt "Tools"
+msgid "Name lookup"
+msgstr ""
+
+#: ui\api.slint:862
+msgctxt "Tools"
+msgid "Name or address"
+msgstr ""
+
+#: ui\api.slint:863
+msgctxt "Tools"
+msgid "Web timing"
+msgstr ""
+
+#: ui\api.slint:864
+msgctxt "Tools"
+msgid "Domain"
+msgstr ""
+
+#: ui\api.slint:865
+msgctxt "Tools"
+msgid "Wake a computer"
+msgstr ""
+
+#: ui\api.slint:866
+msgctxt "Tools"
+msgid "Subnet calculator"
+msgstr ""
+
+#: ui\api.slint:867
+msgctxt "Tools"
+msgid "Open ports here"
+msgstr ""
+
+#: ui\api.slint:868
+msgctxt "Tools"
+msgid "Programs running"
+msgstr ""
+
+#: ui\api.slint:868
+msgctxt "Tools"
+msgid "Filter"
+msgstr ""
+
+#: ui\api.slint:869
+msgctxt "Tools"
+msgid "This computer"
+msgstr ""
+
+#: ui\api.slint:870
+msgctxt "Tools"
+msgid "Compare files"
+msgstr ""
+
+#: ui\api.slint:870
+msgctxt "Tools"
+msgid "First file"
+msgstr ""
+
+#: ui\api.slint:870
+msgctxt "Tools"
+msgid "Second file"
+msgstr ""
+
+#: ui\api.slint:871
+msgctxt "Tools"
+msgid "Compare folders"
+msgstr ""
+
+#: ui\api.slint:871
+msgctxt "Tools"
+msgid "First folder"
+msgstr ""
+
+#: ui\api.slint:871
+msgctxt "Tools"
+msgid "Second folder"
+msgstr ""
+
+#: ui\api.slint:872
+msgctxt "Tools"
+msgid "Duplicated files"
+msgstr ""
+
+#: ui\api.slint:872 ui\api.slint:873
+msgctxt "Tools"
+msgid "Folder"
+msgstr ""
+
+#: ui\api.slint:873
+msgctxt "Tools"
+msgid "Find in files"
+msgstr ""
+
+#: ui\api.slint:873 ui\api.slint:874
+msgctxt "Tools"
+msgid "Text"
+msgstr ""
+
+#: ui\api.slint:874
+msgctxt "Tools"
+msgid "Convert text"
+msgstr ""
+
+#: ui\api.slint:895
+msgctxt "Words"
+msgid "This tool is turned off"
+msgstr ""
+
+#: ui\api.slint:896
+msgctxt "Words"
+msgid "Exporting hosts is turned off"
+msgstr ""
+
+#: ui\api.slint:897
+msgctxt "Words"
+msgid "Recording the output can't be changed here"
+msgstr ""
+
+#: ui\api.slint:1567
+msgctxt "Words"
+msgid "Files on a host"
+msgstr ""
+
+#: ui\api.slint:1568
+msgctxt "Words"
+msgid "Record output"
+msgstr ""
+
+#: ui\api.slint:1569
+msgctxt "Words"
+msgid "Type into all panes"
+msgstr ""
+
+#: ui\api.slint:1570
+msgctxt "Words"
+msgid "What you type now goes to every pane"
+msgstr ""
+
+#: ui\api.slint:1571
+msgctxt "Words"
+msgid "What you type goes to one pane again"
+msgstr ""
+
+#: ui\api.slint:1572
+msgctxt "Words"
+msgid "Open a terminal first"
+msgstr ""
+
+#: ui\api.slint:1573
+msgctxt "Words"
+msgid ""
+"Passwords are kept in the vault, and there isn't one yet. Choose a master "
+"password, then try again."
+msgstr ""
+
+#: ui\pages.slint:593
+msgctxt "ServersPage"
+msgid "Host key fingerprint"
+msgstr ""
+
+#: ui\pages.slint:596
+msgctxt "ServersPage"
+msgid "Copy fingerprint"
+msgstr ""
+
 #: ui/plain-words.slint:291
 msgctxt "PlainWords"
 msgid "Shellglow can't sign in to Google with {} yet"
@@ -11940,6 +12636,7 @@ msgid ""
 "The key or certificate differs. The saved choice stays. Edit the host to "
 "change it."
 msgstr ""
+
 #. Over: takes this row off the list, and only it. Still going on: stops it.
 msgctxt "JobList"
 msgid "Remove from the list"
@@ -12038,7 +12735,6 @@ msgstr ""
 msgctxt "Words"
 msgid "Keep open"
 msgstr ""
-
 
 msgctxt "Words"
 msgid "{n} host still running a snippet"

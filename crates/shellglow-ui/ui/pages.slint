@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Theme } from "theme.slint";
-import { Api, ServerRow, ApprovalRow, Words } from "api.slint";
+import { Api, ServerRow, ApprovalRow, Words, Tools, ToolRow } from "api.slint";
 import { Icons } from "icons.slint";
 import { Highlight, HighlightPage } from "highlight.slint";
 import { HostPicker, RunView, RunReview } from "run.slint";
-import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status, Hit } from "widgets.slint";
+import { MacroEditor } from "macro.slint";
+import { Button, IconButton, Field, Area, Toggle, Choice, MultiSelect, Chip, Line, PageHead, Empty, Label, Icon, Dialog, Stepper, NavItem, Status, Hit, Held } from "widgets.slint";
 
 component Panel inherits Rectangle {
     in property <string> title;
@@ -30,9 +31,10 @@ export component ForwardsPage inherits Rectangle {
         PageHead {
             title: @tr("Forwarding");
             note: @tr("Reach a service on the far side as if it were here.");
-            Button { text: @tr("New rule"); icon: Icons.plus; primary: true; clicked => { Api.forward-edit(""); } }
+            Button { text: @tr("New rule"); icon: Icons.plus; primary: true; enabled: !Api.forwards-off; description: Api.forwards-off ? Words.off("forwards") : ""; clicked => { Api.forward-edit(""); } }
         }
-        if Api.forwards.length == 0 : Empty { icon: Icons.forward; title: @tr("No rules yet"); note: @tr("A rule keeps a tunnel ready to start with one click."); Button { primary: true; text: @tr("New rule"); clicked => { Api.forward-edit(""); } } }
+        if Api.forwards-off : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Held { text: Words.off("forwards"); } }
+        if Api.forwards.length == 0 : Empty { icon: Icons.forward; title: @tr("No rules yet"); note: @tr("A rule keeps a tunnel ready to start with one click."); if !Api.forwards-off : Button { primary: true; text: @tr("New rule"); clicked => { Api.forward-edit(""); } } }
         if Api.forwards.length > 0 : Rows {
             count: Api.forwards.length;
             VerticalLayout {
@@ -55,9 +57,9 @@ export component ForwardsPage inherits Rectangle {
                         spacing: Theme.s1;
                         padding-top: (parent.height - Theme.control) / 2;
                         padding-bottom: self.padding-top;
-                        IconButton { size: Theme.control; icon: Icons.copy; tip: @tr("Duplicate"); clicked => { Api.forward-copy(f.id); } }
+                        IconButton { size: Theme.control; icon: Icons.copy; tip: @tr("Duplicate"); enabled: !Api.forwards-off; description: Api.forwards-off ? Words.off("forwards") : ""; clicked => { Api.forward-copy(f.id); } }
                         IconButton { size: Theme.control; icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.forward-remove(f.id); } }
-                        Button { width: 92px * Theme.scale; text: f.running ? @tr("Stop") : @tr("Start"); primary: !f.running; clicked => { Api.forward-toggle(f.id); } }
+                        Button { width: 92px * Theme.scale; text: f.running ? @tr("Stop") : @tr("Start"); primary: !f.running; enabled: f.running || !Api.forwards-off; description: self.enabled ? "" : Words.off("forwards"); clicked => { Api.forward-toggle(f.id); } }
                     }
                 }
             }
@@ -92,8 +94,10 @@ export component SnippetsPage inherits Rectangle {
             title: @tr("Snippets");
             note: @tr("Scripts and macros you run often.");
             Field { width: 220px * Theme.scale; icon: Icons.search; placeholder: @tr("Search"); text <=> Api.snippet-search; edited(t) => { Api.snippet-search-changed(t); } }
-            Button { text: @tr("New snippet"); icon: Icons.plus; primary: true; clicked => { Api.snippet-edit(""); } }
+            Button { text: @tr("New snippet"); icon: Icons.plus; primary: true; enabled: !Api.snippets-off; description: Api.snippets-off ? Words.off("snippets") : ""; clicked => { Api.snippet-edit(""); } }
         }
+        if Api.snippets-off : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Held { text: Words.off("snippets"); } }
+        if Api.macros-off : HorizontalLayout { padding-left: Theme.s4; padding-right: Theme.s4; padding-bottom: Theme.s2; Held { text: Words.off("macros"); } }
         HorizontalLayout {
             padding-left: Theme.s4;
             padding-right: Theme.s4;
@@ -103,7 +107,7 @@ export component SnippetsPage inherits Rectangle {
             Panel {
                 horizontal-stretch: 2;
                 preferred-width: 200px;
-                if Api.snippets.length == 0 : Empty { icon: Icons.snippets; title: @tr("No snippets"); note: @tr("Write variables as {{{{name}}}} and Shellglow asks for them. It fills in {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} and {{{{uptime}}}} by itself."); Button { text: @tr("New snippet"); primary: true; clicked => { Api.snippet-edit(""); } } }
+                if Api.snippets.length == 0 : Empty { icon: Icons.snippets; title: @tr("No snippets"); note: @tr("Write variables as {{{{name}}}} and Shellglow asks for them. It fills in {{{{host}}}}, {{{{address}}}}, {{{{user}}}}, {{{{hostname}}}} and {{{{uptime}}}} by itself."); if !Api.snippets-off : Button { text: @tr("New snippet"); primary: true; clicked => { Api.snippet-edit(""); } } }
                 Rows {
                     count: Api.snippets.length;
                     VerticalLayout {
@@ -122,8 +126,8 @@ export component SnippetsPage inherits Rectangle {
                                 alignment: end;
                                 spacing: Theme.s-hair;
                                 padding-top: (parent.height - 28px * Theme.scale) / 2;
-                                IconButton { icon: Icons.terminal; tip: @tr("Run in this terminal"); clicked => { Api.snippet-here(s.id); } }
-                                IconButton { icon: Icons.play; tip: @tr("Run on chosen hosts"); clicked => { Api.snippet-run(s.id); } }
+                                IconButton { icon: Icons.terminal; tip: @tr("Run in this terminal"); enabled: !Api.snippets-off; description: Api.snippets-off ? Words.off("snippets") : ""; clicked => { Api.snippet-here(s.id); } }
+                                IconButton { icon: Icons.play; tip: @tr("Run on chosen hosts"); enabled: !Api.snippets-off; description: Api.snippets-off ? Words.off("snippets") : ""; clicked => { Api.snippet-run(s.id); } }
                                 IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.snippet-remove(s.id); } }
                             }
                         }
@@ -132,14 +136,16 @@ export component SnippetsPage inherits Rectangle {
                             icon: Icons.macro;
                             title: m.title;
                             detail: m.detail;
-                            room: 80px * Theme.scale;
-                            clicked => { Api.macro-play(m.id); }
+                            room: 112px * Theme.scale;
+                            clicked => { Api.macro-edit(m.id); }
                             HorizontalLayout {
-                                x: parent.width - 78px * Theme.scale;
-                                width: 70px * Theme.scale;
+                                x: parent.width - 108px * Theme.scale;
+                                width: 100px * Theme.scale;
                                 alignment: end;
+                                spacing: Theme.s-hair;
                                 padding-top: (parent.height - 28px * Theme.scale) / 2;
-                                IconButton { icon: Icons.play; tip: @tr("Play"); clicked => { Api.macro-play(m.id); } }
+                                IconButton { icon: Icons.edit; tip: @tr("Edit"); clicked => { Api.macro-edit(m.id); } }
+                                IconButton { icon: Icons.play; tip: @tr("Play"); enabled: !Api.macros-off; description: Api.macros-off ? Words.off("macros") : ""; clicked => { Api.macro-play(m.id); } }
                                 IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { Api.macro-remove(m.id); } }
                             }
                         }
@@ -157,6 +163,7 @@ export component SnippetsPage inherits Rectangle {
         }
     }
     if Api.run-review-open : RunReview { visible: !Api.locked; }
+    if Api.macro-open : MacroEditor { }
     if Api.snippet-open : Dialog {
         card-width: 620px * Theme.scale;
         title: Api.snippet-form.id == "" ? @tr("New snippet") : @tr("Edit snippet");
@@ -319,24 +326,7 @@ export component LogsPage inherits Rectangle {
 }
 
 export component ToolsPage inherits Rectangle {
-    property <[{id: string, name: string, a: string, b: string}]> list: [
-        { id: "ports", name: @tr("Port scan"), a: @tr("Host"), b: "1-65535" },
-        { id: "network", name: @tr("Network scan"), a: "192.168.1.0/24", b: "" },
-        { id: "ping", name: @tr("Reach test"), a: @tr("Host"), b: "443" },
-        { id: "dns", name: @tr("Name lookup"), a: @tr("Name or address"), b: "" },
-        { id: "http", name: @tr("Web timing"), a: "http://example.org", b: "" },
-        { id: "whois", name: "Whois", a: @tr("Domain"), b: "" },
-        { id: "wake", name: @tr("Wake a computer"), a: "AA:BB:CC:DD:EE:FF", b: "255.255.255.255" },
-        { id: "subnet", name: @tr("Subnet calculator"), a: "10.0.0.0/22", b: "" },
-        { id: "listen", name: @tr("Open ports here"), a: "", b: "" },
-        { id: "processes", name: @tr("Programs running"), a: @tr("Filter"), b: "" },
-        { id: "system", name: @tr("This computer"), a: "", b: "" },
-        { id: "diff", name: @tr("Compare files"), a: @tr("First file"), b: @tr("Second file") },
-        { id: "folders", name: @tr("Compare folders"), a: @tr("First folder"), b: @tr("Second folder") },
-        { id: "duplicates", name: @tr("Duplicated files"), a: @tr("Folder"), b: "" },
-        { id: "search", name: @tr("Find in files"), a: @tr("Folder"), b: @tr("Text") },
-        { id: "convert", name: @tr("Convert text"), a: @tr("Text"), b: "" },
-    ];
+    property <[ToolRow]> list: Tools.list;
     property <int> at <=> Api.tool-at;
     // The tools that look through a folder on this computer offer the system's window to pick it.
     property <bool> folder: root.list[root.at].id == "duplicates" || root.list[root.at].id == "search";
@@ -600,6 +590,17 @@ export component ServersPage inherits Rectangle {
                     if root.chosen.running : HorizontalLayout { spacing: Theme.s2; VerticalLayout { alignment: center; Rectangle { width: 9px; height: 9px; border-radius: 4.5px; background: Theme.good; } } Label { text: @tr("Running at {}", root.chosen.address); font-family: Theme.mono; horizontal-stretch: 1; } }
                     // Whether other computers can reach it, and that its port is open only while it runs.
                     if root.chosen.running && root.chosen.reach != "" : Label { text: root.chosen.reach; font-size: Theme.t-small; color: root.chosen.reach-warn ? Theme.warn : Theme.soft; wrap: word-wrap; }
+                    // What a client shows on its first connection, to check it is this server that answered.
+                    if root.chosen.running && root.chosen.fingerprint != "" : HorizontalLayout {
+                        spacing: Theme.s2;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: Theme.s-hair;
+                            Label { text: @tr("Host key fingerprint"); font-size: Theme.t-small; color: Theme.soft; }
+                            Label { text: root.chosen.fingerprint; font-family: Theme.mono; wrap: char-wrap; }
+                        }
+                        VerticalLayout { alignment: center; IconButton { icon: Icons.copy; tip: @tr("Copy fingerprint"); clicked => { Api.server-copy-key(root.chosen.id); } } }
+                    }
                     // Who has used it: connected clients, or for servers without connections, who asked and
                     // whether they were answered.
                     if root.chosen.running || Api.peers.length > 0 : VerticalLayout {
@@ -1298,6 +1299,8 @@ export component SettingsPage inherits Rectangle {
                                     if s.locked : VerticalLayout { alignment: start; fixed-lock := Icon { source: Icons.lock; size: 14px * Theme.scale; tone: Theme.warn; } }
                                     Label { text: !s.locked ? s.note : s.free-action ? s.from + " · " + s.note : s.from; font-size: Theme.t-small; color: s.locked ? Theme.warn : Theme.soft; wrap: word-wrap; horizontal-stretch: 1; }
                                 }
+                                if s.advice != "" : Label { text: s.advice; font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+                                if s.advised : HorizontalLayout { alignment: start; padding-top: Theme.s1; Button { text: @tr("Use recommended"); name: s.title + ": " + @tr("Use recommended"); description: s.advice; clicked => { Api.reset-setting(s.key); } } }
                                 // No room beside the switch (large text, a small window): the button goes under the words.
                                 if root.tight && (s.kind == 0 || s.kind == 5) && s.action != "" : HorizontalLayout { alignment: start; padding-top: Theme.s1; Button { text: s.action; name: s.title + ": " + s.action; enabled: !s.locked || s.free-action; clicked => { Api.setting-action(s.key); } } }
                             }

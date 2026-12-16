@@ -19,7 +19,7 @@ export struct DeskData { picture: image, pointer: int, cursor: image, hot-x: int
 // (docs/dev/workspace-content.md), whose own data is in the struct of its name: desk for "desktop".
 export struct PaneRow { kind: string, desk: DeskData, id: string, title: string, x: float, y: float, w: float, h: float, rows: [image], cell-h: int, state: int, state-text: string, active: bool, chosen: bool, offset: int, history: int, cut: bool, lines: int, read-only: bool, recording: bool, ground: color, can-retry: bool, cell-w: int, ghost: image, ghost-col: int, ghost-row: int, ghost-on: bool, remark: image, remark-row: int, remark-level: int, remark-on: bool, lift: bool, assist-text: string }
 export struct DividerRow { path: string, columns: bool, x: float, y: float, w: float, h: float, at: float }
-export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool }
+export struct ServerRow { id: string, title: string, note: string, address: string, running: bool, enabled: bool, locked: bool, folder: bool, password: bool, dhcp: bool, writes: bool, list: bool, port: string, reach: string, reach-warn: bool, fingerprint: string }
 // state: 0 left, 1 connected, 2 answered, 3 not answered, 4 heard
 export struct PeerRow { address: string, state: int, last: string, when: string, times: int, ip: string, can-reserve: bool }
 export struct ServerForm { list: string, folder: string, password: string, port: string, stratum: string, writes: bool, server: string, first: string, last: string, mask: string, router: string, dns: string, minutes: string }
@@ -55,10 +55,11 @@ export struct SettingNavRow { heading: bool, label: string, page: int }
 export struct ShortcutRow { id: string, heading: bool, title: string, detail: string, keys: string, state: string, changed: bool, managed: bool }
 // A policy value as About → Policies lists it (ADR 0004 M8).
 export struct PolicyRow { key: string, value: string, source: string, status: string, ok: bool }
-export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool }
+export struct SettingRow { key: string, title: string, note: string, kind: int, on: bool, text: string, options: [string], picked: [bool], colors: [color], index: int, locked: bool, idle: bool, from: string, action: string, free-action: bool, advice: string, advised: bool }
 // kind: 0 switch, 1 number, 2 text, 3 choice, 4 list, 5 a button only, 6 any of a few (picked says which), 7 a colour (colors beside options, the first the theme's own; index -1 is one typed; only the organisation's when locked). action: the words of a button beside a switch, if it has one.
 // idle: greyed because another setting makes it mean nothing (the PIN's hours while it never expires); not the organisation's.
 // free-action: locked fixes only the switch; the button and the note stay the person's (a manager the organisation turned on).
+// advice: what the organisation recommends for it, or that the system asks for it, in words; advised: the person chose otherwise, and can go back to it.
 // A line of release notes: 0 text, 1 heading, 2 point, 3 space.
 export struct UpdateLine { kind: int, text: string }
 export struct ToastRow { id: int, text: string, kind: int, action: string }
@@ -75,17 +76,38 @@ export struct HostForm {
     env: string, command: string, snippet: int, theme: int, highlight: int, agent: bool, agent-forward: bool, x11: bool, x11-untrusted: bool, compression: bool, legacy: bool,
     monitor: bool, log: bool, reconnect: bool, read-only: bool, serial-port: int, baud: int, distro: int, data-bits: int, parity: int, stop-bits: int, flow: int,
     charset: string, term: string, keepalive: string, extra-a: string, extra-b: string, is-group: bool,
+    // proxy-kept: the address and port the proxy password in the vault is for; empty without one.
+    proxy-user: string, proxy-password: string, proxy-kept: string,
+    // Three ways each: 0 leaves it to the folder or Settings, as HostHints says it.
+    recorded: int, font-size: string, backspace: int, paste-delay: string, title: int, follow: int, post-quantum: int,
+    remote-folder: string, local-folder: string,
     // A remote desktop's own choices; 0 and empty leave each to Settings.
     desk-client: int, desk-size: string, desk-colors: int, desk-quality: int, desk-monitors: bool
 }
+// What a choice the host leaves open comes to, and who says so; fixed: the organisation decides it, whatever the
+// host says.
+export struct HostHint { text: string, fixed: bool }
+export struct HostHints { font-size: HostHint, backspace: HostHint, paste-delay: HostHint, title: HostHint, follow: HostHint, post-quantum: HostHint, remote-folder: string, local-folder: string, proxy: string }
 export struct ForwardForm { id: string, label: string, kind: int, host: int, bind-address: string, bind-port: string, target-host: string, target-port: string, auto-start: bool }
 export struct SnippetForm { id: string, label: string, script: string, package: string }
+// A column of a sheet being imported: what is in it, and its place in import-meanings.
+export struct ImportColumn { title: string, example: string, meaning: int }
+export struct MacroForm { id: string, label: string }
+// A step of a macro. kind: 0 types text, 1 waits, 2 waits for text (seconds at most), 3 plays the macro at
+// `target` in macro-targets.
+export struct MacroStepRow { kind: int, text: string, seconds: string, target: int, problem: string }
 
 export global Api {
     // where we are
     in-out property <string> page: "hosts";
     in-out property <bool> rail-open: true;
     in property <string> company;
+    // What the organisation turned off. Its controls say so (`Words.off`) and can't be used.
+    in property <bool> forwards-off;
+    in property <bool> snippets-off;
+    in property <bool> macros-off;
+    in property <bool> record-locked;
+    in property <bool> sftp-off;
     in property <image> company-logo;
     // Branding a policy sets (ADR 0005 B1); each shows only when it is set.
     in property <string> title-suffix;
@@ -162,6 +184,7 @@ export global Api {
     callback copy-link(string);
     callback quick-connect(string);
     // Bringing hosts in: 0 closed, 1 from where, 2 how, 3 look first.
+    // 1 from where, 2 how, 3 what was found, 4 which column of a sheet is which.
     in-out property <int> import-step;
     in property <[PlainRow]> import-sources;
     in-out property <string> import-title;
@@ -183,6 +206,15 @@ export global Api {
     callback import-apply();
     callback import-close();
     callback import-template();
+    // A sheet is open, whose columns can be chosen.
+    in property <bool> import-has-columns;
+    in property <bool> import-heading;
+    in property <[ImportColumn]> import-columns;
+    in property <[string]> import-meanings;
+    callback import-choose-columns();
+    callback import-column(int, int);
+    callback import-set-heading(bool);
+    callback import-columns-done();
     callback export-file();
 
     // the host sheet
@@ -198,6 +230,8 @@ export global Api {
     in property <[string]> key-names;
     in property <[string]> jump-names;
     in property <[string]> snippet-names;
+    // What each of them asks for without a suggested answer, side by side with the names; empty for nothing.
+    in property <[string]> snippet-asks;
     in property <[string]> theme-names;
     in property <[string]> highlight-names;
     // The organisation decides the highlighting: a host's own isn't used.
@@ -206,6 +240,11 @@ export global Api {
     in property <[string]> speeds;
     in property <[string]> wsl-names;
     in property <string> form-problem;
+    // Which field below the address it is about (empty: the address), and a number that goes up each time one is said.
+    in property <string> form-problem-at;
+    in property <int> form-problem-turn;
+    in property <HostHints> form-hints;
+    in property <[string]> macro-names;
     // Whether the host editor offers keeping a password in the vault, and a password manager's reference.
     in property <bool> form-can-keep: true;
     in property <bool> form-can-refer: true;
@@ -341,7 +380,7 @@ export global Api {
     in-out property <bool> dock-open;
     in property <bool> dock-ready;
     // Why the pane beside the terminal shows no files (sides.rs dock_empty): "none", "waiting", "retry" or
-    // "ended"; and the terminal in front, for connecting it again.
+    // "ended", or "off" where the organisation turned SFTP off; and the terminal in front, for connecting it again.
     in property <string> dock-empty: "none";
     in property <string> dock-for;
     in-out property <length> dock-width: 340px;
@@ -447,6 +486,20 @@ export global Api {
     callback target-toggle(string);
     callback macro-play(string);
     callback macro-remove(string);
+    in-out property <bool> macro-open;
+    in-out property <MacroForm> macro-form;
+    in-out property <[MacroStepRow]> macro-steps;
+    in property <[string]> macro-targets;
+    // The step just added, to write in it at once; -1 for none.
+    in property <int> macro-step-new: -1;
+    in property <string> macro-name-problem;
+    in property <string> macro-problem;
+    callback macro-edit(string);
+    callback macro-save();
+    callback macro-dismiss();
+    callback macro-step-add();
+    callback macro-step-remove(int);
+    callback macro-step-move(int, int);
 
     // keys and sign-ins
     in property <[KeyRow]> keys;
@@ -457,6 +510,7 @@ export global Api {
     callback key-make(string, int, string);
     callback key-import();
     callback key-copy(string);
+    callback server-copy-key(string);
     callback key-send(string, int);
     callback key-remove(string);
     callback identity-save(string, string, string);
@@ -635,6 +689,8 @@ export global Api {
     // One of a list setting's choices ticked or not, by its place.
     callback tick-setting(string, int, bool);
     callback step-setting(string, int);
+    // Give up one's own choice: back to what the organisation recommends.
+    callback reset-setting(string);
     callback open-settings(string);
     in property <string> about;
     // The last page of Settings: what this program is.
@@ -724,6 +780,9 @@ export global Api {
     in property <bool> lock-busy;
     // Whether policy allows recovery codes.
     in property <bool> lock-recovery;
+    // At start, the signed-in account can open the vault instead (ADR 0064).
+    in property <bool> lock-account;
+    callback lock-account-clicked();
     // At start, a vault that can't be checked just now may be left for later.
     in property <bool> lock-skip;
     callback lock-skip-clicked();
@@ -804,6 +863,30 @@ export global Api {
     callback shortcut-reset-all();
 }
 
+// A tool of the Tools page: its name, and what its two fields hold.
+export struct ToolRow { id: string, name: string, a: string, b: string }
+// The tools in the page's order, which the palette offers by name too.
+export global Tools {
+    out property <[ToolRow]> list: [
+        { id: "ports", name: @tr("Port scan"), a: @tr("Host"), b: "1-65535" },
+        { id: "network", name: @tr("Network scan"), a: "192.168.1.0/24", b: "" },
+        { id: "ping", name: @tr("Reach test"), a: @tr("Host"), b: "443" },
+        { id: "dns", name: @tr("Name lookup"), a: @tr("Name or address"), b: "" },
+        { id: "http", name: @tr("Web timing"), a: "http://example.org", b: "" },
+        { id: "whois", name: "Whois", a: @tr("Domain"), b: "" },
+        { id: "wake", name: @tr("Wake a computer"), a: "AA:BB:CC:DD:EE:FF", b: "255.255.255.255" },
+        { id: "subnet", name: @tr("Subnet calculator"), a: "10.0.0.0/22", b: "" },
+        { id: "listen", name: @tr("Open ports here"), a: "", b: "" },
+        { id: "processes", name: @tr("Programs running"), a: @tr("Filter"), b: "" },
+        { id: "system", name: @tr("This computer"), a: "", b: "" },
+        { id: "diff", name: @tr("Compare files"), a: @tr("First file"), b: @tr("Second file") },
+        { id: "folders", name: @tr("Compare folders"), a: @tr("First folder"), b: @tr("Second folder") },
+        { id: "duplicates", name: @tr("Duplicated files"), a: @tr("Folder"), b: "" },
+        { id: "search", name: @tr("Find in files"), a: @tr("Folder"), b: @tr("Text") },
+        { id: "convert", name: @tr("Convert text"), a: @tr("Text"), b: "" },
+    ];
+}
+
 // Words that come from the engine, in the person's language.
 export global Words {
     // Who asks: the name Shellglow knows the program by, by its key, then what it calls itself.
@@ -815,6 +898,16 @@ export global Words {
     // Who decided something that can't be changed here: the organisation, by its name when policy gives one.
     pure public function managed() -> string {
         return Api.company != "" ? @tr("Managed by {}", Api.company) : @tr("Managed by your organisation");
+    }
+    // Why a feature can't be used here, and who decided it.
+    pure public function off(feature: string) -> string {
+        return (feature == "forwards" ? @tr("Forwarding is turned off, so rules can't be started")
+            : feature == "snippets" ? @tr("Snippets are turned off, so they can't be run")
+            : feature == "macros" ? @tr("Macros are turned off, so they can't be recorded or played")
+            : feature == "tool" ? @tr("This tool is turned off")
+            : feature == "exports" ? @tr("Exporting hosts is turned off")
+            : feature == "recording" ? @tr("Recording the output can't be changed here")
+            : @tr("SFTP is turned off, so files on SSH hosts can't be opened")) + ". " + root.managed() + ".";
     }
     pure public function updates-managed() -> string {
         return Api.company != "" ? @tr("Updates are managed by {}", Api.company) : @tr("Updates are managed by your organisation");
@@ -906,6 +999,24 @@ export global Words {
         if (id == "pin-off-row") { return @tr("Turn the PIN off"); }
         if (id == "pin-off-row-note") { return @tr("From then on only the master password unlocks Shellglow."); }
         if (id == "change") { return @tr("Change"); }
+        if (id == "start-snippets-off") { return @tr("{} didn't run when connected: snippets are turned off. {}.", a, b); }
+        if (id == "start-macros-off") { return @tr("{} didn't run when connected: macros are turned off. {}.", a, b); }
+        if (id == "start-snippet-gone") { return @tr("The snippet this host runs when connected was removed. Choose another in the host's settings."); }
+        if (id == "start-macro-gone") { return @tr("The macro this host runs when connected was removed. Choose another in the host's settings."); }
+        if (id == "start-asks") { return @tr("{} didn't run when connected: it asks for {}. Run it from Snippets, or write a suggested answer in it.", a, b); }
+        if (id == "start-refused") { return @tr("{} didn't run when connected. {}", a, b); }
+        if (id == "pin-waits") { return @tr("Your PIN is set. Your account opened the vault, so the PIN works once you have typed the master password."); }
+        if (id == "account-row") { return @tr("Unlock with your account"); }
+        if (id == "account-row-note") { return @tr("When Shellglow starts, your account on this computer can open the vault without the master password. After a lock, the PIN or the master password is still asked for."); }
+        if (id == "account-row-on-note") { return @tr("On. When Shellglow starts, your account on this computer can open the vault without the master password."); }
+        if (id == "account-ask-note") { return @tr("Whoever uses your account on this computer will be able to open Shellglow and use what the vault holds. Keep your master password: it still opens the vault, and it is asked for when your account can't. Type it to turn this on."); }
+        if (id == "account-on") { return @tr("Your account can now open the vault when Shellglow starts."); }
+        if (id == "account-off") { return @tr("Your account no longer opens the vault."); }
+        if (id == "account-first") { return @tr("Your account can open the vault instead while Unlock with your account is on."); }
+        if (id == "account-not-allowed") { return @tr("Your organisation doesn't allow unlocking with your account."); }
+        if (id == "account-is-off") { return @tr("Unlocking with your account isn't turned on. Type the master password."); }
+        if (id == "account-not-set") { return @tr("Unlocking with your account couldn't be set up. Nothing changed."); }
+        if (id == "account-failed") { return @tr("Your account couldn't open the vault. Type the master password, then turn Unlock with your account off and on again in Settings › Vault."); }
         if (id == "turn-off") { return @tr("Turn off"); }
         if (id == "vault-code-new") { return @tr("New code"); }
         if (id == "pin-off") { return @tr("The PIN is off."); }
@@ -1099,6 +1210,30 @@ export global Words {
         if (id == "apply-refresh") { return @tr("Apply changes"); }
         if (id == "import-more") { return @tr("already here, will gain details"); }
         if (id == "import-same") { return @tr("already here"); }
+        if (id == "import-column") { return @tr("Column {}", a); }
+        if (id == "import-address") { return @tr("Choose the column that holds the address."); }
+        if (id == "column-none") { return @tr("Leave out"); }
+        if (id == "column-host") { return @tr("Address"); }
+        if (id == "column-name") { return @tr("Name"); }
+        if (id == "column-user") { return @tr("Username"); }
+        if (id == "column-port") { return @tr("Port"); }
+        if (id == "column-type") { return @tr("Kind of connection"); }
+        if (id == "column-folder") { return @tr("Group"); }
+        if (id == "column-tags") { return @tr("Tags"); }
+        if (id == "column-notes") { return @tr("Notes"); }
+        if (id == "column-key") { return @tr("Key file"); }
+        if (id == "column-command") { return @tr("Command"); }
+        if (id == "column-key-certificate") { return @tr("Key certificate"); }
+        if (id == "column-host-certificate") { return @tr("Host certificate"); }
+        if (id == "column-gateway-host") { return @tr("Jump host address"); }
+        if (id == "column-gateway-user") { return @tr("Jump host username"); }
+        if (id == "column-gateway-port") { return @tr("Jump host port"); }
+        if (id == "column-proxy-type") { return @tr("Proxy type"); }
+        if (id == "column-proxy-host") { return @tr("Proxy address"); }
+        if (id == "column-proxy-user") { return @tr("Proxy username"); }
+        if (id == "column-proxy-port") { return @tr("Proxy port"); }
+        if (id == "column-proxy-command") { return @tr("Proxy command"); }
+        if (id == "column-password") { return @tr("Password (not imported)"); }
         if (id == "import-empty") { return @tr("No hosts were found in that file."); }
         if (id == "import-unread") { return @tr("That couldn't be read. Choose a file of this kind: {}", a); }
         if (id == "from-mxt") { return @tr("MobaXterm"); }
@@ -1220,8 +1355,20 @@ export global Words {
         if (id == "local") { return @tr("This computer"); }
         if (id == "managed-locked") { return Api.company != "" ? @tr("Hosts managed by {} can't be changed. Duplicate one to make your own copy.", Api.company) : @tr("Hosts managed by your organisation can't be changed. Duplicate one to make your own copy."); }
         if (id == "none") { return @tr("None"); }
+        if (id == "from-who") { return @tr("{}: {}", a, b); }
+        if (id == "title-keep") { return @tr("Keep the host's name"); }
+        if (id == "title-server") { return @tr("The server may change it"); }
+        if (id == "home-folder") { return @tr("Your home folder"); }
+        if (id == "number-range") { return @tr("Use a number from {} to {}", a, b); }
+        if (id == "whole-path") { return @tr("Write the whole path, starting with /"); }
         if (id == "default") { return @tr("Default"); }
         if (id == "managed") { return root.managed(); }
+        if (id == "turned-off") { return root.off(a); }
+        if (id == "recommended") { return Api.company != "" ? @tr("Recommended by {}", Api.company) : @tr("Recommended by your organisation"); }
+        if (id == "recommends") { return Api.company != "" ? @tr("{} recommends: {}", Api.company, a) : @tr("Your organisation recommends: {}", a); }
+        if (id == "system-asks") { return @tr("On now: your system's settings ask for it."); }
+        if (id == "on") { return @tr("On"); }
+        if (id == "off") { return @tr("Off"); }
         if (id == "notice-title") { return @tr("A notice from your organisation"); }
         if (id == "accept") { return @tr("Accept"); }
         if (id == "updates-managed") { return root.updates-managed(); }
@@ -1231,6 +1378,7 @@ export global Words {
         if (id == "policy-user-rec") { return @tr("Recommended for you"); }
         if (id == "policy-in-effect") { return @tr("In effect"); }
         if (id == "policy-overridden") { return @tr("Not in effect: a stronger policy ({}) decides it", a); }
+        if (id == "policy-chosen") { return @tr("Not in effect: you chose another value"); }
         if (id == "policy-ignored") { return @tr("Ignored: {}", a); }
         if (id == "needed") { return @tr("This is needed"); }
         if (id == "not_an_address") { return @tr("That isn't an address"); }
@@ -1247,6 +1395,16 @@ export global Words {
         if (id == "disk") { return @tr("{} {}%", a, b); }
         if (id == "uptime") { return @tr("Up {}", a); }
         if (id == "users") { return @tr("{} signed in", a); }
+        if (id == "macro-name") { return @tr("Give it a name."); }
+        if (id == "macro-taken") { return @tr("Another macro has this name."); }
+        if (id == "macro-type") { return @tr("Write what to type, or remove this step."); }
+        if (id == "macro-expect") { return @tr("Write the text to wait for, or remove this step."); }
+        if (id == "macro-seconds") { return @tr("Write a number of seconds, such as 2 or 0.5."); }
+        if (id == "macro-target") { return @tr("Choose a macro."); }
+        if (id == "macro-loop") { return @tr("This would play the macro again from inside itself. Choose another macro."); }
+        if (id == "macro-empty") { return @tr("Add at least one step."); }
+        if (id == "macro-step") { return @tr("Step {}: {}", a, b); }
+        if (id == "macro-gone") { return @tr("A macro that was removed"); }
         if (id == "macro-saved") { return @tr("Macro saved as {}", a); }
         if (id == "log-on") { return @tr("Recording this session"); }
         if (id == "log-off") { return @tr("Recording stopped"); }
@@ -1423,7 +1581,6 @@ export global Words {
         if (id == "rename-tab") { return @tr("Rename tab"); }
         if (id == "tab-menu") { return @tr("Tab menu"); }
         if (id == "space-name") { return @tr("Workspace name"); }
-        if (id == "lock") { return @tr("Lock"); }
         if (id == "clash-file") { return @tr("{} already has a file called {}", a, b); }
         if (id == "clash-for-folder") { return @tr("{} already has a file called {}. This one is a folder.", a, b); }
         if (id == "clash-for-file") { return @tr("{} already has a folder called {}. This one is a file.", a, b); }
@@ -1432,6 +1589,13 @@ export global Words {
         if (id == "half-not-here") { return @tr("{} can't be continued there, so it has to start over", a); }
         if (id == "left-out") { return @tr("Skipped"); }
         if (id == "trying-again") { return @tr("{}. Trying again soon.", a); }
+        if (id == "files-on-host") { return @tr("Files on a host"); }
+        if (id == "record-output") { return @tr("Record output"); }
+        if (id == "broadcast-input") { return @tr("Type into all panes"); }
+        if (id == "broadcast-on") { return @tr("What you type now goes to every pane"); }
+        if (id == "broadcast-off") { return @tr("What you type goes to one pane again"); }
+        if (id == "no-terminal") { return @tr("Open a terminal first"); }
+        if (id == "no-vault") { return @tr("Passwords are kept in the vault, and there isn't one yet. Choose a master password, then try again."); }
         if (id == "nothing-chosen") { return @tr("Choose something first"); }
         if (id == "run-choose") { return @tr("Choose the hosts to run on first"); }
         if (id == "run-busy") { return @tr("A run is still going. Stop it or wait for it to end."); }

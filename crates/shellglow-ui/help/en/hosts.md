@@ -38,10 +38,20 @@ Further down are sections you open by clicking their names:
 
 - **Getting there**: jump hosts, proxies, **Keep alive every (seconds)** and a **Password manager reference** (see [Jump hosts and proxies](#hosts-jump)).
 - **SSH**: **Use the SSH agent**, **Forward the agent**, **Forward X11**, **Untrusted X11 forwarding** (shown while X11 is forwarded), **Compression**, **Allow old algorithms** (only for old devices; they are weak), **Show server load**, **Run instead of the shell** and **Environment (NAME=value)**.
-- **Terminal**: **Colours**, **Highlighting**, **Run when connected** (a snippet), **Terminal type**, **Connect again when the line drops**, **Record output** and **Read only**.
+- **Terminal**: **Colours**, **Highlighting**, **Run when connected** (a snippet, see [Running a snippet when a host connects](#snippets-start)), **Macro when connected**, **Terminal type**, **Connect again when the line drops**, **Record output** and **Read only**.
+- **Text, keys and paste**: **Text size**, **Backspace sends** (Ctrl+H for a device where Backspace prints ^?), **Wait after each pasted line (milliseconds)** for a slow device, and **Tab title**: whether the server may change it.
+- **Files**: **Open in this folder on the server**, and **Follow the terminal's folder**: whether the file browser goes where the terminal goes.
 - **Notes and colour**: a **Tab colour** and your own **Notes**.
 
+Where you leave one of these open, the field says what applies and where it comes from, such as **Production: 14** for a group or **Settings: 13**. A field your organisation decides is greyed out.
+
+**Post-quantum key exchange**, under **SSH**, protects what is sent now from being read by a future quantum computer. Turn it off only for a server that can't connect with it.
+
+Shellglow shows every terminal as UTF-8. A host imported with another character set says so under **Text, keys and paste**.
+
 Choose **Save**, or press **Enter** in a field. **Cancel** or **Escape** closes the editor without saving, and **Remove** deletes the host.
+
+Open terminals of the host follow a change of its colours, text size and highlighting at once, unless you chose a highlighting profile for that session. A group does the same for the hosts that take them from it. How to connect and sign in is used from the next connection on.
 
 **Show server load** puts a bar under the terminal with the server's processor, memory, disk and network use.
 
@@ -205,7 +215,7 @@ To go through several hosts in a row, type them in quick connect with **-J**, fo
 
 Under **Proxy**, choose **SOCKS5**, **HTTP** or **Command**:
 
-- for SOCKS5 and HTTP, give the **Proxy address** and its **Port**;
+- for SOCKS5 and HTTP, give the **Proxy address** and its **Port**, and a **Proxy username** and **Proxy password** if it asks for them. The password is kept in the vault, for that address only: change the address or the port and Shellglow forgets it;
 - for **Command**, type the program to run, using **%host**, **%port** and **%user** where the host's details go.
 
 #### Keeping the line open
@@ -284,6 +294,8 @@ Choose **Import hosts** › **Import** in **Settings** › **Hosts**, or **Impor
 
 Shellglow reads the file and shows **This is what was found** before anything is added. Hosts you already have are marked as already here, or as gaining details. Choose **Import** to add them.
 
+If the file doesn't say which column holds the address, Shellglow asks **What is in each column?** It shows each column with something from it. Say which one is the **Address**, and choose what the others hold or leave them out. Turn off **The first row names the columns** if the first row is already a host. With other spreadsheets, **Change columns** takes you there too. A row that can't be used, for instance because its port isn't a number, is left out, and Shellglow says which one.
+
 **Passwords are never imported.** You type them the first time you connect.
 
 **Read from this computer** also reads the files your OpenSSH config includes from your .ssh folder and the system SSH folder. If you choose a config file instead, the files it includes are named, not read. Nothing in it runs while it is read. If a host starts a program on this computer when you connect (ProxyCommand), the command is shown before you import it. Your organisation can stop such programs. Shellglow never changes your SSH files.
@@ -294,4 +306,4 @@ To refresh, choose **OpenSSH** and select the same file again. Search by any ali
 
 In **Settings** › **Hosts**, choose **Export hosts** › **Export** to save your hosts and groups to a file, to move them to another computer or share them. The file holds no passwords, and no references to where you keep them.
 
-@index: import; export; OpenSSH config; PuTTY; SecureCRT; mRemoteNG; CSV; move hosts to another computer
+@index: import; export; OpenSSH config; PuTTY; SecureCRT; mRemoteNG; CSV; spreadsheet columns; move hosts to another computer

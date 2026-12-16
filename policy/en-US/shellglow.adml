@@ -49,7 +49,7 @@ Example: tray (Keep running in the tray)
 
 When set, users cannot change it.</string>
       <string id="ui_close_to_tray">When the window is closed</string>
-      <string id="ui_reduced_transparency_help">Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well.
+      <string id="ui_reduced_transparency_help">Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -1115,7 +1115,7 @@ Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
 When set, users cannot change it.</string>
       <string id="vault_require_user_binding">Tie the vault to the signed-in account</string>
-      <string id="vault_allow_os_unlock_help">Allows opening the vault with the signed-in account alone, without the master password.
+      <string id="vault_allow_os_unlock_help">Lets people choose to open the vault with the signed-in account when Shellglow starts, without the master password. Off as well while policy fixes &apos;Ask for the master password the first time Shellglow opens&apos; on.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
@@ -1890,7 +1890,7 @@ Default: auto
 Allowed: auto, en, pt-PT, de, fr
 Example: en (English (UK))
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ui_language_recommended">Display language</string>
       <string id="ui_theme_recommended_help">Colours of the window. Auto follows the system.
 
@@ -1898,7 +1898,7 @@ Default: auto
 Allowed: auto, dark, light, high_contrast
 Example: dark (Dark)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ui_theme_recommended">Colour theme</string>
       <string id="ui_accent_recommended_help">Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme&apos;s own. One that would be hard to read is adjusted.
 
@@ -1906,14 +1906,14 @@ Default: empty
 Allowed: #RRGGBB or empty
 Example: #1E6FD9
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ui_accent_recommended">Accent colour</string>
       <string id="ui_reduced_motion_recommended_help">Turns off interface animations. The operating system setting is always honoured as well.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ui_reduced_motion_recommended">Reduce motion</string>
       <string id="ui_close_to_tray_recommended_help">Shellglow can keep running in the system tray, so connections, forwarding and servers stay on.
 
@@ -1921,14 +1921,14 @@ Default: ask
 Allowed: ask, tray, quit
 Example: tray (Keep running in the tray)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ui_close_to_tray_recommended">When the window is closed</string>
-      <string id="ui_reduced_transparency_recommended_help">Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well.
+      <string id="ui_reduced_transparency_recommended_help">Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ui_reduced_transparency_recommended">Reduce transparency</string>
       <string id="ui_text_scale_percent_recommended_help">Size of interface text. An organisation may set any size from 80 to 200 percent.
 
@@ -1936,7 +1936,7 @@ Default: 110
 Allowed: 80 to 200
 Example: 110
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ui_text_scale_percent_recommended">Text size</string>
       <string id="Cat_Terminal_recommended">Terminal</string>
       <string id="terminal_font_family_recommended_help">Font used in terminals.
@@ -1944,7 +1944,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: JetBrains Mono
 Example: Cascadia Mono
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_font_family_recommended">Terminal font</string>
       <string id="terminal_font_size_recommended_help">Size of terminal text, in points.
 
@@ -1952,7 +1952,7 @@ Default: 13
 Allowed: 6 to 72
 Example: 13
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_font_size_recommended">Terminal font size</string>
       <string id="terminal_scrollback_lines_recommended_help">How many lines each terminal keeps after they scroll off the top.
 
@@ -1960,7 +1960,7 @@ Default: 100000
 Allowed: 0 to 1000000
 Example: 100000
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_scrollback_lines_recommended">Scrollback lines</string>
       <string id="terminal_scrollback_memory_mb_recommended_help">How much memory the scrollback of all terminals together may take, in MB. Near it, older lines are kept in a compact form. Only when that isn&apos;t enough are the oldest lines let go.
 
@@ -1968,7 +1968,7 @@ Default: 1024
 Allowed: 128 to 65536
 Example: 1024
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_scrollback_memory_mb_recommended">Scrollback memory</string>
       <string id="terminal_cursor_shape_recommended_help">Shape of the terminal cursor.
 
@@ -1976,49 +1976,49 @@ Default: block
 Allowed: block, bar, underline
 Example: bar (Bar)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_cursor_shape_recommended">Cursor shape</string>
       <string id="terminal_cursor_blink_recommended_help">Makes the terminal cursor blink.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_cursor_blink_recommended">Blinking cursor</string>
       <string id="terminal_theme_recommended_help">Colours used in terminals. Auto matches the interface theme.
 
 Default: auto
 Example: Yard Night
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_theme_recommended">Terminal colour scheme</string>
       <string id="terminal_copy_on_select_recommended_help">Copies text to the clipboard as soon as it is selected.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_copy_on_select_recommended">Copy on select</string>
       <string id="terminal_right_click_paste_recommended_help">Pastes the clipboard when the right mouse button is pressed, instead of opening a menu.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_right_click_paste_recommended">Paste with right click</string>
       <string id="terminal_warn_multiline_paste_recommended_help">Asks for confirmation before pasting text that has more than one line.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_warn_multiline_paste_recommended">Warn before pasting several lines</string>
       <string id="terminal_detect_dangerous_paste_recommended_help">Asks for confirmation before pasting text that looks like a destructive command or hides control characters.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_detect_dangerous_paste_recommended">Warn about dangerous pastes</string>
       <string id="terminal_paste_delay_ms_recommended_help">Wait after each pasted line, in milliseconds. Helps slow serial devices keep up.
 
@@ -2026,14 +2026,14 @@ Default: 0
 Allowed: 0 to 5000
 Example: 0
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_paste_delay_ms_recommended">Delay between pasted lines (ms)</string>
       <string id="terminal_bracketed_paste_recommended_help">Marks pasted text so that programs supporting it do not run it as typed input.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_bracketed_paste_recommended">Bracketed paste</string>
       <string id="terminal_bell_recommended_help">What happens when a program rings the terminal bell. Reserved: it has no effect yet.
 
@@ -2041,63 +2041,63 @@ Default: visual
 Allowed: none, visual, sound
 Example: sound (Sound)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_bell_recommended">Terminal bell</string>
       <string id="terminal_word_delimiters_recommended_help">Characters that end a word when double-clicking to select.
 
 Default:  \t()[]{}&lt;&gt;&apos;&quot;,;|
 Example:  ()[]{}&lt;&gt;&quot;,;|:
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_word_delimiters_recommended">Word delimiters</string>
       <string id="terminal_bold_is_bright_recommended_help">Uses the bright variant of a colour for bold text.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_bold_is_bright_recommended">Show bold text in bright colours</string>
       <string id="terminal_ligatures_recommended_help">Joins character sequences into ligatures when the font has them. Reserved: it has no effect yet.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_ligatures_recommended">Font ligatures</string>
       <string id="terminal_keyword_highlighting_recommended_help">Colours words such as &quot;error&quot; and &quot;warning&quot;, and addresses, in terminal output. Turned off by policy, no host or session can turn it on.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_keyword_highlighting_recommended">Highlight keywords</string>
       <string id="terminal_highlight_profile_recommended_help">The id of the highlighting profile terminals use: a built-in one (Settings, Highlighting lists them, such as standard, network or cisco_ios), an organisation&apos;s profile as managed:&lt;id&gt;, or a person&apos;s own. Set by policy, hosts and sessions can&apos;t choose another. An id that isn&apos;t a profile means standard.
 
 Default: standard
 Example: cisco_ios
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_highlight_profile_recommended">Highlighting profile</string>
       <string id="terminal_highlight_custom_profiles_recommended_help">Whether people may make, change and use highlighting profiles of their own, and change the built-in ones. Off, only the built-in profiles as they come and the organisation&apos;s are used.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_highlight_custom_profiles_recommended">Highlighting profiles of one&apos;s own</string>
       <string id="terminal_highlight_import_recommended_help">Whether highlighting profiles may be imported from files.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_highlight_import_recommended">Import highlighting profiles</string>
       <string id="terminal_highlight_export_recommended_help">Whether highlighting profiles may be exported to files.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_highlight_export_recommended">Export highlighting profiles</string>
       <string id="terminal_osc52_clipboard_recommended_help">Whether programs in a terminal (OSC 52) or on a remote screen (VNC) may write or read the local clipboard.
 
@@ -2105,28 +2105,28 @@ Default: write
 Allowed: off, write, read_write
 Example: read_write (Copy and paste)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_osc52_clipboard_recommended">Clipboard access by remote programs</string>
       <string id="terminal_hyperlinks_recommended_help">Makes links in terminal output clickable.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_hyperlinks_recommended">Clickable links</string>
       <string id="terminal_activity_marker_recommended_help">Shows a marker on background tabs that have new output.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_activity_marker_recommended">Mark tabs with new output</string>
       <string id="terminal_confirm_close_running_recommended_help">Asks before closing a tab whose session is still running.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_confirm_close_running_recommended">Confirm before closing a running session</string>
       <string id="Cat_Logs_recommended">Logs</string>
       <string id="terminal_log_output_recommended_help">Saves the output of every terminal to a file.
@@ -2134,28 +2134,28 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_log_output_recommended">Log terminal output</string>
       <string id="terminal_log_folder_recommended_help">Folder for terminal logs. Empty uses the Shellglow data folder.
 
 Default: empty
 Example: D:\Shellglow\Logs
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_log_folder_recommended">Terminal log folder</string>
       <string id="terminal_log_timestamps_recommended_help">Adds the time to each logged line.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="terminal_log_timestamps_recommended">Timestamps in terminal logs</string>
       <string id="logs_sessions_enabled_recommended_help">Keeps a local list of the sessions that were opened, for History.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="logs_sessions_enabled_recommended">Keep session logs</string>
       <string id="logs_retention_days_recommended_help">Logs older than this are removed. 0 keeps them forever.
 
@@ -2163,7 +2163,7 @@ Default: 90
 Allowed: 0 to 3650
 Example: 90
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="logs_retention_days_recommended">Delete logs after (days)</string>
       <string id="logs_min_keep_days_recommended_help">Logs younger than this can&apos;t be deleted, by hand, by age or to make room. 0 lets them be deleted at any time.
 
@@ -2171,7 +2171,7 @@ Default: 0
 Allowed: 0 to 3650
 Example: 0
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="logs_min_keep_days_recommended">Keep logs at least (days)</string>
       <string id="logs_space_mb_recommended_help">How much all session logs together may take. 0 means no limit.
 
@@ -2179,7 +2179,7 @@ Default: 2048
 Allowed: 0 to 1000000
 Example: 2048
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="logs_space_mb_recommended">Space for all logs (MB)</string>
       <string id="logs_when_full_recommended_help">Logs younger than the days to keep, and bookmarked ones, are never deleted to make room.
 
@@ -2187,7 +2187,7 @@ Default: delete_oldest
 Allowed: delete_oldest, stop
 Example: stop (Stop recording)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="logs_when_full_recommended">When the space is full</string>
       <string id="Cat_SSH_recommended">SSH</string>
       <string id="ssh_keepalive_secs_recommended_help">How often to send a keep-alive message. 0 turns it off.
@@ -2196,14 +2196,14 @@ Default: 60
 Allowed: 0 to 86400
 Example: 60
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_keepalive_secs_recommended">Keep-alive interval (seconds)</string>
       <string id="ssh_auto_reconnect_recommended_help">Reconnects when a connection drops.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_auto_reconnect_recommended">Reconnect automatically</string>
       <string id="ssh_reconnect_max_delay_secs_recommended_help">Waits get longer after each failed attempt, up to this limit.
 
@@ -2211,14 +2211,14 @@ Default: 60
 Allowed: 1 to 3600
 Example: 60
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_reconnect_max_delay_secs_recommended">Longest wait between reconnects (seconds)</string>
       <string id="ssh_post_quantum_recommended_help">Prefers key exchange methods that resist future quantum computers.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_post_quantum_recommended">Post-quantum key exchange</string>
       <string id="ssh_kex_recommended_help">SSH key exchange methods Shellglow may offer. Policy can only remove methods. The SHA-1 ones are offered only to hosts that allow older algorithms.
 
@@ -2227,7 +2227,7 @@ Enter each entry on its own line. Example:
 mlkem768x25519-sha256
 curve25519-sha256
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_kex_recommended">Key exchange methods allowed</string>
       <string id="ssh_ciphers_recommended_help">SSH ciphers Shellglow may offer. Policy can only remove ciphers. The CBC ones are offered only to hosts that allow older algorithms.
 
@@ -2236,7 +2236,7 @@ Enter each entry on its own line. Example:
 chacha20-poly1305@openssh.com
 aes256-gcm@openssh.com
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_ciphers_recommended">Ciphers allowed</string>
       <string id="ssh_host_key_algorithms_recommended_help">Kinds of server key Shellglow may accept. Policy can only remove kinds. ssh-rsa (RSA with SHA-1) is offered only to hosts that allow older algorithms.
 
@@ -2245,7 +2245,7 @@ Enter each entry on its own line. Example:
 ssh-ed25519
 rsa-sha2-512
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_host_key_algorithms_recommended">Host key types allowed</string>
       <string id="ssh_macs_recommended_help">SSH message authentication codes Shellglow may offer. Policy can only remove them. hmac-sha1 is offered only to hosts that allow older algorithms.
 
@@ -2254,14 +2254,14 @@ Enter each entry on its own line. Example:
 hmac-sha2-512-etm@openssh.com
 hmac-sha2-256-etm@openssh.com
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_macs_recommended">Message checks (MACs) allowed</string>
       <string id="ssh_allow_legacy_algorithms_recommended_help">Lets users turn on old, weaker algorithms for hosts that need them.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_allow_legacy_algorithms_recommended">Allow legacy algorithms</string>
       <string id="ssh_strict_host_keys_recommended_help">What to do with a host key not seen before. A changed key is never accepted silently.
 
@@ -2269,7 +2269,7 @@ Default: ask
 Allowed: ask, accept_new, strict
 Example: accept_new (Trust new servers)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_strict_host_keys_recommended">Unknown host keys</string>
       <string id="ssh_agent_recommended_help">Which SSH agent supplies keys.
 
@@ -2277,42 +2277,42 @@ Default: system
 Allowed: off, system
 Example: off (Off)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_agent_recommended">SSH agent</string>
       <string id="ssh_agent_forwarding_recommended_help">Lets remote hosts use keys from the local agent.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_agent_forwarding_recommended">Forward the SSH agent</string>
       <string id="ssh_x11_forwarding_recommended_help">Shows remote graphical programs on an X server installed on this computer.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_x11_forwarding_recommended">X11 forwarding</string>
       <string id="ssh_x11_untrusted_recommended_help">Limits what forwarded graphical programs can do on this computer. This is the default for hosts and folders with no choice of their own: one set to trusted forwarding, such as a host imported with ForwardX11Trusted yes, stays trusted unless an organisation enforces this setting. Nothing is forwarded when the limit cannot be set up.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_x11_untrusted_recommended">Untrusted X11 forwarding</string>
       <string id="ssh_compression_recommended_help">Compresses SSH traffic. Useful on slow links.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_compression_recommended">Compression</string>
       <string id="ssh_monitoring_recommended_help">Shows processor, memory, disk and network use of the connected host.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_monitoring_recommended">Remote monitoring</string>
       <string id="ssh_monitoring_interval_secs_recommended_help">How often remote monitoring figures are refreshed. Left alone, a little over once a second.
 
@@ -2320,14 +2320,14 @@ Default: 5
 Allowed: 1 to 3600
 Example: 5
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_monitoring_interval_secs_recommended">Monitoring interval (seconds)</string>
       <string id="ssh_system_client_recommended_help">Lets a host that is set to use it connect through this computer&apos;s own ssh program, with Shellglow&apos;s policy passed on and no password given to it. No session uses it yet; turning it off now keeps it off.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_system_client_recommended">Allow the system OpenSSH client</string>
       <string id="ssh_config_local_source_recommended_help">Lets Shellglow list the hosts in ~/.ssh/config, with the files it includes from ~/.ssh and the system SSH folder. The OpenSSH import preview shows resolved settings. Watch warns about changes while the preview is open. Shellglow never writes to these files.
 
@@ -2335,7 +2335,7 @@ Default: off
 Allowed: off, manual, watch
 Example: manual (Read when asked)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_config_local_source_recommended">Use the OpenSSH config as a host list</string>
       <string id="ssh_config_local_commands_recommended_help">ProxyCommand, LocalCommand and KnownHostsCommand run programs on this computer. Never stops them, and the proxy commands of saved hosts too. Only once confirmed names a proxy command before its host is imported. Shellglow never runs Match exec.
 
@@ -2343,7 +2343,7 @@ Default: ask
 Allowed: off, ask
 Example: off (Never)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ssh_config_local_commands_recommended">Programs an OpenSSH config runs</string>
       <string id="Cat_Sessions_recommended">Sessions</string>
       <string id="sessions_allowed_protocols_recommended_help">Session types that may be opened. The &quot;Disable&quot; settings below are applied on top of this list.
@@ -2372,7 +2372,7 @@ sftp
 
 If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sessions_allowed_protocols_recommended">Allowed session types</string>
       <string id="Cat_Remote_desktops_recommended">Remote desktops</string>
       <string id="desktop_client_recommended_help">Where remote desktops open: in a tab, with Shellglow&apos;s own client, or in the system&apos;s program (Remote Desktop Connection, FreeRDP, a VNC viewer). A host can choose for itself.
@@ -2381,28 +2381,28 @@ Default: embedded
 Allowed: embedded, system
 Example: system (The system&apos;s program)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_client_recommended">Open RDP and VNC in</string>
       <string id="desktop_require_encryption_recommended_help">Refuses a remote desktop that is neither encrypted nor reached through SSH. RDP is always encrypted; this is about VNC.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_require_encryption_recommended">Require encryption</string>
       <string id="desktop_rdp_require_nla_recommended_help">Refuses RDP servers that only sign in on their own screen, after the session has started.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_rdp_require_nla_recommended">Require sign-in before the session (NLA)</string>
       <string id="desktop_require_certificate_verification_recommended_help">Refuses an RDP server whose certificate the system doesn&apos;t trust, instead of asking whether to accept it.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_require_certificate_verification_recommended">Only certificates this computer trusts</string>
       <string id="desktop_clipboard_recommended_help">Which way copied text may go between this computer and a remote desktop. Only text is shared, never files or pictures.
 
@@ -2410,7 +2410,7 @@ Default: off
 Allowed: off, to_remote, from_remote, both
 Example: to_remote (To the remote computer)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_clipboard_recommended">Clipboard with remote desktops</string>
       <string id="desktop_scaling_recommended_help">How a remote screen is shown when it isn&apos;t the size of its pane.
 
@@ -2418,21 +2418,21 @@ Default: fit
 Allowed: fit, original, stretch
 Example: original (Actual size)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_scaling_recommended">Show the remote screen</string>
       <string id="desktop_resolution_recommended_help">window makes the remote screen the size of its pane and follows it; or a fixed size such as 1920x1080.
 
 Default: window
 Example: 1920x1080
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_resolution_recommended">Remote screen size</string>
       <string id="desktop_auto_reconnect_recommended_help">Connects again when a remote desktop&apos;s connection drops, waiting longer after each try.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_auto_reconnect_recommended">Reconnect remote desktops automatically</string>
       <string id="desktop_connect_timeout_seconds_recommended_help">How many seconds each step of connecting to a remote desktop may take.
 
@@ -2440,21 +2440,21 @@ Default: 20
 Allowed: 5 to 120
 Example: 20
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_connect_timeout_seconds_recommended">Remote desktop connection timeout</string>
       <string id="desktop_confirm_close_recommended_help">Asks before a tab or pane with a connected remote desktop is closed.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_confirm_close_recommended">Ask before closing a connected desktop</string>
       <string id="desktop_keep_windows_key_local_recommended_help">The Windows (or Super) key acts on this computer instead of being sent to the remote desktop.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_keep_windows_key_local_recommended">Keep the Windows key on this computer</string>
       <string id="desktop_rdp_color_depth_recommended_help">How many colours an RDP server is asked for. Fewer needs less of the network.
 
@@ -2462,7 +2462,7 @@ Default: 32
 Allowed: 32, 24, 16
 Example: 24 (24-bit)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_rdp_color_depth_recommended">RDP colours</string>
       <string id="desktop_rdp_quality_recommended_help">What an RDP server is asked to draw: wallpaper, animations and smooth fonts cost bandwidth.
 
@@ -2470,7 +2470,7 @@ Default: balanced
 Allowed: best, balanced, low
 Example: low (Low bandwidth)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_rdp_quality_recommended">RDP quality</string>
       <string id="desktop_vnc_color_depth_recommended_help">How many colours a VNC server is asked for. Fewer needs less of the network.
 
@@ -2478,7 +2478,7 @@ Default: true
 Allowed: true, high, low
 Example: high (Thousands of colours)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_vnc_color_depth_recommended">VNC colours</string>
       <string id="desktop_vnc_encoding_recommended_help">The picture encoding asked for first. Automatic prefers the best compression; Raw is the least work on a fast local network.
 
@@ -2486,7 +2486,7 @@ Default: auto
 Allowed: auto, zrle, trle, hextile, zlib, raw
 Example: zrle (ZRLE)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="desktop_vnc_encoding_recommended">VNC encoding</string>
       <string id="Cat_File_transfer_recommended">File transfer</string>
       <string id="sftp_enabled_recommended_help">Allows the file browser and SFTP transfers.
@@ -2494,7 +2494,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sftp_enabled_recommended">Allow SFTP</string>
       <string id="sftp_max_parallel_recommended_help">How many files are transferred at the same time.
 
@@ -2502,42 +2502,42 @@ Default: 4
 Allowed: 1 to 32
 Example: 4
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sftp_max_parallel_recommended">Parallel transfers</string>
       <string id="sftp_preserve_dates_recommended_help">Keeps modification dates when transferring files.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sftp_preserve_dates_recommended">Keep file dates</string>
       <string id="sftp_confirm_overwrite_recommended_help">Asks before replacing a file that already exists.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sftp_confirm_overwrite_recommended">Confirm before overwriting</string>
       <string id="sftp_show_hidden_recommended_help">Shows hidden files in the file browser.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sftp_show_hidden_recommended">Show hidden files</string>
       <string id="sftp_follow_terminal_recommended_help">Moves the file browser to the folder the terminal is in.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sftp_follow_terminal_recommended">Follow the terminal folder</string>
       <string id="transfer_keep_queue_recommended_help">Keeps the transfer queue on this computer so unfinished transfers can go on after Shellglow restarts. Passwords are never kept.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_keep_queue_recommended">Keep transfers across restarts</string>
       <string id="transfer_history_days_recommended_help">How long finished transfers stay in the history. 0 keeps none.
 
@@ -2545,7 +2545,7 @@ Default: 30
 Allowed: 0 to 3650
 Example: 30
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_history_days_recommended">Days to keep the transfer history</string>
       <string id="transfer_max_per_host_recommended_help">How many files are transferred at the same time with one server. 0 means no limit of its own.
 
@@ -2553,7 +2553,7 @@ Default: 0
 Allowed: 0 to 32
 Example: 0
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_max_per_host_recommended">Parallel transfers for each server</string>
       <string id="transfer_bandwidth_kib_recommended_help">The most all transfers together may use. 0 means no limit.
 
@@ -2561,7 +2561,7 @@ Default: 0
 Allowed: 0 to 1048576
 Example: 0
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_bandwidth_kib_recommended">Speed limit for all transfers (KiB/s)</string>
       <string id="transfer_upload_kib_recommended_help">The most all uploads together may use. 0 means no limit.
 
@@ -2569,7 +2569,7 @@ Default: 0
 Allowed: 0 to 1048576
 Example: 0
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_upload_kib_recommended">Speed limit for uploads (KiB/s)</string>
       <string id="transfer_download_kib_recommended_help">The most all downloads together may use. 0 means no limit.
 
@@ -2577,7 +2577,7 @@ Default: 0
 Allowed: 0 to 1048576
 Example: 0
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_download_kib_recommended">Speed limit for downloads (KiB/s)</string>
       <string id="transfer_host_bandwidth_kib_recommended_help">The most the transfers with one server may use together. 0 means no limit.
 
@@ -2585,7 +2585,7 @@ Default: 0
 Allowed: 0 to 1048576
 Example: 0
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_host_bandwidth_kib_recommended">Speed limit for each server (KiB/s)</string>
       <string id="transfer_minimum_verification_recommended_help">The least checking every copied file gets. Always reads each copy back and compares its SHA-256; a file that cannot be checked counts as failed.
 
@@ -2593,7 +2593,7 @@ Default: never
 Allowed: never, when_supported, always
 Example: when_supported (When the server allows it)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_minimum_verification_recommended">Check copied files</string>
       <string id="transfer_retries_recommended_help">How many times a transfer that failed because of the connection is tried again, waiting longer each time. 0 never retries.
 
@@ -2601,14 +2601,14 @@ Default: 3
 Allowed: 0 to 20
 Example: 3
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_retries_recommended">Automatic retries</string>
       <string id="transfer_audit_recommended_help">Writes down each transfer&apos;s places, paths, size and result in a file in the profile. Never what a file holds. Applies from the next start.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="transfer_audit_recommended">Keep a record of transfers</string>
       <string id="Cat_Port_forwarding_recommended">Port forwarding</string>
       <string id="forwarding_enabled_recommended_help">Allows local, remote and dynamic SSH port forwarding.
@@ -2616,21 +2616,21 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="forwarding_enabled_recommended">Allow port forwarding</string>
       <string id="forwarding_allow_non_loopback_bind_recommended_help">Allows forwarded ports to listen on addresses other computers can reach.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="forwarding_allow_non_loopback_bind_recommended">Allow forwards reachable from the network</string>
       <string id="forwarding_auto_start_recommended_help">Starts saved port forwards that are marked to start with the application.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="forwarding_auto_start_recommended">Start saved forwards automatically</string>
       <string id="Cat_Snippets_and_macros_recommended">Snippets and macros</string>
       <string id="snippets_enabled_recommended_help">Allows saved commands.
@@ -2638,14 +2638,14 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="snippets_enabled_recommended">Allow snippets</string>
       <string id="macros_enabled_recommended_help">Allows recording and replaying of keystrokes.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="macros_enabled_recommended">Allow macros</string>
       <string id="Cat_History_recommended">History</string>
       <string id="history_enabled_recommended_help">Keeps a local history of connections and commands.
@@ -2653,7 +2653,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="history_enabled_recommended">Keep connection and command history</string>
       <string id="Cat_Network_tools_recommended">Network tools</string>
       <string id="tools_port_scanner_recommended_help">Allows scanning a host for open ports.
@@ -2661,21 +2661,21 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="tools_port_scanner_recommended">Allow the port scanner</string>
       <string id="tools_network_scanner_recommended_help">Allows scanning a network for hosts.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="tools_network_scanner_recommended">Allow the network scanner</string>
       <string id="tools_wake_on_lan_recommended_help">Allows sending Wake-on-LAN packets.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="tools_wake_on_lan_recommended">Allow Wake-on-LAN</string>
       <string id="Cat_Local_servers_recommended">Local servers</string>
       <string id="servers_enabled_recommended_help">Turns on the servers page in Tools, where you can make this computer a server. Nothing runs until you start it there.
@@ -2683,91 +2683,91 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_enabled_recommended">Enable local servers</string>
       <string id="servers_allow_non_loopback_recommended_help">When off, only programs on this computer can reach your servers.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_allow_non_loopback_recommended">Let other computers connect</string>
       <string id="servers_http_recommended_help">Lets you start it from Local Servers. It shares a folder as a web page.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_http_recommended">Enable the HTTP server</string>
       <string id="servers_tftp_recommended_help">Lets you start it from Local Servers. It sends files to network devices.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_tftp_recommended">Enable the TFTP server</string>
       <string id="servers_ftp_recommended_help">Lets you start it from Local Servers. It shares a folder over FTP.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_ftp_recommended">Enable the FTP server</string>
       <string id="servers_ssh_recommended_help">Lets you start it from Local Servers. It shares a folder over SFTP.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_ssh_recommended">Enable the SSH server</string>
       <string id="servers_telnet_recommended_help">Lets you start it from Local Servers. It opens a terminal on this computer, unencrypted.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_telnet_recommended">Enable the Telnet server</string>
       <string id="servers_cron_recommended_help">Lets you start it from Local Servers. It runs commands at set times.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_cron_recommended">Enable the scheduler</string>
       <string id="servers_dhcp_recommended_help">Lets you start it from Local Servers. It hands addresses to devices on your network.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_dhcp_recommended">Enable the DHCP server</string>
       <string id="servers_dns_recommended_help">Lets you start it from Local Servers. It answers names from a list.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_dns_recommended">Enable the DNS server</string>
       <string id="servers_iperf_recommended_help">Lets you start it from Local Servers. Another Shellglow can measure the network with it.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_iperf_recommended">Enable the speed test server</string>
       <string id="servers_ntp_recommended_help">Lets you start it from Local Servers. It tells devices this computer&apos;s time.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_ntp_recommended">Enable the NTP server</string>
       <string id="servers_syslog_recommended_help">Lets you start it from Local Servers. Devices send it their log lines, which are kept in a file.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="servers_syslog_recommended">Enable the syslog server</string>
       <string id="Cat_Vault_recommended">Vault</string>
       <string id="vault_auto_lock_minutes_recommended_help">Locks the vault after this long without use, or never.
@@ -2776,14 +2776,14 @@ Default: 15
 Allowed: 0 to 1440
 Example: 15
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_auto_lock_minutes_recommended">Lock the vault after (minutes)</string>
       <string id="vault_pin_first_open_recommended_help">Each time Shellglow starts, the first unlock needs the master password; the PIN works for the locks after it. Turned off, the PIN also opens Shellglow when it starts.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_pin_first_open_recommended">Ask for the master password the first time Shellglow opens</string>
       <string id="vault_pin_max_hours_recommended_help">After this many hours since the master password was typed, the PIN stops working until the master password is typed again.
 
@@ -2791,35 +2791,35 @@ Default: 12
 Allowed: 1 to 720
 Example: 12
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_pin_max_hours_recommended">Ask for the master password again after (hours)</string>
       <string id="vault_pin_never_expires_recommended_help">The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_pin_never_expires_recommended">Never expire</string>
       <string id="vault_require_user_binding_recommended_help">Refuses to create or open a vault that isn&apos;t tied to the signed-in account. Turn off only where the computer has no way to tie it.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_require_user_binding_recommended">Tie the vault to the signed-in account</string>
-      <string id="vault_allow_os_unlock_recommended_help">Allows opening the vault with the signed-in account alone, without the master password.
+      <string id="vault_allow_os_unlock_recommended_help">Lets people choose to open the vault with the signed-in account when Shellglow starts, without the master password. Off as well while policy fixes &apos;Ask for the master password the first time Shellglow opens&apos; on.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_allow_os_unlock_recommended">Allow unlocking with the account</string>
       <string id="vault_allow_recovery_code_recommended_help">Offers a recovery code when a vault is made. It opens the vault on any computer, for when the password or the account is lost.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_allow_recovery_code_recommended">Allow a recovery code</string>
       <string id="vault_kdf_profile_recommended_help">How hard the master password is to guess from a stolen vault file. Computers with less than 8 GiB of memory always use the second option.
 
@@ -2827,7 +2827,7 @@ Default: rfc9106-first
 Allowed: rfc9106-first, rfc9106-second
 Example: rfc9106-second (RFC 9106 second option (64 MiB))
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_kdf_profile_recommended">Master password hardening</string>
       <string id="vault_min_password_length_recommended_help">The fewest characters a new master password may have.
 
@@ -2835,14 +2835,14 @@ Default: 10
 Allowed: 10 to 128
 Example: 10
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_min_password_length_recommended">Shortest master password</string>
       <string id="vault_allow_pin_recommended_help">Allows a PIN that unlocks Shellglow instead of the master password. It is kept only inside the vault, and beside it, encrypted, when it may open Shellglow at start.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_allow_pin_recommended">Allow a PIN</string>
       <string id="vault_pin_min_length_recommended_help">The fewest characters a PIN may have, from 4 to 12.
 
@@ -2850,7 +2850,7 @@ Default: 4
 Allowed: 4 to 12
 Example: 4
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_pin_min_length_recommended">Shortest PIN</string>
       <string id="vault_pin_attempts_recommended_help">Wrong PINs in a row before only the master password unlocks.
 
@@ -2858,14 +2858,14 @@ Default: 5
 Allowed: 1 to 10
 Example: 5
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_pin_attempts_recommended">Wrong PINs allowed</string>
       <string id="vault_app_lock_recommended_help">Hides the whole application, not only the secrets, while the vault is locked.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_app_lock_recommended">Lock the application with the vault</string>
       <string id="vault_providers_recommended_help">Where passwords may be read from.
 
@@ -2883,14 +2883,14 @@ onepassword
 
 If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_providers_recommended">Password managers</string>
       <string id="vault_require_external_provider_recommended_help">Passwords are never kept in Shellglow&apos;s own vault: hosts read them from a password manager, or ask each time.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_require_external_provider_recommended">Require a password manager</string>
       <string id="vault_required_providers_recommended_help">Hosts may only read passwords from these. Empty allows every source that is set up. Asking each time is always allowed.
 
@@ -2908,7 +2908,7 @@ onepassword
 
 If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_required_providers_recommended">Password sources hosts must use</string>
       <string id="vault_onepassword_accounts_recommended_help">Sign-in addresses (acme.1password.com) or account ids. Empty allows every account.
 
@@ -2916,7 +2916,7 @@ Default: empty
 Enter each entry on its own line. Example:
 acme.1password.com
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_onepassword_accounts_recommended">Allowed 1Password accounts</string>
       <string id="vault_onepassword_vaults_recommended_help">Vault ids or names. A name allows any vault of that name, also one a person renames to it: list ids for a strict limit. A reference is checked as written, so list both when hosts use either. Empty allows every vault.
 
@@ -2925,7 +2925,7 @@ Enter each entry on its own line. Example:
 Engineering
 ckq3x7v2m5n8p4r6t9w1y0z2ab
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_onepassword_vaults_recommended">Allowed 1Password vaults</string>
       <string id="vault_protonpass_vaults_recommended_help">Share ids, as in pass://share/item/field. Empty allows every vault.
 
@@ -2933,21 +2933,21 @@ Default: empty
 Enter each entry on its own line. Example:
 Lq6vT1pK0b8xYwZ2rN4mJ7sQ9cE3hF5g
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_protonpass_vaults_recommended">Allowed Proton Pass vaults</string>
       <string id="vault_passbolt_address_recommended_help">The https address of the Passbolt server passwords are read from. The account&apos;s key and passphrase are kept in the built-in vault, never here.
 
 Default: empty
 Example: https://passbolt.example.com
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_passbolt_address_recommended">Passbolt address</string>
       <string id="secrets_allow_installers_recommended_help">When a password manager&apos;s program is missing (Proton Pass&apos;s pass-cli), offers to run its maker&apos;s official installer in a terminal tab the person watches, after asking. Off hides that offer; the installation page and the command are still shown.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="secrets_allow_installers_recommended">Offer to install a password manager&apos;s program</string>
       <string id="vault_provider_cache_seconds_recommended_help">Seconds a password read from a password manager stays in memory, so it isn&apos;t asked for again. 0 asks each time. It is wiped when Shellglow locks or closes, and never written anywhere.
 
@@ -2955,7 +2955,7 @@ Default: 0
 Allowed: 0 to 86400
 Example: 0
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_provider_cache_seconds_recommended">Keep passwords from password managers</string>
       <string id="vault_max_cache_seconds_recommended_help">The most Keep passwords from password managers may be set to, in seconds. 0 forbids keeping them.
 
@@ -2963,7 +2963,7 @@ Default: 3600
 Allowed: 0 to 86400
 Example: 3600
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_max_cache_seconds_recommended">Longest time passwords from password managers are kept</string>
       <string id="vault_save_passwords_recommended_help">Whether passwords typed when connecting are saved in the vault.
 
@@ -2971,7 +2971,7 @@ Default: ask
 Allowed: ask, always, never
 Example: always (Always)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="vault_save_passwords_recommended">Save passwords</string>
       <string id="Cat_Hosts_recommended">Hosts</string>
       <string id="hosts_managed_source_recommended_help">Where the organisation&apos;s host list is: an https:// address, a local path or a shared folder (never http://). It follows policy/managed-hosts.schema.json and shows read-only under Managed by your organisation. Empty shows none.
@@ -2979,7 +2979,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: empty
 Example: https://intranet.example.com/shellglow/hosts.json
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="hosts_managed_source_recommended">Managed host directory</string>
       <string id="hosts_managed_refresh_minutes_recommended_help">Minutes between fetches of the managed host directory. The last good copy is used meanwhile, and at start.
 
@@ -2987,28 +2987,28 @@ Default: 60
 Allowed: 5 to 10080
 Example: 60
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="hosts_managed_refresh_minutes_recommended">Managed host directory refresh</string>
       <string id="hosts_check_reachability_recommended_help">Now and then, Shellglow opens one connection to each saved host&apos;s port to see whether it answers, without signing in, and greys out hosts that keep not answering. Hosts reached through another host or a proxy, serial ports and this computer&apos;s shells are never checked.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="hosts_check_reachability_recommended">Show which hosts are offline</string>
       <string id="hosts_hide_offline_recommended_help">Leaves hosts that don&apos;t answer out of the Hosts page. Set with Hide offline on that page.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="hosts_hide_offline_recommended">Hide offline hosts</string>
       <string id="hosts_hide_grouped_recommended_help">Hosts in a group show only inside their group, also while searching or filtering by tag. Set with Hide grouped on the Hosts page.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="hosts_hide_grouped_recommended">Hide grouped hosts</string>
       <string id="Cat_AI_access_recommended">AI access</string>
       <string id="ai_access_enabled_recommended_help">Lets AI tools use Shellglow through MCP.
@@ -3016,7 +3016,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_enabled_recommended">Allow AI access</string>
       <string id="ai_access_max_mode_recommended_help">The most an AI tool may ever be given.
 
@@ -3024,7 +3024,7 @@ Default: ask
 Allowed: off, read, ask, ask_once, allow
 Example: ask_once (Ask once per session)
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_max_mode_recommended">Highest AI permission</string>
       <string id="ai_access_allowed_tools_recommended_help">What AI tools may use. * means everything. Empty means nothing.
 
@@ -3034,7 +3034,7 @@ list_hosts
 read_terminal
 run_command
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_allowed_tools_recommended">AI tools allowed</string>
       <string id="ai_access_allowed_tiers_recommended_help">read: tools that only look. act: tools that run commands, type into sessions, open and close sessions and start or stop forwards. transfer: tools that write, send, fetch or delete files.
 
@@ -3049,7 +3049,7 @@ act
 
 If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_allowed_tiers_recommended">Kinds of AI tools allowed</string>
       <string id="ai_access_allowed_programs_recommended_help">The AI programs that may use Shellglow. Other programs: those set up with the command by hand. Assistants on the web have their own setting.
 
@@ -3072,7 +3072,7 @@ claude
 
 If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_allowed_programs_recommended">AI programs allowed</string>
       <string id="ai_access_local_folders_recommended_help">Uploads must come from, and downloads go into, one of these folders. Empty means none.
 
@@ -3081,7 +3081,7 @@ Enter each entry on its own line. Example:
 C:\AI transfers
 /srv/ai-transfers
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_local_folders_recommended">Folders on this computer AI may send from and fetch to</string>
       <string id="ai_access_allowed_hosts_recommended_help">Hosts AI tools may reach. * means every host. Empty means none.
 
@@ -3090,7 +3090,7 @@ Enter each entry on its own line. Example:
 *.prod.example.com
 10.20.0.*
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_allowed_hosts_recommended">Hosts AI may reach</string>
       <string id="ai_access_denied_commands_recommended_help">Commands AI tools may never run. * matches any text.
 
@@ -3100,7 +3100,7 @@ rm -rf *
 shutdown
 reboot
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_denied_commands_recommended">Commands AI may never run</string>
       <string id="ai_access_max_session_minutes_recommended_help">AI access stays on until you turn it off. A smaller number turns it off by itself after that long; 525600 is a year.
 
@@ -3108,21 +3108,21 @@ Default: 525600
 Allowed: 1 to 525600
 Example: 525600
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_max_session_minutes_recommended">Turn AI access off after (minutes)</string>
       <string id="notices_ai_questions_recommended_help">Shows a notification of the system when an AI program asks for something and Shellglow isn&apos;t in front. The question is answered in Shellglow.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="notices_ai_questions_recommended">Tell me when an AI program is waiting</string>
       <string id="ai_access_web_allowed_recommended_help">Lets assistants you use in a web browser connect through a tunnel you open. Off until you turn it on. Each still needs your rules and your answers.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_access_web_allowed_recommended">Allow assistants on the web</string>
       <string id="ai_web_port_recommended_help">Where Shellglow listens on this computer for your tunnel. Nothing outside this computer can reach it without one.
 
@@ -3130,7 +3130,7 @@ Default: 47821
 Allowed: 1024 to 65535
 Example: 47821
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_web_port_recommended">Port for assistants on the web</string>
       <string id="Cat_Assist_recommended">Assist</string>
       <string id="ai_assist_enabled_recommended_help">Suggests how to finish what you type and remarks on commands, through an AI app you chose. Off until you turn it on. It only suggests: nothing runs unless you press Enter.
@@ -3138,7 +3138,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_enabled_recommended">AI Assist in the terminal</string>
       <string id="ai_assist_allowed_providers_recommended_help">The AI apps that AI Assist may send to. Policy can only remove apps.
 
@@ -3157,7 +3157,7 @@ codex
 
 If any entry is misspelt, in the wrong case or not one of the allowed values, Shellglow ignores this whole policy, not only that entry. The policy then has no effect: what it was meant to limit is not limited by it. Other policies and the user&apos;s own choice still apply, and Shellglow still starts. To check, open Settings, About, Policies in Shellglow: the policy is listed there as Ignored, with the reason.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_allowed_providers_recommended">AI apps that AI Assist may use</string>
       <string id="ai_assist_allowed_models_recommended_help">Models as app:model, for example ollama:qwen2.5-coder. * matches any text. Empty means none.
 
@@ -3166,21 +3166,21 @@ Enter each entry on its own line. Example:
 ollama:qwen2.5-coder
 claude_code:*
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_allowed_models_recommended">Models AI Assist may use</string>
       <string id="ai_assist_autocomplete_recommended_help">Shows how a command could go on, in lighter text after the cursor. Right Arrow takes it.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_autocomplete_recommended">Suggestions as you type</string>
       <string id="ai_assist_remarks_recommended_help">Shows a short note under the line when a command looks wrong or failed.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_remarks_recommended">Remarks under the line</string>
       <string id="ai_assist_context_lines_recommended_help">How many lines above the prompt go with each request, after secrets are taken out. 0 sends only the line you type.
 
@@ -3188,21 +3188,21 @@ Default: 10
 Allowed: 0 to 200
 Example: 10
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_context_lines_recommended">Lines of output sent with a request</string>
       <string id="ai_assist_per_host_opt_in_recommended_help">AI Assist works only on the hosts you pick below. The robot button in a terminal&apos;s toolbar adds or removes that terminal&apos;s host. The local terminal counts as one.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_per_host_opt_in_recommended">Only on hosts I choose</string>
       <string id="ai_assist_log_content_recommended_help">Writes each request and answer, with secrets taken out, into the record of AI use. Without it the record keeps only sizes.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-It can only make the user&apos;s own choice stricter.</string>
+It only makes the starting value stricter: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_log_content_recommended">Keep what was sent in the AI record</string>
       <string id="ai_assist_provider_recommended_help">The AI app that AI Assist asks. It runs as you, signed in with your own account.
 
@@ -3210,28 +3210,28 @@ Default: none
 Allowed: none, claude_code, codex, gemini, ollama, ollama_cloud
 Example: claude_code (Claude Code)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_provider_recommended">AI app</string>
       <string id="ai_assist_model_recommended_help">The model the AI app uses. Empty uses the app&apos;s own choice.
 
 Default: empty
 Example: qwen2.5-coder
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_model_recommended">Model</string>
       <string id="ai_assist_effort_recommended_help">How hard the model thinks, where the app and model let it be chosen. Empty uses the app&apos;s own choice.
 
 Default: empty
 Example: high
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_effort_recommended">Reasoning effort</string>
       <string id="ai_assist_answer_quickly_recommended_help">Tells the model to answer without thinking first. Not recommended: it can make AI Assist much worse, and how much faster it gets differs from model to model. Try a lower reasoning effort first.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_answer_quickly_recommended">Force the model to answer quickly</string>
       <string id="Cat_Keyboard_shortcuts_recommended">Keyboard shortcuts</string>
       <string id="keyboard_shortcuts_recommended_help">Only the shortcuts changed from their defaults, each as action=keys (app.palette=Ctrl+Shift+P), or action= for none. Unknown actions and keys the system keeps are ignored and logged. Set by policy, the whole list applies and can&apos;t be changed. Settings, Keyboard shortcuts lists the actions.
@@ -3241,7 +3241,7 @@ Enter each entry on its own line. Example:
 app.palette=Ctrl+Shift+P
 app.hosts=
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="keyboard_shortcuts_recommended">Changed keyboard shortcuts</string>
       <string id="ai_assist_accept_key_recommended_help">Takes the whole suggestion while one shows. Otherwise the key goes to the terminal as usual.
 
@@ -3249,7 +3249,7 @@ Default: right
 Allowed: right, end, alt_right
 Example: end (End)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_accept_key_recommended">Key that takes a suggestion</string>
       <string id="ai_assist_accept_word_key_recommended_help">Takes the next word of a suggestion while one shows.
 
@@ -3257,7 +3257,7 @@ Default: ctrl_right
 Allowed: ctrl_right, alt_f, none
 Example: alt_f (Alt+F)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_accept_word_key_recommended">Key that takes one word</string>
       <string id="ai_assist_dismiss_key_recommended_help">Closes a remark while one shows. A click, or changing the line, closes it too.
 
@@ -3265,7 +3265,7 @@ Default: escape
 Allowed: escape, none
 Example: none (None)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_dismiss_key_recommended">Key that closes a remark</string>
       <string id="ai_assist_toggle_shortcut_recommended_help">The same as the robot button in the terminal&apos;s toolbar.
 
@@ -3273,7 +3273,7 @@ Default: ctrl_shift_i
 Allowed: ctrl_shift_i, ctrl_alt_i, none
 Example: ctrl_alt_i (Ctrl+Alt+I)
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="ai_assist_toggle_shortcut_recommended">Shortcut that turns AI Assist on or off</string>
       <string id="Cat_Sharing_recommended">Sharing</string>
       <string id="sharing_enabled_recommended_help">Allows exporting hosts, snippets and what belongs to them to a file. Secrets are never included.
@@ -3281,7 +3281,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sharing_enabled_recommended">Allow sharing</string>
       <string id="sharing_locations_recommended_help">Folders hosts may be exported to, including the folders inside them. Empty allows any folder.
 
@@ -3290,7 +3290,7 @@ Enter each entry on its own line. Example:
 \\fileserver\shared\shellglow
 /srv/shared
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="sharing_locations_recommended">Shared folders</string>
       <string id="Cat_Updates_recommended">Updates</string>
       <string id="updates_check_recommended_help">Looks for a new version on the project&apos;s GitHub page once a day, and offers it in the title bar.
@@ -3298,7 +3298,7 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="updates_check_recommended">Check for updates</string>
       <string id="Cat_Scripting_recommended">Scripting</string>
       <string id="scripts_enabled_recommended_help">Lets people run Lua scripts inside Shellglow. Turned off, no script runs, and none can be written or imported. Reserved: it has no effect yet.
@@ -3306,91 +3306,91 @@ When set, it outranks the user&apos;s own choice. Managed policy outranks it.</s
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_enabled_recommended">Allow scripts</string>
       <string id="scripts_allow_create_recommended_help">Lets people write scripts of their own and copy the ones that come with Shellglow. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_create_recommended">Allow new scripts</string>
       <string id="scripts_allow_edit_recommended_help">Lets people change, rename and delete scripts and modules in their library. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_edit_recommended">Allow changing scripts</string>
       <string id="scripts_allow_import_recommended_help">Lets people add scripts from files. An imported script still asks before it runs. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_import_recommended">Allow importing scripts</string>
       <string id="scripts_allow_export_recommended_help">Lets people save scripts to files outside Shellglow. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_export_recommended">Allow exporting scripts</string>
       <string id="scripts_allow_scheduled_recommended_help">Lets scripts run at set times while Shellglow is open. A scheduled script runs only with approvals given beforehand. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_scheduled_recommended">Allow scheduled scripts</string>
       <string id="scripts_allow_remote_execution_recommended_help">Lets an approved script run commands on the servers it was approved for. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_remote_execution_recommended">Allow scripts to run commands on servers</string>
       <string id="scripts_allow_terminal_control_recommended_help">Lets an approved script read and type in the open terminals a person chose for it. Password prompts are always left out. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_terminal_control_recommended">Allow scripts to use open terminals</string>
       <string id="scripts_allow_remote_files_recommended_help">Lets an approved script read, write and copy files on the servers it was approved for. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_remote_files_recommended">Allow scripts to reach files on servers</string>
       <string id="scripts_allow_local_files_recommended_help">Lets an approved script use files in the folders it was approved for, and save reports and downloads there. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_local_files_recommended">Allow scripts to reach files on this computer</string>
       <string id="scripts_allow_persistent_approvals_recommended_help">Lets people approve one exact version of a script for good. Turned off, every run asks, and scripts that need permissions can&apos;t run on a schedule. Reserved: it has no effect yet.
 
 Default: on
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_allow_persistent_approvals_recommended">Allow lasting approvals</string>
       <string id="scripts_require_signed_recommended_help">Runs only scripts and modules signed with a key listed under Trusted script signers, and the scripts that come with Shellglow. A signed script still asks for its permissions. Reserved: it has no effect yet.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_require_signed_recommended">Run only signed scripts</string>
       <string id="scripts_require_process_isolation_recommended_help">Runs every script in a process of its own, which Shellglow can end at any time. Without the worker program installed, scripts don&apos;t run. Reserved: it has no effect yet.
 
 Default: off
 Example: Enabled (1) turns it on; Disabled (0) turns it off.
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_require_process_isolation_recommended">Run scripts in a separate process</string>
       <string id="scripts_max_duration_secs_recommended_help">How long a script may run, in seconds, before it is stopped. Reserved: it has no effect yet.
 
@@ -3398,7 +3398,7 @@ Default: 3600
 Allowed: 1 to 86400
 Example: 3600
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_max_duration_secs_recommended">Longest script run</string>
       <string id="scripts_max_memory_mb_recommended_help">How much memory one script may use, in megabytes. Reserved: it has no effect yet.
 
@@ -3406,7 +3406,7 @@ Default: 256
 Allowed: 8 to 2048
 Example: 256
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_max_memory_mb_recommended">Most memory for a script</string>
       <string id="scripts_max_concurrency_recommended_help">How many connections, commands and file operations one script may have running at the same time. Reserved: it has no effect yet.
 
@@ -3414,7 +3414,7 @@ Default: 16
 Allowed: 1 to 64
 Example: 16
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_max_concurrency_recommended">Most operations at once</string>
       <string id="scripts_max_targets_recommended_help">How many hosts one run of a script may reach. Reserved: it has no effect yet.
 
@@ -3422,7 +3422,7 @@ Default: 500
 Allowed: 1 to 10000
 Example: 500
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_max_targets_recommended">Most hosts for a script</string>
       <string id="scripts_max_output_kb_recommended_help">How much a script may write to its log, in kilobytes, before it is stopped. Reserved: it has no effect yet.
 
@@ -3430,7 +3430,7 @@ Default: 4096
 Allowed: 1 to 65536
 Example: 4096
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_max_output_kb_recommended">Most output from a script</string>
       <string id="scripts_history_days_recommended_help">How many days the list of finished runs is kept. It holds no output. 0 keeps none. Reserved: it has no effect yet.
 
@@ -3438,7 +3438,7 @@ Default: 30
 Allowed: 0 to 3650
 Example: 30
 
-When set, it outranks the user&apos;s own choice. Managed policy outranks it.</string>
+It only chooses the starting value: the user&apos;s own choice and managed policy outrank it.</string>
       <string id="scripts_history_days_recommended">Keep script history</string>
       <string id="ui_language_item0">auto</string>
       <string id="ui_language_item1">en</string>

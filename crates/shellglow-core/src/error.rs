@@ -64,6 +64,11 @@ pub enum VaultError {
     TooManyPasswords,
     ChangedElsewhere,
     AccountNotCarried,
+    /// Unlocking with the account: not allowed, not turned on, couldn't be set up, or no longer opens the vault.
+    AccountNotAllowed,
+    AccountOff,
+    AccountNotSet,
+    AccountFailed,
     /// The system's keyring is locked or not answering; what was found.
     KeyringLocked(String),
     Newer,
@@ -81,11 +86,13 @@ impl VaultError {
             | V::PinTooShort { .. }
             | V::PinIsMaster
             | V::MasterIsPin
+            | V::AccountOff
             | V::NoRecoveryCode => Error::Invalid,
             V::TooManyTries { .. }
             | V::PasswordNeeded
             | V::CodesNotAllowed
             | V::PinNotAllowed
+            | V::AccountNotAllowed
             | V::OtherAccount
             | V::FolderOfOtherAccount
             | V::NotTheSame => Error::Denied,
@@ -96,6 +103,8 @@ impl VaultError {
             | V::TooManyPasswords
             | V::ChangedElsewhere
             | V::AccountNotCarried
+            | V::AccountNotSet
+            | V::AccountFailed
             | V::KeyringLocked(_) => Error::Store,
             V::Newer | V::NoBinding => Error::Unsupported,
         };
@@ -124,6 +133,10 @@ impl VaultError {
             V::TooManyPasswords => "the vault would hold more passwords than it can read back".into(),
             V::ChangedElsewhere => "another copy of Shellglow changed the vault; lock it and open it again".into(),
             V::AccountNotCarried => "unlocking with your account couldn't be carried over to the new recovery code just now: try again, or turn it off first".into(),
+            V::AccountNotAllowed => "your organisation doesn't allow unlocking with your account".into(),
+            V::AccountOff => "unlocking with your account isn't turned on".into(),
+            V::AccountNotSet => "unlocking with your account couldn't be set up; nothing changed".into(),
+            V::AccountFailed => "your account couldn't open the vault; use the master password".into(),
             V::KeyringLocked(said) => said.clone(),
             V::Newer => "this vault was made by a newer Shellglow".into(),
             V::NoBinding => "this computer has no way to tie the vault to your account".into(),

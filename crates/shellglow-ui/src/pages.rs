@@ -6,12 +6,14 @@ mod servers;
 use crate::sides::date;
 use crate::ui::{Ui, model, strings};
 use crate::{
-    Api, ApprovalRow, AssistantRow, ForwardForm, ForwardRow, KeyRow, PlainRow, PolicyRow, SettingRow,
-    SnippetForm, SnippetRow,
+    Api, ApprovalRow, AssistantRow, ForwardForm, ForwardRow, ImportColumn, KeyRow, PlainRow, PolicyRow,
+    SettingRow, SnippetForm, SnippetRow,
 };
 use shellglow_core::access::programs::WEB;
 use shellglow_core::access::{AuditFilter, Event as Audit, Grant, Mode, Scope, Tool};
 use shellglow_core::assistants::Restart;
+use shellglow_core::engine::Opened;
+use shellglow_core::import::Column;
 use shellglow_core::model::{Forward, ForwardKind, Identity, Key, KnownHost, Macro, Protocol, Snippet};
 use shellglow_core::secret::{Secret, SecretRef};
 use shellglow_core::secrets::{BitwardenAccount, PassboltAccount, ProviderStatus};
@@ -166,7 +168,7 @@ impl Ui {
     }
     /// What a form is about to show: a new one without an id. One that is gone or can't be read is said, and
     /// never shown as a new one.
-    fn to_edit<T: Item + Default>(&self, id: &str) -> Option<T> {
+    pub(crate) fn to_edit<T: Item + Default>(&self, id: &str) -> Option<T> {
         if id.is_empty() {
             return Some(T::default());
         }
@@ -404,13 +406,8 @@ impl Ui {
     pub fn snippet_here(self: &Rc<Self>, id: &str) {
         let Ok(Some(s)) = self.core.store.get::<Snippet>(id) else { return };
         self.fill_blanks(s.script, BTreeMap::new(), |ui, script, values| match ui.active() {
-            Some(id) => match ui.core.snippet_here(&id, &script, &values) {
-                Ok(text) => {
-                    ui.api().set_page("terminal".into());
-                    if let Some(s) = ui.core.session(&id) {
-                        s.send(format!("{}\r", text.trim_end().replace('\n', "\r")).into_bytes());
-                    }
-                }
+            Some(id) => match ui.core.type_snippet(&id, &script, &values) {
+                Ok(()) => ui.api().set_page("terminal".into()),
                 Err(e) => ui.toast_error(&e),
             },
             None => ui.toast(&ui.say("nothing-chosen", "", ""), 1),
@@ -2390,13 +2387,13 @@ impl Ui {
         let mut rows: Vec<PolicyRow> = self
             .core
             .settings
-            .policy()
-            .entries()
+            .policy_entries()
             .into_iter()
             .map(|e| {
                 let (status, ok) = match &e.status {
                     Status::InEffect => (self.say("policy-in-effect", "", ""), true),
                     Status::Overridden(by) => (self.say("policy-overridden", &source(*by), ""), false),
+                    Status::Chosen => (self.say("policy-chosen", "", ""), false),
                     Status::Ignored(why) => (self.say("policy-ignored", why, ""), false),
                 };
                 PolicyRow {
@@ -2421,13 +2418,10 @@ impl Ui {
         let text = value_text(&r.value);
         let (values, shown) = choices(s, &text);
         // A timer at 0 never runs out (ADR 0020 D12); an organisation's 0 counts as the default instead.
-        let never = NEVER_TIMERS.contains(&s.key.as_str()) && r.as_int() == 0 && !r.locked;
+        let stopped = NEVER_TIMERS.contains(&s.key.as_str()) && r.as_int() == 0;
+        let never = stopped && !r.origin.is_policy();
         // What the timer really uses then: the default, shown as such.
-        let text = if NEVER_TIMERS.contains(&s.key.as_str()) && r.as_int() == 0 && r.locked {
-            s.default.as_int().map_or(text, |d| d.to_string())
-        } else {
-            text
-        };
+        let text = if stopped && !never { s.default.as_int().map_or(text, |d| d.to_string()) } else { text };
         // The PIN's hours mean nothing while it never expires: greyed, not the organisation's (ADR 0027).
         let rules = self.core.vault_rules();
         let idle = s.key == "vault.pin_max_hours" && rules.pin_max_hours.is_none();
@@ -2458,6 +2452,24 @@ impl Ui {
         } else {
             (shown, text)
         };
+        let locked = r.locked || updates_managed || hours_fixed;
+        let (mut advice, advised) = if locked { Default::default() } else { self.advice(s, r.origin) };
+        // Asked first, unless the account opens the vault (ADR 0064).
+        if s.key == "vault.pin_first_open" && r.as_bool() && self.core.account_unlock_on() {
+            let said = self.say("account-first", "", "");
+            advice = if advice.is_empty() { said } else { format!("{said}\n{advice}") };
+        }
+        // Off here, yet in force: the system asks for it.
+        let system = self.system_looks.get();
+        let asked = match s.key.as_str() {
+            "ui.reduced_motion" => system.less_motion,
+            "ui.reduced_transparency" => system.less_transparency,
+            _ => false,
+        };
+        if asked && !r.as_bool() {
+            let said = self.say("system-asks", "", "");
+            advice = if advice.is_empty() { said } else { format!("{said}\n{advice}") };
+        }
         // A colour that isn't one of those offered is none of them.
         let at = values.iter().position(|v| v.eq_ignore_ascii_case(&text));
         let index = at.map_or(if accent { -1 } else { 0 }, |i| i as i32);
@@ -2491,12 +2503,46 @@ impl Ui {
             text: if never { self.say("never", "", "").into() } else { text.into() },
             // Shown as it really is: off, when the organisation's hours rule Never out.
             on: r.as_bool() && !hours_fixed,
-            locked: r.locked || updates_managed || hours_fixed,
+            locked,
             idle,
+            advice: advice.into(),
+            advised,
             from: self.say(if updates_managed { "updates-managed" } else { "managed" }, "", "").into(),
             action: "".into(),
             free_action: false,
         }
+    }
+    /// What the organisation recommends for a setting it leaves to the person, in words, and whether the person
+    /// chose otherwise.
+    fn advice(&self, s: &shellglow_policy::Setting, origin: shellglow_policy::Origin) -> (String, bool) {
+        let Some(value) = self.core.settings.recommendation(&s.key) else { return Default::default() };
+        if origin.is_recommended() {
+            return (self.say("recommended", "", ""), false);
+        }
+        // A recommended Never counts as the default, as a managed one does.
+        let value = if NEVER_TIMERS.contains(&s.key.as_str()) && value.as_int() == Some(0) {
+            s.default.clone()
+        } else {
+            value
+        };
+        let text = value_text(&value);
+        let label = |v: &str, values: &[String], shown: &[String]| {
+            let at = values.iter().position(|x| x.eq_ignore_ascii_case(v));
+            at.and_then(|i| shown.get(i)).map_or_else(|| v.to_string(), |l| self.setting_word(l))
+        };
+        let shown = match &value {
+            Value::Bool(on) => self.say(if *on { "on" } else { "off" }, "", ""),
+            Value::List(items) if items.is_empty() => self.say("none", "", ""),
+            Value::List(items) => {
+                items.iter().map(|v| label(v, &s.values, &s.labels)).collect::<Vec<_>>().join(", ")
+            }
+            Value::Int(_) | Value::Str(_) => {
+                let (values, names) = choices(s, &text);
+                label(&text, &values, &names)
+            }
+        };
+        let shown = if shown.is_empty() { self.say("none", "", "") } else { shown };
+        (self.say("recommends", &shown, ""), value != self.core.settings.get(&s.key).value)
     }
     /// An accent colour as the window's look shows it. The look's own (empty) is the theme's to say.
     fn accent_color(&self, color: &str) -> slint::Color {
@@ -2610,6 +2656,17 @@ impl Ui {
         if let Err(e) = self.core.change_setting(key, value) {
             self.toast_error(&e);
         }
+        self.setting_applied(key);
+    }
+    /// Give up one's own choice for a setting: back to what the organisation recommends.
+    pub fn reset_setting(&self, key: &str) {
+        if let Err(e) = self.core.reset_setting(key) {
+            self.toast_error(&e);
+        }
+        self.setting_applied(key);
+    }
+    /// The window follows a setting that may have changed.
+    fn setting_applied(&self, key: &str) {
         if key.starts_with("ui.") || key.starts_with("branding.") {
             self.dress();
         }
@@ -2654,6 +2711,7 @@ impl Ui {
                 .collect();
             let a = self.api();
             a.set_import_sources(model(rows));
+            self.import_forget();
             a.set_import_problem("".into());
             a.set_import_step(1);
         });
@@ -2689,16 +2747,18 @@ impl Ui {
                     }
                 };
                 tokio::task::spawn_blocking(move || match path {
-                    Some(p) if from == "openssh" => core.preview_ssh_file(&p),
-                    Some(p) => core.read_import(&p),
-                    None => core.read_here(&from),
+                    Some(p) if from == "openssh" => {
+                        core.preview_ssh_file(&p).map(|p| Opened { preview: Some(p), sheet: None })
+                    }
+                    Some(p) => core.open_import(&p),
+                    None => core.read_here(&from).map(|p| Opened { preview: Some(p), sheet: None }),
                 })
                 .await
                 .map_err(|_| Error::Cancelled)?
             },
             move |ui, r| match r {
                 _ if !ui.is_newest("import", run) || ui.api().get_import_step() != 2 => {}
-                Ok(p) => ui.import_show(p),
+                Ok(p) => ui.import_opened(p),
                 Err(Error::Cancelled) => {}
                 Err(e) if ui.state.borrow().import_from == "openssh" => {
                     ui.api().set_import_problem(ui.explain(&e).into())
@@ -2709,6 +2769,110 @@ impl Ui {
                 }
             },
         );
+    }
+    /// A file was read: what it holds, or first which column is which in a sheet that doesn't say.
+    pub fn import_opened(&self, o: Opened) {
+        self.api().set_import_has_columns(o.sheet.is_some());
+        self.state.borrow_mut().import_sheet = o.sheet;
+        match o.preview {
+            Some(p) => self.import_show(p),
+            None => self.import_choose_columns(),
+        }
+    }
+    /// What a sheet's column can hold, in the order they are offered, and the word for each.
+    const MEANINGS: [(Option<Column>, &'static str); 22] = [
+        (None, "none"),
+        (Some(Column::Host), "host"),
+        (Some(Column::Name), "name"),
+        (Some(Column::User), "user"),
+        (Some(Column::Port), "port"),
+        (Some(Column::Type), "type"),
+        (Some(Column::Folder), "folder"),
+        (Some(Column::Tags), "tags"),
+        (Some(Column::Notes), "notes"),
+        (Some(Column::KeyFile), "key"),
+        (Some(Column::Command), "command"),
+        (Some(Column::KeyCertificate), "key-certificate"),
+        (Some(Column::HostCertificate), "host-certificate"),
+        (Some(Column::GatewayHost), "gateway-host"),
+        (Some(Column::GatewayUser), "gateway-user"),
+        (Some(Column::GatewayPort), "gateway-port"),
+        (Some(Column::ProxyType), "proxy-type"),
+        (Some(Column::ProxyHost), "proxy-host"),
+        (Some(Column::ProxyUser), "proxy-user"),
+        (Some(Column::ProxyPort), "proxy-port"),
+        (Some(Column::ProxyCommand), "proxy-command"),
+        (Some(Column::Password), "password"),
+    ];
+    /// Show a sheet's columns, to say what each holds.
+    pub fn import_choose_columns(&self) {
+        let a = self.api();
+        a.set_import_meanings(strings(Self::MEANINGS.map(|(_, w)| self.say(&format!("column-{w}"), "", ""))));
+        a.set_import_columns(model(self.import_column_rows()));
+        a.set_import_problem("".into());
+        a.set_import_step(4);
+    }
+    fn import_column_rows(&self) -> Vec<ImportColumn> {
+        let st = self.state.borrow();
+        let Some(s) = &st.import_sheet else { return Vec::new() };
+        self.api().set_import_heading(s.mapping.has_header);
+        let row = |(i, meaning): (usize, &Option<Column>)| {
+            let heading = s.mapping.headings.get(i).filter(|h| !h.is_empty());
+            ImportColumn {
+                title: heading.map_or_else(
+                    || self.say("import-column", &(i + 1).to_string(), "").into(),
+                    |h| h.as_str().into(),
+                ),
+                example: s.example(i).into(),
+                meaning: Self::MEANINGS.iter().position(|(m, _)| m == meaning).unwrap_or_default() as i32,
+            }
+        };
+        s.mapping.columns.iter().enumerate().map(row).collect()
+    }
+    /// The same rows with what changed, so the one being used keeps the keyboard.
+    fn import_columns_follow(&self) {
+        let shown = self.api().get_import_columns();
+        for (i, row) in self.import_column_rows().into_iter().enumerate() {
+            shown.set_row_data(i, row);
+        }
+        self.api().set_import_problem("".into());
+    }
+    /// Say what a column holds. Another that held it is left out.
+    pub fn import_column(&self, at: i32, meaning: i32) {
+        let meaning = usize::try_from(meaning).ok().and_then(|m| Self::MEANINGS.get(m));
+        if let (Ok(at), Some((meaning, _)), Some(s)) =
+            (usize::try_from(at), meaning, &mut self.state.borrow_mut().import_sheet)
+        {
+            s.mapping.remap(at, *meaning);
+        }
+        self.import_columns_follow();
+    }
+    pub fn import_set_heading(&self, on: bool) {
+        if let Some(s) = &mut self.state.borrow_mut().import_sheet {
+            s.set_header(on);
+        }
+        self.import_columns_follow();
+    }
+    pub fn import_columns_done(&self) {
+        let found = match &self.state.borrow().import_sheet {
+            Some(s) if s.has_address() => Some(s.import()),
+            _ => None,
+        };
+        let Some(found) = found else {
+            return self.api().set_import_problem(self.say("import-address", "", "").into());
+        };
+        match self.core.preview(found) {
+            Ok(p) => self.import_show(p),
+            Err(e) => self.api().set_import_problem(self.explain(&e).into()),
+        }
+    }
+    /// What was read goes, and the passwords a sheet may have held with it.
+    fn import_forget(&self) {
+        self.api().set_import_has_columns(false);
+        self.api().set_import_columns(model(Vec::new()));
+        let mut st = self.state.borrow_mut();
+        st.importing = None;
+        st.import_sheet = None;
     }
     /// Last: look at what was found, before anything is added.
     pub fn import_show(&self, p: shellglow_core::engine::Preview) {
@@ -2776,6 +2940,7 @@ impl Ui {
     }
     pub fn import_apply(&self) {
         let found = self.state.borrow_mut().importing.take();
+        self.import_forget();
         self.api().set_import_step(0);
         let Some(found) = found else { return };
         if self.api().get_import_count() == 0 {
@@ -2792,7 +2957,7 @@ impl Ui {
     }
     pub fn import_close(&self) {
         self.begin_run("import");
-        self.state.borrow_mut().importing = None;
+        self.import_forget();
         self.api().set_import_step(0);
     }
     /// A spreadsheet to fill in, for programs that cannot export.

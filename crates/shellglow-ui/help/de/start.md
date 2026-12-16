@@ -63,7 +63,10 @@ Beginnen Sie zu tippen, und die Palette listet auf, was passt:
 - Ihre Hosts, sodass Sie sich sofort mit einem verbinden können;
 - Seiten von Shellglow, etwa **Einstellungen** oder **Schlüssel**;
 - Ihre Snippets;
-- Aktionen, etwa das Öffnen eines neuen Tabs.
+- die Werkzeuge, nach Namen, etwa **Portscan** oder **Dateien vergleichen**;
+- Aktionen, etwa das Öffnen eines neuen Tabs, **In alle Bereiche eingeben**, **Ausgabe aufzeichnen**, das Exportieren von Hosts oder das Öffnen dieser Hilfe.
+
+Was Ihre Organisation ausgeschaltet hat, steht trotzdem in der Liste, mit einem Hinweis darauf.
 
 Sie müssen keine ganzen Wörter tippen: Die Anfangsbuchstaben jedes Wortes, in der richtigen Reihenfolge, genügen. Wählen Sie mit den Tasten **Pfeil oben** und **Pfeil unten** und führen Sie das Gewählte mit der **Eingabetaste** aus. **Esc** schließt die Palette.
 

@@ -21,10 +21,13 @@ The first of these that is set:
 
 1. Managed policy for the machine
 2. Managed policy for the user
-3. Recommended policy for the machine
-4. Recommended policy for the user
-5. The user's own setting
+3. The user's own setting
+4. Recommended policy for the machine
+5. Recommended policy for the user
 6. The default
+
+Managed policy fixes a setting. Recommended policy only chooses its starting value: the user can change it in
+Settings, and goes back to the recommended value by giving up their own.
 
 A value that is not allowed is ignored and reported. It never stops Shellglow.
 
@@ -70,7 +73,7 @@ setting stricter.
 | `ui.accent` | text | empty | #RRGGBB or empty | managed, recommended | Colour of buttons, selections and other highlights, as #RRGGBB. Empty uses the theme's own. One that would be hard to read is adjusted. Example: `#1E6FD9` |
 | `ui.reduced_motion` | on/off | off |  | managed, recommended | Turns off interface animations. The operating system setting is always honoured as well. |
 | `ui.close_to_tray` | choice | `ask` | ask, tray, quit | managed, recommended | Shellglow can keep running in the system tray, so connections, forwarding and servers stay on. Example: `tray` |
-| `ui.reduced_transparency` | on/off | off |  | managed, recommended | Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well. |
+| `ui.reduced_transparency` | on/off | off |  | managed, recommended | Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well. |
 | `ui.text_scale_percent` | number | 110 | 80 to 200 | managed, recommended | Size of interface text. An organisation may set any size from 80 to 200 percent. Example: `110` |
 
 ## Terminal
@@ -271,7 +274,7 @@ setting stricter.
 | `vault.pin_max_hours` | number | 12 | 1 to 720 | managed, recommended | After this many hours since the master password was typed, the PIN stops working until the master password is typed again. Example: `12` |
 | `vault.pin_never_expires` | on/off | off |  | managed, recommended | The PIN keeps working however long ago the master password was typed. An organisation that sets the hours turns this off unless it sets it too. |
 | `vault.require_user_binding` | on/off | on |  | managed, recommended | Refuses to create or open a vault that isn't tied to the signed-in account. Turn off only where the computer has no way to tie it. |
-| `vault.allow_os_unlock` | on/off | on |  | managed, recommended | Allows opening the vault with the signed-in account alone, without the master password. |
+| `vault.allow_os_unlock` | on/off | on |  | managed, recommended | Lets people choose to open the vault with the signed-in account when Shellglow starts, without the master password. Off as well while policy fixes 'Ask for the master password the first time Shellglow opens' on. |
 | `vault.allow_recovery_code` | on/off | on |  | managed, recommended | Offers a recovery code when a vault is made. It opens the vault on any computer, for when the password or the account is lost. |
 | `vault.kdf_profile` | choice | `rfc9106-first` | rfc9106-first, rfc9106-second | managed, recommended | How hard the master password is to guess from a stolen vault file. Computers with less than 8 GiB of memory always use the second option. Example: `rfc9106-second` |
 | `vault.min_password_length` | number | 10 | 10 to 128 | managed, recommended | The fewest characters a new master password may have. Example: `10` |

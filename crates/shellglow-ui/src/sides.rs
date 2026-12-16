@@ -4,7 +4,7 @@
 use crate::ui::{Side, Ui, model, strings};
 use crate::{FileRow, JobRow, SideData};
 use shellglow_core::fs::{EntryKind, FileSystem, join, parent};
-use shellglow_core::model::{Id, Protocol};
+use shellglow_core::model::{Host, Id, Protocol};
 use shellglow_core::monitor::human;
 use shellglow_core::transfer::policy::Operation;
 use shellglow_core::transfer::queue::{
@@ -25,12 +25,24 @@ impl Ui {
 
     // ---- places ----
 
+    /// Whether a host's files go over SFTP while that is turned off.
+    pub fn files_refused(&self, host: &str) -> bool {
+        self.sftp_off()
+            && self.core.host(host).is_some_and(|h| matches!(h.protocol, Protocol::Ssh | Protocol::Sftp))
+    }
+
+    /// Whether a host is one whose files can be opened, when nothing is turned off.
+    pub fn keeps_files(h: &Host) -> bool {
+        use Protocol as P;
+        matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3 | P::WebDav | P::AzureBlob | P::Gcs)
+    }
     pub fn refresh_places(self: &Rc<Self>) {
         let mut ids: Vec<Option<Id>> = vec![None];
         let mut names = vec![self.say("local", "", "")];
-        use Protocol as P;
+        // SSH hosts are left out while SFTP is turned off; the page says why.
+        let off = self.sftp_off();
         for h in self.core.hosts() {
-            if matches!(h.protocol, P::Ssh | P::Sftp | P::Ftp | P::S3 | P::WebDav | P::AzureBlob | P::Gcs) {
+            if Self::keeps_files(&h) && !(off && matches!(h.protocol, Protocol::Ssh | Protocol::Sftp)) {
                 ids.push(Some(h.id.clone()));
                 names.push(h.label);
             }
@@ -170,6 +182,9 @@ impl Ui {
     }
     /// Open a host's files on the right, this computer on the which.
     pub fn open_files(self: &Rc<Self>, host: &str) {
+        if self.files_refused(host) {
+            return self.say_off("sftp");
+        }
         // The file page is the main window's.
         self.in_main(|| {
             self.api().set_page("files".into());
@@ -234,7 +249,7 @@ impl Ui {
             .and_then(|h| self.core.host(h))
             .map(|h| shellglow_core::hosts::effective(&h, &self.core.groups()))
             .and_then(|o| o.follow_folder);
-        if host.is_none() || !own.unwrap_or_else(|| self.core.settings.bool("sftp.follow_terminal")) {
+        if host.is_none() || !self.core.decided(own, "sftp.follow_terminal") {
             return;
         }
         self.follow_to(session, host.as_ref(), folder);
@@ -350,6 +365,9 @@ impl Ui {
     }
     pub fn toggle_dock(self: &Rc<Self>) {
         let on = !self.api().get_dock_open();
+        if on && self.sftp_off() {
+            return self.say_off("sftp");
+        }
         self.api().set_dock_open(on);
         if let Err(e) = self.core.store.set_setting("window.dock", &on) {
             self.toast_error(&e);
@@ -378,7 +396,11 @@ impl Ui {
             }
         }
         let ssh = self.active().and_then(|id| self.core.session(&id)).filter(|s| s.protocol == Protocol::Ssh);
-        let empty = dock_empty(ssh.as_ref().map(|s| (s.state(), s.host.is_some())));
+        let empty = if self.sftp_off() {
+            "off"
+        } else {
+            dock_empty(ssh.as_ref().map(|s| (s.state(), s.host.is_some())))
+        };
         let ready = empty.is_empty();
         a.set_dock_ready(ready);
         if a.get_dock_empty() != empty {

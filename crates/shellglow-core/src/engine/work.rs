@@ -30,6 +30,15 @@ pub struct Preview {
     pub(super) plan: Option<Box<super::openssh::Plan>>,
 }
 
+/// A file opened to import.
+#[derive(Debug)]
+pub struct Opened {
+    /// What it holds; not known yet for a sheet whose columns have to be chosen first.
+    pub preview: Option<Preview>,
+    /// The sheet it is, if it is one.
+    pub sheet: Option<crate::import::Sheet>,
+}
+
 /// The biggest file worth reading as an import.
 const MAX_IMPORT: u64 = 64 << 20;
 /// The longest wait between monitor samples after some failed.
@@ -310,15 +319,34 @@ impl Core {
     }
     /// What a file holds, before anything is added.
     pub fn read_import(&self, path: &Path) -> Result<Preview> {
+        let (bytes, name) = Self::import_bytes(path)?;
+        self.preview_bytes(path, &bytes, &name)
+    }
+    fn preview_bytes(&self, path: &Path, bytes: &[u8], name: &str) -> Result<Preview> {
+        if crate::import::detect(bytes, name) == Some(crate::import::Format::SshConfig) {
+            return self.preview_ssh_file(path);
+        }
+        self.preview(crate::import::import_any(bytes, name)?)
+    }
+    /// The same for someone who can say which column of a sheet is which: a sheet is kept to choose them, and
+    /// there is no preview while none is known to hold the address.
+    pub fn open_import(&self, path: &Path) -> Result<Opened> {
+        let (bytes, name) = Self::import_bytes(path)?;
+        if crate::import::detect(&bytes, &name) != Some(crate::import::Format::Csv) {
+            let preview = self.preview_bytes(path, &bytes, &name)?;
+            return Ok(Opened { preview: Some(preview), sheet: None });
+        }
+        let sheet = crate::import::Sheet::read(&crate::import::decode_text(&bytes));
+        let preview = if sheet.has_address() { Some(self.preview(sheet.import())?) } else { None };
+        Ok(Opened { preview, sheet: Some(sheet) })
+    }
+    /// A file to import, wiped when dropped, and its name.
+    fn import_bytes(path: &Path) -> Result<(zeroize::Zeroizing<Vec<u8>>, String)> {
         if std::fs::metadata(path)?.len() > MAX_IMPORT {
             return Err(Error::Invalid("that file is too big to be a list of hosts".into()));
         }
         let bytes = zeroize::Zeroizing::new(std::fs::read(path)?);
-        let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        if crate::import::detect(&bytes, &name) == Some(crate::import::Format::SshConfig) {
-            return self.preview_ssh_file(path);
-        }
-        self.preview(crate::import::import_any(&bytes, &name)?)
+        Ok((bytes, path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()))
     }
     /// Whether this computer has something to read without a file: "openssh" or "putty".
     pub fn can_read_here(&self, program: &str) -> bool {
@@ -458,6 +486,10 @@ impl Core {
         }
     }
     /// Start or stop recording a session's output.
+    /// Whether the person may start and stop recording a session: not when the organisation decided for all.
+    pub fn may_record(&self) -> bool {
+        !self.settings.get("terminal.log_output").locked
+    }
     pub fn record(&self, id: &str, on: bool) -> Result<()> {
         let s = self.session(id).ok_or_else(|| Error::NotFound("that session".into()))?;
         if !on {
@@ -616,8 +648,15 @@ impl Core {
         Err(Error::Denied("your organisation turned macros off".into()))
     }
     pub fn record_macro(&self, id: &str, on: bool) -> Result<Option<Macro>> {
-        self.macros_allowed()?;
-        let s = self.session(id).ok_or_else(|| Error::NotFound("that session".into()))?;
+        let s = self.session(id);
+        if let Err(e) = self.macros_allowed() {
+            // Turned off while one was being recorded: what it holds goes.
+            if let Some(s) = s {
+                *lock(&s.macro_recorder) = None;
+            }
+            return Err(e);
+        }
+        let s = s.ok_or_else(|| Error::NotFound("that session".into()))?;
         let mut r = lock(&s.macro_recorder);
         if on {
             *r = Some(crate::macros::Recorder::new(crate::macros::RecorderOptions::default()));
@@ -661,6 +700,9 @@ impl Core {
         script: &str,
         values: &std::collections::BTreeMap<String, String>,
     ) -> Result<String> {
+        if !self.settings.bool("snippets.enabled") {
+            return Err(Error::Denied("your organisation turned snippets off".into()));
+        }
         let mut here = snippets::Here::default();
         if let Some(s) = self.session(session) {
             if let Some(h) = s.host.as_deref().and_then(|h| self.host(h)) {
@@ -675,6 +717,20 @@ impl Core {
             }
         }
         snippets::fill_here(script, values, snippets::Quote::None, &here)
+    }
+
+    /// Fills a snippet in for a session ([`Self::snippet_here`]) and types it there, each line with its Enter.
+    pub fn type_snippet(
+        &self,
+        session: &str,
+        script: &str,
+        values: &std::collections::BTreeMap<String, String>,
+    ) -> Result<()> {
+        let text = self.snippet_here(session, script, values)?;
+        let s = self.session(session).ok_or_else(|| Error::NotFound("that session".into()))?;
+        let lines = text.trim_end().replace("\r\n", "\r").replace('\n', "\r");
+        s.send(format!("{lines}\r").into_bytes());
+        Ok(())
     }
 
     // ---- monitoring ----
@@ -763,7 +819,8 @@ impl Core {
         f.iter().map(|r| (r.rule.id.clone(), r.port, open(r))).collect()
     }
     pub async fn auto_start_forwards(&self) {
-        if !self.settings.bool("forwarding.auto_start") {
+        // Turned off: no rule can start, and saying so for each at every start would only be noise.
+        if !self.settings.bool("forwarding.auto_start") || !self.settings.bool("forwarding.enabled") {
             return;
         }
         for f in self.store.all::<Forward>().unwrap_or_default().into_iter().filter(|f| f.auto_start) {

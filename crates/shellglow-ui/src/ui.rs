@@ -6,7 +6,7 @@ use crate::{
     Api, App, AskData, AskField, Crumb, GroupRow, HostRow, Look, PaletteRow, PlainRow, TabRow, TabWindow,
     TagRow, Theme, ToastRow, Words,
 };
-use shellglow_core::engine::{Core, Event, Toast};
+use shellglow_core::engine::{Core, Event, NotRun, Toast};
 use shellglow_core::fs::FileSystem;
 use shellglow_core::hosts::{self, Arrange, Filter};
 use shellglow_core::model::{Host, Id, Protocol};
@@ -119,6 +119,7 @@ pub struct State {
     pub form_keys: Vec<Option<Id>>,
     pub form_jumps: Vec<Option<Id>>,
     pub form_snippets: Vec<Option<Id>>,
+    pub form_macros: Vec<Option<Id>>,
     /// Highlighting profiles, by their place in the host editor's choice.
     pub form_highlights: Vec<Option<Id>>,
     /// Highlighting chosen for a session, until it closes, and Settings' Highlighting page (ADR 0054).
@@ -127,6 +128,8 @@ pub struct State {
     /// Where hosts are being imported from, and what was found.
     pub import_from: String,
     pub importing: Option<shellglow_core::engine::Preview>,
+    /// The sheet being imported, while its columns can be chosen.
+    pub import_sheet: Option<shellglow_core::import::Sheet>,
     /// The tab in front in each window that isn't the main one.
     pub fronts: BTreeMap<u32, String>,
     /// Where the text being looked over in each window goes, and whether it ended with a line end.
@@ -143,6 +146,7 @@ pub struct State {
     pub form_was_saved: bool,
     pub original_host: crate::HostForm,
     pub original_snippet: crate::SnippetForm,
+    pub macro_draft: crate::macros::MacroDraft,
     /// The folder the form's inherited choices are shown for.
     pub form_shown_group: Option<String>,
     /// Which of the form's X11 choices (forwarding, untrusted) the person made: folders no longer change them.
@@ -314,6 +318,11 @@ pub struct Ui {
     runs: RefCell<BTreeMap<&'static str, u32>>,
     /// How much larger everything is than usual, from the command line.
     pub dpi: Cell<f32>,
+    /// What the person asked of the whole system: honoured on top of Shellglow's own settings.
+    pub system_looks: Cell<shellglow_osbind::SystemLooks>,
+    /// Whether the system may be asked yet (once the first frame is up), and whether it is being asked now.
+    pub looks_ready: Cell<bool>,
+    pub looks_asked: Cell<bool>,
     /// The icon in the system tray, while there is one.
     pub tray: RefCell<Option<crate::tray::Tray>>,
     /// Branding pictures already read, by the kept copy's path.
@@ -362,6 +371,32 @@ pub struct PaletteItem {
     pub icon: &'static str,
     pub used: Option<i64>,
     pub low: String,
+    /// Other words it is found by, which nobody needs translated.
+    pub also: &'static str,
+}
+
+/// What people who know another program may type for something called otherwise here.
+fn also(id: &str) -> &'static str {
+    match id {
+        "do:broadcast" => "broadcast input",
+        "do:record" => "log script",
+        "do:stop-ai" => "mcp",
+        "do:files-on-host" => "sftp",
+        "tool:ports" => "nmap",
+        "tool:network" => "ip scanner",
+        "tool:ping" => "ping tcping",
+        "tool:dns" => "dns nslookup dig",
+        "tool:http" => "curl http",
+        "tool:wake" => "wol wake on lan",
+        "tool:subnet" => "cidr ipcalc",
+        "tool:listen" => "netstat ss lsof",
+        "tool:processes" => "ps top processes",
+        "tool:system" => "uname neofetch",
+        "tool:diff" | "tool:folders" => "diff",
+        "tool:search" => "grep",
+        "tool:convert" => "base64 url hash json",
+        _ => "",
+    }
 }
 
 /// How the action of a toast starts when the toast says where something was left; the place follows. Such a
@@ -442,6 +477,9 @@ impl Ui {
             approvals_at: Cell::new(None),
             runs: RefCell::default(),
             dpi: Cell::new(1.0),
+            system_looks: Cell::default(),
+            looks_ready: Cell::new(false),
+            looks_asked: Cell::new(false),
             logo: RefCell::default(),
             labels: RefCell::default(),
             jobs_soon: Cell::new(false),
@@ -583,6 +621,7 @@ impl Ui {
                 a.set_lock_busy(false);
                 a.set_lock_problem("".into());
                 a.set_lock_skip(false);
+                a.set_lock_account(false);
                 a.set_lock_quit(no_tray);
                 a.set_lock_note("".into());
                 a.set_lock_focus(0);
@@ -619,8 +658,10 @@ impl Ui {
         for (win, asked) in requeue {
             self.within(win, || self.ask_or_wait(asked));
         }
-        // The organisation's notice isn't shown over the lock, and goes with it: it is asked now.
         if was_covered && !on {
+            // The lock's field had the keyboard and is gone; a dialog or a terminal behind it takes it from here.
+            self.app.invoke_take_keyboard();
+            // The organisation's notice isn't shown over the lock, and goes with it: it is asked now.
             self.show_notice();
         }
     }
@@ -974,6 +1015,12 @@ impl Ui {
         self.toast_with(text, kind, "", "");
     }
     pub fn toast_error(&self, e: &Error) {
+        // Not only what is missing: the way to it.
+        if matches!(e, Error::Denied(why) if why == shellglow_core::engine::NO_VAULT) {
+            let (text, set_up) = (self.say("no-vault", "", ""), self.say("set-up", "", ""));
+            self.toast_with(&text, 1, &set_up, "vault:make");
+            return;
+        }
         self.toast(&self.explain(e), 2);
     }
     /// Says what was done, with a button to undo it. `change` is the number the change itself returned: another
@@ -1043,7 +1090,7 @@ impl Ui {
         }
         self.show_toasts();
     }
-    pub fn toast_action(&self, id: i32) {
+    pub fn toast_action(self: &Rc<Self>, id: i32) {
         let what = self.state.borrow().toasts.iter().find(|t| t.0 == id).map(|t| t.4.clone());
         let folder = self.state.borrow().kept_folders.get(&id).cloned();
         if let Some(folder) = folder {
@@ -1059,6 +1106,9 @@ impl Ui {
         }
         if let Some(id) = what.as_deref().and_then(|w| w.strip_prefix("grant:")) {
             return self.grant_back(id);
+        }
+        if what.as_deref() == Some("vault:make") {
+            return self.setup_vault(crate::vault::After::Nothing);
         }
         if what.as_deref() == Some("crashes:") {
             let folder = self.core.profile().join(shellglow_core::crash::FOLDER);
@@ -1300,6 +1350,33 @@ impl Ui {
             t.reword(|word| self.say(word, "", ""));
         }
     }
+    /// Ask the system again what the person wants of it: at start, and each time a window comes back to the
+    /// front, which it does after its settings were changed. Off the window's thread.
+    /// Once at a time: a window that comes to the front while the answer is on its way doesn't ask again.
+    pub fn ask_system_looks(&self) {
+        if !self.looks_ready.get() || self.looks_asked.replace(true) {
+            return;
+        }
+        self.spawn(
+            async { tokio::task::spawn_blocking(shellglow_osbind::system_looks).await },
+            |ui, looks| {
+                ui.looks_asked.set(false);
+                if let Ok(looks) = looks {
+                    ui.system_looks_are(looks);
+                }
+            },
+        );
+    }
+    /// What the system is set to now. Only a change dresses the windows again.
+    pub fn system_looks_are(&self, looks: shellglow_osbind::SystemLooks) {
+        if self.system_looks.replace(looks) == looks {
+            return;
+        }
+        self.dress();
+        if self.api().get_page() == "settings" {
+            self.refresh_settings();
+        }
+    }
     /// Dress one window: its look, and, for those that have one, what the bar shows.
     pub fn dress_one(&self, t: Theme<'_>, api: Option<Api<'_>>, dark: bool) {
         let s = &self.core.settings;
@@ -1310,8 +1387,9 @@ impl Ui {
             _ => Look::Dark,
         });
         t.set_scale(self.dpi.get() * (s.int("ui.text_scale_percent").clamp(80, 200) as f32) / 100.0);
-        t.set_still(s.bool("ui.reduced_motion"));
-        t.set_solid(s.bool("ui.reduced_transparency"));
+        let system = self.system_looks.get();
+        t.set_still(s.bool("ui.reduced_motion") || system.less_motion);
+        t.set_solid(s.bool("ui.reduced_transparency") || system.less_transparency);
         t.set_has_brand(false);
         if let Some(accent) = readable(s.accent().as_str(), t.get_look()) {
             t.set_brand(accent);
@@ -1357,8 +1435,22 @@ impl Ui {
             .take(12)
             .collect();
         a.set_docs(model(docs));
+        a.set_forwards_off(!s.bool("forwarding.enabled"));
+        a.set_snippets_off(!s.bool("snippets.enabled"));
+        a.set_macros_off(!s.bool("macros.enabled"));
+        a.set_record_locked(!self.core.may_record());
+        a.set_sftp_off(self.sftp_off());
         a.set_ai_on(s.bool("ai_access.enabled"));
         a.set_ai_state(self.say(if s.bool("ai_access.enabled") { "ai-on" } else { "ai-off" }, "", "").into());
+    }
+
+    /// Whether files on SSH hosts can't be opened here: turned off, or not among the allowed protocols.
+    pub fn sftp_off(&self) -> bool {
+        self.core.allowed(Protocol::Sftp).is_err()
+    }
+    /// Says why something the organisation turned off can't be used.
+    pub fn say_off(&self, feature: &str) {
+        self.toast(&self.say("turned-off", feature, ""), 1);
     }
 
     /// A branding picture by its policy key: the kept copy, read once (ADR 0005 B2). Empty when there is none.
@@ -1617,6 +1709,7 @@ impl Ui {
         }
         self.labels.borrow_mut().clear();
         self.options.borrow_mut().clear();
+        self.follow_hosts();
         self.show_hosts();
     }
     /// The hosts, groups, history and shells, read once until something is saved.
@@ -1900,6 +1993,18 @@ impl Ui {
 
     // ---- events from the engine ----
 
+    /// Why a host's "Run when connected" didn't run.
+    fn not_run_words(&self, why: &NotRun) -> String {
+        match why {
+            NotRun::SnippetsOff(name) => self.say("start-snippets-off", name, &self.say("managed", "", "")),
+            NotRun::MacrosOff(name) => self.say("start-macros-off", name, &self.say("managed", "", "")),
+            NotRun::SnippetGone => self.say("start-snippet-gone", "", ""),
+            NotRun::MacroGone => self.say("start-macro-gone", "", ""),
+            NotRun::Asks { snippet, variables } => self.say("start-asks", snippet, &variables.join(", ")),
+            NotRun::Refused { name, why } => self.say("start-refused", name, why),
+        }
+    }
+
     pub fn event(self: &Rc<Self>, e: Event) {
         match e {
             Event::Session(id, n) => self.session_event(&id, n),
@@ -1940,6 +2045,11 @@ impl Ui {
                 let text = self.say(words, &said, "");
                 self.connection_log(&id, &text);
                 // The pane's note goes once the shell is there; this stays long enough to be read.
+                self.toast(&text, 1);
+            }),
+            Event::NotRun(id, why) => self.within(self.win_of(&id), || {
+                let text = self.not_run_words(&why);
+                self.connection_log(&id, &text);
                 self.toast(&text, 1);
             }),
             Event::Log(id, line) => self.connection_log(&id, &line),
@@ -1996,17 +2106,20 @@ impl Ui {
         } else {
             a.get_form() != self.state.borrow().original_host
         };
-        let close = move |ui: &Self| {
+        let turn = self.state.borrow().form_turn;
+        self.close_asking(dirty, move |ui| {
             if snippet {
                 ui.api().set_snippet_open(false);
-            } else {
+            } else if ui.state.borrow().form_turn == turn {
                 ui.close_sheet();
             }
-        };
+        });
+    }
+    /// Close an editor with `close`, asking first when it is `dirty`: something in it would be lost.
+    pub fn close_asking(&self, dirty: bool, close: impl FnOnce(&Self) + 'static) {
         if !dirty {
             return close(self);
         }
-        let turn = self.state.borrow().form_turn;
         self.prompt(
             &self.say("discard-title", "", ""),
             &self.say("discard-note", "", ""),
@@ -2014,7 +2127,7 @@ impl Ui {
             &self.say("discard", "", ""),
             true,
             Box::new(move |ui, yes, _| {
-                if yes && (snippet || ui.state.borrow().form_turn == turn) {
+                if yes {
                     close(ui);
                 }
             }),
@@ -2025,8 +2138,9 @@ impl Ui {
         // The sheet is only in the main window.
         let a = self.app.global::<Api>();
         let mut f = a.get_form();
-        if !f.password.is_empty() {
+        if !f.password.is_empty() || !f.proxy_password.is_empty() {
             f.password = "".into();
+            f.proxy_password = "".into();
             a.set_form(f);
         }
         a.set_sheet_open(false);
@@ -2324,7 +2438,11 @@ impl Ui {
         let list: Vec<Item<'_>> = items
             .iter()
             .map(|p| Item {
-                text: if p.detail.is_empty() || text.len() < 2 || p.low.contains(&low) {
+                text: if text.len() < 2 || p.low.contains(&low) {
+                    &p.title
+                } else if !p.also.is_empty() && p.also.contains(&low) {
+                    p.also
+                } else if p.detail.is_empty() {
                     &p.title
                 } else {
                     &p.detail
@@ -2334,7 +2452,10 @@ impl Ui {
             .collect();
         let mut rows = Vec::new();
         let mut ids = Vec::new();
-        for r in rank(text, &list, self.core.now(), 40) {
+        let mut found = rank(text, &list, self.core.now(), 40);
+        // A name typed in full comes before what only mentions it.
+        found.sort_by_key(|r| items.get(r.index).is_none_or(|p| p.low != low));
+        for r in found {
             let Some(p) = items.get(r.index) else { continue };
             rows.push(PaletteRow {
                 id: p.id.as_str().into(),
@@ -2403,9 +2524,43 @@ impl Ui {
             ("rename-tab", "edit", "tabs.rename"),
             ("tab-menu", "more", "tabs.menu"),
             ("settings", "settings", "app.settings"),
-            ("lock", "lock", "app.lock"),
         ] {
             items.push((format!("do:{id}"), word(id), self.keys_of(action), icon, None));
+        }
+        // What the organisation turned off says so, and says it again when it is chosen.
+        let held =
+            |feature: &str, off: bool| if off { self.say("turned-off", feature, "") } else { String::new() };
+        let front = self.active().and_then(|id| self.core.session(&id));
+        let recording = match &front {
+            _ if !self.core.may_record() => held("recording", true),
+            Some(s) if s.recording() => word("log-on"),
+            _ => String::new(),
+        };
+        let ai = if self.core.settings.bool("ai_access.enabled") { String::new() } else { word("ai-off") };
+        // By the name Settings gives them among the shortcuts.
+        let named = |id: &str| {
+            ACTIONS.iter().find(|a| a.id == id).map_or_else(String::new, |a| self.key_word(a.label))
+        };
+        for (id, title, detail, icon) in [
+            ("lock", named("app.lock"), self.keys_of("app.lock"), "lock"),
+            ("help", named("app.help"), self.keys_of("app.help"), "file"),
+            (
+                "export-hosts",
+                word("hosts-export-title"),
+                held("exports", self.core.may_export().is_err()),
+                "save",
+            ),
+            ("files-on-host", word("files-on-host"), held("sftp", self.sftp_off()), "files"),
+            ("record", word("record-output"), recording, "logs"),
+            ("broadcast", word("broadcast-input"), String::new(), "terminal"),
+            ("stop-ai", word("tray-stop-ai"), ai, "ai"),
+        ] {
+            items.push((format!("do:{id}"), title, detail, icon, None));
+        }
+        for t in self.app.global::<crate::Tools>().get_list().iter() {
+            let off = !self.tool_on(&t.id);
+            let detail = if off { held("tool", true) } else { word("page-tools") };
+            items.push((format!("tool:{}", t.id), t.name.into(), detail, "tools", None));
         }
         // The sizes of the panes in view, when there is more than one to share the room.
         if self.api().get_page() == "terminal" && self.active_panes() > 1 {
@@ -2453,10 +2608,14 @@ impl Ui {
                 items.push((format!("content:{}:{}", c.id(), a.id), a.title, c.title(self), a.icon, None));
             }
         }
-        for s in self.core.store.all::<shellglow_core::model::Snippet>().unwrap_or_default() {
+        // Nothing that would only be refused.
+        let on = |key: &str| self.core.settings.bool(key);
+        let snippets = self.core.store.all::<shellglow_core::model::Snippet>().unwrap_or_default();
+        for s in snippets.into_iter().filter(|_| on("snippets.enabled")) {
             items.push((format!("snippet:{}", s.id), s.label, s.package, "snippets", None));
         }
-        for m in self.core.store.all::<shellglow_core::model::Macro>().unwrap_or_default() {
+        let macros = self.core.store.all::<shellglow_core::model::Macro>().unwrap_or_default();
+        for m in macros.into_iter().filter(|_| on("macros.enabled")) {
             items.push((format!("macro:{}", m.id), m.label, String::new(), "macro", None));
         }
         for w in self.core.store.all::<shellglow_core::workspace::Workspace>().unwrap_or_default() {
@@ -2468,6 +2627,7 @@ impl Ui {
             .into_iter()
             .map(|(id, title, detail, icon, used)| PaletteItem {
                 low: title.to_lowercase(),
+                also: also(&id),
                 id,
                 title,
                 detail,
@@ -2506,6 +2666,7 @@ impl Ui {
             "macro" => self.macro_play(rest),
             "space" => self.workspace_open(rest),
             "do" => self.action(rest),
+            "tool" => self.open_tool(rest),
             "content" => {
                 if let Some((pane, what)) = rest.split_once(':')
                     && let Some(c) = self.content(pane)
@@ -2514,6 +2675,21 @@ impl Ui {
                 }
             }
             _ => {}
+        }
+    }
+    /// Whether a tool may be used: the organisation can turn some off.
+    fn tool_on(&self, id: &str) -> bool {
+        shellglow_core::tools::run::policy_key(id).is_none_or(|key| self.core.settings.bool(key))
+    }
+    /// The Tools page at one of its tools.
+    fn open_tool(self: &Rc<Self>, id: &str) {
+        if !self.tool_on(id) {
+            return self.say_off("tool");
+        }
+        let at = self.app.global::<crate::Tools>().get_list().iter().position(|t| t.id == id);
+        self.open_page("tools");
+        if let Some(at) = at {
+            self.api().set_tool_at(at as i32);
         }
     }
     /// A named action, from the palette or a menu.
@@ -2530,6 +2706,39 @@ impl Ui {
             "tab-menu" => self.front_tab_menu(),
             "settings" => self.go("settings"),
             "lock" => self.lock_app(),
+            "help" => self.help_open(),
+            "export-hosts" if self.core.may_export().is_err() => self.say_off("exports"),
+            "export-hosts" => self.export_file(),
+            "files-on-host" => {
+                // Of the terminal in front, when its host has files; otherwise the page, to choose one.
+                let front = self.active().and_then(|id| self.core.session(&id)).and_then(|s| s.host.clone());
+                match front.filter(|h| self.core.host(h).is_some_and(|h| Self::keeps_files(&h))) {
+                    Some(h) => self.open_files(&h),
+                    None if self.sftp_off() => self.say_off("sftp"),
+                    None => self.open_page("files"),
+                }
+            }
+            "record" | "broadcast" => {
+                if self.active().and_then(|id| self.core.session(&id)).is_none() {
+                    return self.toast(&self.say("no-terminal", "", ""), 1);
+                }
+                self.open_page("terminal");
+                if id == "record" {
+                    return self.toggle_record();
+                }
+                self.toggle_broadcast();
+                let on = self.api().get_broadcast();
+                self.toast(
+                    &self.say(if on { "broadcast-on" } else { "broadcast-off" }, "", ""),
+                    i32::from(on),
+                );
+            }
+            "stop-ai" => {
+                self.ai_kill();
+                if !self.core.settings.bool("ai_access.enabled") {
+                    self.toast(&self.say("ai-off", "", ""), 0);
+                }
+            }
             shortcut if shortcut.starts_with("panes.") => {
                 self.run_action(shortcut);
             }
@@ -2569,18 +2778,19 @@ impl Ui {
             let target = format!("visit:{v}");
             return self.menu(&target, &[("connect", "terminal", "", false), ("forget", "trash", "", false)]);
         }
-        self.menu(
-            &format!("host:{id}"),
-            &[
-                ("connect", "terminal", "", false),
-                ("files-here", "files", "", false),
-                ("edit", "edit", "", false),
-                ("duplicate", "copy", "", false),
-                ("favorite", "star", "", false),
-                ("copy-link", "link", "", false),
-                ("delete", "trash", "", true),
-            ],
-        );
+        let mut items = vec![
+            ("connect", "terminal", "", false),
+            ("files-here", "files", "", false),
+            ("edit", "edit", "", false),
+            ("duplicate", "copy", "", false),
+            ("favorite", "star", "", false),
+            ("copy-link", "link", "", false),
+            ("delete", "trash", "", true),
+        ];
+        if self.files_refused(id) {
+            items.retain(|i| i.0 != "files-here");
+        }
+        self.menu(&format!("host:{id}"), &items);
     }
     pub fn menu_pick(self: &Rc<Self>, id: &str) {
         match id {

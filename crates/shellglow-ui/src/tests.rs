@@ -14,9 +14,12 @@ use std::sync::Arc;
 
 mod desktops;
 mod dock;
+mod find;
 mod highlight;
+mod host_editor;
 mod job_rows;
 mod keyboard;
+mod macros;
 mod panes;
 mod quitting;
 mod runs;
@@ -81,6 +84,10 @@ fn world_full(
 }
 fn labelled(ui: &Ui, label: &str) -> Vec<ElementHandle> {
     ElementHandle::find_by_accessible_label(&ui.app, label).collect()
+}
+/// What is called `label` and can be used, or could be: not the words drawn on it.
+fn controls(ui: &Ui, label: &str) -> Vec<ElementHandle> {
+    labelled(ui, label).into_iter().filter(|e| e.accessible_enabled().is_some()).collect()
 }
 fn press(ui: &Ui, label: &str) {
     let found = labelled(ui, label);
@@ -319,6 +326,55 @@ fn stillness_removes_every_motion() {
 }
 
 #[test]
+fn the_system_s_wish_for_less_motion_is_followed_with_or_without_the_setting() {
+    use shellglow_osbind::SystemLooks;
+    let w = world();
+    let ui = &w.ui;
+    let look = || {
+        let t = ui.app.global::<Theme>();
+        (t.get_still(), t.get_solid())
+    };
+    let row = |key: &str| ui.api().get_settings().iter().find(|s| s.key == key).unwrap();
+    ui.open_settings("Interface");
+    assert_eq!(look(), (false, false));
+    assert!(row("ui.reduced_motion").advice.is_empty());
+    // Changed in the system while Shellglow runs: followed at once, and the setting says why; it stays off.
+    ui.system_looks_are(SystemLooks { less_motion: true, less_transparency: false });
+    assert_eq!(look(), (true, false));
+    assert_eq!(ui.app.global::<Theme>().get_m_sheet(), 0);
+    let motion = row("ui.reduced_motion");
+    assert_eq!((motion.on, motion.locked), (false, false));
+    assert_eq!(motion.advice, "On now: your system's settings ask for it.");
+    assert_eq!(ui.core.settings.own("ui.reduced_motion"), None);
+    ui.system_looks_are(SystemLooks { less_motion: false, less_transparency: true });
+    assert_eq!(look(), (false, true));
+    // The person's own choice holds when the system asks for nothing, or can't be read.
+    ui.set_setting("ui.reduced_motion", "true");
+    ui.set_setting("ui.reduced_transparency", "true");
+    ui.system_looks_are(SystemLooks::default());
+    assert_eq!(look(), (true, true));
+    assert!(row("ui.reduced_motion").advice.is_empty());
+    ui.set_setting("ui.reduced_motion", "false");
+    ui.set_setting("ui.reduced_transparency", "false");
+    assert_eq!(look(), (false, false));
+}
+
+#[test]
+fn the_system_is_asked_once_the_window_is_up_and_once_at_a_time() {
+    let w = world();
+    let ui = &w.ui;
+    // Before the first frame: not asked (on Linux, asking starts a program).
+    ui.ask_system_looks();
+    assert!(!ui.looks_asked.get());
+    ui.looks_ready.set(true);
+    ui.ask_system_looks();
+    assert!(ui.looks_asked.get());
+    // A window coming to the front meanwhile doesn't ask again; the answer lets the next one ask.
+    ui.ask_system_looks();
+    assert!(ui.looks_asked.get());
+}
+
+#[test]
 fn the_palette_finds_hosts_and_actions() {
     let w = world();
     let ui = &w.ui;
@@ -536,6 +592,78 @@ fn importing_asks_from_where_and_shows_what_it_found_first() {
     assert!(keys.iter().any(|k| k == "hosts:import") && keys.iter().any(|k| k == "hosts:export"), "{keys:?}");
     ui.setting_action("hosts:import");
     assert_eq!(ui.api().get_import_step(), 1);
+}
+
+#[test]
+fn a_sheet_nobody_recognises_is_imported_once_its_columns_are_chosen() {
+    let w = world();
+    let ui = &w.ui;
+    let a = ui.api();
+    let file = std::env::temp_dir().join(format!("{}.csv", shellglow_core::model::new_id()));
+    let rows = "Servidor;Utilizador;Senha;Porta\n10.0.0.1;ana;hunter2;2222\n10.0.0.2;root;;x\n";
+    std::fs::write(&file, rows).unwrap();
+    ui.app.window().set_size(slint::LogicalSize::new(1200.0, 1400.0));
+    ui.import_open();
+    ui.import_pick("csv");
+    ui.import_opened(ui.core.open_import(&file).unwrap());
+    assert_eq!((a.get_import_step(), a.get_import_heading()), (4, true));
+    let shown = || -> Vec<(String, String, i32)> {
+        let rows = a.get_import_columns();
+        rows.iter().map(|c| (c.title.into(), c.example.into(), c.meaning)).collect()
+    };
+    let at = |s: &str, e: &str, m| (s.to_string(), e.to_string(), m);
+    assert_eq!(
+        shown(),
+        [
+            at("Servidor", "10.0.0.1", 0),
+            at("Utilizador", "ana", 0),
+            at("Senha", "", 0),
+            at("Porta", "2222", 0),
+        ]
+    );
+    // Without the address it goes no further.
+    press(ui, "Continue");
+    assert_eq!(
+        (a.get_import_step(), a.get_import_problem().as_str()),
+        (4, "Choose the column that holds the address.")
+    );
+    let meaning = |w: &str| a.get_import_meanings().iter().position(|m| m == w).unwrap() as i32;
+    a.invoke_import_column(1, meaning("Address"));
+    assert_eq!(a.get_import_problem(), "");
+    a.invoke_import_column(0, meaning("Address"));
+    assert_eq!(shown()[1].2, 0, "a meaning belongs to one column");
+    a.invoke_import_column(1, meaning("Username"));
+    a.invoke_import_column(3, meaning("Port"));
+    // As a host like the others, the first row shows in the examples and the columns get numbers.
+    a.invoke_import_set_heading(false);
+    assert_eq!(shown()[0], at("Column 1", "Servidor", meaning("Address")));
+    a.invoke_import_set_heading(true);
+    press(ui, "Continue");
+    assert_eq!((a.get_import_step(), a.get_import_count()), (3, 1));
+    assert!(a.get_import_warnings().iter().any(|w| w.contains("Row 3 was left out")));
+    // They can be looked at again, as they were left.
+    press(ui, "Change columns");
+    assert_eq!((a.get_import_step(), shown()[3].2), (4, meaning("Port")));
+    press(ui, "Continue");
+    press(ui, "Import 1");
+    let hosts = ui.core.hosts();
+    assert_eq!((hosts.len(), hosts[0].address.as_str(), hosts[0].options.port), (1, "10.0.0.1", Some(2222)));
+    assert!(ui.state.borrow().import_sheet.is_none() && a.get_import_columns().row_count() == 0);
+    // Cancelled, nothing is added and nothing of the sheet stays.
+    ui.import_open();
+    ui.import_pick("csv");
+    ui.import_opened(ui.core.open_import(&file).unwrap());
+    press(ui, "Cancel");
+    assert!(ui.state.borrow().import_sheet.is_none() && a.get_import_step() == 0);
+    assert_eq!(ui.core.hosts().len(), 1);
+    // One that says what its columns are goes straight to what was found.
+    std::fs::write(&file, "name,host\nbox,10.0.0.9\n").unwrap();
+    ui.import_open();
+    ui.import_pick("csv");
+    ui.import_opened(ui.core.open_import(&file).unwrap());
+    assert_eq!(a.get_import_step(), 3);
+    assert!(a.get_import_has_columns());
+    std::fs::remove_file(&file).unwrap();
 }
 
 #[test]
@@ -2901,6 +3029,55 @@ fn about_lists_each_policy_with_its_source_and_status_and_others_leave_updates_b
 }
 
 #[test]
+fn a_recommended_setting_says_so_stays_free_and_can_be_gone_back_to() {
+    use shellglow_policy::{Layer, RawValue, Source};
+    use std::collections::BTreeMap;
+    struct Suggested;
+    impl Source for Suggested {
+        fn read(&self, layer: Layer) -> BTreeMap<String, RawValue> {
+            match layer {
+                Layer::MachineRecommended => [
+                    ("ui.theme".to_string(), RawValue::Str("dark".into())),
+                    ("updates.check".to_string(), RawValue::Dword(0)),
+                ]
+                .into(),
+                Layer::MachineManaged => [("ssh.keepalive_secs".to_string(), RawValue::Dword(30))].into(),
+                _ => BTreeMap::new(),
+            }
+        }
+    }
+    let w = world_with(shellglow_policy::Policy::load(&Suggested));
+    let ui = &w.ui;
+    let row = |page: &str, key: &str| {
+        ui.open_settings(page);
+        ui.api().get_settings().iter().find(|s| s.key == key).unwrap()
+    };
+    let theme = row("Interface", "ui.theme");
+    assert_eq!((theme.locked, theme.index, theme.advised), (false, 1, false));
+    assert_eq!(theme.advice, "Recommended by your organisation");
+    ui.pick_setting("ui.theme", 2);
+    let theme = row("Interface", "ui.theme");
+    assert_eq!((theme.locked, theme.index, theme.advised), (false, 2, true));
+    assert_eq!(theme.advice, "Your organisation recommends: Dark");
+    // About says the same.
+    let said = ui.policy_rows().into_iter().find(|r| r.key == "ui.theme").unwrap();
+    assert_eq!((said.status.as_str(), said.ok), ("Not in effect: you chose another value", false));
+    press(ui, "Colour theme: Use recommended");
+    assert_eq!(ui.core.settings.own("ui.theme"), None);
+    assert_eq!(ui.core.settings.text("ui.theme"), "dark");
+    assert!(!row("Interface", "ui.theme").advised);
+    // What the installer writes starts updates off; the person may turn them on.
+    let check = row("Updates", "updates.check");
+    assert_eq!((check.locked, check.on), (false, false));
+    ui.set_setting("updates.check", "true");
+    let check = row("Updates", "updates.check");
+    assert_eq!((check.on, check.advice.as_str()), (true, "Your organisation recommends: Off"));
+    // What is managed is still locked, and nothing is recommended for it.
+    let fixed = row("SSH", "ssh.keepalive_secs");
+    assert!(fixed.locked && fixed.advice.is_empty() && !fixed.advised);
+}
+
+#[test]
 fn a_policy_that_turns_updates_off_makes_them_the_organisation_s() {
     use shellglow_policy::{Layer, RawValue, Source};
     use std::collections::BTreeMap;
@@ -3722,6 +3899,129 @@ fn the_first_run_offers_a_pin_of_at_least_4_and_settings_change_or_turn_it_off()
     assert!(vault_rows(ui).iter().any(|r| r.key == "vault:pin-on"));
     ui.action("lock");
     assert_eq!(a.get_lock_mode(), 1, "only the master password now");
+}
+
+/// A made-up account on a made-up computer, and the folder of its vault, through several runs of Shellglow.
+struct Account(std::path::PathBuf, Arc<shellglow_osbind::MemoryBinding>);
+impl Account {
+    fn new() -> Self {
+        Self(
+            std::env::temp_dir().join("shellglow-ui-vault").join(shellglow_core::model::new_id()),
+            Arc::new(shellglow_osbind::MemoryBinding::new("pretend-account", "pretend-computer")),
+        )
+    }
+    fn place(&self) -> shellglow_core::secrets::VaultPlace {
+        let binding = Arc::new(shellglow_osbind::OneBinding(self.1.clone()));
+        shellglow_core::secrets::VaultPlace::testing(&self.0, binding)
+    }
+}
+impl Drop for Account {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+/// Another run of Shellglow for this account, as it starts. A thread holds one window.
+fn next_run(account: &Account, policy: shellglow_policy::Policy, f: fn(&Rc<Ui>)) {
+    let place = account.place();
+    let run = std::thread::spawn(move || {
+        let w = world_at(policy, place);
+        w.ui.pin_offered.set(true);
+        w.ui.start_vault(shellglow_core::cli::Action::Open);
+        f(&w.ui);
+    });
+    assert!(run.join().is_ok());
+}
+
+#[test]
+fn the_account_opens_the_vault_at_the_start_once_it_is_turned_on_and_not_after_a_lock() {
+    let account = Account::new();
+    let w = world_at(Default::default(), account.place());
+    let ui = &w.ui;
+    let a = ui.app.global::<Api>();
+    ui.core.create_vault(&shellglow_core::secret::Secret::new(MASTER)).unwrap();
+    ui.pin_offered.set(true);
+    // Off until the person turns it on, which says what it means and takes the master password.
+    assert_eq!(vault_row(ui, "vault:account-on").action, "Turn on");
+    a.invoke_setting_action("vault:account-on".into());
+    assert!(a.get_prompt_secret() && a.get_prompt_note().contains("Whoever uses your account"));
+    answer(ui, "not the one", true);
+    assert!(a.get_prompt_open(), "asked again");
+    assert!(!ui.core.account_unlock_on());
+    answer(ui, MASTER, false);
+    assert!(!ui.core.account_unlock_on(), "cancelled: nothing changes");
+    a.invoke_setting_action("vault:account-on".into());
+    answer(ui, MASTER, true);
+    assert!(ui.core.account_unlock_on());
+    let first = vault_row(ui, "vault.pin_first_open");
+    assert!(first.advice.contains("Your account can open the vault instead"), "{}", first.advice);
+    // After a lock it isn't offered.
+    ui.action("lock");
+    assert!(a.get_locked() && !a.get_lock_account());
+    a.invoke_lock_account_clicked();
+    assert!(a.get_locked(), "nor does it work");
+    // The next run: offered, reached with Tab, and it opens.
+    next_run(&account, Default::default(), |ui| {
+        let a = ui.app.global::<Api>();
+        assert!(a.get_locked() && a.get_lock_account());
+        press(ui, "Unlock with your account");
+        assert!(!a.get_locked());
+        // A PIN chosen now waits for the master password, and the line says so.
+        ui.core.set_pin(&shellglow_core::secret::Secret::new("246810")).unwrap();
+        ui.refresh_settings();
+        let pin = vault_row(ui, "vault:pin-change");
+        assert!(pin.note.contains("works once you have typed the master password"), "{}", pin.note);
+        ui.action("lock");
+        assert!(a.get_locked() && !a.get_lock_account());
+        a.invoke_unlock(MASTER.into());
+        assert!(!a.get_locked());
+        ui.refresh_settings();
+        assert!(!vault_row(ui, "vault:pin-change").note.contains("works once"));
+        a.invoke_setting_action("vault:account-off".into());
+        assert!(!ui.core.account_unlock_on());
+    });
+    // Turned off, the run after asks for the master password.
+    next_run(&account, Default::default(), |ui| {
+        assert!(ui.api().get_locked() && !ui.api().get_lock_account());
+    });
+}
+
+#[test]
+fn an_organisation_that_forbids_account_unlock_has_it_locked_and_never_offered() {
+    struct Forbids;
+    impl shellglow_policy::Source for Forbids {
+        fn read(
+            &self,
+            layer: shellglow_policy::Layer,
+        ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+            if layer != shellglow_policy::Layer::MachineManaged {
+                return Default::default();
+            }
+            [("vault.allow_os_unlock".to_string(), shellglow_policy::RawValue::Dword(0))].into()
+        }
+    }
+    let account = Account::new();
+    let vault = shellglow_core::secrets::VaultFile::new(
+        account.place(),
+        Arc::new(SystemClock::new()),
+        Default::default(),
+    );
+    let master = shellglow_core::secret::Secret::new(MASTER);
+    vault.create(&master, false).unwrap();
+    vault.enable_os_unlock(&master).unwrap();
+    // Turned on before the policy came: it opens nothing any more, and goes once the vault is open.
+    next_run(&account, shellglow_policy::Policy::load(&Forbids), |ui| {
+        let a = ui.app.global::<Api>();
+        assert!(a.get_locked() && !a.get_lock_account());
+        assert!(ui.core.unlock_with_account().is_err());
+        a.invoke_unlock(MASTER.into());
+        assert!(!ui.core.account_unlock_on());
+        let row = vault_row(ui, "vault:account-managed");
+        assert!(row.locked);
+        assert_eq!(row.from, "Managed by your organisation");
+        a.invoke_setting_action("vault:account-managed".into());
+        assert!(!a.get_prompt_open());
+    });
 }
 
 /// A binding that is there but doesn't answer (a login keyring still locked).
@@ -4730,6 +5030,151 @@ fn a_snippet_asks_only_for_its_own_variables_never_the_built_in_ones() {
     assert_eq!(a.get_prompt_title(), "service", "the first one asked is the person's own");
     ui.prompt_done(true);
     assert!(!a.get_prompt_open(), "nothing else is asked");
+}
+
+/// Forwarding, snippets, macros and SFTP turned off by the organisation.
+struct FeaturesOff;
+impl shellglow_policy::Source for FeaturesOff {
+    fn read(
+        &self,
+        layer: shellglow_policy::Layer,
+    ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+        if layer != shellglow_policy::Layer::MachineManaged {
+            return Default::default();
+        }
+        ["forwarding.enabled", "snippets.enabled", "macros.enabled", "sftp.enabled"]
+            .into_iter()
+            .map(|k| (k.to_string(), shellglow_policy::RawValue::Dword(0)))
+            .collect()
+    }
+}
+
+/// A rule, a snippet, a macro and an SSH host to try them on.
+fn with_one_of_each(ui: &Ui) {
+    use shellglow_core::model::{Forward, Host, Macro, Snippet};
+    let host =
+        Host { id: "h1".into(), label: "box".into(), address: "box.example".into(), ..Host::default() };
+    let rule = Forward { id: "f1".into(), label: "db".into(), host: "h1".into(), ..Forward::default() };
+    let snippet =
+        Snippet { id: "s1".into(), label: "uptime".into(), script: "uptime".into(), ..Default::default() };
+    let recorded = Macro { id: "m1".into(), label: "greet".into(), ..Macro::default() };
+    ui.core.store.put_all(&[host], "test").unwrap();
+    ui.core.store.put_all(&[rule], "test").unwrap();
+    ui.core.store.put_all(&[snippet], "test").unwrap();
+    ui.core.store.put_all(&[recorded], "test").unwrap();
+}
+
+#[test]
+fn what_the_organisation_turned_off_is_disabled_and_says_who_decided() {
+    let w = world_with(shellglow_policy::Policy::load(&FeaturesOff));
+    let ui = &w.ui;
+    with_one_of_each(ui);
+    let off = |feature: &str| ui.say("turned-off", feature, "");
+    for feature in ["forwards", "snippets", "macros", "sftp"] {
+        assert!(off(feature).contains("Managed by your organisation"), "{}", off(feature));
+    }
+    let held = |label: &str, feature: &str| {
+        let found = controls(ui, label);
+        assert!(!found.is_empty(), "nothing is called {label}");
+        for e in found {
+            assert_eq!(e.accessible_enabled(), Some(false), "{label} can be used");
+            assert_eq!(e.accessible_description().unwrap_or_default(), off(feature).as_str(), "{label}");
+        }
+    };
+
+    ui.go("forwards");
+    let rule = crate::ForwardRow { id: "f1".into(), title: "db".into(), ..Default::default() };
+    ui.api().set_forwards(crate::ui::model(vec![rule]));
+    assert!(!labelled(ui, &off("forwards")).is_empty(), "the page says why");
+    held("New rule", "forwards");
+    held("Duplicate", "forwards");
+    held("Start", "forwards");
+
+    ui.go("snippets");
+    assert!(!labelled(ui, &off("snippets")).is_empty());
+    assert!(!labelled(ui, &off("macros")).is_empty());
+    held("New snippet", "snippets");
+    held("Run in this terminal", "snippets");
+    held("Run on chosen hosts", "snippets");
+    held("Play", "macros");
+
+    ui.go("files");
+    assert!(!labelled(ui, &off("sftp")).is_empty());
+    assert_eq!(ui.api().get_places().iter().collect::<Vec<_>>(), ["This computer"]);
+    let last = || ui.api().get_toasts().iter().last().map(|t| t.text.to_string()).unwrap_or_default();
+    ui.go("hosts");
+    ui.open_files("h1");
+    assert_eq!(ui.api().get_page(), "hosts", "nothing opens only to fail");
+    assert_eq!(last(), off("sftp"));
+    ui.host_menu("h1");
+    assert!(ui.api().get_menu().iter().all(|r| r.id != "files-here"));
+    ui.toggle_dock();
+    assert!(!ui.api().get_dock_open());
+    // A dock still open from before offers no host to choose: it says who decided.
+    ui.api().set_dock_open(true);
+    ui.refresh_dock();
+    assert!(ui.api().get_dock_empty() == "off" && !ui.api().get_dock_ready());
+    ui.api().set_dock_open(false);
+    ui.toggle_macro();
+    assert_eq!(last(), off("macros"));
+    assert!(!ui.api().get_macro_on());
+
+    ui.palette_search("");
+    for (name, id) in [("uptime", "snippet:s1"), ("greet", "macro:m1")] {
+        ui.palette_search(name);
+        assert!(ui.api().get_palette().iter().all(|r| r.id != id), "{name} is offered");
+    }
+}
+
+#[test]
+fn features_nobody_turned_off_stay_usable_and_say_nothing() {
+    let w = world();
+    let ui = &w.ui;
+    with_one_of_each(ui);
+    ui.go("snippets");
+    for feature in ["forwards", "snippets", "macros", "sftp"] {
+        assert!(labelled(ui, &ui.say("turned-off", feature, "")).is_empty());
+    }
+    for label in ["New snippet", "Run in this terminal", "Run on chosen hosts", "Play"] {
+        for e in controls(ui, label) {
+            assert_eq!(e.accessible_enabled(), Some(true), "{label}");
+            assert_eq!(e.accessible_description().unwrap_or_default(), "");
+        }
+    }
+    ui.go("files");
+    assert!(ui.api().get_places().iter().any(|p| p == "box"));
+    ui.host_menu("h1");
+    assert!(ui.api().get_menu().iter().any(|r| r.id == "files-here"));
+}
+
+#[test]
+fn a_host_says_when_the_snippet_it_runs_would_ask_and_why_it_didn_t_run() {
+    use shellglow_core::engine::{Event, NotRun};
+    use shellglow_core::model::{Host, Snippet};
+    let w = world();
+    let ui = &w.ui;
+    let snippet = |id: &str, label: &str, script: &str| Snippet {
+        id: id.into(),
+        label: label.into(),
+        script: script.into(),
+        ..Default::default()
+    };
+    let all = [snippet("s1", "fine", "cd {{folder:/tmp}}"), snippet("s2", "asks", "restart {{service}}")];
+    ui.core.store.put_all(&all, "test").unwrap();
+    let host =
+        Host { id: "h1".into(), label: "box".into(), address: "box.example".into(), ..Host::default() };
+    ui.core.store.put_all(&[host], "test").unwrap();
+    ui.edit_host("h1");
+    let a = ui.api();
+    let at = |name: &str| a.get_snippet_names().iter().position(|n| n == name).unwrap();
+    assert_eq!(a.get_snippet_asks().row_data(at("fine")).unwrap(), "");
+    assert_eq!(a.get_snippet_asks().row_data(at("asks")).unwrap(), "service");
+    let last = || a.get_toasts().iter().last().unwrap().text.to_string();
+    let why = NotRun::Asks { snippet: "asks".into(), variables: vec!["service".into()] };
+    ui.event(Event::NotRun("gone".into(), why));
+    assert!(last().starts_with("asks didn't run when connected: it asks for service."), "{}", last());
+    ui.event(Event::NotRun("gone".into(), NotRun::SnippetsOff("fine".into())));
+    assert!(last().contains("Managed by your organisation"), "{}", last());
 }
 
 #[test]

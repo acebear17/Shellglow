@@ -21,7 +21,7 @@ pub(crate) fn vault_rules(settings: &Settings) -> VaultRules {
         |key: &str, least: u32, most: u32| usize::try_from(int(key, least, most)).unwrap_or(usize::MAX);
     VaultRules {
         require_binding: settings.bool("vault.require_user_binding"),
-        allow_os_unlock: settings.bool("vault.allow_os_unlock"),
+        allow_os_unlock: settings.bool("vault.allow_os_unlock") && !master_first_fixed(settings),
         allow_recovery: settings.bool("vault.allow_recovery_code"),
         second_profile: settings.text("vault.kdf_profile") == "rfc9106-second",
         min_password: size("vault.min_password_length", PASSWORD_LEAST as u32, 128),
@@ -31,6 +31,13 @@ pub(crate) fn vault_rules(settings: &Settings) -> VaultRules {
         pin_max_hours: pin_hours(settings),
         pin_first_open: settings.bool("vault.pin_first_open"),
     }
+}
+
+/// Whether the organisation wants the master password at the start of every run. The account alone must not open
+/// the vault there either, whatever `vault.allow_os_unlock` says (ADR 0064).
+fn master_first_fixed(settings: &Settings) -> bool {
+    let first = settings.get("vault.pin_first_open");
+    first.locked && settings.bool("vault.pin_first_open")
 }
 
 /// The range an organisation may set the shortest PIN in (ADR 0027).
@@ -52,13 +59,13 @@ pub(crate) fn pin_hours(settings: &Settings) -> Option<u32> {
     }
 }
 
-/// A timer whose 0 means Never (ADR 0020 D12). Never is the person's choice only: an enforced policy value of 0
-/// counts as the default, and so does anything that isn't a number from 0 to `most` (a damaged settings file
+/// A timer whose 0 means Never (ADR 0020 D12). Never is the person's choice only: a policy value of 0, managed or
+/// recommended, counts as the default, and so does anything that isn't a number from 0 to `most` (a damaged settings file
 /// must not turn the lock off).
 pub(crate) fn never_or(settings: &Settings, key: &str, default: u32, most: u32) -> Option<u32> {
     let r = settings.get(key);
     match r.value.as_int().map(u32::try_from) {
-        Some(Ok(0)) if !r.locked => None,
+        Some(Ok(0)) if !r.origin.is_policy() => None,
         Some(Ok(n)) if (1..=most).contains(&n) => Some(n),
         _ => Some(default),
     }
@@ -160,6 +167,38 @@ impl Core {
         self.secrets.unlock_pin(pin)?;
         self.locked_now();
         self.forget_left_over();
+        Ok(())
+    }
+
+    /// Whether the lock screen can offer the signed-in account instead of the master password.
+    pub fn account_unlock_ready(&self) -> bool {
+        self.secrets.vault().account_ready()
+    }
+
+    /// Whether the open vault also opens with the signed-in account.
+    pub fn account_unlock_on(&self) -> bool {
+        self.secrets.vault().has_os_unlock()
+    }
+
+    /// Opens the vault with the signed-in account, the first time in a run. It can take seconds.
+    pub fn unlock_with_account(&self) -> Result<()> {
+        self.secrets.unlock_with_account()?;
+        self.locked_now();
+        self.forget_left_over();
+        Ok(())
+    }
+
+    /// Lets the signed-in account open the vault at the start; the master password is asked for it. Slow.
+    pub fn turn_on_account_unlock(&self, password: &Secret) -> Result<()> {
+        self.secrets.vault().enable_os_unlock(password)?;
+        self.secrets.touch();
+        Ok(())
+    }
+
+    /// Only the master password and the PIN open the vault again. It writes the vault.
+    pub fn turn_off_account_unlock(&self) -> Result<()> {
+        self.secrets.vault().disable_os_unlock()?;
+        self.secrets.touch();
         Ok(())
     }
 
@@ -320,6 +359,29 @@ mod tests {
     }
 
     #[test]
+    fn a_recommended_0_never_turns_the_lock_off() {
+        struct Suggested;
+        impl shellglow_policy::Source for Suggested {
+            fn read(
+                &self,
+                layer: shellglow_policy::Layer,
+            ) -> std::collections::BTreeMap<String, shellglow_policy::RawValue> {
+                match layer {
+                    shellglow_policy::Layer::MachineRecommended => {
+                        [("vault.auto_lock_minutes".to_string(), shellglow_policy::RawValue::Int(0))].into()
+                    }
+                    _ => std::collections::BTreeMap::new(),
+                }
+            }
+        }
+        let s = Settings::load(&Store::memory().unwrap(), Policy::load(&Suggested)).unwrap();
+        assert_eq!(s.policy().problems(), []);
+        assert_eq!(never_or(&s, "vault.auto_lock_minutes", 15, 1440), Some(15));
+        s.set("vault.auto_lock_minutes", Value::Int(0)).unwrap();
+        assert_eq!(never_or(&s, "vault.auto_lock_minutes", 15, 1440), None, "the person's own Never");
+    }
+
+    #[test]
     fn the_pin_defaults_to_4_characters_12_hours_and_the_master_password_first() {
         let r = rules_with(vec![], &[]);
         assert_eq!((r.pin_min, r.pin_max_hours, r.pin_first_open), (4, Some(12), true));
@@ -365,6 +427,16 @@ mod tests {
         );
         let fixed_never = vec![("vault.pin_max_hours", Int(6)), ("vault.pin_never_expires", Bool(true))];
         assert_eq!(rules_with(fixed_never, &[]).pin_max_hours, None);
+    }
+
+    #[test]
+    fn an_organisation_that_fixes_the_master_password_first_rules_the_account_alone_out() {
+        use shellglow_policy::RawValue::Dword;
+        assert!(rules_with(vec![], &[]).allow_os_unlock, "the person's own choice doesn't");
+        assert!(rules_with(vec![], &[("vault.pin_first_open", Value::Bool(true))]).allow_os_unlock);
+        assert!(!rules_with(vec![("vault.pin_first_open", Dword(1))], &[]).allow_os_unlock);
+        assert!(rules_with(vec![("vault.pin_first_open", Dword(0))], &[]).allow_os_unlock);
+        assert!(!rules_with(vec![("vault.allow_os_unlock", Dword(0))], &[]).allow_os_unlock);
     }
 
     #[test]

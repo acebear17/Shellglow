@@ -846,12 +846,16 @@ export component App inherits Window {
 
     // What Tab goes through on the lock screen: the field, the way to another step, leaving it for later.
     property <bool> lock-link: Api.lock-mode == 2 || (Api.lock-mode == 1 && Api.lock-recovery) || Api.lock-mode >= 3;
-    property <int> skip-stop: 1 + (self.lock-link ? 1 : 0);
+    property <int> account-stop: 1 + (self.lock-link ? 1 : 0);
+    property <int> skip-stop: self.account-stop + (Api.lock-account ? 1 : 0);
     property <int> quit-stop: self.skip-stop + (Api.lock-skip ? 1 : 0);
     property <int> lock-stops: self.quit-stop + (Api.lock-quit ? 1 : 0);
     // What the lock screen explains under the field, also read out with it.
     property <string> lock-said: Api.lock-note != "" ? Api.lock-note : Api.lock-mode == 0 ? @tr("Checking the vault…") : Api.lock-mode == 3 ? @tr("The recovery code you were shown when the vault was made opens it here, with a new master password.") : "";
     forward-focus: keys;
+    // What had the keyboard goes away (the palette, the lock): it comes here first, so the window's keys go on working, and
+    // what was chosen may take it from there.
+    public function take-keyboard() { keys.focus(); }
     keys := FocusScope {
         // Hidden under the lock: out of the accessibility tree, and nothing in it takes the keyboard.
         visible: !Api.locked;
@@ -1020,7 +1024,7 @@ export component App inherits Window {
     if Api.palette-open : Rectangle {
         visible: !Api.locked;
         background: Theme.veil;
-        TouchArea { clicked => { Api.palette-open = false; } }
+        TouchArea { clicked => { root.take-keyboard(); Api.palette-open = false; } }
         Rectangle {
             y: 76px;
             width: min(620px * Theme.scale, parent.width - 60px);
@@ -1041,9 +1045,13 @@ export component App inherits Window {
                     placeholder: @tr("A host, a page, a snippet, or ssh user@host");
                     init => { self.grab(); }
                     edited(t) => { Api.palette-search(t); }
-                    accepted(t) => { Api.palette-run(Api.palette-index); }
+                    accepted(t) => { root.take-keyboard(); Api.palette-run(Api.palette-index); }
                     key(e) => {
-                        if (e.text == Key.Escape) { Api.palette-open = false; return true; }
+                        if (e.text == Key.Escape) { root.take-keyboard(); Api.palette-open = false; return true; }
+                        if (Api.shortcut(e.text, e.modifiers.control, e.modifiers.alt, e.modifiers.shift, e.modifiers.meta)) {
+                            if (!Api.palette-open) { root.take-keyboard(); }
+                            return true;
+                        }
                         if (e.text == Key.DownArrow) { Api.palette-index = min(Api.palette.length - 1, Api.palette-index + 1); list.show(); return true; }
                         if (e.text == Key.UpArrow) { Api.palette-index = max(0, Api.palette-index - 1); list.show(); return true; }
                         false
@@ -1075,8 +1083,8 @@ export component App inherits Window {
                         accessible-item-index: i;
                         accessible-item-selected: i == Api.palette-index;
                         accessible-item-selectable: true;
-                        accessible-action-default => { Api.palette-run(i); }
-                        pa := TouchArea { clicked => { Api.palette-run(i); } }
+                        accessible-action-default => { root.take-keyboard(); Api.palette-run(i); }
+                        pa := TouchArea { clicked => { root.take-keyboard(); Api.palette-run(i); } }
                         Icon { x: Theme.s3; source: Icons.named(p.icon); tone: i == Api.palette-index ? Theme.accent : Theme.soft; }
                         Label { x: 22px + 20px * Theme.scale; width: max(0px, parent.width * 0.55 - self.x - 8px * Theme.scale); text: p.title; font-weight: 500; }
                         Label { x: parent.width * 0.55; width: parent.width * 0.45 - 14px; text: p.detail; color: Theme.soft; font-size: Theme.t-small; horizontal-alignment: right; }
@@ -1090,7 +1098,7 @@ export component App inherits Window {
         visible: !Api.locked;
         hold: true;
         card-width: 560px * Theme.scale;
-        title: Api.import-step == 1 ? @tr("Where are your hosts now?") : Api.import-step == 2 ? Api.import-title : @tr("This is what was found");
+        title: Api.import-step == 1 ? @tr("Where are your hosts now?") : Api.import-step == 2 ? Api.import-title : Api.import-step == 4 ? @tr("What is in each column?") : @tr("This is what was found");
         under: Api.asking || Api.prompt-open || Api.paste-open || Api.update-open;
         property <int> step: Api.import-step;
         changed step => { if (!self.under) { self.take-keyboard(); } }
@@ -1137,16 +1145,38 @@ export component App inherits Window {
                 for w in Api.import-warnings : Label { text: w; wrap: word-wrap; font-size: Theme.t-small; color: Theme.warn; }
             }
         }
-        if Api.import-step < 3 : Label { text: @tr("Passwords are never imported."); font-size: Theme.t-small; color: Theme.soft; }
+        if Api.import-step == 4 : VerticalLayout {
+            spacing: Theme.s3;
+            Label { text: @tr("Only the address is needed. Leave out what you don't want to bring in."); wrap: word-wrap; color: Theme.text; }
+            Toggle { text: @tr("The first row names the columns"); value: Api.import-heading; changed(v) => { Api.import-set-heading(v); } }
+            for c[i] in Api.import-columns : HorizontalLayout {
+                spacing: Theme.s3;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: Theme.s-hair;
+                    Label { text: c.title; font-weight: 500; overflow: elide; }
+                    if c.example != "" : Label { text: c.example; font-size: Theme.t-small; color: Theme.soft; overflow: elide; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    width: 220px * Theme.scale;
+                    Choice { hint: c.title; options: Api.import-meanings; index: c.meaning; picked(n) => { Api.import-column(i, n); } }
+                }
+            }
+        }
+        if Api.import-step != 3 : Label { text: @tr("Passwords are never imported."); font-size: Theme.t-small; color: Theme.soft; }
         if Api.import-problem != "" : Label { text: Api.import-problem; wrap: word-wrap; color: Theme.bad; }
         HorizontalLayout {
             spacing: Theme.s2;
-            if Api.import-step > 1 : Button { quiet: true; icon: Icons.left; text: @tr("Back"); clicked => { if (Api.import-step == 3) { Api.import-close(); Api.import-step = 2; } else { Api.import-open(); } } }
+            if Api.import-step > 1 : Button { quiet: true; icon: Icons.left; text: @tr("Back"); clicked => { if (Api.import-step >= 3) { Api.import-close(); Api.import-step = 2; } else { Api.import-open(); } } }
             Rectangle { horizontal-stretch: 1; }
             Button { text: @tr("Cancel"); clicked => { Api.import-close(); } }
             if Api.import-step == 2 && Api.import-sheet : Button { text: @tr("Save an empty sheet"); clicked => { Api.import-template(); } }
             if Api.import-step == 2 : Button { text: @tr("Choose file"); primary: !Api.import-here; clicked => { Api.import-read(false); } }
             if Api.import-step == 2 && Api.import-here : Button { text: @tr("Read from this computer"); primary: true; clicked => { Api.import-read(true); } }
+            if Api.import-step == 3 && !Api.inspecting && Api.import-has-columns : Button { text: @tr("Change columns"); clicked => { Api.import-choose-columns(); } }
+            if Api.import-step == 4 : Button { text: @tr("Continue"); primary: true; clicked => { Api.import-columns-done(); } }
             if Api.import-step == 3 && !Api.inspecting : Button { text: Api.import-yes; primary: true; clicked => { Api.import-apply(); } }
         }
     }
@@ -1621,7 +1651,8 @@ export component App inherits Window {
                         placeholder: Api.lock-mode == 2 ? @tr("PIN") : Api.lock-mode == 3 ? @tr("Recovery code") : Api.lock-mode == 4 ? @tr("New master password") : Api.lock-mode == 5 ? @tr("New master password again") : @tr("Master password");
                         accepted(t) => { Api.unlock(t); self.text = ""; }
                         init => { self.grab(); }
-                        changed enabled => { if (self.enabled) { self.grab(); } }
+                        // Not as it goes: the window has the keyboard again by then.
+                        changed enabled => { if (self.enabled && Api.locked) { self.grab(); } }
                         // Each step starts empty.
                         property <int> step: Api.lock-mode;
                         changed step => { self.text = ""; }
@@ -1662,6 +1693,10 @@ export component App inherits Window {
                 if Api.lock-mode >= 3 : HorizontalLayout {
                     alignment: center;
                     Button { quiet: true; icon: Icons.left; enabled: !Api.lock-busy; text: @tr("Back"); clicked => { Api.lock-use-password(); pin.text = ""; } property <bool> wanted: Api.lock-focus == 1; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = 1; } } }
+                }
+                if Api.lock-account : HorizontalLayout {
+                    alignment: center;
+                    Button { enabled: !Api.lock-busy; text: @tr("Unlock with your account"); clicked => { Api.lock-account-clicked(); pin.text = ""; } property <bool> wanted: Api.lock-focus == root.account-stop; changed wanted => { if (self.wanted) { self.take-focus(); } } changed focused => { if (self.focused) { Api.lock-focus = root.account-stop; } } }
                 }
                 if Api.lock-skip : HorizontalLayout {
                     alignment: center;

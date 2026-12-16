@@ -38,10 +38,20 @@ Plus bas se trouvent des sections que vous ouvrez en cliquant sur leur nom :
 
 - **Accès** : hôtes de rebond, proxys, **Maintenir la connexion toutes les (secondes)** et une **Référence du gestionnaire de mots de passe** (voir [Hôtes de rebond et proxys](#hosts-jump)).
 - **SSH** : **Utiliser l'agent SSH**, **Transférer l'agent**, **Transférer X11**, **Transfert X11 non fiable** (affiché quand X11 est transféré), **Compression**, **Autoriser les anciens algorithmes** (seulement pour les vieux équipements ; ces algorithmes sont faibles), **Afficher la charge du serveur**, **Exécuter à la place du shell** et **Environnement (NOM=valeur)**.
-- **Terminal** : **Couleurs**, **Surlignage**, **Exécuter à la connexion** (un extrait), **Type de terminal**, **Se reconnecter quand la liaison est coupée**, **Enregistrer la sortie** et **Lecture seule**.
+- **Terminal** : **Couleurs**, **Surlignage**, **Exécuter à la connexion** (un extrait, voir [Exécuter un extrait à la connexion d'un hôte](#snippets-start)), **Macro à la connexion**, **Type de terminal**, **Se reconnecter quand la liaison est coupée**, **Enregistrer la sortie** et **Lecture seule**.
+- **Texte, touches et collage** : **Taille du texte**, **Retour arrière envoie** (Ctrl+H pour un équipement où cette touche affiche ^?), **Attente après chaque ligne collée (millisecondes)** pour un équipement lent, et **Titre de l'onglet** : si le serveur peut le changer.
+- **Fichiers** : **Ouvrir dans ce dossier du serveur** et **Suivre le dossier du terminal** : si l'explorateur de fichiers va là où va le terminal.
 - **Notes et couleur** : une **Couleur de l'onglet** et vos propres **Notes**.
 
+Si vous laissez un de ces réglages ouvert, le champ dit ce qui s'applique et d'où cela vient, comme **Production : 14** pour un groupe ou **Paramètres : 13**. Un champ décidé par votre organisation est grisé.
+
+**Échange de clés post-quantique**, sous **SSH**, empêche qu'un futur ordinateur quantique lise ce qui est envoyé aujourd'hui. Désactivez-le seulement pour un serveur qui ne peut pas se connecter avec.
+
+Shellglow affiche chaque terminal en UTF-8. Un hôte importé avec un autre jeu de caractères l'indique sous **Texte, touches et collage**.
+
 Choisissez **Enregistrer**, ou appuyez sur **Entrée** dans un champ. **Annuler** ou **Échap** ferme l'éditeur sans enregistrer, et **Supprimer** supprime l'hôte.
+
+Les terminaux ouverts de l'hôte suivent aussitôt un changement de couleurs, de taille du texte ou de surlignage, sauf si vous avez choisi un profil de surlignage pour la session. Un groupe fait de même pour les hôtes qui les reprennent de lui. Ce qui touche à la connexion et à l'identification sert à partir de la prochaine connexion.
 
 **Afficher la charge du serveur** place sous le terminal une barre indiquant l'utilisation du processeur, de la mémoire, du disque et du réseau du serveur.
 
@@ -205,7 +215,7 @@ Pour passer par plusieurs hôtes à la suite, tapez-les dans la connexion rapide
 
 Sous **Proxy**, choisissez **SOCKS5**, **HTTP** ou **Commande** :
 
-- pour SOCKS5 et HTTP, indiquez l'**Adresse du proxy** et son **Port** ;
+- pour SOCKS5 et HTTP, indiquez l'**Adresse du proxy** et son **Port**, ainsi que le **Nom d'utilisateur du proxy** et le **Mot de passe du proxy** s'il les demande. Le mot de passe est conservé dans le coffre, pour cette adresse seulement : changez l'adresse ou le port et Shellglow l'oublie ;
 - pour **Commande**, tapez le programme à lancer, en utilisant **%host**, **%port** et **%user** là où vont les informations de l'hôte.
 
 #### Garder la liaison ouverte
@@ -284,6 +294,8 @@ Choisissez **Importer des hôtes** › **Importer** dans **Paramètres** › **H
 
 Shellglow lit le fichier et affiche **Voici ce qui a été trouvé** avant d'ajouter quoi que ce soit. Les hôtes que vous avez déjà sont marqués comme déjà présents, ou comme recevant des informations en plus. Choisissez **Importer** pour les ajouter.
 
+Si le fichier n'indique pas quelle colonne contient l'adresse, Shellglow demande **Que contient chaque colonne ?** et montre un exemple de chacune. Indiquez laquelle est l'**Adresse**, puis choisissez ce que contiennent les autres ou laissez-les de côté. Désactivez **La première ligne nomme les colonnes** si la première ligne est déjà un hôte. Pour les autres feuilles, **Modifier les colonnes** y mène aussi. Une ligne inutilisable, par exemple parce que son port n'est pas un nombre, est laissée de côté, et Shellglow dit laquelle.
+
 **Les mots de passe ne sont jamais importés.** Vous les tapez la première fois que vous vous connectez.
 
 **Lire depuis cet ordinateur** lit aussi les fichiers que votre configuration OpenSSH inclut depuis votre dossier .ssh et le dossier SSH du système. Si vous choisissez plutôt un fichier de configuration, les fichiers qu'il inclut sont indiqués, mais pas lus. Rien de ce qu'elle contient n'est exécuté pendant la lecture. Si un hôte lance un programme sur cet ordinateur à la connexion (ProxyCommand), la commande est affichée avant l'importation. Votre organisation peut empêcher ces programmes. Shellglow ne modifie jamais vos fichiers SSH.
@@ -294,4 +306,4 @@ Pour actualiser, sélectionnez **OpenSSH** et choisissez à nouveau le même fic
 
 Dans **Paramètres** › **Hôtes**, choisissez **Exporter les hôtes** › **Exporter** pour enregistrer vos hôtes et groupes dans un fichier, afin de les déplacer vers un autre ordinateur ou de les partager. Le fichier ne contient aucun mot de passe, ni aucune référence à l'endroit où vous les conservez.
 
-@index: importer; exporter; importation; exportation; configuration OpenSSH; PuTTY; SecureCRT; mRemoteNG; CSV; déplacer les hôtes vers un autre ordinateur
+@index: importer; exporter; importation; exportation; configuration OpenSSH; PuTTY; SecureCRT; mRemoteNG; CSV; colonnes d'une feuille; déplacer les hôtes vers un autre ordinateur

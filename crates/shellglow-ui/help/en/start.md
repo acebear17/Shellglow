@@ -63,7 +63,10 @@ Start typing, and the palette lists what matches:
 - your hosts, so you can connect to one at once;
 - pages of Shellglow, such as **Settings** or **Keys**;
 - your snippets;
-- things to do, such as opening a new tab.
+- the tools, by name, such as **Port scan** or **Compare files**;
+- things to do, such as opening a new tab, **Type into all panes**, **Record output**, exporting hosts or opening this help.
+
+What your organisation turned off is still listed, and says so.
 
 You don't have to type whole words: the first letters of each word, in order, are enough. Use the **Up** and **Down** arrow keys to choose, and **Enter** to run what is chosen. **Escape** closes the palette.
 

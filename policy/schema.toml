@@ -73,10 +73,9 @@ type = "bool"
 default = false
 enforced = true
 recommended = true
-show = false
 category = "Interface"
 title = "Reduce transparency"
-description = "Replaces see-through surfaces with solid ones. The operating system setting is always honoured as well."
+description = "Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well."
 platforms = ["windows", "linux"]
 
 [[setting]]
@@ -1781,7 +1780,7 @@ recommended = true
 show = false
 category = "Vault"
 title = "Allow unlocking with the account"
-description = "Allows opening the vault with the signed-in account alone, without the master password."
+description = "Lets people choose to open the vault with the signed-in account when Shellglow starts, without the master password. Off as well while policy fixes 'Ask for the master password the first time Shellglow opens' on."
 platforms = ["windows", "linux"]
 
 [[setting]]

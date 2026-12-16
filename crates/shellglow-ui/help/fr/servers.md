@@ -125,6 +125,8 @@ Pour servir un équipement de votre réseau, activez d'abord [Autoriser les autr
 - **Port** : 22 s'il reste vide.
 - **Laisser les autres modifier les fichiers** : permet aux autres d'envoyer, renommer et supprimer. Désactivé au départ.
 
+Tant que le serveur fonctionne, sa carte affiche l'**empreinte de la clé d'hôte**, avec un bouton pour la copier. Donnez-la à ceux qui se connectent : leur programme affiche la même empreinte la première fois, ce qui leur montre qu'ils ont bien atteint cet ordinateur.
+
 Tout est chiffré : c'est donc le meilleur choix pour partager des fichiers avec quelqu'un sur un réseau auquel vous ne faites pas entièrement confiance.
 
 @index: serveur SSH; serveur SFTP; partage de fichiers sécurisé; chiffré

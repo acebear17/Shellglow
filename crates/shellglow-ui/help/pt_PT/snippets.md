@@ -93,6 +93,16 @@ Como o script é escrito na sessão, é executado no contexto em que o terminal 
 
 @index: executar neste terminal; inserir excerto; escrever excerto; terminal ativo
 
+## Executar um excerto quando um servidor liga {#snippets-start}
+
+Escolha o excerto nas definições do servidor, em **Terminal**, **Executar ao ligar**. O Shellglow escreve-o assim que o servidor estiver pronto, de cada vez que liga, também quando volta a ligar depois de a ligação cair.
+
+É preenchido como quando o executa por si. Mas não está lá ninguém para responder: uma variável com uma resposta sugerida, como {{pasta:/tmp}}, recebe essa resposta, e um excerto com uma variável sem sugestão não é executado. As definições do servidor dizem-no quando o escolhe, e ao ligar uma mensagem indica o que ele pergunta.
+
+O Shellglow também avisa quando o excerto foi entretanto removido, ou quando a sua organização desligou os excertos. O servidor liga na mesma.
+
+@index: executar ao ligar; excerto de arranque; comando de arranque; script de início de sessão
+
 ## Executar um excerto em vários servidores {#snippets-hosts}
 
 Pode executar um excerto em muitos servidores de uma vez, rever a execução antes de começar e acompanhar o que cada servidor faz.
@@ -145,8 +155,23 @@ As palavras-passe nunca são gravadas: o que escrever enquanto o terminal escond
 
 #### Reproduzir
 
-As macros aparecem na página **Excertos**, em **Macros**. Abra o terminal que quer usar e depois clique na macro ou prima **Reproduzir**. O Shellglow passa para o terminal e escreve lá os passos. Fechar o separador para a reprodução.
+As macros aparecem na página **Excertos**, em **Macros**. Abra o terminal que quer usar e depois prima **Reproduzir** ao lado da macro. O Shellglow passa para o terminal e escreve lá os passos. Fechar o separador para a reprodução.
+
+#### Alterar
+
+Clique numa macro para lhe mudar o nome ou os passos. Nada é reproduzido enquanto a edita.
+
+- **Escrever** escreve texto. As teclas escrevem-se `<Enter>`, `<Tab>`, `<Esc>`, `<Up>` ou `<Ctrl+C>`; termine um comando com `<Enter>`. Para escrever uma destas palavras tal como está, escreva o `<` como `<lt>`.
+- **Esperar** faz uma pausa de um número de segundos.
+- **Esperar por texto** espera até o texto aparecer no terminal. Se não aparecer a tempo, a macro para aí.
+- **Reproduzir uma macro** reproduz outra macro e depois continua.
+
+`${HOST}`, `${USER}` e `${DATE}` representam o endereço do servidor, o utilizador e a data de hoje. Escreva `$${HOST}` para escrever `${HOST}` tal como está.
+
+As setas mudam a ordem dos passos. Não escreva palavras-passe numa macro: seriam guardadas e escritas tal como estão. Se inicia uma macro com `--run-macro`, use o novo nome depois de o mudar.
+
+A sua organização pode desligar as macros. Continua a poder mudar-lhes o nome, alterá-las e removê-las, mas não gravá-las nem reproduzi-las.
 
 Prima **Remover** para eliminar uma macro; uma mensagem permite anular.
 
-@index: macros; gravar uma macro; reproduzir macro; gravar teclas; repetir escrita
+@index: macros; gravar uma macro; reproduzir macro; editar uma macro; mudar o nome de uma macro; gravar teclas; repetir escrita

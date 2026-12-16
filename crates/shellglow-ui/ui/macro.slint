@@ -1,0 +1,84 @@
+// SPDX-License-Identifier: GPL-3.0-only
+import { Theme } from "theme.slint";
+import { Api } from "api.slint";
+import { Icons } from "icons.slint";
+import { Button, IconButton, Field, Choice, Label, Dialog } from "widgets.slint";
+
+// A macro's name and steps. Nothing here plays it.
+export component MacroEditor inherits Dialog {
+    // A long recording isn't drawn whole at once.
+    property <int> shown: 100;
+    card-width: 720px * Theme.scale;
+    title: @tr("Edit macro");
+    keep: true;
+    under: Api.prompt-open;
+    dismissed => { Api.macro-dismiss(); }
+    Field { label: @tr("Name"); text <=> Api.macro-form.label; problem: Api.macro-name-problem; init => { self.grab(); } accepted => { Api.macro-save(); } }
+    Label { text: @tr("Steps"); font-weight: 600; }
+    Label { text: @tr("Write keys as <Enter>, <Tab>, <Esc>, <Up> or <Ctrl+C>. ${{HOST}}, ${{USER}} and ${{DATE}} are filled in when it plays."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+    VerticalLayout {
+        for s[i] in Api.macro-steps : VerticalLayout {
+            if i < root.shown : HorizontalLayout {
+                padding-bottom: Theme.s2;
+                spacing: Theme.s2;
+                accessible-role: groupbox;
+                accessible-label: @tr("Step {}", i + 1);
+                Label { width: 26px * Theme.scale; height: Theme.control; text: i + 1; color: Theme.soft; font-size: Theme.t-small; horizontal-alignment: right; accessible-role: none; }
+                VerticalLayout {
+                    width: 150px * Theme.scale;
+                    alignment: start;
+                    Choice {
+                        hint: @tr("What this step does");
+                        options: [@tr("Type"), @tr("Wait"), @tr("Wait for text"), @tr("Play a macro")];
+                        index <=> s.kind;
+                        picked(n) => { s.problem = ""; if (s.seconds == "") { s.seconds = n == 2 ? "10" : "1"; } }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: start;
+                    spacing: Theme.s1;
+                    if s.kind == 0 || s.kind == 2 : Field {
+                        placeholder: s.kind == 0 ? @tr("What to type") : @tr("Text to wait for");
+                        mono: true;
+                        text <=> s.text;
+                        problem: s.problem;
+                        // A step just added is ready to be written.
+                        init => { if (i == Api.macro-step-new) { self.grab(); } }
+                        edited => { s.problem = ""; }
+                    }
+                    if s.kind == 1 || s.kind == 2 : HorizontalLayout {
+                        spacing: Theme.s2;
+                        Field { horizontal-stretch: 1; placeholder: @tr("Seconds"); text <=> s.seconds; problem: s.kind == 1 ? s.problem : ""; edited => { s.problem = ""; } }
+                        Label { height: Theme.control; text: s.kind == 1 ? @tr("seconds") : @tr("seconds at most, then the macro stops"); color: Theme.soft; font-size: Theme.t-small; }
+                    }
+                    if s.kind == 3 : Choice { hint: @tr("Macro to play"); options: Api.macro-targets; index <=> s.target; picked => { s.problem = ""; } }
+                    if s.kind == 3 && s.problem != "" : Label { text: s.problem; color: Theme.bad; font-size: Theme.t-small; wrap: word-wrap; accessible-live-region: polite; }
+                }
+                VerticalLayout {
+                    alignment: start;
+                    padding-top: (Theme.control - 28px * Theme.scale) / 2;
+                    HorizontalLayout {
+                        spacing: Theme.s-hair;
+                        IconButton { icon: Icons.up; tip: @tr("Move up"); enabled: i > 0; clicked => { Api.macro-step-move(i, -1); } }
+                        IconButton { icon: Icons.down; tip: @tr("Move down"); enabled: i + 1 < Api.macro-steps.length; clicked => { Api.macro-step-move(i, 1); } }
+                        IconButton { icon: Icons.trash; tip: @tr("Remove"); clicked => { root.take-keyboard(); Api.macro-step-remove(i); } }
+                    }
+                }
+            }
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: Theme.s2;
+            if Api.macro-steps.length > root.shown : Button { text: @tr("Show more steps"); clicked => { root.shown += 100; } }
+            Button { text: @tr("Add step"); icon: Icons.plus; clicked => { root.shown = max(root.shown, Api.macro-steps.length + 1); Api.macro-step-add(); } }
+        }
+    }
+    Label { text: @tr("Don't write passwords in a macro: they would be saved and typed as they are."); font-size: Theme.t-small; color: Theme.soft; wrap: word-wrap; }
+    HorizontalLayout {
+        spacing: Theme.s2;
+        Label { horizontal-stretch: 1; text: Api.macro-problem; color: Theme.bad; wrap: word-wrap; accessible-live-region: polite; }
+        Button { text: @tr("Cancel"); clicked => { Api.macro-dismiss(); } }
+        Button { text: @tr("Save"); primary: true; clicked => { Api.macro-save(); } }
+    }
+}

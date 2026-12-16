@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 import { Theme } from "theme.slint";
-import { Api, SideData } from "api.slint";
+import { Api, SideData, Words } from "api.slint";
 import { Icons } from "icons.slint";
-import { Button, IconButton, Field, Choice, Empty, Label, Icon, Hit, Roving, Keys } from "widgets.slint";
+import { Button, IconButton, Field, Choice, Empty, Label, Icon, Hit, Roving, Keys, Held } from "widgets.slint";
 
 component Head inherits Hit {
     in property <string> text;
@@ -271,6 +271,7 @@ export component FilesPage inherits Rectangle {
     VerticalLayout {
         padding: Theme.s3;
         spacing: Theme.s3;
+        if Api.sftp-off : Held { text: Words.off("sftp"); }
         HorizontalLayout {
             spacing: Theme.s3;
             vertical-stretch: 1;

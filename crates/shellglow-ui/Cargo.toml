@@ -18,6 +18,9 @@ dirs.workspace = true
 shellglow-core.workspace = true
 shellglow-policy.workspace = true
 shellglow-mcp.workspace = true
+# What the system is set to for motion and transparency; on Windows, also an installer that closes Shellglow
+# while Windows opens it again (ADR 0034).
+shellglow-osbind.workspace = true
 slint.workspace = true
 tokio.workspace = true
 png.workspace = true
@@ -32,8 +35,6 @@ zeroize.workspace = true
 
 [dev-dependencies]
 i-slint-backend-testing.workspace = true
-# Tests stand in a binding that doesn't answer.
-shellglow-osbind.workspace = true
 
 [build-dependencies]
 slint-build.workspace = true
@@ -49,8 +50,6 @@ workspace = true
 [target."cfg(windows)".dependencies]
 tray-icon.workspace = true
 winreg.workspace = true
-# An installer closes Shellglow and Windows opens it again (ADR 0034).
-shellglow-osbind.workspace = true
 
 [package.metadata.deb]
 name = "shellglow"

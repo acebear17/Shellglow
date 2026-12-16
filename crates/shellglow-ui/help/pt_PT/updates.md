@@ -51,7 +51,7 @@ Quando a sua organização gere o Shellglow, é ela que decide quando o atualiza
 
 Isto acontece quando:
 
-- uma política da sua organização desliga **Procurar atualizações** (consulte [Políticas da organização](#policies)), ou
+- uma política gerida da sua organização desliga **Procurar atualizações** (consulte [Políticas da organização](#policies)), ou
 - o Shellglow foi instalado para todos os utilizadores de um computador Windows.
 
 As outras políticas, sobre qualquer outra coisa, deixam as atualizações como estão. Peça ao seu apoio técnico quando precisar de uma versão mais recente.

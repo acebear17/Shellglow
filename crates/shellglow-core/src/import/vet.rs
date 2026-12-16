@@ -83,10 +83,6 @@ pub fn vet(mut i: Imported) -> Imported {
     for f in &mut i.forwards {
         f.auto_start = false;
     }
-    // A shortcut is the person's own; one from a file could take the place of one they use.
-    for m in &mut i.macros {
-        m.shortcut.clear();
-    }
     for h in &i.hosts {
         program(h, &mut runs);
         command(&h.label, &h.options, &mut runs);

@@ -33,6 +33,8 @@ Pour en créer un :
 4. Shellglow affiche **Votre code de récupération**. Notez-le ou gardez-le dans un gestionnaire de mots de passe, puis appuyez sur **Je l'ai conservé**. Voir [Le code de récupération](#vault-recovery).
 5. Shellglow propose **Déverrouiller avec un PIN**. Choisissez-en un, ou fermez la question pour vous en passer. Voir [Le PIN](#vault-pin).
 
+Quand un mot de passe doit être enregistré et qu'il n'y a pas encore de coffre, le message l'indique et propose un bouton **Configurer** qui vous fait passer par les mêmes étapes. Ce que vous avez saisi reste dans le formulaire.
+
 Appuyer sur **Verrouiller** quand il n'y a pas encore de coffre vous fait aussi passer par ces étapes, puis verrouille.
 
 Sous Linux, si l'ordinateur n'a aucun moyen de lier le coffre à votre compte, Shellglow vous le dit : installez GNOME Keyring, KWallet ou KeePassXC (avec son Secret Service activé), puis réessayez.
@@ -59,6 +61,22 @@ Shellglow propose un PIN juste après la première création du coffre : **Déve
 Quand le PIN peut ouvrir Shellglow au démarrage, Shellglow garde à côté du coffre un fichier que seul votre compte sur cet ordinateur peut utiliser. Quelqu'un capable d'agir en tant que votre compte pourrait essayer des PIN contre ce fichier sans limite : un PIN plus long est donc plus sûr. Quand le mot de passe principal est demandé en premier, ce fichier n'est pas conservé.
 
 @index: PIN; code PIN; déverrouillage rapide; Déverrouiller avec un PIN; Redemander le mot de passe principal après; Sans expiration; Demander le mot de passe principal à la première ouverture de Shellglow; PIN erroné; Activer; Désactiver le PIN; Modifier
+
+## Déverrouiller avec votre compte {#vault-account}
+
+Le compte avec lequel vous êtes connecté à cet ordinateur peut ouvrir le coffre au démarrage de Shellglow, sans que vous saisissiez le mot de passe principal. C'est désactivé tant que vous ne l'activez pas : **Paramètres**, **Coffre**, **Déverrouiller avec votre compte**, **Activer**. Shellglow demande alors une fois de plus le mot de passe principal.
+
+- Au démarrage de Shellglow, l'écran de verrouillage affiche le bouton **Déverrouiller avec votre compte**.
+- Après un verrouillage, automatique ou par vous, ce bouton n'est pas là : saisissez le PIN ou le mot de passe principal. Quand votre compte a ouvert le coffre, le PIN fonctionne une fois que vous avez saisi le mot de passe principal.
+- Le mot de passe principal fonctionne toujours, et vous en avez toujours besoin. Conservez-le en lieu sûr.
+
+Toute personne pouvant utiliser votre compte sur cet ordinateur peut alors démarrer Shellglow et se servir de ce que contient le coffre. Un programme lancé sous votre compte le peut aussi, même quand Shellglow est verrouillé ou fermé. Laissez cette option désactivée si d'autres utilisent le même compte, ou si vous laissez l'ordinateur avec la session ouverte et non verrouillée.
+
+Si votre compte ne peut plus ouvrir le coffre (la puce de sécurité de l'ordinateur a été effacée, ou votre trousseau vidé), Shellglow le dit et demande le mot de passe principal. Désactivez puis réactivez ensuite **Déverrouiller avec votre compte**. **Désactiver** y met fin aussitôt et supprime ce que le système conservait pour cela. Les anciennes copies du fichier du coffre, comme les sauvegardes, peuvent toujours s'ouvrir avec votre compte.
+
+La ligne n'existe que si le coffre est lié à votre compte. Elle est verrouillée si votre organisation ne l'autorise pas, ou si elle exige le mot de passe principal à chaque ouverture de Shellglow.
+
+@index: Déverrouiller avec votre compte; déverrouillage par le compte; DPAPI; trousseau; démarrer sans le mot de passe principal
 
 ## L'écran de verrouillage {#vault-lock}
 

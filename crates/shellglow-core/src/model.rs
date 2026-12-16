@@ -300,7 +300,7 @@ pub struct Macro {
     pub id: Id,
     pub label: String,
     pub folder: String,
-    pub shortcut: String,
+    /// The pause between one step and the next.
     pub delay_ms: u64,
     pub steps: Vec<MacroStep>,
 }

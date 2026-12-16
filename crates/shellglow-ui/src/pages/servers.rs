@@ -48,6 +48,11 @@ impl Ui {
                     ),
                     list: matches!(k, ServerKind::Cron | ServerKind::Dns),
                     port: setup::usual_port(*k).to_string().into(),
+                    fingerprint: live
+                        .as_ref()
+                        .and_then(|h| h.host_key_fingerprint())
+                        .unwrap_or_default()
+                        .into(),
                 }
             })
             .collect();
@@ -149,6 +154,15 @@ impl Ui {
             self.toast_error(&e);
         }
         self.refresh_peers();
+    }
+    /// Copy the fingerprint a client is asked to check.
+    pub fn server_copy_key(&self, id: &str) {
+        let kind = setup::KINDS.iter().find(|(k, _)| k.name() == id).map(|(k, _)| *k);
+        if let Some(h) = kind.and_then(|k| self.core.servers.get(k))
+            && let Some(print) = h.host_key_fingerprint()
+        {
+            self.copy(print);
+        }
     }
     /// Measure the network to another Shellglow whose speed test runs.
     pub fn speed_test(&self, target: &str) {

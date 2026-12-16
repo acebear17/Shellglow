@@ -33,6 +33,8 @@ So erstellen Sie einen:
 4. Shellglow zeigt **Ihr Wiederherstellungscode**. Schreiben Sie ihn auf oder bewahren Sie ihn in einem Passwort-Manager auf, und klicken Sie dann auf **Ich habe ihn gespeichert**. Siehe [Der Wiederherstellungscode](#vault-recovery).
 5. Shellglow bietet **Mit PIN entsperren** an. Wählen Sie eine PIN, oder schließen Sie die Frage, um ohne auszukommen. Siehe [Die PIN](#vault-pin).
 
+Soll ein Passwort gespeichert werden und es gibt noch keinen Tresor, sagt die Meldung das und hat eine Schaltfläche **Einrichten**, die Sie durch dieselben Schritte führt. Was Sie eingegeben haben, bleibt im Formular.
+
 Ein Klick auf **Sperren**, solange es noch keinen Tresor gibt, führt Sie ebenfalls durch diese Schritte und sperrt dann.
 
 Wenn der Computer unter Linux keine Möglichkeit hat, den Tresor an Ihr Konto zu binden, sagt Shellglow das: Installieren Sie GNOME Keyring, KWallet oder KeePassXC (mit eingeschaltetem Secret Service) und versuchen Sie es dann erneut.
@@ -59,6 +61,22 @@ Shellglow bietet direkt nach dem ersten Erstellen des Tresors eine PIN an: **Mit
 Wenn die PIN Shellglow beim Start öffnen kann, bewahrt Shellglow neben dem Tresor eine Datei auf, die nur Ihr Konto auf diesem Computer verwenden kann. Wer als Ihr Konto handeln könnte, könnte damit unbegrenzt PINs ausprobieren; eine längere PIN ist daher sicherer. Wird zuerst nach dem Master-Passwort gefragt, wird diese Datei nicht aufbewahrt.
 
 @index: PIN; schnell entsperren; Mit PIN entsperren; Erneut nach dem Master-Passwort fragen nach; Nie ablaufen; Beim ersten Öffnen von Shellglow nach dem Master-Passwort fragen; falsche PIN; Einschalten; PIN ausschalten; Ändern
+
+## Mit Ihrem Konto entsperren {#vault-account}
+
+Das Konto, mit dem Sie an diesem Computer angemeldet sind, kann den Tresor beim Start von Shellglow öffnen, sodass Sie das Master-Passwort nicht eingeben. Das ist ausgeschaltet, bis Sie es einschalten: **Einstellungen**, **Tresor**, **Mit Ihrem Konto entsperren**, **Einschalten**. Shellglow fragt dafür noch einmal nach dem Master-Passwort.
+
+- Beim Start von Shellglow hat der Sperrbildschirm die Schaltfläche **Mit Ihrem Konto entsperren**.
+- Nachdem Shellglow gesperrt wurde, von selbst oder durch Sie, gibt es diese Schaltfläche nicht: Geben Sie die PIN oder das Master-Passwort ein. Hat Ihr Konto den Tresor geöffnet, funktioniert die PIN, sobald Sie einmal das Master-Passwort eingegeben haben.
+- Das Master-Passwort funktioniert immer, und Sie brauchen es weiterhin. Bewahren Sie es sicher auf.
+
+Wer Ihr Konto auf diesem Computer benutzen kann, kann dann Shellglow starten und verwenden, was im Tresor liegt. Das kann auch ein Programm, das unter Ihrem Konto läuft, selbst wenn Shellglow gesperrt oder geschlossen ist. Lassen Sie es ausgeschaltet, wenn andere dasselbe Konto benutzen oder wenn Sie den Computer angemeldet und ungesperrt zurücklassen.
+
+Kann Ihr Konto den Tresor nicht mehr öffnen (der Sicherheitschip des Computers wurde gelöscht oder Ihr Schlüsselbund geleert), sagt Shellglow das und fragt nach dem Master-Passwort. Schalten Sie danach **Mit Ihrem Konto entsperren** aus und wieder ein. **Ausschalten** beendet es sofort und entfernt, was das System dafür aufbewahrt hat. Ältere Kopien der Tresordatei, etwa Sicherungen, lassen sich mit Ihrem Konto weiterhin öffnen.
+
+Die Zeile gibt es nur, wo der Tresor an Ihr Konto gebunden ist. Sie ist gesperrt, wo Ihre Organisation es nicht erlaubt oder bei jedem Öffnen von Shellglow das Master-Passwort verlangt.
+
+@index: Mit Ihrem Konto entsperren; Entsperren mit dem Konto; DPAPI; Schlüsselbund; ohne Master-Passwort starten
 
 ## Der Sperrbildschirm {#vault-lock}
 

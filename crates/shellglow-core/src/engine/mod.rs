@@ -23,14 +23,14 @@ pub use keys::ShortcutChange;
 pub use online::{CHECK as CHECK_HOSTS, HIDE_OFFLINE};
 pub use openssh::SOURCE as OPENSSH_SOURCE;
 pub use update::{UpdateStep, UpdateView, reopen_after_update};
-pub use work::Preview;
+pub use work::{Opened, Preview};
 
 pub use desktop::{Client, host_keys};
 
 use crate::access::{ApprovalQueue, Clock, Gate, SystemClock};
 use crate::fs::BoxFuture;
 use crate::live::{Live, Notice, State, lock};
-use crate::model::{Group, Host, Id, Identity, Key, Protocol, Proxy, Snippet, new_id};
+use crate::model::{Group, Host, Id, Identity, Key, Macro, Options, Protocol, Proxy, Snippet, new_id};
 use crate::scrollback::Scrollback;
 use crate::secret::{Secret, SecretRef};
 use crate::secrets::{
@@ -84,6 +84,8 @@ pub enum Event {
     X11ProgramRefused(Id, crate::session::x11::NoUntrusted),
     /// The server of a session refused to forward X11: that terminal has none.
     X11ServerRefused(Id),
+    /// What the host runs when connected didn't run in this session, and why.
+    NotRun(Id, NotRun),
     Toast(Toast),
     Locked,
     /// Something about a new version changed: [`Core::update_view`] should be read again.
@@ -121,6 +123,26 @@ pub const LOGOS: [(&str, &str); 3] = [
     ("branding.splash_logo_path", "branding.splash_logo_sha256"),
     ("branding.about_logo_path", "branding.about_logo_sha256"),
 ];
+
+/// Why a host's "Run when connected" didn't run. The words are the window's to say.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum NotRun {
+    SnippetsOff(String),
+    MacrosOff(String),
+    /// It was removed since it was chosen.
+    SnippetGone,
+    MacroGone,
+    /// It asks for these, and nobody may be there to answer.
+    Asks {
+        snippet: String,
+        variables: Vec<String>,
+    },
+    /// A variable that can't be filled in for this server, or a macro that couldn't be played.
+    Refused {
+        name: String,
+        why: String,
+    },
+}
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Toast {
@@ -318,6 +340,8 @@ pub struct Core {
     unsaved_stops: Mutex<BTreeSet<&'static str>>,
 }
 
+/// Why a password wasn't kept when there is no vault yet; the window offers to make one.
+pub const NO_VAULT: &str = "set a master password first";
 /// The policy that says where the organisation's host directory is.
 const MANAGED_SOURCE: &str = "hosts.managed_source";
 
@@ -718,6 +742,11 @@ impl Core {
     pub fn can_keep_secrets(&self) -> bool {
         self.settings.text("vault.save_passwords") != "never" && self.vault_allowed().is_ok()
     }
+    /// Whether a password could be kept if only there were a vault: one can be made now.
+    #[must_use]
+    pub fn vault_to_make(&self) -> bool {
+        self.can_keep_secrets() && self.secrets.vault_status() == VaultStatus::Missing
+    }
     /// Whether the organisation lets the built-in vault keep passwords, whatever the person chose.
     #[must_use]
     pub fn vault_open(&self) -> bool {
@@ -757,8 +786,8 @@ impl Core {
             return Err(Error::Denied("saving passwords is turned off".into()));
         }
         self.vault_allowed()?;
-        if self.secrets.vault_status() == VaultStatus::Missing {
-            return Err(Error::Denied("set a master password first".into()));
+        if self.vault_to_make() {
+            return Err(Error::Denied(NO_VAULT.into()));
         }
         let r = SecretRef::Vault(format!("{name}-{}", new_id()));
         let (s, r2) = (self.secrets.clone(), r.clone());
@@ -989,9 +1018,15 @@ impl Core {
     }
 
     /// What an organisation decided comes before what a host says, and that before the setting.
-    fn decided(&self, host: Option<bool>, key: &str) -> bool {
+    pub fn decided(&self, host: Option<bool>, key: &str) -> bool {
         let r = self.settings.get(key);
         if r.locked { r.as_bool() } else { host.unwrap_or_else(|| r.as_bool()) }
+    }
+    /// The same for a setting that is a number.
+    pub fn decided_number(&self, host: Option<u32>, key: &str) -> u32 {
+        let r = self.settings.get(key);
+        let own = host.filter(|_| !r.locked);
+        own.unwrap_or_else(|| u32::try_from(r.as_int()).unwrap_or_default())
     }
 
     /// Everything needed to connect to a host: settings from its groups, sign-in, the way there.
@@ -1463,6 +1498,55 @@ impl Core {
         }
     }
 
+    /// The host's "Run when connected": its snippet, filled in as one run by hand, then its macro. It runs for
+    /// every new connection, as always; what can't run is said once, for the session's `first` connection.
+    async fn run_at_start(&self, live: &Arc<Live>, o: &Options, first: bool) {
+        let tell = |why: NotRun| {
+            if first {
+                self.tell(Event::NotRun(live.id.clone(), why));
+            }
+        };
+        if let Some(id) = o.startup_snippet.as_deref() {
+            match self.store.get::<Snippet>(id) {
+                Ok(Some(s)) => {
+                    if let Err(why) = self.start_snippet(&live.id, &s) {
+                        tell(why);
+                    }
+                }
+                _ => tell(NotRun::SnippetGone),
+            }
+        }
+        if let Some(id) = o.startup_macro.as_deref() {
+            let name = self.store.get::<Macro>(id).ok().flatten().map(|m| m.label);
+            match name {
+                None => tell(NotRun::MacroGone),
+                Some(name) if !self.settings.bool("macros.enabled") => tell(NotRun::MacrosOff(name)),
+                Some(name) => match self.play_macro(id, &live.id).await {
+                    Ok(_) | Err(Error::Cancelled) => {}
+                    Err(e) => tell(NotRun::Refused { name, why: crate::words::plain(&e) }),
+                },
+            }
+        }
+    }
+
+    /// Types a snippet into a session that just connected. Nobody may be there to answer it: what it asks for
+    /// takes the suggested answer written in the snippet, and without one nothing is typed.
+    fn start_snippet(&self, session: &str, s: &Snippet) -> std::result::Result<(), NotRun> {
+        let name = || s.label.clone();
+        if !self.settings.bool("snippets.enabled") {
+            return Err(NotRun::SnippetsOff(name()));
+        }
+        let variables = crate::snippets::unanswered(&s.script);
+        if !variables.is_empty() {
+            return Err(NotRun::Asks { snippet: name(), variables });
+        }
+        match self.type_snippet(session, &s.script, &BTreeMap::new()) {
+            // Closed already: nothing to say about it.
+            Ok(()) | Err(Error::NotFound(_)) => Ok(()),
+            Err(e) => Err(NotRun::Refused { name: name(), why: crate::words::plain(&e) }),
+        }
+    }
+
     fn after_connect(&self, live: &Arc<Live>, source: &Source) {
         let Source::Host(id) = source else { return };
         let Some(h) = self.host(id) else { return };
@@ -1470,31 +1554,29 @@ impl Core {
         let o = hosts::effective(&h, &self.groups());
         let Ok(core) = self.arc() else { return };
         let l = live.clone();
+        let link = live.links.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
         self.runtime.spawn(async move {
             // Let the prompt appear first.
             tokio::time::sleep(Duration::from_millis(350)).await;
-            if let Some(s) = o.startup_snippet.as_deref()
-                && let Ok(Some(s)) = core.store.get::<Snippet>(s)
-            {
-                l.send(format!("{}\r", s.script.trim_end()).into_bytes());
-            }
-            if let Some(m) = o.startup_macro.as_deref() {
-                let _ = core.play_macro(m, &l.id).await;
+            // Dropped and connected again meanwhile: that connection's own turn types it, once.
+            if l.links.load(std::sync::atomic::Ordering::Acquire) == link {
+                core.run_at_start(&l, &o, link == 1).await;
             }
             let conn = lock(&l.ssh).clone();
             // The system's name, for the host's icon.
             if h.os.is_empty()
                 && let Some(c) = conn
                 && let Ok(out) = c.exec(hosts::OS_PROBE, None, 8192, Duration::from_secs(8)).await
-                && let Ok(Some(mut h)) = core.store.get::<Host>(&h.id)
             {
                 // Windows' shells answer the probe on their error output.
-                h.os = hosts::detect_os_output(
+                let os = hosts::detect_os_output(
                     &String::from_utf8_lossy(&out.stdout),
                     &String::from_utf8_lossy(&out.stderr),
                 );
-                let _ = core.store.put(&h);
-                core.tell(Event::Saved);
+                // In one step: the host may be saved with other changes at this very moment.
+                if core.store.edit::<Host>(&h.id, "", |h| h.os = os).is_ok() {
+                    core.tell(Event::Saved);
+                }
             }
             if core.decided(o.monitoring, "ssh.monitoring") {
                 core.start_monitor(&l.id);

@@ -2901,102 +2901,6 @@ msgid "Remove"
 msgstr "Remover"
 
 msgctxt "ToolsPage"
-msgid "Port scan"
-msgstr "Análise de portas"
-
-msgctxt "ToolsPage"
-msgid "Host"
-msgstr "Servidor"
-
-msgctxt "ToolsPage"
-msgid "Network scan"
-msgstr "Análise da rede"
-
-msgctxt "ToolsPage"
-msgid "Reach test"
-msgstr "Teste de alcance"
-
-msgctxt "ToolsPage"
-msgid "Name lookup"
-msgstr "Consulta de nomes"
-
-msgctxt "ToolsPage"
-msgid "Name or address"
-msgstr "Nome ou endereço"
-
-msgctxt "ToolsPage"
-msgid "Web timing"
-msgstr "Tempos Web"
-
-msgctxt "ToolsPage"
-msgid "Domain"
-msgstr "Domínio"
-
-msgctxt "ToolsPage"
-msgid "Wake a computer"
-msgstr "Acordar um computador"
-
-msgctxt "ToolsPage"
-msgid "Subnet calculator"
-msgstr "Calculadora de sub-redes"
-
-msgctxt "ToolsPage"
-msgid "Open ports here"
-msgstr "Portas abertas aqui"
-
-msgctxt "ToolsPage"
-msgid "Programs running"
-msgstr "Programas em execução"
-
-msgctxt "ToolsPage"
-msgid "Filter"
-msgstr "Filtrar"
-
-msgctxt "ToolsPage"
-msgid "This computer"
-msgstr "Este computador"
-
-msgctxt "ToolsPage"
-msgid "Compare files"
-msgstr "Comparar ficheiros"
-
-msgctxt "ToolsPage"
-msgid "First file"
-msgstr "Primeiro ficheiro"
-
-msgctxt "ToolsPage"
-msgid "Second file"
-msgstr "Segundo ficheiro"
-
-msgctxt "ToolsPage"
-msgid "Compare folders"
-msgstr "Comparar pastas"
-
-msgctxt "ToolsPage"
-msgid "First folder"
-msgstr "Primeira pasta"
-
-msgctxt "ToolsPage"
-msgid "Second folder"
-msgstr "Segunda pasta"
-
-msgctxt "ToolsPage"
-msgid "Folder"
-msgstr "Pasta"
-
-msgctxt "ToolsPage"
-msgid "Find in files"
-msgstr "Procurar em ficheiros"
-
-msgctxt "ToolsPage"
-msgid "Text"
-msgstr "Texto"
-
-msgctxt "ToolsPage"
-msgid "Convert text"
-msgstr "Converter texto"
-
-msgctxt "ToolsPage"
 msgid "Tools"
 msgstr "Ferramentas"
 
@@ -5130,11 +5034,6 @@ msgstr "O nome que o próprio servidor tem, lido no servidor"
 msgctxt "SnippetsPage"
 msgid "How long the server has been up, read on the server"
 msgstr "Há quanto tempo o servidor está ligado, lido no servidor"
-
-#: ui/pages.slint
-msgctxt "ToolsPage"
-msgid "Duplicated files"
-msgstr "Ficheiros duplicados"
 
 #: ui/app.slint
 msgctxt "App"
@@ -9647,6 +9546,638 @@ msgctxt "PlainWords"
 msgid "the server named a file in a way that is not allowed"
 msgstr "o servidor deu a um ficheiro um nome que não é permitido"
 
+msgctxt "Words"
+msgid "Recommended by {}"
+msgstr "Recomendado por {}"
+
+msgctxt "Words"
+msgid "Recommended by your organisation"
+msgstr "Recomendado pela sua organização"
+
+msgctxt "Words"
+msgid "{} recommends: {}"
+msgstr "{} recomenda: {}"
+
+msgctxt "Words"
+msgid "Your organisation recommends: {}"
+msgstr "A sua organização recomenda: {}"
+
+msgctxt "Words"
+msgid "On"
+msgstr "Ligado"
+
+msgctxt "Words"
+msgid "Off"
+msgstr "Desligado"
+
+msgctxt "Words"
+msgid "Not in effect: you chose another value"
+msgstr "Sem efeito: escolheu outro valor"
+
+msgctxt "SettingsPage"
+msgid "Use recommended"
+msgstr "Usar o recomendado"
+
+msgctxt "Words"
+msgid "On now: your system's settings ask for it."
+msgstr "Ligado agora: as definições do seu sistema pedem-no."
+
+msgctxt "SettingWords"
+msgid "Reduce transparency"
+msgstr "Reduzir transparência"
+
+msgctxt "SettingWords"
+msgid "Replaces see-through surfaces with solid ones. The Windows setting for this is always honoured as well."
+msgstr "Substitui superfícies translúcidas por opacas. A definição do Windows para isto também é sempre respeitada."
+
+msgctxt "Words"
+msgid "Forwarding is turned off, so rules can't be started"
+msgstr "O reencaminhamento está desativado, por isso não é possível iniciar regras"
+
+msgctxt "Words"
+msgid "Snippets are turned off, so they can't be run"
+msgstr "Os excertos estão desativados, por isso não podem ser executados"
+
+msgctxt "Words"
+msgid "Macros are turned off, so they can't be recorded or played"
+msgstr "As macros estão desativadas, por isso não podem ser gravadas nem reproduzidas"
+
+msgctxt "Words"
+msgid "SFTP is turned off, so files on SSH hosts can't be opened"
+msgstr "O SFTP está desativado, por isso não é possível abrir ficheiros em servidores SSH"
+
+msgctxt "Words"
+msgid "Unlock with your account"
+msgstr "Desbloquear com a sua conta"
+
+msgctxt "Words"
+msgid "When Shellglow starts, your account on this computer can open the vault without the master password. After a lock, the PIN or the master password is still asked for."
+msgstr "Quando o Shellglow arranca, a sua conta neste computador pode abrir o cofre sem a palavra-passe mestra. Depois de um bloqueio, continua a ser pedido o PIN ou a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "On. When Shellglow starts, your account on this computer can open the vault without the master password."
+msgstr "Ligado. Quando o Shellglow arranca, a sua conta neste computador pode abrir o cofre sem a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "Whoever uses your account on this computer will be able to open Shellglow and use what the vault holds. Keep your master password: it still opens the vault, and it is asked for when your account can't. Type it to turn this on."
+msgstr "Quem usar a sua conta neste computador poderá abrir o Shellglow e usar o que o cofre guarda. Guarde a sua palavra-passe mestra: continua a abrir o cofre e é pedida quando a sua conta não consegue. Escreva-a para ligar esta opção."
+
+msgctxt "Words"
+msgid "Your account can now open the vault when Shellglow starts."
+msgstr "A sua conta já pode abrir o cofre quando o Shellglow arranca."
+
+msgctxt "Words"
+msgid "Your account no longer opens the vault."
+msgstr "A sua conta já não abre o cofre."
+
+msgctxt "Words"
+msgid "Your account can open the vault instead while Unlock with your account is on."
+msgstr "Enquanto Desbloquear com a sua conta estiver ligado, a sua conta pode abrir o cofre em vez disso."
+
+msgctxt "Words"
+msgid "Your organisation doesn't allow unlocking with your account."
+msgstr "A sua organização não permite desbloquear com a sua conta."
+
+msgctxt "Words"
+msgid "Unlocking with your account isn't turned on. Type the master password."
+msgstr "O desbloqueio com a sua conta não está ligado. Escreva a palavra-passe mestra."
+
+msgctxt "Words"
+msgid "Unlocking with your account couldn't be set up. Nothing changed."
+msgstr "Não foi possível configurar o desbloqueio com a sua conta. Nada mudou."
+
+msgctxt "Words"
+msgid "Your account couldn't open the vault. Type the master password, then turn Unlock with your account off and on again in Settings › Vault."
+msgstr "A sua conta não conseguiu abrir o cofre. Escreva a palavra-passe mestra e depois desligue e volte a ligar Desbloquear com a sua conta em Definições › Cofre."
+
+msgctxt "App"
+msgid "Unlock with your account"
+msgstr "Desbloquear com a sua conta"
+
+msgctxt "Words"
+msgid "{} didn't run when connected: snippets are turned off. {}."
+msgstr "{} não foi executado ao ligar: os excertos estão desligados. {}."
+
+msgctxt "Words"
+msgid "{} didn't run when connected: macros are turned off. {}."
+msgstr "{} não foi executada ao ligar: as macros estão desligadas. {}."
+
+msgctxt "Words"
+msgid "The snippet this host runs when connected was removed. Choose another in the host's settings."
+msgstr "O excerto que este servidor executa ao ligar foi removido. Escolha outro nas definições do servidor."
+
+msgctxt "Words"
+msgid "The macro this host runs when connected was removed. Choose another in the host's settings."
+msgstr "A macro que este servidor executa ao ligar foi removida. Escolha outra nas definições do servidor."
+
+msgctxt "Words"
+msgid "{} didn't run when connected: it asks for {}. Run it from Snippets, or write a suggested answer in it."
+msgstr "{} não foi executado ao ligar: pergunta por {}. Execute-o em Excertos, ou escreva nele uma resposta sugerida."
+
+msgctxt "Words"
+msgid "{} didn't run when connected. {}"
+msgstr "{} não foi executado ao ligar. {}"
+
+msgctxt "Words"
+msgid "Your PIN is set. Your account opened the vault, so the PIN works once you have typed the master password."
+msgstr "O seu PIN está definido. A sua conta abriu o cofre, por isso o PIN funciona assim que tiver escrito a palavra-passe mestra."
+
+msgctxt "HostSheet"
+msgid "It asks for {}, so it won't run by itself. Write a suggested answer in the snippet, as in {}."
+msgstr "Pergunta por {}, por isso não é executado sozinho. Escreva uma resposta sugerida no excerto, como em {}."
+
+msgctxt "Words"
+msgid "{}: {}"
+msgstr "{}: {}"
+
+msgctxt "Words"
+msgid "Keep the host's name"
+msgstr "Manter o nome do servidor"
+
+msgctxt "Words"
+msgid "The server may change it"
+msgstr "O servidor pode mudá-lo"
+
+msgctxt "Words"
+msgid "Your home folder"
+msgstr "A sua pasta pessoal"
+
+msgctxt "Words"
+msgid "Use a number from {} to {}"
+msgstr "Use um número de {} a {}"
+
+msgctxt "Words"
+msgid "Write the whole path, starting with /"
+msgstr "Escreva o caminho completo, a começar por /"
+
+msgctxt "HostSheet"
+msgid "Start in folder"
+msgstr "Começar na pasta"
+
+msgctxt "HostSheet"
+msgid "Proxy username"
+msgstr "Nome de utilizador do proxy"
+
+msgctxt "HostSheet"
+msgid "If it asks for one"
+msgstr "Se ele pedir um"
+
+msgctxt "HostSheet"
+msgid "Proxy password"
+msgstr "Palavra-passe do proxy"
+
+msgctxt "HostSheet"
+msgid "To save the proxy's password, set a master password in Settings, Vault."
+msgstr "Para guardar a palavra-passe do proxy, defina uma palavra-passe mestra em Definições, Cofre."
+
+msgctxt "HostSheet"
+msgid "Post-quantum key exchange"
+msgstr "Troca de chaves pós-quântica"
+
+msgctxt "HostSheet"
+msgid "Macro when connected"
+msgstr "Macro ao ligar"
+
+msgctxt "HostSheet"
+msgid "Text, keys and paste"
+msgstr "Texto, teclas e colar"
+
+msgctxt "HostSheet"
+msgid "Text size"
+msgstr "Tamanho do texto"
+
+msgctxt "HostSheet"
+msgid "Backspace sends"
+msgstr "Backspace envia"
+
+msgctxt "HostSheet"
+msgid "Wait after each pasted line (milliseconds)"
+msgstr "Pausa após cada linha colada (milissegundos)"
+
+msgctxt "HostSheet"
+msgid "Tab title"
+msgstr "Título do separador"
+
+msgctxt "HostSheet"
+msgid "Imported with the character set {}. Shellglow shows every terminal as UTF-8, so it isn't used."
+msgstr "Importado com o conjunto de caracteres {}. O Shellglow mostra todos os terminais em UTF-8, por isso não é usado."
+
+msgctxt "HostSheet"
+msgid "Forget it"
+msgstr "Esquecer"
+
+msgctxt "HostSheet"
+msgid "Files"
+msgstr "Ficheiros"
+
+msgctxt "HostSheet"
+msgid "Open in this folder on the server"
+msgstr "Abrir nesta pasta do servidor"
+
+msgctxt "HostSheet"
+msgid "Follow the terminal's folder"
+msgstr "Acompanhar a pasta do terminal"
+
+msgctxt "HostSheet"
+msgid "Local shells start in folder"
+msgstr "As shells locais começam na pasta"
+
+msgctxt "Words"
+msgid "Give it a name."
+msgstr "Dê-lhe um nome."
+
+msgctxt "Words"
+msgid "Another macro has this name."
+msgstr "Já há outra macro com este nome."
+
+msgctxt "Words"
+msgid "Write what to type, or remove this step."
+msgstr "Escreva o que deve ser escrito ou remova este passo."
+
+msgctxt "Words"
+msgid "Write the text to wait for, or remove this step."
+msgstr "Escreva o texto por que esperar ou remova este passo."
+
+msgctxt "Words"
+msgid "Write a number of seconds, such as 2 or 0.5."
+msgstr "Escreva um número de segundos, como 2 ou 0,5."
+
+msgctxt "Words"
+msgid "Choose a macro."
+msgstr "Escolha uma macro."
+
+msgctxt "Words"
+msgid "This would play the macro again from inside itself. Choose another macro."
+msgstr "Assim a macro voltaria a reproduzir-se a si própria. Escolha outra macro."
+
+msgctxt "Words"
+msgid "Add at least one step."
+msgstr "Adicione pelo menos um passo."
+
+msgctxt "Words"
+msgid "Step {}: {}"
+msgstr "Passo {}: {}"
+
+msgctxt "Words"
+msgid "A macro that was removed"
+msgstr "Uma macro removida"
+
+msgctxt "MacroEditor"
+msgid "Edit macro"
+msgstr "Editar macro"
+
+msgctxt "MacroEditor"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "MacroEditor"
+msgid "Steps"
+msgstr "Passos"
+
+msgctxt "MacroEditor"
+msgid "Write keys as <Enter>, <Tab>, <Esc>, <Up> or <Ctrl+C>. ${{HOST}}, ${{USER}} and ${{DATE}} are filled in when it plays."
+msgstr "Escreva as teclas como <Enter>, <Tab>, <Esc>, <Up> ou <Ctrl+C>. ${{HOST}}, ${{USER}} e ${{DATE}} são preenchidos ao reproduzir."
+
+msgctxt "MacroEditor"
+msgid "Step {}"
+msgstr "Passo {}"
+
+msgctxt "MacroEditor"
+msgid "What this step does"
+msgstr "O que este passo faz"
+
+msgctxt "MacroEditor"
+msgid "Type"
+msgstr "Escrever"
+
+msgctxt "MacroEditor"
+msgid "Wait"
+msgstr "Esperar"
+
+msgctxt "MacroEditor"
+msgid "Wait for text"
+msgstr "Esperar por texto"
+
+msgctxt "MacroEditor"
+msgid "Play a macro"
+msgstr "Reproduzir uma macro"
+
+msgctxt "MacroEditor"
+msgid "What to type"
+msgstr "O que escrever"
+
+msgctxt "MacroEditor"
+msgid "Text to wait for"
+msgstr "Texto por que esperar"
+
+msgctxt "MacroEditor"
+msgid "Seconds"
+msgstr "Segundos"
+
+msgctxt "MacroEditor"
+msgid "seconds"
+msgstr "segundos"
+
+msgctxt "MacroEditor"
+msgid "seconds at most, then the macro stops"
+msgstr "segundos no máximo, depois a macro para"
+
+msgctxt "MacroEditor"
+msgid "Macro to play"
+msgstr "Macro a reproduzir"
+
+msgctxt "MacroEditor"
+msgid "Move up"
+msgstr "Mover para cima"
+
+msgctxt "MacroEditor"
+msgid "Move down"
+msgstr "Mover para baixo"
+
+msgctxt "MacroEditor"
+msgid "Remove"
+msgstr "Remover"
+
+msgctxt "MacroEditor"
+msgid "Show more steps"
+msgstr "Mostrar mais passos"
+
+msgctxt "MacroEditor"
+msgid "Add step"
+msgstr "Adicionar passo"
+
+msgctxt "MacroEditor"
+msgid "Don't write passwords in a macro: they would be saved and typed as they are."
+msgstr "Não escreva palavras-passe numa macro: seriam guardadas e escritas tal como estão."
+
+msgctxt "MacroEditor"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "MacroEditor"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "SnippetsPage"
+msgid "Edit"
+msgstr "Editar"
+
+msgctxt "Words"
+msgid "Column {}"
+msgstr "Coluna {}"
+
+msgctxt "Words"
+msgid "Choose the column that holds the address."
+msgstr "Escolha a coluna que tem o endereço."
+
+msgctxt "Words"
+msgid "Leave out"
+msgstr "Deixar de fora"
+
+msgctxt "Words"
+msgid "Address"
+msgstr "Endereço"
+
+msgctxt "Words"
+msgid "Name"
+msgstr "Nome"
+
+msgctxt "Words"
+msgid "Port"
+msgstr "Porta"
+
+msgctxt "Words"
+msgid "Kind of connection"
+msgstr "Tipo de ligação"
+
+msgctxt "Words"
+msgid "Group"
+msgstr "Grupo"
+
+msgctxt "Words"
+msgid "Tags"
+msgstr "Etiquetas"
+
+msgctxt "Words"
+msgid "Notes"
+msgstr "Notas"
+
+msgctxt "Words"
+msgid "Key file"
+msgstr "Ficheiro da chave"
+
+msgctxt "Words"
+msgid "Command"
+msgstr "Comando"
+
+msgctxt "Words"
+msgid "Key certificate"
+msgstr "Certificado da chave"
+
+msgctxt "Words"
+msgid "Host certificate"
+msgstr "Certificado do servidor"
+
+msgctxt "Words"
+msgid "Jump host address"
+msgstr "Endereço do servidor intermédio"
+
+msgctxt "Words"
+msgid "Jump host username"
+msgstr "Nome de utilizador do servidor intermédio"
+
+msgctxt "Words"
+msgid "Jump host port"
+msgstr "Porta do servidor intermédio"
+
+msgctxt "Words"
+msgid "Proxy type"
+msgstr "Tipo de proxy"
+
+msgctxt "Words"
+msgid "Proxy address"
+msgstr "Endereço do proxy"
+
+msgctxt "Words"
+msgid "Proxy username"
+msgstr "Nome de utilizador do proxy"
+
+msgctxt "Words"
+msgid "Proxy port"
+msgstr "Porta do proxy"
+
+msgctxt "Words"
+msgid "Proxy command"
+msgstr "Comando do proxy"
+
+msgctxt "Words"
+msgid "Password (not imported)"
+msgstr "Palavra-passe (não é importada)"
+
+msgctxt "App"
+msgid "What is in each column?"
+msgstr "O que está em cada coluna?"
+
+msgctxt "App"
+msgid "Only the address is needed. Leave out what you don't want to bring in."
+msgstr "Só o endereço é necessário. Deixe de fora o que não quer trazer."
+
+msgctxt "App"
+msgid "The first row names the columns"
+msgstr "A primeira linha dá nome às colunas"
+
+msgctxt "App"
+msgid "Change columns"
+msgstr "Alterar colunas"
+
+msgctxt "Tools"
+msgid "Port scan"
+msgstr "Análise de portas"
+
+msgctxt "Tools"
+msgid "Host"
+msgstr "Servidor"
+
+msgctxt "Tools"
+msgid "Network scan"
+msgstr "Análise da rede"
+
+msgctxt "Tools"
+msgid "Reach test"
+msgstr "Teste de alcance"
+
+msgctxt "Tools"
+msgid "Name lookup"
+msgstr "Consulta de nomes"
+
+msgctxt "Tools"
+msgid "Name or address"
+msgstr "Nome ou endereço"
+
+msgctxt "Tools"
+msgid "Web timing"
+msgstr "Tempos Web"
+
+msgctxt "Tools"
+msgid "Domain"
+msgstr "Domínio"
+
+msgctxt "Tools"
+msgid "Wake a computer"
+msgstr "Acordar um computador"
+
+msgctxt "Tools"
+msgid "Subnet calculator"
+msgstr "Calculadora de sub-redes"
+
+msgctxt "Tools"
+msgid "Open ports here"
+msgstr "Portas abertas aqui"
+
+msgctxt "Tools"
+msgid "Programs running"
+msgstr "Programas em execução"
+
+msgctxt "Tools"
+msgid "Filter"
+msgstr "Filtrar"
+
+msgctxt "Tools"
+msgid "This computer"
+msgstr "Este computador"
+
+msgctxt "Tools"
+msgid "Compare files"
+msgstr "Comparar ficheiros"
+
+msgctxt "Tools"
+msgid "First file"
+msgstr "Primeiro ficheiro"
+
+msgctxt "Tools"
+msgid "Second file"
+msgstr "Segundo ficheiro"
+
+msgctxt "Tools"
+msgid "Compare folders"
+msgstr "Comparar pastas"
+
+msgctxt "Tools"
+msgid "First folder"
+msgstr "Primeira pasta"
+
+msgctxt "Tools"
+msgid "Second folder"
+msgstr "Segunda pasta"
+
+msgctxt "Tools"
+msgid "Duplicated files"
+msgstr "Ficheiros duplicados"
+
+msgctxt "Tools"
+msgid "Folder"
+msgstr "Pasta"
+
+msgctxt "Tools"
+msgid "Find in files"
+msgstr "Procurar em ficheiros"
+
+msgctxt "Tools"
+msgid "Text"
+msgstr "Texto"
+
+msgctxt "Tools"
+msgid "Convert text"
+msgstr "Converter texto"
+
+msgctxt "Words"
+msgid "This tool is turned off"
+msgstr "Esta ferramenta está desligada"
+
+msgctxt "Words"
+msgid "Exporting hosts is turned off"
+msgstr "A exportação de servidores está desligada"
+
+msgctxt "Words"
+msgid "Recording the output can't be changed here"
+msgstr "A gravação da saída não pode ser alterada aqui"
+
+msgctxt "Words"
+msgid "Files on a host"
+msgstr "Ficheiros num servidor"
+
+msgctxt "Words"
+msgid "Record output"
+msgstr "Gravar a saída"
+
+msgctxt "Words"
+msgid "Type into all panes"
+msgstr "Escrever em todos os painéis"
+
+msgctxt "Words"
+msgid "What you type now goes to every pane"
+msgstr "O que escreve vai agora para todos os painéis"
+
+msgctxt "Words"
+msgid "What you type goes to one pane again"
+msgstr "O que escreve volta a ir só para um painel"
+
+msgctxt "Words"
+msgid "Open a terminal first"
+msgstr "Abra primeiro um terminal"
+
+msgctxt "Words"
+msgid "Passwords are kept in the vault, and there isn't one yet. Choose a master password, then try again."
+msgstr "As palavras-passe ficam guardadas no cofre e ainda não há nenhum. Escolha uma palavra-passe mestra e tente de novo."
+
+msgctxt "ServersPage"
+msgid "Host key fingerprint"
+msgstr "Impressão digital da chave do servidor"
+
+msgctxt "ServersPage"
+msgid "Copy fingerprint"
+msgstr "Copiar impressão digital"
+
 msgctxt "PlainWords"
 msgid "Shellglow can't sign in to Google with {} yet"
 msgstr "O Shellglow ainda não consegue entrar na Google com {}"
@@ -9738,6 +10269,7 @@ msgstr "Para atualizar os servidores guardados, volte a escolher o mesmo ficheir
 msgctxt "PlainWords"
 msgid "The key or certificate differs. The saved choice stays. Edit the host to change it."
 msgstr "A chave ou o certificado é diferente. A opção guardada mantém-se. Edite o servidor para a alterar."
+
 msgctxt "JobList"
 msgid "Remove from the list"
 msgstr "Remover da lista"
@@ -9835,7 +10367,6 @@ msgstr "O Shellglow fecha quando as transferências terminarem."
 msgctxt "Words"
 msgid "Keep open"
 msgstr "Manter aberto"
-
 
 msgctxt "Words"
 msgid "{n} host still running a snippet"

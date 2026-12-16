@@ -77,7 +77,7 @@ Les autres combinaisons de touches que votre ordinateur garde pour lui se trouve
 
 ## Palette de commandes {#shortcuts-palette}
 
-La palette trouve les hôtes, les pages et les extraits, et se connecte à une adresse que vous tapez, comme ssh user@host.
+La palette trouve les hôtes, les pages, les extraits, les outils et les actions, et se connecte à une adresse que vous tapez, comme ssh user@host.
 
 - **Ctrl+K** : l'ouvre et la ferme. Le bouton de la palette dans la barre de titre affiche ses touches telles qu'elles sont actuellement.
 - Tapez pour rechercher ; les actions affichent leurs touches à côté d'elles ; **Flèche haut** et **Flèche bas** parcourent les résultats.

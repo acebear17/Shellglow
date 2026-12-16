@@ -668,3 +668,87 @@ fn a_host_s_profile_comes_before_the_default_and_after_the_session_s() {
     ui.highlight_session(&s.id, "");
     assert_eq!(seen(), [false, true, false]);
 }
+
+/// Save a host's or folder's editor, and show it as the window does once it is saved. No event loop runs here.
+fn save_look(ui: &Rc<Ui>, change: impl FnOnce(&mut crate::HostForm), done: impl Fn() -> bool) {
+    let a = ui.api();
+    let mut form = a.get_form();
+    change(&mut form);
+    a.set_form(form);
+    ui.save_form();
+    for _ in 0..500 {
+        if done() {
+            ui.state.borrow_mut().saving = false;
+            return ui.refresh_hosts();
+        }
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    panic!("it wasn't saved: {}", a.get_form_problem());
+}
+
+#[test]
+fn open_terminals_follow_a_host_or_folder_saved_with_another_look() {
+    use shellglow_core::model::{Group, Host, Options};
+    let w = world();
+    let ui = &w.ui;
+    let pink = marks(ui, "Pink", "word", PINK);
+    let lime = marks(ui, "Lime", "word", LIME);
+    let folder = Group { id: "g1".into(), name: "site".into(), ..Group::default() };
+    ui.core.store.put_all(&[folder], "test").unwrap();
+    for (id, group) in [("h1", Some("g1")), ("h2", Some("g1")), ("h3", None)] {
+        let options = Options { port: Some(1), ..Options::default() };
+        let (address, group) = ("127.0.0.1".to_string(), group.map(String::from));
+        let host = Host { id: id.into(), label: id.into(), address, group, options, ..Host::default() };
+        ui.core.store.put_all(&[host], "test").unwrap();
+    }
+    ui.refresh_hosts();
+    let _in = w._rt.enter();
+    let open = |id: &str| {
+        ui.connect_host(id);
+        let s = ui.core.sessions().into_iter().find(|s| s.host.as_deref() == Some(id)).unwrap();
+        s.with(|t| t.feed(b"\x1b[2J\x1b[Ha word here"));
+        s
+    };
+    let sessions = ["h1", "h2", "h3"].map(open);
+    let seen = || {
+        sessions.each_ref().map(|s| {
+            let tab = ui.state.borrow().tabs.iter().position(|t| t.active == s.id).unwrap();
+            ui.pick_tab(tab);
+            let image = drawn(ui, s);
+            [PINK, LIME].map(|c| has(&image, c))
+        })
+    };
+    let (plain, is_pink, is_lime) = ([false; 2], [true, false], [false, true]);
+    ui.rehighlight();
+    assert_eq!(seen(), [plain; 3]);
+    // Where a profile is in the editor's list.
+    let at = |id: &str| {
+        ui.state.borrow().form_highlights.iter().position(|p| p.as_deref() == Some(id)).unwrap() as i32
+    };
+    let of_host = |id: &str| ui.core.host(id).unwrap().options;
+    let of_folder = || ui.core.groups().into_iter().find(|g| g.id == "g1").unwrap().options;
+
+    ui.edit_host("h1");
+    save_look(ui, |f| f.highlight = at(&pink), || of_host("h1").highlight.as_ref() == Some(&pink));
+    assert_eq!(seen(), [is_pink, plain, plain]);
+    // A folder's reaches the hosts in it that have none of their own.
+    ui.edit_group("g1");
+    save_look(ui, |f| f.highlight = at(&lime), || of_folder().highlight.as_ref() == Some(&lime));
+    assert_eq!(seen(), [is_pink, is_lime, plain]);
+    // One chosen for the session stays, whatever its host says.
+    ui.highlight_session(&sessions[1].id, &pink);
+    ui.edit_host("h2");
+    save_look(ui, |f| f.highlight = at(&lime), || of_host("h2").highlight.as_ref() == Some(&lime));
+    assert_eq!(seen(), [is_pink, is_pink, plain]);
+    ui.highlight_session(&sessions[1].id, "");
+    assert_eq!(seen(), [is_pink, is_lime, plain]);
+
+    // The text size too, for that host alone.
+    let cells = || sessions.each_ref().map(|s| ui.state.borrow().views[&s.id].renderer.cell());
+    let before = cells();
+    ui.edit_host("h3");
+    save_look(ui, |f| f.font_size = "30".into(), || of_host("h3").font_size == Some(30));
+    let after = cells();
+    assert_eq!((before[0], before[1]), (after[0], after[1]));
+    assert!(after[2].1 > before[2].1);
+}

@@ -12,6 +12,7 @@ As páginas deste capítulo explicam as mensagens que é mais provável ver e o 
 - [Uma porta de reencaminhamento está em uso](#trouble-port).
 - [O Shellglow fechou inesperadamente](#trouble-crash).
 - [Linux: o cofre precisa de um porta-chaves](#trouble-keyring).
+- [Abrir o Shellglow pela linha de comandos](#trouble-command-line).
 - [Onde o Shellglow guarda os seus dados](#trouble-data).
 
 Se a sua organização der apoio, os contactos estão em **Definições**, **Acerca** (consulte [Acerca](#settings-about)).
@@ -185,6 +186,45 @@ Por vezes isso não é possível, e o Shellglow diz porquê:
 Se uma mensagem disser que **O Shellglow foi atualizado, mas esta janela ainda é a versão anterior**, feche o Shellglow e abra-o novamente.
 
 @index: uma janela; segunda janela; já aberto; já em execução; iniciar duas vezes; instância única
+
+## Abrir o Shellglow pela linha de comandos {#trouble-command-line}
+
+O Shellglow aceita opções quando o abre a partir de um terminal, de um atalho ou de um script. Se já estiver aberto, é a janela aberta que faz o que foi pedido. **shellglow --help** mostra esta lista no terminal.
+
+Ligar ou abrir um ficheiro:
+
+- **shellglow ssh user@host -p 2222**: liga-se. Também **sftp**, **ftp**, **telnet**, **rlogin**, **mosh**, **vnc**, **rdp** e **serial**.
+- **shellglow ssh://user@host:2222**: o mesmo, escrito como ligação.
+- **shellglow** e um script guardado: executa o script.
+- **shellglow** e um ficheiro **.shellglow**: importa o servidor partilhado.
+
+O que fazer, uma coisa de cada vez:
+
+- **--open** e o nome de um servidor: abre um servidor guardado.
+- **--connect** e um endereço: liga-se sem guardar um servidor.
+- **--exec** e um comando: executa-o num separador local.
+- **--new-tab** e um comando: abre um separador que o executa.
+- **--open-folder** e uma pasta: abre aí um separador local.
+- **--run-macro** e um nome: reproduz uma macro.
+- **--edit** e um ficheiro: edita-o.
+- **--view** e uma imagem: mostra-a.
+- **--compare-files** e dois ficheiros: compara-os.
+- **--compare-folders** e duas pastas: compara-as.
+- **--import** e um ficheiro: importa servidores.
+- **--export** e um ficheiro: exporta servidores.
+- **--help** e **--version**: mostram esta lista ou a versão.
+
+Opções que servem com qualquer uma:
+
+- **--profile** e uma pasta: guarda tudo nessa pasta. Consulte [Onde o Shellglow guarda os seus dados](#trouble-data).
+- **--hidden**: arranca sem mostrar a janela.
+- **--dpi** e um número de 96 a 240: a densidade de ecrã a usar.
+- **--screenshot** e um ficheiro .png: guarda uma imagem da janela, com servidores inventados, e sai.
+- **--startup-probe**: mostra quanto tempo demorou a arrancar e sai.
+
+Ponha entre aspas os nomes, comandos e pastas que tenham espaços: **shellglow --open "Web server"**.
+
+@index: linha de comandos; opções; parâmetros; atalho; --open; --connect; --exec; --hidden; --import; --export; --run-macro; --profile
 
 ## Onde o Shellglow guarda os seus dados {#trouble-data}
 

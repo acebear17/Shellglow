@@ -12,6 +12,7 @@ Die Seiten dieses Kapitels erklären die Meldungen, die Sie am ehesten sehen, un
 - [Ein Weiterleitungsport ist belegt](#trouble-port).
 - [Shellglow wurde unerwartet beendet](#trouble-crash).
 - [Linux: Der Tresor braucht einen Schlüsselbund](#trouble-keyring).
+- [Shellglow über die Befehlszeile starten](#trouble-command-line).
 - [Wo Shellglow Ihre Daten aufbewahrt](#trouble-data).
 
 Wenn Ihre Organisation Support bietet, stehen die Kontaktdaten unter **Einstellungen**, **Über** (siehe [Über](#settings-about)).
@@ -185,6 +186,45 @@ Manchmal geht das nicht, und Shellglow sagt, warum:
 Wenn eine Meldung sagt: **Shellglow wurde aktualisiert, aber dieses Fenster ist noch die frühere Version**, schließen Sie Shellglow und öffnen Sie es erneut.
 
 @index: ein Fenster; zweites Fenster; bereits geöffnet; läuft bereits; zweimal starten; einzelne Instanz
+
+## Shellglow über die Befehlszeile starten {#trouble-command-line}
+
+Shellglow nimmt Optionen an, wenn Sie es aus einem Terminal, über eine Verknüpfung oder aus einem Skript starten. Ist es bereits geöffnet, erledigt das offene Fenster das Gewünschte. **shellglow --help** zeigt diese Liste im Terminal.
+
+Verbinden oder eine Datei öffnen:
+
+- **shellglow ssh user@host -p 2222**: verbindet. Auch **sftp**, **ftp**, **telnet**, **rlogin**, **mosh**, **vnc**, **rdp** und **serial**.
+- **shellglow ssh://user@host:2222**: dasselbe, als Link geschrieben.
+- **shellglow** und ein gespeichertes Skript: führt das Skript aus.
+- **shellglow** und eine **.shellglow**-Datei: importiert den geteilten Host.
+
+Was zu tun ist, jeweils nur eines:
+
+- **--open** und der Name eines Hosts: öffnet einen gespeicherten Host.
+- **--connect** und eine Adresse: verbindet, ohne einen Host zu speichern.
+- **--exec** und ein Befehl: führt ihn in einem lokalen Tab aus.
+- **--new-tab** und ein Befehl: öffnet einen Tab, der ihn ausführt.
+- **--open-folder** und ein Ordner: öffnet dort einen lokalen Tab.
+- **--run-macro** und ein Name: spielt ein Makro ab.
+- **--edit** und eine Datei: bearbeitet sie.
+- **--view** und ein Bild: zeigt es an.
+- **--compare-files** und zwei Dateien: vergleicht sie.
+- **--compare-folders** und zwei Ordner: vergleicht sie.
+- **--import** und eine Datei: importiert Hosts.
+- **--export** und eine Datei: exportiert Hosts.
+- **--help** und **--version**: geben diese Liste oder die Version aus.
+
+Optionen, die zu allen passen:
+
+- **--profile** und ein Ordner: bewahrt alles in diesem Ordner auf. Siehe [Wo Shellglow Ihre Daten aufbewahrt](#trouble-data).
+- **--hidden**: startet, ohne das Fenster zu zeigen.
+- **--dpi** und eine Zahl von 96 bis 240: die zu verwendende Bildschirmdichte.
+- **--screenshot** und eine .png-Datei: speichert ein Bild des Fensters, mit erfundenen Hosts, und beendet sich.
+- **--startup-probe**: gibt aus, wie lange der Start gedauert hat, und beendet sich.
+
+Setzen Sie Namen, Befehle und Ordner mit Leerzeichen in Anführungszeichen: **shellglow --open "Web server"**.
+
+@index: Befehlszeile; Kommandozeile; Optionen; Parameter; Verknüpfung; --open; --connect; --exec; --hidden; --import; --export; --run-macro; --profile
 
 ## Wo Shellglow Ihre Daten aufbewahrt {#trouble-data}
 
