@@ -34,70 +34,82 @@ pub(crate) fn asked(program: &Program) -> Program {
         "powershell" | "pwsh" if args == POWERSHELL_ARGS => {
             p.args.extend(["-NoExit", "-Command", POWERSHELL].map(String::from));
         }
-        "cmd" if cfg!(windows) && args.is_empty() => change_variable(&mut p, "PROMPT", |own| {
-            if own.contains(COMMAND_PROMPT) {
-                return own.to_string();
-            }
-            format!("{COMMAND_PROMPT}{}", if own.trim().is_empty() { "$P$G" } else { own })
+        "cmd" if cfg!(windows) && args.is_empty() => add_to(&mut p, "PROMPT", COMMAND_PROMPT, |own| {
+            format!("{COMMAND_PROMPT}{}", own.unwrap_or("$P$G"))
         }),
+        // Their own runs first, so it still sees how the last command ended.
         "bash" if cfg!(windows) && args == GIT_BASH_ARGS => {
-            change_variable(&mut p, "PROMPT_COMMAND", |own| match own {
-                _ if own.trim().is_empty() => GIT_BASH.to_string(),
-                _ if own.contains(GIT_BASH) => own.to_string(),
-                // Their own runs first, so it still sees how the last command ended.
-                _ => format!("{own}\n{GIT_BASH}"),
-            });
+            add_to(&mut p, "PROMPT_COMMAND", GIT_BASH, |own| {
+                own.map_or_else(|| GIT_BASH.to_string(), |own| format!("{own}\n{GIT_BASH}"))
+            })
         }
         _ => {}
     }
     p
 }
 
-/// Give a program a variable made from the one it would have had: its host's, else Shellglow's own, else empty.
-/// Windows doesn't tell capitals apart in their names.
-fn change_variable(p: &mut Program, name: &str, change: impl Fn(&str) -> String) {
+/// Join `added` to a variable of a program: to the one its host gives it, else Shellglow's own, if either has a value.
+/// Shellglow started from one of its own terminals has it already. Windows doesn't tell capitals apart in the names.
+fn add_to(p: &mut Program, name: &str, added: &str, join: impl Fn(Option<&str>) -> String) {
     let of_host = p.env.iter().rfind(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.clone());
-    let own = of_host.or_else(|| std::env::var(name).ok()).unwrap_or_default();
+    let own = of_host.or_else(|| std::env::var(name).ok()).filter(|v| !v.trim().is_empty());
+    if own.as_ref().is_some_and(|v| v.contains(added)) {
+        return;
+    }
     p.env.retain(|(k, _)| !k.eq_ignore_ascii_case(name));
-    p.env.push((name.to_string(), change(&own)));
+    p.env.push((name.to_string(), join(own.as_deref())));
 }
 
 /// Shells whose process goes along on `cd`. Others, PowerShell and Nushell among them, keep theirs where it started.
 const MOVING: &[&str] =
     &["ash", "bash", "csh", "dash", "elvish", "fish", "ksh", "mksh", "sh", "tcsh", "xonsh", "yash", "zsh"];
 
+/// What knows where a shell is.
+#[derive(Clone, Copy, Debug)]
+enum Source {
+    /// What was last said in its terminal. Anything shown there can say a folder, a server someone went on to from
+    /// here included.
+    Terminal,
+    /// The system, which is asked about this process: what the terminal shows isn't used.
+    System(u32),
+    /// Nobody any more: the process the system was asked about has ended.
+    Ended,
+}
+
 /// What is known of where a shell of this computer is.
 #[derive(Clone, Debug)]
 pub(crate) struct Place {
     /// Where it was last found, at first where it starts.
     pub last: String,
-    /// Its process while it runs, where the system tells a process's folder and that is the shell's.
-    process: Option<u32>,
+    source: Source,
 }
 
 impl Place {
     pub(crate) fn starting_in(folder: String) -> Self {
-        Self { last: folder, process: None }
+        Self { last: folder, source: Source::Terminal }
     }
     /// The program runs as this process now.
     pub(crate) fn runs(&mut self, program: &Program, process: Option<u32>) {
         let known = cfg!(target_os = "linux") && MOVING.contains(&program.name().as_str());
-        self.process = process.filter(|_| known);
+        self.source = process.filter(|_| known).map_or(Source::Terminal, Source::System);
     }
     pub(crate) fn ended(&mut self) {
-        self.process = None;
-    }
-    /// The folder it is in, `told` being what was last said in its terminal. That is only used where the system
-    /// can't be asked: anything shown there can say a folder, a server someone went on to from here included.
-    /// None when it can't be told. This looks at the disk, so it may take long.
-    pub(crate) fn find(&self, told: Option<&str>) -> Option<String> {
-        if let Some(process) = self.process {
-            // A name that isn't text becomes one that doesn't exist, which is right: it can't be shown.
-            let folder = std::fs::read_link(format!("/proc/{process}/cwd"))
-                .map_or_else(|_| self.last.clone(), |f| f.to_string_lossy().into_owned());
-            return Path::new(&folder).is_dir().then_some(folder);
+        if matches!(self.source, Source::System(_)) {
+            self.source = Source::Ended;
         }
-        told.map_or_else(|| Some(self.last.clone()), existing)
+    }
+    /// The folder it is in, `told` being what was last said in its terminal. None when it can't be told. This looks
+    /// at the disk, so it may take long.
+    pub(crate) fn find(&self, told: Option<&str>) -> Option<String> {
+        match (self.source, told) {
+            (Source::Terminal, Some(told)) => existing(told),
+            (Source::Terminal, None) | (Source::Ended, _) => Some(self.last.clone()),
+            (Source::System(process), _) => match std::fs::read_link(format!("/proc/{process}/cwd")) {
+                // A name that isn't text becomes one that doesn't exist, which is right: it can't be shown.
+                Ok(folder) => Some(folder.to_string_lossy().into_owned()).filter(|f| Path::new(f).is_dir()),
+                Err(_) => Some(self.last.clone()),
+            },
+        }
     }
 }
 
@@ -203,9 +215,10 @@ mod tests {
         place.last.clone_from(&here);
         place.runs(&program("bash", &[]), Some(u32::MAX));
         assert_eq!(place.find(Some("/")).as_deref(), Some(here.as_str()));
-        place.last = "start".into();
+        // Nor does what the terminal showed count once it has ended.
         place.ended();
-        assert_eq!(place.find(Some("/")).as_deref(), Some("/"));
+        assert_eq!(place.find(Some("/")).as_deref(), Some(here.as_str()));
+        place.last = "start".into();
         for still in ["pwsh", "nu"] {
             place.runs(&program(still, &[]), Some(std::process::id()));
             assert_eq!(place.find(Some("/")).as_deref(), Some("/"), "{still}");
