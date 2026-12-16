@@ -357,10 +357,22 @@ pub struct HostCache {
     pub groups: hosts::GroupTree,
     /// How many hosts each group and the groups inside it hold; one without any isn't named.
     counts: HashMap<Id, usize>,
-    /// Sessions opened before: (id, title, where, icon, when). Only what is shown is kept.
-    pub visits: Vec<(String, String, String, &'static str, i64)>,
+    /// Sessions opened before. Only what is shown is kept.
+    pub visits: Vec<Past>,
     /// Shells and WSL systems of this computer: (id, name, kind).
     pub local: Vec<(String, String, String)>,
+}
+
+/// A session opened before, as History lists it.
+pub struct Past {
+    pub id: String,
+    pub title: String,
+    /// Where it went, as its host card says it.
+    pub what: String,
+    pub icon: &'static str,
+    pub at: i64,
+    /// The saved host when it is still kept, so the card is lit as its host card is; none for this computer.
+    pub host: Option<Host>,
 }
 
 /// One thing the palette can find, with its title in small letters for matching.
@@ -1723,6 +1735,7 @@ impl Ui {
             g.name = self.say("managed", "", "");
         }
         let groups = hosts::GroupTree::new(groups);
+        let hosts = self.core.hosts();
         let visits = self
             .core
             .visits()
@@ -1733,10 +1746,10 @@ impl Ui {
                     None => self.say("local", "", ""),
                 };
                 let icon = v.host.as_ref().map_or("terminal", |h| icon(h.protocol));
-                (v.id, v.title, what, icon, v.at)
+                let host = v.host.map(|h| hosts.iter().find(|k| k.id == h.id).cloned().unwrap_or(h));
+                Past { id: v.id, title: v.title, what, icon, at: v.at, host }
             })
             .collect();
-        let hosts = self.core.hosts();
         let counts = groups.counts(&hosts);
         let c = Rc::new(HostCache { hosts, groups, counts, visits, local: self.local_rows() });
         *self.host_cache.borrow_mut() = Some(c.clone());
@@ -1794,17 +1807,29 @@ impl Ui {
         let visits = if on { cache.visits.as_slice() } else { &[] };
         let rows: Vec<HostRow> = visits
             .iter()
-            .filter(|(_, title, what, _, _)| {
-                let t = format!("{title} {what}").to_lowercase();
+            .filter(|p| {
+                let t = format!("{} {}", p.title, p.what).to_lowercase();
                 want.iter().all(|w| t.contains(w))
             })
             .take(12)
-            .map(|(id, title, what, icon, at)| HostRow {
-                id: format!("visit:{id}").into(),
-                title: title.into(),
-                detail: format!("{what}  ·  {}", self.when(*at)).into(),
-                icon: (*icon).into(),
-                ..HostRow::default()
+            .map(|Past { id, title, what, icon, at, host }| {
+                // Online, offline and open the same as the host's own card; a shell of this computer is
+                // available, as the ones under "This computer" are.
+                let (reach, note) = host.as_ref().map_or_else(
+                    || (crate::dots::local_number(shellglow_core::online::Reach::Online), String::new()),
+                    |h| self.reach_of(h, groups),
+                );
+                HostRow {
+                    id: format!("visit:{id}").into(),
+                    title: title.into(),
+                    detail: format!("{what}  ·  {}", self.when(*at)).into(),
+                    icon: (*icon).into(),
+                    tone: host.as_ref().map_or("", |h| h.color.as_str()).into(),
+                    state: host.as_ref().and_then(|h| dots.get(&h.id).copied()).unwrap_or(-1),
+                    reach,
+                    reach_note: note.into(),
+                    ..HostRow::default()
+                }
             })
             .collect();
         a.set_history_shown(on);
