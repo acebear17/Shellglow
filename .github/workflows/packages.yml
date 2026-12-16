@@ -142,7 +142,11 @@ jobs:
           /tmp/rustup-init -y --default-toolchain none --profile minimal
           echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
       - run: cargo install --locked cargo-deb@3.8.0 cargo-generate-rpm@0.21.1 cargo-cyclonedx@0.5.10
-      - run: cargo test --locked --workspace
+      - name: Room on the machine
+        run: nproc && grep -E "MemTotal|MemAvailable|SwapTotal" /proc/meminfo && df -h /
+      # The ARM machine was shut down twice while compiling every test at once, most likely for lack of memory
+      # (v0.3.0). Fewer at a time need less of it.
+      - run: cargo test --locked --workspace --jobs ${{ matrix.os == 'ubuntu-24.04-arm' && 2 || 4 }}
       - run: cargo build --locked --release
       - run: cargo deb -p shellglow-ui --no-build
       - run: cargo generate-rpm -p crates/shellglow-ui
