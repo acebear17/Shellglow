@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0054 — Highlighting profiles a person and an organisation can change
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-16)
 - **Date:** 2026-12-11
 - **Relates to:** ADR 0004 (managed hosts), ADR 0006 (policy), ADR 0021 R4 (the software renderer), ADR 0033
   (Settings' pages)

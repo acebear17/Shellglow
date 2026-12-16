@@ -27,3 +27,5 @@ Anything that lets someone get around what Shellglow promises, for example:
 - a file from a server running on this computer without being asked to.
 
 A problem in a dependency is welcome too, if it affects Shellglow.
+
+What Shellglow protects, from whom, and what it leaves open is in the [threat model](docs/threat-model.md).

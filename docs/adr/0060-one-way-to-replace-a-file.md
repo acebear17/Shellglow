@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0060 — One way to put a file in another's place
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-16)
 - **Date:** 2026-12-14
 - **Relates to:** ADR 0020 (the vault's files), ADR 0021 R9 (`shellglow-osbind`), ADR 0055 (the editor), issue #66
 

@@ -1,6 +1,6 @@
 # Architecture decision records
 
-Each record explains one decision: its context, what was chosen and why. Read the ones for an area before changing it. A new decision gets the next number and the status `Proposed` (see `CONTRIBUTING.md`).
+Each record explains one decision: its context, what was chosen and why. Read the ones for an area before changing it. A new decision gets the next number and the status `Proposed` (see `CONTRIBUTING.md`). Numbers 0042–0044, 0047 and 0048 were never used.
 
 | Number | Title | Status |
 |---|---|---|
@@ -48,17 +48,17 @@ Each record explains one decision: its context, what was chosen and why. Read th
 | [0045](0045-openssh-configuration.md) | Reading and resolving OpenSSH configurations | Accepted |
 | [0046](0046-system-openssh-transport.md) | An optional transport through the system's OpenSSH client | Accepted |
 | [0049](0049-lua-automation-engine.md) | Lua automation engine | Accepted |
-| [0050](0050-transfer-capabilities-versions-and-durable-queue.md) | Transfer capabilities, file versions and a durable queue | Proposed |
+| [0050](0050-transfer-capabilities-versions-and-durable-queue.md) | Transfer capabilities, file versions and a durable queue | Accepted |
 | [0051](0051-transfer-policy-limits-and-narrow-automation.md) | Transfer policy, fair limits and a narrow automation interface | Proposed |
-| [0052](0052-transfer-integrity-verification.md) | Transfer integrity verification | Proposed |
-| [0053](0053-transfers-scheduled-inside-the-app.md) | Transfers scheduled inside the app | Proposed |
-| [0054](0054-highlighting-profiles.md) | Highlighting profiles a person and an organisation can change | Proposed |
+| [0052](0052-transfer-integrity-verification.md) | Transfer integrity verification | Accepted |
+| [0053](0053-transfers-scheduled-inside-the-app.md) | Transfers scheduled inside the app | Accepted |
+| [0054](0054-highlighting-profiles.md) | Highlighting profiles a person and an organisation can change | Accepted |
 | [0055](0055-native-text-editor-and-diff-viewer.md) | A native text editor, diff viewer and hex viewer, as crates of their own | Proposed |
 | [0056](0056-containing-the-script-worker.md) | Containing the script worker | Accepted |
 | [0057](0057-one-running-shellglow-for-each-account.md) | One running Shellglow for each account | Accepted |
 | [0058](0058-locking-the-vault-with-the-computer.md) | Locking the vault with the computer | Proposed |
 | [0059](0059-one-memory-limit-for-all-scrollback.md) | One memory limit for all scrollback, with old lines kept compactly | Accepted |
-| [0060](0060-one-way-to-replace-a-file.md) | One way to put a file in another's place | Proposed |
+| [0060](0060-one-way-to-replace-a-file.md) | One way to put a file in another's place | Accepted |
 | [0061](0061-webdav-azure-blob-and-google-cloud-storage.md) | WebDAV, Azure Blob Storage and Google Cloud Storage as places for files | Accepted |
 | [0062](0062-digest-md5-sign-in-for-webdav.md) | Digest MD5 sign-in for WebDAV, with `md-5` | Accepted |
 | [0063](0063-recommended-policy-is-a-starting-value.md) | Recommended policy is a starting value | Accepted |

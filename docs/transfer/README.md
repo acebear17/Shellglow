@@ -56,8 +56,9 @@ each `JobStatus` and `statistics()`.
   reopens both places, refuses a server whose identity changed, and goes to `AwaitingAuthentication` if a sign-in
   is needed. Current policy is then applied.
 - Each half-copied file is checked before continuing: the source must have the same size, date and version, and
-  the whole partial file must be the beginning of the source. Otherwise a `ResumeQuestion` asks whether to
-  restart, rename, skip or cancel. `reply` takes the number of the question (`JobStatus::question`) with the
+  the whole partial file must be the beginning of the source. Otherwise, when starting over would throw away
+  16 MiB or more (`JobOptions::ask_before_restart`; 0 always asks), a `ResumeQuestion` asks whether to restart,
+  rename, skip or cancel; a smaller file just starts over. `reply` takes the number of the question (`JobStatus::question`) with the
   answer, so an answer never goes to a later question.
 - A partial file is always written beside the destination, as `.<name>.shellglow-part`
   (`local::partial_path`), never over it, wherever the place can hold one. The previous destination stays until the

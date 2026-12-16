@@ -1,7 +1,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 # ADR 0052 — Transfer integrity verification
 
-- **Status:** Proposed
+- **Status:** Accepted (2026-12-16)
 - **Date:** 2026-12-12
 - **Relates to:** ADR 0050, ADR 0051 (`transfer.minimum_verification`)
 
