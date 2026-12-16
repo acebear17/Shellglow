@@ -5619,6 +5619,44 @@ fn a_question_names_the_program_by_its_key_first_and_a_host_that_is_gone_as_none
     assert!(!w._rt.block_on(answer).unwrap());
 }
 
+#[test]
+fn a_question_names_the_saved_host_it_acts_on() {
+    use shellglow_core::access::{ApprovalRequest, Approver, Tool};
+    let w = world();
+    let ui = &w.ui;
+    let host = shellglow_core::model::Host {
+        label: "odoo-staging".into(),
+        address: "staging.example.com".into(),
+        ..Default::default()
+    };
+    let id = ui.core.save_host(host).unwrap();
+    let queue = ui.core.approvals.clone();
+    let request = ApprovalRequest {
+        id: 12,
+        client: "claude-code".into(),
+        told: "claude-code".into(),
+        tool: Tool::RunCommand,
+        host: Some(id),
+        what: "run: uptime".into(),
+        why: "every change is asked about".into(),
+        asked_at: 0,
+        program: None,
+        standing: None,
+    };
+    let answer = w._rt.spawn(async move { queue.ask(request).await });
+    for _ in 0..400 {
+        if !ui.core.approvals.pending().is_empty() {
+            break;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    ui.go("hosts");
+    ui.refresh_approvals();
+    assert!(!labelled(ui, "claude-code wants to do this on odoo-staging").is_empty());
+    ui.approve(12, false);
+    assert!(!w._rt.block_on(answer).unwrap());
+}
+
 /// Where the host sheet's left edge is and how wide it is, while it is drawn at all, and how wide the window is.
 fn sheet_and_window(ui: &Ui) -> (Option<(f32, f32)>, f32) {
     // The search passes over what isn't visible.

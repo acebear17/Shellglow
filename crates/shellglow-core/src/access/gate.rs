@@ -34,7 +34,8 @@ pub struct ApprovalRequest {
     /// The program Shellglow knows it to be, by its key.
     pub program: Option<String>,
     pub tool: Tool,
-    pub host: Option<String>,
+    /// The saved host it acts on, by its id: the window shows that host's name as it is now.
+    pub host: Option<Id>,
     /// Exactly what will happen, with control characters made visible. Show it, don't store it.
     pub what: String,
     pub why: String,
@@ -344,7 +345,10 @@ struct Plan {
     /// All of these have to be allowed.
     requests: Vec<Request>,
     act: Act,
+    /// The host's name, for the record.
     host: Option<String>,
+    /// The host's id, for the question: the window looks its name up.
+    host_id: Option<Id>,
     /// For the record.
     detail: Option<String>,
     /// For the person, word for word.
@@ -354,10 +358,11 @@ struct Plan {
 impl Plan {
     fn new(request: Request, act: Act) -> Self {
         let what = request.tool.id().to_string();
-        Self { requests: vec![request], act, host: None, detail: None, what }
+        Self { requests: vec![request], act, host: None, host_id: None, detail: None, what }
     }
     fn about(mut self, host: &HostInfo, detail: String, what: String) -> Self {
         self.host = Some(name_of(host));
+        self.host_id = Some(host.id.clone());
         self.detail = Some(detail);
         self.what = what;
         self
@@ -1054,7 +1059,7 @@ impl Gate {
                     program: program.map(str::to_string),
                     standing: self.standing_for(&plan.requests),
                     tool,
-                    host: plan.host.clone(),
+                    host: plan.host_id.clone(),
                     what: visible(&plan.what),
                     why,
                     asked_at: self.clock.unix(),
@@ -1600,7 +1605,14 @@ pub fn client_name(known: Option<&str>, told: &str) -> String {
 
 fn file_plan(requests: Vec<Request>, act: Act, host: &HostInfo, path: &str, verb: &str) -> Plan {
     let text = format!("{verb} {path}");
-    Plan { requests, act, host: Some(name_of(host)), detail: Some(text.clone()), what: text }
+    Plan {
+        requests,
+        act,
+        host: Some(name_of(host)),
+        host_id: Some(host.id.clone()),
+        detail: Some(text.clone()),
+        what: text,
+    }
 }
 
 fn name_of(h: &HostInfo) -> String {
