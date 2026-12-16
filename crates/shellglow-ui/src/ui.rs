@@ -333,6 +333,8 @@ pub struct Ui {
     pub jobs_soon: Cell<bool>,
     /// The shared transfer rows model across windows, updated in place.
     pub job_rows: Rc<slint::VecModel<crate::JobRow>>,
+    /// External editing sessions shown on Files and in the file dock.
+    pub edit_rows: Rc<slint::VecModel<crate::EditRow>>,
     /// Transfer job ids aligned with `job_rows` (newest first = descending).
     pub job_ids: RefCell<Vec<shellglow_core::transfer::queue::JobId>>,
     /// Last transfer queue revision reflected in `job_rows`.
@@ -496,6 +498,7 @@ impl Ui {
             labels: RefCell::default(),
             jobs_soon: Cell::new(false),
             job_rows: Rc::new(slint::VecModel::default()),
+            edit_rows: Rc::new(slint::VecModel::default()),
             job_ids: RefCell::default(),
             jobs_rev: Cell::new(0),
             redress_soon: Cell::new(false),
@@ -508,6 +511,7 @@ impl Ui {
         });
         ui.api().set_tabs(ModelRc::from(ui.tab_rows.clone()));
         ui.api().set_jobs(ModelRc::from(ui.job_rows.clone()));
+        ui.api().set_edits(ModelRc::from(ui.edit_rows.clone()));
         // The kinds of content panes can show besides terminals.
         ui.register_desktops();
         let dock =
@@ -572,6 +576,7 @@ impl Ui {
         let mut requeue = Vec::new();
         if on {
             self.core.forget_typed();
+            self.close_edit_conflict();
             if !self.app.global::<Api>().get_locked() {
                 self.restoring.borrow_mut().take();
             }
@@ -2084,6 +2089,13 @@ impl Ui {
             Event::Toast(Toast::Error(t)) => self.toast(&t, 2),
             Event::StopsUnsaved(on) => self.warn_while("stops", "stops-unsaved", on),
             Event::TransfersUnsaved(on) => self.warn_while("transfers", "transfers-unsaved", on),
+            Event::Edits => {
+                self.refresh_edits();
+                let recovered = self.core.edit_manager.list().iter().filter(|e| e.is_recovered).count();
+                if recovered > 0 {
+                    self.toast(&self.say("edit-recovered-toast", &recovered.to_string(), ""), 1);
+                }
+            }
             Event::Locked => {
                 // What the password managers listed goes with the lock.
                 self.forget_form_logins();

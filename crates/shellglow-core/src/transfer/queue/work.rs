@@ -1755,6 +1755,18 @@ async fn decide(inner: &Arc<Inner>, job: &Job, index: usize) -> Result<Option<Be
     let existing = if fresh { None } else { find(r.to.as_ref(), &to).await? };
     let standing = job.data().standing.unwrap_or(r.policy);
     let Some(existing) = existing else {
+        if job.options.expected_destination.is_some() {
+            return Err(Error::Invalid(say(
+                "the file changed since it was compared, so nothing was replaced",
+            )));
+        }
+        if let Some(expected) = &job.options.expected_source
+            && r.from.version(&from).await?.compare(expected) != Sameness::Same
+        {
+            return Err(Error::Invalid(say(
+                "the file changed since it was compared, so nothing was replaced",
+            )));
+        }
         if standing != ConflictPolicy::Resume || fresh {
             return start(to, None);
         }

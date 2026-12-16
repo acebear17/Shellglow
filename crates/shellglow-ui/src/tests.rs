@@ -14,6 +14,7 @@ use std::sync::Arc;
 
 mod desktops;
 mod dock;
+mod edits;
 mod find;
 mod highlight;
 mod host_editor;

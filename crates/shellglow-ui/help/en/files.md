@@ -69,11 +69,13 @@ Dragging files out of Shellglow onto your desktop isn't possible yet: use **Copy
 
 To edit a file on a server, double-click it, or choose it and click **Edit** (the pencil button).
 
-Shellglow fetches a copy and opens it in a program on your computer. Each time you save it there, Shellglow sends your changes back to the server and says **Sent your changes to** the file.
+Shellglow fetches a copy and opens it in a program on your computer. Each time you save it there, Shellglow sends your changes back to the server through the transfer list and says **Sent your changes to** the file.
 
-If someone changed the file on the server while you were editing, your save is not sent, so their changes aren't lost. Shellglow tells you, and you can open the file again to start from the new version.
+Active edits appear in the **Open edits** panel on the **Files** page and in the terminal's file pane, showing each file's host, folder and status. From there you can reopen the file in your editor, send pending or failed changes again, save a copy on this computer, or close the editing session.
 
-The copy is removed when the editing ends. If Shellglow was stopped abruptly, it removes unchanged copies the next time it starts. A copy with changes that never reached the server is kept, in the **editing** folder of [Shellglow's data folder](#trouble-data).
+If someone changed or removed the file on the server while you were editing, your save is not sent, so neither version is lost. Select **Resolve…** to choose whether to **Replace server file** (or **Re-create on server**), **Keep server version and reload**, **Save as a new file on server**, **Save a copy on this computer**, or **Decide later**.
+
+The copy is removed when you close the editing session. If Shellglow is closed while changes haven't reached the server yet, it asks before quitting; unsent copies stay in the **editing** folder of [Shellglow's data folder](#trouble-data) and reappear in **Open edits** the next time Shellglow starts so you can reopen, send, save a copy or discard them.
 
 #### Which program opens it
 

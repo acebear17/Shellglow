@@ -3,7 +3,7 @@ import { Theme } from "theme.slint";
 import { Api, PaneRow, DividerRow, Words } from "api.slint";
 import { Icons } from "icons.slint";
 import { Button, IconButton, Field, Toggle, Empty, Label, Icon, Status, Dot } from "widgets.slint";
-import { Side, JobList } from "files.slint";
+import { Side, JobList, EditList } from "files.slint";
 import { DeskPane } from "desktop.slint";
 
 component Pane inherits Rectangle {
@@ -419,6 +419,12 @@ export component TerminalPage inherits Rectangle {
                     if Api.dock-empty == "none" : Button { text: @tr("Choose a host"); clicked => { Api.go("hosts"); } }
                     if Api.dock-empty == "none" : Button { text: @tr("This computer's files"); quiet: true; clicked => { Api.go("files"); } }
                 }
+            }
+            if Api.edits.length > 0 : Rectangle {
+                height: min(dock-edits.full, 3 * Theme.h4 + Theme.h1) + 2 * Theme.s1;
+                clip: true;
+                Rectangle { y: 0; height: Theme.edge; background: Theme.line; }
+                dock-edits := EditList { y: Theme.s1; height: parent.height - 2 * Theme.s1; compact: true; }
             }
             if Api.jobs.length > 0 : Rectangle {
                 height: min(list.full, 4 * Theme.h4) + 2 * Theme.s1;
