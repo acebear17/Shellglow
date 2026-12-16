@@ -9,6 +9,7 @@ What Shellglow doesn't do yet, what it offers in the meantime, and what each ite
 | **Bitwarden without installing `bw` by hand** | **Get the program** in the Bitwarden dialog opens Bitwarden's download page | Download `bw` the first time Bitwarden is switched on, from Bitwarden's GitHub release, checked against a SHA-256 pinned in Shellglow's source, kept in Shellglow's data folder and never run while the switch is off. It is not bundled in the installer: it is larger than Shellglow itself |
 | **A native Bitwarden client** | Shellglow drives `bw` | A Rust client for Bitwarden's identity and sync API and its vault encryption |
 | **Code signing** | The Windows installer is unsigned, so Windows warns when it is opened. Updates are checked against published hashes (ADR 0019) | A code-signing certificate, chosen in its own ADR |
+| **`security.txt` on the website** | Security reports go through the repository's Security tab (SECURITY.md). There is no website yet | The website, serving `/.well-known/security.txt` (RFC 9116) that points to the Security tab and SECURITY.md, with an `Expires` date renewed each year |
 | **Tray icon on Linux** | The tray icon is Windows only (ADR 0014) | StatusNotifierItem support, tried on the supported desktops |
 | **Online status through jump hosts** | Hosts behind a jump host or proxy show as unknown (ADR 0028) | Checking them through the jump host |
 | **Lua scripts** | Nothing in Shellglow runs them yet, and the Scripting policies have no effect (ADR 0049) | Starting the engine in the app, its screens, and the worker program in the installers ([what is left](docs/scripting/implementation-plan.md#left-to-do)) |
@@ -19,6 +20,7 @@ What Shellglow doesn't do yet, what it offers in the meantime, and what each ite
 
 | Item | Today | What it needs |
 |---|---|---|
+| **A second release key, kept offline** | The app trusts one release key. If it leaks, installed copies move to a new key through one last release signed with the old one ([handling-reports.md](docs/security/handling-reports.md#the-release-signing-key)) | An ADR for a second public key built into the app, whose private half never reaches CI, able to name the next release key |
 | **Encrypted sync** to storage the person owns, and sharing between devices | Sharing through exported files that hold no secrets | A sync ADR. Keys that leave the machine are wrapped with a hybrid ML-KEM-1024 + X25519 KEM, using a combiner from the CFRG hybrid-KEM drafts (`draft-irtf-cfrg-hybrid-kems`), picked when that ADR is written. The vault format already leaves room for it (ADR 0020) |
 | **Gesture-driven motion** for dragging tabs and sheets | Motion uses Slint `animate` with the motion tokens | A small Rust-side spring that sets a Slint property each frame, within the motion rules of ADR 0001 #6 |
 | **AI access without the window open** | AI programs need the app running, because approvals need a visible window (ADR 0003 #6) | A headless mode and a separate file of pre-approved permissions |
