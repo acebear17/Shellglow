@@ -23,6 +23,7 @@ This page is for whoever changes a workflow or has to read a failed one. `CONTRI
 | **`commits`** | a missing sign-off or a title that isn't a Conventional Commit | `git commit -s` |
 | `binding` | the vault's binding with the real systemd-creds or keyring | `sh tests/linux-binding/run.sh <program>` |
 | `… performance` | a budget of ADR 0004 #1: more than 5 % worse than the commit it starts from, or a start of 300 ms | see `benches/README.md` |
+| `macos … (not required)` | never stops a merge: macOS isn't supported yet. It shows whether the build and the tests pass on Apple silicon and Intel Macs | in CI only |
 | `quality` | a mistake in a workflow or script, a crate boundary an ADR decided, a missing licence line, a `Cargo.lock` that doesn't match | `bash scripts/quality/lint.sh`, `python3 scripts/quality/architecture.py` |
 
 **Advisory**: on a run's summary page, never as a comment, and never failing a check by what it finds: coverage (the `coverage` job), changed dependencies (`quality`), and the programs' size (`… performance`). `coverage` does fail when a test fails or the measurement is incomplete.
