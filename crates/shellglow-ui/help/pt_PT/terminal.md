@@ -180,7 +180,7 @@ A sua organização pode desligar as linhas de comandos locais.
 
 Enquanto trabalha num terminal SSH, pode ver os ficheiros do servidor ao lado. Ao lado de uma shell deste computador, o painel mostra os ficheiros deste computador. Clique em **Ficheiros neste servidor** (**Ficheiros deste computador** numa shell local) na barra de ferramentas, ou escolha essa opção no menu do botão direito. Abre-se um painel de ficheiros à direita; arraste a margem esquerda para o alargar ou estreitar, e clique em **Esconder ficheiros** para o fechar.
 
-Com **Seguir a pasta do terminal** ligado, o painel de ficheiros vai para a pasta em que o terminal está, sempre que muda de pasta. Uma shell local começa na sua própria pasta, e o painel segue-a quando a shell diz ao Shellglow onde está; nem todas o fazem por si.
+Com **Seguir a pasta do terminal** ligado, o painel de ficheiros vai para a pasta em que o terminal está, sempre que muda de pasta. Isto funciona com o PowerShell, a Linha de comandos e o Git Bash no Windows, e com as shells no Linux. As outras shells locais são seguidas quando dizem ao Shellglow onde estão. Se ligar esta opção com uma shell local aberta, abra um novo separador para que funcione.
 
 No painel de ficheiros pode:
 

@@ -15,6 +15,10 @@ pub struct Program {
     pub folder: Option<String>,
 }
 
+/// How [`shells`] starts PowerShell and Git Bash, which [`super::folder`] knows them by.
+pub(super) const POWERSHELL_ARGS: &[&str] = &["-NoLogo"];
+pub(super) const GIT_BASH_ARGS: &[&str] = &["--login", "-i"];
+
 /// The shells this computer has, best first. `exists` says whether a program can be found.
 pub fn shells(exists: &dyn Fn(&str) -> bool) -> Vec<Program> {
     let p = |label: &str, path: &str, args: &[&str]| Program {
@@ -26,10 +30,10 @@ pub fn shells(exists: &dyn Fn(&str) -> bool) -> Vec<Program> {
     let all = if cfg!(windows) {
         // Windows' own programs by their full path in System32, never a file of the same name elsewhere.
         vec![
-            p("PowerShell 7", "pwsh.exe", &["-NoLogo"]),
-            p("PowerShell", &windows_powershell(), &["-NoLogo"]),
+            p("PowerShell 7", "pwsh.exe", POWERSHELL_ARGS),
+            p("PowerShell", &windows_powershell(), POWERSHELL_ARGS),
             p("Command Prompt", &system32_text("cmd.exe"), &[]),
-            p("Git Bash", "C:/Program Files/Git/bin/bash.exe", &["--login", "-i"]),
+            p("Git Bash", "C:/Program Files/Git/bin/bash.exe", GIT_BASH_ARGS),
             p("WSL", &system32_text("wsl.exe"), &["~"]),
         ]
     } else {
@@ -37,7 +41,7 @@ pub fn shells(exists: &dyn Fn(&str) -> bool) -> Vec<Program> {
             p("Bash", "bash", &["-l"]),
             p("Zsh", "zsh", &["-l"]),
             p("Fish", "fish", &["-l"]),
-            p("PowerShell", "pwsh", &["-NoLogo"]),
+            p("PowerShell", "pwsh", POWERSHELL_ARGS),
             p("sh", "sh", &[]),
         ];
         own_first(all, std::env::var("SHELL").ok().as_deref())
@@ -86,9 +90,7 @@ impl Program {
     /// The folder of this computer it starts in, as Shellglow writes paths. None for WSL, whose files are its
     /// own.
     pub fn starts_in(&self) -> Option<String> {
-        let path = self.path.replace('\\', "/");
-        let name = path.rsplit('/').next().unwrap_or_default();
-        if cfg!(windows) && (name.eq_ignore_ascii_case("wsl.exe") || name.eq_ignore_ascii_case("wsl")) {
+        if cfg!(windows) && self.name() == "wsl" {
             return None;
         }
         let folder = match &self.folder {
@@ -96,6 +98,12 @@ impl Program {
             None => dirs::home_dir()?.to_string_lossy().into_owned(),
         };
         Some(crate::transfer::local::with_slashes(&folder))
+    }
+    /// The name of its file, in small letters and without `.exe`.
+    pub(super) fn name(&self) -> String {
+        let path = self.path.replace('\\', "/").to_lowercase();
+        let name = path.rsplit('/').next().unwrap_or_default();
+        name.strip_suffix(".exe").unwrap_or(name).to_string()
     }
     /// Whether a saved local shell's address names this program: by its label, its path, or (on Windows, where
     /// Windows' own programs are named in full) the file name of its path in any capitals.
@@ -241,6 +249,11 @@ pub fn script(file: &std::path::Path) -> Result<Program> {
 
 /// Start a program in a new terminal.
 pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
+    start(p, cols, rows).map(|(link, _)| link)
+}
+
+/// [`open`], and the number of its process while it runs.
+pub(crate) fn start(p: &Program, cols: u16, rows: u16) -> Result<(Link, Option<u32>)> {
     let fail = |e: String| Error::Connect(format!("{} didn't start: {e}", p.label));
     let size = PtySize { rows, cols, pixel_width: 0, pixel_height: 0 };
     let pair = native_pty_system().openpty(size).map_err(|e| fail(e.to_string()))?;
@@ -262,6 +275,7 @@ pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
     }
     let mut child = pair.slave.spawn_command(cmd).map_err(|e| fail(e.to_string()))?;
     drop(pair.slave);
+    let process = child.process_id();
     let mut reader = pair.master.try_clone_reader().map_err(|e| fail(e.to_string()))?;
     let mut writer = pair.master.take_writer().map_err(|e| fail(e.to_string()))?;
     let mut killer = child.clone_killer();
@@ -303,7 +317,7 @@ pub fn open(p: &Program, cols: u16, rows: u16) -> Result<Link> {
         let _ = all_read.recv_timeout(std::time::Duration::from_millis(150));
         let _ = tx.blocking_send(FromRemote::Closed { code, reason: "the program ended".into() });
     });
-    Ok(l)
+    Ok((l, process))
 }
 
 #[cfg(test)]

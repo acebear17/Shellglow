@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 //! Everything a terminal can talk to, behind one kind of link: bytes out, bytes in.
 
+pub mod folder;
 pub mod local;
 pub mod net;
 pub mod plain;

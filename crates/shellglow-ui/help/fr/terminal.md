@@ -180,7 +180,7 @@ Votre organisation peut désactiver les shells locaux.
 
 Pendant que vous travaillez dans un terminal SSH, vous pouvez voir les fichiers du serveur à côté. À côté d'un shell de cet ordinateur, le volet montre les fichiers de cet ordinateur. Cliquez sur **Fichiers sur cet hôte** (**Fichiers de cet ordinateur** pour un shell local) dans la barre d'outils, ou choisissez-le dans le menu du clic droit. Un volet de fichiers s'ouvre à droite ; faites glisser son bord gauche pour l'élargir ou le rétrécir, et cliquez sur **Masquer les fichiers** pour le fermer.
 
-Avec **Suivre le dossier du terminal** activé, le volet des fichiers va dans le dossier où se trouve le terminal chaque fois que vous changez de dossier. Un shell local commence dans son propre dossier, et le volet le suit quand le shell indique à Shellglow où il se trouve ; tous ne le font pas d'eux-mêmes.
+Avec **Suivre le dossier du terminal** activé, le volet des fichiers va dans le dossier où se trouve le terminal chaque fois que vous changez de dossier. Cela fonctionne avec PowerShell, l'invite de commandes et Git Bash sous Windows, et avec les shells sous Linux. Les autres shells locaux sont suivis quand ils indiquent à Shellglow où ils se trouvent. Si vous activez cette option alors qu'un shell local est ouvert, ouvrez un nouvel onglet pour qu'elle prenne effet.
 
 Dans le volet des fichiers, vous pouvez :
 

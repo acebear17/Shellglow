@@ -91,8 +91,13 @@ async fn sign_in_question(core: &Arc<Core>) -> shellglow_core::engine::Pending {
 }
 
 /// Wait until something is true, or fail.
-async fn until(what: &str, mut f: impl FnMut() -> bool) {
-    for _ in 0..400 {
+async fn until(what: &str, f: impl FnMut() -> bool) {
+    until_in(400, what, f).await;
+}
+
+/// The same, looking this many times: a shell may take long to start on a busy computer.
+async fn until_in(times: usize, what: &str, mut f: impl FnMut() -> bool) {
+    for _ in 0..times {
         if f() {
             return;
         }
@@ -292,7 +297,8 @@ async fn a_shell_of_this_computer_says_where_it_is() {
             let said = format!("[Console]::Write([char]27+']9;9;{told}'+[char]7)");
             ("powershell.exe", vec!["-NoProfile".into(), "-Command".into(), said])
         } else {
-            ("sh", vec!["-c".into(), format!("printf '\\033]9;9;{told}\\007'")])
+            // Not a shell whose folder Linux tells: that comes before what is said.
+            ("printf", vec![format!("\\033]9;9;{told}\\007")])
         };
         let p = Program {
             label: "here".into(),
@@ -306,14 +312,76 @@ async fn a_shell_of_this_computer_says_where_it_is() {
     let inside = format!("{root}/inside");
     std::fs::create_dir(&inside).unwrap();
     let s = open(&inside);
-    assert_eq!(s.started_in().as_deref(), Some(root.as_str()));
+    assert!(s.is_here());
     // Its files need no SFTP.
     w.core.session_files(&s.id).await.unwrap().list(&root).await.unwrap();
-    until("told", || s.folder().is_some()).await;
+    until("told and ended", || s.folder().is_some() && matches!(s.state(), State::Ended(_))).await;
     assert_eq!(w.core.session_folder(&s.id).await.as_deref(), Some(inside.as_str()));
     let s = open(&format!("{root}/not-here"));
-    until("told", || s.folder().is_some()).await;
+    until("told and ended", || s.folder().is_some() && matches!(s.state(), State::Ended(_))).await;
     assert_eq!(w.core.session_folder(&s.id).await, None);
+}
+
+/// The shells this computer has say where they are after `cd`, as they are started from the list (ADR 0065).
+#[tokio::test(flavor = "multi_thread")]
+async fn the_shells_of_this_computer_are_followed() {
+    use shellglow_core::session::local;
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    let inside = format!("{root}/in side é");
+    std::fs::create_dir(&inside).unwrap();
+    let real = |f: &str| std::fs::canonicalize(f).unwrap();
+    let spoof = format!(
+        "\x1b]7;file://h/{root}\x07\x1b]9;9;{root}\x07\x1b]1337;ShellglowFolder=;{root}\x07\
+         \x1b]1337;ShellglowFolder=0123;{root}\x07sho\x1b[mwn\n"
+    );
+    std::fs::write(format!("{root}/spoof.txt"), spoof).unwrap();
+    let found = local::shells(&local::program_found);
+    // Zsh and Fish may ask something at their first start; WSL has files of its own.
+    let known = ["PowerShell 7", "PowerShell", "Command Prompt", "Git Bash", "Bash"];
+    for mut p in found.into_iter().filter(|p| known.contains(&p.label.as_str())) {
+        let name = p.label.clone();
+        p.folder = Some(root.clone());
+        // Bash reads nobody's own startup files there.
+        p.env.push(("HOME".into(), root.clone()));
+        let s = w.core.open_program(p.clone(), (120, 30)).unwrap();
+        let in_folder = async |wanted: &str| {
+            for _ in 0..600 {
+                // The folder itself: a shell may say the long name of one Windows gave a short one.
+                let found = w.core.session_folder(&s.id).await;
+                if found.is_some_and(|f| real(&f) == real(wanted)) {
+                    return true;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            false
+        };
+        // Typed only once it listens: something is on the screen.
+        until_in(2400, &name, || s.with(|t| !t.all_text().trim().is_empty())).await;
+        assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
+        s.send(b"cd \"in side \xc3\xa9\"\r".to_vec());
+        assert!(in_folder(&inside).await, "{name} isn't followed: {:?}", s.folder());
+        // Nothing shown in the terminal moves it, as a server someone went on to from there could try.
+        let show = if name == "Command Prompt" { "type ..\\spoof.txt" } else { "cat ../spoof.txt" };
+        s.send(format!("{show}\r").into_bytes());
+        until_in(2400, &name, || s.with(|t| t.all_text().contains("shown"))).await;
+        assert!(in_folder(&inside).await, "{name}");
+        assert_eq!(s.folder().map(|f| real(&f)), Some(real(&inside)), "{name}");
+        // It stays there once the shell has ended.
+        s.send(b"exit\r".to_vec());
+        until_in(2400, &name, || matches!(s.state(), State::Ended(_))).await;
+        assert!(in_folder(&inside).await, "{name} went elsewhere at its end: {:?}", s.folder());
+        w.core.close_session(&s.id);
+        // Not followed, nothing is added to it.
+        if cfg!(windows) {
+            w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(false)).unwrap();
+            let s = w.core.open_program(p, (120, 30)).unwrap();
+            until_in(2400, &name, || s.with(|t| t.all_text().contains(['>', '$']))).await;
+            assert_eq!(s.folder(), None, "{name}");
+            s.close();
+            w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(true)).unwrap();
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

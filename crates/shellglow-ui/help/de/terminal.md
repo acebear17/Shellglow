@@ -180,7 +180,7 @@ Ihre Organisation kann lokale Shells ausschalten.
 
 Während Sie in einem SSH-Terminal arbeiten, können Sie die Dateien des Servers daneben sehen. Neben einer Shell auf diesem Computer zeigt der Bereich die Dateien dieses Computers. Klicken Sie in der Symbolleiste auf **Dateien auf diesem Host** (bei einer lokalen Shell **Dateien dieses Computers**), oder wählen Sie es im Kontextmenü. Rechts öffnet sich ein Dateibereich; ziehen Sie seinen linken Rand, um ihn breiter oder schmaler zu machen, und klicken Sie auf **Dateien ausblenden**, um ihn zu schließen.
 
-Ist **Dem Terminalordner folgen** eingeschaltet, wechselt der Dateibereich jedes Mal in den Ordner, in dem sich das Terminal befindet, wenn Sie den Ordner wechseln. Eine lokale Shell beginnt in ihrem eigenen Ordner, und der Bereich folgt ihr, wenn die Shell Shellglow mitteilt, wo sie ist; nicht jede Shell tut das von selbst.
+Ist **Dem Terminalordner folgen** eingeschaltet, wechselt der Dateibereich jedes Mal in den Ordner, in dem sich das Terminal befindet, wenn Sie den Ordner wechseln. Das funktioniert mit PowerShell, der Eingabeaufforderung und Git Bash unter Windows sowie mit Shells unter Linux. Anderen lokalen Shells folgt der Bereich, wenn sie Shellglow mitteilen, wo sie sind. Wenn Sie dies einschalten, während eine lokale Shell geöffnet ist, öffnen Sie einen neuen Tab, damit es funktioniert.
 
 Im Dateibereich können Sie:
 

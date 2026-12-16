@@ -7,6 +7,7 @@ use crate::macros;
 use crate::model::{Id, Protocol};
 use crate::monitor::Sample;
 use crate::scrollback::Scrollback;
+use crate::session::folder::Place;
 use crate::session::ssh::Ssh;
 use crate::session::{FromRemote, Link, ToRemote};
 use crate::terminal::{TermEvent, TermOptions, Terminal};
@@ -61,9 +62,9 @@ pub struct Live {
     resized: tokio::sync::Notify,
     pub ssh: Mutex<Option<Ssh>>,
     folder: Mutex<Option<String>>,
-    /// The folder a shell of this computer started in. None for anything whose files are elsewhere: another
-    /// computer, a WSL system, a recording.
-    started_in: Mutex<Option<String>>,
+    /// Where a shell of this computer is. None for anything whose files are elsewhere: another computer, a WSL
+    /// system, a recording.
+    pub(crate) place: Mutex<Option<Place>>,
     pub recorder: Mutex<Option<Recorder>>,
     pub macro_recorder: Mutex<Option<macros::Recorder>>,
     watchers: Mutex<Vec<mpsc::Sender<String>>>,
@@ -148,7 +149,7 @@ impl Live {
             resized: tokio::sync::Notify::new(),
             ssh: Mutex::new(None),
             folder: Mutex::new(None),
-            started_in: Mutex::new(None),
+            place: Mutex::new(None),
             recorder: Mutex::new(None),
             macro_recorder: Mutex::new(None),
             watchers: Mutex::new(Vec::new()),
@@ -262,19 +263,32 @@ impl Live {
         *lock(&self.state) = s.clone();
         (self.tell)(&self.id, Notice::State(s));
     }
+    /// The folder it is in, if that is known. Nobody checked that it exists.
     pub fn folder(&self) -> Option<String> {
-        lock(&self.folder).clone()
+        let told = lock(&self.folder).clone();
+        match &*lock(&self.place) {
+            Some(place) => place.now(told),
+            None => told,
+        }
     }
-    /// The folder a shell of this computer started in.
-    pub fn started_in(&self) -> Option<String> {
-        lock(&self.started_in).clone()
+    /// A folder was said in the terminal. Of a shell of this computer not everyone is believed, but it may be the
+    /// moment to look where it is.
+    fn told_folder(&self, code: Option<&str>, folder: String) {
+        let believed = lock(&self.place).as_ref().map_or(code.is_none(), |p| p.believes(code));
+        if believed {
+            *lock(&self.folder) = Some(folder.clone());
+        }
+        if believed || self.is_here() {
+            (self.tell)(&self.id, Notice::Term(TermEvent::Folder(folder)));
+        }
     }
-    pub(crate) fn set_started_in(&self, folder: Option<String>) {
-        *lock(&self.started_in) = folder;
+    /// It starts anew: what it said before no longer counts.
+    pub(crate) fn forget_folder(&self) {
+        *lock(&self.folder) = None;
     }
     /// Whether what runs here works with this computer's files.
     pub fn is_here(&self) -> bool {
-        lock(&self.started_in).is_some()
+        lock(&self.place).is_some()
     }
     pub fn is_closed(&self) -> bool {
         *self.closed.borrow()
@@ -429,10 +443,8 @@ impl Live {
                     self.set_title(&t);
                     (self.tell)(&self.id, Notice::Term(TermEvent::Title(t)));
                 }
-                TermEvent::Folder(f) => {
-                    *lock(&self.folder) = Some(f.clone());
-                    (self.tell)(&self.id, Notice::Term(TermEvent::Folder(f)));
-                }
+                TermEvent::Folder(f) => self.told_folder(None, f),
+                TermEvent::FolderWithCode { code, folder } => self.told_folder(Some(&code), folder),
                 e => (self.tell)(&self.id, Notice::Term(e)),
             }
         }

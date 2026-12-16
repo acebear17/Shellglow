@@ -855,8 +855,7 @@ fn move_aside(
     None
 }
 /// That many random bytes, written as hexadecimal digits.
-#[cfg(unix)]
-fn random_hex(bytes: usize) -> Option<String> {
+pub(super) fn random_hex(bytes: usize) -> Option<String> {
     let mut random = vec![0u8; bytes];
     getrandom::fill(&mut random).ok()?;
     Some(random.iter().map(|b| format!("{b:02x}")).collect())

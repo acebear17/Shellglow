@@ -39,6 +39,7 @@ use crate::secrets::{
     VaultPlace, VaultStatus,
 };
 use crate::servers::Servers;
+use crate::session::folder::{self, Place};
 use crate::session::local::{self, Program};
 use crate::session::net::{AnyStream, Dialer, Proxy as NetProxy, Tcp};
 use crate::session::ssh::{self, Agent, Env, HostKeyPolicy, KeyMaterial, ShellRequest, Ssh, Target};
@@ -1391,7 +1392,8 @@ impl Core {
 
     fn run(&self, live: Arc<Live>, source: Source) -> Result<()> {
         let core = self.arc()?;
-        live.set_started_in(self.starts_in(&source));
+        *lock(&live.place) = self.starts_in(&source).map(Place::starting_in);
+        live.forget_folder();
         self.start_log(&live);
         live.set_state(State::Connecting(String::new()));
         let turn = live.runs.fetch_add(1, std::sync::atomic::Ordering::AcqRel) + 1;
@@ -1418,6 +1420,9 @@ impl Core {
                     Err(e) => (Some(-1), e.to_string()),
                 };
                 *lock(&live.ssh) = None;
+                if let Some(place) = lock(&live.place).as_mut() {
+                    place.ended();
+                }
                 live.flush_recording();
                 let again = code.is_none() && worked && core.wants_reconnect(&live);
                 if live.is_closed() || !again || matches!(source, Source::Program(_)) {
@@ -1449,11 +1454,29 @@ impl Core {
         self.decided(o.reconnect, "ssh.auto_reconnect")
     }
 
+    /// Start a program of this computer in this tab. A shell is asked to say its folder when what shows its files
+    /// is to follow it (ADR 0065); `follow` is what its host says about that.
+    fn start_here(
+        &self,
+        live: &Live,
+        p: &Program,
+        follow: Option<bool>,
+        (cols, rows): (u16, u16),
+    ) -> Result<Link> {
+        let code = ai::random_hex(16).filter(|_| self.decided(follow, "sftp.follow_terminal"));
+        let asked = code.as_ref().and_then(|code| folder::asked(p, code));
+        let (link, process) = local::start(asked.as_ref().unwrap_or(p), cols, rows)?;
+        if let Some(place) = lock(&live.place).as_mut() {
+            place.runs(p, process, code.filter(|_| asked.is_some()));
+        }
+        Ok(link)
+    }
+
     async fn connect(&self, live: &Live, source: &Source, again: bool) -> Result<Link> {
         let size = live.with(|t| t.size());
         let (cols, rows) = (size.cols as u16, size.rows as u16);
         let h = match source {
-            Source::Program(p) => return local::open(p, cols, rows),
+            Source::Program(p) => return self.start_here(live, p, None, (cols, rows)),
             Source::Host(id) => self.host(id).ok_or_else(|| Error::NotFound("that host".into()))?,
         };
         let o = hosts::effective(&h, &self.groups());
@@ -1509,7 +1532,9 @@ impl Core {
             Protocol::Serial => serial::open(&h.serial.clone().unwrap_or_default()),
             Protocol::Mosh => local::open(&local::mosh(&user, &h.address, port)?, cols, rows),
             Protocol::Wsl => local::open(&local::wsl(&h.address, &user), cols, rows),
-            Protocol::Shell => local::open(&self.local_program(&h, &o), cols, rows),
+            Protocol::Shell => {
+                self.start_here(live, &self.local_program(&h, &o), o.follow_folder, (cols, rows))
+            }
             p => Err(Error::Unsupported(format!("{} doesn't open in a terminal", p.id()))),
         }
     }
