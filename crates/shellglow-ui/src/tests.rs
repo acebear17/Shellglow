@@ -1594,6 +1594,49 @@ fn a_setting_typed_in_then_changed_shows_its_new_value() {
 }
 
 #[test]
+fn folder_settings_have_a_browse_button_and_word_delimiters_are_hidden() {
+    let w = world();
+    let ui = &w.ui;
+    ui.go("settings");
+    let keys = Typing::of(ui);
+    let groups = ui.state.borrow().setting_groups.clone();
+    let mut folders = Vec::new();
+    for (i, _) in groups.iter().enumerate() {
+        ui.api().set_setting_group(i as i32);
+        ui.refresh_settings();
+        for s in ui.api().get_settings().iter() {
+            assert_ne!(s.key, "terminal.word_delimiters", "set by policy only");
+            if s.folder {
+                folders.push(s.key.to_string());
+            }
+        }
+    }
+    folders.sort();
+    assert_eq!(folders, ["ai_access.local_folders", "terminal.log_folder"]);
+    // The button is there, named after its setting.
+    let logs = groups.iter().position(|g| g == "Logs").unwrap();
+    ui.api().set_setting_group(logs as i32);
+    ui.refresh_settings();
+    keys.settle();
+    let title = ui.api().get_settings().iter().find(|s| s.key == "terminal.log_folder").unwrap().title;
+    let browse = format!("{title}: Browse");
+    assert_eq!(ElementHandle::find_by_accessible_label(&ui.app, &browse).count(), 1, "{browse}");
+    // A chosen folder is the value; in a list, it is added once.
+    let there = std::env::temp_dir().to_string_lossy().into_owned();
+    ui.setting_folder_put("terminal.log_folder", &there);
+    assert_eq!(ui.core.settings.text("terminal.log_folder"), there);
+    ui.setting_folder_put("ai_access.local_folders", "/one");
+    ui.setting_folder_put("ai_access.local_folders", "/two");
+    ui.setting_folder_put("ai_access.local_folders", "/one");
+    let list = ui.core.settings.get("ai_access.local_folders").value;
+    assert_eq!(list.as_list().unwrap(), ["/one", "/two"]);
+    // The host form's folder too.
+    ui.new_host(5);
+    ui.form_folder_put(&there);
+    assert_eq!(ui.api().get_form().local_folder.as_str(), there);
+}
+
+#[test]
 fn a_key_held_down_presses_once() {
     use slint::platform::{Key, WindowEvent as E};
     let w = world();
