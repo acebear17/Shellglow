@@ -359,8 +359,14 @@ async fn the_shells_of_this_computer_are_followed() {
         // Typed only once it listens: something is on the screen.
         until_in(2400, &name, || s.with(|t| !t.all_text().trim().is_empty())).await;
         assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
-        s.send(b"cd \"in side \xc3\xa9\"\r".to_vec());
-        assert!(in_folder(&inside).await, "{name} isn't followed: {:?}", s.folder());
+        // Not typed in full: without a UTF-8 locale, or in one burst to PowerShell on Linux, a shell misreads the é.
+        s.send(b"cd in*\r".to_vec());
+        assert!(
+            in_folder(&inside).await,
+            "{name} isn't followed: {:?} {:?}",
+            s.folder(),
+            s.with(|t| t.all_text())
+        );
         // Nothing shown in the terminal moves it, as a server someone went on to from there could try.
         let show = if name == "Command Prompt" { "type ..\\spoof.txt" } else { "cat ../spoof.txt" };
         s.send(format!("{show}\r").into_bytes());
