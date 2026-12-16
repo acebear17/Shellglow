@@ -256,7 +256,8 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { fetch-depth: 0, persist-credentials: false }
-      - run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev
+      # A screen and a session bus for the tray's test (crates/shellglow-ui/tests/tray.rs).
+      - run: bash scripts/ci-apt.sh libfontconfig1-dev libxkbcommon-dev libxkbcommon-x11-0 libx11-xcb1 libxcursor1 libxi6 xvfb dbus
       - run: rustup component add llvm-tools
       - uses: taiki-e/install-action@062d82859d20a0f57c83c675991076a8024f2d02 # v2.91.1
         with: { tool: cargo-llvm-cov@0.9.4, fallback: none }

@@ -76,6 +76,18 @@ fn tray(bus: &str) -> (Connection, Receiver<String>) {
     (there, told)
 }
 
+/// The icon the program puts in the tray. Said at once when the program ended instead.
+fn icon_of(app: &mut Child, icons: &Receiver<String>, most: u64) -> String {
+    let mut icon = None;
+    until("an icon in the tray", most, || {
+        icon = icons.try_recv().ok();
+        let ended = app.try_wait().unwrap();
+        assert!(icon.is_some() || ended.is_none(), "the program ended: {ended:?}");
+        icon.is_some()
+    });
+    icon.unwrap()
+}
+
 fn until(what: &str, most: u64, mut so: impl FnMut() -> bool) {
     let start = Instant::now();
     while !so() {
@@ -163,7 +175,7 @@ fn a_window_goes_to_the_tray_and_is_never_lost_in_it() {
             .spawn()
             .unwrap(),
     );
-    let icon = icons.recv_timeout(Duration::from_secs(60)).expect("no icon in the tray");
+    let icon = icon_of(&mut app.0, &icons, 60);
     let (x, n) = RustConnection::connect(Some(&display)).unwrap();
     let root = x.setup().roots[n].root;
     let screen = Screen(x, root);
@@ -199,7 +211,7 @@ fn a_window_goes_to_the_tray_and_is_never_lost_in_it() {
 
     // A tray that comes later gets the icon too, and Quit ends the program.
     let (desk, icons) = tray(&bus);
-    let icon = icons.recv_timeout(Duration::from_secs(20)).expect("no icon in the new tray");
+    let icon = icon_of(&mut app.0, &icons, 20);
     choose(&desk, &icon, "Quit Shellglow");
     until("Quit ends it", 30, || app.0.try_wait().unwrap().is_some());
     assert!(app.0.wait().unwrap().success());
