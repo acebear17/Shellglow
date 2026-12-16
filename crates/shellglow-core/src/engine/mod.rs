@@ -1418,6 +1418,7 @@ impl Core {
                     Err(e) => (Some(-1), e.to_string()),
                 };
                 *lock(&live.ssh) = None;
+                live.set_process(None);
                 live.flush_recording();
                 let again = code.is_none() && worked && core.wants_reconnect(&live);
                 if live.is_closed() || !again || matches!(source, Source::Program(_)) {
@@ -1449,11 +1450,22 @@ impl Core {
         self.decided(o.reconnect, "ssh.auto_reconnect")
     }
 
+    /// Start a program of this computer in this tab. A shell is asked to say its folder when what shows its files
+    /// is to follow it (ADR 0065); `follow` is what its host says about that.
+    fn start_here(&self, live: &Live, p: &Program, follow: Option<bool>) -> Result<Link> {
+        let size = live.with(|t| t.size());
+        let telling = self.decided(follow, "sftp.follow_terminal").then(|| p.telling_its_folder());
+        let (link, process) =
+            local::start(telling.as_ref().unwrap_or(p), size.cols as u16, size.rows as u16)?;
+        live.set_process(process);
+        Ok(link)
+    }
+
     async fn connect(&self, live: &Live, source: &Source, again: bool) -> Result<Link> {
         let size = live.with(|t| t.size());
         let (cols, rows) = (size.cols as u16, size.rows as u16);
         let h = match source {
-            Source::Program(p) => return local::open(p, cols, rows),
+            Source::Program(p) => return self.start_here(live, p, None),
             Source::Host(id) => self.host(id).ok_or_else(|| Error::NotFound("that host".into()))?,
         };
         let o = hosts::effective(&h, &self.groups());
@@ -1509,7 +1521,7 @@ impl Core {
             Protocol::Serial => serial::open(&h.serial.clone().unwrap_or_default()),
             Protocol::Mosh => local::open(&local::mosh(&user, &h.address, port)?, cols, rows),
             Protocol::Wsl => local::open(&local::wsl(&h.address, &user), cols, rows),
-            Protocol::Shell => local::open(&self.local_program(&h, &o), cols, rows),
+            Protocol::Shell => self.start_here(live, &self.local_program(&h, &o), o.follow_folder),
             p => Err(Error::Unsupported(format!("{} doesn't open in a terminal", p.id()))),
         }
     }

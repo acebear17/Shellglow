@@ -64,6 +64,8 @@ pub struct Live {
     /// The folder a shell of this computer started in. None for anything whose files are elsewhere: another
     /// computer, a WSL system, a recording.
     started_in: Mutex<Option<String>>,
+    /// The process of the shell of this computer that runs here, while it does, if its folder is the shell's.
+    process: Mutex<Option<u32>>,
     pub recorder: Mutex<Option<Recorder>>,
     pub macro_recorder: Mutex<Option<macros::Recorder>>,
     watchers: Mutex<Vec<mpsc::Sender<String>>>,
@@ -149,6 +151,7 @@ impl Live {
             ssh: Mutex::new(None),
             folder: Mutex::new(None),
             started_in: Mutex::new(None),
+            process: Mutex::new(None),
             recorder: Mutex::new(None),
             macro_recorder: Mutex::new(None),
             watchers: Mutex::new(Vec::new()),
@@ -271,6 +274,12 @@ impl Live {
     }
     pub(crate) fn set_started_in(&self, folder: Option<String>) {
         *lock(&self.started_in) = folder;
+    }
+    pub(crate) fn process(&self) -> Option<u32> {
+        *lock(&self.process)
+    }
+    pub(crate) fn set_process(&self, process: Option<u32>) {
+        *lock(&self.process) = process;
     }
     /// Whether what runs here works with this computer's files.
     pub fn is_here(&self) -> bool {

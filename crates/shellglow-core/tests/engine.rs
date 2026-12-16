@@ -101,6 +101,17 @@ async fn until(what: &str, mut f: impl FnMut() -> bool) {
     panic!("never happened: {what}");
 }
 
+/// The same for what a computer under load may take long to start.
+async fn until_long(what: &str, mut f: impl FnMut() -> bool) {
+    for _ in 0..600 {
+        if f() {
+            return;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    panic!("never happened: {what}");
+}
+
 /// Answer host-key questions with trust, like a person would on first use.
 fn trusting(core: &Arc<Core>) {
     let c = core.clone();
@@ -309,11 +320,55 @@ async fn a_shell_of_this_computer_says_where_it_is() {
     assert_eq!(s.started_in().as_deref(), Some(root.as_str()));
     // Its files need no SFTP.
     w.core.session_files(&s.id).await.unwrap().list(&root).await.unwrap();
-    until("told", || s.folder().is_some()).await;
+    // While it runs, Linux itself says where it is.
+    until("told and ended", || s.folder().is_some() && matches!(s.state(), State::Ended(_))).await;
     assert_eq!(w.core.session_folder(&s.id).await.as_deref(), Some(inside.as_str()));
     let s = open(&format!("{root}/not-here"));
-    until("told", || s.folder().is_some()).await;
+    // While it runs, Linux itself says where it is.
+    until("told and ended", || s.folder().is_some() && matches!(s.state(), State::Ended(_))).await;
     assert_eq!(w.core.session_folder(&s.id).await, None);
+}
+
+/// The shells this computer has say where they are after `cd`, as they are started from the list (ADR 0065).
+#[tokio::test(flavor = "multi_thread")]
+async fn the_shells_of_this_computer_are_followed() {
+    use shellglow_core::session::local;
+    let w = world().await;
+    let root = w.root.to_string_lossy().replace('\\', "/");
+    let inside = format!("{root}/in side é");
+    std::fs::create_dir(&inside).unwrap();
+    let found = local::shells(&local::program_found);
+    // Zsh and Fish may ask something at their first start; WSL has files of its own.
+    let known = ["PowerShell 7", "PowerShell", "Command Prompt", "Git Bash", "Bash"];
+    for mut p in found.into_iter().filter(|p| known.contains(&p.label.as_str())) {
+        let name = p.label.clone();
+        p.folder = Some(root.clone());
+        let s = w.core.open_program(p.clone(), (120, 30)).unwrap();
+        let in_folder = async |wanted: &str| {
+            for _ in 0..600 {
+                if w.core.session_folder(&s.id).await.is_some_and(|f| f.eq_ignore_ascii_case(wanted)) {
+                    return true;
+                }
+                tokio::time::sleep(Duration::from_millis(100)).await;
+            }
+            false
+        };
+        // Typed only once it listens: something is on the screen.
+        until_long(&name, || s.with(|t| !t.all_text().trim().is_empty())).await;
+        assert!(in_folder(&root).await, "{name} starts elsewhere: {:?}", s.folder());
+        s.send(b"cd \"in side \xc3\xa9\"\r".to_vec());
+        assert!(in_folder(&inside).await, "{name} isn't followed: {:?}", s.folder());
+        s.close();
+        // Not followed, nothing is added to it.
+        if cfg!(windows) {
+            w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(false)).unwrap();
+            let s = w.core.open_program(p, (120, 30)).unwrap();
+            until_long(&name, || s.with(|t| t.all_text().contains(['>', '$']))).await;
+            assert_eq!(s.folder(), None, "{name}");
+            s.close();
+            w.core.settings.set("sftp.follow_terminal", shellglow_policy::Value::Bool(true)).unwrap();
+        }
+    }
 }
 
 #[tokio::test(flavor = "multi_thread")]

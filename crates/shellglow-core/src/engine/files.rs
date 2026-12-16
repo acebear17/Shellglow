@@ -159,12 +159,18 @@ impl Core {
     pub async fn session_folder(&self, session: &str) -> Option<String> {
         let live = self.session(session)?;
         if let Some(started) = live.started_in() {
-            let Some(told) = live.folder() else { return Some(started) };
-            // It may be a folder of a server someone went on to from here: only one that exists here counts.
-            let f = crate::transfer::local::told_folder(&told)?;
-            let there = f.clone();
-            let is = tokio::task::spawn_blocking(move || std::path::Path::new(&there).is_dir()).await;
-            return is.unwrap_or(false).then_some(f);
+            let (told, process) = (live.folder(), live.process());
+            let found = tokio::task::spawn_blocking(move || {
+                // The system knows better than what was shown in the terminal, which a server someone went on to
+                // from here may have said: of that, only a folder that exists here counts.
+                let f = match (process.and_then(crate::session::local::folder_of), told) {
+                    (Some(f), _) => f,
+                    (None, Some(told)) => crate::transfer::local::told_folder(&told)?,
+                    (None, None) => started,
+                };
+                std::path::Path::new(&f).is_dir().then_some(f)
+            });
+            return found.await.ok().flatten();
         }
         if let Some(f) = live.folder() {
             return Some(f);

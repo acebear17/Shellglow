@@ -180,7 +180,7 @@ Your organisation may turn local shells off.
 
 While you work in an SSH terminal, you can see the server's files beside it. Beside a shell on this computer, the pane shows this computer's files. Click **Files on this host** (**This computer's files** for a local shell) in the toolbar, or choose it in the right-click menu. A file pane opens on the right; drag its left edge to make it wider or narrower, and click **Hide files** to close it.
 
-With **Follow terminal folder** on, the file pane moves to the folder the terminal is in each time you change folder. A local shell starts in its own folder, and the pane follows it when the shell tells Shellglow where it is; not every shell does by itself.
+With **Follow terminal folder** on, the file pane moves to the folder the terminal is in each time you change folder. This works for PowerShell, Command Prompt and Git Bash on Windows, and for shells on Linux. Other local shells are followed when they tell Shellglow where they are. If you turn this on while a local shell is open, open a new tab for it to work.
 
 In the file pane you can:
 
