@@ -5217,8 +5217,8 @@ msgid "Private keys, password stores and system secrets are always refused."
 msgstr "Les clés privées, les gestionnaires de mots de passe et les secrets du système sont toujours refusés."
 
 msgctxt "About"
-msgid "An SSH and terminal workspace: your hosts, terminals, files, forwarding and small servers in one place."
-msgstr "Un espace de travail SSH et terminal : vos hôtes, terminaux, fichiers, redirections et petits serveurs au même endroit."
+msgid "A modern, open-source remote connection manager built for professionals who value performance, privacy and control."
+msgstr "Un gestionnaire de connexions à distance moderne et open source, conçu pour les professionnels attachés à la performance, à la confidentialité et au contrôle."
 
 msgctxt "About"
 msgid "Free software under the GNU General Public License, version 3."

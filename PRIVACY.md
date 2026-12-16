@@ -1,6 +1,6 @@
 # Privacy policy
 
-Shellglow is an open-source SSH and terminal workspace. This policy covers the Shellglow application for Windows and Linux. It has no accounts, no analytics, no advertising and no automatic crash uploads. The project does not run a server that receives data from the application.
+Shellglow is a modern, open-source remote connection manager built for professionals who value performance, privacy and control. This policy covers the Shellglow application for Windows and Linux. It has no accounts, no analytics, no advertising and no automatic crash uploads. The project does not run a server that receives data from the application.
 
 Contact: open an issue at <https://github.com/acebear17/Shellglow/issues>. For a privacy matter you would rather not post publicly, use a [private security advisory](https://github.com/acebear17/Shellglow/security/advisories/new) in the same repository.
 
