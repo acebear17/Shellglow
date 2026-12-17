@@ -128,7 +128,7 @@ impl Core {
         let keeps = || self.transfers.policy().check(Operation::Persist).is_ok();
         let kept = keeps();
         apply(&self.transfers, &self.settings);
-        if !kept && keeps() && !self.transfers.is_kept() {
+        if !kept && keeps() && !self.transfers.has_store() {
             // Allowed for the first time since the app started: there is no file to keep them in yet.
             self.keep_transfers();
         }
@@ -154,6 +154,10 @@ impl Core {
         match keep(&self.transfers, &self.profile, self.me.clone()) {
             Ok(report) => {
                 self.follow_unsaved();
+                if !report.jobs.is_empty() {
+                    // Said once, at the start: they wait on the Files page for the person to go on with them.
+                    self.tell(Tell::TransfersRestored(report.jobs.len()));
+                }
                 for problem in &report.problems {
                     crate::crash::note(&format!("transfers: {problem}"));
                 }
