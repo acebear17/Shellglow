@@ -10555,3 +10555,19 @@ msgstr "Guardar uma cópia"
 msgctxt "EditList"
 msgid "Close edit"
 msgstr "Fechar edição"
+
+msgctxt "Words"
+msgid "Skipped workspace panes: {}"
+msgstr "Painéis ignorados na área de trabalho: {}"
+
+msgctxt "Words"
+msgid "No shell was recorded"
+msgstr "Não foi registada nenhuma shell"
+
+msgctxt "HostSheet"
+msgid "Scaling"
+msgstr "Escala"
+
+msgctxt "HostSheet"
+msgid "Clipboard"
+msgstr "Área de transferência"

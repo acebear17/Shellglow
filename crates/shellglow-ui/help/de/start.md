@@ -138,7 +138,7 @@ Ein Arbeitsbereich merkt sich eine Reihe von Tabs mit ihren geteilten Bereichen,
 
 #### Einen Arbeitsbereich öffnen
 
-Gespeicherte Arbeitsbereiche stehen in der Leiste unter **Arbeitsbereiche** (klappen Sie die Leiste aus, wenn Sie nur Symbole sehen). Klicken Sie auf einen, um seine Tabs und Bereiche wieder zu öffnen: Jeder Bereich verbindet sich mit seinem Host oder öffnet seine lokale Shell. Eine Schnellverbindung, die nie als Host gespeichert wurde, kann nicht wieder geöffnet werden und wird daher ausgelassen.
+Gespeicherte Arbeitsbereiche stehen in der Leiste unter **Arbeitsbereiche** (klappen Sie die Leiste aus, wenn Sie nur Symbole sehen). Klicken Sie auf einen, um seine Tabs und Bereiche wieder zu öffnen: Jeder Bereich verbindet sich mit seinem Host oder öffnet seine lokale Shell. Eine Schnellverbindung, die nie als Host gespeichert wurde, kann nicht wieder geöffnet werden und wird daher ausgelassen. Jede lokale Shell öffnet sich mit der Shell, die Sie dafür gewählt haben, in ihrem Ordner. Lässt sich ein Bereich nicht öffnen, etwa weil sein Host gelöscht wurde oder seine Shell nicht mehr installiert ist, öffnen sich die anderen Bereiche trotzdem, und eine Meldung nennt den Tab, in dem er war. Ein Arbeitsbereich aus einer älteren Version gibt nicht an, welche Shell ein lokaler Bereich hatte: Öffnen Sie diese Shells erneut und speichern Sie den Arbeitsbereich.
 
 Um einen Arbeitsbereich zu entfernen, zeigen Sie darauf und klicken auf das erscheinende **×**, oder wählen Sie ihn mit der Tastatur aus und drücken Sie **Entf**.
 

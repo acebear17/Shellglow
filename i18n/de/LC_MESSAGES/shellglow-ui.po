@@ -10124,3 +10124,19 @@ msgstr "Kopie speichern"
 msgctxt "EditList"
 msgid "Close edit"
 msgstr "Bearbeitung schließen"
+
+msgctxt "Words"
+msgid "Skipped workspace panes: {}"
+msgstr "Übersprungene Arbeitsbereichsfenster: {}"
+
+msgctxt "Words"
+msgid "No shell was recorded"
+msgstr "Keine Shell gespeichert"
+
+msgctxt "HostSheet"
+msgid "Scaling"
+msgstr "Skalierung"
+
+msgctxt "HostSheet"
+msgid "Clipboard"
+msgstr "Zwischenablage"

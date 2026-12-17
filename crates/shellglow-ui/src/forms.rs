@@ -14,6 +14,17 @@ use std::rc::Rc;
 const TONES: [&str; 5] = ["", "amber", "teal", "red", "grey"];
 const PARITY: [&str; 3] = ["none", "odd", "even"];
 const FLOW: [&str; 3] = ["none", "software", "hardware"];
+const DESK_CLIPBOARD: [&str; 4] = ["off", "to_remote", "from_remote", "both"];
+const DESK_SCALING: [&str; 8] = ["fit", "original", "stretch", "50", "75", "125", "150", "200"];
+
+fn reconnect_setting(protocol: Protocol) -> &'static str {
+    if matches!(protocol, Protocol::Rdp | Protocol::Vnc) {
+        "desktop.auto_reconnect"
+    } else {
+        "ssh.auto_reconnect"
+    }
+}
+
 const DESK_CLIENTS: [&str; 2] = ["embedded", "system"];
 
 /// A remote desktop host's two lists of its own, as the editor shows them after "As Settings say": its
@@ -432,7 +443,7 @@ impl Ui {
                 legacy: flag(o.legacy_algorithms, "ssh.allow_legacy_algorithms"),
                 monitor: flag(o.monitoring, "ssh.monitoring"),
                 log: flag(o.log_output, "terminal.log_output"),
-                reconnect: flag(o.reconnect, "ssh.auto_reconnect"),
+                reconnect: flag(o.reconnect, reconnect_setting(h.protocol)),
                 read_only: o.read_only.unwrap_or(false),
                 serial_port: port,
                 baud: speed,
@@ -448,6 +459,8 @@ impl Ui {
                 extra_b: eb.into(),
                 is_group,
                 desk_client,
+                desk_scaling: own(host_keys::SCALING, &DESK_SCALING),
+                desk_clipboard: own(host_keys::CLIPBOARD, &DESK_CLIPBOARD),
                 desk_size: ext(host_keys::RESOLUTION).into(),
                 desk_colors,
                 desk_quality,
@@ -614,7 +627,7 @@ impl Ui {
         o.legacy_algorithms = keep(f.legacy, o.legacy_algorithms, "ssh.allow_legacy_algorithms");
         o.monitoring = keep(f.monitor, o.monitoring, "ssh.monitoring");
         o.log_output = keep(f.log, o.log_output, "terminal.log_output");
-        o.reconnect = keep(f.reconnect, o.reconnect, "ssh.auto_reconnect");
+        o.reconnect = keep(f.reconnect, o.reconnect, reconnect_setting(h.protocol));
         o.read_only = (f.read_only || o.read_only.is_some()).then_some(f.read_only);
         o.command = opt(&f.command);
         o.term = opt(&f.term);
@@ -716,6 +729,8 @@ impl Ui {
                 let (colors, quality) = desk_lists(h.protocol);
                 keep(host_keys::CLIENT, chosen(&DESK_CLIENTS, f.desk_client).unwrap_or(""));
                 keep(host_keys::RESOLUTION, &size);
+                keep(host_keys::SCALING, chosen(&DESK_SCALING, f.desk_scaling).unwrap_or(""));
+                keep(host_keys::CLIPBOARD, chosen(&DESK_CLIPBOARD, f.desk_clipboard).unwrap_or(""));
                 keep(colors.0, chosen(colors.1, f.desk_colors).unwrap_or(""));
                 keep(quality.0, chosen(quality.1, f.desk_quality).unwrap_or(""));
                 if h.protocol == Protocol::Rdp {

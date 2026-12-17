@@ -97,7 +97,7 @@ Not measured, because it needs a real server and a real display: the frame rate 
 
 A setting or policy key is added only with the capability it controls.
 
-### Workspace restoration (proposed clarification for #151)
+### Workspace restoration (#151)
 
 Each pane identifies what the ordinary session opener needs to reopen it. For a saved or managed host,
 keep its stable host id and apply current host configuration and policy when opening it. ADR 0040 §18

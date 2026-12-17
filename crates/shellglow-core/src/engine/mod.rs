@@ -969,6 +969,9 @@ impl Core {
     /// The host to open for one of them, made ready if it isn't kept.
     pub fn visit_host(&self, id: &str) -> Option<Id> {
         let v = self.store.get::<Visit>(id).ok().flatten()?;
+        if let Some(protocol) = v.desktop {
+            return self.host(id).filter(|h| h.protocol == protocol).map(|h| h.id);
+        }
         let h = v.host?;
         if self.host(&h.id).is_some() {
             return Some(h.id);
@@ -1327,6 +1330,44 @@ impl Core {
         self.run(l.clone(), Source::Host(h.id))?;
         Ok(l)
     }
+    /// Open a program on this computer.
+    pub fn open_shell(&self, choice: &str, folder: Option<&str>, size: (usize, usize)) -> Result<Arc<Live>> {
+        let mut p = self
+            .shells()
+            .into_iter()
+            .find(|p| choice.is_empty() || p.path == choice)
+            .ok_or_else(|| Error::NotFound(choice.into()))?;
+        if let Some(folder) = folder {
+            p.folder =
+                Some(crate::session::folder::existing(folder).ok_or_else(|| Error::NotFound(folder.into()))?);
+        }
+        let live = self.open_program(p, size)?;
+        let _ = live.shell_choice.set(choice.into());
+        Ok(live)
+    }
+
+    /// The reopenable part of a terminal. Arbitrary programs and transient connections have none.
+    pub fn saved_terminal(&self, id: &str) -> Option<crate::workspace::SavedPane> {
+        let live = self.session(id)?;
+        let host = live.host.as_deref().filter(|h| self.workspace_host(h).is_some()).map(str::to_owned);
+        let shell = live.shell_choice.get().cloned();
+        (host.is_some() || shell.is_some()).then(|| crate::workspace::SavedPane {
+            id: live.id.clone(),
+            host,
+            shell,
+            folder: live.saved_folder(),
+            ..Default::default()
+        })
+    }
+
+    /// Resolve a durable host reference. One-off CLI connections are outside the saved catalogue.
+    pub fn workspace_host(&self, id: &str) -> Option<Host> {
+        if crate::managed::is_managed(id) || id.starts_with("wsl:") {
+            return self.host(id);
+        }
+        self.store.get::<Host>(id).ok().flatten()
+    }
+
     /// Open a program on this computer.
     pub fn open_program(&self, p: Program, size: (usize, usize)) -> Result<Arc<Live>> {
         self.allowed(Protocol::Shell)?;

@@ -10124,3 +10124,19 @@ msgstr "Enregistrer une copie"
 msgctxt "EditList"
 msgid "Close edit"
 msgstr "Fermer la modification"
+
+msgctxt "Words"
+msgid "Skipped workspace panes: {}"
+msgstr "Volets ignorés dans l’espace de travail : {}"
+
+msgctxt "Words"
+msgid "No shell was recorded"
+msgstr "Aucun shell enregistré"
+
+msgctxt "HostSheet"
+msgid "Scaling"
+msgstr "Mise à l’échelle"
+
+msgctxt "HostSheet"
+msgid "Clipboard"
+msgstr "Presse-papiers"

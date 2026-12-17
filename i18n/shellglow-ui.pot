@@ -12935,3 +12935,19 @@ msgstr ""
 msgctxt "EditList"
 msgid "Close edit"
 msgstr ""
+
+msgctxt "Words"
+msgid "Skipped workspace panes: {}"
+msgstr ""
+
+msgctxt "Words"
+msgid "No shell was recorded"
+msgstr ""
+
+msgctxt "HostSheet"
+msgid "Scaling"
+msgstr ""
+
+msgctxt "HostSheet"
+msgid "Clipboard"
+msgstr ""

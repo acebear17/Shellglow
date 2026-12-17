@@ -54,6 +54,32 @@ pub struct Divider {
 }
 
 impl Node {
+    /// Rebuild the tree with the pane ids returned by the opener. Open a leaf only once; a
+    /// failed leaf gives its share to the surviving side of its split.
+    pub fn reopen(&self, open: &mut impl FnMut(&str) -> Option<Id>) -> Option<Self> {
+        fn visit(
+            n: &Node,
+            seen: &mut std::collections::BTreeSet<Id>,
+            open: &mut impl FnMut(&str) -> Option<Id>,
+        ) -> Option<Node> {
+            match n {
+                Node::Pane { id } if seen.len() < MAX_PANES && seen.insert(id.clone()) => {
+                    open(id).map(|id| Node::Pane { id })
+                }
+                Node::Pane { .. } => None,
+                Node::Split { dir, ratio, a, b } => match (visit(a, seen, open), visit(b, seen, open)) {
+                    (Some(a), Some(b)) => Some(Node::Split {
+                        dir: *dir,
+                        ratio: ratio.clamp(SMALLEST, 1.0 - SMALLEST),
+                        a: Box::new(a),
+                        b: Box::new(b),
+                    }),
+                    (a, b) => a.or(b),
+                },
+            }
+        }
+        visit(self, &mut Default::default(), open)
+    }
     pub fn pane(id: &str) -> Self {
         Node::Pane { id: id.into() }
     }
@@ -316,10 +342,20 @@ pub struct SavedPane {
 
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct SavedTab {
+    #[serde(default)]
+    pub window: u32,
+    /// None for records written before title ownership was saved.
+    #[serde(default)]
+    pub renamed: Option<bool>,
+    #[serde(default)]
+    pub active: Option<Id>,
+    #[serde(default)]
+    pub selected: bool,
     pub title: String,
     pub color: String,
     pub pinned: bool,
     pub layout: Node,
+    #[serde(default, deserialize_with = "read_panes")]
     pub panes: Vec<SavedPane>,
     #[serde(default)]
     pub focus_mode: bool,
@@ -333,6 +369,9 @@ pub struct Visit {
     pub id: Id,
     pub title: String,
     pub at: i64,
+    /// A desktop visit's id references the current catalogue entry.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub desktop: Option<crate::model::Protocol>,
     /// Where it went; none for a shell of this computer.
     pub host: Option<crate::model::Host>,
     pub hops: Vec<crate::model::Host>,
@@ -346,7 +385,37 @@ pub struct Visit {
 pub struct Workspace {
     pub id: Id,
     pub name: String,
+    #[serde(deserialize_with = "read_tabs")]
     pub tabs: Vec<SavedTab>,
+}
+
+// Keep valid siblings when an entry is unreadable. A missing descriptor is reported by the
+// opener at its place in the layout. A malformed tab retains its name for the same report.
+fn read_panes<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<SavedPane>, D::Error> {
+    let rows = Vec::<serde_json::Value>::deserialize(d)?;
+    Ok(rows.into_iter().filter_map(|row| serde_json::from_value(row).ok()).collect())
+}
+
+fn read_tabs<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<SavedTab>, D::Error> {
+    let rows = Vec::<serde_json::Value>::deserialize(d)?;
+    Ok(rows
+        .into_iter()
+        .map(|row| {
+            let title = row.get("title").and_then(|v| v.as_str()).unwrap_or_default().to_owned();
+            serde_json::from_value(row).unwrap_or_else(|_| SavedTab {
+                title,
+                renamed: None,
+                selected: false,
+                active: None,
+                window: 0,
+                color: String::new(),
+                pinned: false,
+                layout: Node::pane(""),
+                panes: Vec::new(),
+                focus_mode: false,
+            })
+        })
+        .collect())
 }
 
 /// The commands to send so a pane comes back where it was. Only safe folder names are used.
@@ -519,5 +588,22 @@ mod tests {
         let old: SavedPane =
             serde_json::from_str(r#"{"id":"p","folder":"/a","command":"rm -rf ~"}"#).unwrap();
         assert_eq!(restore_commands(&old), ["cd '/a'"]);
+    }
+
+    #[test]
+    fn a_bad_pane_and_bad_tab_leave_the_other_panes_in_order() {
+        let raw = r#"{"tabs":[{"title":"broken","layout":false},{"title":"two shells","pinned":true,"color":"blue","active":"s","selected":true,"layout":{"kind":"split","dir":"rows","ratio":0.3,"a":{"kind":"pane","id":"s"},"b":{"kind":"pane","id":"b"}},"panes":[{"id":"s","shell":"sh"},{"id":"b","shell":"bash"},{"shell":42}]}]}"#;
+        let mut w: Workspace = serde_json::from_str(raw).unwrap();
+        for _ in 0..3 {
+            assert_eq!(w.tabs.len(), 2);
+            assert_eq!(w.tabs[0].title, "broken");
+            let t = &w.tabs[1];
+            assert_eq!(t.layout.panes(), ["s", "b"]);
+            assert_eq!(t.panes.iter().filter_map(|p| p.shell.as_deref()).collect::<Vec<_>>(), ["sh", "bash"]);
+            assert!(t.selected && t.pinned);
+            assert_eq!(t.active.as_deref(), Some("s"));
+            assert_eq!(t.layout.reopen(&mut |id| (id == "s").then(|| "new".into())), Some(Node::pane("new")));
+            w = serde_json::from_str(&serde_json::to_string(&w).unwrap()).unwrap();
+        }
     }
 }

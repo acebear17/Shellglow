@@ -144,24 +144,36 @@ impl Core {
     /// Opens a host's remote desktop in Shellglow's own client. `pane` is the size it will be shown at, in
     /// pixels, and the scale in percent.
     pub fn open_desktop(&self, host: &str, pane: (u16, u16, u32)) -> Result<Arc<Desktop>> {
-        let mut h = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?;
+        let h = self.host(host).ok_or_else(|| Error::NotFound("that host".into()))?;
         if self.desktop_client(&h)? != Client::Embedded {
             return Err(Error::Denied("this desktop opens in the system's program".into()));
         }
         let o = hosts::effective(&h, &self.groups());
         let plan = self.desktop_plan(&h, &o)?;
-        h.last_used = self.now();
-        if self.store.get::<Host>(host)?.is_some() {
-            self.store.put(&h)?;
-            self.tell(Event::Saved);
-        }
         let title = if h.label.is_empty() { h.address.clone() } else { h.label.clone() };
-        let (me, host_id) = (self.me.clone(), h.id.clone());
+        let (me, host_id, protocol) = (self.me.clone(), h.id.clone(), h.protocol);
         let tell: crate::live::Tell = Arc::new(move |id, n| {
             if let Some(c) = me.upgrade() {
                 // A session is evidence of whether its host answers (ADR 0028).
                 if let Notice::State(s) = &n {
                     c.session_seen(&host_id, s);
+                    if *s == State::Ready
+                        && let Some(h) = c.workspace_host(&host_id)
+                        && h.protocol == protocol
+                    {
+                        let at = c.now();
+                        if !crate::managed::is_managed(&host_id) {
+                            let _ = c.store.edit::<Host>(&host_id, "", |h| h.last_used = at);
+                            c.tell(Event::Saved);
+                        }
+                        c.add_visit(crate::workspace::Visit {
+                            id: h.id,
+                            title: if h.label.is_empty() { h.address } else { h.label },
+                            at,
+                            desktop: Some(h.protocol),
+                            ..Default::default()
+                        });
+                    }
                 }
                 c.tell(Event::Session(id.into(), n));
             }
@@ -187,6 +199,9 @@ impl Core {
         let Some(d) = self.desktop(id) else { return };
         // Whatever was connecting, connected or waiting to try again stops at its next step.
         d.runs.fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+        if let Some(worker) = lock(&d.worker).as_ref() {
+            worker.abort();
+        }
         d.detach();
         lock(&self.waiting).retain(|(p, _)| p.session != id);
         d.set_state(State::Ended(String::new()));
@@ -215,9 +230,19 @@ impl Core {
         d.set_state(State::Connecting(String::new()));
         let turn = d.runs.fetch_add(1, AcqRel) + 1;
         let stale = move |d: &Desktop| d.is_closed() || d.runs.load(Acquire) != turn;
-        self.runtime.spawn(async move {
+        let owner = d.clone();
+        let mut slot = lock(&owner.worker);
+        let previous = slot.take();
+        *slot = Some(self.runtime.spawn(async move {
+            if let Some(previous) = previous {
+                previous.abort();
+                let _ = previous.await;
+            }
             let (mut attempt, mut worked, mut quick) = (0u32, false, 0u32);
             loop {
+                if stale(&d) {
+                    return;
+                }
                 d.set_state(State::Connecting(String::new()));
                 let started = Instant::now();
                 let connected = tokio::select! {
@@ -230,6 +255,11 @@ impl Core {
                 }
                 let why = match connected {
                     Ok((remote, mut events)) => {
+                        if core.host(&d.host).is_none_or(|h| Kind::of(h.protocol) != Some(d.kind)) {
+                            remote.close();
+                            d.set_state(State::Ended(Error::NotFound("that host".into()).to_string()));
+                            return;
+                        }
                         worked = true;
                         d.attach(remote);
                         let next = loop {
@@ -237,6 +267,9 @@ impl Core {
                                 e = events.recv() => e,
                                 () = d.until_closed() => return,
                             };
+                            if stale(&d) {
+                                return;
+                            }
                             match event.map_or(Next::Over(Some(ended::LOST.into())), |e| d.heard(e)) {
                                 Next::Stay => {}
                                 // A server that keeps asking is shown at the size it has instead.
@@ -290,7 +323,7 @@ impl Core {
                     }
                 }
             }
-        });
+        }));
         Ok(())
     }
 
@@ -301,6 +334,25 @@ impl Core {
             return Err(Error::Denied("your organisation turned this off".into()));
         }
         let o = hosts::effective(&h, &self.groups());
+        let plan = self.desktop_plan(&h, &o)?;
+        if plan.kind != d.kind {
+            return Err(Error::Invalid("the desktop protocol changed; reopen the host".into()));
+        }
+        let context = (
+            h.address.clone(),
+            o.clone(),
+            plan.domain.clone(),
+            self.settings.bool("desktop.allow_saved_passwords"),
+        );
+        {
+            let mut previous = lock(&d.sign_in_context);
+            if previous.as_ref() != Some(&context) {
+                *lock(&d.typed) = None;
+                *previous = Some(context);
+            }
+        }
+        d.set_title(if h.label.is_empty() { &h.address } else { &h.label });
+        d.apply_plan(plan);
         match d.kind {
             Kind::Vnc => self.connect_vnc_desktop(d, &h, &o, again).await,
             Kind::Rdp => self.connect_rdp_desktop(d, &h, &o, again).await,
@@ -372,12 +424,17 @@ impl Core {
                     }
                     if exposure == crate::desktop::Exposure::Encrypted
                         && !once_encrypted
-                        && let Some(mut kept) = self.store.get::<Host>(&h.id)?
+                        && self.store.get::<Host>(&h.id)?.is_some()
                     {
-                        kept.extra.insert(VNC_ENCRYPTED.into(), "true".into());
-                        self.store.put(&kept)?;
+                        self.store.edit::<Host>(&h.id, "", |kept| {
+                            if kept.address == h.address && kept.options.port == h.options.port {
+                                kept.extra.insert(VNC_ENCRYPTED.into(), "true".into());
+                            }
+                        })?;
                     }
-                    if let Some(p) = password {
+                    if asked > 0
+                        && let Some(p) = password
+                    {
                         *lock(&d.typed) = Some((user, p));
                     }
                     return Ok((remote, events));
@@ -463,7 +520,9 @@ impl Core {
             let judge = Pins { core: self, session: d.id.clone(), only_trusted: plan.require_verified };
             match rdp::connect(stream, r, &judge).await {
                 Ok(connected) => {
-                    *lock(&d.typed) = Some((user.clone(), secret.clone()));
+                    if asked > 0 {
+                        *lock(&d.typed) = Some((user.clone(), secret.clone()));
+                    }
                     if save && let Ok(core) = self.arc() {
                         let (host, title) = (h.id.clone(), d.title());
                         self.runtime.spawn(async move {
@@ -491,10 +550,10 @@ impl Core {
             return Err(Error::NotFound("that host".into()));
         }
         let r = self.keep_secret("password", password).await?;
-        let mut h = self.store.get::<Host>(host)?.ok_or_else(|| Error::NotFound("that host".into()))?;
-        h.options.username = Some(user);
-        h.options.password = Some(r);
-        self.store.put(&h)?;
+        self.store.edit::<Host>(host, "", |h| {
+            h.options.username = Some(user);
+            h.options.password = Some(r);
+        })?;
         self.tell(Event::Saved);
         Ok(())
     }
