@@ -339,8 +339,11 @@ fn stop_all_asks_first_then_stops_every_transfer_and_keeps_the_files() {
     for id in &ids {
         super::wait_until(|| w.ui.core.transfers.status(*id).unwrap().state == JobState::Cancelled);
     }
-    w.ui.refresh_jobs();
-    assert_eq!((a.get_jobs_going(), a.get_jobs_failed()), (0, 3));
+    // The list follows the queue's changes, which may come a moment after each state.
+    super::wait_until(|| {
+        w.ui.refresh_jobs();
+        (a.get_jobs_going(), a.get_jobs_failed()) == (0, 3)
+    });
     assert_eq!(std::fs::read_to_string(dir.0.join("right/f0")).unwrap(), "old", "what was there stays");
     let row = a.get_jobs().row_data(0).unwrap();
     assert_eq!((row.status.as_str(), row.state), ("Stopped before the end", 2));
@@ -364,8 +367,13 @@ fn a_paused_transfer_lets_the_next_one_finish_and_each_row_says_which() {
         preserve_dates: false,
     });
     w.ui.core.transfers.pause(ids[0]).unwrap();
-    super::wait_until(|| w.ui.core.transfers.status(next).unwrap().state.is_over());
-    w.ui.refresh_jobs();
+    let row =
+        |id: JobId| w.ui.app.global::<Api>().get_jobs().iter().find(|r| crate::ui::big(r.id) == Some(id));
+    // The list follows the queue's changes, which may come a moment after each state.
+    super::wait_until(|| {
+        w.ui.refresh_jobs();
+        row(next).is_some_and(|r| r.state == 1) && row(ids[0]).is_some_and(|r| r.state == 3)
+    });
     let rows = w.ui.app.global::<Api>().get_jobs();
     let done = rows.iter().find(|r| crate::ui::big(r.id) == Some(next)).unwrap();
     assert_eq!((done.status.as_str(), done.state), ("Finished", 1));
